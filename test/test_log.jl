@@ -16,6 +16,136 @@ function published!(sim, frames)
     snapshots
 end
 
+# §11.2's mechanism sketch on ordinals alone, the oracle of the log's thinning:
+# a middle of retained ordinals with released entries marked, a cursor over the
+# odd indices, and a compaction once per generation.
+mutable struct SketchLog
+    log_max::Int
+    stride::Int
+    middle::Vector{Union{Nothing,Int}}
+    live::Int
+    cursor::Int
+    last::Int
+end
+SketchLog(log_every, log_max) = SketchLog(log_max, log_every, Union{Nothing,Int}[], 0, 0, 0)
+
+function sketch!(sketch::SketchLog, ordinal::Int)
+    sketch.last = ordinal
+    ordinal == 0 || ordinal % sketch.stride != 0 && return
+    ordinal == 0 && return
+    if sketch.cursor == 0 && sketch.live == sketch.log_max
+        sketch.stride *= 2
+        sketch.cursor = 1
+        ordinal % sketch.stride == 0 || return
+    end
+    if sketch.cursor > 0
+        sketch.middle[sketch.cursor] = nothing
+        sketch.live -= 1
+        sketch.cursor += 2
+        sketch.cursor > sketch.log_max && (filter!(!isnothing, sketch.middle); sketch.cursor = 0)
+    end
+    push!(sketch.middle, ordinal)
+    sketch.live += 1
+end
+
+retained(sketch::SketchLog) =
+    unique!([0; Int[m for m in sketch.middle if m !== nothing]; sketch.last])
+
+# The framework status of boundary `b`, each field a function of it: noisy
+# every third boundary, a heartbeat on the even ones, the task states in turn.
+function status_at(b::Int, writers::Vector{String})
+    counted(n) = KindCounts(n, ntuple(_ -> 0, fieldcount(KindCounts) - 1)...)
+    record(i, who) = WriterStatus(who, b % 3 == 0 ? Redstone.DiagValue[ThreadBudget(b, i)] : Redstone.DiagValue[],
+                                  b % 3 == 0 ? counted(b + i) : KindCounts(), counted(b),
+                                  isodd(b) ? nothing : Float64(b),
+                                  (nothing, :none, :running, :done)[mod(b + i, 4) + 1])
+    FrameworkStatus([record(i, who) for (i, who) in enumerate(writers)],
+                    PacerStatus(1.0, 0.0, 0.0, b, 0, 0.0, b, 0.0))
+end
+
+same_status(a::FrameworkStatus, b::FrameworkStatus) =
+    a.pacer == b.pacer && length(a.writers) == length(b.writers) &&
+    all(zip(a.writers, b.writers)) do (x, y)
+        x.who == y.who && x.recent == y.recent && x.suppressed === y.suppressed &&
+            x.totals === y.totals && x.heartbeat === y.heartbeat && x.task_state === y.task_state
+    end
+
+# The process's mapped log bytes after `f()`, with no collection inside it to
+# unmap another simulation's log.
+function mapped_after(f)
+    GC.enable(false)
+    try
+        f()
+        Redstone.LOG_MAPPED[]
+    finally
+        GC.enable(true)
+    end
+end
+
+# Opens `door` on `sim` with the replaced log held in `DROPPED`, as a reader on
+# another task would hold it, and checks it maps and reads as it was through a
+# collection. Its own frame, so no root of the caller's keeps the log.
+@noinline function held_through_door(sim, door)
+    DROPPED[] = sim.run.log
+    before = status_series(sim).boundary
+    mapped = Redstone.LOG_MAPPED[]
+    opened = mapped_after(door) == mapped + Redstone._reservation_bytes(sim.run.log)
+    GC.gc()
+    reads = [Redstone._stamp_at(DROPPED[], slot).boundary
+             for slot in Redstone._retained_slots(DROPPED[])] == before
+    opened && reads && sim.run.log !== DROPPED[], Redstone._reservation_bytes(DROPPED[])
+end
+
+# A simulation's log, left to the collector in the old generation, where no
+# young collection frees it. Returns its mapped bytes. A global holds the
+# simulation through the collections, since the compiler elides a local `Ref`.
+const DROPPED = Ref{Any}(nothing)
+function dropped_log()
+    DROPPED[] = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+    init!(DROPPED[], set(u = (in = 1.0,)))
+    step!(DROPPED[]; frames = 2)
+    bytes = Redstone._reservation_bytes(DROPPED[].run.log)
+    GC.gc(); GC.gc()
+    DROPPED[] = nothing
+    bytes
+end
+
+# Whether `condition` comes to hold. Another thread that releases a lock can take
+# a collection's finalizers, so `GC.gc()` may return before the last has run.
+settles(condition) = timedwait(condition, 10.0; pollint = 0.001) === :ok
+
+# Opens `door` on `sim` with the mark a sixteenth of memory below the count, and
+# checks that the door freed the log it replaced and a dropped simulation's. Its
+# own frame, so no root of the caller's keeps the replaced log.
+@noinline function collected_at_door(sim, door)
+    dropped = dropped_log()
+    Redstone.LOG_KEPT[] = Redstone.LOG_MAPPED[] - Int(Sys.total_memory()) ÷ 16
+    mapped, old_bytes = Redstone.LOG_MAPPED[], Redstone._reservation_bytes(sim.run.log)
+    door()
+    bound = mapped - dropped - old_bytes + Redstone._reservation_bytes(sim.run.log)
+    settles(() -> Redstone.LOG_MAPPED[] ≤ bound)
+end
+
+# Whether the system maps every page of the `bytes` at `address`, asked through
+# `msync`, which fails on a range with any page unmapped. POSIX, so not Windows.
+maps_whole(address, bytes) =
+    ccall(:msync, Cint, (Ptr{Cvoid}, Csize_t, Cint), address, bytes, 1) == 0   # MS_ASYNC
+
+# Leaves in `DROPPED` a simulation whose log reserves about a gigabyte, and returns
+# the address and length of each array the log mapped. Its own frame, so no root
+# of the caller's keeps the log.
+@noinline function mapped_ranges()
+    DROPPED[] = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+    init!(DROPPED[], set(u = (in = 1.0,)); log_max = 2^22)
+    step!(DROPPED[]; frames = 2)
+    run_log = DROPPED[].run.log
+    arrays = Any[run_log.order, run_log.next]
+    for page in run_log.pages
+        append!(arrays, (page.stamps, values(page.cells)..., page.pacer, page.writers))
+    end
+    [(pointer(array), sizeof(array)) for array in arrays if !isempty(array)]
+end
+
 function test_log()
     @testset "every boundary publishes: t* included, boundary-consistent (§11.2, §10.6)" begin
         model = Group((; src = Sawtooth(1.0), s = Stamper(0.315));
@@ -60,13 +190,13 @@ function test_log()
         # 1000 frames carry the ordinal past 511, where a dynamic `Int` read boxes.
         sim = Simulation(feedback_model(); Δt_frame = 1//100)
         authored = set(u = (ref = 0.0,))
-        for log in (true, false)                             # compilation out of the number
-            init!(sim, authored; log)
+        for logged_switch in (true, false)                   # compilation out of the number
+            init!(sim, authored; log_signals = logged_switch, log_status = logged_switch)
             run!(sim; t_end = 10.0)
         end
-        init!(sim, authored; log = true)
+        init!(sim, authored)
         logged_bytes = allocated_bytes(run!, sim; t_end = 10.0)
-        init!(sim, authored; log = false)
+        init!(sim, authored; log_signals = false, log_status = false)
         unlogged_bytes = allocated_bytes(run!, sim; t_end = 10.0)
         @test logged_bytes == unlogged_bytes
     end
@@ -106,7 +236,8 @@ function test_log()
         # stride·(1..log_max) — coverage global at the effective stride, gap-free —
         # and the retained final boundary dedups against the terminal endpoint.
         @test sim.run.log.stride == 16
-        @test [snapshot.frame for snapshot in sim.run.log.snaps] == collect(16:16:128)
+        @test [Redstone._stamp_at(sim.run.log, slot).frame for slot in sim.run.log.order] ==
+              collect(16:16:128)
         @test length(series(sim, reads()).t) == 9
 
         # The effective stride composes with the authored one: log_every · 2^k.
@@ -117,11 +248,14 @@ function test_log()
         @test sim2.run.log.stride == 16                          # 2 · 2³
     end
 
-    @testset "log = false retains nothing; publication is upstream of the switch (§11.2)" begin
+    @testset "both parts off retain nothing, and their readers refuse; publication is upstream of the switches (§11.2)" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
-        init!(sim, set(u = (in = 0.0,)); log = false)
+        init!(sim, set(u = (in = 0.0,)); log_signals = false, log_status = false)
         run!(sim; t_end = 0.5)
-        @test isempty(series(sim, reads()).t) && isempty(status_series(sim).t)
+        d = carried(@test_throws DiagnosticError{ArgumentInvalid} series(sim, reads()))
+        @test d.call === :series && d.reason === :disabled
+        d = carried(@test_throws DiagnosticError{ArgumentInvalid} status_series(sim))
+        @test d.call === :status_series && d.reason === :disabled
         @test latest(sim).frame == 5
     end
 
@@ -134,7 +268,7 @@ function test_log()
             sim
         end
         full, unlogged, thinned =
-            session(), session(log = false), session(log_every = 7, log_max = 3)
+            session(), session(log_signals = false, log_status = false), session(log_every = 7, log_max = 3)
         foreach(sim -> run!(sim; t_end = 2.0), (full, unlogged, thinned))
         q_reference = state(full, "c").q
         @test q_reference === state(unlogged, "c").q
@@ -198,6 +332,12 @@ function test_log()
         fields(status) = ([(w.who, w.recent, w.suppressed, w.totals, w.heartbeat, w.task_state)
                            for w in status.writers], status.pacer)
         @test fields(statuses.status[end]) == fields(latest(sim).status)
+        # A t* boundary shares its frame's index, so the ordinals tell the two apart.
+        stamped = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
+                                   local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
+        init!(stamped)
+        run!(stamped; t_end = 0.5)
+        @test status_series(stamped).boundary == series(stamped, reads()).boundary == 0:6
     end
 
     @testset "the retention keywords are validated with their siblings (§11.2)" begin
@@ -205,8 +345,9 @@ function test_log()
         authored = set(u = (in = 0.0,))
         # View policies are the door's keywords, so they are `ArgumentInvalid`s
         # at `call = :init!` (D-261), refused before any write.
-        d = only(diagnostics(failure(() -> init!(sim, authored; log = 1))))
-        @test d isa ArgumentInvalid && d.call === :init! && d.argument === :log
+        diags = diagnostics(failure(() -> init!(sim, authored; log_signals = 1, log_status = 1)))
+        @test [d.argument for d in diags] == [:log_signals, :log_status]
+        @test all(d -> d isa ArgumentInvalid && d.call === :init! && d.reason === :range, diags)
         d = only(diagnostics(failure(() -> init!(sim, authored; log_every = 0))))
         @test d isa ArgumentInvalid && d.argument === :log_every && d.reason === :range
         d = only(diagnostics(failure(() -> init!(sim, authored; log_max = 0))))
@@ -215,13 +356,340 @@ function test_log()
         @test d isa ArgumentInvalid && d.argument === :log_max
         @test lifecycle(sim) === :built
         init!(sim, authored; log_max = Inf)                         # the explicit opt-out
-        @test length(sim.run.log.snaps.ref.mem) < 1024              # no bound, no hint
+        @test length(sim.run.log.pages) == 1                        # boundary zero's page alone
         run!(sim; t_end = 1.0)
         @test length(series(sim, reads()).t) == 11
-        # A finite bound hints the middle's capacity at `init!` (§9.8, §11.2).
+        # A finite bound reserves its every slot at `init!`, in one page (§9.8, §11.2).
         init!(sim, authored; log_max = 4096)
-        @test isempty(sim.run.log.snaps)
-        @test length(sim.run.log.snaps.ref.mem) ≥ 4096
+        @test length(sim.run.log.pages) == 1 && sim.run.log.per_page == 4096 + 2
+        @test Redstone._reservation_bytes(sim.run.log) ==
+              4098 * sim.run.log.slot_bytes + 2 * sizeof(Int) * 4096       # the two index lists
+    end
+
+    # --- the log's own storage (§11.2, §9.8) ----------------------------------------
+
+    @testset "the thinning keeps what §11.2's sketch keeps, at every boundary (§11.2, D-137)" begin
+        ok_sketch = ok_bound = ok_slots = true
+        for log_every in (1, 3), log_max in (1, 2, 3, 5, 7, 8)
+            sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+            init!(sim, set(u = (in = 0.0,)); log_every, log_max)
+            sketch = SketchLog(log_every, log_max)
+            for k in 1:100
+                step!(sim; frames = 1)
+                sketch!(sketch, k)
+                ok_sketch &= series(sim, reads()).boundary == retained(sketch)
+                ok_bound &= sim.run.log.live ≤ log_max
+                ok_slots &= sim.run.log.n_slots ≤ log_max + 2
+            end
+        end
+        @test ok_sketch && ok_bound && ok_slots
+    end
+
+    @testset "the log's count of retained boundaries, read off its counters, is its retained slots' at every boundary (§11.2, §12.6)" begin
+        count_agrees(run_log) = Redstone._retained_count(run_log) == length(Redstone._retained_slots(run_log))
+        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        ok = count_agrees(sim.run.log)                                # before any publication
+        init!(sim, set(u = (in = 0.0,)); log_signals = false, log_status = false)
+        ok &= count_agrees(sim.run.log)
+        for log_every in (1, 3), log_max in (1, 2, 3, 5, 8, Inf)
+            init!(sim, set(u = (in = 0.0,)); log_every, log_max)
+            ok &= count_agrees(sim.run.log)
+            for _ in 1:100
+                step!(sim; frames = 1)
+                n = Redstone._retained_count(sim.run.log)
+                ok &= count_agrees(sim.run.log) &&
+                      startswith(Redstone._log_line(sim), "log: $n boundar")
+            end
+        end
+        @test ok
+    end
+
+    @testset "the status log gives back each retained boundary's status under thinning, quiet or noisy, every field (§11.2, §11.8)" begin
+        # A slot that thinning frees, or that the newest boundary held alone, is
+        # written again with another boundary's status, noisy over quiet and back.
+        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        init!(sim, set(u = (in = 0.0,)))
+        base, table = latest(sim), sim.model.exec.table
+        writers = ["device 1 (Pad)", "harness", "loop"]
+        ok = true
+        for log_every in (1, 2), log_max in (1, 2, 3, 5, 8)
+            run_log = Redstone.RunLog(false, true, Redstone._whole_ranges(table.blocks), Symbol[],
+                                      writers, log_every, log_max, table)
+            Redstone._reserve!(run_log, table)
+            for b in 0:40
+                Redstone.log!(run_log, Snapshot(Float64(b), b, b, base.table, base.build, status_at(b, writers)))
+                for slot in Redstone._retained_slots(run_log)
+                    boundary = Redstone._stamp_at(run_log, slot).boundary
+                    ok &= same_status(Redstone._status_at(run_log, slot), status_at(boundary, writers))
+                end
+            end
+        end
+        @test ok
+    end
+
+    @testset "a selection logs its entries' whole cells, read as the whole log reads them (§11.2)" begin
+        function posed_run(; kw...)
+            sim = Simulation(Group((; c = PoseSource(), src = Sawtooth(1.0))); Δt_frame = 1//10)
+            init!(sim; log_max = 5, kw...)
+            run!(sim; t_end = 3.0)
+            sim
+        end
+        whole = posed_run()
+        selected = posed_run(log_signals = reads(m12 = get_output("c", "pose.m[1,2]")))
+        asked = reads(pose = get_output("c", :pose), v = get_output("c", "pose.v"),
+                      m = get_output("c", "pose.m"))
+        a, b = series(whole, asked), series(selected, asked)
+        @test (a.t, a.frame, a.boundary) == (b.t, b.frame, b.boundary)
+        @test a.columns == b.columns && length(a.t) > 6          # thinned, and every leaf derives
+        # the pose cell's seven leaves, and nothing of `src`
+        kept(sim) = sum(r -> sum(length, r; init = 0), values(sim.run.log.ranges))
+        @test kept(selected) == 7 < kept(whole)
+        d = only(diagnostics(failure(() -> series(selected, reads(q = get_output("src", :q))))))
+        @test d isa ReadResolution && d.reason === :not_logged && d.candidates == [:m12]
+    end
+
+    @testset "a read the log does not keep is refused, every miss collected; a part off refuses its reader (§11.2)" begin
+        sim = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
+                               local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
+        init!(sim; log_signals = reads(armed = get_output("s", :armed)), log_status = false)
+        run!(sim; t_end = 0.5)
+        @test series(sim, reads(a = get_output("s", :armed))).a ==
+              [true, true, true, true, false, false, false]
+        diags = diagnostics(failure(() -> series(sim, reads(q = get_output("src", :q),
+                                                            a = get_output("s", :armed),
+                                                            sig = get_input("s", :sig)))))
+        @test [d.label for d in diags] == [:q, :sig]
+        @test all(d -> d isa ReadResolution && d.reason === :not_logged && d.candidates == [:armed], diags)
+        d = carried(@test_throws DiagnosticError{ArgumentInvalid} status_series(sim))
+        @test d.call === :status_series && d.reason === :disabled
+        # a store selector is refused at the door, beside a bad sibling keyword
+        diags = diagnostics(failure(() -> init!(sim; log_signals = reads(x = get_state("src", :q)),
+                                                log_every = 0)))
+        @test [typeof(d) for d in diags] == [ReadResolution, ArgumentInvalid]
+        @test diags[1].reason === :store_selector
+        @test lifecycle(sim) === :stopped
+    end
+
+    @testset "a refused reservation leaves the old run, its log readable (§11.2, §9.8)" begin
+        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        init!(sim, set(u = (in = 1.0,)))
+        run!(sim; t_end = 0.5)
+        old_run, before = sim.run, logged_cells(sim)
+        # an overflow of the size, a size no address space holds, and index lists
+        # that may map ahead of a page that cannot, which the door then frees
+        for log_max in (typemax(Int) - 1, 2^54, 2^40)
+            GC.gc()
+            mapped = Redstone.LOG_MAPPED[]
+            d = diagnostic(failure(() -> init!(sim, set(u = (in = 0.0,)); log_max)))
+            @test d isa ArgumentInvalid && d.call === :init! && d.reason === :reservation &&
+                  d.argument === :log_max && d.value == log_max
+            @test settles(() -> Redstone.LOG_MAPPED[] ≤ mapped)
+        end
+        @test sim.run === old_run && lifecycle(sim) === :stopped
+        @test same_snapshots(logged_cells(sim), before)
+        @test status_series(sim).boundary == before.boundary
+    end
+
+    @testset "each door leaves the last run's log mapped while held, and the collector unmaps it once dropped (§11.2, §12.6)" begin
+        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        init!(sim, set(u = (in = 1.0,)))
+        step!(sim; frames = 3)
+        cp = checkpoint(sim)
+        doors = (() -> init!(sim, set(u = (in = 1.0,))), () -> overlay!(sim),
+                 () -> restore!(sim, cp), () -> restore!(sim, cp.state),
+                 () -> replay!(sim, trace(sim)),
+                 () -> init!(sim, set(u = (in = 1.0,)); log_signals = false, log_status = false))
+        for door in doors
+            step!(sim; frames = 2)
+            held, old_bytes = held_through_door(sim, door)
+            @test held
+            mapped = Redstone.LOG_MAPPED[]
+            DROPPED[] = nothing
+            GC.gc()
+            @test settles(() -> Redstone.LOG_MAPPED[] ≤ mapped - old_bytes)
+        end
+        @test isempty(sim.run.log.pages)                     # both parts off reserve nothing
+        # an unbounded log maps its first page at boundary zero's write, as the
+        # loop maps the next, and counts it
+        mapped = Redstone.LOG_MAPPED[]
+        @test mapped_after(() -> init!(sim, set(u = (in = 1.0,)); log_max = Inf)) ==
+              mapped + Redstone._reservation_bytes(sim.run.log)
+        @test length(sim.run.log.pages) == 1 && Redstone._reservation_bytes(sim.run.log) > 0
+    end
+
+    # The system may give a freed range to another mapping, which would then read
+    # as mapped. The ranges are large and asked as soon as they are freed, so
+    # none is given away whole by then.
+    Sys.iswindows() || @testset "a collected log's storage is unmapped, as the system reports it (§9.8, §11.2)" begin
+        ranges = mapped_ranges()
+        @test length(ranges) == 6 && all(range -> maps_whole(range...), ranges)
+        DROPPED[] = nothing
+        GC.gc()
+        @test settles(() -> !any(range -> maps_whole(range...), ranges))
+    end
+
+    @testset "a door collects after its install once the logs map a sixteenth of memory past the mark (§11.2, §9.8)" begin
+        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        init!(sim, set(u = (in = 1.0,)))
+        step!(sim; frames = 2)
+        # at the limit and below it, measured from the mark; with no collection run
+        GC.enable(false)
+        local below, at, mark
+        try
+            grown = Redstone.LOG_MAPPED[] - Redstone.LOG_KEPT[]
+            below = Redstone._collect_dropped_logs(16(grown + 1))
+            at = Redstone._collect_dropped_logs(16grown)
+            mark = Redstone.LOG_KEPT[]
+        finally
+            GC.enable(true)
+        end
+        @test !below && at && mark == Redstone.LOG_MAPPED[]       # nothing freed: the mark is the count
+        # the collection unmaps a dropped simulation's log
+        dropped = dropped_log()
+        mapped = Redstone.LOG_MAPPED[]
+        @test Redstone._collect_dropped_logs(0)
+        @test settles(() -> Redstone.LOG_MAPPED[] ≤ mapped - dropped)
+        # a log freed outside a door lowers a mark above the count to it, and never
+        # raises one below: `sim`'s own log keeps the count above zero
+        for (mark, lowered) in ((2^40, () -> Redstone.LOG_KEPT[] == Redstone.LOG_MAPPED[]),
+                                (0, () -> Redstone.LOG_KEPT[] == 0))
+            freed = dropped_log()
+            before = Redstone.LOG_MAPPED[]
+            Redstone.LOG_KEPT[] = mark
+            GC.gc()
+            @test settles(() -> Redstone.LOG_MAPPED[] ≤ before - freed) && settles(lowered)
+        end
+        # each door collects past the limit, the log it replaced and a dropped one
+        cp = checkpoint(sim)
+        doors = (() -> init!(sim, set(u = (in = 1.0,))), () -> overlay!(sim),
+                 () -> restore!(sim, cp), () -> restore!(sim, cp.state),
+                 () -> replay!(sim, trace(sim)))
+        for door in doors
+            step!(sim; frames = 2)
+            @test collected_at_door(sim, door)
+            @test settles(() -> Redstone.LOG_KEPT[] == Redstone.LOG_MAPPED[])
+        end
+    end
+
+    # At exit Julia runs every finalizer while the loop still writes. `Mmap`'s
+    # own finalizer, which Windows keeps, would unmap the page under it.
+    Sys.iswindows() || @testset "a process exits clean with a run on another thread, its log left mapped (§11.2)" begin
+        script = """
+            using Redstone
+            import Redstone: Simulation, init!, set, run!, lifecycle, latest
+            sim = Simulation(Redstone.workload_loop(); Δt_frame = 1//1000)
+            init!(sim, set(u = (disturbance = 0.0,)))
+            Threads.@spawn run!(sim; t_end = Inf)
+            while lifecycle(sim) !== :running || latest(sim).boundary < 10_000
+                sleep(0.001)
+            end
+            exit(0)
+            """
+        julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
+        child = run(ignorestatus(`$julia --threads=2,1 --project=$(Base.active_project()) -e $script`))
+        @test success(child)
+    end
+
+    @testset "a door that throws after its install leaves the reads on its unopened run's log, the old log replaced (§11.2, §12.6, D-527)" begin
+        # Thrown in boundary zero, before its publication: both reads are empty.
+        sim = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        init!(sim, set(u = (in = false,)))
+        step!(sim; frames = 2)
+        old_log = sim.run.log
+        @test failure(() -> init!(sim, set(u = (in = true,)))) isa StepError
+        @test lifecycle(sim) === :built && !isempty(old_log.pages) && sim.run.log !== old_log
+        @test isempty(series(sim, reads(sig = get_input("", :in))).t) && isempty(status_series(sim).t)
+        # Thrown after the model's door, before the trace header: boundary zero is read.
+        rig = Rigged()
+        point = set(u = (ref = 0.0,))
+        sim = Simulation(Deployment(build(feedback_model()); Δt_frame = 1//50, algorithm = rig))
+        init!(sim, point)
+        step!(sim; frames = 2)
+        old_log = sim.run.log
+        rig.at_checkpoint[] = () -> error("cut before the header")
+        failure(() -> init!(sim, point))
+        rig.at_checkpoint[] = Returns(nothing)
+        @test lifecycle(sim) === :built && sim.run.log !== old_log
+        @test series(sim, reads(e = get_output("sum", :e))).boundary == [0] == status_series(sim).boundary
+    end
+
+    @testset "a door's recording checks compile once, whatever read set it logs (§11.2, D-407)" begin
+        # The doors' keyword bodies are out of `specialization_counts`' reach; the
+        # positional helpers they hand the read set to are pinned.
+        sim = Simulation(feedback_model(); Δt_frame = 1//100)
+        authored = set(u = (ref = 0.0,))
+        init!(sim, authored; log_signals = reads(a = get_output("sum", :e)))
+        helpers = (Redstone._check_recording, Redstone._reserve_log)
+        counts = specialization_counts(helpers)
+        init!(sim, authored; log_signals = reads(b = get_output("sum", :e)))      # a new label
+        init!(sim, authored; log_signals = reads(c = get_output("plant", :y)))    # another cell
+        @test specialization_counts(helpers) == counts
+    end
+
+    @testset "a log past half of memory is reported once into the loop's cell, under a finite bound alone (§11.2, §9.8)" begin
+        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        init!(sim, set(u = (in = 0.0,)); log_max = 4)
+        reserved = Redstone._reservation_bytes(sim.run.log)
+        Redstone._report_log_memory!(sim.plane, sim.run.log, 2reserved)          # at half: silent
+        step!(sim)
+        @test writer_status(latest(sim), "loop").totals.log_memory == 0
+        Redstone._report_log_memory!(sim.plane, sim.run.log, 2reserved - 1)      # past half
+        step!(sim)
+        @test writer_status(latest(sim), "loop").totals.log_memory == 1
+        d = only(d for d in writer_status(latest(sim), "loop").recent if d isa LogMemory)
+        @test d.reserved == 6 * sim.run.log.slot_bytes + 2 * sizeof(Int) * 4 && d.total == 2reserved - 1
+        init!(sim, set(u = (in = 0.0,)); log_max = Inf)
+        Redstone._report_log_memory!(sim.plane, sim.run.log, 2)                  # no ceiling
+        step!(sim)
+        @test writer_status(latest(sim), "loop").totals.log_memory == 0
+    end
+
+    @testset "a door drops the advisory of the log it replaces, and a report made while stopped still arrives (§11.2, §11.8)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        attach!(sim, Pad("d"), Enumerated("a"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        # the first door's advisory, as past half of a small machine
+        Redstone._report_log_memory!(sim.plane, sim.run.log, 2)
+        stage!(sim, "a" => 1.0)                    # the harness reports the claimed face
+        init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = 4)
+        step!(sim)
+        @test writer_status(latest(sim), "loop").totals.log_memory == 0
+        @test only(writer_status(latest(sim), "harness").recent) isa ClaimedFaceEntry
+    end
+
+    # A Windows mapping commits its whole size at once, here half of memory.
+    Sys.iswindows() || @testset "a door warns of a log past half the machine's memory, once, into the loop's cell (§11.2, §9.8)" begin
+        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        init!(sim, set(u = (in = 0.0,)))
+        step!(sim)
+        @test writer_status(latest(sim), "loop").totals.log_memory == 0     # the default, far below
+        slot_bytes, total = sim.run.log.slot_bytes, Sys.total_memory()
+        log_max = cld(total ÷ 2, slot_bytes)        # `log_max + 2` boundaries pass half
+        init!(sim, set(u = (in = 0.0,)); log_max)
+        step!(sim; frames = 2)
+        @test writer_status(latest(sim), "loop").totals.log_memory == 1
+        d = only(d for status in status_series(sim).status
+                   for d in writer_status(status, "loop").recent if d isa LogMemory)
+        @test d.reserved == (log_max + 2) * slot_bytes + 2 * sizeof(Int) * log_max && d.total == total
+        init!(sim, set(u = (in = 0.0,)); log_max = Inf)          # no ceiling, no advisory
+        step!(sim)
+        @test writer_status(latest(sim), "loop").totals.log_memory == 0
+    end
+
+    @testset "a selection and the whole log allocate nothing in the loop under a finite bound (§9.8, §11.2)" begin
+        sim = Simulation(feedback_model(); Δt_frame = 1//100)
+        authored = set(u = (ref = 0.0,))
+        configs = ((;), (log_signals = reads(e = get_output("sum", :e)),),
+                   (log_signals = false, log_status = false))
+        for config in configs                                # compilation out of the number
+            init!(sim, authored; log_max = 64, config...)
+            run!(sim; t_end = 10.0)
+        end
+        bytes = map(configs) do config
+            init!(sim, authored; log_max = 64, config...)
+            allocated_bytes(run!, sim; t_end = 10.0)
+        end
+        @test bytes[1] == bytes[2] == bytes[3]
     end
 
     # --- the series over the log (§11.2, D-407) --------------------------------------

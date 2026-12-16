@@ -53,4 +53,7 @@ end
     end
 end
 
+# The exit hook runs once, at exit, where nothing else would compile it first.
+precompile(_keep_logs_mapped, ())
+
 # COV_EXCL_STOP

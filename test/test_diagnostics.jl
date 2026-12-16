@@ -123,7 +123,7 @@ function diagnostics_channel()
     @testset "a quiet publication allocates the capture, the status vector and the snapshot (§11.8, D-241)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), Enumerated("a"))
-        init!(sim, set(u = (a = 0.0, b = 0.0)); log = false)
+        init!(sim, set(u = (a = 0.0, b = 0.0)); log_signals = false, log_status = false)
         publish!(sim, sim.plane.roster); capture_table(sim.model.exec.table)  # warm
         # Nothing scales with diagnostic activity: the store capture's own
         # allocations, the status vector (object and memory), and the snapshot
@@ -810,6 +810,7 @@ function diagnostics_kind_set()
             UnboundedRun(Inf, String[]),
             UnboundedRun(Inf, ["a/stop", "b"]),
             ThreadBudget(1, 2),
+            LogMemory(9 * 2^30, 16 * 2^30),
             DeviceCrash(ArgumentError("bad"), false),
             DeviceJoinTimeout("device 1 (Pad)", 5.0, 1.0, 10),
             ReplayDiscardedStaging([:a, :b], 3),
@@ -822,7 +823,7 @@ function diagnostics_kind_set()
                                       MalformedDatum, OutOfClaimEntry, ClaimedFaceEntry,
                                       EntryTypeMismatch, ChatteringBudget, FiringBudget, StepFloor,
                                       DebtReanchor, UnboundedRun, ThreadBudget, DeviceCrash,
-                                      DeviceJoinTimeout, ReplayDiscardedStaging])
+                                      DeviceJoinTimeout, ReplayDiscardedStaging, LogMemory])
         for d in occurrences
             @test severity(d) === (typeof(d) in warning_kinds ? :warning : :error)
             @test path(d) isa String
@@ -1410,6 +1411,16 @@ function diagnostics_kind_set()
         # (§12.2).
         rendered = message(ThreadBudget(1, 2))
         @test occursin("`julia -t 3`", rendered) && occursin("(§12.2)", rendered)
+
+        # The large log names its figure and the ways out, either part off among them (§11.2).
+        rendered = message(LogMemory(9 * 2^30, 16 * 2^30))
+        @test occursin("9.000 GiB", rendered) && occursin("16.000 GiB", rendered) &&
+              occursin("`log_max`", rendered) && occursin("`log_signals = false`", rendered) &&
+              occursin("`log_status = false`", rendered)
+        rendered = message(ArgumentInvalid(call = :init!, reason = :reservation,
+                                           argument = :log_max, value = 2^40))
+        @test occursin("`log_max`", rendered) && occursin("`log_signals = false`", rendered) &&
+              occursin("`log_status = false`", rendered)
 
         # The dead stage names the return it got and the stage it got it from.
         rendered = message(DeadStage(path = "a/b", stage = "y_state"))

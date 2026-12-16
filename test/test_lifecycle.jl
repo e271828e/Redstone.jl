@@ -588,7 +588,8 @@ function test_lifecycle()
         @test record.t == sim.model.exec.clock.t                         # the frame's remainder was abandoned
         @test latest(sim).t === record.t
         cells = logged_cells(sim)                        # the log's terminal endpoint is the t* boundary
-        @test cells.t[end] === latest(sim).t && cells.boundary[end] == latest(sim).boundary
+        @test cells.t[end] === latest(sim).t && cells.frame[end] == latest(sim).frame &&
+              cells.boundary[end] == latest(sim).boundary
         @test cells_at(cells, length(cells.t)) == gather(latest(sim), every_cell(sim))
     end
 

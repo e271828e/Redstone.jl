@@ -430,7 +430,7 @@ end
             run!(sim; t_end = 9.0)
             logged_signal(sim, "plant", :θ)
         end
-        # The snapshots sit every 5 ms from 0, so the peak's index gives its time.
+        # The logged boundaries sit every 5 ms from 0, so the peak's index gives its time.
         @test (argmax(θs[1]) - 1) // 200 == 21//50
         # The probe's largest gap: 0.0021135 rad.
         @test maximum(abs, θs[1] .- θs[2]) ≈ 0.002113480986360508 atol = 1e-5
@@ -508,7 +508,7 @@ end
 
     @testset "chapter 5: the pitch-rate loop ticks at 200 Hz, the attitude loop at 50 Hz, the altitude and airspeed loops at 10 Hz (§6.3)" begin
         # Each loop changes on its own grid and not only on the next coarser one. The log holds a
-        # snapshot every 2.5 ms, so half the snapshots fall between the base ticks, and the
+        # boundary every 2.5 ms, so half the boundaries fall between the base ticks, and the
         # pitch-rate loop shows no change at any of them.
         @test count(t -> !on_grid(t, 200), logged_times(climb)) == 24000
         for (loop, rate, coarser) in (("q_ctl", 200, 50), ("θ_ctl", 50, 10), ("h_ctl", 10, nothing), ("V_ctl", 10, nothing))
@@ -574,7 +574,7 @@ end
     @testset "chapter 5: the climb peaks at 1050.06 m and stays within 1 m of the reference from 24.3 s on, and the altitude's noise reads 0.132 m per sample at the air data's ticks (§7.3, §13.7)" begin
         times = logged_times(climb)
         h = logged_signal(climb, "plant", :h)
-        # The probe's figures: a peak of 1050.0633 m, the last snapshot off by 1 m at 24.3325 s.
+        # The probe's figures: a peak of 1050.0633 m, the last boundary off by 1 m at 24.3325 s.
         @test maximum(h) ≈ 1050.0632791935348 atol = 0.005
         @test times[findlast(hs -> abs(hs - 1050) > 1, h)] ≈ 24.3325 atol = 0.05
         # The page's figure, over the ticks after the first: 0.13218 m against the declared 0.13416.
@@ -598,8 +598,9 @@ end
     run!(hand; t_end = 90.0)
 
     @testset "chapter 6: the pilot's staged commands and the engage land on their ticks (§11.3)" begin
-        # Snapshot k + 1 is the frame top t = k h, and a write staged at t applies from the frame
-        # after it, so the pull shows at snapshot 2002, its release at 2802 and the engage at 12002.
+        # Logged boundary k + 1 is the frame top t = k h, and a write staged at t applies from the
+        # frame after it, so the pull shows at boundary 2002, its release at 2802 and the engage
+        # at 12002.
         staged = series(hand, reads(δe = get_input("", "δe_pilot"), engage = get_input("", "engage")))
         @test findfirst(!=(solution.δe), staged.δe) == 2002
         @test findfirst(==(solution.δe), staged.δe[2002:end]) + 2001 == 2802
@@ -643,8 +644,8 @@ end
         # flight with no engage, the same model under the same seeds. A `DiscretePID` publishes `u`
         # from its state before the tick's update, so a controller first shows the engage at its tick
         # after 30.2 s: 30.205 s at 200 Hz, 30.22 s at 50 Hz, 30.3 s at 10 Hz. The window holds the
-        # 30.2 s snapshot and ends before the pitch-rate loop's next tick, its edge mid-gap between
-        # the snapshots at 30.2 s and 30.2025 s.
+        # 30.2 s boundary and ends before the pitch-rate loop's next tick, its edge mid-gap between
+        # the boundaries at 30.2 s and 30.2025 s.
         unengaged = Simulation(piloted(solution); loop_deployment...)
         init!(unengaged, hand_flown(solution))
         fly_by_hand!(unengaged, solution; until = 30.4, engage = false)
@@ -657,8 +658,8 @@ end
         # The probe's two jumps, which the standby's `Tt` sets: 0.000628 and 0.010587.
         @test abs(δe_selected[switch] - δe_selected[switch - 1]) ≈ 0.000628 atol = 5e-5
         @test abs(δt_selected[switch] - δt_selected[switch - 1]) ≈ 0.010587 atol = 2e-4
-        # For scale, the selected elevator command's largest change between two snapshots once
-        # engaged and steady, over [80, 90): the probe's 0.00236, beside the jump's 0.00063.
+        # For scale, the selected elevator command's largest change between two logged boundaries
+        # once engaged and steady, over [80, 90): the probe's 0.00236, beside the jump's 0.00063.
         steady = largest_jump(δe_selected, hand, 80, 90)
         @test 0.0015 <= steady <= 0.0035
         @test abs(δe_selected[switch] - δe_selected[switch - 1]) < steady
@@ -701,7 +702,7 @@ end
         # The localized event ends the run inside a frame, not at a frame top: the probe's stop
         # falls 0.72 of the way through frame 290 659.
         @test !isinteger(400 * record.t)
-        # The log keeps at most `log_max` snapshots between its two ends, so the 290 660 the flight
+        # The log keeps at most `log_max` boundaries between its two ends, so the 290 660 the flight
         # publishes thin to 65 538.
         @test length(logged_times(flight)) == 65538
         @test logged_times(flight)[end] == record.t
@@ -855,7 +856,7 @@ end
         times = logged_times(by_tracker)
         h, V = logged_signal(by_tracker, "plant", :h), logged_signal(by_tracker, "plant", :V)
         late = times .>= 75
-        # The probe's figures: a peak of 1052.642 m, the last snapshot off by 1 m at 36.128 s, late
+        # The probe's figures: a peak of 1052.642 m, the last boundary off by 1 m at 36.128 s, late
         # errors of 0.0512 m and 0.0077 m/s, an airspeed excursion of 1.3210 m/s against the
         # cascade's 3.8991 m/s.
         @test maximum(h) ≈ 1052.642 atol = 0.003
@@ -865,7 +866,7 @@ end
         @test maximum(abs, V .- 50) ≈ 1.3210 atol = 0.02
         @test maximum(abs, logged_signal(by_cascade, "plant", :V) .- 50) ≈ 3.8991 atol = 0.02
         # The cascade's climb on the same model: the probe's peak of 1050.0630 m and its last
-        # snapshot off by 1 m at 29.37 s, 24.37 s after the step.
+        # boundary off by 1 m at 29.37 s, 24.37 s after the step.
         h_cascade = logged_signal(by_cascade, "plant", :h)
         @test maximum(h_cascade) ≈ 1050.0630 atol = 0.005
         @test logged_times(by_cascade)[findlast(hs -> abs(hs - 1050) > 1, h_cascade)] ≈ 29.37 atol = 0.05
@@ -880,7 +881,7 @@ end
         @test [row.Δt for row in rows if startswith(row.path, "delay_")] == [0.005, 0.005]
         rows = Simulation(at_ins; loop_deployment...).model.deployment.schedule.rows
         @test only(row.Δt for row in rows if row.path == "tracker/lqr") == 0.02
-        # The probe's figures, delayed and at the INS's multiplier: the last snapshot off by 1 m at
+        # The probe's figures, delayed and at the INS's multiplier: the last boundary off by 1 m at
         # 36.050 s and 36.110 s, late altitude errors of 0.0513 m and 0.0489 m, and the elevator's
         # swing behind the actuator over [90, 120) of 0.0125 and 0.0116 rad. Under the weights
         # before the retune, γ and θ at 0.05 rad and q at 0.2 rad/s, both cycle, swinging 0.36 and
@@ -956,18 +957,18 @@ end
             @test jump(δe_selected, t) < 0.01
             @test jump(δt_selected, t) < 0.03
         end
-        # For scale, the selected elevator's largest change between two snapshots under the tracker
-        # in steady flight, over [115, 120): the probe's 1.04e-2.
+        # For scale, the selected elevator's largest change between two logged boundaries under the
+        # tracker in steady flight, over [115, 120): the probe's 1.04e-2.
         @test jump(δe_selected, 150.2) < largest_jump(δe_selected, tour, 115, 120)
-        # Behind the actuator the elevator changes by at most 6.4e-4 rad between two snapshots over
-        # the 0.1 s after each handover, the probe's figure at 65.2 s.
+        # Behind the actuator the elevator changes by at most 6.4e-4 rad between two logged
+        # boundaries over the 0.1 s after each handover, the probe's figure at 65.2 s.
         δe_actuator = logged_face(tour, "actuators", :δe)
         for t in (65.2, 120.2, 150.2)
             @test largest_jump(δe_actuator, tour, t - 0.001, t + 0.1) <= 1.0e-3
         end
     end
 
-    @testset "chapter 9: in steady flight the tracker's elevator command moves by up to 0.010 rad between snapshots against the cascade's 0.0024, and 0.00044 rad against 0.00013 behind the actuator (§7.3)" begin
+    @testset "chapter 9: in steady flight the tracker's elevator command moves by up to 0.010 rad between logged boundaries against the cascade's 0.0024, and 0.00044 rad against 0.00013 behind the actuator (§7.3)" begin
         # The tracker's state feedback reads every sensor at the IMU's rate. The probe's largest
         # changes over [115, 120) under the tracker and over [145, 150) under the cascade: 1.035e-2
         # and 2.443e-3 at the selected command, 4.36e-4 and 1.26e-4 at the actuator's output.

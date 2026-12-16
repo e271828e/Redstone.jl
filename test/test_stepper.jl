@@ -234,22 +234,22 @@ function test_stepper()
         # the t* one's and the frame top's — the framework-side carve-out (§9.8,
         # §11.2) — as under RK4 (gate 3).
         bouncer_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10, algorithm = Heun())
-        init!(bouncer_sim; log = false)
+        init!(bouncer_sim; log_signals = false, log_status = false)
         publish_bytes = allocated_bytes(publish!, bouncer_sim, bouncer_sim.plane.roster)
         no_mask = Bool[]                    # the advance's argument (D-260, D-261)
         hooks = LoopHooks(bouncer_sim, bouncer_sim.plane.roster, nothing, no_mask)
-        init!(bouncer_sim; log = false); frame!(bouncer_sim.model, 1, hooks)   # warm the localizing frame
-        init!(bouncer_sim; log = false)
+        init!(bouncer_sim; log_signals = false, log_status = false); frame!(bouncer_sim.model, 1, hooks)   # warm the localizing frame
+        init!(bouncer_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, bouncer_sim.model, 1, hooks) == 2 * publish_bytes
         # One honoured requester adds the scan of its buffer and no allocation
         # (§13.5, D-316).
         requested_sim = Simulation(requested_bouncer(); Δt_frame = 1//10, algorithm = Heun())
-        init!(requested_sim; log = false)
+        init!(requested_sim; log_signals = false, log_status = false)
         requested_bytes = allocated_bytes(publish!, requested_sim, requested_sim.plane.roster)
         honoured_mask = Bool[false]
         requested_hooks = LoopHooks(requested_sim, requested_sim.plane.roster, nothing, honoured_mask)
-        init!(requested_sim; log = false); frame!(requested_sim.model, 1, requested_hooks)
-        init!(requested_sim; log = false)
+        init!(requested_sim; log_signals = false, log_status = false); frame!(requested_sim.model, 1, requested_hooks)
+        init!(requested_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, requested_sim.model, 1, requested_hooks) == 2 * requested_bytes
     end
 

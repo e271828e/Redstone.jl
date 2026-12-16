@@ -7,6 +7,14 @@
 # The REPL form.
 plain(x) = sprint(show, MIME("text/plain"), x)
 
+# The bytes the log line names, from the size of a slot: `boundaries` slots
+# written, and the default bound's `65536 + 2` slots with its two index lists.
+function log_bytes(sim, boundaries)
+    slot_bytes = sim.run.log.slot_bytes
+    "$(Base.format_bytes(boundaries * slot_bytes)) written, " *
+        "$(Base.format_bytes(65538 * slot_bytes + 2 * sizeof(Int) * 65536)) reserved"
+end
+
 # The one-line form: what a container or `repr` prints.
 compact(x) = sprint(show, x)
 
@@ -637,11 +645,11 @@ function test_show()
     @testset "Simulation: the state, the input mode, the deployment's compact form, the outcome, the log, the devices and the status (§9.2, §12.6, D-476, D-497)" begin
         deployment_line = "  deployment: Deployment(Δt_frame = 1//10, h_max = 1//10, RK4())"
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
-        @test plain(sim) == join(["Simulation: built", "  input mode: live", deployment_line, "  log: no snapshots",
+        @test plain(sim) == join(["Simulation: built", "  input mode: live", deployment_line, "  log: no boundaries, 0 bytes written, 0 bytes reserved",
                                   "  devices: none", "  warnings: none"], "\n")
         @test compact(sim) == "Simulation(built)"
         attach!(sim, TailProbe(), NoClaim())
-        init!(sim, set(u = (in = 1.0,)); log = false)
+        init!(sim, set(u = (in = 1.0,)); log_signals = false, log_status = false)
         # The status is the last published one, boundary zero's here: a built
         # simulation has none to print.
         @test plain(sim) == join(["Simulation: initialized, frame 0 at t = 0.0", "  input mode: live", deployment_line,
@@ -659,12 +667,12 @@ function test_show()
         @test plain(requested) ==
               join(["Simulation: stopped, frame 9 at t = 0.9", "  input mode: live", ticked_line,
                     "  termination: ModelRequestedStop at t = 0.9, by stop/y, reason \"three ticks counted\"",
-                    "  log: 10 snapshots", "  devices: none", quiet_line, "  warnings: none"], "\n")
+                    "  log: 10 boundaries, " * log_bytes(requested, 10), "  devices: none", quiet_line, "  warnings: none"], "\n")
         @test compact(requested) == "Simulation(stopped, frame 9 at t = 0.9)"
         ended = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(ended, set(u = (in = 1.0,)))
         run!(ended; t_end = 0.5)
-        @test occursin("\n  termination: EndTimeReached at t = 0.5\n  log: 6 snapshots\n", plain(ended))
+        @test occursin("\n  termination: EndTimeReached at t = 0.5\n  log: 6 boundaries, " * log_bytes(ended, 6) * "\n", plain(ended))
         record = termination(ended)
         with_residue = TerminationRecord(record.t, record.policy, record.source,
                                          [ResidueRecord("loop", [], KindCounts()), ResidueRecord("device 1", [], KindCounts())])
@@ -701,7 +709,7 @@ function test_show()
         @test occursin("\n  devices: device 1 (TailProbe)\n  status: FrameworkStatus(", text)
         # The clock where the frame threw, past the record's last published boundary.
         @test startswith(plain(errored), "Simulation: errored, frame 1 at t = 0.05\n")
-        @test occursin("\n  termination: LoopError at t = 0.0, StepError\n  log: 1 snapshot\n", plain(errored))
+        @test occursin("\n  termination: LoopError at t = 0.0, StepError\n  log: 1 boundary, " * log_bytes(errored, 1) * "\n", plain(errored))
         # A runtime warning lives in the status, never in the artifacts' lists
         # (§13.2): a claimed face written through the harness writer is counted
         # on the status line, above `warnings: none`. `step!` spawns no task, so
@@ -725,22 +733,22 @@ function test_show()
         @test !occursin("status:", plain(warm))
     end
 
-    @testset "Series: the snapshots' span and each column's element type (§11.2, D-476)" begin
+    @testset "Series: the boundaries' span and each column's element type (§11.2, D-476)" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         read_set = reads(y = get_output("c", :y), input = get_input("", :in))
         @test plain(series(sim, read_set)) ==
-              join(["Series: no snapshots", "  column  eltype", "  y       Float64", "  input   Float64"], "\n")
-        @test plain(series(sim, reads())) == "Series: no snapshots"          # no columns, no table
-        @test compact(series(sim, read_set)) == "Series(no snapshots; y, input)"
-        @test plain(status_series(sim)) == "StatusSeries: no snapshots"
+              join(["Series: no boundaries", "  column  eltype", "  y       Float64", "  input   Float64"], "\n")
+        @test plain(series(sim, reads())) == "Series: no boundaries"          # no columns, no table
+        @test compact(series(sim, read_set)) == "Series(no boundaries; y, input)"
+        @test plain(status_series(sim)) == "StatusSeries: no boundaries"
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 0.5)
         @test plain(series(sim, read_set)) ==
-              join(["Series: 6 snapshots, t = 0.0 to 0.5", "  column  eltype", "  y       Float64",
+              join(["Series: 6 boundaries, t = 0.0 to 0.5", "  column  eltype", "  y       Float64",
                     "  input   Float64"], "\n")
-        @test compact(series(sim, read_set)) == "Series(6 snapshots, t = 0.0 to 0.5; y, input)"
-        @test plain(status_series(sim)) == "StatusSeries: 6 snapshots, t = 0.0 to 0.5"
-        @test compact(status_series(sim)) == "StatusSeries(6 snapshots, t = 0.0 to 0.5)"
+        @test compact(series(sim, read_set)) == "Series(6 boundaries, t = 0.0 to 0.5; y, input)"
+        @test plain(status_series(sim)) == "StatusSeries: 6 boundaries, t = 0.0 to 0.5"
+        @test compact(status_series(sim)) == "StatusSeries(6 boundaries, t = 0.0 to 0.5)"
         stamped = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
                                    local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
         init!(stamped)

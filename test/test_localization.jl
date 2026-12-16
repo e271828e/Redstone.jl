@@ -316,11 +316,11 @@ function test_localization()
         # the framework-side carve-out (§9.8, §11.2) — and nothing of the
         # localization machinery's.
         localizing_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10)
-        init!(localizing_sim; log = false)
+        init!(localizing_sim; log_signals = false, log_status = false)
         publish_bytes = allocated_bytes(publish!, localizing_sim, localizing_sim.plane.roster)
         hooks = LoopHooks(localizing_sim, localizing_sim.plane.roster, nothing, no_mask)
-        init!(localizing_sim; log = false); frame!(localizing_sim.model, 1, hooks)   # warm the localizing frame
-        init!(localizing_sim; log = false)
+        init!(localizing_sim; log_signals = false, log_status = false); frame!(localizing_sim.model, 1, hooks)   # warm the localizing frame
+        init!(localizing_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, localizing_sim.model, 1, hooks) == 2 * publish_bytes
         localizing_standalone = Model(localizing_sim.model.deployment)
         init!(localizing_standalone); frame!(localizing_standalone, 1)
@@ -402,10 +402,10 @@ function test_localization()
         # cross frame 512, where a boxed `Int` read would start to allocate.
         sim = Simulation(Group((; src = Sawtooth(0.1), s = Stamper(100.0));
                                local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//1000)
-        init!(sim; log = false)
+        init!(sim; log_signals = false, log_status = false)
         step!(sim; frames = 10)
         publish_bytes = allocated_bytes(publish!, sim, sim.plane.roster)
-        advance(n) = (init!(sim; log = false); allocated_bytes(step!, sim; frames = n))
+        advance(n) = (init!(sim; log_signals = false, log_status = false); allocated_bytes(step!, sim; frames = n))
         advance(1000)
         @test advance(2000) - advance(1000) == 1000 * publish_bytes
         @test modes(sim, "s").count == 0

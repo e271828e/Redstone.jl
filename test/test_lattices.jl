@@ -391,7 +391,7 @@ function test_lattices()
         @test model.exec.clock.t === 1000.0 && state(model, "c").n == 1
         # A finite bound past the last frame is refused at the door.
         sim = Simulation(deployment)
-        init!(sim; log = false)
+        init!(sim; log_signals = false, log_status = false)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} run!(sim; t_end = 1001.0))
         @test d.argument === :t_end
         # So is a frame count past it, before any frame runs.
@@ -413,19 +413,19 @@ function test_lattices()
         sim = Simulation(deployment)
         probe = TailProbe()
         attach!(sim, probe, NoClaim())
-        init!(sim; log = false)
+        init!(sim; log_signals = false, log_status = false)
         @test_logs (:error, r"the run ended on a loop error") match_mode = :any run!(sim)
         @test probe.log == [:init, :shutdown] && lifecycle(sim) === :stopped
         @test termination(sim).source.exception isa DiagnosticError{ArgumentInvalid}
         # A `t_end` at the last frame's top is admitted, and the run ends there.
         sim = Simulation(deployment)
-        init!(sim; log = false)
+        init!(sim; log_signals = false, log_status = false)
         run!(sim; t_end = 1000.0)
         @test sim.run.frame == 1000 && sim.model.exec.clock.t === 1000.0
         # A duration inside the bound's slack still runs a frame, the one past
         # the last: refused at the door, the simulation as it was.
         sim = Simulation(deployment)
-        init!(sim; log = false)
+        init!(sim; log_signals = false, log_status = false)
         @test step!(sim; frames = 1000) == 1000
         before = lifecycle(sim)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim; t_plus = 1e-13))

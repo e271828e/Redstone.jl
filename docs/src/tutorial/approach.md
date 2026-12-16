@@ -167,12 +167,12 @@ The run ended by itself. The summary names what stopped it, a request from the
 output `y` of `stop` with the reason `"touchdown"`.
 
 The summary's [log](@ref g-log) line needs a word. The run took 290 659
-frames, and the log holds 65 538 [snapshots](@ref g-snapshot). A log keeps a
-bounded number of snapshots. Each time it fills, it thins itself to every
-other snapshot and goes on at twice the stride. The first and the last
-snapshot always stay. This flight's log ends with a snapshot every 10 or
-20 ms, which is enough for every figure below. To keep them all, pass
-`log_max = Inf` to `init!`.
+frames, and the log holds 65 538 [boundaries](@ref g-boundary), with the bytes
+it has written and the bytes it reserved. A log keeps a bounded number of
+boundaries. Each time it fills, it thins itself to every other boundary and
+goes on at twice the stride. The first and the last boundary always stay.
+This flight's log ends with a boundary every 10 or 20 ms, which is enough for
+every figure below. To keep them all, pass `log_max = Inf` to `init!`.
 
 ## The stop
 
@@ -240,7 +240,7 @@ does not rise at the end, since nothing flares.
 ```@example approach
 tracking = 160 .<= descent.t .< t_stop - 1
 
-(snapshots = length(descent.t), last_h_ref = descent.h_ref[end],
+(boundaries = length(descent.t), last_h_ref = descent.h_ref[end],
  tracking = maximum(abs, (descent.h - descent.h_ref)[tracking]))
 ```
 

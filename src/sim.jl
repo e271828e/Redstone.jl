@@ -171,7 +171,7 @@ attached. The two counters are the [frame](@ref g-frame) index and the
 the model's state.
 """
 mutable struct Run
-    const log::SnapshotLog                        # §11.2's retained snapshots
+    const log::RunLog                             # §11.2's retained boundaries
     const trace::Union{Nothing,Trace}             # §11.5's recording, `nothing` under the switch
     feed::Union{Nothing,ReplayFeed}               # the attached recording: the mode's one source
     termination::Union{Nothing,TerminationRecord}   # the tail's one write (§13.5)
@@ -194,7 +194,7 @@ why it ended, see [`termination`](@ref).
 closed(run::Run) = run.termination !== nothing
 
 # Design: §9.2, §11.2, §11.3, §12.1, §12.3, §12.4, §12.6, §14.3, D-255, D-256,
-# D-260, D-317.
+# D-260, D-317, D-532.
 """
     Simulation
 
@@ -217,6 +217,15 @@ inputs. It also holds the latest [snapshot](@ref g-snapshot).
 
 Only [`init!`](@ref), [`overlay!`](@ref), [`restore!`](@ref) and
 [`replay!`](@ref) replace `run`, each with a fresh one.
+
+Calls on one simulation do not overlap, whichever task makes each. The calls
+made for a running simulation are the exception. They are [`stage!`](@ref),
+[`stop!`](@ref), [`pause!`](@ref), [`resume!`](@ref), [`pace!`](@ref),
+[`margin!`](@ref), [`latest`](@ref), [`lifecycle`](@ref) and the simulation's
+`show`. A run spawned on one task may thus be stopped from another, and read
+there once it has returned. Any other overlap is outside the contract, and a
+read that overlaps an advance can return values of other
+[boundaries](@ref g-boundary) with no error.
 """
 mutable struct Simulation{E}
     const model::Model{Float64,E}
@@ -268,7 +277,8 @@ never changes the trajectory.
 
 The [stop policy](@ref g-stop-policy) and the recording are not configured here.
 `t_end` and `ignore_stop_requests` are keywords of each advance, [`run!`](@ref),
-[`replay!`](@ref) and [`step!`](@ref). `trace`, `log`, `log_every` and `log_max`
+[`replay!`](@ref) and [`step!`](@ref). `trace`, `log_signals`, `log_status`,
+`log_every` and `log_max`
 are keywords of the calls that open a run, [`init!`](@ref), [`overlay!`](@ref),
 [`restore!`](@ref) and [`replay!`](@ref).
 
@@ -294,7 +304,9 @@ function Simulation(model::Model{Float64,E}; join_timeout = 5.0) where {E}
     (@atomicreplace model.claimed false => true).success ||
         throw(DiagnosticError(ArgumentInvalid(call = :Simulation, reason = :claimed,
                                               argument = :model)))
-    run = Run(SnapshotLog(true, 1, typemax(Int)), nothing, nothing, nothing, 0, 0, false)
+    table = model.exec.table
+    run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
+              nothing, nothing, nothing, 0, 0, false)
     Simulation{E}(model, DataPlane(model.exec.act.layout),
                   Control(Float64(join_timeout)), run)
 end
@@ -534,39 +546,154 @@ function _reset_periphery!(sim::Simulation)
     nothing
 end
 
-# Design: §9.1, D-229, D-261.
-# Each door calls it after its lifecycle gate and before its first write.
-"""Throw one `DiagnosticError` of every recording keyword, and `restore`, out of range."""
-function _check_recording(call::Symbol, trace_switch, log_switch, log_every, log_max,
-                          restore = true)
+# Design: §9.1, §11.2, D-229, D-261.
+# Each door calls it after its lifecycle gate and before its first write. Neither
+# it nor `_reserve_log` compiles for a read set's type, so a new selection costs little.
+"""
+Throw one `DiagnosticError` of every recording keyword or `restore` out of range and every
+unresolved read of a `log_signals` read set, else return the kept ranges and the set's labels.
+"""
+Base.@nospecializeinfer function _check_recording(sim::Simulation, call::Symbol, trace_switch,
+                                                  @nospecialize(log_signals), log_status,
+                                                  log_every, log_max, restore = true)
     diags = Diagnostic[]
     _arg(argument, v) = push!(diags, ArgumentInvalid(call = call, reason = :range,
                                                      argument = argument, value = v))
     trace_switch isa Bool || _arg(:trace, trace_switch)
-    log_switch isa Bool || _arg(:log, log_switch)
+    blocks = sim.model.exec.table.blocks
+    ranges, labels = _whole_ranges(blocks), Symbol[]
+    if log_signals isa Reads
+        reader, refusals = _resolve_reads(log_signals, sim.model.deployment.build, Float64;
+                                          source = :table)
+        append!(diags, refusals)
+        reader === nothing ||
+            (ranges = _selected_ranges(sim.model.exec.act.layout, blocks, reader.entries))
+        labels = collect(Symbol, keys(log_signals.selectors))
+    else
+        log_signals isa Bool || _arg(:log_signals, log_signals)
+    end
+    log_status isa Bool || _arg(:log_status, log_status)
     log_every isa Integer && 1 ≤ log_every ≤ typemax(Int) || _arg(:log_every, log_every)
     (log_max isa Integer && 1 ≤ log_max ≤ typemax(Int)) || log_max === Inf ||
         _arg(:log_max, log_max)
     restore isa Bool || _arg(:restore, restore)
     isempty(diags) || throw(DiagnosticError(diags))
+    (ranges, labels)
+end
+
+# Design: §11.2.
+"""Per leaf eltype, the whole block as one range."""
+_whole_ranges(blocks::NamedTuple{K}) where {K} =
+    NamedTuple{K}(Tuple(UnitRange{Int}[1:length(block)] for block in blocks))
+
+# Design: §11.2, §14.4.
+# A read names a leaf. The log keeps the whole cell the leaf lies in.
+"""Per leaf eltype, the sorted disjoint ranges of the cells a selection's `entries` read."""
+function _selected_ranges(layout::Layout, blocks::NamedTuple{K}, @nospecialize(entries::Tuple)) where {K}
+    cell_at = Dict{Tuple{Symbol,Int},Any}()   # (eltype key, leaf position) => the cell holding it
+    for addr in values(layout.addr)
+        P = typeof(addr).parameters[1]
+        for (k, L) in enumerate(leaf_eltypes(P)), j in 1:count(==(L), leaf_types(P))
+            cell_at[(_cell_key(L), addr.offsets[k] + j)] = addr
+        end
+    end
+    wanted = Dict{Symbol,Vector{UnitRange{Int}}}(key => UnitRange{Int}[] for key in K)
+    for entry in entries
+        leaf = entry.addr
+        leaf_type = typeof(leaf).parameters[1]
+        cell = cell_at[(_cell_key(first(leaf_eltypes(leaf_type))), leaf.offsets[1] + 1)]
+        P = typeof(cell).parameters[1]
+        for (k, L) in enumerate(leaf_eltypes(P))
+            push!(wanted[_cell_key(L)], cell.offsets[k] .+ (1:count(==(L), leaf_types(P))))
+        end
+    end
+    NamedTuple{K}(Tuple(_merged(wanted[key]) for key in K))
+end
+
+function _merged(ranges::Vector{UnitRange{Int}})
+    merged = UnitRange{Int}[]
+    for range in sort!(ranges; by = first)
+        if !isempty(merged) && first(range) ≤ last(merged[end]) + 1
+            merged[end] = first(merged[end]):max(last(merged[end]), last(range))
+        else
+            push!(merged, range)
+        end
+    end
+    merged
+end
+
+# Its own frame, so no root keeps a refused log through `_reserve_log`'s collection.
+@noinline function _mapped_log(table::SignalTable, log_parameters...)
+    run_log = RunLog(log_parameters..., table)
+    _reserve!(run_log, table)
+    run_log
+end
+
+# Design: §9.8, §11.2, D-137, D-530.
+# After the checks and before the first write, so a refusal leaves the old run
+# installed with its log (see `_open_run!`).
+"""
+Reserve the log of the run a door opens, or throw `ArgumentInvalid` with the
+reason `:reservation` when the system refuses it.
+"""
+Base.@nospecializeinfer function _reserve_log(sim::Simulation, call::Symbol, recording,
+                                              @nospecialize(log_signals), log_status::Bool,
+                                              log_every, log_max)
+    ranges, labels = recording
+    writer_names = String[[_who(entry) for entry in sim.plane.roster]; "harness"; "loop"]
+    bound = log_max === Inf ? typemax(Int) : Int(log_max)
+    try
+        _mapped_log(sim.model.exec.table, log_signals !== false, log_status, ranges, labels,
+                    writer_names, Int(log_every), bound)
+    catch err
+        err isa SystemError || err isa OverflowError || err isa OutOfMemoryError || rethrow()
+        err isa OverflowError || GC.gc()         # frees what the refused log had mapped
+        throw(DiagnosticError(ArgumentInvalid(call = call, reason = :reservation,
+                                              argument = :log_max, value = log_max)))
+    end
+end
+
+# Design: §9.8, §11.2.
+# The collector does not count mapped memory, so only a collection finds a log
+# nothing holds. The mark is what the last one here left, or the lowest count since.
+# `total` is an argument so a test can drive the check (see `_report_log_memory!`).
+"""
+Run a full collection when the logs have mapped a sixteenth of `total` past the
+mark, set the mark, and return whether it ran.
+"""
+function _collect_dropped_logs(total::Integer)
+    LOG_MAPPED[] - LOG_KEPT[] ≥ Int(total) ÷ 16 || return false
+    LOG_KEPT[] = LOG_MAPPED[]     # first, since the finalizers the collection runs lower it
+    GC.gc()
+    true
+end
+
+# Design: §9.8, §11.2, D-027.
+# `total` is an argument so a test can drive the check below the machine's
+# memory. Under `log_max = Inf` there is no ceiling.
+function _report_log_memory!(plane::DataPlane, run_log::RunLog, total::Integer)
+    reserved = _reservation_bytes(run_log)
+    run_log.log_max != typemax(Int) && reserved > total ÷ 2 &&
+        report_cell!(plane.loop_diag, LogMemory(reserved, Int(total)))
     nothing
 end
 
-# Design: §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524, D-527.
+# Design: §11.2, §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524, D-527.
 # The trace's length starts at `frame`, so its records carry the trajectory's
-# own frame ordinals. A door calls it before its other writes, so a throw past
-# it leaves an unopened run, and the door's last write opens it.
+# own frame ordinals. A door calls it first among its writes, so a throw past it
+# leaves an unopened run. Only the collector unmaps the replaced log.
 """
-Install the run a door opens, with `header` the checkpoint it opens from, or
-`nothing` where the door takes it later, and `inherited` a recording's schemas.
+Install the run a door opens, with `run_log` its log, `header` its checkpoint or `nothing`
+where the door takes it later and `inherited` a recording's schemas.
 """
-function _open_run!(sim::Simulation, header, inherited, feed, frame::Int, boundary::Int,
-                    trace_switch::Bool, log_switch::Bool, log_every::Int, log_max)
+function _open_run!(sim::Simulation, run_log::RunLog, header, inherited, feed, frame::Int,
+                    boundary::Int, trace_switch::Bool)
     schemas = vcat(inherited, _writer_schemas(sim.plane))
     trc = trace_switch ? Trace(header, schemas, TraceBatch[], frame) : nothing
-    sim.run = Run(SnapshotLog(log_switch, log_every,
-                                 log_max === Inf ? typemax(Int) : Int(log_max)),
-                     trc, feed, nothing, frame, boundary, false)
+    sim.run = Run(run_log, trc, feed, nothing, frame, boundary, false)
+    _collect_dropped_logs(Sys.total_memory())
+    _take!(sim.plane.loop_diag)              # a replaced log's advisory, which no frame drained
+    _report_log_memory!(sim.plane, run_log, Sys.total_memory())
     _compile_drains!(sim.plane, sim.model.exec.table, trc, length(inherited))
     nothing
 end
@@ -576,7 +703,8 @@ end
 # D-205, D-218, D-223, D-255, D-260, D-261, D-274, D-317, D-457, D-527.
 """
     init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
-          log = true, log_every = 1, log_max = 65536) -> Nothing
+          log_signals = true, log_status = true, log_every = 1,
+          log_max = 65536) -> Nothing
 
 Initialize the simulation from a [condition](@ref g-condition) on the declared
 defaults, and run [boundary zero](@ref g-boundary-zero) at `t0`.
@@ -620,28 +748,41 @@ Time is a keyword, never a condition [entry](@ref g-entry).
 Turn `trace` off only to save memory in a long session, since an untraced
 session can never be reproduced.
 
-With `log` on, the log always keeps the first and the latest snapshots, and at
-`log_max` it thins its middle by doubling its stride.
+The [log](@ref g-log) keeps the run's first and latest
+[boundaries](@ref g-boundary), and at `log_max` it thins its middle by doubling
+its stride. It copies each boundary it keeps into storage it reserves here: up
+to `log_max + 2` boundaries under a finite bound, reserved whole, and storage
+added as it fills under `log_max = Inf`. Memory is committed as a boundary is
+first written. [`series`](@ref) reads the signals it logged and
+[`status_series`](@ref) the framework status. Under `log_max = Inf`, a page the
+system refuses ends the run `errored`, and both still read what the log holds.
+A finite bound reserves all its storage here, so it cannot fail this way.
 
-The four recording keywords never change the trajectory. Two runs that differ
+The five recording keywords never change the trajectory. Two runs that differ
 only in them produce bitwise-identical trajectories. Each configures the run
 this call opens, and the next run follows whatever its own call declares.
-[`overlay!`](@ref), [`restore!`](@ref) and [`replay!`](@ref) take the same four.
+[`overlay!`](@ref), [`restore!`](@ref) and [`replay!`](@ref) take the same five.
 
 `init!` is refused as `ServiceLifecycle` while the simulation is `running`, and
 once it is `errored`. A recording keyword out of range is refused as
-`ArgumentInvalid`, a condition that does not resolve against the build as
+`ArgumentInvalid`, and so is a log whose storage the system refuses to reserve,
+with the reason `:reservation`. A `log_signals` read that does not resolve is
+refused as `PathResolution` or `ReadResolution`. A condition that does not
+resolve against the build is refused as
 `ConditionResolution`, `PathResolution`, `DuplicateConditionLeaf` or
 `ConditionNodeMisuse`, and a root input the condition leaves without a value as
 `UninitializedInputs`. Every refusal comes before any write, so a refused
-`init!` leaves the simulation exactly as it was.
+`init!` leaves the simulation exactly as it was. The log's reservation comes
+last, and a reservation the system refuses or an interrupt cuts leaves the old
+run and its log as they were too.
 
 A throw inside boundary zero, an `InterruptException` included, arrives as a
 `StepError` with `boundary` 0 and host `:boundary_zero`. It leaves the
 simulation `built`, with no trace, and `init!`, `restore!` and `replay!` legal
 again. `init!` under the same condition reproduces it, unless an interrupt cut
 it. Any other throw after the refusals, an interrupt included, also leaves the
-simulation `built`.
+simulation `built`. The last run's log is gone by then, and [`series`](@ref) and
+[`status_series`](@ref) read the new one, empty unless boundary zero published.
 
 # Keywords
 
@@ -650,25 +791,29 @@ simulation `built`.
   it. Refused as `ArgumentInvalid` if not finite, if `Rational{Int}` cannot hold
   it exactly, as for `1e-4`, or if the run from it could take no frame.
 - `trace`: record the input trace of this run.
-- `log`: keep the snapshot log of this run.
+- `log_signals`: the signals the log keeps, `true` for every
+  [cell](@ref g-signal-table), `false` for none, or a [read set](@ref g-read-set)
+  from [`reads`](@ref), whose entries' whole cells it keeps.
+- `log_status`: keep the [framework status](@ref g-framework-status) of each
+  logged boundary.
 - `log_every`: keep every `log_every`-th published [boundary](@ref g-boundary)
   in the log, an integer of at least 1.
-- `log_max`: the most snapshots the log keeps between its first and latest, an
+- `log_max`: the most boundaries the log keeps between its first and latest, an
   integer of at least 1, or `Inf` for no bound.
 """
 function init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
-               log = true, log_every = 1, log_max = 65536)
+               @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
     lifecycle_state = lifecycle(sim)
     lifecycle_state === :running && throw(DiagnosticError(
         ServiceLifecycle(op = :init!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
     lifecycle_state === :errored && throw(DiagnosticError(
         ServiceLifecycle(op = :init!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
-    _check_recording(:init!, trace, log, log_every, log_max)
+    recording = _check_recording(sim, :init!, trace, log_signals, log_status, log_every, log_max)
     _check_origin(sim.model, :init!, t0)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64)   # both refusals precede every write
     assert_total(plan, sim.model.deployment.build.structure, :init!)
-    _open_run!(sim, nothing, Pair{String,Vector{Symbol}}[], nothing, 0, 0, trace, log,
-               Int(log_every), log_max)
+    run_log = _reserve_log(sim, :init!, recording, log_signals, log_status, log_every, log_max)
+    _open_run!(sim, run_log, nothing, Pair{String,Vector{Symbol}}[], nothing, 0, 0, trace)
     _reset_periphery!(sim)
     init!(sim.model, plan; t0, hooks = LoopHooks(sim, sim.plane.roster, nothing, Bool[]))
     # taken after boundary zero, so a throw inside it leaves no header
@@ -719,8 +864,8 @@ end
 
 # Design: §12.6, D-223, D-261, D-273, D-429, D-527.
 """
-    overlay!(sim::Simulation, condition = set(); trace = true, log = true,
-             log_every = 1, log_max = 65536) -> Nothing
+    overlay!(sim::Simulation, condition = set(); trace = true, log_signals = true,
+             log_status = true, log_every = 1, log_max = 65536) -> Nothing
 
 Write a [condition](@ref g-condition) onto the simulation's state at rest, and
 open a fresh run from the result.
@@ -750,7 +895,7 @@ Like `restore!`, `overlay!` drops every [batch](@ref g-batch) still waiting, so
 nothing staged before it reaches the new run. It also clears the
 [stop word](@ref g-stop-word).
 
-The four recording keywords are [`init!`](@ref)'s, and configure the run this
+The five recording keywords are [`init!`](@ref)'s, and configure the run this
 call opens.
 
 `overlay!` is legal where [`checkpoint`](@ref) is, with the simulation
@@ -766,15 +911,16 @@ A throw inside the settling, an `InterruptException` included, arrives as a
 header, as a failed [boundary zero](@ref g-boundary-zero) does. Any other throw
 after the refusals, an interrupt included, also leaves the simulation `built`.
 """
-function overlay!(sim::Simulation, condition = set(); trace = true, log = true,
-                  log_every = 1, log_max = 65536)
+function overlay!(sim::Simulation, condition = set(); trace = true, @nospecialize(log_signals = true),
+                  log_status = true, log_every = 1, log_max = 65536)
     _assert_at_rest(sim, :overlay!)
     _assert_at_rest(sim.model, :overlay!)   # the clock, before any write; the plan method repeats it
-    _check_recording(:overlay!, trace, log, log_every, log_max)
+    recording = _check_recording(sim, :overlay!, trace, log_signals, log_status, log_every, log_max)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64;
                              bases = _store_values(sim.model.exec))   # the refusals precede every write
-    _open_run!(sim, nothing, Pair{String,Vector{Symbol}}[], nothing, sim.run.frame,
-               sim.run.boundary, trace, log, Int(log_every), log_max)
+    run_log = _reserve_log(sim, :overlay!, recording, log_signals, log_status, log_every, log_max)
+    _open_run!(sim, run_log, nothing, Pair{String,Vector{Symbol}}[], nothing, sim.run.frame,
+               sim.run.boundary, trace)
     _reset_periphery!(sim)
     sim.run.boundary -= 1   # the settling re-publishes the stopped run's last ordinal
     overlay!(sim.model, plan; hooks = LoopHooks(sim, sim.plane.roster, nothing, Bool[]))
@@ -791,11 +937,10 @@ end
 # A checkpoint is taken after its boundary's publication, so its ordinal is one
 # past that boundary's, and the step back re-publishes under the same ordinal.
 """Open a run from `cp` and copy its state back, publishing one snapshot."""
-function _enter_checkpoint!(sim::Simulation, cp::Checkpoint, inherited, feed,
-                            trace_switch::Bool, log_switch::Bool, log_every::Int,
-                            log_max)
-    _open_run!(sim, trace_switch ? _detach(cp) : nothing, inherited, feed, cp.frame,
-               cp.boundary, trace_switch, log_switch, log_every, log_max)
+function _enter_checkpoint!(sim::Simulation, run_log::RunLog, cp::Checkpoint, inherited, feed,
+                            trace_switch::Bool)
+    _open_run!(sim, run_log, trace_switch ? _detach(cp) : nothing, inherited, feed, cp.frame,
+               cp.boundary, trace_switch)
     _reset_periphery!(sim)
     sim.run.boundary -= 1
     _restore_state!(sim.model, cp.state; hooks = LoopHooks(sim, sim.plane.roster, nothing, Bool[]))
@@ -805,10 +950,11 @@ end
 
 # Design: §9.2, §12.3, §12.6, D-230, D-261, D-274, D-318, D-319.
 """
-    restore!(sim::Simulation, cp::Checkpoint; trace = true, log = true,
-             log_every = 1, log_max = 65536) -> Nothing
+    restore!(sim::Simulation, cp::Checkpoint; trace = true, log_signals = true,
+             log_status = true, log_every = 1, log_max = 65536) -> Nothing
     restore!(sim::Simulation, model_state::ModelState{Float64}; trace = true,
-             log = true, log_every = 1, log_max = 65536) -> Nothing
+             log_signals = true, log_status = true, log_every = 1,
+             log_max = 65536) -> Nothing
 
 Restore a [checkpoint](@ref g-checkpoint) into the simulation, and open a fresh
 run from it.
@@ -833,7 +979,7 @@ the frame the state's clock stands at. The restored boundary publishes under
 ordinal 0, as boundary zero's does, since a standalone model published nothing
 and there is no count to continue.
 
-The four recording keywords are [`init!`](@ref)'s, and configure the run this
+The five recording keywords are [`init!`](@ref)'s, and configure the run this
 call opens.
 
 `restore!` is legal where `init!` is. It is refused as `ServiceLifecycle` while
@@ -851,38 +997,39 @@ A throw inside the copy or the publication arrives as a `StepError` with host
 `built`. Any other throw after the refusals, an interrupt included, also leaves
 the simulation `built`.
 """
-function restore!(sim::Simulation, cp::Checkpoint; trace = true, log = true,
-                  log_every = 1, log_max = 65536)
+function restore!(sim::Simulation, cp::Checkpoint; trace = true, @nospecialize(log_signals = true),
+                  log_status = true, log_every = 1, log_max = 65536)
     lifecycle_state = lifecycle(sim)
     lifecycle_state === :running && throw(DiagnosticError(
         ServiceLifecycle(op = :restore!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
     lifecycle_state === :errored && throw(DiagnosticError(
         ServiceLifecycle(op = :restore!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
-    _check_recording(:restore!, trace, log, log_every, log_max)
+    recording = _check_recording(sim, :restore!, trace, log_signals, log_status, log_every, log_max)
     diags = Diagnostic[]
     _check_checkpoint!(diags, sim.model, cp.state)
     _check_grid!(diags, cp.state)
     isempty(diags) || throw(DiagnosticError(diags))
-    _enter_checkpoint!(sim, cp, Pair{String,Vector{Symbol}}[], nothing, trace, log,
-                       Int(log_every), log_max)
+    run_log = _reserve_log(sim, :restore!, recording, log_signals, log_status, log_every, log_max)
+    _enter_checkpoint!(sim, run_log, cp, Pair{String,Vector{Symbol}}[], nothing, trace)
     nothing
 end
 
-function restore!(sim::Simulation, model_state::ModelState{Float64}; trace = true, log = true,
-                  log_every = 1, log_max = 65536)
+function restore!(sim::Simulation, model_state::ModelState{Float64}; trace = true,
+                  @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
     lifecycle_state = lifecycle(sim)
     lifecycle_state === :running && throw(DiagnosticError(
         ServiceLifecycle(op = :restore!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
     lifecycle_state === :errored && throw(DiagnosticError(
         ServiceLifecycle(op = :restore!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
-    _check_recording(:restore!, trace, log, log_every, log_max)
+    recording = _check_recording(sim, :restore!, trace, log_signals, log_status, log_every, log_max)
     diags = Diagnostic[]
     _check_checkpoint!(diags, sim.model, model_state)
     k = _check_grid!(diags, model_state)   # the frame the state's clock sits inside
     isempty(diags) || throw(DiagnosticError(diags))
+    run_log = _reserve_log(sim, :restore!, recording, log_signals, log_status, log_every, log_max)
     # a fresh trajectory at frame `k`, its restored boundary under ordinal 0
-    _enter_checkpoint!(sim, Checkpoint(model_state, k, 1), Pair{String,Vector{Symbol}}[],
-                       nothing, trace, log, Int(log_every), log_max)
+    _enter_checkpoint!(sim, run_log, Checkpoint(model_state, k, 1), Pair{String,Vector{Symbol}}[],
+                       nothing, trace)
     nothing
 end
 
@@ -1003,7 +1150,8 @@ end
 """
     replay!(sim::Simulation, trc::Trace; to_boundary = nothing, to_time = nothing,
             pace = Inf, margin = 0.003, t_end = Inf, ignore_stop_requests = (),
-            trace = true, log = true, log_every = 1, log_max = 65536,
+            trace = true, log_signals = true, log_status = true, log_every = 1,
+            log_max = 65536,
             restore = true) -> Nothing
 
 Re-drive a recorded session through the ordinary loop, with the recording
@@ -1084,15 +1232,16 @@ Every refusal comes before any write.
 - `pace`, `margin`: as for [`run!`](@ref).
 - `t_end`, `ignore_stop_requests`: this replay's
   [stop policy](@ref g-stop-policy), as for `run!`, with the same defaults.
-- `trace`, `log`, `log_every`, `log_max`: as for [`init!`](@ref), with the same
+- `trace`, `log_signals`, `log_status`, `log_every`, `log_max`: as for
+  [`init!`](@ref), with the same
   defaults.
 - `restore`: `false` to attach the recording without restoring its header.
 """
 function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
                  to_time = nothing, pace = Inf, margin = 0.003, t_end = Inf,
                  ignore_stop_requests = (),
-                 trace = true, log = true, log_every = 1, log_max = 65536,
-                 restore = true)
+                 trace = true, @nospecialize(log_signals = true), log_status = true, log_every = 1,
+                 log_max = 65536, restore = true)
     control = sim.control
     if restore !== false     # a non-`Bool` is refused with the keywords below
         lifecycle_state = lifecycle(sim)
@@ -1103,7 +1252,8 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
     else
         _assert_advanceable(sim, :replay!)   # the feed joins a trajectory in progress (§12.7)
     end
-    _check_recording(:replay!, trace, log, log_every, log_max, restore)
+    recording = _check_recording(sim, :replay!, trace, log_signals, log_status, log_every, log_max,
+                                 restore)
     p, margin_seconds = _pace_value(pace, :replay!), _margin_value(margin, :replay!)
     to_boundary === nothing || to_time === nothing ||
         throw(DiagnosticError(ArgumentInvalid(call = :replay!, reason = :both_given)))
@@ -1131,10 +1281,11 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
     end
     (policy, ignore_mask) = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
     cp = restore ? trc.header : Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary)
+    run_log = _reserve_log(sim, :replay!, recording, log_signals, log_status, log_every, log_max)
     # placed before the door's first write, so no run holds the feed unplaced (D-527)
     feed.next = something(findfirst(record -> record.frame > cp.frame, feed.records),
                           length(feed.records) + 1)
-    _enter_checkpoint!(sim, cp, trc.schemas, feed, trace, log, Int(log_every), log_max)
+    _enter_checkpoint!(sim, run_log, cp, trc.schemas, feed, trace)
     upto = to_boundary === nothing ? trc.frames : Int(to_boundary)
     @atomic control.pace = p
     @atomic control.margin = margin_seconds
@@ -2283,9 +2434,8 @@ function publish!(sim::Simulation, roster::Vector{RosterEntry},
                         sim.model.deployment.build, _status(sim, roster, pacer))
     run.boundary += 1
     @atomic :release sim.plane.published.latest = snapshot
-    # reloaded, so the log stores the box the release-store made (§9.8)
-    log!(sim.run.log, (@atomic :monotonic sim.plane.published.latest)::Snapshot,
-         typeof(snapshot))
+    # the box the release-store made, so the log's dynamic call boxes nothing (§9.8)
+    log!(run.log, (@atomic :monotonic sim.plane.published.latest)::Snapshot)
     lock(control.wake)
     try
         control.counter += 1
@@ -2344,32 +2494,18 @@ methods of [`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
 """
 latest(sim::Simulation) = @atomic :acquire sim.plane.published.latest
 
-# Design: §11.2.
-"""The log's retained snapshots, oldest first, typed as `latest` is, empty under `log = false`."""
-function _retained_snapshots(sim::Simulation)
-    snapshot_log = sim.run.log
-    retained = Snapshot{typeof(sim.model.exec.table)}[]
-    snapshot_log.first === nothing && return retained
-    push!(retained, snapshot_log.first)
-    for snapshot in snapshot_log.snaps
-        snapshot === nothing || push!(retained, snapshot)
-    end
-    snapshot_log.last === retained[end] || push!(retained, snapshot_log.last)
-    retained
-end
-
 # Design: §11.2, Appendix B, D-407, D-474.
 """
     Series
 
-The [log](@ref g-log) gathered into columns, with the
-[snapshots](@ref g-snapshot)' stamps and one typed vector per labeled read.
+The [log](@ref g-log) gathered into columns, with the retained
+[boundaries](@ref g-boundary)' stamps and one typed vector per labeled read.
 
 [`series`](@ref) returns it, gathered over the log's retained boundaries,
 oldest first. A series holds these fields. Each vector in it, every
-column included, has one entry per snapshot.
+column included, has one entry per retained boundary.
 
-- `t`: the snapshots' [boundary](@ref g-boundary) times.
+- `t`: the boundaries' times.
 - `frame`: their [frame](@ref g-frame) indices.
 - `boundary`: their boundary ordinals.
 - `columns`: a `NamedTuple` keyed as the [read set](@ref g-read-set) labels its
@@ -2402,17 +2538,23 @@ Base.propertynames(x::Series) = (_SERIES_FIELDS..., keys(getfield(x, :columns)).
 """
     series(sim::Simulation, read_set::Reads) -> Series
 
-Gather the [log](@ref g-log)'s retained [snapshots](@ref g-snapshot) into one
-typed column per entry of a [read set](@ref g-read-set).
+Gather the signals of the [log](@ref g-log)'s retained
+[boundaries](@ref g-boundary) into one typed column per entry of a
+[read set](@ref g-read-set).
 
 The read set comes from [`reads`](@ref), or [mounted](@ref g-mounting) under a
 prefix with [`at`](@ref). It resolves against the build, and each entry is
 gathered over the retained boundaries, oldest first, into a plain vector of the
-entry's type. The returned [`Series`](@ref) holds the snapshots' `t`, `frame`
+entry's type. The returned [`Series`](@ref) holds the boundaries' `t`, `frame`
 and `boundary` beside `columns`, a `NamedTuple` keyed as the read set labels its
 entries. Before anything is published the columns are empty, typed all the same.
 
-`series` is refused as `ServiceLifecycle` while `running`. A
+`series` is refused as `ServiceLifecycle` while `running`, and as
+`ArgumentInvalid` with the reason `:disabled` under the opening call's
+`log_signals = false`. Under a read set given to `log_signals`, the log keeps
+the whole cell of each of its entries, and `series` answers any read whose cell
+it keeps, at any leaf and under any label. Every other read is refused as
+`ReadResolution` with the reason `:not_logged`, collected into one throw. A
 bare `NamedTuple` of [selectors](@ref g-selector) or a whole
 [tap set](@ref g-taps) in place of a read set is refused as `ReadSetMisuse`,
 and so is a read labeled `t`, `frame`, `boundary` or `columns`, the names of
@@ -2428,22 +2570,51 @@ function series(sim::Simulation, @nospecialize(read_set::Reads))
             observed = typeof(read_set.selectors[label]), reason = :reserved_label, label = label)))
     end
     assert_stopped(sim, :series)
+    run_log = sim.run.log
+    run_log.signals || throw(DiagnosticError(ArgumentInvalid(call = :series, reason = :disabled)))
     reader = _compile_reads(read_set, sim.model.deployment.build, Float64; source = :table)
-    snapshots = _retained_snapshots(sim)
-    columns = Any[_column(snapshots, entry) for entry in reader.entries]
-    Series([s.t for s in snapshots], [s.frame for s in snapshots], [s.boundary for s in snapshots],
-           NamedTuple{keys(read_set.selectors)}(Tuple(columns)))
+    entries = _logged_entries(run_log, read_set, reader.entries)
+    slots = _retained_slots(run_log)
+    stamps = LogStamp[_stamp_at(run_log, slot) for slot in slots]
+    columns = Any[_column(run_log, slots, entry) for entry in entries]
+    Series([stamp.t for stamp in stamps], [stamp.frame for stamp in stamps],
+           [stamp.boundary for stamp in stamps], NamedTuple{keys(read_set.selectors)}(Tuple(columns)))
+end
+
+# Design: §11.2, §14.4.
+"""
+The entries at their addresses in the log's table, or a `DiagnosticError` of one
+`ReadResolution` `:not_logged` per read whose cell the log does not keep.
+"""
+function _logged_entries(run_log::RunLog, @nospecialize(read_set::Reads), @nospecialize(entries::Tuple))
+    diags = Diagnostic[]
+    logged_entries = Any[]
+    mount = foldl(_join, read_set.prefixes; init = "")
+    for (label, entry) in zip(keys(read_set.selectors), entries)
+        addr = _logged_addr(entry.addr, run_log.ranges)
+        if addr === nothing
+            push!(diags, ReadResolution(label = label, selector = _spell(read_set.selectors[label]),
+                                        mount = mount, reason = :not_logged,
+                                        candidates = run_log.labels))
+        else
+            push!(logged_entries, CellRead(addr))
+        end
+    end
+    isempty(diags) || throw(DiagnosticError(diags))
+    logged_entries
 end
 
 # Design: §14.2, D-488.
 series(::Simulation, other) = _not_a_read_set(other)
 
 # One column, the function barrier: specialized on the entry's location alone,
-# the eltype read off it so an empty log yields a typed empty vector.
-function _column(snapshots::Vector, entry::CellRead)
-    column = Vector{_port_type(entry.addr)}(undef, length(snapshots))
-    for (i, snapshot) in enumerate(snapshots)
-        column[i] = _read(entry, snapshot.table)
+# the eltype read off it so an empty log yields a typed empty vector. The
+# column views die here, so a series holds none of the log's storage.
+function _column(run_log::RunLog, slots::Vector{Int}, entry::CellRead)
+    column = Vector{_port_type(entry.addr)}(undef, length(slots))
+    for (i, slot) in enumerate(slots)
+        page, slot_column = _page_column(run_log, slot)
+        column[i] = _read(entry, _slot_table(run_log.pages[page], slot_column))
     end
     column
 end
@@ -2483,13 +2654,19 @@ published boundary, so its `totals` are the run's final counters. Before
 anything is published the vectors are empty.
 
 `status_series` is refused as `ServiceLifecycle` while `running`, as `series`
-is.
+is, and as `ArgumentInvalid` with the reason `:disabled` under the opening
+call's `log_status = false`.
 """
 function status_series(sim::Simulation)
     assert_stopped(sim, :status_series)
-    snapshots = _retained_snapshots(sim)
-    StatusSeries([s.t for s in snapshots], [s.frame for s in snapshots],
-                 [s.boundary for s in snapshots], [s.status for s in snapshots])
+    run_log = sim.run.log
+    run_log.status ||
+        throw(DiagnosticError(ArgumentInvalid(call = :status_series, reason = :disabled)))
+    slots = _retained_slots(run_log)
+    stamps = LogStamp[_stamp_at(run_log, slot) for slot in slots]
+    StatusSeries([stamp.t for stamp in stamps], [stamp.frame for stamp in stamps],
+                 [stamp.boundary for stamp in stamps],
+                 FrameworkStatus[_status_at(run_log, slot) for slot in slots])
 end
 
 # Design: §11.5, §12.6, §12.7, §13.4, D-029, D-038, D-261, D-274.

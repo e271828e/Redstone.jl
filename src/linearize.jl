@@ -160,8 +160,12 @@ and a plain one is `false`, so compare them with `collect` or `≈`.
 """
 function labeled end
 
-# Design: D-475.
+# Design: §11.2, D-475.
+# The image holds whatever counts and flag the precompile workload left.
 function __init__()
+    LOG_MAPPED[] = LOG_KEPT[] = 0
+    LOG_EXITING[] = false
+    atexit(_keep_logs_mapped)
     Base.Experimental.register_error_hint(MethodError) do io, err, argument_types, kwargs
         err.f === labeled || return
         Base.get_extension(@__MODULE__, :RedstoneComponentArraysExt) === nothing || return

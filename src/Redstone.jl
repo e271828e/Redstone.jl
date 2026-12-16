@@ -1,6 +1,7 @@
 module Redstone
 
 using StaticArrays, LinearAlgebra, ForwardDiff
+import Mmap
 using Base.ScopedValues: ScopedValue, with
 using PrecompileTools: @setup_workload, @compile_workload
 

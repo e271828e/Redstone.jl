@@ -1801,6 +1801,17 @@ struct ThreadBudget <: Diagnostic
     device_tasks::Int   # the frozen roster's size, one task each
 end
 
+# Design: §9.8, §11.2.
+"""
+A large log: the storage a door reserved for its run's log, under a finite
+`log_max`, passes half the machine's memory. Raised once per run into the
+loop's cell. A warning, never a hard error.
+"""
+struct LogMemory <: Diagnostic
+    reserved::Int       # bytes the door reserved, `log_max + 2` boundaries and their index
+    total::Int          # `Sys.total_memory()`, in bytes
+end
+
 # Design: §12.4.
 """
 Device failure — the wrapper's catch, or the init bracket's; `abort` is the
@@ -1853,6 +1864,7 @@ severity(::StepFloor) = :warning  # COV_EXCL_LINE
 severity(::DebtReanchor) = :warning  # COV_EXCL_LINE
 severity(::UnboundedRun) = :warning  # COV_EXCL_LINE
 severity(::ThreadBudget) = :warning  # COV_EXCL_LINE
+severity(::LogMemory) = :warning  # COV_EXCL_LINE
 severity(::DeviceCrash) = :warning  # COV_EXCL_LINE
 severity(::DeviceJoinTimeout) = :warning  # COV_EXCL_LINE
 severity(::ReplayDiscardedStaging) = :warning  # COV_EXCL_LINE
@@ -1905,6 +1917,11 @@ message(d::ThreadBudget) =
     "the run occupies $(d.device_tasks + 1) tasks, the loop and one per rostered device, " *
     "on $(d.threads) thread$(d.threads == 1 ? "" : "s"), so co-resident tasks share a " *
     "thread and inputs lag — start Julia with `julia -t $(d.device_tasks + 1)` or more (§12.2)"
+message(d::LogMemory) =
+    "the run's log reserved $(Base.format_bytes(d.reserved)), past half of this machine's " *
+    "$(Base.format_bytes(d.total)) — memory is committed as the log fills, so pass a smaller " *
+    "`log_max` or a read set to `log_signals`, or switch a part off with `log_signals = false` " *
+    "or `log_status = false` (§11.2, §9.8)"
 message(d::DeviceCrash) =
     "the device task failed with $(d.cause)" *
     (d.abort ? " and `should_abort` was set" : ", and the simulation continues without it") *
@@ -2019,6 +2036,12 @@ _other_side_read(d::ReadResolution) = d.reason === :input_not_output ?
 
 # Design: D-437, D-438, D-488, D-490, D-517.
 function message(d::ReadResolution)
+    d.reason === :not_logged &&
+        return _read_message(d, "the run's log does not keep its cell — the log keeps the " *
+                           "whole cells of the read set given to `log_signals`, " *
+                           (isempty(d.candidates) ? "which labeled nothing" :
+                            "labeled $(_namelist(d.candidates))") *
+                           "; a replay under another `log_signals` recovers the rest", "§11.2")
     d.reason === :store_selector && d.declares === :mode_field &&
         return _read_message(d, "it is a *store* selector — the store selectors resolve only " *
                            "against live stores, and this reader reads a published snapshot, " *
@@ -2593,10 +2616,25 @@ function message(d::ArgumentInvalid)
                "one value with a closed field set: TrimProblem(; guess, lower, upper, " *
                "condition, reads, residuals, tolerances, checks = …, " *
                "check_tolerances = …) (§14.7)"
+    d.reason === :disabled && d.call === :series &&
+        return "the run was opened with `log_signals = false`, so its log keeps no signal — " *
+               "pass `true` or a read set to the call that opens the run, or replay its " *
+               "trace under one (§11.2)"
+    d.reason === :disabled && d.call === :status_series &&
+        return "the run was opened with `log_status = false`, so its log keeps no framework " *
+               "status — the latest status is `latest(sim).status`, and a replay under " *
+               "`log_status = true` recovers the rest (§11.2, §11.8)"
     d.reason === :disabled &&
         return "this simulation was initialized with `trace = false`, so there is no " *
                "recording to hand back — the switch is §11.5's plain kill switch for the " *
                "memory-constrained marathon session, the door's keyword (D-029, D-261)"
+    d.reason === :reservation &&
+        return "`$(d.call)` could not reserve its log's storage at `log_max = $(repr(d.value))`: " *
+               "the system refused the mapping or its size overflows `Int` — pass a smaller " *
+               "`log_max` or a read set to `log_signals`, or switch a part off with " *
+               "`log_signals = false` or `log_status = false`. The previous " *
+               "run is intact, and its log, still held until a door succeeds, counts where " *
+               "the system adds reservations together (§11.2, §9.8)"
     d.reason === :entry_shape &&
         return "TableBinding: entry `$(d.entry)` must be a NamedTuple — " *
                "(face = ..., deadzone = ..., expo = ...) (§11.6)"
@@ -2654,8 +2692,12 @@ function message(d::ArgumentInvalid)
                "$(repr(d.value)) (§10.5, §14.5)"
     d.argument === :trace &&
         return "`trace` must be true or false — §11.5's trace kill switch, got $(repr(d.value))"
-    d.argument === :log &&
-        return "`log` must be true or false — the retention switch, got $(repr(d.value)) (§11.2)"
+    d.argument === :log_signals &&
+        return "`log_signals` must be true, false or a read set from `reads` — the cells the " *
+               "log keeps, got $(repr(d.value)) (§11.2)"
+    d.argument === :log_status &&
+        return "`log_status` must be true or false — whether the log keeps the framework " *
+               "status, got $(repr(d.value)) (§11.2)"
     d.argument === :log_every &&
         return "`log_every` must be an integer ≥ 1 within `Int`, got $(repr(d.value)) (§11.2)"
     d.argument === :log_max &&

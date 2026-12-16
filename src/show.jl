@@ -10,8 +10,8 @@ const _SUBSCRIPTS = collect("₀₁₂₃₄₅₆₇₈₉")
 """`A₀`, `A₁`, …, the anchor by its index, 0 the base grid."""
 _anchor_name(anchor::Int) = "A" * join(_SUBSCRIPTS[c - '0' + 1] for c in string(anchor))
 
-_count(number::Integer, noun::String) =
-    number == 0 ? "no $(noun)s" : number == 1 ? "1 $noun" : "$number $(noun)s"
+_count(number::Integer, noun::String, plural::String = noun * "s") =
+    number == 0 ? "no $plural" : number == 1 ? "1 $noun" : "$number $plural"
 
 _path_label(path::String) = isempty(path) ? "root" : path
 
@@ -462,10 +462,17 @@ function _termination_line(record::TerminationRecord)
     isempty(record.residue) ? line : line * ", " * _count(length(record.residue), "residue record")
 end
 
-# A running loop owns the log, so the caller skips the line then.
+# Design: §11.2, §12.6.
+# A running loop owns the log, so the caller skips the line then. A run can start
+# after that check, so the line reads no index list, which the run may grow.
+# Written is a high-water mark, since a slot thinning frees stays committed.
 function _log_line(sim::Simulation)
-    sim.run.log.enabled || return "log: off"
-    "log: " * _count(length(_retained_snapshots(sim)), "snapshot")
+    run_log = sim.run.log
+    run_log.signals || run_log.status || return "log: off"
+    retained = _retained_count(run_log)
+    reserved, written = _reservation_bytes(run_log), run_log.n_slots * run_log.slot_bytes
+    "log: " * _count(retained, "boundary", "boundaries") *
+        ", $(Base.format_bytes(written)) written, $(Base.format_bytes(reserved)) reserved"
 end
 
 function _devices_line(sim::Simulation)
@@ -499,7 +506,7 @@ end
 
 """The count of retained boundaries stamped `t`, and the span of `t` they cover."""
 function _series_counts(t::Vector{Float64})
-    count_label = _count(length(t), "snapshot")
+    count_label = _count(length(t), "boundary", "boundaries")
     isempty(t) ? count_label : count_label * ", t = $(first(t)) to $(last(t))"
 end
 _series_counts(log_series::Series) = _series_counts(log_series.t)

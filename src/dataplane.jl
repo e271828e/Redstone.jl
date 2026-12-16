@@ -22,7 +22,7 @@ end
 """The closed set of kinds the diagnostic channel carries."""
 const KINDS = (MalformedDatum, OutOfClaimEntry, ClaimedFaceEntry, EntryTypeMismatch,
                ChatteringBudget, FiringBudget, StepFloor, DebtReanchor, UnboundedRun, ThreadBudget,
-               DeviceCrash, DeviceJoinTimeout, ReplayDiscardedStaging, EmptyGreedyClaim)
+               DeviceCrash, DeviceJoinTimeout, ReplayDiscardedStaging, EmptyGreedyClaim, LogMemory)
 
 """The closed set as a union, what a ring holds and `report_cell!` admits."""
 const DiagValue = Union{KINDS...}
@@ -46,8 +46,9 @@ struct KindCounts
     join_timeout::Int
     replay_discarded::Int
     empty_greedy::Int
+    log_memory::Int
 end
-KindCounts() = KindCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+KindCounts() = KindCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 # Defined on the type, so a renderer names a kind no retained value carries.
 _kind(::Type{MalformedDatum})   = :malformed  # COV_EXCL_LINE
@@ -64,6 +65,7 @@ _kind(::Type{DeviceCrash})      = :crash  # COV_EXCL_LINE
 _kind(::Type{DeviceJoinTimeout}) = :join_timeout  # COV_EXCL_LINE
 _kind(::Type{ReplayDiscardedStaging}) = :replay_discarded  # COV_EXCL_LINE
 _kind(::Type{EmptyGreedyClaim}) = :empty_greedy  # COV_EXCL_LINE
+_kind(::Type{LogMemory})        = :log_memory  # COV_EXCL_LINE
 _kind(d::DiagValue) = _kind(typeof(d))
 
 _bump(counts::KindCounts, kind::Symbol) =
@@ -549,68 +551,399 @@ end
 
 # --- the log (§11.2) -----------------------------------------------------------
 
-# Design: §11.2, §12.4, §14.5, D-023, D-137, D-261, D-274.
-# At each generation's start `snaps` holds the ordinals `stride·(1..log_max)`
-# past `first`'s, index by index, so the doubled stride abandons exactly the
-# odd indices, which `cursor` walks. An unbounded `log_max` is `typemax(Int)`.
-"""The run's log, two endpoints beside a bounded middle that re-decimates by generation."""
-mutable struct SnapshotLog
-    enabled::Bool
-    log_max::Int                    # what bounds `live`, never the endpoints
-    stride::Int                     # the effective stride, log_every · 2^generation
-    first::Union{Nothing,Snapshot}  # the run's first publication (§14.5, D-274)
-    last::Union{Nothing,Snapshot}   # the terminal endpoint: the latest published boundary
-    snaps::Vector{Union{Nothing,Snapshot}}   # the bounded middle; `nothing` = released
-    live::Int                       # retained middles: the count `log_max` bounds
-    cursor::Int                     # the thinning cursor over odd indices; 0 = inactive
+# Design: §11.2.
+"""One retained boundary's stamps: its time, its frame index and its ordinal."""
+struct LogStamp
+    t::Float64
+    frame::Int
+    boundary::Int
 end
 
-# Design: §9.8, §11.2, D-255.
-function SnapshotLog(enabled::Bool, log_every::Int, log_max::Int)
-    snaps = Union{Nothing,Snapshot}[]
-    enabled && log_max != typemax(Int) && sizehint!(snaps, log_max)
-    SnapshotLog(enabled, log_max, log_every, nothing, nothing, snaps, 0, 0)
+# Design: §11.2, §11.8.
+# Bits alone, so the row maps. `recent` and `suppressed` ride in the log's heap
+# table, on the slots whose drain took a diagnostic.
+"""One writer's record at one retained boundary, `heartbeat` `NaN` for none and `task_state` a code."""
+struct WriterRow
+    totals::KindCounts
+    heartbeat::Float64
+    task_state::UInt8      # 0 for `nothing`, else the index in `TASK_STATES`
+end
+
+const TASK_STATES = (:none, :running, :done)
+_task_code(::Nothing) = 0x00
+_task_code(task_state::Symbol) = UInt8(something(findfirst(==(task_state), TASK_STATES)))
+_decoded_task_state(code::UInt8) = code == 0x00 ? nothing : TASK_STATES[code]
+
+# Design: §11.2, §11.8.
+# Every array has the slot as its last index. An array of a part the run does
+# not log has no rows, and maps nothing.
+"""A run of slots of the log's storage: the stamps, the kept cells per leaf eltype and the status."""
+struct LogPage{C<:NamedTuple}
+    stamps::Vector{LogStamp}
+    cells::C                        # per leaf eltype, a `Matrix`, kept leaves × slots
+    pacer::Vector{PacerStatus}
+    writers::Matrix{WriterRow}      # writers × slots
+end
+
+"""The bytes one page of the log reserves under `log_max = Inf`."""
+const LOG_PAGE_BYTES = 64 * 2^20
+
+"""The bytes the process's logs hold mapped."""
+const LOG_MAPPED = Threads.Atomic{Int}(0)
+
+"""The mark a door's collection sets to `LOG_MAPPED`, lowered to it whenever the count falls below."""
+const LOG_KEPT = Threads.Atomic{Int}(0)
+
+"""Set by an exit hook, after which no log's storage is unmapped."""
+const LOG_EXITING = Ref(false)
+
+# Design: §11.2.
+# At exit Julia runs every finalizer while a loop on another thread may still
+# write its log, so an unmapping then would crash the process.
+_keep_logs_mapped() = (LOG_EXITING[] = true; nothing)
+
+# Design: §9.8, §11.2.
+# Mapped outside the collector's accounting, and private. An empty array maps
+# nothing. Only the collector unmaps, so a reader holding a log never meets
+# unmapped memory. The counts fall in a finalizer, which may not lock.
+"""A zeroed array of `dims` mapped for a log."""
+function _reserved(::Type{A}, dims::Tuple) where {A<:Array}
+    prod(dims) == 0 && return A(undef, dims)
+    _mapped(A, dims, prod(dims) * sizeof(eltype(A)))   # bounded by `RunLog`'s checks
+end
+
+# The mark follows the count down, so a log freed elsewhere never delays a door's collection.
+_count_unmapped(bytes::Int) =
+    (Threads.atomic_min!(LOG_KEPT, Threads.atomic_sub!(LOG_MAPPED, bytes) - bytes); nothing)
+
+# Each branch raises the count after the mapping and before the finalizer that
+# lowers it, so a refusal leaves it as it was and an interrupt between them high.
+@static if Sys.iswindows()
+    # `Mmap`'s own finalizer unmaps, at exit too, so a run on another thread
+    # when the process exits is not covered here.
+    function _mapped(::Type{A}, dims::Tuple, bytes::Int) where {A<:Array}
+        array = Mmap.mmap(A, dims; shared = false)
+        Threads.atomic_add!(LOG_MAPPED, bytes)
+        finalizer(_ -> _count_unmapped(bytes), array.ref.mem)
+        array
+    end
+else
+    function _mapped(::Type{A}, dims::Tuple, bytes::Int) where {A<:Array}
+        address = ccall(:jl_mmap, Ptr{Cvoid}, (Ptr{Cvoid}, Csize_t, Cint, Cint, RawFD, Int64),
+                        C_NULL, bytes, Mmap.PROT_READ | Mmap.PROT_WRITE,
+                        Mmap.MAP_PRIVATE | Mmap.MAP_ANONYMOUS, Base.INVALID_OS_HANDLE, 0)
+        systemerror("memory mapping failed", reinterpret(Int, address) == -1)
+        Threads.atomic_add!(LOG_MAPPED, bytes)
+        array = unsafe_wrap(A, Ptr{eltype(A)}(address), dims)
+        finalizer(array.ref.mem) do _
+            _count_unmapped(bytes)
+            LOG_EXITING[] || ccall(:munmap, Cint, (Ptr{Cvoid}, Csize_t), address, bytes)
+            nothing
+        end
+        array
+    end
+end
+
+# Design: §11.2, §11.8, D-137.
+# The thinning moves slot numbers, never rows. The `k`-th retained append of a
+# generation releases `order[2k - 1]`, moves `order[2k]` to `next[k]` and takes
+# `next[log_max ÷ 2 + k]`, and the generation's last swaps the two lists.
+"""
+The run's log in storage it owns: a slot per retained boundary, the newest
+boundary in a slot of its own while no retention holds it.
+"""
+mutable struct RunLog{C<:NamedTuple,R<:NamedTuple}
+    const signals::Bool
+    const status::Bool
+    const ranges::R                     # per leaf eltype, the sorted ranges of the live block it keeps
+    const labels::Vector{Symbol}        # a selection's labels, a refusal's candidates
+    const names::Vector{String}         # the writers, in drain order, fixed at the door
+    const log_max::Int                  # what bounds `live`, never the endpoints; `typemax(Int)` for `Inf`
+    const per_page::Int
+    const slot_bytes::Int
+    const pages::Vector{LogPage{C}}
+    const noisy::Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}   # by slot
+    stride::Int                         # log_every · 2^generation
+    n_slots::Int                        # the slots ever claimed
+    const free::Vector{Int}
+    first::Int                          # the first endpoint's slot; 0 before any publication
+    first_boundary::Int
+    last::Int
+    last_alone::Bool                    # `last` is held by no retention
+    order::Vector{Int}                  # mapped and `log_max` long under a finite bound
+    n_order::Int                        # the entries of `order` in use
+    next::Vector{Int}
+    live::Int                           # retained middles, the count `log_max` bounds
+    cursor::Int                         # the next odd index to release; 0 when not thinning
+end
+
+# Design: §11.2.
+"""The log's cell storage per leaf eltype, `rows` kept leaves by `slots`."""
+@generated _cell_pages(ranges::NamedTuple{K}, blocks::NamedTuple{K}, slots::Int) where {K} =
+    _unrolled_tuple(i -> :(_reserved(Matrix{eltype(fieldtype(typeof(blocks), $i))},
+                                     (sum(length, getfield(ranges, $i); init = 0), slots))),
+                    length(K)) |> e -> :(NamedTuple{$K}($e))
+
+# Design: §9.8, §11.2.
+# The bytes a slot costs, the stamps and both parts. Exact, since every row is bits.
+function _slot_bytes(signals::Bool, status::Bool, ranges::NamedTuple, blocks::NamedTuple,
+                     n_writers::Int)
+    bytes = sizeof(LogStamp)
+    if signals
+        for (kept, block) in zip(values(ranges), values(blocks))
+            bytes += sizeof(eltype(block)) * sum(length, kept; init = 0)
+        end
+    end
+    status ? bytes + sizeof(PacerStatus) + n_writers * sizeof(WriterRow) : bytes
+end
+
+# Design: §9.8, §11.2, D-137.
+"""
+A run's log over `table`, `ranges` the cells it keeps, with no storage yet, or
+throw the `OverflowError` of a reservation whose size no `Int` holds.
+"""
+function RunLog(signals::Bool, status::Bool, ranges::NamedTuple, labels::Vector{Symbol},
+                names::Vector{String}, log_every::Int, log_max::Int, table::SignalTable)
+    slot_bytes = _slot_bytes(signals, status, ranges, table.blocks, length(names))
+    bounded = log_max != typemax(Int)
+    per_page = bounded ? Base.Checked.checked_add(log_max, 2) : max(1, LOG_PAGE_BYTES ÷ slot_bytes)
+    bounded && Base.Checked.checked_add(Base.Checked.checked_mul(per_page, slot_bytes),
+                                        Base.Checked.checked_mul(2 * sizeof(Int), log_max))
+    C = typeof(_cell_pages(ranges, table.blocks, 0))
+    RunLog{C,typeof(ranges)}(signals, status, ranges, labels, names, log_max, per_page,
+                             slot_bytes, LogPage{C}[],
+                             Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}(),
+                             log_every, 0, sizehint!(Int[], 4), 0, 0, 0, false,
+                             Int[], 0, Int[], 0, 0)
 end
 
 # Design: §9.8, §11.2.
-# `snapshot` is taken unspecialized, so each store reuses publication's one box.
-# `snapshot_type` keeps the `boundary` reads static, since a dynamic read boxes
-# an `Int` past 511.
-function log!(snapshot_log::SnapshotLog, @nospecialize(snapshot::Snapshot),
-              snapshot_type::Type{<:Snapshot})
-    snapshot_log.enabled || return nothing
-    if snapshot_log.first === nothing
-        snapshot_log.first = snapshot
-    else
-        # the trajectory's ordinal rides in the snapshot (D-230), counted here
-        # from the first endpoint's, which a restore places past zero (D-274);
-        # one run's snapshots share one concrete type
-        ordinal = (snapshot::snapshot_type).boundary -
-                  (snapshot_log.first::snapshot_type).boundary
-        ordinal % snapshot_log.stride == 0 && _retain!(snapshot_log, snapshot, ordinal)
-    end
-    snapshot_log.last = snapshot
+# The collection reads it ahead of the mapping, `show` and the advisory after.
+"""
+The bytes the log reserves: under a finite bound its page and index lists, from
+the door on, and under `Inf` the pages mapped so far.
+"""
+function _reservation_bytes(run_log::RunLog)
+    run_log.signals || run_log.status || return 0
+    page_bytes = run_log.per_page * run_log.slot_bytes
+    run_log.log_max == typemax(Int) ? length(run_log.pages) * page_bytes :
+                                      page_bytes + 2 * sizeof(Int) * run_log.log_max
+end
+
+# Design: §9.8, §11.2, D-137.
+# A finite bound is one page of every slot it can hold, reserved here. A
+# refusal leaves what it mapped to the collector.
+"""
+Map a finite log's index lists and its page, or throw the `SystemError` or
+`OutOfMemoryError` of a reservation the system refuses.
+"""
+function _reserve!(run_log::RunLog, table::SignalTable)
+    _reservation_bytes(run_log) == 0 && return nothing
+    run_log.order = _reserved(Vector{Int}, (run_log.log_max,))
+    run_log.next = _reserved(Vector{Int}, (run_log.log_max,))
+    _add_page!(run_log, table)
     nothing
+end
+
+# Design: §11.2.
+function _add_page!(run_log::RunLog{C}, table::SignalTable) where {C}
+    slots = run_log.per_page
+    status_slots, n_writers = run_log.status ? (slots, length(run_log.names)) : (0, 0)
+    page = LogPage{C}(_reserved(Vector{LogStamp}, (slots,)),
+                      _cell_pages(run_log.ranges, table.blocks, run_log.signals ? slots : 0),
+                      _reserved(Vector{PacerStatus}, (status_slots,)),
+                      _reserved(Matrix{WriterRow}, (n_writers, status_slots)))
+    push!(run_log.pages, page)
+    nothing
+end
+
+@inline _page_column(run_log::RunLog, slot::Int) = divrem(slot - 1, run_log.per_page) .+ 1
+
+# Design: §9.8, §11.2, §12.3, D-230, D-274.
+# Every boundary is written once, into `last`'s slot, which a retained boundary
+# keeps. Under a finite bound nothing here allocates.
+"""Enter one published boundary in the log, on the loop task."""
+function log!(run_log::RunLog, snapshot::Snapshot)
+    run_log.signals || run_log.status || return nothing
+    if run_log.first == 0
+        slot = _claim_slot!(run_log, snapshot.table)
+        _write_slot!(run_log, slot, snapshot)
+        run_log.first = run_log.last = slot
+        run_log.first_boundary = snapshot.boundary
+        run_log.last_alone = false
+        return nothing
+    end
+    run_log.last_alone && push!(run_log.free, run_log.last)
+    # counted from the first endpoint's ordinal, which a restore places past zero
+    ordinal = snapshot.boundary - run_log.first_boundary
+    retained = ordinal % run_log.stride == 0 && _make_room!(run_log, ordinal)
+    slot = _claim_slot!(run_log, snapshot.table)
+    _write_slot!(run_log, slot, snapshot)
+    retained && _place!(run_log, slot)
+    run_log.last = slot
+    run_log.last_alone = !retained
+    nothing
+end
+
+# Design: §11.2.
+# An unbounded log adds a page when its slots run out, the one allocation the
+# log makes in the loop.
+function _claim_slot!(run_log::RunLog, table::SignalTable)
+    isempty(run_log.free) || return pop!(run_log.free)
+    run_log.n_slots += 1
+    run_log.n_slots > length(run_log.pages) * run_log.per_page && _add_page!(run_log, table)
+    run_log.n_slots
 end
 
 # Design: §11.2, D-137.
 # At the fill point the stride doubles at once and the candidate re-tests
-# against it. Each append while thinning releases one predecessor, so the bound
-# holds continuously, and compaction restores the invariant (see `SnapshotLog`).
-function _retain!(snapshot_log::SnapshotLog, @nospecialize(snapshot::Snapshot), ordinal::Int)
-    if snapshot_log.cursor == 0 && snapshot_log.live == snapshot_log.log_max
-        snapshot_log.stride *= 2
-        snapshot_log.cursor = 1
-        ordinal % snapshot_log.stride == 0 || return nothing
+# against it. While thinning, each retained append first releases the slot at
+# the cursor, so the bound holds continuously.
+function _make_room!(run_log::RunLog, ordinal::Int)
+    if run_log.cursor == 0 && run_log.live == run_log.log_max
+        run_log.stride *= 2
+        run_log.cursor = 1
+        ordinal % run_log.stride == 0 || return false
     end
-    if snapshot_log.cursor > 0
-        snapshot_log.snaps[snapshot_log.cursor] = nothing
-        snapshot_log.live -= 1
-        snapshot_log.cursor += 2
-        snapshot_log.cursor > snapshot_log.log_max &&
-            (filter!(!isnothing, snapshot_log.snaps); snapshot_log.cursor = 0)
+    if run_log.cursor > 0
+        slot = run_log.order[run_log.cursor]
+        push!(run_log.free, slot)
+        run_log.live -= 1
     end
-    push!(snapshot_log.snaps, snapshot)
-    snapshot_log.live += 1
+    true
+end
+
+# Design: §11.2, D-137.
+function _place!(run_log::RunLog, slot::Int)
+    run_log.live += 1
+    if run_log.cursor == 0
+        run_log.n_order += 1
+        run_log.n_order > length(run_log.order) ? push!(run_log.order, slot) :
+                                                   (run_log.order[run_log.n_order] = slot)
+        return nothing
+    end
+    k = (run_log.cursor + 1) ÷ 2
+    2k ≤ run_log.log_max && (run_log.next[k] = run_log.order[2k])
+    run_log.next[run_log.log_max ÷ 2 + k] = slot
+    run_log.cursor += 2
+    if run_log.cursor > run_log.log_max
+        run_log.order, run_log.next = run_log.next, run_log.order
+        run_log.cursor = 0
+    end
     nothing
 end
+
+# Design: §11.2.
+# While thinning, the middle is the moved survivors, the part of `order` the
+# cursor has not reached, and this generation's appends.
+"""The retained slots, oldest first: the first endpoint, the middle, and `last` where it is alone."""
+function _retained_slots(run_log::RunLog)
+    slots = Int[]
+    run_log.first == 0 && return slots
+    push!(slots, run_log.first)
+    if run_log.cursor == 0
+        append!(slots, view(run_log.order, 1:run_log.n_order))
+    else
+        k = (run_log.cursor - 1) ÷ 2
+        half = run_log.log_max ÷ 2
+        append!(slots, view(run_log.next, 1:k))
+        append!(slots, view(run_log.order, 2k+1:run_log.log_max))
+        append!(slots, view(run_log.next, half+1:half+k))
+    end
+    run_log.last_alone && push!(slots, run_log.last)
+    slots
+end
+
+"""The count of the log's retained slots, read off its counters alone (see `_log_line`)."""
+_retained_count(run_log::RunLog) =
+    run_log.first == 0 ? 0 : 1 + run_log.live + run_log.last_alone
+
+function _write_slot!(run_log::RunLog, slot::Int, snapshot::Snapshot)
+    page, column = _page_column(run_log, slot)
+    log_page = run_log.pages[page]
+    log_page.stamps[column] = LogStamp(snapshot.t, snapshot.frame, snapshot.boundary)
+    run_log.signals && _copy_ranges!(log_page.cells, run_log.ranges, snapshot.table.blocks, column)
+    run_log.status && _write_status!(run_log, log_page, slot, column, snapshot.status)
+    nothing
+end
+
+# Design: §9.7, §11.2.
+@generated _copy_ranges!(cells::NamedTuple, ranges::NamedTuple, blocks::NamedTuple, column::Int) =
+    _unrolled(i -> :(_copy_ranges!(getfield(cells, $i), getfield(ranges, $i), getfield(blocks, $i), column)),
+              fieldcount(cells))
+
+function _copy_ranges!(cells::Matrix{L}, ranges::Vector{UnitRange{Int}}, block::Vector{L},
+                       column::Int) where {L}
+    at = (column - 1) * size(cells, 1)
+    for range in ranges
+        copyto!(cells, at + 1, block, first(range), length(range))
+        at += length(range)
+    end
+    nothing
+end
+
+# Design: §11.2, §11.8, D-369.
+# A drained ring is never written again, so the heap table shares it with the
+# snapshot that published it.
+function _write_status!(run_log::RunLog, log_page::LogPage, slot::Int, column::Int,
+                        status::FrameworkStatus)
+    log_page.pacer[column] = status.pacer
+    noisy = false
+    for (i, record) in enumerate(status.writers)
+        log_page.writers[i, column] = WriterRow(record.totals,
+                                                something(record.heartbeat, NaN),
+                                                _task_code(record.task_state))
+        noisy |= !isempty(record.recent) || record.suppressed !== KindCounts()
+    end
+    if noisy
+        run_log.noisy[slot] = [(record.recent, record.suppressed) for record in status.writers]
+    else
+        isempty(run_log.noisy) || delete!(run_log.noisy, slot)
+    end
+    nothing
+end
+
+# Design: §11.2, §11.8.
+"""The `FrameworkStatus` of the boundary in `slot`, built on call."""
+function _status_at(run_log::RunLog, slot::Int)
+    page, column = _page_column(run_log, slot)
+    log_page = run_log.pages[page]
+    noisy = get(run_log.noisy, slot, nothing)
+    writers = Vector{WriterStatus}(undef, length(run_log.names))
+    for (i, who) in enumerate(run_log.names)
+        record = log_page.writers[i, column]
+        recent, suppressed = noisy === nothing ? (EMPTY_RECENT, KindCounts()) : noisy[i]
+        writers[i] = WriterStatus(who, recent, suppressed, record.totals,
+                                  isnan(record.heartbeat) ? nothing : record.heartbeat,
+                                  _decoded_task_state(record.task_state))
+    end
+    FrameworkStatus(writers, log_page.pacer[column])
+end
+
+_stamp_at(run_log::RunLog, slot::Int) =
+    (((page, column) = _page_column(run_log, slot)); run_log.pages[page].stamps[column])
+
+# Design: §11.2, §14.4.
+# The address of a read in the log's narrower table, or `nothing` where a leaf
+# is not kept. The whole table's ranges make it the identity.
+function _logged_addr(addr::CellAddr{P,K}, ranges::NamedTuple) where {P,K}
+    offsets = Int[]
+    for (k, L) in enumerate(leaf_eltypes(P))
+        span = addr.offsets[k] .+ (1:count(==(L), leaf_types(P)))
+        before, found = 0, false
+        for range in getfield(ranges, _cell_key(L))
+            if first(range) ≤ first(span) && last(span) ≤ last(range)
+                push!(offsets, before + first(span) - first(range))
+                found = true
+                break
+            end
+            before += length(range)
+        end
+        found || return nothing
+    end
+    CellAddr{P,K}(Tuple(offsets))
+end
+
+# Design: §11.2.
+"""The table at one slot, a column view of each eltype's cells."""
+_slot_table(log_page::LogPage, column::Int) = SignalTable(map(cells -> view(cells, :, column), log_page.cells))
