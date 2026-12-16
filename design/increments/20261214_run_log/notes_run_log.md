@@ -393,12 +393,13 @@ they leave the simulation as it was. A further hunt for the refusal found nothin
 Its processes hung in Julia's safepoint code, or crashed in its collector, and a
 plain Julia loop under the same signals hung there too.
 
-The same look found two more places an interrupt can spoil, left alone for the
-same reason. Nobody reaches for Ctrl-C on a call this short, and its delivery
-changes on Julia 1.15.
+The same look found two more places an interrupt can spoil. The first is closed
+by D-536, for the better order it gives a roster change. The second is left
+alone. Nobody reaches for Ctrl-C on a call this short, and its delivery changes
+on Julia 1.15.
 
 - An interrupt inside `attach!` or `detach!`, between the roster's change and the
-  end of `reclaim!`, leaves the claims disagreeing with the roster until the next
+  end of `reclaim!`, left the claims disagreeing with the roster until the next
   roster change. Of 21 real interrupts timed to land in `attach!`, 12 did so.
 - Three bare `catch` blocks take an interrupt for a failed conversion or lookup,
   in `_normalize` (`src/dataplane.jl`), in the compilation of a replayed record

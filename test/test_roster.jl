@@ -262,14 +262,15 @@ function test_roster()
         @test_throws DiagnosticError stage!(sim, "b" => "high")
         @test !islocked(roster_lock)
         # A roster change on another task waits for the lock: while this task
-        # holds it, the harness writer and the index stand. The wait cannot end
-        # early under a lock that holds, so its length bounds only how long a
-        # missing one has to show.
+        # holds it, the roster, the harness writer and the index stand. The wait
+        # cannot end early under a lock that holds, so its length bounds only how
+        # long a missing one has to show.
         old_harness = sim.plane.harness
         lock(roster_lock)
         change = Threads.@spawn detach!(sim, dev)
         try
             @test timedwait(() -> istaskdone(change), 0.2; pollint = 0.01) === :timed_out
+            @test length(sim.plane.roster) == 1
             @test sim.plane.harness === old_harness
             @test sim.plane.claimedby.incumbents == Dict(:a => "device 1 (Pad)")
             stage!(sim, "b" => 3.0)     # this task's own call passes, into the cell the change will replace

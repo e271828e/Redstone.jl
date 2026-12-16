@@ -272,22 +272,24 @@ function _claim(plane::DataPlane, layout::Layout, b::AbstractBinding, device::St
     claim
 end
 
-# Design: §11.3, §11.4, D-261, D-498, D-525.
-# All of it runs under the roster's lock, which the harness writer's `stage!`
-# takes too, so a concurrent stage lands wholly in the old cell or the new.
+# Design: §11.3, §11.4, D-261, D-498, D-525, D-536.
+# Everything is derived before the first write, so a throw leaves the old roster
+# whole. The harness writer's `stage!` takes the lock too, so a concurrent stage
+# lands wholly in the old cell or the new.
 """
-Rebuild the exclusivity index and the harness writer after a roster change,
+Install `roster` with the exclusivity index and the harness writer it implies,
 dropping the batch pending in the old writer's cell.
 """
-function reclaim!(plane::DataPlane, layout::Layout)
+function reclaim!(plane::DataPlane, layout::Layout, roster::Vector{RosterEntry})
+    incumbents = Dict{Symbol,String}(face => _who(entry) for entry in roster
+                                     for face in _handle(entry).writer.faces)
+    harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs
+                                    if !haskey(incumbents, f)])
     index = plane.claimedby
     @lock index.lock begin
-        empty!(index.incumbents)
-        for entry in plane.roster, face in _handle(entry).writer.faces
-            index.incumbents[face] = _who(entry)
-        end
-        plane.harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs
-                                              if !haskey(index.incumbents, f)])
+        plane.roster = roster
+        index.incumbents = incumbents
+        plane.harness = harness
     end
     nothing
 end

@@ -311,13 +311,13 @@ function Writer(layout::Layout, faces::Vector{Symbol})
                                         StagingCell{typeof(blank)}(nothing))
 end
 
-# Design: §11.3, D-498.
-# `reclaim!` holds it to rewrite this table and the harness writer, and the
+# Design: §11.3, D-498, D-536.
+# `reclaim!` holds it to install this table and the harness writer, and the
 # harness `stage!` from reading the writer to merging (see `reclaim!`). Device
 # staging takes it per lookup, through `face_incumbent`. The loop never does.
 """The exclusivity index from face to claiming device, beside the roster's lock."""
-struct ClaimIndex
-    lock::ReentrantLock
+mutable struct ClaimIndex
+    const lock::ReentrantLock
     incumbents::Dict{Symbol,String}
 end
 ClaimIndex() = ClaimIndex(ReentrantLock(), Dict{Symbol,String}())

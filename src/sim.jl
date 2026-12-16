@@ -2245,9 +2245,8 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
                           plane.claimedby, sim.control, sim.plane.published, diag_cell,
                           gatherer, sim.model.deployment.build.structure, sim.model.exec.act.layout,
                           sim.control.counter, false)
-    push!(plane.roster,
-          RosterEntry(dev, device_id, _no_drain, should_abort, WriterAccount(), handle))
-    reclaim!(plane, sim.model.exec.act.layout)
+    entry = RosterEntry(dev, device_id, _no_drain, should_abort, WriterAccount(), handle)
+    reclaim!(plane, sim.model.exec.act.layout, RosterEntry[plane.roster; entry])
     if is_greedy(new_binding) && isempty(claim)
         # The entry's own cell holds the warning, which every status from the
         # first drain carries, and the logged line is presentation (§11.3,
@@ -2285,9 +2284,9 @@ function detach!(sim::Simulation, dev::AbstractDevice)
     slot = findfirst(e -> e.dev === dev, plane.roster)
     slot === nothing && throw(DiagnosticError(NotAttached(
         device = _typename(dev), roster = [_who(e) for e in plane.roster])))
-    @atomic :release plane.roster[slot].handle.detached = true   # D-244
-    deleteat!(plane.roster, slot)
-    reclaim!(plane, sim.model.exec.act.layout)
+    handle = plane.roster[slot].handle
+    reclaim!(plane, sim.model.exec.act.layout, deleteat!(copy(plane.roster), slot))
+    @atomic :release handle.detached = true   # D-244
     nothing
 end
 
