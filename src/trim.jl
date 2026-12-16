@@ -413,7 +413,7 @@ The verdict is `trim!`'s own. After the backend returns, `trim!` evaluates once
 more at the returned point and tests each residual against its tolerance, in the
 residuals' own units. That test sets the report's `converged`, whatever status
 the backend gave. A solve that does not converge commits nothing and leaves the
-model as it was, its status included, so a `:built` model stays `:built`.
+model as it was, so a model that was not consistent stays so.
 Non-convergence is reported in the [`TrimReport`](@ref), never thrown.
 
 A converged solve commits through the model's own [`init!`](@ref), as
@@ -450,9 +450,9 @@ A throw of model code inside an evaluation of the search, an
 `boundary` 0, naming the [component](@ref g-component), the function and the
 round or evaluation where it stood. It leaves the model as it was. A throw
 inside the commit arrives as `init!`'s `StepError`, with host `:boundary_zero`,
-and writes the model's status back to `:built`. One inside the evaluation of the
-committed state arrives as a `StepError` with host `:trim`, and leaves the commit
-in place and the model `:consistent`. No report is returned for any of the
+and leaves the model not consistent. One inside the evaluation of the committed
+state arrives as a `StepError` with host `:trim`, and leaves the commit in place
+and the model consistent. No report is returned for any of the
 three. A throw from the problem's own functions propagates as it is, and at the
 committed state it leaves the commit in place. A conversion that a condition's
 entry runs is not model code either. Where it refuses a later iterate's value,

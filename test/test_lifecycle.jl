@@ -42,6 +42,31 @@ resume_condition() = combine(at("ctl", set(s = (acc = 4.0,))),
                              at("c", condition(Pendulum(); θ = 0.2)),
                              set(u = (in = 0.5,)))
 
+# Heun with two call-outs: `at_checkpoint[]` runs where a door takes its trace
+# header, after the model's door, and `at_restore[]` inside a restore's copy.
+# Each takes no argument.
+struct Rigged <: AbstractAlgorithm
+    at_checkpoint::Base.RefValue{Any}
+    at_restore::Base.RefValue{Any}
+end
+Rigged() = Rigged(Ref{Any}(Returns(nothing)), Ref{Any}(Returns(nothing)))
+struct RiggedStepper{T} <: AbstractStepper
+    inner::HeunStepper{T}
+    rig::Rigged
+end
+bind_stepper(rig::Rigged, ::Type{T}, n_x::Int) where {T} =
+    RiggedStepper{T}(bind_stepper(Heun(), T, n_x), rig)
+proposes(::Rigged) = false
+propose(stepper::RiggedStepper) = propose(stepper.inner)
+attempt!(stepper::RiggedStepper, model::Model, h) = attempt!(stepper.inner, model, h)
+startpoint(stepper::RiggedStepper) = startpoint(stepper.inner)
+reset_stepper!(stepper::RiggedStepper) = reset_stepper!(stepper.inner)
+discontinuity!(stepper::RiggedStepper) = discontinuity!(stepper.inner)
+checkpoint_stepper(stepper::RiggedStepper) =
+    (stepper.rig.at_checkpoint[](); checkpoint_stepper(stepper.inner))
+restore_stepper!(stepper::RiggedStepper, carried) =
+    (stepper.rig.at_restore[](); restore_stepper!(stepper.inner, carried))
+
 function test_lifecycle()
     @testset "an origin that is not finite, not exact, or past the frame range is refused before any write (§10.5, §14.5, Appendix C, D-450, D-457)" begin
         point = set(u = (ref = 0.0,))
@@ -51,7 +76,7 @@ function test_lifecycle()
             model = Model(feedback_model(); Δt_frame = 1//10)
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(model, point; t0 = bad))
             @test d.call === :init! && d.reason === :range && d.argument === :t0 && d.value === bad
-            @test model.status === :built
+            @test !model.consistent
 
             # A simulation at rest keeps its run, its clock and its state.
             sim = Simulation(feedback_model(); Δt_frame = 1//10)
@@ -106,7 +131,7 @@ function test_lifecycle()
                                                                           t0 = 1//typemax(Int)))
         @test d.call === :init! && d.reason === :range && d.argument === :t0 &&
               d.value === 1//typemax(Int)
-        @test model.status === :built
+        @test !model.consistent
         # A short frame takes the same origin, its run far shorter.
         short = Model(feedback_model(); Δt_frame = 1//10)
         init!(short, point; t0 = 1//typemax(Int))
@@ -123,7 +148,7 @@ function test_lifecycle()
         d = only(diagnostics(failure(() -> restore!(target, forged))))
         @test d isa ArgumentInvalid && d.call === :restore! && d.reason === :range &&
               d.argument === :t0 && d.value === 1//typemax(Int)
-        @test target.status === :built
+        @test !target.consistent
     end
 
     @testset "a keyword past the frame range or past `Int` is refused as out of range before any write (§11.2, §12.6, §13.5)" begin
@@ -201,15 +226,16 @@ function test_lifecycle()
         @test termination(sim) === nothing && !closed(sim.run)   # a fresh run, not a cleared one
     end
 
-    @testset "the placeholder run, and the object each door replaces (§12.6, D-255, D-261)" begin
+    @testset "the placeholder run, and the object each door replaces (§12.6, D-255, D-261, D-527)" begin
         # Every accessor has a run to read before the first `init!`: the
         # placeholder carries an empty log, no trace, no feed and no
-        # termination, and the lifecycle is what says it never started. The
-        # origin, the policy and the mode are not fields of it (D-260), and
-        # neither is any configuration (D-261). The two counters are (D-317).
-        @test fieldnames(Run) === (:log, :trace, :feed, :termination, :frame, :boundary)
+        # termination, and its `opened` says it never started. The origin, the
+        # policy and the mode are not fields of it (D-260), and neither is any
+        # configuration (D-261). The two counters are (D-317).
+        @test fieldnames(Run) === (:log, :trace, :feed, :termination, :frame, :boundary, :opened)
         sim = Simulation(feedback_model(); Δt_frame = 1//50)
         placeholder = sim.run
+        @test !(@atomic placeholder.opened)
         @test mode(sim) === :live && placeholder.feed === nothing && !closed(placeholder)
         @test isempty(logged(sim)) && termination(sim) === nothing
         @test placeholder.trace === nothing
@@ -220,9 +246,9 @@ function test_lifecycle()
         # the loop's tail writes the termination onto the run it ran.
         init!(sim, set(u = (ref = 0.0,)))
         run = sim.run
-        @test run !== placeholder && run.feed === nothing && !closed(run)
+        @test run !== placeholder && run.feed === nothing && !closed(run) && (@atomic run.opened)
         run!(sim; t_end = 0.1)
-        @test sim.run === run && closed(run)
+        @test sim.run === run && closed(run) && (@atomic run.opened)   # opened stays set
         @test termination(sim) === run.termination
 
         # Recording is per run (D-261): the door's keyword configures the run it
@@ -297,31 +323,31 @@ function test_lifecycle()
         @test lifecycle(crashed) === :errored && isequal(four_reads(crashed, :q), four_reads(crashed.model, :q))
     end
 
-    @testset "`lifecycle(sim)` is derived from the model's status, the running flag and the closed run (§12.6, D-317)" begin
+    @testset "`lifecycle(sim)` is derived from the running flag, the run's `opened` and `termination`, and the model's `consistent` (§12.6, D-317, D-527)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//50)
-        @test lifecycle(sim) === :built && sim.model.status === :built
+        @test lifecycle(sim) === :built && !sim.model.consistent
         init!(sim, set(u = (ref = 0.0,)))
-        @test lifecycle(sim) === :initialized && sim.model.status === :consistent
+        @test lifecycle(sim) === :initialized && sim.model.consistent
         @test !closed(sim.run)
         run!(sim; t_end = 0.1)
-        @test lifecycle(sim) === :stopped && sim.model.status === :consistent
+        @test lifecycle(sim) === :stopped && sim.model.consistent
         @test closed(sim.run)
         init!(sim, set(u = (ref = 0.0,)))
         @test step!(sim; frames = 2) == 2
-        @test lifecycle(sim) === :initialized && sim.model.status === :consistent
+        @test lifecycle(sim) === :initialized && sim.model.consistent
         @test !closed(sim.run) && !sim.control.running
 
         # A throw inside a frame leaves the model inconsistent, which reads errored.
         tripped = Simulation(fed(Tripwire(0.05), "arm"); Δt_frame = 1//10)
         init!(tripped, set(u = (in = true,)))
         @test failure(() -> run!(tripped; t_end = 5.0)) isa StepError{Tripped}
-        @test lifecycle(tripped) === :errored && tripped.model.status === :inconsistent
+        @test lifecycle(tripped) === :errored && !tripped.model.consistent
         @test !tripped.control.running
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} init!(tripped))
         @test d.op === :init! && d.status === :errored
     end
 
-    @testset "a `Simulation` claims its `Model` (§9.2, §12.6, D-318)" begin
+    @testset "a `Simulation` claims its `Model`, and refuses a consistent one (§9.2, §12.6, D-318, D-527)" begin
         deployment = Deployment(build(feedback_model()); Δt_frame = 1//50)
         model = Model(deployment)
         @test model.claimed === false
@@ -331,13 +357,13 @@ function test_lifecycle()
         d = only(diagnostics(failure(() -> Simulation(model))))
         @test d isa ArgumentInvalid && d.call === :Simulation
         @test d.reason === :claimed && d.argument === :model
-        # A model initialized standalone is not `:built`, so no simulation takes
-        # it, and the refusal leaves it unclaimed.
+        # A model initialized standalone is consistent, so no simulation takes
+        # it, and the refusal leaves it unclaimed (D-527).
         standalone = Model(deployment)
         init!(standalone, set(u = (ref = 0.0,)))
         d = only(diagnostics(failure(() -> Simulation(standalone))))
-        @test d isa ArgumentInvalid && d.reason === :not_built
-        @test d.argument === :model && d.value === :consistent
+        @test d isa ArgumentInvalid && d.reason === :consistent
+        @test d.argument === :model && d.value === nothing
         @test standalone.claimed === false
         # The sugar form materializes a fresh model and claims it.
         composed = Simulation(deployment)
@@ -366,7 +392,7 @@ function test_lifecycle()
         unclaimed = Model(deployment)
         init!(unclaimed, set(u = (ref = 0.0,)))
         frames!(unclaimed, 2)
-        @test unclaimed.status === :consistent && unclaimed.exec.clock.t == 0.04
+        @test unclaimed.consistent && unclaimed.exec.clock.t == 0.04
     end
 
     @testset "t_end is the advance's own bound, validated per call (§13.5)" begin
@@ -996,13 +1022,97 @@ function test_lifecycle()
         @test lifecycle(sim) === :initialized
     end
 
+    @testset "a throw after the model's door and before the trace header leaves the simulation `built` (§12.6, §13.4, D-527)" begin
+        # The header is the door's last write but one: the model is consistent
+        # there, and only the unopened run says the door did not complete.
+        rig = Rigged()
+        deployment = Deployment(build(feedback_model()); Δt_frame = 1//50, algorithm = rig)
+        point = set(u = (ref = 0.0,))
+        for door in (:init!, :overlay!), from in (:initialized, :stopped)
+            sim = Simulation(deployment)
+            init!(sim, point)
+            step!(sim; frames = 2)
+            from === :stopped && (stop!(sim); step!(sim))
+            @test lifecycle(sim) === from
+            rig.at_checkpoint[] = () -> error("cut before the header")
+            err = failure(() -> door === :init! ? init!(sim, point) : overlay!(sim))
+            rig.at_checkpoint[] = Returns(nothing)
+            @test err isa ErrorException && sim.model.consistent
+            @test lifecycle(sim) === :built && !(@atomic sim.run.opened)
+            d = carried(@test_throws DiagnosticError{MissingInit} step!(sim))
+            @test d.op === :step! && d.status === :built
+            d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+            @test d.op === :trace && d.status === :built
+            init!(sim, point)                      # the next door replaces the unopened run
+            @test step!(sim) == 1 && lifecycle(sim) === :initialized && trace(sim).frames == 1
+        end
+    end
+
+    @testset "a door's model writes run under its new, unopened run, after the reset, and `replay!` places the feed first (§12.6, §12.7, D-527)" begin
+        rig = Rigged()
+        deployment = Deployment(build(feedback_model()); Δt_frame = 1//50, algorithm = rig)
+        point = set(u = (ref = 0.0,))
+        recorder = Simulation(deployment)
+        init!(recorder, point)
+        for k in 1:6
+            stage!(recorder, "ref" => Float64(k))
+            step!(recorder)
+        end
+        recording = trace(recorder)
+
+        # Inside the copy, read as another task would read it.
+        seen = Ref{Any}(nothing)
+        sim = Simulation(deployment)
+        init!(sim, point)
+        step!(sim; frames = 3)
+        cp = checkpoint(sim)
+        rig.at_restore[] = () -> (seen[] = (sim.run, lifecycle(sim), @atomic(sim.run.opened),
+                                             @atomic(sim.plane.harness.cell.pending)))
+        for door in (() -> restore!(sim, cp), () -> replay!(sim, recording; restore = false,
+                                                              to_boundary = 3))
+            old = sim.run
+            stage!(sim, "ref" => 9.0)
+            door()
+            (installed, read_state, opened, pending) = seen[]
+            @test installed === sim.run && installed !== old
+            @test read_state === :built && !opened && pending === nothing
+            @test lifecycle(sim) === :initialized && @atomic(sim.run.opened)
+        end
+        # `replay!` placed the feed at frame 4's record before the copy, so the
+        # next frame applies the recording.
+        rig.at_restore[] = () -> (seen[] = sim.run.feed.records[sim.run.feed.next].frame)
+        replay!(sim, recording; restore = false, to_boundary = 3)
+        rig.at_restore[] = Returns(nothing)
+        @test seen[] == 4 && mode(sim) === :replay
+        step!(sim)
+        @test gather(sim, get_input("", :ref)) == 4.0
+    end
+
+    @testset "a `Simulation` takes a model a throw cut, and its first door writes the model's whole state (§9.2, §12.6, D-527)" begin
+        deployment = Deployment(build(fed(Tripwire(0.05), "arm")); Δt_frame = 1//10)
+        cut = Model(deployment)
+        init!(cut, set(u = (in = true,)))
+        @test failure(() -> frame!(cut, 1)) isa StepError{Tripped}
+        @test !cut.consistent
+        sim = Simulation(cut)
+        @test lifecycle(sim) === :built && cut.claimed
+        fresh = Simulation(deployment)
+        for each in (sim, fresh)
+            init!(each, set(u = (in = false,)))
+            step!(each; frames = 3)
+        end
+        @test checkpoint(sim).state.x == checkpoint(fresh).state.x
+        @test checkpoint(sim).state.t == checkpoint(fresh).state.t == 0.3
+        @test latest(sim).t == 0.3 && lifecycle(sim) === :initialized
+    end
+
     @testset "the model's `overlay!`: the state alone, and a claimed model refuses it (§12.6, §14, D-318, D-429)" begin
         model = Model(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
         init!(model)
         frames!(model, 3)
         @test state(model, "c").n == 4 && signal(model, "c", :n) == 3
         overlay!(model, at("c", set(s = (n = 10,))))
-        @test (@atomic model.status) === :consistent
+        @test (@atomic model.consistent)
         @test state(model, "c").n == 10 && signal(model, "c", :n) == 3
         frames!(model, 1)
         @test signal(model, "c", :n) == 10
@@ -1012,7 +1122,7 @@ function test_lifecycle()
 
         cold = Model(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} overlay!(cold, set()))
-        @test d.op === :overlay! && d.status === :built && d.legal == [:consistent]
+        @test d.op === :overlay! && d.status === :inconsistent && d.legal == [:consistent]
         sim = Simulation(Model(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10))
         init!(sim)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} overlay!(sim.model, set()))

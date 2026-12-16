@@ -1399,7 +1399,7 @@ Base.@kwdef struct MissingInit <: Diagnostic
     status::Symbol                           # the simulation's status
 end
 message(d::MissingInit) =
-    "`$(d.op)` before `init!`: boundary zero has not completed and this simulation is " *
+    "`$(d.op)` before `init!`: no run has opened and this simulation is " *
     "`$(d.status)` — `init!` is mandatory (§12.6)"
 
 # Design: §11.3, §12.6, D-232, D-522.
@@ -1448,8 +1448,8 @@ message(d::ServiceLifecycle) =
     "no frame, change the roster, and open the next run with `init!`, or with `restore!` of " *
     "a checkpoint taken first (§11.3, §12.6)" :
     d.legal == [:consistent] ?
-    "`$(d.op)` on a model whose status is `:$(d.status)` — it takes a `:consistent` model, " *
-    "which `init!` or `restore!` establishes and a throw undoes (§12.6, §14)" :
+    "`$(d.op)` on a model that is not consistent — it takes a model whose stores hold a " *
+    "settled boundary, which `init!` or `restore!` establishes and a throw undoes (§12.6, §14)" :
     "`$(d.op)` is legal in $(_namelist(d.legal)), and this simulation is `$(d.status)` " *
     "(§12.6, §14)"
 
@@ -2616,10 +2616,10 @@ function message(d::ArgumentInvalid)
     d.reason === :expo &&
         return "TableBinding: entry `$(d.entry)`'s expo must lie in [0, 1], got " *
                "$(d.value) (§11.6)"
-    d.reason === :not_built &&
-        return "`Simulation` was given a model whose status is $(repr(d.value)), and a " *
-               "simulation runs only a model it initializes itself — build a fresh `Model` " *
-               "from the same deployment, or call `Simulation(deployment)` (§9.2, D-318)"
+    d.reason === :consistent &&
+        return "`Simulation` was given a consistent model, whose settled state the first " *
+               "door would overwrite unseen — take the state in with `restore!(sim, " *
+               "checkpoint(model))`, or call `Simulation(deployment)` (§9.2, D-527)"
     d.reason === :claimed && d.call === :Simulation &&
         return "`Simulation` was given a model that already belongs to a simulation, and a " *
                "model is never shared — build another `Model` from the same deployment " *

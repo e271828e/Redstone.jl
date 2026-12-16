@@ -161,7 +161,7 @@ function discrete_frozen_init()
         # A model with no discrete component has nothing to establish.
         model = Model(fed(BareAccumulator()), D8; Δt_frame = 1//10)
         init!(model, set(u = (in = 2.0,)))
-        @test model.status === :consistent
+        @test model.consistent
         @test ForwardDiff.value(signal(model, "c", :y)) == 1.0
     end
 
@@ -208,7 +208,7 @@ function discrete_frozen_init()
         for (world, condition, cause, frame) in cases, T in (Float64, D8)
             model = Model(world(), T; Δt_frame = 1//10, Δt_base = 1//10)
             err = failure(() -> init!(model, condition; t0 = 1//4))
-            @test model.status === :built
+            @test !model.consistent
             @test err isa StepError{cause}
             @test err.host === :boundary_zero && err.boundary == 0 && err.t == 0.25
             @test err.cursor == frame

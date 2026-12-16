@@ -240,7 +240,7 @@ function failures_runtime()
         @test err isa StepError{ErrorException}
         @test err.cursor == CursorFrame(nothing, :none, :drain, 0)
         @test err.boundary == 3 && err.host === :loop
-        @test model.status === :inconsistent
+        @test !model.consistent
         # An inconsistent model has no state to take, and the default linearization
         # no point to read (§12.6, §14.10, D-319).
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(model))
@@ -426,8 +426,8 @@ function failures_runtime()
         @test latest(sim).t == 0.2 && termination(sim).t == 0.2
     end
 
-    @testset "an interrupt inside a model's frame writes :inconsistent and arrives wrapped (§13.4, §12.6)" begin
-        # The status says whether the stores are a settled boundary, whatever cut
+    @testset "an interrupt inside a model's frame leaves it not consistent and arrives wrapped (§13.4, §12.6, D-527)" begin
+        # The flag says whether the stores are a settled boundary, whatever cut
         # the frame, so the checkpoint is refused after an interrupt as after any
         # throw, and a restore of an earlier state is the way back.
         same_state(a, b) = a.x == b.x && a.s == b.s && a.m == b.m && a.prior == b.prior &&
@@ -436,7 +436,7 @@ function failures_runtime()
             d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(model))
             @test d.op === :checkpoint && d.status === :inconsistent
             restore!(model, before)
-            @test model.status === :consistent && same_state(checkpoint(model), before)
+            @test model.consistent && same_state(checkpoint(model), before)
         end
 
         # RK4's last stage: the clock already on the frame top and `x` at a stage
@@ -448,7 +448,7 @@ function failures_runtime()
         @test err isa StepError{InterruptException}
         @test err.host === :loop && err.boundary == 0
         @test err.cursor == CursorFrame("c", :x_deriv, :integrate, 4, 1)
-        @test staged.exec.clock.t == 0.1 && staged.status === :inconsistent
+        @test staged.exec.clock.t == 0.1 && !staged.consistent
         refused_then_restored(staged, before)
 
         # An event handler at the frame-top boundary.
@@ -460,7 +460,7 @@ function failures_runtime()
         @test err isa StepError{InterruptException}
         @test err.host === :loop && err.boundary == 1
         @test err.cursor == CursorFrame("c", :handler, :round, 1)
-        @test top.exec.clock.t == 0.2 && top.status === :inconsistent
+        @test top.exec.clock.t == 0.2 && !top.consistent
         refused_then_restored(top, before)
 
         # The `settled!` hook, after the frame top settled.
@@ -470,24 +470,24 @@ function failures_runtime()
         err = failure(() -> frame!(hooked, 1, InterruptingSettle()))
         @test err isa StepError{InterruptException}
         @test err.host === :loop && err.boundary == 0 && err.cursor.phase === :round
-        @test hooked.exec.clock.t == 0.1 && hooked.status === :inconsistent
+        @test hooked.exec.clock.t == 0.1 && !hooked.consistent
         refused_then_restored(hooked, before)
     end
 
-    @testset "`frame!` refuses a model that is not :consistent, before its top hook (§12.6, D-526)" begin
-        function refused(model, k, status)
+    @testset "`frame!` refuses a model that is not consistent, before its top hook (§12.6, D-526, D-527)" begin
+        function refused(model, k)
             t, x = model.exec.clock.t, copy(model.exec.xbuf)
             # `ThrowingTop` would arrive as a `StepError`, so its hook never ran
             d = carried(@test_throws DiagnosticError{ServiceLifecycle} frame!(model, k, ThrowingTop()))
-            @test d.op === :frame! && d.status === status && d.legal == [:consistent]
-            @test model.status === status && model.exec.clock.t == t && model.exec.xbuf == x
+            @test d.op === :frame! && d.status === :inconsistent && d.legal == [:consistent]
+            @test !model.consistent && model.exec.clock.t == t && model.exec.xbuf == x
         end
         calm = set(u = (in = false,))
         model = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10)
-        refused(model, 1, :built)                       # never initialized
+        refused(model, 1)                               # never initialized
         # `init!` lets its hook's throw through bare
         @test failure(() -> init!(model, calm; hooks = InterruptingSettle())) isa InterruptException
-        refused(model, 1, :built)                       # a door that threw
+        refused(model, 1)                               # a door that threw
 
         # A cut frame whose clock already stands on the next frame's start, and
         # the two ways back.
@@ -496,18 +496,18 @@ function failures_runtime()
         before = checkpoint(model)
         @test failure(() -> frame!(model, 2, InterruptingSettle())) isa StepError
         @test model.exec.clock.t == 0.2
-        refused(model, 3, :inconsistent)
+        refused(model, 3)
         restore!(model, before)
         frame!(model, 2)
-        @test model.status === :consistent && model.exec.clock.t == 0.2
+        @test model.consistent && model.exec.clock.t == 0.2
         @test failure(() -> frame!(model, 3, InterruptingSettle())) isa StepError
-        refused(model, 4, :inconsistent)
+        refused(model, 4)
         init!(model, calm)
         frame!(model, 1)
-        @test model.status === :consistent && model.exec.clock.t == 0.1
+        @test model.consistent && model.exec.clock.t == 0.1
     end
 
-    @testset "a restore an interrupt cuts returns the model to :built under host :restore (§12.6, §13.4)" begin
+    @testset "a restore an interrupt cuts leaves the model not consistent under host :restore (§12.6, §13.4, D-527)" begin
         model = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10)
         init!(model, set(u = (in = false,)))
         frames!(model, 2)
@@ -516,14 +516,14 @@ function failures_runtime()
         @test err isa StepError{InterruptException}
         @test err.host === :restore && err.boundary == 2 && err.t == 0.2
         @test err.cursor.path === nothing && err.cursor.fn === :none   # a restore runs no component
-        @test model.status === :built                   # a door's throw, as `init!`'s
+        @test !model.consistent                   # a door's throw, as `init!`'s
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(model))
-        @test d.status === :built
+        @test d.status === :inconsistent
         restore!(model, before)
-        @test model.status === :consistent && checkpoint(model).t == 0.2
+        @test model.consistent && checkpoint(model).t == 0.2
     end
 
-    @testset "a door's catch wraps an interrupt and returns the model to :built (§13.4, §12.6, D-441)" begin
+    @testset "a door's catch wraps an interrupt and leaves the model not consistent (§13.4, §12.6, D-441, D-527)" begin
         # The condition starts `q` past the handler's level, so the event fires in
         # boundary zero's first round, and in the overlay's settling likewise.
         past_level = at("c", set(x = (q = 0.2,)))
@@ -532,17 +532,17 @@ function failures_runtime()
         @test err isa StepError{InterruptException}
         @test err.host === :boundary_zero && err.boundary == 0
         @test err.cursor == CursorFrame("c", :handler, :round, 1)
-        @test model.status === :built
+        @test !model.consistent
         init!(model)                                    # the door reopens the model
-        @test model.status === :consistent
+        @test model.consistent
 
         frame!(model, 1)
         err = failure(() -> overlay!(model, past_level))
         @test err isa StepError{InterruptException}
         @test err.host === :overlay && err.boundary == 1
-        @test model.status === :built
+        @test !model.consistent
         init!(model)
-        @test model.status === :consistent
+        @test model.consistent
 
         # On a simulation the door's throw leaves it `built`, and `init!` legal again.
         sim = Simulation(single(TopInterrupter()); Δt_frame = 1//10)
@@ -806,13 +806,13 @@ function failures_runtime()
                                            "oops")
     end
 
-    @testset "a bare value thrown inside a frame moves the status, the carrier lost (§13.4, D-441)" begin
+    @testset "a bare value thrown inside a frame clears the model's flag, the carrier lost (§13.4, D-441, D-527)" begin
         # The constructor refuses the bare value, so its `MethodError` is what
-        # propagates; the status was written first, so the frame is a failure.
+        # propagates; the flag was written first, so the frame is a failure.
         bare = Model(single(BareThrower()); Δt_frame = 1//10)
         init!(bare); frame!(bare, 1)
         @test failure(() -> frame!(bare, 2)) isa MethodError
-        @test bare.status === :inconsistent
+        @test !bare.consistent
     end
 
     @testset "the `Dual` activations reach the same carrier and cause (§13.4, §9.4)" begin
@@ -827,7 +827,7 @@ function failures_runtime()
         @test err isa StepError{Tripped}
         @test err.cursor == CursorFrame("c", :x_deriv, :integrate, 2, 1)
         @test err.t == 0.05 && err.boundary == 0 && err.host === :loop
-        @test dual_model.status === :inconsistent
+        @test !dual_model.consistent
 
         # The sweep's own species too: `isfinite` is defined on a `Dual`, the value
         # rides as the `Dual` it is, and the payload times are seconds either way.

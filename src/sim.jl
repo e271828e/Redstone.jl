@@ -146,18 +146,22 @@ struct TerminationRecord
     residue::Vector{ResidueRecord}
 end
 
-# Design: §11.5, §12.6, Appendix B, D-218, D-255, D-260, D-261, D-317.
+# Design: §11.5, §12.6, Appendix B, D-218, D-255, D-260, D-261, D-317, D-527.
 """
     Run
 
 The state of one run, with its [log](@ref g-log), its [trace](@ref g-trace), its
-outcome and its two counters.
+outcome, its two counters and whether it opened.
 
 A simulation's current run is `sim.run`, and [`closed`](@ref) takes it.
 [`init!`](@ref), [`overlay!`](@ref), [`restore!`](@ref) and [`replay!`](@ref)
 each replace it with a fresh one, and nothing else does. A simulation starts
-with an empty run, so every read finds one, and [`lifecycle`](@ref) says
-whether that run ever started.
+with an empty run, so every read finds one.
+
+A run is unopened until the call that built it completes, as its last write.
+It is open from then until its termination record is written, and closed after.
+A call that throws after replacing the run leaves it unopened, and
+[`lifecycle`](@ref) reads `:built`.
 
 The run's contents are read through the simulation. [`logged`](@ref) returns
 the log. [`trace`](@ref) returns a copy of the trace, and [`termination`](@ref)
@@ -173,6 +177,7 @@ mutable struct Run
     termination::Union{Nothing,TerminationRecord}   # the tail's one write (§13.5)
     frame::Int                                    # the frame index, completed frames since `t₀`
     boundary::Int    # the published-boundary ordinal (§12.3, D-230); boundary zero = 0
+    @atomic opened::Bool   # the door's last write, read by any task (D-527)
 end
 
 # Design: §12.6, §13.5, Appendix B.
@@ -221,7 +226,7 @@ mutable struct Simulation{E}
 end
 
 # Design: §9.1, §9.2, §9.4, §12.4, §12.6, §13.5, Appendix B, Appendix C, D-198,
-# D-229, D-255, D-256, D-260, D-261, D-317, D-318.
+# D-229, D-255, D-256, D-260, D-261, D-317, D-318, D-527.
 """
     Simulation(model::Model{Float64}; join_timeout = 5.0) -> Simulation
     Simulation(deployment::Deployment; join_timeout = 5.0,
@@ -243,8 +248,9 @@ The simulation also owns a fresh [control plane](@ref g-control-plane). A
 simulation claims its model once and never shares it.
 
 A model at any other scalar type is a `MethodError` here. A model already
-claimed by a simulation, or whose status is not `:built`, is refused as
-`ArgumentInvalid` before anything is allocated.
+claimed by a simulation, or consistent, is refused as `ArgumentInvalid` before
+anything is allocated. A consistent model's state would be lost at the first
+call that opens a run, so such a state enters through [`restore!`](@ref).
 
 The other three forms compose through a `Float64` model.
 `Simulation(deployment; join_timeout, chunk_size)` is
@@ -279,17 +285,16 @@ function Simulation(model::Model{Float64,E}; join_timeout = 5.0) where {E}
     join_timeout isa Real && join_timeout > 0 ||
         push!(diags, ArgumentInvalid(call = :Simulation, reason = :range,
                                      argument = :join_timeout, value = join_timeout))
-    model_status = @atomic :acquire model.status
-    model_status === :built ||
-        push!(diags, ArgumentInvalid(call = :Simulation, reason = :not_built,
-                                     argument = :model, value = model_status))
+    (@atomic :acquire model.consistent) &&
+        push!(diags, ArgumentInvalid(call = :Simulation, reason = :consistent,
+                                     argument = :model))
     (@atomic :acquire model.claimed) &&
         push!(diags, ArgumentInvalid(call = :Simulation, reason = :claimed, argument = :model))
     isempty(diags) || throw(DiagnosticError(diags))
     (@atomicreplace model.claimed false => true).success ||
         throw(DiagnosticError(ArgumentInvalid(call = :Simulation, reason = :claimed,
                                               argument = :model)))
-    run = Run(SnapshotLog(true, 1, typemax(Int)), nothing, nothing, nothing, 0, 0)
+    run = Run(SnapshotLog(true, 1, typemax(Int)), nothing, nothing, nothing, 0, 0, false)
     Simulation{E}(model, DataPlane(model.exec.act.layout),
                   Control(Float64(join_timeout)), run)
 end
@@ -374,9 +379,9 @@ function _bind_policy(sim::Simulation, t_end, ignore_stop_requests, site::Symbol
     (StopPolicy(bound, ignored), ignore_mask)
 end
 
-# Design: §11.3, §12.6, §13.4, §13.6, Appendix B, D-223, D-317.
-# Every writer stores the run's termination and the model's status before it
-# clears the running flag, which this reads first.
+# Design: §11.3, §12.6, §13.4, §13.6, Appendix B, D-223, D-317, D-527.
+# Every writer stores the run's termination and the model's `consistent` before
+# it clears the running flag, which this reads first.
 """
     lifecycle(sim::Simulation) -> Symbol
 
@@ -385,10 +390,10 @@ symbols.
 
 Any task may read the state. The five states are these.
 
-- `:built`: the [buffers](@ref g-buffer) are allocated and the model holds no
-  consistent state. A throw inside a door returns the simulation here, whether
-  in [boundary zero](@ref g-boundary-zero), an [`overlay!`](@ref)'s settling or
-  a [`restore!`](@ref).
+- `:built`: the [buffers](@ref g-buffer) are allocated and no run has opened.
+  A throw inside [`init!`](@ref), [`overlay!`](@ref), [`restore!`](@ref) or
+  [`replay!`](@ref) after its checks returns the simulation here, whether in
+  [boundary zero](@ref g-boundary-zero), a settling, a copy or anywhere else.
 - `:initialized`: consistent at a [boundary](@ref g-boundary) and ready to
   advance. [`init!`](@ref) establishes it, and a completed [`step!`](@ref)
   returns to it. A run is open, and its [roster](@ref g-roster) is fixed until
@@ -403,10 +408,14 @@ Any task may read the state. The five states are these.
 """
 function lifecycle(sim::Simulation)
     (@atomic :acquire sim.control.running) && return :running
-    model_status = @atomic :acquire sim.model.status
-    model_status === :built && return :built
-    model_status === :inconsistent && return :errored
-    closed(sim.run) ? :stopped : :initialized
+    while true
+        run = sim.run
+        (@atomic :acquire run.opened) || return :built
+        (@atomic :acquire sim.model.consistent) && return closed(run) ? :stopped : :initialized
+        # A door installs its run before it clears the model. An opened run read
+        # before the install, beside the cleared model, would read `errored`.
+        sim.run === run && return :errored
+    end
 end
 
 # Design: §12.6, §12.7, D-218, D-219, D-260.
@@ -514,7 +523,7 @@ apply!(sim::Simulation, plan::ConditionPlan) = _apply_plan!(sim.model, plan)
 
 # Design: §11.4, §11.8, §12.6, D-255, D-274.
 # The log, the trace, the feed and the record need no clearing, since each door
-# opens a fresh `Run` after this call.
+# has installed a fresh `Run` before this call.
 function _reset_periphery!(sim::Simulation)
     _reset_accounts!(sim, sim.plane.roster)
     for entry in sim.plane.roster
@@ -543,9 +552,10 @@ function _check_recording(call::Symbol, trace_switch, log_switch, log_every, log
     nothing
 end
 
-# Design: §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524.
+# Design: §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524, D-527.
 # The trace's length starts at `frame`, so its records carry the trajectory's
-# own frame ordinals.
+# own frame ordinals. A door calls it before its other writes, so a throw past
+# it leaves an unopened run, and the door's last write opens it.
 """
 Install the run a door opens, with `header` the checkpoint it opens from, or
 `nothing` where the door takes it later, and `inherited` a recording's schemas.
@@ -556,14 +566,14 @@ function _open_run!(sim::Simulation, header, inherited, feed, frame::Int, bounda
     trc = trace_switch ? Trace(header, schemas, TraceBatch[], frame) : nothing
     sim.run = Run(SnapshotLog(log_switch, log_every,
                                  log_max === Inf ? typemax(Int) : Int(log_max)),
-                     trc, feed, nothing, frame, boundary)
+                     trc, feed, nothing, frame, boundary, false)
     _compile_drains!(sim.plane, sim.model.exec.table, trc, length(inherited))
     nothing
 end
 
 # Design: §6.3, §10.5, §10.6, §11.2, §11.4, §11.5, §11.8, §12.6, §12.7, §13.4,
 # §13.5, §13.6, §14.1, §14.3, §14.5, §14.6, Appendix B, D-029, D-038, D-063,
-# D-205, D-218, D-223, D-255, D-260, D-261, D-274, D-317, D-457.
+# D-205, D-218, D-223, D-255, D-260, D-261, D-274, D-317, D-457, D-527.
 """
     init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
           log = true, log_every = 1, log_max = 65536) -> Nothing
@@ -630,7 +640,8 @@ A throw inside boundary zero, an `InterruptException` included, arrives as a
 `StepError` with `boundary` 0 and host `:boundary_zero`. It leaves the
 simulation `built`, with no trace, and `init!`, `restore!` and `replay!` legal
 again. `init!` under the same condition reproduces it, unless an interrupt cut
-it.
+it. Any other throw after the refusals, an interrupt included, also leaves the
+simulation `built`.
 
 # Keywords
 
@@ -656,15 +667,16 @@ function init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
     _check_origin(sim.model, :init!, t0)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64)   # both refusals precede every write
     assert_total(plan, sim.model.deployment.build.structure, :init!)
-    _reset_periphery!(sim)
     _open_run!(sim, nothing, Pair{String,Vector{Symbol}}[], nothing, 0, 0, trace, log,
                Int(log_every), log_max)
+    _reset_periphery!(sim)
     init!(sim.model, plan; t0, hooks = LoopHooks(sim, sim.plane.roster, nothing, Bool[]))
     # taken after boundary zero, so a throw inside it leaves no header
     # (§11.5, D-274)
     trc = sim.run.trace
     trc === nothing ||
         (trc.header = Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary))
+    @atomic :release sim.run.opened = true   # the door's last write (D-527)
     nothing
 end
 
@@ -705,7 +717,7 @@ function _assert_at_rest(sim::Simulation, op::Symbol)
     nothing
 end
 
-# Design: §12.6, D-223, D-261, D-273, D-429.
+# Design: §12.6, D-223, D-261, D-273, D-429, D-527.
 """
     overlay!(sim::Simulation, condition = set(); trace = true, log = true,
              log_every = 1, log_max = 65536) -> Nothing
@@ -751,7 +763,8 @@ that does not resolve is refused as `ConditionResolution`, `PathResolution`,
 
 A throw inside the settling, an `InterruptException` included, arrives as a
 `StepError` with host `:overlay`. It leaves the simulation `built` with no trace
-header, as a failed [boundary zero](@ref g-boundary-zero) does.
+header, as a failed [boundary zero](@ref g-boundary-zero) does. Any other throw
+after the refusals, an interrupt included, also leaves the simulation `built`.
 """
 function overlay!(sim::Simulation, condition = set(); trace = true, log = true,
                   log_every = 1, log_max = 65536)
@@ -760,9 +773,9 @@ function overlay!(sim::Simulation, condition = set(); trace = true, log = true,
     _check_recording(:overlay!, trace, log, log_every, log_max)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64;
                              bases = _store_values(sim.model.exec))   # the refusals precede every write
-    _reset_periphery!(sim)
     _open_run!(sim, nothing, Pair{String,Vector{Symbol}}[], nothing, sim.run.frame,
                sim.run.boundary, trace, log, Int(log_every), log_max)
+    _reset_periphery!(sim)
     sim.run.boundary -= 1   # the settling re-publishes the stopped run's last ordinal
     overlay!(sim.model, plan; hooks = LoopHooks(sim, sim.plane.roster, nothing, Bool[]))
     # taken after the settling, so a throw inside it leaves no header
@@ -770,21 +783,23 @@ function overlay!(sim::Simulation, condition = set(); trace = true, log = true,
     trc = sim.run.trace
     trc === nothing ||
         (trc.header = Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary))
+    @atomic :release sim.run.opened = true   # the door's last write (D-527)
     nothing
 end
 
-# Design: §12.3, §12.6, §12.7, D-230, D-274, D-317.
+# Design: §12.3, §12.6, §12.7, D-230, D-274, D-317, D-527.
 # A checkpoint is taken after its boundary's publication, so its ordinal is one
 # past that boundary's, and the step back re-publishes under the same ordinal.
 """Open a run from `cp` and copy its state back, publishing one snapshot."""
 function _enter_checkpoint!(sim::Simulation, cp::Checkpoint, inherited, feed,
                             trace_switch::Bool, log_switch::Bool, log_every::Int,
                             log_max)
-    _reset_periphery!(sim)
     _open_run!(sim, trace_switch ? _detach(cp) : nothing, inherited, feed, cp.frame,
                cp.boundary, trace_switch, log_switch, log_every, log_max)
+    _reset_periphery!(sim)
     sim.run.boundary -= 1
     _restore_state!(sim.model, cp.state; hooks = LoopHooks(sim, sim.plane.roster, nothing, Bool[]))
+    @atomic :release sim.run.opened = true   # the door's last write (D-527)
     nothing
 end
 
@@ -833,7 +848,8 @@ one throw before any write. A `ModelState` taken at a scalar other than
 
 A throw inside the copy or the publication arrives as a `StepError` with host
 `:restore`, an `InterruptException` included, and leaves the simulation
-`built`.
+`built`. Any other throw after the refusals, an interrupt included, also leaves
+the simulation `built`.
 """
 function restore!(sim::Simulation, cp::Checkpoint; trace = true, log = true,
                   log_every = 1, log_max = 65536)
@@ -983,7 +999,7 @@ function _compile_feed(sim::Simulation, trc::Trace, restore::Bool = true)
 end
 
 # Design: §10.4, §11.1, §11.5, §12.1, §12.4, §12.6, §12.7, §13.4, §13.5, D-218,
-# D-219, D-260, D-261, D-268, D-269, D-274, D-451.
+# D-219, D-260, D-261, D-268, D-269, D-274, D-451, D-527.
 """
     replay!(sim::Simulation, trc::Trace; to_boundary = nothing, to_time = nothing,
             pace = Inf, margin = 0.003, t_end = Inf, ignore_stop_requests = (),
@@ -1115,9 +1131,10 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
     end
     (policy, ignore_mask) = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
     cp = restore ? trc.header : Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary)
-    _enter_checkpoint!(sim, cp, trc.schemas, feed, trace, log, Int(log_every), log_max)
+    # placed before the door's first write, so no run holds the feed unplaced (D-527)
     feed.next = something(findfirst(record -> record.frame > cp.frame, feed.records),
                           length(feed.records) + 1)
+    _enter_checkpoint!(sim, cp, trc.schemas, feed, trace, log, Int(log_every), log_max)
     upto = to_boundary === nothing ? trc.frames : Int(to_boundary)
     @atomic control.pace = p
     @atomic control.margin = margin_seconds
@@ -1392,7 +1409,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, ignore_mask::Vector{Boo
                 sim.run.termination = _record(sim, policy, source, residue)
             end
         end
-        @atomic :release control.running = false   # once, after the record and the status
+        @atomic :release control.running = false   # once, after the record and the model's flag
         # Last, so a throw out of the logging backend cuts only the
         # presentation, and masked, so a deferred interrupt raises after the
         # warnings (§12.4).
@@ -1826,7 +1843,7 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
         if cause !== nothing                  # §13.6, the stepped entry: same tail,
             _finish!(sim)                     # deviceless — waits woken, accounts swept
             residue = _sweep_tail!(sim, roster)
-            # the model's catch already wrote its status, which reads `errored` (D-317)
+            # the model's catch already marked it not consistent, which reads `errored` (D-527)
             sim.run.termination = _record(sim, policy, LoopError(cause), residue)
         else
             _settle_mode!(sim)                # §12.7's flip, at the halt (D-218)
@@ -1836,7 +1853,7 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
                 sim.run.termination = _record(sim, policy, source, residue)
             end                               # otherwise the run stays open: `initialized`
         end
-        @atomic :release control.running = false   # once, after the record and the status
+        @atomic :release control.running = false   # once, after the record and the model's flag
         residue === nothing || _present_residue(residue)   # last, as in `_run_body!` (§12.4)
         Base.sigatomic_end()
     end

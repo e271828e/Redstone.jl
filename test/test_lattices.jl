@@ -382,7 +382,7 @@ function test_lattices()
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} frame!(model, 1001))
         @test d.call === :frame! && d.reason === :range && d.argument === :k && d.value == 1001 &&
               d.related == 1000
-        @test model.status === :consistent && model.exec.clock.t == 0.0
+        @test model.consistent && model.exec.clock.t == 0.0
         # The last frame runs, its due index next to `typemax(Int)`.
         @test frame!(model, 1000) === false
         @test model.exec.clock.t === 1000.0 && state(model, "c").n == 1
@@ -403,7 +403,7 @@ function test_lattices()
         # consistent, the lifecycle `:stopped` and the record a loop error.
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} run!(sim))
         @test d.call === :frame! && d.value == 1001 && d.related == 1000
-        @test lifecycle(sim) === :stopped && sim.model.status === :consistent
+        @test lifecycle(sim) === :stopped && sim.model.consistent
         @test sim.run.frame == 1000 && sim.model.exec.clock.t === 1000.0
         @test termination(sim).source isa LoopError
         # With a device the run returns under the error log, the device shut down.
@@ -462,17 +462,17 @@ function test_lattices()
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(model, set(u = (in = 0.0,));
                                                                        t0 = 2.0^50 / 100))
         @test d.call === :init! && d.argument === :t0
-        @test model.status === :built
+        @test !model.consistent
         # One whose first frame is the last the run may take is admitted.
         t0_last = 2.0^50 / 100 - 0.03
         @test _last_frame(deployment, t0_last) == 1
         init!(model, set(u = (in = 0.0,)); t0 = t0_last)
-        @test model.status === :consistent
+        @test model.consistent
         # `frame!`, with the last frame as the bound it names.
         init!(model, set(u = (in = 0.0,)); t0)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} frame!(model, 10))
         @test d.call === :frame! && d.argument === :k && d.value == 10 && d.related == 9
-        @test frame!(model, 9) === false && model.status === :consistent
+        @test frame!(model, 9) === false && model.consistent
         # The advances' doors, each refused before a frame runs.
         sim = Simulation(deployment)
         init!(sim, set(u = (in = 0.0,)); t0)

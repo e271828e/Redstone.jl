@@ -2,11 +2,11 @@
 # scalar, and what is done to it with no simulation around it. It holds the
 # frame's hooks, the doors, evaluation, the boundaries, the stepper seam's
 # framework side, the reads, the `StepError` constructor and the checkpoint's
-# model half. Every write of a model's status lives here, in the doors and in
-# `_hosted`, which frame.jl, trim.jl and linearize.jl call too.
+# model half. Every write of a model's `consistent` lives here, in the doors and
+# in `_hosted`, which frame.jl, trim.jl and linearize.jl call too.
 
 # Design: §9.1, §9.2, §9.4, §9.5, §9.7, §11.8, §12.1, §12.6, §14.3, Appendix C,
-# D-254, D-256, D-317, D-318, D-320.
+# D-254, D-256, D-317, D-318, D-320, D-527.
 """
     Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) -> Model{T}
     Model(build::Build, ::Type{T} = Float64; Δt_frame, Δt_base = nothing,
@@ -43,8 +43,8 @@ A model holds seven values, each a field.
 
 - `deployment`: the deployment it materializes, and through it the build.
 - `exec`: the executor this model owns, with its stepper and its buffers.
-- `status`: the model's lifecycle state, `:built`, `:consistent` or
-  `:inconsistent`.
+- `consistent`: whether the [stores](@ref g-store) hold a settled
+  [boundary](@ref g-boundary).
 - `claimed`: whether a `Simulation` has taken the model.
 - `frame_diag`: the [frame](@ref g-frame)'s own
   [diagnostic cell](@ref g-diagnostic-cell), where the
@@ -56,11 +56,11 @@ A model holds seven values, each a field.
 - `floor_reported`: whether the frame has filed its one `StepFloor` report.
   The frame loop clears it at the start of each frame.
 
-`status` is `:built` until [boundary zero](@ref g-boundary-zero) completes, and
-`:consistent` once it has completed or a state has been restored. A throw inside
-a door returns it to `:built`, whether in `init!`'s boundary zero, `overlay!`'s
-settling or a restore. A throw inside a frame writes `:inconsistent`, an
-`InterruptException` included. Only the model's own calls write it.
+`consistent` is `false` until [boundary zero](@ref g-boundary-zero) completes,
+and `true` once it has completed, a state has been restored or an overlay has
+settled. Any throw inside the model's code makes it `false` again, whether in a
+[frame](@ref g-frame), `init!`'s boundary zero, `overlay!`'s settling or a
+restore, an `InterruptException` included. Only the model's own calls write it.
 
 `claimed` is set once a `Simulation` takes the model and is never cleared. A
 simulation owns its model and never shares it. The model's own calls that write,
@@ -79,7 +79,7 @@ See also [`Deployment`](@ref), [`Simulation`](@ref), [`init!`](@ref),
 mutable struct Model{T,E}
     const deployment::Deployment
     const exec::E
-    @atomic status::Symbol
+    @atomic consistent::Bool
     @atomic claimed::Bool
     const frame_diag::DiagCell
     fresh::Bool   # the next stage's table is the last boundary's (§10.3, D-447)
@@ -104,7 +104,7 @@ function Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) whe
     exec = compile(deployment.build, act, deployment.schedule; chunk_size = Int(chunk_size),
                    algorithm = deployment.algorithm)
     _set_origin!(exec.clock, 0//1, deployment.lattice.unit)   # a zero origin until `init!` (D-457)
-    Model{T,typeof(exec)}(deployment, exec, :built, false, DiagCell(EMPTY_DIAG), false, false)
+    Model{T,typeof(exec)}(deployment, exec, false, false, DiagCell(EMPTY_DIAG), false, false)
 end
 
 # Design: §9.2, D-254.
@@ -137,7 +137,7 @@ end
 
 # Design: §9.4, §13.4, D-213, D-481.
 # A throw here is hosted on the scratch, so it names the scratch's cursor and
-# writes no status on the model, which `init!` has already made `:built`.
+# writes nothing on the model, which `init!` has already made not consistent.
 function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     build = model.deployment.build
     any(entry -> _frozen(entry.tier, T), build.structure.components) || return nothing
@@ -260,7 +260,7 @@ _claimed_gate(model::Model, ::FrameHooks, call::Symbol) =
     (@atomic :acquire model.claimed) && throw(DiagnosticError(ArgumentInvalid(
         call = call, reason = :claimed, argument = :model)))
 
-# Design: §9.4, §13.4, §14.3, §14.5, §14.6, D-223, D-317, D-441, D-481.
+# Design: §9.4, §13.4, §14.3, §14.5, §14.6, D-223, D-317, D-441, D-481, D-527.
 """
     init!(model::Model, condition = set(); t0 = 0,
           hooks::FrameHooks = NoHooks()) -> Nothing
@@ -271,7 +271,7 @@ defaults, and run [boundary zero](@ref g-boundary-zero) at `t0`.
 `init!` resets the state to the declared defaults, applies the condition's
 overrides and sets the clock to `t0`. It sets every event [prior](@ref g-prior)
 to not [holding](@ref g-edge-semantics). It then runs boundary zero, which
-settles through `settled!(hooks)`, and the model's status becomes `:consistent`.
+settles through `settled!(hooks)`, and the model becomes consistent.
 A `Model` at a `Dual` has no events, and its discrete
 [components](@ref g-component) never run there. Its boundary zero first
 evaluates their outputs once at `Float64`, from the state `init!` set and
@@ -292,9 +292,9 @@ A second method takes the condition already resolved, and serves the
 simulation's own `init!`.
 
 A throw inside boundary zero arrives as a `StepError` at `t0`, with `boundary` 0
-and host `:boundary_zero`, an `InterruptException` included. It writes the
-status back to `:built`. A throw from `settled!(hooks)` propagates as it is, the
-status left `:built`.
+and host `:boundary_zero`, an `InterruptException` included. It leaves the
+model not consistent. A throw from `settled!(hooks)` propagates as it is, the
+model left not consistent.
 
 # Keywords
 
@@ -317,7 +317,7 @@ function init!(model::Model{T}, plan::ConditionPlan; t0 = 0,
     _claimed_gate(model, hooks, :init!)
     origin = _check_origin(model, :init!, t0)
     exec = model.exec
-    @atomic :release model.status = :built   # the door's first write (D-441)
+    @atomic :release model.consistent = false   # the door's first write (D-527)
     establish_defaults!(exec.xbuf, exec.sstores, exec.mstores,
                         model.deployment.build.structure.components,
                         activation(model.deployment.build, T).decls)   # D-063's reset
@@ -330,7 +330,7 @@ function init!(model::Model{T}, plan::ConditionPlan; t0 = 0,
     _establish_frozen!(model, origin)   # a non-nominal scalar's frozen cells, hosted on its scratch (D-481)
     _hosted(boundary_zero!, model, 0, :boundary_zero)
     settled!(hooks)                   # the boundary-zero snapshot (§11.2, §14.5)
-    @atomic :release model.status = :consistent   # boundary zero completed (D-317)
+    @atomic :release model.consistent = true   # boundary zero completed (D-317)
     nothing
 end
 
@@ -392,7 +392,7 @@ function _clock_integers(t₀::Rational{Int}, deployment::Deployment)
     integers
 end
 
-# Design: §12.6, §14.1, §14.3, D-273, D-429, D-445.
+# Design: §12.6, §14.1, §14.3, D-273, D-429, D-445, D-527.
 """
     overlay!(model::Model, condition = set();
              hooks::FrameHooks = NoHooks()) -> Nothing
@@ -415,10 +415,10 @@ runs. An overlaid discrete store is therefore the state of the
 [component](@ref g-component)'s next [tick](@ref g-tick), and its held output
 stays until that tick. An event the overlay moves into
 [holding](@ref g-edge-semantics) fires at once. The settled
-[boundary](@ref g-boundary) goes through `settled!(hooks)`, and the status
-returns to `:consistent`.
+[boundary](@ref g-boundary) goes through `settled!(hooks)`, and the model is
+consistent again.
 
-`overlay!` needs what [`checkpoint`](@ref) needs, the model `:consistent` and
+`overlay!` needs what [`checkpoint`](@ref) needs, the model consistent and
 its clock on a [frame top](@ref g-frame). Otherwise it is refused as
 `ServiceLifecycle` or `CheckpointMidFrame`. The condition resolves against the
 build with [`init!`](@ref)'s diagnostics, so one that does not resolve is
@@ -430,10 +430,10 @@ A second method takes the condition already resolved, and serves the
 simulation's own `overlay!`.
 
 A throw inside the settling, an `InterruptException` included, arrives as a
-`StepError` with host `:overlay` and the frame the clock sits at. It writes the
-status back to `:built`, with the stores partly written as a failed
+`StepError` with host `:overlay` and the frame the clock sits at. It leaves the
+model not consistent, with the stores partly written as a failed
 [boundary zero](@ref g-boundary-zero) leaves them. A throw from
-`settled!(hooks)` propagates as it is, the status left `:built`.
+`settled!(hooks)` propagates as it is, the model left not consistent.
 
 # Keywords
 
@@ -453,12 +453,12 @@ end
 function overlay!(model::Model, plan::ConditionPlan; hooks::FrameHooks = NoHooks())
     _claimed_gate(model, hooks, :overlay!)
     k = _assert_at_rest(model, :overlay!)
-    @atomic :release model.status = :built   # the door's first write (D-441)
+    @atomic :release model.consistent = false   # the door's first write (D-527)
     _apply_plan!(model, plan)
     discontinuity!(model.exec.stepper)       # the overlaid state is a discontinuity (D-452)
     _hosted(offtick_boundary!, model, k, :overlay)   # the settling: the empty due set
     settled!(hooks)                   # the overlay boundary's snapshot (§11.2, §12.6)
-    @atomic :release model.status = :consistent
+    @atomic :release model.consistent = true
     nothing
 end
 
@@ -876,10 +876,10 @@ own access walks the value, as in `signal(sim, "plant", :pose).q[2]`. A
 [selector](@ref g-selector) takes a [leaf address](@ref g-leaf-address) instead,
 and [`gather`](@ref) evaluates one now.
 
-The value follows the model's status. Before the first [`init!`](@ref) the
+The value follows whether the model is consistent. Before the first [`init!`](@ref) the
 [stores](@ref g-store) hold their declared initial values and the table what the
-build's [probe](@ref g-probe) evaluation left. At `:consistent` it holds a
-settled [boundary](@ref g-boundary). After a throw it holds what the throw left,
+build's [probe](@ref g-probe) evaluation left. While the model is consistent it
+holds a settled [boundary](@ref g-boundary). After a throw it holds what the throw left,
 so the read explains a failed `init!` or a failed [frame](@ref g-frame).
 
 A path naming no component is refused as `PathResolution`, with the children of
@@ -937,10 +937,10 @@ component's modes, see [`modes`](@ref). A [selector](@ref g-selector) such as
 [`get_state`](@ref) takes a [leaf address](@ref g-leaf-address), and
 [`gather`](@ref) evaluates one now.
 
-The value follows the model's status. Before the first [`init!`](@ref) the
+The value follows whether the model is consistent. Before the first [`init!`](@ref) the
 stores hold their declared initial values and the
 [table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
-left. At `:consistent` it holds a settled [boundary](@ref g-boundary). After a
+left. While the model is consistent it holds a settled [boundary](@ref g-boundary). After a
 throw it holds what the throw left, so the read explains a failed `init!` or a
 failed [frame](@ref g-frame).
 
@@ -978,9 +978,9 @@ Julia's own access walks them, as in `modes(sim, "engine").phase`. The
 [leaf address](@ref g-leaf-address) instead, and [`gather`](@ref) evaluates one
 now.
 
-The value follows the model's status. Before the first [`init!`](@ref) the
-stores hold their declared initial values. At `:consistent` they hold a settled
-[boundary](@ref g-boundary). After a throw they hold what the throw left, so the
+The value follows whether the model is consistent. Before the first [`init!`](@ref) the
+stores hold their declared initial values. While the model is consistent they
+hold a settled [boundary](@ref g-boundary). After a throw they hold what the throw left, so the
 read explains a failed `init!` or a failed frame.
 
 A path naming no component is refused as `PathResolution`, with the children of
@@ -1024,10 +1024,10 @@ values in one call, a read set or a tap set already in hand such as a trim
 problem's, a read only a selector names such as an inner assembly's input
 face, and reads under a shared prefix, which a mount states once.
 
-The value follows the model's status. Before the first [`init!`](@ref) the
+The value follows whether the model is consistent. Before the first [`init!`](@ref) the
 [stores](@ref g-store) hold their declared initial values and the
 [table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
-left. At `:consistent` it holds a settled [boundary](@ref g-boundary). After a
+left. While the model is consistent it holds a settled [boundary](@ref g-boundary). After a
 throw it holds what the throw left, so the read explains a failed `init!` or a
 failed [frame](@ref g-frame).
 
@@ -1062,13 +1062,13 @@ function _component_index(model::Model, call::Symbol, path::String)
     findfirst(entry -> entry.path == path, model.deployment.build.structure.components)
 end
 
-# Design: §13.4, D-441.
+# Design: §13.4, D-441, D-527.
 # `f` takes the model, so a caller whose model's type is not inferred passes a
 # named function and builds no closure. A service's stretch holds model code
 # alone. Stretches never nest, since `_wrap_step` refuses a `StepError`.
 """
 Run the stretch `f(model)`, and rethrow a throw out of it as a `StepError` after
-writing `model`'s status by `host`.
+marking `model` not consistent.
 """
 @inline function _hosted(f, model::Model, entry_boundary::Int, host::Symbol)
     _clear_dispatch!(model.exec.cursor)   # a failed stretch left its failing stage there
@@ -1076,7 +1076,7 @@ writing `model`'s status by `host`.
         f(model)
     catch err
         model.fresh = false
-        @atomic :release model.status = host === :loop ? :inconsistent : :built
+        @atomic :release model.consistent = false   # whatever the host (D-527)
         rethrow(_wrap_step(model, entry_boundary, host, err))
     end
 end
@@ -1170,11 +1170,11 @@ state with the run's frame index and [boundary](@ref g-boundary) ordinal.
 [`restore!`](@ref) puts it back, and [`overlay!`](@ref) writes a
 [condition](@ref g-condition) onto a model at rest.
 
-`checkpoint` is legal while the model is `:consistent`, after [`init!`](@ref),
-`overlay!` or a restore, until a throw writes another status. After an
-`InterruptException` inside a frame the model is `:inconsistent`, as after any
-other throw there. It is refused as `ServiceLifecycle` at `:built` or
-`:inconsistent`. It is refused as `CheckpointMidFrame` with the clock off a
+`checkpoint` is legal while the model is consistent, after [`init!`](@ref),
+`overlay!` or a restore, until a throw inside its code. After an
+`InterruptException` inside a frame the model is not consistent, as after any
+other throw there. It is refused as `ServiceLifecycle` on a model that is not
+consistent. It is refused as `CheckpointMidFrame` with the clock off a
 frame top, naming the frame the clock sits inside. A frame abandoned at a
 [localized](@ref g-localized) event time [`t*`](@ref g-t) leaves the clock
 there.
@@ -1190,18 +1190,17 @@ function checkpoint(model::Model{T}) where {T}
                   _fingerprint(model))
 end
 
-# Design: §12.6, §14, D-319, D-526.
-"""Throw `ServiceLifecycle` unless `model` is `:consistent`."""
+# Design: §12.6, §14, D-319, D-526, D-527.
+"""Throw `ServiceLifecycle` unless `model` is consistent."""
 function _assert_consistent(model::Model, op::Symbol)
-    model_status = @atomic :acquire model.status
-    model_status === :consistent || throw(DiagnosticError(ServiceLifecycle(
-        op = op, status = model_status, legal = [:consistent])))
+    (@atomic :acquire model.consistent) || throw(DiagnosticError(ServiceLifecycle(
+        op = op, status = :inconsistent, legal = [:consistent])))
     nothing
 end
 
 # Design: §12.6, D-274, D-429.
 """
-Throw unless `model` is `:consistent` with its clock on a frame top, and return
+Throw unless `model` is consistent with its clock on a frame top, and return
 that frame.
 """
 function _assert_at_rest(model::Model, op::Symbol)
@@ -1290,10 +1289,10 @@ Restore a model state into the model, and settle the restored
 
 `restore!` puts back a state that [`checkpoint`](@ref) took. It copies the state
 back, settles the restored boundary through `settled!(hooks)`, and writes the
-status `:consistent` last. No [boundary zero](@ref g-boundary-zero) runs. No
-event [prior](@ref g-prior) resets either. The call accepts any status, so a
-fresh `:built` model of the same deployment can take a state another model
-produced.
+model consistent last. No [boundary zero](@ref g-boundary-zero) runs. No
+event [prior](@ref g-prior) resets either. The call accepts a model that is not
+consistent, so a fresh model of the same deployment can take a state another
+model produced.
 
 A state whose [fingerprint](@ref g-fingerprint) or deployment does not match
 this model is refused as `CheckpointMismatch`. One whose clock is off its own
@@ -1303,7 +1302,7 @@ mismatches come in one throw before any write. A state taken at another scalar
 type is refused as `CheckpointMismatch` too. A model claimed by a
 [`Simulation`](@ref) is refused as `ArgumentInvalid`.
 
-A throw inside the copy or the settling returns the status to `:built` and
+A throw inside the copy or the settling leaves the model not consistent and
 arrives as a `StepError` with host `:restore`, an `InterruptException` included.
 Its `boundary` is the frame the state's clock stands at.
 
@@ -1326,16 +1325,16 @@ end
 restore!(::Model{T}, ::ModelState{S}; kw...) where {T,S} =
     throw(DiagnosticError(CheckpointMismatch(what = :scalar, expected = S, found = T)))
 
-# Design: D-318, D-319.
+# Design: D-318, D-319, D-527.
 # Ungated, and it trusts the state's grid, so a caller runs the door's checks
 # first.
 function _restore_state!(model::Model, model_state::ModelState; hooks::FrameHooks = NoHooks())
     k = _frames_to(model_state.deployment, model_state.t, model_state.t₀)
-    @atomic :release model.status = :built   # the door's first write (D-441)
+    @atomic :release model.consistent = false   # the door's first write (D-527)
     _hosted(model, k, :restore) do model      # a restore runs no component
         _restore_state!(model.exec, model_state)
         settled!(hooks)               # the restored boundary's snapshot (§11.2, §12.6)
     end
-    @atomic :release model.status = :consistent
+    @atomic :release model.consistent = true
     nothing
 end

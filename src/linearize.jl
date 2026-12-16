@@ -205,11 +205,11 @@ is `LinearizeDual`, so a build that lists it in `activations` makes no
 [activation](@ref g-activation) at the call, for any tap set. Julia still
 compiles each new tap set's shape once.
 
-The default form is legal only while the model's status is `:consistent`, and is
-refused as `ServiceLifecycle` otherwise. It is refused as `CheckpointMidFrame`
+The default form is legal only while the model is consistent, and is refused as
+`ServiceLifecycle` otherwise. It is refused as `CheckpointMidFrame`
 with the clock off a frame top, as [`checkpoint`](@ref) is.
 
-The `about` form is legal at any status. Under it, a condition that does not
+The `about` form is legal whether or not the model is consistent. Under it, a condition that does not
 resolve is refused as `ConditionResolution`, `PathResolution`,
 `DuplicateConditionLeaf` or `ConditionNodeMisuse`, the diagnostics resolution
 raises. A root input it leaves without a value is refused as

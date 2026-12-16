@@ -187,14 +187,14 @@ function test_trim()
             @test err isa StepError{cause}
             @test err.host === :trim && err.boundary == 0 && err.t == 0.25
             @test err.cursor == frame
-            @test model.status === :consistent
+            @test model.consistent
             after = checkpoint(model)
             @test after.x == before.x && after.t == before.t && same_table(after.table, before.table)
-            # …and a fresh one stays `:built`, a simulation `initialized`.
+            # …and a fresh one stays not consistent, a simulation `initialized`.
             fresh = Model(fed(comp, :u); Δt_frame = 1//10)
             @test failure(() -> trim!(fresh, root_problem(guess); baseline = root_base(u))) isa
                   StepError{cause}
-            @test fresh.status === :built
+            @test !fresh.consistent
             sim = Simulation(fed(comp, :u); Δt_frame = 1//10)
             init!(sim, root_base(0.5))
             @test failure(() -> trim!(sim, root_problem(guess); baseline = root_base(u))) isa
@@ -205,13 +205,13 @@ function test_trim()
 
     @testset "a throw in the committed-state evaluation is a `StepError` under host `:trim`, the commit in place (§13.4, §14.8, D-482)" begin
         # The evaluation runs on the nominal scratch, its second after the
-        # guess derivative, so the model stays `:consistent` at the commit.
+        # guess derivative, so the model stays consistent at the commit.
         model = Model(single(FlipLag()); Δt_frame = 1//10)
         err = failure(() -> trim!(model, root_problem(1.0); baseline = set(), t0 = 1//4))
         @test err isa StepError{DomainError}
         @test err.host === :trim && err.boundary == 0 && err.t == 0.25
         @test err.cursor == CursorFrame("c", :x_deriv, :evaluation, 2)
-        @test model.status === :consistent && state(model, "c") === (v = -1.0,)   # committed, then cut
+        @test model.consistent && state(model, "c") === (v = -1.0,)   # committed, then cut
         sim = Simulation(single(FlipLag()); Δt_frame = 1//10)
         @test failure(() -> trim!(sim, root_problem(1.0); baseline = set())) isa StepError{DomainError}
         @test lifecycle(sim) === :initialized && state(sim, "c") === (v = -1.0,)
@@ -233,7 +233,7 @@ function test_trim()
             init!(model, root_base(0.5))
             err = failure(() -> trim!(model, problem; baseline = root_base(-1.0)))
             @test err isa kind && !(err isa StepError)
-            @test model.status === :consistent
+            @test model.consistent
         end
         # Residuals that fail at the committed state alone pass as they are,
         # the commit in place.
@@ -243,7 +243,7 @@ function test_trim()
         err = @test_logs (:warn, r"^TrimCommitEvents") failure(() ->
             trim!(model, kick_problem; baseline = set()))
         @test err isa ErrorException
-        @test model.status === :consistent && state(model, "c") === (v = 5.0,)
+        @test model.consistent && state(model, "c") === (v = 5.0,)
         sim = Simulation(single(Kick()); Δt_frame = 1//10)
         @test (@test_logs (:warn, r"^TrimCommitEvents") failure(() ->
             trim!(sim, kick_problem; baseline = set()))) isa ErrorException
@@ -492,7 +492,7 @@ function test_trim()
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} trim!(model, counted; baseline = pend_base(),
                                                                             t0 = bad, backend = short))
             @test d.call === :trim! && d.reason === :range && d.argument === :t0 && d.value === bad
-            @test model.status === :built
+            @test !model.consistent
             sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} trim!(sim, counted; baseline = pend_base(),
                                                                             t0 = bad, backend = short))
@@ -1046,10 +1046,10 @@ function test_trim()
         @test report.solution.u ≈ PEND_G_L * sin(0.5)
         @test abs(report.residuals.torque) ≤ report.tolerances.torque
         @test report.status === :converged
-        @test model.status === :consistent
+        @test model.consistent
         @test model.exec.clock.t == 0.25 && model.exec.clock.t₀ == 0.25
 
-        # No convergence, no commit: a fresh model stays `:built`. The problem is
+        # No convergence, no commit: a fresh model stays not consistent. The problem is
         # the impossible balance of the no-convergence testset above.
         infeasible = TrimProblem(
             guess = (θ = 0.1,), lower = (θ = -π/2,), upper = (θ = π/2,),
@@ -1059,7 +1059,7 @@ function test_trim()
         fresh = Model(fed(Pendulum(), :u); Δt_frame = 1//10)
         fresh_report = trim!(fresh, infeasible; baseline = pend_base())
         @test !fresh_report.converged && fresh_report.committed_residuals === nothing
-        @test fresh.status === :built
+        @test !fresh.consistent
 
         # A claimed model refuses the call before every evaluation: the
         # infeasible problem would return a report if the solve ran first.

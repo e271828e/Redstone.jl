@@ -367,8 +367,8 @@ schedule rows.
 ## Section 4 — Boundary zero, for contrast
 
 The simulation's `init!` runs boundary zero through the model's `init!`, which
-calls `boundary_zero!` under the catch that returns a throwing model to
-`:built` ([§13.4][s13-4], [D-223][d-223]). `boundary_zero!` is `run_boundary!(model, ESTABLISH)`.
+calls `boundary_zero!` under the catch that marks a throwing model not
+consistent ([§13.4][s13-4], [D-223][d-223], [D-527][d-527]). `boundary_zero!` is `run_boundary!(model, ESTABLISH)`.
 The sequence is the ordinary one with one difference:
 `event_phase!(model, ESTABLISH)` passes a marker in place of a tick index, and
 `run_at!` on a `Gated` entry admits every discrete output stage against it,
@@ -592,6 +592,7 @@ takes, since the error reads values alone.
 [d-456]: ../log.md#d-456--write-each-clock-the-model-knows-exactly-as-the-float-nearest-its-instant
 [d-460]: ../log.md#d-460--shape-a-proposed-step-between-the-floor-and-the-bound-and-accept-at-the-floor
 [d-461]: ../log.md#d-461--ship-bogackishampine-32-under-proportional-integral-control-as-the-first-adaptive-backend
+[d-527]: ../log.md#d-527--mark-a-run-opened-at-its-doors-last-write-and-make-the-models-status-a-boolean
 [s10-2]: ../spec.md#102-the-stepper-seam
 [s10-4]: ../spec.md#104-localization-mechanics
 [s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock

@@ -524,7 +524,7 @@ function diagnostics_kind_set()
             ServiceLifecycle(op = :checkpoint, status = :errored, legal = [:initialized, :stopped]),
             ServiceLifecycle(op = :run!, status = :stopped, legal = [:initialized]),
             ServiceLifecycle(op = :checkpoint, status = :built, legal = [:initialized, :stopped]),
-            ServiceLifecycle(op = :checkpoint, status = :built, legal = [:consistent]),
+            ServiceLifecycle(op = :checkpoint, status = :inconsistent, legal = [:consistent]),
             ServiceLifecycle(op = :frame!, status = :inconsistent, legal = [:consistent]),
             StopRequestInvalid(path = "a", site = :step!, candidates = ["a/stop", "b"]),
             DeploymentInvalid(parameter = :firing_budget, reason = :range, value = 0),
@@ -701,8 +701,7 @@ function diagnostics_kind_set()
             ConditionShapeDrift(reason = :prefix, compiled = "a", observed = "b",
                                 position = (:x, (1,))),
             ArgumentInvalid(call = :Simulation, reason = :range, argument = :join_timeout, value = 0),
-            ArgumentInvalid(call = :Simulation, reason = :not_built, argument = :model,
-                            value = :consistent),
+            ArgumentInvalid(call = :Simulation, reason = :consistent, argument = :model),
             ArgumentInvalid(call = :Simulation, reason = :claimed, argument = :model),
             ArgumentInvalid(call = :init!, reason = :claimed, argument = :model),
             ArgumentInvalid(call = :frame!, reason = :claimed, argument = :model),
@@ -1930,13 +1929,17 @@ function diagnostics_kind_set()
         rendered = message(CheckpointMidFrame(t = -0.1, t_frame = 0.0, frame = 0))
         @test startswith(rendered, "a checkpoint is the state at a frame top, and this " *
                                    "clock is at t = -0.1, before the origin t₀ = 0.0 — ")
-        # A model is read and stepped at `:consistent` alone, and the refusal names
+        # A model is read and stepped while consistent alone, and the refusal names
         # the two calls that establish it.
         for op in (:checkpoint, :frame!)
-            rendered = message(ServiceLifecycle(op = op, status = :built, legal = [:consistent]))
-            @test startswith(rendered, "`$op` on a model whose status is `:built` — it takes a " *
-                                       "`:consistent` model, which `init!` or `restore!` establishes")
+            rendered = message(ServiceLifecycle(op = op, status = :inconsistent, legal = [:consistent]))
+            @test startswith(rendered, "`$op` on a model that is not consistent — it takes a model " *
+                                       "whose stores hold a settled boundary, which `init!` or " *
+                                       "`restore!` establishes")
         end
+        rendered = message(ArgumentInvalid(call = :Simulation, reason = :consistent, argument = :model))
+        @test startswith(rendered, "`Simulation` was given a consistent model, whose settled " *
+                                   "state the first door would overwrite unseen")
         # A read through a running simulation points to the snapshot where one serves it.
         mid_run(op) = message(ServiceLifecycle(op = op, status = :running,
                                                legal = [:built, :initialized, :stopped, :errored]))

@@ -1252,21 +1252,21 @@ function test_gather_by_hand()
         d = diagnostic(failure(() -> series(sim, tap_set)))
         @test d isa ReadSetMisuse && d.reason === :tap_set && d.observed === Taps
     end
-    @testset "a read by hand follows the model's status and is refused for none (§14.4, §9.3, D-488)" begin
+    @testset "a read by hand follows the model's consistency and is refused for none (§14.4, §9.3, D-488)" begin
         # Before the first `init!` the stores hold their declared initial values,
         # and the table what the build's probe left: `y_state` at the initial
         # state, and the stage-2 `power` off the root input's probe value, zero.
         fresh = Model(status_world(); Δt_frame = 1//10, Δt_base = 1//10)
-        @test fresh.status === :built
+        @test !fresh.consistent
         @test state(fresh, "plant") == (q = SVector(1.0, 2.0),) && state(fresh, "ctl") === (acc = 0.0,)
         @test modes(fresh, "mine") === (blown = false,) === gather(fresh, reads(blown = get_mode("mine", :blown)))
         @test signal(fresh, "plant", :y) === 1.0 && signal(fresh, "plant", :power) === 0.0
         @test signal(fresh, "", :u) === 0.0 && gather(fresh, get_input("", :sig)) === false
-        # A throw inside `init!` leaves `:built`, the state the plan applied and
+        # A throw inside `init!` leaves `built`, the state the plan applied and
         # the cells the sweep wrote before it, and every read still serves.
         failed = Simulation(status_world(); Δt_frame = 1//10, Δt_base = 1//10)
         @test failure(() -> init!(failed, status_condition())) isa StepError
-        @test failed.model.status === :built && lifecycle(failed) === :built
+        @test !failed.model.consistent && lifecycle(failed) === :built
         @test state(failed, "plant") == (q = SVector(5.0, 6.0),) && modes(failed, "mine") === (blown = false,)
         @test signal(failed, "plant", :y) === 5.0 && signal(failed, "plant", :power) === 12.0
         @test signal(failed, "", :sig) === true && gather(failed, get_state("plant", "q[2]")) === 6.0

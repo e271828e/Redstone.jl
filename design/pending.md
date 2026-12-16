@@ -151,32 +151,6 @@ breaking user code, and each may benefit from user feedback first.
   `InterruptException` too, outside §12.4 and outside both reports, and
   the item covers those sites: `_passes_frame` and the guard of
   `_inputs_spelling` in `src/declare.jl` (§13.2).
-- **A door cut by Ctrl-C before the model's first write** (§12.4, §12.6,
-  §13.4, D-223, D-441). A door installs the new run, compiles its drain
-  thunks, and only then does the model write `built`. An interrupt in between,
-  in a door called from `initialized` or `stopped`, leaves the simulation
-  `initialized` with a run that never opened, so `step!` and `run!` are
-  admitted. From `built` it stays `built`, and does no harm. Two cuts differ in
-  what follows.
-  - Before the thunks are compiled, they are the last run's, so the next
-    frames apply their batches and record them in that run's trace. Since a
-    roster change stopped compiling the thunks (D-524), two cases are worse.
-    After an `attach!` the next `step!` throws `InternalInvariant` and ends
-    `errored`. After a `detach!` it runs and loses the staged harness writes
-    in silence.
-  - After them, the clock and the stores are still the old run's under the
-    new run's counters. A cut `init!` or `overlay!` leaves a trace with no
-    header, and `trace(sim)` throws a `MethodError`. A cut `restore!` steps on,
-    and its trace does not reproduce it.
-
-  The window is short, and a real Ctrl-C hit the first cut once in about 175
-  tries. Whether it is worth closing is open, and the two are weighed
-  together. An interrupt mask over the first cut alone leaves the second. A
-  simulation that read `built` from the door's start would close both, since
-  another door would then be needed. Two things stand against it as the code
-  is. Only the model's entry points write its status (D-317), and the model's
-  `overlay!` refuses any status but `:consistent`. The probes are in
-  `design/increments/20261215_fixed_roster/probes/`.
 - **The stepper belongs on the `Model`** (§10.2, §12.6, D-256, D-317, D-442).
   The `Executor` holds the bound stepper, so every scratch model binds one it
   never steps. Stage reached: design notes only, in

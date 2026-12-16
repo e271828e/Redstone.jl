@@ -524,6 +524,7 @@ were derived.
 | [D-524][d-524] | Fix the trace's schemas at the door | ratified |
 | [D-525][d-525] | Drop a pending harness batch at a roster change | ratified |
 | [D-526][d-526] | Step only a `:consistent` model | ratified |
+| [D-527][d-527] | Mark a run opened at its door's last write, and make the model's status a Boolean | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -9496,6 +9497,11 @@ lifecycle moves to `built`.
   condition would make the `Simulation` disposable, and `trim!` would need a
   fresh one per failed commit.
 
+Annotation (2026-12-16): amended by [D-527][d-527]. `built` reads "no run opened" in
+place of "boundary zero not completed". A throw anywhere inside a door leaves
+the door's run unopened, so the simulation reads `built` whether or not
+boundary zero completed.
+
 ### D-224 — Let a throw inside a trim commit propagate as the commit's `StepError`
 
 **Status.** ratified
@@ -15255,6 +15261,13 @@ list's ordering rule holds with the hook named.
 Annotation (2026-12-15): amended by [D-526][d-526]. The model's `frame!` refuses a model
 that is not `:consistent`.
 
+Annotation (2026-12-16): amended by [D-527][d-527]. The status bullet is superseded.
+The model's status is the Boolean `consistent`, and every failed stretch
+writes it false. `lifecycle(sim)` derives the five states from the running
+flag, the run's `opened` and `termination`, and the model's flag. The
+Rejected list's item against a Boolean status falls: the run, not the model,
+tells `built` from `errored`.
+
 ### D-318 — A `Simulation` claims its `Model`
 
 **Status.** ratified
@@ -15333,6 +15346,12 @@ before any write, and `trim!` joins the doors the claim refuses.
 Annotation (2026-11-05): amended by [D-441][d-441]. The restore door hosts [§13.4][s13-4]'s
 catch. A throw inside the copy or the settling writes `:built` and arrives as
 a `StepError` with host `:restore`.
+
+Annotation (2026-12-16): amended by [D-527][d-527]. The constructor refuses a
+consistent model with reason `:consistent`, in place of a model not at
+`:built` with reason `:not_built`. The second bullet's derivation is now
+[D-527][d-527]'s, from the run and the model's Boolean. The claim and the first
+Rejected item's ground, sharing, stand.
 
 ### D-319 — Split the checkpoint into the `Model`'s state and the run's cursor, and put the services on the `Model`
 
@@ -15459,6 +15478,10 @@ not `0.0` ([§14.5][s14-5], [Appendix B][sB]).
   nothing published those boundaries.
 - *A claim gate on `linearize`:* a pure query reads the model as `port`
   does.
+
+Annotation (2026-12-16): amended by [D-527][d-527]. `checkpoint(model)` is legal on a
+consistent model, and its refusal carries `status = :inconsistent` and
+`legal = [:consistent]`. The restore door writes `consistent` true last.
 
 ### D-320 — Admit only a scalar into which `Float64` embeds exactly at the `Model` door
 
@@ -19207,6 +19230,13 @@ again.
 - *The restore door's catch writing `:inconsistent`:* a single Ctrl-C during
   an unmasked `restore!(sim)` would leave the session `errored` with no
   termination record.
+
+Annotation (2026-12-16): amended by [D-527][d-527]. The first two bullets' split by
+host is superseded. Every failed stretch writes the model's `consistent`
+false, a frame's and a door's alike. A door's throw leaves its run unopened,
+so the simulation reads `built`, the outcome the Rationale's case for
+`:built` and the Rejected list's last item ask for. The item against a fourth
+status value stands.
 
 ### D-442 — Select the integration method by an instance that carries its step
 
@@ -25668,6 +25698,129 @@ simulation's advance never meets it, since the advance requires `initialized`.
   a door threw and left its stores partly written. Neither holds a settled
   boundary.
 
+Annotation (2026-12-16): amended by [D-527][d-527]. `frame!` refuses a model that is
+not consistent, and the refusal carries `status = :inconsistent`. The
+Rejected item on refusing `:inconsistent` alone has no object, since one value
+now covers both.
+
+### D-527 — Mark a run opened at its door's last write, and make the model's status a Boolean
+
+**Status.** ratified
+
+**Position.** Each fact `lifecycle(sim)` rests on lives with the object that
+owns it. The run says whether its door completed, the `Model` whether its
+stores hold a settled boundary, and the control plane whether a loop executes
+now ([§12.6][s12-6]).
+
+- `Run` gains `opened::Bool`, false at construction, the simulation's
+  placeholder run included. A door writes it true as its last write, after the
+  trace header, and nothing writes it false. A run is unopened while it is
+  false, open while it is true with no termination record, and closed once it
+  holds one.
+- The `Model`'s three-valued status becomes the Boolean `consistent`. A model's
+  door writes it false first and true last. Every hosted stretch that fails
+  writes it false, whatever its host ([§13.4][s13-4]).
+- `lifecycle(sim)` tries five rows in order. A set running flag reads
+  `running`, an unopened run `built`, a model that is not consistent
+  `errored`, a closed run `stopped`, and anything else `initialized`.
+- A door makes its checks and resolves its condition before any write. It then
+  installs the new run, unopened, and compiles the drains against it. It empties
+  the staging cells, resets the writers' accounts, clears the stop word and runs
+  the model's door. `init!` and `overlay!` then take the trace header, and the
+  door marks the run opened last. The install is the only place a door assigns
+  the simulation's run.
+- `replay!` places the feed at its next record before it restores the
+  checkpoint.
+- A `ServiceLifecycle` refusing a model's form carries `:inconsistent` as its
+  status and `[:consistent]` as the legal statuses ([§14][s14], [Appendix C][sC]).
+- `Simulation(model)` refuses a consistent model as `ArgumentInvalid` with
+  reason `:consistent`, and accepts any other ([§9.2][s9-2]).
+
+Amends [D-223][d-223], [D-317][d-317], [D-318][d-318], [D-319][d-319], [D-441][d-441] and [D-526][d-526].
+
+**Spec.** [§9.2][s9-2], [§12.6][s12-6], [§13.4][s13-4], [§14][s14], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** [§13.4][s13-4] promised that any throw inside a door returns the
+simulation to `built`. A simulation's door does more than its model's. It
+resets the periphery, installs the run and compiles the drains before the
+model's first write, and it takes the trace header after the model's last.
+`lifecycle(sim)` inferred from the model's status that the run was ready, and
+the model cannot know that. Interrupts injected at each step of the doors
+found four windows, and a real Ctrl-C hit the first one once in about 175
+tries.
+
+- A cut between the install and the model's first write, in a door called from
+  `initialized` or `stopped`, left the simulation `initialized` with a run that
+  never opened. Cut before the drains were compiled, the next frames drained
+  through the last run's thunks. Since [D-524][d-524] leaves the thunks to the door, an
+  `attach!` before it made the next `step!` throw `InternalInvariant`, and a
+  `detach!` lost the staged harness writes in silence. Cut after them, the
+  next frames stepped the old run's clock and stores under the new run's
+  counters, and a cut `restore!` left a trace that does not reproduce them.
+- A cut after the model's door and before the header left a simulation that
+  stepped correctly while `trace(sim)` threw a `MethodError`.
+- A cut of `replay!(sim, trc; restore = false)` before the feed's position was
+  placed left the next `step!` applying none of the recording, silently.
+- A cut inside the reset, from `initialized`, left the old run open with its
+  staged batches dropped.
+
+The ground is ownership, and the cuts are its evidence. Whether a door
+completed is a fact about the run, so the run holds it, written at the door's
+end. A throw of any kind after the install leaves the new run unopened, and
+the simulation reads `built`. The argument does not rest on how Julia delivers
+an interrupt, so it holds on the release where Ctrl-C becomes a cancellation
+and these windows should close (`design/reports/20261016_ctrlc_julia_114/`).
+The install moves ahead of the reset so that the run is unopened from the
+door's first write. A cut inside the reset then reads `built` too.
+
+A Boolean is enough for the model. The model itself only ever tells
+`:consistent` from the rest, in `checkpoint`, `overlay!`, the default
+`linearize` and `frame!`. `:built` already covered both a fresh model and one
+whose door threw. Only `lifecycle` needed a third value, to tell `built` from
+`errored`, and the run now supplies it. This reverses [D-317][d-317]'s rejection of a
+Boolean status, that it cannot tell a model never initialized from one whose
+sequence threw. The model never needed to tell them apart, and the simulation
+reads the difference off its run. With one value for every failure, the host
+no longer picks what a catch writes. [D-441][d-441] had a door's catch write `:built`
+so that a single Ctrl-C during an unmasked `restore!(sim)` would not leave the
+session `errored` with no termination record. The unopened run now gives the
+same outcome, so that ground stands and no longer needs a separate value.
+
+[D-318][d-318] rejected deriving `built` from "no door of this simulation has
+published", because it left a model free to be shared. The claim stays, so
+that ground does not reach this derivation. [D-318][d-318] also fixed a bug of the same
+cause, a wrapped `:consistent` model read as `initialized` with no run. A
+fresh simulation now reads `built` whatever its model holds.
+
+`Simulation(model)` still refuses a consistent model, on a narrower ground.
+The constructor adopts no state, and the first door writes every part of the
+model's state. A consistent model handed in would lose its settled boundary
+unseen, and the restore door is the way in for it ([D-318][d-318]). A model that is not
+consistent holds nothing a caller could expect to keep, a cut frame's stores
+included. [D-318][d-318] already called a used model that `init!` resets harmless.
+
+A refusal on a model keeps `ServiceLifecycle`'s fields as they are. The words
+`:consistent` and `:inconsistent` name the flag's two values in the payload,
+so the payload keeps its type and the shape a simulation's refusals have. The
+constructor's reason names the refused property, as `:claimed` does.
+
+**Rejected.**
+- *An interrupt mask over the install:* it leaves the other windows open, and
+  [D-441][d-441] keeps the doors unmasked.
+- *The simulation writing the model's status from the door's start:* only the
+  model writes its status ([D-317][d-317]), the model's `overlay!` refuses a model that
+  is not consistent, and the window before the header stays open.
+- *One `phase` field on the run in place of `opened`:* it repeats what
+  `termination` already says.
+- *Folding the running flag into the run:* the flag says a loop executes now,
+  and other tasks read it on the control plane.
+- *Keeping `:not_built` as the constructor's reason:* no model value is named
+  `built` any more.
+- *Superseded position — the three-valued status, written by host ([D-317][d-317],
+  [D-441][d-441]):* a frame's catch wrote `:inconsistent` and a door's `:built`, so the
+  host chose the value, and the lifecycle read the run's readiness off the
+  model.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -26168,6 +26321,7 @@ simulation's advance never meets it, since the advance requires `initialized`.
 [d-524]: #d-524--fix-the-traces-schemas-at-the-door
 [d-525]: #d-525--drop-a-pending-harness-batch-at-a-roster-change
 [d-526]: #d-526--step-only-a-consistent-model
+[d-527]: #d-527--mark-a-run-opened-at-its-doors-last-write-and-make-the-models-status-a-boolean
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

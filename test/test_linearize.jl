@@ -282,7 +282,7 @@ function test_linearize()
             @test err isa StepError{DomainError}
             @test err.host === :linearize && err.boundary == 0 && err.t == 0.25
             @test err.cursor == frame
-            @test model.status === :built
+            @test !model.consistent
         end
         # The default form names the checkpoint's frame, counts the passes, and
         # leaves the model as it was.
@@ -294,7 +294,7 @@ function test_linearize()
         @test err isa StepError{InterruptException}
         @test err.host === :linearize && err.boundary == 2 && err.t == 0.2
         @test err.cursor == CursorFrame("shy", :x_deriv, :evaluation, 2)
-        @test model.status === :consistent
+        @test model.consistent
         after = checkpoint(model)
         @test after.x == before.x && after.t == before.t && same_table(after.table, before.table)
         sim = Simulation(shy_world(); Δt_frame = 1//10)
@@ -377,7 +377,7 @@ function test_linearize()
     @testset "`linearize` on a standalone model reads its own checkpoint (§14.10, D-319)" begin
         model = Model(lin_pend(); Δt_frame = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} linearize(model, lin_taps()))
-        @test d.op === :linearize && d.status === :built && d.legal == [:consistent]
+        @test d.op === :linearize && d.status === :inconsistent && d.legal == [:consistent]
         @test linearize(model, lin_taps(); about = lin_point()) isa Linearization
 
         init!(model, lin_point())

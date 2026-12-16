@@ -900,7 +900,7 @@ x_deriv(::LastStage, (; x, u, t)) =
     u.arm && t > 0.09 ? throw(InterruptException()) : (q = one(x.q),)
 
 # A ramp whose RHS throws a bare string past t = 0.15: the one throw the
-# carrier's constructor refuses, so the status moves and the `MethodError`
+# carrier's constructor refuses, so the model's flag clears and the `MethodError`
 # propagates (§13.4, D-225, D-441).
 struct BareThrower <: AbstractComponent end
 

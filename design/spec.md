@@ -5399,12 +5399,18 @@ extension that would differentiate through the ticks.
 
 **A `Simulation` claims its `Model`** ([D-318][d-318]). The constructor claims the
 model once, and refuses as `ArgumentInvalid` a model already claimed by a
-simulation or one whose status is not `:built`, before anything is
-allocated. A simulation never shares its model, and its entry points are the
+simulation, before anything is allocated. **It refuses a consistent model the
+same way** ([D-527][d-527]), one whose stores hold a settled boundary. The
+constructor adopts no state, so the first [door](#g-door) (an entry point that
+builds a run) would overwrite that boundary unseen. A model that is not
+consistent holds nothing to keep, and the first door writes every part of its
+state. The model's [diagnostic cell](#g-diagnostic-cell) (a writer's own holding place for
+runtime diagnostics) is kept, so the reports of its standalone frames reach
+the simulation's first status. A simulation never shares its model, and its entry points are the
 only way in: on a claimed model a direct call of `init!`, `frame!`, `apply!` or
 the restore door is refused as `ArgumentInvalid`, and a state prepared on a
-standalone model enters a simulation through a restore [door](#g-door) (an entry point that
-builds a run), never through the constructor.
+standalone model enters a simulation through a restore door, never through the
+constructor.
 
 The artifact deployed is the very build that CI checked, that an acceptance
 test targeted, and that a [face](#g-face)-route table was printed from, never
@@ -10821,8 +10827,8 @@ simulation already terminal.
 **A forced throw inside a frame is that frame's failure** ([D-441][d-441]). Julia stops
 deferring after repeated SIGINTs in a short window, warns that it is forcing
 the throw, and raises inside the mask. Landing inside a frame, it reaches the
-catch site like any throw ([§13.4][s13-4]). The catch writes the `Model`'s status
-`:inconsistent` and wraps it in a `StepError`, and the run ends `errored` under
+catch site like any throw ([§13.4][s13-4]). The catch marks the `Model` not
+consistent and wraps the throw in a `StepError`, and the run ends `errored` under
 that carrier. What the run published is consistent, since the frame published
 nothing. The simulation is then terminal like any `errored` one ([§12.6][s12-6]).
 The [trace](#g-trace) (the primary record of a session) replays the run into
@@ -10949,8 +10955,8 @@ from.
 
 #### The run and the simulation
 
-**[`Run`](#g-run) is what one run owns** ([D-255][d-255], [D-260][d-260], [D-317][d-317]). It is a mutable struct of
-six fields. Two are `const` and last the run's whole life. One is the [log](#g-log) (the
+**[`Run`](#g-run) is what one run owns** ([D-255][d-255], [D-260][d-260], [D-317][d-317], [D-527][d-527]). It is a mutable struct of
+seven fields. Two are `const` and last the run's whole life. One is the [log](#g-log) (the
 retained sequence of published snapshots). The other is the [trace](#g-trace) (the records
 of each frame's drained inputs), which is `nothing` under `trace = false`. The
 door that builds the run takes the four recording keywords, `trace`, `log`,
@@ -10959,12 +10965,15 @@ that door's declaration, and the next door may declare otherwise ([D-261][d-261]
 The run's roster is fixed for its life as well, since `attach!` and `detach!`
 are refused while a run is open ([§11.3][s11-3], [D-522][d-522]).
 
-Four fields evolve during the run. `feed` is described above. `termination` is
+Five fields evolve during the run. `feed` is described above. `termination` is
 the record the loop's tail writes. `frame` and `boundary` are the trajectory's
-counters, the frame index and the boundary ordinal. The four doors construct
+counters, the frame index and the boundary ordinal. `opened` says whether the
+door that built the run completed. The four doors construct
 a run, and nothing else rebinds it. `live!` ([§12.7][s12-7]) and the
 halt at a recording's end write `feed`. The loop's tail writes `termination`
-once, and `closed(run)` is `termination !== nothing`. Each door sets the two
+once, and `closed(run)` is `termination !== nothing`. A run is constructed
+with `opened` false, and its door writes it true as the door's last write.
+Nothing writes it false. Each door sets the two
 counters as it builds the run, `init!` to zero, `overlay!` to the stopped run's,
 and `restore!` and `replay!` to those of the [checkpoint](#g-checkpoint) (the `Model`'s state at a frame top, beside the run's
 frame index and boundary ordinal), and the loop advances them ([D-317][d-317]), the
@@ -10984,17 +10993,17 @@ refused, as is an origin whose run the clock's integers cannot carry.
 A checkpoint and a trace header hold and compare it exact.
 
 **A `Simulation` is constructed with a placeholder run** ([D-255][d-255]). The
-placeholder is an empty log, no trace, no feed and no termination, and
-every door replaces it ([D-255][d-255]). The field is
+placeholder is an empty log, no trace, no feed and no termination, never
+opened, and every door replaces it ([D-255][d-255]). The field is
 always a `Run` and never `nothing`, so every accessor has a run to read, and
-the lifecycle state below says whether that run ever started ([D-397][d-397]). The
+the run's `opened` says whether that run ever started ([D-397][d-397]). The
 placeholder carries no configuration and no compiled state ([D-261][d-261]). `init!`
 allocates fresh objects rather than clearing them ([D-255][d-255]).
 
 **`Simulation` is a mutable struct of four fields**, the [`Model`](#g-model) (the deployment
 and its executor at one scalar), the run, the data plane ([§11][s11]) and the control
 plane ([D-317][d-317]). The [control plane](#g-control-plane) is the atomic surface carrying pause, pace and
-stop. The `Model` holds the [deployment](#g-deployment), the executor, its status and its
+stop. The `Model` holds the [deployment](#g-deployment), the executor, its `consistent` flag and its
 [diagnostic cell](#g-diagnostic-cell). The deployment is the scalar-free artifact the grid parameters
 fix, carrying the build. A diagnostic cell is a writer's own holding place for
 runtime diagnostics. A simulation owns its `Model`, claimed at construction and
@@ -11025,32 +11034,57 @@ inputs exist**, and the placeholder run above is the one exception
 
 **A `Simulation` moves through five states**, *built*, *initialized*, *running*,
 and terminally *stopped* or *errored* ([§13.4][s13-4], [D-088][d-088]). *Built* means [stores](#g-store) (the
-framework-owned homes of a component's state) allocated and boundary zero not
-completed ([D-223][d-223]). It is the cold state, and the state a throw inside a door
-returns the simulation to, boundary zero's, an overlay's settling or a
-restore's copy ([§13.4][s13-4], [D-441][d-441]). *Initialized* means `init!` has
-completed boundary zero ([§14.5][s14-5]), `restore!` or `replay!` has restored a
-checkpoint, or `overlay!` has settled an overlaid state (below).
+framework-owned homes of a component's state) allocated and no run opened
+([D-223][d-223], [D-527][d-527]). It is the cold state, and the state a throw
+inside a door returns the simulation to once the door has written
+([§13.4][s13-4]). *Initialized* means a door has opened the run. `init!` has
+completed boundary zero ([§14.5][s14-5]), `restore!` or `replay!` has restored
+a checkpoint, or `overlay!` has settled an overlaid state (below).
+
+**Each fact the state rests on lives with the object that owns it**
+([D-527][d-527]). The control plane's running flag says whether a loop executes
+now. The run says whether its door completed and whether the loop's tail closed
+it. A run is *unopened* until its door's last write, *open* from then until the
+tail writes its termination record, and *closed* after. The `Model` says
+whether its stores hold a settled boundary, in its Boolean `consistent`. Only
+the `Model`'s own entry points and catch sites write `consistent`. A claimed
+model's flag is written only through its simulation's entry points, since the
+model's entry points refuse a direct call on a claimed model ([D-318][d-318]).
 
 **`lifecycle(sim)` derives the state rather than storing it** ([D-317][d-317]).
-It reads three facts, the control plane's running flag, the `Model`'s status
-and whether the run is closed. The status is `:built`, `:consistent` or
-`:inconsistent`, and only the `Model`'s own entry points and catch sites write
-it. A claimed model's status is written only through its simulation's entry
-points, since the model's entry points refuse a direct call on a claimed model
-([D-318][d-318]).
+It tries the rows below in order and returns the first that matches
+([D-527][d-527]).
 
-| running flag | `Model` status | run closed | state |
+| running flag | run | model consistent | state |
 |---|---|---|---|
 | set | any | any | running |
-| clear | `:built` | any | built |
-| clear | `:inconsistent` | any | errored |
-| clear | `:consistent` | no | initialized |
-| clear | `:consistent` | yes | stopped |
+| clear | unopened | any | built |
+| clear | open or closed | no | errored |
+| clear | open | yes | initialized |
+| clear | closed | yes | stopped |
 
-**`frame!` steps only a `:consistent` model** ([D-526][d-526]). At `:built` or
-`:inconsistent` it is refused as `ServiceLifecycle`, before the frame's first
-hook runs and with the model untouched. A frame starts from a settled boundary.
+`errored` therefore means that a door opened the run and a throw then cut a
+frame. A throw inside a door leaves its run unopened, and a throw inside a
+service's evaluation marks only the service's [scratch](#g-scratch) model (one whose
+contents are never authoritative) ([§13.4][s13-4]).
+
+**A door makes its writes in one order** ([D-527][d-527]). A simulation's door
+does more than its model's, so the order decides what a throw inside it
+leaves. The door makes its checks and resolves its condition before any write.
+Its first write installs the new run, unopened, and it compiles the drains
+against that run. It then empties the staging cells, resets the writers'
+accounts and clears the stop word. It runs the model's door, which marks the
+model not consistent first and consistent last. `init!` and `overlay!` then
+take the trace header, which `restore!` and `replay!` set at the install. The
+door's last write marks the run opened. A throw anywhere after the install
+leaves the simulation `built`, whatever the model holds, and the next door
+replaces the unopened run. `replay!` places the feed at its next record before
+it restores the checkpoint, so every run it opens applies the recording from
+the frame after the checkpoint's ([§12.7][s12-7]).
+
+**`frame!` steps only a consistent model** ([D-526][d-526]). On any other it is
+refused as `ServiceLifecycle`, before the frame's first hook runs and with the
+model untouched ([§14][s14]). A frame starts from a settled boundary.
 A model never initialized has none, and neither does one that a throw cut inside
 a frame or an entry point. `init!` or `restore!` establishes one. The rule
 concerns a `Model` stepped on its own, since a simulation's advance already
@@ -11084,19 +11118,20 @@ warnings alone ([§9.2][s9-2]). So the status line is where a reader sees that a
 recorded one, above a warnings line that reads `none`. The status is the last
 one a boundary published. A finding recorded while the simulation is stopped
 waits in its writer's cell, and the line counts it once the next frame top has
-folded it. A `built` simulation prints no status line, since no door has
-published one. A running simulation prints it, since the read is `latest`'s.
+folded it. A `built` simulation prints no status line, since its run never
+opened. A running simulation prints it, since the read is `latest`'s.
 
-**`init!` is mandatory** ([D-088][d-088]). `run!` or `step!` on a simulation
-whose boundary zero has not completed is `MissingInit`, an error in the kind
+**`init!` is mandatory** ([D-088][d-088]). `run!` or `step!` on a `built`
+simulation is `MissingInit`, an error in the kind
 set ([§13.2][s13-2]) naming `init!`. That is distinct from
 `UninitializedInputs`, which fires *inside* `init!` ([§14.6][s14-6]).
 `restore!` and `replay!` are the two alternative doors from `built`. Each
 restores a checkpoint and runs no boundary zero ([§12.7][s12-7], [D-274][d-274]).
 `overlay!` is the fourth door, and it needs a run to overlay (below). A throw
 inside boundary zero, which only `init!` runs, leaves the simulation `built`
-([§13.4][s13-4], [D-223][d-223]), and so does a throw inside the copy `restore!`
-or `replay!` runs ([D-441][d-441]). The next `run!` or `step!` then meets the same
+([§13.4][s13-4], [D-223][d-223]). So does a throw anywhere else inside a door,
+the copy `restore!` or `replay!` runs included, since the door's run stays
+unopened ([D-527][d-527]). The next `run!` or `step!` then meets the same
 refusal.
 
 #### Partial advance
@@ -11189,9 +11224,9 @@ The stepper's carried state is what the backend's checkpoint pair reads,
 `BS3` it is the proposal and the controller's memory, two `Float64`s
 ([D-461][d-461]). The
 derivative buffer stays out, as every step rewrites it before reading it. It
-is legal at `:consistent` with the clock on a
-frame top. A frame cut by a throw, an interrupt included, leaves the status
-`:inconsistent`, so no state is read off it ([§13.4][s13-4], [D-441][d-441]).
+is legal on a consistent model with the clock on a
+frame top. A frame cut by a throw, an interrupt included, leaves the model
+not consistent, so no state is read off it ([§13.4][s13-4], [D-441][d-441]).
 `checkpoint(sim)` wraps that state with the run's frame index and
 boundary ordinal ([D-319][d-319]). It is a stopped-sim service, legal in
 `initialized` and `stopped` ([§14][s14]), and refused as `ServiceLifecycle` in
@@ -11207,23 +11242,23 @@ against the model, and a mismatch is `CheckpointMismatch`. It also checks that
 the state's `t` is a frame top `t₀ + k·Δt_frame` of the state's own origin and frame period,
 and a state off its grid is `CheckpointMidFrame`. Every mismatch of either kind
 is collected into one throw before any write. The entry point then copies the
-state back, settles the restored boundary through the hooks and writes
-`:consistent` last ([D-318][d-318], [D-319][d-319]). The copy hands the
+state back, settles the restored boundary through the hooks and marks the
+model consistent last ([D-318][d-318], [D-319][d-319]). The copy hands the
 backend its carried state back and raises no
 [discontinuity notice](#g-discontinuity-notice) (the `Model`'s word that the
 next step starts at a discontinuity), so the next frame proposes what the
 original's did ([§10.2][s10-2], [D-452][d-452]). A throw inside the copy or the
-settling returns the status to `:built` and arrives as a `StepError` with host
-`:restore`, its pointer the state's frame ([§13.4][s13-4], [D-441][d-441]).
+settling leaves the model not consistent and arrives as a `StepError` with host
+`:restore`, its pointer the state's frame ([§13.4][s13-4], [D-441][d-441], [D-527][d-527]).
 
 `restore!(sim, cp)` takes the four recording keywords `init!` takes. It checks
 the state's fingerprint and deployment against the simulation as replay checks
 the [trace header](#g-trace-header) (the trace's fixed preamble), and a
 mismatch is `CheckpointMismatch` ([§12.7][s12-7]). It checks the state's `t`
 against its grid as the model's entry point does, collecting both kinds into
-one throw. It then copies the state back, opens a fresh run with the
-checkpoint as its trace header, and publishes one snapshot at the
-checkpoint's `t`. It runs no [sweep](#g-sweep) (one pass through the execution order against
+one throw. It then installs a fresh run with the checkpoint as its trace
+header, copies the state back, publishes one snapshot at the checkpoint's
+`t`, and marks the run opened. It runs no [sweep](#g-sweep) (one pass through the execution order against
 the current state), evaluates no guard, runs no update and
 resets no prior. The next frame is the original lattice's next frame, because
 the clock came with the checkpoint. The boundary ordinal continues, being the
@@ -11269,7 +11304,7 @@ clock on a published frame top, and refused otherwise as `ServiceLifecycle` or
 `CheckpointMidFrame` ([§14][s14]). **A throw inside the settling leaves the
 simulation `built`** ([D-429][d-429]), its stores partly written, as a throw inside
 boundary zero does ([§13.4][s13-4], [D-223][d-223]). `overlay!(model, condition; hooks)` is the
-model's form, legal at `:consistent` with the clock on a frame top.
+model's form, legal on a consistent model with the clock on a frame top.
 
 #### Device attachments across runs
 
@@ -12103,7 +12138,7 @@ settling `overlay!` runs, the restore, the nominal half of `init!` at a
 non-nominal scalar ([§9.3][s9-3]), and the evaluations `trim!` and `linearize` run
 ([§14.8][s14-8], [§14.10][s14-10]). A primitive a caller runs bare, such as `evaluate!` or
 `boundary!`, hosts nothing ([D-317][d-317]). The catch reads the cursor of the
-model that ran the stretch and writes that model's status. Who made the
+model that ran the stretch and marks that model not consistent. Who made the
 model has no bearing. A service's [scratch](#g-scratch) model (one whose
 contents are never authoritative) is a `Model` like any other there.
 Stretches do not nest. A service's stretch holds the calls that run model
@@ -12215,7 +12250,7 @@ falls under that arm. A bare value thrown deliberately by model code is neither,
 and the constructor refuses it with a `MethodError` inside the catch. That
 `MethodError` propagates in the value's place, unframed. The framework does
 not handle that throw ([D-225][d-225]). The cursor frame and the pointer
-are then lost. The status is written before the carrier is built, so the
+are then lost. The model is marked before the carrier is built, so the
 lifecycle moves as for any throw ([D-441][d-441]).
 
 ```julia
@@ -12236,7 +12271,7 @@ end
 
 **The catch site wraps an `InterruptException` like any throw** ([D-441][d-441]).
 Inside the guarded sequence it is not the operator's stop. It is a cut frame
-with the stores possibly mid-boundary, and the status says so. The interrupt
+with the stores possibly mid-boundary, and the model's flag says so. The interrupt
 means a stop at the unmask points ([§12.4][s12-4]), which the catch site never
 sees. The type then carries the disposition to the loop. A bare
 `InterruptException` reaching a loop arm is a deferred raise at an unmask
@@ -12286,23 +12321,27 @@ macro-sequence executes the same user-code surfaces the frame's does, with the
 cursor maintained through them, so the `Model`'s `init!` hosts the same catch
 ([D-317][d-317]). A throw inside boundary zero arrives as a `StepError` from the one
 constructor. Its cursor frame comes from the cursor, its time is `t₀`, its pointer
-is `0`, and the species rule applies. **Any throw inside a door writes the
-`Model`'s status back to `:built`** ([D-441][d-441]), boundary zero's, the settling
-`overlay!` runs and the copy `restore!` runs alike, which returns the simulation's
-lifecycle to `built` ([§12.6][s12-6]). A throw inside a frame writes
-`:inconsistent`. An `InterruptException` inside a door is not model code
+is `0`, and the species rule applies. **Any throw inside a [door](#g-door) (the entry
+point that builds a run) after its first write returns the simulation to
+`built`** ([D-527][d-527]). The door's first write installs its run unopened,
+and its last marks the run opened, so a throw anywhere between leaves the run
+unopened ([§12.6][s12-6]). A refusal before the first write leaves the
+simulation as it was.
+**Every hosted stretch that fails marks its model not consistent, whatever its
+host** ([D-527][d-527]). Boundary zero, the settling `overlay!` runs and the
+copy `restore!` runs do so as a frame does. An `InterruptException` inside a door is not model code
 failing, and it has no stop path to take in a service. The door's catch wraps
 it like the frame's, and the carrier names where it landed.
 
-The status written is that of the model the stretch runs on ([D-482][d-482]). A
-service's stretch on a scratch model writes the scratch's status, so a throw
+The model marked is the one the stretch runs on ([D-482][d-482]). A
+service's stretch on a scratch model marks the scratch, so a throw
 there leaves the simulation as it was. The nominal half of `init!` at a
 non-nominal scalar is such a stretch too, run before boundary zero's. A
 throw there is boundary zero's `StepError`, framed from the scratch's
-cursor, and the model is `:built`, which `init!` writes first.
+cursor, and the model is not consistent, since `init!` marks it so first.
 
 A throw inside boundary zero leaves no trace and no [checkpoint](#g-checkpoint) (the `Model`'s
-state at a frame top as one value). The run `init!` opened stays behind, empty and
+state at a frame top as one value). The run `init!` installed stays behind unopened, empty and
 with no trace header, and the run before it is gone. Nothing can use it, since
 `trace(sim)` and the advances refuse a `built` simulation. `init!` takes the trace
 header only after boundary zero publishes ([§11.5][s11-5]). **The reproduction of a
@@ -12314,7 +12353,7 @@ frame-one failure has a trace, and the halt-then-`step!` recipe above holds for 
 at pointer `0`. The halt restores the header and stops there, and `step!`
 re-executes frame one from the record. A throw inside the settling `overlay!`
 runs takes boundary zero's disposition. The simulation returns to `built`, the
-run the [door](#g-door) (the entry point that builds a run) opened stays behind with no
+run the door installed stays behind unopened with no
 header, and the reproduction is `overlay!` under the same condition on the same
 stopped state ([§12.6][s12-6], [D-429][d-429]). A throw under `restore!`
 reproduces under `restore!` of the same checkpoint.
@@ -12582,7 +12621,7 @@ diagnostic convention, so its type is its identity and its payload is plain data
   issuer, the requesting device, `:code` or `:interrupt` ([§12.1][s12-1]).
 - `LoopError` means the abnormal entry of [§13.6][s13-6]. The payload is the
   propagated cause. A throw inside the frame reaches the record with the
-  `Model` already marked `:inconsistent` by its own catch, and the simulation
+  `Model` already marked not consistent by its own catch, and the simulation
   reads `errored`. A loop fault outside the frame, in the pacer, a yield or
   the [tail](#g-tail) (the ordered shutdown sequence every stop takes), closes the run as
   `stopped` with the `Model` consistent at its last settled boundary, since only the
@@ -13497,11 +13536,15 @@ state." `MissingInit` is distinct, and names a missing prior step. The
 abandoned frame, are `CheckpointMidFrame` ([§12.6][s12-6], [Appendix C][sC]).
 
 **Each row's service also has a form on a [`Model`](#g-model)** (a deployment materialized at
-one scalar type), gated by the model's status rather than by the lifecycle
-([D-319][d-319]). `checkpoint`, `overlay!` and the default `linearize` are legal at
-`:consistent`.
+one scalar type), gated by whether the model is consistent rather than by the
+lifecycle ([D-319][d-319]). A consistent model is one whose stores hold a
+settled boundary ([§12.6][s12-6]). `checkpoint`, `overlay!` and the default
+`linearize` are legal on a consistent model. **A model's form refused on any
+other carries `:inconsistent` as its status and `[:consistent]` as the legal
+statuses** ([D-527][d-527]), so the payload keeps the shape the simulation's
+refusals have.
 `init!`, `restore!`, `trim!` and `linearize` with an explicit `about` are legal
-at any status ([D-425][d-425]). A model a simulation has claimed refuses each form that
+whether or not the model is consistent ([D-425][d-425]). A model a simulation has claimed refuses each form that
 writes, `init!`, `overlay!`, `restore!` and `trim!`, as `ArgumentInvalid` with
 reason `:claimed` ([D-318][d-318]).
 
@@ -14253,11 +14296,11 @@ other read. The four reads stay legal in every other state, `errored`
 included, for post-mortem inspection ([§13.6][s13-6]). A standalone `Model`
 has no loop, and its reads carry no gate.
 
-**No read by hand is refused for a model's status** ([D-488][d-488]). What
-a read returns follows the status. Before a model's first `init!` its
+**No read by hand is refused for a model's consistency** ([D-488][d-488]).
+What a read returns follows it. Before a model's first `init!` its
 stores hold their declared initial values, and its table holds the build
 probe's values, which mean nothing once the build finishes ([§9.3][s9-3], [D-051][d-051]).
-At `:consistent` they hold a settled boundary. Otherwise they hold what a
+While the model is consistent they hold a settled boundary. Otherwise they hold what a
 throw left, and reading them explains a failed `init!` or a failed frame
 ([§13.4][s13-4]).
 
@@ -15033,7 +15076,7 @@ derivative of the committed state on a scratch, with the commit's checkpoint
 restored onto it as `linearize`'s default form restores its operating point
 ([§14.10][s14-10]). **A throw inside that evaluation carries the host `:trim` and
 leaves the commit in place** ([D-482][d-482]). The simulation stays `initialized`
-and its model `:consistent`, since boundary zero completed and the evaluation
+and its model consistent, since boundary zero completed and the evaluation
 writes nothing of theirs. The problem's own functions are not model code. A
 throw from `condition`, `residuals` or `checks` propagates as it is, and at
 the committed state it also leaves the commit in place. A conversion that a
@@ -16081,14 +16124,14 @@ Authoring list above carries it.
 
   - `init!(model, condition = set(); t0 = 0, hooks = NoHooks())` (`set`,
     under Condition algebra). The
-    model's entry point into `:consistent` ([D-317][d-317]). It runs
+    model's entry point that makes it consistent ([D-317][d-317]). It runs
     [boundary zero](#g-boundary-zero) at `t0`, which settles through the hooks
     ([§14.5][s14-5], [D-317][d-317]).
   - `frame!(model, k, hooks = NoHooks()) → Bool`. Advances the model through
     [frame](#g-frame) `k` and settles every [boundary](#g-boundary) in it, the frame top last
     ([§10.5][s10-5], [§13.4][s13-4], [D-445][d-445]). It returns
     `true` when a hook abandoned the frame's remainder ([§13.5][s13-5],
-    [D-317][d-317]). At a status other than `:consistent` it is
+    [D-317][d-317]). On a model that is not consistent it is
     `ServiceLifecycle` ([§12.6][s12-6], [D-526][d-526]). A `k` whose
     positions on the lattices leave `Int` is refused as `ArgumentInvalid` with reason `:range`. `FrameHooks` is the hooks' type. `frame_top!(hooks) → Bool` runs
     before the frame touches any state. It returns whether it wrote a value
@@ -16136,12 +16179,13 @@ Authoring list above carries it.
   - `warnings(model) → Vector`. The [build](#g-build)'s list and the deployment's,
     concatenated ([§9.2][s9-2], [D-317][d-317]).
   - `checkpoint(model) → ModelState`. The model's state alone
-    ([§12.6][s12-6]). At a status other than `:consistent` it is
+    ([§12.6][s12-6]). On a model that is not consistent it is
     `ServiceLifecycle` ([§14][s14], [D-319][d-319]). A clock off the grid is
     `CheckpointMidFrame` ([D-319][d-319]).
   - `restore!(model, model_state; hooks = NoHooks())`. Copies the state back,
-    settles through the hooks and writes `:consistent` last ([§12.6][s12-6]).
-    A throw inside writes `:built` and arrives as a `StepError` with host
+    settles through the hooks and marks the model consistent last
+    ([§12.6][s12-6]). A throw inside marks it not consistent and arrives as a
+    `StepError` with host
     `:restore` ([§13.4][s13-4]).
     A mismatch of [fingerprint](#g-fingerprint) (the structural layout a checkpoint carries) or
     deployment is `CheckpointMismatch` ([§12.6][s12-6]).
@@ -16167,9 +16211,9 @@ Authoring list above carries it.
 - `Simulation(model::Model{Float64}; join_timeout = 5.0) → Simulation`. Runs
   a `Model{Float64}` beside the data plane, the
   [control plane](#g-control-plane) and the [run](#g-run), and offers the
-  [stopped-sim](#g-stopped-sim) services. A `Model` already claimed by a simulation or not at
-  `:built` is `ArgumentInvalid`, reasons `:claimed` and `:not_built`
-  ([§9.2][s9-2], [D-318][d-318]).
+  [stopped-sim](#g-stopped-sim) services. A `Model` already claimed by a simulation or
+  consistent is `ArgumentInvalid`, reasons `:claimed` and `:consistent`
+  ([§9.2][s9-2], [D-318][d-318], [D-527][d-527]).
 
   | keyword | default | meaning | owning section |
   |---|---|---|---|
@@ -16403,7 +16447,8 @@ Authoring list above carries it.
   termination record ([§12.6][s12-6]).
 - `lifecycle(sim) → Symbol`. The simulation's lifecycle state, one of
   `:built`, `:initialized`, `:running`, `:stopped` and `:errored`, derived
-  at each read and never stored ([§12.6][s12-6], [D-317][d-317]).
+  at each read from the running flag, the run and the model, and never
+  stored ([§12.6][s12-6], [D-317][d-317], [D-527][d-527]).
 - `mode(sim) → :live | :replay`. The [input mode](#g-input-mode), read beside
   the lifecycle state. It says where the next frame's [drain](#g-drain) takes
   its [batches](#g-batch) from, the [staging cells](#g-staging-cell) or an attached `replay!` recording
@@ -16803,7 +16848,8 @@ activation):
   the advances `run!`/`step!`/`replay!`/`live!`, a model's `frame!`
   ([D-526][d-526]), or the readers
   `logged`/`series`/`gather`/`signal`/`state`/`modes` on a simulation,
-  [D-488][d-488]), the current status, the legal statuses.
+  [D-488][d-488]), the current status, the legal statuses. A refusal on a
+  model names `:inconsistent` and `[:consistent]` ([D-527][d-527]).
 - **`StopRequestInvalid`** ([§13.5][s13-5]). Error · service · collected,
   over the given paths. The path naming no requester, the binding site
   (`run!`, `replay!` or `step!`), and the roster's requester paths as
@@ -17043,7 +17089,7 @@ activation):
   that is neither a string nor a symbol is `:face_name`. A `deadzone` outside
   $[0, 1)$ is `:deadzone`, and an `expo` outside $[0, 1]$ is `:expo`. A model
   a simulation has claimed is reason `:claimed`, and a `Simulation` over a
-  model not at `:built` is reason `:not_built` ([D-318][d-318]). `trace(sim)`
+  consistent model is reason `:consistent` ([D-318][d-318], [D-527][d-527]). `trace(sim)`
   under `trace = false` is reason `:disabled`. `step!` given both `frames`
   and `t_plus`, and `replay!` given both `to_boundary` and `to_time`, are
   reason `:both_given`. `live!` on a simulation already `:live` is reason
@@ -17874,7 +17920,8 @@ allocation assertions ([§9.8][s9-8]) honest ([§9.7][s9-7]).
 
 <a id="g-model"></a>**`Model`** — a [deployment](#g-deployment) materialized at
 one scalar type. It holds the deployment, its [executor](#g-executor), its
-status and its [diagnostic cell](#g-diagnostic-cell) ([§12.6][s12-6]). A `Simulation` runs only a
+`consistent` flag and its [diagnostic cell](#g-diagnostic-cell) ([§12.6][s12-6]). The flag is true while
+its [stores](#g-store) hold a settled [boundary](#g-boundary) ([D-527][d-527]). A `Simulation` runs only a
 `Model{Float64}`, and claims it at construction ([§9.2][s9-2], [D-317][d-317],
 [D-318][d-318]). A `Model` at another scalar is a service's [scratch](#g-scratch). Its entry
 points are listed under "Deployment and the model" ([Appendix B][sB]).
@@ -18011,7 +18058,8 @@ diagnostic values, per-[kind](#g-kind) suppressed counts and an atomic
 status](#g-framework-status) ([§11.8][s11-8]).
 
 <a id="g-door"></a>**door** — an entry point that builds a run. There are four,
-`init!`, `overlay!`, `restore!` and `replay!` ([§12.6][s12-6]).
+`init!`, `overlay!`, `restore!` and `replay!` ([§12.6][s12-6]). A door's last
+write marks its run opened ([D-527][d-527]).
 
 <a id="g-drain"></a>**drain** — the single point at the top of each [frame](#g-frame) where the loop takes
 each [staging cell](#g-staging-cell) by `atomicswap` and applies it through the attach-compiled
@@ -18102,10 +18150,12 @@ once at `run!`, since `attach!`/`detach!` are [stopped-sim](#g-stopped-sim) oper
 
 <a id="g-run"></a>**`Run`** — the state one run owns, a `Simulation` field
 beside the [control plane](#g-control-plane). Its two `const` fields are the [log](#g-log) and the [trace](#g-trace). Its
-four writable ones are `feed`, `termination` and the trajectory's counters
-`frame` and `boundary`. The four [doors](#g-door), `init!`, `overlay!`,
+five writable ones are `feed`, `termination`, the trajectory's counters
+`frame` and `boundary`, and `opened`. The four [doors](#g-door), `init!`, `overlay!`,
 `restore!` and `replay!`, construct one, and `closed(run)` is `termination !==
-nothing` ([§12.6][s12-6], [D-255][d-255], [D-260][d-260], [D-317][d-317]).
+nothing` ([§12.6][s12-6], [D-255][d-255], [D-260][d-260], [D-317][d-317]). A run is
+unopened until its door's last write sets `opened`, open from then until the
+loop's [tail](#g-tail) writes `termination`, and closed after ([D-527][d-527]).
 
 <a id="g-scenario-component"></a>**scenario component** — the home of a sim-time script under the mid-run
 mutation doctrine: an ordinary [periodic discrete component](#g-periodic-discrete-component) executed
@@ -18344,8 +18394,7 @@ simulation, a model or a snapshot ([§14.4][s14-4]).
 <a id="g-service-lifecycle"></a>**service lifecycle** — the `Simulation` states
 `built` / `initialized` / `running` / `stopped` / `errored` ([§12.6][s12-6]) and
 each service's legality against them. A `Model`'s own service forms gate instead
-on its statuses `:built`, `:consistent` and `:inconsistent` ([§14][s14],
-[D-319][d-319]). A violation is `ServiceLifecycle`, and no service accepts an
+on whether the model is consistent ([§14][s14], [D-319][d-319], [D-527][d-527]). A violation is `ServiceLifecycle`, and no service accepts an
 `errored` simulation ([§14][s14]).
 
 <a id="g-stopped-sim"></a>**stopped-sim** — said of an operation legal only on a
@@ -18974,6 +19023,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-524]: log.md#d-524--fix-the-traces-schemas-at-the-door
 [d-525]: log.md#d-525--drop-a-pending-harness-batch-at-a-roster-change
 [d-526]: log.md#d-526--step-only-a-consistent-model
+[d-527]: log.md#d-527--mark-a-run-opened-at-its-doors-last-write-and-make-the-models-status-a-boolean
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

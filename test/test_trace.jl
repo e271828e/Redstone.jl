@@ -1429,7 +1429,7 @@ function trace_checkpoints()
         # An interrupt from model code cuts its frame like any throw and ends the
         # run `errored`. Thrown from a boundary phase it leaves the clock at the
         # frame top, the stores possibly mid-boundary, and thrown mid-integration
-        # inside the frame: the status refuses both, wherever the clock stands, and
+        # inside the frame: the lifecycle refuses both, wherever the clock stands, and
         # `linearize`'s default form with them.
         for (model, at_frame_top) in ((fed(TickInterrupter(), "arm"), true),
                                       (fed(Interrupter(), "arm"), false))
@@ -1661,9 +1661,9 @@ function trace_checkpoints()
         # The restore is a model door: a twin never initialized leaves it
         # consistent.
         twin = Model(single(GuardedRamp{(:low, :high)}()), D8; Δt_frame = 1//10)
-        @test twin.status === :built
+        @test !twin.consistent
         restore!(twin, dual_state)
-        @test twin.status === :consistent
+        @test twin.consistent
         @test state(twin, "c") == state(dual, "c")
         # The executor's method is typed by scalar, so a `D8` state never
         # enters a `Float64` executor.
@@ -1674,7 +1674,7 @@ function trace_checkpoints()
         initial_condition = set(u = (ref = 1.0, rate = 0.0))
         model = Model(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(model))
-        @test d.op === :checkpoint && d.status === :built && d.legal == [:consistent]
+        @test d.op === :checkpoint && d.status === :inconsistent && d.legal == [:consistent]
         init!(model, initial_condition)
         frames!(model, 3)
         model_state = checkpoint(model)
@@ -1713,7 +1713,7 @@ function trace_checkpoints()
         twin = Model(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
         err = failure(() -> restore!(twin, checkpoint(fine)))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
-        @test twin.status === :built
+        @test !twin.consistent
 
         # A state off the grid is refused at the frame its clock sits inside, by
         # `checkpoint(model)`'s arithmetic: mid-frame, past the middle of a frame,
@@ -1733,7 +1733,7 @@ function trace_checkpoints()
             d = only(diagnostics(failure(() -> restore!(twin, off_grid))))
             @test d isa CheckpointMidFrame && d.frame == k && d.t === t &&
                   d.t_frame === Float64(k // 10)
-            @test twin.status === :built
+            @test !twin.consistent
             d = only(diagnostics(failure(() -> restore!(sim, Checkpoint(off_grid, k, 1)))))
             @test d isa CheckpointMidFrame && d.frame == k && d.t === t &&
                   d.t_frame === Float64(k // 10)

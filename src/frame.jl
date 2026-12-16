@@ -33,15 +33,15 @@ boundary, where the [stores](@ref g-store) are, and the frame top is never
 reached. See [`FrameHooks`](@ref) for the hooks, and [`NoHooks`](@ref) for a
 model stepped on its own.
 
-A model that is not `:consistent` is refused as `ServiceLifecycle` before
+A model that is not consistent is refused as `ServiceLifecycle` before
 `frame_top!(hooks)` runs. [`init!`](@ref) or [`restore!`](@ref) makes it
-`:consistent`, and a throw inside a frame or a door undoes that.
+consistent, and a throw inside a frame or a door undoes that.
 
 A model claimed by a [`Simulation`](@ref) is refused as `ArgumentInvalid`, and
 so is a `k` past the last frame the run may take. That is the last frame whose
 positions the deployment's lattices index in an `Int` and whose clocks the
-origin resolves in order. A throw inside the frame writes the status `:inconsistent` and
-arrives as a `StepError` with host `:loop`, an `InterruptException` included.
+origin resolves in order. A throw inside the frame leaves the model not consistent
+and arrives as a `StepError` with host `:loop`, an `InterruptException` included.
 Its `boundary` is `k - 1`, the boundary the frame started from.
 """
 frame!(model::Model, k::Int, hooks::FrameHooks = NoHooks()) = run_frame!(model, k, hooks, false)
@@ -49,7 +49,7 @@ frame!(model::Model, k::Int, hooks::FrameHooks = NoHooks()) = run_frame!(model, 
 # Design: §10.3, §12.6, §13.4, D-447, D-452, D-526.
 # Only the loop that runs the frames can pass `continued`, and `frame!` never
 # does. The two gates and the index bound run before `_hosted`, so their refusals
-# arrive bare and never as a `StepError` that marks the model `:inconsistent`.
+# arrive bare and never as a `StepError` that marks the model not consistent.
 """
 Run frame `k` as `frame!` does, where `continued` says that nothing wrote the
 model since the last frame's top boundary.
