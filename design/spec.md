@@ -11233,12 +11233,13 @@ frame. A throw inside a door leaves its run unopened, and a throw inside a
 service's evaluation marks only the service's [scratch](#g-scratch) model (one whose
 contents are never authoritative) ([§13.4][s13-4]).
 
-**Calls on one simulation do not overlap** ([D-532][d-532]). A simulation serves
-one call at a time, from whichever task makes it. The calls made for a running
-simulation are the exception. They are `stage!`, the requests `stop!`,
-`pause!`, `resume!`, `pace!` and `margin!`, the reads `latest` and `lifecycle`,
-and the simulation's `show`. A run may thus be spawned on one task, stopped
-from another and read from there once it has returned.
+A simulation is not thread-safe. **Calls on one simulation do not overlap**
+([D-532][d-532]). A simulation serves one call at a time, from whichever task
+makes it. The calls made for a running simulation are the exception. They are
+`stage!`, the requests `stop!`, `pause!`, `resume!`, `pace!` and `margin!`, the
+reads `latest` and `lifecycle`, and the simulation's `show`. A run may thus be
+spawned on one task, stopped from another and read from there once it has
+returned.
 
 ```julia
 task = Threads.@spawn run!(sim; pace = 1)
@@ -11252,10 +11253,11 @@ A read or a service called while the simulation runs is refused
 ([§14][s14]). The refusal rests on one check at the call's start, and the call
 does not hold the simulation afterward. An advance that starts behind the check
 writes the state and the log that the call is still reading. The values it
-returns may then belong to other boundaries, with no error. Two simulations
-may share a `Build`, which admits concurrent use ([§9.2][s9-2]), and nothing
-that a call writes. So a parallel sweep gives each task a simulation of its
-own.
+returns may then belong to other boundaries, with no error. Two advances that
+start together may both pass the check and step the same state, which then ends
+wrong, with no error either. Two simulations may share a `Build`, which admits
+concurrent use ([§9.2][s9-2]), and nothing that a call writes. So a parallel
+sweep gives each task a simulation of its own.
 
 **A door makes its writes in one order** ([D-527][d-527]). A simulation's door does more
 than its model's, so the order decides what a throw inside it leaves. The door

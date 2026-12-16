@@ -107,7 +107,8 @@ item changes what the spec says, the spec edit is part of the item.
   The readings are in item 3 of
   `design/increments/roadmap_test_suite.md`.
   It also owes the rule that calls on one simulation do not overlap (§12.6,
-  D-532), beside a run spawned on its own task and stopped from another. The
+  D-532), beside a run spawned on its own task and stopped from another. It
+  says to wait for that run, with `wait(task)`, before reading it. The
   docstring of `Simulation` carries the rule until then.
 
 ## Unordered
@@ -181,13 +182,6 @@ breaking user code, and each may benefit from user feedback first.
   beats RK4 only at high fast rates. The analysis, the prototype and the open
   questions are `design/reports/20261216_implicit_methods/report.md`. It
   needs the stepper on the `Model` first, the item above.
-- **A call could claim its simulation** (§12.6, D-532). Calls on one simulation
-  do not overlap, and nothing enforces it. A read that an advance overlaps
-  returns wrong values with no error. Each of the about nineteen calls the rule
-  covers would claim the simulation at its start and give it up at its end,
-  and a second caller would be refused. Open: the calls that use each other, an
-  interrupt between the claim and its release, and whether two reads at once
-  stay legal.
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete

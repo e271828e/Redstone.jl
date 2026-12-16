@@ -26308,8 +26308,9 @@ checkpoint and the trace check and read in the same way, and did before.
 The rule is about overlap and not about tasks. A run that a script spawns is
 stopped, waited for and read from another task, and nothing overlaps.
 
-Whether every call should claim the simulation, so that an overlap is refused
-and never silent, is an open item of `design/pending.md`.
+The rule is the usual one for a mutable Julia value. A `Dict` is not thread-safe
+either, and it detects no misuse. The exceptions are listed because stopping or
+pausing a run from another task is a supported use.
 
 **Rejected.**
 - *One simulation, one task:* it forbids the spawned run above, and devices and
@@ -26320,6 +26321,15 @@ and never silent, is an open item of `design/pending.md`.
 - *A check in the log's two readers that no boundary was published during the
   copy:* it covers two calls of about nineteen. It is not complete either, since
   a status is rebuilt through a `Dict` that a resize can move under the read.
+- *Every call claims the simulation, so that an overlap is refused:* it does not
+  cure the likely mistake, a read that forgets to wait for a spawned run. A read
+  that claims first returns the old log with no error, and `run!` is refused
+  inside a task that nobody waits on. It also costs a wrapper on about nineteen
+  calls, unclaimed forms of the calls that others use, and masking against an
+  interrupt between the claim and its release. It is worth another look if a
+  front end comes to call `run!` or `step!` from several tasks.
+- *A claim by `run!` and `step!` alone:* it leaves out the reads and the calls
+  that open a run.
 
 ### D-533 — Give a restore a phase of its own in the execution cursor
 

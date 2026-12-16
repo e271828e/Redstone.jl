@@ -218,14 +218,13 @@ inputs. It also holds the latest [snapshot](@ref g-snapshot).
 Only [`init!`](@ref), [`overlay!`](@ref), [`restore!`](@ref) and
 [`replay!`](@ref) replace `run`, each with a fresh one.
 
-Calls on one simulation do not overlap, whichever task makes each. The calls
-made for a running simulation are the exception. They are [`stage!`](@ref),
-[`stop!`](@ref), [`pause!`](@ref), [`resume!`](@ref), [`pace!`](@ref),
-[`margin!`](@ref), [`latest`](@ref), [`lifecycle`](@ref) and the simulation's
-`show`. A run spawned on one task may thus be stopped from another, and read
-there once it has returned. Any other overlap is outside the contract, and a
-read that overlaps an advance can return values of other
-[boundaries](@ref g-boundary) with no error.
+A simulation is not thread-safe. Calls on it must not overlap, whichever task
+makes each. The exceptions are the calls made for a running simulation,
+[`stage!`](@ref), [`stop!`](@ref), [`pause!`](@ref), [`resume!`](@ref),
+[`pace!`](@ref), [`margin!`](@ref), [`latest`](@ref), [`lifecycle`](@ref) and
+the simulation's `show`. A run spawned on one task may thus be stopped from
+another, and read there once it has returned. Any other overlap can give wrong
+values or a wrong state with no error.
 """
 mutable struct Simulation{E}
     const model::Model{Float64,E}
