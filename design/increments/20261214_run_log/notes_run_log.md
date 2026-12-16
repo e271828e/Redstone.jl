@@ -231,8 +231,8 @@ The user ruled four points.
 3. **No detection in the log's readers.** A check of the run's boundary count
    around the copy would cover two of about nineteen calls. It is not complete
    either, since `status_series` looks up a `Dict` that a resize can move
-   under it. One claim of the simulation by every call is an open item of
-   `pending.md`.
+   under it. One claim of the simulation by every call was left open here,
+   and the user rejected it later the same day (D-532).
 4. **D-530 rests on the collector's count alone.** The collector traces no
    plain array of bits either, and a plain array commits memory at its first
    write too.
