@@ -326,8 +326,11 @@ the file completes, then the suite's total and the five slowest files. The
 run exits nonzero if a file failed or errored. A file whose worker died
 counts as one error, by name, and a fresh worker takes the rest of the queue.
 The driver prints the dead process's exit status, `ProcessExited` with its
-code or `ProcessSignaled` with its signal. On Windows a crash exits with its
-NTSTATUS code, and a worker that lost its link to the driver exits with 1.
+code or `ProcessSignaled` with its signal. On Windows a crash that Julia
+catches prints a report and exits with 1, as does a worker that lost its link
+to the driver. A raw NTSTATUS code means that the process died before Julia's
+handler ran. With no output, 3221225477 (`0xC0000005`) is most likely the
+Julia bug of `design/reports/20261217_windows_throw_crash/report.md`.
 
 The suite is the one `RedstoneTests` module in `test/RedstoneTests.jl`: the
 includes, the `import Redstone:` list (`imports.jl`), the file list

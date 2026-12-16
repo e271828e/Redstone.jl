@@ -1,0 +1,52 @@
+name: WindowsCrash
+on:
+  push:
+    branches: [tmp/windows-crash]
+permissions:
+  contents: read
+jobs:
+  hunt:
+    name: ${{ matrix.what }} ${{ matrix.shard }}
+    runs-on: windows-latest
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [refusals 60]
+        julia: ['1.13.5']
+        shard: [1, 2]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: julia-actions/setup-julia@v3
+        with: {version: '${{ matrix.julia }}'}
+      - name: Turn on crash dumps
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force D:\dumps | Out-Null
+          $wer = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting'
+          $key = "$wer\LocalDumps\julia.exe"
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty $key DumpFolder 'D:\dumps' -Type ExpandString
+          Set-ItemProperty $key DumpType 2 -Type DWord
+          Set-ItemProperty $key DumpCount 3 -Type DWord
+          Set-ItemProperty $wer DontShowUI 1 -Type DWord
+      - name: Instantiate the workspace
+        run: julia --project=test -e 'using Pkg; Pkg.instantiate()'
+      - name: Build the early handler
+        run: gcc -shared -O1 -o .crash/veh.dll .crash/veh.c && ls -l .crash/veh.dll
+      - name: Hunt
+        run: julia --startup-file=no .crash/supervise.jl ${{ matrix.what }}
+      - name: Read the crash dumps
+        if: always()
+        shell: pwsh
+        run: ./.crash/dumps.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs ${{ matrix.what }} ${{ matrix.shard }}
+          path: .crash/logs
+          include-hidden-files: true
