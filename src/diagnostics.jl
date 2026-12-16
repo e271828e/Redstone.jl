@@ -406,7 +406,7 @@ path(d::WalkingFaceAtFrozenEntry) = d.path
 # walks where one sits among its parameters.
 _entry_walks(P) = P === Marker || P isa DataType && any(_entry_walks, P.parameters) ||
                   P isa Core.TypeofVararg && isdefined(P, :T) && _entry_walks(P.T)
-# Design: D-236, D-506.
+# Design: D-236, D-266, D-506.
 function message(d::WalkingFaceAtFrozenEntry)
     d.leaf === nothing && _entry_walks(d.declared) &&
         return _at_port(d.path, d.face) * " is declared $(d.declared), which walks with the " *
@@ -420,8 +420,9 @@ function message(d::WalkingFaceAtFrozenEntry)
     (d.leaf === nothing || isempty(d.leaf) ? "" : " at leaf `$(d.leaf)`") *
     " is declared $(d.declared), frozen, but $(_at_port(d.producer_path, d.producer_port)) " *
     "declares $(d.observed) there, which walks with the activation — remove the entry's " *
-    "`Pinned` if the consumer promotes; feed it from a non-walking source if the freeze " *
-    "is genuine (§6.1, §8.2)"
+    "`Pinned` if the consumer promotes or can supply its own derivative by a local rule; " *
+    "feed it from a non-walking source, such as `Freeze`, if the freeze is genuine " *
+    "(§6.1, §8.2, §14.10)"
 end
 
 # Design: §8.2.

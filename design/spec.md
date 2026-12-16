@@ -3244,9 +3244,11 @@ which side walks.
 A violation of the walk clause is `WalkingFaceAtFrozenEntry`, naming both
 endpoints, the leaf and both declared leaf types ([Appendix C][sC]). The
 message carries both remedies, "remove the entry's `Pinned` if the consumer
-promotes; feed it from a non-walking source if the freeze is genuine". The
-`Freeze` component is the one-line spelling of the second remedy ([§13.7][s13-7],
-[D-266][d-266]).
+promotes or can supply its own derivative by a local rule; feed it from a
+non-walking source, such as `Freeze`, if the freeze is genuine". The local rule
+needs the first remedy, since the component must receive the partials it chains
+its derivative onto ([§14.10][s14-10], [D-266][d-266]). The `Freeze` component is the
+one-line spelling of the second remedy ([§13.7][s13-7], [D-266][d-266]).
 
 The walk clause also gives the two sides of a contract their failure
 asymmetry. A pin written at an entry whose consumer really promotes fails at
@@ -16782,8 +16784,9 @@ collection ([§9.2][s9-2], [D-250][d-250]).
 - **`WalkingFaceAtFrozenEntry`** ([§6.1][s6-1], [§8.2][s8-2]). Error · build ·
   collected. Consumer path and entry name, producer path and face name, the
   offending leaf, both declared leaf types; both remedies in the message
-  ("remove the entry's `Pinned` if the consumer promotes; feed it from a
-  non-walking source if the freeze is genuine"). A producer that does not
+  ("remove the entry's `Pinned` if the consumer promotes or can supply its own
+  derivative by a local rule; feed it from a non-walking source, such as
+  `Freeze`, if the freeze is genuine"). A producer that does not
   follow the scalar, feeding an abstract entry that walks, raises it in the
   other direction ([D-506][d-506]). The producer is pinned with a type that cannot
   follow the scalar, or its type has no scalar parameter, as a `FieldVector`

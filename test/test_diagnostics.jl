@@ -1749,13 +1749,16 @@ function diagnostics_kind_set()
                                           declares = :state_field, candidates = [:x]))
         @test occursin("`p` declares no state field `q` — its state field names are `x`", rendered)
 
-        # The walk clause's hint on the input side (§8.2, D-236, D-263)
-        # states the fix by name.
+        # The walk clause's hint on the input side (§8.2, §14.10, D-236, D-263,
+        # D-266) states both fixes by name.
         rendered = message(WalkingFaceAtFrozenEntry(path = "c", face = :u,
                                                      producer_path = "src",
                                                      producer_port = :val, leaf = "",
                                                      declared = Float64, observed = Marker))
-        @test occursin("remove the entry's `Pinned`", rendered)
+        @test occursin("remove the entry's `Pinned` if the consumer promotes or can supply its " *
+                       "own derivative by a local rule", rendered) &&
+              occursin("feed it from a non-walking source, such as `Freeze`, if the freeze is " *
+                       "genuine (§6.1, §8.2, §14.10)", rendered)
 
         # A walked entry whose parameters cannot follow the scalar names
         # `Pinned` as the cure (§8.2).
