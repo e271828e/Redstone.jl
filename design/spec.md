@@ -5352,9 +5352,9 @@ The build's three steps ([§9.1][s9-1]) leave their products on a
 [`Build`](#g-build). Deploying a build at grid parameters leaves a second
 artifact, the [`Deployment`](#g-deployment) (the scalar-free artifact the grid
 parameters fix). The `Deployment` carries the [`Schedule`](#g-schedule) (the
-typed per-component `(D₀, Φ₀, Δt)` tick table). A [`Model`](#g-model) (the
-deployment and its executor at one scalar) then materializes a `Deployment` at
-a scalar type, and a `Simulation` runs a `Model{Float64}`. This section states
+typed per-component `(D₀, Φ₀, Δt)` tick table). A [`Model`](#g-model) is
+a `Deployment` materialized at one scalar type, and a `Simulation` runs a
+`Model{Float64}`. This section states
 what each artifact holds, how a `Deployment` binds, how each artifact prints,
 what the grid diagnostics report, and where the warnings raised on the way
 live.
@@ -5386,8 +5386,9 @@ Simulation(world; kw...)      # calls build first
 **A `Simulation` runs a `Model{Float64}` and nothing else** ([D-317][d-317]). The
 nominal activation is the only one that runs in real time ([§9.5][s9-5]), so the
 constraint sits as a type on the one constructor that owns a loop. A `Model`
-at another scalar is a service's scratch, written to, evaluated and stepped
-frame by frame with no ticks and no events.
+at another scalar is written to, evaluated and stepped frame by frame, with no
+ticks and no events. A service's scratch is a `Model` too, at either scalar,
+and nothing steps it ([§14.8][s14-8]).
 
 Across frames, such a model integrates the continuous dynamics with every
 discrete output held at the value `init!` established ([§9.4][s9-4],
@@ -6198,7 +6199,7 @@ activation is cached never changes a result** ([D-052][d-052]).
 
 **Every buffer set has exactly one owner** ([D-282][d-282]).
 
-- A [`Model`](#g-model) (the deployment and its executor at one scalar) owns
+- A [`Model`](#g-model) (a deployment materialized at one scalar) owns
   its activation's buffers. They are materialized from the cached layouts
   at construction. A `Simulation` owns its `Model{Float64}`, and the loop's
   zero-allocation stepping runs on that model's buffers ([D-317][d-317]).
@@ -6980,7 +6981,9 @@ The seam contract has four clauses.
   bracketed by root-finding over [trial evaluations](#g-trial-evaluation)).
 - The backend provides dense output on demand over the last accepted step.
   Only event localization needs it ([§10.4][s10-4]), so the backend
-  constructs it lazily.
+  constructs it lazily. **`dense!` never evaluates the `Model`**
+  ([D-534][d-534]). Its `ẋ₁` is the derivative buffer itself, which an
+  evaluation would overwrite.
 - The backend uses one-step methods only. Event handlers reset state
   discontinuously, and a one-step method restarts from a new state for free.
   Multistep methods are excluded ([D-017][d-017]).
@@ -7005,8 +7008,9 @@ the notice the `Model` sends at a discontinuity.
 propose(stepper)                    # the length the backend asks for next, or nothing
 attempt!(stepper, model, h)         # one try at a step of length h → accepted
 discontinuity!(stepper)             # the next step starts at a discontinuity
-startpoint(stepper)                 # (xₙ, ẋₙ), kept from the last attempt
-dense!(stepper, x̂, x₁, ẋ₁, θ, h′)    # the interpolant over the last accepted step
+start_point(stepper)                # (xₙ, ẋₙ), where the last attempt started
+end_point(stepper)                  # xₙ₊₁, where it ended, accepted or not
+dense!(stepper, x̂, ẋ₁, θ, h′)        # the interpolant over the last accepted step
 checkpoint_stepper(stepper)         # the carried state; restore_stepper! puts it back
 reset_stepper!(stepper)             # the carried state as bound, at init!
 ```
@@ -7042,12 +7046,14 @@ and the doors refuse a run whose clock cannot resolve the floor
 The backend takes each step in [attempts](#g-attempt) (tries at the step, each
 of which it accepts or rejects). **An attempt writes the step's end into a trial
 buffer, and the `Model` commits it only on acceptance** ([D-452][d-452]).
+**The stepper owns both ends of its last attempt** ([D-534][d-534]).
+`start_point` and `end_point` return them, and the trial buffer is the second.
 The backend reads the step's start from the state buffer. Its stages run the
 sweep, which reads the state buffer, so they write that buffer and the clock
 as scratch. On acceptance the `Model` writes the clock at the step's end,
 checks the trial for a nonfinite value ([§13.4][s13-4]) and copies it into
 the state buffer. On rejection the `Model` puts back the step's start, the
-state `startpoint` kept and the clock as it stood. It then asks for a new
+state `start_point` kept and the clock as it stood. It then asks for a new
 proposal and offers it, shaped as the first was, as the next attempt. The
 rejected stages left their values in the signal table, so the next attempt's
 first evaluation runs the sweep ([§10.3][s10-3]). A method that proposes
@@ -7183,8 +7189,8 @@ requires the floor `h_min` ([§9.2][s9-2]). The instance
 is a token. The stepper is
 a separate runtime object, since it owns scratch sized by the state and typed
 by the scalar, and only materialization knows both. Materialization at `Model`
-construction binds the token to its stepper against the state buffer, on the
-executor ([Appendix B][sB], [§9.2][s9-2], [D-442][d-442]).
+construction binds the token to its stepper, which the `Model` holds
+([Appendix B][sB], [§9.2][s9-2], [§12.6][s12-6], [D-442][d-442]).
 
 An `OrdinaryDiffEq`-backed stepper can exist later as a package extension, if
 an offline study genuinely demands stiff or high-order methods
@@ -10194,7 +10200,7 @@ the two rules of [§11.1][s11-1] exist to eliminate. So the channel gets the mec
 
 **Each writer has one diagnostic cell** ([D-136][d-136], [D-200][d-200]). There is one per
 rostered device, one for the harness writer and one for the loop itself ([D-200][d-200]).
-The [`Model`](#g-model) (the deployment and its executor at one scalar) owns one more. Its
+The [`Model`](#g-model) (a deployment materialized at one scalar) owns one more. Its
 frame writes the chattering and firing-budget reports there. The [drain](#g-drain) (the
 frame-top swap that applies staged writes to the root inputs) folds that
 diagnostic cell into the loop's account beside the loop's own ([D-317][d-317]).
@@ -11179,10 +11185,11 @@ the run's `opened` says whether that run ever started ([D-397][d-397]). The
 placeholder carries no configuration and no compiled state ([D-261][d-261]). `init!`
 allocates fresh objects rather than clearing them ([D-255][d-255]).
 
-**`Simulation` is a mutable struct of four fields**, the [`Model`](#g-model) (the deployment
-and its executor at one scalar), the run, the data plane ([§11][s11]) and the control
+**`Simulation` is a mutable struct of four fields**, the [`Model`](#g-model) (a deployment
+materialized at one scalar), the run, the data plane ([§11][s11]) and the control
 plane ([D-317][d-317]). The [control plane](#g-control-plane) is the atomic surface carrying pause, pace and
-stop. The `Model` holds the [deployment](#g-deployment), the executor, its `consistent` flag and its
+stop. The `Model` holds the [deployment](#g-deployment), the executor, the stepper ([§10.2][s10-2]), its
+`consistent` flag and its
 [diagnostic cell](#g-diagnostic-cell). The deployment is the scalar-free artifact the grid parameters
 fix, carrying the build. A diagnostic cell is a writer's own holding place for
 runtime diagnostics. A simulation owns its `Model`, claimed at construction and
@@ -11191,8 +11198,9 @@ never shared ([§9.2][s9-2], [D-318][d-318]).
 Every other value belongs to one of the four ([D-256][d-256]). The build is reached
 through the deployment, never held twice. The grid parameters, the [schedule](#g-schedule) (the
 typed per-component `(D₀, Φ₀, Δt)` tick table) and the event parameters are the
-deployment's ([§9.2][s9-2]). `chunk_size`, the stepper and the arrival buffers are the
-executor's. `join_timeout` is `Control`'s ([§12.1][s12-1]). The loop's diagnostic cell,
+deployment's ([§9.2][s9-2]). `chunk_size` is the executor's. **The stepper is the
+`Model`'s, since the executor knows nothing of the integration method**
+([D-534][d-534]). `join_timeout` is `Control`'s ([§12.1][s12-1]). The loop's diagnostic cell,
 its account and the published-snapshot holder ([§11.2][s11-2]) are the data plane's, and
 the frame's own diagnostic cell is the `Model`'s ([§11.8][s11-8]). The log, the trace and
 the two counters are the run's. The stop policy, with its `t_end` and ignored
@@ -12334,7 +12342,7 @@ failures.
 
 #### Where a failure is caught
 
-The [`Model`](#g-model) is the deployment and its executor at one scalar. **The `Model`'s `frame!`
+The [`Model`](#g-model) is a deployment materialized at one scalar. **The `Model`'s `frame!`
 wraps each whole frame, every boundary it settles included, in a single `try`**, and
 its `init!` wraps boundary zero the same way ([D-317][d-317]). Inside that `try`, `frame!`
 calls the hook functions `frame_top!` before the frame touches any state and
@@ -15067,7 +15075,8 @@ vanish.
 
 Every `trim!` invocation instantiates a fresh working store set. Each half of it
 (below) is a scratch `Model` of its own, materialized from the deployment the
-service was called on ([D-317][d-317], [D-319][d-319]). The set holds the `x` backing, the `s` and `m`
+service was called on ([D-317][d-317], [D-319][d-319]). **A service's scratch
+carries no stepper** ([D-534][d-534]), since nothing steps it. The set holds the `x` backing, the `s` and `m`
 stores, the [root input](#g-root-input) and [signal tables](#g-signal-table), and the derivative [buffer](#g-buffer). The set is
 built from the *layout* of the [activation](#g-activation) (the build's typed products at a given
 scalar type). The layout is the reusable compiled artifact. The buffers are
@@ -16324,7 +16333,8 @@ Authoring list above carries it.
   carrying its two tolerances, each refused as `ArgumentInvalid` unless
   positive and finite ([§10.2][s10-2], [D-461][d-461]).
 - `Model(deployment, T = Float64; chunk_size = 16) → Model{T}`. Materializes a
-  deployment at a scalar type, allocating the buffers ([§9.2][s9-2], [D-317][d-317]).
+  deployment at a scalar type, allocating the buffers and binding the stepper
+  ([§9.2][s9-2], [§10.2][s10-2], [D-317][d-317]).
 
   | keyword | default | meaning | owning section |
   |---|---|---|---|
@@ -16333,9 +16343,8 @@ Authoring list above carries it.
 - `Model(build, T = Float64; kw...)` and `Model(root, T = Float64; kw...)`.
   The two composed forms. The first composes the `Deployment` constructor
   with the materialization, and the second calls `build` first.
-- `Model`'s own entry points, for a model stepped on its own or used as a
-  service's [scratch](#g-scratch) ([§9.2][s9-2], [D-317][d-317],
-  [D-318][d-318], [D-319][d-319]). The entry points below that write are
+- `Model`'s own entry points, for a model stepped on its own ([§9.2][s9-2],
+  [D-317][d-317], [D-318][d-318], [D-319][d-319]). The entry points below that write are
   `init!`, `frame!`, `restore!`, `overlay!` and `trim!`. Each is refused on a
   model a simulation has claimed, as `ArgumentInvalid` with reason
   `:claimed`.
@@ -17851,7 +17860,7 @@ exactly as against the root grid ([§6.3][s6-3], [§9.1][s9-1], [§9.2][s9-2]).
 
 <a id="g-attempt"></a>**attempt** — one try at an integration step of a given
 length, which the backend accepts or rejects. The backend writes the step's
-end into a trial buffer, and the `Model` commits it only on acceptance. After
+end into its own trial buffer, and the `Model` commits it only on acceptance. After
 a rejection the `Model` puts the step's start back and offers the backend's
 **proposal**, the length it asks for next, clamped into `[h_min, h_max]` and
 shaped by equal division over the distance to the
@@ -18168,10 +18177,10 @@ allocation assertions ([§9.8][s9-8]) honest ([§9.7][s9-7]).
 
 <a id="g-model"></a>**`Model`** — a [deployment](#g-deployment) materialized at
 one scalar type. It holds the deployment, its [executor](#g-executor), its
-`consistent` flag and its [diagnostic cell](#g-diagnostic-cell) ([§12.6][s12-6]). The flag is true while
+stepper, its `consistent` flag and its [diagnostic cell](#g-diagnostic-cell) ([§12.6][s12-6]). The flag is true while
 its [stores](#g-store) hold a settled [boundary](#g-boundary) ([D-527][d-527]). A `Simulation` runs only a
 `Model{Float64}`, and claims it at construction ([§9.2][s9-2], [D-317][d-317],
-[D-318][d-318]). A `Model` at another scalar is a service's [scratch](#g-scratch). Its entry
+[D-318][d-318]). A service's [scratch](#g-scratch) is a `Model` with no stepper ([§14.8][s14-8]). Its entry
 points are listed under "Deployment and the model" ([Appendix B][sB]).
 
 <a id="g-nominal"></a>**nominal** — the `Float64` [activation](#g-activation), and of a
@@ -19282,6 +19291,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-531]: log.md#d-531--warn-of-a-large-log-at-the-door-and-refuse-a-reservation-the-system-refuses
 [d-532]: log.md#d-532--allow-no-two-calls-on-one-simulation-to-overlap
 [d-533]: log.md#d-533--give-a-restore-a-phase-of-its-own-in-the-execution-cursor
+[d-534]: log.md#d-534--put-the-stepper-on-the-model-with-both-ends-of-its-last-attempt
 [d-535]: log.md#d-535--yield-every-10-ms-of-wall-time-in-a-loop-without-devices
 [s1]: #1-introduction
 [s10]: #10-time-and-execution

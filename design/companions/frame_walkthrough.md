@@ -48,7 +48,7 @@ requester = hit ? _stop_hit(sim, ignore_mask) : nothing
 # frame.jl, inside run_frame! and _frame_steps!
 _phase!(cursor, :drain)
 wrote = frame_top!(hooks)             # drain!, and whether it wrote a value
-wrote && discontinuity!(model.exec.stepper)
+wrote && discontinuity!(model.stepper)
 ...                                   # integration, section 2
 exec.clock.t = t_end
 if span_end && is_due
@@ -104,7 +104,7 @@ t_to = is_top ? _grid_time(model, k) : _tick_time(model, due)   # t₀ + k·Δt_
 units = target - position
 steps = cld(units * denominator(lattice.bound), numerator(lattice.bound))
 ...                                           # for each step i of the span
-proposal = isempty(exec.xbuf) ? nothing : propose(exec.stepper)   # `nothing` for RK4
+proposal = isempty(exec.xbuf) ? nothing : propose(model.stepper)   # `nothing` for RK4
 if proposal === nothing
     span_end = i == steps
     t_next = span_end ? t_to : _instant(exec.clock, origin + position, i, units, steps)
@@ -137,7 +137,7 @@ remainder from each `t*`. Its first return value is `true` only when a
 in `model.jl` is the `Model`'s attempt loop. It sets the cursor phase to
 `:integrate` and the attempt to 1, and crosses the stepper seam
 ([§10.2][s10-2]) to the backend's `attempt!(::RK4Stepper, model, h)` in
-`stepper.jl`, which writes the step's end into the trial buffer `exec.xnext`
+`stepper.jl`, which writes the step's end into its own trial buffer
 and returns `true`, an acceptance:
 
 ```julia
@@ -188,9 +188,9 @@ boundary was not-holding, and it holds now ([§10.4][s10-4]). If nothing trigger
 function returns `false` and the frame goes straight to section 3. Say the
 plant's guard triggered.
 
-**The θ = 0 validation.** The arrival state stays in `exec.xnext`, the trial
+**The θ = 0 validation.** The arrival state stays in the stepper's `end_point`, the trial
 the step was committed from. The frame-start state is then recovered from the seam's retained
-`startpoint`, put back in the buffer with the clock at `t_seg`, and swept
+`start_point`, put back in the buffer with the clock at `t_seg`, and swept
 once more under the phase `:validation`:
 
 ```julia
@@ -207,20 +207,21 @@ the trigger is dropped, the arrival state is restored, and the event fires in
 the frame-top boundary's own iteration instead. It consumes no budget. The
 reasoning is `localization_validation_walkthrough.md`'s.
 
-**Root-finding.** One `evaluate!` at the arrival state pays `ẋₙ₊₁` into
-`exec.ẋnext`, completing the four values the cubic Hermite interpolant needs.
+**Root-finding.** One `evaluate!` at the arrival state leaves `ẋₙ₊₁` in
+`exec.ẋbuf`, completing the four values the cubic Hermite interpolant needs.
+The trials below run no flow, so it stays there.
 Then `_crossing` runs ITP ([D-018][d-018]) on `θ ∈ [0, 1]`, each iteration one
 `_trial!`:
 
 ```julia
-dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋnext, θ, h′)
+dense!(model.stepper, exec.xbuf, exec.ẋbuf, θ, h′)
 exec.clock.t = t_seg + θ * h′
 exec.bodies.sweep_1(); exec.bodies.sweep_2()
 _guards!(exec.events, exec.table, exec.xbuf)
 ```
 
-`dense!` in `stepper.jl` writes `x̂(θ)` from the `startpoint` pair `(x₀, ẋ₀)`
-and the arrival pair `(x₁, ẋ₁)`. A trial is an interior sweep on raw,
+`dense!` in `stepper.jl` writes `x̂(θ)` from the `start_point` pair `(x₀, ẋ₀)`,
+the `end_point` state `x₁` and the `ẋ₁` it is handed. A trial is an interior sweep on raw,
 unprojected state; the discrete cells hold through every trial. The cursor
 phase `:trial` with the iteration ordinal is what a `StepError` reports if a
 guard throws here ([§13.4][s13-4]). The earliest `θ★` across the triggered events wins,
@@ -231,7 +232,7 @@ moves to `t* = t_seg + θ★·h′`, or to the next float after `t_seg` where th
 sum rounds onto it, and the boundary runs over the empty due set:
 
 ```julia
-dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋnext, θ★, h′)
+dense!(model.stepper, exec.xbuf, exec.ẋbuf, θ★, h′)
 exec.clock.t = t★
 run_boundary!(model, nothing)
 settled!(hooks) && return (true, localizations, t_to, false)
@@ -245,7 +246,7 @@ _phase!(model.exec.cursor, :project)
 _projects!(model.exec.events, model.exec.xbuf)
 fired = event_phase!(model, due)
 run_ticks!(model, due)       # nothing at `nothing`
-(fired || due !== nothing) && discontinuity!(model.exec.stepper)
+(fired || due !== nothing) && discontinuity!(model.stepper)
 ```
 
 Projection first. `_projects!` walks every `ProjectEntry`, and `run_project!`
@@ -311,7 +312,7 @@ _phase!(model.exec.cursor, :project)
 _projects!(model.exec.events, model.exec.xbuf)
 fired = event_phase!(model, due)
 run_ticks!(model, due)       # bodies.ticks(tick) at an `Int`, nothing at `nothing`
-(fired || due !== nothing) && discontinuity!(model.exec.stepper)
+(fired || due !== nothing) && discontinuity!(model.stepper)
 ```
 
 The difference from the `t*` boundary lies in the argument. `_round!` with an
@@ -467,11 +468,11 @@ stepper.proposal = h_value * shrink
 back:
 
 ```julia
-copyto!(exec.xbuf, first(startpoint(exec.stepper)))
+copyto!(exec.xbuf, first(start_point(model.stepper)))
 clock.t = t
 fresh = false
 ...
-h = _shaped(model, propose(exec.stepper), t, t_limit)
+h = _shaped(model, propose(model.stepper), t, t_limit)
 ```
 
 The stages wrote the state buffer and the clock as scratch, and these two

@@ -346,7 +346,7 @@ function run_boundary!(model, due)
     project!(model)
     fired = event_phase!(model, due)    # sweep, guards, handlers; choice 4
     run_ticks!(model, due)              # the due updates; choice 5
-    (fired || due !== nothing) && discontinuity!(model.exec.stepper)
+    (fired || due !== nothing) && discontinuity!(model.stepper)
 end
 ```
 

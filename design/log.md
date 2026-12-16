@@ -531,6 +531,7 @@ were derived.
 | [D-531][d-531] | Warn of a large log at the door, and refuse a reservation the system refuses | ratified |
 | [D-532][d-532] | Allow no two calls on one simulation to overlap | ratified |
 | [D-533][d-533] | Give a restore a phase of its own in the execution cursor | ratified |
+| [D-534][d-534] | Put the stepper on the `Model`, with both ends of its last attempt | ratified |
 | [D-535][d-535] | Yield every 10 ms of wall time in a loop without devices | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
@@ -11258,6 +11259,10 @@ and its one lasting home is the termination record. `join_timeout` is a keyword
 of `Simulation` and its convenience forms, and `trace`, `log`, `log_every` and
 `log_max` are keywords of `init!`, `overlay!`, `restore!` and `replay!`.
 
+Annotation (2026-12-16): amended by [D-534][d-534]. The stepper is the `Model`'s, `xnext`
+is the stepper's and `ẋnext` is gone. An executor owns what its compiled
+bodies close over, in place of what it alone writes.
+
 **Rejected.**
 - *Leaving the fields flat:* every reader of a grid parameter or a buffer
   goes through the `Simulation`, so nothing below it can be tested or printed
@@ -15239,6 +15244,10 @@ no writer of the cursor remains outside the model.
 Annotation (2026-11-30): the value read this entry names `port` is `signal` since [D-487][d-487].
 Since [D-488][d-488] the simulation's forms of `signal`, `state` and `modes`, and its
 `gather`, refuse a running simulation, and no model door carries a gate.
+
+Annotation (2026-12-16): amended by [D-534][d-534]. The `Model` holds the stepper too,
+and a service's scratch carries none. A `Model` at another scalar that a user
+constructs is no scratch, and it steps.
 
 **Rejected.**
 - *Widening the two `build.jl` rules to `AbstractFloat`:* an unspecified
@@ -19973,6 +19982,10 @@ Annotation (2026-11-26): refined by [D-460][d-460]. The `Model` asks no proposal
 the rejection that spends the step's attempt budget, since its next attempt is
 the floor's ([§10.2][s10-2]).
 
+Annotation (2026-12-16): amended by [D-534][d-534]. `startpoint` is `start_point`, and
+`end_point` joins it as the seam's eighth call, returning the trial buffer,
+which is the stepper's. `dense!` takes no `xₙ₊₁`.
+
 **Rejected.**
 - *The attempt writing the state buffer, the `Model` putting the start back
   on rejection:* it saves one copy per accepted step, but the check would
@@ -20699,6 +20712,10 @@ next step, which would take a stale first stage without an error. Telling
 the backend needs an eighth call of the seam ([D-452][d-452]), or a comparison of the
 state and the clock at every attempt, and the cursor would number a retry's
 stages differently ([§13.4][s13-4]).
+
+Annotation (2026-12-16): [D-534][d-534] adds `end_point`, the seam's eighth call,
+which hands over the step's end and no derivative. The fourth stage as the
+arrival derivative stays rejected for the saving it brings.
 
 **Rejected.**
 - *Dormand–Prince 5(4) first:* its order is what a piecewise-smooth
@@ -26365,6 +26382,67 @@ of its own ([D-482][d-482]), and the restore follows it.
   several stretches, so the clear would lose the phase and the count.
 - *Leaving the phase stale:* the frame names a phase the restore never ran.
 
+### D-534 — Put the stepper on the `Model`, with both ends of its last attempt
+
+**Status.** ratified
+
+**Position.** The executor holds the compiled bodies and the buffers they
+close over, and the `Model` holds the stepper beside it. The bundled rulings:
+
+- The stepper is the `Model`'s. Compiling an executor takes no algorithm.
+- A service's scratch carries no stepper, since nothing steps it. A `Model` a
+  user constructs always carries one, at any scalar.
+- The stepper owns both ends of its last attempt. `start_point(stepper)`
+  returns `(xₙ, ẋₙ)`, and `end_point(stepper)` returns the trial buffer,
+  accepted or not. Neither has a default.
+- The framework keeps no copy of `ẋₙ₊₁`. `dense!(stepper, x̂, ẋ₁, θ, h′)` is
+  handed the derivative buffer itself and reads both ends from the stepper. So
+  a backend's `dense!` never evaluates the `Model`.
+
+Amends [D-256][d-256], [D-317][d-317] and [D-452][d-452].
+
+**Spec.** [§9.2][s9-2], [§10.2][s10-2], [§12.6][s12-6], [§14.8][s14-8], [Appendix B][sB], [Appendix D][sD]
+
+**Rationale.** [D-256][d-256] gave the stepper and the arrival pair to the executor as
+the one thing that wrote them. [D-317][d-317] then gave the frame to the `Model`, and
+its code writes `ẋₙ₊₁` while the backend writes `xₙ₊₁`, so the writer no longer
+names the executor. What the compiled bodies close over does. They read and
+write the state and derivative buffers and the stores, and none touches the
+arrival pair or the stepper.
+
+Each `trim!` and each `linearize` builds two scratch models and steps neither,
+and `init!` at a `Dual` builds one for its frozen cells. Each carried a stepper
+and an arrival pair for nothing.
+
+The start of a step was already the stepper's and its end the executor's, so
+an attempt wrote one end at home and the other through the `Model`.
+
+A localization trial runs the two sweeps and the guards, and the flow alone
+writes the derivative buffer. So the value the arrival evaluation leaves there
+outlives every trial, and a copy of it protects nothing while `dense!` keeps
+off the `Model`.
+
+**Rejected.**
+- *The stepper on the `Simulation`:* a `Model` steps without one, and its event
+  times are the model's behaviour ([D-317][d-317]). A `ModelState` carries the
+  stepper's state too ([D-452][d-452]).
+- *A field that may hold a stepper or `nothing` by its declared type:* each
+  call across the seam would be a runtime dispatch inside the loop, against
+  [§9.8][s9-8]. The field's type is a parameter of the `Model` instead.
+- *A stepper type that does nothing, for a scratch:* it needs methods that
+  nothing calls.
+- *The arrival pair left on the executor:* no compiled body knows it, and each
+  scratch would carry it unused.
+- *The trial buffer as a field of the `Model`:* a backend would write into the
+  `Model`, and a scratch would still carry a vector it never uses.
+- *`endpoint` for the new call, beside `startpoint`:* an endpoint is a wire's
+  end ([§8.6][s8-6]). Two words name the point where an attempt ended, and the start
+  takes the same form.
+- *`trial_end` for it:* the name says the value is not committed, which the
+  contract says anyway, and it breaks the pair with the start.
+- *Binding a stepper against the deployment and the executor in the same
+  change:* only an implicit method needs them, and none exists.
+
 ### D-535 — Yield every 10 ms of wall time in a loop without devices
 
 **Status.** ratified
@@ -26914,6 +26992,7 @@ frames of 20 ms none. A run with devices, or one that sleeps, was exposed alread
 [d-531]: #d-531--warn-of-a-large-log-at-the-door-and-refuse-a-reservation-the-system-refuses
 [d-532]: #d-532--allow-no-two-calls-on-one-simulation-to-overlap
 [d-533]: #d-533--give-a-restore-a-phase-of-its-own-in-the-execution-cursor
+[d-534]: #d-534--put-the-stepper-on-the-model-with-both-ends-of-its-last-attempt
 [d-535]: #d-535--yield-every-10-ms-of-wall-time-in-a-loop-without-devices
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
