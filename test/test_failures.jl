@@ -618,7 +618,7 @@ function failures_runtime()
         sim = Simulation(fed(Interrupter(), "arm"); Δt_frame = 1//10)
         init!(sim, set(u = (in = false,)))
         step!(sim; frames = 2)
-        sim.plane.harness_drain = () -> error("the drain failed")
+        sim.data_plane.harness_drain = () -> error("the drain failed")
         err = failure(() -> step!(sim))
         @test err isa StepError{ErrorException} && err.host === :loop && err.boundary == 2
         @test err.cursor == CursorFrame(nothing, :none, :drain, 0)

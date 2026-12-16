@@ -46,7 +46,7 @@ end
 RosterEmptier(sim) = RosterEmptier(sim, Symbol[])
 shutdown!(dev::RosterEmptier) = (push!(dev.log, :shutdown); nothing)
 function loop(dev::RosterEmptier, handle)
-    empty!(dev.sim.plane.roster)
+    empty!(dev.sim.data_plane.roster)
     report!(handle, MalformedDatum("past the gate"))
     # the third publication from here is past a frame top that followed the report
     for _ in 1:3
@@ -73,14 +73,14 @@ function test_roster()
         # drift rather than falling through to this.
         d = carried(@test_throws DiagnosticError{BindingContractMismatch} attach!(sim, dev, Unwritten()))
         @test d.reason === :reads_missing
-        @test isempty(sim.plane.roster)                  # none of the six was rostered
+        @test isempty(sim.data_plane.roster)                  # none of the six was rostered
     end
 
     @testset "admission is three checks in spec order (§11.3)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = Pad("d1")
         attach!(sim, dev, Enumerated("a"))
-        @test sim.plane.roster[end].id == 1
+        @test sim.data_plane.roster[end].id == 1
         # Identity before claims: the same instance re-attached — even under an
         # overlapping claim — is AlreadyAttached, never a self-ClaimConflict.
         @test_throws DiagnosticError{AlreadyAttached} attach!(sim, dev, Enumerated("a"))
@@ -91,7 +91,7 @@ function test_roster()
         @test occursin("device 1", d.incumbent)
         # Ids are assigned at admission, monotonic per simulation.
         attach!(sim, Pad("p1"), Enumerated("b"))
-        @test sim.plane.roster[end].id == 2
+        @test sim.data_plane.roster[end].id == 2
         # An enumeration drifted onto a nonexistent face is a diagnosable anomaly.
         d = carried(@test_throws DiagnosticError{AttachUnknownFace} attach!(sim, Pad("d3"), Enumerated("flaps")))
         @test d.device == "Pad" && d.binding == "Enumerated" && d.face === :flaps
@@ -146,7 +146,7 @@ function test_roster()
         attach!(sim, dev, Enumerated("a"))
         # greedy last: exactly what is left
         greedy_handle = attach!(sim, greedy, Greedy())
-        @test sim.plane.roster[2].handle.writer.faces == [:b]
+        @test sim.data_plane.roster[2].handle.writer.faces == [:b]
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(greedy_handle, "b" => 5.0)
         run!(sim; t_end = 0.1)
@@ -158,10 +158,10 @@ function test_roster()
         # A rostered greedy claimant empties the harness surface: every harness
         # stage! in such a session is rejected by name into the harness writer's
         # own cell (D-192, §11.8).
-        @test isempty(sim.plane.harness.faces)
+        @test isempty(sim.data_plane.harness.faces)
         stage!(sim, "b" => 9.0)
         stage!(sim, "a" => 9.0)
-        ring = (@atomic sim.plane.harness_diag.batch).ring
+        ring = (@atomic sim.data_plane.harness_diag.batch).ring
         @test [d.face for d in ring] == [:b, :a]
         @test all(d isa ClaimedFaceEntry for d in ring)
         @test ring[1].incumbent == "device 2 (Pad)" && ring[2].incumbent == "device 1 (Pad)"
@@ -169,10 +169,10 @@ function test_roster()
         # A second greedy stakes the empty remainder: legal, useless, said out loud.
         greedy2 = Pad("gui2")
         @test_logs (:warn, r"^EmptyGreedyClaim: ") attach!(sim, greedy2, Greedy())   # `logged`, kind first
-        @test isempty(sim.plane.roster[3].handle.writer.faces)
+        @test isempty(sim.data_plane.roster[3].handle.writer.faces)
         # The line is presentation; the warning's home is the new entry's own
         # cell (§11.8, D-250), so the next run's status carries it.
-        @test only((@atomic sim.plane.roster[3].handle.diag_cell.batch).ring) isa EmptyGreedyClaim
+        @test only((@atomic sim.data_plane.roster[3].handle.diag_cell.batch).ring) isa EmptyGreedyClaim
         init!(sim, set(u = (a = 0.0, b = 0.0)))   # cells survive a fresh trajectory
         step!(sim; frames = 1)
         @test writer_status(latest(sim), "device 3 (Pad)").totals.empty_greedy == 1
@@ -180,10 +180,10 @@ function test_roster()
 
     @testset "the harness surface is the unclaimed complement, recomputed at roster changes (§11.3)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        @test sim.plane.harness.faces == [:a, :b]        # the empty roster's complement
+        @test sim.data_plane.harness.faces == [:a, :b]        # the empty roster's complement
         dev = Pad("d")
         attach!(sim, dev, Enumerated("a"))
-        @test sim.plane.harness.faces == [:b]
+        @test sim.data_plane.harness.faces == [:b]
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         # The claimed face is rejected into the harness cell, and the rest of
         # its call stands.
@@ -197,7 +197,7 @@ function test_roster()
         # Detach releases the claims: the surface regains the face for the next run.
         stop!(sim); step!(sim)
         detach!(sim, dev)
-        @test sim.plane.harness.faces == [:a, :b]
+        @test sim.data_plane.harness.faces == [:a, :b]
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(sim, "a" => 3.0)
         step!(sim; frames = 1)
@@ -216,8 +216,8 @@ function test_roster()
         refused = only(diagnostics(refusal.value))
         @test refused.reason === :unknown_root_input && refused.argument === :bb &&
               refused.vocabulary == [:a, :b]
-        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
-        @test (@atomic sim.plane.harness.cell.pending) === nothing
+        @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
+        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
     end
 
     @testset "the harness writer checks a value against its root input's type before the roster (§11.4, D-494)" begin
@@ -230,19 +230,19 @@ function test_roster()
         refused = only(diagnostics(refusal.value))
         @test (refused.call, refused.reason, refused.argument) == (:stage!, :unconvertible, :a)
         @test refused.value == "high" && refused.related === Float64
-        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
-        @test (@atomic sim.plane.harness.cell.pending) === nothing
+        @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
+        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
         # Beside an entry that would stand, the refusal is collected with the
         # call's others, and the call stages and records nothing.
         refusal = @test_throws DiagnosticError stage!(sim, "b" => 2.0, "a" => "high", "bb" => 1.0)
         @test [(d.reason, d.argument) for d in diagnostics(refusal.value)] ==
               [(:unconvertible, :a), (:unknown_root_input, :bb)]
-        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
-        @test (@atomic sim.plane.harness.cell.pending) === nothing
+        @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
+        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
         # A value that converts leaves the claim to decide: recorded as the
         # caller wrote it, the rest of the call standing.
         stage!(sim, "a" => 1, "b" => 2)
-        entry = only((@atomic sim.plane.harness_diag.batch).ring)
+        entry = only((@atomic sim.data_plane.harness_diag.batch).ring)
         @test entry isa ClaimedFaceEntry && entry.face === :a && entry.value === 1 &&
               entry.incumbent == "device 1 (Pad)"
         step!(sim; frames = 1)
@@ -253,7 +253,7 @@ function test_roster()
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = Pad("d")
         attach!(sim, dev, Enumerated("a"))
-        roster_lock = sim.plane.claimedby.lock
+        roster_lock = sim.data_plane.claimedby.lock
         # The shim converts a staged value while `stage!` holds the lock, and
         # the call releases it, a refused one included.
         witness = LockWitness(roster_lock, Bool[])
@@ -265,59 +265,59 @@ function test_roster()
         # holds it, the roster, the harness writer and the index stand. The wait
         # cannot end early under a lock that holds, so its length bounds only how
         # long a missing one has to show.
-        old_harness = sim.plane.harness
+        old_harness = sim.data_plane.harness
         lock(roster_lock)
         change = Threads.@spawn detach!(sim, dev)
         try
             @test timedwait(() -> istaskdone(change), 0.2; pollint = 0.01) === :timed_out
-            @test length(sim.plane.roster) == 1
-            @test sim.plane.harness === old_harness
-            @test sim.plane.claimedby.incumbents == Dict(:a => "device 1 (Pad)")
+            @test length(sim.data_plane.roster) == 1
+            @test sim.data_plane.harness === old_harness
+            @test sim.data_plane.claimedby.incumbents == Dict(:a => "device 1 (Pad)")
             stage!(sim, "b" => 3.0)     # this task's own call passes, into the cell the change will replace
         finally
             unlock(roster_lock)
         end
         @test timedwait(() -> istaskdone(change), 60.0; pollint = 0.01) === :ok
-        @test sim.plane.harness !== old_harness && isempty(sim.plane.claimedby.incumbents)
+        @test sim.data_plane.harness !== old_harness && isempty(sim.data_plane.claimedby.incumbents)
         # The write staged ahead of the change landed whole, in the old writer's cell.
         @test (@atomic old_harness.cell.pending)[].staged == (3.0,)
     end
 
     @testset "a roster change drops a pending harness batch (§11.4, D-525)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        pending_batch() = @atomic sim.plane.harness.cell.pending
+        pending_batch() = @atomic sim.data_plane.harness.cell.pending
         dev = Pad("d")
         # The whole batch goes, the write to the face still unclaimed too, and
         # nothing is recorded, as at a door (§12.6).
         stage!(sim, "a" => 1.0, "b" => 2.0)
         @test pending_batch() !== nothing
         attach!(sim, dev, Enumerated("a"))
-        @test sim.plane.harness.faces == [:b] && pending_batch() === nothing
+        @test sim.data_plane.harness.faces == [:b] && pending_batch() === nothing
         stage!(sim, "b" => 4.0)
         detach!(sim, dev)
-        @test sim.plane.harness.faces == [:a, :b] && pending_batch() === nothing
-        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
+        @test sim.data_plane.harness.faces == [:a, :b] && pending_batch() === nothing
+        @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
     end
 
     @testset "device ids are monotonic per Simulation and never reused (§11.3)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = Pad("d1")
         attach!(sim, dev, Enumerated("a"))
-        @test sim.plane.roster[end].id == 1
+        @test sim.data_plane.roster[end].id == 1
         attach!(sim, Pad("d2"), Enumerated("b"))
-        @test sim.plane.roster[end].id == 2
+        @test sim.data_plane.roster[end].id == 2
         detach!(sim, dev)
         err = failure(() -> attach!(sim, Pad("dx"), Enumerated("b")))     # rejected: ClaimConflict
         @test err isa DiagnosticError
         attach!(sim, Pad("d3"), Enumerated("a"))
-        @test sim.plane.roster[end].id == 3                                # not 1, and no id burned
+        @test sim.data_plane.roster[end].id == 3                                # not 1, and no id burned
     end
 
     @testset "the roster is fixed from a run's door to its end: attach and detach are refused while it is open (§11.3, D-522)" begin
         sim = Simulation(chain3(); Δt_frame = 1//100000)
         dev = Pad("d")
         attach!(sim, dev, Enumerated("u"))
-        @test sim.plane.roster[end].id == 1
+        @test sim.data_plane.roster[end].id == 1
         detach!(sim, dev)
         probe = TailProbe()
         attach!(sim, probe, NoClaim())         # a rostered device makes the loop yield every
@@ -341,10 +341,10 @@ function test_roster()
                   [(:attach!, status), (:detach!, status)]
             @test all(err -> diagnostic(err).legal == [:built, :stopped], pair)
         end
-        @test only(sim.plane.roster).dev === probe       # every refusal left it as it was
+        @test only(sim.data_plane.roster).dev === probe       # every refusal left it as it was
         # The freeze lifts with the run: the same operations are legal again.
         attach!(sim, dev, Enumerated("u"))
-        @test sim.plane.roster[end].id == 3              # the probe took 2: ids are never reused
+        @test sim.data_plane.roster[end].id == 3              # the probe took 2: ids are never reused
         detach!(sim, dev)
     end
 
@@ -374,7 +374,7 @@ function test_roster()
         # The gate refuses a mid-run `detach!`, so the copy is invisible through
         # the API; the emptier writes the plane's roster directly instead.
         run_to_device_stop!(sim)                         # the emptier's stop ends it
-        @test isempty(sim.plane.roster)                  # the write landed mid-run
+        @test isempty(sim.data_plane.roster)                  # the write landed mid-run
         @test lifecycle(sim) === :stopped
         @test termination(sim).source isa ControlRequestedStop
         @test :shutdown in emptier.log
@@ -409,7 +409,7 @@ function test_roster()
         attach!(sim, Pad("da"), Enumerated("a"))
         attach!(sim, Pad("gui"), Greedy())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
     end
 
     @testset "a populated device drain is as free as an empty one (§11.4, D-202)" begin
@@ -420,10 +420,10 @@ function test_roster()
         greedy_handle = attach!(sim, Pad("gui"), Greedy())
         init!(sim, set(u = (a = 0.0, b = 0.0)); trace = false)
         # warm both scatters
-        stage!(handle_a, "a" => 1.0); stage!(greedy_handle, "b" => 1.0); drain!(sim, sim.plane.roster)
+        stage!(handle_a, "a" => 1.0); stage!(greedy_handle, "b" => 1.0); drain!(sim, sim.data_plane.roster)
         stage!(handle_a, "a" => 2.0)
-        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
         stage!(greedy_handle, "b" => 2.0)
-        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
     end
 end

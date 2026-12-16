@@ -124,11 +124,11 @@ function diagnostics_channel()
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)); log_signals = false, log_status = false)
-        publish!(sim, sim.plane.roster); capture_table(sim.model.exec.table)  # warm
+        publish!(sim, sim.data_plane.roster); capture_table(sim.model.exec.table)  # warm
         # Nothing scales with diagnostic activity: the store capture's own
         # allocations, the status vector (object and memory), and the snapshot
         # they are frozen into — a fixed shape whatever the roster holds.
-        @test @allocations(publish!(sim, sim.plane.roster)) == @allocations(capture_table(sim.model.exec.table)) + 3
+        @test @allocations(publish!(sim, sim.data_plane.roster)) == @allocations(capture_table(sim.model.exec.table)) + 3
         @test length(latest(sim).status.writers) == 3
     end
 

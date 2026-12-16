@@ -331,7 +331,7 @@ function test_devices()
         @test issorted([t for (t, _) in dev.seen])
         # While stopped the wait returns at once instead of parking (§12.3's
         # predicate routes on the sticky status): re-read through the handle.
-        snapshot = wait_next_snapshot(sim.plane.roster[1].handle)
+        snapshot = wait_next_snapshot(sim.data_plane.roster[1].handle)
         @test snapshot === latest(sim)
     end
 
@@ -361,7 +361,7 @@ function test_devices()
         run!(sim; t_end = 1.0e6)
         wait(stopper)
         @test sim.run.frame < 10^7             # truncated, and stopped is sticky:
-        @test !running(sim.plane.roster[1].handle)
+        @test !running(sim.data_plane.roster[1].handle)
         # One channel, and the record names who spoke (§13.5, D-203): stop!(sim)
         # is calling code from any task, issuer :code.
         @test termination(sim).source === ControlRequestedStop(:code)
@@ -818,7 +818,7 @@ function test_devices()
         @test crash_accounted(sim, logs, "device 1 (Crasher)")
         # Death is not detach: the claim stands, and the harness cannot take the face.
         stage!(sim, "a" => 9.0)
-        entry = only((@atomic sim.plane.harness_diag.batch).ring)
+        entry = only((@atomic sim.data_plane.harness_diag.batch).ring)
         @test entry isa ClaimedFaceEntry && entry.incumbent == "device 1 (Crasher)"
     end
 
@@ -854,7 +854,7 @@ function test_devices()
         # own inside the run it reads `:done` (§12.2).
         @test stale(status) && status.task_state === :done
         stage!(sim, "a" => 9.0)                  # claims persist: death is not detach
-        @test only((@atomic sim.plane.harness_diag.batch).ring) isa ClaimedFaceEntry
+        @test only((@atomic sim.data_plane.harness_diag.batch).ring) isa ClaimedFaceEntry
         # With should_abort set the stop is already pending at the loop's start:
         # the run advances zero frames and ends through the same tail — no frame
         # top ever folds the report, so only the run's-end sweep can present it.
@@ -883,7 +883,7 @@ function test_devices()
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         run!(sim; t_end = 0.2)
         @test lifecycle(sim) === :stopped
-        entry, bystander = sim.plane.roster
+        entry, bystander = sim.data_plane.roster
         heartbeat = _heartbeat(entry.handle.diag_cell)
         report!(entry, DeviceCrash(ErrorException("x"), false))
         crash = only((@atomic entry.handle.diag_cell.batch).ring)
@@ -1147,7 +1147,7 @@ function test_devices()
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         d = carried(@test_throws DiagnosticError{DeviceContractMismatch} attach!(sim, Loopless(), Enumerated()))
         @test d.reason === :no_loop && d.device == "Loopless"
-        @test isempty(sim.plane.roster)               # the rejection consumed no id
+        @test isempty(sim.data_plane.roster)               # the rejection consumed no id
         # a `loop` declared on `DeviceHandle` itself is the method the wrapper calls
         @test attach!(sim, NarrowLoop(), Enumerated()) isa DeviceHandle
         # and so is one narrowed on the binding's type, which the handle's carries

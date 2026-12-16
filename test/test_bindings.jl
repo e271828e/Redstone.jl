@@ -98,7 +98,7 @@ function test_bindings()
         # duplicates (§11.3).
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), TableBinding(x = (face = "a",), y = (face = "a",)))
-        @test sim.plane.roster[1].handle.writer.faces == [:a]
+        @test sim.data_plane.roster[1].handle.writer.faces == [:a]
     end
 
     @testset "the conditioning: deadzone rescales, expo attenuates, endpoints fixed (§11.4)" begin
@@ -167,7 +167,7 @@ function test_bindings()
         dev = Poller((; stick = 0.55, thr = 0.7))
         handle = attach!(sim, dev, TableBinding(stick = (face = "a", deadzone = 0.1),
                                                 thr   = (face = "b",)))
-        @test handle === sim.plane.roster[1].handle
+        @test handle === sim.data_plane.roster[1].handle
         # The handle's type carries its binding's, so the idiom's call is static
         # and allocates nothing.
         idiom = (datum, handle) -> map_input(datum, binding(handle))
@@ -208,7 +208,7 @@ function test_bindings()
         @test d.reason === :reads_not_namedtuple
         d = carried(@test_throws DiagnosticError{BindingContractMismatch} attach!(sim, Pad("p"), BadReadsEntry()))
         @test d.reason === :reads_not_selectors
-        @test isempty(sim.plane.roster)              # every rejection left the roster untouched
+        @test isempty(sim.data_plane.roster)              # every rejection left the roster untouched
     end
 
     @testset "reads resolve at attach: binding drift fails there, never on the wire (§11.2, §14.4)" begin
@@ -239,9 +239,9 @@ function test_bindings()
               [:undeclared, :store_selector, :undeclared]
         # A rejected attach consumed no id, and the good one lands as device 1.
         handle = attach!(sim, Pad("t"), Readout(alt = get_output("", "y")))
-        @test sim.plane.roster[1].id == 1
+        @test sim.data_plane.roster[1].id == 1
         # An output-only binding stakes no claim: the harness keeps every face.
-        @test isempty(sim.plane.claimedby.incumbents)
+        @test isempty(sim.data_plane.claimedby.incumbents)
     end
 
     @testset "the compiled gather: wait → gather → map_output on the device task (§11.2, §12.3)" begin
@@ -278,7 +278,7 @@ function test_bindings()
     @testset "a bidirectional binding composes both halves (§11.6)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         handle = attach!(sim, Pad("p"), Duplex())
-        @test sim.plane.roster[1].handle.writer.faces == [:a]   # the input half: the claim staked
+        @test sim.data_plane.roster[1].handle.writer.faces == [:a]   # the input half: the claim staked
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle, "a" => 0.4)
         run!(sim; t_end = 0.2)

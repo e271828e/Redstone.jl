@@ -46,7 +46,7 @@ function dataplane_exchange()
         sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
         stage!(sim, "in" => 1.0)                 # predates boundary zero: cleared by init!
         init!(sim, set(u = (in = 0.0,)))
-        @test (@atomic sim.plane.harness.cell.pending) === nothing
+        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
         @test modes(sim, "c").count == 0
         stage!(sim, "in" => 1.0)                 # the pre-run sequence: init! → stage! → run!
         @test modes(sim, "c").count == 0
@@ -79,8 +79,8 @@ function dataplane_exchange()
               [(:stage!, :unknown_root_input, :flaps), (:stage!, :unconvertible, :a)]
         @test refused[1].value == 1.0 && refused[1].vocabulary == [:a, :b]
         @test refused[2].value == "high" && refused[2].related === Float64
-        @test (@atomic sim.plane.harness.cell.pending) === nothing
-        @test isempty((@atomic sim.plane.harness_diag.batch).ring)
+        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
+        @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
         # What converts is staged converted, as before.
         stage!(sim, "b" => 4)
         run!(sim; t_end = 0.1)
@@ -194,7 +194,7 @@ function dataplane_exchange()
     @testset "an empty drain is free: the frame top adds no work to a quiet loop (§11.1)" begin
         sim = Simulation(chain3(); Δt_frame = 1//10)
         init!(sim, set(u = (u = 0.0,)))
-        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
     end
 
     @testset "a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-202)" begin
@@ -204,15 +204,15 @@ function dataplane_exchange()
         # D-202's claim.
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)); trace = false)
-        stage!(sim, "a" => 1.0); drain!(sim, sim.plane.roster)  # warm the writer's one scatter
+        stage!(sim, "a" => 1.0); drain!(sim, sim.data_plane.roster)  # warm the writer's one scatter
         stage!(sim, "a" => 1.0)
-        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
         # A never-drained sparsity pattern costs the same nothing: the scatter is
         # one specialization per writer, never one per touched-face combination.
         stage!(sim, "b" => 1.0)
-        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
         stage!(sim, "a" => 1.0, "b" => 2.0)
-        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
     end
 end
 
@@ -235,18 +235,18 @@ function dataplane_wide_surface()
         init!(sim, wide_zero(17); trace = false)
         stage!(sim, "a3" => 1.5)
         stage!(sim, "b9" => -2.0, "a3" => 2.5)           # merge: newest wins, untouched survive
-        drain!(sim, sim.plane.roster)
+        drain!(sim, sim.data_plane.roster)
         @test signal(sim, "", :a3) === 2.5
         @test signal(sim, "", :b9) === -2.0
         @test signal(sim, "", :a1) === 0.0                 # never staged, never touched
         dense = () -> stage!(sim, ("a$i" => Float64(i) for i in 1:17)...,
                                   ("b$i" => -Float64(i) for i in 1:17)...)
-        dense(); drain!(sim, sim.plane.roster)            # warm the wide scatter
+        dense(); drain!(sim, sim.data_plane.roster)            # warm the wide scatter
         @test signal(sim, "", :b17) === -17.0
         stage!(sim, "a7" => 1.0)
-        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
         dense()
-        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
     end
 end
 

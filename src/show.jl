@@ -476,8 +476,8 @@ function _log_line(sim::Simulation)
 end
 
 function _devices_line(sim::Simulation)
-    isempty(sim.plane.roster) && return "devices: none"
-    "devices: " * join(("device $(entry.id) ($(_typename(entry.dev)))" for entry in sim.plane.roster), ", ")
+    isempty(sim.data_plane.roster) && return "devices: none"
+    "devices: " * join(("device $(entry.id) ($(_typename(entry.dev)))" for entry in sim.data_plane.roster), ", ")
 end
 
 # Design: §11.8, D-497.

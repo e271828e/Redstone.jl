@@ -320,7 +320,7 @@ function test_lattices()
         stage!(sim, "in" => 1.0)
         step!(sim; frames = 2)
         # the loop's hooks under frames continued by hand, so only the drain reports
-        hooks = LoopHooks(sim, sim.plane.roster, nothing, Bool[])
+        hooks = LoopHooks(sim, sim.data_plane.roster, nothing, Bool[])
         stage!(sim, "in" => 2.0)
         run_frame!(sim.model, 6, hooks, true)
         run_frame!(sim.model, 7, hooks, true)

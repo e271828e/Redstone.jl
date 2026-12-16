@@ -630,16 +630,16 @@ function test_log()
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 0.0,)); log_max = 4)
         reserved = Redstone._reservation_bytes(sim.run.log)
-        Redstone._report_log_memory!(sim.plane, sim.run.log, 2reserved)          # at half: silent
+        Redstone._report_log_memory!(sim.data_plane, sim.run.log, 2reserved)          # at half: silent
         step!(sim)
         @test writer_status(latest(sim), "loop").totals.log_memory == 0
-        Redstone._report_log_memory!(sim.plane, sim.run.log, 2reserved - 1)      # past half
+        Redstone._report_log_memory!(sim.data_plane, sim.run.log, 2reserved - 1)      # past half
         step!(sim)
         @test writer_status(latest(sim), "loop").totals.log_memory == 1
         d = only(d for d in writer_status(latest(sim), "loop").recent if d isa LogMemory)
         @test d.reserved == 6 * sim.run.log.slot_bytes + 2 * sizeof(Int) * 4 && d.total == 2reserved - 1
         init!(sim, set(u = (in = 0.0,)); log_max = Inf)
-        Redstone._report_log_memory!(sim.plane, sim.run.log, 2)                  # no ceiling
+        Redstone._report_log_memory!(sim.data_plane, sim.run.log, 2)                  # no ceiling
         step!(sim)
         @test writer_status(latest(sim), "loop").totals.log_memory == 0
     end
@@ -649,7 +649,7 @@ function test_log()
         attach!(sim, Pad("d"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         # the first door's advisory, as past half of a small machine
-        Redstone._report_log_memory!(sim.plane, sim.run.log, 2)
+        Redstone._report_log_memory!(sim.data_plane, sim.run.log, 2)
         stage!(sim, "a" => 1.0)                    # the harness reports the claimed face
         init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = 4)
         step!(sim)

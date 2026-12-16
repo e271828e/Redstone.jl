@@ -641,7 +641,7 @@ function test_readers()
         # The family is the state's, so the message gives the state's remedy, not a mode's.
         @test d.declares === :state_field && occursin("declare the field public", message(d)) &&
               !occursin("mode", message(d))
-        @test isempty(sim.plane.roster)              # the rejection left the roster untouched
+        @test isempty(sim.data_plane.roster)              # the rejection left the roster untouched
 
         # Every table member takes a leaf address, and a binding gather is the
         # family's baked read over the snapshot (§14.4, D-276).
@@ -692,7 +692,7 @@ function test_readers()
         d = only(diagnostics(failure(() -> attach!(built_sim, Pad("t"), Readout(v = get_output("c", "pose.v[4]"))))))
         @test d isa ReadResolution && d.reason === :index_bounds && d.step == "[4]" &&
               d.declared === SVector{3,Float64}
-        @test isempty(built_sim.plane.roster)        # the two rejections left the roster as it was
+        @test isempty(built_sim.data_plane.roster)        # the two rejections left the roster as it was
     end
 
     @testset "an address's head is parsed the same way at an assembly's faces as at a primitive's ports (§14.4, D-276, D-511)" begin
@@ -1323,7 +1323,7 @@ function test_gather_by_hand()
             d = only(diagnostics(failure(refused)))
             @test d isa ReadResolution && (d.reason, d.declares, d.field) == (:store_selector, :mode_field, :phase)
         end
-        @test isempty(built_sim.plane.roster)
+        @test isempty(built_sim.data_plane.roster)
         # No tap list takes it, a mode having no derivative.
         err = failure(() -> linearize(sim, taps(x = (a = get_mode("src", :phase),), y = (b = get_mode("src", :phase),))))
         @test [(d.label, d.reason, d.list, d.tap) for d in diagnostics(err)] ==

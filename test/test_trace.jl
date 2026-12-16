@@ -75,8 +75,8 @@ function trace_recording()
 
         # The quiet frame stays free: the trace's drain count is one field write,
         # and nothing is recorded where nothing was drained (§11.1, D-260).
-        drain!(sim, sim.plane.roster)
-        @test allocated_bytes(drain!, sim, sim.plane.roster) == 0
+        drain!(sim, sim.data_plane.roster)
+        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
     end
 
     @testset "the header is the post-sequence checkpoint (§11.5, §12.6, D-274)" begin
