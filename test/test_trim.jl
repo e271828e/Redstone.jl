@@ -961,8 +961,7 @@ function test_trim()
         build = sim.model.deployment.build
         TD = ForwardDiff.Dual{TrimTag,Float64,1}
         exec = compile(build, activation(build, TD), sim.model.deployment.schedule;
-                       chunk_size = sim.model.exec.chunk_size,
-                       algorithm = sim.model.deployment.algorithm)
+                       chunk_size = sim.model.exec.chunk_size)
         seeded(v) = (θ = ForwardDiff.Dual{TrimTag}(v, 1.0),)
         plan = compile_plan(override(pend_base(), decide_θ(seeded(0.1))), build, TD)
         reader = _compile_reads(torque_reads(), build, TD)

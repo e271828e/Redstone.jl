@@ -94,9 +94,8 @@ struct Checkpoint
     boundary::Int
 end
 
-# Design: D-317, D-452.
-# The stepper's state goes back with no discontinuity notice, so the next step
-# proposes what the original's did.
+# Design: D-317, D-534.
+# The `Model`'s method restores the stepper, since a scratch has none.
 """
 Copy `model_state` into `exec`, publishing nothing and leaving the run's
 counters to the caller.
@@ -112,7 +111,6 @@ function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T
     # the state's origin on its own lattice, which its door checked (D-457)
     _set_origin!(clock, model_state.t₀, model_state.deployment.lattice.unit)
     clock.t = model_state.t
-    restore_stepper!(exec.stepper, model_state.stepper)
     nothing
 end
 

@@ -64,7 +64,7 @@ function run_frame!(model::Model, k::Int, hooks::FrameHooks, continued::Bool)
     _hosted(model, k - 1, :loop) do model
         _phase!(model.exec.cursor, :drain)
         wrote = frame_top!(hooks)
-        wrote && discontinuity!(model.exec.stepper)
+        wrote && discontinuity!(model.stepper)
         _frame_steps!(model, k, hooks, continued && !wrote)
     end
 end
@@ -100,7 +100,7 @@ function _frame_steps!(model::Model, k::Int, hooks::FrameHooks, fresh::Bool)
             i += 1
             t = exec.clock.t
             # a model with no continuous state attempts no step and asks no proposal (D-156)
-            proposal = isempty(exec.xbuf) ? nothing : propose(exec.stepper)
+            proposal = isempty(exec.xbuf) ? nothing : propose(model.stepper)
             if proposal === nothing
                 span_end = i == steps
                 t_next = span_end ? t_to : _instant(exec.clock, origin + position, i, units, steps)
@@ -150,7 +150,7 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
     exec = model.exec
     events, cursor = exec.events, exec.cursor
     n_events = length(events.prior)
-    (x₀, _) = startpoint(exec.stepper)         # the seam's retained pair (§10.2):
+    (x₀, _) = startpoint(model.stepper)        # the seam's retained pair (§10.2):
     h′ = h                                     # x₀ = x(t_seg) after each attempt
     while true
         t_seg = exec.clock.t
@@ -236,7 +236,7 @@ function _localized_step!(model::Model, h, t_to, t_limit, k::Int, hooks::FrameHo
         end
 
         # The t* boundary, where no tick is due (§10.4, §10.6, §11.2).
-        dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋbuf, θ★, h′)
+        dense!(model.stepper, exec.xbuf, exec.xnext, exec.ẋbuf, θ★, h′)
         exec.clock.t = t★
         run_boundary!(model, nothing)
 
@@ -253,7 +253,7 @@ end
 # Design: §10.4.
 function _trial!(model::Model, θ::Float64, t_seg, h′)
     exec = model.exec
-    dense!(exec.stepper, exec.xbuf, exec.xnext, exec.ẋbuf, θ, h′)
+    dense!(model.stepper, exec.xbuf, exec.xnext, exec.ẋbuf, θ, h′)
     exec.clock.t = t_seg + θ * h′
     exec.bodies.sweep_1(); exec.bodies.sweep_2()
     _guards!(exec.events, exec.table, exec.xbuf, exec.cursor)

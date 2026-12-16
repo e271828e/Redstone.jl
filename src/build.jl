@@ -1202,11 +1202,9 @@ function establish_defaults!(xbuf::Vector{T}, sstores::Vector, mstores::Vector,
     nothing
 end
 
-# Design: §9.2, §9.7, §12.6, D-256.
-# The stepper's type is the parameter `M` because `stepper.jl` is included after
-# this file, which a call tolerates and a field type would not.
+# Design: §9.2, §9.7, §12.6, D-256, D-534.
 """One executor, the compiled schedule over its own buffers at one scalar."""
-struct Executor{T,S,B,CL,EV,M}
+struct Executor{T,S,B,CL,EV}
     act::Activation{T}     # the layout and probe products it was materialized from
     table::S               # the signal table: cells and root inputs
     xbuf::Vector{T}        # continuous state, the flat buffer (§7.1)
@@ -1219,7 +1217,6 @@ struct Executor{T,S,B,CL,EV,M}
     cursor::ExecutionCursor          # §13.4: where execution is, written per dispatch
     chunk_size::Int        # the unroll width it was compiled at, retained so a service
                            # can compile one of its own exactly as this was
-    stepper::M             # the seam's backend (§10.2), with its own scratch
     xnext::Vector{T}       # xₙ₊₁, the last attempt's trial end (§10.4)
     has_localized::Bool    # any localized event compiled in: the frame loop's fast-path key
 end
@@ -1241,12 +1238,9 @@ initial_blocks(sizes::Vector{Pair{DataType,Int}}) =
     NamedTuple{tuple((_cell_key(L) for (L, _) in sizes)...)}(
         tuple((L <: Enum ? fill(first(instances(L)), n) : zeros(L, n) for (L, n) in sizes)...))
 
-# Design: §9.2, §12.7, D-261.
-# `algorithm` takes no default, or a scratch executor built on `RK4()` against a
-# `Heun()` deployment would answer wrong with no diagnostic.
+# Design: §9.2, §12.7, D-261, D-534.
 # `schedule` is untyped because `deployment.jl` is included after this file.
-function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16,
-                 algorithm) where {T}
+function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16) where {T}
     structure, outputs, decls, layout = build.structure, build.outputs, act.decls, act.layout
     components = structure.components
     D_c, Φ_c, Δt_c = _gates(schedule, structure)
@@ -1399,9 +1393,9 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
 
     event_set = EventSet(event_entries, projection_entries, event_owner, event_names,
                          event_localized, length(components); chunk_size)
-    # The stepper and the trial end are this buffer set's (§12.6, D-256).
+    # The trial end is this buffer set's (§12.6, D-256).
     Executor(act, table, xbuf, ẋbuf, sstores, mstores, clock, bodies, event_set, cursor,
-             chunk_size, bind_stepper(algorithm, T, n_x), zeros(T, n_x), any(event_localized))
+             chunk_size, zeros(T, n_x), any(event_localized))
 end
 
 # Design: D-236, D-263.

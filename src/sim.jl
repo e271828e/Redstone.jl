@@ -194,7 +194,7 @@ why it ended, see [`termination`](@ref).
 closed(run::Run) = run.termination !== nothing
 
 # Design: §9.2, §11.2, §11.3, §12.1, §12.3, §12.4, §12.6, §14.3, D-255, D-256,
-# D-260, D-317, D-532.
+# D-260, D-317, D-532, D-534.
 """
     Simulation
 
@@ -226,8 +226,8 @@ the simulation's `show`. A run spawned on one task may thus be stopped from
 another, and read there once it has returned. Any other overlap can give wrong
 values or a wrong state with no error.
 """
-mutable struct Simulation{E}
-    const model::Model{Float64,E}
+mutable struct Simulation{M<:Model{Float64}}
+    const model::M
     const plane::DataPlane
     const control::Control
     run::Run
@@ -286,7 +286,7 @@ are keywords of the calls that open a run, [`init!`](@ref), [`overlay!`](@ref),
 - `join_timeout`: the limit, in seconds of wall clock, on joining the device
   tasks when a run shuts down.
 """
-function Simulation(model::Model{Float64,E}; join_timeout = 5.0) where {E}
+function Simulation(model::M; join_timeout = 5.0) where {M<:Model{Float64}}
     # The claim's compare-and-swap follows the collection and precedes the
     # simulation's allocations, so a race lost there throws `:claimed` alone
     # (§9.2, D-318).
@@ -306,7 +306,7 @@ function Simulation(model::Model{Float64,E}; join_timeout = 5.0) where {E}
     table = model.exec.table
     run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
               nothing, nothing, nothing, 0, 0, false)
-    Simulation{E}(model, DataPlane(model.exec.act.layout),
+    Simulation{M}(model, DataPlane(model.exec.act.layout),
                   Control(Float64(join_timeout)), run)
 end
 

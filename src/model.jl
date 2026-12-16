@@ -6,7 +6,7 @@
 # in `_hosted`, which frame.jl, trim.jl and linearize.jl call too.
 
 # Design: §9.1, §9.2, §9.4, §9.5, §9.7, §11.8, §12.1, §12.6, §14.3, Appendix C,
-# D-254, D-256, D-317, D-318, D-320, D-527.
+# D-254, D-256, D-317, D-318, D-320, D-527, D-534.
 """
     Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) -> Model{T}
     Model(build::Build, ::Type{T} = Float64; Δt_frame, Δt_base = nothing,
@@ -39,10 +39,12 @@ there. [`Δt_frame`](@ref g-dt_frame) is required, as for [`Deployment`](@ref). 
 `chunk_size` that is not an integer of at least 1 is refused as
 `ArgumentInvalid`.
 
-A model holds seven values, each a field.
+A model holds eight values, each a field.
 
 - `deployment`: the deployment it materializes, and through it the build.
-- `exec`: the executor this model owns, with its stepper and its buffers.
+- `exec`: the executor this model owns, with its buffers.
+- `stepper`: the integration method bound from the deployment's algorithm, with
+  its own working buffers.
 - `consistent`: whether the [stores](@ref g-store) hold a settled
   [boundary](@ref g-boundary).
 - `claimed`: whether a `Simulation` has taken the model.
@@ -76,9 +78,10 @@ such as [`init!`](@ref), [`frame!`](@ref), [`restore!`](@ref),
 See also [`Deployment`](@ref), [`Simulation`](@ref), [`init!`](@ref),
 [`frame!`](@ref).
 """
-mutable struct Model{T,E}
+mutable struct Model{T,E,S}
     const deployment::Deployment
     const exec::E
+    const stepper::S   # the seam's backend (§10.2), `nothing` on a service's scratch
     @atomic consistent::Bool
     @atomic claimed::Bool
     const frame_diag::DiagCell
@@ -91,7 +94,7 @@ _embeds_float64(::Type{Float64}) = true  # COV_EXCL_LINE
 _embeds_float64(::Type{ForwardDiff.Dual{Tag,V,N}}) where {Tag,V,N} = _embeds_float64(V)
 _embeds_float64(::Type) = false  # COV_EXCL_LINE
 
-# Design: Appendix C, D-256.
+# Design: Appendix C, D-256, D-534.
 function Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) where {T}
     _embeds_float64(T) || throw(DiagnosticError(
         ArgumentInvalid(call = :Model, reason = :scalar, argument = :T, value = T)))
@@ -100,11 +103,21 @@ function Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) whe
         push!(diags, ArgumentInvalid(call = :Model, reason = :range,
                                      argument = :chunk_size, value = chunk_size))
     isempty(diags) || throw(DiagnosticError(diags))
-    act = activation(deployment.build, T)
-    exec = compile(deployment.build, act, deployment.schedule; chunk_size = Int(chunk_size),
-                   algorithm = deployment.algorithm)
+    _materialize(deployment, T, Int(chunk_size), deployment.algorithm)
+end
+
+# Design: §9.2, §10.2, D-442, D-534.
+"""
+A model of `deployment` at `T` with a zero origin, its stepper bound from
+`algorithm`, or none for `nothing`.
+"""
+function _materialize(deployment::Deployment, ::Type{T}, chunk_size::Int, algorithm) where {T}
+    exec = compile(deployment.build, activation(deployment.build, T), deployment.schedule;
+                   chunk_size)
     _set_origin!(exec.clock, 0//1, deployment.lattice.unit)   # a zero origin until `init!` (D-457)
-    Model{T,typeof(exec)}(deployment, exec, false, false, DiagCell(EMPTY_DIAG), false, false)
+    stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, T, length(exec.xbuf))
+    Model{T,typeof(exec),typeof(stepper)}(deployment, exec, stepper, false, false,
+                                          DiagCell(EMPTY_DIAG), false, false)
 end
 
 # Design: §9.2, D-254.
@@ -115,9 +128,9 @@ Model(root::AbstractComponent, ::Type{T} = Float64; kw...) where {T} =
 
 # --- the seeded-half scratch world (§14.8, D-213, D-481) ----------------------
 
-# Design: §9.2, §14.8, D-317.
+# Design: §9.2, §14.8, D-317, D-534.
 _scratch(model::Model, ::Type{T}) where {T} =
-    Model(model.deployment, T; chunk_size = model.exec.chunk_size)
+    _materialize(model.deployment, T, model.exec.chunk_size, nothing)
 
 # Design: §9.4, §14.3, D-213.
 # A discrete producer's cells are pinned `Float64` at every activation, so this
@@ -326,7 +339,7 @@ function init!(model::Model{T}, plan::ConditionPlan; t0 = 0,
     _set_origin!(exec.clock, origin, model.deployment.lattice.unit)
     fill!(exec.events.prior, false)   # every prior not-holding (§10.6)
     # the stepper's carried state as bound, so the run is a function of the condition (D-452)
-    reset_stepper!(exec.stepper)
+    reset_stepper!(model.stepper)
     _establish_frozen!(model, origin)   # a non-nominal scalar's frozen cells, hosted on its scratch (D-481)
     _hosted(boundary_zero!, model, 0, :boundary_zero)
     settled!(hooks)                   # the boundary-zero snapshot (§11.2, §14.5)
@@ -455,7 +468,7 @@ function overlay!(model::Model, plan::ConditionPlan; hooks::FrameHooks = NoHooks
     k = _assert_at_rest(model, :overlay!)
     @atomic :release model.consistent = false   # the door's first write (D-527)
     _apply_plan!(model, plan)
-    discontinuity!(model.exec.stepper)       # the overlaid state is a discontinuity (D-452)
+    discontinuity!(model.stepper)       # the overlaid state is a discontinuity (D-452)
     _hosted(offtick_boundary!, model, k, :overlay)   # the settling: the empty due set
     settled!(hooks)                   # the overlay boundary's snapshot (§11.2, §12.6)
     @atomic :release model.consistent = true
@@ -602,7 +615,7 @@ is due, or `ESTABLISH` at boundary zero.
     _projects!(model.exec.events, model.exec.xbuf, model.exec.cursor)
     fired = event_phase!(model, due)
     run_ticks!(model, due)
-    (fired || due !== nothing) && discontinuity!(model.exec.stepper)
+    (fired || due !== nothing) && discontinuity!(model.stepper)
     nothing
 end
 
@@ -713,7 +726,7 @@ accepted length, `k` the frame a nonfinite report names, `fresh` a fresh table.
         _phase!(cursor, :integrate)     # §13.4: `evaluate!` counts the stages from here
         cursor.attempt = attempt
         model.fresh = fresh
-        accepted = attempt!(exec.stepper, model, h)
+        accepted = attempt!(model.stepper, model, h)
         model.fresh = false
         # no shorter step is allowed, so the floor's attempt is taken (D-460)
         accepted || (_at_floor(model, h, t, t_limit) &&
@@ -724,14 +737,14 @@ accepted length, `k` the frame a nonfinite report names, `fresh` a fresh table.
             copyto!(exec.xbuf, exec.xnext)
             return h
         end
-        copyto!(exec.xbuf, first(startpoint(exec.stepper)))
+        copyto!(exec.xbuf, first(startpoint(model.stepper)))
         clock.t = t
         fresh = false
         if attempt == model.deployment.attempt_budget
             h = _shaped(model, Float64(model.deployment.h_min), t, t_limit)
             _report_floor!(model, t, h, attempt, :budget)
         else
-            h = _shaped(model, propose(exec.stepper), t, t_limit)
+            h = _shaped(model, propose(model.stepper), t, t_limit)
         end
     end
 end
@@ -1186,7 +1199,7 @@ function checkpoint(model::Model{T}) where {T}
     s = Any[st === nothing ? nothing : st[] for st in exec.sstores]
     m = Any[st === nothing ? nothing : st[] for st in exec.mstores]
     ModelState{T}(copy(exec.xbuf), s, m, capture_table(exec.table), copy(exec.events.prior),
-                  checkpoint_stepper(exec.stepper), clock.t, clock.t₀, model.deployment,
+                  checkpoint_stepper(model.stepper), clock.t, clock.t₀, model.deployment,
                   _fingerprint(model))
 end
 
@@ -1325,15 +1338,17 @@ end
 restore!(::Model{T}, ::ModelState{S}; kw...) where {T,S} =
     throw(DiagnosticError(CheckpointMismatch(what = :scalar, expected = S, found = T)))
 
-# Design: D-318, D-319, D-527.
+# Design: D-318, D-319, D-452, D-527, D-534.
 # Ungated, and it trusts the state's grid, so a caller runs the door's checks
-# first.
+# first. The stepper's state goes back with no discontinuity notice, so the next
+# step proposes what the original's did.
 function _restore_state!(model::Model, model_state::ModelState; hooks::FrameHooks = NoHooks())
     k = _frames_to(model_state.deployment, model_state.t, model_state.t₀)
     @atomic :release model.consistent = false   # the door's first write (D-527)
     _hosted(model, k, :restore) do model      # a restore runs no component
         _phase!(model.exec.cursor, :restore)
         _restore_state!(model.exec, model_state)
+        restore_stepper!(model.stepper, model_state.stepper)
         settled!(hooks)               # the restored boundary's snapshot (§11.2, §12.6)
     end
     @atomic :release model.consistent = true

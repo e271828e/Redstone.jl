@@ -528,6 +528,25 @@ function failures_runtime()
         @test err.cursor == CursorFrame(nothing, :none, :restore, 0)
     end
 
+    @testset "a throw from the stepper's restore is the restore's, before the restored boundary settles (§12.6, §13.4, D-527, D-534)" begin
+        # `Rigged` (test_lifecycle.jl) calls out inside the stepper's restore,
+        # and the hooks' `settled!` throws a kind of its own after it.
+        rig = Rigged()
+        model = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10, algorithm = rig)
+        init!(model, set(u = (in = false,)))
+        frames!(model, 2)
+        before = checkpoint(model)
+        rig.at_restore[] = () -> throw(DomainError(0.0, "the stepper's restore"))
+        err = failure(() -> restore!(model, before; hooks = ThrowingSettle()))
+        @test err isa StepError{DomainError}
+        @test err.host === :restore && err.boundary == 2 && err.t == 0.2
+        @test err.cursor == CursorFrame(nothing, :none, :restore, 0)
+        @test !model.consistent
+        rig.at_restore[] = Returns(nothing)
+        restore!(model, before)
+        @test model.consistent
+    end
+
     @testset "a door's catch wraps an interrupt and leaves the model not consistent (§13.4, §12.6, D-441, D-527)" begin
         # The condition starts `q` past the handler's level, so the event fires in
         # boundary zero's first round, and in the overlay's settling likewise.

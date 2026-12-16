@@ -119,8 +119,8 @@ function test_lattices()
         model = Model(fed(Plant(), "u"); Δt_frame = 3//10, h_max = 1//10, algorithm = Recorder())
         init!(model, set(u = (in = 0.0,)))
         frames!(model, 4)
-        @test all(h -> abs(h - 0.1) ≤ eps(1.2), model.exec.stepper.lengths)
-        @test length(model.exec.stepper.lengths) == 12
+        @test all(h -> abs(h - 0.1) ≤ eps(1.2), model.stepper.lengths)
+        @test length(model.stepper.lengths) == 12
         # A due instant at every span's end: two spans a frame, two steps each.
         rig = Group((; c = Plant(), a = TickCounter()); input_wires = ("in" => "c/u",),
                     sample_times = (; a = Relative(1)))
@@ -128,8 +128,8 @@ function test_lattices()
                       algorithm = Recorder())
         init!(model, set(u = (in = 0.0,)))
         frames!(model, 10)
-        @test all(h -> abs(h - 1//200) ≤ eps(0.2), model.exec.stepper.lengths)
-        @test length(model.exec.stepper.lengths) == 40
+        @test all(h -> abs(h - 1//200) ≤ eps(0.2), model.stepper.lengths)
+        @test length(model.stepper.lengths) == 40
         @test state(model, "a").n == 1 + 20
     end
 
@@ -143,7 +143,7 @@ function test_lattices()
             frame!(model, k)
             push!(settled_at, model.exec.clock.t)
         end
-        @test model.exec.stepper.lengths == diff([0.25, 0.32, 0.35, 0.39, 0.45])
+        @test model.stepper.lengths == diff([0.25, 0.32, 0.35, 0.39, 0.45])
         @test settled_at == [0.35, 0.45]
         @test state(model, "a").n == 1 + 2
         # The tick's instant, written from its base-tick index.
@@ -159,13 +159,13 @@ function test_lattices()
                           algorithm = Recorder())
         init!(localized)
         frame!(localized, 1)
-        @test localized.exec.stepper.lengths == diff([0.0, 0.07, 0.1])
+        @test localized.stepper.lengths == diff([0.0, 0.07, 0.1])
         # The split follows the schedule, not the state: at a `Dual` the frozen
         # discrete tier still splits the same steps (D-444).
         dual = Model(split_rig(), D8; Δt_frame = 1//10, Δt_base = 1//100, algorithm = Recorder())
         init!(dual, set(u = (in = D8(0.0),)); t0 = 0.25)
         frames!(dual, 2)
-        @test dual.exec.stepper.lengths == model.exec.stepper.lengths
+        @test dual.stepper.lengths == model.stepper.lengths
     end
 
     @testset "a due instant cuts a span, and each piece takes its own equal steps, written from the span's start (§10.5, D-449)" begin
@@ -184,7 +184,7 @@ function test_lattices()
         # exact steps, the mandatory instants from their own indices, and each
         # length the difference of two clocks (D-445, D-449, D-455, D-456).
         @test clocks == [0.285, 0.32, 0.35, 0.39, 0.42, 0.45]
-        @test model.exec.stepper.lengths == diff([0.25; clocks])
+        @test model.stepper.lengths == diff([0.25; clocks])
     end
 
     @testset "a bound that divides neither the frame nor a span still takes each span in equal steps no longer than it, to the clock's round-off (§10.5, D-449, D-455)" begin
@@ -194,7 +194,7 @@ function test_lattices()
         model = Model(split_rig(); Δt_frame = 1//10, Δt_base = 1//100, h_max, algorithm = Recorder())
         init!(model, set(u = (in = 0.0,)))
         frames!(model, 2)
-        lengths = model.exec.stepper.lengths
+        lengths = model.stepper.lengths
         @test all(abs.(lengths .- Float64[7//300, 7//300, 7//300, 3//200, 3//200,
                                           1//50, 1//50, 1//50, 1//50, 1//50]) .≤ eps(0.2))
         @test all(h -> h / 2 < h_max && h ≤ Float64(h_max) + eps(0.2), lengths)
@@ -204,7 +204,7 @@ function test_lattices()
                      algorithm = Recorder())
         init!(dual, set(u = (in = D8(0.0),)))
         frames!(dual, 2)
-        @test dual.exec.stepper.lengths == lengths
+        @test dual.stepper.lengths == lengths
     end
 
     @testset "a bound at or above the frame bounds nothing: one step a span, the unbounded trajectory (§10.5, D-449)" begin
@@ -213,7 +213,7 @@ function test_lattices()
                           algorithm = Recorder())
             init!(model, set(u = (in = 0.0,)))
             frames!(model, 2)
-            model.exec.stepper.lengths
+            model.stepper.lengths
         end
         @test lengths[1] == lengths[2] == lengths[3] == diff([0.0, 0.07, 0.1, 0.14, 0.2])
     end
@@ -325,13 +325,13 @@ function test_lattices()
         flags = [false, true, true, true, true, true,     # frames 1 to 3, one advance
                  false, true, true, true,                 # frames 4 and 5, the batch at 4
                  false, true, true, true]                 # frames 6 and 7, the batch at 6
-        @test sim.model.exec.stepper.fresh == flags
+        @test sim.model.stepper.fresh == flags
         # A replay's drain reports the recorded batches it applies.
         twin = recorded()
         init!(twin, set(u = (in = 0.0,)))
-        before = length(twin.model.exec.stepper.fresh)
+        before = length(twin.model.stepper.fresh)
         replay!(twin, trace(sim))
-        @test twin.model.exec.stepper.fresh[(before + 1):end] == flags
+        @test twin.model.stepper.fresh[(before + 1):end] == flags
         @test state(twin, "c") == state(sim, "c")
     end
 
@@ -557,7 +557,7 @@ function test_lattices()
         for frame in 1:30
             frame!(model, frame, hooks)
         end
-        lengths = model.exec.stepper.lengths
+        lengths = model.stepper.lengths
         @test length(lengths) == length(clocks) - 1
         @test lengths == diff(clocks)
         @test any(!=(Float64(3//100)), lengths)   # the float distances are not one length
@@ -572,7 +572,7 @@ function test_lattices()
         for frame in 1:5
             frame!(model, frame, hooks)
         end
-        lengths = model.exec.stepper.lengths
+        lengths = model.stepper.lengths
         stars = findall(t -> t !== Float64(round(Int, 40t)//40), clocks)
         @test length(stars) == 3 && length(lengths) == length(clocks) - 1
         @test all(lengths[i] == clocks[i + 1] - clocks[i] for i in stars)

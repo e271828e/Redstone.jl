@@ -115,11 +115,11 @@ function test_adaptive()
         step!(original; frames = 3)
         cp = checkpoint(original)
         @test cp.state.stepper isa Tuple{Float64,Float64} && isfinite(cp.state.stepper[1])
-        attempts_at_cp = length(original.model.exec.stepper.attempts)
+        attempts_at_cp = length(original.model.stepper.attempts)
         feed!(sim) = (stage!(sim, "ref" => -0.4); step!(sim; frames = 2);
                       stage!(sim, "ref" => 0.2); step!(sim; frames = 3))
         feed!(original)
-        after = original.model.exec.stepper.attempts[(attempts_at_cp + 1):end]
+        after = original.model.stepper.attempts[(attempts_at_cp + 1):end]
         @test any(attempt -> !attempt[3], after)                       # rejected attempts
         # Restored from the checkpoint and fed the same, the run is the original's,
         # from the restore's own publication at the checkpoint's clock.
@@ -132,7 +132,7 @@ function test_adaptive()
         @test length(from_cp.t) > 2 * 5 + 1                             # sub-step boundaries
         @test any(==(27/32), from_cp.t)                                # a due instant inside a frame
         @test same_snapshots(logged_cells(resumed), from_cp)
-        @test resumed.model.exec.stepper.attempts == after
+        @test resumed.model.stepper.attempts == after
         # Its recording, whose header is the checkpoint, replays bit for bit.
         replayed = adaptive_sim()
         replay!(replayed, trace(resumed))
@@ -168,8 +168,8 @@ function test_adaptive()
                           algorithm = BS3(reltol = tol, abstol = tol))
             init!(model, set(u = (ref = r,)))
             while model.exec.clock.t < 2.0
-                discontinuity!(model.exec.stepper)
-                integrate!(model, min(propose(model.exec.stepper), 0.25, 2.0 - model.exec.clock.t))
+                discontinuity!(model.stepper)
+                integrate!(model, min(propose(model.stepper), 0.25, 2.0 - model.exec.clock.t))
             end
             norm(state(model, "plant").q - exact(2.0))
         end
@@ -192,7 +192,7 @@ function test_adaptive()
             # step offered too much, which retries.
             model = deployed()
             init!(model, set(u = (ref = T(0.7),)))
-            stepper = model.exec.stepper
+            stepper = model.stepper
             h_long, h_short = T(1//8), T(1//1024)
             @test !attempt!(stepper, model, h_long) && attempt!(stepper, model, h_short)
             @test allocated_bytes(attempt!, stepper, model, h_long) == 0
@@ -207,7 +207,7 @@ function test_adaptive()
         init!(sim)
         run!(sim; t_end = 3.0)
         @test modes(sim, "c").count == 3
-        attempts = sim.model.exec.stepper.attempts
+        attempts = sim.model.stepper.attempts
         accepted = [a for a in attempts if a[3] && a[5] > 1e-4]
         # The first attempt is rejected, and from a zero state the starting
         # bound is 1 / (1 / 1e-3 / (0.8 · 1e-6^(1/3))) = 8e-6 s. That step's
@@ -230,8 +230,8 @@ function test_adaptive()
         # its floor.
         exact = Model(Group((; r = BareRamp())); Δt_frame = 1, h_min = 1//2^20, algorithm = BS3())
         init!(exact)
-        @test attempt!(exact.exec.stepper, exact, 0.01)
-        @test exact.exec.stepper.proposal == 10 * 0.01 && exact.exec.stepper.memory == 1e-4
+        @test attempt!(exact.stepper, exact, 0.01)
+        @test exact.stepper.proposal == 10 * 0.01 && exact.stepper.memory == 1e-4
     end
 
     @testset "an attempt's error estimate, its scale max(|xₙ|, |xₙ₊₁|) and its rejection's shrink are the tableau's, in literals (§10.2, D-461)" begin
@@ -248,7 +248,7 @@ function test_adaptive()
             model = Model(Group((; e = Expo(λ))); Δt_frame = 1, h_min = 1//2^20,
                           algorithm = BS3(reltol = reltol, abstol = 1e-300))
             init!(model)
-            stepper = model.exec.stepper
+            stepper = model.stepper
             restore_stepper!(stepper, (h, 0.0))
             @test !attempt!(stepper, model, h)
             @test model.exec.xnext[1] ≈ x1 rtol = 1e-14
@@ -285,7 +285,7 @@ function test_adaptive()
                          algorithm = Watched(BS3(reltol = 1e-12, abstol = 1e-12)))
         init!(sim, set(u = (ref = 0.7,)))
         @test_logs (:warn, r"^StepFloor from loop, past the final snapshot's account") run!(sim; t_end = 0.5)
-        attempts = sim.model.exec.stepper.attempts
+        attempts = sim.model.stepper.attempts
         @test !any(a -> a[3], attempts)                       # the backend accepted none
         steps = [count(a -> a[1] == t, attempts) for t in unique(a[1] for a in attempts)]
         @test length(steps) == 50 && maximum(steps) == 1 + 1 && all(==(1), steps[2:end])
@@ -303,7 +303,7 @@ function test_adaptive()
         init!(sim)
         err = @test_logs (:warn, r"^StepFloor") failure(() -> run!(sim; t_end = 4.0))
         @test err isa StepError{NonfiniteState} && err.cause.path == "c"
-        attempts = sim.model.exec.stepper.attempts
+        attempts = sim.model.stepper.attempts
         # The first attempt crosses the cliff, and the retry is the starting
         # bound: over a scale of 1 at a rate of 1, 0.8 · 1e-3^(1/3) = 0.08 s.
         @test attempts[1][1:3] == (0.0, 2.0, false) && attempts[2][1:3] == (0.0, 0.08, true)
@@ -322,7 +322,7 @@ function test_adaptive()
         # pass it. The attempt runs past the starting state.
         model = Model(single(Overflowing()); Δt_frame = 10, h_min = 1//1000, algorithm = BS3())
         init!(model)
-        stepper = model.exec.stepper
+        stepper = model.stepper
         restore_stepper!(stepper, (10.0, 0.0))
         @test !attempt!(stepper, model, 10.0)
         @test model.exec.xnext[1] == Inf && stepper.proposal == 0.2 * 10.0
@@ -337,7 +337,7 @@ function test_adaptive()
         init!(sim)
         @test_logs min_level = Base.CoreLogging.Warn run!(sim; t_end = 2.0)
         @test writer_status(latest(sim), "loop").totals.step_floor == 0
-        attempts = sim.model.exec.stepper.attempts
+        attempts = sim.model.stepper.attempts
         @test attempts[1][2:3] == (2.0, false) && isapprox(attempts[1][6], 3.2e-7; rtol = 1e-12)
         @test attempts[2][3]                                  # the bounded step passes
         # A lag driven from rest by a sine starts with no derivative: the
@@ -348,7 +348,7 @@ function test_adaptive()
                          algorithm = Watched(BS3(reltol = 1e-6, abstol = 1e-9)))
         init!(sim)
         step!(sim)
-        attempts = sim.model.exec.stepper.attempts
+        attempts = sim.model.stepper.attempts
         @test attempts[1][2:3] == (2.0, false) && attempts[1][6] ≥ 0.2 * 2.0
         # A derivative that is not a number at the start gives none either: the
         # retries shrink to the floor, whose acceptance throws NonfiniteState,
@@ -358,7 +358,7 @@ function test_adaptive()
         init!(model)
         err = failure(() -> frame!(model, 1))
         @test err isa StepError{NonfiniteState} && err.cause.path == "e"
-        @test all(a -> !isnan(a[6]), model.exec.stepper.attempts)
+        @test all(a -> !isnan(a[6]), model.stepper.attempts)
     end
 
     @testset "a Dual run takes the steps the Float64 run takes, the error over the values alone (§9.4, §14.10, D-461)" begin
@@ -380,7 +380,7 @@ function test_adaptive()
                          algorithm = Watched(BS3(reltol = 1e-6, abstol = 1e-9)))
         init!(sim)
         run!(sim; t_end = 2.0)
-        accepted = [a for a in sim.model.exec.stepper.attempts if a[3]]
+        accepted = [a for a in sim.model.stepper.attempts if a[3]]
         @test length(accepted) > 10
         @test accepted[1][4] == 0.0 && all(a -> a[4] > 0.0, accepted[2:end])
     end
@@ -390,7 +390,7 @@ function test_adaptive()
         init!(sim, set(u = (ref = 0.7,)))
         @test trace(sim).header.state.stepper === (Inf, 0.0)
         step!(sim; frames = 3)
-        stepper = sim.model.exec.stepper.inner
+        stepper = sim.model.stepper.inner
         @test checkpoint(sim).state.stepper === (stepper.proposal, stepper.memory)
         @test isfinite(stepper.proposal)
         @test stepper.memory == 0.0          # the counter's tick at 3/8 cleared the history

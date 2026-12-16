@@ -79,6 +79,15 @@ function attempt!(stepper::ScheduledStepper, model::Model, h)
     true
 end
 
+# A backend that counts its bindings: Heun's stepper, bound through a token that
+# keeps the count, so that a service's scratch that bound one would show.
+struct Tallied <: AbstractAlgorithm
+    binds::Base.RefValue{Int}
+end
+bind_stepper(algorithm::Tallied, ::Type{T}, n_x::Int) where {T} =
+    (algorithm.binds[] += 1; bind_stepper(Heun(), T, n_x))
+proposes(::Tallied) = false
+
 # The closed loop beside a counter due at 3/32 s, off the 1/8 s frame tops: the
 # plant's derivative reads a cell the sweep computes from its state, and every
 # period is dyadic, so a clock written as the clock plus a length is exact.
@@ -96,9 +105,9 @@ stamped() = Group((; src = Sawtooth(1.0), s = Stamper(0.315)); local_wires = ("s
 function test_stepper()
     @testset "the method is a deployment binding by instance, RK4() the default (§10.2, D-442, D-449)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//100)
-        @test sim.model.exec.stepper isa RK4Stepper{Float64}
+        @test sim.model.stepper isa RK4Stepper{Float64}
         heun_sim = Simulation(feedback_model(); Δt_frame = 1//100, algorithm = Heun())
-        @test heun_sim.model.exec.stepper isa HeunStepper{Float64}
+        @test heun_sim.model.stepper isa HeunStepper{Float64}
         @test sim.model.deployment.algorithm == RK4() && heun_sim.model.deployment.algorithm == Heun()
         @test sim.model.deployment != heun_sim.model.deployment
         # A token carries no step: the bound is the deployment's `h_max` (D-449).
@@ -114,6 +123,23 @@ function test_stepper()
         end
         # The token prints as it is spelled, so a header reads alike from any module.
         @test repr(RK4()) == "RK4()" && repr(Heun()) == "Heun()"
+    end
+
+    @testset "a service's scratch binds no stepper: trim!, linearize and an init! at a Dual bind the model's own alone (§10.2, §14.8, D-534)" begin
+        # Each service builds two scratches from the model's deployment, and an
+        # `init!` at a `Dual` a nominal one for the held cells.
+        algorithm = Tallied(Ref(0))
+        model = Model(fed(Pendulum(), :u); Δt_frame = 1//10, algorithm)
+        @test algorithm.binds[] == 1
+        @test trim!(model, u_problem(); baseline = pend_base()).converged
+        @test linearize(model, taps(x = (θ = get_state("c", :θ),),
+                                    u = (in = get_input("", :in),))) isa Linearization
+        @test algorithm.binds[] == 1
+        dual = Model(lin_sampled(), D8; Δt_frame = 1//10, Δt_base = 1//10, algorithm)
+        @test algorithm.binds[] == 2
+        init!(dual, lin_sampled_point())
+        frame!(dual, 1)
+        @test algorithm.binds[] == 2
     end
 
     @testset "h_max bounds the step, divides nothing, and is recorded resolved against the frame (§9.2, §10.5, D-449)" begin
@@ -277,13 +303,13 @@ function test_seam_protocol()
             stage!(sim, "ref" => 1.0)
             step!(sim; frames = 6)
         end
-        stepper = rejecting.model.exec.stepper
-        @test length(stepper.lengths) == plain.model.exec.stepper.attempts ≥ 2 * stepper.attempts ÷ 3
+        stepper = rejecting.model.stepper
+        @test length(stepper.lengths) == plain.model.stepper.attempts ≥ 2 * stepper.attempts ÷ 3
         # each retry found the clock and the state its rejected attempt found
         @test all(stepper.starts[n + 1][1] === stepper.starts[n][1] &&
                   stepper.starts[n + 1][2] == stepper.starts[n][2]
                   for n in 3:3:(stepper.attempts - 1))
-        @test stepper.lengths == plain.model.exec.stepper.lengths
+        @test stepper.lengths == plain.model.stepper.lengths
         @test same_snapshots(logged_cells(rejecting), logged_cells(plain))
         @test state(rejecting, "plant").q === state(plain, "plant").q
         # A model with localized events: the rejections land in whole steps and
@@ -307,7 +333,7 @@ function test_seam_protocol()
             init!(sim)
             run!(sim; t_end = 0.5)
         end
-        @test grown.model.exec.stepper.attempts == straight.model.exec.stepper.attempts == 17
+        @test grown.model.stepper.attempts == straight.model.stepper.attempts == 17
         @test series(grown, reads()).t == series(straight, reads()).t[[1:12; 14:end]]
         @test series(grown, reads()).t[13] == 3/8
     end
@@ -325,7 +351,7 @@ function test_seam_protocol()
         hooks = RecordingHooks(model, 0, Float64[], false)
         frame!(model, 1, hooks)
         frame!(model, 2, hooks)
-        stepper = model.exec.stepper
+        stepper = model.stepper
         @test hooks.boundaries == [3/64, 15/256, 3/32, 1/8, 3/16, 1/4]
         @test stepper.lengths == [3/64, 3/256, 9/256, 1/32, 1/16, 1/16]
         @test stepper.attempts == 7
@@ -339,7 +365,7 @@ function test_seam_protocol()
                          h_min = 1//2^20, algorithm = Scheduled(1/40; rejected = (13,), factor = 0.8))
         init!(sim)
         run!(sim; t_end = 0.5)
-        stepper = sim.model.exec.stepper
+        stepper = sim.model.stepper
         @test first(stepper.starts[13]) === first(stepper.starts[14]) === 0.3
         @test modes(sim, "s").count == 1
         @test modes(sim, "s").t_fired ≈ 0.315 atol = 1e-6
@@ -362,20 +388,20 @@ function test_seam_protocol()
         foreach(_ -> step!(stepped), 1:3)
         stage!(stepped, "ref" => 1.0)
         foreach(_ -> step!(stepped), 1:3)
-        @test once.model.exec.stepper.notices == stepped.model.exec.stepper.notices == notices
+        @test once.model.stepper.notices == stepped.model.stepper.notices == notices
         @test same_snapshots(logged_cells(stepped), logged_cells(once))
         # `overlay!` notifies; a restore hands the carried state back and does not.
         cp = checkpoint(once)
         overlay!(once, set(u = (ref = 0.5,)))
-        @test once.model.exec.stepper.notices == [notices; 12]
+        @test once.model.stepper.notices == [notices; 12]
         restore!(once, cp)
-        @test once.model.exec.stepper.notices == [notices; 12]
+        @test once.model.stepper.notices == [notices; 12]
         # A handler that fires notifies at its boundary: the stamper's `t*`, in
         # frame 4's one step.
         sim = Simulation(stamped(); Δt_frame = 1//10, h_min = 1//2^20, algorithm = Scheduled(0.2))
         init!(sim)
         run!(sim; t_end = 0.5)
-        @test sim.model.exec.stepper.notices == [0, 4]
+        @test sim.model.stepper.notices == [0, 4]
     end
 
     @testset "a checkpoint carries the stepper's state, and a restore followed by a step is the unrestored run bit for bit (§12.6, D-274, D-452)" begin
@@ -387,14 +413,14 @@ function test_seam_protocol()
         @test trace(original).header.state.stepper == (1/16, 0)
         step!(original; frames = 3)
         cp = checkpoint(original)
-        stepper = original.model.exec.stepper
+        stepper = original.model.stepper
         @test cp.state.stepper == (stepper.proposal, stepper.attempts) && stepper.attempts > 9
         attempts_at_cp, accepted_at_cp = stepper.attempts, length(stepper.lengths)
         step!(original; frames = 4)
         resumed = seam_sim(algorithm)
         restore!(resumed, cp)
         step!(resumed; frames = 4)
-        resumed_stepper = resumed.model.exec.stepper
+        resumed_stepper = resumed.model.stepper
         @test resumed_stepper.attempts == stepper.attempts > attempts_at_cp
         @test resumed_stepper.lengths == stepper.lengths[(accepted_at_cp + 1):end]
         cells = logged_cells(original)
@@ -406,18 +432,18 @@ function test_seam_protocol()
         init!(model, set(u = (ref = 0.7,)))
         frames!(model, 3)
         model_state = checkpoint(model)
-        @test model_state.stepper == (model.exec.stepper.proposal, model.exec.stepper.attempts)
+        @test model_state.stepper == (model.stepper.proposal, model.stepper.attempts)
         twin = Model(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
         restore!(twin, model_state)
         frames!(model, 4)
         frames!(twin, 4)
         @test state(twin, "plant").q === state(model, "plant").q
-        @test twin.exec.stepper.lengths == model.exec.stepper.lengths[(end - length(twin.exec.stepper.lengths) + 1):end]
+        @test twin.stepper.lengths == model.stepper.lengths[(end - length(twin.stepper.lengths) + 1):end]
         # The trace's header is detached and replays through the same attempts.
         replayed = seam_sim(algorithm)
         init!(replayed, set(u = (ref = 0.7,)))
         replay!(replayed, trace(original))
-        @test replayed.model.exec.stepper.lengths == stepper.lengths
+        @test replayed.model.stepper.lengths == stepper.lengths
         replayed_cells, original_cells = logged_cells(replayed), logged_cells(original)
         @test same_snapshots(retained_part(replayed_cells, 2:length(replayed_cells.t)),
                              retained_part(original_cells, 2:length(original_cells.t)))
@@ -474,7 +500,7 @@ function test_seam_protocol()
             hooks = RecordingHooks(model, 0, Float64[], false)
             frame!(model, 1, hooks)
             @test hooks.boundaries == [short, Δt] && model.exec.clock.t === Δt
-            @test model.exec.stepper.attempts == 3
+            @test model.stepper.attempts == 3
         end
         # A localized step's first retry is clamped to the span's end, not to the
         # end it was first offered: rejected at 1/32 for four times that, it takes
@@ -483,13 +509,13 @@ function test_seam_protocol()
                           h_min = 1//2^20, algorithm = Scheduled(1/32; rejected = (1,), factor = 4.0))
         init!(localized)
         frame!(localized, 1)
-        @test localized.exec.stepper.lengths == [1/8]
+        @test localized.stepper.lengths == [1/8]
         # The bare primitive's retry never passes the length it was given.
         bare = Model(Group((; r = BareRamp())); Δt_frame = 1//8,
                      h_min = 1//2^20, algorithm = Scheduled(1/16; rejected = (1,), factor = 4.0))
         init!(bare)
         integrate!(bare, 1/16)
-        @test bare.exec.stepper.lengths == [1/16] && bare.exec.clock.t === 1/16
+        @test bare.stepper.lengths == [1/16] && bare.exec.clock.t === 1/16
     end
 
     @testset "a localized event that never fires leaves the trajectory bit-identical to the same model without it, under a bound and under a proposal (§10.4, §10.5, D-455)" begin
@@ -540,7 +566,7 @@ function test_seam_protocol()
         init!(again, set(u = (ref = 0.7,)))
         @test trace(again).header.state.stepper == trace(fresh).header.state.stepper == (1/16, 0)
         step!(again; frames = 3)
-        @test again.model.exec.stepper.attempts == fresh.model.exec.stepper.attempts
+        @test again.model.stepper.attempts == fresh.model.stepper.attempts
         @test same_snapshots(logged_cells(again), logged_cells(fresh))
     end
 
@@ -550,7 +576,7 @@ function test_seam_protocol()
         init!(model)
         hooks = RecordingHooks(model, 0, Float64[], false)
         frame!(model, 1, hooks)
-        @test hooks.boundaries == [Float64(1//10)] && model.exec.stepper.attempts == 0
+        @test hooks.boundaries == [Float64(1//10)] && model.stepper.attempts == 0
     end
 
     @testset "a proposal that would not advance the clock is lifted to the floor, and one that is not a number is refused as the backend's bug (§10.2, D-452, D-460)" begin
@@ -562,13 +588,13 @@ function test_seam_protocol()
             model = Model(Group((; r = BareRamp())); Δt_frame = 1//8, h_min = 1//32, algorithm = Scheduled(proposal))
             init!(model; t0 = 1.0)
             frame!(model, 1)
-            @test model.exec.stepper.lengths == fill(1/32, 4) && model.exec.clock.t == 1.125
+            @test model.stepper.lengths == fill(1/32, 4) && model.exec.clock.t == 1.125
         end
         model = Model(Group((; r = BareRamp())); Δt_frame = 1//8, h_min = 1//32, algorithm = Scheduled(NaN))
         init!(model; t0 = 1.0)
         err = failure(() -> frame!(model, 1))
         @test err isa StepError && err.cause isa InternalInvariant
-        @test err.t == 1.0 && model.exec.stepper.attempts == 0
+        @test err.t == 1.0 && model.stepper.attempts == 0
         @test err.cursor == CursorFrame(nothing, :none, :integrate, 0, 0)
         # A retry is shaped the same way: rejected for none of its length, it
         # takes the floor, and the next step the span's rest in two.
@@ -576,13 +602,13 @@ function test_seam_protocol()
                       h_min = 1//2^20, algorithm = Scheduled(1/16; rejected = (1,), factor = 0.0))
         init!(model)
         frame!(model, 1)
-        @test model.exec.stepper.attempts == 4 && model.exec.stepper.lengths[1] == 1/2^20
+        @test model.stepper.attempts == 4 && model.stepper.lengths[1] == 1/2^20
         @test model.exec.clock.t == 1/8
         # An infinite proposal asks for all it may have, and takes the span.
         model = Model(Group((; r = BareRamp())); Δt_frame = 1//8, h_min = 1//2^20, algorithm = Scheduled(Inf))
         init!(model)
         frame!(model, 1)
-        @test model.exec.stepper.lengths == [1/8]
+        @test model.stepper.lengths == [1/8]
     end
 
     @testset "the attempt loop allocates nothing, rejections included (§9.8, D-452)" begin
@@ -594,9 +620,9 @@ function test_seam_protocol()
         # Nothing drains a standalone model's ring, so past `DIAG_RING` frames
         # the attempt loop is read alone.
         frames!(model, DIAG_RING)
-        attempts = model.exec.stepper.attempts
+        attempts = model.stepper.attempts
         first_frame = DIAG_RING + 1
         @test sum(k -> allocated_bytes(frame!, model, k), first_frame:first_frame + 7) == 0
-        @test model.exec.stepper.attempts > attempts
+        @test model.stepper.attempts > attempts
     end
 end
