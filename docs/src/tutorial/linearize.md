@@ -209,9 +209,9 @@ short period.
 bounded = fly(Δt_frame = 1, h_max = 1//10)
 ```
 
-The series holds more than one snapshot per frame. The end of every step is a
+The series holds more than one boundary per frame. The end of every step is a
 [boundary](@ref g-boundary), an instant at which the simulation publishes, so
-the count of snapshots after the first is the count of steps. To compare a
+the count of boundaries after the first is the count of steps. To compare a
 flight with the reference, take the largest difference in airspeed over the
 whole seconds, which every flight here publishes.
 

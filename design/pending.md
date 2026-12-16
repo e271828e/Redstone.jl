@@ -14,22 +14,13 @@ item changes what the spec says, the spec edit is part of the item.
 
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269). A
   paced hardware-in-the-loop run needs that no collection pause breaks a
-  frame deadline. Stage reached: the analysis is done, in
-  `design/reports/20261211_publication_garbage/report.md`. The log's
-  retained snapshots cause the long pauses, and two prototypes together
-  remove every collection from a quiet paced run: a log in rows of bits
-  types, and publication into pooled snapshots. The log's nine decisions
-  are ruled, the last on 2026-12-14. Its prototype is in flight since
-  2026-12-15, fresh, and lands as two commits, the readers and then the
-  storage. Both are built in the worktree, and the round of rulings on them
-  is in `design/increments/20261214_run_log/notes_run_log.md`. "Signals are bits types"
-  landed on 2026-12-14 and removed the log's storage for reference cells.
-  "A run fixes its roster" landed on 2026-12-15 and gives a log one roster,
-  under `design/increments/20261215_fixed_roster/`. The user
-  moved the item into the work order on 2026-12-14, ahead of the comment
-  sweep. The plan, the
-  rulings and what those two items change in them are
-  `design/increments/roadmap_publication_garbage.md`.
+  frame deadline. The analysis is
+  `design/reports/20261211_publication_garbage/report.md`, and the plan and
+  its rulings are `design/increments/roadmap_publication_garbage.md`. Stage
+  reached: step 1, the log in mapped storage, landed on 2026-12-16, and its
+  record is `design/increments/20261214_run_log/notes_run_log.md`. No full
+  collection ran in its measured paced runs. Step 2, publication into pooled
+  snapshots, is next. Its rulings are open.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -115,6 +106,9 @@ item changes what the spec says, the spec edit is part of the item.
   expression reads bytes on a clean body. The tutorial does not carry it.
   The readings are in item 3 of
   `design/increments/roadmap_test_suite.md`.
+  It also owes the rule that calls on one simulation do not overlap (§12.6,
+  D-532), beside a run spawned on its own task and stopped from another. The
+  docstring of `Simulation` carries the rule until then.
 
 ## Unordered
 
@@ -164,6 +158,13 @@ breaking user code, and each may benefit from user feedback first.
   beats RK4 only at high fast rates. The analysis, the prototype and the open
   questions are `design/reports/20261216_implicit_methods/report.md`. It
   needs the stepper on the `Model` first, the item above.
+- **A call could claim its simulation** (§12.6, D-532). Calls on one simulation
+  do not overlap, and nothing enforces it. A read that an advance overlaps
+  returns wrong values with no error. Each of the about nineteen calls the rule
+  covers would claim the simulation at its start and give it up at its end,
+  and a second caller would be refused. Open: the calls that use each other, an
+  interrupt between the claim and its release, and whether two reads at once
+  stay legal.
 - **A component backed by an external library, demonstrated** (§8.2,
   §14.10, D-266). The FFI door of §8.2 is designed and has never been
   exercised. Add to the examples package the twin of one discrete

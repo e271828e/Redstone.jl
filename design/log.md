@@ -525,6 +525,11 @@ were derived.
 | [D-525][d-525] | Drop a pending harness batch at a roster change | ratified |
 | [D-526][d-526] | Step only a `:consistent` model | ratified |
 | [D-527][d-527] | Mark a run opened at its door's last write, and make the model's status a Boolean | ratified |
+| [D-528][d-528] | Copy each kept boundary into storage the run owns | ratified |
+| [D-529][d-529] | Split the log into a signal log and a status log, each with its keyword and its reader | ratified |
+| [D-530][d-530] | Map the log outside the collector's count, reserve it at the door, let the collector unmap it | ratified |
+| [D-531][d-531] | Warn of a large log at the door, and refuse a reservation the system refuses | ratified |
+| [D-532][d-532] | Allow no two calls on one simulation to overlap | ratified |
 | [D-533][d-533] | Give a restore a phase of its own in the execution cursor | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
@@ -1067,6 +1072,11 @@ publication. The binding rule covers what a reader reaches through the
 build, the structure and the nominal activation, which are never written
 again, and publication stays wait-free.
 
+Annotation (2026-12-16): amended by [D-528][d-528]. The log copies each boundary it
+keeps into storage its run owns and holds no published snapshot, so the
+clause "log = retained snapshot references" no longer holds. Publication, the
+binding rule and the rejection of preallocated snapshot rings stand.
+
 **Rejected.**
 - *Preallocated snapshot rings:* reintroduce the reader-liveness reclamation
   proof the GC already provides.
@@ -1516,6 +1526,11 @@ it; publication and tracing are unaffected.
 Annotation (2026-10-13): no private cells remain to include or filter ([D-165][d-165],
 [D-194][d-194]), and the full-state capture is the checkpoint's, which the trace header
 now is ([D-274][d-274]).
+
+Annotation (2026-12-16): amended by [D-529][d-529]. The log takes two switches,
+`log_signals` and `log_status`, beside `log_every` decimation, and
+`log_signals` also takes a read set that selects whole cells. The selection is
+admissible on the same ground as decimation, since the log is derived.
 
 **Rejected.**
 - *Per-boundary full-state capture:* systematically records derived data —
@@ -5258,6 +5273,13 @@ Annotation (2026-10-13): `log_max` is a keyword of `init!`, `restore!` and
 [Appendix B][sB]). A finite
 `log_max` is the log's `sizehint!` ([§11.2][s11-2]), not a hint for the expected
 duration.
+
+Annotation (2026-12-16): amended by [D-528][d-528] and [D-530][d-530]. The log copies each
+kept boundary into mapped storage outside the collector. The endpoints are
+two extra retained boundaries, the thinning reorders an index of them, and a
+finite `log_max` fixes the storage the door reserves in place of a
+`sizehint!`. The bound stays a count on the ground [D-530][d-530] gives, since the
+bytes of a retained boundary are exact.
 
 **Rejected.**
 - *A rolling window:* optimizes recent-past-at-full-density, which replay
@@ -11638,6 +11660,10 @@ Annotation (2026-11-26): [D-317][d-317] supersedes the clause typing a `t*` stop
 `frame!` returns a `Bool`, `true` when `settled!` found an honoured stop
 request, and the loop reads the requester again off the published snapshot.
 
+Annotation (2026-12-16): the doors take five recording keywords, `trace`,
+`log_signals`, `log_status`, `log_every` and `log_max`, since [D-529][d-529] replaces
+`log` with the two switches.
+
 **Rejected.**
 - *The recording flags as a sixth `Simulation` field:* a parameter nothing
   on the simulation reads, on the struct whose five fields are the five
@@ -16264,6 +16290,11 @@ Position states only that the bound exists. Its annotation moves `log_max` to
 the doors that build a run ([D-261][d-261]), which no bullet contradicts. The entry
 decides nothing new.
 
+Annotation (2026-12-16): amended by [D-530][d-530]. The first bullet's reason, that
+byte accounting over shared snapshots is fuzzy, no longer holds. The bound
+stays a count, since a count gives the log a coverage in time. The endpoints
+are retained boundaries the log copies ([D-528][d-528]).
+
 **Rejected.** None beyond [D-137][d-137]'s list.
 
 ### D-369 — The diagnostic channel's rate limit, drain take, frozen status, presentation and quiet frame
@@ -17462,6 +17493,12 @@ bodies, and a call with a new label set still compiles outside them. Measured
 on a pendulum root, a new label set costs `series` 4.9 to 6.9 ms, the few
 milliseconds of the Rationale, an attach 34 to 38 ms and a trim about 265 ms
 (`design/increments/20261130_read_surface/notes_read_surface.md`, section 13).
+
+Annotation (2026-12-16): amended by [D-529][d-529]. `series` gathers over the signal
+log's retained boundaries, which the log copies ([D-528][d-528]). It refuses a read
+whose cell the log does not keep as `ReadResolution` with the reason
+`:not_logged`, and a run opened with `log_signals = false` as
+`ArgumentInvalid` with the reason `:disabled`.
 
 **Rejected.**
 - *FlightCore's `TimeSeries`, a lazy `getproperty` wrapper over the
@@ -23300,6 +23337,10 @@ Annotation (2026-12-15): amended by [D-525][d-525]. A batch staged ahead of a ro
 change is dropped with the old cell, so the lost write is no longer a
 reason for the lock. The throw on the index is, and the rulings stand.
 
+Annotation (2026-12-16): amended by [D-532][d-532]. The last bullet is now an instance
+of a wider rule, that calls on one simulation do not overlap. `stage!` beside a
+roster change stays inside the contract, under the lock.
+
 **Rejected.**
 - *A fresh index swapped in whole at each change:* it cures the throw and not
   the lost write.
@@ -25809,6 +25850,10 @@ A refusal on a model keeps `ServiceLifecycle`'s fields as they are. The words
 so the payload keeps its type and the shape a simulation's refusals have. The
 constructor's reason names the refused property, as `:claimed` does.
 
+Annotation (2026-12-16): amended by [D-530][d-530]. A door reserves its run's log
+after its checks and before the install. A collection may follow the install,
+and then the log's advisory ([D-531][d-531]). The rest of the order stands.
+
 **Rejected.**
 - *An interrupt mask over the install:* it leaves the other windows open, and
   [D-441][d-441] keeps the doors unmasked.
@@ -25825,6 +25870,456 @@ constructor's reason names the refused property, as `:claimed` does.
   [D-441][d-441]):* a frame's catch wrote `:inconsistent` and a door's `:built`, so the
   host chose the value, and the lifecycle read the run's readiness off the
   model.
+
+### D-528 — Copy each kept boundary into storage the run owns
+
+**Status.** ratified
+
+**Position.** The log copies each boundary it keeps, with its stamps, its
+logged cells and its framework status, into storage its run owns, and it never
+holds a published snapshot ([§11.2][s11-2]).
+
+- The log writes every published boundary once, retained or not. A retained
+  boundary keeps its storage. The newest boundary, when no retention holds
+  it, keeps its own until the next publication replaces it.
+- No reader holds the log's storage. Each reader copies plain values out on
+  call.
+- The thinning moves no stored value. It reorders the log's index of retained
+  boundaries, and a new boundary takes the storage a dropped one held.
+- `Snapshot` defines no `==`. Two runs are compared through `series`.
+
+Amends [D-023][d-023], [D-137][d-137] and [D-368][d-368].
+
+**Spec.** [§9.8][s9-8], [§11.2][s11-2], [§12.4][s12-4]
+
+**Rationale.** [D-023][d-023] made the log a vector of the published snapshots, so
+logging cost nothing beyond publication. The analysis of publication's garbage
+found that this log causes the pauses that break a paced run's deadlines
+(`design/reports/20261211_publication_garbage/report.md`, sections 2 and 3). A
+retained snapshot outlives its young collections and is promoted, and full
+collections of 10 to 14 ms follow at any slack. Scheduling the collections
+places the pauses and cannot shorten them, so the run has to stop retaining
+objects the collector traces. A copy into storage the run owns retains none.
+
+The built log was measured in 48 paced runs of 20 s at 10 240 cells and 1 kHz
+(`design/increments/20261214_run_log/notes_run_log.md`). No full collection
+ran in any of them, where the log of snapshots had 3 to 7 with the log on. The
+log's write allocated nothing under a finite bound. With the log on, the
+median count of collections stayed within 15% and the live heap within 20 MB
+of the same tree with the log off.
+
+The newest boundary lives in the log so that a read has one source and one
+address per cell, with or without a selection ([D-529][d-529]). A boundary off the
+stride pays one copy, 2.4 to 5 µs for the whole table at 10 240 cells. No
+boundary is copied twice, so a frame gains no new worst case. The terminal
+boundary and its final counters are then always in the log, as [§11.2][s11-2]'s
+endpoints require.
+
+[D-023][d-023] rejected preallocated rings for the proof of reader liveness they need.
+A reader that held part of the log's storage would need that proof again, since
+the thinning writes new boundaries over dropped ones. Both readers copy plain
+vectors out, so none holds any. The copy itself rests on [D-532][d-532], since an
+advance that overlapped it would write over what it reads. `series` of
+one port 64 leaves wide over 65 537 boundaries takes 11.6 ms at the median,
+where the log of snapshots took 16.1 ms.
+
+No one definition of `==` serves a snapshot. A run and its replay differ in
+the status, whose heartbeats and pacer record are wall-clock readings. Two
+simulations of one model hold two builds. A cell that holds `NaN` makes a
+table unequal to itself. The tutorial compares runs through `series`.
+
+**Rejected.**
+- *Superseded position — the log as retained snapshot references, as [D-023][d-023]
+  left it:* each retained snapshot is promoted, and the full collections that
+  follow break deadlines.
+- *The references kept, with collections scheduled:* a prototype measured 7 to
+  12 full collections where the baseline had 3 to 6.
+- *A pool of snapshot objects reserved at the door:* the old objects remain,
+  and a young pause grows with their count (the analysis, section 3.2).
+- *The newest boundary read from `latest`:* it saves the copy off the stride.
+  Every reader then joins two sources, a cell under a selection has two
+  addresses, and the read rests on an invariant across the log and the data
+  plane, that `latest` belongs to the same run whenever the log holds a
+  boundary.
+- *The newest boundary copied when the loop stops:* the copy needs a flag for
+  storage in use, and what an interrupt inside the loop's cleanup leaves was
+  not checked.
+- *A `==` on `Snapshot`:* no one definition serves, as above.
+
+### D-529 — Split the log into a signal log and a status log, each with its keyword and its reader
+
+**Status.** ratified
+
+**Position.** The log has two parts that keep the same retained boundaries.
+The signal log keeps the values of the logged cells, and the status log keeps
+the framework status ([§11.2][s11-2], [§11.8][s11-8]).
+
+- `log_signals` takes `true` for every cell, `false` for none, or a read set.
+  The keyword `log` is removed.
+- A read set given to `log_signals` selects whole cells. The log keeps the
+  whole cell of each entry, whichever leaf the entry names. The set resolves
+  at the door, and a read that does not resolve, a store selector included, is
+  refused there as `series` refuses it.
+- `log_status` takes `true` or `false`, and defaults to `true`.
+- One retention policy chooses the boundaries for both parts. Each retained
+  boundary carries three stamps, `t`, `frame` and `boundary`. With both parts
+  off, the log keeps nothing.
+- `series` reads the signal log. It answers any read whose cell the log keeps,
+  at any leaf and under any label.
+- `series` refuses a read whose cell the log does not keep as
+  `ReadResolution` with the reason `:not_logged`, every such read collected
+  into one throw, with the selection's labels as candidates.
+- Under `log_signals = false`, `series` is refused as `ArgumentInvalid` with
+  the reason `:disabled`.
+- `status_series(sim)` reads the status log. It returns a `StatusSeries` of
+  the three stamps and `status`, one `FrameworkStatus` per retained boundary,
+  rebuilt on call.
+- `status_series` is refused as `ServiceLifecycle` while the simulation runs,
+  and as `ArgumentInvalid` with the reason `:disabled` under
+  `log_status = false`.
+- `logged` is removed.
+- The status log keeps each status's numbers with the log's other bits and its
+  diagnostic values on the heap. For each retained boundary it keeps the
+  pacer's record, and for each writer `totals`, `heartbeat` and `task_state`.
+  A boundary whose drain took a diagnostic also keeps every writer's `recent`
+  and `suppressed`.
+- The status log shares each drained `recent` ring with the snapshot that
+  published it.
+
+Amends [D-038][d-038], [D-261][d-261] and [D-407][d-407].
+
+**Spec.** [§11.2][s11-2], [§11.8][s11-8], [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** A snapshot, the logged signals and the status are three things.
+A snapshot serves devices through `latest`. It is whole and built at every
+boundary, and the log neither holds one ([D-528][d-528]) nor rebuilds one. A selection
+keeps part of the table, so a selected boundary cannot be rebuilt into a whole
+snapshot. The status therefore needs a reader of its own, and each part a
+switch of its own. The status history was kept whenever the log was on, so
+`log_status` defaults to `true`.
+
+The keyword's values were first given to `log` itself. Once the status split
+off, `log = false` would have left the status log on, so each part's keyword
+names it.
+
+The selection is a view policy, as `log_max` is. Publication does not change,
+`latest` still carries the whole table, and a replay under another selection
+recovers what a run did not log. The cell is the unit because it is the
+table's unit of storage. The log keeps, for each leaf type, the ranges of the
+live table it copies, and the whole table is one range. `series` resolves a
+read against the build as before and translates its address into the log's
+narrower table, so it answers any read inside a kept cell.
+
+One retention policy keeps the two parts aligned. The *k*-th retained boundary
+of one part is the *k*-th of the other, and with both parts on,
+`series(sim, r).boundary == status_series(sim).boundary`. Under
+`log_status = false` the run's final counters are still read from
+`latest(sim).status`.
+
+What is lost is a past boundary as one whole value. A past cell is read
+through `series` when it was logged, and by replay when it was not, as [§11.2][s11-2]
+already answered for the state.
+
+The status's storage follows from what a diagnostic holds. Twelve of the
+fourteen kinds in the set when this was ruled carry a reference. Five carry a
+value of type `Any`, the user's value or an exception, and seven a `String`, a
+`Symbol` or a vector of them. Those values stay on the heap, in a table keyed
+by retained boundary, and a quiet run holds no heap object for the status.
+`suppressed` sits beside `recent`, since a count is suppressed only when the
+ring is full, so a boundary with a count already has a ring. A drained ring is
+never written again ([D-369][d-369]), so the log shares it with the snapshot, and a
+copy would allocate once more per noisy boundary. `totals` is cumulative and
+counts the suppressed occurrences too, so the difference of two retained
+boundaries counts each kind between them from the stored numbers alone.
+
+A run that reports at every boundary retains records at every retained
+boundary, and `log_status = false` is its way out. Measured with one report a
+boundary, paced at 1 kHz for 20 s, the median run had 252 collections with the
+status log on and 326 with it off, none full, with longest pauses of 0.81 and
+0.25 ms (`design/increments/20261214_run_log/notes_run_log.md`).
+
+**Rejected.**
+- *Superseded position — one log of whole snapshots behind one switch, `log`,
+  as [D-038][d-038] and [D-261][d-261] left it:* a selected boundary cannot be rebuilt into a
+  whole snapshot, so the status had no reader under a selection.
+- *A keyword for the selection beside an on/off switch:* the two could
+  contradict each other.
+- *The selected leaf logged alone:* what is logged becomes finer than the
+  table's addresses.
+- *Empty columns from `series` under a log that keeps no signal:* they hide
+  the cause.
+- *`logged` kept, and refused under a selection:* a selection must not give up
+  the run's record of diagnostics.
+- *`logged` as a stamped view that copies one boundary per access and refuses
+  once its run has moved:* a selected boundary still cannot be rebuilt into a
+  whole snapshot.
+- *A snapshot over narrow blocks under a selection, each block answering the
+  logged indices alone:* a second kind of block, and an element type that
+  differs by mode.
+- *The status as a field of `Series`:* every `series` call would build it.
+- *A vector of whole copies:* it holds the log's memory a second time, 1.9 GB
+  for 20 001 boundaries at 10 240 cells.
+- *A stride and a bound of the status log's own:* the two parts would keep
+  different boundaries, and a status could no longer be read beside the
+  signals of its boundary.
+- *`status_log(sim)` as the reader's name:* it reads as the keyword
+  `log_status` reversed, and gives "status log" to both the storage and the
+  copy handed out.
+- *Each diagnostic rendered to text in the mapped storage:* the loop would
+  format strings on a noisy frame, and the reader would get text for a typed
+  record.
+- *The counters alone:* they drop the records' content.
+- *`FrameworkStatus` as a bits type:* a tuple of writers needs the roster's
+  size as a type parameter, which changes between runs and would reach
+  `Snapshot`'s type.
+- *A bits form of the seven kinds that hold names:* a second form of each,
+  and a mapped store of variable length with a free list under thinning,
+  while the five kinds that hold `Any` stay on the heap.
+- *A cap on the records the log keeps, the first 25 of a kind per writer:*
+  `log_max` already bounds the heap share, and the doubling stride makes
+  promotion fade. `log_status = false` covers a run that reports at every
+  boundary, and the cap loses content.
+
+### D-530 — Map the log outside the collector's count, reserve it at the door, let the collector unmap it
+
+**Status.** ratified
+
+**Position.** The log's storage is memory-mapped, outside the collector's
+accounting. A door reserves it before its first write, and the collector alone
+unmaps it ([§9.8][s9-8], [§12.6][s12-6]).
+
+- Under a finite `log_max` the door reserves room for `log_max + 2` retained
+  boundaries whole. Under `log_max = Inf` the log reserves storage in pieces
+  as it fills.
+- Under a finite bound the log allocates nothing in the loop.
+- Memory is committed when a boundary is first written.
+- The door reserves the new log after its checks and before its first write.
+  Its install replaces the last run's log and unmaps nothing. The order of a
+  door is the checks, the reservation, the install with the collection below
+  and the advisory ([D-531][d-531]), the reset of the accounts and the staging cells, the
+  model's door, and the mark that the run opened.
+- The package counts the bytes the process's logs hold mapped. After its
+  install a door runs a full collection when that count has grown by a
+  sixteenth of `Sys.total_memory()` beyond a mark. The mark is what survived
+  the last such collection, or the lowest count since where that is lower.
+- A door whose reservation the system refuses runs a full collection before it
+  throws.
+- The bound stays a count. It converts to memory through the size of one
+  retained boundary, which is exact.
+
+Amends [D-137][d-137], [D-368][d-368] and [D-527][d-527].
+
+**Spec.** [§9.8][s9-8], [§11.2][s11-2], [§12.6][s12-6], [Appendix B][sB]
+
+**Rationale.** The collector counts a plain array whole when it is reserved, and
+it waits longer between collections when more memory is alive. A pause grows
+with the garbage it finds, above all with the count of its objects, and not
+with the size of a live array. A large log on the heap therefore lengthens the
+pauses that everything else in the process causes. A mapped array adds nothing
+to the count. Every cell is isbits ([D-518][d-518]), and the status keeps its numbers in a
+bits form ([D-529][d-529]), so every array of the log can be mapped.
+
+Mapped and plain storage were compared on 2026-12-16 at 1 kHz and 10 240 cells,
+with the default bound of 5.4 GB reserved
+(`design/increments/20261214_run_log/notes_run_log.md`). Under the publication of
+[D-023][d-023], whose garbage is a few large arrays, the longest pause was 0.33 ms mapped
+and 1.27 ms plain. With publication's garbage removed by a prototype, a front
+end's garbage remains, many small objects. At ten times the rate of the stand-in
+for one, the longest pause was 1.6 ms mapped. The plain log had one
+collection in 240 s, and it stalled the loop for 32 ms.
+
+A reservation takes addresses and no memory, so a finite bound is reserved
+whole at the door and nothing in the loop allocates. Pieces under a finite
+bound would buy nothing. Memory is committed at a boundary's first write, so a short
+run under a large bound costs little. A plain array has both properties too,
+and they do not argue for mapping.
+
+The collector unmaps because it alone knows what still holds a log. A door that
+unmapped the last run's log crashed the process when a read on another task was
+copying from it. The collector keeps such a log alive. But it feels no
+pressure from memory it does not count, and might never free a log. So the door
+collects, at the one moment when a log has just been replaced and its own run
+has no deadline yet. One rule serves a simulation that is opened again and one
+that a sweep drops without a further door. Ten simulations dropped in turn,
+with logs of 470 MiB, peaked at 1757 MB. Where the door unmapped its own last
+log and collected only past half of memory, they took 5026 MB and were still
+growing. A log that reserves a sixteenth of memory makes every door collect,
+10.5 ms where an unmapping took 1.7 ms. The pause grows with the user's heap.
+It stops every thread, so another simulation paced in the same process can miss
+a deadline. The sixteenth is a judgement, measured on one machine of 16 GB.
+
+The reservation comes first so that a refused one is one more refusal, with
+nothing written and the old run intact. The cost is that two reservations
+stand at once. Where the system adds them together, a log above about half the
+limit opens once and the next door is refused. The new storage is first
+written after the collection, so physical memory does not double. On the
+development machine, 16 GB under macOS, seven mappings of 1070 GB in all were
+held at once.
+
+A reservation can be refused after part of it is mapped, and a refused door
+installs nothing, so the collection after the install never runs. Three
+requests of `log_max = 2^40` left 120 TB of addresses mapped, and the door of
+another simulation was then refused a log that a fresh process maps. The
+collection at the refusal frees the part at once.
+
+[D-137][d-137] and [D-368][d-368] gave the bound's reason as byte accounting being fuzzy over
+shared immutable snapshots. That no longer holds, since a retained boundary's
+bytes are exact. The bound stays a count for another reason. A count gives
+the log a coverage in time, and a byte budget would change the retained
+density whenever a model gains a cell.
+
+**Rejected.**
+- *Superseded position — the log's storage on the collector's heap, sized by
+  a `sizehint!` to the bound ([D-137][d-137]):* the log's size then sets how long the
+  collector waits, and so how long it pauses. It would need no count and no
+  collection at a door, and it serves a small log as well. But a paced run with
+  a front end attached and the default bound is an ordinary case.
+- *The last run's log unmapped by the door's install:* a read that still copies
+  from it on another task crashes the process. It also leaves a dropped
+  simulation's log to a second rule.
+- *A lock between the doors and the readers:* it has to cover the start of every
+  advance too, and it frees no dropped simulation's log.
+- *The log copied into a plain array when its run ends, and unmapped:* a
+  completed `step!` leaves the run open, so a sweep that steps never reaches
+  the copy. A full log is held twice while it is copied, and the unmapping can
+  again meet a reader.
+- *The collector switched off during a paced run:* memory then grows until the
+  run ends, 2.9 GB in 30 s at this size. The switch is process-wide and belongs
+  to a thread, so the loop's task would have to be pinned.
+- *Every boundary's storage written at the door:* no frame then pays a first
+  touch, measured at up to 6.2 ms in one write of 2000, and a run that cannot
+  fit fails before it starts. But the run holds its full memory from the
+  first frame, 5.4 GB at 10 240 cells, and the door takes about a second. It
+  is taken up again if a measurement on Linux asks for it.
+- *Pages pinned with `mlock`:* privilege limits it, and it is a property of
+  the process, as a scheduling class is.
+- *Storage reserved in pieces under a finite bound:* it buys nothing once a
+  reservation costs addresses alone.
+- *The old log given up before the reservation:* a refused reservation then
+  leaves the old run installed with an emptied log. From `stopped` the
+  finished run's log is lost, and from `initialized` the next boundary
+  publishes into a log with no storage.
+- *On a refused reservation, the old log given up and a second try:* it
+  loses the old log when the request is simply too large.
+- *A dropped simulation's log left to documentation alone:* it leaves a trap
+  in every sweep.
+- *A bound in bytes:* a byte budget changes the retained density when a model
+  gains a cell, where a count gives a coverage in time.
+
+### D-531 — Warn of a large log at the door, and refuse a reservation the system refuses
+
+**Status.** ratified
+
+**Position.** A door reports `LogMemory` when a finite bound's reservation
+passes half the machine's memory, and refuses a reservation the system refuses
+([§9.8][s9-8], [§11.2][s11-2], [Appendix C][sC]).
+
+- `LogMemory` is a warning with `reserved` and `total`, in bytes. The door
+  reports it once into the loop's diagnostic cell, and the first frame top
+  drains it. Its message names the figure and the ways out that hold for any
+  log, a smaller `log_max`, a read set given to `log_signals`, and a part
+  switched off by `log_signals = false` or `log_status = false`.
+  Under `log_max = Inf` the door is silent.
+- A reservation the system refuses, or whose size no `Int` holds, is
+  `ArgumentInvalid` with the door as its call, the reason `:reservation` and
+  the argument `log_max`. The old run stays installed with its log.
+- Under `log_max = Inf`, a piece of storage the system refuses inside the loop
+  ends the run `errored`. `series` and `status_series` still read what the log
+  holds. The first piece is reserved at the run's first publication, and a
+  refusal there leaves the simulation `built` ([D-527][d-527]).
+- A simulation's `show` prints the log's line, the count of retained
+  boundaries, the bytes written and the bytes reserved. Written is a
+  high-water mark.
+- A `StatusSeries` prints its count of boundaries and the span of `t`, as a
+  `Series` does.
+
+**Spec.** [§9.8][s9-8], [§11.2][s11-2], [§12.6][s12-6], [§13.2][s13-2], [Appendix B][sB], [Appendix C][sC]
+
+**Rationale.** Under [D-530][d-530] a reservation costs addresses alone, and the size
+of a retained boundary is exact at the door. A finite bound's reservation is
+the most the log holds, which a run reaches when the log first fills, and
+thinning reuses its storage from then on. The hazard that remains is memory
+running short mid-run. A write then stalls the loop or the system ends the
+process, with no exception for Julia to catch. The advisory warns of that at
+the door, in the shape `ThreadBudget` set ([D-392][d-392], [D-401][d-401]). It is a warning and a
+sizing rule, never a hard error. The default bound stays 65 536. Half of memory leaves room for the default
+bound at 10 240 cells, 5.4 GB, on a 16 GB machine, where those runs fit.
+
+The kind joins the closed set, and `KindCounts` gains its counter. The
+inspector's source names no kind and reads no counter.
+
+The system may still refuse a reservation. Neither Windows nor Linux was run.
+By a reading of `Mmap`'s source, Windows commits a mapping's whole size when it
+is made. By what is known of the kernel, Linux by default refuses one mapping
+larger than memory and swap together, and refuses the sum of them under strict
+overcommit or a limit on the address space. A door then refuses as it refuses any argument it cannot
+honour, before any write. The size that no `Int` holds is refused the same
+way, since it is the same request too large.
+
+A piece refused mid-run under `log_max = Inf` is a throw inside the loop, so
+the run ends `errored` as at any other throw. `Inf` is the explicit opt-out,
+and a finite bound reserves everything at the door, so the case is rare.
+
+The `show` line prints written beside reserved, since a reservation costs no
+memory and the written figure is what the process holds.
+
+**Rejected.**
+- *`Sys.free_memory()` as the measure:* it read 0.83 GB of 16 GB on the
+  development machine, since macOS counts its file cache as used, and it
+  changes from run to run.
+- *A fixed figure:* it is wrong on a small machine and on a large one.
+- *One quarter as the fraction:* the default bound at 10 240 cells, 5.4 GB,
+  would warn on a 16 GB machine where its runs fit.
+- *A refusal when the reservation exceeds total memory:* such a run is legal
+  under [D-530][d-530], and a short one succeeds. Ten seconds at 1 kHz write 10 000
+  retained boundaries of 65 538. It also goes past a warning and a sizing
+  rule.
+- *`LogBudget` as the kind's name:* [§11.2][s11-2] says the bound is not a memory
+  budget.
+- *On a piece refused mid-run, a warning with the log frozen or thinned:* it
+  adds a second retention policy and a diagnostic for a rare case.
+
+### D-532 — Allow no two calls on one simulation to overlap
+
+**Status.** ratified
+
+**Position.** A simulation serves one call at a time, from whichever task makes
+it ([§12.6][s12-6]).
+
+- The calls made for a running simulation are the exception. They are `stage!`,
+  `stop!`, `pause!`, `resume!`, `pace!`, `margin!`, `latest`, `lifecycle` and
+  the simulation's `show`.
+- Any other overlap is outside the contract. The legality check at a call's
+  start refuses the overlaps it sees, and it guarantees none.
+
+Amends [D-498][d-498].
+
+**Spec.** [§12.6][s12-6]
+
+**Rationale.** A read checks once that the simulation is not running, and then it
+copies. An advance that starts behind the check writes what the read is
+copying. With the log of copied boundaries ([D-528][d-528]) the thinning writes new
+boundaries over dropped ones, so the read returns values of other boundaries
+with no error. A probe that aimed for the overlap found a wrong value in 6523 of
+8927 series. The log of snapshots gave none in 7246
+(`design/increments/20261214_run_log/notes_run_log.md`). The value reads, the
+checkpoint and the trace check and read in the same way, and did before.
+
+The rule is about overlap and not about tasks. A run that a script spawns is
+stopped, waited for and read from another task, and nothing overlaps.
+
+Whether every call should claim the simulation, so that an overlap is refused
+and never silent, is an open item of `design/pending.md`.
+
+**Rejected.**
+- *One simulation, one task:* it forbids the spawned run above, and devices and
+  `stage!` run on tasks of their own.
+- *Only an advance beside a read excluded:* it is harder to state. What it adds
+  is two reads at once, which one `series` of several reads replaces, and a
+  read beside a door, which nothing should rely on.
+- *A check in the log's two readers that no boundary was published during the
+  copy:* it covers two calls of about nineteen. It is not complete either, since
+  a status is rebuilt through a `Dict` that a resize can move under the read.
 
 ### D-533 — Give a restore a phase of its own in the execution cursor
 
@@ -26357,6 +26852,11 @@ of its own ([D-482][d-482]), and the restore follows it.
 [d-525]: #d-525--drop-a-pending-harness-batch-at-a-roster-change
 [d-526]: #d-526--step-only-a-consistent-model
 [d-527]: #d-527--mark-a-run-opened-at-its-doors-last-write-and-make-the-models-status-a-boolean
+[d-528]: #d-528--copy-each-kept-boundary-into-storage-the-run-owns
+[d-529]: #d-529--split-the-log-into-a-signal-log-and-a-status-log-each-with-its-keyword-and-its-reader
+[d-530]: #d-530--map-the-log-outside-the-collectors-count-reserve-it-at-the-door-let-the-collector-unmap-it
+[d-531]: #d-531--warn-of-a-large-log-at-the-door-and-refuse-a-reservation-the-system-refuses
+[d-532]: #d-532--allow-no-two-calls-on-one-simulation-to-overlap
 [d-533]: #d-533--give-a-restore-a-phase-of-its-own-in-the-execution-cursor
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam

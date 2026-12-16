@@ -24,9 +24,9 @@ report.
 ## The plan
 
 Each step is a set of rulings and then an increment, with the docs landed
-ahead of the code. Step 1's rulings are complete. By its decision 9 it is
-built from a fresh prototype, since `b_flat_log.patch` no longer applies.
-Its docs land in one commit after the readings round, and its code in two. Step 2's rulings
+ahead of the code. Step 1 landed on 2026-12-16, and its record is
+`20261214_run_log/notes_run_log.md`. By its decision 9 it was built from a
+fresh prototype, since `b_flat_log.patch` no longer applied. Step 2's rulings
 are open, and its source is `d_combined.patch` in
 `../reports/20261211_publication_garbage/patches/`. The prototypes'
 worktrees are kept under `../Redstone.jl-worktrees/publication_garbage/`
@@ -271,6 +271,12 @@ Behind them, and no gate on step 1:
         set of every cell for the comparisons of whole tables.
    5. **The memory policy.** Ruled on 2026-12-14. The log's storage of bits
       types is memory-mapped, outside the collector's accounting.
+      Amended on 2026-12-16, with the reasons in
+      `20261214_run_log/notes_run_log.md`. A door unmaps no log, and the
+      collector alone does. After its install a door collects when the logs
+      have mapped a sixteenth of memory beyond what the last such collection
+      left. This replaces the release and the collection at half of memory
+      below.
       - Under a finite bound it is reserved whole at the door, and under
         `log_max = Inf` page by page, one mapping inside the loop each time
         a page fills. The prototype measures that mapping.

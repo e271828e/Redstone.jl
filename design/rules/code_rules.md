@@ -136,7 +136,7 @@ Traps the code does not warn about, each hit more than once while building.
   past 65,536 boundaries on a CI runner. A test over such a run asserts
   nothing that depends on its frame count. One that reads a delta off the
   log passes `log_max = Inf` to its `init!`, since a thinned log keeps
-  `totals` and drops the one snapshot that carries `recent` (§11.8);
+  `totals` and drops the one boundary whose status carries `recent` (§11.8);
 - a test that blocks on a read (a socket, a channel) waits through a
   spawned task under the bounded wait; otherwise the mutant that drops
   the close hangs the gate past its timeout instead of failing it;

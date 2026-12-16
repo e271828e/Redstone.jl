@@ -39,6 +39,7 @@ owning entry's anchor; no new entries needed.
 | graceful entry, abnormal entry | tail (sub-terms of the entry) |
 | bundle law | bundle (the entry states the law: a name is present iff the store exists) |
 | name-transparent container | container children (the entry states the naming opt-out `transparent_container` declares) |
+| signal log, status log | log (the entry names the two parts) |
 
 Compositional uses of the §D.10 meta-vocabulary ("device contract", "face
 contract", "authoring contract", "mid-run mutation doctrine") are ordinary

@@ -77,7 +77,7 @@ loop = Simulation(model; Δt_frame = 1//200)
 
 The group is the simulation's root, where the aircraft alone used to be. The
 [frame](@ref g-frame) is 5 ms. Later in the chapter a controller acts every
-20 ms, and the log then holds four [snapshots](@ref g-snapshot) for each of
+20 ms, and the log then holds four [boundaries](@ref g-boundary) for each of
 its actions.
 
 ## A condition on a tree
@@ -343,7 +343,7 @@ ticks = discrete.t[2:end][diff(discrete.δe) .!= 0]
 (first = ticks[1:5], changes = length(ticks))
 ```
 
-The log holds a snapshot every 5 ms, and the command changes only every 20 ms,
+The log holds a boundary every 5 ms, and the command changes only every 20 ms,
 450 times in 9 s. Between two ticks it holds.
 
 ## Linearizing the discrete loop

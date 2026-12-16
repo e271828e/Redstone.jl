@@ -253,8 +253,8 @@ run!(sim; t_end = 120.0)
 sim
 ```
 
-The run took 12 000 frames. The [log](@ref g-log) holds 12 001 snapshots, the
-initial one and one per frame.
+The run took 12 000 frames. The [log](@ref g-log) holds 12 001
+[boundaries](@ref g-boundary), the initial one and one per frame.
 
 [`series`](@ref) gathers the log into columns. It takes a
 [read set](@ref g-read-set), which [`reads`](@ref) builds from labeled

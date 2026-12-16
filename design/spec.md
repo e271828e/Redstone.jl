@@ -6778,14 +6778,14 @@ staging and no snapshot readers). The third is the canary. An unexpected
 allocation is Julia's most reliable symptom of type instability. A zero
 baseline therefore makes `@allocated == 0` a CI-testable invariant. That
 invariant catches inference regressions at the offending commit. The section
-states the invariant's scope, the policy's three budgets, and the tools for
-garbage that cannot be avoided.
+states the invariant's scope, the policy's three budgets, the log's memory,
+and the tools for garbage that cannot be avoided.
 
 The zero-allocation invariant is scoped to the stepping loop, and the
 [stopped-sim](#g-stopped-sim) services were always allocation-tolerant ([D-135][d-135], [D-305][d-305],
 [§14.8][s14-8]). Publication is not a [phase body](#g-measurement-seam) (one of the compiled bodies the
 loop runs) ([D-288][d-288], [§9.7][s9-7]). Publication's one [snapshot](#g-snapshot) (the immutable
-per-boundary publication) allocation per [boundary](#g-boundary) sits with logging on the
+per-boundary publication) allocation per [boundary](#g-boundary) sits on the
 framework side, outside what the invariant claims is zero ([§11.2][s11-2]).
 
 The policy sets three budgets.
@@ -6803,14 +6803,71 @@ The policy sets three budgets.
   scratch arriving as the `ws` bundle field. The rare exception has a
   documented tolerance ([D-116][d-116]). The seam's granularity scopes the tolerance
   per body, so the tolerance never loosens the continuous assertions.
-- Logging is amortized-zero. The [log](#g-log) (the retained sequence of
-  published snapshots) retains the published snapshot objects themselves, by
-  reference ([§11.2][s11-2], [D-137][d-137]). It keeps
-  one slot per retained boundary and makes no copy. `sizehint!` to the
-  retention bound makes regrowth a non-event.
+- **Logging allocates nothing in the loop under a finite bound**
+  ([D-530][d-530]). The [log](#g-log) (the retained record of published
+  boundaries) copies each boundary it keeps into storage that the door
+  reserved for the run ([§11.2][s11-2], [D-528][d-528]). Every cell is isbits
+  ([§4.1][s4-1], [D-518][d-518]), so a copy reaches no other object. Under
+  `log_max = Inf` the log reserves its storage in pieces as it fills, and it
+  allocates in the loop when it reserves one.
 
-  Every cell is isbits ([§4.1][s4-1], [D-518][d-518]), so a snapshot's cells reach no
-  other object.
+The log's memory needs rules of its own, since the collector does not see it.
+**The log's storage is memory-mapped, outside the collector's accounting**
+([D-530][d-530]). The operating system provides it, and the collector does not
+count it. The collector waits longer between collections when more memory is
+alive, and a longer wait leaves more garbage for one pause. A log that it
+counted would lengthen a paced run's pauses in this way. The stored bits of a
+mapped log of any size leave them as they are. They are the stamps, the
+cells and the numbers of the status. The status's diagnostic values stay on
+the heap, where the collector traces them ([§11.8][s11-8]). A reservation takes
+addresses and no memory. **Memory is committed when a boundary is first
+written** ([D-530][d-530]), so a short run under a large bound uses little.
+
+**Under a finite bound the door reserves all of the log's storage**
+([D-530][d-530]), room for `log_max + 2` retained boundaries. Under
+`log_max = Inf` the log reserves a further piece each time its storage fills.
+The door reserves after its checks and before its first write
+([§12.6][s12-6]). **A reservation the system refuses is the door's refusal,
+`ArgumentInvalid` with the reason `:reservation` and the argument `log_max`**
+([D-531][d-531]). So is a size no `Int` holds. The door has written nothing
+then, and the old run stays installed with its log. **A door whose reservation
+the system refuses runs a full collection before it throws**
+([D-530][d-530]). It frees what the reservation had mapped, so a refused
+request leaves the next door no less room. **Under `log_max = Inf`, a
+piece the system refuses inside the loop ends the run `errored`**
+([D-531][d-531]). `series` and `status_series` still read what the log holds
+([§11.2][s11-2]). The log reserves its first piece at the run's first
+publication. A refusal there is a throw inside the door, which leaves the
+simulation `built` ([§12.6][s12-6]). A finite bound reserves everything at the
+door, so it cannot fail in either way.
+
+**A door never unmaps a log, and the collector alone does** ([D-530][d-530]).
+The door's install replaces the last run's log ([§12.6][s12-6]), and nothing
+in the simulation holds that log afterward. A read still copying from it on
+another task keeps it alive, so no read reaches unmapped memory. Until a
+collection frees the old log, both reservations stand. Where the system adds
+reservations together, a log above half its limit therefore opens once, and
+the next door is refused. A door with both parts of the log off reserves
+nothing, and it replaces the old log all the same.
+
+**A door runs a full collection after its install when the logs have mapped a
+sixteenth of the machine's memory beyond what the last such collection left**
+([D-530][d-530]). The collector does not see mapped memory, so a quiet run may never
+bring the collection that frees a replaced log, or the log of a simulation a
+sweep dropped. The package therefore counts the bytes the process's logs hold
+mapped, and after each such collection it marks what survived. A log freed later
+lowers the mark to the count when the count falls below it, so the free does
+not delay the next collection. When the count passes the mark by a sixteenth of
+`Sys.total_memory()`, the door calls `GC.gc()`. A log that reserves a sixteenth
+of memory alone makes every door collect. The new storage is first written at
+the run's first publication, after the collection, so physical memory does not
+double. The collection stops every thread of the process, and another simulation
+paced in the same process can miss a deadline while it runs.
+
+A reservation does not promise memory. If memory runs short mid-run, a write
+to the log stalls the loop or the system ends the process, with no exception
+for Julia to catch. The door's advisory warns of a log that large
+([§11.2][s11-2]).
 
 Two tools serve where garbage is unavoidable. Arena allocation, in the style of
 the Julia package Bumper.jl, serves scoped temporaries. A scheduled
@@ -8357,13 +8414,13 @@ replayed interactive session is the same loop with its drain fed from a recordin
 
 Every consumer of model state needs a picture of the model that holds still
 while it is read. GUI panels and output [devices](#g-device) (attached participants in the
-periphery) are such consumers. So is the [log](#g-log) (the retained sequence of published
-snapshots). None of them should have to make the loop wait to get one.
+periphery) are such consumers. So is the [log](#g-log) (the retained record of
+published boundaries). None of them should have to make the loop wait to get one.
 Publication is the answer. One immutable value is published per [boundary](#g-boundary) (a
 published consistency point), handed out through a single atomic reference.
 Three things follow from it. In order, they are how a [snapshot](#g-snapshot) (the immutable
-per-boundary publication) is built and published, how the log retains published
-snapshots under a bound, and how an output device addresses what it reads.
+per-boundary publication) is built and published, how the log keeps published
+boundaries under a bound, and how an output device addresses what it reads.
 
 #### The snapshot and its publication
 
@@ -8448,25 +8505,60 @@ dev-mode flag that reads every state field out of the stores is a possible
 future diagnostic. It would be a reader over the stores, never a port class
 ([D-252][d-252]).
 
-**Event firings are not recorded** ([D-309][d-309]). The log holds boundary snapshots and
-the trace holds staged inputs ([§11.5][s11-5]). Neither carries a per-event record.
+**Event firings are not recorded** ([D-309][d-309]). The log holds copies of published
+boundaries and the trace holds staged inputs ([§11.5][s11-5]). Neither carries a per-event record.
 Replay plus the published modes recovers which events fired at which boundary.
 The honest remedy is again to declare the mode field public and return it from
 `y_state` ([D-252][d-252]). A mode field so exposed is in every snapshot. An event-firing
 stream is a guarded addition.
 
-#### The log: retained snapshots under a bound
+#### The log: retained boundaries in storage the run owns
 
-**The log is a vector of retained snapshot references** ([D-023][d-023]). Logging thus
-dissolves into publication. The references are the same objects, with zero extra
-copies. The cost is one snapshot allocation per boundary. It falls on the
-framework side of the allocation scope [§9.8][s9-8] sets, which already carved out
-logging. Logged snapshots are not garbage at all, and unlogged ones die young.
-Preallocated snapshot buffers are rejected ([D-023][d-023]).
+The log is the run's record of the boundaries it retains. Each retained
+boundary carries three stamps, its time `t`, its frame index `frame` and its
+boundary ordinal `boundary`. Beside the stamps the log has two parts. The
+*signal log* keeps the values of the logged cells, and the *status log* keeps
+the framework status. The paragraphs below give the log's storage, its two
+parts and their selection, its retention under a bound, its memory advisory,
+and the two readers.
 
-**Log retention is the trace's kill switch, plus [decimation](#g-decimation)** ([D-038][d-038]). The log
-takes the same plain on/off switch the trace has ([§11.5][s11-5]). Decimation is the
-log's additional keep-every-kth retention policy, `log_every` ([Appendix B][sB]).
+**The log copies each boundary it keeps into storage its run owns, and it
+never holds a published snapshot** ([D-528][d-528]). Its storage lies outside
+the collector's accounting ([§9.8][s9-8]), and only the status's diagnostic
+values stay on the heap ([§11.8][s11-8]). Publication itself does not change. Each boundary still
+allocates one snapshot, on the framework side of the allocation scope
+[§9.8][s9-8] sets. Preallocated snapshot buffers are rejected ([D-023][d-023]).
+
+**The log writes every published boundary once, retained or not**
+([D-528][d-528]). A retained boundary keeps the storage it was written to. The
+newest boundary, when no retention holds it, keeps its own storage until the
+next publication replaces it. The log therefore always holds the latest
+boundary, and a read of the log has one source. **No reader holds the log's
+storage** ([D-528][d-528]). Both readers below copy plain vectors out on each
+call, so what they return outlives the run's log.
+
+**Each part of the log has its own keyword** ([D-529][d-529]). `log_signals`
+takes `true` for every cell, `false` for none, or a [read set](#g-read-set) (the
+labeled selectors `reads` builds) that names the cells to keep. `log_status`
+takes `true` or `false`. Both default to `true`. **One retention policy chooses
+the boundaries for both parts** ([D-529][d-529]), so the *k*-th retained
+boundary of one part is the *k*-th of the other. With both parts off, the log
+keeps nothing.
+
+**A read set given to `log_signals` selects whole cells** ([D-529][d-529]). The
+cell is the unit. For each entry of the set, the log keeps the whole cell the
+entry reads, whichever leaf the entry names. The set resolves at the door
+against the `Build`, through the resolution every reader shares ([§14.4][s14-4],
+[D-406][d-406]). A read that does not resolve is refused there as
+`PathResolution` or `ReadResolution`, and so is a store selector, as `series`
+refuses it below. The selection is a view policy, as the bound below is.
+Publication does not change, and `latest` still carries the whole table. A
+replay under another selection recovers what a run did not log
+([§12.7][s12-7]).
+
+**Beside its two switches, the log takes [decimation](#g-decimation), a
+keep-every-kth retention policy, `log_every`** ([D-038][d-038],
+[D-529][d-529]).
 
 The derived/primary split ([D-038][d-038]) decides why decimation is admissible here and
 not there. The log is recomputable from the trace by replay, so a thinned log
@@ -8476,27 +8568,34 @@ policy only. Every boundary still runs and is still published to live readers,
 and the trace still records every frame's inputs ([D-038][d-038]).
 
 Decimation slows the log's growth. It does not stop it. The default
-configuration is `log = true, log_every = 1` alongside `t_end = Inf`, `init!`'s
-and `run!`'s defaults ([Appendix B][sB]). Under it the log grows for as long as the
-session lasts. At 50 Hz with one boundary per frame, the log gains 180,000
-snapshots an hour, so a snapshot of a few tens of kilobytes makes gigabytes per
-hour. It ends in an out-of-memory nobody was warned
-about.
+configuration is `log_signals = true, log_status = true, log_every = 1`
+alongside `t_end = Inf`, `init!`'s and `run!`'s defaults ([Appendix B][sB]).
+Under it the log grows for as long as the session lasts. At 50 Hz with one
+boundary per frame, the log gains 180,000 retained boundaries an hour, so a
+boundary of a few tens of kilobytes makes gigabytes per hour. It ends in an
+out-of-memory nobody was warned about.
 
-**The log takes a retention bound beside its switch and its stride** ([D-137][d-137]).
-The bound is `log_max`, the maximum number of retained snapshot references. Its
-default is 65536 (2¹⁶), with `Inf` the explicit opt-out ([D-137][d-137], [D-368][d-368]). The four
-recording keywords appear on `init!` with their defaults ([Appendix B][sB]).
+**The log takes a retention bound beside its switches and its stride** ([D-137][d-137]).
+The bound is `log_max`, the maximum number of retained boundaries between the
+first and the latest. Its default is 65536 (2¹⁶), with `Inf` the explicit
+opt-out ([D-137][d-137], [D-368][d-368]). The five recording keywords appear
+on `init!` with their defaults ([Appendix B][sB]).
 
 ```julia
-init!(sim, condition; trace = true, log = true, log_every = 1, log_max = 65536)
+init!(sim, condition; trace = true, log_signals = true, log_status = true,
+      log_every = 1, log_max = 65536)
 ```
 
-**The bound is a count, not a memory budget** ([D-137][d-137], [D-368][d-368]). Snapshots are
-immutable object graphs ([§4.1][s4-1]) with internal sharing. Byte accounting over snapshots is
-therefore fuzzy and platform-dependent. A count is exact. It converts to memory
-through one number the user can measure once, `Base.summarysize` of a single
-snapshot.
+**The bound is a count, not a memory budget** ([D-368][d-368],
+[D-530][d-530]). A count says how much of the run the log covers, and a model
+that gains a cell keeps the same coverage. The count converts to memory
+exactly. Every retained boundary costs the same bytes, its stamps, its logged
+cells and the numbers of its status, since every cell is isbits
+([§4.1][s4-1], [D-518][d-518]). The status's diagnostic values are kept apart
+([§11.8][s11-8]). A finite bound reserves room for `log_max + 2` retained
+boundaries at the door, the bound and the two endpoints below
+([§9.8][s9-8]). A simulation's `show` prints the bytes its log has written and
+reserved ([§12.6][s12-6]).
 
 **The default is finite unconditionally** ([D-137][d-137], [D-368][d-368]). It is not a modal rule
 keyed on `t_end`. A finite run shorter than the bound never notices the bound,
@@ -8523,56 +8622,96 @@ three. The bound is respected continuously, and the retained count never exceeds
 `log_max`. Coverage is global at the effective stride. And **the endpoints are
 retained unconditionally** ([D-137][d-137], [D-368][d-368]).
 
-The run's first snapshot and its terminal snapshot ([§12.4][s12-4], [§13.5][s13-5]) survive any
+The run's first boundary and its terminal boundary ([§12.4][s12-4], [§13.5][s13-5]) survive any
 `log_every` and any `log_max`, and they do not count against the bound. They are
-two extra references. The first is the boundary-zero snapshot under `init!`
-([§14.5][s14-5]), and the snapshot `restore!` or `replay!` publishes as it builds the run
-([§12.6][s12-6]). **The stride counts boundaries from it** ([D-377][d-377]). The terminal snapshot's status
+two extra retained boundaries. The first is boundary zero under `init!`
+([§14.5][s14-5]), and the boundary `restore!` or `replay!` publishes as it builds the run
+([§12.6][s12-6]). **The stride counts boundaries from it** ([D-377][d-377]). The terminal boundary's status
 carries the run's final cumulative diagnostic counters ([§11.8][s11-8]). A run's two
 endpoints and its diagnostic account therefore always outlive whatever retention
-did to the middle.
+did to the middle. Under `log_status = false` the final counters are read from
+`latest(sim).status`.
 
 The mechanism sketch is non-binding. The thinning is amortized. When the log
 fills, the stride doubles immediately. Each subsequent retained append also
-releases one predecessor of the previous generation. A cursor over the odd
-indices does this in O(1) amortized, with physical compaction once per
-generation. A generation's thinning therefore completes exactly when its refill
-does.
+releases one retained boundary of the previous generation, at a cursor over the
+odd positions of the log's index, and the new boundary takes its storage. The
+generation's last append swaps the old index for the new one, so a
+generation's thinning completes exactly when its refill does. **The thinning
+moves no stored value** ([D-528][d-528]). It reorders the index of retained
+boundaries, and a new boundary is written into the storage a dropped one held.
 
 > fill at stride `log_every` → *full* → stride doubles → thin one predecessor
 > per retained append, while refilling → *full* at stride `log_every · 2` → ⋯
 > → generation *k* at `log_every · 2^k`
 
 Amortizing rather than halving in one shot is a responsiveness choice ([D-137][d-137]).
-The amortized form drops exactly one old snapshot per retained append, the same
-steady trickle a rolling window would produce. Keeping coverage global therefore
-costs nothing extra in GC pressure. The loop's own work is pointer bookkeeping,
-microseconds either way and on the framework side of the scope ([§9.8][s9-8]).
-Publication stays wait-free and readers never block. A reader holding a released
-snapshot simply keeps it alive.
+The amortized form drops exactly one old boundary per retained append, the same
+steady trickle a rolling window would produce. Each retained append does the
+same small work on the index, so no boundary pays for a whole generation. That
+work is microseconds, on the framework side of the scope ([§9.8][s9-8]).
+Publication stays wait-free and readers never block.
 
 Two compositions are worth stating once. The monotonicity of `totals`, the
-status's cumulative per-writer counters, across logged snapshots ([§11.8][s11-8]) is
+status's cumulative per-writer counters, across the status log ([§11.8][s11-8]) is
 untouched. Re-decimation, like decimation, loses *which* boundary within a
 stretch an occurrence fell on, never *how many*. And **`log_max` is a view
-policy, not a trajectory-determining one** ([D-137][d-137], [D-368][d-368]). Like `log` and
-`log_every` it stays out of the trace header's [`Deployment`](#g-deployment) (the scalar-free
+policy, not a trajectory-determining one** ([D-137][d-137], [D-368][d-368]). Like `log_signals`,
+`log_status` and `log_every` it stays out of the trace header's [`Deployment`](#g-deployment) (the scalar-free
 artifact the grid parameters fix), and replay neither records nor compares it
-([§11.5][s11-5], [§12.4][s12-4], [§12.7][s12-7]). Sizing follows. A finite `log_max` is the log's `sizehint!`
-([§9.8][s9-8]).
+([§11.5][s11-5], [§12.4][s12-4], [§12.7][s12-7]). Sizing follows. A finite
+`log_max` fixes the storage the door reserves ([§9.8][s9-8]).
 
-**Post-run extraction reads the log through the read-selector family**
-([D-407][d-407]). `series(sim, read_set)` takes a [read set](#g-read-set), the value trim's
-`reads` builds and `at` mounts ([§14.7][s14-7], [§14.9][s14-9]), resolves it
-against the `Build` for a table source through the resolution every reader
-shares ([§14.4][s14-4], [D-406][d-406]), and gathers each labeled entry over
-the retained snapshots into one column, a plain vector of the entry's leaf
-type. The columns come back labeled as the set labels them, beside the
-snapshots' `t`, frame and boundary ordinals. A store selector is refused as
-it is at attach, since a snapshot carries no stores. Resolution runs once
-per call, so a column costs one typed loop over the log and no name lookup
-per snapshot. What a user plots is a column against `t`. A window is a mask
-over `t`, and full density over a segment is replay's ([§11.5][s11-5], [§12.7][s12-7]).
+**A door warns with `LogMemory` when a finite bound's reservation passes half
+the machine's memory** ([D-531][d-531]). The reservation is the bound in bytes,
+the most the log holds once it first fills, and the half is of
+`Sys.total_memory()`. The door reports the warning once into the loop's
+[diagnostic cell](#g-diagnostic-cell) (a writer's own holding place for runtime
+diagnostics), as `run!` reports `ThreadBudget` ([§12.2][s12-2]). The first
+frame top drains it into the status. Its message names the figure and the
+ways out that hold for any log. They are a smaller `log_max`, a read set given
+to `log_signals`, and a part switched off by `log_signals = false` or
+`log_status = false`. Under `log_max = Inf` there is no ceiling, and the door
+is silent. The advisory is a warning and a sizing rule, never a hard error. A
+reservation the system itself refuses is the door's refusal ([§9.8][s9-8]).
+
+**Post-run extraction reads the signal log through the read-selector family**
+([D-407][d-407], [D-529][d-529]). `series(sim, read_set)` takes a read set,
+the value trim's `reads` builds and `at` mounts ([§14.7][s14-7],
+[§14.9][s14-9]), resolves it against the `Build` for a table source through
+the resolution every reader shares ([§14.4][s14-4], [D-406][d-406]), and
+gathers each labeled entry over the retained boundaries into one column, a
+plain vector of the entry's leaf type. The columns come back labeled as the
+set labels them, beside the boundaries' three stamps. A store selector is
+refused as it is at attach, since the log, like a snapshot, carries no
+stores. Resolution runs once per call, so a column costs one typed loop over
+the log and no name lookup per boundary. What a user plots is a column
+against `t`. A window is a mask over `t`, and full density over a segment is
+replay's ([§11.5][s11-5], [§12.7][s12-7]).
+
+**`series` answers any read whose cell the signal log keeps, at any leaf and
+under any label** ([D-529][d-529]). A selection that names one leaf of a port
+thus serves a read of the whole port, under another label.
+**`series` refuses a read whose cell the log does not keep as `ReadResolution`
+with the reason `:not_logged`** ([D-529][d-529]). Every such read is collected
+into one throw, with the selection's labels as candidates. **Under
+`log_signals = false`, `series` is refused as `ArgumentInvalid` with the
+reason `:disabled`** ([D-529][d-529]), as `trace(sim)` is under
+`trace = false` ([§11.5][s11-5]).
+
+**`status_series(sim)` reads the status log** ([D-529][d-529]). It returns a
+`StatusSeries` of four fields, the three stamps under the names a `Series`
+gives them and `status`, one `FrameworkStatus` per retained boundary, oldest
+first. Each status is rebuilt on call from what the log keeps
+([§11.8][s11-8]). With both parts on, the two readers return the same stamps.
+**`status_series` is refused as `ServiceLifecycle` while the simulation runs,
+as `series` is, and as `ArgumentInvalid` with the reason `:disabled` under
+`log_status = false`** ([D-529][d-529]).
+
+The log gives no past boundary as one whole value. A past cell is read through
+`series` when it was logged, and by replay when it was not, as the state is
+([D-529][d-529]). **Two runs are compared through their series, and a snapshot
+defines no `==`** ([D-528][d-528]).
 
 One snapshot takes the same read set. `gather(snapshot, read_set)` returns
 the set's labeled values at that boundary, and `signal(snapshot, path,
@@ -8595,8 +8734,9 @@ to `series` and not to `reads`, because the same read set serves trim, where
 the four names clash with nothing ([§14.7][s14-7]).
 
 **A `Series` prints each column's label and element type, and no values**
-([D-476][d-476]), under the count of snapshots and the span of `t` they cover. A
-column holds any leaf type, so no summary of values suits every column.
+([D-476][d-476]), under the count of retained boundaries and the span of `t`
+they cover. A column holds any leaf type, so no summary of values suits every
+column. A `StatusSeries` prints the same count and span ([D-531][d-531]).
 
 #### Output-device bindings
 
@@ -8619,7 +8759,7 @@ no component and as `ReadResolution` otherwise, every violation collected**
 
 An output device's read of the snapshot is inspection ([§13.5][s13-5], [D-083][d-083]). It is
 human-facing, with no effect on run semantics. It is observation of the same
-sort as the log retaining the full table and the GUI's deep-reading panels.
+sort as the log retaining any cell of the table and the GUI's deep-reading panels.
 Every cell is reachable, because the table is public throughout
 ([§8.3][s8-3], [§13.3][s13-3]).
 
@@ -9271,17 +9411,17 @@ The format's costs are recorded rather than argued away. On the wide writers the
 conversion is what keeps the trace honest. A tuple as wide as the unclaimed
 surface carrying one edit would otherwise make trace size track surface width
 rather than information. At hundreds of faces, render-rate dragging would
-inflate the trace past the two-orders-below-the-log budget that justifies
-trace-on-by-default ([D-029][d-029]). On the dense component the conversion costs about
+inflate the trace past the budget that justifies trace-on-by-default, two
+orders of magnitude below the [log](#g-log) (the retained record of published
+boundaries) ([D-029][d-029]). On the dense component the conversion costs about
 2×, a position beside every value where the positional tuple carried the value
 alone. That changes no order of magnitude, and it leaves the budget ([D-029][d-029])
 standing for every writer at once.
 
-The allocation is of the same sort the retention carve-out ([§9.8][s9-8]) already
-admits. Per [boundary](#g-boundary) (a published consistency point) it is smaller than the
-[log](#g-log)'s [snapshot](#g-snapshot). The log is the retained sequence of published snapshots. A
-snapshot, the immutable per-boundary publication, is the carve-out's standing
-occupant and the one qualified exception to retains-what-was-already-allocated.
+The allocation is of the same sort as publication's, on the framework side of
+the stepping loop's scope ([§9.8][s9-8]). Per [boundary](#g-boundary) (a published consistency point) it is smaller than the
+[snapshot](#g-snapshot) (the immutable per-boundary publication) that
+publication allocates.
 The decision is reversible as pure implementation. The conversion is lossless in
 both directions, so verbatim retention could return as a per-record storage
 optimization if a marathon-session measurement ever asks for it. Such a return
@@ -9392,7 +9532,7 @@ contrast, is unreproducible, permanently.
 
 The cost supports the default. The trace retains one small sparse record per
 drained batch (above), at drain-rate × device-count. That is tens of MB per hour
-worst case, two orders of magnitude below the snapshot log. There is no sampling
+worst case, two orders of magnitude below the log. There is no sampling
 and no rolling window ([D-029][d-029]).
 
 ### 11.6 Devices: one authoring contract, no taxonomy
@@ -10212,11 +10352,31 @@ of that scope with publication and logging.
 
 #### Composition with the log
 
-Because the [log](#g-log) (the retained sequence of published snapshots) retains snapshot
-references ([§11.2][s11-2]), `totals` is monotone across logged snapshots. `log_every`
-[decimation](#g-decimation) (the log's keep-every-kth retention policy) therefore loses *which*
-boundary within a skipped stretch an occurrence fell on, never *how many*
-occurrences there were.
+The [log](#g-log) (the retained record of published boundaries) keeps the
+framework status of each boundary it retains in its status log, unless the
+run opened with `log_status = false` ([§11.2][s11-2]). **The status log keeps
+each status's numbers with the log's other bits, and its diagnostic values on
+the heap** ([D-529][d-529]). For each retained boundary it keeps the pacer's
+record, and for each writer `totals`, `heartbeat` and `task_state`. A
+boundary whose drain took a diagnostic also keeps every writer's `recent` and
+`suppressed`, and a quiet boundary keeps none. A quiet run therefore holds no
+heap object for the status. The writers' names are kept once, since the
+roster is fixed for the run ([§11.3][s11-3]). `status_series` rebuilds each
+`FrameworkStatus` from these parts on call.
+
+**The status log shares each drained `recent` ring with the snapshot that
+published it** ([D-529][d-529]). A drained ring is never written again
+([D-369][d-369]), so the snapshot and the log can both hold it, and a copy
+would allocate once more per noisy boundary. `status_series` returns the
+shared rings. A noisy boundary that no retention holds loses its `recent` when
+the next publication replaces it, and `totals` still counts it.
+
+`totals` is copied into the log at each retained boundary, so it is monotone
+across the status log. `log_every` [decimation](#g-decimation) (the log's
+keep-every-kth retention policy) therefore loses *which* boundary within a
+skipped stretch an occurrence fell on, never *how many* occurrences there
+were. The difference of two retained boundaries' `totals` counts each kind
+between them.
 
 ---
 
@@ -10485,8 +10645,8 @@ Two indices number the publications, and each lives in its own place. The
 snapshot carries the trajectory's *published-boundary ordinal* with `t`.
 Boundary zero is 0, and every publication after it, frame top, step end or `t*`, counts one.
 Any holder of a snapshot therefore indexes it without consulting the loop,
-whether the [log](#g-log) (the retained sequence of published snapshots) or a post-run
-inspector. A new trajectory restarts the ordinal at zero, with everything else
+whether the [log](#g-log) (the retained record of published boundaries), which
+copies the ordinal into its stamps, or a post-run inspector. A new trajectory restarts the ordinal at zero, with everything else
 `init!` resets. The boundary counter is a different number. It is the loop's
 monotone count of every publication it has ever made, never reset across
 trajectories, and its absolute value is nowhere normative. It exists for the
@@ -10607,9 +10767,9 @@ that snapshot's own frame top. **What the tail itself produces is folded into
 the termination record and presented through the logging backend, never
 published** ([D-201][d-201], [D-203][d-203]). It comes later by construction.
 
-That terminal snapshot is retained in the [log](#g-log) (the retained
-sequence of published snapshots) unconditionally, under any `log_every` and
-any `log_max` ([§11.2][s11-2], [D-368][d-368]).
+The [log](#g-log) (the retained record of published boundaries) keeps that
+terminal boundary unconditionally, under any `log_every` and any `log_max`
+([§11.2][s11-2], [D-368][d-368]).
 
 The `join_timeout` default of five seconds is generous for socket closes and a
 device's other teardown. It is short enough that an abandoned join reads as a
@@ -10957,11 +11117,14 @@ from.
 
 **[`Run`](#g-run) is what one run owns** ([D-255][d-255], [D-260][d-260], [D-317][d-317], [D-527][d-527]). It is a mutable struct of
 seven fields. Two are `const` and last the run's whole life. One is the [log](#g-log) (the
-retained sequence of published snapshots). The other is the [trace](#g-trace) (the records
+retained record of published boundaries). The other is the [trace](#g-trace) (the records
 of each frame's drained inputs), which is `nothing` under `trace = false`. The
-door that builds the run takes the four recording keywords, `trace`, `log`,
-`log_every` and `log_max` ([Appendix B][sB], [D-261][d-261]). A run's recording is therefore
+door that builds the run takes the five recording keywords, `trace`,
+`log_signals`, `log_status`, `log_every` and `log_max` ([Appendix B][sB],
+[D-261][d-261], [D-529][d-529]). A run's recording is therefore
 that door's declaration, and the next door may declare otherwise ([D-261][d-261]).
+The run owns its log's storage from the door that reserves it. The next door
+replaces the run, and the collector then unmaps the storage ([§9.8][s9-8]).
 The run's roster is fixed for its life as well, since `attach!` and `detach!`
 are refused while a run is open ([§11.3][s11-3], [D-522][d-522]).
 
@@ -11068,19 +11231,47 @@ frame. A throw inside a door leaves its run unopened, and a throw inside a
 service's evaluation marks only the service's [scratch](#g-scratch) model (one whose
 contents are never authoritative) ([§13.4][s13-4]).
 
-**A door makes its writes in one order** ([D-527][d-527]). A simulation's door
-does more than its model's, so the order decides what a throw inside it
-leaves. The door makes its checks and resolves its condition before any write.
-Its first write installs the new run, unopened, and it compiles the drains
-against that run. It then empties the staging cells, resets the writers'
-accounts and clears the stop word. It runs the model's door, which marks the
-model not consistent first and consistent last. `init!` and `overlay!` then
-take the trace header, which `restore!` and `replay!` set at the install. The
-door's last write marks the run opened. A throw anywhere after the install
-leaves the simulation `built`, whatever the model holds, and the next door
-replaces the unopened run. `replay!` places the feed at its next record before
-it restores the checkpoint, so every run it opens applies the recording from
-the frame after the checkpoint's ([§12.7][s12-7]).
+**Calls on one simulation do not overlap** ([D-532][d-532]). A simulation serves
+one call at a time, from whichever task makes it. The calls made for a running
+simulation are the exception. They are `stage!`, the requests `stop!`,
+`pause!`, `resume!`, `pace!` and `margin!`, the reads `latest` and `lifecycle`,
+and the simulation's `show`. A run may thus be spawned on one task, stopped
+from another and read from there once it has returned.
+
+```julia
+task = Threads.@spawn run!(sim; pace = 1)
+sleep(10)
+stop!(sim)              # made for a running simulation
+wait(task)
+series(sim, read_set)   # the run has returned, so nothing overlaps
+```
+
+A read or a service called while the simulation runs is refused
+([§14][s14]). The refusal rests on one check at the call's start, and the call
+does not hold the simulation afterward. An advance that starts behind the check
+writes the state and the log that the call is still reading. The values it
+returns may then belong to other boundaries, with no error. Two simulations
+may share a `Build`, which admits concurrent use ([§9.2][s9-2]), and nothing
+that a call writes. So a parallel sweep gives each task a simulation of its
+own.
+
+**A door makes its writes in one order** ([D-527][d-527]). A simulation's door does more
+than its model's, so the order decides what a throw inside it leaves. The door
+makes its checks and resolves its condition before any write. **It reserves the
+new run's log after its checks, and it replaces the last run's log at the
+install** ([D-530][d-530]). The reservation writes nothing to the simulation, so a
+reservation the system refuses is one more refusal. The door's first write
+installs the new run, unopened. A collection may follow the install ([§9.8][s9-8]), and
+then the new log's advisory ([§11.2][s11-2]). The door compiles the drains against that
+run. It then empties the staging cells, resets the writers' accounts and clears
+the stop word. It runs the model's door, which marks the model not consistent
+first and consistent last. `init!` and `overlay!` then take the trace header,
+which `restore!` and `replay!` set at the install. The door's last write marks
+the run opened. A throw anywhere after the install leaves the simulation
+`built`, whatever the model holds, and the next door replaces the unopened run.
+`replay!` places the feed at its next record before it restores the checkpoint,
+so every run it opens applies the recording from the frame after the
+checkpoint's ([§12.7][s12-7]).
 
 **`frame!` steps only a consistent model** ([D-526][d-526]). On any other it is
 refused as `ServiceLifecycle`, before the frame's first hook runs and with the
@@ -11107,8 +11298,12 @@ says what it will advance on.
 **A `Simulation` prints its input mode on a line of its own** ([D-476][d-476]), apart
 from the state and the clock in its heading, since the two are separate
 facts. Its deployment follows in the deployment's one-line form ([§9.2][s9-2]), then
-the run's termination record, the retained log's count, the devices, the
-status and the warnings.
+the run's termination record, the log's line, the devices, the
+status and the warnings. **The log's line gives the count of retained
+boundaries, the bytes the log has written and the bytes it has reserved**
+([D-531][d-531]). Written is a high-water mark, since storage that thinning
+frees stays committed. With both parts of the log off, the line reads
+`log: off`.
 
 **A `Simulation` prints its latest published status in the status's one-line
 form** ([D-497][d-497]), on a line between the devices and the warnings. The line
@@ -11999,6 +12194,9 @@ The committed runtime warnings, in one place, are these.
   while the [trace](#g-trace) (the primary record of a session) feeds the drain.
 - `ThreadBudget`, thread-budget tightness ([§12.2][s12-2], [D-401][d-401]). It
   is raised once per run, at `run!` or `replay!`, against the frozen roster.
+- `LogMemory`, a large log ([§11.2][s11-2], [D-531][d-531]). A door's
+  reservation for a log under a finite `log_max` passes half the machine's
+  memory. It is raised once per run, at the door, into the loop's cell.
 - `DeviceJoinTimeout`, a device join timeout ([§12.4][s12-4]). A device task exceeds the
   shutdown join timeout and is abandoned by name rather than hanging `run!`. It
   arises after the terminal snapshot. It is therefore collected into the
@@ -12639,8 +12837,8 @@ ordinary stop**, not a source type of its own, because nothing failed
 
 #### Ignored requests and post-terminal dynamics
 
-An ignored request is still a cell in every snapshot, so the log records when
-validity broke even on a run that continued ([D-316][d-316]). Two uses share
+An ignored request is still a cell in every snapshot, so a log that keeps the
+cell records when validity broke even on a run that continued ([D-316][d-316]). Two uses share
 the mechanism, validity breakdown and scenario completion. The reason string
 is what tells a reader which, and the framework never will ([D-412][d-412]).
 
@@ -12669,8 +12867,8 @@ request supersedes on its own terms.
 
 Rejecting observation-by-path separates inspection from the reads a run acts on,
 a line [D-316][d-316] narrows ([D-409][d-409]). Inspection is human-facing, has no effect on run
-semantics, and legitimately sees every public cell. The log retaining the full
-table, a front end's panels rendering a component's ports, and inspection under
+semantics, and legitimately sees every public cell. The log retaining any cell
+of the table, a front end's panels rendering a component's ports, and inspection under
 [replay](#g-replay) (the ordinary loop re-driven from a recorded trace) are all inspection. A
 read the run acts on changes what the run *does*, and it reads only what the model
 declared for it, never an arbitrary cell. The stop scan is the one such read. It
@@ -16221,7 +16419,7 @@ Authoring list above carries it.
   |---|---|---|---|
   | `join_timeout` | `5.0` | the shutdown [tail](#g-tail)'s join cap, in seconds of wall clock | [§12.4][s12-4] |
 
-  The four recording keywords are `init!`'s, `overlay!`'s, `restore!`'s and
+  The five recording keywords are `init!`'s, `overlay!`'s, `restore!`'s and
   `replay!`'s, the [doors](#g-door) that build a run (below, [D-261][d-261]).
 - `Simulation(deployment; kw...)`, `Simulation(build; kw...)` and
   `Simulation(root; kw...)`. The three convenience forms ([§9.2][s9-2]).
@@ -16302,8 +16500,8 @@ Authoring list above carries it.
 
 #### Stopped-sim services
 
-- `init!(sim, condition = set(); t0 = 0, trace = true, log = true,
-  log_every = 1, log_max = 65536)`.
+- `init!(sim, condition = set(); t0 = 0, trace = true, log_signals = true,
+  log_status = true, log_every = 1, log_max = 65536)`.
   [Root-input totality](#g-root-input-totality) is checked pre-write
   ([§14.6][s14-6]). Then boundary zero runs at `t0`, held as an exact
   origin ([D-457][d-457]), and the [checkpoint](#g-checkpoint) that is the run's
@@ -16313,13 +16511,19 @@ Authoring list above carries it.
   | keyword | default | meaning | owning section |
   |---|---|---|---|
   | `trace` | `true` | the input [trace](#g-trace)'s plain kill switch | [§11.5][s11-5] |
-  | `log` | `true` | the snapshot [log](#g-log)'s plain kill switch | [§11.2][s11-2] |
+  | `log_signals` | `true` | the cells the signal [log](#g-log) keeps, `true` for every cell, `false` for none, or a read set | [§11.2][s11-2] |
+  | `log_status` | `true` | whether the status log keeps each retained boundary's [framework status](#g-framework-status) | [§11.2][s11-2], [§11.8][s11-8] |
   | `log_every` | `1` | the log's keep-every-kth [decimation](#g-decimation) | [§11.2][s11-2] |
-  | `log_max` | `65536` | the maximum number of retained snapshots, `Inf` the opt-out | [§11.2][s11-2] |
+  | `log_max` | `65536` | the maximum number of retained boundaries between the first and the latest, `Inf` the opt-out | [§11.2][s11-2] |
 
-  Recording. The four keywords configure the run this call builds, with its
+  Recording. The five keywords configure the run this call builds, with its
   log and trace ([§12.6][s12-6], [D-261][d-261]). `overlay!`, `restore!` and
-  `replay!` take the same four.
+  `replay!` take the same five. The door reserves the log's storage after its
+  checks and before its first write, and its install replaces the last run's
+  log, which the collector unmaps ([§9.8][s9-8], [D-530][d-530]). A reservation
+  the system refuses is `ArgumentInvalid` with the reason `:reservation`, and a
+  finite bound past half the machine's memory warns as `LogMemory`
+  ([§11.2][s11-2]).
 - `trim!(sim, problem; baseline, t0 = 0,
   backend = LevenbergMarquardt()) → TrimReport`. It solves against the
   problem's own `tolerances`, by default as nonlinear least squares on the
@@ -16334,19 +16538,19 @@ Authoring list above carries it.
 - `checkpoint(sim) → Checkpoint`. A checkpoint holds the `Model`'s state at
   a frame top, with `t₀`, the fingerprint and the deployment, beside the run's two counters, the frame index and the boundary
   ordinal ([§12.6][s12-6], [D-274][d-274]).
-- `restore!(sim, cp; trace = true, log = true, log_every = 1,
-  log_max = 65536)`. A door beside `init!`, `overlay!` and `replay!`, legal
+- `restore!(sim, cp; trace = true, log_signals = true, log_status = true,
+  log_every = 1, log_max = 65536)`. A door beside `init!`, `overlay!` and `replay!`, legal
   where `init!` is. It checks the checkpoint's fingerprint and deployment
   (`CheckpointMismatch`) and its `t` against its grid (`CheckpointMidFrame`).
   The warm restart is `checkpoint` → `restore!` → `run!`
   ([§12.6][s12-6], [D-274][d-274]).
-- `restore!(sim, model_state; trace = true, log = true, log_every = 1,
-  log_max = 65536)`. Takes a `ModelState` prepared on a standalone model,
+- `restore!(sim, model_state; trace = true, log_signals = true,
+  log_status = true, log_every = 1, log_max = 65536)`. Takes a `ModelState` prepared on a standalone model,
   with the same fingerprint and deployment check (`CheckpointMismatch`). A
   state off the grid is `CheckpointMidFrame`. It opens a fresh trajectory at the state's frame, and the restored boundary
   publishes under ordinal 0 ([§9.2][s9-2], [§12.6][s12-6], [D-319][d-319]).
-- `overlay!(sim, condition = set(); trace = true, log = true, log_every = 1,
-  log_max = 65536)`. The state what-if. The condition's stores are written
+- `overlay!(sim, condition = set(); trace = true, log_signals = true,
+  log_status = true, log_every = 1, log_max = 65536)`. The state what-if. The condition's stores are written
   onto a stopped run's own, and a fresh run opens whose header is the
   checkpoint taken after the settling ([§12.6][s12-6], [§14.1][s14-1],
   [D-429][d-429]).
@@ -16423,23 +16627,31 @@ Authoring list above carries it.
   `LoopError` ([§13.5][s13-5], [D-203][d-203]). `LoopError` is the abnormal end of [§13.6][s13-6],
   and `TerminationSource` is the four sources' abstract parent. The record
   is `nothing` until the run ends.
-- `logged(sim)`. The log is the retained snapshots, and `logged` returns them
-  ([§11.2][s11-2]).
-- `reads(; selectors...)`. Builds a read set, the value `series` takes and
-  `at` mounts ([§11.2][s11-2], [D-407][d-407]).
-- `series(sim, read_set) → ts`. Gathers the retained snapshots into labeled
-  columns through the read-selector family, one typed vector per labeled
-  entry beside `t`, frame and boundary ([§11.2][s11-2], [D-407][d-407]). A column
+- `reads(; selectors...)`. Builds a read set, the value `series` takes,
+  `log_signals` takes and `at` mounts ([§11.2][s11-2], [D-407][d-407]).
+- `series(sim, read_set) → ts`. Gathers the signal log's retained boundaries
+  into labeled columns through the read-selector family, one typed vector per
+  labeled entry beside `t`, `frame` and `boundary` ([§11.2][s11-2],
+  [D-407][d-407]). A column
   also reads as a property of the `Series` under its label, and the labels
   `t`, `frame`, `boundary` and `columns` are refused ([D-474][d-474]). A tap
   set is refused as `ReadSetMisuse` with reason `:tap_set` ([D-488][d-488]).
+  A read whose cell the log does not keep is refused as `ReadResolution` with
+  reason `:not_logged`, and a run opened with `log_signals = false` as
+  `ArgumentInvalid` with reason `:disabled` ([D-529][d-529]).
+- `status_series(sim) → StatusSeries`. The status log's retained boundaries,
+  their stamps `t`, `frame` and `boundary` beside `status`, one
+  `FrameworkStatus` each. A run opened with `log_status = false` refuses it as
+  `ArgumentInvalid` with reason `:disabled` ([§11.2][s11-2], [§11.8][s11-8],
+  [D-529][d-529]).
 - `trace(sim) → trc`. Retrieves the input trace, on by default
   ([§11.5][s11-5]).
 - `replay!(sim2, trc; to_boundary = nothing, to_time = nothing, pace = Inf,
   margin = 0.003, t_end = Inf, ignore_stop_requests = (), trace = true,
-  log = true, log_every = 1, log_max = 65536, restore = true)`. Re-drives a
+  log_signals = true, log_status = true, log_every = 1, log_max = 65536,
+  restore = true)`. Re-drives a
   fresh `Simulation(root)` bit-identically through the ordinary loop,
-  taking `init!`'s four recording keywords as well ([D-261][d-261]). Replay
+  taking `init!`'s five recording keywords as well ([D-261][d-261]). Replay
   is the state-trajectory inspector and the `StepError` reproduction tool
   ([§11.2][s11-2], [§11.5][s11-5], [§12.7][s12-7]).
 - `warnings(x) → Vector`. The artifact's warning list, on `Build` and
@@ -16849,7 +17061,7 @@ activation):
   (`attach!`/`detach!`/`init!`/`restore!`/`overlay!`/`trim!`/`checkpoint`/`linearize`,
   the advances `run!`/`step!`/`replay!`/`live!`, a model's `frame!`
   ([D-526][d-526]), or the readers
-  `logged`/`series`/`gather`/`signal`/`state`/`modes` on a simulation,
+  `series`/`status_series`/`gather`/`signal`/`state`/`modes` on a simulation,
   [D-488][d-488]), the current status, the legal statuses. A refusal on a
   model names `:inconsistent` and `[:consistent]` ([D-527][d-527]).
 - **`StopRequestInvalid`** ([§13.5][s13-5]). Error · service · collected,
@@ -16970,11 +17182,14 @@ activation):
   - a headless address against a named contract or at an assembly,
     `:port_shape` ([D-437][d-437]), or against a named store, a stateless
     component or, under `get_mode`, a component with no modes,
-    `:store_shape` ([D-438][d-438]).
+    `:store_shape` ([D-438][d-438]);
+  - a read at `series` whose cell the signal log does not keep,
+    `:not_logged`, its candidates the labels of the read set given to
+    `log_signals` ([§11.2][s11-2], [D-529][d-529]).
 
-  Raised at trim, at linearization, at attach and at `series`, where the
-  label names the read and the `attach!` call names the device
-  ([D-406][d-406]). Raised also at `gather` on a source and at the value
+  Raised at trim, at linearization, at attach, at `series` and at a door's
+  `log_signals`, where the label names the read and the `attach!` call names
+  the device ([D-406][d-406]). Raised also at `gather` on a source and at the value
   read `signal`, where a lone read carries no label ([D-488][d-488]).
 - **`UninitializedInputs`** ([§14.6][s14-6]). Error · service, pre-write ·
   fail-fast. The operation that applied the condition (`init!`, `trim!` or
@@ -17063,7 +17278,7 @@ activation):
   or the record's writer has no schema; frame ordinal; the trace's device
   tag, or `writer #N` by the record's writer index where the `schemas` list
   has no entry for it; the root input-face list.
-- **`ArgumentInvalid`** ([§8.7][s8-7], [§9.2][s9-2], [§11.4][s11-4], [§11.6][s11-6], [§12.1][s12-1], [§12.4][s12-4],
+- **`ArgumentInvalid`** ([§8.7][s8-7], [§9.2][s9-2], [§9.8][s9-8], [§11.2][s11-2], [§11.4][s11-4], [§11.6][s11-6], [§12.1][s12-1], [§12.4][s12-4],
   [§12.6][s12-6], [§12.7][s12-7], [§13.5][s13-5], [§14.5][s14-5], [§14.8][s14-8], [§14.10][s14-10]). Error · service, or build in a `sample_times`
   declaration · fail-fast, but collected over a `TableBinding`'s entry table,
   over the `Model` and `Simulation` constructors' keywords and the claim
@@ -17072,7 +17287,8 @@ activation):
   a `stage!` call on a simulation ([D-492][d-492]). The call
   (`Model`, `Simulation`, `init!`, `overlay!`, `frame!`, `apply!`, `restore!`, `run!`,
   `step!`, `stage!`, `replay!`, `live!`, `pace!`, `margin!`, `trim!`, `linearize`,
-  `trace`, `TableBinding`, `Absolute`, `Relative`, `BS3`), the argument, the
+  `trace`, `series`, `status_series`, `TableBinding`, `Absolute`, `Relative`,
+  `BS3`), the argument, the
   value in hand, and a `reason` naming the violated constraint. `Absolute`
   refuses a period or an offset that is not exact as `:inexact`, with the
   argument named, and one that `Rational{Int}` cannot hold finitely as
@@ -17092,7 +17308,11 @@ activation):
   $[0, 1)$ is `:deadzone`, and an `expo` outside $[0, 1]$ is `:expo`. A model
   a simulation has claimed is reason `:claimed`, and a `Simulation` over a
   consistent model is reason `:consistent` ([D-318][d-318], [D-527][d-527]). `trace(sim)`
-  under `trace = false` is reason `:disabled`. `step!` given both `frames`
+  under `trace = false` is reason `:disabled`, and so are `series` under
+  `log_signals = false` and `status_series` under `log_status = false`
+  ([D-529][d-529]). A door whose log's storage the system refuses to reserve,
+  or whose size no `Int` holds, is reason `:reservation`, with the argument
+  `log_max` and its value ([§9.8][s9-8], [D-531][d-531]). `step!` given both `frames`
   and `t_plus`, and `replay!` given both `to_boundary` and `to_time`, are
   reason `:both_given`. `live!` on a simulation already `:live` is reason
   `:not_replaying`. `stage!` on a simulation refuses a face that names no
@@ -17170,6 +17390,13 @@ activation):
   (`ArgumentInvalid`, [§11.4][s11-4]).
 - **`ThreadBudget`** ([§12.2][s12-2]). Warning · runtime, at `run!` or
   `replay!` · rate-limited. Thread count, device-task count.
+- **`LogMemory`** ([§9.8][s9-8], [§11.2][s11-2], [D-531][d-531]). Warning ·
+  runtime, at a door under a finite `log_max` · rate-limited, in the loop's
+  diagnostic cell, drained at the first frame top. `reserved`, the bytes the
+  door reserved for the log, and `total`, `Sys.total_memory()`, both in
+  bytes. The message names the ways out that hold for any log, a smaller
+  `log_max`, a read set given to `log_signals`, and a part switched off by
+  `log_signals = false` or `log_status = false`.
 - **`DeviceJoinTimeout`** ([§12.4][s12-4]). Warning · runtime, at the
   shutdown [tail](#g-tail) · rate-limited. It is written to the loop's cell, collected
   by the run's-end sweep into the termination record and presented through
@@ -18246,9 +18473,12 @@ bounded by the recording. The mode returns to `:live` when the recording's
 last [frame](#g-frame) is consumed, or when `live!` drops the remainder by hand
 ([§12.6][s12-6], [§12.7][s12-7]).
 
-<a id="g-log"></a>**log** — the retained sequence of published [snapshots](#g-snapshot) (the same objects, no
-copies), with a plain kill switch and `log_every` [decimation](#g-decimation). It is derived
-data, recomputable from the [trace](#g-trace) by [replay](#g-replay) ([§11.2][s11-2]).
+<a id="g-log"></a>**log** — the run's record of its retained [boundaries](#g-boundary), in storage the
+run owns. For each it keeps the stamps, the values of the logged [cells](#g-cell) (the
+signal log) and the [framework status](#g-framework-status) (the status log). `log_signals` and
+`log_status` switch the parts, and `log_every` [decimation](#g-decimation) and `log_max` choose
+the boundaries for both. It holds no [snapshot](#g-snapshot). It is derived data,
+recomputable from the [trace](#g-trace) by [replay](#g-replay) ([§11.2][s11-2], [D-528][d-528], [D-529][d-529]).
 
 <a id="g-recorders"></a>**recorders** — the [trace](#g-trace) and the [log](#g-log) jointly. The four
 [doors](#g-door) and a trim commit build them anew together, so they restart
@@ -18373,7 +18603,8 @@ a layer remain errors. It is variadic ([§14.6][s14-6]).
 
 <a id="g-read-set"></a>**read set** — a `Reads` value, built by `reads(name =
 selector, …)`, naming each [selector](#g-selector) it reads ([§14.7][s14-7]). It
-is trim's `reads` field and what `series` takes post-run ([§11.2][s11-2]). It
+is trim's `reads` field, what `series` takes post-run and what `log_signals`
+takes to select the logged cells ([§11.2][s11-2]). It
 carries its mount chain as data, and `at` prepends to that chain without making
 it a [condition](#g-condition) node ([§14.9][s14-9]). An output [binding's](#g-binding) read set is the
 labeled `NamedTuple` of selectors its `reads` returns ([§11.6][s11-6]).
@@ -18406,7 +18637,7 @@ simulation that is not running, one that is `built`, `initialized` or
 The stopped-sim services are `init!`, `overlay!`, `trim!`, `linearize`,
 `checkpoint` and `restore!`, and each one's inputs decide its legality among
 the three states ([§14][s14]). An `errored` simulation refuses them all. A
-simulation's reads, `logged`, `series`, `gather` and the
+simulation's reads, `series`, `status_series`, `gather` and the
 [value reads](#g-value-read), are refused while it runs too, and an
 `errored` simulation admits them ([§14.4][s14-4]).
 
@@ -19026,6 +19257,11 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-525]: log.md#d-525--drop-a-pending-harness-batch-at-a-roster-change
 [d-526]: log.md#d-526--step-only-a-consistent-model
 [d-527]: log.md#d-527--mark-a-run-opened-at-its-doors-last-write-and-make-the-models-status-a-boolean
+[d-528]: log.md#d-528--copy-each-kept-boundary-into-storage-the-run-owns
+[d-529]: log.md#d-529--split-the-log-into-a-signal-log-and-a-status-log-each-with-its-keyword-and-its-reader
+[d-530]: log.md#d-530--map-the-log-outside-the-collectors-count-reserve-it-at-the-door-let-the-collector-unmap-it
+[d-531]: log.md#d-531--warn-of-a-large-log-at-the-door-and-refuse-a-reservation-the-system-refuses
+[d-532]: log.md#d-532--allow-no-two-calls-on-one-simulation-to-overlap
 [d-533]: log.md#d-533--give-a-restore-a-phase-of-its-own-in-the-execution-cursor
 [s1]: #1-introduction
 [s10]: #10-time-and-execution

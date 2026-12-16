@@ -284,7 +284,7 @@ due set is empty by construction. The plant's handler fired, so the boundary
 raises the discontinuity notice as it settles.
 
 `settled!(hooks)` then runs the loop's hook. `publish!` captures a snapshot,
-appends it to the log, and bumps the wait counter ([§12.3][s12-3], [D-230][d-230]). The `t*`
+copies it into the log, and bumps the wait counter ([§12.3][s12-3], [D-230][d-230]). The `t*`
 snapshot is a published consistency point like any other, and `_stop_hit`
 scans the stop requests on it ([§13.5][s13-5]). If one holds, `settled!` returns `true`.
 `_frame_steps!` then returns at once, the remainder unrun and the clock at `t*`. If
