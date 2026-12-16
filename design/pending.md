@@ -145,7 +145,10 @@ breaking user code, and each may benefit from user feedback first.
   (JuliaLang/julia#64025), whichever comes first. The build tests for an
   `InterruptException` too, outside §12.4 and outside both reports, and
   the item covers those sites: `_passes_frame` and the guard of
-  `_inputs_spelling` in `src/declare.jl` (§13.2).
+  `_inputs_spelling` in `src/declare.jl` (§13.2). It also covers three bare
+  `catch` blocks that take an interrupt for a failed conversion or lookup, in
+  `_normalize` (`src/dataplane.jl`), in the compilation of a replayed record
+  (`src/trace.jl`) and in `_constant` (`src/descriptor.jl`).
   No interrupt handling is added before then, since the new delivery replaces
   it all.
 - **An implicit method for stiff models** (§7.2, §10.2, §14.10, D-017, D-266,
