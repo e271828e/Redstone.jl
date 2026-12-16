@@ -449,11 +449,7 @@ The suite does not depend on the thread setup, and it passes under `-t 1` as
 well. There every rostered run carries §12.2's `ThreadBudget` in
 the loop writer's first-frame delta and totals, or in the tail's residue when
 no frame ran, so an assertion on that writer names its field. §12.2 guarantees
-a per-frame yield only with devices attached, and an unpaced deviceless loop
-never yields, so a test that spawns an advance and waits on it from its
-own task rosters a device first, `TailProbe` under `NoClaim()`. The loop then
-yields every frame, and the waiting task gets its turn on any thread layout.
-Without the device, the test holds only while Julia gives the main task an
-interactive thread, which the bare `julia` and `-t auto` do on 1.13 and `-t 1`
-does not. There the spawned loop shares the waiter's thread and holds it until
-its run ends.
+a per-frame yield only with devices attached, and a loop without them yields
+every 10 ms of wall time. A test that spawns an advance and waits on it from its
+own task gets its turn either way, on any thread layout. One that must act
+within a few frames rosters a device first, `TailProbe` under `NoClaim()`.

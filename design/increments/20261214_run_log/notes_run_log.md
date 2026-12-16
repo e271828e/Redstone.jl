@@ -377,7 +377,8 @@ The storage commit also takes what the review of the first fixes left.
 
 ## Found beside the increment
 
-Neither is this increment's. The first is a bullet of `pending.md`.
+Neither is this increment's. The first was a bullet of `pending.md`, cured by
+D-535.
 
 - With one default thread and an unpaced run without devices on a spawned task,
   `exit` hangs under `--threads=1,1`, and under `-t 1` the caller never gets

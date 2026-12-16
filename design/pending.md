@@ -148,17 +148,6 @@ breaking user code, and each may benefit from user feedback first.
   `_inputs_spelling` in `src/declare.jl` (§13.2).
   No interrupt handling is added before then, since the new delivery replaces
   it all.
-- **One default thread cannot serve a spawned unpaced run and anything else**
-  (§12.4). The loop of an unpaced run without devices never yields its thread.
-  Both faults are older than the run log, and neither occurs with two default
-  threads.
-  - Where Julia has an interactive thread, `--threads=1,1` and the default of
-    Julia 1.13, `exit` never returns while such a run goes on. The likely
-    cause, not confirmed, is that it waits for the loop's thread. `stop!` and
-    a wait for the run ahead of `exit` avoid it.
-  - Under `-t 1` the spawned run shares the caller's one thread, so the caller
-    does not come back until the run ends. With `t_end = Inf` it never does,
-    and nothing can call `stop!`.
 - **The stepper belongs on the `Model`** (§10.2, §12.6, D-256, D-317, D-442).
   The `Executor` holds the bound stepper and the arrival pair, so every scratch
   model carries what it never steps with. The stepper moves to the `Model`, the

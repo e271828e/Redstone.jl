@@ -1766,6 +1766,12 @@ settled!(hooks::LoopHooks) =
     (publish!(hooks.sim, hooks.roster, hooks.pacer);
      _stop_hit(hooks.sim, hooks.ignore_mask) !== nothing)
 
+# Design: §12.2, D-535.
+# Not zero, a yield at every frame: one on the thread that runs Julia's event
+# loop costs about 12 µs, and a frame of a small model a third of one.
+"""The wall time between two yields of a loop without devices, in nanoseconds."""
+const YIELD_INTERVAL_NS = 10_000_000
+
 # The frame loop, shared by both advance entries (§12.6: a stepped frame is
 # bit-identical to a run frame because this is the same code) — returns
 # `(source, frames advanced)`, the §13.5 source `nothing` exactly when the
@@ -1787,6 +1793,8 @@ settled!(hooks::LoopHooks) =
 # stop issued while paused ends the run with no further frame (§12.1, D-268).
 # With devices rostered every frame yields at least once (§12.2, the unpaced
 # case): the explicit yield is the co-resident device tasks' scheduling slot.
+# Without devices a frame top yields once per `YIELD_INTERVAL_NS`, for the task
+# that spawned the run.
 # The pacer (§10.7, D-269), `nothing` from `step!`, which never waits, is
 # anchored as the loop starts, re-anchored when the pause block parked (the
 # un-pause clears its debt), and waits after the yield for the frame's
@@ -1817,6 +1825,7 @@ function _advance!(sim::Simulation, ignore_mask::Vector{Bool}, upto::Int,
     Δt_frame = Float64(sim.model.deployment.Δt_frame)
     hooks = LoopHooks(sim, roster, pacer, ignore_mask)   # one per advance (D-317)
     advanced = 0
+    last_yield = time_ns()
     requester = _stop_hit(sim, ignore_mask)
     requester === nothing || return (ModelRequestedStop(requester), advanced)
     pacer === nothing || anchor!(pacer, _seconds(clock.t), @atomic control.pace)   # the run's first
@@ -1830,7 +1839,10 @@ function _advance!(sim::Simulation, ignore_mask::Vector{Bool}, upto::Int,
             issuer === nothing || return (ControlRequestedStop(issuer), advanced)
             run.frame < t_end_frame || return (EndTimeReached(), advanced)
             run.frame < upto || return (nothing, advanced)
-            isempty(roster) || yield()
+            if !isempty(roster) || time_ns() - last_yield ≥ YIELD_INTERVAL_NS
+                yield()
+                last_yield = time_ns()
+            end
             pacer === nothing ||              # the pacer's wait: an unmask point (§12.4)
                 wait_deadline!(control, pacer, plane.loop_diag, _seconds(clock.t), Δt_frame)
             Base.sigatomic_begin()                 # §12.4: masked across the boundary sequence

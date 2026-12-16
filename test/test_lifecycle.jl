@@ -1131,4 +1131,34 @@ function test_lifecycle()
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} overlay!(sim.model, set()))
         @test d.reason === :claimed && d.call === :overlay!
     end
+
+    # In processes of their own, since the layout is the claim: one default
+    # thread, without an interactive one and beside one. A caller that never
+    # comes back, or an `exit` that never returns, is killed and fails.
+    @testset "a spawned run without devices, unpaced or paced and never sleeping, leaves one default thread to its caller's `stop!` and to `exit` (§12.2, D-535)" begin
+        script = """
+            using Redstone
+            import Redstone: Simulation, init!, set, run!, stop!, lifecycle, latest
+            sim = Simulation(Redstone.workload_loop(); Δt_frame = 1//1000)
+            for pacing in ((;), (pace = 1, margin = Inf))
+                init!(sim, set(u = (disturbance = 0.0,)))
+                global task = Threads.@spawn run!(sim; t_end = Inf, pacing...)
+                while lifecycle(sim) !== :running || latest(sim).boundary < 100
+                    sleep(0.001)
+                end
+                pacing === (;) && (stop!(sim); wait(task))
+            end
+            # Windows unmaps the log at exit, under a run that goes on (§11.2).
+            Sys.iswindows() && (stop!(sim); wait(task))
+            exit(0)
+            """
+        julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
+        for threads in ("1", "1,1")
+            child = run(`$julia --threads=$threads --project=$(Base.active_project()) -e $script`; wait = false)
+            returned = timedwait(() -> process_exited(child), 120.0) === :ok
+            returned || kill(child, Base.SIGKILL)
+            wait(child)
+            @test returned && success(child)
+        end
+    end
 end

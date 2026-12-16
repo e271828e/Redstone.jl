@@ -10528,19 +10528,33 @@ run, such as unpaced runs and pure-spin frames with budget ≤ margin. The spin
 phase itself never yields ([D-027][d-027]). Yielding there would trade its µs
 precision for scheduler noise.
 
-The consequence is a bound on thread occupancy. The loop holds a thread for at
-most one frame before the scheduler can run anyone else. Julia's scheduler is
-cooperative, and a stall of that scheduler requires a thread monopolist, a
-never-yielding task that holds its thread forever. That precondition is
-structurally absent from framework tasks ([D-386][d-386]).
+**Without devices, the loop yields at the first frame top 10 ms of wall time
+after its last yield** ([D-535][d-535]). Such a run has no device to serve, but it may
+share its thread with the task that spawned it, whose `stop!` must still get
+through. A yield on the thread that runs Julia's event loop costs about 12 µs
+(2026-12), and a frame of a small model costs a third of one. A yield at every
+frame would therefore slow a small unpaced run many times over. One every 10 ms
+takes about 0.1% of a core. The interval is a constant and not a setting.
+
+The consequence is a bound on thread occupancy. With devices attached, the loop
+holds a thread for at most one frame before the scheduler can run anyone else.
+Without them it holds the thread for at most 10 ms and one frame. Julia's
+scheduler is cooperative, and a stall of that scheduler requires a thread
+monopolist, a never-yielding task that holds its thread forever. That
+precondition is structurally absent from framework tasks ([D-386][d-386]).
 
 #### The thread budget
 
 **The thread budget is a documented sizing rule and a startup warning, not a
 hard error** ([D-027][d-027]).
 
-No scheduler stall can occur here, for two reasons. The loop yields every
-frame. Nothing couples a stall to anyone else.
+No scheduler stall can occur here, for two reasons. The loop yields at its
+frame tops, as above. Nothing couples a stall to anyone else.
+
+A yield hands the thread to whichever task waits for it, and the loop resumes
+when that task lets go. A busy task on the same thread can therefore make a
+paced run miss its deadlines, with devices or without. A real-time run needs a
+thread that no busy task shares.
 
 Undersized sessions degrade to laggy inputs and stale [snapshots](#g-snapshot) (the immutable
 per-boundary publications), which are visible, recoverable states.
@@ -19268,6 +19282,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-531]: log.md#d-531--warn-of-a-large-log-at-the-door-and-refuse-a-reservation-the-system-refuses
 [d-532]: log.md#d-532--allow-no-two-calls-on-one-simulation-to-overlap
 [d-533]: log.md#d-533--give-a-restore-a-phase-of-its-own-in-the-execution-cursor
+[d-535]: log.md#d-535--yield-every-10-ms-of-wall-time-in-a-loop-without-devices
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
