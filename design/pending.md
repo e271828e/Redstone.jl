@@ -20,8 +20,8 @@ item changes what the spec says, the spec edit is part of the item.
   reached: step 1, the log in mapped storage, landed on 2026-12-16, and its
   record is `design/increments/20261214_run_log/notes_run_log.md`. No full
   collection ran in its measured paced runs. Step 2, publication into pooled
-  snapshots, is next. Its protocol, one hazard slot a handle, is ruled, and
-  its other rulings are open.
+  snapshots, is next. Its protocol, one hazard slot a handle, and its lease,
+  one snapshot owned by each handle, are ruled. Its prototype is next.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

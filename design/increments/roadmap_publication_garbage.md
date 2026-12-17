@@ -26,9 +26,10 @@ report.
 Each step is a set of rulings and then an increment, with the docs landed
 ahead of the code. Step 1 landed on 2026-12-16, and its record is
 `20261214_run_log/notes_run_log.md`. By its decision 9 it was built from a
-fresh prototype, since `b_flat_log.patch` no longer applied. Of step 2's
-rulings the protocol is ruled and the rest are open, and its source is
-`d_combined.patch` in `../reports/20261211_publication_garbage/patches/`. The prototypes'
+fresh prototype, since `b_flat_log.patch` no longer applied. Step 2's
+protocol and its lease are ruled. Its source is `d_combined.patch` in
+`../reports/20261211_publication_garbage/patches/`, whose take, lease check
+and `latest(sim)` the rulings replace. The prototypes'
 worktrees are kept under `../Redstone.jl-worktrees/publication_garbage/`
 until step 2's rulings land too. The probes behind step 1's rulings of
 2026-12-14 are committed in `20261214_run_log/probes/`, the folder step 1's
@@ -740,15 +741,65 @@ Behind them, and no gate on step 1:
        broken variant that must fail, and the rule that takes on one handle
        do not overlap.
 
-   The rulings still open:
-   - The lease: a snapshot a device takes is lent until that handle's next
-     take, `copy` keeps one, and there is no release call.
-   - The binding rule: a published snapshot is never written while a
-     reader holds it, enforced by the hazard protocol and no longer by the
-     compiler.
-   - `latest(sim)` returns an owned copy, and `Snapshot` turns mutable.
-   - Whether a hazard slot outlives `detach!` (D-244), and what a dead
-     handle's pinned table is worth.
+   The lease and what follows from it, ruled on 2026-12-18:
+   - **Each handle owns one snapshot.** `attach!` makes it. A take copies
+     the newest publication into it and returns it, so a device's snapshot
+     is written by that handle's take alone. The slot names a pooled
+     snapshot only while the copy runs.
+     - A snapshot kept past the next take is the same object as the new one,
+       and whole. The mistake shows at every take.
+     - The cost is one copy of the table a take, on the device's task. It is
+       82 kB at 10 240 cells and is not measured for the take.
+     - Rejected: a snapshot lent in place until the handle's next take, as
+       the prototype has it. It copies nothing. But a snapshot kept too long
+       is torn now and then with no error, a handle that is idle, crashed or
+       detached pins a pooled snapshot, and the handle's reads need a
+       refusal. The prototype's `:released_snapshot` reason is not built.
+     - Rejected: a lease with an explicit end, a block around the read. It
+       changes how every device loop is written, and the snapshot can still
+       leave the block.
+   - **One task at a time on a handle.** A take on one task overwrites what
+     another task reads through the same handle. A device that reads on a
+     second task hands it `copy(snapshot)`, a public method that allocates a
+     snapshot nothing writes again. Rejected: a lock in the handle, which
+     every read would pay for.
+   - **`latest(sim)` returns a copy that nothing writes again.** The
+     simulation keeps the last copy with its publication count and returns
+     the same object until a new boundary is published. It costs one table
+     allocated for each new boundary a caller sees, on the caller's task. A
+     reader at a high rate attaches a device. Rejected: one snapshot that
+     each call overwrites, which makes `a = latest(sim); step!(sim);
+     b = latest(sim)` one object.
+   - **`Snapshot` is one mutable type.** Its table and its build are
+     `const`. Rejected: a mutable type inside and an immutable one outside,
+     two types for one thing.
+   - **A slot stays for the life of the simulation.** A detached handle's
+     reads stay legal (D-244), and a task left behind by the join timeout
+     may take during a later run. The cost is one atomic load a publication
+     for each handle ever attached. Nothing stays pinned, since a slot is
+     empty outside a copy. Rejected: the slot removed at `detach!`, which
+     needs a handshake with a take in flight.
+   - **The door fills the pool for its roster.** The pool holds one
+     snapshot for each attached device, one for `latest(sim)`, one for
+     `latest` and one spare. Publication then allocates nothing while the
+     attached devices and `latest(sim)` are the only readers. The loop adds
+     a snapshot only when a detached handle's take holds one more, and the
+     pool never shrinks. Twenty devices take 23 tables, 1.9 MB at 10 240
+     cells.
+     - Rejected: three snapshots and growth alone, under which publication
+       allocates inside a run.
+     - Rejected: the worst case reserved, which counts every handle ever
+       attached and so grows with the session.
+   - **The binding rule.** The loop never writes a snapshot a reader holds.
+     A device's snapshot is written by that device's own take alone, and one
+     from `latest(sim)` or `copy` is never written. The glossary's gloss of
+     a snapshot loses "immutable".
+
+   Left to the prototype, which reports on each:
+   - How the loop reaches a typed `Published`.
+   - The compile cost of the handle's third type parameter.
+   - Whether a take that finds no new publication skips the copy.
+   - The take's cost at several table sizes, among the accepting figures.
 
    Notes for building the increment, from the audit:
    - Two copy functions serve every holder of the table (section 3.4).
