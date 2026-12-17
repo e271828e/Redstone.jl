@@ -26,9 +26,9 @@ report.
 Each step is a set of rulings and then an increment, with the docs landed
 ahead of the code. Step 1 landed on 2026-12-16, and its record is
 `20261214_run_log/notes_run_log.md`. By its decision 9 it was built from a
-fresh prototype, since `b_flat_log.patch` no longer applied. Step 2's rulings
-are open, and its source is `d_combined.patch` in
-`../reports/20261211_publication_garbage/patches/`. The prototypes'
+fresh prototype, since `b_flat_log.patch` no longer applied. Of step 2's
+rulings the protocol is ruled and the rest are open, and its source is
+`d_combined.patch` in `../reports/20261211_publication_garbage/patches/`. The prototypes'
 worktrees are kept under `../Redstone.jl-worktrees/publication_garbage/`
 until step 2's rulings land too. The probes behind step 1's rulings of
 2026-12-14 are committed in `20261214_run_log/probes/`, the folder step 1's
@@ -711,7 +711,36 @@ Behind them, and no gate on step 1:
      figures are run on the new tree.
 2. **C, publication.** It removes the last per-frame garbage of a quiet
    run. It rewrites D-023's binding rule and moves "preallocated snapshot
-   rings" from rejected to adopted. The rulings:
+   rings" from rejected to adopted. The protocol is ruled:
+   - **How the loop knows a snapshot is free.** Ruled on 2026-12-17. Each
+     handle owns one hazard slot, as in the prototype. A take names the
+     snapshot in the slot and loads `latest` again, and the loop rewrites a
+     snapshot that neither `latest` nor any slot names. The loop never waits
+     for a take.
+     - Rejected: a take under `control.wake`'s lock, with a reader count on
+       each snapshot. It is simpler to argue, it needs no list of slots, and
+       it has no case for a detached handle. But `latest(handle)` has no rate
+       limit, so a device that calls it without a pause holds the loop up. A
+       probe ran both at 1 kHz on 10 threads, twice a case, with two waiting
+       and two polling devices. The figures are the loop's longest wait for a
+       lock. Under the slots that is the lock that wakes the devices, which
+       stays.
+
+       | devices added | slots | lock | lock, retried without a yield |
+       |---|---|---|---|
+       | none | 8 µs | 8 µs | 5 µs |
+       | four calling `latest(handle)` without a pause | 7 µs | 19.6 ms | 12.2 ms |
+       | twelve tasks computing 10 ms at a time | 2 µs | 25 ms | 1.1 ms |
+
+       No run tore or moved a snapshot. The probe is standalone, ran on
+       macOS and aarch64 alone, and has no broken variant. It is
+       `20261217_pooled_snapshots/probes/duel.jl`, its output beside it.
+     - Owed by the increment: the four sequentially consistent accesses in
+       two small functions, the prototype's race probe as a test with its
+       broken variant that must fail, and the rule that takes on one handle
+       do not overlap.
+
+   The rulings still open:
    - The lease: a snapshot a device takes is lent until that handle's next
      take, `copy` keeps one, and there is no release call.
    - The binding rule: a published snapshot is never written while a

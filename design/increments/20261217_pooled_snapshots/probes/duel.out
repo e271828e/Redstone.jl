@@ -1,0 +1,24 @@
+unpaced stress              hazard  wait for the lock us: p50   0.00 p99     0.25 p99.9      2.21 max      49.0 >100us     0 | takes   125671 torn 0 moved 0 | pool 7 grown 1
+unpaced stress              lock    wait for the lock us: p50   0.08 p99     2.62 p99.9      5.88 max    1112.2 >100us    11 | takes   131434 torn 0 moved 0 | pool 6 grown 0
+unpaced stress              spin    wait for the lock us: p50   0.08 p99     0.33 p99.9      0.46 max     224.0 >100us     5 | takes   106710 torn 0 moved 0 | pool 6 grown 0
+1 kHz, quiet devices        hazard  wait for the lock us: p50   0.08 p99     0.33 p99.9      0.46 max       2.7 >100us     0 | takes  2290886 torn 0 moved 0 | pool 6 grown 0
+1 kHz, quiet devices        lock    wait for the lock us: p50   0.29 p99     2.79 p99.9      3.33 max       7.7 >100us     0 | takes  2258546 torn 0 moved 0 | pool 6 grown 0
+1 kHz, quiet devices        spin    wait for the lock us: p50   0.33 p99     2.83 p99.9      3.29 max       5.3 >100us     0 | takes  2271112 torn 0 moved 0 | pool 6 grown 0
+1 kHz, 4 tight pollers      hazard  wait for the lock us: p50   0.04 p99     0.17 p99.9      0.25 max       0.8 >100us     0 | takes  2068668 torn 0 moved 0 | pool 10 grown 0
+1 kHz, 4 tight pollers      lock    wait for the lock us: p50  46.29 p99  2061.67 p99.9   4106.33 max   19564.0 >100us  2536 | takes   139256 torn 0 moved 0 | pool 10 grown 0
+1 kHz, 4 tight pollers      spin    wait for the lock us: p50   0.46 p99   177.25 p99.9   4274.79 max   12158.5 >100us   108 | takes   165143 torn 0 moved 0 | pool 10 grown 0
+1 kHz, 12 renders of 10 ms  hazard  wait for the lock us: p50   0.04 p99     0.42 p99.9      0.88 max       1.2 >100us     0 | takes  1956798 torn 0 moved 0 | pool 6 grown 0
+1 kHz, 12 renders of 10 ms  lock    wait for the lock us: p50   0.17 p99     0.62 p99.9    432.17 max   10003.2 >100us     9 | takes  1036151 torn 0 moved 0 | pool 6 grown 0
+1 kHz, 12 renders of 10 ms  spin    wait for the lock us: p50   0.17 p99     0.62 p99.9      1.46 max    1124.7 >100us     2 | takes  1055333 torn 0 moved 0 | pool 6 grown 0
+unpaced stress              hazard  wait for the lock us: p50   0.00 p99     1.42 p99.9      3.75 max     441.9 >100us     3 | takes   149963 torn 0 moved 0 | pool 7 grown 1
+unpaced stress              lock    wait for the lock us: p50   0.08 p99     2.62 p99.9      6.21 max    6719.6 >100us     9 | takes   138403 torn 0 moved 0 | pool 6 grown 0
+unpaced stress              spin    wait for the lock us: p50   0.04 p99     0.29 p99.9      0.46 max    2246.1 >100us     5 | takes    91010 torn 0 moved 0 | pool 6 grown 0
+1 kHz, quiet devices        hazard  wait for the lock us: p50   0.08 p99     0.42 p99.9      2.83 max       7.9 >100us     0 | takes  2285302 torn 0 moved 0 | pool 6 grown 0
+1 kHz, quiet devices        lock    wait for the lock us: p50   0.29 p99     2.96 p99.9      3.42 max       5.2 >100us     0 | takes  2270997 torn 0 moved 0 | pool 6 grown 0
+1 kHz, quiet devices        spin    wait for the lock us: p50   0.29 p99     2.88 p99.9      3.21 max       5.1 >100us     0 | takes  2272234 torn 0 moved 0 | pool 6 grown 0
+1 kHz, 4 tight pollers      hazard  wait for the lock us: p50   0.04 p99     0.21 p99.9      0.38 max       6.8 >100us     0 | takes  2056100 torn 0 moved 0 | pool 10 grown 0
+1 kHz, 4 tight pollers      lock    wait for the lock us: p50  46.33 p99  2138.00 p99.9   4689.38 max   18728.6 >100us  2550 | takes   141839 torn 0 moved 0 | pool 10 grown 0
+1 kHz, 4 tight pollers      spin    wait for the lock us: p50   0.54 p99    64.21 p99.9    739.92 max    2400.3 >100us    59 | takes   147257 torn 0 moved 0 | pool 10 grown 0
+1 kHz, 12 renders of 10 ms  hazard  wait for the lock us: p50   0.04 p99     0.46 p99.9      0.83 max       1.7 >100us     0 | takes  1920292 torn 0 moved 0 | pool 6 grown 0
+1 kHz, 12 renders of 10 ms  lock    wait for the lock us: p50   0.17 p99     0.67 p99.9   1863.38 max   25034.6 >100us    15 | takes  1039836 torn 0 moved 0 | pool 6 grown 0
+1 kHz, 12 renders of 10 ms  spin    wait for the lock us: p50   0.17 p99     0.67 p99.9      1.75 max     763.6 >100us     1 | takes  1054445 torn 0 moved 0 | pool 6 grown 0
