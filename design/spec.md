@@ -10680,8 +10680,12 @@ copies the ordinal into its stamps, or a post-run inspector. A new trajectory re
 `init!` resets. The boundary counter is a different number. It is the loop's
 monotone count of every publication it has ever made, never reset across
 trajectories, and its absolute value is nowhere normative. It exists for the
-wait predicate alone, and it is never reset because a waiter's `last_seen` must
-never run ahead of it ([D-230][d-230]). An error's pointer for [replay](#g-replay) (the ordinary loop
+wait alone. A snapshot carries the count of its own publication beside the
+ordinal, so that a handle can record the publication it received. The counter
+is never reset because a waiter's `last_seen` must never run ahead of the
+publications made ([D-230][d-230]). `last_seen` leads the counter by one at
+most, while a publication the device has received is not yet counted. An
+error's pointer for [replay](#g-replay) (the ordinary loop
 re-driven from the trace) is a third index, the frame-entry boundary index of
 [§13.4][s13-4], a frame count that names no `t*` boundary ([D-128][d-128]).
 
