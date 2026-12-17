@@ -461,6 +461,7 @@ struct Snapshot{S<:SignalTable}
     t::Float64
     frame::Int
     boundary::Int     # the trajectory's published-boundary ordinal (§12.3, D-230); boundary zero = 0
+    counter::Int      # the boundary counter once this publication completes (§12.3), never reset
     table::S
     build::Build      # the build it was published from, its addressing, shared, never copied (D-489)
     status::FrameworkStatus

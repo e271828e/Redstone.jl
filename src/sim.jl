@@ -2440,7 +2440,8 @@ function publish!(sim::Simulation, roster::Vector{RosterEntry},
                   pacer::Union{Nothing,Pacer} = nothing)
     control = sim.control
     run = sim.run
-    snapshot = Snapshot(sim.model.exec.clock.t, run.frame, run.boundary,
+    # the loop is the counter's only writer, so it reads it without the lock
+    snapshot = Snapshot(sim.model.exec.clock.t, run.frame, run.boundary, control.counter + 1,
                         capture_table(sim.model.exec.table),
                         sim.model.deployment.build, _status(sim, roster, pacer))
     run.boundary += 1

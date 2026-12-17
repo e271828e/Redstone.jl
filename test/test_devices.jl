@@ -335,6 +335,43 @@ function test_devices()
         @test snapshot === latest(sim)
     end
 
+    @testset "a wait never returns a publication the device received from an earlier one (§12.3)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        handle = attach!(sim, Collector(), Enumerated())
+        init!(sim, set(u = (a = 0.0, b = 0.0)))  # boundary zero, unseen by the handle
+        control = sim.control
+        @atomic control.stopped = false          # as inside a run, so a wait can park
+        # The interleaving staged by hand: the next publication has stored
+        # `latest` and waits for the lock to count it, when a wait ends on the
+        # old count and reads the newer snapshot.
+        before = latest(sim)
+        lock(control.wake)
+        publisher = Threads.@spawn publish!(sim, Redstone.RosterEntry[])
+        local received
+        stored = false
+        try
+            stored = timedwait(() -> latest(sim) !== before, 10.0) === :ok
+            received = wait_next_snapshot(handle)
+        finally
+            unlock(control.wake)
+        end
+        published = timedwait(() -> istaskdone(publisher), 10.0) === :ok
+        @test stored && published
+        @test received === latest(sim) && received.boundary == before.boundary + 1
+        # The next wait parks: the publication it would return has been received.
+        waiter = Threads.@spawn wait_next_snapshot(handle)
+        settled = timedwait(() -> istaskdone(waiter) || parked_in(waiter, control.wake), 10.0) === :ok
+        @test settled && !istaskdone(waiter)
+        publish!(sim, Redstone.RosterEntry[])
+        woken = timedwait(() -> istaskdone(waiter), 10.0) === :ok
+        # The stop's wake, which also frees a waiter the publication missed,
+        # returns the latest snapshot though the device has received it.
+        @atomic control.stopped = true
+        lock(() -> notify(control.wake), control.wake)
+        @test woken && fetch(waiter) === latest(sim) && fetch(waiter).boundary == received.boundary + 1
+        @test wait_next_snapshot(handle) === latest(sim)
+    end
+
     @testset "the boundary ordinal rides in the snapshot (§12.3)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))  # boundary zero: ordinal 0

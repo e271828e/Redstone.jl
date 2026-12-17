@@ -381,8 +381,17 @@ function wait_next_snapshot(handle::DeviceHandle)
     finally
         unlock(control.wake)
     end
-    latest(handle)
+    snapshot = latest(handle)
+    snapshot === nothing || _record_received!(handle, snapshot)
+    snapshot
 end
+
+# Design: §12.3.
+# A function barrier, kept out of line: read off a snapshot of unknown table
+# type, the count comes boxed, which allocates past 511.
+"""Count a snapshot newer than the wake as seen."""
+@noinline _record_received!(handle::DeviceHandle, snapshot::Snapshot) =
+    (handle.last_seen = max(handle.last_seen, snapshot.counter); nothing)
 
 # --- the panel kit (§11.7, D-270) ----------------------------------------------
 

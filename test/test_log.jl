@@ -417,7 +417,7 @@ function test_log()
                                       writers, log_every, log_max, table)
             Redstone._reserve!(run_log, table)
             for b in 0:40
-                Redstone.log!(run_log, Snapshot(Float64(b), b, b, base.table, base.build, status_at(b, writers)))
+                Redstone.log!(run_log, Snapshot(Float64(b), b, b, b, base.table, base.build, status_at(b, writers)))
                 for slot in Redstone._retained_slots(run_log)
                     boundary = Redstone._stamp_at(run_log, slot).boundary
                     ok &= same_status(Redstone._status_at(run_log, slot), status_at(boundary, writers))
