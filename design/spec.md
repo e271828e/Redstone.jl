@@ -10647,6 +10647,12 @@ The device side's test `counter > last_seen` (below) therefore implies that
 expected and correct. A waiter may observe a *newer* snapshot than the increment
 that woke it. Newest wins.
 
+A newer snapshot counts as seen. The handle records the publication it
+received, not the count that woke it, so the next wait blocks until a later
+one. Within a run the wait therefore returns no publication twice. The stop's
+wake is the exception. It returns the latest snapshot whether or not the
+device has seen it ([§12.4][s12-4]).
+
 The device side is `wait_next_snapshot(handle)`, which blocks until
 `counter > last_seen || !running` under the canonical predicate-loop idiom. That
 idiom handles waiters at different paces, boundaries skipped while transmitting,
