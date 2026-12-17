@@ -1,0 +1,13 @@
+warm (0.3 s)                                 boundaries     200  returns     200  the same boundary again     0
+unpaced, device does nothing (11.7 s)        boundaries  300000  returns  292649  the same boundary again    48
+unpaced, device works 20 us (3.6 s)          boundaries  300000  returns  177471  the same boundary again     9
+1 kHz, device does nothing (20.0 s)          boundaries   20000  returns   19998  the same boundary again     0
+1 kHz, device works 0.3 ms (20.0 s)          boundaries   20000  returns   19999  the same boundary again     0
+1 kHz, device works 0.95 ms (20.0 s)         boundaries   20000  returns   20000  the same boundary again     0
+1 kHz, device works 1.5 ms (20.0 s)          boundaries   20000  returns   13331  the same boundary again     0
+unpaced, device does nothing (11.3 s)        boundaries  300000  returns  294317  the same boundary again    35
+unpaced, device works 20 us (3.7 s)          boundaries  300000  returns  179252  the same boundary again     8
+1 kHz, device does nothing (20.0 s)          boundaries   20000  returns   19999  the same boundary again     0
+1 kHz, device works 0.3 ms (20.0 s)          boundaries   20000  returns   19999  the same boundary again     0
+1 kHz, device works 0.95 ms (20.0 s)         boundaries   20000  returns   20000  the same boundary again     0
+1 kHz, device works 1.5 ms (20.0 s)          boundaries   20000  returns   13331  the same boundary again     0

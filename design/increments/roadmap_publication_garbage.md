@@ -770,6 +770,14 @@ Behind them, and no gate on step 1:
      type then carries the model's table type. The compile cost of an
      attach is not measured, and the specialization pins in `test_build.jl`
      and the bound in `test_precompile.jl` are to be checked.
+   - `_record_received!` in `src/devices.jl` goes with that change, noted on
+     2026-12-18. `wait_next_snapshot` calls it to record the publication it
+     received (§12.3). It is a function barrier, needed only while `latest`
+     is abstract, where reading a snapshot's `counter` inline allocates 16 B
+     a wait. With the type known, the raise of `last_seen` sits inline. The
+     probes are `wait_alloc.jl` and `wait_repeat.jl` in
+     `20261217_pooled_snapshots/probes/`, the second with its outputs before
+     and after the fix.
 3. **Whatever is ruled on B and C**, two spec corrections from prototype A,
    which is not landed:
    - §9.8's sentence that a scheduled `GC.gc(false)` moves collection out
