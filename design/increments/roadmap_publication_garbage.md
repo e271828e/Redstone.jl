@@ -795,9 +795,10 @@ Behind them, and no gate on step 1:
      from `latest(sim)` or `copy` is never written. The glossary's gloss of
      a snapshot loses "immutable".
 
+   How the loop reaches a typed `Published`, and the handle's third type
+   parameter, are answered ahead of step 2, under "Ahead of step 2" below.
+
    Left to the prototype, which reports on each:
-   - How the loop reaches a typed `Published`.
-   - The compile cost of the handle's third type parameter.
    - Whether a take that finds no new publication skips the copy.
    - The take's cost at several table sizes, among the accepting figures.
 
@@ -822,7 +823,8 @@ Behind them, and no gate on step 1:
      attach is not measured, and the specialization pins in `test_build.jl`
      and the bound in `test_precompile.jl` are to be checked.
    - `_record_received!` in `src/devices.jl` goes with that change, noted on
-     2026-12-18. `wait_next_snapshot` calls it to record the publication it
+     2026-12-18. The change now comes ahead of step 2, with the table's type
+     as a parameter. `wait_next_snapshot` calls it to record the publication it
      received (§12.3). It is a function barrier, needed only while `latest`
      is abstract, where reading a snapshot's `counter` inline allocates 16 B
      a wait. With the type known, the raise of `last_seen` sits inline. The
@@ -835,6 +837,70 @@ Behind them, and no gate on step 1:
      of the critical path does not hold at this tolerance.
    - The collector's switch is per thread, so a gate around a frame needs a
      pinned task, against §12.2's "no sticky tasks" (D-027).
+
+## Ahead of step 2: the table's type as a parameter
+
+The user ruled on 2026-12-18 that the signal table's concrete type surfaces
+as a type parameter through the hierarchy, with `Simulation` as the bridge
+between the model's side and the periphery's. It lands before step 2, as the
+first item of `../pending.md`'s work order. Its prototype is next. The shape
+below is proposed, and the prototype settles it.
+
+The question came from step 2's pool. `DataPlane` has no type parameter, so
+the loop cannot reach a `Published` of a known table type through it.
+
+- Rejected: an assertion in one helper,
+  `sim.data_plane.publication::Publication{typeof(sim.model.exec.table)}`.
+  It is the smallest change. But it checks at every read that an object of
+  the plane agrees with an object of the model, which the constructor alone
+  makes true. The pool's shape is the model's, its life is the
+  simulation's, and its home is a plane that knows no type of the model.
+- Rejected: the typed publication carried by `LoopHooks`. It recovers the
+  type by the same assertion once an advance, and `latest(sim)` and
+  `attach!` need it outside the loop.
+
+The periphery holds things shaped by the model in four places today, and
+each recovers the type its own way:
+
+| what | how it is held | how the type comes back |
+|---|---|---|
+| the run's log | `Run.log`, abstract | a dynamic call to `log!` |
+| a device's drain | `RosterEntry.drain::Function` | a compiled closure |
+| a roster's handle | `RosterEntry.handle::Any` | an assertion in `_handle` |
+| the latest snapshot | `Published.latest`, abstract | an assertion in `_stop_hit`, and none for a device |
+
+`Simulation` took its model's type as a parameter with D-534. Before it no
+part of a simulation could know the model's types.
+
+The proposed shape:
+
+- `Simulation{S<:SignalTable, M<:Model{Float64,<:Executor{Float64,S}}}`. The
+  bound makes `S` the table type of `M`, so the compiler checks once what the
+  assertion checked at every read. A probe with stand-in types,
+  `20261217_pooled_snapshots/probes/bridge_bound.jl`, has concrete fields, a
+  `latest` that infers, and a mismatched pair refused as a `TypeError`.
+- `Published{S}`, `DataPlane{S}` and `DeviceHandle{B,G,S}` carry it. Step 2
+  adds the pool and the slots to the plane under the same parameter.
+- The roster stays as it is. Its handles differ by binding and read set, and
+  the loop reads no handle's snapshot.
+- The run's log stays behind its dynamic call, which allocates nothing.
+  `RunLog{C,R}` follows from the table's type alone: `C` is the table's
+  `NamedTuple` with a `Matrix{L}` for each `Vector{L}`, and `R` has the same
+  keys with one value type. No field declaration can state that, so the
+  log's type could surface only as a third parameter that the constructor
+  alone ties to `S`. The retirement report's section 8, the table as one
+  byte buffer, would leave the log no parameter at all.
+
+What it removes: the assertion in `_stop_hit`, `_record_received!`, the
+80 B of a device's gather that the audit measured, and the assertion step 2
+would have added.
+
+Not measured: the compile cost, the bound in `test_precompile.jl`, the pins
+in `test_build.jl`, and a device's gather on the typed tree. `Simulation{` is
+spelled twice in `src/` and nowhere in the tests, the docs, the spec or the
+inspector, by a grep on 2026-12-18. `S` already names the stepper in
+`Model{T,E,S}` and the simulation in `LoopHooks{S}`, so the table's parameter
+wants a letter of its own.
 
 ## Open after both
 
@@ -852,3 +918,33 @@ Behind them, and no gate on step 1:
   are measured again on a Linux host before the release notes claim a
   figure.
 - **A process split of the loop** stays a paper idea, beside D-400.
+- **Waking the devices.** Found on 2026-12-17, and no ruling. On a busy
+  machine the loop loses more frames when it wakes its devices than when
+  they look for themselves. A standalone loop at 1 kHz with two waiting
+  devices and one polling ran three times at each load, on 10 cores under
+  macOS. The figures are frames with a stall over 100 µs, of 10 000.
+
+  | how a device learns of a boundary | idle | 6 busy processes | 20 busy processes |
+  |---|---|---|---|
+  | lock and `notify`, as today | 0 to 1 | 834 to 1095 | 1905 to 2736 |
+  | the same, the loop never waiting for the lock | 0 to 3 | 657 to 1087 | 1958 to 3446 |
+  | a count the devices read on a 1 ms sleep | 0 to 40 | 78 to 143 | 1678 to 2442 |
+
+  With 6 busy processes the lock's wait had 1 to 4 of them and `notify` 26
+  to 50. The rest fell in the loop's own code. The cause was not found. A
+  check every 1 ms delays a rate-matched output by as much. It is measured
+  with Redstone itself, and on Linux, before anything changes. The probe is
+  `20261217_pooled_snapshots/probes/wake_stalls.jl`, its output beside it.
+- **The loop's own waits on `control.wake`.** Found on 2026-12-17, and no
+  ruling. Under the slots this lock remains, at every publication.
+  - A contended `lock` yields, and the loop's thread may then run another
+    task. In `duel.jl` the lock's column waited 25 ms beside twelve tasks
+    that compute 10 ms at a time. A retry of `trylock` around
+    `GC.safepoint()` does not yield, and waited 1.1 ms. It is safe while no
+    holder yields with the lock held.
+  - `_status` takes the lock once a device at every publication, to read
+    `run_tasks`. That list looks written, read and emptied by the loop's
+    task alone. This is not confirmed.
+  - §12.3 says that waiters never block the publication and that the loop
+    never waits on anyone. A device that holds the lock for an instant does
+    delay it.

@@ -12,6 +12,14 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **The table's type as a parameter** (§11.2, D-534). The model's side and
+  the periphery's each hold the signal table's concrete type, and nothing in
+  the types says that they agree. `Simulation` takes it as a parameter bound
+  to its model's, and `DataPlane`, `Published` and `DeviceHandle` carry it.
+  It lands before step 2 of the item below, whose pool it types. Stage
+  reached: ruled in outline on 2026-12-18, and its prototype is next. The
+  proposed shape, what it removes and what is not measured are in
+  `design/increments/roadmap_publication_garbage.md`, under "Ahead of step 2".
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269). A
   paced hardware-in-the-loop run needs that no collection pause breaks a
   frame deadline. The analysis is
@@ -21,7 +29,8 @@ item changes what the spec says, the spec edit is part of the item.
   record is `design/increments/20261214_run_log/notes_run_log.md`. No full
   collection ran in its measured paced runs. Step 2, publication into pooled
   snapshots, is next. Its protocol, one hazard slot a handle, and its lease,
-  one snapshot owned by each handle, are ruled. Its prototype is next.
+  one snapshot owned by each handle, are ruled. Its prototype follows the
+  item above.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
