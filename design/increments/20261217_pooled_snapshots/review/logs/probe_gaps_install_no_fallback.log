@@ -1,0 +1,17 @@
+ERROR: LoadError: Some tests did not pass: 3 passed, 1 failed, 0 errored, 0 broken.
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_gaps.jl:58
+
+probe gaps: Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_gaps.jl:52
+  Expression: unchanged(a, state_a) && unchanged(b, state_b)
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_gaps.jl:52 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] main()
+     @ Main.ProbeGaps ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_gaps.jl:19
+Test Summary: | Pass  Fail  Total  Time
+probe gaps    |    3     1      4  2.8s
+RNG of the outermost testset: Random.Xoshiro(0xdb40a02344d27754, 0xbb89c8280128ceca, 0xd648abf3c0c02432, 0x87d812454127bb51, 0xf431d442d423b7e3)

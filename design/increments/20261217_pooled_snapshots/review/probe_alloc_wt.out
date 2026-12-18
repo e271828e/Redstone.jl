@@ -1,0 +1,8 @@
+publish! right after a roster-changing door: 0 B
+publish! after the handles took once: 0 B
+step! 1000 frames minus step! 10 frames, after door: 0 B
+publish! right after restore!: 0 B
+step! 1000 minus 10 frames, after restore: 0 B
+replay! 1200 boundaries minus 200: 24576 B over 1000 frames
+pool after the door: 3, slots: 2
+pool before/after a publication with both slots named: 3 / 4, step! allocated 1232 B

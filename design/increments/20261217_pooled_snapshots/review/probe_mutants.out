@@ -1,0 +1,6 @@
+sim_take_by_boundary: probe gaps    |    3     1      4  3.0s; failed at probe_gaps.jl:19 probe_gaps.jl:24 probe_gaps.jl:58 
+take_keeps_frame: probe gaps    |    3     1      4  2.8s; failed at probe_gaps.jl:19 probe_gaps.jl:33 probe_gaps.jl:58 
+take_keeps_pacer: probe gaps    |    3     1      4  2.8s; failed at probe_gaps.jl:19 probe_gaps.jl:36 probe_gaps.jl:58 
+install_no_fallback: probe gaps    |    3     1      4  2.8s; failed at probe_gaps.jl:19 probe_gaps.jl:52 probe_gaps.jl:58 
+sim_take_unlocked, parked lock probe: two tasks in latest(sim) take one at a time, parked |    2      2  2.5s
+done

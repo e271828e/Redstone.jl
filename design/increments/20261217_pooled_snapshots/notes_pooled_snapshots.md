@@ -31,8 +31,10 @@ and the battery and the docs build pass.
    from `review/prompt.md` and coordinates from here on. The reviewer's
    probes go under `../Redstone.jl-worktrees/pooled_snapshots/review/`, and
    its notes into `review/` here at the close.
-2. The findings go to the user, who is present and rules. A fixer lands one
-   "Fix the review findings" commit, and the reviewer checks the delta.
+   It reported on 2026-12-18, and section 7 holds its findings and the
+   user's rulings on them.
+2. A fixer lands one "Fix the review's findings" commit from
+   `fix/prompt.md`, and the reviewer checks the delta.
 3. The user verifies the diff, then the push. No pin bump is owed, since the
    inspector names no snapshot at `ba01225`.
 4. The scratch is cleared and the `../../pending.md` bullet says what is
@@ -47,19 +49,17 @@ D-541.
 
 **Recorded nowhere else.**
 
-- L2, how the third accepting figure is read, was put to the user twice and
-  drew no objection. It is not ratified in so many words.
 - The user accepted the landing of the docs and the code by asking for the
-  handover to follow it. The review's findings may still change either.
+  handover to follow it. The review's fix may still change either.
 
-**Open, for the user or the review.**
+**Open, for the user.**
 
-- `latest(sim)`'s safepoint is redundant on this tree (section 5). The user
-  may keep the line or drop it.
 - Lateness was not read (section 4). A matrix on a quiet machine takes about
   15 minutes: `probes/harness/matrix.sh`, with the two worktrees below.
-- The three points the coordinator noted on reading the diff (section 2),
-  and the long lines of `src/`, are in the charter.
+
+L2 and `latest(sim)`'s safepoint, open at the handover, are ruled in
+section 7. The review answered the three points the coordinator noted on
+reading the diff, and the long lines of `src/`.
 
 **The scratch**, all under
 `/Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/`:
@@ -74,7 +74,9 @@ D-541.
 - `mut`, a plain copy of `wt` that `probes/mutants.sh` rewrites for each
   mutant. It is no worktree and goes by its path.
 - `wt_review`, the reviewer's worktree, detached at `22f355b6`, and
-  `review/`, its probes, logs and notes.
+  `review/`, its probes, logs and notes, copied here less `mut_tree`, its
+  copy of the tree for mutants.
+- `fix/`, the fixer's mutant scripts and logs.
 - The older `../Redstone.jl-worktrees/publication_garbage/`, the analysis's
   four worktrees, which the roadmap keeps until step 2's rulings land. They
   have landed, so it can go at the close, on the user's word.
@@ -414,6 +416,93 @@ safepoint's fix. The shape did not change.
   successor corrected. §11.2 gave "23 tables, 1.9 MB" for twenty devices,
   which is the pool alone. The handles own 20 more, 3.5 MB in all at 10 240
   cells. The roadmap's ruling carries the pool's figure.
+
+## 7. The cold review, 2026-12-18
+
+One fresh high-tier agent reviewed `a9d566fd..22f355b6` from
+`review/prompt.md`, in a worktree detached at `22f355b6`. Its report is
+`review/report.md`, with its notes, probes, mutant scripts and logs beside
+it. It reported at 275k tokens of context.
+
+**The verdict.** The protocol is sound. The reviewer found no interleaving
+in which the loop writes a snapshot a take is copying, and nothing a reader
+holds changes under it. The gate passes with 13 720 assertions and the
+examples with 344, and the battery, `comment_check.jl` and the docs build
+pass. The defects are in the tests and the docs.
+
+**The findings**, all accepted by the user on 2026-12-18 on the
+coordinator's recommendations:
+
+- **F1. Four behaviours no test pins**, each with a surviving mutant and a
+  check in `review/probe_gaps.jl`: `latest(sim)`'s skip by the publication
+  count across two doors, the take's copy of `frame`, the take's copy of
+  the pacer record, and the loop's fallback when no pooled snapshot is
+  free. The four checks join the suite.
+- **F2. The test that two tasks in `latest(sim)` go one at a time passes by
+  timing.** It takes the form of `review/probe_lock_park.jl`, which waits
+  until the second task sits in the lock's queue. The form reads
+  `ReentrantLock`'s internal fields, so a Julia release that moves them
+  breaks the test with an error.
+- **F3. `capture_snapshot!`'s comment** says the loop copies through it.
+  The take alone does.
+- **F4. D-539's bold rule claims more than the code does.** Seven calls on
+  a handle store the heartbeat and so pass the safepoint. `binding(handle)`,
+  `stop!(handle)` and `peek` on a view that is not live pass none. Ruled:
+  each of the three calls `GC.safepoint()` itself, so the rule holds with
+  no exception, and §11.6, D-539 and `loop`'s docstring say which calls
+  pass it with the heartbeat and which alone.
+  - Rejected: the rule narrowed to the seven primitives. A device author
+    would then carry the list, and D-539 rejected the safepoint in
+    `running` alone for the same reason.
+- **F5. §11.2's "The exchange is wait-free in both directions"** no longer
+  holds for a reader. The sentence says that the loop never waits for a
+  reader, that a take retries only when a publication falls between its
+  two loads, and that `latest(sim)` waits only for another inspection.
+- **F6. D-541 counts eight calls under D-532**, which lists nine. `stage!`
+  is the one left out, and it allocates.
+- **F7. Two locals of the new tests**, `stale` and `state`, share their
+  names with imported functions.
+- **F8. Leftover wording**: the gloss of a snapshot in
+  `../../tools/gloss_table.md`, a sentence in each of the event visibility
+  and frame walkthroughs, and the name of a testset in `test_dataplane.jl`.
+- Three nits land with them: the lost paragraph break of `Snapshot`'s
+  docstring, and the comments of `_hold!` and of `copy`.
+
+**Ruled beyond the findings**, by the user on 2026-12-18, each on the
+reviewer's reading and the coordinator's recommendation:
+
+- **The simulation's slot is a field of the plane**, and stays in the
+  slots' list. `latest(sim)` then reads no vector outside a lock and rests
+  on no order. It amends R10. The reviewer found no fault under D-532 in
+  the read as built, since `attach!` is refused during a run.
+- **`_status!` no longer resizes.** The door sizes each snapshot's vector
+  of records, and the mutant without the resize survives the full suite.
+  The line would turn a sizing fault at the door into an allocation inside
+  a run. It amends R6.
+- **User code reads a snapshot's fields and never assigns them**, stated in
+  `Snapshot`'s docstring. `latest(sim)` hands one object to every caller
+  until the next boundary, so an assignment shows in the other callers and
+  in `show`. It amends R14.
+- **A take stores the publication count last.** A throw between the count
+  and the table would make later takes skip their copy until the next
+  publication. No test can pin the order, so its mutant is an accepted
+  survivor.
+- **`latest(sim)`'s safepoint stays**, redundant as it is on this tree. It
+  costs about 1 ns and guards the property if the call ever inlines.
+- **L2 is ratified**: the three configurations whose devices are none or
+  the GUI stand-in must show no collection, and the two churn rows are
+  read against the base.
+
+**The reviewer's mutants.** Three of its own turn red. Four survive as the
+missing tests of F1, and one as the redundant resize. Five more survive
+because only a concurrent schedule can show them, and are accepted: a slot
+emptied before the copy, in the take and in `latest(sim)`, the scan ahead
+of the store of `latest`, the slot's store weakened to release, and
+`latest(sim)` on a handle's slot. `review/mutants_review.out` holds the
+results.
+
+**Not taken up.** Lateness is still not read. The replay costs about 22 B a
+boundary of halt distance on both trees, which predates the increment.
 
 ## The shape built
 

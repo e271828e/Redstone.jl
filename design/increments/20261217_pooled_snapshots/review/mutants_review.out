@@ -1,0 +1,18 @@
+status_no_resize (exit 0): Redstone: 3304 assertions, 3304 passed, 0 failed, 0 errored, 0 broken, in 9 files and 124.3 s
+take_releases_early (exit 0): Redstone: 3304 assertions, 3304 passed, 0 failed, 0 errored, 0 broken, in 9 files and 128.7 s
+sim_take_releases_early (exit 0): Redstone: 3304 assertions, 3304 passed, 0 failed, 0 errored, 0 broken, in 9 files and 119.3 s
+install_scan_first (exit 0): Redstone: 3304 assertions, 3304 passed, 0 failed, 0 errored, 0 broken, in 9 files and 119.1 s
+take_skips_by_boundary (exit 1): Redstone: 3304 assertions, 3303 passed, 1 failed, 0 errored, 0 broken, in 9 files and 122.1 s
+sim_take_by_boundary (exit 0): Redstone: 3304 assertions, 3304 passed, 0 failed, 0 errored, 0 broken, in 9 files and 125.8 s
+take_keeps_pacer (exit 0): Redstone: 3304 assertions, 3304 passed, 0 failed, 0 errored, 0 broken, in 9 files and 118.9 s
+take_keeps_time (exit 1): Redstone: 3304 assertions, 3303 passed, 1 failed, 0 errored, 0 broken, in 9 files and 119.3 s
+take_keeps_frame (exit 0): Redstone: 3304 assertions, 3304 passed, 0 failed, 0 errored, 0 broken, in 9 files and 118.8 s
+install_no_fallback (exit 0): Redstone: 3304 assertions, 3304 passed, 0 failed, 0 errored, 0 broken, in 9 files and 125.3 s
+hold_store_release (exit 0): Redstone: 3304 assertions, 3304 passed, 0 failed, 0 errored, 0 broken, in 9 files and 119.3 s
+copy_shares_table (exit 1): Redstone: 3304 assertions, 3296 passed, 8 failed, 0 errored, 0 broken, in 9 files and 118.8 s
+sim_take_last_slot (exit 0): Redstone: 3304 assertions, 3304 passed, 0 failed, 0 errored, 0 broken, in 9 files and 118.9 s
+done
+--- full suite
+sim_take_by_boundary full (exit 0): Redstone: 13720 assertions, 13720 passed, 0 failed, 0 errored, 0 broken, in 37 files and 293.7 s
+status_no_resize full (exit 0): Redstone: 13720 assertions, 13720 passed, 0 failed, 0 errored, 0 broken, in 37 files and 296.8 s
+done-full

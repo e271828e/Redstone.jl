@@ -1,0 +1,30 @@
+ERROR: LoadError: Some tests did not pass: 0 passed, 2 failed, 0 errored, 0 broken.
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_lock_park.jl:36
+
+two tasks in latest(sim) take one at a time, parked: Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_lock_park.jl:27
+  Expression: settled && !(istaskdone(second))
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_lock_park.jl:27 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] main()
+     @ Main.ProbeLockPark ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_lock_park.jl:19
+
+two tasks in latest(sim) take one at a time, parked: Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_lock_park.jl:32
+  Expression: (fetch(second)).boundary == 1
+   Evaluated: 0 == 1
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_lock_park.jl:32 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] main()
+     @ Main.ProbeLockPark ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_lock_park.jl:19
+Test Summary:                                       | Fail  Total  Time
+two tasks in latest(sim) take one at a time, parked |    2      2  2.5s
+RNG of the outermost testset: Random.Xoshiro(0x862aa15f37fcb51a, 0x3aaab83493aae1a5, 0x872284c31bf86077, 0xde418dfe0dc7ed56, 0xeda243bedf4eb9b6)

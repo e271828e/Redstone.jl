@@ -1,0 +1,21 @@
+ERROR: LoadError: FieldError: type Redstone.DataPlane has no field `pool`, available fields: `roster`, `harness`, `harness_drain`, `harness_diag`, `harness_account`, `loop_diag`, `loop_account`, `published`, `run_tasks`, `claimedby`, `next_id`
+Stacktrace:
+ [1] getproperty(x::Redstone.DataPlane{Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}, f::Symbol)
+   @ Base ./Base_compiler.jl:57
+ [2] main()
+   @ Main.ProbeAlloc ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_alloc.jl:65
+ [3] top-level scope
+   @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_alloc.jl:78
+ [4] include(mod::Module, _path::String)
+   @ Base ./Base.jl:309
+ [5] exec_options(opts::Base.JLOptions)
+   @ Base ./client.jl:344
+ [6] _start()
+   @ Base ./client.jl:577
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/review/probe_alloc.jl:78
+publish! right after a roster-changing door: 1840 B
+publish! after the handles took once: 1840 B
+step! 1000 frames minus step! 10 frames, after door: 1821600 B
+publish! right after restore!: 1840 B
+step! 1000 minus 10 frames, after restore: 1821600 B
+replay! 1200 boundaries minus 200: 1272576 B over 1000 frames
