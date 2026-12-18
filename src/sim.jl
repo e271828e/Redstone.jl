@@ -2491,7 +2491,6 @@ end
 function _status!(statuses::Vector{WriterStatus}, sim::Simulation, roster::Vector{RosterEntry})
     plane, control = sim.data_plane, sim.control
     no_task_state = (@atomic control.stopped) ? :none : :done
-    resize!(statuses, length(roster) + 2)       # the door's length, so it allocates nothing
     for (i, entry) in enumerate(roster)
         task = @lock control.wake get(plane.run_tasks, entry.id, nothing)
         statuses[i] = _writer_status(_who(entry), entry.account, _heartbeat(_handle(entry).diag_cell),

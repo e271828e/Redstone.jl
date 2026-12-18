@@ -279,12 +279,6 @@ unchanged(snapshot, recorded) =
 unnamed_hold(hazard, published) = @atomic published.latest
 unchecked_hold(hazard, published, snapshot) = (@atomic hazard.held = snapshot; snapshot)
 
-# Whether `task` waits in `lk`'s queue, read under the queue's own lock. It reads
-# `ReentrantLock`'s internal fields, so a Julia release that moves them breaks
-# the test with an error.
-parked_on(task, lk::ReentrantLock) =
-    (lock(lk.cond_wait); try task.queue === lk.cond_wait.waitq finally unlock(lk.cond_wait) end)
-
 function dataplane_pool()
     @testset "a quiet publication allocates nothing with devices attached (§9.8, §11.2, D-540)" begin
         sim = Simulation(chain3(); Δt_frame = 1//10)
@@ -496,8 +490,10 @@ function dataplane_pool()
         local second
         try
             second = Threads.@spawn latest(sim)
-            # The second take parks on the lock while the first holds it.
-            settled = timedwait(() -> istaskdone(second) || parked_on(second, inspection), 10.0) === :ok
+            # The second take parks on the lock while the first holds it. `cond_wait`
+            # is `ReentrantLock`'s internal field, so a Julia release that moves it
+            # breaks the test with an error.
+            settled = timedwait(() -> istaskdone(second) || parked_in(second, inspection.cond_wait), 10.0) === :ok
             @test settled && !istaskdone(second)
             step!(sim; frames = 1)
         finally

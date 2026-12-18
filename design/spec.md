@@ -8372,15 +8372,16 @@ The replacement has five planes.
 Two rules bind the implementation.
 
 - **Every handoff is one atomic reference operation** ([D-022][d-022]). The [staging cells](#g-staging-cell)
-  (where a device's pending write batch waits between drains) and the reference
-  to the published snapshot reduce their mutable surface to single words,
-  release/acquire `@atomic` fields. The GC reclaims a staged batch, since an
-  object a reader still holds is reachable and therefore never recycled. That
-  dissolves the reclamation problem (hazard pointers, epochs, read-copy-update
-  grace periods) which makes lock-free handoffs hard in non-GC languages. Deep
-  immutability of a batch is what makes this sound. Published snapshots are
-  reused instead, and a reader's hazard slot guards the one it copies
-  ([§11.2][s11-2], [D-540][d-540]).
+  (where a device's pending write batch waits between drains) and publication's
+  store of the reference to the published snapshot reduce their mutable surface
+  to single words, `@atomic` fields. A reader's take of a published snapshot
+  follows the hazard-slot protocol instead ([§11.2][s11-2]). The GC reclaims a
+  staged batch, since a batch a reader still holds is reachable and therefore
+  never recycled. For staged batches that dissolves the reclamation problem
+  (hazard pointers, epochs, read-copy-update grace periods) which makes
+  lock-free handoffs hard in non-GC languages. Deep immutability of a batch is
+  what makes this sound. Reused snapshots bring the problem back, and the hazard
+  slots solve it ([§11.2][s11-2], [D-540][d-540]).
 - **No user code, no unbounded work, ever, inside a framework critical section**
   ([D-022][d-022]). Arbitrary code under a shared lock makes the loop wait on that
   code. Here mappings run on device tasks ([§11.4][s11-4]), rendering runs against

@@ -1051,6 +1051,14 @@ cannot un-pause a drainless loop); interactive = batch + devices.
 
 **Rationale.** Recorded only through the rejections below.
 
+Annotation (2026-12-18): amended by [D-540][d-540]. Each boundary is published into a
+pooled snapshot that the loop rewrites once no reader holds it, so "immutable
+snapshot published per boundary" and "GC as reclamation" no longer hold for
+snapshots. The staging cells and publication's store of `latest` stay one
+atomic reference operation each, and the collector still reclaims staged
+batches. A reader's take names its snapshot in a hazard slot, which does for
+snapshots the reclamation the collector no longer does.
+
 **Rejected.**
 - *Transplanted `io_lock`:* loop budget hostage to arbitrary code under the
   lock; input timing scheduler-determined and unrecorded — replay undefinable
@@ -26683,7 +26691,7 @@ timeout cannot fire. The process hangs.
 ```julia
 function loop(dev::Poller, handle)
     while running(handle)          # an atomic read
-        s = latest(handle)         # a heartbeat and an atomic load
+        s = latest(handle)         # a heartbeat and a take
         s === nothing && continue
         dev.last = s.t             # no allocation anywhere
     end
@@ -26728,7 +26736,8 @@ script may poll beside a run, `latest` and `lifecycle`, are safepoints too.
 
 **Position.** The loop publishes each boundary into a pooled snapshot no reader
 holds, and a reader copies what it reads ([§9.8][s9-8], [§11.2][s11-2]). The binding rule
-becomes that the loop never writes a snapshot a reader holds. Amends [D-023][d-023].
+becomes that the loop never writes a snapshot a reader holds. Amends [D-022][d-022] and
+[D-023][d-023].
 
 - Each device handle owns one hazard slot, and the simulation one for
   `latest(sim)`. A take names the snapshot `latest` holds in its slot and loads
@@ -26751,7 +26760,7 @@ becomes that the loop never writes a snapshot a reader holds. Amends [D-023][d-0
   device, one for `latest(sim)`, one for `latest` and one spare. The loop adds
   one only when it finds none free. The pool never shrinks.
 
-**Spec.** [§9.8][s9-8], [§11.2][s11-2], [§11.6][s11-6], [§12.3][s12-3], [§12.6][s12-6]
+**Spec.** [§9.8][s9-8], [§11.1][s11-1], [§11.2][s11-2], [§11.6][s11-6], [§12.3][s12-3], [§12.6][s12-6]
 
 **Rationale.** A paced run at 1 kHz needs no collection pause to break a frame
 deadline. With the log in mapped storage ([D-528][d-528], [D-530][d-530]), the snapshot each

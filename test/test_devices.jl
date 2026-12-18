@@ -337,7 +337,9 @@ function test_devices()
 
     @testset "a wait never returns a publication the device received from an earlier one (§12.3)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        handle = attach!(sim, Collector(), Enumerated())
+        dev = Collector()
+        handle = attach!(sim, dev, Enumerated())
+        detach!(sim, dev)                        # the door sizes the pool for the empty roster published below
         init!(sim, set(u = (a = 0.0, b = 0.0)))  # boundary zero, unseen by the handle
         control = sim.control
         @atomic control.stopped = false          # as inside a run, so a wait can park
