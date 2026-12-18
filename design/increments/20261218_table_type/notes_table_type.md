@@ -7,13 +7,15 @@ step 2". This file takes what that section does not carry.
 
 ## State, 2026-12-18
 
-- The prototype is in flight. One high-tier prototyper works in
-  `../Redstone.jl-worktrees/table_type/wt`, detached at `31da09d9`. Its
-  probes are in `../Redstone.jl-worktrees/table_type/probes/` and its notes
-  in `../Redstone.jl-worktrees/table_type/notes_prototyper.md`. Its prompt
-  is `prototype/prompt.md`.
-- Nothing has landed and nothing is pushed.
-- The session `table-type-parameter` coordinates.
+- The prototype is settled and is the implementation. `prototype.patch` is
+  its diff over `31da09d9`, the docs' hunks under `design/` and the code's
+  under `src/` and `test/`.
+- Its probes, their outputs and its mutant scripts are in `probes/`, and
+  the prototyper's own notes in `prototype/notes_prototyper.md`. The two
+  trajectory dumps and the mutants' logs are left in the scratch.
+- The scratch is `../Redstone.jl-worktrees/table_type/`: the worktree `wt`,
+  a copy of the base in `base/`, and the gate's logs.
+- The session `table-type-parameter` coordinates. Nothing is pushed.
 
 ## 1. Delegated overnight on 2026-12-18
 
@@ -38,3 +40,223 @@ that contradicts one of them stops the run at that stage.
 - **C3. The prototype measures what the roadmap lists as not measured**,
   and adds a bit-for-bit comparison of trajectories with the base, since
   the change is meant to move no number.
+
+## 2. The readings round, 2026-12-18
+
+The prototype reported at 291k tokens of context. Its gate passes on the
+base with 13 658 assertions and on the prototype with 13 666, and the
+examples pass with 344. The coordinator ruled on its readings, for the
+user's review.
+
+- **C4. The parameter is `ST`**, for signal table, on `Simulation`,
+  `DataPlane`, `Published` and `DeviceHandle`. `Snapshot`'s `S` becomes `ST`
+  too, so that `dataplane.jl` names the table's type one way. Rejected: `S`,
+  which names the stepper in `Model{T,E,S}` and the simulation in
+  `LoopHooks{S}`, and `X`, which names the state's container in
+  `Chunk{E,S,X}`.
+- **C5. The inner constructor derives the table's type and checks
+  nothing.** `Simulation(model, control, run)` reads
+  `ST = typeof(model.exec.table)` and builds the plane itself. An inner
+  constructor removes Julia's default ones, so `Simulation{M,X}(…)` has no
+  method and a mismatched pair cannot be built. **This departs from the
+  roadmap's wording**, which had the constructor check. It keeps what the
+  wording was for, and the pending bullet's "ties" still holds. Rejected:
+  a constructor that takes the plane and throws an `InternalInvariant` on a
+  mismatch, since no caller could reach the throw. A mutant that writes
+  `ST = SignalTable` there fails at precompile.
+- **C6. `DataPlane{ST}(layout)`.** The plane reads no table, so it takes
+  the type as a parameter and no table as an argument. Rejected:
+  `DataPlane(layout, table)` and `DataPlane(exec)`.
+- **C7. The handle is `DeviceHandle{B,G,ST}`**, the table's type last. A
+  user's `loop(::MyDevice, ::DeviceHandle{<:MyBinding})` and `check_device`'s
+  `DeviceHandle{typeof(b)}` name the first parameter. The mutant that puts
+  the table's type first errors 41 assertions.
+- **C8. The roster does not change**, as the roadmap has it.
+  `RosterEntry.handle::Any` and `_handle`'s assertion stay.
+- **C9. `_stop_hit` reads `latest(sim)` bare**, as `_record` does. It
+  infers `Union{Nothing,Requester}` and allocates nothing.
+- **C10. D-537 amends nothing in D-534.** D-534's text does not say that
+  `Simulation` takes one parameter. That ruling is in
+  `../20261216_model_stepper/notes_model_stepper.md` alone, so D-537 cites
+  D-534 in its rationale.
+- **C11. One revision round**, to the prototyper resumed, on three checks.
+  The first run costs 24 ms more, and every model has a table type of its
+  own, so the round measures whether a session pays it per model and
+  whether `@nospecialize` on the plane's door-time methods recovers it. The
+  cure is kept only if it recovers most of the cost and the inference and
+  allocation probes read as before. The round also asks whether
+  `publish!`'s `::Snapshot` assertion is now redundant, and for one more
+  grep for a recovery the parameter makes redundant.
+
+## 3. The revision round's return, 2026-12-18
+
+The prototyper's context stood at 330k tokens at the end. The diff did not
+change.
+
+- **C12. The first run's 24 ms are accepted.** A process pays them once
+  for each table type, and a table's type follows from the set of leaf
+  types the model holds, not from the model. A second model with `Float64`
+  leaves alone costs 2 ms more than on the base, which is noise. A third
+  with a `Bool` leaf pays 25 ms. `@nospecialize` on the plane's seven
+  door-time methods recovers 9 ms of the 24. With `Base.@nospecializeinfer`
+  none of the seven specializes, the first run recovers 6 ms, and the first
+  attach costs 20 ms more. The cure is reverted whole, and `probes/cure.py`
+  applies it again. Where the rest of the cost falls was not found. The
+  sibling increment accepted 17 ms on the same grounds: compile time, paid
+  on first use, of a fixed size.
+- **C13. `publish!` keeps its `::Snapshot` assertion.** Without it the
+  re-read infers `Union{Nothing,Snapshot{ST}}`, so the assertion still
+  rules `nothing` out and gives the dynamic `log!` a concrete argument. A
+  publication allocates 976 B either way.
+- The last grep found no other recovery to remove.
+
+## The shape built
+
+```julia
+struct Snapshot{ST<:SignalTable} … table::ST … end
+mutable struct Published{ST<:SignalTable}
+    @atomic latest::Union{Nothing,Snapshot{ST}}
+end
+mutable struct DataPlane{ST<:SignalTable} … published::Published{ST} … end
+DataPlane{ST}(layout::Layout) where {ST}
+mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,Reader},ST<:SignalTable}
+    … const published::Published{ST} …
+end
+mutable struct Simulation{M<:Model{Float64},ST<:SignalTable}
+    const model::M
+    const data_plane::DataPlane{ST}
+    const control::Control
+    run::Run
+    function Simulation(model::M, control::Control, run::Run) where {M<:Model{Float64}}
+        ST = typeof(model.exec.table)
+        new{M,ST}(model, DataPlane{ST}(model.exec.act.layout), control, run)
+    end
+end
+```
+
+- `src/dataplane.jl`: `Snapshot`'s parameter renamed, and `Published` typed.
+- `src/roster.jl`: `DataPlane{ST}` and its constructor. `RosterEntry`,
+  `_handle` and `check_device` do not change.
+- `src/devices.jl`: the handle's third parameter. `_record_received!` goes,
+  and `wait_next_snapshot` records the count inline.
+- `src/sim.jl`: the second parameter and the inner constructor. The
+  keyword constructor ends in `Simulation(model, Control(…), run)`.
+  `_stop_hit` loses its assertion. `publish!` and `LoopHooks{S<:Simulation}`
+  do not change.
+- The docs: D-537, a paragraph in each of §11.2, §11.6 and §12.6, and a
+  caveat in `../../rules/code_rules.md` that `Simulation{M}` is abstract.
+
+`Simulation(model, control, run)` is a positional method that skips the
+claim's check. The default `Simulation{M}(model, plane, control, run)`
+exposed the same before.
+
+## The measurements
+
+Taken in the worktree against `base/`, with the probes in `probes/`.
+
+- **The gate passes**, 13 666 assertions, the base's 13 658 and 8 new ones.
+  The examples pass, 344.
+- **Trajectories are bit-identical** (`bitid.jl`), 23 670 lines a tree. It
+  extends the sibling's probe with a device that stages and gathers through
+  its handle at every frame, and a localized stop request.
+- **Every snapshot read infers** (`infer.jl`). `latest(sim)`,
+  `latest(handle)` and `wait_next_snapshot(handle)` infer
+  `Union{Nothing,Snapshot{SignalTable{…}}}`, against `Union{Nothing,Snapshot}`
+  on the base. A take-then-gather infers `Float64`, against `Any`.
+  `_stop_hit` infers `Union{Nothing,Requester}` with no dynamic call. The
+  one dynamic call left in `publish!` is `log!`.
+- **A device's take-then-gather allocates 0 B**, against 80 B on the base.
+  A wait past a counter of 511 allocates 0 B with no barrier. A paced run
+  with a device that waits and gathers at every publication allocates
+  1403 B a frame, against 1499 B.
+- **A warm `frame!` and every phase body allocate 0 B** (`alloc.jl`) at
+  `Float64` and at `LinearizeDual`, under `RK4`, `Heun` and `BS3`, on both
+  trees.
+- **First use** (`firstuse.jl`, ten fresh processes a tree, alternating),
+  medians in seconds with the extremes:
+
+  | | first `Simulation`, `init!` and `run!` | first `attach!`, `init!` and paced `run!` |
+  |---|---|---|
+  | base | 1.090 [1.084, 1.106] | 0.702 [0.697, 0.702] |
+  | prototype | 1.114 [1.109, 1.120] | 0.699 [0.698, 0.703] |
+
+  Three models in one process (`firstuse_multi.jl`), the second sharing the
+  first's table type and the third not:
+
+  | model | base | prototype |
+  |---|---|---|
+  | A | 1.014 [1.001, 1.017] | 1.038 [1.024, 1.052] |
+  | B, A's table type | 0.796 [0.785, 0.807] | 0.798 [0.785, 0.804] |
+  | C, a new table type | 1.241 [1.223, 1.310] | 1.266 [1.253, 1.275] |
+
+- **The package precompiles in the same time** (`precompile_time.sh`),
+  14.8 to 15.0 s on both trees. `test_precompile.jl`'s bound of 0 holds, and
+  `test_build.jl`'s specialization pins pass unchanged.
+- **The inspector spells none of the types**, at `ba01225`. No pin bump.
+
+## What the tests pin
+
+`probes/mutant.py` applies each mutant, and `mutants.out` and
+`mutants_named.out` hold the results. No mutant survives.
+
+- `test_dataplane.jl`, the simulation, its plane and its handles carry the
+  model's table type, so every snapshot read infers (4 assertions). Red
+  when the plane's field is a bare `Published`, when the handle loses its
+  parameter (2), and when `Published.latest` is untyped (3). A constructor
+  that writes `ST = SignalTable` does not precompile.
+- `test_devices.jl`, a wait allocates nothing once the counter passes the
+  boxed-`Int` cache (2). Red when the handle loses its parameter and when
+  `Published.latest` is untyped.
+- `test_readers.jl`, the gather's pin now reads a take-then-gather through
+  the handle. Red under the same two mutants.
+- `test_localization.jl`, an honoured requester that never holds adds
+  nothing to a frame (2). Red when the plane's field is a bare `Published`
+  and when `Published.latest` is untyped.
+- Tests that existed catch two more. Dropping the inline record turns red
+  the test that a wait never returns a publication twice. The table's type
+  as the handle's first parameter errors 41 assertions.
+
+## Bookkeeping
+
+- The docs commit: `../../spec.md`, `../../log.md` with D-537,
+  `../../rules/code_rules.md`, and the roadmap's section, which says what
+  the prototype settled.
+- The code commit: the four files of `src/` and the four of `test/`.
+- `../../pending.md`: the item's bullet is retired once the review's fixes
+  land, and the bullet of publication's garbage then names step 2's
+  prototype as next.
+
+## Out of scope
+
+- Step 2, the pool and the slots, and the wake lock's two findings
+  (`../roadmap_publication_garbage.md`).
+- `ModelState.table::SignalTable` in `src/checkpoint.jl`, an abstract
+  field on the model's side. Not measured.
+- `wait_next_snapshot` beats its heartbeat twice, once on entry and once
+  in `latest(handle)`. It predates the increment.
+- Where the first run's other 15 ms fall (C12).
+
+## The cold review's charter
+
+An open-mind review of the whole increment, docs and code, by an agent that
+took no part in it. Empty is acceptable. Beside its own questions:
+
+- Can any path build a `Simulation`, a `DataPlane` or a `DeviceHandle`
+  whose table type is not its model's, the positional constructor
+  included?
+- Does any field, container, closure or signature in `src/` hold a
+  `Simulation{M}`, a `DeviceHandle{B,G}`, a bare `DataPlane` or a bare
+  `Published`, and box?
+- Is every hot path inferred and free of allocation as on the base, a
+  roster change and a second run on one simulation included?
+- Does a user's `loop` narrowed on the binding, on the binding and the
+  reads, or on nothing still dispatch, and does `check_device` still
+  refuse a device with no `loop`?
+- Is a recovery of the table's type left that the parameter makes
+  redundant, `publish!`'s assertion among the candidates (C13)?
+- Do the spec, D-537 and the code say the same thing? Does any sentence
+  in the spec, the companions or a docstring still say that a reader
+  recovers the type, or that the handle has two parameters?
+- Revert each change of behaviour alone and name a mutant no test catches.
+
+It runs the gate on the Julia floor of `Project.toml`.

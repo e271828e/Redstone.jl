@@ -1,0 +1,18 @@
+applied handle_unparameterized
+handle_unparameterized: Redstone: 1015 assertions, 1011 passed, 4 failed, 0 errored, 0 broken, in 4 files and 107.2 s
+    dataplane                                                                                                                     |   53     2     55  11.2s
+    localization  |   96     96  16.6s
+    devices                                                                                                               |  343     1    344  19.9s
+    readers                                                                                                                                                                    |  519     1    520  31.3s
+applied plane_untyped
+plane_untyped: Redstone: 1015 assertions, 1013 passed, 2 failed, 0 errored, 0 broken, in 4 files and 106.4 s
+    dataplane                                                                                                                     |   54     1     55  11.1s
+    localization                                                                                            |   95     1     96  17.1s
+    devices       |  344    344  19.7s
+    readers       |  520    520  31.0s
+applied published_untyped
+published_untyped: Redstone: 1015 assertions, 1009 passed, 6 failed, 0 errored, 0 broken, in 4 files and 107.3 s
+    dataplane                                                                                                                     |   52     3     55  11.2s
+    localization                                                                                            |   95     1     96  17.0s
+    devices                                                                                                               |  343     1    344  20.2s
+    readers                                                                                                                                                                    |  519     1    520  31.4s

@@ -1,0 +1,202 @@
+Running 4 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 64.9 s of startup
+
+the simulation, its plane and its handles carry the model's table type, so every snapshot read infers (§11.2, §12.6, D-537): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_dataplane.jl:142
+  Expression: only(Base.return_types(latest, (typeof(sim),))) === typed
+   Evaluated: Union{Nothing, Redstone.Snapshot} === Union{Nothing, Redstone.Snapshot{Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}}
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_dataplane.jl:142 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] dataplane_exchange()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_dataplane.jl:136
+
+the simulation, its plane and its handles carry the model's table type, so every snapshot read infers (§11.2, §12.6, D-537): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_dataplane.jl:143
+  Expression: only(Base.return_types(latest, (typeof(handle),))) === typed
+   Evaluated: Union{Nothing, Redstone.Snapshot} === Union{Nothing, Redstone.Snapshot{Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}}
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_dataplane.jl:143 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] dataplane_exchange()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_dataplane.jl:136
+
+the simulation, its plane and its handles carry the model's table type, so every snapshot read infers (§11.2, §12.6, D-537): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_dataplane.jl:144
+  Expression: only(Base.return_types(wait_next_snapshot, (typeof(handle),))) === typed
+   Evaluated: Union{Nothing, Redstone.Snapshot} === Union{Nothing, Redstone.Snapshot{Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}}
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_dataplane.jl:144 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] dataplane_exchange()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_dataplane.jl:136
+Test Summary:                                                                                                                 | Pass  Fail  Total   Time
+dataplane                                                                                                                     |   52     3     55  11.2s
+  a staged batch lands at its frame top, and nowhere earlier (§11.1, §11.4)                                                   |    4            4   2.7s
+  a staged batch waits for the first frame top; one predating init! clears with it (§11.3, §12.6)                             |    4            4   1.6s
+  coalescing: merge only — newest wins per face, untouched faces survive (§11.4)                                              |    3            3   1.2s
+  the harness writer refuses at its caller a write no run of the build could apply (§11.4)                                    |    8            8   0.2s
+  a container root input stages whole and reads back by face and by leaf (§9.3, §11.4)                                        |    3            3   2.1s
+  publication: one immutable value per frame-top boundary (§11.2)                                                             |   11           11   1.3s
+  the simulation, its plane and its handles carry the model's table type, so every snapshot read infers (§11.2, §12.6, D-537) |    1     3      4   1.0s
+  every snapshot's status carries the pacer's record, Inf and zeros where no pacer runs (§10.7, §11.8)                        |    4            4   0.1s
+  the exchange is wait-free and coherent: no reader ever sees a torn world (§11.2)                                            |    2            2   0.0s
+  staging from another task: the CAS merge loses nothing it shouldn't (§11.4)                                                 |    2            2   0.0s
+  an empty drain is free: the frame top adds no work to a quiet loop (§11.1)                                                  |    1            1   0.0s
+  a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-202)                                     |    3            3   0.1s
+  a wide surface stages, merges and drains like a narrow one (§11.4, D-202)                                                   |    6            6   0.9s
+RNG of the outermost testset: Random.Xoshiro(0x2cf7e94d6bf8cfb8, 0xad5baea7159ed984, 0xb3523ffffe199166, 0x7f395f6dfd420952, 0x3037d14490237480)
+
+the frame loop allocates its publications and nothing else per frame (§9.8, §11.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_localization.jl:434
+  Expression: advance_watched(2000) - advance_watched(1000) == 1000watched_bytes
+   Evaluated: 1168000 == 1088000
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_localization.jl:434 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_localization()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_localization.jl:412
+Test Summary:                                                                                           | Pass  Fail  Total   Time
+localization                                                                                            |   95     1     96  17.0s
+  a localized event fires at t*, within tol of the true crossing (§10.4)                                |    5            5   2.8s
+  the timing observable: a discarding reset needs t*, not the boundary                                  |    2            2   1.5s
+  t* on a nonlinear trajectory is interpolant-accurate, O(h⁴) (§10.4)                                   |    2            2   1.1s
+  the θ = 0 validation: an epoch-caused edge fires at the frame top, exactly                            |    6            6   1.1s
+  t* = tₙ₊₁ exactly degenerates to the grid boundary (§10.4)                                            |    2            2   0.9s
+  a t* clock lies strictly after its step's start, or is its end's boundary, late in a long run (§10.4) |    9            9   1.2s
+  multiple crossings in one frame: earliest first, re-localized on the remainder                        |   14           14   0.8s
+  the stop is tol·h in time, not tol·h′ over the remainder (§10.4, D-133)                               |    5            5   0.0s
+  budget exhaustion degrades to boundary granularity, reported (§10.4, §11.8)                           |    7            7   1.3s
+  the gate idiom localizes; a gate flip is an epoch edge (§10.4)                                        |    5            5   1.1s
+  ticks are never due at t*: the discrete tier holds through it (§10.4)                                 |    2            2   0.9s
+  the two deployment keywords are validated with their siblings (§10.4)                                 |    4            4   0.0s
+  localization compiles out at a non-nominal activation (§9.4, D-052)                                   |    2            2   1.0s
+  gate 3: localized frames do not allocate (§9.8)                                                       |    4            4   0.3s
+  a model steps its frame under no hooks, and the hooks see every settled boundary (§10.4, D-317)       |   23           23   1.1s
+  the frame loop allocates its publications and nothing else per frame (§9.8, §11.2)                    |    3     1      4   2.0s
+RNG of the outermost testset: Random.Xoshiro(0xb8d2660bc91742bc, 0xec46cff689121649, 0x04f1fb1b4e1ca94f, 0xd75cf4fbc7d1c9d8, 0x79eb705a6199590a)
+
+a wait allocates nothing once the counter passes the boxed-Int cache (§12.3, D-537): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_devices.jl:383
+  Expression: allocated_bytes(wait_next_snapshot, handle) == 0
+   Evaluated: 16 == 0
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_devices.jl:383 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_devices()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_devices.jl:376
+Test Summary:                                                                                                         | Pass  Fail  Total   Time
+devices                                                                                                               |  343     1    344  20.2s
+  a device stages through its handle from its own task, and departure consults should_abort (§11.6, §12.4)            |    5            5   2.6s
+  wait_next_snapshot observes ordered boundaries and wakes on the stop (§12.3, §12.4)                                 |    5            5   0.1s
+  a wait never returns a publication the device received from an earlier one (§12.3)                                  |    5            5   0.3s
+  a wait allocates nothing once the counter passes the boxed-Int cache (§12.3, D-537)                                 |    1     1      2   0.6s
+  the boundary ordinal rides in the snapshot (§12.3)                                                                  |    7            7   0.1s
+  stop! from any task ends the run at a frame top (§12.1, §12.4)                                                      |    5            5   0.1s
+  pause! from another task parks the loop at a frame top, and resume! lets it advance (§12.1)                         |    7            7   0.1s
+  a stop issued while paused ends the run at that frame top, with no further frame (§12.1, §12.4(2))                  |    8            8   0.4s
+  pause! before run! starts the run paused at its first frame top, and the tail clears the flag (§12.1)               |    7            7   0.2s
+  step! blocks while paused until a resume! from another task, then advances in full (§12.1)                          |    4            4   0.2s
+  an interrupt in the pause wait ends the run stopped at that frame top (§12.1, §12.4, D-268)                         |    7            7   0.1s
+  an interrupt in the failed frame's `_finish!` on the calling task keeps its StepError (§12.4, §13.4, D-268)         |   11           11   1.6s
+  paused reads the flag in every lifecycle state, and the verbs refuse none (§12.1, D-268)                            |    5            5   1.3s
+  paced and unpaced runs are bit-identical (§10.7)                                                                    |    4            4   1.8s
+  the deadline law's long-run rate: every frame after the anchor waits for its deadline (§10.7)                       |    4            4   0.9s
+  pace = Inf is pacer-off: no deadline, no debt, no warning however long a frame stalls (§10.7)                       |    4            4   0.2s
+  an overrun leaves debt that later frames repay (§10.7)                                                              |    5            5   0.0s
+  debt past five budgets is forgiven by a re-anchor and a warning (§10.7, §11.8)                                      |    5            5   0.0s
+  a forgiven debt's warning reaches the loop's record (§10.7, §11.8)                                                  |    4            4   0.2s
+  a live pace! re-anchors and applies forward (§10.7, §12.1)                                                          |    4            4   0.1s
+  a live switch to pace = Inf re-anchors and clears the debt (§10.7, D-269)                                           |    5            5   0.1s
+  the switch to pace = Inf forgives outstanding debt, counted (§10.7, D-269)                                          |    6            6   0.0s
+  un-pause re-anchors and clears the debt (§10.7, §12.1)                                                              |    3            3   0.1s
+  a stop issued during a wait lands at the next frame top (§12.1, D-269)                                              |    4            4   1.0s
+  margin tunes the wait, never the arithmetic (§10.7, §12.1)                                                          |    8            8   0.3s
+  step! never waits, whatever pace the control plane holds (§12.6, D-269)                                             |    3            3   0.1s
+  the pacing keywords and verbs validate, and every lifecycle state admits the verbs (§12.1, D-269)                   |   54           54   0.6s
+  a crash is caught, shutdown! runs, the run continues, claims persist (§12.4(6))                                     |    4            4   0.1s
+  a crash under should_abort requests the stop (§12.4(6))                                                             |    2            2   0.0s
+  a failed init! is bracketed: shutdown!, no task, claims persist (§12.4)                                             |   10           10   0.1s
+  report! by roster entry files a crash in that entry's cell alone, with no beat (§12.4)                              |    5            5   0.0s
+  an interrupt inside init! is the operator's stop: released, no crash, no task (§12.4, D-268)                        |    9            9   0.1s
+  an interrupt escaping the init bracket still releases every device whose init! began (§11.6, §12.4, D-268)          |    6            6   0.3s
+  a body ignoring the predicate is abandoned under join_timeout, by name (§12.4(5))                                   |    6            6   0.4s
+  a throw out of the residue's presentation finds the run terminal and its record written (§12.4)                     |    5            5   0.3s
+  a stepped run writes its record ahead of the residue's presentation too (§12.4)                                     |    7            7   2.3s
+  an interrupt during the tail collapses the joins, the device named (§12.4, D-268)                                   |    8            8   0.2s
+  unblock! makes the blocking call return: a clean exit, no timeout (§12.4(3))                                        |    5            5   0.1s
+  the raise unblock! provokes is shutdown, not a crash (§12.4(3))                                                     |    5            5   0.1s
+  an interrupt leaving a loop body is a stop, never a crash (§11.6, D-132)                                            |    7            7   0.1s
+  a device with no loop method is refused at attach!, by kind (§11.6)                                                 |    5            5   0.1s
+  gather without an output side is a contract misuse, by kind (§11.6)                                                 |    2            2   0.0s
+  a detached handle's writes refuse by name, its reads stay legal (§11.6, D-244)                                      |    8            8   0.1s
+  join_timeout is validated and never trajectory-determining (§12.4, D-198)                                           |    4            4   0.0s
+  port views resolve every port across levels, and liveness follows the claim (§11.7)                                 |   14           14   0.9s
+  a root's exported output reads as a produced port, its root inputs keeping the harness (§11.7, D-270)               |    5            5   0.4s
+  pending reads the cell without taking it, and the peek composes it with the snapshot (§11.7, §11.4)                 |   12           12   0.8s
+  an edge widget counts multi-click through the pending peek (§11.7)                                                  |    2            2   0.0s
+  a staged edit shows through the peek while paused, and through the snapshot after the un-pause drain (§11.7, §12.1) |    5            5   0.2s
+  incumbent_status joins the view to the writer record, and orphaned reads the task state (§11.7, §12.2)              |   17           17   0.4s
+RNG of the outermost testset: Random.Xoshiro(0xad8d59db23582ef7, 0xb0380524d5630b01, 0xf80a71f54539434a, 0x7171230397ef9509, 0xb081982d252cb3ab)
+
+the source rule: a snapshot-bound reader may not name a store selector (§14.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_readers.jl:662
+  Expression: allocated_bytes(take_then_gather, handle) == 0
+   Evaluated: 32 == 0
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_readers.jl:662 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_readers()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/table_type/mutant2/test/test_readers.jl:637
+Test Summary:                                                                                                                                                              | Pass  Fail  Total   Time
+readers                                                                                                                                                                    |  519     1    520  31.4s
+  the five selectors read what they name, at either activation (§14.4)                                                                                                     |   37           37   7.9s
+  the reader is the gather twin: allocation-free over an executor (§14.4, §9.8)                                                                                            |    7            7   1.6s
+  every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276)                   |  128          128   1.3s
+  a tuple takes one index step within its length and a `NamedTuple` a `.name` step, on every reader (§14.4)                                                                |    7            7   2.1s
+  a read resolves to a location and gathers that sub-value's leaves alone (§14.4)                                                                                          |    7            7   0.6s
+  resolution collects every violation into one refusal (§14.4, §13.1)                                                                                                      |   31           31   1.1s
+  a read selector's path resolves wherever the structure has it (§13.3, §14.7, D-414)                                                                                      |   11           11   1.4s
+  a mounted read set reads what its root-authored twin reads (§14.9, D-277)                                                                                                |   17           17   1.6s
+  a mounted input face reads the cell its export chain lands on, a root input or the feeding port (§14.9, D-277, D-516)                                                    |    7            7   1.2s
+  a refusal at a mount spells the read as authored and names the mount (§14.9, D-277)                                                                                      |   10           10   0.1s
+  the source rule: a snapshot-bound reader may not name a store selector (§14.4)                                                                                           |   12     1     13   1.9s
+  an address's head is parsed the same way at an assembly's faces as at a primitive's ports (§14.4, D-276, D-511)                                                          |   16           16   0.4s
+  every printed leaf name, joined to its head, resolves to that leaf (§14.4, D-510, D-511)                                                                                 |    4            4   0.3s
+  a reader and a plan belong to one activation, by dispatch (§9.4, §14.4)                                                                                                  |    5            5   0.3s
+  the origin is exact, so a seeded model takes `t0` (§12.6, D-260, D-457)                                                                                                  |    2            2   0.0s
+  a bare state's field is its letter, which a headless address supplies (§14.4, D-276, D-438)                                                                              |   16           16   1.5s
+  a bare port's face is `u` or `y`, which a headless address supplies (§14.4, §14.9, D-437)                                                                                |   38           38   2.3s
+  `get_input` and `get_output` read a level's inputs and outputs by path, a primitive's ports and an assembly's faces, at the root and under a mount (§14.4, §14.9, D-517) |   12           12   0.2s
+  a name asked on the wrong side is refused with the other read's address in hand, and a name in both contracts resolves on both sides (§14.4, D-210, D-517)               |    5            5   0.4s
+  the store selectors still refuse an assembly, and the retired one-argument spellings fail loudly (§14.4, D-517)                                                          |    5            5   0.0s
+  `gather` on a source walks what the compiled reader reads, on every source (§14.4, D-488)                                                                                |   18           18   0.3s
+  a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-488, D-511)                                                |   55           55   0.1s
+  `state` reads a continuous component at its layout offset, past a discrete one and another continuous one (§7.1, D-261)                                                  |    2            2   0.4s
+  a value read and `get_input` take an input's name at the cell that feeds it, and `get_output` refuses it naming `get_input` (§14.4, D-488, D-516, D-517)                 |   21           21   0.2s
+  `gather` keeps a bare store's steps, a lone read's wording and the source rule; a value read takes the bare whole (§14.4, D-437, D-438, D-488)                           |    8            8   0.5s
+  `gather` evaluates a whole tap set list by list, and `series` refuses one with its lists named (§14.4, §14.10, D-488)                                                    |    7            7   0.1s
+  a read by hand follows the model's consistency and is refused for none (§14.4, §9.3, D-488)                                                                              |   10           10   1.0s
+  `get_mode` reads a mode as `get_state` reads a discrete field, on the readers of live stores alone (§14.4, §14.7, §14.10, D-490)                                         |   21           21   2.4s
+RNG of the outermost testset: Random.Xoshiro(0x21e02c64aea2a15f, 0x7eb1cc8417953c9e, 0xf4416f5f1f064850, 0x1c04dbd73bc6ee5d, 0x275ec1af32f24554)
+
+Redstone: 1015 assertions, 1009 passed, 6 failed, 0 errored, 0 broken, in 4 files and 107.3 s
+Slowest, from its call to its result: readers 42 s, devices 31 s, localization 22 s, dataplane 14 s
+Failed: dataplane, localization, devices, readers

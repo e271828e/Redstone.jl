@@ -1,0 +1,98 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/table_type/base/src/Redstone.jl
+Simulation parameters: svec(M<:(Model{Float64}))
+counter: 601
+latest(sim)                       Union{Nothing, Snapshot}
+latest(handle)                    Union{Nothing, Snapshot}
+wait_next_snapshot(handle)        Union{Nothing, Snapshot}
+_stop_hit(sim, mask)              Nothing  [concrete]
+_stop_hit(overloaded sim, mask)   Union{Nothing, Requester}
+latest then gather                Any
+wait then gather                  NamedTuple{(:y, :u), <:Tuple{Any, Any}}
+publish!(sim, roster, nothing)    Nothing  [concrete]
+publish! dynamic calls: 
+    :(Base.getfield(_2, :control))
+    :(Base.getfield(_2, :run))
+    :(Base.getfield(_2, :model))
+    :(Base.getfield(%3, :exec))
+    :(Base.getfield(%4, :clock))
+    :(Base.getfield(%5, :t))
+    :(Base.getfield(%2, :frame))
+    :(Base.getfield(%2, :boundary))
+    :(Base.getfield(%1, :counter))
+    :(Base.add_int(%9, 1))
+    :(Base.getfield(_2, :model))
+    :(Base.getfield(%11, :exec))
+    :(Base.getfield(%12, :table))
+    :(Base.getfield(%13, :blocks))
+    :(Redstone.getfield(%14, 1))
+    :(Base.getfield(%15, :ref))
+    :(Base.getfield(%15, :size))
+    :(Base.getfield(%15, :size))
+    :(%22 === 0)
+    :(Base.getfield(%20, :ptr_or_offset))
+    :(Base.getfield(%16, :ptr_or_offset))
+    :(Base.mul_int(8, %22))
+    :(Base.getfield(%15, :size))
+    :(Redstone.getfield(%14, 2))
+    :(Base.getfield(%58, :ref))
+    :(Base.getfield(%58, :size))
+    :(Base.getfield(%58, :size))
+    :(%65 === 0)
+    :(Base.getfield(%63, :ptr_or_offset))
+    :(Base.getfield(%59, :ptr_or_offset))
+    :(Base.mul_int(1, %65))
+    :(Base.getfield(%58, :size))
+    :(Base.getfield(_2, :model))
+    :(Base.getfield(%105, :deployment))
+    :(Base.getfield(%106, :build))
+    :(Base.getfield(%2, :boundary))
+    :(Base.add_int(%110, 1))
+    :(Base.setfield!(%2, :boundary, %111))
+    :(Base.getfield(_2, :data_plane))
+    :(Base.getfield(%113, :published))
+    :(Base.setfield!(%114, :latest, %109, :release))
+    :(Base.getfield(%2, :log))
+    :(Base.getfield(_2, :data_plane))
+    :(Base.getfield(%117, :published))
+    :(Base.getfield(%118, :latest, :monotonic))
+    :(Redstone.log!(%116, %121))
+    :(Base.getfield(%1, :wake))
+    :(Base.getfield(%123, :lock))
+    :(Base.getfield(%124, :locked_by))
+    :(%126 === %125)
+    :(Base.getfield(%124, :reentrancy_cnt))
+    :(Base.add_int(%129, 0x00000001))
+    :(Base.setfield!(%124, :reentrancy_cnt, %130))
+    :(Base.getfield(%1, :counter))
+    :(Base.add_int(%144, 1))
+    :(Base.setfield!(%1, :counter, %145))
+    :(Base.getfield(%1, :wake))
+    :(Base.getfield(%1, :wake))
+    :(Base.getfield(%151, :lock))
+    :(Base.getfield(%152, :locked_by))
+    :(%153 === %154)
+    :(Base.GC.cglobal(:jl_gc_have_pending_finalizers, Base.GC.Cint))
+    :(%162 === 0)
+    :(Base.not_int(%163))
+    :(Base.getfield(%152, :reentrancy_cnt))
+    :(%171 === 0x00000000)
+    :(Base.getfield(%181, :wake))
+    :(Base.getfield(%182, :lock))
+    :(Base.getfield(%183, :locked_by))
+    :(%184 === %185)
+    :(Base.GC.cglobal(:jl_gc_have_pending_finalizers, Base.GC.Cint))
+    :(%193 === 0)
+    :(Base.not_int(%194))
+    :(Base.getfield(%183, :reentrancy_cnt))
+    :(%202 === 0x00000000)
+_stop_hit dynamic calls: [":(Base.sub_int(1, 1))", ":(Base.bitcast(Base.UInt, %1))", ":(Base.getfield(_3, :size))", ":(Base.bitcast(Base.UInt, %4))", ":(Base.ult_int(%2, %5))", ":(Base.sub_int(1, 1))", ":(Base.bitcast(Base.UInt, %10))", ":(Base.getfield(_3, :size))", ":(Base.bitcast(Base.UInt, %13))", ":(Base.ult_int(%11, %14))", ":(Base.getfield(_3, :ref))", ":(Base.memoryrefnew(%22, 1, false))", ":(Base.memoryrefget(%23, :not_atomic, false))", ":(Base.add_int(1, 1))", ":(Base.not_int(%29))", ":(Base.sub_int(%37, 1))", ":(Base.bitcast(Base.UInt, %39))", ":(Base.getfield(_3, :size))", ":(Base.bitcast(Base.UInt, %42))", ":(Base.ult_int(%40, %43))", ":(Base.sub_int(%37, 1))", ":(Base.bitcast(Base.UInt, %48))", ":(Base.getfield(_3, :size))", ":(Base.bitcast(Base.UInt, %51))", ":(Base.ult_int(%49, %52))", ":(Base.getfield(_3, :ref))", ":(Base.memoryrefnew(%60, %37, false))", ":(Base.memoryrefget(%61, :not_atomic, false))", ":(Base.add_int(%37, 1))", ":(Base.not_int(%69))", ":(Base.getfield(_2, :data_plane))", ":(Base.getfield(%82, :published))", ":(Base.getfield(%83, :latest, :acquire))", ":(Base.getfield(%86, :table))", ":(Base.getfield(%87, :blocks))", ":(Redstone.getfield(%88, Redstone.STOP_FLAG_KEY))"]
+wait_next_snapshot dynamic calls: [":(Base.getfield(_2, :diag_cell))", ":(Base.setfield!(%1, :heartbeat, %2, :release))", ":(Base.getfield(_2, :control))", ":(Base.getfield(%4, :wake))", ":(Base.getfield(%5, :lock))", ":(Base.getfield(%6, :locked_by))", ":(%8 === %7)", ":(Base.getfield(%6, :reentrancy_cnt))", ":(Base.add_int(%11, 0x00000001))", ":(Base.setfield!(%6, :reentrancy_cnt, %12))", ":(Base.getfield(%4, :counter))", ":(Base.getfield(_2, :last_seen))", ":(Base.sle_int(%27, %28))", ":(Base.getfield(%4, :stopped, :sequentially_consistent))", ":(Base.not_int(%31))", ":(Base.getfield(%4, :wake))", ":(Base.getfield(%4, :counter))", ":(Base.setfield!(_2, :last_seen, %37))", ":(Base.getfield(%4, :wake))", ":(Base.getfield(%41, :lock))", ":(Base.getfield(%42, :locked_by))", ":(%43 === %44)", ":(Base.GC.cglobal(:jl_gc_have_pending_finalizers, Base.GC.Cint))", ":(%52 === 0)", ":(Base.not_int(%53))", ":(Base.getfield(%42, :reentrancy_cnt))", ":(%61 === 0x00000000)", ":(Base.getfield(_2, :diag_cell))", ":(Base.setfield!(%70, :heartbeat, %71, :release))", ":(Base.getfield(_2, :published))", ":(Base.getfield(%73, :latest, :acquire))", ":(%74 === Redstone.nothing)", ":(Redstone._record_received!(_2, %78))", ":(Base.getfield(%81, :wake))", ":(Base.getfield(%82, :lock))", ":(Base.getfield(%83, :locked_by))", ":(%84 === %85)", ":(Base.GC.cglobal(:jl_gc_have_pending_finalizers, Base.GC.Cint))", ":(%93 === 0)", ":(Base.not_int(%94))", ":(Base.getfield(%83, :reentrancy_cnt))", ":(%102 === 0x00000000)"]
+device gather bytes per pass: 80.0
+wait bytes past 511: 151120
+wait bytes past 511: 0
+wait bytes past 511: 0
+latest(handle) bytes: 0
+latest(sim) bytes: 0
+_stop_hit on a requester: none holding
+_stop_hit bytes: 0
+publish! bytes: 1344

@@ -1,0 +1,27 @@
+applied plane_untyped
+plane_untyped: Redstone: 919 assertions, 918 passed, 1 failed, 0 errored, 0 broken, in 3 files and 108.9 s
+    dataplane                                                                                                                     |   54     1     55  11.7s
+    devices       |  344    344  19.9s
+    readers       |  520    520  31.5s
+applied handle_untyped
+handle_untyped: Redstone: 717 assertions, 676 passed, 0 failed, 41 errored, 0 broken, in 3 files and 113.8 s
+    dataplane                                                                                                                     |   52      1     53  11.7s
+    devices                                                                                                               |  123     38    161  14.8s
+    readers                                                                                                                                                                    |  501      2    503  31.7s
+applied sim_abstract
+sim_abstract: 
+applied published_untyped
+published_untyped: Redstone: 919 assertions, 914 passed, 5 failed, 0 errored, 0 broken, in 3 files and 115.0 s
+    dataplane                                                                                                                     |   52     3     55  11.4s
+    devices                                                                                                               |  343     1    344  20.5s
+    readers                                                                                                                                                                    |  519     1    520  31.9s
+applied handle_param_first
+handle_param_first: Redstone: 707 assertions, 665 passed, 1 failed, 41 errored, 0 broken, in 3 files and 103.1 s
+    dataplane                                                                                                                     |   52      1     53  10.5s
+    devices                                                                                                               |  120     1     37    158  13.5s
+    readers                                                                                                                                                                    |  493      3    496  28.5s
+applied record_dropped
+record_dropped: Redstone: 919 assertions, 917 passed, 2 failed, 0 errored, 0 broken, in 3 files and 105.8 s
+    dataplane     |   55     55  10.3s
+    devices                                                                                                               |  342     2    344  20.0s
+    readers       |  520    520  30.6s
