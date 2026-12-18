@@ -197,6 +197,10 @@ Traps the code does not warn about, each hit more than once while building.
   argument and raises the sweep's pinned skipped count;
 - a store counter reads `N + 1` after `N` steps, since the `t₀` boundary
   runs the first tick.
+- **a device's snapshot is its handle's own**, rewritten at the handle's next
+  `latest` or `wait_next_snapshot`, and `latest(sim)` returns a copy (D-540).
+  A test compares two publications by `counter`, never by `===` across the
+  two reads, and keeps a boundary past a take with `copy`.
 
 ## Comments
 

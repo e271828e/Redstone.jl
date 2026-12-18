@@ -596,7 +596,7 @@ and it runs no boundary zero ([§12.6][s12-6], [D-274][d-274]).
 #### What a run publishes
 
 Every completed [boundary](#g-boundary) (a published consistency point)
-publishes one immutable [snapshot](#g-snapshot) (the per-boundary record of
+publishes one [snapshot](#g-snapshot) (the per-boundary record of
 the settled values). It holds the settled
 [signal table](#g-signal-table) (the cells holding every signal),
 meaning every declared [port](#g-port) (the addressable unit a component
@@ -984,7 +984,7 @@ discrete. The framework scatters each field into that port's concretely typed
 cell. Every reader gathers views from cells. The readers are the next stage,
 `x_deriv`/`s_update` ([§5.2][s5-2]), [guards](#g-guard), wired consumers and [snapshot](#g-snapshot) capture. A
 guard is the function defining an event's predicate, and the snapshot is the
-immutable per-boundary publication.
+per-boundary publication.
 
 **The aggregate `y` is a merge semantically and virtual physically**
 ([D-036][d-036]). Semantically, a component's `y` is the merge of its stage
@@ -1538,7 +1538,7 @@ at this boundary) run inside every round's sweep, against their unchanged
 ([§10.6][s10-6], [D-020][d-020]). Only then does every due update run, in any
 order, each reading the settled table and writing only its own `s`
 ([§10.6][s10-6], [D-020][d-020]). The boundary then publishes its [snapshot](#g-snapshot)
-(the immutable per-boundary record of the settled values, [§2.4][s2-4]).
+(the per-boundary record of the settled values, [§2.4][s2-4]).
 
 The state a [tick](#g-tick) (an instant at which a discrete component's stages
 and update run) writes stays invisible until the owner's next tick. No guard
@@ -2827,7 +2827,7 @@ its class fixes its grammatical shape ([D-144][d-144]).
    interface ([§11.6][s11-6]). A binding is the value passed at `attach!` that
    makes a device framework-legible.
 2. Value selectors carry `get_`. They are called against `reads` and against
-   [snapshots](#g-snapshot), the immutable per-boundary publications
+   [snapshots](#g-snapshot), the per-boundary publications
    ([§14.4][s14-4]).
 3. Lifecycle and mutating actions are verbs, with `!` when they mutate.
 4. Build primitives are plain verbs ([§13.3][s13-3]).
@@ -3774,7 +3774,7 @@ checks that hold stage returns and declarations to each other.
 
 That is the same move as class-by-declaration-shape ([§8.5][s8-5]). [Ports](#g-port) in the
 [contract](#g-contract) (a component's declared interface) are connectable, GUI-listed,
-[snapshot](#g-snapshot)-carried and log-exported. A snapshot is the immutable per-boundary
+[snapshot](#g-snapshot)-carried and log-exported. A snapshot is the per-boundary
 publication. The table is public throughout, with every [cell](#g-cell) a declared port,
 so nothing anywhere needs a presentation filter. Visibility is binary, with no
 third class between the two. A value a later function reads travels as a
@@ -4187,7 +4187,7 @@ face list in hand. A container
 child keeps its key segment as part of that child segment, so
 `"aircraft/2/face"` is one level and not two. The read side
 walks the full depth, as `"systems/ldg/left/trn_field"` does in a [snapshot](#g-snapshot) (the
-immutable per-boundary publication) or the log tree. That path descends
+per-boundary publication) or the log tree. That path descends
 through an aircraft's systems assembly `systems`, its landing gear `ldg` and
 the gear's left strut `left` to the strut's terrain face `trn_field`. Snapshot and log
 inspection read the address table ([§13.3][s13-3]). One fact behind the rejection of instance navigation is
@@ -6787,9 +6787,12 @@ and the tools for garbage that cannot be avoided.
 The zero-allocation invariant is scoped to the stepping loop, and the
 [stopped-sim](#g-stopped-sim) services were always allocation-tolerant ([D-135][d-135], [D-305][d-305],
 [§14.8][s14-8]). Publication is not a [phase body](#g-measurement-seam) (one of the compiled bodies the
-loop runs) ([D-288][d-288], [§9.7][s9-7]). Publication's one [snapshot](#g-snapshot) (the immutable
-per-boundary publication) allocation per [boundary](#g-boundary) sits on the
-framework side, outside what the invariant claims is zero ([§11.2][s11-2]).
+loop runs) ([D-288][d-288], [§9.7][s9-7]). **A quiet [boundary](#g-boundary)'s publication
+allocates nothing** ([D-540][d-540]). The loop writes it into a pooled
+[snapshot](#g-snapshot) (the per-boundary publication) that no reader holds
+([§11.2][s11-2]). A boundary is quiet when no writer reported a diagnostic
+since the last one. A noisy boundary's status carries the diagnostics the
+drain took, which the loop allocated when it took them ([§11.8][s11-8]).
 
 The policy sets three budgets.
 
@@ -6927,7 +6930,7 @@ and they mean different things.
   ([§6.3][s6-3]).
 - A [boundary](#g-boundary) is a published consistency point. The [boundary sequence](#g-boundary-sequence) ([§5.3][s5-3])
   completes there, in the final form [§10.6][s10-6] calls the macro-sequence, and a
-  [snapshot](#g-snapshot) (the immutable per-boundary publication) goes out.
+  [snapshot](#g-snapshot) (the per-boundary publication) goes out.
 
 Every frame top is a boundary, but not every boundary is a frame top.
 **Every end of an integration step is a boundary**, whether the step ends
@@ -7561,7 +7564,7 @@ degenerates to the boundary at that end ([D-446][d-446]). So does a crossing who
 clock rounds onto tₙ₊₁. The localization result is discarded and
 the event fires inside tₙ₊₁'s ordinary iteration. That outcome is bitwise
 identical to the non-localized one, with one boundary, one
-[snapshot](#g-snapshot) (the immutable per-boundary publication) and no
+[snapshot](#g-snapshot) (the per-boundary publication) and no
 zero-length remainder.
 
 **Every scheduled instant is computed from its index on its own lattice, never
@@ -8357,7 +8360,7 @@ The replacement has five planes.
    them to the root inputs ([D-022][d-022]). It never happens at a `t*` boundary ([§10.4][s10-4]).
    Between drains the loop owns its data exclusively, and no lock is held during
    stepping, ever.
-3. Publication is the outbound path. The loop publishes an immutable [snapshot](#g-snapshot) (a
+3. Publication is the outbound path. The loop publishes a [snapshot](#g-snapshot) (a
    boundary-consistent signal table with its framework status) at the end of
    each boundary sequence ([D-022][d-022]). Readers observe it without coordinating with
    the loop ([§11.2][s11-2]).
@@ -8424,17 +8427,17 @@ Every consumer of model state needs a picture of the model that holds still
 while it is read. GUI panels and output [devices](#g-device) (attached participants in the
 periphery) are such consumers. So is the [log](#g-log) (the retained record of
 published boundaries). None of them should have to make the loop wait to get one.
-Publication is the answer. One immutable value is published per [boundary](#g-boundary) (a
+Publication is the answer. One value is published per [boundary](#g-boundary) (a
 published consistency point), handed out through a single atomic reference.
-Three things follow from it. In order, they are how a [snapshot](#g-snapshot) (the immutable
-per-boundary publication) is built and published, how the log keeps published
-boundaries under a bound, and how an output device addresses what it reads.
+Three things follow from it. In order, they are how a [snapshot](#g-snapshot) (the per-boundary
+publication) is built and published, how the log keeps published boundaries
+under a bound, and how an output device addresses what it reads.
 
 #### The snapshot and its publication
 
-**The loop builds each snapshot in private memory, then publishes it with a
-single release-store** ([D-023][d-023]) to an [`@atomic latest`](#g-latest) reference (the single
-handout point for published snapshots). A snapshot carries the
+**The loop writes each boundary into a pooled snapshot no reader holds, then
+publishes it with a single store** ([D-023][d-023], [D-540][d-540]) to an [`@atomic latest`](#g-latest) reference
+(the single handout point for published snapshots). A snapshot carries the
 boundary-consistent [signal table](#g-signal-table) (the cells holding every signal) and
 `t`. It carries the index of its [frame](#g-frame) (one iteration of the loop) and its
 published-boundary ordinal ([§12.3][s12-3]). It also carries the [framework status](#g-framework-status) (the
@@ -8443,21 +8446,67 @@ the `Build` it was published from**, shared and never copied
 ([D-489][d-489]), so that a read on it resolves an address as on the live
 table ([§14.4][s14-4]). The frame index is what places a
 `t*` snapshot in its frame, since a `t*` publication counts an ordinal of its
-own ([D-261][d-261]). Readers acquire-load that reference and then work with an
-immutable, coherent world for as long as they like. The reference holds
+own ([D-261][d-261]). A reader never works on the pooled snapshot itself. It
+takes a copy of it, as the paragraphs below describe. The reference holds
 snapshots of the simulation's table type, so the compiler knows the type of
 what a reader loads ([§12.6][s12-6], [D-537][d-537]). The [calling task](#g-calling-task) (the task
-that invoked `run!`) reads the same value through `latest(sim)`, an [inspection read](#g-inspection-read)
+that invoked `run!`) reads a copy of it through `latest(sim)`, an [inspection read](#g-inspection-read)
 ([§12.6][s12-6]).
 
 The exchange is wait-free in both directions ([D-023][d-023]). A wedged reader cannot
 delay publication by a nanosecond, and the loop cannot tear a reader's view.
 Publication happens only after the [boundary sequence](#g-boundary-sequence) completes ([§10.3][s10-3], [D-293][d-293]).
 
-The binding rule states that **nothing reachable from a published snapshot is
-ever written again** ([D-023][d-023]). The soundness of lock-free reading rests on this
-rule. The table's immutable values ([§4.1][s4-1], [§7][s7]) make the compiler enforce most of
-it.
+The binding rule states that **the loop never writes a snapshot a reader
+holds** ([D-540][d-540]). The soundness of lock-free reading rests on this
+rule. A device's snapshot is written by that device's own take alone, and one
+from `latest(sim)` or from `copy` is never written.
+
+**The loop publishes into a pool of snapshots it reuses** ([D-540][d-540]). A
+door fills the pool for its roster ([§12.6][s12-6]). The pool holds one
+snapshot for each attached device, one for `latest(sim)`, one for `latest` and
+one spare. A quiet boundary therefore allocates nothing ([§9.8][s9-8]). The
+pool never shrinks. The loop adds a snapshot only when it finds none free,
+which happens when a detached handle's take holds one more. With twenty devices
+the pool holds 23 tables and the handles 20 more, 3.5 MB at 10 240 cells.
+
+**A take names the snapshot it copies in a hazard slot** ([D-540][d-540]). A
+hazard slot is one reader's atomic reference to the pooled snapshot it is
+copying. Each device handle owns one, and the simulation owns one for
+`latest(sim)`. A take loads `latest`, names that snapshot in its slot and loads
+`latest` again. It retries while the two loads differ, which needs a
+publication between them. The loop rewrites only a pooled snapshot that
+neither `latest` nor any slot names, and it never waits for a take.
+
+The slot's store, the take's second load, the loop's store of `latest` and the
+loop's scan of the slots are sequentially consistent. They fall in one order.
+A take whose second load still finds its snapshot stored its slot before the
+store that replaced the snapshot, so every later scan sees the slot. A slot
+names a snapshot only while its take copies it. **A slot stays for the life of
+the simulation** ([D-540][d-540]), since a detached handle's reads stay legal
+([D-244][d-244]) and a task the join timeout left behind may take during a later
+run. Each publication then loads one slot for each handle ever attached.
+
+**Each device handle owns one snapshot, and a take copies the newest
+publication into it** ([D-540][d-540]). `attach!` makes it.
+`latest(handle)` and `wait_next_snapshot(handle)` return it, the same object at
+every call ([§11.6][s11-6], [§12.3][s12-3]). A snapshot a device keeps past its
+next take is therefore the new publication, whole. A take that finds the
+publication its snapshot already holds skips the copy. **Takes on one handle do
+not overlap** ([D-540][d-540]). A device that reads on a second task hands it
+`copy(snapshot)`, which allocates a snapshot nothing writes again.
+
+**`latest(sim)` returns a copy that nothing writes again** ([D-540][d-540]).
+The simulation keeps the last copy with its publication count, and it returns
+the same object until a new boundary is published. A new boundary costs one
+table, allocated on the caller's task. A reader at a high rate attaches a
+device instead. **The simulation's take runs under a lock of its own**
+([D-540][d-540]). `latest(sim)` and the simulation's `show` may each run beside
+a run, and so on two tasks at once ([§12.6][s12-6], [D-532][d-532]). They share
+the simulation's slot, and the lock keeps a second take from emptying it under
+the first. The loop never takes that lock. Code on the loop's task reads the
+pooled snapshot in place and never calls `latest(sim)`, since the loop is the
+pool's one writer.
 
 **The binding rule covers what a reader reaches through the snapshot's
 build** ([D-489][d-489]). A read uses the build's structure and its nominal
@@ -8471,7 +8520,10 @@ loop never waits on a reader. Publication stays wait-free.
 The framework status is a concrete frozen value, not a window onto live
 bookkeeping ([D-136][d-136]). [§11.8][s11-8] lists what it carries. The binding rule forces that
 shape. A status referencing an accumulator its writers are still filling would
-be a snapshot whose contents change after publication.
+be a snapshot whose contents change under its reader. A snapshot's status holds
+a vector of records of its own, which a take copies. The records share each
+writer's `recent` diagnostics, which nothing writes once published, so a copy
+and the log share them too ([§11.8][s11-8], [D-540][d-540]).
 
 The captured table is the whole table. It holds the declared [ports](#g-port) (the
 addressable unit, one declared name with one cell), every one of them public
@@ -8535,9 +8587,8 @@ and the two readers.
 **The log copies each boundary it keeps into storage its run owns, and it
 never holds a published snapshot** ([D-528][d-528]). Its storage lies outside
 the collector's accounting ([§9.8][s9-8]), and only the status's diagnostic
-values stay on the heap ([§11.8][s11-8]). Publication itself does not change. Each boundary still
-allocates one snapshot, on the framework side of the allocation scope
-[§9.8][s9-8] sets. Preallocated snapshot buffers are rejected ([D-023][d-023]).
+values stay on the heap ([§11.8][s11-8]). The log copies from the pooled
+snapshot the loop has just published, on the loop's task ([D-540][d-540]).
 
 **The log writes every published boundary once, retained or not**
 ([D-528][d-528]). A retained boundary keeps the storage it was written to. The
@@ -9432,7 +9483,7 @@ standing for every writer at once.
 
 The allocation is of the same sort as publication's, on the framework side of
 the stepping loop's scope ([§9.8][s9-8]). Per [boundary](#g-boundary) (a published consistency point) it is smaller than the
-[snapshot](#g-snapshot) (the immutable per-boundary publication) that
+[snapshot](#g-snapshot) (the per-boundary publication) that
 publication allocates.
 The decision is reversible as pure implementation. The conversion is lossless in
 both directions, so verbatim retention could return as a per-record storage
@@ -9568,13 +9619,14 @@ peculiarity, read-modify-write widgets, is not taxonomic ([§11.7][s11-7]).
 
 Every attached device receives the same handle. The handle carries the two
 primitive capabilities, read and stage, plus control access (observe running,
-request shutdown) ([D-025][d-025]). Read returns the latest [snapshot](#g-snapshot) (the immutable
-per-boundary publication). It can optionally wait for the next [boundary](#g-boundary) (a
-published consistency point) first ([§12.3][s12-3]). The handle's type carries
-the signal table's type as its last parameter ([D-537][d-537]). So the snapshots a
-device reads through its handle have a type the compiler knows, and a
-`gather` on one allocates nothing. A `loop` method narrowed on the binding's
-type still applies.
+request shutdown) ([D-025][d-025]). Read returns the latest [snapshot](#g-snapshot) (the per-boundary
+publication), copied into the one snapshot the handle owns ([§11.2][s11-2], [D-540][d-540]). It
+can optionally wait for the next [boundary](#g-boundary) (a published consistency point) first
+([§12.3][s12-3]). A device's loop reads on one task, or hands another task
+`copy(snapshot)`. The handle's type carries the signal table's type as its last
+parameter ([D-537][d-537]). So the snapshots a device reads through its handle have a
+type the compiler knows, and a `gather` on one allocates nothing. A `loop` method
+narrowed on the binding's type still applies.
 
 Each attached device has a [roster](#g-roster) entry (its record in the list of attached
 devices). **A handle outlives its roster entry as an object only** ([D-244][d-244]).
@@ -10013,8 +10065,8 @@ total, with two outcomes.
   (the per-device atomic holding place for pending writes).
 - If the port is component-driven, or root-driven under the claim of another
   [device](#g-device) (any attached participant in the periphery), its widget is a read-only
-  rendering. It displays the driven value from the [snapshot](#g-snapshot) (the immutable
-  per-boundary publication), visually distinct, with its source ("driven by
+  rendering. It displays the driven value from the [snapshot](#g-snapshot) (the per-boundary
+  publication), visually distinct, with its source ("driven by
   `avionics/throttle_cmd`", the canonical slash form of [§8.6][s8-6]).
 
 **A widget is live exactly when the underlying input is yours to command in
@@ -10221,7 +10273,7 @@ diagnostics) has no other writer yet.
 
 The loop reads the diagnostics. It folds them into the published [framework
 status](#g-framework-status) (the diagnostics value each snapshot carries, [§11.2][s11-2]). They hence reach
-every [snapshot](#g-snapshot) (the immutable per-boundary publication). An unspecified
+every [snapshot](#g-snapshot) (the per-boundary publication). An unspecified
 structure with those writers is exactly the arbitrary shared mutable state that
 the two rules of [§11.1][s11-1] exist to eliminate. So the channel gets the mechanism
 [§11.4][s11-4] already established, not one of its own.
@@ -10599,7 +10651,7 @@ when that task lets go. A busy task on the same thread can therefore make a
 paced run miss its deadlines, with devices or without. A real-time run needs a
 thread that no busy task shares.
 
-Undersized sessions degrade to laggy inputs and stale [snapshots](#g-snapshot) (the immutable
+Undersized sessions degrade to laggy inputs and stale [snapshots](#g-snapshot) (the
 per-boundary publications), which are visible, recoverable states.
 
 At `run!` or `replay!`, a run warns under `ThreadBudget` ([Appendix C][sC]) when
@@ -10678,7 +10730,7 @@ end
 
 The device side's test `counter > last_seen` (below) therefore implies that
 `latest` holds at least that boundary, and a waiter can never wake onto a
-[snapshot](#g-snapshot) (the immutable per-boundary publication) that is stale. The converse is
+[snapshot](#g-snapshot) (the per-boundary publication) that is stale. The converse is
 expected and correct. A waiter may observe a *newer* snapshot than the increment
 that woke it. Newest wins.
 
@@ -10689,7 +10741,9 @@ wake is the exception. It returns the latest snapshot whether or not the
 device has seen it ([§12.4][s12-4]).
 
 The device side is `wait_next_snapshot(handle)`, which blocks until
-`counter > last_seen || !running` under the canonical predicate-loop idiom. That
+`counter > last_seen || !running` under the canonical predicate-loop idiom. It
+then copies the newest publication into the handle's own snapshot and returns
+that snapshot ([§11.2][s11-2], [D-540][d-540]). That
 idiom handles waiters at different paces, boundaries skipped while transmitting,
 and shutdown, all with no per-frame reset. Shutdown works because [§12.4][s12-4] wakes
 all waiters and each predicate then routes its owner out ([D-028][d-028]).
@@ -10751,7 +10805,7 @@ device task or the loop itself ends first.
    stop is issued on the [control plane](#g-control-plane) (the separate atomic surface carrying
    pause, pace and stop), or a [stop request](#g-stop-request) the advance honours reads
    `STOP_REQUESTED` in the just-published [snapshot](#g-snapshot) ([D-316][d-316]). A stop request is an
-   output port of the framework enum `StopFlag`, and a snapshot is the immutable
+   output port of the framework enum `StopFlag`, and a snapshot is the
    per-boundary publication. The control-plane stop's issuers are a front end
    ([D-310][d-310]), a device handle, code, or an operator interrupt (Ctrl-C, treated
    below). The third event is model-detected termination ([§13.5][s13-5]). The loop never
@@ -11113,7 +11167,7 @@ The component mapping gives a script four things.
 - A callback would keep its phase in a closure that nothing outside it can
   read. The component keeps it as honest `s`, which a [port](#g-port) (one
   declared name with its cell) can publish to [snapshots](#g-snapshot), logs
-  and plots. A snapshot is the immutable per-boundary publication.
+  and plots. A snapshot is the per-boundary publication.
 - Inputs arrive fresh from the same [boundary](#g-boundary) (a published consistency point), by
   topological order. A callback run after the step would read them one
   boundary staler.
@@ -11255,7 +11309,7 @@ requesters, is the advance's argument, and the [termination record](#g-terminati
 stopped-sim value naming how the run ended) keeps the terminating one ([D-260][d-260]).
 The pacer's schedule and counters are `run!`'s own, created per call and passed
 to the loop and its publications as the policy is. The status of each [snapshot](#g-snapshot)
-(the immutable per-boundary publication) carries the pacer's frozen record
+(the per-boundary publication) carries the pacer's frozen record
 ([§10.7][s10-7], [D-269][d-269]).
 
 **`Simulation` takes two type parameters**, its `Model`'s type first and the
@@ -11450,11 +11504,11 @@ always-present staging cell of the [harness writer](#g-harness-writer)). The har
 batches are ordinary batches. They are traced, so replay and bit-identity hold,
 and they are applied at the next frame top.
 
-The read half is `latest(sim)`. It hands back the same immutable snapshot
-value a device handle acquires ([§11.2][s11-2]), navigated directly for
-assertions ([D-390][d-390]). Advance-assert-advance is `stage!` → `step!` → `latest`
-([D-096][d-096]). Both entry points work under `run!` too. The harness cell is
-not step-scoped. An inspection accessor leaves the rejection of closure-based
+The read half is `latest(sim)`. It hands back a copy of the publication a
+device handle takes, which nothing writes again ([§11.2][s11-2], [D-540][d-540]),
+navigated directly for assertions ([D-390][d-390]). Advance-assert-advance is `stage!` →
+`step!` → `latest` ([D-096][d-096]). Both entry points work under `run!` too. The harness cell
+is not step-scoped. An inspection accessor leaves the rejection of closure-based
 termination untouched ([§13.5][s13-5], [D-096][d-096], [D-390][d-390]).
 
 #### Status, termination and `run!` after `step!`
@@ -11701,14 +11755,14 @@ refused (`ArgumentInvalid`). The feed starts from the header's frame under the
 default form, and from the simulation's own under `restore = false` (below).
 
 `to_boundary = k` takes the frame-entry boundary index ([§13.4][s13-4]), a count of frame
-tops. It is not the published-boundary ordinal that a [snapshot](#g-snapshot) (the immutable
-per-boundary publication) carries ([§12.3][s12-3]). **Replay runs through frame `k` and
-halts exactly at the frame top after it** ([D-128][d-128]). Replay therefore always halts
-at a frame top. A [localized](#g-localized) `t*` boundary (the crossing instant bracketed by
-root-finding over trial sweeps) inside the frame is reproduced but not
-stoppable-at ([D-128][d-128]). The trace stays frame-indexed, replay pointers and error
-messages use the frame-entry boundary index, and snapshots carry the
-published-boundary ordinal ([§10.4][s10-4], [§12.3][s12-3]).
+tops. It is not the published-boundary ordinal that a [snapshot](#g-snapshot) (the per-boundary
+publication) carries ([§12.3][s12-3]). **Replay runs through frame `k` and halts exactly at
+the frame top after it** ([D-128][d-128]). Replay therefore always halts at a frame top. A
+[localized](#g-localized) `t*` boundary (the crossing instant bracketed by root-finding over trial
+sweeps) inside the frame is reproduced but not stoppable-at ([D-128][d-128]). The trace
+stays frame-indexed, replay pointers and error messages use the frame-entry
+boundary index, and snapshots carry the published-boundary ordinal ([§10.4][s10-4],
+[§12.3][s12-3]).
 
 Replay may also end earlier still under the ordinary policies, since `t_end` and
 `ignore_stop_requests` are keywords of `replay!` exactly as of `run!` ([§12.6][s12-6],
@@ -12344,7 +12398,7 @@ strict rule, and every other client gets the walk.
 |---|---|---|
 | wiring | connection declarations, in the structure step | the one-level rule: an immediate child and one of its faces |
 | service | [condition](#g-condition) entries (the path-addressed sparse overlay that sets a build's state), trim `reads`, [taps](#g-taps) (the three selector lists declaring what linearization seeds and reports), [device](#g-device) read [bindings](#g-binding) (the values passed at `attach!` that make a device framework-legible), log extraction by `series` ([§14.3][s14-3], [§14.7][s14-7], [§14.10][s14-10], [§11.2][s11-2], [D-406][d-406], [D-407][d-407]) | the service walk: every segment names a child the structure has, at the authoring or mount level |
-| inspection | [snapshot](#g-snapshot) (the immutable per-boundary publication) and log inspection | the address table: a cell the structure has |
+| inspection | [snapshot](#g-snapshot) (the per-boundary publication) and log inspection | the address table: a cell the structure has |
 
 Each client's treatment has its own warrant. Wiring is what the law ([§6.1][s6-1]) is
 stated for, so wiring resolution applies that law verbatim. Under one-level
@@ -12733,7 +12787,7 @@ overload (the load rising through a structural limit) is precisely a
 zero-crossing. The [boundary](#g-boundary) (a published consistency
 point) is localized to the crossing, and the handler sets the strut's mode
 flag `m.crashed`. The
-[snapshot](#g-snapshot) (the immutable per-boundary publication) at the crossing instant
+[snapshot](#g-snapshot) (the per-boundary publication) at the crossing instant
 carries the touchdown state.
 
 Publication is a [stop request](#g-stop-request), an output [port](#g-port) (the addressable unit of the
@@ -12976,7 +13030,7 @@ resolves them strictly, as [§13.3][s13-3]'s service clients ([D-406][d-406]).
 A failure on the loop's side can arrive in the middle of a
 [boundary](#g-boundary) (a published consistency point). The run must still
 end through the shutdown [tail](#g-tail) of [§12.4][s12-4], which starts from a final
-[snapshot](#g-snapshot) (the immutable per-boundary publication). This
+[snapshot](#g-snapshot) (the per-boundary publication). This
 section gives the abnormal path, the reason it is safe, the two entries
 charted, the record it writes, tail hygiene, and what an errored simulation
 keeps and refuses.
@@ -13338,7 +13392,7 @@ alone needs no rig of its own. Any component may be the root of a build, and its
 input faces then become the model's root inputs ([§8.2][s8-2], [D-208][d-208]). Ordinary
 [conditions](#g-condition) (path-addressed sparse overlays that set a build's state) feed them.
 So do [devices](#g-device) (attached participants in the periphery). Every output is
-observable in the table of each [snapshot](#g-snapshot), the immutable per-boundary
+observable in the table of each [snapshot](#g-snapshot), the per-boundary
 publication. The rig is a one-child assembly whose `input_wires` surface the
 child's entire input face set, as `input_passthrough(rig, "child")` verbatim
 ([§8.8][s8-8]). What it buys is a place to wire something *beside* the component under
@@ -14395,7 +14449,7 @@ other path is an inspection read.
 
 **A selector resolves against a source** ([D-098][d-098]). The table selectors (`get_input`,
 `get_output`) resolve against a *table source*. A table source is a
-[boundary](#g-boundary) [snapshot](#g-snapshot) (the immutable publication at a published consistency point),
+[boundary](#g-boundary) [snapshot](#g-snapshot) (the publication at a published consistency point),
 or the scratch tables a service evaluation instantiates ([§14.8][s14-8], [D-124][d-124]). The
 table of a `Model` or a simulation is a third, read by `gather` and by the
 [value reads](#g-value-read) (the reads that return what one home holds)
@@ -14611,7 +14665,7 @@ states once, therefore go through `gather`.
 In the sequence, a sweep is one pass through the execution order against the
 current state, and a guard is the declared function that decides when an event
 fires. A due component is a discrete component scheduled to run here, and a
-snapshot is the immutable publication that closes the sequence. After the first
+snapshot is the publication that closes the sequence. After the first
 snapshot `init!` takes the [trace header](#g-trace-header), the [checkpoint](#g-checkpoint) (the `Model`'s state at
 a frame top as one value) of the state the sequence leaves ([§11.5][s11-5], [D-274][d-274]). The
 parity with an ordinary [boundary](#g-boundary) is exact, not approximate. The pieces follow
@@ -16064,7 +16118,7 @@ For component authors:
   Self-consistency asserts belong in tests. Parameter validation belongs at
   instance construction, not inside a stage.
 - **Stop-request sampling** ([§13.5][s13-5]; [D-316][d-316]). Stop requests are read in
-  completed-boundary [snapshots](#g-snapshot) (the immutable per-boundary
+  completed-boundary [snapshots](#g-snapshot) (the per-boundary
   publications). Declare a sign-form (localized) event if the stop needs
   localizing. Every request stops the run unless the advance ignores it.
 - **Never cache `Δt`** ([§8.7][s8-7]; [D-019][d-019], [D-291][d-291]). An
@@ -18425,9 +18479,9 @@ substitution, right for consumers that outlive the build ([§11.2][s11-2],
 [§14.4][s14-4]).
 
 <a id="g-latest"></a>**`latest`** — the `@atomic` reference a published [snapshot](#g-snapshot) is
-release-stored into and readers acquire-load. `latest(sim)` hands the
-[calling task](#g-calling-task) the same immutable value a [device](#g-device) handle gets
-([§11.2][s11-2]).
+stored into and readers take it from. A [device](#g-device) handle's take copies it into
+the handle's own snapshot, and `latest(sim)` hands the
+[calling task](#g-calling-task) a copy nothing writes again ([§11.2][s11-2], [D-540][d-540]).
 
 <a id="g-levels-doctrine"></a>**levels doctrine** — staged values are levels,
 never deltas, as in `press_count = 17`, never `presses += 1`. Levels are
@@ -18488,7 +18542,7 @@ stop. Clear, the run continues with the device absent and its [claims](#g-claim)
 end. It is never a device property ([§11.6][s11-6], [§12.4][s12-4],
 [D-381][d-381]).
 
-<a id="g-snapshot"></a>**snapshot** — the immutable per-[boundary](#g-boundary) publication:
+<a id="g-snapshot"></a>**snapshot** — the per-[boundary](#g-boundary) publication:
 boundary-consistent [signal table](#g-signal-table) ([root inputs](#g-root-input) included), `t`, [frame](#g-frame) index,
 boundary index and [framework status](#g-framework-status). It deliberately carries no state [stores](#g-store),
 because the state trajectory is derived data ([§11.2][s11-2], [D-261][d-261]). A
@@ -19358,6 +19412,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-537]: log.md#d-537--carry-the-signal-tables-type-from-the-model-to-the-periphery
 [d-538]: log.md#d-538--let-a-loop-narrow-its-handle-on-the-bindings-type-alone
 [d-539]: log.md#d-539--make-every-call-on-a-device-handle-a-garbage-collector-safepoint
+[d-540]: log.md#d-540--publish-into-pooled-snapshots-that-hazard-slots-guard-and-copy-at-every-take
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

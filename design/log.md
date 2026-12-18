@@ -537,6 +537,7 @@ were derived.
 | [D-537][d-537] | Carry the signal table's type from the `Model` to the periphery | ratified |
 | [D-538][d-538] | Let a `loop` narrow its handle on the binding's type alone | ratified |
 | [D-539][d-539] | Make every call on a device handle a garbage-collector safepoint | ratified |
+| [D-540][d-540] | Publish into pooled snapshots that hazard slots guard, and copy at every take | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -1082,6 +1083,12 @@ Annotation (2026-12-16): amended by [D-528][d-528]. The log copies each boundary
 keeps into storage its run owns and holds no published snapshot, so the
 clause "log = retained snapshot references" no longer holds. Publication, the
 binding rule and the rejection of preallocated snapshot rings stand.
+
+Annotation (2026-12-18): amended by [D-540][d-540]. Each boundary is published into a
+pooled snapshot no reader holds, so "allocate per boundary" no longer holds and
+preallocated snapshot rings are adopted. The binding rule becomes that the loop
+never writes a snapshot a reader holds. A reader copies what it reads, and the
+hazard slots carry the proof of reader liveness this entry's rejection named.
 
 **Rejected.**
 - *Preallocated snapshot rings:* reintroduce the reader-liveness reclamation
@@ -26707,6 +26714,113 @@ cooperative. What stays in the author's hands is taught, not enforced.
 - *A watchdog inside the process:* it cannot run once a collection is pending,
   since every other thread is parked.
 
+### D-540 — Publish into pooled snapshots that hazard slots guard, and copy at every take
+
+**Status.** ratified
+
+**Position.** The loop publishes each boundary into a pooled snapshot no reader
+holds, and a reader copies what it reads ([§9.8][s9-8], [§11.2][s11-2]). The binding rule
+becomes that the loop never writes a snapshot a reader holds. Amends [D-023][d-023].
+
+- Each device handle owns one hazard slot, and the simulation one for
+  `latest(sim)`. A take names the snapshot `latest` holds in its slot and loads
+  `latest` again. The loop rewrites a pooled snapshot that neither `latest` nor
+  any slot names, and it never waits for a take. The slot's store, the take's
+  reload, the loop's store of `latest` and its scan of the slots are
+  sequentially consistent.
+- Each device handle owns one snapshot, which `attach!` makes. A take copies
+  the newest publication into it and returns it, so a device's snapshot is
+  written by that handle's take alone. The slot names a pooled snapshot only
+  while the copy runs.
+- Takes on one handle do not overlap. A device that reads on a second task
+  hands it `copy(snapshot)`, a snapshot nothing writes again.
+- `latest(sim)` returns a copy that nothing writes again, the same object until
+  a new boundary is published. Its take runs under a lock of its own, which the
+  loop never takes. Code on the loop's task reads the pooled snapshot in place.
+- `Snapshot` is one mutable type, its table and its build fixed.
+- A slot stays for the life of the simulation.
+- A door fills the pool for its roster, with one snapshot for each attached
+  device, one for `latest(sim)`, one for `latest` and one spare. The loop adds
+  one only when it finds none free. The pool never shrinks.
+
+**Spec.** [§9.8][s9-8], [§11.2][s11-2], [§11.6][s11-6], [§12.3][s12-3], [§12.6][s12-6]
+
+**Rationale.** A paced run at 1 kHz needs no collection pause to break a frame
+deadline. With the log in mapped storage ([D-528][d-528], [D-530][d-530]), the snapshot each
+boundary allocated was the last garbage of a quiet run, 82 kB a frame at
+10 240 cells, and it set the collector's pace. A snapshot rewritten in place
+allocates nothing. The measurements are in
+`design/reports/20261211_publication_garbage/report.md` and the increment's
+record, `design/increments/20261217_pooled_snapshots/`.
+
+[D-023][d-023] rejected preallocated snapshot rings because they reintroduce a proof of
+reader liveness that the collector already provides. The hazard slots are that
+proof. They keep it small, since a slot names a snapshot only while a take
+copies it. A reader that is idle, crashed or detached pins nothing, and the
+pool's size follows the roster.
+
+The four sequentially consistent accesses fall in one order. If a take's
+reload still finds its snapshot, the slot's store came before the store that
+replaced the snapshot, and so before every later scan. A take retries only when
+a publication fell between its two loads.
+
+A copy at every take costs one table on the device's task, which the device
+pays and the loop does not. In exchange a device's snapshot is the same object
+at every take and whole at each, so a snapshot kept too long shows the newer
+boundary at once and is never torn. A take that finds the publication its
+snapshot holds skips the copy. Such a take does almost nothing, and it still
+passes the safepoint of every call on a handle ([D-539][d-539]).
+
+`latest(sim)` and the simulation's `show` may run beside a run, and so on two
+tasks at once ([D-532][d-532]). They share the simulation's slot, and a second take
+that empties it lets the loop rewrite what the first is copying. The lock
+costs each call one uncontended acquisition, and the loop never waits on it.
+
+A slot that outlives its handle's attachment costs one atomic load at each
+publication. A detached handle's reads stay legal ([D-244][d-244]), and a task the join
+timeout left behind may take during a later run, so its slot must stay in the
+scan.
+
+A probe ran the slots against a take under the wake lock at 1 kHz on 10
+threads, twice a case, with two waiting and two polling devices
+(`design/increments/20261217_pooled_snapshots/probes/duel.jl`). The figures are
+the loop's longest wait for a lock. Under the slots that is the lock that wakes
+the devices, which stays.
+
+| devices added | slots | lock | lock, retried without a yield |
+|---|---|---|---|
+| none | 8 µs | 8 µs | 5 µs |
+| four calling `latest(handle)` without a pause | 7 µs | 19.6 ms | 12.2 ms |
+| twelve tasks computing 10 ms at a time | 2 µs | 25 ms | 1.1 ms |
+
+**Rejected.**
+- *Superseded position — a fresh snapshot allocated at every boundary, never
+  written again ([D-023][d-023]):* it needs no proof of reader liveness, but its garbage
+  sets the collector's pace in a paced run.
+- *A take under the wake lock, with a reader count on each snapshot:* it is
+  simpler to argue, needs no list of slots and has no case for a detached
+  handle. But `latest(handle)` has no rate limit, so a device that calls it
+  without a pause holds the loop up, by the table above.
+- *A snapshot lent in place until the handle's next take:* it copies nothing.
+  But a snapshot kept too long is torn now and then with no error, a handle
+  that is idle, crashed or detached pins a pooled snapshot, and the handle's
+  reads need a refusal of a snapshot past its lease.
+- *A lease with an explicit end, a block around the read:* it changes how
+  every device loop is written, and the snapshot can still leave the block.
+- *A lock in the handle:* every read would pay for it.
+- *One snapshot that each `latest(sim)` overwrites:* it makes
+  `a = latest(sim); step!(sim); b = latest(sim)` one object.
+- *A take by `latest(sim)` and `show` with no lock, under a rule that they do
+  not overlap:* it costs nothing in a run. But a monitor task beside a `show`
+  at the REPL would tear a snapshot with no error.
+- *A mutable type inside and an immutable one outside:* two types for one
+  thing.
+- *The slot removed at `detach!`:* it needs a handshake with a take in flight.
+- *A pool of three that grows inside a run:* publication would allocate inside
+  a run.
+- *The worst case reserved, a snapshot for every handle ever attached:* it
+  grows with the session.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -27220,6 +27334,7 @@ cooperative. What stays in the author's hands is taught, not enforced.
 [d-537]: #d-537--carry-the-signal-tables-type-from-the-model-to-the-periphery
 [d-538]: #d-538--let-a-loop-narrow-its-handle-on-the-bindings-type-alone
 [d-539]: #d-539--make-every-call-on-a-device-handle-a-garbage-collector-safepoint
+[d-540]: #d-540--publish-into-pooled-snapshots-that-hazard-slots-guard-and-copy-at-every-take
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

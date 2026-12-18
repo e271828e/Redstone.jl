@@ -30,7 +30,9 @@ fresh prototype, since `b_flat_log.patch` no longer applied. Step 2's
 protocol, its lease, its scope and its accepting figures are ruled. Its
 prototype is fresh, with `d_combined.patch` in
 `../reports/20261211_publication_garbage/patches/` as a reference, whose
-take, lease check and `latest(sim)` the rulings replace. The prototypes'
+take, lease check and `latest(sim)` the rulings replace. It was built on
+2026-12-18 as D-540, and its record is
+`20261217_pooled_snapshots/notes_pooled_snapshots.md`. The prototypes'
 worktrees are kept under `../Redstone.jl-worktrees/publication_garbage/`
 until step 2's rulings land too. The probes behind step 1's rulings of
 2026-12-14 are committed in `20261214_run_log/probes/`, the folder step 1's
@@ -785,8 +787,8 @@ Behind them, and no gate on step 1:
      `latest` and one spare. Publication then allocates nothing while the
      attached devices and `latest(sim)` are the only readers. The loop adds
      a snapshot only when a detached handle's take holds one more, and the
-     pool never shrinks. Twenty devices take 23 tables, 1.9 MB at 10 240
-     cells.
+     pool never shrinks. With twenty devices the pool holds 23 tables, 1.9 MB
+     at 10 240 cells, and the handles' own snapshots 20 more.
      - Rejected: three snapshots and growth alone, under which publication
        allocates inside a run.
      - Rejected: the worst case reserved, which counts every handle ever
