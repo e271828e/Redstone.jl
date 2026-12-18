@@ -89,6 +89,7 @@ ModelState
 
 ```@docs
 Simulation
+Simulation(::Model{Float64})
 attach!
 detach!
 AbstractDevice
