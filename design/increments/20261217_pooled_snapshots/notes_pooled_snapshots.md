@@ -5,85 +5,48 @@ publication" holds the rulings. The prototype is meant to be the
 implementation, so this file becomes the increment's record and there is no
 brief. It takes what the roadmap does not carry.
 
-## State, 2026-12-18: the handover
+## State, 2026-12-19
 
-The coordinating session hands over here, before the cold review, so that
-one session launches the reviewer and keeps it through the delta check.
+Done: built, reviewed, fixed, verified by the user and pushed on 2026-12-19
+as `348db624`.
 
-**At the tip.** Everything below is on `master` and nothing is pushed.
-`a9d566fd` is the last pushed commit.
-
-| what | commit |
+| what | commits |
 |---|---|
 | every call on a device handle is a safepoint (D-539), docs and code | `88670155`, `8031d75b` |
 | publication into pooled snapshots (D-540), docs and code | `6120c382`, `9f136952` |
 | the simulation's two polled reads are safepoints (D-541), docs and code | `8490d09f`, `3f9d0981` |
+| the review's fix | `1540d980`, `4a26bd04` |
+| the comment in `_status!` | `c5f24d53` |
 
-The other commits since `a9d566fd` are this record's. At `3f9d0981` the gate
-passes with 13 720 assertions and the examples with 344, run by the fixer,
-and the battery and the docs build pass.
+The other commits of `a9d566fd..348db624` are this record's.
 
-**What is next, in order.**
-
-1. The cold review, by a fresh high-tier agent, on the charter at the end
-   of this file. Its range is `a9d566fd..22f355b6`, the three items of the
-   table together. The session `step2-handover` launched it on 2026-12-18
-   from `review/prompt.md` and coordinates from here on. The reviewer's
-   probes go under `../Redstone.jl-worktrees/pooled_snapshots/review/`, and
-   its notes into `review/` here at the close.
-   It reported on 2026-12-18, and section 7 holds its findings and the
-   user's rulings on them.
-2. The fixer landed `1540d980` from `fix/prompt.md` and then `4a26bd04`,
-   and the reviewer checked both deltas and found them sound (section 8).
-3. The user verifies the diff, then the push. No pin bump is owed, since the
-   inspector names no snapshot at `ba01225`.
-4. The scratch is cleared and the `../../pending.md` bullet says what is
-   left of the item: the roadmap's third item and what it lists as open
-   after both steps.
-
-**Where each ruling lives.** The rulings ahead of the launch are in
-`../roadmap_publication_garbage.md`, under "C, publication". The launch's
-choices L1 to L5 are in section 1, and the rulings on R1 to R14 and on the
-simulation's polled reads in section 3. The spec's text is D-539, D-540 and
-D-541.
-
-**Recorded nowhere else.**
-
-- The user accepted the landing of the docs and the code by asking for the
-  handover to follow it. The review's fix may still change either.
-
-**Open, for the user.**
-
-- Lateness was not read (section 4). A matrix on a quiet machine takes about
-  15 minutes: `probes/harness/matrix.sh`, with the two worktrees below.
-
-L2 and `latest(sim)`'s safepoint, open at the handover, are ruled in
-section 7. The review answered the three points the coordinator noted on
-reading the diff, and the long lines of `src/`.
-
-**The scratch**, all under
-`/Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/`:
-
-- `wt`, a worktree detached at `077f45af` with the prototype as an
-  uncommitted diff, which is `prototype.patch` here. `base`, a worktree
-  detached at `a9d566fd`, untouched. Both go by `git worktree remove` at the
-  close. Neither holds anything this folder lacks, except the two
-  trajectory dumps.
-- `probes/`, `logs/`, `notes_prototyper.md` and the two patch files of the
-  revision round. The probes and the notes are copied here.
-- `mut`, a plain copy of `wt` that `probes/mutants.sh` rewrites for each
-  mutant. It is no worktree and goes by its path.
-- `wt_review`, the reviewer's worktree, detached at `22f355b6`, and
-  `review/`, its probes, logs and notes, copied here less `mut_tree`, its
-  copy of the tree for mutants.
-- `fix/`, the fixer's mutant scripts and logs.
-- The older `../Redstone.jl-worktrees/publication_garbage/`, the analysis's
-  four worktrees, which the roadmap keeps until step 2's rulings land. They
-  have landed, so it can go at the close, on the user's word.
-
-**The agents.** The prototyper, its successor and the fixer have all
-reported, and a new session cannot resume them. The cold reviewer runs
-under the session `step2-handover`, which alone can resume it.
+- On the final tree the gate passes with 13 730 assertions and the examples
+  with 344.
+- **Where each ruling lives.** The rulings ahead of the launch are in
+  `../roadmap_publication_garbage.md`, under "C, publication". The launch's
+  choices L1 to L5 are in section 1, the rulings on R1 to R14 and on the
+  simulation's polled reads in section 3, and the review's findings with
+  the rulings on them in sections 7 and 8. The spec's text is D-539, D-540
+  and D-541.
+- `prototype.patch` is the prototype's diff over `077f45af`, before the
+  review.
+- No pin bump is owed, since the inspector names no snapshot at `ba01225`.
+- **Open, for the user.** Lateness was not read (section 4). A matrix on a
+  quiet machine takes about 15 minutes, by `probes/harness/matrix.sh`. It
+  needs two worktrees, the base at `a9d566fd` and the tree to measure, made
+  again by `git worktree add` with the root `Manifest.toml` copied in.
+- What is left of the item is on its bullet of `../../pending.md`.
+- **The scratch is cleared.** `../Redstone.jl-worktrees/pooled_snapshots/`
+  went on 2026-12-19 with its three worktrees. The two trajectory dumps, the
+  two patch files of the revision round and the mutants' copies of the tree
+  went with it, and the probes here produce them again. The older
+  `../Redstone.jl-worktrees/publication_garbage/` went too, on the user's
+  word. The diff of each of its four worktrees is a patch in
+  `../../reports/20261211_publication_garbage/patches/`, and its other
+  folders are in that report, in `../20261214_run_log/` and in
+  `../../reports/20261214_bits_only_signals/probes/`.
+- The handover of 2026-12-18, from the session that built the increment to
+  the one that ran its review, is this file at `22f355b6`.
 
 ## 1. The launch, 2026-12-18
 

@@ -1,0 +1,226 @@
+Running 3 files on 3 workers, `--threads=10,1 --warn-overwrite=yes` each, after 66.9 s of startup
+Test Summary: | Pass  Total  Time
+diagnostics   | 1266   1266  6.1s
+
+the loop never writes a snapshot that `latest` or a hazard slot names, and a take missing either step is caught (§11.2, D-539): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:314
+  Test threw exception
+  Expression: !(survives((()->begin
+                #= /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:314 =#
+                unnamed_hold(hazard, plane.published)
+            end), hazard))
+  UndefRefError: access to undefined reference
+  Stacktrace:
+     [1] getindex
+       @ ./essentials.jl:975 [inlined]
+     [2] _iterate_abstractarray
+       @ ./abstractarray.jl:1255 [inlined]
+   ┌ [3] iterate
+   │   @ ./abstractarray.jl:1247 [inlined]
+   ╰──── repeated 2 times
+     [5] _mapreduce_dim
+       @ ./reducedim.jl:338 [inlined]
+     [6] mapreduce
+       @ ./reducedim.jl:330 [inlined]
+     [7] _sum
+       @ ./reducedim.jl:1003 [inlined]
+     [8] sum
+       @ ./reducedim.jl:999 [inlined]
+     [9] _status_counts(status::Redstone.FrameworkStatus)
+       @ Redstone ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/src/show.jl:378
+    [10] show(io::IOContext{IOBuffer}, status::Redstone.FrameworkStatus)
+       @ Redstone ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/src/show.jl:383
+    [11] _show_default(io::IOContext{IOBuffer}, x::Any)
+       @ Base ./show.jl:514
+    [12] show_default
+       @ ./show.jl:497 [inlined]
+    [13] show
+       @ ./show.jl:492 [inlined]
+    [14] show_delim_array(io::IOContext{IOBuffer}, itr::Vector{Redstone.Snapshot{Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}}, op::Char, delim::String, cl::Char, delim_one::Bool, i1::Int64, l::Int64)
+       @ Base ./show.jl:1434
+    [15] show_delim_array
+       @ ./show.jl:1423 [inlined]
+    [16] show_vector(io::IOContext{IOBuffer}, v::Vector{Redstone.Snapshot{Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}}, opn::Char, cls::Char)
+       @ Base ./arrayshow.jl:540
+    [17] show_vector
+       @ ./arrayshow.jl:525 [inlined]
+    [18] show(io::IOContext{IOBuffer}, X::Vector{Redstone.Snapshot{Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}})
+       @ Base ./arrayshow.jl:493
+    [19] _show_default(io::IOContext{IOBuffer}, x::Any)
+       @ Base ./show.jl:514
+    [20] show_default
+       @ ./show.jl:497 [inlined]
+    [21] show(io::IOContext{IOBuffer}, x::Any)
+       @ Base ./show.jl:492
+    [22] _show_default(io::IOContext{IOBuffer}, x::Any)
+       @ Base ./show.jl:514
+    [23] show_default
+       @ ./show.jl:497 [inlined]
+    [24] show_function(io::IOContext{IOBuffer}, f::Function, compact::Bool, fallback::typeof(Base.show_default))
+       @ Base ./show.jl:563
+    [25] show(io::IOContext{IOBuffer}, f::Function)
+       @ Base ./show.jl:567
+    [26] show_unquoted(io::IOContext{IOBuffer}, ex::Function, ::Int64, ::Int64)
+       @ Base ./show.jl:1529
+    [27] show_unquoted(io::IOContext{IOBuffer}, ex::Function, indent::Int64, prec::Int64, ::Int64)
+       @ Base ./show.jl:1530
+    [28] show_list(io::IOContext{IOBuffer}, items::Vector{Any}, sep::String, indent::Int64, prec::Int64, quote_level::Int64, enclose_operators::Bool, kw::Bool)
+       @ Base ./show.jl:1677
+    [29] show_enclosed_list
+       @ ./show.jl:1686 [inlined]
+    [30] show_call(io::IOContext{IOBuffer}, head::Symbol, func::Symbol, func_args::Vector{Any}, indent::Int64, quote_level::Int64, kw::Bool)
+       @ Base ./show.jl:1715
+    [31] show_unquoted(io::IOContext{IOBuffer}, ex::Expr, indent::Int64, prec::Int64, quote_level::Int64)
+       @ Base ./show.jl:2072
+    [32] show_list(io::IOContext{IOBuffer}, items::Vector{Any}, sep::String, indent::Int64, prec::Int64, quote_level::Int64, enclose_operators::Bool, kw::Bool)
+       @ Base ./show.jl:1677
+    [33] show_enclosed_list
+       @ ./show.jl:1686 [inlined]
+    [34] show_enclosed_list
+       @ ./show.jl:1685 [inlined]
+    [35] show_unquoted(io::IOContext{IOBuffer}, ex::Expr, indent::Int64, prec::Int64, quote_level::Int64)
+       @ Base ./show.jl:2041
+    [36] show_unquoted
+       @ ./show.jl:1901 [inlined]
+    [37] print
+       @ ./show.jl:1525 [inlined]
+    [38] #sprint#429
+       @ ./strings/io.jl:109 [inlined]
+    [39] sprint
+       @ ./strings/io.jl:104 [inlined]
+    [40] eval_test_function(func::Any, args::Any, kwargs::Any, quoted_func::Union{Expr, Symbol}, source::LineNumberNode, negate::Bool)
+       @ Test ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:421
+    [41] macro expansion
+       @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+    [42] macro expansion
+       @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:314 [inlined]
+    [43] macro expansion
+       @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [44] dataplane_pool()
+       @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:295
+
+the pool holds a snapshot per rostered device and three more, and a second door adds none (§11.2, D-539): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:387
+  Got exception outside of a @test
+  DiagnosticError: ServiceLifecycle: `attach!` while the simulation is `initialized` — a run is open, and its roster is fixed until the next door. Close it with `stop!(sim)` then `step!(sim)`, which advances no frame, change the roster, and open the next run with `init!`, or with `restore!` of a checkpoint taken first (§11.3, §12.6)
+  Stacktrace:
+    [1] assert_configurable(sim::Redstone.Simulation{Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y_x, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, @NamedTuple{power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y_x, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, @NamedTuple{power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, rhs::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}, power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}, power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}}, Redstone.RK4Stepper{Float64}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}, op::Symbol)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/src/sim.jl:523
+    [2] attach!(sim::Redstone.Simulation{Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y_x, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, @NamedTuple{power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y_x, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, @NamedTuple{power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, rhs::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}, power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}, power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}}, Redstone.RK4Stepper{Float64}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}, dev::Main.RedstoneTests.Pad, new_binding::Main.RedstoneTests.NoClaim; should_abort::Bool)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/src/sim.jl:2227
+    [3] attach!
+      @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/src/sim.jl:2224 [inlined]
+    [4] #dataplane_pool##17
+      @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:399 [inlined]
+    [5] foreach(f::Main.RedstoneTests.var"#dataplane_pool##17#dataplane_pool##18"{Redstone.Simulation{Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y_x, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, @NamedTuple{power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y_x, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, @NamedTuple{power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, rhs::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}, power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}, power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}}, Redstone.RK4Stepper{Float64}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}}, itr::Vector{Main.RedstoneTests.Pad})
+      @ Base ./abstractarray.jl:3212
+    [6] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:399 [inlined]
+    [7] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [8] dataplane_pool()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:388
+    [9] test_dataplane
+      @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:469 [inlined]
+   [10] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/RedstoneTests.jl:120 [inlined]
+   [11] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [12] (::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_dataplane)})()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/RedstoneTests.jl:120
+   [13] redirect_stdio(f::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_dataplane)}; stdin::Nothing, stderr::IOStream, stdout::IOStream)
+      @ Base ./stream.jl:1468
+   [14] redirect_stdio
+      @ ./stream.jl:1431 [inlined]
+   [15] #run_file##0
+      @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/RedstoneTests.jl:118 [inlined]
+   [16] open(::Main.RedstoneTests.var"#run_file##0#run_file##1"{String, typeof(Main.RedstoneTests.test_dataplane)}, ::String, ::Vararg{String}; kwargs::@Kwargs{})
+      @ Base ./io.jl:429
+   [17] open
+      @ ./io.jl:426 [inlined]
+   [18] run_file(name::String, path::String)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/RedstoneTests.jl:117
+   [19] top-level scope
+      @ none:1
+   [20] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [21] (::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+   [22] run_work_thunk(thunk::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}}, print_error::Bool)
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:70
+   [23] (::Distributed.var"#handle_msg##2#handle_msg##3"{Distributed.CallMsg{:call_fetch}, Distributed.MsgHeader, Sockets.TCPSocket})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+
+a detached handle's take stays legal and pins nothing (§11.2, D-244, D-539): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:409
+  Got exception outside of a @test
+  DiagnosticError: ServiceLifecycle: `detach!` while the simulation is `initialized` — a run is open, and its roster is fixed until the next door. Close it with `stop!(sim)` then `step!(sim)`, which advances no frame, change the roster, and open the next run with `init!`, or with `restore!` of a checkpoint taken first (§11.3, §12.6)
+  Stacktrace:
+    [1] assert_configurable(sim::Redstone.Simulation{Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y_x, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, @NamedTuple{power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y_x, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, @NamedTuple{power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, rhs::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}, power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}, power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}}, Redstone.RK4Stepper{Float64}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}, op::Symbol)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/src/sim.jl:523
+    [2] detach!(sim::Redstone.Simulation{Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, @NamedTuple{sweep_1::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_state), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :t), @NamedTuple{}, @NamedTuple{}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, sweep_2::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y_x, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, @NamedTuple{power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y_x, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}}, @NamedTuple{power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}, Redstone.StageEntry{typeof(Redstone.y_feedthrough), Main.RedstoneTests.Gain, Nothing, (:u, :t), @NamedTuple{e::Redstone.CellAddr{Float64, 1}}, @NamedTuple{}, @NamedTuple{out::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, rhs::Redstone.PhaseBody{Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}, power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}, Tuple{Redstone.Chunk{Tuple{Redstone.RHSEntry{Main.RedstoneTests.Plant, @NamedTuple{q::StaticArraysCore.SVector{2, Float64}}, (:x, :u, :y, :t), @NamedTuple{u::Redstone.CellAddr{Float64, 1}}, @NamedTuple{y::Redstone.CellAddr{Float64, 1}, power::Redstone.CellAddr{Float64, 1}}, Redstone.Clock{Float64}, Nothing, Nothing}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, Vector{Float64}}}}, ticks::Redstone.PhaseBody{Tuple{}, Tuple{}}, events::Dict{Tuple{String, Symbol}, NamedTuple}, projections::Dict{String, Function}}, Redstone.Clock{Float64}, Redstone.EventSet{Tuple{}, Tuple{}}}, Redstone.RK4Stepper{Float64}}, Redstone.SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}, dev::Main.RedstoneTests.Pad)
+      @ Redstone ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/src/sim.jl:2293
+    [3] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:414 [inlined]
+    [4] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [5] dataplane_pool()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:410
+    [6] test_dataplane
+      @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/test_dataplane.jl:469 [inlined]
+    [7] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/RedstoneTests.jl:120 [inlined]
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [9] (::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_dataplane)})()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/RedstoneTests.jl:120
+   [10] redirect_stdio(f::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_dataplane)}; stdin::Nothing, stderr::IOStream, stdout::IOStream)
+      @ Base ./stream.jl:1468
+   [11] redirect_stdio
+      @ ./stream.jl:1431 [inlined]
+   [12] #run_file##0
+      @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/RedstoneTests.jl:118 [inlined]
+   [13] open(::Main.RedstoneTests.var"#run_file##0#run_file##1"{String, typeof(Main.RedstoneTests.test_dataplane)}, ::String, ::Vararg{String}; kwargs::@Kwargs{})
+      @ Base ./io.jl:429
+   [14] open
+      @ ./io.jl:426 [inlined]
+   [15] run_file(name::String, path::String)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt/test/RedstoneTests.jl:117
+   [16] top-level scope
+      @ none:1
+   [17] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [18] (::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+   [19] run_work_thunk(thunk::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}}, print_error::Bool)
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:70
+   [20] (::Distributed.var"#handle_msg##2#handle_msg##3"{Distributed.CallMsg{:call_fetch}, Distributed.MsgHeader, Sockets.TCPSocket})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+Test Summary:                                                                                                                    | Pass  Error  Total   Time
+dataplane                                                                                                                        |   96      3     99  13.9s
+  a staged batch lands at its frame top, and nowhere earlier (§11.1, §11.4)                                                      |    4             4   2.9s
+  a staged batch waits for the first frame top; one predating init! clears with it (§11.3, §12.6)                                |    4             4   1.8s
+  coalescing: merge only — newest wins per face, untouched faces survive (§11.4)                                                 |    3             3   1.3s
+  the harness writer refuses at its caller a write no run of the build could apply (§11.4)                                       |    8             8   0.2s
+  a container root input stages whole and reads back by face and by leaf (§9.3, §11.4)                                           |    3             3   2.2s
+  publication: one immutable value per frame-top boundary (§11.2)                                                                |   11            11   1.3s
+  the simulation, its plane and its handles carry the model's table type, so every snapshot read infers (§11.2, §12.6, D-537)    |    6             6   0.2s
+  every snapshot's status carries the pacer's record, Inf and zeros where no pacer runs (§10.7, §11.8)                           |    4             4   0.2s
+  the exchange is wait-free and coherent: no reader ever sees a torn world (§11.2)                                               |    2             2   0.0s
+  staging from another task: the CAS merge loses nothing it shouldn't (§11.4)                                                    |    2             2   0.0s
+  an empty drain is free: the frame top adds no work to a quiet loop (§11.1)                                                     |    1             1   0.0s
+  a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-202)                                        |    3             3   0.1s
+  a wide surface stages, merges and drains like a narrow one (§11.4, D-202)                                                      |    6             6   0.9s
+  a quiet publication allocates nothing with devices attached (§9.8, §11.2, D-539)                                               |    2             2   0.1s
+  the loop never writes a snapshot that `latest` or a hazard slot names, and a take missing either step is caught (§11.2, D-539) |    9      1     10   1.9s
+  a device's snapshot is one object across takes, whole at each (§11.2, §11.6, D-539)                                            |    8             8   0.0s
+  a snapshot from latest(sim) or copy never changes, across a publication, a door and a restore (§11.2, §12.6, D-539)            |    4             4   0.2s
+  latest(sim) returns the same copy until a new boundary is published (§11.2, §12.6, D-539)                                      |    4             4   0.0s
+  the pool holds a snapshot per rostered device and three more, and a second door adds none (§11.2, D-539)                       |    3      1      4   0.2s
+  a detached handle's take stays legal and pins nothing (§11.2, D-244, D-539)                                                    |           1      1   0.0s
+  the status of a reader's snapshot never changes under it, a noisy boundary included (§11.2, §11.8, D-539)                      |    7             7   0.0s
+  two tasks in latest(sim) take one at a time (§11.2, §12.6, D-532, D-539)                                                       |    2             2   0.2s
+RNG of the outermost testset: Random.Xoshiro(0xd27b7ac3929ef2ff, 0x8bb57c3347d47b9f, 0x1406d8fd9389ce5c, 0xeca3265e4742ba29, 0x523438e53ea084c7)
+Test Summary: | Pass  Total   Time
+devices       |  344    344  20.3s
+
+Redstone: 1709 assertions, 1706 passed, 0 failed, 3 errored, 0 broken, in 3 files and 98.7 s
+Slowest, from its call to its result: devices 31 s, dataplane 18 s, diagnostics 14 s
+Failed: dataplane

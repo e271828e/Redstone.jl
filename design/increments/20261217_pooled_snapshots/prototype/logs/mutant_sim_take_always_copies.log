@@ -1,0 +1,46 @@
+Running 3 files on 3 workers, `--threads=10,1` each, after 64.6 s of startup
+Test Summary: | Pass  Total  Time
+diagnostics   | 1266   1266  5.7s
+
+latest(sim) returns the same copy until a new boundary is published (§11.2, §12.6, D-539): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/mut/test/test_dataplane.jl:385
+  Expression: latest(sim) === kept && allocated_bytes(latest, sim) == 0
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/mut/test/test_dataplane.jl:385 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] dataplane_pool()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/mut/test/test_dataplane.jl:381
+Test Summary:                                                                                                                    | Pass  Fail  Total   Time
+dataplane                                                                                                                        |  104     1    105  11.8s
+  a staged batch lands at its frame top, and nowhere earlier (§11.1, §11.4)                                                      |    4            4   2.8s
+  a staged batch waits for the first frame top; one predating init! clears with it (§11.3, §12.6)                                |    4            4   1.7s
+  coalescing: merge only — newest wins per face, untouched faces survive (§11.4)                                                 |    3            3   1.2s
+  the harness writer refuses at its caller a write no run of the build could apply (§11.4)                                       |    8            8   0.2s
+  a container root input stages whole and reads back by face and by leaf (§9.3, §11.4)                                           |    3            3   2.0s
+  publication: one immutable value per frame-top boundary (§11.2)                                                                |   11           11   1.2s
+  the simulation, its plane and its handles carry the model's table type, so every snapshot read infers (§11.2, §12.6, D-537)    |    6            6   0.2s
+  every snapshot's status carries the pacer's record, Inf and zeros where no pacer runs (§10.7, §11.8)                           |    4            4   0.1s
+  the exchange is wait-free and coherent: no reader ever sees a torn world (§11.2)                                               |    2            2   0.0s
+  staging from another task: the CAS merge loses nothing it shouldn't (§11.4)                                                    |    2            2   0.0s
+  an empty drain is free: the frame top adds no work to a quiet loop (§11.1)                                                     |    1            1   0.0s
+  a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-202)                                        |    3            3   0.1s
+  a wide surface stages, merges and drains like a narrow one (§11.4, D-202)                                                      |    6            6   0.9s
+  a quiet publication allocates nothing with devices attached (§9.8, §11.2, D-539)                                               |    2            2   0.1s
+  the loop never writes a snapshot that `latest` or a hazard slot names, and a take missing either step is caught (§11.2, D-539) |   10           10   0.2s
+  a device's snapshot is one object across takes, whole at each (§11.2, §11.6, D-539)                                            |    8            8   0.0s
+  a snapshot from latest(sim) or copy never changes, across a publication, a door and a restore (§11.2, §12.6, D-539)            |    4            4   0.2s
+  latest(sim) returns the same copy until a new boundary is published (§11.2, §12.6, D-539)                                      |    3     1      4   0.6s
+  the pool holds a snapshot per rostered device and three more, and a second door adds none (§11.2, D-539)                       |    7            7   0.0s
+  a detached handle's take stays legal and pins nothing (§11.2, D-244, D-539)                                                    |    4            4   0.0s
+  the status of a reader's snapshot never changes under it, a noisy boundary included (§11.2, §11.8, D-539)                      |    7            7   0.0s
+  two tasks in latest(sim) take one at a time (§11.2, §12.6, D-532, D-539)                                                       |    2            2   0.2s
+RNG of the outermost testset: Random.Xoshiro(0x0531603b501d8fbc, 0x26fc2880442b2b62, 0x408951142e918cac, 0xf3670c30805101f7, 0x64a5c47487addeff)
+Test Summary: | Pass  Total   Time
+devices       |  344    344  20.1s
+
+Redstone: 1715 assertions, 1714 passed, 1 failed, 0 errored, 0 broken, in 3 files and 95.5 s
+Slowest, from its call to its result: devices 30 s, dataplane 15 s, diagnostics 13 s
+Failed: dataplane

@@ -1,0 +1,8 @@
+=== infer base
+exit 0
+=== alloc base
+exit 0
+=== infer wt
+exit 0
+=== alloc wt
+exit 0

@@ -12,29 +12,22 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269, D-537). A
-  paced hardware-in-the-loop run needs that no collection pause breaks a
-  frame deadline. The analysis is
+- **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269, D-537,
+  D-539, D-540, D-541). A paced hardware-in-the-loop run needs that no
+  collection pause breaks a frame deadline. The analysis is
   `design/reports/20261211_publication_garbage/report.md`, and the plan and
   its rulings are `design/increments/roadmap_publication_garbage.md`. Stage
   reached: step 1, the log in mapped storage, landed on 2026-12-16, and its
   record is `design/increments/20261214_run_log/notes_run_log.md`. No full
   collection ran in its measured paced runs. Step 2, publication into pooled
-  snapshots, is next. Its protocol, one hazard slot a handle, its lease,
-  one snapshot owned by each handle, its scope and its accepting figures
-  are ruled. The table's type it needs landed on 2026-12-18 as a parameter
-  of `Simulation`, `DataPlane`, `Published` and `DeviceHandle` (D-537), and
-  its record is `design/increments/20261218_table_type/notes_table_type.md`.
-  Step 2 is landed and not pushed, its docs as `6120c382` (D-540) and its
-  code as `9f136952`, with every call on a device handle a safepoint ahead of it
-  (D-539). Its record is
-  `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`.
-  The simulation's two polled reads are safepoints too (D-541), landed as
-  `3f9d0981`. The cold review reported on 2026-12-18 and found the protocol
-  sound. Its eight findings, on tests and docs, and the user's rulings are
-  in the record's section 7. The fix landed as `1540d980` and `4a26bd04`, and the
-  reviewer found both deltas sound (section 8). The user's verification of
-  the diff is next, then the push and the clearing of the scratch.
+  snapshots, was pushed on 2026-12-19 after its cold review, and its record
+  is `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`.
+  Ahead of it landed the table's type as a parameter (D-537) and a safepoint
+  at every call on a device handle and at the simulation's two polled reads
+  (D-539, D-541). A quiet publication allocates nothing, and no collection
+  ran in the paced runs whose devices are quiet. Lateness was not read on a
+  quiet machine. Left: the roadmap's third item, two spec corrections in
+  §9.8 and §12.2, and what the roadmap lists under "Open after both".
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

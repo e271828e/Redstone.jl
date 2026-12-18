@@ -1,0 +1,10 @@
+Running 3 files on 3 workers, `--threads=10,1` each, after 66.3 s of startup
+Test Summary: | Pass  Total  Time
+diagnostics   | 1266   1266  5.7s
+Test Summary: | Pass  Total   Time
+dataplane     |  105    105  11.2s
+Test Summary: | Pass  Total   Time
+devices       |  344    344  19.6s
+
+Redstone: 1715 assertions, 1715 passed, 0 failed, 0 errored, 0 broken, in 3 files and 96.6 s
+Slowest, from its call to its result: devices 30 s, dataplane 15 s, diagnostics 13 s

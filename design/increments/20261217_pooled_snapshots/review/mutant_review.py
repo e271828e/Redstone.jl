@@ -41,6 +41,14 @@ M = {
  "copy_shares_table": [("dataplane.jl", "             capture_table(snapshot.table), snapshot.build,", "             snapshot.table, snapshot.build,")],
  # latest(sim) uses the last slot, a handle's once one is attached
  "sim_take_last_slot": [("sim.jl", "    hazard = first(plane.hazards)\n", "    hazard = last(plane.hazards)\n")],
+ # delta: latest(sim) without its lock
+ "sim_take_unlocked": [("sim.jl", "    @lock plane.inspection begin\n        pooled = _hold!", "    begin\n        pooled = _hold!")],
+ # delta: binding passes no safepoint
+ "binding_no_safepoint": [("devices.jl", "binding(handle::DeviceHandle) = (GC.safepoint(); handle.b)", "binding(handle::DeviceHandle) = handle.b")],
+ # delta: the simulation's slot is left out of the scanned list
+ "sim_slot_unscanned": [("roster.jl", "Snapshot{ST}[], 0, sim_hazard, [sim_hazard],", "Snapshot{ST}[], 0, sim_hazard, HazardSlot{ST}[],")],
+ # delta2: the door keeps snapshots of the old roster's shape
+ "fill_keeps_shape": [("roster.jl", "        length(snapshot.status.writers) == n_writers ||\n            (plane.pool[i] = _blank_snapshot(table, build, n_writers))\n", "")],
 }
 
 root, name = sys.argv[1], sys.argv[2]

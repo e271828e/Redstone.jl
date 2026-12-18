@@ -31,10 +31,10 @@ protocol, its lease, its scope and its accepting figures are ruled. Its
 prototype is fresh, with `d_combined.patch` in
 `../reports/20261211_publication_garbage/patches/` as a reference, whose
 take, lease check and `latest(sim)` the rulings replace. It was built on
-2026-12-18 as D-540, and its record is
+2026-12-18 as D-540 and pushed on 2026-12-19, and its record is
 `20261217_pooled_snapshots/notes_pooled_snapshots.md`. The prototypes'
-worktrees are kept under `../Redstone.jl-worktrees/publication_garbage/`
-until step 2's rulings land too. The probes behind step 1's rulings of
+worktrees under `../Redstone.jl-worktrees/publication_garbage/` were removed
+once step 2 was pushed, and their diffs are that report's patches. The probes behind step 1's rulings of
 2026-12-14 are committed in `20261214_run_log/probes/`, the folder step 1's
 increment takes.
 
