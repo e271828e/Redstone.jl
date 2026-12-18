@@ -29,9 +29,9 @@ brief. It takes what the roadmap does not carry.
 - The revision round moved the prototype onto the fix, by section 6. Its
   gate passes with 13 718 assertions and the examples with 344.
   `prototype.patch` is its diff over `077f45af`.
-- Next: the user reads this record, then the docs commit and the patch land,
-  and the cold review follows. The user's ruling on the simulation's two
-  polled reads is open.
+- Next: the docs commit and the patch land, then the safepoint on the
+  simulation's two polled reads, which the user ruled, then the cold review,
+  which a fresh session launches and keeps through the delta check.
 
 ## 1. The launch, 2026-12-18
 
@@ -197,10 +197,15 @@ four in `test_devices.jl` that compared a device's snapshot with
   - R11. The spec says "hazard slot" where the roadmap says "slot".
   - R13. The optional argument of `_hold!` is the price of a race test that
     is forced on one task and passes by no timing.
-- **Open, put to the user on 2026-12-18.** D-532 allows `latest(sim)` and
-  `lifecycle(sim)` beside a run, and neither goes through a handle. A script
-  that spins on one of them without allocating has the shape of the device's
-  loop of R1. The fixer probes whether it hangs.
+- **The simulation's two polled reads are safepoints too**, ruled by the
+  user on 2026-12-18 on the probe of section 5. D-532 allows `latest(sim)`
+  and `lifecycle(sim)` beside a run, and neither goes through a handle. A
+  script that spins on one of them inside a function, without allocating,
+  hangs the first collection as the device's loop of R1 did. Each calls
+  `GC.safepoint()`. The other six calls D-532 allows need nothing: the five
+  control verbs take a lock and are not polled, and `show` allocates. It
+  lands as its own commits after step 2's code, by the same fixer, with a
+  test in a child process.
 
 ## 4. The successor's figures, 2026-12-18
 
@@ -430,8 +435,8 @@ reads 0 B.
 
 ## Out of scope
 
-- The simulation's two polled reads as safepoints, open with the user
-  (section 5).
+- The simulation's two polled reads as safepoints, which land beside the
+  increment as their own commits (section 3).
 - How the loop wakes its devices, and the loop's own waits on
   `control.wake`, both open in the roadmap.
 - Device-side garbage and the diagnostic records' garbage.
@@ -442,8 +447,8 @@ reads 0 B.
 ## The cold review's charter
 
 An open-mind review of the whole increment, docs and code, by an agent that
-took no part in it, with the safepoint's fix `8031d75b` in its range. Empty
-is acceptable. Beside its own questions:
+took no part in it, with the safepoint's fix `8031d75b` and its extension
+to the simulation's polled reads in its range. Empty is acceptable. Beside its own questions:
 
 - Is there an interleaving in which the loop writes a snapshot that a take
   is copying? Look at the pick ahead of the next publication, a door that
