@@ -20,7 +20,9 @@ brief. It takes what the roadmap does not carry.
   prototype's worktree, `base`, an untouched worktree at the same commit for
   the comparisons, `probes/`, `logs/` and `notes_prototyper.md`.
 - The probes behind the protocol's ruling were already in `probes/` here.
-- Next: the readings round with the user, on the readings of section 2.
+- R1 is ruled, in section 3. Its fix lands as its own commits ahead of the
+  increment, by a fixer working in the real tree.
+- Next: the user's rulings on R2 to R14, and the successor's report.
 
 ## 1. The launch, 2026-12-18
 
@@ -145,3 +147,37 @@ four in `test_devices.jl` that compared a device's snapshot with
   spawned call has not finished within 0.2 s. The built code cannot fail it,
   but its mutant is caught only if the spawned task is scheduled in time.
 - `_status!` still resizes the vector the door has already sized.
+
+## 3. The readings round, 2026-12-18
+
+- **R1 is ruled: every call on a handle is a safepoint.** `_beat!` calls
+  `GC.safepoint()` before it stores the heartbeat. Every call on a handle
+  already beats the heartbeat, at seven sites, so a loop that touches its
+  handle lets the collector in. A loop that never touches it already breaks
+  the contract, which has it check `running`, and its heartbeat reads stale
+  after 2 s.
+  - It lands as its own docs commit and code commit ahead of the
+    increment, since the base has the fault. The log entry takes D-539, and
+    the prototype's drafted entry becomes D-540 in the revision round.
+  - Its test runs a device that spins on its handle beside a forced
+    collection, in a child process under a timeout, since a hang stops the
+    process that would report it.
+  - §11.6 and `loop`'s docstring state the general rule: a device's longest
+    stretch of code without a safepoint is added to every collection pause
+    the process sees.
+  - Rejected: the safepoint in `running` alone, which misses an inner loop
+    that polls without checking it. The safepoint in the take alone, which
+    misses a loop that never takes. A sentence in the contract alone, which
+    leaves a silent hang that no diagnostic reports and the join timeout
+    cannot end. A watchdog inside the process, which cannot run once a
+    collection is pending, since every other thread is parked.
+  - No mechanism forces a safepoint on a compiled loop, since Julia's
+    collector is cooperative. What stays in the author's hands goes into
+    the guide's note for device authors, which `../../pending.md` owes.
+  - The evidence: `probes/race_hang_sample.txt`, the coordinator's sample of
+    the hung probe. The prototyper's probes `race.jl`,
+    `race_base_nosafepoint.out` and `safepoint_cost.jl` are in the scratch
+    until the record takes them.
+  - Not checked, both from the coordinator's memory: that compiled Julia
+    functions carry a safepoint at entry, and that Julia 1.12 added the flag
+    `--timeout-for-safepoint-straggler`. The fixer checks both.

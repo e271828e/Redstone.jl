@@ -118,6 +118,13 @@ item changes what the spec says, the spec edit is part of the item.
   D-532), beside a run spawned on its own task and stopped from another. It
   says to wait for that run, with `wait(task)`, before reading it. The
   docstring of `Simulation` carries the rule until then.
+  It owes a note for device authors on what the framework cannot enforce on
+  code that shares the loop's process (§11.6, §12.2): to reach a safepoint
+  often, since a device's longest stretch without one is added to every
+  collection pause, to allocate little, to yield when threads are few, and
+  to take on one task at a time. The ruling and its evidence are in
+  `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`,
+  section 3.
 
 ## Unordered
 
