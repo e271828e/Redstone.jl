@@ -29,8 +29,9 @@ item changes what the spec says, the spec edit is part of the item.
   code as `9f136952`, with every call on a device handle a safepoint ahead of it
   (D-539). Its record is
   `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`.
-  The safepoint on the simulation's two polled reads is next, and then the
-  cold review.
+  The simulation's two polled reads are safepoints too (D-541), landed as
+  `3f9d0981`. The cold review is next, launched by a fresh session from the
+  record's handover.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

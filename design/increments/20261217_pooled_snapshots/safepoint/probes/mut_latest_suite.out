@@ -1,0 +1,12 @@
+Running 1 file on 1 worker, `--threads=10,1 --warn-overwrite=yes` each, after 62.6 s of startup
+Test Summary: | Pass  Total   Time
+lifecycle     |  517    517  29.0s
+
+Redstone: 517 assertions, 517 passed, 0 failed, 0 errored, 0 broken, in 1 file and 102.4 s
+Slowest, from its call to its result: lifecycle 39 s
+exit=0 wall=103s
+430:function lifecycle(sim::Simulation)
+431-    GC.safepoint()
+--
+2531:function latest(sim::Simulation)
+2532-    GC.safepoint()

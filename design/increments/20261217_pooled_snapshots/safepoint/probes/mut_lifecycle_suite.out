@@ -1,0 +1,62 @@
+Running 1 file on 1 worker, `--threads=10,1 --warn-overwrite=yes` each, after 63.0 s of startup
+
+a function that polls `latest` or `lifecycle` beside a run lets a collection in (§12.6, D-541): Test Failed at /Users/miguel/.julia/dev/Redstone.jl/test/test_lifecycle.jl:1210
+  Expression: returned && success(child)
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl/test/test_lifecycle.jl:1210 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_lifecycle()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl/test/test_lifecycle.jl:1170
+Test Summary:                                                                                                                                        | Pass  Fail  Total     Time
+lifecycle                                                                                                                                            |  516     1    517  2m29.3s
+  an origin that is not finite, not exact, or past the frame range is refused before any write (§10.5, §14.5, Appendix C, D-450, D-457)              |  102          102     2.7s
+  an origin that is an integer or a rational of any integer type, or a float, is held at its exact value (§14.5, D-457, D-459)                       |    4            4     0.1s
+  an origin whose run the clock's integers cannot carry is refused at the door, and at a restore (§12.6, §14.5, D-457)                               |    6            6     0.3s
+  a keyword past the frame range or past `Int` is refused as out of range before any write (§11.2, §12.6, §13.5)                                     |   68           68     0.9s
+  the five states, and the gates between them (§12.6)                                                                                                |   15           15     0.0s
+  the placeholder run, and the object each door replaces (§12.6, D-255, D-261, D-527)                                                                |   14           14     0.1s
+  the freeze is the lifecycle's :running — init! and run! refuse it too (§12.6)                                                                      |    6            6     1.9s
+  a simulation's `signal`, `state`, `gather` and `modes` are refused while it runs, and admitted in every other state (§11.3, §12.6, D-488)          |    8            8     1.9s
+  `lifecycle(sim)` is derived from the running flag, the run's `opened` and `termination`, and the model's `consistent` (§12.6, D-317, D-527)        |   13           13     0.8s
+  a `Simulation` claims its `Model`, and refuses a consistent one (§9.2, §12.6, D-318, D-527)                                                        |   20           20     0.1s
+  t_end is the advance's own bound, validated per call (§13.5)                                                                                       |   30           30     2.6s
+  ignore_stop_requests names requester paths, validated at all three sites (§13.5, D-316)                                                            |    8            8     1.0s
+  a request stops the run by default, and the record names the requester (§13.5, D-316)                                                              |    4            4     0.0s
+  an authored condition already terminal ends the run at t₀, integrating nothing (§13.5)                                                             |    2            2     0.0s
+  a request outranks a `t_end` or a control stop met at its boundary (§13.5, D-268)                                                                  |    4            4     0.1s
+  a localized stop ends the run at t*, the crossing state final (§13.5, §10.4)                                                                       |    6            6     1.4s
+  ignore_stop_requests binds per advance, like t_end (§13.5, D-316)                                                                                  |    2            2     0.0s
+  the override is per requester, or all (§13.5, D-316)                                                                                               |    9            9     0.1s
+  two requests at one boundary resolve to the first in build order (D-316)                                                                           |    6            6     0.0s
+  two requests on one component share its path, named once (§13.5, D-316)                                                                            |    7            7     1.2s
+  a tick-detected request stops at the tick's own boundary (§6.3, D-316)                                                                             |    5            5     1.6s
+  the record carries the terminating advance's policy (§13.5, D-255)                                                                                 |    4            4     0.1s
+  an unbounded run raises the advisory into the loop's cell (§13.5, §11.8)                                                                           |   10           10     1.7s
+  the thread-budget check reports below the roster plus one (§12.2)                                                                                  |    3            3     0.3s
+  a run checks once, at its top, and the delta rides the first frame's snapshot (§12.2, §11.8)                                                       |    4            4     0.9s
+  a deviceless run never warns of the thread budget (§12.2)                                                                                          |    1            1     0.0s
+  step! advances whole frames and returns the count actually advanced (§12.6)                                                                        |   17           17     0.0s
+  a stop request inside step! truncates it through the deviceless tail (§12.6, §13.5)                                                                |    5            5     0.0s
+  §13.6: a loop-side throw discards the failed boundary and promotes the last one                                                                    |   19           19     0.3s
+  run! reads §13.4's disposition off the roster, and step! always rethrows (§13.4, D-268)                                                            |   10           10     0.1s
+  replay! reads §13.4's disposition off the roster as run! does (§13.4, §12.7, D-268)                                                                |    6            6     0.3s
+  the resume identity: `restore!` continues a sampled trajectory bitwise (§12.6, D-274)                                                              |    7            7     1.7s
+  a throw inside boundary zero returns a warm simulation to `built` (§12.6, D-223)                                                                   |   12           12     1.3s
+  `overlay!` is legal where `checkpoint` is, and refuses before any write (§12.6, §14, D-429)                                                        |   12           12     0.3s
+  a throw inside the settling returns the simulation to `built` (§12.6, §13.4, D-223, D-429)                                                         |    9            9     0.1s
+  a throw after the model's door and before the trace header leaves the simulation `built` (§12.6, §13.4, D-527)                                     |   32           32     0.7s
+  a door's model writes run under its new, unopened run, after the reset, and `replay!` places the feed first (§12.6, §12.7, D-527)                  |    8            8     0.6s
+  a `Simulation` takes a model a throw cut, and its first door writes the model's whole state (§9.2, §12.6, D-527)                                   |    6            6     0.2s
+  the model's `overlay!`: the state alone, and a claimed model refuses it (§12.6, §14, D-318, D-429)                                                 |    9            9     1.3s
+  a spawned run without devices, unpaced or paced and never sleeping, leaves one default thread to its caller's `stop!` and to `exit` (§12.2, D-535) |    2            2     1.5s
+  a function that polls `latest` or `lifecycle` beside a run lets a collection in (§12.6, D-541)                                                     |    1     1      2  2m01.2s
+RNG of the outermost testset: Random.Xoshiro(0x21b20a7962f81653, 0x2a9db9e4e98aa574, 0xdc67e29d6598ebb2, 0x9e37d93267efce28, 0x4319959bf3234441)
+
+Redstone: 517 assertions, 516 passed, 1 failed, 0 errored, 0 broken, in 1 file and 223.0 s
+Slowest, from its call to its result: lifecycle 159 s
+Failed: lifecycle
+exit=1 wall=224s

@@ -5,36 +5,78 @@ publication" holds the rulings. The prototype is meant to be the
 implementation, so this file becomes the increment's record and there is no
 brief. It takes what the roadmap does not carry.
 
-## State, 2026-12-18
+## State, 2026-12-18: the handover
 
-- The prototype is built in its worktree and reported. Nothing is built in
-  the real tree. Its gate passes with 13 717 assertions, the base's 13 669
-  and 48 new ones, and the examples with 344.
-- The prototyper stopped at its context limit with six measurements not
-  run. A successor runs them from `prototype/prompt_successor.md`: inference
-  and allocation on both trees, the trajectories bit for bit, the docs
-  build, what `show(sim)` pays, first use, and the paced matrix, which
-  decides the third accepting figure.
-- The prototyper's prompt is `prototype/prompt.md`.
-- The scratch is `../Redstone.jl-worktrees/pooled_snapshots/`: `wt`, the
-  prototype's worktree, `base`, an untouched worktree at the same commit for
-  the comparisons, `probes/`, `logs/` and `notes_prototyper.md`.
-- The probes behind the protocol's ruling were already in `probes/` here.
-- R1 is ruled, in section 3. Its fix lands as its own commits ahead of the
-  increment, by a fixer working in the real tree.
-- R2 to R14 are accepted as built, and the four accepting figures pass, by
-  section 4.
-- R1's fix is landed as `88670155` and `8031d75b`, by section 5, and not
-  pushed.
-- The revision round moved the prototype onto the fix, by section 6. Its
-  gate passes with 13 718 assertions and the examples with 344.
-  `prototype.patch` is its diff over `077f45af`.
-- The increment is landed and not pushed: the docs as `6120c382` and the
-  code as `9f136952`. On the real tree the gate passes with 13 718 assertions and
-  the examples with 344.
-- Next: the safepoint on the simulation's two polled reads, which the user
-  ruled, then the cold review, which a fresh session launches and keeps
-  through the delta check.
+The coordinating session hands over here, before the cold review, so that
+one session launches the reviewer and keeps it through the delta check.
+
+**At the tip.** Everything below is on `master` and nothing is pushed.
+`a9d566fd` is the last pushed commit.
+
+| what | commit |
+|---|---|
+| every call on a device handle is a safepoint (D-539), docs and code | `88670155`, `8031d75b` |
+| publication into pooled snapshots (D-540), docs and code | `6120c382`, `9f136952` |
+| the simulation's two polled reads are safepoints (D-541), docs and code | `8490d09f`, `3f9d0981` |
+
+The other commits since `a9d566fd` are this record's. At `3f9d0981` the gate
+passes with 13 720 assertions and the examples with 344, run by the fixer,
+and the battery and the docs build pass.
+
+**What is next, in order.**
+
+1. The cold review, by a fresh high-tier agent, on the charter at the end
+   of this file. Its range is `a9d566fd..HEAD`, the three items of the table
+   together. `../20261218_table_type/review/prompt.md` is the last review's
+   prompt and shows the form. The reviewer's probes go under
+   `../Redstone.jl-worktrees/pooled_snapshots/review/`, and its prompt and
+   notes into `review/` here.
+2. The findings go to the user, who is present and rules. A fixer lands one
+   "Fix the review findings" commit, and the reviewer checks the delta.
+3. The user verifies the diff, then the push. No pin bump is owed, since the
+   inspector names no snapshot at `ba01225`.
+4. The scratch is cleared and the `../../pending.md` bullet says what is
+   left of the item: the roadmap's third item and what it lists as open
+   after both steps.
+
+**Where each ruling lives.** The rulings ahead of the launch are in
+`../roadmap_publication_garbage.md`, under "C, publication". The launch's
+choices L1 to L5 are in section 1, and the rulings on R1 to R14 and on the
+simulation's polled reads in section 3. The spec's text is D-539, D-540 and
+D-541.
+
+**Recorded nowhere else.**
+
+- L2, how the third accepting figure is read, was put to the user twice and
+  drew no objection. It is not ratified in so many words.
+- The user accepted the landing of the docs and the code by asking for the
+  handover to follow it. The review's findings may still change either.
+
+**Open, for the user or the review.**
+
+- `latest(sim)`'s safepoint is redundant on this tree (section 5). The user
+  may keep the line or drop it.
+- Lateness was not read (section 4). A matrix on a quiet machine takes about
+  15 minutes: `probes/harness/matrix.sh`, with the two worktrees below.
+- The three points the coordinator noted on reading the diff (section 2),
+  and the long lines of `src/`, are in the charter.
+
+**The scratch**, all under
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/`:
+
+- `wt`, a worktree detached at `077f45af` with the prototype as an
+  uncommitted diff, which is `prototype.patch` here. `base`, a worktree
+  detached at `a9d566fd`, untouched. Both go by `git worktree remove` at the
+  close. Neither holds anything this folder lacks, except the two
+  trajectory dumps.
+- `probes/`, `logs/`, `notes_prototyper.md` and the two patch files of the
+  revision round. The probes and the notes are copied here.
+- The older `../Redstone.jl-worktrees/publication_garbage/`, the analysis's
+  four worktrees, which the roadmap keeps until step 2's rulings land. They
+  have landed, so it can go at the close, on the user's word.
+
+**The agents.** The prototyper, its successor and the fixer have all
+reported, and none is running. A new session cannot resume them.
 
 ## 1. The launch, 2026-12-18
 
@@ -315,6 +357,30 @@ while another asks for a collection:
 A top-level loop over a global that is not `const` dispatches dynamically,
 which reaches safepoints. The ruling on these two reads is the user's and is
 open.
+
+**The simulation's polled reads, landed as `8490d09f` and `3f9d0981`.**
+`lifecycle(sim)` and `latest(sim)` each call `GC.safepoint()` first, in
+`latest` outside the plane's lock. D-541 amends D-539, with a paragraph in
+§12.6 and a sentence in §11.6.
+
+- The test, in `test_lifecycle.jl`: a function that polls `latest` or
+  `lifecycle` beside a run lets a collection in. Each read runs in its own
+  child on three threads. The spin runs inside a function and counts its
+  polls, and the collector's task waits for the count before it asks for a
+  collection.
+- The mutant of `lifecycle`'s safepoint is red at the bound after 2 min.
+- **The mutant of `latest`'s safepoint survives.** Since `9f136952` the
+  call takes a lock, it is no longer inlined into its caller, and a call
+  that is not inlined lets the collector in. The table above was measured
+  before that commit, when `latest(sim)` was one atomic load. The line is
+  kept as ruled, since the spec states the property and the test pins it.
+  It guards the property if the call ever inlines again (`inspect_latest.jl`).
+- A safepoint is also where a pending interrupt is delivered. Every call of
+  `lifecycle` inside the framework is a service's entry check or sits in
+  `run!`'s masked `finally`, so no new point of delivery appears inside a
+  frame.
+- The gate passes with 13 720 assertions, the two new ones included, and
+  the examples with 344.
 
 **Left alone by the fixer.** Appendix A's device loop idioms do not carry
 the rule on the stretch between two calls, which goes with the guide's note.
