@@ -9737,6 +9737,20 @@ timestamps ride *inside* the handle primitives, which store them in the device's
 own diagnostic cell ([§11.8][s11-8]), so the framework observes activity without owning
 the loop.
 
+A device loop shares Julia's garbage collector with every other task in the
+process. A collection starts only once every thread has reached a safepoint (a
+point in compiled code where a thread lets the collector run). Compiled code has
+none at a loop's back edge. **Every call on a device handle is a safepoint**
+([D-539][d-539]). Each handle primitive passes one before it stores the heartbeat. A
+device's longest stretch of code without a safepoint is added to every
+collection pause the process sees. A loop that never reaches one stops the
+first collection for good. Every other thread then waits parked, the loop's
+included, so `running` never turns false, no diagnostic is reported and the
+join timeout cannot fire. The framework guarantees the safepoint at each call
+on the handle. The stretch between two calls stays the author's. A loop that
+polls its handle without a pause is safe. A long computation between two calls
+may delay every collection by its length.
+
 **A device's voluntary exit is its loop body returning** ([D-102][d-102], [D-373][d-373]). A peer's EOT,
 or any other end a device reaches by itself, is such an exit, which is [§12.4][s12-4](6)'s case. The wrapper's
 exit path releases the device's OS resources and consults `should_abort`.
@@ -10572,6 +10586,13 @@ hard error** ([D-027][d-027]).
 
 No scheduler stall can occur here, for two reasons. The loop yields at its
 frame tops, as above. Nothing couples a stall to anyone else.
+
+The garbage collector couples the threads where the scheduler does not. A
+collection waits until every thread reaches a safepoint (a point in compiled
+code where a thread lets the collector run). Every call on a device handle is
+one, and the code between two calls is the device author's ([§11.6][s11-6], [D-539][d-539]).
+A device's longest stretch without a safepoint is therefore added to every
+collection pause, on the loop's thread too.
 
 A yield hands the thread to whichever task waits for it, and the loop resumes
 when that task lets go. A busy task on the same thread can therefore make a
@@ -19336,6 +19357,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-536]: log.md#d-536--derive-a-roster-change-whole-then-install-it-in-one-step
 [d-537]: log.md#d-537--carry-the-signal-tables-type-from-the-model-to-the-periphery
 [d-538]: log.md#d-538--let-a-loop-narrow-its-handle-on-the-bindings-type-alone
+[d-539]: log.md#d-539--make-every-call-on-a-device-handle-a-garbage-collector-safepoint
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
