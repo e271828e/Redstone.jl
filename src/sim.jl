@@ -395,9 +395,10 @@ function _bind_policy(sim::Simulation, t_end, ignore_stop_requests, site::Symbol
     (StopPolicy(bound, ignored), ignore_mask)
 end
 
-# Design: §11.3, §12.6, §13.4, §13.6, Appendix B, D-223, D-317, D-527.
+# Design: §11.3, §12.6, §13.4, §13.6, Appendix B, D-223, D-317, D-527, D-541.
 # Every writer stores the run's termination and the model's `consistent` before
-# it clears the running flag, which this reads first.
+# it clears the running flag, which this reads first. The safepoint lets a
+# collection past a script that polls.
 """
     lifecycle(sim::Simulation) -> Symbol
 
@@ -421,8 +422,13 @@ Any task may read the state. The five states are these.
 
 `:stopped` and `:errored` are the two terminal states. [`mode`](@ref) reads the
 [input mode](@ref g-input-mode) beside it.
+
+A script may poll `lifecycle` while the simulation runs. Each call is a point
+where Julia's garbage collector may run. Code between two calls that neither
+allocates nor waits may delay every collection in the process by its length.
 """
 function lifecycle(sim::Simulation)
+    GC.safepoint()
     (@atomic :acquire sim.control.running) && return :running
     while true
         run = sim.run
@@ -2496,9 +2502,10 @@ function _status!(statuses::Vector{WriterStatus}, sim::Simulation, roster::Vecto
     statuses
 end
 
-# Design: §11.2, §12.6, D-532, D-540.
+# Design: §11.2, §12.6, D-532, D-540, D-541.
 # Under its own lock, since two takes on the one hazard slot would let the loop
-# rewrite what the first is copying. The loop never takes the lock.
+# rewrite what the first is copying. The loop never takes the lock. The
+# safepoint, outside it, lets a collection past a script that polls.
 """
     latest(sim::Simulation) -> Snapshot or nothing
 
@@ -2515,11 +2522,14 @@ the snapshot with `signal(snapshot, path, name)`, one of the methods of
 [`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
 [read set](@ref g-read-set) on it with [`gather`](@ref).
 
-`latest` serves a running simulation, from any task. While the simulation runs,
+`latest` serves a running simulation, from any task. Each call is a point where
+Julia's garbage collector may run, as each call of [`lifecycle`](@ref) is, so a
+script may poll it in a loop. While the simulation runs,
 `signal`, `state`, `gather` and `modes` on the simulation itself are refused as
 `ServiceLifecycle`, since the loop owns its table and its stores.
 """
 function latest(sim::Simulation)
+    GC.safepoint()
     plane = sim.data_plane
     hazard = first(plane.hazards)
     @lock plane.inspection begin

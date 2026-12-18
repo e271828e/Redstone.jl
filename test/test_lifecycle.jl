@@ -1162,4 +1162,52 @@ function test_lifecycle()
             @test returned && success(child)
         end
     end
+
+    # In processes of their own, as above. A spin inside a function, since a
+    # top-level one over a global dispatches through safepoints. The collector
+    # waits on the spin's count, never on `sleep`, which a spinning thread 1 holds.
+    @testset "a function that polls `latest` or `lifecycle` beside a run lets a collection in (§12.6, D-541)" begin
+        script = """
+            using Redstone
+            import Redstone: Simulation, init!, set, run!, stop!, lifecycle, latest
+            sim = Simulation(Redstone.workload_loop(); Δt_frame = 1//1000)
+            init!(sim, set(u = (disturbance = 0.0,)))
+            polls, done = Threads.Atomic{Int}(0), Threads.Atomic{Bool}(false)
+            function spin_latest(sim, polls, done)
+                while !done[]
+                    latest(sim)
+                    Threads.atomic_add!(polls, 1)
+                end
+            end
+            function spin_lifecycle(sim, polls)
+                while lifecycle(sim) === :running
+                    Threads.atomic_add!(polls, 1)
+                end
+            end
+            task = Threads.@spawn run!(sim; t_end = Inf)
+            while lifecycle(sim) !== :running
+                sleep(0.001)
+            end
+            collector = Threads.@spawn begin
+                while polls[] < 1000
+                    GC.safepoint()
+                end
+                GC.gc()
+                stop!(sim)
+                done[] = true
+            end
+            ARGS[1] == "latest" ? spin_latest(sim, polls, done) : spin_lifecycle(sim, polls)
+            wait(task)
+            wait(collector)
+            exit(0)
+            """
+        julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
+        for polled in ("latest", "lifecycle")
+            child = run(`$julia --threads=3,1 --project=$(Base.active_project()) -e $script $polled`; wait = false)
+            returned = timedwait(() -> process_exited(child), 120.0) === :ok
+            returned || kill(child, Base.SIGKILL)
+            wait(child)
+            @test returned && success(child)
+        end
+    end
 end
