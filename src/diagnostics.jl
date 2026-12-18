@@ -1976,7 +1976,7 @@ function message(d::BindingContractMismatch)
     "(§14.4) — got $(d.observed)"
 end
 
-# Design: §11.6, D-244.
+# Design: §11.6, D-244, D-538.
 """
 The device twin of `BindingContractMismatch` — no `loop` method, `gather`
 against a binding with no output side, or a write through a detached handle.
@@ -1987,8 +1987,9 @@ Base.@kwdef struct DeviceContractMismatch <: Diagnostic
 end
 function message(d::DeviceContractMismatch)
     d.reason === :no_loop &&
-        return "$(d.device) defines no `loop` method — the task body is the authoring " *
-               "contract's one mandatory function (§11.6)"
+        return "$(d.device) defines no `loop` method for its handle — the task body is the " *
+               "authoring contract's one mandatory function, and a `loop` may narrow its " *
+               "handle on the binding's type alone (§11.6, D-538)"
     d.reason === :detached &&
         return "$(d.device) was detached — its handle's `stage!` and `report!` have no " *
                "roster entry to reach, and rebinding is spelled `attach!` (§11.6, D-244)"

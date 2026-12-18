@@ -1168,6 +1168,10 @@ function diagnostics_kind_set()
               "`c`: event `fire`'s handler must be a NamedTuple, got Int64 (§5.2)"
         @test startswith(message(DeviceContractMismatch(device = "device 1 (Pad)", reason = :detached)),
                          "device 1 (Pad) was detached — ")
+        @test message(DeviceContractMismatch(device = "Loopless", reason = :no_loop)) ==
+              "Loopless defines no `loop` method for its handle — the task body is the " *
+              "authoring contract's one mandatory function, and a `loop` may narrow its " *
+              "handle on the binding's type alone (§11.6, D-538)"
         @test startswith(message(DeclarationOnWrongTier(path = "d", declaration = :u_types,
                                                         reason = :pinned_entry, entry = :u)),
                          "`d`: entry `u` is declared `Pinned` in `u_types`, ")
