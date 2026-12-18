@@ -7,15 +7,23 @@ step 2". This file takes what that section does not carry.
 
 ## State, 2026-12-18
 
-- The prototype is settled and is the implementation. `prototype.patch` is
-  its diff over `31da09d9`, the docs' hunks under `design/` and the code's
-  under `src/` and `test/`.
-- Its probes, their outputs and its mutant scripts are in `probes/`, and
-  the prototyper's own notes in `prototype/notes_prototyper.md`. The two
-  trajectory dumps and the mutants' logs are left in the scratch.
-- The scratch is `../Redstone.jl-worktrees/table_type/`: the worktree `wt`,
-  a copy of the base in `base/`, and the gate's logs.
-- The session `table-type-parameter` coordinates. Nothing is pushed.
+- Landed and not pushed: the docs as `99bf0059` and the code as `86ebe710`.
+  On the real tree the gate passes with 13 666 assertions and the examples
+  with 344.
+- The cold review is in flight, in
+  `../Redstone.jl-worktrees/table_type/wt_review` at `86ebe710`. Its prompt
+  is `review/prompt.md`, and its probes and notes are in
+  `../Redstone.jl-worktrees/table_type/review/`.
+- `prototype.patch` is the prototype's diff over `31da09d9`, the docs'
+  hunks under `design/` and the code's under `src/` and `test/`. Both
+  commits are that patch, with the roadmap's section edited beside it.
+- The prototype's probes, their outputs and its mutant scripts are in
+  `probes/`, and the prototyper's own notes in
+  `prototype/notes_prototyper.md`. The two trajectory dumps and the
+  mutants' logs are left in the scratch.
+- The scratch is `../Redstone.jl-worktrees/table_type/`: the worktrees `wt`
+  and `wt_review`, a copy of the base in `base/`, and the gates' logs.
+- The session `table-type-parameter` coordinates.
 
 ## 1. Delegated overnight on 2026-12-18
 
