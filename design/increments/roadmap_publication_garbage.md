@@ -796,6 +796,25 @@ Behind them, and no gate on step 1:
      from `latest(sim)` or `copy` is never written. The glossary's gloss of
      a snapshot loses "immutable".
 
+   Two more, ruled on 2026-12-18. Both stand unless the prototype finds
+   against them:
+   - **The loop reads the pooled snapshot in place.** Code on the loop's
+     task never calls the public `latest(sim)`, which copies a table for
+     each new boundary. `_stop_hit` reads at every publication with an
+     honoured requester, and `_record` and `_report_join_timeout!` read once
+     a run. The loop is the pool's one writer and reads between its own
+     writes, so it needs no take.
+   - **The simulation's take runs under a lock of its own.** `latest(sim)`
+     and the simulation's `show`, which calls it, may each run beside a run
+     (D-532), and so on two tasks at once. They share the simulation's kept
+     copy, and its slot if it takes as a handle does. A second take that
+     overwrites the slot lets the loop rewrite the snapshot the first is
+     copying. The loop never takes this lock, so it still waits for no
+     reader. The prototype reports the lock's cost.
+     - Rejected: a rule that the calls D-532 lists do not overlap each
+       other. It costs nothing in a run. But a monitor task beside a `show`
+       at the REPL would tear a snapshot with no error.
+
    How the loop reaches a typed `Published`, and the handle's third type
    parameter, are answered ahead of step 2, under "Ahead of step 2" below.
 
