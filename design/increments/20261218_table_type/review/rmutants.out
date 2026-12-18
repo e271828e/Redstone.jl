@@ -1,0 +1,77 @@
+applied stop_abstract
+stop_abstract: Redstone: 2505 assertions, 2505 passed, 0 failed, 0 errored, 0 broken, in 9 files and 142.0 s
+    dataplane     |   55     55  10.7s
+    roster        |  111    111  3.2s
+    localization  |   96     96  17.3s
+    devices       |  344    344  20.5s
+    log           |  189    189  14.7s
+    readers       |  520    520  34.1s
+    bindings      |   64     64  1.5s
+    lifecycle     |  515    515  25.8s
+    trace         |  611    611  30.4s
+applied barrier_restored
+barrier_restored: Redstone: 2505 assertions, 2505 passed, 0 failed, 0 errored, 0 broken, in 9 files and 135.6 s
+    dataplane     |   55     55  10.5s
+    roster        |  111    111  3.2s
+    localization  |   96     96  16.8s
+    devices       |  344    344  20.1s
+    log           |  189    189  14.4s
+    readers       |  520    520  33.2s
+    bindings      |   64     64  1.5s
+    lifecycle     |  515    515  25.5s
+    trace         |  611    611  30.4s
+applied default_ctors
+default_ctors: Redstone: 2505 assertions, 2505 passed, 0 failed, 0 errored, 0 broken, in 9 files and 142.0 s
+    dataplane     |   55     55  10.4s
+    roster        |  111    111  3.2s
+    localization  |   96     96  16.8s
+    devices       |  344    344  20.2s
+    log           |  189    189  14.4s
+    readers       |  520    520  33.2s
+    bindings      |   64     64  1.5s
+    lifecycle     |  515    515  25.5s
+    trace         |  611    611  30.3s
+applied handle_st_middle
+handle_st_middle: Redstone: 2505 assertions, 2505 passed, 0 failed, 0 errored, 0 broken, in 9 files and 135.8 s
+    dataplane     |   55     55  10.4s
+    roster        |  111    111  3.2s
+    localization  |   96     96  16.7s
+    devices       |  344    344  20.1s
+    log           |  189    189  14.3s
+    readers       |  520    520  33.1s
+    bindings      |   64     64  1.5s
+    lifecycle     |  515    515  25.6s
+    trace         |  611    611  30.3s
+applied publish_unasserted
+publish_unasserted: Redstone: 2505 assertions, 2505 passed, 0 failed, 0 errored, 0 broken, in 9 files and 135.0 s
+    dataplane     |   55     55  10.4s
+    roster        |  111    111  3.2s
+    localization  |   96     96  16.8s
+    devices       |  344    344  20.0s
+    log           |  189    189  14.4s
+    readers       |  520    520  33.3s
+    bindings      |   64     64  1.5s
+    lifecycle     |  515    515  25.6s
+    trace         |  611    611  30.4s
+applied record_no_max
+record_no_max: Redstone: 2505 assertions, 2505 passed, 0 failed, 0 errored, 0 broken, in 9 files and 135.6 s
+    dataplane     |   55     55  10.4s
+    roster        |  111    111  3.2s
+    localization  |   96     96  16.7s
+    devices       |  344    344  20.4s
+    log           |  189    189  14.4s
+    readers       |  520    520  33.3s
+    bindings      |   64     64  1.5s
+    lifecycle     |  515    515  25.4s
+    trace         |  611    611  30.4s
+applied plane_ctor_any
+plane_ctor_any: Redstone: 2505 assertions, 2503 passed, 2 failed, 0 errored, 0 broken, in 9 files and 135.3 s
+    dataplane                                                                                                                     |   54     1     55  11.2s
+    roster        |  111    111  3.1s
+    localization                                                                                            |   95     1     96  17.6s
+    devices       |  344    344  20.0s
+    log           |  189    189  14.4s
+    readers       |  520    520  33.3s
+    bindings      |   64     64  1.5s
+    lifecycle     |  515    515  25.5s
+    trace         |  611    611  30.4s

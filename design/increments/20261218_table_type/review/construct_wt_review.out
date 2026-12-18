@@ -1,0 +1,14 @@
+Simulation(model, ctl, run) [positional]      ok: Simulation{Model{Float64, Executor{Float64, SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, @NamedTuple{sw
+the positional again on a claimed model       ok: Simulation{Model{Float64, Executor{Float64, SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}, @NamedTuple{sw
+Published{ST}(nothing) store ST2 snapshot     throws MethodError
+isconcretetype(typeof(sim)) = true, fieldtypes concrete: true
+DataPlane fields concrete: Tuple{Symbol, Bool}[(:harness, 0), (:harness_drain, 0)]
+bare sim: B/frame 976.0
+after attach: B/frame 1248.0  latest(sim) Union{Nothing, Snapshot{SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}}}}}
+take_then_gather B 0 rt @NamedTuple{y::Float64}
+second attach: B/frame 1520.0
+after detach: B/frame 1248.0
+take_then_gather B after detach 0
+ERROR: LoadError: DiagnosticError: ServiceLifecycle: `step!` on a stopped simulation: re-running is the `stopped → init! → run!` cycle — `init!` re-runs boundary zero and opens a fresh trajectory (§12.6)
+Stacktrace:
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/table_type/review/probe_construct.jl:82

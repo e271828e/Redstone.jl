@@ -268,3 +268,59 @@ took no part in it. Empty is acceptable. Beside its own questions:
 - Revert each change of behaviour alone and name a mutant no test catches.
 
 It runs the gate on the Julia floor of `Project.toml`.
+
+## The cold review
+
+The reviewer found the increment sound. Its gate passes at `86ebe710` with
+13 666 assertions and the examples with 344, the battery and
+`comment_check.jl` pass, and no path builds a mismatched simulation. Its
+probes, its mutants and its notes are in `review/`. Nine findings:
+
+1. Nothing pins that a mismatched pair cannot be built. With the inner
+   constructor deleted Julia's default ones return, and the routed files
+   stay green.
+2. The positional `Simulation(model, control, run)` skips the claim, the
+   consistency check and the check of `join_timeout`. A second simulation
+   built so shares a claimed model. The base's default constructor allowed
+   the same.
+3. §12.6's new paragraph stands between "four fields" and "one of the
+   four".
+4. "The one constructor" in §12.6 and in D-537 reads as if `Simulation` had
+   one method.
+5. D-537 says that `Simulation{M}` keeps the meaning D-534 gave it, and
+   D-534 does not mention the parameter.
+6. D-537 cites §9.8 for a pool that the spec does not hold, and spells a
+   rejected assertion with names that exist nowhere.
+7. The pending bullet cited D-534 alone. Its stage was already brought up
+   to date in `35008473`.
+8. Five small defects of prose in the docs. Among them, D-537 gives the
+   80 B of a gather as general, and a handle with one read allocates 16 B
+   on the base.
+9. `check_device` refuses a `loop` narrowed on the handle's second
+   parameter, the reads, as `:no_loop`. It looks the method up on
+   `DeviceHandle{typeof(b)}`. The base does the same.
+
+Of its seven mutants one is red, one is finding 1, and five survive as
+equivalent or neutral: the table's type as the handle's second parameter,
+an abstract assertion back in `_stop_hit`, the barrier restored, `publish!`
+without its assertion, and the wait's record without its `max`.
+
+**The coordinator's rulings on the findings**, for the user's review:
+
+- **C14. The checks and the claim move into the inner constructor**
+  (finding 2). `Simulation(model; join_timeout)` becomes the one method
+  that builds a simulation, so none is built around a model it has not
+  claimed. The hole predates the increment, but the increment wrote the
+  constructor by hand, and §12.6 says a model is claimed at construction
+  and never shared. Rejected: the positional method left as it is, which
+  the user may still prefer, since the base had the same.
+- **C15. Findings 1, 3, 4, 5, 6 and 8 are fixed as the reviewer
+  proposes.** Finding 5 withdraws the last sentence of C10: D-537 no longer
+  attributes the parameter to D-534.
+- **C16. Finding 9 is left alone and stays open.** It predates the
+  increment and is a question of the device contract: either `attach!`
+  checks against the handle's concrete type, or §11.6 rules that a `loop`
+  narrows on the binding alone.
+- The reviewer agrees with C4, C6, C8, C9, C11, C12 and C13. On C12 it
+  names one lever not tried: a precompile workload that covers the table
+  type with `Float64` leaves alone, if it does not already.
