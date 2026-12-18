@@ -2487,6 +2487,7 @@ end
 # Design: §10.7, §11.2, §11.8, §12.2, D-540.
 # The sticky status, not the lifecycle, tells a device with no task inside a
 # run from one outside it, since `step!` holds `:running` with no task.
+# `statuses` keeps the length the door gave it (see `_fill_pool!`).
 """Write `statuses`, a pooled snapshot's own, one record per writer in the drain's order, and return it."""
 function _status!(statuses::Vector{WriterStatus}, sim::Simulation, roster::Vector{RosterEntry})
     plane, control = sim.data_plane, sim.control
