@@ -574,8 +574,10 @@ examples with 344.
 with nothing to fix. Its report is `review/delta2_report.md`. The routed
 row passes with 1952 assertions and the battery passes. The mutants of the
 door's shape and of the lock are red. The two changes to D-540 are right
-by the log's rules. One optional nit is not taken: a comment in `_status!`
-that points to `_fill_pool!` for the length it writes into.
+by the log's rules. Its one optional nit, a comment in `_status!` that
+points to `_fill_pool!` for the length it writes into, landed on the
+user's word as `c5f24d53`. The gate passes on that tip with 13 730
+assertions.
 
 **The arc for the user's verification.** `a9d566fd..4a26bd04`. The fix
 alone is `22f355b6..4a26bd04`: 132 lines added and 37 removed in `src/`
