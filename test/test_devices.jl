@@ -1052,6 +1052,48 @@ function test_devices()
         @test timedwait(() -> dev.log == [:woke, :shutdown], 10.0) === :ok
     end
 
+    # In a process of its own, since a hang stops the process that would report
+    # it. The collection waits for the device's first reading, since compiling
+    # `loop` on the device's task passes safepoints that the spin lacks.
+    @testset "a loop that polls its handle without a pause lets a collection in (§11.6, D-539)" begin
+        script = """
+            using Redstone
+            import Redstone: AbstractDevice, AbstractBinding, Simulation, attach!, init!, set,
+                run!, stop!, latest, running, loop, is_input, claims
+            mutable struct Poller <: AbstractDevice
+                @atomic last::Float64
+            end
+            struct Silent <: AbstractBinding end
+            is_input(::Silent) = true
+            claims(::Silent) = ()
+            function loop(dev::Poller, handle)
+                while running(handle)
+                    snapshot = latest(handle)
+                    snapshot === nothing && continue
+                    @atomic dev.last = snapshot.t
+                end
+            end
+            sim = Simulation(Redstone.workload_loop(); Δt_frame = 1//1000)
+            poller = Poller(0.0)
+            attach!(sim, poller, Silent())
+            init!(sim, set(u = (disturbance = 0.0,)))
+            task = Threads.@spawn run!(sim; t_end = Inf)
+            while (@atomic poller.last) < 0.1
+                sleep(0.001)
+            end
+            GC.gc()
+            stop!(sim)
+            wait(task)
+            exit(0)
+            """
+        julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
+        child = run(`$julia --threads=3,1 --project=$(Base.active_project()) -e $script`; wait = false)
+        returned = timedwait(() -> process_exited(child), 120.0) === :ok
+        returned || kill(child, Base.SIGKILL)
+        wait(child)
+        @test returned && success(child)
+    end
+
     @testset "a throw out of the residue's presentation finds the run terminal and its record written (§12.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 0.2)
         dev = Stubborn()

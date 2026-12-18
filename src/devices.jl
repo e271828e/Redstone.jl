@@ -130,7 +130,7 @@ still blocked then holds the shutdown until the `join_timeout` of its
 """
 unblock!(::AbstractDevice) = nothing
 
-# Design: §11.6, §12.4, Appendix C, D-102, D-366, D-538.
+# Design: §11.6, §12.4, Appendix C, D-102, D-366, D-538, D-539.
 # This fallback is unreachable, but `check_device` (roster.jl) compares with it
 # through `which` to find a device with no `loop` method of its own.
 """
@@ -149,6 +149,12 @@ The body reads, waits and stages through the handle. It loops while
 blocking call must be one a stop can interrupt.
 [`wait_next_snapshot`](@ref) returns at a stop, and [`unblock!`](@ref) makes the
 device's own blocking calls return.
+
+Each call on the handle is a point where Julia's garbage collector may run. A
+collection waits until every thread reaches such a point. A stretch of the body
+that makes no call on the handle, and neither allocates nor waits, may
+therefore delay every collection in the process by its length. A loop that
+calls `running` in every pass never holds a collection back for good.
 
 Whenever the body returns or throws, the framework runs [`shutdown!`](@ref). If
 the attachment set [`should_abort`](@ref g-should_abort), the body's end, by

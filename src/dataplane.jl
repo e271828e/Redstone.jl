@@ -123,9 +123,10 @@ end
 # healthy runs. A quiet frame allocates nothing.
 _take!(cell::DiagCell) = @atomicswap cell.batch = EMPTY_DIAG
 
-# Design: §11.8, §12.2.
-# Called by every handle primitive a loop pass touches (see `running`).
-_beat!(cell::DiagCell) = (@atomic :release cell.heartbeat = time(); nothing)
+# Design: §11.6, §11.8, §12.2, D-539.
+# Called by every handle primitive a loop pass touches (see `running`). The
+# safepoint lets a collection past a loop that polls without allocating.
+_beat!(cell::DiagCell) = (GC.safepoint(); @atomic :release cell.heartbeat = time(); nothing)
 _heartbeat(cell::DiagCell) = @atomic :acquire cell.heartbeat
 
 # Design: §11.8.
