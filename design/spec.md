@@ -9621,6 +9621,14 @@ unblock!(dev)       # make a blocked loop return (§12.4)
 `attach!` refuses a device with no `loop` method (`DeviceContractMismatch`,
 [D-216][d-216]).
 
+**A `loop` narrows its handle on the binding's type alone** ([D-538][d-538]). A device
+may dispatch on the binding it was attached with. The joystick of the examples
+below could define `loop(dev::Joystick, handle::DeviceHandle{<:JoystickBinding})`.
+The handle's two other type parameters are the framework's. They are the type of its compiled reads
+and the signal table's type. `attach!` looks a `loop` up for a handle with the device's
+binding and any reads. It does not find a method narrowed on the reads, and it
+refuses the device as it refuses one with no `loop`.
+
 The framework owns everything around the four functions ([D-102][d-102]). The wrapper is
 the shutdown protocol ([§12.4][s12-4]) made structural.
 
@@ -19327,6 +19335,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-535]: log.md#d-535--yield-every-10-ms-of-wall-time-in-a-loop-without-devices
 [d-536]: log.md#d-536--derive-a-roster-change-whole-then-install-it-in-one-step
 [d-537]: log.md#d-537--carry-the-signal-tables-type-from-the-model-to-the-periphery
+[d-538]: log.md#d-538--let-a-loop-narrow-its-handle-on-the-bindings-type-alone
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
