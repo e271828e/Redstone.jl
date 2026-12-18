@@ -29,9 +29,12 @@ brief. It takes what the roadmap does not carry.
 - The revision round moved the prototype onto the fix, by section 6. Its
   gate passes with 13 718 assertions and the examples with 344.
   `prototype.patch` is its diff over `077f45af`.
-- Next: the docs commit and the patch land, then the safepoint on the
-  simulation's two polled reads, which the user ruled, then the cold review,
-  which a fresh session launches and keeps through the delta check.
+- The increment is landed and not pushed: the docs as `6120c382` and the
+  code as `9f136952`. On the real tree the gate passes with 13 718 assertions and
+  the examples with 344.
+- Next: the safepoint on the simulation's two polled reads, which the user
+  ruled, then the cold review, which a fresh session launches and keeps
+  through the delta check.
 
 ## 1. The launch, 2026-12-18
 

@@ -25,10 +25,12 @@ item changes what the spec says, the spec edit is part of the item.
   are ruled. The table's type it needs landed on 2026-12-18 as a parameter
   of `Simulation`, `DataPlane`, `Published` and `DeviceHandle` (D-537), and
   its record is `design/increments/20261218_table_type/notes_table_type.md`.
-  Step 2's prototype is in flight, launched on 2026-12-18 at `a9d566fd`. Its
-  notes are
-  `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`,
-  and the readings round with the user is next.
+  Step 2 is landed and not pushed, its docs as `6120c382` (D-540) and its
+  code as `9f136952`, with every call on a device handle a safepoint ahead of it
+  (D-539). Its record is
+  `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`.
+  The safepoint on the simulation's two polled reads is next, and then the
+  cold review.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
