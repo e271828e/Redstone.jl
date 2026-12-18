@@ -11243,9 +11243,9 @@ which model the simulation runs. The second repeats a type the first holds
 inside, as a static matrix repeats its length beside its dimensions. One
 method builds every simulation, and the constructor's other forms compose
 through it. That method reads the table's type off the model, so the two
-parameters always agree and no check is needed. **The same method runs the
-constructor's checks and claims the model**, so no simulation is built around
-a model it has not claimed ([D-537][d-537]). The data plane, its
+parameters always agree and no check is needed. **Every form of the
+constructor runs its checks and claims the model**, so no simulation is built
+around a model it has not claimed ([D-537][d-537]). The data plane, its
 published-snapshot holder and every device handle carry the same parameter
 ([§11.2][s11-2], [§11.6][s11-6]). A snapshot read through any of them thus has
 a type the compiler knows, and no reader recovers it by an assertion.
