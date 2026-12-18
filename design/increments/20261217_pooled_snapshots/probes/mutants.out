@@ -1,0 +1,17 @@
+scan_ignores_hazards: Redstone: 1715 assertions, 1710 passed, 5 failed, 0 errored, 0 broken, in 3 files and 96.3 s
+scan_picks_latest: Redstone: 1715 assertions, 1709 passed, 6 failed, 0 errored, 0 broken, in 3 files and 95.6 s
+hold_no_reload: Redstone: 1715 assertions, 1713 passed, 2 failed, 0 errored, 0 broken, in 3 files and 97.3 s
+hold_names_nothing: Redstone: 1715 assertions, 1710 passed, 5 failed, 0 errored, 0 broken, in 3 files and 111.3 s
+take_keeps_slot: Redstone: 1715 assertions, 1714 passed, 1 failed, 0 errored, 0 broken, in 3 files and 145.9 s
+take_lends: Redstone: 1715 assertions, 1713 passed, 2 failed, 0 errored, 0 broken, in 3 files and 136.0 s
+copy_shares_writers: Redstone: 1715 assertions, 1710 passed, 5 failed, 0 errored, 0 broken, in 3 files and 137.8 s
+sim_take_unlocked: Redstone: 1715 assertions, 1713 passed, 2 failed, 0 errored, 0 broken, in 3 files and 119.4 s
+sim_take_always_copies: Redstone: 1715 assertions, 1714 passed, 1 failed, 0 errored, 0 broken, in 3 files and 95.5 s
+sim_take_lends: Redstone: 1713 assertions, 1706 passed, 6 failed, 1 errored, 0 broken, in 3 files and 97.3 s
+attach_no_slot: Redstone: 1713 assertions, 1711 passed, 2 failed, 0 errored, 0 broken, in 3 files and 95.8 s
+pool_short: Redstone: 1715 assertions, 1712 passed, 3 failed, 0 errored, 0 broken, in 3 files and 101.9 s
+fill_keeps_shape: Redstone: 1715 assertions, 1713 passed, 2 failed, 0 errored, 0 broken, in 3 files and 103.3 s
+status_allocates: Redstone: 1715 assertions, 1712 passed, 3 failed, 0 errored, 0 broken, in 3 files and 97.7 s
+stop_hit_public: Redstone: 1715 assertions, 1715 passed, 0 failed, 0 errored, 0 broken, in 3 files and 96.6 s
+done
+stop_hit_public (localization): Redstone: 96 assertions, 95 passed, 1 failed, 0 errored, 0 broken, in 1 file and 68.4 s

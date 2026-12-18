@@ -1,0 +1,23 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/base/src/Redstone.jl
+Simulation parameters: svec(M<:(Model{Float64}), ST<:SignalTable)
+counter: 601
+latest(sim)                       Union{Nothing, Snapshot{SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}, var"Core.Int8"::Vector{Int8}}}}}
+latest(handle)                    Union{Nothing, Snapshot{SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}, var"Core.Int8"::Vector{Int8}}}}}
+wait_next_snapshot(handle)        Union{Nothing, Snapshot{SignalTable{@NamedTuple{var"Core.Float64"::Vector{Float64}, var"Core.Int8"::Vector{Int8}}}}}
+_stop_hit(sim, mask)              Nothing  [concrete]
+_stop_hit(overloaded sim, mask)   Union{Nothing, Requester}
+latest then gather                Float64  [concrete]
+wait then gather                  @NamedTuple{y::Float64, u::Float64}  [concrete]
+publish!(sim, roster, nothing)    Nothing  [concrete]
+publish! dynamic calls: [":(Redstone.log!(%116, %121))"]
+_stop_hit dynamic calls: String[]
+wait_next_snapshot dynamic calls: String[]
+device gather bytes per pass: 0.0
+wait bytes past 511: 0
+wait bytes past 511: 0
+wait bytes past 511: 0
+latest(handle) bytes: 0
+latest(sim) bytes: 0
+_stop_hit on a requester: none holding
+_stop_hit bytes: 0
+publish! bytes: 1344

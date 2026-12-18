@@ -1,0 +1,10 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/base/src/Redstone.jl
+workload_loop compact show        new boundary: 1040 B, 0.42 µs median (min 0.29);  old boundary: 1040 B, 0.54 µs median
+workload_loop text/plain show     new boundary: 5648 B, 2.04 µs median (min 1.62);  old boundary: 5648 B, 1.75 µs median
+workload_loop latest(sim) new     0 B (after a step, first take)
+wide 2048 compact show            new boundary: 1040 B, 0.42 µs median (min 0.33);  old boundary: 1040 B, 0.5 µs median
+wide 2048 text/plain show         new boundary: 5152 B, 1.88 µs median (min 1.58);  old boundary: 5152 B, 1.58 µs median
+wide 2048 latest(sim) new         0 B (after a step, first take)
+wide 10240 compact show           new boundary: 1040 B, 0.58 µs median (min 0.38);  old boundary: 1040 B, 0.46 µs median
+wide 10240 text/plain show        new boundary: 5152 B, 2.0 µs median (min 1.67);  old boundary: 5152 B, 1.71 µs median
+wide 10240 latest(sim) new        0 B (after a step, first take)

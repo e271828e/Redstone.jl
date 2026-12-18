@@ -26,9 +26,12 @@ brief. It takes what the roadmap does not carry.
   section 4.
 - R1's fix is landed as `88670155` and `8031d75b`, by section 5, and not
   pushed.
-- Next: the revision round, which moves the prototype onto the fix and
-  makes its log entry D-540, and the user's ruling on the simulation's two
-  polled reads.
+- The revision round moved the prototype onto the fix, by section 6. Its
+  gate passes with 13 718 assertions and the examples with 344.
+  `prototype.patch` is its diff over `077f45af`.
+- Next: the user reads this record, then the docs commit and the patch land,
+  and the cold review follows. The user's ruling on the simulation's two
+  polled reads is open.
 
 ## 1. The launch, 2026-12-18
 
@@ -181,9 +184,7 @@ four in `test_devices.jl` that compared a device's snapshot with
     collector is cooperative. What stays in the author's hands goes into
     the guide's note for device authors, which `../../pending.md` owes.
   - The evidence: `probes/race_hang_sample.txt`, the coordinator's sample of
-    the hung probe. The prototyper's probes `race.jl`,
-    `race_base_nosafepoint.out` and `safepoint_cost.jl` are in the scratch
-    until the record takes them.
+    the hung probe, and section 5's probes.
   - Not checked, both from the coordinator's memory: that compiled Julia
     functions carry a safepoint at entry, and that Julia 1.12 added the flag
     `--timeout-for-safepoint-straggler`. The fixer checks both.
@@ -259,8 +260,9 @@ follow the machine and not the collector.
 ## 5. The safepoint's fix, 2026-12-18
 
 The fixer landed R1 in the real tree as two commits, from
-`safepoint/prompt.md`. Its probes and the prototyper's are in
-`safepoint/probes/`.
+`safepoint/prompt.md`. Its probes are in `safepoint/probes/`, with the
+prototyper's bounded runs on the base and its cost probe. The probe that
+first hung is `probes/race.jl`.
 
 - **The docs, `88670155`.** D-539, a paragraph in §11.6 with the rule in
   bold and the general rule beside it, and a pointer in §12.2.
@@ -310,3 +312,177 @@ open.
 the rule on the stretch between two calls, which goes with the guide's note.
 A probe's `sleep(1)` on another task did not return while thread 1 spun,
 which was not pursued.
+
+## 6. The revision round, 2026-12-18
+
+The successor moved the prototype onto `077f45af`, which carries the
+safepoint's fix. The shape did not change.
+
+- The prototype's log entry is D-540, with 75 citations renumbered in the
+  patch before it was applied. D-539 stands word for word.
+- The conflicts were insertions at one spot each, and both sides stay: the
+  Design line of `loop`, the log's index row, its entries and its link
+  definitions, and the spec's link definition. `loop`'s docstring keeps both
+  paragraphs.
+- D-540's rationale gained one sentence: a take that skips its copy still
+  passes the safepoint of every call on a handle (D-539).
+- The gate passes with 13 718 assertions, the prototype's 13 717 and the
+  fix's one, and the examples with 344. The battery and the docs build pass.
+- With the fix under it, the race probe ran its device loops with no
+  safepoint of their own: 20 000 frames, 2.4 million takes on a polling
+  device, none torn, and no hang.
+- The coordinator's review of the merged docs found one error, which the
+  successor corrected. §11.2 gave "23 tables, 1.9 MB" for twenty devices,
+  which is the pool alone. The handles own 20 more, 3.5 MB in all at 10 240
+  cells. The roadmap's ruling carries the pool's figure.
+
+## The shape built
+
+```julia
+mutable struct Snapshot{ST<:SignalTable}
+    t::Float64; frame::Int; boundary::Int; counter::Int
+    const table::ST
+    const build::Build
+    status::FrameworkStatus        # its writers vector is the snapshot's own
+end
+mutable struct HazardSlot{ST<:SignalTable}
+    @atomic held::Union{Nothing,Snapshot{ST}}
+end
+mutable struct DataPlane{ST<:SignalTable}
+    …
+    const pool::Vector{Snapshot{ST}}
+    next_pooled::Int
+    const hazards::Vector{HazardSlot{ST}}   # the simulation's, then each handle's
+    const inspection::ReentrantLock
+    inspected::Union{Nothing,Snapshot{ST}}  # the copy latest(sim) last returned
+    …
+end
+mutable struct DeviceHandle{B,G,ST}
+    … const hazard::HazardSlot{ST}; const snapshot::Snapshot{ST} …
+end
+```
+
+- `src/table.jl`: `capture_table!(table, source)` copies each block. The
+  restore in `src/checkpoint.jl` calls it in place of its own loop.
+- `src/dataplane.jl`: `Snapshot` is mutable. `copy(::Snapshot)` makes a
+  table and a vector of records of its own. `capture_snapshot!` copies one
+  snapshot into another. `_hold!` is the reader's half of the protocol: it
+  stores the slot and loads `latest` again, both sequentially consistent,
+  until the two agree. `take_snapshot!` holds, copies unless the counts
+  match, and empties the slot.
+- `src/roster.jl`: the plane's five new fields. `_install!` is the loop's
+  half: it stores `latest`, then scans the slots and points `next_pooled` at
+  a snapshot that is neither `latest` nor named, and adds one when none is
+  free. `_fill_pool!` replaces a pooled snapshot whose record count no
+  longer fits and grows the pool to the roster and three more.
+- `src/devices.jl`: the handle's slot and snapshot. `latest(handle)` beats
+  the heartbeat and takes.
+- `src/sim.jl`: `attach!` makes the slot and the handle's snapshot.
+  `publish!` writes `pool[next_pooled]` in place, installs it, hands it to
+  the log and wakes the waiters. `_status!` writes the snapshot's own vector
+  of records. `latest(sim)` takes under the plane's lock and keeps its copy.
+  `_published` reads in place for `_record`, `_stop_hit` and
+  `_report_join_timeout!`. `_open_run!` fills the pool.
+- The docs: D-540, a rewritten binding rule and five new paragraphs in
+  §11.2, the rule on a quiet boundary in §9.8, sentences in §11.6, §12.3 and
+  §12.6, the glossary's entries for the snapshot and `latest`, and the word
+  "immutable" removed wherever it described a snapshot, the gloss "(the
+  immutable per-boundary publication)" above all. A caveat for tests in `../../rules/code_rules.md`, and `copy` on
+  the API page.
+
+## What the tests pin
+
+Nine testsets in `test_dataplane.jl`. `probes/mutant.py` applies each mutant
+alone, and `probes/mutants.out` holds the results. All 15 turn red.
+
+| property | mutant |
+|---|---|
+| a quiet publication allocates nothing with devices attached | the status vector allocated at each publication |
+| the loop never writes a snapshot that `latest` or a slot names | the scan ignores the slots; the scan may pick `latest`; the reader does not reload; the reader names nothing; `attach!` registers no slot |
+| a device's snapshot is one object across takes, whole at each | the take lends the pooled snapshot |
+| a snapshot from `latest(sim)` or `copy` never changes | the copy shares the vector of records; `latest(sim)` lends the pooled snapshot |
+| `latest(sim)` returns the same copy until a new boundary | a copy at every call |
+| the pool holds a snapshot a rostered device and three more, and a second door adds none | the pool one short; the door keeps a snapshot of the wrong shape |
+| a detached handle's take stays legal and pins nothing | the take leaves its slot named |
+| two tasks in `latest(sim)` go one at a time | the lock dropped |
+| a requester that never holds adds nothing to a frame, in `test_localization.jl` | `_stop_hit` through the public `latest(sim)` |
+
+The race test runs on one task. Two quiet frames leave `latest` among the
+two lowest free snapshots, so the loop would write it next unless a slot
+names it. Two broken takes defined in the test file, one that names nothing
+and one that does not reload, are each shown rewritten.
+
+Five sites changed for the contract. Four in `test_devices.jl` compared a
+device's snapshot with `latest(sim)` by identity and now compare publication
+counts. The pin of a quiet publication's bytes in `test_diagnostics.jl` now
+reads 0 B.
+
+## Bookkeeping
+
+- The docs commit: `../../spec.md`, `../../log.md` with D-540,
+  `../../rules/code_rules.md`, and the roadmap, which says that step 2
+  landed and corrects the memory figure.
+- The code commit: the six files of `src/`, the three of `test/` and
+  `docs/src/api.md`.
+- `../../pending.md`: the bullet names the review as next, and after the
+  review's fixes what is left of the item.
+- The inspector names no snapshot at `ba01225`, so no pin bump is owed.
+
+## Out of scope
+
+- The simulation's two polled reads as safepoints, open with the user
+  (section 5).
+- How the loop wakes its devices, and the loop's own waits on
+  `control.wake`, both open in the roadmap.
+- Device-side garbage and the diagnostic records' garbage.
+- The roadmap's third item, two spec corrections from prototype A.
+- Lateness on a quiet machine, and every figure on Linux.
+- Appendix A's device loop idioms and the guide's note for device authors.
+
+## The cold review's charter
+
+An open-mind review of the whole increment, docs and code, by an agent that
+took no part in it, with the safepoint's fix `8031d75b` in its range. Empty
+is acceptable. Beside its own questions:
+
+- Is there an interleaving in which the loop writes a snapshot that a take
+  is copying? Look at the pick ahead of the next publication, a door that
+  replaces a pooled snapshot while a detached handle's task takes, a
+  restore, a trim commit and a replay, and a throw or an interrupt inside a
+  take.
+- Does anything a reader holds change under it: the table, the vector of
+  records, a `recent` vector, across a noisy boundary, a door and a roster
+  change?
+- Does a quiet publication allocate anywhere the tests do not look: the
+  first boundaries after a roster change, after a restore, under replay?
+- `latest(sim)` reads the first slot of a vector that `attach!` may grow
+  from another task. Is that a fault under D-532?
+- The test that two tasks in `latest(sim)` go one at a time asserts that a
+  spawned call has not finished within 0.2 s. Can it be made to park on a
+  condition?
+- `_status!` resizes a vector the door has already sized. Is the door's
+  replacement or the resize redundant?
+- `Snapshot`'s fields are assignable by user code. Does any path rely on a
+  user not doing so, beyond the contract?
+- Do the spec, D-540, the docstrings, the companions, the tutorial and the
+  README say the same thing? Does any sentence still call a snapshot
+  immutable, or let a device keep one across a take?
+- The safepoint's test: can it pass with the fix removed on a slow machine,
+  and does its bound of 120 s hold on CI?
+- Several added lines of `src/` run past the width of their neighbours, in
+  `roster.jl`, `sim.jl` and `dataplane.jl`. Do `comment_check.jl` and the
+  code rules accept them?
+- Revert each change of behaviour alone and name a mutant no test catches.
+
+It runs the gate on the Julia floor of `Project.toml`.
+
+## Where the record's files are
+
+- `prototype.patch`, the prototype's diff over `077f45af`, after the
+  revision round. `prototype/` holds the two prompts and the prototyper's
+  notes, which the successor continued as milestones 5 and 6.
+- `probes/` holds the probes with their outputs, the mutant scripts, and
+  `harness/` with the paced matrix's script, its raw output `matrix.txt` and
+  the tabulator. The two trajectory dumps of `bitid.jl`, 0.7 MB each, are
+  not kept, and the probe produces them again.
+- `safepoint/` holds the fixer's prompt and its probes.

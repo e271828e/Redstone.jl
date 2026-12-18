@@ -1,0 +1,103 @@
+LOAD { 2.88 2.87 3.13 } base log=off device=none busy=0.5 rep=1
+LATE frame:us 283:1577 284:1679 285:1587 286:1375 287:1163 294:4481 295:18084 297:3532 298:6788 300:2466 301:3419 302:4106 303:4825 304:7592 305:2179 306:3615 307:4579 308:4516 309:4656 310:7593 311:13560 319:6505 322:1146 325:3063
+RESULT label=base cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=99248 gcs=312 full=0 gc_total_ms=53.36 heap_mb=44 maxrss_mb=594 late_p50_us=1.7 late_p99_us=54.0 late_p999_us=2465.7 late_max_us=18084.2 late_over_tol=80 tol_us=200.0 compute_p50_us=239.4 compute_max_us=13092.8 overruns=36 peak_debt_us=18319.2 reanchors=7 shifts=6 pause_n=312 pause_full=0 pause_p50_ms=0.170 pause_max_ms=1.290
+LOADAFTER { 2.37 2.75 3.08 } base log=off device=none busy=0.5 rep=1
+LOAD { 2.37 2.75 3.08 } wt log=off device=none busy=0.5 rep=1
+LATE frame:us 10281:1003
+RESULT label=wt cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=0 gcs=0 full=0 gc_total_ms=0.0 heap_mb=47 maxrss_mb=590 late_p50_us=2.5 late_p99_us=26.4 late_p999_us=144.4 late_max_us=1003.3 late_over_tol=10 tol_us=200.0 compute_p50_us=245.7 compute_max_us=699.3 overruns=10 peak_debt_us=725.3 reanchors=0 shifts=0
+LOADAFTER { 2.32 2.71 3.05 } wt log=off device=none busy=0.5 rep=1
+LOAD { 2.32 2.71 3.05 } base log=off device=gui+churn busy=0.8 rep=1
+LATE frame:us 9307:1015 9308:1036
+RESULT label=base cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=132892 gcs=380 full=0 gc_total_ms=73.11 heap_mb=42 maxrss_mb=599 late_p50_us=3.3 late_p99_us=52.1 late_p999_us=138.2 late_max_us=1036.2 late_over_tol=10 tol_us=200.0 compute_p50_us=393.5 compute_max_us=620.5 overruns=169 peak_debt_us=1032.5 reanchors=0 shifts=0 renders=1120 pause_n=380 pause_full=0 pause_p50_ms=0.200 pause_max_ms=0.400
+LOADAFTER { 2.37 2.68 3.03 } base log=off device=gui+churn busy=0.8 rep=1
+LOAD { 2.37 2.68 3.03 } wt log=off device=gui+churn busy=0.8 rep=1
+LATE frame:us 2019:1633 2020:1694 2021:2023 2022:1968 2023:1955 2024:2069 2025:1989 2026:1847 2027:1714 2028:1578 2029:1452 2030:1337 2031:1243 2032:1177 2033:1078 2047:1259 2048:1219 2049:1099 4866:1653 4867:2189 4868:2362 4869:2328 4870:2515 4871:2402
+RESULT label=wt cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33502 gcs=93 full=0 gc_total_ms=23.71 heap_mb=42 maxrss_mb=598 late_p50_us=4.4 late_p99_us=95.2 late_p999_us=1795.8 late_max_us=2515.1 late_over_tol=107 tol_us=200.0 compute_p50_us=406.8 compute_max_us=1542.7 overruns=71 peak_debt_us=2488.8 reanchors=0 shifts=0 renders=1122 pause_n=93 pause_full=0 pause_p50_ms=0.240 pause_max_ms=0.600
+LOADAFTER { 2.51 2.69 3.02 } wt log=off device=gui+churn busy=0.8 rep=1
+LOAD { 2.51 2.69 3.02 } base log=on device=gui busy=0.5 rep=1
+RESULT label=base cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=100167 gcs=302 full=0 gc_total_ms=55.25 heap_mb=46 maxrss_mb=2015 late_p50_us=0.2 late_p99_us=15.9 late_p999_us=31.5 late_max_us=852.3 late_over_tol=2 tol_us=200.0 compute_p50_us=243.8 compute_max_us=449.6 overruns=3 peak_debt_us=851.9 reanchors=0 shifts=0 renders=1121 pause_n=302 pause_full=0 pause_p50_ms=0.180 pause_max_ms=1.330
+LOADAFTER { 2.26 2.62 2.98 } base log=on device=gui busy=0.5 rep=1
+LOAD { 2.26 2.62 2.98 } wt log=on device=gui busy=0.5 rep=1
+LATE frame:us 16117:6508 16147:3058 16148:13949 16149:1876 16150:6061 16152:2322 16153:4015 16154:4911 16155:4582 16156:4440 16157:4139 16158:3809 16159:3399 16160:2972 16161:2599 16162:2199 16163:1893 16164:1864 16165:1644 16166:1261
+RESULT label=wt cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=645 gcs=0 full=0 gc_total_ms=0.0 heap_mb=60 maxrss_mb=1860 late_p50_us=1.3 late_p99_us=25.8 late_p999_us=868.6 late_max_us=13948.6 late_over_tol=37 tol_us=200.0 compute_p50_us=241.0 compute_max_us=9212.5 overruns=15 peak_debt_us=13729.0 reanchors=3 shifts=3 renders=1123
+LOADAFTER { 2.32 2.60 2.97 } wt log=on device=gui busy=0.5 rep=1
+LOAD { 2.32 2.60 2.97 } base log=small device=gui busy=0.8 rep=1
+RESULT label=base cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=100164 gcs=305 full=0 gc_total_ms=55.14 heap_mb=43 maxrss_mb=978 late_p50_us=0.6 late_p99_us=32.0 late_p999_us=144.0 late_max_us=326.5 late_over_tol=7 tol_us=200.0 compute_p50_us=398.5 compute_max_us=639.2 overruns=178 peak_debt_us=300.0 reanchors=0 shifts=0 renders=1122 pause_n=305 pause_full=0 pause_p50_ms=0.180 pause_max_ms=0.330
+LOADAFTER { 2.22 2.55 2.94 } base log=small device=gui busy=0.8 rep=1
+LOAD { 2.22 2.55 2.94 } wt log=small device=gui busy=0.8 rep=1
+RESULT label=wt cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=644 gcs=0 full=0 gc_total_ms=0.0 heap_mb=59 maxrss_mb=888 late_p50_us=1.0 late_p99_us=20.7 late_p999_us=43.1 late_max_us=457.5 late_over_tol=3 tol_us=200.0 compute_p50_us=381.6 compute_max_us=609.2 overruns=5 peak_debt_us=408.7 reanchors=0 shifts=0 renders=1122
+LOADAFTER { 2.18 2.52 2.91 } wt log=small device=gui busy=0.8 rep=1
+LOAD { 2.18 2.52 2.91 } base log=small device=gui+churn busy=0.8 rep=1
+RESULT label=base cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=133298 gcs=387 full=0 gc_total_ms=69.09 heap_mb=41 maxrss_mb=894 late_p50_us=1.2 late_p99_us=53.0 late_p999_us=135.1 late_max_us=288.3 late_over_tol=6 tol_us=200.0 compute_p50_us=403.7 compute_max_us=643.1 overruns=205 peak_debt_us=226.6 reanchors=0 shifts=0 renders=1122 pause_n=387 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.350
+LOADAFTER { 2.54 2.57 2.92 } base log=small device=gui+churn busy=0.8 rep=1
+LOAD { 2.54 2.57 2.92 } wt log=small device=gui+churn busy=0.8 rep=1
+RESULT label=wt cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33355 gcs=93 full=0 gc_total_ms=21.22 heap_mb=41 maxrss_mb=885 late_p50_us=1.2 late_p99_us=35.1 late_p999_us=217.4 late_max_us=426.4 late_over_tol=27 tol_us=200.0 compute_p50_us=406.0 compute_max_us=575.4 overruns=38 peak_debt_us=359.9 reanchors=0 shifts=0 renders=1121 pause_n=93 pause_full=0 pause_p50_ms=0.230 pause_max_ms=0.440
+LOADAFTER { 2.64 2.59 2.92 } wt log=small device=gui+churn busy=0.8 rep=1
+LOAD { 2.64 2.59 2.92 } base log=off device=none busy=0.5 rep=2
+LATE frame:us 15358:2609 15359:2193 15360:1767 15361:1466 15362:1259 15363:1002 15396:10016 15397:3785 15398:5895 15446:1627 15447:1566 15448:1476 15449:1128 18796:3756 18797:3741 18798:3311 18799:2881 18800:2493 18801:2290 18802:2073 18803:1918 18804:1495 18805:1087
+RESULT label=base cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=99248 gcs=312 full=0 gc_total_ms=53.33 heap_mb=43 maxrss_mb=586 late_p50_us=0.6 late_p99_us=34.5 late_p999_us=1128.1 late_max_us=10015.8 late_over_tol=46 tol_us=200.0 compute_p50_us=252.2 compute_max_us=3976.4 overruns=20 peak_debt_us=6905.2 reanchors=2 shifts=2 pause_n=312 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.360
+LOADAFTER { 2.71 2.61 2.91 } base log=off device=none busy=0.5 rep=2
+LOAD { 2.71 2.61 2.91 } wt log=off device=none busy=0.5 rep=2
+LATE frame:us 10131:2795 10132:2355 10133:10305 10139:1524 10140:1146 10141:1015 10157:1338 10237:10607 11117:1094 11956:2239 11957:1955 11958:1678 11959:1246 13294:2157 13295:1847 13296:1440 13297:1039 13306:1056 13511:2659 13512:2226 13513:1940 13514:1812 13515:1662 13516:1296
+RESULT label=wt cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=0 gcs=0 full=0 gc_total_ms=0.0 heap_mb=47 maxrss_mb=591 late_p50_us=2.2 late_p99_us=138.7 late_p999_us=1678.0 late_max_us=31737.3 late_over_tol=133 tol_us=200.0 compute_p50_us=248.0 compute_max_us=14187.4 overruns=81 peak_debt_us=31347.7 reanchors=4 shifts=4
+LOADAFTER { 2.92 2.66 2.92 } wt log=off device=none busy=0.5 rep=2
+LOAD { 2.92 2.66 2.92 } base log=off device=gui+churn busy=0.8 rep=2
+LATE frame:us 44:1066 45:1330 46:1317 47:1240 48:1505 49:1693 50:1710 51:1645 52:1899 53:2167 54:2096 55:2028 56:2051 57:2059 58:2009 59:1957 60:1874 61:1790 62:1721 63:1702 64:1645 65:1581 66:1498 67:1414
+RESULT label=base cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=133251 gcs=388 full=0 gc_total_ms=81.05 heap_mb=43 maxrss_mb=591 late_p50_us=1351.8 late_p99_us=3774.5 late_p999_us=4864.8 late_max_us=6004.6 late_over_tol=19105 tol_us=200.0 compute_p50_us=414.9 compute_max_us=2315.5 overruns=915 peak_debt_us=6223.6 reanchors=12 shifts=12 renders=1125 pause_n=388 pause_full=0 pause_p50_ms=0.200 pause_max_ms=0.810
+LOADAFTER { 2.71 2.63 2.90 } base log=off device=gui+churn busy=0.8 rep=2
+LOAD { 2.71 2.63 2.90 } wt log=off device=gui+churn busy=0.8 rep=2
+LATE frame:us 2637:1684 2638:2346 2639:2645 2640:2928 2641:3250 2642:3531 2643:3804 2644:4081 2645:4443 2646:4727 2647:5010 2651:1186 2652:1491 2653:1855 2654:2149 2655:2437 2656:2721 2657:3018 2658:3319 2659:3696 2660:3569 2661:3530 2662:3327 2663:3276
+RESULT label=wt cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33482 gcs=91 full=0 gc_total_ms=21.77 heap_mb=32 maxrss_mb=600 late_p50_us=156.1 late_p99_us=195.8 late_p999_us=3529.6 late_max_us=5009.5 late_over_tol=192 tol_us=200.0 compute_p50_us=390.0 compute_max_us=961.7 overruns=52 peak_debt_us=5164.8 reanchors=1 shifts=1 renders=1122 pause_n=91 pause_full=0 pause_p50_ms=0.230 pause_max_ms=0.670
+LOADAFTER { 2.54 2.59 2.88 } wt log=off device=gui+churn busy=0.8 rep=2
+LOAD { 2.54 2.59 2.88 } base log=on device=gui busy=0.5 rep=2
+RESULT label=base cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=100171 gcs=303 full=0 gc_total_ms=55.89 heap_mb=40 maxrss_mb=2135 late_p50_us=0.2 late_p99_us=16.7 late_p999_us=39.2 late_max_us=994.9 late_over_tol=4 tol_us=200.0 compute_p50_us=237.0 compute_max_us=409.0 overruns=4 peak_debt_us=989.3 reanchors=0 shifts=0 renders=1122 pause_n=303 pause_full=0 pause_p50_ms=0.170 pause_max_ms=1.490
+LOADAFTER { 2.56 2.59 2.87 } base log=on device=gui busy=0.5 rep=2
+LOAD { 2.56 2.59 2.87 } wt log=on device=gui busy=0.5 rep=2
+RESULT label=wt cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=648 gcs=0 full=0 gc_total_ms=0.0 heap_mb=59 maxrss_mb=2124 late_p50_us=1.3 late_p99_us=16.2 late_p999_us=32.1 late_max_us=456.0 late_over_tol=1 tol_us=200.0 compute_p50_us=244.2 compute_max_us=521.5 overruns=1 peak_debt_us=336.4 reanchors=0 shifts=0 renders=1121
+LOADAFTER { 2.42 2.56 2.85 } wt log=on device=gui busy=0.5 rep=2
+LOAD { 2.42 2.56 2.85 } base log=small device=gui busy=0.8 rep=2
+RESULT label=base cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=100164 gcs=303 full=0 gc_total_ms=53.52 heap_mb=39 maxrss_mb=975 late_p50_us=0.2 late_p99_us=29.7 late_p999_us=124.5 late_max_us=557.4 late_over_tol=15 tol_us=200.0 compute_p50_us=403.0 compute_max_us=653.6 overruns=197 peak_debt_us=529.0 reanchors=0 shifts=0 renders=1122 pause_n=303 pause_full=0 pause_p50_ms=0.180 pause_max_ms=0.370
+LOADAFTER { 2.31 2.52 2.83 } base log=small device=gui busy=0.8 rep=2
+LOAD { 2.31 2.52 2.83 } wt log=small device=gui busy=0.8 rep=2
+RESULT label=wt cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=644 gcs=0 full=0 gc_total_ms=0.0 heap_mb=59 maxrss_mb=878 late_p50_us=0.2 late_p99_us=22.3 late_p999_us=37.9 late_max_us=77.2 late_over_tol=0 tol_us=200.0 compute_p50_us=402.5 compute_max_us=559.4 overruns=1 peak_debt_us=10.9 reanchors=0 shifts=0 renders=1122
+LOADAFTER { 2.14 2.47 2.80 } wt log=small device=gui busy=0.8 rep=2
+LOAD { 2.14 2.47 2.80 } base log=small device=gui+churn busy=0.8 rep=2
+RESULT label=base cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=133298 gcs=387 full=0 gc_total_ms=67.45 heap_mb=37 maxrss_mb=969 late_p50_us=0.2 late_p99_us=36.3 late_p999_us=122.4 late_max_us=230.5 late_over_tol=1 tol_us=200.0 compute_p50_us=403.3 compute_max_us=528.5 overruns=168 peak_debt_us=208.7 reanchors=0 shifts=0 renders=1122 pause_n=387 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.350
+LOADAFTER { 2.31 2.48 2.79 } base log=small device=gui+churn busy=0.8 rep=2
+LOAD { 2.31 2.48 2.79 } wt log=small device=gui+churn busy=0.8 rep=2
+LATE frame:us 2997:1027 6668:2320 6669:3462 6670:3428 6671:3512 6672:3631 6673:3563 6674:3567 6675:3500 6676:3416 6677:3339 6678:3257 6679:3212 6680:3162 6681:3094 6682:3011 6683:3055 6684:3022 6685:2947 6686:2923 6687:2860 6688:2780 6689:2872 6690:2835
+RESULT label=wt cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33374 gcs=91 full=0 gc_total_ms=21.69 heap_mb=28 maxrss_mb=886 late_p50_us=2.2 late_p99_us=241.0 late_p999_us=3416.5 late_max_us=7531.9 late_over_tol=211 tol_us=200.0 compute_p50_us=399.5 compute_max_us=2720.2 overruns=95 peak_debt_us=7571.1 reanchors=4 shifts=4 renders=1123 pause_n=91 pause_full=0 pause_p50_ms=0.230 pause_max_ms=0.500
+LOADAFTER { 2.15 2.42 2.76 } wt log=small device=gui+churn busy=0.8 rep=2
+LOAD { 2.15 2.42 2.76 } base log=off device=none busy=0.5 rep=3
+RESULT label=base cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=99248 gcs=310 full=0 gc_total_ms=51.83 heap_mb=27 maxrss_mb=587 late_p50_us=0.3 late_p99_us=17.8 late_p999_us=40.0 late_max_us=137.4 late_over_tol=0 tol_us=200.0 compute_p50_us=250.4 compute_max_us=548.4 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 pause_n=310 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.410
+LOADAFTER { 2.19 2.40 2.74 } base log=off device=none busy=0.5 rep=3
+LOAD { 2.19 2.40 2.74 } wt log=off device=none busy=0.5 rep=3
+RESULT label=wt cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=0 gcs=0 full=0 gc_total_ms=0.0 heap_mb=46 maxrss_mb=591 late_p50_us=1.3 late_p99_us=20.0 late_p999_us=43.3 late_max_us=199.0 late_over_tol=0 tol_us=200.0 compute_p50_us=251.7 compute_max_us=399.0 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0
+LOADAFTER { 1.99 2.34 2.71 } wt log=off device=none busy=0.5 rep=3
+LOAD { 1.99 2.34 2.71 } base log=off device=gui+churn busy=0.8 rep=3
+LATE frame:us 19229:1250 19230:1484 19231:1676 19232:1815 19233:1707 19234:1579 19235:1486 19236:1375 19237:1213 19238:1114 19239:1095
+RESULT label=base cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=133217 gcs=382 full=0 gc_total_ms=74.15 heap_mb=45 maxrss_mb=598 late_p50_us=2.0 late_p99_us=66.9 late_p999_us=350.6 late_max_us=1815.0 late_over_tol=35 tol_us=200.0 compute_p50_us=400.4 compute_max_us=766.6 overruns=207 peak_debt_us=1763.3 reanchors=0 shifts=0 renders=1121 pause_n=382 pause_full=0 pause_p50_ms=0.190 pause_max_ms=0.350
+LOADAFTER { 2.23 2.36 2.71 } base log=off device=gui+churn busy=0.8 rep=3
+LOAD { 2.23 2.36 2.71 } wt log=off device=gui+churn busy=0.8 rep=3
+RESULT label=wt cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33506 gcs=92 full=0 gc_total_ms=23.04 heap_mb=30 maxrss_mb=600 late_p50_us=2.2 late_p99_us=41.4 late_p999_us=202.8 late_max_us=453.0 late_over_tol=24 tol_us=200.0 compute_p50_us=401.6 compute_max_us=662.8 overruns=33 peak_debt_us=347.3 reanchors=0 shifts=0 renders=1122 pause_n=92 pause_full=0 pause_p50_ms=0.250 pause_max_ms=0.510
+LOADAFTER { 2.37 2.38 2.70 } wt log=off device=gui+churn busy=0.8 rep=3
+LOAD { 2.37 2.38 2.70 } base log=on device=gui busy=0.5 rep=3
+RESULT label=base cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=100171 gcs=310 full=0 gc_total_ms=55.9 heap_mb=42 maxrss_mb=2021 late_p50_us=0.3 late_p99_us=19.9 late_p999_us=40.4 late_max_us=236.8 late_over_tol=1 tol_us=200.0 compute_p50_us=250.4 compute_max_us=422.9 overruns=1 peak_debt_us=225.8 reanchors=0 shifts=0 renders=1122 pause_n=310 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.640
+LOADAFTER { 3.03 2.54 2.75 } base log=on device=gui busy=0.5 rep=3
+LOAD { 3.03 2.54 2.75 } wt log=on device=gui busy=0.5 rep=3
+RESULT label=wt cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=644 gcs=0 full=0 gc_total_ms=0.0 heap_mb=59 maxrss_mb=2125 late_p50_us=1.2 late_p99_us=19.8 late_p999_us=38.2 late_max_us=180.6 late_over_tol=0 tol_us=200.0 compute_p50_us=236.8 compute_max_us=415.1 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1122
+LOADAFTER { 2.98 2.57 2.76 } wt log=on device=gui busy=0.5 rep=3
+LOAD { 2.98 2.57 2.76 } base log=small device=gui busy=0.8 rep=3
+RESULT label=base cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=100166 gcs=306 full=0 gc_total_ms=56.48 heap_mb=41 maxrss_mb=970 late_p50_us=2.6 late_p99_us=40.5 late_p999_us=145.0 late_max_us=607.7 late_over_tol=15 tol_us=200.0 compute_p50_us=403.6 compute_max_us=660.7 overruns=254 peak_debt_us=561.8 reanchors=0 shifts=0 renders=1119 pause_n=306 pause_full=0 pause_p50_ms=0.180 pause_max_ms=0.310
+LOADAFTER { 2.64 2.52 2.73 } base log=small device=gui busy=0.8 rep=3
+LOAD { 2.64 2.52 2.73 } wt log=small device=gui busy=0.8 rep=3
+LATE frame:us 728:1026 729:1276 730:1528 731:1825 732:2041 733:2284 734:2613 735:2872 736:3158 737:3442 738:3679 739:3991 740:4231 741:4493 742:4744 743:4993 744:5248 748:1035 749:1297 750:1588 751:1881 752:2180 753:2331 754:2456
+RESULT label=wt cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=653 gcs=0 full=0 gc_total_ms=0.0 heap_mb=60 maxrss_mb=887 late_p50_us=141.6 late_p99_us=2891.1 late_p999_us=5002.4 late_max_us=5263.9 late_over_tol=497 tol_us=200.0 compute_p50_us=395.8 compute_max_us=729.7 overruns=414 peak_debt_us=5335.3 reanchors=21 shifts=21 renders=1127
+LOADAFTER { 2.78 2.56 2.74 } wt log=small device=gui busy=0.8 rep=3
+LOAD { 2.78 2.56 2.74 } base log=small device=gui+churn busy=0.8 rep=3
+RESULT label=base cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=133294 gcs=392 full=0 gc_total_ms=73.0 heap_mb=39 maxrss_mb=890 late_p50_us=2.5 late_p99_us=62.3 late_p999_us=396.7 late_max_us=971.6 late_over_tol=33 tol_us=200.0 compute_p50_us=394.9 compute_max_us=655.3 overruns=162 peak_debt_us=943.7 reanchors=0 shifts=0 renders=1122 pause_n=392 pause_full=0 pause_p50_ms=0.180 pause_max_ms=0.430
+LOADAFTER { 2.91 2.61 2.75 } base log=small device=gui+churn busy=0.8 rep=3
+LOAD { 2.91 2.61 2.75 } wt log=small device=gui+churn busy=0.8 rep=3
+LATE frame:us 17453:1149 17454:1051
+RESULT label=wt cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33506 gcs=92 full=0 gc_total_ms=21.44 heap_mb=41 maxrss_mb=889 late_p50_us=4.9 late_p99_us=40.7 late_p999_us=398.6 late_max_us=1148.7 late_over_tol=43 tol_us=200.0 compute_p50_us=395.0 compute_max_us=671.9 overruns=26 peak_debt_us=1057.8 reanchors=0 shifts=0 renders=1122 pause_n=92 pause_full=0 pause_p50_ms=0.230 pause_max_ms=0.370
+LOADAFTER { 2.94 2.65 2.76 } wt log=small device=gui+churn busy=0.8 rep=3

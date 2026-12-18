@@ -1,0 +1,1541 @@
+diff --git a/design/log.md b/design/log.md
+index 78b69864..30d21209 100644
+--- a/design/log.md
++++ b/design/log.md
+@@ -537,6 +537,7 @@ were derived.
+ | [D-537][d-537] | Carry the signal table's type from the `Model` to the periphery | ratified |
+ | [D-538][d-538] | Let a `loop` narrow its handle on the binding's type alone | ratified |
+ | [D-539][d-539] | Make every call on a device handle a garbage-collector safepoint | ratified |
++| [D-540][d-540] | Publish into pooled snapshots that hazard slots guard, and copy at every take | ratified |
+ 
+ ### D-001 — Hybrid causal formalism with two-tier events and projection
+ 
+@@ -1083,6 +1084,12 @@ keeps into storage its run owns and holds no published snapshot, so the
+ clause "log = retained snapshot references" no longer holds. Publication, the
+ binding rule and the rejection of preallocated snapshot rings stand.
+ 
++Annotation (2026-12-18): amended by [D-540][d-540]. Each boundary is published into a
++pooled snapshot no reader holds, so "allocate per boundary" no longer holds and
++preallocated snapshot rings are adopted. The binding rule becomes that the loop
++never writes a snapshot a reader holds. A reader copies what it reads, and the
++hazard slots carry the proof of reader liveness this entry's rejection named.
++
+ **Rejected.**
+ - *Preallocated snapshot rings:* reintroduce the reader-liveness reclamation
+   proof the GC already provides.
+@@ -26707,6 +26714,113 @@ cooperative. What stays in the author's hands is taught, not enforced.
+ - *A watchdog inside the process:* it cannot run once a collection is pending,
+   since every other thread is parked.
+ 
++### D-540 — Publish into pooled snapshots that hazard slots guard, and copy at every take
++
++**Status.** ratified
++
++**Position.** The loop publishes each boundary into a pooled snapshot no reader
++holds, and a reader copies what it reads ([§9.8][s9-8], [§11.2][s11-2]). The binding rule
++becomes that the loop never writes a snapshot a reader holds. Amends [D-023][d-023].
++
++- Each device handle owns one hazard slot, and the simulation one for
++  `latest(sim)`. A take names the snapshot `latest` holds in its slot and loads
++  `latest` again. The loop rewrites a pooled snapshot that neither `latest` nor
++  any slot names, and it never waits for a take. The slot's store, the take's
++  reload, the loop's store of `latest` and its scan of the slots are
++  sequentially consistent.
++- Each device handle owns one snapshot, which `attach!` makes. A take copies
++  the newest publication into it and returns it, so a device's snapshot is
++  written by that handle's take alone. The slot names a pooled snapshot only
++  while the copy runs.
++- Takes on one handle do not overlap. A device that reads on a second task
++  hands it `copy(snapshot)`, a snapshot nothing writes again.
++- `latest(sim)` returns a copy that nothing writes again, the same object until
++  a new boundary is published. Its take runs under a lock of its own, which the
++  loop never takes. Code on the loop's task reads the pooled snapshot in place.
++- `Snapshot` is one mutable type, its table and its build fixed.
++- A slot stays for the life of the simulation.
++- A door fills the pool for its roster, with one snapshot for each attached
++  device, one for `latest(sim)`, one for `latest` and one spare. The loop adds
++  one only when it finds none free. The pool never shrinks.
++
++**Spec.** [§9.8][s9-8], [§11.2][s11-2], [§11.6][s11-6], [§12.3][s12-3], [§12.6][s12-6]
++
++**Rationale.** A paced run at 1 kHz needs no collection pause to break a frame
++deadline. With the log in mapped storage ([D-528][d-528], [D-530][d-530]), the snapshot each
++boundary allocated was the last garbage of a quiet run, 82 kB a frame at
++10 240 cells, and it set the collector's pace. A snapshot rewritten in place
++allocates nothing. The measurements are in
++`design/reports/20261211_publication_garbage/report.md` and the increment's
++record, `design/increments/20261217_pooled_snapshots/`.
++
++[D-023][d-023] rejected preallocated snapshot rings because they reintroduce a proof of
++reader liveness that the collector already provides. The hazard slots are that
++proof. They keep it small, since a slot names a snapshot only while a take
++copies it. A reader that is idle, crashed or detached pins nothing, and the
++pool's size follows the roster.
++
++The four sequentially consistent accesses fall in one order. If a take's
++reload still finds its snapshot, the slot's store came before the store that
++replaced the snapshot, and so before every later scan. A take retries only when
++a publication fell between its two loads.
++
++A copy at every take costs one table on the device's task, which the device
++pays and the loop does not. In exchange a device's snapshot is the same object
++at every take and whole at each, so a snapshot kept too long shows the newer
++boundary at once and is never torn. A take that finds the publication its
++snapshot holds skips the copy. Such a take does almost nothing, and it still
++passes the safepoint of every call on a handle ([D-539][d-539]).
++
++`latest(sim)` and the simulation's `show` may run beside a run, and so on two
++tasks at once ([D-532][d-532]). They share the simulation's slot, and a second take
++that empties it lets the loop rewrite what the first is copying. The lock
++costs each call one uncontended acquisition, and the loop never waits on it.
++
++A slot that outlives its handle's attachment costs one atomic load at each
++publication. A detached handle's reads stay legal ([D-244][d-244]), and a task the join
++timeout left behind may take during a later run, so its slot must stay in the
++scan.
++
++A probe ran the slots against a take under the wake lock at 1 kHz on 10
++threads, twice a case, with two waiting and two polling devices
++(`design/increments/20261217_pooled_snapshots/probes/duel.jl`). The figures are
++the loop's longest wait for a lock. Under the slots that is the lock that wakes
++the devices, which stays.
++
++| devices added | slots | lock | lock, retried without a yield |
++|---|---|---|---|
++| none | 8 µs | 8 µs | 5 µs |
++| four calling `latest(handle)` without a pause | 7 µs | 19.6 ms | 12.2 ms |
++| twelve tasks computing 10 ms at a time | 2 µs | 25 ms | 1.1 ms |
++
++**Rejected.**
++- *Superseded position — a fresh snapshot allocated at every boundary, never
++  written again ([D-023][d-023]):* it needs no proof of reader liveness, but its garbage
++  sets the collector's pace in a paced run.
++- *A take under the wake lock, with a reader count on each snapshot:* it is
++  simpler to argue, needs no list of slots and has no case for a detached
++  handle. But `latest(handle)` has no rate limit, so a device that calls it
++  without a pause holds the loop up, by the table above.
++- *A snapshot lent in place until the handle's next take:* it copies nothing.
++  But a snapshot kept too long is torn now and then with no error, a handle
++  that is idle, crashed or detached pins a pooled snapshot, and the handle's
++  reads need a refusal of a snapshot past its lease.
++- *A lease with an explicit end, a block around the read:* it changes how
++  every device loop is written, and the snapshot can still leave the block.
++- *A lock in the handle:* every read would pay for it.
++- *One snapshot that each `latest(sim)` overwrites:* it makes
++  `a = latest(sim); step!(sim); b = latest(sim)` one object.
++- *A take by `latest(sim)` and `show` with no lock, under a rule that they do
++  not overlap:* it costs nothing in a run. But a monitor task beside a `show`
++  at the REPL would tear a snapshot with no error.
++- *A mutable type inside and an immutable one outside:* two types for one
++  thing.
++- *The slot removed at `detach!`:* it needs a handshake with a take in flight.
++- *A pool of three that grows inside a run:* publication would allocate inside
++  a run.
++- *The worst case reserved, a snapshot for every handle ever attached:* it
++  grows with the session.
++
+ <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
+ [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
+ [d-002]: #d-002--adopt-the-causal-port-based-paradigm
+@@ -27220,6 +27334,7 @@ cooperative. What stays in the author's hands is taught, not enforced.
+ [d-537]: #d-537--carry-the-signal-tables-type-from-the-model-to-the-periphery
+ [d-538]: #d-538--let-a-loop-narrow-its-handle-on-the-bindings-type-alone
+ [d-539]: #d-539--make-every-call-on-a-device-handle-a-garbage-collector-safepoint
++[d-540]: #d-540--publish-into-pooled-snapshots-that-hazard-slots-guard-and-copy-at-every-take
+ [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
+ [s10-2]: spec.md#102-the-stepper-seam
+ [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
+diff --git a/design/rules/code_rules.md b/design/rules/code_rules.md
+index e0fab4f3..c9f3129b 100644
+--- a/design/rules/code_rules.md
++++ b/design/rules/code_rules.md
+@@ -197,6 +197,10 @@ Traps the code does not warn about, each hit more than once while building.
+   argument and raises the sweep's pinned skipped count;
+ - a store counter reads `N + 1` after `N` steps, since the `t₀` boundary
+   runs the first tick.
++- **a device's snapshot is its handle's own**, rewritten at the handle's next
++  `latest` or `wait_next_snapshot`, and `latest(sim)` returns a copy (D-540).
++  A test compares two publications by `counter`, never by `===` across the
++  two reads, and keeps a boundary past a take with `copy`.
+ 
+ ## Comments
+ 
+diff --git a/design/spec.md b/design/spec.md
+index e09e4acf..6bbadf64 100644
+--- a/design/spec.md
++++ b/design/spec.md
+@@ -596,7 +596,7 @@ and it runs no boundary zero ([§12.6][s12-6], [D-274][d-274]).
+ #### What a run publishes
+ 
+ Every completed [boundary](#g-boundary) (a published consistency point)
+-publishes one immutable [snapshot](#g-snapshot) (the per-boundary record of
++publishes one [snapshot](#g-snapshot) (the per-boundary record of
+ the settled values). It holds the settled
+ [signal table](#g-signal-table) (the cells holding every signal),
+ meaning every declared [port](#g-port) (the addressable unit a component
+@@ -984,7 +984,7 @@ discrete. The framework scatters each field into that port's concretely typed
+ cell. Every reader gathers views from cells. The readers are the next stage,
+ `x_deriv`/`s_update` ([§5.2][s5-2]), [guards](#g-guard), wired consumers and [snapshot](#g-snapshot) capture. A
+ guard is the function defining an event's predicate, and the snapshot is the
+-immutable per-boundary publication.
++per-boundary publication.
+ 
+ **The aggregate `y` is a merge semantically and virtual physically**
+ ([D-036][d-036]). Semantically, a component's `y` is the merge of its stage
+@@ -1538,7 +1538,7 @@ at this boundary) run inside every round's sweep, against their unchanged
+ ([§10.6][s10-6], [D-020][d-020]). Only then does every due update run, in any
+ order, each reading the settled table and writing only its own `s`
+ ([§10.6][s10-6], [D-020][d-020]). The boundary then publishes its [snapshot](#g-snapshot)
+-(the immutable per-boundary record of the settled values, [§2.4][s2-4]).
++(the per-boundary record of the settled values, [§2.4][s2-4]).
+ 
+ The state a [tick](#g-tick) (an instant at which a discrete component's stages
+ and update run) writes stays invisible until the owner's next tick. No guard
+@@ -2827,7 +2827,7 @@ its class fixes its grammatical shape ([D-144][d-144]).
+    interface ([§11.6][s11-6]). A binding is the value passed at `attach!` that
+    makes a device framework-legible.
+ 2. Value selectors carry `get_`. They are called against `reads` and against
+-   [snapshots](#g-snapshot), the immutable per-boundary publications
++   [snapshots](#g-snapshot), the per-boundary publications
+    ([§14.4][s14-4]).
+ 3. Lifecycle and mutating actions are verbs, with `!` when they mutate.
+ 4. Build primitives are plain verbs ([§13.3][s13-3]).
+@@ -3774,7 +3774,7 @@ checks that hold stage returns and declarations to each other.
+ 
+ That is the same move as class-by-declaration-shape ([§8.5][s8-5]). [Ports](#g-port) in the
+ [contract](#g-contract) (a component's declared interface) are connectable, GUI-listed,
+-[snapshot](#g-snapshot)-carried and log-exported. A snapshot is the immutable per-boundary
++[snapshot](#g-snapshot)-carried and log-exported. A snapshot is the per-boundary
+ publication. The table is public throughout, with every [cell](#g-cell) a declared port,
+ so nothing anywhere needs a presentation filter. Visibility is binary, with no
+ third class between the two. A value a later function reads travels as a
+@@ -4187,7 +4187,7 @@ face list in hand. A container
+ child keeps its key segment as part of that child segment, so
+ `"aircraft/2/face"` is one level and not two. The read side
+ walks the full depth, as `"systems/ldg/left/trn_field"` does in a [snapshot](#g-snapshot) (the
+-immutable per-boundary publication) or the log tree. That path descends
++per-boundary publication) or the log tree. That path descends
+ through an aircraft's systems assembly `systems`, its landing gear `ldg` and
+ the gear's left strut `left` to the strut's terrain face `trn_field`. Snapshot and log
+ inspection read the address table ([§13.3][s13-3]). One fact behind the rejection of instance navigation is
+@@ -6787,9 +6787,12 @@ and the tools for garbage that cannot be avoided.
+ The zero-allocation invariant is scoped to the stepping loop, and the
+ [stopped-sim](#g-stopped-sim) services were always allocation-tolerant ([D-135][d-135], [D-305][d-305],
+ [§14.8][s14-8]). Publication is not a [phase body](#g-measurement-seam) (one of the compiled bodies the
+-loop runs) ([D-288][d-288], [§9.7][s9-7]). Publication's one [snapshot](#g-snapshot) (the immutable
+-per-boundary publication) allocation per [boundary](#g-boundary) sits on the
+-framework side, outside what the invariant claims is zero ([§11.2][s11-2]).
++loop runs) ([D-288][d-288], [§9.7][s9-7]). **A quiet [boundary](#g-boundary)'s publication
++allocates nothing** ([D-540][d-540]). The loop writes it into a pooled
++[snapshot](#g-snapshot) (the per-boundary publication) that no reader holds
++([§11.2][s11-2]). A boundary is quiet when no writer reported a diagnostic
++since the last one. A noisy boundary's status carries the diagnostics the
++drain took, which the loop allocated when it took them ([§11.8][s11-8]).
+ 
+ The policy sets three budgets.
+ 
+@@ -6927,7 +6930,7 @@ and they mean different things.
+   ([§6.3][s6-3]).
+ - A [boundary](#g-boundary) is a published consistency point. The [boundary sequence](#g-boundary-sequence) ([§5.3][s5-3])
+   completes there, in the final form [§10.6][s10-6] calls the macro-sequence, and a
+-  [snapshot](#g-snapshot) (the immutable per-boundary publication) goes out.
++  [snapshot](#g-snapshot) (the per-boundary publication) goes out.
+ 
+ Every frame top is a boundary, but not every boundary is a frame top.
+ **Every end of an integration step is a boundary**, whether the step ends
+@@ -7561,7 +7564,7 @@ degenerates to the boundary at that end ([D-446][d-446]). So does a crossing who
+ clock rounds onto tₙ₊₁. The localization result is discarded and
+ the event fires inside tₙ₊₁'s ordinary iteration. That outcome is bitwise
+ identical to the non-localized one, with one boundary, one
+-[snapshot](#g-snapshot) (the immutable per-boundary publication) and no
++[snapshot](#g-snapshot) (the per-boundary publication) and no
+ zero-length remainder.
+ 
+ **Every scheduled instant is computed from its index on its own lattice, never
+@@ -8357,7 +8360,7 @@ The replacement has five planes.
+    them to the root inputs ([D-022][d-022]). It never happens at a `t*` boundary ([§10.4][s10-4]).
+    Between drains the loop owns its data exclusively, and no lock is held during
+    stepping, ever.
+-3. Publication is the outbound path. The loop publishes an immutable [snapshot](#g-snapshot) (a
++3. Publication is the outbound path. The loop publishes a [snapshot](#g-snapshot) (a
+    boundary-consistent signal table with its framework status) at the end of
+    each boundary sequence ([D-022][d-022]). Readers observe it without coordinating with
+    the loop ([§11.2][s11-2]).
+@@ -8424,17 +8427,17 @@ Every consumer of model state needs a picture of the model that holds still
+ while it is read. GUI panels and output [devices](#g-device) (attached participants in the
+ periphery) are such consumers. So is the [log](#g-log) (the retained record of
+ published boundaries). None of them should have to make the loop wait to get one.
+-Publication is the answer. One immutable value is published per [boundary](#g-boundary) (a
++Publication is the answer. One value is published per [boundary](#g-boundary) (a
+ published consistency point), handed out through a single atomic reference.
+-Three things follow from it. In order, they are how a [snapshot](#g-snapshot) (the immutable
+-per-boundary publication) is built and published, how the log keeps published
+-boundaries under a bound, and how an output device addresses what it reads.
++Three things follow from it. In order, they are how a [snapshot](#g-snapshot) (the per-boundary
++publication) is built and published, how the log keeps published boundaries
++under a bound, and how an output device addresses what it reads.
+ 
+ #### The snapshot and its publication
+ 
+-**The loop builds each snapshot in private memory, then publishes it with a
+-single release-store** ([D-023][d-023]) to an [`@atomic latest`](#g-latest) reference (the single
+-handout point for published snapshots). A snapshot carries the
++**The loop writes each boundary into a pooled snapshot no reader holds, then
++publishes it with a single store** ([D-023][d-023], [D-540][d-540]) to an [`@atomic latest`](#g-latest) reference
++(the single handout point for published snapshots). A snapshot carries the
+ boundary-consistent [signal table](#g-signal-table) (the cells holding every signal) and
+ `t`. It carries the index of its [frame](#g-frame) (one iteration of the loop) and its
+ published-boundary ordinal ([§12.3][s12-3]). It also carries the [framework status](#g-framework-status) (the
+@@ -8443,21 +8446,67 @@ the `Build` it was published from**, shared and never copied
+ ([D-489][d-489]), so that a read on it resolves an address as on the live
+ table ([§14.4][s14-4]). The frame index is what places a
+ `t*` snapshot in its frame, since a `t*` publication counts an ordinal of its
+-own ([D-261][d-261]). Readers acquire-load that reference and then work with an
+-immutable, coherent world for as long as they like. The reference holds
++own ([D-261][d-261]). A reader never works on the pooled snapshot itself. It
++takes a copy of it, as the paragraphs below describe. The reference holds
+ snapshots of the simulation's table type, so the compiler knows the type of
+ what a reader loads ([§12.6][s12-6], [D-537][d-537]). The [calling task](#g-calling-task) (the task
+-that invoked `run!`) reads the same value through `latest(sim)`, an [inspection read](#g-inspection-read)
++that invoked `run!`) reads a copy of it through `latest(sim)`, an [inspection read](#g-inspection-read)
+ ([§12.6][s12-6]).
+ 
+ The exchange is wait-free in both directions ([D-023][d-023]). A wedged reader cannot
+ delay publication by a nanosecond, and the loop cannot tear a reader's view.
+ Publication happens only after the [boundary sequence](#g-boundary-sequence) completes ([§10.3][s10-3], [D-293][d-293]).
+ 
+-The binding rule states that **nothing reachable from a published snapshot is
+-ever written again** ([D-023][d-023]). The soundness of lock-free reading rests on this
+-rule. The table's immutable values ([§4.1][s4-1], [§7][s7]) make the compiler enforce most of
+-it.
++The binding rule states that **the loop never writes a snapshot a reader
++holds** ([D-540][d-540]). The soundness of lock-free reading rests on this
++rule. A device's snapshot is written by that device's own take alone, and one
++from `latest(sim)` or from `copy` is never written.
++
++**The loop publishes into a pool of snapshots it reuses** ([D-540][d-540]). A
++door fills the pool for its roster ([§12.6][s12-6]). The pool holds one
++snapshot for each attached device, one for `latest(sim)`, one for `latest` and
++one spare. A quiet boundary therefore allocates nothing ([§9.8][s9-8]). The
++pool never shrinks. The loop adds a snapshot only when it finds none free,
++which happens when a detached handle's take holds one more. With twenty devices
++the pool holds 23 tables and the handles 20 more, 3.5 MB at 10 240 cells.
++
++**A take names the snapshot it copies in a hazard slot** ([D-540][d-540]). A
++hazard slot is one reader's atomic reference to the pooled snapshot it is
++copying. Each device handle owns one, and the simulation owns one for
++`latest(sim)`. A take loads `latest`, names that snapshot in its slot and loads
++`latest` again. It retries while the two loads differ, which needs a
++publication between them. The loop rewrites only a pooled snapshot that
++neither `latest` nor any slot names, and it never waits for a take.
++
++The slot's store, the take's second load, the loop's store of `latest` and the
++loop's scan of the slots are sequentially consistent. They fall in one order.
++A take whose second load still finds its snapshot stored its slot before the
++store that replaced the snapshot, so every later scan sees the slot. A slot
++names a snapshot only while its take copies it. **A slot stays for the life of
++the simulation** ([D-540][d-540]), since a detached handle's reads stay legal
++([D-244][d-244]) and a task the join timeout left behind may take during a later
++run. Each publication then loads one slot for each handle ever attached.
++
++**Each device handle owns one snapshot, and a take copies the newest
++publication into it** ([D-540][d-540]). `attach!` makes it.
++`latest(handle)` and `wait_next_snapshot(handle)` return it, the same object at
++every call ([§11.6][s11-6], [§12.3][s12-3]). A snapshot a device keeps past its
++next take is therefore the new publication, whole. A take that finds the
++publication its snapshot already holds skips the copy. **Takes on one handle do
++not overlap** ([D-540][d-540]). A device that reads on a second task hands it
++`copy(snapshot)`, which allocates a snapshot nothing writes again.
++
++**`latest(sim)` returns a copy that nothing writes again** ([D-540][d-540]).
++The simulation keeps the last copy with its publication count, and it returns
++the same object until a new boundary is published. A new boundary costs one
++table, allocated on the caller's task. A reader at a high rate attaches a
++device instead. **The simulation's take runs under a lock of its own**
++([D-540][d-540]). `latest(sim)` and the simulation's `show` may each run beside
++a run, and so on two tasks at once ([§12.6][s12-6], [D-532][d-532]). They share
++the simulation's slot, and the lock keeps a second take from emptying it under
++the first. The loop never takes that lock. Code on the loop's task reads the
++pooled snapshot in place and never calls `latest(sim)`, since the loop is the
++pool's one writer.
+ 
+ **The binding rule covers what a reader reaches through the snapshot's
+ build** ([D-489][d-489]). A read uses the build's structure and its nominal
+@@ -8471,7 +8520,10 @@ loop never waits on a reader. Publication stays wait-free.
+ The framework status is a concrete frozen value, not a window onto live
+ bookkeeping ([D-136][d-136]). [§11.8][s11-8] lists what it carries. The binding rule forces that
+ shape. A status referencing an accumulator its writers are still filling would
+-be a snapshot whose contents change after publication.
++be a snapshot whose contents change under its reader. A snapshot's status holds
++a vector of records of its own, which a take copies. The records share each
++writer's `recent` diagnostics, which nothing writes once published, so a copy
++and the log share them too ([§11.8][s11-8], [D-540][d-540]).
+ 
+ The captured table is the whole table. It holds the declared [ports](#g-port) (the
+ addressable unit, one declared name with one cell), every one of them public
+@@ -8535,9 +8587,8 @@ and the two readers.
+ **The log copies each boundary it keeps into storage its run owns, and it
+ never holds a published snapshot** ([D-528][d-528]). Its storage lies outside
+ the collector's accounting ([§9.8][s9-8]), and only the status's diagnostic
+-values stay on the heap ([§11.8][s11-8]). Publication itself does not change. Each boundary still
+-allocates one snapshot, on the framework side of the allocation scope
+-[§9.8][s9-8] sets. Preallocated snapshot buffers are rejected ([D-023][d-023]).
++values stay on the heap ([§11.8][s11-8]). The log copies from the pooled
++snapshot the loop has just published, on the loop's task ([D-540][d-540]).
+ 
+ **The log writes every published boundary once, retained or not**
+ ([D-528][d-528]). A retained boundary keeps the storage it was written to. The
+@@ -9432,7 +9483,7 @@ standing for every writer at once.
+ 
+ The allocation is of the same sort as publication's, on the framework side of
+ the stepping loop's scope ([§9.8][s9-8]). Per [boundary](#g-boundary) (a published consistency point) it is smaller than the
+-[snapshot](#g-snapshot) (the immutable per-boundary publication) that
++[snapshot](#g-snapshot) (the per-boundary publication) that
+ publication allocates.
+ The decision is reversible as pure implementation. The conversion is lossless in
+ both directions, so verbatim retention could return as a per-record storage
+@@ -9568,13 +9619,14 @@ peculiarity, read-modify-write widgets, is not taxonomic ([§11.7][s11-7]).
+ 
+ Every attached device receives the same handle. The handle carries the two
+ primitive capabilities, read and stage, plus control access (observe running,
+-request shutdown) ([D-025][d-025]). Read returns the latest [snapshot](#g-snapshot) (the immutable
+-per-boundary publication). It can optionally wait for the next [boundary](#g-boundary) (a
+-published consistency point) first ([§12.3][s12-3]). The handle's type carries
+-the signal table's type as its last parameter ([D-537][d-537]). So the snapshots a
+-device reads through its handle have a type the compiler knows, and a
+-`gather` on one allocates nothing. A `loop` method narrowed on the binding's
+-type still applies.
++request shutdown) ([D-025][d-025]). Read returns the latest [snapshot](#g-snapshot) (the per-boundary
++publication), copied into the one snapshot the handle owns ([§11.2][s11-2], [D-540][d-540]). It
++can optionally wait for the next [boundary](#g-boundary) (a published consistency point) first
++([§12.3][s12-3]). A device's loop reads on one task, or hands another task
++`copy(snapshot)`. The handle's type carries the signal table's type as its last
++parameter ([D-537][d-537]). So the snapshots a device reads through its handle have a
++type the compiler knows, and a `gather` on one allocates nothing. A `loop` method
++narrowed on the binding's type still applies.
+ 
+ Each attached device has a [roster](#g-roster) entry (its record in the list of attached
+ devices). **A handle outlives its roster entry as an object only** ([D-244][d-244]).
+@@ -10013,8 +10065,8 @@ total, with two outcomes.
+   (the per-device atomic holding place for pending writes).
+ - If the port is component-driven, or root-driven under the claim of another
+   [device](#g-device) (any attached participant in the periphery), its widget is a read-only
+-  rendering. It displays the driven value from the [snapshot](#g-snapshot) (the immutable
+-  per-boundary publication), visually distinct, with its source ("driven by
++  rendering. It displays the driven value from the [snapshot](#g-snapshot) (the per-boundary
++  publication), visually distinct, with its source ("driven by
+   `avionics/throttle_cmd`", the canonical slash form of [§8.6][s8-6]).
+ 
+ **A widget is live exactly when the underlying input is yours to command in
+@@ -10221,7 +10273,7 @@ diagnostics) has no other writer yet.
+ 
+ The loop reads the diagnostics. It folds them into the published [framework
+ status](#g-framework-status) (the diagnostics value each snapshot carries, [§11.2][s11-2]). They hence reach
+-every [snapshot](#g-snapshot) (the immutable per-boundary publication). An unspecified
++every [snapshot](#g-snapshot) (the per-boundary publication). An unspecified
+ structure with those writers is exactly the arbitrary shared mutable state that
+ the two rules of [§11.1][s11-1] exist to eliminate. So the channel gets the mechanism
+ [§11.4][s11-4] already established, not one of its own.
+@@ -10599,7 +10651,7 @@ when that task lets go. A busy task on the same thread can therefore make a
+ paced run miss its deadlines, with devices or without. A real-time run needs a
+ thread that no busy task shares.
+ 
+-Undersized sessions degrade to laggy inputs and stale [snapshots](#g-snapshot) (the immutable
++Undersized sessions degrade to laggy inputs and stale [snapshots](#g-snapshot) (the
+ per-boundary publications), which are visible, recoverable states.
+ 
+ At `run!` or `replay!`, a run warns under `ThreadBudget` ([Appendix C][sC]) when
+@@ -10678,7 +10730,7 @@ end
+ 
+ The device side's test `counter > last_seen` (below) therefore implies that
+ `latest` holds at least that boundary, and a waiter can never wake onto a
+-[snapshot](#g-snapshot) (the immutable per-boundary publication) that is stale. The converse is
++[snapshot](#g-snapshot) (the per-boundary publication) that is stale. The converse is
+ expected and correct. A waiter may observe a *newer* snapshot than the increment
+ that woke it. Newest wins.
+ 
+@@ -10689,7 +10741,9 @@ wake is the exception. It returns the latest snapshot whether or not the
+ device has seen it ([§12.4][s12-4]).
+ 
+ The device side is `wait_next_snapshot(handle)`, which blocks until
+-`counter > last_seen || !running` under the canonical predicate-loop idiom. That
++`counter > last_seen || !running` under the canonical predicate-loop idiom. It
++then copies the newest publication into the handle's own snapshot and returns
++that snapshot ([§11.2][s11-2], [D-540][d-540]). That
+ idiom handles waiters at different paces, boundaries skipped while transmitting,
+ and shutdown, all with no per-frame reset. Shutdown works because [§12.4][s12-4] wakes
+ all waiters and each predicate then routes its owner out ([D-028][d-028]).
+@@ -10751,7 +10805,7 @@ device task or the loop itself ends first.
+    stop is issued on the [control plane](#g-control-plane) (the separate atomic surface carrying
+    pause, pace and stop), or a [stop request](#g-stop-request) the advance honours reads
+    `STOP_REQUESTED` in the just-published [snapshot](#g-snapshot) ([D-316][d-316]). A stop request is an
+-   output port of the framework enum `StopFlag`, and a snapshot is the immutable
++   output port of the framework enum `StopFlag`, and a snapshot is the
+    per-boundary publication. The control-plane stop's issuers are a front end
+    ([D-310][d-310]), a device handle, code, or an operator interrupt (Ctrl-C, treated
+    below). The third event is model-detected termination ([§13.5][s13-5]). The loop never
+@@ -11113,7 +11167,7 @@ The component mapping gives a script four things.
+ - A callback would keep its phase in a closure that nothing outside it can
+   read. The component keeps it as honest `s`, which a [port](#g-port) (one
+   declared name with its cell) can publish to [snapshots](#g-snapshot), logs
+-  and plots. A snapshot is the immutable per-boundary publication.
++  and plots. A snapshot is the per-boundary publication.
+ - Inputs arrive fresh from the same [boundary](#g-boundary) (a published consistency point), by
+   topological order. A callback run after the step would read them one
+   boundary staler.
+@@ -11255,7 +11309,7 @@ requesters, is the advance's argument, and the [termination record](#g-terminati
+ stopped-sim value naming how the run ended) keeps the terminating one ([D-260][d-260]).
+ The pacer's schedule and counters are `run!`'s own, created per call and passed
+ to the loop and its publications as the policy is. The status of each [snapshot](#g-snapshot)
+-(the immutable per-boundary publication) carries the pacer's frozen record
++(the per-boundary publication) carries the pacer's frozen record
+ ([§10.7][s10-7], [D-269][d-269]).
+ 
+ **`Simulation` takes two type parameters**, its `Model`'s type first and the
+@@ -11450,11 +11504,11 @@ always-present staging cell of the [harness writer](#g-harness-writer)). The har
+ batches are ordinary batches. They are traced, so replay and bit-identity hold,
+ and they are applied at the next frame top.
+ 
+-The read half is `latest(sim)`. It hands back the same immutable snapshot
+-value a device handle acquires ([§11.2][s11-2]), navigated directly for
+-assertions ([D-390][d-390]). Advance-assert-advance is `stage!` → `step!` → `latest`
+-([D-096][d-096]). Both entry points work under `run!` too. The harness cell is
+-not step-scoped. An inspection accessor leaves the rejection of closure-based
++The read half is `latest(sim)`. It hands back a copy of the publication a
++device handle takes, which nothing writes again ([§11.2][s11-2], [D-540][d-540]),
++navigated directly for assertions ([D-390][d-390]). Advance-assert-advance is `stage!` →
++`step!` → `latest` ([D-096][d-096]). Both entry points work under `run!` too. The harness cell
++is not step-scoped. An inspection accessor leaves the rejection of closure-based
+ termination untouched ([§13.5][s13-5], [D-096][d-096], [D-390][d-390]).
+ 
+ #### Status, termination and `run!` after `step!`
+@@ -11701,14 +11755,14 @@ refused (`ArgumentInvalid`). The feed starts from the header's frame under the
+ default form, and from the simulation's own under `restore = false` (below).
+ 
+ `to_boundary = k` takes the frame-entry boundary index ([§13.4][s13-4]), a count of frame
+-tops. It is not the published-boundary ordinal that a [snapshot](#g-snapshot) (the immutable
+-per-boundary publication) carries ([§12.3][s12-3]). **Replay runs through frame `k` and
+-halts exactly at the frame top after it** ([D-128][d-128]). Replay therefore always halts
+-at a frame top. A [localized](#g-localized) `t*` boundary (the crossing instant bracketed by
+-root-finding over trial sweeps) inside the frame is reproduced but not
+-stoppable-at ([D-128][d-128]). The trace stays frame-indexed, replay pointers and error
+-messages use the frame-entry boundary index, and snapshots carry the
+-published-boundary ordinal ([§10.4][s10-4], [§12.3][s12-3]).
++tops. It is not the published-boundary ordinal that a [snapshot](#g-snapshot) (the per-boundary
++publication) carries ([§12.3][s12-3]). **Replay runs through frame `k` and halts exactly at
++the frame top after it** ([D-128][d-128]). Replay therefore always halts at a frame top. A
++[localized](#g-localized) `t*` boundary (the crossing instant bracketed by root-finding over trial
++sweeps) inside the frame is reproduced but not stoppable-at ([D-128][d-128]). The trace
++stays frame-indexed, replay pointers and error messages use the frame-entry
++boundary index, and snapshots carry the published-boundary ordinal ([§10.4][s10-4],
++[§12.3][s12-3]).
+ 
+ Replay may also end earlier still under the ordinary policies, since `t_end` and
+ `ignore_stop_requests` are keywords of `replay!` exactly as of `run!` ([§12.6][s12-6],
+@@ -12344,7 +12398,7 @@ strict rule, and every other client gets the walk.
+ |---|---|---|
+ | wiring | connection declarations, in the structure step | the one-level rule: an immediate child and one of its faces |
+ | service | [condition](#g-condition) entries (the path-addressed sparse overlay that sets a build's state), trim `reads`, [taps](#g-taps) (the three selector lists declaring what linearization seeds and reports), [device](#g-device) read [bindings](#g-binding) (the values passed at `attach!` that make a device framework-legible), log extraction by `series` ([§14.3][s14-3], [§14.7][s14-7], [§14.10][s14-10], [§11.2][s11-2], [D-406][d-406], [D-407][d-407]) | the service walk: every segment names a child the structure has, at the authoring or mount level |
+-| inspection | [snapshot](#g-snapshot) (the immutable per-boundary publication) and log inspection | the address table: a cell the structure has |
++| inspection | [snapshot](#g-snapshot) (the per-boundary publication) and log inspection | the address table: a cell the structure has |
+ 
+ Each client's treatment has its own warrant. Wiring is what the law ([§6.1][s6-1]) is
+ stated for, so wiring resolution applies that law verbatim. Under one-level
+@@ -12733,7 +12787,7 @@ overload (the load rising through a structural limit) is precisely a
+ zero-crossing. The [boundary](#g-boundary) (a published consistency
+ point) is localized to the crossing, and the handler sets the strut's mode
+ flag `m.crashed`. The
+-[snapshot](#g-snapshot) (the immutable per-boundary publication) at the crossing instant
++[snapshot](#g-snapshot) (the per-boundary publication) at the crossing instant
+ carries the touchdown state.
+ 
+ Publication is a [stop request](#g-stop-request), an output [port](#g-port) (the addressable unit of the
+@@ -12976,7 +13030,7 @@ resolves them strictly, as [§13.3][s13-3]'s service clients ([D-406][d-406]).
+ A failure on the loop's side can arrive in the middle of a
+ [boundary](#g-boundary) (a published consistency point). The run must still
+ end through the shutdown [tail](#g-tail) of [§12.4][s12-4], which starts from a final
+-[snapshot](#g-snapshot) (the immutable per-boundary publication). This
++[snapshot](#g-snapshot) (the per-boundary publication). This
+ section gives the abnormal path, the reason it is safe, the two entries
+ charted, the record it writes, tail hygiene, and what an errored simulation
+ keeps and refuses.
+@@ -13338,7 +13392,7 @@ alone needs no rig of its own. Any component may be the root of a build, and its
+ input faces then become the model's root inputs ([§8.2][s8-2], [D-208][d-208]). Ordinary
+ [conditions](#g-condition) (path-addressed sparse overlays that set a build's state) feed them.
+ So do [devices](#g-device) (attached participants in the periphery). Every output is
+-observable in the table of each [snapshot](#g-snapshot), the immutable per-boundary
++observable in the table of each [snapshot](#g-snapshot), the per-boundary
+ publication. The rig is a one-child assembly whose `input_wires` surface the
+ child's entire input face set, as `input_passthrough(rig, "child")` verbatim
+ ([§8.8][s8-8]). What it buys is a place to wire something *beside* the component under
+@@ -14395,7 +14449,7 @@ other path is an inspection read.
+ 
+ **A selector resolves against a source** ([D-098][d-098]). The table selectors (`get_input`,
+ `get_output`) resolve against a *table source*. A table source is a
+-[boundary](#g-boundary) [snapshot](#g-snapshot) (the immutable publication at a published consistency point),
++[boundary](#g-boundary) [snapshot](#g-snapshot) (the publication at a published consistency point),
+ or the scratch tables a service evaluation instantiates ([§14.8][s14-8], [D-124][d-124]). The
+ table of a `Model` or a simulation is a third, read by `gather` and by the
+ [value reads](#g-value-read) (the reads that return what one home holds)
+@@ -14611,7 +14665,7 @@ states once, therefore go through `gather`.
+ In the sequence, a sweep is one pass through the execution order against the
+ current state, and a guard is the declared function that decides when an event
+ fires. A due component is a discrete component scheduled to run here, and a
+-snapshot is the immutable publication that closes the sequence. After the first
++snapshot is the publication that closes the sequence. After the first
+ snapshot `init!` takes the [trace header](#g-trace-header), the [checkpoint](#g-checkpoint) (the `Model`'s state at
+ a frame top as one value) of the state the sequence leaves ([§11.5][s11-5], [D-274][d-274]). The
+ parity with an ordinary [boundary](#g-boundary) is exact, not approximate. The pieces follow
+@@ -16064,7 +16118,7 @@ For component authors:
+   Self-consistency asserts belong in tests. Parameter validation belongs at
+   instance construction, not inside a stage.
+ - **Stop-request sampling** ([§13.5][s13-5]; [D-316][d-316]). Stop requests are read in
+-  completed-boundary [snapshots](#g-snapshot) (the immutable per-boundary
++  completed-boundary [snapshots](#g-snapshot) (the per-boundary
+   publications). Declare a sign-form (localized) event if the stop needs
+   localizing. Every request stops the run unless the advance ignores it.
+ - **Never cache `Δt`** ([§8.7][s8-7]; [D-019][d-019], [D-291][d-291]). An
+@@ -18425,9 +18479,9 @@ substitution, right for consumers that outlive the build ([§11.2][s11-2],
+ [§14.4][s14-4]).
+ 
+ <a id="g-latest"></a>**`latest`** — the `@atomic` reference a published [snapshot](#g-snapshot) is
+-release-stored into and readers acquire-load. `latest(sim)` hands the
+-[calling task](#g-calling-task) the same immutable value a [device](#g-device) handle gets
+-([§11.2][s11-2]).
++stored into and readers take it from. A [device](#g-device) handle's take copies it into
++the handle's own snapshot, and `latest(sim)` hands the
++[calling task](#g-calling-task) a copy nothing writes again ([§11.2][s11-2], [D-540][d-540]).
+ 
+ <a id="g-levels-doctrine"></a>**levels doctrine** — staged values are levels,
+ never deltas, as in `press_count = 17`, never `presses += 1`. Levels are
+@@ -18488,7 +18542,7 @@ stop. Clear, the run continues with the device absent and its [claims](#g-claim)
+ end. It is never a device property ([§11.6][s11-6], [§12.4][s12-4],
+ [D-381][d-381]).
+ 
+-<a id="g-snapshot"></a>**snapshot** — the immutable per-[boundary](#g-boundary) publication:
++<a id="g-snapshot"></a>**snapshot** — the per-[boundary](#g-boundary) publication:
+ boundary-consistent [signal table](#g-signal-table) ([root inputs](#g-root-input) included), `t`, [frame](#g-frame) index,
+ boundary index and [framework status](#g-framework-status). It deliberately carries no state [stores](#g-store),
+ because the state trajectory is derived data ([§11.2][s11-2], [D-261][d-261]). A
+@@ -19358,6 +19412,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
+ [d-537]: log.md#d-537--carry-the-signal-tables-type-from-the-model-to-the-periphery
+ [d-538]: log.md#d-538--let-a-loop-narrow-its-handle-on-the-bindings-type-alone
+ [d-539]: log.md#d-539--make-every-call-on-a-device-handle-a-garbage-collector-safepoint
++[d-540]: log.md#d-540--publish-into-pooled-snapshots-that-hazard-slots-guard-and-copy-at-every-take
+ [s1]: #1-introduction
+ [s10]: #10-time-and-execution
+ [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
+diff --git a/docs/src/api.md b/docs/src/api.md
+index 12cdfa90..94b032c8 100644
+--- a/docs/src/api.md
++++ b/docs/src/api.md
+@@ -202,6 +202,7 @@ lifecycle
+ mode
+ live!
+ Snapshot
++Base.copy(::Snapshot)
+ Run
+ TerminationRecord
+ Trace
+diff --git a/src/checkpoint.jl b/src/checkpoint.jl
+index c59a44cb..8bc8579b 100644
+--- a/src/checkpoint.jl
++++ b/src/checkpoint.jl
+@@ -103,7 +103,7 @@ counters to the caller.
+ function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T}
+     copyto!(exec.xbuf, model_state.x)
+     _restore_stores!(exec, model_state)
+-    foreach(copyto!, values(exec.table.blocks), values(model_state.table.blocks))
++    capture_table!(exec.table, model_state.table)
+     copyto!(exec.events.prior, model_state.prior)
+     # `last` equals the priors at rest, so both come from `prior`
+     copyto!(exec.events.last, model_state.prior)
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index c442f464..c6e98aad 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -236,9 +236,9 @@ struct PacerStatus
+ end
+ PacerStatus(::Nothing) = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
+ 
+-# Design: §10.7, §11.2, §11.8.
+-# Everything it holds is immutable, a copy or a vector the account has
+-# released, so nothing published is written again.
++# Design: §10.7, §11.2, §11.8, D-540.
++# `writers` is its snapshot's own and rewritten with it. A `recent` vector the
++# account has released is never written again, so copies share the records.
+ """The published framework status, a record per writer in drain order and the pacer's."""
+ struct FrameworkStatus
+     writers::Vector{WriterStatus}
+@@ -425,22 +425,25 @@ end
+ 
+ # --- publication (§11.2) -------------------------------------------------------
+ 
+-# Design: §11.2, §11.8, §12.3, Appendix B, D-489.
++# Design: §11.2, §11.8, §12.3, Appendix B, D-489, D-540.
+ # A read by hand resolves against `build`, whose activation lookup takes the
+-# build's lock. The nominal activation it reads never changes.
++# build's lock. The nominal activation it reads never changes. The loop writes
++# a pooled snapshot only while nothing names it (see `_hold!`).
+ """
+     Snapshot
+ 
+-The immutable publication of one settled [boundary](@ref g-boundary), with its
++The publication of one settled [boundary](@ref g-boundary), with its
+ [signal table](@ref g-signal-table), its time and its counters.
+ 
+ A [snapshot](@ref g-snapshot) holds the whole signal table at its boundary,
+-[root inputs](@ref g-root-input) included, and no state. Nothing in a published
+-snapshot is ever written again, so a reader on any task may hold one for as long
+-as it likes.
+-
+-[`latest`](@ref) returns the newest snapshot and [`wait_next_snapshot`](@ref) the
+-newest once an unseen one is published.
++[root inputs](@ref g-root-input) included, and no state.
++
++A [device](@ref g-device)'s handle owns one snapshot. Its [`latest`](@ref) and
++[`wait_next_snapshot`](@ref) copy the newest publication into it and return it,
++so the snapshot a device holds is the same object at every call and changes at
++the handle's next one. A snapshot from `latest(sim)` or from `copy(snapshot)` is
++never written again, and a reader on any task may hold it for as long as it
++likes.
+ Read a root input or an output off a snapshot with `signal(snapshot, path, name)`,
+ a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
+ [selector](@ref g-selector), a [read set](@ref g-read-set) or a
+@@ -458,17 +461,51 @@ A snapshot holds these fields, beside the table that `signal` reads.
+   [`WriterStatus`](@ref) per writer in `status.writers` and the pacer's record
+   in `status.pacer`.
+ """
+-struct Snapshot{ST<:SignalTable}
++mutable struct Snapshot{ST<:SignalTable}
+     t::Float64
+     frame::Int
+     boundary::Int     # the trajectory's published-boundary ordinal (§12.3, D-230); boundary zero = 0
+-    counter::Int      # the boundary counter once this publication completes (§12.3), never reset
+-    table::ST
+-    build::Build      # the build it was published from, its addressing, shared, never copied (D-489)
+-    status::FrameworkStatus
++    counter::Int      # the boundary counter once this publication completes (§12.3), never reset; 0 for none
++    const table::ST
++    const build::Build      # the build it was published from, its addressing, shared, never copied (D-489)
++    status::FrameworkStatus # its `writers` vector is the snapshot's own, rewritten in place
++end
++
++# Design: §11.2, §11.8, D-540.
++# The status's records are shared, since a published `recent` vector is never
++# written again.
++"""
++    copy(snapshot::Snapshot) -> Snapshot
++
++Return a [snapshot](@ref g-snapshot) of the same [boundary](@ref g-boundary)
++that nothing writes again.
++
++A [device](@ref g-device)'s handle rewrites its one snapshot at each
++[`latest`](@ref) or [`wait_next_snapshot`](@ref). Copy it to keep a boundary
++past the next of those calls, or to hand it to another task. The copy holds a
++signal table of its own and the same time, counters and
++[framework status](@ref g-framework-status).
++"""
++Base.copy(snapshot::Snapshot) =
++    Snapshot(snapshot.t, snapshot.frame, snapshot.boundary, snapshot.counter,
++             capture_table(snapshot.table), snapshot.build,
++             FrameworkStatus(copy(snapshot.status.writers), snapshot.status.pacer))
++
++# Design: §11.2, §11.8, §12.3, D-540.
++# A take copies through it, and so does the loop into a pooled snapshot. The
++# writers vector grows only where the roster did.
++"""Copy `source`'s publication into `snapshot`'s own table and status, and return `snapshot`."""
++function capture_snapshot!(snapshot::Snapshot{ST}, source::Snapshot{ST}) where {ST}
++    snapshot.t, snapshot.frame = source.t, source.frame
++    snapshot.boundary, snapshot.counter = source.boundary, source.counter
++    capture_table!(snapshot.table, source.table)
++    writers = snapshot.status.writers
++    copyto!(resize!(writers, length(source.status.writers)), source.status.writers)
++    snapshot.status = FrameworkStatus(writers, source.status.pacer)
++    snapshot
+ end
+ 
+-# Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511, D-516.
++# Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511, D-516, D-540.
+ """
+     signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
+ 
+@@ -492,8 +529,9 @@ and Julia's own access walks the value, as in
+ takes a [leaf address](@ref g-leaf-address) instead, and [`gather`](@ref)
+ evaluates one on the snapshot.
+ 
+-Nothing in a published snapshot is written again, so the read is safe from any
+-task, a running simulation's included.
++The read is safe from any task, a running simulation's included, on a snapshot
++from [`latest`](@ref) on the simulation or from `copy`. A device's own snapshot
++is read on the task that takes it, since the handle's next take rewrites it.
+ 
+ A path naming no component is refused as `PathResolution`, and any other
+ miss as `ReadResolution`, as on the live table.
+@@ -505,7 +543,7 @@ themselves, [`latest`](@ref).
+ signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
+     gather_cell(snapshot.table, signal_addr(snapshot.build, activation(snapshot.build, Float64).layout, path, name))
+ 
+-# Design: §11.2, §14.4, §14.10, D-406, D-488, D-490.
++# Design: §11.2, §14.4, §14.10, D-406, D-488, D-490, D-540.
+ # The `Taps` method lives in linearize.jl, where `Taps` is defined.
+ """
+     gather(snapshot::Snapshot, selector) -> Any
+@@ -519,7 +557,7 @@ Evaluate a [selector](@ref g-selector), or each selector of a
+ A selector returns its value, and a read set a `NamedTuple` labeled as
+ [`reads`](@ref) labels it, a read set mounted with [`at`](@ref) resolving below
+ its prefix. The addresses mean what they mean on a live model. The read is safe
+-from any task, a running simulation's included.
++from any task on a snapshot nothing writes again, as [`signal`](@ref) says.
+ 
+ A snapshot carries no [stores](@ref g-store), so [`get_state`](@ref),
+ [`get_deriv`](@ref) and [`get_mode`](@ref) are refused as `ReadResolution`, as
+@@ -546,11 +584,52 @@ gather(::Snapshot, @nospecialize(other)) = _not_a_read_set(other)
+ # Design: §11.2, D-537.
+ # Its own object, apart from the plane's non-atomic fields, so the wait-free
+ # exchange shares no struct with loop-owned mutable state.
+-"""The `@atomic latest` snapshot reference, release-stored at publication."""
++"""The `@atomic latest` snapshot reference, stored at publication."""
+ mutable struct Published{ST<:SignalTable}
+     @atomic latest::Union{Nothing,Snapshot{ST}}
+ end
+ 
++# Design: §11.2, D-540.
++"""One reader's hazard slot, the pooled snapshot its take is copying or `nothing`."""
++mutable struct HazardSlot{ST<:SignalTable}
++    @atomic held::Union{Nothing,Snapshot{ST}}
++end
++
++# Design: §11.2, D-540.
++# Sequentially consistent with `_install!`'s store and scan: a slot stored before
++# a reload that still finds the snapshot precedes the store that replaces it, so
++# every later scan sees the slot. A retry needs a publication between the loads.
++"""
++Name the snapshot `latest` holds in `hazard` and return it, or `nothing` before
++any publication, starting from `snapshot`, a value `latest` held.
++"""
++function _hold!(hazard::HazardSlot{ST}, published::Published{ST},
++                snapshot::Union{Nothing,Snapshot{ST}} = @atomic :acquire published.latest) where {ST}
++    while snapshot !== nothing
++        @atomic :sequentially_consistent hazard.held = snapshot
++        current = @atomic :sequentially_consistent published.latest
++        current === snapshot && return snapshot
++        snapshot = current
++    end
++    nothing
++end
++
++# Design: §11.2, §11.6, §12.3, D-540.
++# The release orders the copy's reads before the loop's next write of the
++# snapshot, which a later scan's load acquires.
++"""
++Copy the newest publication into `snapshot` through `hazard`, skipping the copy
++when `snapshot` holds it already, and return `snapshot`, or `nothing` before any.
++"""
++function take_snapshot!(snapshot::Snapshot{ST}, hazard::HazardSlot{ST},
++                        published::Published{ST}) where {ST}
++    pooled = _hold!(hazard, published)
++    pooled === nothing && return nothing
++    pooled.counter == snapshot.counter || capture_snapshot!(snapshot, pooled)
++    @atomic :release hazard.held = nothing
++    snapshot
++end
++
+ # --- the log (§11.2) -----------------------------------------------------------
+ 
+ # Design: §11.2.
+diff --git a/src/devices.jl b/src/devices.jl
+index 0b879bde..3b461522 100644
+--- a/src/devices.jl
++++ b/src/devices.jl
+@@ -4,9 +4,10 @@
+ # is control.jl's (§12.3), and the run bracket around the spawn is sim.jl's
+ # (§12.4). Nothing here names a `Simulation`, so the file precedes sim.jl.
+ 
+-# Design: §11.6, §11.7, §12.3, §12.4, D-244, D-261, D-270, D-537.
++# Design: §11.2, §11.6, §11.7, §12.3, §12.4, D-244, D-261, D-270, D-537, D-540.
+ # `B` makes `binding(handle)` type-stable, `G` the gather, and `ST` the
+-# snapshots `latest` and `wait_next_snapshot` return.
++# snapshot `latest` and `wait_next_snapshot` fill. One task at a time takes on a
++# handle, since a take rewrites `snapshot`.
+ """
+     DeviceHandle
+ 
+@@ -17,9 +18,9 @@ the device may read, stage and control.
+ to the device's [`loop`](@ref) on the device's own task. It carries
+ capabilities, not the simulation.
+ 
+-- Read: [`latest`](@ref) and [`wait_next_snapshot`](@ref) return
+-  [snapshots](@ref g-snapshot), and [`gather`](@ref) runs the
+-  [binding](@ref g-binding)'s reads over one.
++- Read: [`latest`](@ref) and [`wait_next_snapshot`](@ref) return the handle's
++  own [snapshot](@ref g-snapshot), filled with the newest publication, and
++  [`gather`](@ref) runs the [binding](@ref g-binding)'s reads over one.
+ - Stage: [`stage!`](@ref) writes [root inputs](@ref g-root-input) inside the
+   device's [claim](@ref g-claim). [`report!`](@ref) reports a
+   [malformed datum](@ref g-bad-datum).
+@@ -32,6 +33,9 @@ take it from the handle, so the device need not carry its configuration. The
+ reads a GUI device uses to show its widgets, [`port_views`](@ref),
+ [`pending`](@ref) and [`peek`](@ref), take the handle too.
+ 
++The handle's reads rewrite its one snapshot, so they are called from one task
++at a time. A device that reads on a second task hands it `copy(snapshot)`.
++
+ After [`detach!`](@ref) ends the [roster](@ref g-roster) entry, the handle still
+ exists and its reads stay legal. Its two write calls, `stage!` and `report!`,
+ are refused as `DeviceContractMismatch` instead of landing where nothing reads
+@@ -44,6 +48,8 @@ mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,Reader},ST<:Sign
+     const claimedby::ClaimIndex                 # the plane's exclusivity index, by reference
+     const control::Control
+     const published::Published{ST}
++    const hazard::HazardSlot{ST}                # names the pooled snapshot a take copies
++    const snapshot::Snapshot{ST}                # the one a take fills and returns
+     const diag_cell::DiagCell
+     const gatherer::G                           # the compiled reads; nothing without an output side
+     const structure::Structure                  # the build's rows, for the panel kit's bake (§11.7, D-270)
+@@ -130,7 +136,7 @@ still blocked then holds the shutdown until the `join_timeout` of its
+ """
+ unblock!(::AbstractDevice) = nothing
+ 
+-# Design: §11.6, §12.4, Appendix C, D-102, D-366, D-538, D-539.
++# Design: §11.6, §12.4, Appendix C, D-102, D-366, D-538, D-539, D-540.
+ # This fallback is unreachable, but `check_device` (roster.jl) compares with it
+ # through `which` to find a device with no `loop` method of its own.
+ """
+@@ -145,7 +151,10 @@ finished, except for a device whose `init!` threw. The call passes the
+ [`DeviceHandle`](@ref) that [`attach!`](@ref) returned.
+ 
+ The body reads, waits and stages through the handle. It loops while
+-[`running`](@ref) returns `true`, checking it between blocking calls. Each
++[`running`](@ref) returns `true`, checking it between blocking calls. The
++[snapshot](@ref g-snapshot) [`latest`](@ref) and [`wait_next_snapshot`](@ref)
++return is the handle's own, rewritten at each of those calls, so the body
++hands `copy(snapshot)` to any other task it reads on. Each
+ blocking call must be one a stop can interrupt.
+ [`wait_next_snapshot`](@ref) returns at a stop, and [`unblock!`](@ref) makes the
+ device's own blocking calls return.
+@@ -235,18 +244,21 @@ own calls.
+ """
+ binding(handle::DeviceHandle) = handle.b
+ 
+-# Design: §11.6.
++# Design: §11.2, §11.6, D-540.
+ """
+     latest(handle::DeviceHandle) -> Snapshot or nothing
+ 
+-Return the most recently published [snapshot](@ref g-snapshot), or `nothing`
+-before anything is published.
++Return the handle's [snapshot](@ref g-snapshot), filled with the most recently
++published one, or `nothing` before anything is published.
+ 
+-The snapshot is exactly the value `latest(sim)` returns, read through the
+-handle. To block until a newer one is published, use
+-[`wait_next_snapshot`](@ref).
++The handle owns one snapshot, and every call returns that same object. A call
++copies the newest publication into it, so a snapshot kept from an earlier call
++holds the newest boundary too. To keep a boundary longer, or to read it on
++another task, take `copy(snapshot)`. To block until a newer one is published,
++use [`wait_next_snapshot`](@ref).
+ """
+-latest(handle::DeviceHandle) = (_beat!(handle.diag_cell); @atomic :acquire handle.published.latest)
++latest(handle::DeviceHandle) =
++    (_beat!(handle.diag_cell); take_snapshot!(handle.snapshot, handle.hazard, handle.published))
+ 
+ # Design: §11.7, D-244.
+ # One acquire load of the staging cell, never a take. It sees a complete batch
+@@ -362,16 +374,18 @@ report!(handle::DeviceHandle, occurrence::MalformedDatum) =
+ report!(entry::RosterEntry, occurrence::DeviceCrash) =
+     report_cell!(_handle(entry).diag_cell, occurrence)
+ 
+-# Design: §12.3.
++# Design: §12.3, D-540.
+ # The predicate re-tests `stopped` at every wake. Shutdown relies on it, since
+ # its tail step (2) wakes every waiter.
+ """
+     wait_next_snapshot(handle::DeviceHandle) -> Snapshot or nothing
+ 
+ Block until an unseen [boundary](@ref g-boundary) is published or `running`
+-reads `false`, then return the latest [snapshot](@ref g-snapshot).
++reads `false`, then return the handle's [snapshot](@ref g-snapshot), filled
++with the latest one.
+ 
+-The snapshot returned is at least the one whose publication woke the wait.
++The snapshot returned is the same object [`latest`](@ref) returns, and holds
++at least the publication that woke the wait.
+ Beyond it the newest wins, so a slow consumer skips boundaries and always
+ receives the current one. A stop wakes the wait too, so the
+ [device](@ref g-device)'s [`loop`](@ref) checks [`running`](@ref) after it
+diff --git a/src/roster.jl b/src/roster.jl
+index 7e95fbd7..44c06690 100644
+--- a/src/roster.jl
++++ b/src/roster.jl
+@@ -230,7 +230,7 @@ _drain_thunk(table, writer::Writer, trc, writer_index::Int) =
+ _no_drain() = throw(InternalInvariant("drain thunk called before a door compiled it"))
+ 
+ # Design: §11.2, §11.3, §11.5, §11.8, §12.2, §12.4, D-193, D-200, D-256, D-260,
+-# D-261, D-537.
++# D-261, D-537, D-540.
+ # Mutable and abstractly typed, since the harness writer's type changes at each
+ # roster change. `run_tasks` empties under `wake`'s lock, as the loop reads it
+ # when it publishes. The table and the trace stay off the plane (code_rules.md).
+@@ -244,6 +244,11 @@ mutable struct DataPlane{ST<:SignalTable}
+     loop_diag::DiagCell             # the loop's own diagnostic cell (§11.8)
+     loop_account::WriterAccount     # and the account behind it
+     published::Published{ST}        # §11.2's `@atomic latest` holder
++    const pool::Vector{Snapshot{ST}}        # the snapshots the loop publishes into, never shrunk
++    next_pooled::Int                        # the pooled snapshot the next publication writes; 0 before a door
++    const hazards::Vector{HazardSlot{ST}}   # the simulation's, then each handle's; grown by attach! alone
++    const inspection::ReentrantLock         # `latest(sim)`'s, which the loop never takes
++    inspected::Union{Nothing,Snapshot{ST}}  # the copy `latest(sim)` last returned
+     run_tasks::Dict{Int,Task}       # the run's device tasks, by device id (§12.2, D-193)
+     claimedby::ClaimIndex           # face → incumbent: the exclusivity index, with the roster's lock
+     next_id::Int
+@@ -253,9 +258,56 @@ function DataPlane{ST}(layout::Layout) where {ST}
+     harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs])
+     DataPlane{ST}(RosterEntry[], harness, _no_drain, DiagCell(EMPTY_DIAG),
+                   WriterAccount(), DiagCell(EMPTY_DIAG), WriterAccount(), Published{ST}(nothing),
++                  Snapshot{ST}[], 0, [HazardSlot{ST}(nothing)], ReentrantLock(), nothing,
+                   Dict{Int,Task}(), ClaimIndex(), 1)
+ end
+ 
++# Design: §11.2, D-540.
++# The loop's half of `_hold!`'s order: the store of `latest`, then the scan.
++"""Publish `snapshot` as `latest`, then point `plane.next_pooled` at a pooled snapshot nothing names."""
++function _install!(plane::DataPlane{ST}, snapshot::Snapshot{ST}) where {ST}
++    @atomic :sequentially_consistent plane.published.latest = snapshot
++    for (i, candidate) in enumerate(plane.pool)
++        candidate === snapshot || _named(plane.hazards, candidate) || return (plane.next_pooled = i; nothing)
++    end
++    push!(plane.pool, copy(snapshot))     # a detached handle's take holds one more
++    plane.next_pooled = length(plane.pool)
++    nothing
++end
++
++function _named(hazards::Vector{HazardSlot{ST}}, snapshot::Snapshot{ST}) where {ST}
++    for hazard in hazards
++        (@atomic :sequentially_consistent hazard.held) === snapshot && return true
++    end
++    false
++end
++
++# Design: §11.2, §12.6, D-540.
++# A snapshot of the wrong shape is replaced, never resized, since `latest` or a
++# hazard slot may name it while a reader copies it.
++"""
++Grow the pool to one snapshot per rostered device and three more, each with a
++status of `n_writers` records, and point `plane.next_pooled` at a free one.
++"""
++function _fill_pool!(plane::DataPlane{ST}, table::ST, build::Build, n_writers::Int) where {ST}
++    for (i, snapshot) in enumerate(plane.pool)
++        length(snapshot.status.writers) == n_writers ||
++            (plane.pool[i] = _blank_snapshot(table, build, n_writers))
++    end
++    while length(plane.pool) < length(plane.roster) + 3
++        push!(plane.pool, _blank_snapshot(table, build, n_writers))
++    end
++    plane.next_pooled == 0 && (plane.next_pooled = 1)
++    nothing
++end
++
++"""A snapshot holding no publication, its status `n_writers` blank records."""
++_blank_snapshot(table::SignalTable, build::Build, n_writers::Int) =
++    Snapshot(NaN, 0, 0, 0, capture_table(table), build,
++             FrameworkStatus(fill(WriterStatus("", EMPTY_RECENT, KindCounts(), KindCounts(), nothing, nothing),
++                                  n_writers),
++                             PacerStatus(nothing)))
++
+ # Design: §11.3.
+ """Return the faces `b` claims, greedy or enumerated, throwing at an unknown face."""
+ function _claim(plane::DataPlane, layout::Layout, b::AbstractBinding, device::String)
+diff --git a/src/sim.jl b/src/sim.jl
+index 591cb198..a58a51a0 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -479,7 +479,7 @@ termination(sim::Simulation) = sim.run.termination
+ """The run's `TerminationRecord`, at the latest snapshot's `t`."""
+ _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
+         residue::Vector{ResidueRecord}) =
+-    TerminationRecord(latest(sim).t, policy, source, residue)
++    TerminationRecord(_published(sim).t, policy, source, residue)
+ 
+ # Design: §13.5, D-261, D-316.
+ # `ignore_mask` is index-aligned with the requester roster, and so with the
+@@ -487,7 +487,7 @@ _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
+ """The first honoured requester holding in the latest snapshot, or `nothing`."""
+ function _stop_hit(sim::Simulation, ignore_mask::Vector{Bool})
+     all(ignore_mask) && return nothing          # none honoured, the empty roster included
+-    snapshot = latest(sim)
++    snapshot = _published(sim)
+     flags = getfield(snapshot.table.blocks, STOP_FLAG_KEY)
+     for i in eachindex(ignore_mask)
+         !ignore_mask[i] && flags[i] === STOP_REQUESTED &&
+@@ -681,7 +681,8 @@ function _report_log_memory!(plane::DataPlane, run_log::RunLog, total::Integer)
+     nothing
+ end
+ 
+-# Design: §11.2, §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524, D-527.
++# Design: §11.2, §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524, D-527,
++# D-540.
+ # The trace's length starts at `frame`, so its records carry the trajectory's
+ # own frame ordinals. A door calls it first among its writes, so a throw past it
+ # leaves an unopened run. Only the collector unmaps the replaced log.
+@@ -694,6 +695,8 @@ function _open_run!(sim::Simulation, run_log::RunLog, header, inherited, feed, f
+     schemas = vcat(inherited, _writer_schemas(sim.data_plane))
+     trc = trace_switch ? Trace(header, schemas, TraceBatch[], frame) : nothing
+     sim.run = Run(run_log, trc, feed, nothing, frame, boundary, false)
++    _fill_pool!(sim.data_plane, sim.model.exec.table, sim.model.deployment.build,
++                length(sim.data_plane.roster) + 2)
+     _collect_dropped_logs(Sys.total_memory())
+     _take!(sim.data_plane.loop_diag)              # a replaced log's advisory, which no frame drained
+     _report_log_memory!(sim.data_plane, run_log, Sys.total_memory())
+@@ -1691,7 +1694,7 @@ end
+ 
+ # Design: D-203.
+ function _report_join_timeout!(sim::Simulation, entry::RosterEntry)
+-    snapshot = latest(sim)                      # after init!, never nothing (§14.5)
++    snapshot = _published(sim)                  # after init!, never nothing (§14.5)
+     report_cell!(sim.data_plane.loop_diag,
+                  DeviceJoinTimeout(_who(entry), sim.control.join_timeout,
+                                    _seconds(snapshot.t), snapshot.boundary))
+@@ -2245,12 +2248,15 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
+     plane.next_id += 1                             # rejected attach consumes no id
+     writer = Writer(sim.model.exec.act.layout, claim)
+     diag_cell = DiagCell(EMPTY_DIAG)                    # the device's diagnostic cell (§11.8)
++    hazard = HazardSlot{typeof(sim.model.exec.table)}(nothing)   # scanned for the simulation's life
+     handle = DeviceHandle("device $device_id ($(_typename(dev)))", new_binding, writer,
+-                          plane.claimedby, sim.control, sim.data_plane.published, diag_cell,
+-                          gatherer, sim.model.deployment.build.structure, sim.model.exec.act.layout,
+-                          sim.control.counter, false)
++                          plane.claimedby, sim.control, plane.published, hazard,
++                          _blank_snapshot(sim.model.exec.table, sim.model.deployment.build, 0),
++                          diag_cell, gatherer, sim.model.deployment.build.structure,
++                          sim.model.exec.act.layout, sim.control.counter, false)
+     entry = RosterEntry(dev, device_id, _no_drain, should_abort, WriterAccount(), handle)
+     reclaim!(plane, sim.model.exec.act.layout, RosterEntry[plane.roster; entry])
++    push!(plane.hazards, hazard)
+     if is_greedy(new_binding) && isempty(claim)
+         # The entry's own cell holds the warning, which every status from the
+         # first drain carries, and the logged line is presentation (§11.3,
+@@ -2435,22 +2441,22 @@ function _discard_late_staging!(sim::Simulation, roster::Vector{RosterEntry})
+     nothing
+ end
+ 
+-# Design: §9.8, §10.3, §11.2, §11.8, §12.3, D-193, D-230, D-317.
+-# The counter increments under its lock after the release-store, so a waiter
+-# that sees the new count finds at least this boundary in `latest`.
+-"""Publish the settled boundary's snapshot, enter it in the log and wake the waiters."""
++# Design: §9.8, §10.3, §11.2, §11.8, §12.3, D-193, D-230, D-317, D-540.
++# The counter increments under its lock after the store of `latest`, so a waiter
++# that sees the new count finds at least this boundary there.
++"""Publish the settled boundary into a pooled snapshot, enter it in the log and wake the waiters."""
+ function publish!(sim::Simulation, roster::Vector{RosterEntry},
+                   pacer::Union{Nothing,Pacer} = nothing)
+-    control = sim.control
+-    run = sim.run
+-    # the loop is the counter's only writer, so it reads it without the lock
+-    snapshot = Snapshot(sim.model.exec.clock.t, run.frame, run.boundary, control.counter + 1,
+-                        capture_table(sim.model.exec.table),
+-                        sim.model.deployment.build, _status(sim, roster, pacer))
++    plane, control, run = sim.data_plane, sim.control, sim.run
++    snapshot = plane.pool[plane.next_pooled]
++    snapshot.t, snapshot.frame, snapshot.boundary = sim.model.exec.clock.t, run.frame, run.boundary
++    snapshot.counter = control.counter + 1  # the loop is the counter's only writer, so no lock
++    capture_table!(snapshot.table, sim.model.exec.table)
++    snapshot.status = FrameworkStatus(_status!(snapshot.status.writers, sim, roster),
++                                      PacerStatus(pacer))
+     run.boundary += 1
+-    @atomic :release sim.data_plane.published.latest = snapshot
+-    # the box the release-store made, so the log's dynamic call boxes nothing (§9.8)
+-    log!(run.log, (@atomic :monotonic sim.data_plane.published.latest)::Snapshot)
++    _install!(plane, snapshot)
++    log!(run.log, snapshot)
+     lock(control.wake)
+     try
+         control.counter += 1
+@@ -2472,14 +2478,14 @@ function _writer_status(who::String, account::WriterAccount, heartbeat, task_sta
+     status
+ end
+ 
+-# Design: §10.7, §11.2, §11.8, §12.2.
++# Design: §10.7, §11.2, §11.8, §12.2, D-540.
+ # The sticky status, not the lifecycle, tells a device with no task inside a
+ # run from one outside it, since `step!` holds `:running` with no task.
+-"""The `FrameworkStatus`, one record per writer in the drain's order, then the pacer's."""
+-function _status(sim::Simulation, roster::Vector{RosterEntry}, pacer::Union{Nothing,Pacer})
++"""Write `statuses`, a pooled snapshot's own, one record per writer in the drain's order, and return it."""
++function _status!(statuses::Vector{WriterStatus}, sim::Simulation, roster::Vector{RosterEntry})
+     plane, control = sim.data_plane, sim.control
+     no_task_state = (@atomic control.stopped) ? :none : :done
+-    statuses = Vector{WriterStatus}(undef, length(roster) + 2)
++    resize!(statuses, length(roster) + 2)       # the door's length, so it allocates nothing
+     for (i, entry) in enumerate(roster)
+         task = @lock control.wake get(plane.run_tasks, entry.id, nothing)
+         statuses[i] = _writer_status(_who(entry), entry.account, _heartbeat(_handle(entry).diag_cell),
+@@ -2487,27 +2493,52 @@ function _status(sim::Simulation, roster::Vector{RosterEntry}, pacer::Union{Noth
+     end
+     statuses[end-1] = _writer_status("harness", plane.harness_account, nothing, nothing)
+     statuses[end] = _writer_status("loop", sim.data_plane.loop_account, nothing, nothing)
+-    FrameworkStatus(statuses, PacerStatus(pacer))
++    statuses
+ end
+ 
+-# Design: §12.6.
++# Design: §11.2, §12.6, D-532, D-540.
++# Under its own lock, since two takes on the one hazard slot would let the loop
++# rewrite what the first is copying. The loop never takes the lock.
+ """
+     latest(sim::Simulation) -> Snapshot or nothing
+ 
+-Return the most recently published [snapshot](@ref g-snapshot), or `nothing`
+-before anything is published.
+-
+-A reader on any task may hold a snapshot for as long as it likes without
+-coordinating with the loop, since nothing in it is ever written again. Read a
+-[signal](@ref g-signal) off it with `signal(snapshot, path, name)`, one of the
+-methods of [`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
++Return a copy of the most recently published [snapshot](@ref g-snapshot), or
++`nothing` before anything is published.
++
++Nothing writes the copy again, so a reader on any task may hold it for as long
++as it likes. Calls between two publications return the same copy. A call that
++finds a new [boundary](@ref g-boundary) copies the
++[signal table](@ref g-signal-table) on the caller's task, so a reader that
++polls a running simulation at a high rate reads through a
++[device](@ref g-device)'s handle instead. Read a [signal](@ref g-signal) off
++the snapshot with `signal(snapshot, path, name)`, one of the methods of
++[`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
+ [read set](@ref g-read-set) on it with [`gather`](@ref).
+ 
+-`latest` serves a running simulation. While the simulation runs, `signal`,
+-`state`, `gather` and `modes` on the simulation itself are refused as
++`latest` serves a running simulation, from any task. While the simulation runs,
++`signal`, `state`, `gather` and `modes` on the simulation itself are refused as
+ `ServiceLifecycle`, since the loop owns its table and its stores.
+ """
+-latest(sim::Simulation) = @atomic :acquire sim.data_plane.published.latest
++function latest(sim::Simulation)
++    plane = sim.data_plane
++    hazard = first(plane.hazards)
++    @lock plane.inspection begin
++        pooled = _hold!(hazard, plane.published)
++        pooled === nothing && return nothing
++        kept = plane.inspected
++        if kept === nothing || kept.counter != pooled.counter
++            kept = plane.inspected = copy(pooled)
++        end
++        @atomic :release hazard.held = nothing
++        kept
++    end
++end
++
++# Design: §11.2, §13.5, D-540.
++# The loop is the pool's one writer and reads between its own writes, so it
++# reads in place, with no take.
++"""The pooled snapshot `latest` holds, for code on the loop's task."""
++_published(sim::Simulation) = @atomic :acquire sim.data_plane.published.latest
+ 
+ # Design: §11.2, Appendix B, D-407, D-474.
+ """
+diff --git a/src/table.jl b/src/table.jl
+index 962160db..e5d39399 100644
+--- a/src/table.jl
++++ b/src/table.jl
+@@ -134,6 +134,13 @@ capture_table(table::SignalTable{NT}) where {NT} = SignalTable(NT(_captured_bloc
+ @generated _captured_blocks(blocks::NamedTuple) =
+     _unrolled_tuple(i -> :(copy(getfield(blocks, $i))), fieldcount(blocks))
+ 
++# Design: §9.8, §11.2.
++"""Copy every block of `source` into `table`'s own, and return `table`."""
++capture_table!(table::SignalTable{NT}, source::SignalTable{NT}) where {NT} =
++    (_copy_blocks!(table.blocks, source.blocks); table)
++@generated _copy_blocks!(blocks::NamedTuple, sources::NamedTuple) =
++    _unrolled(i -> :(copyto!(getfield(blocks, $i), getfield(sources, $i))), fieldcount(blocks))
++
+ # Design: §5.2, §10.4, §12.6, D-260, D-317, D-456, D-457.
+ # Mutable, so the zero-arg phase bodies close over one cell. A clock the model
+ # knows exactly is set through `_instant`, never accumulated; a stage, trial or
+diff --git a/test/test_dataplane.jl b/test/test_dataplane.jl
+index 89d78e25..6958cbd6 100644
+--- a/test/test_dataplane.jl
++++ b/test/test_dataplane.jl
+@@ -266,7 +266,212 @@ function dataplane_wide_surface()
+     end
+ end
+ 
++# --- publication into pooled snapshots (§11.2, D-540) ----------------------------
++
++# A pooled snapshot's publication, to compare across later publications.
++held_state(snapshot) = (snapshot.t, snapshot.boundary, snapshot.counter, capture_table(snapshot.table))
++unchanged(snapshot, state) =
++    (snapshot.t, snapshot.boundary, snapshot.counter) == state[1:3] && same_table(snapshot.table, state[4])
++
++# Two takes that break the protocol, built from the test's side, so the race
++# test shows its schedule catches each. The first names nothing; the second
++# names a stale value without loading `latest` again.
++unnamed_hold(hazard, published) = @atomic published.latest
++unchecked_hold(hazard, published, snapshot) = (@atomic hazard.held = snapshot; snapshot)
++
++function dataplane_pool()
++    @testset "a quiet publication allocates nothing with devices attached (§9.8, §11.2, D-540)" begin
++        sim = Simulation(chain3(); Δt_frame = 1//10)
++        handles = [attach!(sim, Pad("p$i"), Readout(y = get_output("p", :y))) for i in 1:3]
++        init!(sim, set(u = (u = 1.0,)))
++        foreach(latest, handles)                             # every slot used once
++        roster = sim.data_plane.roster
++        publish!(sim, roster)                                # warm
++        @test allocated_bytes(publish!, sim, roster) == 0
++        @test allocated_bytes(publish!, sim, roster) == 0
++    end
++
++    @testset "the loop never writes a snapshot that `latest` or a hazard slot names, and a take missing either step is caught (§11.2, D-540)" begin
++        sim = Simulation(chain3(); Δt_frame = 1//100)
++        dev = Pad("d")
++        handles = [attach!(sim, dev, NoClaim()), attach!(sim, Pad("e"), NoClaim())]
++        init!(sim, set(u = (u = 1.0,)))
++        plane = sim.data_plane
++        rounds = 2 * length(plane.pool)                      # every free snapshot rewritten
++        # The schedule is forced on one task: a take names its snapshot, the loop
++        # publishes past it, then the take would copy (D-540).
++        function survives(hold, hazard)
++            pooled = hold()
++            state = held_state(pooled)
++            step!(sim; frames = rounds)
++            @atomic hazard.held = nothing
++            unchanged(pooled, state)
++        end
++        # Two quiet frames first put `latest` among the two lowest free
++        # snapshots, so the loop writes it next unless a slot names it.
++        for hazard in plane.hazards                          # the simulation's, then each handle's
++            step!(sim; frames = 2)
++            @test survives(() -> Redstone._hold!(hazard, plane.published), hazard)
++        end
++        hazard = handles[1].hazard
++        step!(sim; frames = 2)
++        @test !survives(() -> unnamed_hold(hazard, plane.published), hazard)
++        # A value loaded before a publication, the one the loop writes next:
++        # the take loads `latest` again and holds the newer one.
++        step!(sim; frames = 2)
++        stale = @atomic plane.published.latest
++        step!(sim; frames = 1)
++        @test plane.pool[plane.next_pooled] === stale
++        held = Redstone._hold!(hazard, plane.published, stale)
++        @test held !== stale && held === (@atomic plane.published.latest)
++        @test survives(() -> held, hazard)
++        step!(sim; frames = 2)
++        stale = @atomic plane.published.latest
++        step!(sim; frames = 1)
++        @test plane.pool[plane.next_pooled] === stale
++        @test !survives(() -> unchecked_hold(hazard, plane.published, stale), hazard)
++        # A detached handle's slot stays in the scan, beside a later run.
++        stop!(sim); step!(sim)
++        detach!(sim, dev)
++        init!(sim, set(u = (u = 1.0,)))
++        step!(sim; frames = 2)
++        @test survives(() -> Redstone._hold!(hazard, plane.published), hazard)
++    end
++
++    @testset "a device's snapshot is one object across takes, whole at each (§11.2, §11.6, D-540)" begin
++        sim = Simulation(chain3(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("p"), Readout(y = get_output("p", :y)))
++        @test latest(handle) === nothing                     # nothing published yet
++        init!(sim, set(u = (u = 1.0,)))
++        first_take = latest(handle)
++        @test first_take.boundary == 0
++        step!(sim; frames = 3)
++        second_take = latest(handle)
++        @test second_take === first_take                     # the handle's own, rewritten
++        @test second_take.boundary == 3 && second_take.counter == latest(sim).counter
++        @test same_table(second_take.table, latest(sim).table)
++        @test gather(handle, second_take).y === signal(sim, "p", :y)
++        step!(sim; frames = 1)
++        @test wait_next_snapshot(handle) === first_take && first_take.boundary == 4
++        @test same_table(first_take.table, sim.model.exec.table)
++    end
++
++    @testset "a snapshot from latest(sim) or copy never changes, across a publication, a door and a restore (§11.2, §12.6, D-540)" begin
++        sim = Simulation(chain3(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("p"), Readout(y = get_output("p", :y)))
++        init!(sim, set(u = (u = 1.0,)))
++        step!(sim; frames = 2)
++        cp = checkpoint(sim)
++        kept, copied = latest(sim), copy(latest(handle))
++        @test copied !== latest(handle) && copied.counter == kept.counter
++        @test copied.status.writers !== latest(handle).status.writers
++        states = (held_state(kept), held_state(copied))
++        step!(sim; frames = 2)
++        latest(handle)
++        init!(sim, set(u = (u = 2.0,)))
++        latest(handle)
++        restore!(sim, cp)
++        step!(sim; frames = 1)
++        latest(handle)
++        @test unchanged(kept, states[1]) && unchanged(copied, states[2])
++        @test kept.boundary == 2 && latest(sim).boundary == 3
++    end
++
++    @testset "latest(sim) returns the same copy until a new boundary is published (§11.2, §12.6, D-540)" begin
++        sim = Simulation(chain3(); Δt_frame = 1//10)
++        @test latest(sim) === nothing
++        init!(sim, set(u = (u = 1.0,)))
++        kept = latest(sim)
++        @test latest(sim) === kept && allocated_bytes(latest, sim) == 0
++        @test kept !== (@atomic sim.data_plane.published.latest)   # a copy, never the pooled one
++        step!(sim; frames = 1)
++        @test latest(sim) !== kept && latest(sim).boundary == 1
++    end
++
++    @testset "the pool holds a snapshot per rostered device and three more, and a second door adds none (§11.2, D-540)" begin
++        sim = Simulation(chain3(); Δt_frame = 1//10)
++        @test isempty(sim.data_plane.pool)                   # filled at the first door
++        devices = [Pad("p$i") for i in 1:4]
++        foreach(dev -> attach!(sim, dev, NoClaim()), devices[1:2])
++        init!(sim, set(u = (u = 1.0,)))
++        pool = sim.data_plane.pool
++        @test length(pool) == 5
++        before = copy(pool)
++        step!(sim; frames = 3)
++        init!(sim, set(u = (u = 1.0,)))
++        @test pool == before                                 # the same objects, none added
++        stop!(sim); step!(sim)
++        foreach(dev -> attach!(sim, dev, NoClaim()), devices[3:4])
++        init!(sim, set(u = (u = 1.0,)))
++        @test length(pool) == 7
++        @test all(length(s.status.writers) == 6 for s in pool)
++        stop!(sim); step!(sim)
++        detach!(sim, devices[4])
++        init!(sim, set(u = (u = 1.0,)))
++        @test length(pool) == 7                              # never shrinks
++        @test all(length(s.status.writers) == 5 for s in pool)
++    end
++
++    @testset "a detached handle's take stays legal and pins nothing (§11.2, D-244, D-540)" begin
++        sim = Simulation(chain3(); Δt_frame = 1//10)
++        dev = Pad("p")
++        handle = attach!(sim, dev, Readout(y = get_output("p", :y)))
++        init!(sim, set(u = (u = 1.0,)))
++        stop!(sim); step!(sim)
++        detach!(sim, dev)
++        init!(sim, set(u = (u = 1.0,)))
++        pool = copy(sim.data_plane.pool)
++        step!(sim; frames = 2)
++        taken = latest(handle)
++        @test taken.boundary == 2 && taken.counter == latest(sim).counter
++        @test (@atomic handle.hazard.held) === nothing        # named only while it copies
++        step!(sim; frames = 3)
++        @test sim.data_plane.pool == pool                    # the loop added none
++        @test wait_next_snapshot(handle) === taken && taken.boundary == 5
++    end
++
++    @testset "the status of a reader's snapshot never changes under it, a noisy boundary included (§11.2, §11.8, D-540)" begin
++        sim = Simulation(chain3(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("p"), NoClaim())
++        init!(sim, set(u = (u = 1.0,)))
++        report!(handle, MalformedDatum("one"))
++        step!(sim; frames = 1)                               # the noisy boundary
++        noisy = latest(sim)
++        copied = copy(latest(handle))
++        record = writer_status(noisy, "device 1 (Pad)")
++        @test length(record.recent) == 1
++        @test writer_status(copied, "device 1 (Pad)").recent === record.recent   # shared, never written
++        report!(handle, MalformedDatum("two"))
++        step!(sim; frames = 3)
++        latest(handle)
++        for snapshot in (noisy, copied)
++            again = writer_status(snapshot, "device 1 (Pad)")
++            @test again.recent === record.recent && [d.cause for d in again.recent] == ["one"]
++            @test again.totals.malformed == 1
++        end
++        @test writer_status(latest(sim), "device 1 (Pad)").totals.malformed == 2
++    end
++
++    @testset "two tasks in latest(sim) take one at a time (§11.2, §12.6, D-532, D-540)" begin
++        sim = Simulation(chain3(); Δt_frame = 1//10)
++        init!(sim, set(u = (u = 1.0,)))
++        inspection = sim.data_plane.inspection
++        lock(inspection)                                     # a first take in progress
++        local second
++        try
++            second = Threads.@spawn latest(sim)
++            # The second take cannot finish while the first holds the lock.
++            @test timedwait(() -> istaskdone(second), 0.2) === :timed_out
++            step!(sim; frames = 1)
++        finally
++            unlock(inspection)
++        end
++        @test fetch(second).boundary == 1                    # it took after the first ended
++    end
++end
++
+ function test_dataplane()
+     dataplane_exchange()
+     dataplane_wide_surface()
++    dataplane_pool()
+ end
+diff --git a/test/test_devices.jl b/test/test_devices.jl
+index 86dd553a..ed8a0de5 100644
+--- a/test/test_devices.jl
++++ b/test/test_devices.jl
+@@ -332,7 +332,7 @@ function test_devices()
+         # While stopped the wait returns at once instead of parking (§12.3's
+         # predicate routes on the sticky status): re-read through the handle.
+         snapshot = wait_next_snapshot(sim.data_plane.roster[1].handle)
+-        @test snapshot === latest(sim)
++        @test snapshot.counter == latest(sim).counter
+     end
+ 
+     @testset "a wait never returns a publication the device received from an earlier one (§12.3)" begin
+@@ -357,7 +357,7 @@ function test_devices()
+         end
+         published = timedwait(() -> istaskdone(publisher), 10.0) === :ok
+         @test stored && published
+-        @test received === latest(sim) && received.boundary == before.boundary + 1
++        @test received.counter == latest(sim).counter && received.boundary == before.boundary + 1
+         # The next wait parks: the publication it would return has been received.
+         waiter = Threads.@spawn wait_next_snapshot(handle)
+         settled = timedwait(() -> istaskdone(waiter) || parked_in(waiter, control.wake), 10.0) === :ok
+@@ -368,8 +368,9 @@ function test_devices()
+         # returns the latest snapshot though the device has received it.
+         @atomic control.stopped = true
+         lock(() -> notify(control.wake), control.wake)
+-        @test woken && fetch(waiter) === latest(sim) && fetch(waiter).boundary == received.boundary + 1
+-        @test wait_next_snapshot(handle) === latest(sim)
++        @test woken && fetch(waiter).counter == latest(sim).counter &&
++              fetch(waiter).boundary == before.boundary + 2
++        @test wait_next_snapshot(handle).counter == latest(sim).counter
+     end
+ 
+     @testset "a wait allocates nothing once the counter passes the boxed-Int cache (§12.3, D-537)" begin
+@@ -1265,7 +1266,7 @@ function test_devices()
+         @test d.reason === :detached && d.device == "device 1 (Pad)"
+         d = carried(@test_throws DiagnosticError{DeviceContractMismatch} report!(handle, MalformedDatum(ErrorException("x"))))
+         @test d.reason === :detached
+-        @test latest(handle) === latest(sim)          # the reads touch shared state alone
++        @test latest(handle).counter == latest(sim).counter   # the read takes the newest publication
+         @test running(handle) === false
+         # A fresh attachment is a fresh handle; the retired one stays refused.
+         handle2 = attach!(sim, dev, Enumerated("a"))
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 4f3364ba..d8096a86 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -120,15 +120,14 @@ function diagnostics_channel()
+         @test writer.totals.malformed == 20
+     end
+ 
+-    @testset "a quiet publication allocates the capture, the status vector and the snapshot (§11.8, D-241)" begin
++    @testset "a quiet publication allocates nothing, its status included (§11.8, D-241, D-540)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         attach!(sim, Pad("p"), Enumerated("a"))
+         init!(sim, set(u = (a = 0.0, b = 0.0)); log_signals = false, log_status = false)
+-        publish!(sim, sim.data_plane.roster); capture_table(sim.model.exec.table)  # warm
+-        # Nothing scales with diagnostic activity: the store capture's own
+-        # allocations, the status vector (object and memory), and the snapshot
+-        # they are frozen into — a fixed shape whatever the roster holds.
+-        @test @allocations(publish!(sim, sim.data_plane.roster)) == @allocations(capture_table(sim.model.exec.table)) + 3
++        publish!(sim, sim.data_plane.roster)                        # warm
++        # The status is written into the pooled snapshot's own vector, one
++        # record per writer, whatever the roster holds.
++        @test allocated_bytes(publish!, sim, sim.data_plane.roster) == 0
+         @test length(latest(sim).status.writers) == 3
+     end
+ 

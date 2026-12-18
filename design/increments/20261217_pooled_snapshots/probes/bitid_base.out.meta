@@ -1,0 +1,25 @@
+pathof = /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/base/src/Redstone.jl
+Simulation parameters = svec(M<:(Model{Float64}), ST<:SignalTable)
+DeviceHandle parameters = svec(B<:AbstractBinding, G<:Union{Nothing, Reader}, ST<:SignalTable)
+lines = 23670
+RK4 sim: 484
+RK4 resumed: 242
+RK4 model: 330
+RK4 twin: 132
+RK4 dual: 264
+RK4 dev: 460
+RK4 stop: 27
+Heun sim: 484
+Heun resumed: 242
+Heun model: 330
+Heun twin: 132
+Heun dual: 264
+Heun dev: 460
+Heun stop: 27
+BS3 sim: 5412
+BS3 resumed: 2882
+BS3 model: 3509
+BS3 twin: 1419
+BS3 dual: 3179
+BS3 dev: 3364
+BS3 stop: 27

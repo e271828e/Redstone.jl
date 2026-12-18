@@ -1,0 +1,16 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/wt  prototype: true
+cells=640 publish quiet: 0 B 0.25 µs | noisy: 0 B 0.25 µs
+  take(handle) copy 0.12 µs 0 B | skip 0.041 µs 0 B | wait after a publication 0.17 µs
+  latest(sim) new 0.29 µs 7248 B | old 0.0 µs 0 B | lock+unlock 0.0 µs | show(sim) 2.6 µs
+cells=2048 publish quiet: 0 B 0.42 µs | noisy: 0 B 0.42 µs
+  take(handle) copy 0.33 µs 0 B | skip 0.041 µs 0 B | wait after a publication 0.38 µs
+  latest(sim) new 1.04 µs 18512 B | old 0.0 µs 0 B | lock+unlock 0.0 µs | show(sim) 2.5 µs
+cells=10240 publish quiet: 0 B 1.21 µs | noisy: 0 B 1.33 µs
+  take(handle) copy 1.33 µs 0 B | skip 0.041 µs 0 B | wait after a publication 1.33 µs
+  latest(sim) new 1.5 µs 84048 B | old 0.0 µs 0 B | lock+unlock 0.0 µs | show(sim) 2.5 µs
+cells=40960 publish quiet: 0 B 4.71 µs | noisy: 0 B 4.71 µs
+  take(handle) copy 4.92 µs 0 B | skip 0.041 µs 0 B | wait after a publication 4.79 µs
+  latest(sim) new 5.58 µs 329808 B | old 0.0 µs 0 B | lock+unlock 0.0 µs | show(sim) 2.5 µs
+roster=0 pool after 3 doors: [3, 3, 3] tables in pool 3, pool+handles table bytes 245760
+roster=1 pool after 3 doors: [4, 4, 4] tables in pool 4, pool+handles table bytes 409600 | after a detach and a door: 4
+roster=20 pool after 3 doors: [23, 23, 23] tables in pool 23, pool+handles table bytes 3522560 | after a detach and a door: 23

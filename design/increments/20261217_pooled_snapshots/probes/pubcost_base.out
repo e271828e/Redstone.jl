@@ -1,0 +1,13 @@
+tree: /Users/miguel/.julia/dev/Redstone.jl-worktrees/pooled_snapshots/base  prototype: false
+cells=640 publish quiet: 7248 B 0.38 µs | noisy: 7248 B 0.46 µs
+  take(handle) copy 0.04 µs 0 B | skip 0.041 µs 0 B | wait after a publication 0.04 µs
+  latest(sim) new 0.0 µs 0 B | old 0.0 µs 0 B | lock+unlock NaN µs | show(sim) 2.7 µs
+cells=2048 publish quiet: 18512 B 0.67 µs | noisy: 18512 B 0.58 µs
+  take(handle) copy 0.04 µs 0 B | skip 0.041 µs 0 B | wait after a publication 0.04 µs
+  latest(sim) new 0.0 µs 0 B | old 0.0 µs 0 B | lock+unlock NaN µs | show(sim) 2.5 µs
+cells=10240 publish quiet: 84048 B 1.42 µs | noisy: 84048 B 1.42 µs
+  take(handle) copy 0.04 µs 0 B | skip 0.041 µs 0 B | wait after a publication 0.04 µs
+  latest(sim) new 0.0 µs 0 B | old 0.0 µs 0 B | lock+unlock NaN µs | show(sim) 2.5 µs
+cells=40960 publish quiet: 329808 B 4.83 µs | noisy: 329808 B 4.83 µs
+  take(handle) copy 0.04 µs 0 B | skip 0.041 µs 0 B | wait after a publication 0.04 µs
+  latest(sim) new 0.0 µs 0 B | old 0.0 µs 0 B | lock+unlock NaN µs | show(sim) 2.6 µs

@@ -7,6 +7,8 @@ const T_END = length(ARGS) ≥ 2 ? parse(Float64, ARGS[2]) : 20.0
 const MUTANT = length(ARGS) ≥ 3 && ARGS[3] == "mutant"
 # Without a safepoint a device that takes without a pause blocks every collection.
 const SAFE = get(ENV, "SAFEPOINT", "1") == "1"
+# DEVICE_SAFEPOINT=0 drops the probe-side safepoint in the device loops alone.
+const DEV_SAFE = get(ENV, "DEVICE_SAFEPOINT", SAFE ? "1" : "0") == "1"
 include(joinpath(tree, "test", "repl.jl"))
 const R = Redstone
 struct Wide{N} <: AbstractComponent end
@@ -26,7 +28,7 @@ function Redstone.loop(dev::Checker, handle)
         s === nothing && continue
         dev.takes += 1
         whole(s) || (dev.torn += 1)
-        SAFE && GC.safepoint()
+        DEV_SAFE && GC.safepoint()
         dev.waits || Threads.nthreads() > 1 || yield()   # one thread: let the loop run
     end
 end
@@ -50,7 +52,7 @@ end
 wall = @elapsed run!(sim; t_end = T_END)
 done[] = true
 (itakes, ibad) = fetch(inspector)
-println("RACE mutant=$MUTANT threads=$(Threads.nthreads()) frames=$(sim.run.frame) wall_s=$(round(wall, digits=1)) pool=$(isdefined(sim.data_plane, :pool) ? length(sim.data_plane.pool) : 0) safepoint=$SAFE")
+println("RACE mutant=$MUTANT threads=$(Threads.nthreads()) frames=$(sim.run.frame) wall_s=$(round(wall, digits=1)) pool=$(isdefined(sim.data_plane, :pool) ? length(sim.data_plane.pool) : 0) safepoint=$SAFE device_safepoint=$DEV_SAFE")
 for (i, d) in enumerate(checkers)
     println("  checker $i ", d.waits ? "(wait)" : "(latest)", " takes=$(d.takes) torn=$(d.torn)")
 end

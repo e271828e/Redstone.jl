@@ -1,0 +1,14 @@
+== wt
+none     publications=10001 median=1.88 µs p99.9=5.9 µs max=43137.7 µs takes=0
+devices  publications=10001 median=3.29 µs p99.9=11.5 µs max=40.0 µs takes=611961394
+sim      publications=10001 median=2.33 µs p99.9=3.8 µs max=13.1 µs takes=837295277
+none     publications=10001 median=1.92 µs p99.9=3.4 µs max=13.9 µs takes=0
+devices  publications=10001 median=3.33 µs p99.9=9.2 µs max=14.2 µs takes=611418256
+sim      publications=10001 median=2.38 µs p99.9=4.1 µs max=10.2 µs takes=831028213
+== base
+none     publications=10001 median=1.58 µs p99.9=186.5 µs max=43160.5 µs takes=0
+devices  publications=10001 median=3.96 µs p99.9=255.0 µs max=2727.9 µs takes=515783116
+sim      publications=10001 median=2.58 µs p99.9=237.8 µs max=2602.6 µs takes=5593617906
+none     publications=10001 median=1.5 µs p99.9=189.9 µs max=1369.8 µs takes=0
+devices  publications=10001 median=4.0 µs p99.9=259.7 µs max=1547.7 µs takes=365445935
+sim      publications=10001 median=2.62 µs p99.9=238.6 µs max=1318.0 µs takes=5578127694
