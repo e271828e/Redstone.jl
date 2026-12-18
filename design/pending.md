@@ -18,7 +18,9 @@ item changes what the spec says, the spec edit is part of the item.
   parameter that its constructor ties to its model's, and `DataPlane`,
   `Published` and `DeviceHandle` carry it.
   It lands before step 2 of the item below, whose pool it types. Stage
-  reached: ruled in outline on 2026-12-18, and its prototype is next. The
+  reached: ruled in outline on 2026-12-18, and its prototype is in flight
+  as an overnight increment, whose notes are
+  `design/increments/20261218_table_type/notes_table_type.md`. The
   proposed shape, what it removes and what is not measured are in
   `design/increments/roadmap_publication_garbage.md`, under "Ahead of step 2".
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269). A
