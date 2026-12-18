@@ -29,6 +29,7 @@ output_wires
 sample_times
 transparent_container
 Group
+Group(::Any)
 Relative
 Absolute
 stop_reason
