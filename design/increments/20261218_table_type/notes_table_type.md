@@ -356,14 +356,22 @@ The reviewer then checked the delta and rejected no fix.
   the base and at the fix alike. `?Simulation` and the two docstring tools
   see both as before.
 
+## The user's review, 2026-12-18
+
+- **Accepted:** C1 to C12, C14 and C15.
+- **Asked about, and open:** C13 and C16, the reviewer's two suggestions,
+  `ModelState.table` and the wait's second heartbeat.
+- **Ruled: the API page shows the docstring of `Simulation`'s constructor.**
+  `docs/src/api.md` lists `Simulation(::Model{Float64})`, as `4818cac7`. A
+  bare `Simulation` in a `@docs` block matches the struct's docstring alone.
+  `Group`'s constructor has the same gap, by a scan of the module's
+  docstrings, and it is not yet ruled.
+
 ## Open for the user
 
-- **The rulings C1 to C16**, the coordinator's. C5 departs from the
-  roadmap's wording, and C14 changes code the review did not have to
-  change. C12 accepts 24 ms on the first run of each table type.
-- **`check_device` and a `loop` narrowed on the reads** (finding 9, C16).
-- **The site never showed the docstring of `Simulation`'s constructor.**
-  A signature in `docs/src/api.md` would add it.
+- **C13**, `publish!`'s assertion, and **C16**, `check_device` and a `loop`
+  narrowed on the reads (finding 9).
+- **`Group`'s constructor docstring** is missing from the API page.
 - **Two suggestions of the reviewer's, not taken.** §12.6's bold ruling
   could read "Every form of the constructor runs its checks and claims the
   model". The bare signature that carries the docstring could take a
