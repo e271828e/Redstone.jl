@@ -64,6 +64,11 @@ Traps the code does not warn about, each hit more than once while building.
   linearizes. A static `hvcat`, `[A B; C D]`, allocates about 1 KB per call.
   `vcat(hcat(…), hcat(…))`, `exp` and `SOneTo`/`SUnitRange` slices allocate
   nothing.
+- **`Simulation{M}` is abstract**, since the table's type is a second
+  parameter (D-537), and so are `DeviceHandle{B, G}`, `DataPlane` and
+  `Published` without theirs. A field or a container typed so boxes, and a
+  snapshot read through it comes back untyped. Take the whole type as a
+  parameter, as `LoopHooks{S<:Simulation}` does.
 
 ### Source
 

@@ -843,8 +843,12 @@ Behind them, and no gate on step 1:
 The user ruled on 2026-12-18 that the signal table's concrete type surfaces
 as a type parameter through the hierarchy, with `Simulation` as the bridge
 between the model's side and the periphery's. It lands before step 2, as the
-first item of `../pending.md`'s work order. Its prototype is next. The shape
-below is proposed, and the prototype settles it.
+first item of `../pending.md`'s work order. The shape below was the proposal.
+The prototype settled it on 2026-12-18 as D-537, and its record is
+`20261218_table_type/notes_table_type.md`. Two points differ from the
+proposal, both the coordinator's rulings for the user's review. The parameter
+is spelled `ST`, on `Snapshot` too. The inner constructor reads the table's
+type off the model and checks nothing, so a mismatched pair cannot be built.
 
 The question came from step 2's pool. `DataPlane` has no type parameter, so
 the loop cannot reach a `Published` of a known table type through it.
@@ -906,12 +910,10 @@ What it removes: the assertion in `_stop_hit`, `_record_received!`, the
 80 B of a device's gather that the audit measured, and the assertion step 2
 would have added.
 
-Not measured: the compile cost, the bound in `test_precompile.jl`, the pins
-in `test_build.jl`, and a device's gather on the typed tree. `Simulation{` is
-spelled twice in `src/` and nowhere in the tests, the docs, the spec or the
-inspector, by a grep on 2026-12-18. `S` already names the stepper in
-`Model{T,E,S}` and the simulation in `LoopHooks{S}`, so the table's parameter
-wants a letter of its own.
+The prototype measured what was open here: the compile cost, the bound in
+`test_precompile.jl`, the pins in `test_build.jl` and a device's gather on the
+typed tree. The figures are in the record. The first run of a table type
+costs 24 ms more, and nothing else moved.
 
 ## Open after both
 
