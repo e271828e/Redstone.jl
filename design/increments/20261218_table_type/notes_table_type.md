@@ -8,7 +8,7 @@ step 2". This file takes what that section does not carry.
 ## State, 2026-12-18
 
 - Done: built, reviewed and fixed overnight, ruled on by the user the same
-  day, and its item retired from `../../pending.md`. Not pushed yet.
+  day, its item retired from `../../pending.md`, and pushed as `d7487f08`.
 - The commits: the docs as `99bf0059`, the code as `86ebe710`, the review's
   fix as `727b8ba1`, D-538 as `14835470` with `loop`'s docstring as
   `8ccdd47c`, the two constructors on the API page as `4818cac7` and
@@ -20,8 +20,9 @@ step 2". This file takes what that section does not carry.
   review.
 - The probes, the mutant scripts and their outputs are in `probes/`,
   `review/` and `fix/`, with the three prompts and the agents' notes.
-- The scratch is `../Redstone.jl-worktrees/table_type/`. It goes after the
-  push.
+- The scratch under `../Redstone.jl-worktrees/table_type/` is cleared. The
+  two trajectory dumps and the mutants' logs went with it, and the probes
+  here produce them again.
 
 ## 1. Delegated overnight on 2026-12-18
 
