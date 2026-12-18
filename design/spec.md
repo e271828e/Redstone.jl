@@ -9801,7 +9801,9 @@ included, so `running` never turns false, no diagnostic is reported and the
 join timeout cannot fire. The framework guarantees the safepoint at each call
 on the handle. The stretch between two calls stays the author's. A loop that
 polls its handle without a pause is safe. A long computation between two calls
-may delay every collection by its length.
+may delay every collection by its length. The simulation's two reads that a
+script may poll beside a run, `latest` and `lifecycle`, are safepoints on the
+same terms ([§12.6][s12-6], [D-541][d-541]).
 
 **A device's voluntary exit is its loop body returning** ([D-102][d-102], [D-373][d-373]). A peer's EOT,
 or any other end a device reaches by itself, is such an exit, which is [§12.4][s12-4](6)'s case. The wrapper's
@@ -11377,6 +11379,13 @@ makes it. The calls made for a running simulation are the exception. They are
 reads `latest` and `lifecycle`, and the simulation's `show`. A run may thus be
 spawned on one task, stopped from another and read from there once it has
 returned.
+
+A script may poll the two reads while the simulation runs. **`latest` and
+`lifecycle` are each a safepoint** ([D-541][d-541]), a point in compiled code where a thread
+lets the garbage collector run. A collection starts only once every thread
+reaches one ([§11.6][s11-6]). A loop inside a function that polls either read, and
+neither allocates nor waits, would otherwise stop the first collection for
+good. The code between two calls stays the caller's.
 
 ```julia
 task = Threads.@spawn run!(sim; pace = 1)
@@ -19413,6 +19422,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-538]: log.md#d-538--let-a-loop-narrow-its-handle-on-the-bindings-type-alone
 [d-539]: log.md#d-539--make-every-call-on-a-device-handle-a-garbage-collector-safepoint
 [d-540]: log.md#d-540--publish-into-pooled-snapshots-that-hazard-slots-guard-and-copy-at-every-take
+[d-541]: log.md#d-541--make-the-simulations-two-polled-reads-garbage-collector-safepoints
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
