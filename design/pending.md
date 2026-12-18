@@ -25,7 +25,10 @@ item changes what the spec says, the spec edit is part of the item.
   are ruled. The table's type it needs landed on 2026-12-18 as a parameter
   of `Simulation`, `DataPlane`, `Published` and `DeviceHandle` (D-537), and
   its record is `design/increments/20261218_table_type/notes_table_type.md`.
-  Step 2's prototype is next.
+  Step 2's prototype is in flight, launched on 2026-12-18 at `a9d566fd`. Its
+  notes are
+  `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`,
+  and the readings round with the user is next.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
