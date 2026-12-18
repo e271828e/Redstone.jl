@@ -457,12 +457,12 @@ A snapshot holds these fields, beside the table that `signal` reads.
   [`WriterStatus`](@ref) per writer in `status.writers` and the pacer's record
   in `status.pacer`.
 """
-struct Snapshot{S<:SignalTable}
+struct Snapshot{ST<:SignalTable}
     t::Float64
     frame::Int
     boundary::Int     # the trajectory's published-boundary ordinal (§12.3, D-230); boundary zero = 0
     counter::Int      # the boundary counter once this publication completes (§12.3), never reset
-    table::S
+    table::ST
     build::Build      # the build it was published from, its addressing, shared, never copied (D-489)
     status::FrameworkStatus
 end
@@ -542,12 +542,12 @@ gather(::Snapshot, @nospecialize(other)) = _not_a_read_set(other)
 @inline gather_reads(reader::Reader{Float64,L}, snapshot::Snapshot) where {L} =
     NamedTuple{L}(_read_entries(reader.entries, snapshot.table))
 
-# Design: §11.2.
+# Design: §11.2, D-537.
 # Its own object, apart from the plane's non-atomic fields, so the wait-free
 # exchange shares no struct with loop-owned mutable state.
 """The `@atomic latest` snapshot reference, release-stored at publication."""
-mutable struct Published
-    @atomic latest::Union{Nothing,Snapshot}
+mutable struct Published{ST<:SignalTable}
+    @atomic latest::Union{Nothing,Snapshot{ST}}
 end
 
 # --- the log (§11.2) -----------------------------------------------------------

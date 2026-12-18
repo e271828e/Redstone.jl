@@ -372,6 +372,18 @@ function test_devices()
         @test wait_next_snapshot(handle) === latest(sim)
     end
 
+    @testset "a wait allocates nothing once the counter passes the boxed-Int cache (§12.3, D-537)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//1000)
+        handle = attach!(sim, Pad("a"), Enumerated("a"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        run!(sim; t_end = 0.6)                   # 601 publications
+        # Stopped, the wait returns at once, and it records a count past 511.
+        wait_next_snapshot(handle)
+        handle.last_seen = sim.control.counter - 1
+        @test allocated_bytes(wait_next_snapshot, handle) == 0
+        @test handle.last_seen == sim.control.counter == 601
+    end
+
     @testset "the boundary ordinal rides in the snapshot (§12.3)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))  # boundary zero: ordinal 0

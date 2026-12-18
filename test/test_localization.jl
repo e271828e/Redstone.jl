@@ -418,5 +418,20 @@ function test_localization()
         advance(1000)
         @test advance(2000) - advance(1000) == 1000 * publish_bytes
         @test modes(sim, "s").count == 0
+
+        # An honoured requester that never holds: the stop check reads every
+        # publication's flags, and adds nothing (§13.5, D-537).
+        watched = Simulation(Group((; src = Sawtooth(0.1), mon = Overload(100.0),
+                                      stop = StopRequest(reason = "never"));
+                                   local_wires = ("src/q" => "mon/sig", "mon/tripped" => "stop/u"));
+                             Δt_frame = 1//1000)
+        init!(watched; log_signals = false, log_status = false)
+        step!(watched; frames = 10)
+        watched_bytes = allocated_bytes(publish!, watched, watched.data_plane.roster)
+        advance_watched(n) = (init!(watched; log_signals = false, log_status = false);
+                              allocated_bytes(step!, watched; frames = n))
+        advance_watched(1000)
+        @test advance_watched(2000) - advance_watched(1000) == 1000 * watched_bytes
+        @test latest(watched).frame == 1000                  # the last advance ran whole
     end
 end

@@ -194,7 +194,7 @@ why it ended, see [`termination`](@ref).
 closed(run::Run) = run.termination !== nothing
 
 # Design: §9.2, §11.2, §11.3, §12.1, §12.3, §12.4, §12.6, §14.3, D-255, D-256,
-# D-260, D-317, D-532, D-534.
+# D-260, D-317, D-532, D-534, D-537.
 """
     Simulation
 
@@ -227,11 +227,17 @@ the simulation's `show`. A run spawned on one task may thus be stopped from
 another, and read there once it has returned. Any other overlap can give wrong
 values or a wrong state with no error.
 """
-mutable struct Simulation{M<:Model{Float64}}
+mutable struct Simulation{M<:Model{Float64},ST<:SignalTable}
     const model::M
-    const data_plane::DataPlane
+    const data_plane::DataPlane{ST}
     const control::Control
     run::Run
+    # The one constructor. It reads the table's type off the model, so no
+    # simulation pairs a model with another table's type.
+    function Simulation(model::M, control::Control, run::Run) where {M<:Model{Float64}}
+        ST = typeof(model.exec.table)
+        new{M,ST}(model, DataPlane{ST}(model.exec.act.layout), control, run)
+    end
 end
 
 # Design: §9.1, §9.2, §9.4, §12.4, §12.6, §13.5, Appendix B, Appendix C, D-198,
@@ -287,7 +293,7 @@ are keywords of the calls that open a run, [`init!`](@ref), [`overlay!`](@ref),
 - `join_timeout`: the limit, in seconds of wall clock, on joining the device
   tasks when a run shuts down.
 """
-function Simulation(model::M; join_timeout = 5.0) where {M<:Model{Float64}}
+function Simulation(model::Model{Float64}; join_timeout = 5.0)
     # The claim's compare-and-swap follows the collection and precedes the
     # simulation's allocations, so a race lost there throws `:claimed` alone
     # (§9.2, D-318).
@@ -307,8 +313,7 @@ function Simulation(model::M; join_timeout = 5.0) where {M<:Model{Float64}}
     table = model.exec.table
     run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
               nothing, nothing, nothing, 0, 0, false)
-    Simulation{M}(model, DataPlane(model.exec.act.layout),
-                  Control(Float64(join_timeout)), run)
+    Simulation(model, Control(Float64(join_timeout)), run)
 end
 
 # Design: §9.2, D-254, D-317.
@@ -483,8 +488,7 @@ _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
 """The first honoured requester holding in the latest snapshot, or `nothing`."""
 function _stop_hit(sim::Simulation, ignore_mask::Vector{Bool})
     all(ignore_mask) && return nothing          # none honoured, the empty roster included
-    # asserted, since the plane's type does not fix the snapshot's
-    snapshot = latest(sim)::Snapshot{typeof(sim.model.exec.table)}
+    snapshot = latest(sim)
     flags = getfield(snapshot.table.blocks, STOP_FLAG_KEY)
     for i in eachindex(ignore_mask)
         !ignore_mask[i] && flags[i] === STOP_REQUESTED &&

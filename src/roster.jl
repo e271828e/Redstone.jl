@@ -230,12 +230,12 @@ _drain_thunk(table, writer::Writer, trc, writer_index::Int) =
 _no_drain() = throw(InternalInvariant("drain thunk called before a door compiled it"))
 
 # Design: §11.2, §11.3, §11.5, §11.8, §12.2, §12.4, D-193, D-200, D-256, D-260,
-# D-261.
+# D-261, D-537.
 # Mutable and abstractly typed, since the harness writer's type changes at each
 # roster change. `run_tasks` empties under `wake`'s lock, as the loop reads it
 # when it publishes. The table and the trace stay off the plane (code_rules.md).
 """The data plane's mutable holder of the roster, the writers and their diagnostic cells."""
-mutable struct DataPlane
+mutable struct DataPlane{ST<:SignalTable}
     roster::Vector{RosterEntry}     # attachment order (§11.3): the drain applies in it
     harness::Writer                 # the derived-surface writer, recompiled at roster changes
     harness_drain::Function         # its drain thunk, compiled at each door
@@ -243,17 +243,17 @@ mutable struct DataPlane
     harness_account::WriterAccount  # and the account behind it
     loop_diag::DiagCell             # the loop's own diagnostic cell (§11.8)
     loop_account::WriterAccount     # and the account behind it
-    published::Published            # §11.2's `@atomic latest` holder
+    published::Published{ST}        # §11.2's `@atomic latest` holder
     run_tasks::Dict{Int,Task}       # the run's device tasks, by device id (§12.2, D-193)
     claimedby::ClaimIndex           # face → incumbent: the exclusivity index, with the roster's lock
     next_id::Int
 end
 
-function DataPlane(layout::Layout)
+function DataPlane{ST}(layout::Layout) where {ST}
     harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs])
-    DataPlane(RosterEntry[], harness, _no_drain, DiagCell(EMPTY_DIAG),
-              WriterAccount(), DiagCell(EMPTY_DIAG), WriterAccount(), Published(nothing),
-              Dict{Int,Task}(), ClaimIndex(), 1)
+    DataPlane{ST}(RosterEntry[], harness, _no_drain, DiagCell(EMPTY_DIAG),
+                  WriterAccount(), DiagCell(EMPTY_DIAG), WriterAccount(), Published{ST}(nothing),
+                  Dict{Int,Task}(), ClaimIndex(), 1)
 end
 
 # Design: §11.3.

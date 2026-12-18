@@ -655,9 +655,11 @@ function test_readers()
                                             qin1 = signal(snapshot, "", :qin)[1],
                                             face2 = signal(snapshot, "", :q)[2])
         @test gather(handle, snapshot) === (q2 = 0.2, qin1 = 0.5, face2 = 0.2)
-        # The handle's type carries its gatherer's, so the device-side call is
-        # static and allocates nothing.
-        @test allocated_bytes(gather, handle, snapshot) == 0
+        # The handle's type carries its gatherer's and its table's, so a
+        # device's take-then-gather is static and allocates nothing.
+        take_then_gather(handle) = gather(handle, latest(handle))
+        take_then_gather(handle)
+        @test allocated_bytes(take_then_gather, handle) == 0
 
         # A `.name` step into a struct port, and a matrix entry by its indices.
         pose_sim = Simulation(pose_model(); Δt_frame = 1//10)

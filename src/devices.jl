@@ -4,9 +4,9 @@
 # is control.jl's (§12.3), and the run bracket around the spawn is sim.jl's
 # (§12.4). Nothing here names a `Simulation`, so the file precedes sim.jl.
 
-# Design: §11.6, §11.7, §12.3, §12.4, D-244, D-261, D-270.
-# The parameters `B` and `G` make `binding(handle)` type-stable, and `gather`
-# type-stable and allocation-free behind a function barrier on the snapshot.
+# Design: §11.6, §11.7, §12.3, §12.4, D-244, D-261, D-270, D-537.
+# `B` makes `binding(handle)` type-stable, `G` the gather, and `ST` the
+# snapshots `latest` and `wait_next_snapshot` return.
 """
     DeviceHandle
 
@@ -37,13 +37,13 @@ exists and its reads stay legal. Its two write calls, `stage!` and `report!`,
 are refused as `DeviceContractMismatch` instead of landing where nothing reads
 them.
 """
-mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,Reader}}
+mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,Reader},ST<:SignalTable}
     const who::String
     const b::B
     const writer::Writer
     const claimedby::ClaimIndex                 # the plane's exclusivity index, by reference
     const control::Control
-    const published::Published
+    const published::Published{ST}
     const diag_cell::DiagCell
     const gatherer::G                           # the compiled reads; nothing without an output side
     const structure::Structure                  # the build's rows, for the panel kit's bake (§11.7, D-270)
@@ -382,16 +382,9 @@ function wait_next_snapshot(handle::DeviceHandle)
         unlock(control.wake)
     end
     snapshot = latest(handle)
-    snapshot === nothing || _record_received!(handle, snapshot)
+    snapshot === nothing || (handle.last_seen = max(handle.last_seen, snapshot.counter))
     snapshot
 end
-
-# Design: §12.3.
-# A function barrier, kept out of line: read off a snapshot of unknown table
-# type, the count comes boxed, which allocates past 511.
-"""Count a snapshot newer than the wake as seen."""
-@noinline _record_received!(handle::DeviceHandle, snapshot::Snapshot) =
-    (handle.last_seen = max(handle.last_seen, snapshot.counter); nothing)
 
 # --- the panel kit (§11.7, D-270) ----------------------------------------------
 

@@ -132,6 +132,18 @@ function dataplane_exchange()
         @test latest(offtick_sim).frame == 1
     end
 
+    @testset "the simulation, its plane and its handles carry the model's table type, so every snapshot read infers (§11.2, §12.6, D-537)" begin
+        model = Model(chain3(); Δt_frame = 1//10)
+        table_type = typeof(model.exec.table)
+        sim = Simulation(model)
+        @test sim isa Simulation{typeof(model),table_type}
+        handle = attach!(sim, Pad("p"), Readout(y = get_output("p", :y)))
+        typed = Union{Nothing,Snapshot{table_type}}
+        @test only(Base.return_types(latest, (typeof(sim),))) === typed
+        @test only(Base.return_types(latest, (typeof(handle),))) === typed
+        @test only(Base.return_types(wait_next_snapshot, (typeof(handle),))) === typed
+    end
+
     @testset "every snapshot's status carries the pacer's record, Inf and zeros where no pacer runs (§10.7, §11.8)" begin
         idle = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
         sim = Simulation(chain3(); Δt_frame = 1//100)
