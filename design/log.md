@@ -26664,10 +26664,11 @@ parameter without breaking a device, as it gained the table's type ([D-537][d-53
 **Status.** ratified
 
 **Position.** Every call on a device handle is a safepoint, a point where the
-garbage collector may stop the calling thread ([§11.6][s11-6]). Each handle primitive
-passes one before it stores the device's heartbeat. The code between two calls
-stays the device author's, and its longest stretch without a safepoint is added
-to every collection pause the process sees ([§12.2][s12-2]).
+garbage collector may stop the calling thread ([§11.6][s11-6]). The seven calls that store
+the device's heartbeat pass one before they store it, and `binding`, `stop!` and
+`peek` pass one alone. The code between two calls stays the device author's,
+and its longest stretch without a safepoint is added to every collection pause
+the process sees ([§12.2][s12-2]).
 
 **Spec.** [§11.6][s11-6], [§12.2][s12-2]
 
@@ -26696,9 +26697,12 @@ device on the untouched tree hung the same way. The evidence is in
 `increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`, sections 2
 and 3, and its `probes/race_hang_sample.txt`.
 
-Every call on a handle already stores the heartbeat, at seven sites, so the one
-call to `GC.safepoint()` sits where the heartbeat is stored. A loop that touches
-its handle then lets the collector in. A loop that never touches it already
+`running`, `latest`, `pending`, `stage!`, `gather`, `report!` and
+`wait_next_snapshot` store the heartbeat, so their call to `GC.safepoint()`
+sits where the heartbeat is stored. `binding`, `stop!` and `peek` store none of
+their own, and each calls `GC.safepoint()` itself. `port_views` allocates,
+which reaches a safepoint. A loop that touches its handle then lets the
+collector in. A loop that never touches it already
 breaks the contract, which has it check `running`, and its heartbeat reads stale
 after 2 s ([§12.2][s12-2]). A safepoint costs 1.3 ns a call, measured on a take.
 
@@ -26838,7 +26842,7 @@ Amends [D-539][d-539].
 
 **Spec.** [§11.6][s11-6], [§12.6][s12-6]
 
-**Rationale.** [D-532][d-532] allows eight calls on a running simulation, and none of
+**Rationale.** [D-532][d-532] allows nine calls on a running simulation, and none of
 them goes through a device handle, so [D-539][d-539] reaches none. A script that waits
 by spinning has the shape of the device loop that [D-539][d-539] cures.
 
@@ -26858,12 +26862,12 @@ call there goes through dynamic dispatch, which reaches safepoints. The
 evidence is in `increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`,
 sections 3 and 5.
 
-The other six calls need nothing. The five requests take a lock and no loop
-polls them, and `show` allocates.
+The other seven calls need nothing. The five requests take a lock and no loop
+polls them, and `stage!` and `show` allocate.
 
 **Rejected.**
 - *Documentation alone:* it leaves the silent hang.
-- *A safepoint in all eight calls:* it adds one where no loop polls.
+- *A safepoint in all nine calls:* it adds one where no loop polls.
 - *No change, since a top-level loop over a global is safe:* the same line
   inside a function hangs.
 

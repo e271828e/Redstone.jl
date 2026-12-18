@@ -8374,11 +8374,13 @@ Two rules bind the implementation.
 - **Every handoff is one atomic reference operation** ([D-022][d-022]). The [staging cells](#g-staging-cell)
   (where a device's pending write batch waits between drains) and the reference
   to the published snapshot reduce their mutable surface to single words,
-  release/acquire `@atomic` fields. The GC is the reclamation mechanism, since
-  an object a reader still holds is reachable and therefore never recycled. That
+  release/acquire `@atomic` fields. The GC reclaims a staged batch, since an
+  object a reader still holds is reachable and therefore never recycled. That
   dissolves the reclamation problem (hazard pointers, epochs, read-copy-update
   grace periods) which makes lock-free handoffs hard in non-GC languages. Deep
-  immutability of the exchanged objects is what makes this sound.
+  immutability of a batch is what makes this sound. Published snapshots are
+  reused instead, and a reader's hazard slot guards the one it copies
+  ([§11.2][s11-2], [D-540][d-540]).
 - **No user code, no unbounded work, ever, inside a framework critical section**
   ([D-022][d-022]). Arbitrary code under a shared lock makes the loop wait on that
   code. Here mappings run on device tasks ([§11.4][s11-4]), rendering runs against
@@ -8453,8 +8455,10 @@ what a reader loads ([§12.6][s12-6], [D-537][d-537]). The [calling task](#g-cal
 that invoked `run!`) reads a copy of it through `latest(sim)`, an [inspection read](#g-inspection-read)
 ([§12.6][s12-6]).
 
-The exchange is wait-free in both directions ([D-023][d-023]). A wedged reader cannot
-delay publication by a nanosecond, and the loop cannot tear a reader's view.
+The loop never waits for a reader ([D-540][d-540]). A take retries only when a
+publication falls between its two loads, and `latest(sim)` waits only for
+another `latest(sim)` or the simulation's `show`. A wedged reader cannot delay
+publication by a nanosecond, and the loop cannot tear a reader's view.
 Publication happens only after the [boundary sequence](#g-boundary-sequence) completes ([§10.3][s10-3], [D-293][d-293]).
 
 The binding rule states that **the loop never writes a snapshot a reader
@@ -9793,17 +9797,19 @@ A device loop shares Julia's garbage collector with every other task in the
 process. A collection starts only once every thread has reached a safepoint (a
 point in compiled code where a thread lets the collector run). Compiled code has
 none at a loop's back edge. **Every call on a device handle is a safepoint**
-([D-539][d-539]). Each handle primitive passes one before it stores the heartbeat. A
-device's longest stretch of code without a safepoint is added to every
-collection pause the process sees. A loop that never reaches one stops the
-first collection for good. Every other thread then waits parked, the loop's
-included, so `running` never turns false, no diagnostic is reported and the
-join timeout cannot fire. The framework guarantees the safepoint at each call
-on the handle. The stretch between two calls stays the author's. A loop that
-polls its handle without a pause is safe. A long computation between two calls
-may delay every collection by its length. The simulation's two reads that a
-script may poll beside a run, `latest` and `lifecycle`, are safepoints on the
-same terms ([§12.6][s12-6], [D-541][d-541]).
+([D-539][d-539]). `running`, `latest`, `pending`, `stage!`, `gather`, `report!`
+and `wait_next_snapshot` pass one before they store the heartbeat. `binding`,
+`stop!` and `peek` store no heartbeat of their own and pass one alone.
+`port_views` allocates, which reaches one too. A device's longest stretch of
+code without a safepoint is added to every collection pause the process sees. A
+loop that never reaches one stops the first collection for good. Every other
+thread then waits parked, the loop's included, so `running` never turns false,
+no diagnostic is reported and the join timeout cannot fire. The framework
+guarantees the safepoint at each call on the handle. The stretch between two
+calls stays the author's. A loop that polls its handle without a pause is safe.
+A long computation between two calls may delay every collection by its length.
+The simulation's two reads that a script may poll beside a run, `latest` and
+`lifecycle`, are safepoints on the same terms ([§12.6][s12-6], [D-541][d-541]).
 
 **A device's voluntary exit is its loop body returning** ([D-102][d-102], [D-373][d-373]). A peer's EOT,
 or any other end a device reaches by itself, is such an exit, which is [§12.4][s12-4](6)'s case. The wrapper's
@@ -16757,9 +16763,9 @@ Authoring list above carries it.
   currently unclaimed faces ([§11.3][s11-3]). A face that names no root input, or
   a value that does not convert, is refused as `ArgumentInvalid`, and nothing
   of the call is staged ([§11.4][s11-4]).
-- `latest(sim) → snapshot`. The current published snapshot, the same
-  immutable value device handles read, or `nothing` before the first
-  publication ([§11.2][s11-2]).
+- `latest(sim) → snapshot`. A copy of the current published snapshot, which
+  nothing writes again, or `nothing` before the first publication
+  ([§11.2][s11-2]).
 - `phase_bodies(model)` and `phase_bodies(sim) → named callables`. The
   compiled phase bodies of the model's activation, bound over its own
   buffers. A simulation's are its model's, the nominal activation's. They are the

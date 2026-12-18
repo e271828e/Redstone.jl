@@ -1095,6 +1095,63 @@ function test_devices()
         @test returned && success(child)
     end
 
+    # As above, one child per call, the three at once. Each call stores no
+    # heartbeat, so its own safepoint is the only one in the spin.
+    @testset "a loop that spins on `binding`, `stop!` or `peek` alone lets a collection in (§11.6, D-539)" begin
+        script = """
+            using Redstone
+            import Redstone: AbstractDevice, AbstractBinding, Simulation, attach!, init!, set,
+                run!, stop!, latest, binding, peek, port_views, loop, is_input, claims
+            mutable struct Spinner <: AbstractDevice
+                const call::Symbol
+                @atomic polls::Int
+                @atomic done::Bool
+            end
+            struct Silent <: AbstractBinding end
+            is_input(::Silent) = true
+            claims(::Silent) = ()
+            function loop(dev::Spinner, handle)
+                snapshot = latest(handle)
+                while snapshot === nothing
+                    snapshot = latest(handle)
+                end
+                view = first(values(port_views(handle)))   # not live, since the claim is empty
+                while !(@atomic dev.done)
+                    if dev.call === :binding
+                        binding(handle)
+                    elseif dev.call === :stop!
+                        stop!(handle)
+                    else
+                        peek(view, handle, snapshot)
+                    end
+                    @atomic dev.polls += 1
+                end
+            end
+            sim = Simulation(Redstone.workload_loop(); Δt_frame = 1//1000)
+            spinner = Spinner(Symbol(ARGS[1]), 0, false)
+            attach!(sim, spinner, Silent())
+            init!(sim, set(u = (disturbance = 0.0,)))
+            task = Threads.@spawn run!(sim; t_end = Inf)
+            while (@atomic spinner.polls) < 1000
+                sleep(0.001)
+            end
+            GC.gc()
+            @atomic spinner.done = true
+            stop!(sim)
+            wait(task)
+            exit(0)
+            """
+        julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
+        children = [run(`$julia --threads=3,1 --project=$(Base.active_project()) -e $script $call`; wait = false)
+                    for call in ("binding", "stop!", "peek")]
+        for child in children
+            returned = timedwait(() -> process_exited(child), 120.0) === :ok
+            returned || kill(child, Base.SIGKILL)
+            wait(child)
+            @test returned && success(child)
+        end
+    end
+
     @testset "a throw out of the residue's presentation finds the run terminal and its record written (§12.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 0.2)
         dev = Stubborn()

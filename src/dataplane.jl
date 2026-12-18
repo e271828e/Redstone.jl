@@ -444,12 +444,14 @@ so the snapshot a device holds is the same object at every call and changes at
 the handle's next one. A snapshot from `latest(sim)` or from `copy(snapshot)` is
 never written again, and a reader on any task may hold it for as long as it
 likes.
+
 Read a root input or an output off a snapshot with `signal(snapshot, path, name)`,
 a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
 [selector](@ref g-selector), a [read set](@ref g-read-set) or a
 [tap set](@ref g-taps) on it with [`gather`](@ref).
 
-A snapshot holds these fields, beside the table that `signal` reads.
+A snapshot holds these fields, beside the table that `signal` reads. User code
+reads them and never assigns them.
 
 - `t`: the boundary time.
 - `frame`: the [frame](@ref g-frame) index, the frames completed since the
@@ -472,8 +474,7 @@ mutable struct Snapshot{ST<:SignalTable}
 end
 
 # Design: §11.2, §11.8, D-540.
-# The status's records are shared, since a published `recent` vector is never
-# written again.
+# The status's records are shared (see `FrameworkStatus`).
 """
     copy(snapshot::Snapshot) -> Snapshot
 
@@ -492,16 +493,16 @@ Base.copy(snapshot::Snapshot) =
              FrameworkStatus(copy(snapshot.status.writers), snapshot.status.pacer))
 
 # Design: §11.2, §11.8, §12.3, D-540.
-# A take copies through it, and so does the loop into a pooled snapshot. The
-# writers vector grows only where the roster did.
+# A take copies through it. The writers vector grows only where the roster did.
 """Copy `source`'s publication into `snapshot`'s own table and status, and return `snapshot`."""
 function capture_snapshot!(snapshot::Snapshot{ST}, source::Snapshot{ST}) where {ST}
     snapshot.t, snapshot.frame = source.t, source.frame
-    snapshot.boundary, snapshot.counter = source.boundary, source.counter
+    snapshot.boundary = source.boundary
     capture_table!(snapshot.table, source.table)
     writers = snapshot.status.writers
     copyto!(resize!(writers, length(source.status.writers)), source.status.writers)
     snapshot.status = FrameworkStatus(writers, source.status.pacer)
+    snapshot.counter = source.counter   # last, so a throw above never makes a later take skip its copy
     snapshot
 end
 
@@ -596,9 +597,8 @@ mutable struct HazardSlot{ST<:SignalTable}
 end
 
 # Design: §11.2, D-540.
-# Sequentially consistent with `_install!`'s store and scan: a slot stored before
-# a reload that still finds the snapshot precedes the store that replaces it, so
-# every later scan sees the slot. A retry needs a publication between the loads.
+# The store and the reload stay sequentially consistent, as `_install!`'s store
+# and scan do. A weaker order passes every test that runs on one task.
 """
 Name the snapshot `latest` holds in `hazard` and return it, or `nothing` before
 any publication, starting from `snapshot`, a value `latest` held.

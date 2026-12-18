@@ -186,9 +186,10 @@ loop(dev::AbstractDevice, handle) =
 
 # --- the handle primitives (§11.6) ---------------------------------------------
 
-# Design: §11.6, §11.8, §12.2, §12.4.
-# Every handle primitive a loop pass touches calls `_beat!`, so a device
-# blocked in none of them reads as alive. A new primitive does too.
+# Design: §11.6, §11.8, §12.2, §12.4, D-539.
+# The primitives store the heartbeat through `_beat!`, so a device blocked in
+# none of them reads as alive. `binding`, `stop!` and `peek` store none of their
+# own and call `GC.safepoint()`. A new call does one or the other.
 """
     running(handle::DeviceHandle) -> Bool
 
@@ -208,7 +209,7 @@ calls needs no separate liveness signal.
 running(handle::DeviceHandle) =
     (_beat!(handle.diag_cell); !(@atomic handle.control.stopped))
 
-# Design: §12.1, §12.4, D-203.
+# Design: §11.6, §12.1, §12.4, D-203, D-539.
 """
     stop!(handle::DeviceHandle) -> Nothing
 
@@ -227,9 +228,9 @@ The first issuer wins, so a later stop changes nothing. On a `stopped`
 simulation `stop!` has no effect. A stop issued while `initialized` ends the
 next `step!` at once, and `run!` drops it.
 """
-stop!(handle::DeviceHandle) = _request_stop!(handle.control, handle.who)
+stop!(handle::DeviceHandle) = (GC.safepoint(); _request_stop!(handle.control, handle.who))
 
-# Design: §11.6.
+# Design: §11.6, D-539.
 """
     binding(handle::DeviceHandle) -> AbstractBinding
 
@@ -242,7 +243,7 @@ device's [`loop`](@ref) reads it here to map its data, as in
 calls [`map_input`](@ref) or [`map_output`](@ref) itself. They are the loop's
 own calls.
 """
-binding(handle::DeviceHandle) = handle.b
+binding(handle::DeviceHandle) = (GC.safepoint(); handle.b)
 
 # Design: §11.2, §11.6, D-540.
 """
@@ -504,7 +505,7 @@ function port_views(handle::DeviceHandle)
     views
 end
 
-# Design: §11.7, D-270.
+# Design: §11.6, §11.7, D-270, D-539.
 """
     peek(view::PortView, handle::DeviceHandle, snapshot::Snapshot) -> Any
 
@@ -519,6 +520,7 @@ a [frame](@ref g-frame)'s [drain](@ref g-drain) and its publication, a view
 shows the previous snapshot's value.
 """
 function peek(view::PortView, handle::DeviceHandle, snapshot::Snapshot)
+    GC.safepoint()
     if view.live
         staged = pending(handle, view.slot)
         staged === nothing || return something(staged)

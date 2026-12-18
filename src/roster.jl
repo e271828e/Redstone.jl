@@ -246,7 +246,8 @@ mutable struct DataPlane{ST<:SignalTable}
     published::Published{ST}        # §11.2's `@atomic latest` holder
     const pool::Vector{Snapshot{ST}}        # the snapshots the loop publishes into, never shrunk
     next_pooled::Int                        # the pooled snapshot the next publication writes; 0 before a door
-    const hazards::Vector{HazardSlot{ST}}   # the simulation's, then each handle's; grown by attach! alone
+    const sim_hazard::HazardSlot{ST}        # `latest(sim)`'s slot, also in `hazards`
+    const hazards::Vector{HazardSlot{ST}}   # every slot the loop scans; grown by attach! alone
     const inspection::ReentrantLock         # `latest(sim)`'s, which the loop never takes
     inspected::Union{Nothing,Snapshot{ST}}  # the copy `latest(sim)` last returned
     run_tasks::Dict{Int,Task}       # the run's device tasks, by device id (§12.2, D-193)
@@ -256,9 +257,10 @@ end
 
 function DataPlane{ST}(layout::Layout) where {ST}
     harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs])
+    sim_hazard = HazardSlot{ST}(nothing)
     DataPlane{ST}(RosterEntry[], harness, _no_drain, DiagCell(EMPTY_DIAG),
                   WriterAccount(), DiagCell(EMPTY_DIAG), WriterAccount(), Published{ST}(nothing),
-                  Snapshot{ST}[], 0, [HazardSlot{ST}(nothing)], ReentrantLock(), nothing,
+                  Snapshot{ST}[], 0, sim_hazard, [sim_hazard], ReentrantLock(), nothing,
                   Dict{Int,Task}(), ClaimIndex(), 1)
 end
 

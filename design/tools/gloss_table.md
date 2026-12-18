@@ -184,7 +184,7 @@ the `mandatory instant` row was counted then, when D-449 added the entry.
 | `Run` | g-run | 1 | A | the state one run owns: log, trace, `feed`, `termination` and counters |
 | scenario component | g-scenario-component | 4 | A | an ordinary periodic discrete component holding a sim-time script |
 | `should_abort` | g-should_abort | 1 | B | whether a device's departure also requests a stop |
-| snapshot | g-snapshot | 30 | B | the immutable per-boundary publication of the signal table |
+| snapshot | g-snapshot | 30 | B | the per-boundary publication of the signal table and status |
 | stage-on-interaction | g-stage-on-interaction | 2 | A | widgets stage on edit or activation, never per render pass |
 | `StopPolicy` | g-stop-policy | 1 | A | the immutable `t_end`-plus-ignored-requesters value one advance declares |
 | tail | g-tail | 9 | A | the ordered shutdown sequence every stop takes |

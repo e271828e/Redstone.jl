@@ -29,9 +29,9 @@ table[battery_bus_voltage] = 0.0     # the cell now holds 0.0
 The overwrite cannot reach a value someone already gathered. A reader that
 loaded `24.0` keeps a perfectly coherent `24.0` for as long as it holds it, because
 its gather loaded the value itself, and nothing that value references ever
-changes. The same property lets [§11.2][s11-2] publish snapshots across tasks, since a
-published value never changes. Here it is what lets a handler's bundle stay
-meaningful no matter what later sweeps do.
+changes. That is what lets a handler's bundle stay meaningful no matter what
+later sweeps do. A kindred rule lets [§11.2][s11-2] publish snapshots across tasks.
+The loop never writes a snapshot a reader holds.
 
 ## 2. Bundles and gathers
 

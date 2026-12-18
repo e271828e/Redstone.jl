@@ -102,7 +102,7 @@ function dataplane_exchange()
 
     # No shim test at a `Dual` root input: the plane writes only a `Float64` model (D-317).
 
-    @testset "publication: one immutable value per frame-top boundary (§11.2)" begin
+    @testset "publication: one value per frame-top boundary (§11.2)" begin
         sim = Simulation(chain3(); Δt_frame = 1//10)
         @test latest(sim) === nothing            # nothing is published before init!
         init!(sim, set(u = (u = 1.0,)))
@@ -270,14 +270,20 @@ end
 
 # A pooled snapshot's publication, to compare across later publications.
 held_state(snapshot) = (snapshot.t, snapshot.boundary, snapshot.counter, capture_table(snapshot.table))
-unchanged(snapshot, state) =
-    (snapshot.t, snapshot.boundary, snapshot.counter) == state[1:3] && same_table(snapshot.table, state[4])
+unchanged(snapshot, recorded) =
+    (snapshot.t, snapshot.boundary, snapshot.counter) == recorded[1:3] && same_table(snapshot.table, recorded[4])
 
 # Two takes that break the protocol, built from the test's side, so the race
 # test shows its schedule catches each. The first names nothing; the second
 # names a stale value without loading `latest` again.
 unnamed_hold(hazard, published) = @atomic published.latest
 unchecked_hold(hazard, published, snapshot) = (@atomic hazard.held = snapshot; snapshot)
+
+# Whether `task` waits in `lk`'s queue, read under the queue's own lock. It reads
+# `ReentrantLock`'s internal fields, so a Julia release that moves them breaks
+# the test with an error.
+parked_on(task, lk::ReentrantLock) =
+    (lock(lk.cond_wait); try task.queue === lk.cond_wait.waitq finally unlock(lk.cond_wait) end)
 
 function dataplane_pool()
     @testset "a quiet publication allocates nothing with devices attached (§9.8, §11.2, D-540)" begin
@@ -302,14 +308,14 @@ function dataplane_pool()
         # publishes past it, then the take would copy (D-540).
         function survives(hold, hazard)
             pooled = hold()
-            state = held_state(pooled)
+            recorded = held_state(pooled)
             step!(sim; frames = rounds)
             @atomic hazard.held = nothing
-            unchanged(pooled, state)
+            unchanged(pooled, recorded)
         end
         # Two quiet frames first put `latest` among the two lowest free
         # snapshots, so the loop writes it next unless a slot names it.
-        for hazard in plane.hazards                          # the simulation's, then each handle's
+        for hazard in [plane.sim_hazard; [handle.hazard for handle in handles]]   # each reader's own slot
             step!(sim; frames = 2)
             @test survives(() -> Redstone._hold!(hazard, plane.published), hazard)
         end
@@ -319,17 +325,17 @@ function dataplane_pool()
         # A value loaded before a publication, the one the loop writes next:
         # the take loads `latest` again and holds the newer one.
         step!(sim; frames = 2)
-        stale = @atomic plane.published.latest
+        superseded = @atomic plane.published.latest
         step!(sim; frames = 1)
-        @test plane.pool[plane.next_pooled] === stale
-        held = Redstone._hold!(hazard, plane.published, stale)
-        @test held !== stale && held === (@atomic plane.published.latest)
+        @test plane.pool[plane.next_pooled] === superseded
+        held = Redstone._hold!(hazard, plane.published, superseded)
+        @test held !== superseded && held === (@atomic plane.published.latest)
         @test survives(() -> held, hazard)
         step!(sim; frames = 2)
-        stale = @atomic plane.published.latest
+        superseded = @atomic plane.published.latest
         step!(sim; frames = 1)
-        @test plane.pool[plane.next_pooled] === stale
-        @test !survives(() -> unchecked_hold(hazard, plane.published, stale), hazard)
+        @test plane.pool[plane.next_pooled] === superseded
+        @test !survives(() -> unchecked_hold(hazard, plane.published, superseded), hazard)
         # A detached handle's slot stays in the scan, beside a later run.
         stop!(sim); step!(sim)
         detach!(sim, dev)
@@ -349,11 +355,15 @@ function dataplane_pool()
         second_take = latest(handle)
         @test second_take === first_take                     # the handle's own, rewritten
         @test second_take.boundary == 3 && second_take.counter == latest(sim).counter
+        @test second_take.frame == latest(sim).frame == 3
         @test same_table(second_take.table, latest(sim).table)
         @test gather(handle, second_take).y === signal(sim, "p", :y)
         step!(sim; frames = 1)
         @test wait_next_snapshot(handle) === first_take && first_take.boundary == 4
         @test same_table(first_take.table, sim.model.exec.table)
+        run!(sim; t_end = 0.6, pace = 100)                   # a paced run's pacer record
+        @test latest(handle).status.pacer == latest(sim).status.pacer
+        @test first_take.status.pacer.pace == 100
     end
 
     @testset "a snapshot from latest(sim) or copy never changes, across a publication, a door and a restore (§11.2, §12.6, D-540)" begin
@@ -386,6 +396,11 @@ function dataplane_pool()
         @test kept !== (@atomic sim.data_plane.published.latest)   # a copy, never the pooled one
         step!(sim; frames = 1)
         @test latest(sim) !== kept && latest(sim).boundary == 1
+        # Each door publishes boundary 0 again, a new publication each time.
+        init!(sim, set(u = (u = 1.0,)))
+        at_first_door = latest(sim)
+        init!(sim, set(u = (u = 2.0,)))
+        @test latest(sim) !== at_first_door && signal(latest(sim), "", :u) == 2.0
     end
 
     @testset "the pool holds a snapshot per rostered device and three more, and a second door adds none (§11.2, D-540)" begin
@@ -410,6 +425,27 @@ function dataplane_pool()
         init!(sim, set(u = (u = 1.0,)))
         @test length(pool) == 7                              # never shrinks
         @test all(length(s.status.writers) == 5 for s in pool)
+    end
+
+    @testset "with every pooled snapshot named, the loop adds one and writes no named one (§11.2, D-540)" begin
+        sim = Simulation(chain3(); Δt_frame = 1//100)
+        dev = Pad("d")
+        handle = attach!(sim, dev, NoClaim())
+        detach!(sim, dev)                                    # a slot, and no pooled snapshot for it
+        init!(sim, set(u = (u = 1.0,)))
+        plane = sim.data_plane
+        @test length(plane.pool) == 3
+        step!(sim; frames = 2)
+        older = Redstone._hold!(plane.sim_hazard, plane.published)
+        recorded_older = held_state(older)
+        step!(sim; frames = 1)
+        newer = Redstone._hold!(handle.hazard, plane.published)
+        recorded_newer = held_state(newer)
+        step!(sim; frames = 3)                               # `latest` names the third, so the loop adds a fourth
+        @test length(plane.pool) == 4
+        @test unchanged(older, recorded_older) && unchanged(newer, recorded_newer)
+        @atomic plane.sim_hazard.held = nothing
+        @atomic handle.hazard.held = nothing
     end
 
     @testset "a detached handle's take stays legal and pins nothing (§11.2, D-244, D-540)" begin
@@ -460,8 +496,9 @@ function dataplane_pool()
         local second
         try
             second = Threads.@spawn latest(sim)
-            # The second take cannot finish while the first holds the lock.
-            @test timedwait(() -> istaskdone(second), 0.2) === :timed_out
+            # The second take parks on the lock while the first holds it.
+            settled = timedwait(() -> istaskdone(second) || parked_on(second, inspection), 10.0) === :ok
+            @test settled && !istaskdone(second)
             step!(sim; frames = 1)
         finally
             unlock(inspection)

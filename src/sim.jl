@@ -2531,7 +2531,7 @@ script may poll it in a loop. While the simulation runs,
 function latest(sim::Simulation)
     GC.safepoint()
     plane = sim.data_plane
-    hazard = first(plane.hazards)
+    hazard = plane.sim_hazard
     @lock plane.inspection begin
         pooled = _hold!(hazard, plane.published)
         pooled === nothing && return nothing

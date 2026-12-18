@@ -348,10 +348,10 @@ full, the sweeps are the zero-argument ones, and no `ticks` body runs at all.
 The controller's cells still hold the values it published at `t = 0.04`, and
 its `s` is untouched until `t = 0.08`.
 
-**Publication.** `_frame_steps!` ends with `settled!(hooks)`. `publish!` builds the
-snapshot from the clock, the run's frame index, the boundary ordinal and a
-capture of the store. It then releases the snapshot, logs it and wakes device
-waiters ([§11.2][s11-2]). `_stop_hit` scans the stop requests on that snapshot. If an
+**Publication.** `_frame_steps!` ends with `settled!(hooks)`. `publish!` writes a
+pooled snapshot that no reader holds, from the clock, the run's frame index,
+the boundary ordinal and a capture of the store. It then stores the snapshot as
+`latest`, logs it and wakes device waiters ([§11.2][s11-2]). `_stop_hit` scans the stop requests on that snapshot. If an
 honoured one holds, `run_frame!` returns `true`. The loop reads the requester
 again off the same snapshot and returns `ModelRequestedStop(requester)`
 ([§13.5][s13-5]). Otherwise the loop proceeds to the next frame top, and the cursor's
