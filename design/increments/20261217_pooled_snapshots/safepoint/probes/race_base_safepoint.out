@@ -1,0 +1,6 @@
+RACE mutant=false threads=10 frames=5000 wall_s=0.8 pool=0 safepoint=true
+  checker 1 (wait) takes=4995 torn=0
+  checker 2 (latest) takes=630044 torn=0
+  checker 3 (wait) takes=4998 torn=0
+  latest(sim) takes=1389514 torn=0
+exit 0

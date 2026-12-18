@@ -1,0 +1,72 @@
+Running 1 file on 1 worker, `--threads=10,1 --warn-overwrite=yes` each, after 63.0 s of startup
+
+a loop that polls its handle without a pause lets a collection in (§11.6, D-539): Test Failed at /Users/miguel/.julia/dev/Redstone.jl/test/test_devices.jl:1094
+  Expression: returned && success(child)
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl/test/test_devices.jl:1094 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_devices()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl/test/test_devices.jl:1059
+Test Summary:                                                                                                         | Pass  Fail  Total     Time
+devices                                                                                                               |  344     1    345  2m20.5s
+  a device stages through its handle from its own task, and departure consults should_abort (§11.6, §12.4)            |    5            5     2.5s
+  wait_next_snapshot observes ordered boundaries and wakes on the stop (§12.3, §12.4)                                 |    5            5     0.1s
+  a wait never returns a publication the device received from an earlier one (§12.3)                                  |    5            5     0.4s
+  a wait allocates nothing once the counter passes the boxed-Int cache (§12.3, D-537)                                 |    2            2     0.1s
+  the boundary ordinal rides in the snapshot (§12.3)                                                                  |    7            7     0.1s
+  stop! from any task ends the run at a frame top (§12.1, §12.4)                                                      |    5            5     0.1s
+  pause! from another task parks the loop at a frame top, and resume! lets it advance (§12.1)                         |    7            7     0.2s
+  a stop issued while paused ends the run at that frame top, with no further frame (§12.1, §12.4(2))                  |    8            8     0.5s
+  pause! before run! starts the run paused at its first frame top, and the tail clears the flag (§12.1)               |    7            7     0.2s
+  step! blocks while paused until a resume! from another task, then advances in full (§12.1)                          |    4            4     0.2s
+  an interrupt in the pause wait ends the run stopped at that frame top (§12.1, §12.4, D-268)                         |    7            7     0.1s
+  an interrupt in the failed frame's `_finish!` on the calling task keeps its StepError (§12.4, §13.4, D-268)         |   11           11     1.6s
+  paused reads the flag in every lifecycle state, and the verbs refuse none (§12.1, D-268)                            |    5            5     1.3s
+  paced and unpaced runs are bit-identical (§10.7)                                                                    |    4            4     1.7s
+  the deadline law's long-run rate: every frame after the anchor waits for its deadline (§10.7)                       |    4            4     0.9s
+  pace = Inf is pacer-off: no deadline, no debt, no warning however long a frame stalls (§10.7)                       |    4            4     0.2s
+  an overrun leaves debt that later frames repay (§10.7)                                                              |    5            5     0.0s
+  debt past five budgets is forgiven by a re-anchor and a warning (§10.7, §11.8)                                      |    5            5     0.0s
+  a forgiven debt's warning reaches the loop's record (§10.7, §11.8)                                                  |    4            4     0.2s
+  a live pace! re-anchors and applies forward (§10.7, §12.1)                                                          |    4            4     0.1s
+  a live switch to pace = Inf re-anchors and clears the debt (§10.7, D-269)                                           |    5            5     0.1s
+  the switch to pace = Inf forgives outstanding debt, counted (§10.7, D-269)                                          |    6            6     0.0s
+  un-pause re-anchors and clears the debt (§10.7, §12.1)                                                              |    3            3     0.1s
+  a stop issued during a wait lands at the next frame top (§12.1, D-269)                                              |    4            4     1.0s
+  margin tunes the wait, never the arithmetic (§10.7, §12.1)                                                          |    8            8     0.3s
+  step! never waits, whatever pace the control plane holds (§12.6, D-269)                                             |    3            3     0.1s
+  the pacing keywords and verbs validate, and every lifecycle state admits the verbs (§12.1, D-269)                   |   54           54     0.6s
+  a crash is caught, shutdown! runs, the run continues, claims persist (§12.4(6))                                     |    4            4     0.1s
+  a crash under should_abort requests the stop (§12.4(6))                                                             |    2            2     0.0s
+  a failed init! is bracketed: shutdown!, no task, claims persist (§12.4)                                             |   10           10     0.1s
+  report! by roster entry files a crash in that entry's cell alone, with no beat (§12.4)                              |    5            5     0.0s
+  an interrupt inside init! is the operator's stop: released, no crash, no task (§12.4, D-268)                        |    9            9     0.1s
+  an interrupt escaping the init bracket still releases every device whose init! began (§11.6, §12.4, D-268)          |    6            6     0.3s
+  a body ignoring the predicate is abandoned under join_timeout, by name (§12.4(5))                                   |    6            6     0.5s
+  a loop that polls its handle without a pause lets a collection in (§11.6, D-539)                                    |          1      1  2m00.8s
+  a throw out of the residue's presentation finds the run terminal and its record written (§12.4)                     |    5            5     0.4s
+  a stepped run writes its record ahead of the residue's presentation too (§12.4)                                     |    7            7     2.3s
+  an interrupt during the tail collapses the joins, the device named (§12.4, D-268)                                   |    8            8     0.1s
+  unblock! makes the blocking call return: a clean exit, no timeout (§12.4(3))                                        |    5            5     0.1s
+  the raise unblock! provokes is shutdown, not a crash (§12.4(3))                                                     |    5            5     0.1s
+  an interrupt leaving a loop body is a stop, never a crash (§11.6, D-132)                                            |    7            7     0.1s
+  a device with no loop method is refused at attach!, by kind (§11.6)                                                 |    5            5     0.1s
+  gather without an output side is a contract misuse, by kind (§11.6)                                                 |    2            2     0.0s
+  a detached handle's writes refuse by name, its reads stay legal (§11.6, D-244)                                      |    8            8     0.1s
+  join_timeout is validated and never trajectory-determining (§12.4, D-198)                                           |    4            4     0.0s
+  port views resolve every port across levels, and liveness follows the claim (§11.7)                                 |   14           14     0.8s
+  a root's exported output reads as a produced port, its root inputs keeping the harness (§11.7, D-270)               |    5            5     0.4s
+  pending reads the cell without taking it, and the peek composes it with the snapshot (§11.7, §11.4)                 |   12           12     0.8s
+  an edge widget counts multi-click through the pending peek (§11.7)                                                  |    2            2     0.0s
+  a staged edit shows through the peek while paused, and through the snapshot after the un-pause drain (§11.7, §12.1) |    5            5     0.2s
+  incumbent_status joins the view to the writer record, and orphaned reads the task state (§11.7, §12.2)              |   17           17     0.4s
+RNG of the outermost testset: Random.Xoshiro(0xf365a1794a8038f6, 0x3cc8badeac4297a4, 0x7617f223fdd97966, 0xeecbd91d9391780e, 0x7fca7c984d81a742)
+
+Redstone: 345 assertions, 344 passed, 1 failed, 0 errored, 0 broken, in 1 file and 213.1 s
+Slowest, from its call to its result: devices 150 s
+Failed: devices
+exit=1 wall=214s

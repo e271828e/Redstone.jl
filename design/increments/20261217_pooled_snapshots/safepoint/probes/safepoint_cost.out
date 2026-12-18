@@ -1,0 +1,3 @@
+skip: plain 15.39 ns, safe 16.79 ns | copy: plain 54.9 ns, safe 56.7 ns
+skip: plain 15.2 ns, safe 16.44 ns | copy: plain 55.0 ns, safe 56.5 ns
+skip: plain 15.27 ns, safe 16.56 ns | copy: plain 54.6 ns, safe 55.3 ns
