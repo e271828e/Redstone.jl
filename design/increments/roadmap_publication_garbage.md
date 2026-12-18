@@ -27,9 +27,10 @@ Each step is a set of rulings and then an increment, with the docs landed
 ahead of the code. Step 1 landed on 2026-12-16, and its record is
 `20261214_run_log/notes_run_log.md`. By its decision 9 it was built from a
 fresh prototype, since `b_flat_log.patch` no longer applied. Step 2's
-protocol and its lease are ruled. Its source is `d_combined.patch` in
-`../reports/20261211_publication_garbage/patches/`, whose take, lease check
-and `latest(sim)` the rulings replace. The prototypes'
+protocol, its lease, its scope and its accepting figures are ruled. Its
+prototype is fresh, with `d_combined.patch` in
+`../reports/20261211_publication_garbage/patches/` as a reference, whose
+take, lease check and `latest(sim)` the rulings replace. The prototypes'
 worktrees are kept under `../Redstone.jl-worktrees/publication_garbage/`
 until step 2's rulings land too. The probes behind step 1's rulings of
 2026-12-14 are committed in `20261214_run_log/probes/`, the folder step 1's
@@ -798,9 +799,26 @@ Behind them, and no gate on step 1:
    How the loop reaches a typed `Published`, and the handle's third type
    parameter, are answered ahead of step 2, under "Ahead of step 2" below.
 
+   Scope and process, ruled on 2026-12-18:
+   - *The prototype is fresh, and it is the implementation*
+     (`../rules/increment_rules.md`): one record and no brief.
+     `d_combined.patch` no longer applies, with 31 errors from
+     `git apply --check` at `ab9b0521`, and the rulings above replace its
+     take, its lease check and its `latest(sim)`. Its worktree stays as a
+     reference.
+   - *The accepting figures.* Four pass or fail:
+     1. The full gate and the examples' tests pass.
+     2. A quiet publication allocates 0 B, with devices attached.
+     3. No collection runs in any of the report's five configurations, with
+        quiet devices and the log on.
+     4. The race test passes, and its broken variant fails.
+
+     The rest are reported and not gated: the take's cost at several table
+     sizes, and the cost of first use.
+
    Left to the prototype, which reports on each:
    - Whether a take that finds no new publication skips the copy.
-   - The take's cost at several table sizes, among the accepting figures.
+   - The take's cost at several table sizes, among the reported figures.
 
    Notes for building the increment, from the audit:
    - Two copy functions serve every holder of the table (section 3.4).
