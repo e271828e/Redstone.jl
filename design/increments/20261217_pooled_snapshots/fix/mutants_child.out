@@ -1,0 +1,10 @@
+binding_no_safepoint, child spinning on binding: exit 142, 60 s
+binding_no_safepoint, child spinning on stop!: exit 0, 1 s
+binding_no_safepoint, child spinning on peek: exit 0, 0 s
+stop_no_safepoint, child spinning on binding: exit 0, 1 s
+stop_no_safepoint, child spinning on stop!: exit 0, 0 s
+stop_no_safepoint, child spinning on peek: exit 0, 1 s
+peek_no_safepoint, child spinning on binding: exit 0, 0 s
+peek_no_safepoint, child spinning on stop!: exit 0, 1 s
+peek_no_safepoint, child spinning on peek: exit 0, 1 s
+done: binding_no_safepoint stop_no_safepoint peek_no_safepoint

@@ -33,10 +33,8 @@ and the battery and the docs build pass.
    its notes into `review/` here at the close.
    It reported on 2026-12-18, and section 7 holds its findings and the
    user's rulings on them.
-2. The fixer landed `1540d980` from `fix/prompt.md`, and the reviewer
-   checked its delta (section 8). A second commit is next: the resize
-   dropped with the wait test's detach, and N1 to N3. The reviewer checks
-   that delta too.
+2. The fixer landed `1540d980` from `fix/prompt.md` and then `4a26bd04`,
+   and the reviewer checked both deltas and found them sound (section 8).
 3. The user verifies the diff, then the push. No pin bump is owed, since the
    inspector names no snapshot at `ba01225`.
 4. The scratch is cleared and the `../../pending.md` bullet says what is
@@ -556,6 +554,34 @@ property and not the line. Three findings, accepted by the user on
 - **N3. `parked_on` duplicates `parked_in`** of `test_devices.jl`. The lock
   test uses the second.
 
+**The second commit, `4a26bd04`**, by the same fixer, resumed. Its report
+is `fix/report2.md`. The gate passes with 13 730 assertions and the
+examples with 344.
+
+- The wait test of §12.3 detaches its device before the door, and
+  `_status!` no longer resizes. A full run with a length assertion in
+  `_status!` passes, where the assertion fired in that one testset before
+  (`fix/mutants_fix.out`, `status_length_check`).
+- The door's sizing is pinned by the prototyper's mutant of a wrongly
+  shaped pooled snapshot. It fails the two checks of the records' length in
+  `test_dataplane.jl` and, with the resize gone, raises five errors in the
+  log's rows. A sizing fault at the door is now loud.
+- N1 to N3 as ruled. D-022 carries an annotation dated 2026-12-18.
+- Beyond the ruling, D-540's Position reads "Amends D-022 and D-023" and
+  its Spec field gains §11.1, to agree with that annotation.
+
+**The check of the second delta.** The reviewer found `4a26bd04` sound,
+with nothing to fix. Its report is `review/delta2_report.md`. The routed
+row passes with 1952 assertions and the battery passes. The mutants of the
+door's shape and of the lock are red. The two changes to D-540 are right
+by the log's rules. One optional nit is not taken: a comment in `_status!`
+that points to `_fill_pool!` for the length it writes into.
+
+**The arc for the user's verification.** `a9d566fd..4a26bd04`. The fix
+alone is `22f355b6..4a26bd04`: 132 lines added and 37 removed in `src/`
+and `test/`, and 65 and 45 in the spec, the log, the companions and the
+gloss table.
+
 ## The shape built
 
 ```julia
@@ -572,7 +598,8 @@ mutable struct DataPlane{ST<:SignalTable}
     …
     const pool::Vector{Snapshot{ST}}
     next_pooled::Int
-    const hazards::Vector{HazardSlot{ST}}   # the simulation's, then each handle's
+    const sim_hazard::HazardSlot{ST}        # latest(sim)'s slot, also in hazards
+    const hazards::Vector{HazardSlot{ST}}   # every slot the loop scans
     const inspection::ReentrantLock
     inspected::Union{Nothing,Snapshot{ST}}  # the copy latest(sim) last returned
     …
@@ -610,7 +637,16 @@ end
   immutable per-boundary publication)" above all. A caveat for tests in `../../rules/code_rules.md`, and `copy` on
   the API page.
 
+The sketch above and the list below give the shape after the review's fix.
+The fix added the plane's `sim_hazard`, the safepoints of `binding`,
+`stop!(handle)` and `peek`, and the store of the publication count last in
+a take, and it removed the resize of `_status!` (sections 7 and 8).
+
 ## What the tests pin
+
+The table is the prototype's. The review's fix added the pins of section
+7's F1, the three safepoint children and the parked form of the lock test,
+with their mutants in `fix/mutants_fix.out` and `fix/mutants_child.out`.
 
 Nine testsets in `test_dataplane.jl`. `probes/mutant.py` applies each mutant
 alone, and `probes/mutants.out` holds the results. All 15 turn red.
@@ -706,3 +742,8 @@ It runs the gate on the Julia floor of `Project.toml`.
   the tabulator. The two trajectory dumps of `bitid.jl`, 0.7 MB each, are
   not kept, and the probe produces them again.
 - `safepoint/` holds the fixer's prompt and its probes.
+- `review/` holds the reviewer's prompt, its three reports, its notes, its
+  probes and mutant scripts with their results, and the logs. The files of
+  the two delta checks carry the prefixes `delta_` and `delta2_`.
+- `fix/` holds the fixer's prompt, its two reports, its mutant scripts with
+  their results, its probes and the logs, the two gates' among them.

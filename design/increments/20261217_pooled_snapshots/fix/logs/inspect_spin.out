@@ -1,0 +1,4 @@
+== spin on stop!
+call void @"j__request_stop!_653"(ptr nonnull %"handle::DeviceHandle.control", ptr nonnull %"handle::DeviceHandle.who")
+== spin on peek
+%1 = call nonnull ptr @j_peek_710(ptr nocapture nonnull readonly %"view::PortView", ptr nocapture nonnull readonly %.roots.view, ptr nonnull %"handle::DeviceHandle", ptr nonnull %"snapshot::Snapshot")

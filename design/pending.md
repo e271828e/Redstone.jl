@@ -32,9 +32,9 @@ item changes what the spec says, the spec edit is part of the item.
   The simulation's two polled reads are safepoints too (D-541), landed as
   `3f9d0981`. The cold review reported on 2026-12-18 and found the protocol
   sound. Its eight findings, on tests and docs, and the user's rulings are
-  in the record's section 7. The fix landed as `1540d980` and the reviewer
-  checked its delta (section 8). A second fix commit is next, then the
-  reviewer's check of it, the user's verification of the diff and the push.
+  in the record's section 7. The fix landed as `1540d980` and `4a26bd04`, and the
+  reviewer found both deltas sound (section 8). The user's verification of
+  the diff is next, then the push and the clearing of the scratch.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

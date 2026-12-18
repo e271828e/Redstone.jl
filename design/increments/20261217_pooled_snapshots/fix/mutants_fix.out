@@ -1,0 +1,22 @@
+sim_take_by_boundary [dataplane] (exit 1, 80 s): Redstone: 112 assertions, 111 passed, 1 failed, 0 errored, 0 broken, in 1 file and 79.2 s
+take_keeps_frame [dataplane] (exit 1, 80 s): Redstone: 112 assertions, 111 passed, 1 failed, 0 errored, 0 broken, in 1 file and 79.6 s
+take_keeps_pacer [dataplane] (exit 1, 79 s): Redstone: 112 assertions, 110 passed, 2 failed, 0 errored, 0 broken, in 1 file and 77.9 s
+install_no_fallback [dataplane] (exit 1, 78 s): Redstone: 112 assertions, 110 passed, 2 failed, 0 errored, 0 broken, in 1 file and 76.6 s
+sim_take_unlocked [dataplane] (exit 1, 77 s): Redstone: 112 assertions, 110 passed, 2 failed, 0 errored, 0 broken, in 1 file and 76.2 s
+sim_slot_unscanned_old_test [dataplane] (exit 1, 77 s): Redstone: 111 assertions, 109 passed, 2 failed, 0 errored, 0 broken, in 1 file and 76.4 s
+sim_slot_unscanned [dataplane] (exit 1, 58 s): Redstone: 112 assertions, 109 passed, 3 failed, 0 errored, 0 broken, in 1 file and 57.4 s
+counter_first [dataplane] (exit 0, 76 s): Redstone: 112 assertions, 112 passed, 0 failed, 0 errored, 0 broken, in 1 file and 75.5 s
+done: sim_take_by_boundary take_keeps_frame take_keeps_pacer install_no_fallback sim_take_unlocked sim_slot_unscanned_old_test sim_slot_unscanned counter_first
+sim_slot_unscanned_head_tests [dataplane] (exit 0, 79 s): Redstone: 104 assertions, 104 passed, 0 failed, 0 errored, 0 broken, in 1 file and 78.3 s
+done: sim_slot_unscanned_head_tests
+binding_no_safepoint [devices] (exit 1, 214 s): Redstone: 348 assertions, 347 passed, 1 failed, 0 errored, 0 broken, in 1 file and 212.8 s
+stop_no_safepoint [devices] (exit 0, 93 s): Redstone: 348 assertions, 348 passed, 0 failed, 0 errored, 0 broken, in 1 file and 92.3 s
+peek_no_safepoint [devices] (exit 0, 94 s): Redstone: 348 assertions, 348 passed, 0 failed, 0 errored, 0 broken, in 1 file and 92.5 s
+done: binding_no_safepoint stop_no_safepoint peek_no_safepoint
+status_length_check [] (exit 1, 298 s): Redstone: 13729 assertions, 13726 passed, 2 failed, 1 errored, 0 broken, in 37 files and 297.1 s
+done: status_length_check
+sim_take_unlocked [dataplane] (exit 1, 84 s): Redstone: 112 assertions, 110 passed, 2 failed, 0 errored, 0 broken, in 1 file and 82.6 s
+done: sim_take_unlocked
+fill_keeps_shape [] (exit 1, 319 s): Redstone: 13726 assertions, 13719 passed, 2 failed, 5 errored, 0 broken, in 37 files and 317.9 s
+status_length_check [] (exit 0, 302 s): Redstone: 13730 assertions, 13730 passed, 0 failed, 0 errored, 0 broken, in 37 files and 300.8 s
+done: fill_keeps_shape status_length_check

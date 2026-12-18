@@ -1,0 +1,9 @@
+sim_take_by_boundary full (exit 1): Redstone: 112 assertions, 111 passed, 1 failed, 0 errored, 0 broken, in 1 file and 77.1 s
+take_keeps_frame full (exit 1): Redstone: 112 assertions, 111 passed, 1 failed, 0 errored, 0 broken, in 1 file and 76.9 s
+take_keeps_pacer full (exit 1): Redstone: 112 assertions, 110 passed, 2 failed, 0 errored, 0 broken, in 1 file and 77.1 s
+install_no_fallback full (exit 1): Redstone: 112 assertions, 110 passed, 2 failed, 0 errored, 0 broken, in 1 file and 76.5 s
+sim_take_unlocked full (exit 1): Redstone: 112 assertions, 110 passed, 2 failed, 0 errored, 0 broken, in 1 file and 76.5 s
+sim_slot_unscanned full (exit 1): Redstone: 112 assertions, 109 passed, 3 failed, 0 errored, 0 broken, in 1 file and 77.5 s
+done
+binding_no_safepoint full (exit 1): Redstone: 348 assertions, 347 passed, 1 failed, 0 errored, 0 broken, in 1 file and 212.3 s
+done

@@ -1,0 +1,18 @@
+Running 7 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 92.0 s of startup
+Test Summary: | Pass  Total  Time
+bindings      |   64     64  6.4s
+Test Summary: | Pass  Total  Time
+roster        |  111    111  9.6s
+Test Summary: | Pass  Total   Time
+dataplane     |  112    112  14.1s
+Test Summary: | Pass  Total   Time
+devices       |  348    348  29.0s
+Test Summary: | Pass  Total   Time
+log           |  189    189  19.8s
+Test Summary: | Pass  Total   Time
+lifecycle     |  517    517  35.5s
+Test Summary: | Pass  Total   Time
+trace         |  611    611  44.9s
+
+Redstone: 1952 assertions, 1952 passed, 0 failed, 0 errored, 0 broken, in 7 files and 160.4 s
+Slowest, from its call to its result: trace 57 s, lifecycle 49 s, devices 42 s, log 28 s, dataplane 18 s

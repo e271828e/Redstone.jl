@@ -57,3 +57,20 @@
 - Full suite under sim_take_by_boundary and status_no_resize: 13720/13720 pass, both survive the sim.jl row too.
 - No julia of mine running; wt_review clean; mut_tree restored to the tip's src.
 - Report handed back (no report file).
+
+## D1 delta check of 1540d980
+- wt_review moved to 1540d980 (detached). Battery OK, linkify no-op, comment_check OK on 4 src files.
+- delta_run.sh: routed row (delta_routed.log), then mutants on dataplane / devices (delta_mutants.out).
+- delta_child_inline.jl: with stop!'s and peek's safepoint removed and the call forced inline at the call site, both children exit 0 (inner calls _request_stop! / gather_cell stay outlined). The two survivors are accepted; their tests pin the property only.
+- New: §11.1 bullet (spec.md 8374-8383) still bolds "Every handoff is one atomic reference operation", calls the snapshot reference release/acquire, and says the GC dissolves the reclamation problem (hazard pointers ...) just before saying snapshots need hazard slots.
+- Nit: D-539 example comment (log.md:26686) "a heartbeat and an atomic load" is stale after D-540.
+- Open point idea: detach the Collector before init! so the door sizes for an empty roster; then drop resize!.
+- Routed row at 1540d980: 1952/1952 (delta_routed.log). Delta mutants all red where named (delta_mutants.out).
+- delta_open_point.jl on a tree without the resize: the §12.3 test with the device detached before init! passes 7/7; parked_in(second, inspection.cond_wait) works, so parked_on duplicates parked_in.
+- mut_tree restored; no julia of mine running. Delta report handed back.
+
+## D2 delta check of 4a26bd04
+- Routed row 1952/1952 (delta2_routed.log). Battery OK, linkify no-op. audit_fragments vs 1540d980: D-540 gains §11.1; D-539's code span changed (N2, intended).
+- fill_keeps_shape on the routed row: 2 failed 5 errored (test_dataplane 416, 421 + 294/445; BoundsErrors in the log's WriterRow matrix via test_roster/test_trace). sim_take_unlocked: red at test_dataplane 497, 502.
+- D-022 and D-023 both annotated by D-540; Amends and Spec field consistent with log_rules.
+- Nit: _status! (sim.jl:2491) now indexes end-1/end on the door's length with no pointer to _fill_pool!.
