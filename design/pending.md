@@ -14,8 +14,9 @@ item changes what the spec says, the spec edit is part of the item.
 
 - **The table's type as a parameter** (§11.2, D-534). The model's side and
   the periphery's each hold the signal table's concrete type, and nothing in
-  the types says that they agree. `Simulation` takes it as a parameter bound
-  to its model's, and `DataPlane`, `Published` and `DeviceHandle` carry it.
+  the types says that they agree. `Simulation` takes it as a second
+  parameter that its constructor ties to its model's, and `DataPlane`,
+  `Published` and `DeviceHandle` carry it.
   It lands before step 2 of the item below, whose pool it types. Stage
   reached: ruled in outline on 2026-12-18, and its prototype is next. The
   proposed shape, what it removes and what is not measured are in

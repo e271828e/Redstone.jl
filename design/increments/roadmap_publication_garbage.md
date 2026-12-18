@@ -874,11 +874,22 @@ part of a simulation could know the model's types.
 
 The proposed shape:
 
-- `Simulation{S<:SignalTable, M<:Model{Float64,<:Executor{Float64,S}}}`. The
-  bound makes `S` the table type of `M`, so the compiler checks once what the
-  assertion checked at every read. A probe with stand-in types,
-  `20261217_pooled_snapshots/probes/bridge_bound.jl`, has concrete fields, a
-  `latest` that infers, and a mismatched pair refused as a `TypeError`.
+- `Simulation{M<:Model{Float64}, S<:SignalTable}`, the model's type first.
+  The user's reading of 2026-12-18 is that a simulation is qualified first
+  by the model it simulates, and `Simulation{X}` keeps the meaning D-534 gave
+  it. `S` repeats what `M` holds inside, as the length does in
+  `SMatrix{3, 3, Float64, 9}`. The inner constructor checks once that `S` is
+  the type of the model's table, and no other code builds a `Simulation`.
+  - Rejected: `Simulation{S, M<:Model{Float64,<:Executor{Float64,S}}}`, where
+    the bound makes the compiler refuse a mismatched pair. The bound can only
+    name a parameter that stands before it, so the table's type would come
+    first. A probe with stand-in types,
+    `20261217_pooled_snapshots/probes/bridge_bound.jl`, shows that Julia
+    1.13.5 accepts the form, with concrete fields and a `latest` that
+    infers. It was not tried on the real types or on the Julia floor.
+  - `Simulation{M}` is then an abstract type, as `SMatrix{N, M, T}` is. A
+    field or a container declared so boxes. None is today, and
+    `../rules/code_rules.md` takes a line on it when the item lands.
 - `Published{S}`, `DataPlane{S}` and `DeviceHandle{B,G,S}` carry it. Step 2
   adds the pool and the slots to the plane under the same parameter.
 - The roster stays as it is. Its handles differ by binding and read set, and
