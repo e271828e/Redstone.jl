@@ -137,6 +137,10 @@ function dataplane_exchange()
         table_type = typeof(model.exec.table)
         sim = Simulation(model)
         @test sim isa Simulation{typeof(model),table_type}
+        # No method builds one from its fields or from a parameter list, so no
+        # simulation pairs its model with another table's type or skips the claim.
+        @test all(m -> m.nargs == 2, methods(Simulation))
+        @test isempty(methods(Simulation{typeof(model),table_type}))
         handle = attach!(sim, Pad("p"), Readout(y = get_output("p", :y)))
         typed = Union{Nothing,Snapshot{table_type}}
         @test only(Base.return_types(latest, (typeof(sim),))) === typed

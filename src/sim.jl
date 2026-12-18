@@ -232,11 +232,31 @@ mutable struct Simulation{M<:Model{Float64},ST<:SignalTable}
     const data_plane::DataPlane{ST}
     const control::Control
     run::Run
-    # The one constructor. It reads the table's type off the model, so no
-    # simulation pairs a model with another table's type.
-    function Simulation(model::M, control::Control, run::Run) where {M<:Model{Float64}}
-        ST = typeof(model.exec.table)
-        new{M,ST}(model, DataPlane{ST}(model.exec.act.layout), control, run)
+    # The only method that builds a simulation, so each one claims its model
+    # and reads the table's type off it. The other forms compose through it.
+    function Simulation(model::M; join_timeout = 5.0) where {M<:Model{Float64}}
+        # The claim's compare-and-swap follows the collection and precedes the
+        # simulation's allocations, so a race lost there throws `:claimed` alone
+        # (§9.2, D-318).
+        diags = Diagnostic[]
+        join_timeout isa Real && join_timeout > 0 ||
+            push!(diags, ArgumentInvalid(call = :Simulation, reason = :range,
+                                         argument = :join_timeout, value = join_timeout))
+        (@atomic :acquire model.consistent) &&
+            push!(diags, ArgumentInvalid(call = :Simulation, reason = :consistent,
+                                         argument = :model))
+        (@atomic :acquire model.claimed) &&
+            push!(diags, ArgumentInvalid(call = :Simulation, reason = :claimed, argument = :model))
+        isempty(diags) || throw(DiagnosticError(diags))
+        (@atomicreplace model.claimed false => true).success ||
+            throw(DiagnosticError(ArgumentInvalid(call = :Simulation, reason = :claimed,
+                                                  argument = :model)))
+        table = model.exec.table
+        run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
+                  nothing, nothing, nothing, 0, 0, false)
+        ST = typeof(table)
+        new{M,ST}(model, DataPlane{ST}(model.exec.act.layout),
+                  Control(Float64(join_timeout)), run)
     end
 end
 
@@ -293,28 +313,7 @@ are keywords of the calls that open a run, [`init!`](@ref), [`overlay!`](@ref),
 - `join_timeout`: the limit, in seconds of wall clock, on joining the device
   tasks when a run shuts down.
 """
-function Simulation(model::Model{Float64}; join_timeout = 5.0)
-    # The claim's compare-and-swap follows the collection and precedes the
-    # simulation's allocations, so a race lost there throws `:claimed` alone
-    # (§9.2, D-318).
-    diags = Diagnostic[]
-    join_timeout isa Real && join_timeout > 0 ||
-        push!(diags, ArgumentInvalid(call = :Simulation, reason = :range,
-                                     argument = :join_timeout, value = join_timeout))
-    (@atomic :acquire model.consistent) &&
-        push!(diags, ArgumentInvalid(call = :Simulation, reason = :consistent,
-                                     argument = :model))
-    (@atomic :acquire model.claimed) &&
-        push!(diags, ArgumentInvalid(call = :Simulation, reason = :claimed, argument = :model))
-    isempty(diags) || throw(DiagnosticError(diags))
-    (@atomicreplace model.claimed false => true).success ||
-        throw(DiagnosticError(ArgumentInvalid(call = :Simulation, reason = :claimed,
-                                              argument = :model)))
-    table = model.exec.table
-    run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
-              nothing, nothing, nothing, 0, 0, false)
-    Simulation(model, Control(Float64(join_timeout)), run)
-end
+Simulation(::Model{Float64})
 
 # Design: §9.2, D-254, D-317.
 Simulation(deployment::Deployment; join_timeout = 5.0, chunk_size = 16) =

@@ -913,7 +913,7 @@ would have added.
 The prototype measured what was open here: the compile cost, the bound in
 `test_precompile.jl`, the pins in `test_build.jl` and a device's gather on the
 typed tree. The figures are in the record. The first run of a table type
-costs 24 ms more, and nothing else moved.
+costs 24 ms more, and nothing else grew.
 
 ## Open after both
 

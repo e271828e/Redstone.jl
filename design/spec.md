@@ -8445,8 +8445,8 @@ table ([§14.4][s14-4]). The frame index is what places a
 `t*` snapshot in its frame, since a `t*` publication counts an ordinal of its
 own ([D-261][d-261]). Readers acquire-load that reference and then work with an
 immutable, coherent world for as long as they like. The reference holds
-snapshots of one table type, the simulation's own, so a reader knows the type
-of what it loads ([§12.6][s12-6], [D-537][d-537]). The [calling task](#g-calling-task) (the task
+snapshots of the simulation's table type, so the compiler knows the type of
+what a reader loads ([§12.6][s12-6], [D-537][d-537]). The [calling task](#g-calling-task) (the task
 that invoked `run!`) reads the same value through `latest(sim)`, an [inspection read](#g-inspection-read)
 ([§12.6][s12-6]).
 
@@ -9571,7 +9571,7 @@ primitive capabilities, read and stage, plus control access (observe running,
 request shutdown) ([D-025][d-025]). Read returns the latest [snapshot](#g-snapshot) (the immutable
 per-boundary publication). It can optionally wait for the next [boundary](#g-boundary) (a
 published consistency point) first ([§12.3][s12-3]). The handle's type carries
-the signal table's type, after the binding's ([D-537][d-537]). So the snapshots a
+the signal table's type as its last parameter ([D-537][d-537]). So the snapshots a
 device reads through its handle have a type the compiler knows, and a
 `gather` on one allocates nothing. A `loop` method narrowed on the binding's
 type still applies.
@@ -11213,17 +11213,6 @@ fix, carrying the build. A diagnostic cell is a writer's own holding place for
 runtime diagnostics. A simulation owns its `Model`, claimed at construction and
 never shared ([§9.2][s9-2], [D-318][d-318]).
 
-**`Simulation` takes two type parameters, its `Model`'s type first and the
-type of that model's [signal table](#g-signal-table) (the cells holding every signal) second** ([D-537][d-537]). The first says
-which model the simulation runs. The second repeats a type the first holds
-inside, as a static matrix repeats its length beside its dimensions. The one
-constructor reads it off the model, so the two always agree and no check is
-needed. The data plane, its published-snapshot holder and every device handle
-carry the same parameter ([§11.2][s11-2], [§11.6][s11-6]). A snapshot read
-through any of them thus has a type the compiler knows, and no reader recovers
-it by an assertion. `Simulation{M}` with the model's type alone names no
-concrete type.
-
 Every other value belongs to one of the four ([D-256][d-256]). The build is reached
 through the deployment, never held twice. The grid parameters, the [schedule](#g-schedule) (the
 typed per-component `(D₀, Φ₀, Δt)` tick table) and the event parameters are the
@@ -11239,6 +11228,20 @@ The pacer's schedule and counters are `run!`'s own, created per call and passed
 to the loop and its publications as the policy is. The status of each [snapshot](#g-snapshot)
 (the immutable per-boundary publication) carries the pacer's frozen record
 ([§10.7][s10-7], [D-269][d-269]).
+
+**`Simulation` takes two type parameters**, its `Model`'s type first and the
+type of that model's [signal table](#g-signal-table) (the cells holding every signal) second ([D-537][d-537]). The first says
+which model the simulation runs. The second repeats a type the first holds
+inside, as a static matrix repeats its length beside its dimensions. One
+method builds every simulation, and the constructor's other forms compose
+through it. That method reads the table's type off the model, so the two
+parameters always agree and no check is needed. **The same method runs the
+constructor's checks and claims the model**, so no simulation is built around
+a model it has not claimed ([D-537][d-537]). The data plane, its
+published-snapshot holder and every device handle carry the same parameter
+([§11.2][s11-2], [§11.6][s11-6]). A snapshot read through any of them thus has
+a type the compiler knows, and no reader recovers it by an assertion.
+`Simulation{M}` with the model's type alone names no concrete type.
 
 **A struct holds what it owns or what it must retain across calls**
 ([D-261][d-261]). A callee takes what it reads as an argument, never off a
