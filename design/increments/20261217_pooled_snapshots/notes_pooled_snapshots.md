@@ -33,8 +33,10 @@ and the battery and the docs build pass.
    its notes into `review/` here at the close.
    It reported on 2026-12-18, and section 7 holds its findings and the
    user's rulings on them.
-2. A fixer lands one "Fix the review's findings" commit from
-   `fix/prompt.md`, and the reviewer checks the delta.
+2. The fixer landed `1540d980` from `fix/prompt.md`, and the reviewer
+   checked its delta (section 8). A second commit is next: the resize
+   dropped with the wait test's detach, and N1 to N3. The reviewer checks
+   that delta too.
 3. The user verifies the diff, then the push. No pin bump is owed, since the
    inspector names no snapshot at `ba01225`.
 4. The scratch is cleared and the `../../pending.md` bullet says what is
@@ -503,6 +505,56 @@ results.
 
 **Not taken up.** Lateness is still not read. The replay costs about 22 B a
 boundary of halt distance on both trees, which predates the increment.
+
+## 8. The fix and the check of its delta, 2026-12-18
+
+**The fix, `1540d980`.** A fresh high-tier agent landed twelve of the
+thirteen fixes of `fix/prompt.md`. Its report is `fix/report.md`. The gate
+passes with 13 730 assertions, ten of them new, and the examples with 344.
+
+- Each new test turns red under its mutant, two excepted. The safepoints of
+  `stop!(handle)` and `peek` survive their own removal, since neither call
+  inlines. Both lines stay, as `latest(sim)`'s does.
+- The field is `sim_hazard`. The mutant that leaves it out of the slots'
+  list survived the tests of `cda71f94` and is red under the new ones.
+- The sweep of F8 corrected two more spec sentences, in §11.1 and in
+  Appendix B.
+- F5 cites D-540, since D-023 still has "wait-free both ways".
+- `_assert_attached(handle)` passes no safepoint. It is internal, and its
+  two callers store the heartbeat right after it.
+
+**The resize did not land with it.** One test reaches `_status!` with a
+vector of another length: the wait test of §12.3 in `test_devices.jl`
+attaches a device and then publishes by hand with an empty roster.
+
+- The coordinator ruled that the test pass the plane's roster. That broke
+  the test, and the fixer reverted it. `_status!` takes `control.wake` for
+  each rostered entry before `_install!` stores `latest`, and the test holds
+  that lock to pin the store ahead of the count.
+- Ruled by the user on 2026-12-18, on the reviewer's probe
+  `review/delta_open_point.jl`: the test detaches its device before the
+  door, so the door sizes the pool for the roster the hand publication
+  passes, and the resize goes. A detached handle's reads stay legal (D-244).
+  - Rejected: the resize kept, which serves a state the framework never
+    produces. The test left as it is, which then publishes a stale record.
+
+**The check of the delta.** The reviewer, resumed, checked `1540d980` and
+found every fix as ruled. Its report is `review/delta_report.md`. It ran
+seven mutants again, all red, and the routed row passes with 1952
+assertions. With both calls forced inline and their safepoints removed,
+the children of `stop!` and `peek` still exit, so the two tests pin the
+property and not the line. Three findings, accepted by the user on
+2026-12-18:
+
+- **N1. §11.1's first binding rule no longer fits.** The bold rule stays
+  for the staging cells and for publication's store of `latest`. One
+  sentence says that a take follows §11.2's hazard protocol. The memory
+  order "release/acquire" goes. The sentence on reclamation covers staged
+  batches alone. D-022 takes an annotation that points to D-540.
+- **N2. D-539's example** glosses `latest(handle)` as "a heartbeat and an
+  atomic load". It is a take.
+- **N3. `parked_on` duplicates `parked_in`** of `test_devices.jl`. The lock
+  test uses the second.
 
 ## The shape built
 
