@@ -130,7 +130,7 @@ still blocked then holds the shutdown until the `join_timeout` of its
 """
 unblock!(::AbstractDevice) = nothing
 
-# Design: §11.6, §12.4, Appendix C, D-102, D-366.
+# Design: §11.6, §12.4, Appendix C, D-102, D-366, D-538.
 # This fallback is unreachable, but `check_device` (roster.jl) compares with it
 # through `which` to find a device with no `loop` method of its own.
 """
@@ -161,7 +161,10 @@ and that throw counts as shutdown, not a crash. An
 [interrupt](@ref g-operator-interrupt) inside the body is a stop, not a crash.
 
 `attach!` refuses a device with no `loop` method of its own as
-`DeviceContractMismatch`.
+`DeviceContractMismatch`. A method may narrow `handle` on the type of the
+[binding](@ref g-binding) alone, as in
+`loop(dev::MyDevice, handle::DeviceHandle{<:MyBinding})`. A method narrowed on
+another parameter of the handle's type does not count as the device's own.
 """
 loop(dev::AbstractDevice, handle) =
     throw(InternalInvariant("unreachable: attach! refuses a device with no loop method"))
