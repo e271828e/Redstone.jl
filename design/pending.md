@@ -30,8 +30,8 @@ item changes what the spec says, the spec edit is part of the item.
   (D-539). Its record is
   `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`.
   The simulation's two polled reads are safepoints too (D-541), landed as
-  `3f9d0981`. The cold review is next, launched by a fresh session from the
-  record's handover.
+  `3f9d0981`. The cold review is running, launched on 2026-12-18 from
+  `design/increments/20261217_pooled_snapshots/review/prompt.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

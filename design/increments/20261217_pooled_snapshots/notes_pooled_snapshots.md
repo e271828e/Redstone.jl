@@ -26,11 +26,11 @@ and the battery and the docs build pass.
 **What is next, in order.**
 
 1. The cold review, by a fresh high-tier agent, on the charter at the end
-   of this file. Its range is `a9d566fd..HEAD`, the three items of the table
-   together. `../20261218_table_type/review/prompt.md` is the last review's
-   prompt and shows the form. The reviewer's probes go under
-   `../Redstone.jl-worktrees/pooled_snapshots/review/`, and its prompt and
-   notes into `review/` here.
+   of this file. Its range is `a9d566fd..22f355b6`, the three items of the
+   table together. The session `step2-handover` launched it on 2026-12-18
+   from `review/prompt.md` and coordinates from here on. The reviewer's
+   probes go under `../Redstone.jl-worktrees/pooled_snapshots/review/`, and
+   its notes into `review/` here at the close.
 2. The findings go to the user, who is present and rules. A fixer lands one
    "Fix the review findings" commit, and the reviewer checks the delta.
 3. The user verifies the diff, then the push. No pin bump is owed, since the
@@ -71,12 +71,17 @@ D-541.
   trajectory dumps.
 - `probes/`, `logs/`, `notes_prototyper.md` and the two patch files of the
   revision round. The probes and the notes are copied here.
+- `mut`, a plain copy of `wt` that `probes/mutants.sh` rewrites for each
+  mutant. It is no worktree and goes by its path.
+- `wt_review`, the reviewer's worktree, detached at `22f355b6`, and
+  `review/`, its probes, logs and notes.
 - The older `../Redstone.jl-worktrees/publication_garbage/`, the analysis's
   four worktrees, which the roadmap keeps until step 2's rulings land. They
   have landed, so it can go at the close, on the user's word.
 
 **The agents.** The prototyper, its successor and the fixer have all
-reported, and none is running. A new session cannot resume them.
+reported, and a new session cannot resume them. The cold reviewer runs
+under the session `step2-handover`, which alone can resume it.
 
 ## 1. The launch, 2026-12-18
 
