@@ -202,6 +202,7 @@ lifecycle
 mode
 live!
 Snapshot
+Base.copy(::Snapshot)
 Run
 TerminationRecord
 Trace

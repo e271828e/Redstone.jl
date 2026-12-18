@@ -230,7 +230,7 @@ _drain_thunk(table, writer::Writer, trc, writer_index::Int) =
 _no_drain() = throw(InternalInvariant("drain thunk called before a door compiled it"))
 
 # Design: §11.2, §11.3, §11.5, §11.8, §12.2, §12.4, D-193, D-200, D-256, D-260,
-# D-261, D-537.
+# D-261, D-537, D-540.
 # Mutable and abstractly typed, since the harness writer's type changes at each
 # roster change. `run_tasks` empties under `wake`'s lock, as the loop reads it
 # when it publishes. The table and the trace stay off the plane (code_rules.md).
@@ -244,6 +244,11 @@ mutable struct DataPlane{ST<:SignalTable}
     loop_diag::DiagCell             # the loop's own diagnostic cell (§11.8)
     loop_account::WriterAccount     # and the account behind it
     published::Published{ST}        # §11.2's `@atomic latest` holder
+    const pool::Vector{Snapshot{ST}}        # the snapshots the loop publishes into, never shrunk
+    next_pooled::Int                        # the pooled snapshot the next publication writes; 0 before a door
+    const hazards::Vector{HazardSlot{ST}}   # the simulation's, then each handle's; grown by attach! alone
+    const inspection::ReentrantLock         # `latest(sim)`'s, which the loop never takes
+    inspected::Union{Nothing,Snapshot{ST}}  # the copy `latest(sim)` last returned
     run_tasks::Dict{Int,Task}       # the run's device tasks, by device id (§12.2, D-193)
     claimedby::ClaimIndex           # face → incumbent: the exclusivity index, with the roster's lock
     next_id::Int
@@ -253,8 +258,55 @@ function DataPlane{ST}(layout::Layout) where {ST}
     harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs])
     DataPlane{ST}(RosterEntry[], harness, _no_drain, DiagCell(EMPTY_DIAG),
                   WriterAccount(), DiagCell(EMPTY_DIAG), WriterAccount(), Published{ST}(nothing),
+                  Snapshot{ST}[], 0, [HazardSlot{ST}(nothing)], ReentrantLock(), nothing,
                   Dict{Int,Task}(), ClaimIndex(), 1)
 end
+
+# Design: §11.2, D-540.
+# The loop's half of `_hold!`'s order: the store of `latest`, then the scan.
+"""Publish `snapshot` as `latest`, then point `plane.next_pooled` at a pooled snapshot nothing names."""
+function _install!(plane::DataPlane{ST}, snapshot::Snapshot{ST}) where {ST}
+    @atomic :sequentially_consistent plane.published.latest = snapshot
+    for (i, candidate) in enumerate(plane.pool)
+        candidate === snapshot || _named(plane.hazards, candidate) || return (plane.next_pooled = i; nothing)
+    end
+    push!(plane.pool, copy(snapshot))     # a detached handle's take holds one more
+    plane.next_pooled = length(plane.pool)
+    nothing
+end
+
+function _named(hazards::Vector{HazardSlot{ST}}, snapshot::Snapshot{ST}) where {ST}
+    for hazard in hazards
+        (@atomic :sequentially_consistent hazard.held) === snapshot && return true
+    end
+    false
+end
+
+# Design: §11.2, §12.6, D-540.
+# A snapshot of the wrong shape is replaced, never resized, since `latest` or a
+# hazard slot may name it while a reader copies it.
+"""
+Grow the pool to one snapshot per rostered device and three more, each with a
+status of `n_writers` records, and point `plane.next_pooled` at a free one.
+"""
+function _fill_pool!(plane::DataPlane{ST}, table::ST, build::Build, n_writers::Int) where {ST}
+    for (i, snapshot) in enumerate(plane.pool)
+        length(snapshot.status.writers) == n_writers ||
+            (plane.pool[i] = _blank_snapshot(table, build, n_writers))
+    end
+    while length(plane.pool) < length(plane.roster) + 3
+        push!(plane.pool, _blank_snapshot(table, build, n_writers))
+    end
+    plane.next_pooled == 0 && (plane.next_pooled = 1)
+    nothing
+end
+
+"""A snapshot holding no publication, its status `n_writers` blank records."""
+_blank_snapshot(table::SignalTable, build::Build, n_writers::Int) =
+    Snapshot(NaN, 0, 0, 0, capture_table(table), build,
+             FrameworkStatus(fill(WriterStatus("", EMPTY_RECENT, KindCounts(), KindCounts(), nothing, nothing),
+                                  n_writers),
+                             PacerStatus(nothing)))
 
 # Design: §11.3.
 """Return the faces `b` claims, greedy or enumerated, throwing at an unknown face."""

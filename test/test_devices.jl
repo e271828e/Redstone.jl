@@ -332,7 +332,7 @@ function test_devices()
         # While stopped the wait returns at once instead of parking (§12.3's
         # predicate routes on the sticky status): re-read through the handle.
         snapshot = wait_next_snapshot(sim.data_plane.roster[1].handle)
-        @test snapshot === latest(sim)
+        @test snapshot.counter == latest(sim).counter
     end
 
     @testset "a wait never returns a publication the device received from an earlier one (§12.3)" begin
@@ -357,7 +357,7 @@ function test_devices()
         end
         published = timedwait(() -> istaskdone(publisher), 10.0) === :ok
         @test stored && published
-        @test received === latest(sim) && received.boundary == before.boundary + 1
+        @test received.counter == latest(sim).counter && received.boundary == before.boundary + 1
         # The next wait parks: the publication it would return has been received.
         waiter = Threads.@spawn wait_next_snapshot(handle)
         settled = timedwait(() -> istaskdone(waiter) || parked_in(waiter, control.wake), 10.0) === :ok
@@ -368,8 +368,9 @@ function test_devices()
         # returns the latest snapshot though the device has received it.
         @atomic control.stopped = true
         lock(() -> notify(control.wake), control.wake)
-        @test woken && fetch(waiter) === latest(sim) && fetch(waiter).boundary == received.boundary + 1
-        @test wait_next_snapshot(handle) === latest(sim)
+        @test woken && fetch(waiter).counter == latest(sim).counter &&
+              fetch(waiter).boundary == before.boundary + 2
+        @test wait_next_snapshot(handle).counter == latest(sim).counter
     end
 
     @testset "a wait allocates nothing once the counter passes the boxed-Int cache (§12.3, D-537)" begin
@@ -1265,7 +1266,7 @@ function test_devices()
         @test d.reason === :detached && d.device == "device 1 (Pad)"
         d = carried(@test_throws DiagnosticError{DeviceContractMismatch} report!(handle, MalformedDatum(ErrorException("x"))))
         @test d.reason === :detached
-        @test latest(handle) === latest(sim)          # the reads touch shared state alone
+        @test latest(handle).counter == latest(sim).counter   # the read takes the newest publication
         @test running(handle) === false
         # A fresh attachment is a fresh handle; the retired one stays refused.
         handle2 = attach!(sim, dev, Enumerated("a"))

@@ -479,7 +479,7 @@ termination(sim::Simulation) = sim.run.termination
 """The run's `TerminationRecord`, at the latest snapshot's `t`."""
 _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
         residue::Vector{ResidueRecord}) =
-    TerminationRecord(latest(sim).t, policy, source, residue)
+    TerminationRecord(_published(sim).t, policy, source, residue)
 
 # Design: §13.5, D-261, D-316.
 # `ignore_mask` is index-aligned with the requester roster, and so with the
@@ -487,7 +487,7 @@ _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
 """The first honoured requester holding in the latest snapshot, or `nothing`."""
 function _stop_hit(sim::Simulation, ignore_mask::Vector{Bool})
     all(ignore_mask) && return nothing          # none honoured, the empty roster included
-    snapshot = latest(sim)
+    snapshot = _published(sim)
     flags = getfield(snapshot.table.blocks, STOP_FLAG_KEY)
     for i in eachindex(ignore_mask)
         !ignore_mask[i] && flags[i] === STOP_REQUESTED &&
@@ -681,7 +681,8 @@ function _report_log_memory!(plane::DataPlane, run_log::RunLog, total::Integer)
     nothing
 end
 
-# Design: §11.2, §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524, D-527.
+# Design: §11.2, §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524, D-527,
+# D-540.
 # The trace's length starts at `frame`, so its records carry the trajectory's
 # own frame ordinals. A door calls it first among its writes, so a throw past it
 # leaves an unopened run. Only the collector unmaps the replaced log.
@@ -694,6 +695,8 @@ function _open_run!(sim::Simulation, run_log::RunLog, header, inherited, feed, f
     schemas = vcat(inherited, _writer_schemas(sim.data_plane))
     trc = trace_switch ? Trace(header, schemas, TraceBatch[], frame) : nothing
     sim.run = Run(run_log, trc, feed, nothing, frame, boundary, false)
+    _fill_pool!(sim.data_plane, sim.model.exec.table, sim.model.deployment.build,
+                length(sim.data_plane.roster) + 2)
     _collect_dropped_logs(Sys.total_memory())
     _take!(sim.data_plane.loop_diag)              # a replaced log's advisory, which no frame drained
     _report_log_memory!(sim.data_plane, run_log, Sys.total_memory())
@@ -1691,7 +1694,7 @@ end
 
 # Design: D-203.
 function _report_join_timeout!(sim::Simulation, entry::RosterEntry)
-    snapshot = latest(sim)                      # after init!, never nothing (§14.5)
+    snapshot = _published(sim)                  # after init!, never nothing (§14.5)
     report_cell!(sim.data_plane.loop_diag,
                  DeviceJoinTimeout(_who(entry), sim.control.join_timeout,
                                    _seconds(snapshot.t), snapshot.boundary))
@@ -2245,12 +2248,15 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
     plane.next_id += 1                             # rejected attach consumes no id
     writer = Writer(sim.model.exec.act.layout, claim)
     diag_cell = DiagCell(EMPTY_DIAG)                    # the device's diagnostic cell (§11.8)
+    hazard = HazardSlot{typeof(sim.model.exec.table)}(nothing)   # scanned for the simulation's life
     handle = DeviceHandle("device $device_id ($(_typename(dev)))", new_binding, writer,
-                          plane.claimedby, sim.control, sim.data_plane.published, diag_cell,
-                          gatherer, sim.model.deployment.build.structure, sim.model.exec.act.layout,
-                          sim.control.counter, false)
+                          plane.claimedby, sim.control, plane.published, hazard,
+                          _blank_snapshot(sim.model.exec.table, sim.model.deployment.build, 0),
+                          diag_cell, gatherer, sim.model.deployment.build.structure,
+                          sim.model.exec.act.layout, sim.control.counter, false)
     entry = RosterEntry(dev, device_id, _no_drain, should_abort, WriterAccount(), handle)
     reclaim!(plane, sim.model.exec.act.layout, RosterEntry[plane.roster; entry])
+    push!(plane.hazards, hazard)
     if is_greedy(new_binding) && isempty(claim)
         # The entry's own cell holds the warning, which every status from the
         # first drain carries, and the logged line is presentation (§11.3,
@@ -2435,22 +2441,22 @@ function _discard_late_staging!(sim::Simulation, roster::Vector{RosterEntry})
     nothing
 end
 
-# Design: §9.8, §10.3, §11.2, §11.8, §12.3, D-193, D-230, D-317.
-# The counter increments under its lock after the release-store, so a waiter
-# that sees the new count finds at least this boundary in `latest`.
-"""Publish the settled boundary's snapshot, enter it in the log and wake the waiters."""
+# Design: §9.8, §10.3, §11.2, §11.8, §12.3, D-193, D-230, D-317, D-540.
+# The counter increments under its lock after the store of `latest`, so a waiter
+# that sees the new count finds at least this boundary there.
+"""Publish the settled boundary into a pooled snapshot, enter it in the log and wake the waiters."""
 function publish!(sim::Simulation, roster::Vector{RosterEntry},
                   pacer::Union{Nothing,Pacer} = nothing)
-    control = sim.control
-    run = sim.run
-    # the loop is the counter's only writer, so it reads it without the lock
-    snapshot = Snapshot(sim.model.exec.clock.t, run.frame, run.boundary, control.counter + 1,
-                        capture_table(sim.model.exec.table),
-                        sim.model.deployment.build, _status(sim, roster, pacer))
+    plane, control, run = sim.data_plane, sim.control, sim.run
+    snapshot = plane.pool[plane.next_pooled]
+    snapshot.t, snapshot.frame, snapshot.boundary = sim.model.exec.clock.t, run.frame, run.boundary
+    snapshot.counter = control.counter + 1  # the loop is the counter's only writer, so no lock
+    capture_table!(snapshot.table, sim.model.exec.table)
+    snapshot.status = FrameworkStatus(_status!(snapshot.status.writers, sim, roster),
+                                      PacerStatus(pacer))
     run.boundary += 1
-    @atomic :release sim.data_plane.published.latest = snapshot
-    # the box the release-store made, so the log's dynamic call boxes nothing (§9.8)
-    log!(run.log, (@atomic :monotonic sim.data_plane.published.latest)::Snapshot)
+    _install!(plane, snapshot)
+    log!(run.log, snapshot)
     lock(control.wake)
     try
         control.counter += 1
@@ -2472,14 +2478,14 @@ function _writer_status(who::String, account::WriterAccount, heartbeat, task_sta
     status
 end
 
-# Design: §10.7, §11.2, §11.8, §12.2.
+# Design: §10.7, §11.2, §11.8, §12.2, D-540.
 # The sticky status, not the lifecycle, tells a device with no task inside a
 # run from one outside it, since `step!` holds `:running` with no task.
-"""The `FrameworkStatus`, one record per writer in the drain's order, then the pacer's."""
-function _status(sim::Simulation, roster::Vector{RosterEntry}, pacer::Union{Nothing,Pacer})
+"""Write `statuses`, a pooled snapshot's own, one record per writer in the drain's order, and return it."""
+function _status!(statuses::Vector{WriterStatus}, sim::Simulation, roster::Vector{RosterEntry})
     plane, control = sim.data_plane, sim.control
     no_task_state = (@atomic control.stopped) ? :none : :done
-    statuses = Vector{WriterStatus}(undef, length(roster) + 2)
+    resize!(statuses, length(roster) + 2)       # the door's length, so it allocates nothing
     for (i, entry) in enumerate(roster)
         task = @lock control.wake get(plane.run_tasks, entry.id, nothing)
         statuses[i] = _writer_status(_who(entry), entry.account, _heartbeat(_handle(entry).diag_cell),
@@ -2487,27 +2493,52 @@ function _status(sim::Simulation, roster::Vector{RosterEntry}, pacer::Union{Noth
     end
     statuses[end-1] = _writer_status("harness", plane.harness_account, nothing, nothing)
     statuses[end] = _writer_status("loop", sim.data_plane.loop_account, nothing, nothing)
-    FrameworkStatus(statuses, PacerStatus(pacer))
+    statuses
 end
 
-# Design: §12.6.
+# Design: §11.2, §12.6, D-532, D-540.
+# Under its own lock, since two takes on the one hazard slot would let the loop
+# rewrite what the first is copying. The loop never takes the lock.
 """
     latest(sim::Simulation) -> Snapshot or nothing
 
-Return the most recently published [snapshot](@ref g-snapshot), or `nothing`
-before anything is published.
+Return a copy of the most recently published [snapshot](@ref g-snapshot), or
+`nothing` before anything is published.
 
-A reader on any task may hold a snapshot for as long as it likes without
-coordinating with the loop, since nothing in it is ever written again. Read a
-[signal](@ref g-signal) off it with `signal(snapshot, path, name)`, one of the
-methods of [`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
+Nothing writes the copy again, so a reader on any task may hold it for as long
+as it likes. Calls between two publications return the same copy. A call that
+finds a new [boundary](@ref g-boundary) copies the
+[signal table](@ref g-signal-table) on the caller's task, so a reader that
+polls a running simulation at a high rate reads through a
+[device](@ref g-device)'s handle instead. Read a [signal](@ref g-signal) off
+the snapshot with `signal(snapshot, path, name)`, one of the methods of
+[`signal`](@ref), and evaluate a [selector](@ref g-selector) or a
 [read set](@ref g-read-set) on it with [`gather`](@ref).
 
-`latest` serves a running simulation. While the simulation runs, `signal`,
-`state`, `gather` and `modes` on the simulation itself are refused as
+`latest` serves a running simulation, from any task. While the simulation runs,
+`signal`, `state`, `gather` and `modes` on the simulation itself are refused as
 `ServiceLifecycle`, since the loop owns its table and its stores.
 """
-latest(sim::Simulation) = @atomic :acquire sim.data_plane.published.latest
+function latest(sim::Simulation)
+    plane = sim.data_plane
+    hazard = first(plane.hazards)
+    @lock plane.inspection begin
+        pooled = _hold!(hazard, plane.published)
+        pooled === nothing && return nothing
+        kept = plane.inspected
+        if kept === nothing || kept.counter != pooled.counter
+            kept = plane.inspected = copy(pooled)
+        end
+        @atomic :release hazard.held = nothing
+        kept
+    end
+end
+
+# Design: §11.2, §13.5, D-540.
+# The loop is the pool's one writer and reads between its own writes, so it
+# reads in place, with no take.
+"""The pooled snapshot `latest` holds, for code on the loop's task."""
+_published(sim::Simulation) = @atomic :acquire sim.data_plane.published.latest
 
 # Design: §11.2, Appendix B, D-407, D-474.
 """

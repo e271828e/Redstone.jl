@@ -134,6 +134,13 @@ capture_table(table::SignalTable{NT}) where {NT} = SignalTable(NT(_captured_bloc
 @generated _captured_blocks(blocks::NamedTuple) =
     _unrolled_tuple(i -> :(copy(getfield(blocks, $i))), fieldcount(blocks))
 
+# Design: §9.8, §11.2.
+"""Copy every block of `source` into `table`'s own, and return `table`."""
+capture_table!(table::SignalTable{NT}, source::SignalTable{NT}) where {NT} =
+    (_copy_blocks!(table.blocks, source.blocks); table)
+@generated _copy_blocks!(blocks::NamedTuple, sources::NamedTuple) =
+    _unrolled(i -> :(copyto!(getfield(blocks, $i), getfield(sources, $i))), fieldcount(blocks))
+
 # Design: §5.2, §10.4, §12.6, D-260, D-317, D-456, D-457.
 # Mutable, so the zero-arg phase bodies close over one cell. A clock the model
 # knows exactly is set through `_instant`, never accumulated; a stage, trial or

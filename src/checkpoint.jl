@@ -103,7 +103,7 @@ counters to the caller.
 function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T}
     copyto!(exec.xbuf, model_state.x)
     _restore_stores!(exec, model_state)
-    foreach(copyto!, values(exec.table.blocks), values(model_state.table.blocks))
+    capture_table!(exec.table, model_state.table)
     copyto!(exec.events.prior, model_state.prior)
     # `last` equals the priors at rest, so both come from `prior`
     copyto!(exec.events.last, model_state.prior)

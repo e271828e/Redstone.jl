@@ -120,15 +120,14 @@ function diagnostics_channel()
         @test writer.totals.malformed == 20
     end
 
-    @testset "a quiet publication allocates the capture, the status vector and the snapshot (§11.8, D-241)" begin
+    @testset "a quiet publication allocates nothing, its status included (§11.8, D-241, D-540)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)); log_signals = false, log_status = false)
-        publish!(sim, sim.data_plane.roster); capture_table(sim.model.exec.table)  # warm
-        # Nothing scales with diagnostic activity: the store capture's own
-        # allocations, the status vector (object and memory), and the snapshot
-        # they are frozen into — a fixed shape whatever the roster holds.
-        @test @allocations(publish!(sim, sim.data_plane.roster)) == @allocations(capture_table(sim.model.exec.table)) + 3
+        publish!(sim, sim.data_plane.roster)                        # warm
+        # The status is written into the pooled snapshot's own vector, one
+        # record per writer, whatever the roster holds.
+        @test allocated_bytes(publish!, sim, sim.data_plane.roster) == 0
         @test length(latest(sim).status.writers) == 3
     end
 

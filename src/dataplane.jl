@@ -236,9 +236,9 @@ struct PacerStatus
 end
 PacerStatus(::Nothing) = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
 
-# Design: §10.7, §11.2, §11.8.
-# Everything it holds is immutable, a copy or a vector the account has
-# released, so nothing published is written again.
+# Design: §10.7, §11.2, §11.8, D-540.
+# `writers` is its snapshot's own and rewritten with it. A `recent` vector the
+# account has released is never written again, so copies share the records.
 """The published framework status, a record per writer in drain order and the pacer's."""
 struct FrameworkStatus
     writers::Vector{WriterStatus}
@@ -425,22 +425,25 @@ end
 
 # --- publication (§11.2) -------------------------------------------------------
 
-# Design: §11.2, §11.8, §12.3, Appendix B, D-489.
+# Design: §11.2, §11.8, §12.3, Appendix B, D-489, D-540.
 # A read by hand resolves against `build`, whose activation lookup takes the
-# build's lock. The nominal activation it reads never changes.
+# build's lock. The nominal activation it reads never changes. The loop writes
+# a pooled snapshot only while nothing names it (see `_hold!`).
 """
     Snapshot
 
-The immutable publication of one settled [boundary](@ref g-boundary), with its
+The publication of one settled [boundary](@ref g-boundary), with its
 [signal table](@ref g-signal-table), its time and its counters.
 
 A [snapshot](@ref g-snapshot) holds the whole signal table at its boundary,
-[root inputs](@ref g-root-input) included, and no state. Nothing in a published
-snapshot is ever written again, so a reader on any task may hold one for as long
-as it likes.
+[root inputs](@ref g-root-input) included, and no state.
 
-[`latest`](@ref) returns the newest snapshot and [`wait_next_snapshot`](@ref) the
-newest once an unseen one is published.
+A [device](@ref g-device)'s handle owns one snapshot. Its [`latest`](@ref) and
+[`wait_next_snapshot`](@ref) copy the newest publication into it and return it,
+so the snapshot a device holds is the same object at every call and changes at
+the handle's next one. A snapshot from `latest(sim)` or from `copy(snapshot)` is
+never written again, and a reader on any task may hold it for as long as it
+likes.
 Read a root input or an output off a snapshot with `signal(snapshot, path, name)`,
 a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
 [selector](@ref g-selector), a [read set](@ref g-read-set) or a
@@ -458,17 +461,51 @@ A snapshot holds these fields, beside the table that `signal` reads.
   [`WriterStatus`](@ref) per writer in `status.writers` and the pacer's record
   in `status.pacer`.
 """
-struct Snapshot{ST<:SignalTable}
+mutable struct Snapshot{ST<:SignalTable}
     t::Float64
     frame::Int
     boundary::Int     # the trajectory's published-boundary ordinal (§12.3, D-230); boundary zero = 0
-    counter::Int      # the boundary counter once this publication completes (§12.3), never reset
-    table::ST
-    build::Build      # the build it was published from, its addressing, shared, never copied (D-489)
-    status::FrameworkStatus
+    counter::Int      # the boundary counter once this publication completes (§12.3), never reset; 0 for none
+    const table::ST
+    const build::Build      # the build it was published from, its addressing, shared, never copied (D-489)
+    status::FrameworkStatus # its `writers` vector is the snapshot's own, rewritten in place
 end
 
-# Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511, D-516.
+# Design: §11.2, §11.8, D-540.
+# The status's records are shared, since a published `recent` vector is never
+# written again.
+"""
+    copy(snapshot::Snapshot) -> Snapshot
+
+Return a [snapshot](@ref g-snapshot) of the same [boundary](@ref g-boundary)
+that nothing writes again.
+
+A [device](@ref g-device)'s handle rewrites its one snapshot at each
+[`latest`](@ref) or [`wait_next_snapshot`](@ref). Copy it to keep a boundary
+past the next of those calls, or to hand it to another task. The copy holds a
+signal table of its own and the same time, counters and
+[framework status](@ref g-framework-status).
+"""
+Base.copy(snapshot::Snapshot) =
+    Snapshot(snapshot.t, snapshot.frame, snapshot.boundary, snapshot.counter,
+             capture_table(snapshot.table), snapshot.build,
+             FrameworkStatus(copy(snapshot.status.writers), snapshot.status.pacer))
+
+# Design: §11.2, §11.8, §12.3, D-540.
+# A take copies through it, and so does the loop into a pooled snapshot. The
+# writers vector grows only where the roster did.
+"""Copy `source`'s publication into `snapshot`'s own table and status, and return `snapshot`."""
+function capture_snapshot!(snapshot::Snapshot{ST}, source::Snapshot{ST}) where {ST}
+    snapshot.t, snapshot.frame = source.t, source.frame
+    snapshot.boundary, snapshot.counter = source.boundary, source.counter
+    capture_table!(snapshot.table, source.table)
+    writers = snapshot.status.writers
+    copyto!(resize!(writers, length(source.status.writers)), source.status.writers)
+    snapshot.status = FrameworkStatus(writers, source.status.pacer)
+    snapshot
+end
+
+# Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511, D-516, D-540.
 """
     signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
 
@@ -492,8 +529,9 @@ and Julia's own access walks the value, as in
 takes a [leaf address](@ref g-leaf-address) instead, and [`gather`](@ref)
 evaluates one on the snapshot.
 
-Nothing in a published snapshot is written again, so the read is safe from any
-task, a running simulation's included.
+The read is safe from any task, a running simulation's included, on a snapshot
+from [`latest`](@ref) on the simulation or from `copy`. A device's own snapshot
+is read on the task that takes it, since the handle's next take rewrites it.
 
 A path naming no component is refused as `PathResolution`, and any other
 miss as `ReadResolution`, as on the live table.
@@ -505,7 +543,7 @@ themselves, [`latest`](@ref).
 signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
     gather_cell(snapshot.table, signal_addr(snapshot.build, activation(snapshot.build, Float64).layout, path, name))
 
-# Design: §11.2, §14.4, §14.10, D-406, D-488, D-490.
+# Design: §11.2, §14.4, §14.10, D-406, D-488, D-490, D-540.
 # The `Taps` method lives in linearize.jl, where `Taps` is defined.
 """
     gather(snapshot::Snapshot, selector) -> Any
@@ -519,7 +557,7 @@ Evaluate a [selector](@ref g-selector), or each selector of a
 A selector returns its value, and a read set a `NamedTuple` labeled as
 [`reads`](@ref) labels it, a read set mounted with [`at`](@ref) resolving below
 its prefix. The addresses mean what they mean on a live model. The read is safe
-from any task, a running simulation's included.
+from any task on a snapshot nothing writes again, as [`signal`](@ref) says.
 
 A snapshot carries no [stores](@ref g-store), so [`get_state`](@ref),
 [`get_deriv`](@ref) and [`get_mode`](@ref) are refused as `ReadResolution`, as
@@ -546,9 +584,50 @@ gather(::Snapshot, @nospecialize(other)) = _not_a_read_set(other)
 # Design: §11.2, D-537.
 # Its own object, apart from the plane's non-atomic fields, so the wait-free
 # exchange shares no struct with loop-owned mutable state.
-"""The `@atomic latest` snapshot reference, release-stored at publication."""
+"""The `@atomic latest` snapshot reference, stored at publication."""
 mutable struct Published{ST<:SignalTable}
     @atomic latest::Union{Nothing,Snapshot{ST}}
+end
+
+# Design: §11.2, D-540.
+"""One reader's hazard slot, the pooled snapshot its take is copying or `nothing`."""
+mutable struct HazardSlot{ST<:SignalTable}
+    @atomic held::Union{Nothing,Snapshot{ST}}
+end
+
+# Design: §11.2, D-540.
+# Sequentially consistent with `_install!`'s store and scan: a slot stored before
+# a reload that still finds the snapshot precedes the store that replaces it, so
+# every later scan sees the slot. A retry needs a publication between the loads.
+"""
+Name the snapshot `latest` holds in `hazard` and return it, or `nothing` before
+any publication, starting from `snapshot`, a value `latest` held.
+"""
+function _hold!(hazard::HazardSlot{ST}, published::Published{ST},
+                snapshot::Union{Nothing,Snapshot{ST}} = @atomic :acquire published.latest) where {ST}
+    while snapshot !== nothing
+        @atomic :sequentially_consistent hazard.held = snapshot
+        current = @atomic :sequentially_consistent published.latest
+        current === snapshot && return snapshot
+        snapshot = current
+    end
+    nothing
+end
+
+# Design: §11.2, §11.6, §12.3, D-540.
+# The release orders the copy's reads before the loop's next write of the
+# snapshot, which a later scan's load acquires.
+"""
+Copy the newest publication into `snapshot` through `hazard`, skipping the copy
+when `snapshot` holds it already, and return `snapshot`, or `nothing` before any.
+"""
+function take_snapshot!(snapshot::Snapshot{ST}, hazard::HazardSlot{ST},
+                        published::Published{ST}) where {ST}
+    pooled = _hold!(hazard, published)
+    pooled === nothing && return nothing
+    pooled.counter == snapshot.counter || capture_snapshot!(snapshot, pooled)
+    @atomic :release hazard.held = nothing
+    snapshot
 end
 
 # --- the log (§11.2) -----------------------------------------------------------

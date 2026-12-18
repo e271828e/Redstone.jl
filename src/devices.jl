@@ -4,9 +4,10 @@
 # is control.jl's (§12.3), and the run bracket around the spawn is sim.jl's
 # (§12.4). Nothing here names a `Simulation`, so the file precedes sim.jl.
 
-# Design: §11.6, §11.7, §12.3, §12.4, D-244, D-261, D-270, D-537.
+# Design: §11.2, §11.6, §11.7, §12.3, §12.4, D-244, D-261, D-270, D-537, D-540.
 # `B` makes `binding(handle)` type-stable, `G` the gather, and `ST` the
-# snapshots `latest` and `wait_next_snapshot` return.
+# snapshot `latest` and `wait_next_snapshot` fill. One task at a time takes on a
+# handle, since a take rewrites `snapshot`.
 """
     DeviceHandle
 
@@ -17,9 +18,9 @@ the device may read, stage and control.
 to the device's [`loop`](@ref) on the device's own task. It carries
 capabilities, not the simulation.
 
-- Read: [`latest`](@ref) and [`wait_next_snapshot`](@ref) return
-  [snapshots](@ref g-snapshot), and [`gather`](@ref) runs the
-  [binding](@ref g-binding)'s reads over one.
+- Read: [`latest`](@ref) and [`wait_next_snapshot`](@ref) return the handle's
+  own [snapshot](@ref g-snapshot), filled with the newest publication, and
+  [`gather`](@ref) runs the [binding](@ref g-binding)'s reads over one.
 - Stage: [`stage!`](@ref) writes [root inputs](@ref g-root-input) inside the
   device's [claim](@ref g-claim). [`report!`](@ref) reports a
   [malformed datum](@ref g-bad-datum).
@@ -31,6 +32,9 @@ The handle also carries the attachment's binding, read back with
 take it from the handle, so the device need not carry its configuration. The
 reads a GUI device uses to show its widgets, [`port_views`](@ref),
 [`pending`](@ref) and [`peek`](@ref), take the handle too.
+
+The handle's reads rewrite its one snapshot, so they are called from one task
+at a time. A device that reads on a second task hands it `copy(snapshot)`.
 
 After [`detach!`](@ref) ends the [roster](@ref g-roster) entry, the handle still
 exists and its reads stay legal. Its two write calls, `stage!` and `report!`,
@@ -44,6 +48,8 @@ mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,Reader},ST<:Sign
     const claimedby::ClaimIndex                 # the plane's exclusivity index, by reference
     const control::Control
     const published::Published{ST}
+    const hazard::HazardSlot{ST}                # names the pooled snapshot a take copies
+    const snapshot::Snapshot{ST}                # the one a take fills and returns
     const diag_cell::DiagCell
     const gatherer::G                           # the compiled reads; nothing without an output side
     const structure::Structure                  # the build's rows, for the panel kit's bake (§11.7, D-270)
@@ -130,7 +136,7 @@ still blocked then holds the shutdown until the `join_timeout` of its
 """
 unblock!(::AbstractDevice) = nothing
 
-# Design: §11.6, §12.4, Appendix C, D-102, D-366, D-538, D-539.
+# Design: §11.6, §12.4, Appendix C, D-102, D-366, D-538, D-539, D-540.
 # This fallback is unreachable, but `check_device` (roster.jl) compares with it
 # through `which` to find a device with no `loop` method of its own.
 """
@@ -145,7 +151,10 @@ finished, except for a device whose `init!` threw. The call passes the
 [`DeviceHandle`](@ref) that [`attach!`](@ref) returned.
 
 The body reads, waits and stages through the handle. It loops while
-[`running`](@ref) returns `true`, checking it between blocking calls. Each
+[`running`](@ref) returns `true`, checking it between blocking calls. The
+[snapshot](@ref g-snapshot) [`latest`](@ref) and [`wait_next_snapshot`](@ref)
+return is the handle's own, rewritten at each of those calls, so the body
+hands `copy(snapshot)` to any other task it reads on. Each
 blocking call must be one a stop can interrupt.
 [`wait_next_snapshot`](@ref) returns at a stop, and [`unblock!`](@ref) makes the
 device's own blocking calls return.
@@ -235,18 +244,21 @@ own calls.
 """
 binding(handle::DeviceHandle) = handle.b
 
-# Design: §11.6.
+# Design: §11.2, §11.6, D-540.
 """
     latest(handle::DeviceHandle) -> Snapshot or nothing
 
-Return the most recently published [snapshot](@ref g-snapshot), or `nothing`
-before anything is published.
+Return the handle's [snapshot](@ref g-snapshot), filled with the most recently
+published one, or `nothing` before anything is published.
 
-The snapshot is exactly the value `latest(sim)` returns, read through the
-handle. To block until a newer one is published, use
-[`wait_next_snapshot`](@ref).
+The handle owns one snapshot, and every call returns that same object. A call
+copies the newest publication into it, so a snapshot kept from an earlier call
+holds the newest boundary too. To keep a boundary longer, or to read it on
+another task, take `copy(snapshot)`. To block until a newer one is published,
+use [`wait_next_snapshot`](@ref).
 """
-latest(handle::DeviceHandle) = (_beat!(handle.diag_cell); @atomic :acquire handle.published.latest)
+latest(handle::DeviceHandle) =
+    (_beat!(handle.diag_cell); take_snapshot!(handle.snapshot, handle.hazard, handle.published))
 
 # Design: §11.7, D-244.
 # One acquire load of the staging cell, never a take. It sees a complete batch
@@ -362,16 +374,18 @@ report!(handle::DeviceHandle, occurrence::MalformedDatum) =
 report!(entry::RosterEntry, occurrence::DeviceCrash) =
     report_cell!(_handle(entry).diag_cell, occurrence)
 
-# Design: §12.3.
+# Design: §12.3, D-540.
 # The predicate re-tests `stopped` at every wake. Shutdown relies on it, since
 # its tail step (2) wakes every waiter.
 """
     wait_next_snapshot(handle::DeviceHandle) -> Snapshot or nothing
 
 Block until an unseen [boundary](@ref g-boundary) is published or `running`
-reads `false`, then return the latest [snapshot](@ref g-snapshot).
+reads `false`, then return the handle's [snapshot](@ref g-snapshot), filled
+with the latest one.
 
-The snapshot returned is at least the one whose publication woke the wait.
+The snapshot returned is the same object [`latest`](@ref) returns, and holds
+at least the publication that woke the wait.
 Beyond it the newest wins, so a slow consumer skips boundaries and always
 receives the current one. A stop wakes the wait too, so the
 [device](@ref g-device)'s [`loop`](@ref) checks [`running`](@ref) after it
