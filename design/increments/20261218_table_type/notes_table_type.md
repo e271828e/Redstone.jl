@@ -7,20 +7,21 @@ step 2". This file takes what that section does not carry.
 
 ## State, 2026-12-18
 
-- Built, reviewed and fixed overnight, and not pushed. It waits for the
-  user's review of the rulings C1 to C16 and for the diff-verification.
-- The commits: the docs as `99bf0059`, the code as `86ebe710`, the
-  review's fix as `727b8ba1`, and this record's own. On `727b8ba1` the gate
-  passes with 13 668 assertions and the examples with 344.
+- Done: built, reviewed and fixed overnight, ruled on by the user the same
+  day, and its item retired from `../../pending.md`. Not pushed yet.
+- The commits: the docs as `99bf0059`, the code as `86ebe710`, the review's
+  fix as `727b8ba1`, D-538 as `14835470` with `loop`'s docstring as
+  `8ccdd47c`, the two constructors on the API page as `4818cac7` and
+  `84f58dff`, §12.6's wording as `ab9b0521`, the no-loop message as
+  `44b8768e`, and this record's own.
+- On the final tree the gate passes with 13 669 assertions and the examples
+  with 344.
 - `prototype.patch` is the prototype's diff over `31da09d9`, before the
-  review. The first two commits are that patch, with the roadmap's section
-  edited beside it.
+  review.
 - The probes, the mutant scripts and their outputs are in `probes/`,
   `review/` and `fix/`, with the three prompts and the agents' notes.
-- The scratch is `../Redstone.jl-worktrees/table_type/`: the worktrees `wt`
-  and `wt_review`, a copy of the base in `base/`, and the logs of the
-  gates and the mutants. It goes after the push.
-- What is open for the user is the last section.
+- The scratch is `../Redstone.jl-worktrees/table_type/`. It goes after the
+  push.
 
 ## 1. Delegated overnight on 2026-12-18
 
@@ -376,19 +377,15 @@ The reviewer then checked the delta and rejected no fix.
 - **The wait's second heartbeat stays.** It marks that the device woke, and
   it costs one `time()` and one atomic store on the device's task.
 
-## Open for the user
+## The last rulings, 2026-12-18
 
-- **§12.6's bold ruling** could read "Every form of the constructor runs
-  its checks and claims the model", the reviewer's suggestion. The
-  coordinator recommends it.
-- **The `:no_loop` message** says that the device defines no `loop`, also
-  where it has one narrowed on the reads. It could state D-538's rule. That
-  is a change in `src/diagnostics.jl`, which routes the gate.
-- **The precompile workload** could cover the table type with `Float64`
-  leaves alone, if it does not already (C12). Dropped unless the user
-  wants it.
+- **§12.6's bold ruling reads "Every form of the constructor runs its
+  checks and claims the model"**, the reviewer's suggestion, as `ab9b0521`.
+- **The no-loop message states D-538's rule**, as `44b8768e`, with its text
+  pinned in `test_diagnostics.jl`.
 - The reviewer's comment on the bare signature is not taken. The API page
-  now asks for that docstring by its signature, so deleting the line fails
-  the docs build.
-- The gate on the final tip, the user's diff-verification and the push.
-  Then the bullet's retirement and the scratch.
+  asks for that docstring by its signature, so deleting the line fails the
+  docs build.
+- The precompile lever of C12 is dropped.
+- The user verified the diff. What step 2 takes from here is in
+  `../roadmap_publication_garbage.md`.

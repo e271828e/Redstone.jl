@@ -839,7 +839,9 @@ Behind them, and no gate on step 1:
    - Whether a take that finds no new publication skips the copy.
    - The take's cost at several table sizes, among the reported figures.
 
-   Notes for building the increment, from the audit:
+   Notes for building the increment, from the audit. Of the last two, the
+   typed holder and the removal of `_record_received!` are done, by the
+   table's type as a parameter. The slot takes the same parameter:
    - Two copy functions serve every holder of the table (section 3.4).
      `capture_table` makes fresh vectors, and a new `capture_table!`
      copies between two tables. It arrives here, with publication into a
@@ -879,8 +881,8 @@ Behind them, and no gate on step 1:
 
 The user ruled on 2026-12-18 that the signal table's concrete type surfaces
 as a type parameter through the hierarchy, with `Simulation` as the bridge
-between the model's side and the periphery's. It lands before step 2, as the
-first item of `../pending.md`'s work order. The shape below was the proposal.
+between the model's side and the periphery's. It landed on 2026-12-18, ahead
+of step 2. The shape below was the proposal.
 The prototype settled it on 2026-12-18 as D-537, and its record is
 `20261218_table_type/notes_table_type.md`. Two points differ from the
 proposal, both the coordinator's rulings for the user's review. The parameter

@@ -12,20 +12,7 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The table's type as a parameter** (§11.2, §11.6, §12.6, D-534, D-537,
-  D-538). The model's side and
-  the periphery's each hold the signal table's concrete type, and nothing in
-  the types says that they agree. `Simulation` takes it as a second
-  parameter that its constructor ties to its model's, and `DataPlane`,
-  `Published` and `DeviceHandle` carry it.
-  It lands before step 2 of the item below, whose pool it types. Stage
-  reached: built, reviewed and fixed overnight on 2026-12-18 as D-537, and
-  not pushed. The user accepted the rulings on 2026-12-18, C16 as D-538. It
-  waits for two small rulings, the gate on the final tip and the
-  diff-verification, and the bullet is retired then. The record, which
-  ends in what is open for the user, is
-  `design/increments/20261218_table_type/notes_table_type.md`.
-- **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269). A
+- **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269, D-537). A
   paced hardware-in-the-loop run needs that no collection pause breaks a
   frame deadline. The analysis is
   `design/reports/20261211_publication_garbage/report.md`, and the plan and
@@ -33,9 +20,12 @@ item changes what the spec says, the spec edit is part of the item.
   reached: step 1, the log in mapped storage, landed on 2026-12-16, and its
   record is `design/increments/20261214_run_log/notes_run_log.md`. No full
   collection ran in its measured paced runs. Step 2, publication into pooled
-  snapshots, is next. Its protocol, one hazard slot a handle, and its lease,
-  one snapshot owned by each handle, are ruled. Its prototype follows the
-  item above.
+  snapshots, is next. Its protocol, one hazard slot a handle, its lease,
+  one snapshot owned by each handle, its scope and its accepting figures
+  are ruled. The table's type it needs landed on 2026-12-18 as a parameter
+  of `Simulation`, `DataPlane`, `Published` and `DeviceHandle` (D-537), and
+  its record is `design/increments/20261218_table_type/notes_table_type.md`.
+  Step 2's prototype is next.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
