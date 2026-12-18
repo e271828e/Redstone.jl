@@ -12,16 +12,18 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The table's type as a parameter** (§11.2, §12.6, D-534, D-537). The model's side and
+- **The table's type as a parameter** (§11.2, §11.6, §12.6, D-534, D-537,
+  D-538). The model's side and
   the periphery's each hold the signal table's concrete type, and nothing in
   the types says that they agree. `Simulation` takes it as a second
   parameter that its constructor ties to its model's, and `DataPlane`,
   `Published` and `DeviceHandle` carry it.
   It lands before step 2 of the item below, whose pool it types. Stage
   reached: built, reviewed and fixed overnight on 2026-12-18 as D-537, and
-  not pushed. It waits for the user's review of the coordinator's rulings
-  C1 to C16 and for the diff-verification, and the bullet is retired then.
-  The record, which ends in what is open for the user, is
+  not pushed. The user accepted the rulings on 2026-12-18, C16 as D-538. It
+  waits for two small rulings, the gate on the final tip and the
+  diff-verification, and the bullet is retired then. The record, which
+  ends in what is open for the user, is
   `design/increments/20261218_table_type/notes_table_type.md`.
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269). A
   paced hardware-in-the-loop run needs that no collection pause breaks a

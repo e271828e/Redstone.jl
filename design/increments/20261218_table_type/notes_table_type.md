@@ -358,24 +358,37 @@ The reviewer then checked the delta and rejected no fix.
 
 ## The user's review, 2026-12-18
 
-- **Accepted:** C1 to C12, C14 and C15.
-- **Asked about, and open:** C13 and C16, the reviewer's two suggestions,
-  `ModelState.table` and the wait's second heartbeat.
-- **Ruled: the API page shows the docstring of `Simulation`'s constructor.**
-  `docs/src/api.md` lists `Simulation(::Model{Float64})`, as `4818cac7`. A
-  bare `Simulation` in a `@docs` block matches the struct's docstring alone.
-  `Group`'s constructor has the same gap, by a scan of the module's
-  docstrings, and it is not yet ruled.
+- **Accepted:** C1 to C15. On C13 the user agreed that `publish!` keeps its
+  assertion. It is neutral for allocation, and step 2 rewrites the stretch.
+- **C16 is ruled as D-538.** A device's `loop` narrows its handle on the
+  binding's type alone, and `check_device` does not change. The reads' type
+  and the table's stay the framework's. The ruling is `14835470`, with a
+  sentence in §11.6, and `loop`'s docstring states it as `8ccdd47c`. No test
+  pins the refusal of a `loop` narrowed on the reads.
+- **The API page shows the constructors' docstrings.** `docs/src/api.md`
+  lists `Simulation(::Model{Float64})` and `Group(::Any)`, as `4818cac7` and
+  `84f58dff`. A bare name in a `@docs` block matches the type's docstring
+  alone. A scan of the module's docstrings found these two exported names
+  and no other.
+- **`ModelState.table` stays abstract.** A `ModelState` is restored once a
+  call, by `restore!`, `trim!` and `linearize`, and its stores and its
+  stepper are untyped too.
+- **The wait's second heartbeat stays.** It marks that the device woke, and
+  it costs one `time()` and one atomic store on the device's task.
 
 ## Open for the user
 
-- **C13**, `publish!`'s assertion, and **C16**, `check_device` and a `loop`
-  narrowed on the reads (finding 9).
-- **`Group`'s constructor docstring** is missing from the API page.
-- **Two suggestions of the reviewer's, not taken.** §12.6's bold ruling
-  could read "Every form of the constructor runs its checks and claims the
-  model". The bare signature that carries the docstring could take a
-  one-line comment.
+- **§12.6's bold ruling** could read "Every form of the constructor runs
+  its checks and claims the model", the reviewer's suggestion. The
+  coordinator recommends it.
+- **The `:no_loop` message** says that the device defines no `loop`, also
+  where it has one narrowed on the reads. It could state D-538's rule. That
+  is a change in `src/diagnostics.jl`, which routes the gate.
 - **The precompile workload** could cover the table type with `Float64`
-  leaves alone, if it does not already (C12).
-- What "Out of scope" lists above.
+  leaves alone, if it does not already (C12). Dropped unless the user
+  wants it.
+- The reviewer's comment on the bare signature is not taken. The API page
+  now asks for that docstring by its signature, so deleting the line fails
+  the docs build.
+- The gate on the final tip, the user's diff-verification and the push.
+  Then the bullet's retirement and the scratch.
