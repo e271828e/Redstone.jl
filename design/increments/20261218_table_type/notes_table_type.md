@@ -7,23 +7,20 @@ step 2". This file takes what that section does not carry.
 
 ## State, 2026-12-18
 
-- Landed and not pushed: the docs as `99bf0059` and the code as `86ebe710`.
-  On the real tree the gate passes with 13 666 assertions and the examples
-  with 344.
-- The cold review is in flight, in
-  `../Redstone.jl-worktrees/table_type/wt_review` at `86ebe710`. Its prompt
-  is `review/prompt.md`, and its probes and notes are in
-  `../Redstone.jl-worktrees/table_type/review/`.
-- `prototype.patch` is the prototype's diff over `31da09d9`, the docs'
-  hunks under `design/` and the code's under `src/` and `test/`. Both
-  commits are that patch, with the roadmap's section edited beside it.
-- The prototype's probes, their outputs and its mutant scripts are in
-  `probes/`, and the prototyper's own notes in
-  `prototype/notes_prototyper.md`. The two trajectory dumps and the
-  mutants' logs are left in the scratch.
+- Built, reviewed and fixed overnight, and not pushed. It waits for the
+  user's review of the rulings C1 to C16 and for the diff-verification.
+- The commits: the docs as `99bf0059`, the code as `86ebe710`, the
+  review's fix as `727b8ba1`, and this record's own. On `727b8ba1` the gate
+  passes with 13 668 assertions and the examples with 344.
+- `prototype.patch` is the prototype's diff over `31da09d9`, before the
+  review. The first two commits are that patch, with the roadmap's section
+  edited beside it.
+- The probes, the mutant scripts and their outputs are in `probes/`,
+  `review/` and `fix/`, with the three prompts and the agents' notes.
 - The scratch is `../Redstone.jl-worktrees/table_type/`: the worktrees `wt`
-  and `wt_review`, a copy of the base in `base/`, and the gates' logs.
-- The session `table-type-parameter` coordinates.
+  and `wt_review`, a copy of the base in `base/`, and the logs of the
+  gates and the mutants. It goes after the push.
+- What is open for the user is the last section.
 
 ## 1. Delegated overnight on 2026-12-18
 
@@ -324,3 +321,53 @@ without its assertion, and the wait's record without its `max`.
 - The reviewer agrees with C4, C6, C8, C9, C11, C12 and C13. On C12 it
   names one lever not tried: a precompile workload that covers the table
   type with `Float64` leaves alone, if it does not already.
+
+## The fix and its check
+
+The fixer landed the eight fixes as `727b8ba1`, and reverted none.
+
+- `Simulation(model; join_timeout)` is the inner constructor and the one
+  method that builds a simulation. Its body is the keyword constructor's,
+  ending in `new{M,ST}(…)`. The positional method is gone. The docstring
+  sits on a bare signature outside the struct, `Simulation(::Model{Float64})`,
+  which keeps the struct short.
+- `test_dataplane.jl` gains two assertions: every method of `Simulation`
+  takes one argument, and `Simulation{M,ST}` has no method. Both turn red
+  when Julia's default constructors return, and the first when a positional
+  method is restored.
+- D-537 gains C14 as a bundled ruling, with the positional method among the
+  rejected. §12.6 states it in bold.
+- The gate passes with 13 668 assertions, the review's 13 666 and the two
+  new ones. The examples pass with 344, and the battery and the docs build
+  pass.
+
+The reviewer then checked the delta and rejected no fix.
+
+- The old and the new constructor differ in the signature and the last
+  statement alone, so the diagnostics and the claim's place are the same.
+  Its probe that shared a claimed model is now a `MethodError`.
+- Its mutants on the fix: the default constructors back, red at both new
+  assertions. A positional method restored, red at the first. The claim
+  dropped, red at five assertions of `test_lifecycle.jl`.
+- One survivor, accepted: the claim moved after `new`. The order matters
+  only when two tasks race for one model, and no test forces that race
+  without timing. The base did not pin it either.
+- The API page shows the struct's docstring and not the constructor's, at
+  the base and at the fix alike. `?Simulation` and the two docstring tools
+  see both as before.
+
+## Open for the user
+
+- **The rulings C1 to C16**, the coordinator's. C5 departs from the
+  roadmap's wording, and C14 changes code the review did not have to
+  change. C12 accepts 24 ms on the first run of each table type.
+- **`check_device` and a `loop` narrowed on the reads** (finding 9, C16).
+- **The site never showed the docstring of `Simulation`'s constructor.**
+  A signature in `docs/src/api.md` would add it.
+- **Two suggestions of the reviewer's, not taken.** §12.6's bold ruling
+  could read "Every form of the constructor runs its checks and claims the
+  model". The bare signature that carries the docstring could take a
+  one-line comment.
+- **The precompile workload** could cover the table type with `Float64`
+  leaves alone, if it does not already (C12).
+- What "Out of scope" lists above.

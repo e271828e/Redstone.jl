@@ -1,0 +1,22 @@
+    function Simulation(model::Model{Float64}; join_timeout = 5.0)
+        # The claim's compare-and-swap follows the collection and precedes the
+        # simulation's allocations, so a race lost there throws `:claimed` alone
+        # (§9.2, D-318).
+        diags = Diagnostic[]
+        join_timeout isa Real && join_timeout > 0 ||
+            push!(diags, ArgumentInvalid(call = :Simulation, reason = :range,
+                                         argument = :join_timeout, value = join_timeout))
+        (@atomic :acquire model.consistent) &&
+            push!(diags, ArgumentInvalid(call = :Simulation, reason = :consistent,
+                                         argument = :model))
+        (@atomic :acquire model.claimed) &&
+            push!(diags, ArgumentInvalid(call = :Simulation, reason = :claimed, argument = :model))
+        isempty(diags) || throw(DiagnosticError(diags))
+        (@atomicreplace model.claimed false => true).success ||
+            throw(DiagnosticError(ArgumentInvalid(call = :Simulation, reason = :claimed,
+                                                  argument = :model)))
+        table = model.exec.table
+        run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
+                  nothing, nothing, nothing, 0, 0, false)
+        Simulation(model, Control(Float64(join_timeout)), run)
+    end

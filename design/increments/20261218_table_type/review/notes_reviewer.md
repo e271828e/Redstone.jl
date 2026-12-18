@@ -36,3 +36,13 @@
 - probe_share.jl: positional Simulation(model, Control(-1.0), run) builds on a claimed model, shares it, join_timeout -1; base same via default ctor.
 - docstring_signatures: base vs wt differ by line shifts only.
 - Worktree restored clean.
+
+## Delta verification of 727b8ba1
+- Constructor body: diff of 86ebe710's keyword body against the inner one (ctor_old.txt, ctor_new.txt) shows only the signature and the tail (new{M,ST} in place of the positional call). Checks, order and CAS position unchanged.
+- API page (docs_api.jl, docenv_*, docs_build_*): constructor docstring absent from the page at 111f3d19 AND at 727b8ba1; struct docstring present on both. Doc keys base Tuple{M} where M<:Model{Float64}, fix Tuple{Model{Float64}}.
+- docs_query.jl: Docs.doc(binding) (what ?Simulation prints) holds struct + constructor on both trees, 3530 chars each.
+- docstring_signatures and docstring_roster: identical up to line shifts (docsig2_*.out, roster_*.tsv).
+- Battery on the fix tree copy: linkify no-op, refs, rows, glossary strict, bold OK; comment_check sim.jl OK.
+- Mutants launched: rmutants2.out (default_ctors2 positional_restored claim_dropped claim_after_new) on dataplane lifecycle diagnostics devices roster.
+- rmutants2.out: default_ctors2 red (test_dataplane.jl:142, :143); positional_restored red (:142); claim_dropped red (test_lifecycle.jl:351, 356, 1102, 1113, 1132); claim_after_new survives (order matters only under a race; unpinned on base too).
+- probe_share.jl on the fix tree: positional refused (MethodError). Worktree clean at 727b8ba1.

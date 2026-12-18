@@ -1,0 +1,28 @@
+applied default_ctors2
+default_ctors2: Redstone: 2292 assertions, 2290 passed, 2 failed, 0 errored, 0 broken, in 5 files and 121.0 s
+    diagnostics   | 1265   1265  6.6s
+    dataplane                                                                                                                     |   55     2     57  13.0s
+    roster        |  111    111  4.9s
+    devices       |  344    344  20.5s
+    lifecycle     |  515    515  29.4s
+applied positional_restored
+positional_restored: Redstone: 2292 assertions, 2291 passed, 1 failed, 0 errored, 0 broken, in 5 files and 119.2 s
+    diagnostics   | 1265   1265  6.1s
+    dataplane                                                                                                                     |   56     1     57  12.1s
+    roster        |  111    111  4.8s
+    devices       |  344    344  20.3s
+    lifecycle     |  515    515  28.6s
+applied claim_dropped
+claim_dropped: Redstone: 2275 assertions, 2270 passed, 3 failed, 2 errored, 0 broken, in 5 files and 107.0 s
+    dataplane     |   57     57  10.7s
+    diagnostics   | 1265   1265  5.8s
+    roster        |  111    111  3.1s
+    devices       |  344    344  19.7s
+    lifecycle                                                                                                                                            |  493     3      2    498  29.4s
+applied claim_after_new
+claim_after_new: Redstone: 2292 assertions, 2292 passed, 0 failed, 0 errored, 0 broken, in 5 files and 106.0 s
+    dataplane     |   57     57  10.8s
+    diagnostics   | 1265   1265  5.9s
+    roster        |  111    111  3.3s
+    devices       |  344    344  19.7s
+    lifecycle     |  515    515  28.5s
