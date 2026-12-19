@@ -1,0 +1,23 @@
+julia --startup-file=no --project=<tip>/test stage_sites.jl <tip>     (tip at 5669da7a)
+
+trace = true
+  step!(sim), nothing staged                                     336 B    6.0 objects
+  stage!(handle, four pairs)                                    1504 B   34.0 objects
+    _normalize alone                                            1184 B   27.0 objects
+    stage_batch!, the cell empty (drained each time)              64 B    1.0 objects
+    stage_batch!, the cell full (a merge)                         64 B    1.0 objects
+  stage!(handle, four pairs) and step!(sim)                     2451 B   54.0 objects
+  stage!(handle, one pair) and step!(sim)                       1394 B   31.0 objects
+trace = false
+  step!(sim), nothing staged                                     336 B    6.0 objects
+  stage!(handle, four pairs)                                    1504 B   34.0 objects
+    _normalize alone                                            1184 B   27.0 objects
+    stage_batch!, the cell empty (drained each time)              64 B    1.0 objects
+    stage_batch!, the cell full (a merge)                         64 B    1.0 objects
+  stage!(handle, four pairs) and step!(sim)                     1840 B   40.0 objects
+  stage!(handle, one pair) and step!(sim)                       1136 B   26.0 objects
+
+rt2.sh <tip> cells=10240 hz=1000 seconds=60 label=wt api=new log=off device=hil busy=0.8 init:trace=false
+(two runs, after the matrix, the machine not held quiet; the fields kept from each RESULT line)
+trace=false  B_per_frame=1504 gcs=3 full=0 gc_total_ms=1.66 late_max_us=1151.8 late_over_tol=10 pause_cb_p50_us=225.5 pause_cb_max_us=1258.0
+trace=false  B_per_frame=1504 gcs=3 full=0 gc_total_ms=1.68 late_max_us=1117.2 late_over_tol=11 pause_cb_p50_us=262.0 pause_cb_max_us=1221.8

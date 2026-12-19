@@ -991,10 +991,17 @@ against the tip, and a second matrix followed it the same day. The record is
 
 ## Open after both
 
-- **Staging's garbage.** Measured on 2026-12-19, in section 5.1 of
-  `../reports/20261219_lateness_quiet/report.md`: 2.1 kB a frame for four
-  inputs, and collections of 3.8 to 6.8 ms. The sites are `_normalize` and
-  `stage_batch!` in `src/dataplane.jl`. No ruling yet.
+- **Staging's garbage, and the trace's kept records.** Measured on
+  2026-12-19, in sections 5.1 and 5.6 of
+  `../reports/20261219_lateness_quiet/report.md`: 2.1 kB and 48 objects a
+  staged frame for four inputs, and collections of 3.8 to 6.8 ms. No ruling
+  yet. Two things are in it:
+  - The trace keeps 14 heap objects for each drained batch, for the life of
+    the run (`_record!` in `src/trace.jl`). They cause most of the pause. With
+    the trace off the median pause is 0.23 to 0.26 ms. It is the fault step 1
+    cured in the log.
+  - The staging call allocates 1.5 kB and 34 objects that die at once, most
+    of them in `_normalize` in `src/dataplane.jl`.
 - **Device-side garbage.** What remains once B and C land. The framework's
   share is staging's rebuild of every batch (`_normalize`) and the boxing
   of a device's gather, which the typed holder noted under step 2 would

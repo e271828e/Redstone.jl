@@ -27,6 +27,11 @@ every 13 s, and each collection takes 3.8 to 6.8 ms. In 60 s at 80% load 41 to
 115 frames started more than 200 µs late, the worst 4.7 to 6.8 ms. This is the
 framework's own garbage on the path every hardware-in-the-loop run takes.
 
+**The trace causes most of that pause.** It keeps 14 heap objects for every
+drained batch, for the life of the run. With the trace off the same run's
+median pause is 0.23 to 0.26 ms and its longest 1.2 ms. The staging call's own
+garbage remains, 1.5 kB and 34 objects a call.
+
 **The stalls of 2026-12-18 followed the machine, mostly.** That matrix showed
 stalls of 5.3 and 31.7 ms in runs with no collection. In the first matrix here
 no frame of 30 runs started more than 405 µs late. In the second, one run of 27
@@ -199,10 +204,7 @@ The scripts are in `harness/`. `rt2.jl` is `rt.jl` with three additions.
   frame.
 - **The 20 s runs at 50% load prove nothing.** They end before the first
   collection, after 42 MB.
-- **The sites.** `_normalize` in `src/dataplane.jl` builds an `Any` vector, a
-  mask vector, a findings vector and a batch through a splat, and
-  `stage_batch!` boxes the batch. The share of each was not measured, nor
-  whether the drain adds to it.
+- **The sites** are measured in section 5.6.
 
 ### 5.2 The churn device at three loads
 
@@ -277,6 +279,42 @@ at 499 collections against 0.29 ms at 202, on the old tree at 50% load
 pause of 0.25 ms fits the wait at 65% load, where the tip's 0.5 ms does not.
 This was not measured.
 
+### 5.6 Staging, site by site
+
+`harness/stage_sites.jl` counts the bytes and the objects of one call, over
+1000 calls, on a small model with the same four inputs. Its output is
+`results/stage_sites.txt`.
+
+| site | bytes | objects | kept |
+|---|---|---|---|
+| `stage!`'s own call, its four pairs | 256 | 6 | no |
+| `_normalize` | 1184 | 27 | no |
+| `stage_batch!`, the boxed batch | 64 | 1 | until the drain |
+| the drain's write to the table | 0 | 0 | |
+| the trace's record of the drained batch | 611 | 14 | for the run |
+| a staged frame, in all | 2115 | 48 | |
+
+- **The sum matches the paced run**, 2114 to 2137 B a frame.
+- **`_normalize` is over half.** It builds an `Any` vector, a mask vector, a
+  findings vector and a batch through a splat, and converts each value through
+  a dynamic call. One pair staged in place of four costs 800 B.
+- **The trace keeps what it records.** `_record!` in `src/trace.jl` allocates
+  a `Vector{Pair{Int,Any}}` for each drained batch, boxes each value into it,
+  and pushes it onto the trace. Nothing frees it before the next door.
+- **The kept records are what makes the pauses long.** Two runs of `hil` at
+  80% load for 60 s with `trace = false` allocated 1504 B a frame and ran 3
+  collections each, 1.7 ms in all against 19 to 21 ms. The median pause was
+  0.23 and 0.26 ms, and the longest 1.2 ms. They ran after the matrix with the
+  machine not held quiet, so their lateness is not read.
+- **It is the old log's fault again.** A record kept on the heap for every
+  frame is promoted, and each collection pays for the ones kept since the
+  last. The report of 2026-12-11 found it of the log of snapshots
+  (`../20261211_publication_garbage/report.md`, section 3.3), and D-528 moved
+  the log into storage the collector does not trace. The trace still grows on
+  the heap, by 14 objects for each frame that drains a batch.
+- **A long run was not measured.** No collection was full in 60 s. What the
+  kept records cost after an hour, 50 million objects at 1 kHz, is not known.
+
 ## 6. Not checked
 
 - Linux, and any real-time scheduling class there.
@@ -284,7 +322,9 @@ This was not measured.
 - Why the churn device's collections follow the frame's work, and a device
   that allocates at a point of its own.
 - A scheduled collection on the tip.
-- Staging's allocation site by site, the count of its objects, and the drain.
+- The trace's kept records over a long run, and whether a full collection
+  follows.
+- Staging beside a trace that is off, on a quiet machine.
 - Staging at 50% load for long enough to collect.
 - More than three repeats, and any rate but 1 kHz.
 - The real inspector bridge in place of the GUI stand-in.
