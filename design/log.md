@@ -26907,11 +26907,17 @@ the paced loop, with devices attached and 10 collector threads, it took 0.15 to
 about 0.2 ms. A schedule therefore chooses where a pause falls, and it cannot
 make the pause fit.
 
-The loop's own collections need no schedule. The collector starts at an
-allocation, and the loop allocated at the end of a frame's work, where its wait
-begins. Since [D-540][d-540] a quiet run allocates nothing in the loop and so starts no
-collection. A collection that a device's allocation starts may fall anywhere in
-a frame. A schedule does not move it, and only collection held off could.
+A collection the loop itself started needed no schedule. The collector starts
+at an allocation, and the loop allocated at the end of a frame's work, where its
+wait begins. Since [D-540][d-540] a quiet run allocates nothing in the loop and so starts
+no collection. A collection that a device's allocation starts may fall anywhere
+in a frame. The prototype's schedule collects in the wait before the collector's
+own trigger fires, so it took such collections too, wherever the wait held a
+pause. Beside a device that allocates 20 MB/s it took all 499 collections at half
+load and 1 of 205 at four fifths. It was measured only on the tree before [D-528][d-528]
+and [D-540][d-540], where the loop's own allocations started most collections. With
+pooled publication and an allocating device a pause falls anywhere, and the
+schedule was not measured there.
 
 Collection cannot be held off safely. `GC.enable(false)` sets a flag on the
 calling thread, behind a count kept for the whole process, by Julia 1.13.5's
@@ -26930,8 +26936,8 @@ and a component's scratch is its workspace ([§8.2][s8-2]). The sentence is remo
 - *A young collection in the pacer's wait, once enough is allocated and the wait
   covers 1.25 times the recent pauses:* it changes no contract and costs only
   more collections, 2 to 2.5 times as many in the prototype. Where the work
-  fills half of each frame the pauses fit the wait without it, and at four
-  fifths none fits.
+  fills half of each frame the untouched tree met its tolerance without it,
+  and at four fifths no pause fits the wait.
 - *A gate that holds collection off from the wait's end to the frame's last
   publication:* it makes the loop's task sticky during each frame. It holds
   collection off for the whole process, and 72 to 99 of 200 `GC.gc()` calls
