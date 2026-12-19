@@ -5,7 +5,8 @@ pooled snapshots (D-540), left one reading open. Its paced matrix of 2026-12-18
 ran on a loaded machine, and its lateness was judged unreadable
 (`../../increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`,
 section 4). This report records the same matrix run again on a quiet machine,
-and what it took to make the machine quiet.
+and what it took to make the machine quiet. A second matrix the same day,
+in section 5, tests the first one's reading and measures a staging device.
 
 Pinned: the base at `a9d566fd`, the tree before D-539, D-540 and D-541. The tip
 at `5669da7a`, whose `src/` and `test/` last changed at `c5f24d53`. Julia
@@ -20,15 +21,24 @@ nine runs whose devices are none or the GUI stand-in, no frame of 180 000
 started more than 63 µs late. Lateness at the 99.9th percentile was 16 to
 25 µs. No collection ran, and no frame overran.
 
-**The stalls of 2026-12-18 followed the machine.** That matrix showed stalls of
-5.3 and 31.7 ms in runs with no collection. Here no frame of any of the 30 runs
-started more than 405 µs late.
+**Staging breaks deadlines.** A device that stages four inputs at every frame
+makes the framework allocate 2.1 kB a frame. The collector then runs about
+every 13 s, and each collection takes 3.8 to 6.8 ms. In 60 s at 80% load 41 to
+115 frames started more than 200 µs late, the worst 4.7 to 6.8 ms. This is the
+framework's own garbage on the path every hardware-in-the-loop run takes.
+
+**The stalls of 2026-12-18 followed the machine, mostly.** That matrix showed
+stalls of 5.3 and 31.7 ms in runs with no collection. In the first matrix here
+no frame of 30 runs started more than 405 µs late. In the second, one run of 27
+had a frame 3.6 ms late with no collection.
 
 **With an allocating device the tip overruns far less, and its worst frame is
 later.** The tip runs a quarter of the base's collections and 1 to 5 overruns
 where the base has 94 to 157. Its worst frame is 300 to 405 µs late, about
-100 µs later than the base's in each configuration. The cause is not
-established. Section 3 gives a reading.
+100 µs later than the base's in each configuration. Its collections start at
+the same point of the frame as the base's, just after the frame's work, and
+its longest pauses are longer, 0.5 to 0.65 ms against 0.35 to 0.5 ms. Why they
+are longer was not found.
 
 **A working session is the machine's largest load.** The terminal's redraw of
 an agent's progress line cost about 60% of a core. The matrix ran with the
@@ -128,21 +138,155 @@ Neither tree ran a full collection or re-anchored in any run. No run printed a
   all six runs, and so is its 99.9th percentile, by 10 to 30 µs. The report of
   2026-12-11 measured the same pattern in its second and fifth tables
   (`../20261211_publication_garbage/report.md`, section 5).
-- **A reading of that pattern, not verified.** On the base most collections
-  start at the loop's own allocation, at the end of a frame's work, where the
-  wait begins (that report, section 3.1). Such a pause makes the frame overrun
-  by part of its length. On the tip only the device allocates, so a pause
-  starts anywhere in a frame. One that falls in the wait's last stretch delays
-  the next frame's start by its whole length, 0.3 to 0.4 ms, and counts as no
-  overrun. A stamp of each collection's start against the frame's phase would
-  test it.
+- **A first reading of that pattern, since found wrong.** It held that on the
+  tip only the device allocates, so a pause starts anywhere in a frame. Section
+  5.3 stamps each collection and finds that every one starts just after the
+  frame's work, on both trees.
 
-## 4. Not checked
+## 4. The second matrix: method
+
+The second matrix ran the same day under the same state, and ended at 12:44.
+Before each run WindowServer read at most 2.3% and Ghostty at most 0.1%, the
+keyboard had been idle for 148 s or more, and the load average was 1.83 to
+2.88. All 27 runs finished. The raw output is `results/matrix2.txt`, and
+`results/tables2.md` holds the full tables.
+
+It asks three questions. What does a device that stages at every frame
+allocate? Where in a frame does a collection start? Does the tip hold the
+tolerance beside the churn device at a lighter load?
+
+The scripts are in `harness/`. `rt2.jl` is `rt.jl` with three additions.
+
+- **A staging device.** `Hil` waits for each boundary and stages four root
+  inputs, three `Float64` and one `SVector{3,Float64}`. It allocates nothing of
+  its own. A component `Sink` gives the model those inputs. The device `tail`
+  on the same model waits and stages nothing, as the baseline.
+- **A stamp on each collection.** `gcstamp.c` holds two functions that Julia's
+  collector calls before and after each collection, and each records the clock
+  `time_ns()` reads. They are written in C. A Julia function registered there
+  hung the process at the first collection, since it waits at a safepoint for
+  the collection it runs inside.
+- **Each collection against the schedule.** The run reports the tenth of the
+  frame's period in which each collection starts, counted from the frame's
+  scheduled start. The frame's work fills the first `busy` of the period and
+  the wait the rest. It also sorts each late frame by whether a pause lay over
+  its scheduled start.
+
+`matrix2.sh` runs six configurations, three repeats each: the churn device at
+50%, 65% and 80% load on both trees, and on the tip alone `tail` and `hil` at
+50% for 20 s and `hil` at 80% for 60 s. The log is off in all of them.
+
+## 5. The second matrix: results
+
+### 5.1 Staging
+
+| device, load, length | B a frame | collections | median pause, ms | longest pause, ms | worst lateness, µs | frames over 200 µs |
+|---|---|---|---|---|---|---|
+| `tail`, 50%, 20 s | 0 | 0/0/0 | none | none | 34/40/3567 | 0/0/11 |
+| `hil`, 50%, 20 s | 2114 | 0/0/0 | none | none | 48/49/56 | 0/0/0 |
+| `hil`, 80%, 60 s | 2137 | 4/4/5 | 3.8/3.9/4.0 | 4.8/6.2/6.8 | 4738/6123/6759 | 41/45/115 |
+
+- **Staging four inputs allocates 2.1 kB a frame**, 2.1 MB/s at 1 kHz. The same
+  loop without the `stage!` call allocates 0 B, so the garbage is the
+  framework's.
+- **A collection follows every 26 to 32 MB**, about every 13 s. None was full.
+  Each took 3.8 to 6.8 ms, where a collection of the churn device's garbage
+  takes 0.2 ms at the median. That garbage is 64 kB pieces, and staging's is
+  small objects. A pause follows the count of the objects it finds, as D-530's
+  Rationale says. The count was not measured.
+- **Each collection costs a run of late frames.** The worst starts 4.7 to
+  6.8 ms late, and the debt is repaid over about twenty frames at 175 µs a
+  frame.
+- **The 20 s runs at 50% load prove nothing.** They end before the first
+  collection, after 42 MB.
+- **The sites.** `_normalize` in `src/dataplane.jl` builds an `Any` vector, a
+  mask vector, a findings vector and a batch through a splat, and
+  `stage_batch!` boxes the batch. The share of each was not measured, nor
+  whether the drain adds to it.
+
+### 5.2 The churn device at three loads
+
+| load | tree | collections | median pause, µs | longest pause, µs | lateness p99.9, µs | worst lateness, µs | frames over 200 µs | overruns |
+|---|---|---|---|---|---|---|---|---|
+| 50% | base | 375/377/381 | 184/187/188 | 336/345/409 | 14/15/16 | 40/41/46 | 0/0/0 | 0/0/0 |
+| | tip | 86/87/87 | 217/217/222 | 550/565/1411 | 17/19/20 | 156/164/997 | 0/0/2 | 0/0/1 |
+| 65% | base | 370/378/378 | 185/187/188 | 352/466/506 | 23/25/30 | 62/262/283 | 0/1/1 | 0/1/2 |
+| | tip | 85/88/89 | 216/216/223 | 489/515/594 | 18/22/28 | 248/276/327 | 1/1/1 | 0/0/0 |
+| 80% | base | 376/377/378 | 189/189/189 | 342/350/386 | 101/115/119 | 185/353/1010 | 0/1/8 | 148/156/161 |
+| | tip | 85/86/89 | 207/218/230 | 498/627/656 | 131/132/166 | 418/552/685 | 5/6/12 | 4/5/11 |
+
+- **At 50% load the tip holds the tolerance in two runs of three.** Its worst
+  frames are 156 and 164 µs late. The third run had one pause of 1.4 ms and a
+  frame 997 µs late.
+- **At 65% the tip has one frame past 200 µs in every run**, and the base in
+  two of three.
+- **The tip's pauses are longer.** The median is 217 µs against 187 µs, and the
+  longest of a run 0.5 to 0.65 ms against 0.35 to 0.5 ms. Each collection
+  frees about as much on both trees, 7.5 to 7.9 MB against 7.0 to 7.1 MB. The
+  tip collects every 230 ms and the base every 53 ms. The cause of the longer
+  pause was not found.
+
+### 5.3 Where a collection starts
+
+Collections by the tenth of the period in which each starts, summed over the
+three repeats. Tenths with none are left out.
+
+| load | tree | tenths |
+|---|---|---|
+| 50% | base | 4th: 808, 5th: 325 |
+| | tip | 5th: 260 |
+| 65% | base | 5th: 740, 6th: 380, 7th: 5, 10th: 1 |
+| | tip | 6th: 259, 7th: 3 |
+| 80% | base | 3rd: 1, 7th: 1117, 8th: 13 |
+| | tip | 7th: 242, 8th: 18 |
+
+- **Section 3's reading is wrong.** On the tip a collection does not start
+  anywhere in the frame. Every one starts where the frame's work ends, in the
+  same tenth as the base's or the next.
+- **Why the base overruns and the tip does not.** The base's collections start
+  at publication's allocation, inside the frame's work, so the pacer counts an
+  overrun. The tip's start once the frame's work is done, when a device
+  allocates, and lengthen the wait instead.
+- **Lateness is the pause less what the wait has left.** Both trees collect at
+  the head of the wait. The tip's worst frame is later because its longest
+  pauses are longer.
+- **The churn device may flatter both trees.** It sleeps 1 ms on a timer and
+  allocates when it wakes, and its wake follows the frame's work. Why was not
+  sought. A device woken by its own input may start a collection at any point
+  of a frame, and none was measured.
+- **The late frames at 80% load on the tip**, 23 in three runs: 9 had a pause
+  over their scheduled start, 2 a pause in the period before, 10 followed a
+  late frame, and 2 had neither.
+
+### 5.4 A stall with no collection
+
+One `tail` run had a frame 3.6 ms late, with 11 frames past 200 µs and three
+overruns. No collection ran in it, and WindowServer read 0.1% before it. One
+run of the base at 80% load had a frame 1.0 ms late beside pauses of at most
+0.39 ms. So a quiet machine still stalls now and then, twice in the 57 runs of
+the two matrices. The cause was not sought.
+
+### 5.5 What this leaves for a scheduled collection
+
+D-542 rejects a young collection in the pacer's wait on measurements of the
+tree before D-528 and D-540. On the tip the collections already start at the
+head of the wait, so a schedule has no pause to move. It could still shorten
+the pauses by collecting more often. The prototype's longest pause was 0.24 ms
+at 499 collections against 0.29 ms at 202, on the old tree at 50% load
+(`../20261211_publication_garbage/prototypes/a_gc_pacing.md`, section 4). A
+pause of 0.25 ms fits the wait at 65% load, where the tip's 0.5 ms does not.
+This was not measured.
+
+## 6. Not checked
 
 - Linux, and any real-time scheduling class there.
-- The reading of section 3. No run stamped a collection against the frame.
-- A device that stages at every frame. No configuration has one, so staging's
-  garbage has no figure (`_normalize` in `src/dataplane.jl`).
+- Why the tip's pauses are longer than the base's.
+- Why the churn device's collections follow the frame's work, and a device
+  that allocates at a point of its own.
+- A scheduled collection on the tip.
+- Staging's allocation site by site, the count of its objects, and the drain.
+- Staging at 50% load for long enough to collect.
 - More than three repeats, and any rate but 1 kHz.
 - The real inspector bridge in place of the GUI stand-in.
-- What the system's daemons did during the runs.
+- What the system's daemons did during the runs, and the cause of the two
+  stalls.

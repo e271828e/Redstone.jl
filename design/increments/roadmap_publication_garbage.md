@@ -968,7 +968,8 @@ costs 24 ms more, and nothing else grew.
 ## Lateness, read on 2026-12-19
 
 Step 2's matrix was run again on a quiet machine, the base at `a9d566fd`
-against the tip. The record is `../reports/20261219_lateness_quiet/report.md`.
+against the tip, and a second matrix followed it the same day. The record is
+`../reports/20261219_lateness_quiet/report.md`.
 
 - With quiet devices the tip meets the 200 µs tolerance. No frame of nine
   runs started more than 63 µs late, and none overran.
@@ -976,11 +977,24 @@ against the tip. The record is `../reports/20261219_lateness_quiet/report.md`.
   several milliseconds in step 2's first matrix followed the machine.
 - With the churn device the tip overruns 1 to 5 times where the base overruns
   94 to 157, and its worst frame is 300 to 405 µs late, about 100 µs later
-  than the base's. The report reads it as a pause that now falls anywhere in a
-  frame, and has not verified that. It belongs to "Device-side garbage" below.
+  than the base's. On both trees every collection starts just after the
+  frame's work. The tip's longest pauses are longer, 0.5 to 0.65 ms against
+  0.35 to 0.5 ms, for a cause not found.
+- **Staging breaks deadlines.** A device that stages four inputs at every
+  frame makes the framework allocate 2.1 kB a frame. A collection follows
+  about every 13 s and takes 3.8 to 6.8 ms. In 60 s at 80% load 41 to 115
+  frames started more than 200 µs late. It is the first entry of "Open after
+  both" below.
+- D-542's rejection of a young collection in the pacer's wait rests on the
+  tree before steps 1 and 2. The report's section 5.5 says what a schedule
+  could still do on the tip, which nobody measured.
 
 ## Open after both
 
+- **Staging's garbage.** Measured on 2026-12-19, in section 5.1 of
+  `../reports/20261219_lateness_quiet/report.md`: 2.1 kB a frame for four
+  inputs, and collections of 3.8 to 6.8 ms. The sites are `_normalize` and
+  `stage_batch!` in `src/dataplane.jl`. No ruling yet.
 - **Device-side garbage.** What remains once B and C land. The framework's
   share is staging's rebuild of every batch (`_normalize`) and the boxing
   of a device's gather, which the typed holder noted under step 2 would

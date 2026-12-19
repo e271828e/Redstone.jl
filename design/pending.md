@@ -30,8 +30,10 @@ item changes what the spec says, the spec edit is part of the item.
   Lateness was read on a quiet machine the same day, in
   `design/reports/20261219_lateness_quiet/report.md`. With quiet devices no
   frame started more than 63 µs late. With an allocating device the worst
-  frame is 300 to 405 µs late, later than before step 2. Left: what the
-  roadmap lists under "Open after both".
+  frame is 300 to 405 µs late, later than before step 2. A device that stages
+  at every frame makes the framework allocate 2.1 kB a frame, and the
+  collections that follow take 3.8 to 6.8 ms. Next: a ruling on staging's
+  garbage. Left after it: the rest of the roadmap's "Open after both".
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
