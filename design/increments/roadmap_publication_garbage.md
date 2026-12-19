@@ -965,6 +965,20 @@ The prototype measured what was open here: the compile cost, the bound in
 typed tree. The figures are in the record. The first run of a table type
 costs 24 ms more, and nothing else grew.
 
+## Lateness, read on 2026-12-19
+
+Step 2's matrix was run again on a quiet machine, the base at `a9d566fd`
+against the tip. The record is `../reports/20261219_lateness_quiet/report.md`.
+
+- With quiet devices the tip meets the 200 µs tolerance. No frame of nine
+  runs started more than 63 µs late, and none overran.
+- No run of either tree had a frame more than 405 µs late. The stalls of
+  several milliseconds in step 2's first matrix followed the machine.
+- With the churn device the tip overruns 1 to 5 times where the base overruns
+  94 to 157, and its worst frame is 300 to 405 µs late, about 100 µs later
+  than the base's. The report reads it as a pause that now falls anywhere in a
+  frame, and has not verified that. It belongs to "Device-side garbage" below.
+
 ## Open after both
 
 - **Device-side garbage.** What remains once B and C land. The framework's

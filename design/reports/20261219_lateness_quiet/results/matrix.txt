@@ -1,0 +1,120 @@
+LOAD { 1.82 1.80 1.73 } base log=off device=none busy=0.5 rep=1
+ENV windowserver=2.0 ghostty=0.0 idle_s=237 base log=off device=none busy=0.5 rep=1
+RESULT label=base cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=99248 gcs=307 full=0 gc_total_ms=46.12 heap_mb=38 maxrss_mb=589 late_p50_us=0.1 late_p99_us=1.6 late_p999_us=15.7 late_max_us=44.5 late_over_tol=0 tol_us=200.0 compute_p50_us=251.5 compute_max_us=327.0 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 pause_n=307 pause_full=0 pause_p50_ms=0.150 pause_max_ms=0.280
+LOADAFTER { 1.88 1.81 1.74 } base log=off device=none busy=0.5 rep=1
+LOAD { 1.88 1.81 1.74 } wt log=off device=none busy=0.5 rep=1
+ENV windowserver=0.1 ghostty=0.3 idle_s=262 wt log=off device=none busy=0.5 rep=1
+RESULT label=wt cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=0 gcs=0 full=0 gc_total_ms=0.0 heap_mb=46 maxrss_mb=592 late_p50_us=0.1 late_p99_us=10.0 late_p999_us=15.8 late_max_us=40.4 late_over_tol=0 tol_us=200.0 compute_p50_us=251.5 compute_max_us=327.6 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0
+LOADAFTER { 1.85 1.81 1.74 } wt log=off device=none busy=0.5 rep=1
+LOAD { 1.85 1.81 1.74 } base log=off device=gui+churn busy=0.8 rep=1
+ENV windowserver=0.0 ghostty=0.0 idle_s=286 base log=off device=gui+churn busy=0.8 rep=1
+RESULT label=base cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=133292 gcs=384 full=0 gc_total_ms=65.58 heap_mb=40 maxrss_mb=597 late_p50_us=0.1 late_p99_us=19.5 late_p999_us=91.8 late_max_us=251.0 late_over_tol=1 tol_us=200.0 compute_p50_us=401.6 compute_max_us=486.9 overruns=116 peak_debt_us=230.5 reanchors=0 shifts=0 renders=1121 pause_n=384 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.370
+LOADAFTER { 2.04 1.86 1.76 } base log=off device=gui+churn busy=0.8 rep=1
+LOAD { 2.04 1.86 1.76 } wt log=off device=gui+churn busy=0.8 rep=1
+ENV windowserver=0.1 ghostty=0.0 idle_s=311 wt log=off device=gui+churn busy=0.8 rep=1
+RESULT label=wt cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33506 gcs=92 full=0 gc_total_ms=17.44 heap_mb=28 maxrss_mb=605 late_p50_us=0.1 late_p99_us=15.6 late_p999_us=103.0 late_max_us=303.9 late_over_tol=1 tol_us=200.0 compute_p50_us=401.6 compute_max_us=501.6 overruns=1 peak_debt_us=112.1 reanchors=0 shifts=0 renders=1122 pause_n=92 pause_full=0 pause_p50_ms=0.190 pause_max_ms=0.330
+LOADAFTER { 2.05 1.87 1.76 } wt log=off device=gui+churn busy=0.8 rep=1
+LOAD { 2.05 1.87 1.76 } base log=on device=gui busy=0.5 rep=1
+ENV windowserver=0.3 ghostty=0.0 idle_s=336 base log=on device=gui busy=0.5 rep=1
+RESULT label=base cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=100165 gcs=302 full=0 gc_total_ms=55.63 heap_mb=42 maxrss_mb=2144 late_p50_us=0.1 late_p99_us=2.9 late_p999_us=18.0 late_max_us=38.4 late_over_tol=0 tol_us=200.0 compute_p50_us=251.6 compute_max_us=324.9 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1121 pause_n=302 pause_full=0 pause_p50_ms=0.190 pause_max_ms=0.280
+LOADAFTER { 2.19 1.91 1.78 } base log=on device=gui busy=0.5 rep=1
+LOAD { 2.19 1.91 1.78 } wt log=on device=gui busy=0.5 rep=1
+ENV windowserver=0.0 ghostty=0.0 idle_s=361 wt log=on device=gui busy=0.5 rep=1
+RESULT label=wt cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=644 gcs=0 full=0 gc_total_ms=0.0 heap_mb=59 maxrss_mb=2202 late_p50_us=0.1 late_p99_us=2.6 late_p999_us=15.8 late_max_us=43.8 late_over_tol=0 tol_us=200.0 compute_p50_us=251.7 compute_max_us=313.5 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1122
+LOADAFTER { 2.12 1.92 1.79 } wt log=on device=gui busy=0.5 rep=1
+LOAD { 2.12 1.92 1.79 } base log=small device=gui busy=0.8 rep=1
+ENV windowserver=0.0 ghostty=0.0 idle_s=386 base log=small device=gui busy=0.8 rep=1
+RESULT label=base cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=100164 gcs=304 full=0 gc_total_ms=50.69 heap_mb=39 maxrss_mb=904 late_p50_us=0.2 late_p99_us=13.9 late_p999_us=45.9 late_max_us=149.0 late_over_tol=0 tol_us=200.0 compute_p50_us=401.7 compute_max_us=502.5 overruns=143 peak_debt_us=148.6 reanchors=0 shifts=0 renders=1122 pause_n=304 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.290
+LOADAFTER { 1.94 1.89 1.78 } base log=small device=gui busy=0.8 rep=1
+LOAD { 1.94 1.89 1.78 } wt log=small device=gui busy=0.8 rep=1
+ENV windowserver=0.0 ghostty=0.0 idle_s=411 wt log=small device=gui busy=0.8 rep=1
+RESULT label=wt cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=644 gcs=0 full=0 gc_total_ms=0.0 heap_mb=59 maxrss_mb=886 late_p50_us=0.1 late_p99_us=10.9 late_p999_us=15.9 late_max_us=32.7 late_over_tol=0 tol_us=200.0 compute_p50_us=401.6 compute_max_us=479.5 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1122
+LOADAFTER { 1.96 1.90 1.78 } wt log=small device=gui busy=0.8 rep=1
+LOAD { 1.96 1.90 1.78 } base log=small device=gui+churn busy=0.8 rep=1
+ENV windowserver=0.0 ghostty=0.0 idle_s=436 base log=small device=gui+churn busy=0.8 rep=1
+RESULT label=base cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=131606 gcs=382 full=0 gc_total_ms=65.55 heap_mb=39 maxrss_mb=897 late_p50_us=0.1 late_p99_us=17.3 late_p999_us=101.3 late_max_us=280.3 late_over_tol=1 tol_us=200.0 compute_p50_us=401.6 compute_max_us=495.5 overruns=156 peak_debt_us=279.6 reanchors=0 shifts=0 renders=1113 pause_n=382 pause_full=0 pause_p50_ms=0.180 pause_max_ms=0.410
+LOADAFTER { 1.82 1.87 1.78 } base log=small device=gui+churn busy=0.8 rep=1
+LOAD { 1.82 1.87 1.78 } wt log=small device=gui+churn busy=0.8 rep=1
+ENV windowserver=0.1 ghostty=0.0 idle_s=461 wt log=small device=gui+churn busy=0.8 rep=1
+RESULT label=wt cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33344 gcs=94 full=0 gc_total_ms=18.88 heap_mb=33 maxrss_mb=873 late_p50_us=0.1 late_p99_us=11.7 late_p999_us=126.8 late_max_us=404.7 late_over_tol=5 tol_us=200.0 compute_p50_us=401.7 compute_max_us=476.1 overruns=5 peak_debt_us=223.0 reanchors=0 shifts=0 renders=1121 pause_n=94 pause_full=0 pause_p50_ms=0.200 pause_max_ms=0.420
+LOADAFTER { 1.95 1.90 1.79 } wt log=small device=gui+churn busy=0.8 rep=1
+LOAD { 1.95 1.90 1.79 } base log=off device=none busy=0.5 rep=2
+ENV windowserver=0.0 ghostty=0.0 idle_s=486 base log=off device=none busy=0.5 rep=2
+RESULT label=base cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=99248 gcs=310 full=0 gc_total_ms=45.32 heap_mb=40 maxrss_mb=630 late_p50_us=0.1 late_p99_us=10.5 late_p999_us=17.1 late_max_us=349.9 late_over_tol=1 tol_us=200.0 compute_p50_us=251.6 compute_max_us=324.1 overruns=1 peak_debt_us=349.2 reanchors=0 shifts=0 pause_n=310 pause_full=0 pause_p50_ms=0.150 pause_max_ms=0.290
+LOADAFTER { 1.80 1.87 1.78 } base log=off device=none busy=0.5 rep=2
+LOAD { 1.80 1.87 1.78 } wt log=off device=none busy=0.5 rep=2
+ENV windowserver=0.0 ghostty=0.0 idle_s=511 wt log=off device=none busy=0.5 rep=2
+RESULT label=wt cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=0 gcs=0 full=0 gc_total_ms=0.0 heap_mb=46 maxrss_mb=595 late_p50_us=0.1 late_p99_us=11.2 late_p999_us=19.8 late_max_us=47.4 late_over_tol=0 tol_us=200.0 compute_p50_us=251.5 compute_max_us=316.2 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0
+LOADAFTER { 1.80 1.86 1.78 } wt log=off device=none busy=0.5 rep=2
+LOAD { 1.80 1.86 1.78 } base log=off device=gui+churn busy=0.8 rep=2
+ENV windowserver=0.0 ghostty=0.0 idle_s=535 base log=off device=gui+churn busy=0.8 rep=2
+RESULT label=base cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=133298 gcs=393 full=0 gc_total_ms=64.01 heap_mb=42 maxrss_mb=593 late_p50_us=0.1 late_p99_us=15.5 late_p999_us=88.0 late_max_us=123.8 late_over_tol=0 tol_us=200.0 compute_p50_us=401.5 compute_max_us=485.2 overruns=94 peak_debt_us=123.3 reanchors=0 shifts=0 renders=1122 pause_n=393 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.270
+LOADAFTER { 1.88 1.87 1.78 } base log=off device=gui+churn busy=0.8 rep=2
+LOAD { 1.88 1.87 1.78 } wt log=off device=gui+churn busy=0.8 rep=2
+ENV windowserver=0.0 ghostty=0.0 idle_s=560 wt log=off device=gui+churn busy=0.8 rep=2
+RESULT label=wt cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33506 gcs=94 full=0 gc_total_ms=17.66 heap_mb=40 maxrss_mb=600 late_p50_us=0.1 late_p99_us=14.9 late_p999_us=101.4 late_max_us=323.7 late_over_tol=1 tol_us=200.0 compute_p50_us=401.6 compute_max_us=492.5 overruns=1 peak_debt_us=134.5 reanchors=0 shifts=0 renders=1122 pause_n=94 pause_full=0 pause_p50_ms=0.190 pause_max_ms=0.360
+LOADAFTER { 1.99 1.90 1.79 } wt log=off device=gui+churn busy=0.8 rep=2
+LOAD { 1.99 1.90 1.79 } base log=on device=gui busy=0.5 rep=2
+ENV windowserver=0.0 ghostty=0.0 idle_s=585 base log=on device=gui busy=0.5 rep=2
+RESULT label=base cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=100166 gcs=303 full=0 gc_total_ms=53.91 heap_mb=38 maxrss_mb=2145 late_p50_us=0.1 late_p99_us=8.2 late_p999_us=15.7 late_max_us=36.5 late_over_tol=0 tol_us=200.0 compute_p50_us=251.6 compute_max_us=322.8 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1120 pause_n=303 pause_full=0 pause_p50_ms=0.180 pause_max_ms=0.360
+LOADAFTER { 1.91 1.89 1.79 } base log=on device=gui busy=0.5 rep=2
+LOAD { 1.91 1.89 1.79 } wt log=on device=gui busy=0.5 rep=2
+ENV windowserver=0.0 ghostty=0.0 idle_s=610 wt log=on device=gui busy=0.5 rep=2
+RESULT label=wt cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=644 gcs=0 full=0 gc_total_ms=0.0 heap_mb=59 maxrss_mb=2122 late_p50_us=0.1 late_p99_us=2.1 late_p999_us=17.2 late_max_us=39.6 late_over_tol=0 tol_us=200.0 compute_p50_us=251.6 compute_max_us=314.8 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1122
+LOADAFTER { 1.88 1.88 1.79 } wt log=on device=gui busy=0.5 rep=2
+LOAD { 1.88 1.88 1.79 } base log=small device=gui busy=0.8 rep=2
+ENV windowserver=0.0 ghostty=0.0 idle_s=635 base log=small device=gui busy=0.8 rep=2
+RESULT label=base cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=100166 gcs=310 full=0 gc_total_ms=50.42 heap_mb=40 maxrss_mb=970 late_p50_us=0.1 late_p99_us=13.3 late_p999_us=39.3 late_max_us=161.3 late_over_tol=0 tol_us=200.0 compute_p50_us=401.7 compute_max_us=503.9 overruns=126 peak_debt_us=139.1 reanchors=0 shifts=0 renders=1122 pause_n=310 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.290
+LOADAFTER { 1.84 1.87 1.79 } base log=small device=gui busy=0.8 rep=2
+LOAD { 1.84 1.87 1.79 } wt log=small device=gui busy=0.8 rep=2
+ENV windowserver=0.0 ghostty=0.0 idle_s=660 wt log=small device=gui busy=0.8 rep=2
+RESULT label=wt cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=644 gcs=0 full=0 gc_total_ms=0.0 heap_mb=59 maxrss_mb=889 late_p50_us=0.1 late_p99_us=15.2 late_p999_us=24.8 late_max_us=62.5 late_over_tol=0 tol_us=200.0 compute_p50_us=401.6 compute_max_us=490.2 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1122
+LOADAFTER { 1.91 1.88 1.80 } wt log=small device=gui busy=0.8 rep=2
+LOAD { 1.91 1.88 1.80 } base log=small device=gui+churn busy=0.8 rep=2
+ENV windowserver=0.0 ghostty=0.0 idle_s=685 base log=small device=gui+churn busy=0.8 rep=2
+RESULT label=base cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=133298 gcs=387 full=0 gc_total_ms=65.63 heap_mb=42 maxrss_mb=895 late_p50_us=0.1 late_p99_us=18.7 late_p999_us=98.1 late_max_us=263.1 late_over_tol=1 tol_us=200.0 compute_p50_us=401.6 compute_max_us=458.5 overruns=153 peak_debt_us=82.1 reanchors=0 shifts=0 renders=1122 pause_n=387 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.280
+LOADAFTER { 1.86 1.87 1.80 } base log=small device=gui+churn busy=0.8 rep=2
+LOAD { 1.86 1.87 1.80 } wt log=small device=gui+churn busy=0.8 rep=2
+ENV windowserver=0.0 ghostty=0.0 idle_s=710 wt log=small device=gui+churn busy=0.8 rep=2
+RESULT label=wt cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33506 gcs=92 full=0 gc_total_ms=18.61 heap_mb=29 maxrss_mb=883 late_p50_us=0.1 late_p99_us=15.2 late_p999_us=115.5 late_max_us=391.2 late_over_tol=3 tol_us=200.0 compute_p50_us=401.6 compute_max_us=448.9 overruns=5 peak_debt_us=211.0 reanchors=0 shifts=0 renders=1122 pause_n=92 pause_full=0 pause_p50_ms=0.200 pause_max_ms=0.430
+LOADAFTER { 2.06 1.92 1.81 } wt log=small device=gui+churn busy=0.8 rep=2
+LOAD { 2.06 1.92 1.81 } base log=off device=none busy=0.5 rep=3
+ENV windowserver=0.2 ghostty=0.0 idle_s=735 base log=off device=none busy=0.5 rep=3
+RESULT label=base cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=99248 gcs=309 full=0 gc_total_ms=45.55 heap_mb=40 maxrss_mb=587 late_p50_us=0.1 late_p99_us=2.9 late_p999_us=16.3 late_max_us=37.8 late_over_tol=0 tol_us=200.0 compute_p50_us=251.5 compute_max_us=328.5 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 pause_n=309 pause_full=0 pause_p50_ms=0.150 pause_max_ms=0.270
+LOADAFTER { 1.82 1.87 1.80 } base log=off device=none busy=0.5 rep=3
+LOAD { 1.82 1.87 1.80 } wt log=off device=none busy=0.5 rep=3
+ENV windowserver=0.2 ghostty=0.0 idle_s=760 wt log=off device=none busy=0.5 rep=3
+RESULT label=wt cells=10240 hz=1000 log=off device=none busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=0 gcs=0 full=0 gc_total_ms=0.0 heap_mb=46 maxrss_mb=597 late_p50_us=0.1 late_p99_us=8.3 late_p999_us=19.5 late_max_us=62.7 late_over_tol=0 tol_us=200.0 compute_p50_us=251.6 compute_max_us=385.8 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0
+LOADAFTER { 1.68 1.83 1.79 } wt log=off device=none busy=0.5 rep=3
+LOAD { 1.68 1.83 1.79 } base log=off device=gui+churn busy=0.8 rep=3
+ENV windowserver=0.0 ghostty=0.0 idle_s=785 base log=off device=gui+churn busy=0.8 rep=3
+RESULT label=base cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=133298 gcs=390 full=0 gc_total_ms=65.39 heap_mb=42 maxrss_mb=594 late_p50_us=0.2 late_p99_us=19.6 late_p999_us=89.7 late_max_us=210.5 late_over_tol=1 tol_us=200.0 compute_p50_us=401.6 compute_max_us=477.7 overruns=118 peak_debt_us=210.1 reanchors=0 shifts=0 renders=1122 pause_n=390 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.340
+LOADAFTER { 1.70 1.83 1.79 } base log=off device=gui+churn busy=0.8 rep=3
+LOAD { 1.70 1.83 1.79 } wt log=off device=gui+churn busy=0.8 rep=3
+ENV windowserver=0.0 ghostty=0.0 idle_s=810 wt log=off device=gui+churn busy=0.8 rep=3
+RESULT label=wt cells=10240 hz=1000 log=off device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33344 gcs=93 full=0 gc_total_ms=17.59 heap_mb=42 maxrss_mb=595 late_p50_us=0.1 late_p99_us=15.2 late_p999_us=106.6 late_max_us=300.0 late_over_tol=1 tol_us=200.0 compute_p50_us=401.6 compute_max_us=502.1 overruns=1 peak_debt_us=108.1 reanchors=0 shifts=0 renders=1121 pause_n=93 pause_full=0 pause_p50_ms=0.190 pause_max_ms=0.330
+LOADAFTER { 2.01 1.89 1.81 } wt log=off device=gui+churn busy=0.8 rep=3
+LOAD { 2.01 1.89 1.81 } base log=on device=gui busy=0.5 rep=3
+ENV windowserver=0.0 ghostty=0.0 idle_s=835 base log=on device=gui busy=0.5 rep=3
+RESULT label=base cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=100164 gcs=307 full=0 gc_total_ms=53.1 heap_mb=40 maxrss_mb=2143 late_p50_us=0.1 late_p99_us=1.8 late_p999_us=15.2 late_max_us=40.0 late_over_tol=0 tol_us=200.0 compute_p50_us=251.6 compute_max_us=294.0 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1122 pause_n=307 pause_full=0 pause_p50_ms=0.180 pause_max_ms=0.310
+LOADAFTER { 2.00 1.90 1.81 } base log=on device=gui busy=0.5 rep=3
+LOAD { 2.00 1.90 1.81 } wt log=on device=gui busy=0.5 rep=3
+ENV windowserver=0.0 ghostty=0.0 idle_s=860 wt log=on device=gui busy=0.5 rep=3
+RESULT label=wt cells=10240 hz=1000 log=on device=gui busy=0.5 threads=10 gcthreads=10 frames=20000 B_per_frame=646 gcs=0 full=0 gc_total_ms=0.0 heap_mb=59 maxrss_mb=2125 late_p50_us=0.1 late_p99_us=9.8 late_p999_us=15.6 late_max_us=27.4 late_over_tol=0 tol_us=200.0 compute_p50_us=251.6 compute_max_us=282.3 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1120
+LOADAFTER { 2.10 1.93 1.83 } wt log=on device=gui busy=0.5 rep=3
+LOAD { 2.10 1.93 1.83 } base log=small device=gui busy=0.8 rep=3
+ENV windowserver=0.0 ghostty=0.0 idle_s=885 base log=small device=gui busy=0.8 rep=3
+RESULT label=base cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=100167 gcs=303 full=0 gc_total_ms=51.03 heap_mb=33 maxrss_mb=900 late_p50_us=0.1 late_p99_us=15.3 late_p999_us=43.2 late_max_us=177.2 late_over_tol=0 tol_us=200.0 compute_p50_us=401.6 compute_max_us=485.4 overruns=142 peak_debt_us=176.9 reanchors=0 shifts=0 renders=1121 pause_n=303 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.320
+LOADAFTER { 2.06 1.94 1.83 } base log=small device=gui busy=0.8 rep=3
+LOAD { 2.06 1.94 1.83 } wt log=small device=gui busy=0.8 rep=3
+ENV windowserver=0.1 ghostty=0.0 idle_s=910 wt log=small device=gui busy=0.8 rep=3
+RESULT label=wt cells=10240 hz=1000 log=small device=gui busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=625 gcs=0 full=0 gc_total_ms=0.0 heap_mb=58 maxrss_mb=883 late_p50_us=0.1 late_p99_us=13.0 late_p999_us=24.7 late_max_us=52.2 late_over_tol=0 tol_us=200.0 compute_p50_us=401.6 compute_max_us=493.7 overruns=0 peak_debt_us=0.0 reanchors=0 shifts=0 renders=1084
+LOADAFTER { 2.15 1.97 1.85 } wt log=small device=gui busy=0.8 rep=3
+LOAD { 2.15 1.97 1.85 } base log=small device=gui+churn busy=0.8 rep=3
+ENV windowserver=0.0 ghostty=0.0 idle_s=935 base log=small device=gui+churn busy=0.8 rep=3
+RESULT label=base cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=133140 gcs=387 full=0 gc_total_ms=65.87 heap_mb=43 maxrss_mb=895 late_p50_us=0.1 late_p99_us=17.3 late_p999_us=98.4 late_max_us=242.4 late_over_tol=2 tol_us=200.0 compute_p50_us=401.6 compute_max_us=509.5 overruns=157 peak_debt_us=224.5 reanchors=0 shifts=0 renders=1121 pause_n=387 pause_full=0 pause_p50_ms=0.170 pause_max_ms=0.300
+LOADAFTER { 2.35 2.04 1.87 } base log=small device=gui+churn busy=0.8 rep=3
+LOAD { 2.35 2.04 1.87 } wt log=small device=gui+churn busy=0.8 rep=3
+ENV windowserver=0.0 ghostty=0.0 idle_s=960 wt log=small device=gui+churn busy=0.8 rep=3
+RESULT label=wt cells=10240 hz=1000 log=small device=gui+churn busy=0.8 threads=10 gcthreads=10 frames=20000 B_per_frame=33506 gcs=92 full=0 gc_total_ms=18.52 heap_mb=41 maxrss_mb=957 late_p50_us=0.1 late_p99_us=15.2 late_p999_us=124.2 late_max_us=335.0 late_over_tol=3 tol_us=200.0 compute_p50_us=401.6 compute_max_us=477.8 overruns=3 peak_debt_us=153.2 reanchors=0 shifts=0 renders=1122 pause_n=92 pause_full=0 pause_p50_ms=0.200 pause_max_ms=0.370
+LOADAFTER { 2.42 2.08 1.89 } wt log=small device=gui+churn busy=0.8 rep=3

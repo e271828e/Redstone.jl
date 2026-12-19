@@ -25,10 +25,13 @@ item changes what the spec says, the spec edit is part of the item.
   Ahead of it landed the table's type as a parameter (D-537) and a safepoint
   at every call on a device handle and at the simulation's two polled reads
   (D-539, D-541). A quiet publication allocates nothing, and no collection
-  ran in the paced runs whose devices are quiet. Lateness was not read on a
-  quiet machine. The roadmap's third item, the two spec corrections in §9.8
-  and §12.2, landed on 2026-12-19 as D-542. Left: the lateness reading, and
-  what the roadmap lists under "Open after both".
+  ran in the paced runs whose devices are quiet. The roadmap's third item, the
+  two spec corrections in §9.8 and §12.2, landed on 2026-12-19 as D-542.
+  Lateness was read on a quiet machine the same day, in
+  `design/reports/20261219_lateness_quiet/report.md`. With quiet devices no
+  frame started more than 63 µs late. With an allocating device the worst
+  frame is 300 to 405 µs late, later than before step 2. Left: what the
+  roadmap lists under "Open after both".
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
