@@ -6782,7 +6782,7 @@ allocation is Julia's most reliable symptom of type instability. A zero
 baseline therefore makes `@allocated == 0` a CI-testable invariant. That
 invariant catches inference regressions at the offending commit. The section
 states the invariant's scope, the policy's three budgets, the log's memory,
-and the tools for garbage that cannot be avoided.
+and why the framework schedules no collection.
 
 The zero-allocation invariant is scoped to the stepping loop, and the
 [stopped-sim](#g-stopped-sim) services were always allocation-tolerant ([D-135][d-135], [D-305][d-305],
@@ -6875,10 +6875,16 @@ to the log stalls the loop or the system ends the process, with no exception
 for Julia to catch. The door's advisory warns of a log that large
 ([§11.2][s11-2]).
 
-Two tools serve where garbage is unavoidable. Arena allocation, in the style of
-the Julia package Bumper.jl, serves scoped temporaries. A scheduled
-`GC.gc(false)` at frame boundaries moves collection out of the critical path.
-Julia has no per-object freeing, so these are the honest levers.
+Julia frees no object on request, so a process pays for its garbage in pauses.
+**The framework schedules no collection and never switches the collector off**
+([D-542][d-542]). A scheduled collection chooses where a pause falls and not
+how long it lasts. A young collection (one that visits recent objects alone)
+takes as long with little garbage pending as with much. Requested from a paced
+loop with devices attached it took 0.15 to 0.3 ms (2026-12). That is as long
+as the wait of a frame at 1 kHz whose work fills four fifths of its wall
+budget ([§10.7][s10-7]). The remedy is to make no garbage. A quiet run makes
+none in the loop, by the budgets above. What remains comes from noisy
+boundaries and from the devices' own code ([§11.6][s11-6]).
 
 ---
 
@@ -10672,7 +10678,10 @@ that invoked `run!`) hosts the loop, so a run occupies one task more than its
 roster ([D-310][d-310]). The sizing guidance behind the remedy is one thread for the loop
 and headroom for compute-heavy or blocking-ccall devices. I/O backed by libuv
 (the I/O library under Julia's tasks) yields. Raw blocking ccalls pin their
-thread for the duration. There is no pinning and there are no sticky tasks.
+thread for the duration. The framework pins no task to a thread and spawns no
+sticky task (one the scheduler never moves to another thread). It therefore
+cannot hold the collector off while a frame computes, since Julia's switch for
+the collector acts on the calling thread ([§9.8][s9-8], [D-542][d-542]).
 
 #### The liveness heartbeat
 
@@ -19430,6 +19439,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-539]: log.md#d-539--make-every-call-on-a-device-handle-a-garbage-collector-safepoint
 [d-540]: log.md#d-540--publish-into-pooled-snapshots-that-hazard-slots-guard-and-copy-at-every-take
 [d-541]: log.md#d-541--make-the-simulations-two-polled-reads-garbage-collector-safepoints
+[d-542]: log.md#d-542--schedule-no-collection-and-never-switch-the-collector-off
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

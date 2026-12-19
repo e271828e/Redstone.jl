@@ -873,11 +873,20 @@ Behind them, and no gate on step 1:
      `20261217_pooled_snapshots/probes/`, the second with its outputs before
      and after the fix.
 3. **Whatever is ruled on B and C**, two spec corrections from prototype A,
-   which is not landed:
+   which is not landed. Both landed on 2026-12-19 as D-542, which also
+   records why the schedule and the gate lost:
    - §9.8's sentence that a scheduled `GC.gc(false)` moves collection out
-     of the critical path does not hold at this tolerance.
+     of the critical path does not hold at this tolerance. §9.8 now rules
+     that the framework schedules no collection and never switches the
+     collector off.
    - The collector's switch is per thread, so a gate around a frame needs a
-     pinned task, against §12.2's "no sticky tasks" (D-027).
+     pinned task, against §12.2's "no sticky tasks" (D-027). §12.2 now says
+     so. Its sentence also read "there are no sticky tasks", which is false
+     of a `run!` called on the root task. It now says that the framework
+     spawns none.
+   - The user ruled the same day that §9.8's sentence on arena allocation in
+     the style of Bumper.jl does not belong in the spec. It is removed, and
+     D-542's Rationale records it.
 
 ## Ahead of step 2: the table's type as a parameter
 

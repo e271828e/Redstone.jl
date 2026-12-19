@@ -13,7 +13,7 @@ is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
 - **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269, D-537,
-  D-539, D-540, D-541). A paced hardware-in-the-loop run needs that no
+  D-539, D-540, D-541, D-542). A paced hardware-in-the-loop run needs that no
   collection pause breaks a frame deadline. The analysis is
   `design/reports/20261211_publication_garbage/report.md`, and the plan and
   its rulings are `design/increments/roadmap_publication_garbage.md`. Stage
@@ -26,8 +26,9 @@ item changes what the spec says, the spec edit is part of the item.
   at every call on a device handle and at the simulation's two polled reads
   (D-539, D-541). A quiet publication allocates nothing, and no collection
   ran in the paced runs whose devices are quiet. Lateness was not read on a
-  quiet machine. Left: the roadmap's third item, two spec corrections in
-  §9.8 and §12.2, and what the roadmap lists under "Open after both".
+  quiet machine. The roadmap's third item, the two spec corrections in §9.8
+  and §12.2, landed on 2026-12-19 as D-542. Left: the lateness reading, and
+  what the roadmap lists under "Open after both".
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
