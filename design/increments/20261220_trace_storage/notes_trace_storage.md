@@ -652,8 +652,63 @@ acceptable. Look above all for:
 - a sentence of the spec, the docstrings or the tutorial that the code
   denies, and a comment against `../../rules/code_rules.md`.
 
+## The cold review, 2026-12-21
+
+The review of `ee83d5ba` passed the gate on Julia 1.13.5 with 13 744
+assertions, the examples with 344 and the docs build. Its probes, its nine
+mutants and its notes are in
+`/Users/miguel/.julia/dev/Redstone.jl-worktrees/trace_storage/review/`, to be
+copied to `review/` here before the scratch is cleared. The rulings are the
+coordinator's, as in the readings round.
+
+| finding | ruling |
+|---|---|
+| 1. `trace(sim)` called while the simulation runs decodes a record the loop is still writing: a `BoundsError`, or an empty or zeroed record with no error | ruled, below |
+| 2. `_largest_record` is a third place that knows a record's size, and a comment says two; the page's floor has no test | the comment names it, and a test holds it equal to `_record_size` of a full batch; the survivor is accepted, below |
+| 3. the decode's bound `≤` turned `<` survives | accepted as a survivor, below |
+| 4. a later page taken from the collector's heap survives | tested: the mapped count rises by a page at the drain that opens one |
+| 5. `restore!` of a state under `trace = false` has no test | tested |
+| 6. locals named `at` share the name of the exported `at`, and a `T` holds a type that is not the numeric type | renamed, in the code this increment wrote |
+| 7. `Trace`'s docstring gives every value its face's declared type, which a hand-built trace need not have | reworded to the traces that `trace` returns |
+
+- **`trace(sim)` is refused as `ServiceLifecycle` while the simulation
+  runs.** §12.6 already rules that calls on one simulation do not overlap
+  and that a read called while the simulation runs is refused (D-532), and
+  `trace` is not among the calls it lists for a running simulation. The
+  reads of the state and of the log are refused there (D-488, D-529). The
+  code let `trace` through, and before this increment the copy of the
+  vector raced with its growth. The refusal costs the loop nothing. It
+  lands in §11.5, Appendix B and D-543, whose Position gains it.
+  - This is the review's one ruling that changes what a call does. A device
+    that read the trace of its own run now meets a refusal.
+  - Rejected: a decode beside the loop, behind a cursor that the loop
+    publishes. Every drain then stores the cursor and the page count
+    atomically, and the page list needs an append that a reader survives.
+    D-532 excludes the call, and no use asks for it. The hunks under it are
+    `RunTrace`'s fields, `_record!` and `_decoded_batches`.
+  - As for the log's readers, the refusal is one check at the call's start
+    and no detection (§12.6). An advance that starts behind the check is the
+    caller's overlap.
+- **The page's floor keeps a survivor.** A page that ignores the largest
+  record passes the suite, since no writer there has a record over 1 MiB.
+  The fixer makes one bounded attempt at a root input that wide. If its
+  model costs the suite more than a few seconds, the survivor stands.
+- **The decode's bound keeps a survivor.** `<` for `≤` drops only an empty
+  record that ends a page exactly, which a hand-built trace alone can hold.
+  The reviewer's `empty_at_end.jl` shows the case right. A test would
+  replay about 16 000 frames to pin it.
+
 ## Found beside the increment
 
+- A replay feed sorted by frame alone, without the writer's index, passes
+  the suite. The order shows only for a hand-built trace whose records of
+  one frame stand out of the writers' order and touch one face. The gap is
+  older than this increment.
+- `trace(sim)` reads the lifecycle and then the run. A door between the two
+  hands it a run with no header. It is the overlap that §12.6 leaves to the
+  caller, and the old code read the two the same way.
+- `src/dataplane.jl` held a local named `at` before this increment, against
+  the naming rule.
 - The first frame that drains a writer compiles its scatter and its write.
   For a writer of 300 faces that frame takes 733 ms without the trace and
   about 1030 ms with it (`probes/compile300.out`). A paced run would miss

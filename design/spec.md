@@ -9595,7 +9595,11 @@ recomputable" (below) requires.
 only a `Model{Float64}`, so `Trace` takes no scalar parameter ([D-317][d-317]).
 **`trace(sim)` decodes the run's bytes into a `Trace`, an immutable value, at
 each call** ([D-543][d-543]). The run's own trace holds the same header, the same
-`schemas` and the same length beside its pages, and no reader holds it. Each
+`schemas` and the same length beside its pages, and no reader holds it.
+**`trace(sim)` is refused as `ServiceLifecycle` while the simulation runs**
+([D-543][d-543]), as the reads of the state and of the log are ([§12.6][s12-6]). The loop
+writes the pages then, and a decode beside it could return a record half
+written. Each
 value decodes to its face's declared type, which the `Build` fixes
 ([§9.2][s9-2]). A roster change after the run moves no face's type, so the
 decode needs no writer. The
@@ -16865,7 +16869,8 @@ Authoring list above carries it.
   `ArgumentInvalid` with reason `:disabled` ([§11.2][s11-2], [§11.8][s11-8],
   [D-529][d-529]).
 - `trace(sim) → trc`. Returns the input trace, on by default, as a `Trace`
-  decoded at the call ([§11.5][s11-5], [D-543][d-543]).
+  decoded at the call ([§11.5][s11-5], [D-543][d-543]). `ServiceLifecycle` while
+  `running`.
 - `replay!(sim2, trc; to_boundary = nothing, to_time = nothing, pace = Inf,
   margin = 0.003, t_end = Inf, ignore_stop_requests = (), trace = true,
   log_signals = true, log_status = true, log_every = 1, log_max = 65536,
