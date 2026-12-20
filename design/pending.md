@@ -33,7 +33,8 @@ item changes what the spec says, the spec edit is part of the item.
     as D-543, ahead of the code, and the prototype is next. The rulings,
     the scope, the accepting figures and the figures the prototype owes are
     in the roadmap's section "The trace's kept records". The increment's
-    folder is `design/increments/20261220_trace_storage/`.
+    notes are
+    `design/increments/20261220_trace_storage/notes_trace_storage.md`.
   - **Staging's garbage.** One `stage!` of four inputs allocates 1.5 kB and
     34 objects. `_normalize` in `src/dataplane.jl` takes 1184 B and 27
     objects of it: an `Any` vector, a mask vector, a findings vector, a
