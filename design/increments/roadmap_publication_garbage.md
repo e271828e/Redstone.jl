@@ -991,9 +991,10 @@ against the tip, and a second matrix followed it the same day. The record is
 
 ## The trace's kept records
 
-The storage and the five points a prototype needed first are ruled, all on
-2026-12-20. The step's scope, its process and its accepting figures are
-not. The fault and its figures are in sections 5.1 and 5.6 of
+The storage, the five points a prototype needed first, and the step's scope,
+process and accepting figures are ruled, all on 2026-12-20. The increment's
+folder is `20261220_trace_storage/`. The fault and its figures are in
+sections 5.1 and 5.6 of
 `../reports/20261219_lateness_quiet/report.md`. Every figure below is
 estimated from sizes that report measured, and none is timed.
 
@@ -1271,15 +1272,53 @@ estimated from sizes that report measured, and none is timed.
     since the suite cannot refuse a mapping. No hook is added to `src/`
     for a test.
 
-Not ruled, and ahead of the prototype: the step's scope and process, and
-its accepting figures. The user put this step ahead of staging's on
-2026-12-20.
+- **Scope and process.** Ruled on 2026-12-20. The user put this step ahead
+  of staging's the same day.
+  - *One increment, one code commit.* The prototype is the implementation
+    (`../rules/increment_rules.md`): one record and no brief, in
+    `20261220_trace_storage/`. Step 1 landed as two commits because 168
+    test calls had to move first. Here the tests read through `trace(sim)`
+    and hardly change.
+  - *In.* `RunTrace` and its pages, the write, the decode in `trace(sim)`,
+    the immutable `Trace`, the function for a face's types that `Writer`
+    shares, the function that records and applies for `_drain!` and the
+    replay thunk, `ReplayRecord`, the door's first page with its refusal,
+    the tests and the docstrings.
+  - *Out.* Staging, a `Trace` that decodes on access, the packed feed, a
+    line in `show`, persistence, and the log's index list under
+    `log_max = Inf`, which is under "Open after both".
+  - *The docs.* The coordinator writes them after the readings round, as
+    one commit ahead of the patch. The figures can still move §11.5's
+    sentences on cost and the page's size, and the log entry draws on this
+    section's rejections. The prototyper reports each spec sentence its
+    build contradicts, as a reading. Expected: §11.5, §12.7, the glossary,
+    and one entry that amends D-176, D-524 and D-530.
+  - *The accepting figures.* Three pass or fail:
+    1. The full gate and the examples' tests pass.
+    2. A drain that records allocates 0 B, for a dense writer, for a writer
+       of 300 faces with one touched, and for a replayed record.
+    3. The trace costs the collector nothing. On the staging device of
+       `rt2.jl`, in `../reports/20261219_lateness_quiet/harness/`, at 80%
+       load for 60 s, the run with the trace on matches the run under
+       `trace = false` in collections, total pause and live heap. Today the
+       first has 19 to 21 ms of pause in 4 to 5 collections and the second
+       1.7 ms in 3. The prototyper proposes the tolerance from three
+       repeats, as step 1's did. Staging still allocates 1.5 kB a frame
+       until its own step, so collections remain, and the comparison is
+       with the trace-off row for that reason.
+
+    Reported and not gated: the figures the prototype owes, below,
+    lateness on the paced rows, the compile time of the write for a writer
+    of 300 faces, and what the first page adds to a door.
+  - The paced rows run last, alone on the machine.
 
 Figures the prototype owes:
 
-- The mapping of a page inside the loop. Step 1's decision 9 lists it among
-  the figures to report for the log, and neither its notes nor its probes
-  hold one.
+- The mapping of a page inside the loop, alone and as the worst frame at a
+  page's end in a paced run. Step 1's decision 9 lists it among the
+  figures to report for the log, and neither its notes nor its probes hold
+  one. The log under `log_max = Inf` maps through the same `_mapped`, so
+  the figure serves it too.
 - `trace(sim)` after a long dense run: its time, its bytes and its count of
   objects.
 
@@ -1293,12 +1332,6 @@ What §11.5 owes:
   at every frame at 1 kHz: 2.2 GB an hour on the heap today, and about
   230 MB in the storage.
 
-Found beside it on 2026-12-20, by reading and not run: under
-`log_max = Inf` `_reserve!` returns before it maps the index lists, since no
-page exists yet. `order` then stays a plain vector, and `_place!` grows it
-by `push!` at each retained boundary. The comment on `_claim_slot!` calls a
-page "the one allocation the log makes in the loop".
-
 ## Open after both
 
 - **Staging's garbage, and the trace's kept records.** Measured on
@@ -1309,6 +1342,21 @@ page "the one allocation the log makes in the loop".
   put the trace ahead later that day. `../pending.md`'s bullet holds their
   state. The trace's rulings are in
   "The trace's kept records" above.
+- **The unbounded log's index list.** Found on 2026-12-20, beside the
+  trace's step. Under `log_max = Inf` `_reserve!` returns before it maps the
+  index lists, since no page exists yet. `order` then stays a plain vector,
+  and `_place!` grows it by `push!` at each retained boundary. After 4000
+  frames it held 4000 entries and its buffer had moved. Under a bound of
+  1000 it stayed the door's mapped list. The probe is
+  `20261220_trace_storage/probes/order_inf.jl`, its output beside it.
+  - Not measured: the stall when the buffer grows, which may copy the whole
+    list inside the loop. After an hour at 1 kHz with every boundary
+    retained the list is 29 MB.
+  - A candidate cure is the index kept in each page's mapped storage.
+  - It is low priority. `log_max = Inf` is the explicit opt-out, and a
+    finite bound maps both lists at the door.
+  - The comment on `_claim_slot!` called a page the one allocation the log
+    makes in the loop. It is corrected.
 - **Device-side garbage.** What remains once B and C land. The framework's
   share was staging's rebuild of every batch and the boxing of a device's
   gather. The boxing ended with D-537, and a device that waits and gathers

@@ -1,0 +1,2 @@
+(log_max = Inf, order_at_door = 0, order_now = 4000, n_order = 4000, moved = true)
+(log_max = 1000, order_at_door = 1000, order_now = 1000, n_order = 1000, moved = false)
