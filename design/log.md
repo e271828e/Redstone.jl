@@ -27036,14 +27036,25 @@ the collector's heap is counted when it is allocated, and an allocation inside
 the loop is where a collection starts. The trace has no bound, so the door
 knows no size, and the pages are mapped one at a time as the log's are under
 `log_max = Inf`. The door maps the first, so the first staged frame pays for
-none. A run under a finite `log_max` maps nothing else inside the loop. A
-mapping inside the loop was not timed.
+none. A run under a finite `log_max` maps nothing else inside the loop. The
+write that maps a page takes about 2 µs. In three paced runs of the case above,
+the twelve frames that mapped a page started 13 to 19 µs late, against a
+tolerance of 200 µs.
+
+The cure was measured on that device, at the same load, in runs of 60 s. With
+the trace on the pauses came to 2.4 ms in 4 to 5 collections, and under
+`trace = false` to 2.7 ms in as many. The earlier tree gave 21 ms the same
+night. The longest pause fell from 5.0 ms to 1.3 ms. Of 60 000 frames, 17
+started more than 200 µs late, against 11 under `trace = false` and 120
+before. Those left follow the garbage of staging itself. A drain that records
+allocates nothing, for a dense writer, for one face touched of 300, and for a
+replayed record (`design/increments/20261220_trace_storage/notes_trace_storage.md`).
 
 `trace(sim)` decodes because no reader holds mapped storage, which is [D-528][d-528]'s
 rule for the log. The cost moves from the loop to the reader who asks. An
-hour's trace of the case above decodes into about 2.2 GB and up to 50 million
-objects, by the sizes measured. A full collection marks them all while the
-value lives. A `Trace` that held the bytes and decoded on access would spare
+hour's trace of the case above decodes in 2.1 s into 1.4 GB and 50 million
+objects. A full collection marks them all while the value lives, and took
+64 ms where it takes 9 ms without it. A `Trace` that held the bytes and decoded on access would spare
 that. It is left to the on-disk format, which must first say what a loaded
 trace is in memory. `Trace` was mutable only as the run's own trace, whose
 header the door writes late and whose length each drain advances. The value

@@ -9518,8 +9518,8 @@ rather than information. At hundreds of faces, render-rate dragging would
 inflate the trace past the budget that justifies trace-on-by-default, two
 orders of magnitude below the [log](#g-log) (the retained record of published
 boundaries) ([D-029][d-029]). On the dense component the conversion costs about
-2×, a position beside every value where the positional tuple carried the value
-alone. That changes no order of magnitude, and it leaves the budget ([D-029][d-029])
+2×, a position beside every value and a header on the record, where the
+positional tuple carried the values alone. That changes no order of magnitude, and it leaves the budget ([D-029][d-029])
 standing for every writer at once.
 
 The recording is of the same sort as publication, on the framework side of
@@ -9647,13 +9647,13 @@ contrast, is unreproducible, permanently.
 The cost supports the default. The trace retains one small sparse record per
 drained batch (above), at drain-rate × device-count. A record takes a few
 bytes beside each value it holds. A writer that stages four `Float64` root
-inputs at every frame, at 1000 frames per second, records about a quarter of
-a gigabyte per hour. A front end that stages one input at display rate
+inputs at every frame, at 1000 frames per second, records 230 MB per hour. A front end that stages one input at display rate
 records a few megabytes. There is no sampling
 and no rolling window ([D-029][d-029]). The run's bytes sit outside the
 collector's accounting ([§9.8][s9-8]). A decode does not. `trace(sim)`
-allocates every record it returns, several times the bytes the run holds,
-so its cost follows the run's length and falls on the caller.
+allocates every record it returns, about six times the bytes the run holds
+for the writer above, so its cost follows the run's length and falls on the
+caller.
 
 ### 11.6 Devices: one authoring contract, no taxonomy
 
