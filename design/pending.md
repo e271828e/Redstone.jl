@@ -14,8 +14,9 @@ item changes what the spec says, the spec edit is part of the item.
 
 - **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
   D-530, D-540). A paced hardware-in-the-loop run needs that no collection
-  pause breaks a frame deadline. The plan, its rulings and what stays open
-  are `design/increments/roadmap_publication_garbage.md`. Two sources of
+  pause breaks a frame deadline. The plan, where each step's rulings live
+  and what stays open are
+  `design/increments/roadmap_publication_garbage.md`. Two sources of
   garbage on the input path come next, in this order. Their figures are in
   sections 5.1 and 5.6 of `design/reports/20261219_lateness_quiet/report.md`,
   whose `harness/` holds `stage_sites.jl`, which counts each site's
@@ -32,8 +33,7 @@ item changes what the spec says, the spec edit is part of the item.
     and `Trace` keeps D-176's record format. Stage reached: the docs landed
     as D-543, ahead of the code, and the prototype is next. The rulings,
     the scope, the accepting figures and the figures the prototype owes are
-    in the roadmap's section "The trace's kept records". The increment's
-    notes are
+    in the increment's notes,
     `design/increments/20261220_trace_storage/notes_trace_storage.md`.
   - **Staging's garbage.** One `stage!` of four inputs allocates 1.5 kB and
     34 objects. `_normalize` in `src/dataplane.jl` takes 1184 B and 27
