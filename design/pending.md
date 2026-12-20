@@ -12,39 +12,10 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Staging's garbage** (§9.8, §11.4, D-202). A device that stages at every
-  frame makes the framework allocate on the loop's input path. One `stage!`
-  of four inputs costs 1.5 kB and 34 objects, all dead by the next drain.
-  `_normalize` in `src/dataplane.jl` takes 1184 B and 27 objects of it: an
-  `Any` vector, a mask vector, a findings vector, a batch built through a
-  splat, and a dynamic `convert` per value. `stage_batch!` boxes the batch in
-  a `RefValue`, the one allocation a stage pays by D-202's Rationale. With
-  the trace off, a run that stages at every frame at 1 kHz collected about
-  every 20 s, with pauses of 0.23 to 0.26 ms at the median and 1.2 ms at the
-  longest. The spec sets staging no allocation budget, and the item rules
-  one. The figures are in sections 5.1 and 5.6 of
-  `design/reports/20261219_lateness_quiet/report.md`. Its `harness/` holds the
-  probe `stage_sites.jl`, which counts each site, and `rt2.jl`, the paced
-  harness with a staging device and a stamp on each collection.
-- **The trace's kept records** (§9.8, §11.5, D-029, D-176, D-528, D-530). The
-  trace keeps every drained batch on the heap for the life of the run.
-  `_record!` in `src/trace.jl` allocates a `Vector{Pair{Int,Any}}`, boxes each
-  value into it and pushes a `TraceBatch`, 611 B and 14 objects for four
-  inputs. Each collection pays for the records kept since the last, the
-  fault step 1 of publication's garbage cured in the log by mapping it outside
-  the collector's count (D-528, D-530). The trace is on by default (D-029), so
-  every run with a staging device pays it. At 80% load a collection then took
-  3.8 to 6.8 ms, and 41 to 115 frames in 60 s started more than 200 µs late.
-  With the trace off the median pause was 0.23 to 0.26 ms. No run longer than
-  60 s was measured, and no full collection ran. Two passages of §11.5 change
-  with it. It calls the recording "one small allocation per drained batch",
-  and it argues that cost as smaller than the snapshot publication
-  allocates, which D-540 removed. It also calls the storage reversible as pure
-  implementation, so the record format of D-176 may stay. The figures are in
-  the same report as the staging item's.
-- **Publication's garbage** (§9.8, §10.7, §11.2, D-023, D-137, D-269, D-537,
-  D-539, D-540, D-541, D-542). A paced hardware-in-the-loop run needs that no
-  collection pause breaks a frame deadline. The analysis is
+- **Publication's garbage** (§9.8, §10.7, §11.2, §11.4, §11.5, D-023, D-029,
+  D-137, D-176, D-202, D-269, D-528, D-530, D-537, D-539, D-540, D-541,
+  D-542). A paced hardware-in-the-loop run needs that no collection pause
+  breaks a frame deadline. The analysis is
   `design/reports/20261211_publication_garbage/report.md`, and the plan and
   its rulings are `design/increments/roadmap_publication_garbage.md`. Stage
   reached: step 1, the log in mapped storage, landed on 2026-12-16, and its
@@ -60,9 +31,37 @@ item changes what the spec says, the spec edit is part of the item.
   Lateness was read on a quiet machine the same day, in
   `design/reports/20261219_lateness_quiet/report.md`. With quiet devices no
   frame started more than 63 µs late. With an allocating device the worst
-  frame is 300 to 405 µs late, later than before step 2. Staging's garbage
-  and the trace's kept records, found in the same report, are the two
-  bullets above. Left: the rest of the roadmap's "Open after both".
+  frame is 300 to 405 µs late, later than before step 2. The same report
+  found two more sources of garbage on the input path, which come next, in
+  this order. Their figures are in its sections 5.1 and 5.6, and its
+  `harness/` holds the probe `stage_sites.jl`, which counts each site, and
+  `rt2.jl`, the paced harness with a staging device and a stamp on each
+  collection. Left after them: the rest of the roadmap's "Open after both".
+  - **Staging's garbage.** One `stage!` of four inputs allocates 1.5 kB and
+    34 objects, all dead by the next drain. `_normalize` in
+    `src/dataplane.jl` takes 1184 B and 27 objects of it: an `Any` vector, a
+    mask vector, a findings vector, a batch built through a splat, and a
+    dynamic `convert` per value. `stage_batch!` boxes the batch in a
+    `RefValue`, the one allocation a stage pays by D-202's Rationale. With
+    the trace off, a run that stages at every frame at 1 kHz collected about
+    every 20 s, with pauses of 0.23 to 0.26 ms at the median and 1.2 ms at
+    the longest. The spec sets staging no allocation budget, and the item
+    rules one.
+  - **The trace's kept records.** The trace keeps every drained batch on the
+    heap for the life of the run. `_record!` in `src/trace.jl` allocates a
+    `Vector{Pair{Int,Any}}`, boxes each value into it and pushes a
+    `TraceBatch`, 611 B and 14 objects for four inputs. Each collection pays
+    for the records kept since the last, the fault step 1 cured in the log
+    by mapping it outside the collector's count (D-528, D-530). The trace is
+    on by default (D-029), so every run with a staging device pays it. At 80%
+    load a collection then took 3.8 to 6.8 ms, and 41 to 115 frames in 60 s
+    started more than 200 µs late. With the trace off the median pause was
+    0.23 to 0.26 ms. No run longer than 60 s was measured, and no full
+    collection ran. Two passages of §11.5 change with it. It calls the
+    recording "one small allocation per drained batch", and it argues that
+    cost as smaller than the snapshot publication allocates, which D-540
+    removed. It also calls the storage reversible as pure implementation, so
+    the record format of D-176 may stay.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

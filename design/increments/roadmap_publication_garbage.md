@@ -995,8 +995,8 @@ against the tip, and a second matrix followed it the same day. The record is
   2026-12-19, in sections 5.1 and 5.6 of
   `../reports/20261219_lateness_quiet/report.md`: 2.1 kB and 48 objects a
   staged frame for four inputs, and collections of 3.8 to 6.8 ms. The user
-  made them two items of `../pending.md`'s work order on 2026-12-20, staging
-  first, and each item's bullet holds its state.
+  made them this item's next two steps on 2026-12-20, staging first, and
+  `../pending.md`'s bullet holds their state.
 - **Device-side garbage.** What remains once B and C land. The framework's
   share was staging's rebuild of every batch and the boxing of a device's
   gather. The boxing ended with D-537, and a device that waits and gathers
