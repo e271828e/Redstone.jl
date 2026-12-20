@@ -991,29 +991,30 @@ against the tip, and a second matrix followed it the same day. The record is
 
 ## The trace's kept records
 
-The storage is ruled, and the points under "Open before the prototype" are
+The storage and the five points a prototype needed first are ruled, all on
+2026-12-20. The step's scope, its process and its accepting figures are
 not. The fault and its figures are in sections 5.1 and 5.6 of
 `../reports/20261219_lateness_quiet/report.md`. Every figure below is
 estimated from sizes that report measured, and none is timed.
 
-- **The trace's store is a sparse byte stream on mapped pages.** Ruled on
-  2026-12-20. The run owns a private store. The drain writes each drained
+- **The trace's storage is a sparse byte stream on mapped pages.** Ruled on
+  2026-12-20. The run owns the storage. The drain writes each drained
   batch into it as bytes: the frame, the writer's index, and each touched
   position with its value. The pages are mapped outside the collector's
   count through the log's `_mapped`, under the log's count and its door
   collection (D-530). A record allocates nothing.
   - Every value is a bits type (D-518), since staging converts it to the
     root input's declared type. The heap shape of today's record comes from
-    its container, a vector of pairs that box each value. The store reads a
-    value's type by position from its writer, and the door fixes the
-    writers (D-524).
-  - The trace has no bound (D-029), so the door knows no size. The store
-    maps page by page inside the loop, as the log does under
+    its container, a vector of pairs that box each value. A value's type
+    follows from its position in its writer's schema, and the door fixes
+    the writers (D-524).
+  - The trace has no bound (D-029), so the door knows no size. The
+    storage is mapped page by page inside the loop, as the log does under
     `log_max = Inf`.
   - Variable length costs an append cursor alone. The trace never drops a
     record, each is written once at the tail, and replay reads them in the
-    order written. The store needs no free list and no index. A mapped
-    store of diagnostic records would have needed a free list under the
+    order written. The storage needs no free list and no index. Mapped
+    storage for diagnostic records would have needed a free list under the
     log's thinning (step 1, decision 8).
   - A record does not span pages.
   - Four `Float64` inputs make a record of 64 B under the layout below,
@@ -1033,17 +1034,17 @@ estimated from sizes that report measured, and none is timed.
     beside `_mapped`.
   - The log keeps its matrices. Its data is rectangular, with one eltype a
     matrix, and `series` reads a slot through the table's own gather. The
-    two stores share the mapping layer and nothing above it. The table as
+    log and the trace share the mapping layer and nothing above it. The table as
     one byte buffer stays the open door of
     `../reports/20261214_bits_only_signals/report.md`, section 8, and the
     log would follow the table there.
 - **`Trace` stays the value it is.** Agreed on 2026-12-20. It holds its
-  records on the heap in D-176's format, and `trace(sim)` decodes the store
-  into one. D-176 already places the one record format "at the trace's
+  records on the heap in D-176's format, and `trace(sim)` decodes the
+  storage into one. D-176 already places the one record format "at the trace's
   edge".
   - The cost moves from the loop to the reader who asks. Four inputs staged
     at 1 kHz for an hour decode into about 2.2 GB and up to 50 million
-    objects, against 230 MB in the store. A second call builds a second
+    objects, against 230 MB in the storage. A second call builds a second
     copy, where today's call copies pointers.
   - A full collection marks every object of a decoded trace. A paced run
     that starts while a long one is alive may meet full pauses on the order
@@ -1083,7 +1084,7 @@ estimated from sizes that report measured, and none is timed.
     alignment of 1 to `pointerref` and `pointerset`. A `Float64` and an
     `NTuple{3,Float64}` stored and loaded at an odd address on 1.13.5.
   - A value is written whole. The padding bytes of a struct such as
-    `Tuple{Bool,Float64}` are then undefined. Nothing compares two stores
+    `Tuple{Bool,Float64}` are then undefined. Nothing compares two traces
     byte by byte.
   - Rejected: a mask with the touched values packed behind it. It is
     smaller for a dense writer, 49 B against 64 B for four `Float64`. But
@@ -1095,7 +1096,7 @@ estimated from sizes that report measured, and none is timed.
   - **Only the write and the decode know the layout.** Every test reads
     through `trace(sim)`. A later change then costs those two functions and
     their test, and a file format is free to differ, since a save runs at a
-    stopped point and can walk the store into another form. Left to "Log
+    stopped point and can walk the storage into another form. Left to "Log
     and trace persistence" for that reason:
     - A version and a checksum, which belong to a file's header.
     - A byte length in the header. A file must spell each position's type
@@ -1104,17 +1105,26 @@ estimated from sizes that report measured, and none is timed.
     - Values written leaf by leaf, through the walk of `src/leaves.jl`. A
       file will likely take it, since a list of primitive leaves is
       portable where a struct's padding is not, and it gives equal runs
-      equal bytes. A file-backed mapping would make the store's bytes the
+      equal bytes. A file-backed mapping would make the storage's bytes the
       file's, and the layout would change with that ruling.
   - The risk is that a raw load trusts the types by position. Where the
     list and the bytes disagree, the decode returns wrong values of the
     expected type and no error. One function writes and one decodes, and
-    the door builds the list from the writers that compile the thunks.
+    both take the types from one function (below).
+  - The gate does not guard a raw store. It runs under
+    `--check-bounds=yes`, which turns every `@inbounds` of the tree back
+    into a check, and a raw store has none to turn back. The fit test is
+    the write's one bound, and a comment on the write says so.
   - Owed: a round-trip test with a padded struct, an enum, a `Bool` and an
-    `SVector` in one writer.
-  - Not ruled: whether `../rules/code_rules.md` takes a line that names the
-    store's write and its decode as the only raw-memory sites beside the
-    `unsafe_wrap` in `_mapped`.
+    `SVector` in one writer. It includes a record that fills a page exactly
+    and one that misses the fit by a byte, the two cases the gate cannot
+    catch.
+  - Considered and not taken: a line in `../rules/code_rules.md` that
+    names the trace's write and its decode as the only raw-memory sites
+    beside the `unsafe_wrap` in `_mapped`. It would list functions in a
+    second place and forbid what nobody proposes, and the comment carries
+    the trap where its reader is. It is taken up again if a raw site
+    appears outside the trace and `_mapped`.
 
 - **The pages.** Ruled on 2026-12-20.
   - A page is 1 MiB, provisional until the mapping inside the loop is
@@ -1157,14 +1167,113 @@ estimated from sizes that report measured, and none is timed.
     as for the log under `log_max = Inf`.
   - The simulation's `show` gains no line for the trace in this step.
 
-Open before the prototype:
+- **The types by position.** Ruled on 2026-12-20. Only the decode needs
+  them, since the batch's own type serves the write. They are not kept.
+  `trace(sim)` derives them from the layout and the trace's `schemas`,
+  through one function that `Writer`'s constructor calls too.
+  - A face's type is a fact of the layout. The layout belongs to the
+    model, and a simulation holds one model for its life. An `attach!` or
+    a `detach!` after the run replaces handles and the harness writer, and
+    changes no face's type.
+  - The write and the decode then rest on one function and not on two
+    lists kept in step, which narrows the risk named under the layout.
+  - A replay's inherited writers need no case of their own. Replay builds a
+    `Writer` over the layout for each recorded schema, and converts every
+    value to that writer's types before it applies the batch.
+    `_check_schemas!` runs ahead of the door, so every inherited face is in
+    the layout.
+  - Rejected: a list parallel to `schemas`, built at the door.
+  - Rejected: a read of `Writer.types` from the roster. The roster may
+    change once the run has stopped, and D-524 leaves the run's trace as
+    it was.
+- **`RunTrace`, and an immutable `Trace`.** Ruled on 2026-12-20. The run
+  holds a `RunTrace`: the header, `schemas`, the pages, a page's size, the
+  bytes used in the last page, and `frames`. The name follows `RunLog`. It
+  takes no type parameter, so `Run.trace` stays concrete.
+  - `Trace` becomes an immutable `struct` whose `header` is a `Checkpoint`.
+    It was mutable only as the live trace, whose header the door writes
+    late and whose `frames` each drain advances. `trace(sim)` is refused
+    before the header exists. The four-argument constructor that the
+    tests' hand-built traces call does not change.
 
-- Where the types by position live. `Writer.types` holds them for a run's
-  own writers. A replay's store also holds the recording's writers.
-- How replay re-records. `_replay_drain!` copies each record's `entries`
-  today, which allocates in the loop.
-- Whether a page refused mid-run ends the run `errored`, as the log's does
-  under `log_max = Inf`.
+- **Replay re-records through the drain's own function.** Ruled on
+  2026-12-20. A replay thunk applies its batch and records it, through one
+  function that `_drain!` calls too, so the two paths cannot differ in
+  what they record or in its order. Today `_replay_drain!` pushes a
+  `TraceBatch` with a copy of the record's `entries`, an object and a
+  vector for every record in the loop. §12.7 calls a paced replay with a
+  visualizer session playback, so that loop may be paced.
+  - The thunk takes the run's trace as its argument. `replay!` compiles the
+    feed ahead of the door, so that every refusal precedes any write
+    (D-391), and the door builds the `RunTrace` after it. Under
+    `trace = false` the argument is `nothing`, and the thunk applies alone.
+  - The record takes its frame from the trace's `frames`, which `drain!`
+    advances ahead of both paths. A replayed record applies at its own
+    frame, so the two agree.
+  - `ReplayRecord` holds the frame, the writer's index and the thunk. It
+    drops the `TraceBatch`, which the re-record and the sort alone read.
+  - Replay re-records the batch it applied, converted to the target's
+    declared types, where today it copies the recording's boxed values.
+    The storage leaves no choice, since the bytes of a position hold its
+    declared type. The fingerprint holds every cell's type (§11.5), so a
+    target with another root-input type is refused ahead of this, by a
+    reading of the spec and not of `_check_checkpoint!`. What remains is a
+    hand-built or edited trace: an entry `1 => 1` on a `Float64` face
+    comes back as `1 => 1.0`, and the two compare equal. §12.7's "a
+    complete, valid trace of itself" holds.
+  - A record with no entries, which a hand-built trace can hold, is
+    written with `n = 0` and decodes to an empty record, as today.
+  - A continuation's own drains record into the same `RunTrace`, behind
+    the inherited schemas, as today.
+  - Owed: a replayed drain allocates 0 B. The line of `test_trace.jl` that
+    pins each feed entry's `record` goes, and the round trips through
+    `trace` cover it.
+  - Out of scope: the entry pass, which still builds a closure for every
+    record. That is the packed feed, deferred above.
+
+- **A page refused mid-run ends the run `errored`.** Ruled on 2026-12-20,
+  as for the log under `log_max = Inf`. The throw comes from inside the
+  drain, so the cursor names the `:drain` phase and the frame. The door
+  maps the first page, so this concerns a later one.
+  - A mapping of 1 MiB is refused when the process is out of address space
+    or of commit: under a `ulimit -v`, on Linux under strict overcommit, or
+    on Windows with its page file full. An ordinary allocation is then
+    about to fail too, and that ends a run `errored` as well. None of the
+    three was run.
+  - Under a finite `log_max` the log maps nothing in the loop. The trace's
+    page is then the one mapping a default run makes there.
+  - Rejected: recording stopped and the run kept. A truncated trace looks
+    complete, so `trace(sim)` would have to refuse or mark the gap. The
+    trace is the primary data and on by default (D-029), and it would stop
+    without the user having asked. It also costs a sixteenth kind in
+    `KindCounts`, in every writer's row of the status log. A user who would
+    rather lose the trace than the run has `trace = false`.
+  - **The drain records before it applies.** Today `_drain!` applies and
+    then records, so a refused page would leave a batch in the table that
+    the trace lacks. With the record first, a refused page throws before
+    the table is touched, and the trace never lacks a batch the table
+    holds. The order lives in the one function the replay thunk calls too.
+  - A refused mapping leaves nothing to release. `_mapped` raises its error
+    before it counts the bytes.
+  - Afterwards `trace(sim)` decodes what was recorded: every frame before
+    the failing one, and the failing frame's batches from the writers
+    drained ahead of the refusal. `frames` names the failing frame, as
+    after any error in a frame. The refused writer's batch is lost. It was
+    taken from its staging cell and neither recorded nor applied.
+  - The error's message suggests a replay to reproduce it, as for the
+    log's refusal. A fresh process has the memory, so the hint is beside
+    the point. The message stays as it is.
+  - `Trace`'s docstring and the doors' say that the run ends `errored`, as
+    the log's does for `log_max = Inf`.
+  - Owed: a probe on a mutated tree that refuses the second page and reads
+    the lifecycle, the cursor, `trace(sim)` and the table. The log's
+    refusal has `20261214_run_log/probes/page_refused.jl` and no test,
+    since the suite cannot refuse a mapping. No hook is added to `src/`
+    for a test.
+
+Not ruled, and ahead of the prototype: the step's scope and process, and
+its accepting figures. Staging's step comes first in `../pending.md`'s
+order.
 
 Figures the prototype owes:
 
@@ -1182,7 +1291,7 @@ What §11.5 owes:
   publication allocates none (D-540).
 - "Tens of MB per hour worst case" does not hold for a device that stages
   at every frame at 1 kHz: 2.2 GB an hour on the heap today, and about
-  230 MB in the store.
+  230 MB in the storage.
 
 Found beside it on 2026-12-20, by reading and not run: under
 `log_max = Inf` `_reserve!` returns before it maps the index lists, since no

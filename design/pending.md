@@ -37,10 +37,10 @@ item changes what the spec says, the spec edit is part of the item.
     `design/increments/20261214_run_log/notes_run_log.md`. §11.5 changes
     with it: it counts the recording as "one small allocation per drained
     batch", smaller than a snapshot that publication no longer allocates
-    (D-540). Ruled on 2026-12-20: the run's store is a sparse byte stream
-    on mapped pages, and `Trace` keeps D-176's record format. The rulings
-    and what is open before the prototype are in the roadmap's section "The
-    trace's kept records".
+    (D-540). Ruled on 2026-12-20: the trace's storage is a sparse byte
+    stream on mapped pages, and `Trace` keeps D-176's record format. The
+    rulings, the figures its prototype owes and what is still open are in
+    the roadmap's section "The trace's kept records".
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
