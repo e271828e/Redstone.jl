@@ -1015,10 +1015,9 @@ estimated from sizes that report measured, and none is timed.
     order written. The store needs no free list and no index. A mapped
     store of diagnostic records would have needed a free list under the
     log's thinning (step 1, decision 8).
-  - A record does not span pages. A mapped page is zeroed, so a zero header
-    marks a page's end.
-  - Four `Float64` inputs make a record of about 80 B, where the heap
-    record is 611 B and 14 objects.
+  - A record does not span pages.
+  - Four `Float64` inputs make a record of 64 B under the layout below,
+    where the heap record is 611 B and 14 objects.
   - Rejected: a dense typed column for each writer. A `Batch` is a bits
     type and maps with no encoding. Its size follows the surface's width,
     2.7 kB a drained batch for a greedy claim of 300 `Float64` faces,
@@ -1044,7 +1043,7 @@ estimated from sizes that report measured, and none is timed.
   edge".
   - The cost moves from the loop to the reader who asks. Four inputs staged
     at 1 kHz for an hour decode into about 2.2 GB and up to 50 million
-    objects, against 288 MB in the store. A second call builds a second
+    objects, against 230 MB in the store. A second call builds a second
     copy, where today's call copies pointers.
   - A full collection marks every object of a decoded trace. A paced run
     that starts while a long one is alive may meet full pauses on the order
@@ -1059,10 +1058,66 @@ estimated from sizes that report measured, and none is timed.
     saving. That bullet gains the question when this step's docs land:
     what a loaded trace is in memory, and whether replay reads it packed.
 
+- **The record's layout.** Ruled on 2026-12-20. A record is a header of
+  16 B and one entry for each touched position, with no padding anywhere.
+
+  | part | field | type |
+  |---|---|---|
+  | header | `frame` | `Int64` |
+  | | `writer` | `Int32` |
+  | | `n` | `Int32` |
+  | entry, `n` times | `position` | `Int32` |
+  | | the value | its `sizeof` bytes |
+
+  - It is D-176's record written as bytes. `writer` is the index into
+    `schemas`, and `n` counts the entries, so the decode allocates a
+    record's `entries` once.
+  - Every record holds its frame. Rejected: the frame written once for the
+    writers drained in it, which saves 8 B a record and needs a second kind
+    of record.
+  - A zero `writer` ends a page, since a mapped page is zeroed and an index
+    starts at 1. The decode also stops where no header fits. Rejected:
+    `n == 0` as the mark. A hand-built trace can hold a record with no
+    entries, and replay re-records it.
+  - There is no alignment rule. `unsafe_load` and `unsafe_store!` pass an
+    alignment of 1 to `pointerref` and `pointerset`. A `Float64` and an
+    `NTuple{3,Float64}` stored and loaded at an odd address on 1.13.5.
+  - A value is written whole. The padding bytes of a struct such as
+    `Tuple{Bool,Float64}` are then undefined. Nothing compares two stores
+    byte by byte.
+  - Rejected: a mask with the touched values packed behind it. It is
+    smaller for a dense writer, 49 B against 64 B for four `Float64`. But
+    its size follows the surface's width again, 38 B of mask for a greedy
+    claim of 300 faces with one edit, against 28 B for the whole record
+    here. Its decode also needs each writer's width.
+  - Rejected: narrower integers. A `UInt16` position saves 8 B on four
+    inputs and adds a limit to explain.
+  - **Only the write and the decode know the layout.** Every test reads
+    through `trace(sim)`. A later change then costs those two functions and
+    their test, and a file format is free to differ, since a save runs at a
+    stopped point and can walk the store into another form. Left to "Log
+    and trace persistence" for that reason:
+    - A version and a checksum, which belong to a file's header.
+    - A byte length in the header. A file must spell each position's type
+      in a form that survives a session, and that spelling gives each
+      value's size, so the length is probably redundant.
+    - Values written leaf by leaf, through the walk of `src/leaves.jl`. A
+      file will likely take it, since a list of primitive leaves is
+      portable where a struct's padding is not, and it gives equal runs
+      equal bytes. A file-backed mapping would make the store's bytes the
+      file's, and the layout would change with that ruling.
+  - The risk is that a raw load trusts the types by position. Where the
+    list and the bytes disagree, the decode returns wrong values of the
+    expected type and no error. One function writes and one decodes, and
+    the door builds the list from the writers that compile the thunks.
+  - Owed: a round-trip test with a padded struct, an enum, a `Bool` and an
+    `SVector` in one writer.
+  - Not ruled: whether `../rules/code_rules.md` takes a line that names the
+    store's write and its decode as the only raw-memory sites beside the
+    `unsafe_wrap` in `_mapped`.
+
 Open before the prototype:
 
-- The record's layout: position and value pairs, or a mask with the
-  touched values packed behind it. Either needs a rule for alignment.
 - The page's size, and the door's check that a writer's largest record
   fits one page.
 - Where the types by position live. `Writer.types` holds them for a run's
@@ -1088,7 +1143,7 @@ What §11.5 owes:
   publication allocates none (D-540).
 - "Tens of MB per hour worst case" does not hold for a device that stages
   at every frame at 1 kHz: 2.2 GB an hour on the heap today, and about
-  288 MB in the store.
+  230 MB in the store.
 
 Found beside it on 2026-12-20, by reading and not run: under
 `log_max = Inf` `_reserve!` returns before it maps the index lists, since no
