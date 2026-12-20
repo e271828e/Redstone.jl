@@ -413,12 +413,10 @@ function test_roster()
     end
 
     @testset "a populated device drain is as free as an empty one (§11.4, D-202)" begin
-        # `trace = false`: the scatter's cost is what this measures, §11.5's sparse
-        # record being the drain's one admitted allocation (test_dataplane.jl)
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         handle_a = attach!(sim, Pad("da"), Enumerated("a"))
         greedy_handle = attach!(sim, Pad("gui"), Greedy())
-        init!(sim, set(u = (a = 0.0, b = 0.0)); trace = false)
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
         # warm both scatters
         stage!(handle_a, "a" => 1.0); stage!(greedy_handle, "b" => 1.0); drain!(sim, sim.data_plane.roster)
         stage!(handle_a, "a" => 2.0)

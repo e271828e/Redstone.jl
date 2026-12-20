@@ -302,9 +302,16 @@ end
 
 _port_type(::CellAddr{P,K}) where {P,K} = P
 
+# Design: §11.5, D-543.
+# The trace's decode reads its values' types here too, so a writer and the
+# bytes it recorded cannot disagree.
+"""Each face's declared root-input type, by position."""
+_face_types(layout::Layout, faces::Vector{Symbol}) =
+    Any[_port_type(layout.addr[("", f)]) for f in faces]
+
 function Writer(layout::Layout, faces::Vector{Symbol})
     addrs = Tuple(layout.addr[("", f)] for f in faces)
-    types = Any[_port_type(a) for a in addrs]
+    types = _face_types(layout, faces)
     probes = Dict(f => v for (f, v) in layout.root_inputs)
     placeholders = Tuple(convert(types[i], probes[faces[i]]) for i in eachindex(faces))
     blank = Batch(convert(Tuple{types...}, placeholders), ntuple(_ -> false, length(faces)))
@@ -411,15 +418,24 @@ end
     end
 end
 
+# Design: §11.4, §11.5, §12.7, D-543.
+# The record precedes the scatter, so a page refused inside `_record!` throws
+# before the table is touched. A replay thunk calls it too. `trc` is untyped
+# for include order alone.
+"""Record `batch` into the run's trace under `writer_index`, then apply it to `table`."""
+function _record_and_apply!(table, addrs::Tuple, batch::Batch, trc, writer_index::Int)
+    trc === nothing || _record!(trc, writer_index, batch)
+    _apply!(table, addrs, batch)
+    nothing
+end
+
 # Design: §11.4, §11.5, D-260.
 # The trace records here and nowhere earlier, since only the drained batch is
-# the coalesced truth. `trc` is untyped for include order alone.
+# the coalesced truth.
 function _drain!(table, writer::Writer, trc, writer_index::Int)
     taken = @atomicswap writer.cell.pending = nothing
     taken === nothing && return false
-    batch = taken[]
-    _apply!(table, writer.addrs, batch)
-    trc === nothing || _record!(trc, writer_index, batch)
+    _record_and_apply!(table, writer.addrs, taken[], trc, writer_index)
     true          # a batch reached the table: the drain's report (§10.3, D-447)
 end
 
@@ -669,28 +685,28 @@ end
 """The bytes one page of the log reserves under `log_max = Inf`."""
 const LOG_PAGE_BYTES = 64 * 2^20
 
-"""The bytes the process's logs hold mapped."""
+"""The bytes the process's logs and traces hold mapped."""
 const LOG_MAPPED = Threads.Atomic{Int}(0)
 
 """The mark a door's collection sets to `LOG_MAPPED`, lowered to it whenever the count falls below."""
 const LOG_KEPT = Threads.Atomic{Int}(0)
 
-"""Set by an exit hook, after which no log's storage is unmapped."""
+"""Set by an exit hook, after which no log's or trace's storage is unmapped."""
 const LOG_EXITING = Ref(false)
 
 # Design: §11.2.
 # At exit Julia runs every finalizer while a loop on another thread may still
-# write its log, so an unmapping then would crash the process.
+# write its log or its trace, so an unmapping then would crash the process.
 _keep_logs_mapped() = (LOG_EXITING[] = true; nothing)
 
-# Design: §9.8, §11.2.
+# Design: §9.8, §11.2, D-543.
 # Mapped outside the collector's accounting, and private. An empty array maps
 # nothing. Only the collector unmaps, so a reader holding a log never meets
 # unmapped memory. The counts fall in a finalizer, which may not lock.
-"""A zeroed array of `dims` mapped for a log."""
+"""A zeroed array of `dims` mapped for a log or a trace."""
 function _reserved(::Type{A}, dims::Tuple) where {A<:Array}
     prod(dims) == 0 && return A(undef, dims)
-    _mapped(A, dims, prod(dims) * sizeof(eltype(A)))   # bounded by `RunLog`'s checks
+    _mapped(A, dims, prod(dims) * sizeof(eltype(A)))   # a log's size bounded by `RunLog`'s checks
 end
 
 # The mark follows the count down, so a log freed elsewhere never delays a door's collection.

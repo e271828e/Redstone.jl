@@ -82,6 +82,10 @@ function mapped_after(f)
     end
 end
 
+# The bytes the run's trace holds mapped, which count with the log's (§9.8).
+trace_bytes(sim) =
+    sim.run.trace === nothing ? 0 : length(sim.run.trace.pages) * sim.run.trace.page_bytes
+
 # Opens `door` on `sim` with the replaced log held in `DROPPED`, as a reader on
 # another task would hold it, and checks it maps and reads as it was through a
 # collection. Its own frame, so no root of the caller's keeps the log.
@@ -89,7 +93,8 @@ end
     DROPPED[] = sim.run.log
     before = status_series(sim).boundary
     mapped = Redstone.LOG_MAPPED[]
-    opened = mapped_after(door) == mapped + Redstone._reservation_bytes(sim.run.log)
+    opened = mapped_after(door) ==
+             mapped + Redstone._reservation_bytes(sim.run.log) + trace_bytes(sim)
     GC.gc()
     reads = [Redstone._stamp_at(DROPPED[], slot).boundary
              for slot in Redstone._retained_slots(DROPPED[])] == before
@@ -498,7 +503,8 @@ function test_log()
         doors = (() -> init!(sim, set(u = (in = 1.0,))), () -> overlay!(sim),
                  () -> restore!(sim, cp), () -> restore!(sim, cp.state),
                  () -> replay!(sim, trace(sim)),
-                 () -> init!(sim, set(u = (in = 1.0,)); log_signals = false, log_status = false))
+                 () -> init!(sim, set(u = (in = 1.0,)); log_signals = false, log_status = false,
+                             trace = false))
         for door in doors
             step!(sim; frames = 2)
             held, old_bytes = held_through_door(sim, door)
@@ -508,12 +514,12 @@ function test_log()
             GC.gc()
             @test settles(() -> Redstone.LOG_MAPPED[] ≤ mapped - old_bytes)
         end
-        @test isempty(sim.run.log.pages)                     # both parts off reserve nothing
+        @test isempty(sim.run.log.pages) && sim.run.trace === nothing   # all off reserve nothing
         # an unbounded log maps its first page at boundary zero's write, as the
         # loop maps the next, and counts it
         mapped = Redstone.LOG_MAPPED[]
         @test mapped_after(() -> init!(sim, set(u = (in = 1.0,)); log_max = Inf)) ==
-              mapped + Redstone._reservation_bytes(sim.run.log)
+              mapped + Redstone._reservation_bytes(sim.run.log) + trace_bytes(sim)
         @test length(sim.run.log.pages) == 1 && Redstone._reservation_bytes(sim.run.log) > 0
     end
 

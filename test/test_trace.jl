@@ -185,6 +185,122 @@ function trace_recording()
     end
 end
 
+# --- the run's storage (§9.8, §11.5, D-543) ------------------------------------
+# The run keeps its records as bytes in mapped pages, and `trace(sim)` decodes
+# them. The tests read the records through `trace(sim)` alone, and a page's
+# fill through the run's page list.
+
+# A `Bool` then a `Float64`, with seven bytes of padding between.
+struct PaddedLevel
+    on::Bool
+    level::Float64
+end
+probe_value(::Type{PaddedLevel}) = PaddedLevel(false, 0.0)
+
+# One root input of each kind a record's bytes must carry whole: a padded
+# struct, an enum, a `Bool` and an `SVector`.
+struct RecordedKinds <: AbstractComponent end
+x_init(::RecordedKinds) = nothing
+u_types(::RecordedKinds) = (p = PaddedLevel, e = ModePhase, b = Bool, v = SVector{3,Float64})
+y_types(::RecordedKinds) = (s = Float64,)
+y_feedthrough(::RecordedKinds, _) = (s = 1.0,)
+
+recorded_kinds() = Group((; k = RecordedKinds());
+                         input_wires = ("p" => "k/p", "e" => "k/e", "b" => "k/b", "v" => "k/v"))
+kinds_zero() = set(u = (p = PaddedLevel(false, 0.0), e = IDLE, b = false, v = SVector(0.0, 0.0, 0.0)))
+
+# The value frame `k` stages on each face, distinct from frame to frame.
+kind_value(face, k) = face === :p ? PaddedLevel(isodd(k), k / 7) :
+                      face === :e ? ModePhase(k % 3) :
+                      face === :b ? iseven(k) : SVector(Float64(k), -k / 3, k / 9)
+
+# Stages each frame's faces from the harness and steps it, and returns the
+# records the trace must then hold: one per frame, positions in schema order.
+function record_kinds!(sim, frame_faces)
+    schema = [:p, :e, :b, :v]
+    expected = TraceBatch[]
+    for faces in frame_faces
+        k = sim.run.frame + 1
+        stage!(sim, (String(face) => kind_value(face, k) for face in faces)...)
+        step!(sim)
+        positions = sort!([findfirst(==(face), schema) for face in faces])
+        push!(expected, TraceBatch(k, 1, Pair{Int,Any}[i => kind_value(schema[i], k) for i in positions]))
+    end
+    expected
+end
+
+# Four `Float64` root inputs, the dense writer's case.
+four_root_inputs() = Group((; s = Sum(sa = 1.0, sb = 1.0), t = Sum(sa = 1.0, sb = 1.0));
+                           input_wires = ("a" => "s/a", "b" => "s/b", "c" => "t/a", "d" => "t/b"))
+four_zero() = set(u = (a = 0.0, b = 0.0, c = 0.0, d = 0.0))
+stage_four!(sim, k) = stage!(sim, "a" => k + 0.5, "b" => -k, "c" => k / 3, "d" => 2.0^-k)
+
+function trace_storage()
+    @testset "each value decodes in its declared type, across a page a record fills exactly or misses by a byte (§11.5, D-543)" begin
+        sim = Simulation(recorded_kinds(); Δt_frame = 1//10)
+        all_faces, pev = [:p, :e, :b, :v], [:p, :e, :v]
+        # A record of every face is 16 + 20 + 8 + 5 + 28 = 77 bytes, and one of
+        # `p`, `e` and `v` 72: 13 616 of the first and two of the second fill a
+        # page of 2^20 bytes exactly.
+        init!(sim, kinds_zero())
+        @test only(trace(sim).schemas) == ("harness" => [:p, :e, :b, :v])
+        @test length(sim.run.trace.pages) == 1          # mapped by the door
+        expected = record_kinds!(sim, [fill(all_faces, 13_616); [pev, pev]])
+        @test length(sim.run.trace.pages) == 1
+        append!(expected, record_kinds!(sim, [[:b]]))
+        @test length(sim.run.trace.pages) == 2
+        trc = trace(sim)
+        @test trc.batches == expected && trc.frames == 13_619
+        @test [typeof(v) for (_, v) in trc.batches[1].entries] ==
+              [PaddedLevel, ModePhase, Bool, SVector{3,Float64}]
+
+        # `e` alone is 24 bytes and `v` alone 44, which leave a record of every
+        # face one byte past the page's end.
+        init!(sim, kinds_zero())
+        expected = record_kinds!(sim, [fill(all_faces, 13_616); [[:e], [:v]]])
+        @test length(sim.run.trace.pages) == 1
+        append!(expected, record_kinds!(sim, [all_faces, [:b]]))
+        @test length(sim.run.trace.pages) == 2
+        @test trace(sim).batches == expected
+    end
+
+    @testset "a drain that records allocates nothing: a dense writer, one face of 300, and a replayed record (§9.8, §11.5, D-543)" begin
+        sim = Simulation(four_root_inputs(); Δt_frame = 1//10)
+        init!(sim, four_zero())
+        stage_four!(sim, 1); drain!(sim, sim.data_plane.roster)    # warm the writer's write
+        stage_four!(sim, 2)
+        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
+        @test last(trace(sim).batches) == TraceBatch(2, 1, Pair{Int,Any}[1 => 2.5, 2 => -2.0,
+                                                                         3 => 2 / 3, 4 => 0.25])
+
+        # 300 root faces, of `test_dataplane.jl`'s wide surface
+        wide = Simulation(wide_root_inputs(150); Δt_frame = 1//10)
+        init!(wide, wide_zero(150))
+        stage!(wide, "a7" => 1.0); drain!(wide, wide.data_plane.roster)
+        stage!(wide, "b120" => -2.0)
+        @test allocated_bytes(drain!, wide, wide.data_plane.roster) == 0
+        faces = last(only(trace(wide).schemas))
+        @test last(trace(wide).batches) ==
+              TraceBatch(2, 1, Pair{Int,Any}[findfirst(==(:b120), faces) => -2.0])
+
+        # A replay halted at frame 2 re-records frames 3 and 4 at their tops.
+        source = Simulation(four_root_inputs(); Δt_frame = 1//10)
+        init!(source, four_zero())
+        for k in 1:6
+            stage_four!(source, k)
+            step!(source)
+        end
+        recording = trace(source)
+        target = Simulation(four_root_inputs(); Δt_frame = 1//10)
+        init!(target, four_zero())
+        replay!(target, recording; to_boundary = 2)
+        hooks = LoopHooks(target, target.data_plane.roster, nothing, Bool[])
+        frame_top!(hooks)
+        @test allocated_bytes(frame_top!, hooks) == 0
+        @test trace(target).batches == recording.batches[1:4]
+    end
+end
+
 # --- replay's entry pass (§12.7, increment 23 stage 2) ---------------------------
 # Validation and normalization, tested through `_compile_feed` alone: `replay!`
 # and its loop are stage 3, and the pass is what a trace has to survive before a
@@ -432,17 +548,15 @@ function trace_entry_pass()
         feed = _compile_feed(target, trc)
         @test [record.frame for record in feed.records] == [1, 2]
         @test feed.next == 1 && length(feed.records) == 2
-        # The recorded batch rides beside its thunk: a replay re-records, and what it
-        # re-records is the recording's own value (§12.7).
-        @test [record.record for record in feed.records] == trc.batches
 
         # The thunks *are* the recording, applied to this build's cells: sparse, so
-        # an untouched face keeps whatever the target's own `init!` put there.
+        # an untouched face keeps whatever the target's own `init!` put there. With
+        # no trace given, a thunk applies alone.
         cells() = (signal(target, "", :a), signal(target, "", :b), signal(target, "", :c))
         @test cells() == (0.0, 0.0, 0.0)
-        feed.records[1].thunk()
+        feed.records[1].thunk(nothing)
         @test cells() == (0.0, 1.0, 0.0)
-        feed.records[2].thunk()
+        feed.records[2].thunk(nothing)
         @test cells() == (2.0, 1.0, 3.0)
 
         # A continuation's trace holds two schema sets, the recording's and its own
@@ -456,9 +570,9 @@ function trace_entry_pass()
         continued = trace(session)
         @test continued.schemas == ["harness" => [:a, :b, :c], "device 1 (Pad)" => [:a], "harness" => [:b, :c]]
         feed = _compile_feed(target, continued)
-        @test [record.record.writer for record in feed.records] == [1, 1, 3]
+        @test [record.writer for record in feed.records] == [1, 1, 3]
         @test cells() == (2.0, 1.0, 3.0)
-        last(feed.records).thunk()
+        last(feed.records).thunk(nothing)
         @test cells() == (2.0, 2.0, 3.0)
 
         # `restore = false` inherits the recording's schemas too, so the trace it
@@ -1887,6 +2001,7 @@ end
 
 function test_trace()
     trace_recording()
+    trace_storage()
     trace_entry_pass()
     trace_replay_loop()
     trace_discarded_staging()

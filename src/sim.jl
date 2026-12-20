@@ -146,7 +146,8 @@ struct TerminationRecord
     residue::Vector{ResidueRecord}
 end
 
-# Design: §11.5, §12.6, Appendix B, D-218, D-255, D-260, D-261, D-317, D-527.
+# Design: §11.5, §12.6, Appendix B, D-218, D-255, D-260, D-261, D-317, D-527,
+# D-543.
 """
     Run
 
@@ -164,15 +165,15 @@ A call that throws after replacing the run leaves it unopened, and
 [`lifecycle`](@ref) reads `:built`.
 
 The run's contents are read through the simulation. [`series`](@ref) and
-[`status_series`](@ref) read the log. [`trace`](@ref) returns a copy of the trace, and [`termination`](@ref)
-the record of how the run ended. [`mode`](@ref) says whether a recording is
-attached. The two counters are the [frame](@ref g-frame) index and the
-[boundary](@ref g-boundary) ordinal, which [`checkpoint`](@ref) returns beside
-the model's state.
+[`status_series`](@ref) read the log. [`trace`](@ref) builds a [`Trace`](@ref)
+from the trace. [`termination`](@ref) returns the record of how the run ended.
+[`mode`](@ref) says whether a recording is attached. The two counters are the
+[frame](@ref g-frame) index and the [boundary](@ref g-boundary) ordinal, which
+[`checkpoint`](@ref) returns beside the model's state.
 """
 mutable struct Run
     const log::RunLog                             # §11.2's retained boundaries
-    const trace::Union{Nothing,Trace}             # §11.5's recording, `nothing` under the switch
+    const trace::Union{Nothing,RunTrace}          # §11.5's recording, `nothing` under the switch
     feed::Union{Nothing,ReplayFeed}               # the attached recording: the mode's one source
     termination::Union{Nothing,TerminationRecord}   # the tail's one write (§13.5)
     frame::Int                                    # the frame index, completed frames since `t₀`
@@ -662,6 +663,25 @@ Base.@nospecializeinfer function _reserve_log(sim::Simulation, call::Symbol, rec
     end
 end
 
+# Design: §9.8, §11.5, §12.6, D-543.
+# After `_reserve_log`, so a log the system refuses leaves no page mapped for
+# its collection to miss. A refused page maps nothing.
+"""
+Reserve the trace of the run a door opens, `nothing` under `trace = false`, or throw
+`ArgumentInvalid` with the reason `:reservation` when the system refuses its first page.
+"""
+function _reserve_trace(sim::Simulation, call::Symbol,
+                        inherited::Vector{Pair{String,Vector{Symbol}}}, trace_switch::Bool)
+    trace_switch || return nothing
+    try
+        RunTrace(sim.model.exec.act.layout, vcat(inherited, _writer_schemas(sim.data_plane)))
+    catch err
+        err isa SystemError || err isa OutOfMemoryError || rethrow()
+        throw(DiagnosticError(ArgumentInvalid(call = call, reason = :reservation,
+                                              argument = :trace, value = trace_switch)))
+    end
+end
+
 # Design: §9.8, §11.2.
 # The collector does not count mapped memory, so only a collection finds a log
 # nothing holds. The mark is what the last one here left, or the lowest count since.
@@ -688,31 +708,30 @@ function _report_log_memory!(plane::DataPlane, run_log::RunLog, total::Integer)
 end
 
 # Design: §11.2, §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524, D-527,
-# D-540.
+# D-540, D-543.
 # The trace's length starts at `frame`, so its records carry the trajectory's
 # own frame ordinals. A door calls it first among its writes, so a throw past it
 # leaves an unopened run. Only the collector unmaps the replaced log.
 """
-Install the run a door opens, with `run_log` its log, `header` its checkpoint or `nothing`
-where the door takes it later and `inherited` a recording's schemas.
+Install the run a door opens, with `run_log` its log, `run_trace` its trace, `header` its
+checkpoint or `nothing` where the door takes it later and `inherited` a recording's schemas.
 """
-function _open_run!(sim::Simulation, run_log::RunLog, header, inherited, feed, frame::Int,
-                    boundary::Int, trace_switch::Bool)
-    schemas = vcat(inherited, _writer_schemas(sim.data_plane))
-    trc = trace_switch ? Trace(header, schemas, TraceBatch[], frame) : nothing
-    sim.run = Run(run_log, trc, feed, nothing, frame, boundary, false)
+function _open_run!(sim::Simulation, run_log::RunLog, run_trace::Union{Nothing,RunTrace},
+                    header, inherited, feed, frame::Int, boundary::Int)
+    run_trace === nothing || (run_trace.header = header; run_trace.frames = frame)
+    sim.run = Run(run_log, run_trace, feed, nothing, frame, boundary, false)
     _fill_pool!(sim.data_plane, sim.model.exec.table, sim.model.deployment.build,
                 length(sim.data_plane.roster) + 2)
     _collect_dropped_logs(Sys.total_memory())
     _take!(sim.data_plane.loop_diag)              # a replaced log's advisory, which no frame drained
     _report_log_memory!(sim.data_plane, run_log, Sys.total_memory())
-    _compile_drains!(sim.data_plane, sim.model.exec.table, trc, length(inherited))
+    _compile_drains!(sim.data_plane, sim.model.exec.table, run_trace, length(inherited))
     nothing
 end
 
 # Design: §6.3, §10.5, §10.6, §11.2, §11.4, §11.5, §11.8, §12.6, §12.7, §13.4,
 # §13.5, §13.6, §14.1, §14.3, §14.5, §14.6, Appendix B, D-029, D-038, D-063,
-# D-205, D-218, D-223, D-255, D-260, D-261, D-274, D-317, D-457, D-527.
+# D-205, D-218, D-223, D-255, D-260, D-261, D-274, D-317, D-457, D-527, D-543.
 """
     init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
           log_signals = true, log_status = true, log_every = 1,
@@ -758,7 +777,9 @@ condition's place. To start again from a saved state, call
 Time is a keyword, never a condition [entry](@ref g-entry).
 
 Turn `trace` off only to save memory in a long session, since an untraced
-session can never be reproduced.
+session can never be reproduced. The trace keeps its batches in pages, the first
+reserved here and the others as it fills. A page the system refuses ends the
+run `errored`, and [`trace`](@ref) still returns what the run recorded.
 
 The [log](@ref g-log) keeps the run's first and latest
 [boundaries](@ref g-boundary), and at `log_max` it thins its middle by doubling
@@ -777,16 +798,16 @@ this call opens, and the next run follows whatever its own call declares.
 
 `init!` is refused as `ServiceLifecycle` while the simulation is `running`, and
 once it is `errored`. A recording keyword out of range is refused as
-`ArgumentInvalid`, and so is a log whose storage the system refuses to reserve,
-with the reason `:reservation`. A `log_signals` read that does not resolve is
-refused as `PathResolution` or `ReadResolution`. A condition that does not
+`ArgumentInvalid`, and so is a log's storage or a trace's first page that the
+system refuses to reserve, with the reason `:reservation`. A `log_signals` read
+that does not resolve is refused as `PathResolution` or `ReadResolution`. A condition that does not
 resolve against the build is refused as
 `ConditionResolution`, `PathResolution`, `DuplicateConditionLeaf` or
 `ConditionNodeMisuse`, and a root input the condition leaves without a value as
 `UninitializedInputs`. Every refusal comes before any write, so a refused
-`init!` leaves the simulation exactly as it was. The log's reservation comes
-last, and a reservation the system refuses or an interrupt cuts leaves the old
-run and its log as they were too.
+`init!` leaves the simulation exactly as it was. The reservations of the log
+and of the trace's first page come last, and one the system refuses or an
+interrupt cuts leaves the old run and its log as they were too.
 
 A throw inside boundary zero, an `InterruptException` included, arrives as a
 `StepError` with `boundary` 0 and host `:boundary_zero`. It leaves the
@@ -825,7 +846,8 @@ function init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
     plan = resolve_condition(condition, sim.model.deployment.build, Float64)   # both refusals precede every write
     assert_total(plan, sim.model.deployment.build.structure, :init!)
     run_log = _reserve_log(sim, :init!, recording, log_signals, log_status, log_every, log_max)
-    _open_run!(sim, run_log, nothing, Pair{String,Vector{Symbol}}[], nothing, 0, 0, trace)
+    run_trace = _reserve_trace(sim, :init!, Pair{String,Vector{Symbol}}[], trace)
+    _open_run!(sim, run_log, run_trace, nothing, Pair{String,Vector{Symbol}}[], nothing, 0, 0)
     _reset_periphery!(sim)
     init!(sim.model, plan; t0, hooks = LoopHooks(sim, sim.data_plane.roster, nothing, Bool[]))
     # taken after boundary zero, so a throw inside it leaves no header
@@ -931,8 +953,9 @@ function overlay!(sim::Simulation, condition = set(); trace = true, @nospecializ
     plan = resolve_condition(condition, sim.model.deployment.build, Float64;
                              bases = _store_values(sim.model.exec))   # the refusals precede every write
     run_log = _reserve_log(sim, :overlay!, recording, log_signals, log_status, log_every, log_max)
-    _open_run!(sim, run_log, nothing, Pair{String,Vector{Symbol}}[], nothing, sim.run.frame,
-               sim.run.boundary, trace)
+    run_trace = _reserve_trace(sim, :overlay!, Pair{String,Vector{Symbol}}[], trace)
+    _open_run!(sim, run_log, run_trace, nothing, Pair{String,Vector{Symbol}}[], nothing,
+               sim.run.frame, sim.run.boundary)
     _reset_periphery!(sim)
     sim.run.boundary -= 1   # the settling re-publishes the stopped run's last ordinal
     overlay!(sim.model, plan; hooks = LoopHooks(sim, sim.data_plane.roster, nothing, Bool[]))
@@ -949,10 +972,10 @@ end
 # A checkpoint is taken after its boundary's publication, so its ordinal is one
 # past that boundary's, and the step back re-publishes under the same ordinal.
 """Open a run from `cp` and copy its state back, publishing one snapshot."""
-function _enter_checkpoint!(sim::Simulation, run_log::RunLog, cp::Checkpoint, inherited, feed,
-                            trace_switch::Bool)
-    _open_run!(sim, run_log, trace_switch ? _detach(cp) : nothing, inherited, feed, cp.frame,
-               cp.boundary, trace_switch)
+function _enter_checkpoint!(sim::Simulation, run_log::RunLog, run_trace::Union{Nothing,RunTrace},
+                            cp::Checkpoint, inherited, feed)
+    _open_run!(sim, run_log, run_trace, run_trace === nothing ? nothing : _detach(cp), inherited,
+               feed, cp.frame, cp.boundary)
     _reset_periphery!(sim)
     sim.run.boundary -= 1
     _restore_state!(sim.model, cp.state; hooks = LoopHooks(sim, sim.data_plane.roster, nothing, Bool[]))
@@ -1022,7 +1045,8 @@ function restore!(sim::Simulation, cp::Checkpoint; trace = true, @nospecialize(l
     _check_grid!(diags, cp.state)
     isempty(diags) || throw(DiagnosticError(diags))
     run_log = _reserve_log(sim, :restore!, recording, log_signals, log_status, log_every, log_max)
-    _enter_checkpoint!(sim, run_log, cp, Pair{String,Vector{Symbol}}[], nothing, trace)
+    run_trace = _reserve_trace(sim, :restore!, Pair{String,Vector{Symbol}}[], trace)
+    _enter_checkpoint!(sim, run_log, run_trace, cp, Pair{String,Vector{Symbol}}[], nothing)
     nothing
 end
 
@@ -1039,9 +1063,10 @@ function restore!(sim::Simulation, model_state::ModelState{Float64}; trace = tru
     k = _check_grid!(diags, model_state)   # the frame the state's clock sits inside
     isempty(diags) || throw(DiagnosticError(diags))
     run_log = _reserve_log(sim, :restore!, recording, log_signals, log_status, log_every, log_max)
+    run_trace = _reserve_trace(sim, :restore!, Pair{String,Vector{Symbol}}[], trace)
     # a fresh trajectory at frame `k`, its restored boundary under ordinal 0
-    _enter_checkpoint!(sim, run_log, Checkpoint(model_state, k, 1), Pair{String,Vector{Symbol}}[],
-                       nothing, trace)
+    _enter_checkpoint!(sim, run_log, run_trace, Checkpoint(model_state, k, 1),
+                       Pair{String,Vector{Symbol}}[], nothing)
     nothing
 end
 
@@ -1294,10 +1319,11 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
     (policy, ignore_mask) = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
     cp = restore ? trc.header : Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary)
     run_log = _reserve_log(sim, :replay!, recording, log_signals, log_status, log_every, log_max)
+    run_trace = _reserve_trace(sim, :replay!, trc.schemas, trace)
     # placed before the door's first write, so no run holds the feed unplaced (D-527)
     feed.next = something(findfirst(record -> record.frame > cp.frame, feed.records),
                           length(feed.records) + 1)
-    _enter_checkpoint!(sim, run_log, cp, trc.schemas, feed, trace)
+    _enter_checkpoint!(sim, run_log, run_trace, cp, trc.schemas, feed)
     upto = to_boundary === nothing ? trc.frames : Int(to_boundary)
     @atomic control.pace = p
     @atomic control.margin = margin_seconds
@@ -2403,16 +2429,9 @@ function _replay_drain!(sim::Simulation, roster::Vector{RosterEntry}, feed::Repl
     # `==` cannot strand the cursor, since the records are sorted by frame,
     # `replay!` starts the cursor past the frame the feed starts from, and the
     # loop visits each later frame once.
+    trc = sim.run.trace
     while i ≤ record_count && feed.records[i].frame == frame
-        replay_record = feed.records[i]
-        replay_record.thunk()
-        # re-recorded as an equal value rather than shared, since the two traces
-        # are two values
-        trc = sim.run.trace
-        trc === nothing || push!(trc.batches,
-                                 TraceBatch(replay_record.record.frame,
-                                            replay_record.record.writer,
-                                            copy(replay_record.record.entries)))
+        feed.records[i].thunk(trc)
         i += 1
     end
     applied = i > feed.next          # a record reached the table (D-447)
@@ -2725,18 +2744,22 @@ function status_series(sim::Simulation)
                  FrameworkStatus[_status_at(run_log, slot) for slot in slots])
 end
 
-# Design: §11.5, §12.6, §12.7, §13.4, D-029, D-038, D-261, D-274.
+# Design: §11.5, §12.6, §12.7, §13.4, D-029, D-038, D-261, D-274, D-543.
 """
     trace(sim::Simulation) -> Trace
 
-Return a copy of the current run's input [trace](@ref g-trace), the value
+Return the current run's input [trace](@ref g-trace) as a new value, the one
 [`replay!`](@ref) takes.
 
 The returned [`Trace`](@ref) holds the [checkpoint](@ref g-checkpoint) the run
 opened from and every [batch](@ref g-batch) the loop applied since. The state
 trajectory, the [log](@ref g-log) included, is derived from it, never the
-reverse. The copy is detached from the run, so later [frames](@ref g-frame)
+reverse. The value is detached from the run, so later [frames](@ref g-frame)
 never reach it.
+
+The run keeps its trace in a compact form of its own. Each call builds a new
+`Trace` from it and allocates every record anew, so its cost follows the run's
+length.
 
 `trace` is refused as `MissingInit` while the simulation is `built`. A
 simulation is `built` before [`init!`](@ref) or another call that opens a run,
@@ -2750,7 +2773,8 @@ function trace(sim::Simulation)
         throw(DiagnosticError(MissingInit(op = :trace, status = lifecycle_state)))
     trc === nothing &&        # §11.5's kill switch, which rides on the run's trace (D-260)
         throw(DiagnosticError(ArgumentInvalid(call = :trace, reason = :disabled)))
-    Trace(_detach(trc.header), copy(trc.schemas), copy(trc.batches), trc.frames)
+    Trace(_detach(trc.header), copy(trc.schemas),
+          _decoded_batches(trc, sim.model.exec.act.layout), trc.frames)
 end
 
 # The table's reads on the simulation, each forwarded to its model (model.jl, D-317).
