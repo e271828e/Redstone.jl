@@ -989,6 +989,113 @@ against the tip, and a second matrix followed it the same day. The record is
   tree before steps 1 and 2. The report's section 5.5 says what a schedule
   could still do on the tip, which nobody measured.
 
+## The trace's kept records
+
+The storage is ruled, and the points under "Open before the prototype" are
+not. The fault and its figures are in sections 5.1 and 5.6 of
+`../reports/20261219_lateness_quiet/report.md`. Every figure below is
+estimated from sizes that report measured, and none is timed.
+
+- **The trace's store is a sparse byte stream on mapped pages.** Ruled on
+  2026-12-20. The run owns a private store. The drain writes each drained
+  batch into it as bytes: the frame, the writer's index, and each touched
+  position with its value. The pages are mapped outside the collector's
+  count through the log's `_mapped`, under the log's count and its door
+  collection (D-530). A record allocates nothing.
+  - Every value is a bits type (D-518), since staging converts it to the
+    root input's declared type. The heap shape of today's record comes from
+    its container, a vector of pairs that box each value. The store reads a
+    value's type by position from its writer, and the door fixes the
+    writers (D-524).
+  - The trace has no bound (D-029), so the door knows no size. The store
+    maps page by page inside the loop, as the log does under
+    `log_max = Inf`.
+  - Variable length costs an append cursor alone. The trace never drops a
+    record, each is written once at the tail, and replay reads them in the
+    order written. The store needs no free list and no index. A mapped
+    store of diagnostic records would have needed a free list under the
+    log's thinning (step 1, decision 8).
+  - A record does not span pages. A mapped page is zeroed, so a zero header
+    marks a page's end.
+  - Four `Float64` inputs make a record of about 80 B, where the heap
+    record is 611 B and 14 objects.
+  - Rejected: a dense typed column for each writer. A `Batch` is a bits
+    type and maps with no encoding. Its size follows the surface's width,
+    2.7 kB a drained batch for a greedy claim of 300 `Float64` faces,
+    which D-176 exists to prevent.
+  - Rejected: an index column and one value column for each leaf eltype,
+    as the table and the log have. It needs no pointer. But several page
+    lists grow at different rates, and a value's leaves are spread over
+    them.
+  - Rejected: plain pages of bytes on the heap. They remove the count of
+    objects, which is the measured cause, and the trace is small beside
+    the log. But a page allocated in the loop is counted and can start a
+    collection inside the frame's work, and it is a second mechanism
+    beside `_mapped`.
+  - The log keeps its matrices. Its data is rectangular, with one eltype a
+    matrix, and `series` reads a slot through the table's own gather. The
+    two stores share the mapping layer and nothing above it. The table as
+    one byte buffer stays the open door of
+    `../reports/20261214_bits_only_signals/report.md`, section 8, and the
+    log would follow the table there.
+- **`Trace` stays the value it is.** Agreed on 2026-12-20. It holds its
+  records on the heap in D-176's format, and `trace(sim)` decodes the store
+  into one. D-176 already places the one record format "at the trace's
+  edge".
+  - The cost moves from the loop to the reader who asks. Four inputs staged
+    at 1 kHz for an hour decode into about 2.2 GB and up to 50 million
+    objects, against 288 MB in the store. A second call builds a second
+    copy, where today's call copies pointers.
+  - A full collection marks every object of a decoded trace. A paced run
+    that starts while a long one is alive may meet full pauses on the order
+    of a second, by a scaling of step 1's decision 8 figures.
+  - The spec and the docstring do not promise that the returned `batches`
+    can be appended to. A read-only vector can then replace the `Vector`
+    without a break.
+  - Deferred to "Log and trace persistence" in `../pending.md`: a `Trace`
+    that holds the packed bytes and decodes on access, and a replay feed
+    that reads them packed. `replay!` builds a record and a closure for
+    every batch today, whatever `Trace` holds, so the feed is the larger
+    saving. That bullet gains the question when this step's docs land:
+    what a loaded trace is in memory, and whether replay reads it packed.
+
+Open before the prototype:
+
+- The record's layout: position and value pairs, or a mask with the
+  touched values packed behind it. Either needs a rule for alignment.
+- The page's size, and the door's check that a writer's largest record
+  fits one page.
+- Where the types by position live. `Writer.types` holds them for a run's
+  own writers. A replay's store also holds the recording's writers.
+- How replay re-records. `_replay_drain!` copies each record's `entries`
+  today, which allocates in the loop.
+- Whether a page refused mid-run ends the run `errored`, as the log's does
+  under `log_max = Inf`.
+
+Figures the prototype owes:
+
+- The mapping of a page inside the loop. Step 1's decision 9 lists it among
+  the figures to report for the log, and neither its notes nor its probes
+  hold one.
+- `trace(sim)` after a long dense run: its time, its bytes and its count of
+  objects.
+
+What §11.5 owes:
+
+- "One small allocation per drained batch, plus the values boxed into that
+  allocation" becomes no allocation.
+- The comparison with the snapshot that publication allocates goes, since
+  publication allocates none (D-540).
+- "Tens of MB per hour worst case" does not hold for a device that stages
+  at every frame at 1 kHz: 2.2 GB an hour on the heap today, and about
+  288 MB in the store.
+
+Found beside it on 2026-12-20, by reading and not run: under
+`log_max = Inf` `_reserve!` returns before it maps the index lists, since no
+page exists yet. `order` then stays a plain vector, and `_place!` grows it
+by `push!` at each retained boundary. The comment on `_claim_slot!` calls a
+page "the one allocation the log makes in the loop".
+
 ## Open after both
 
 - **Staging's garbage, and the trace's kept records.** Measured on
@@ -996,7 +1103,8 @@ against the tip, and a second matrix followed it the same day. The record is
   `../reports/20261219_lateness_quiet/report.md`: 2.1 kB and 48 objects a
   staged frame for four inputs, and collections of 3.8 to 6.8 ms. The user
   made them this item's next two steps on 2026-12-20, staging first, and
-  `../pending.md`'s bullet holds their state.
+  `../pending.md`'s bullet holds their state. The trace's rulings are in
+  "The trace's kept records" above.
 - **Device-side garbage.** What remains once B and C land. The framework's
   share was staging's rebuild of every batch and the boxing of a device's
   gather. The boxing ended with D-537, and a device that waits and gathers
