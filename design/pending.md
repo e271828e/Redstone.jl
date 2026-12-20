@@ -31,9 +31,11 @@ item changes what the spec says, the spec edit is part of the item.
     `design/increments/20261214_run_log/notes_run_log.md`. Ruled on
     2026-12-20: the trace's storage is a sparse byte stream on mapped pages,
     and `Trace` keeps D-176's record format. Stage reached: the docs landed
-    as D-543, ahead of the code, and the prototype is next. The rulings,
-    the scope, the accepting figures and the figures the prototype owes are
-    in the increment's notes,
+    as D-543, the code is committed as `ee83d5ba` with its record as
+    `2496c166`, and the cold review is next. Nothing is pushed. The user was
+    away for the readings round, so the coordinator's rulings there wait
+    for the user's word. The rulings, the figures and the record are in the
+    increment's notes,
     `design/increments/20261220_trace_storage/notes_trace_storage.md`.
   - **Staging's garbage.** One `stage!` of four inputs allocates 1.5 kB and
     34 objects. `_normalize` in `src/dataplane.jl` takes 1184 B and 27
@@ -153,6 +155,10 @@ breaking user code, and each may benefit from user feedback first.
   - the HDF5 export scope, the whole snapshot log or selected subtrees;
   - the trace file format, which doubles as the reproducibility carrier and
     whose positions the replay pointers name (§13.4);
+  - what a loaded trace is in memory, and whether replay reads it packed.
+    `trace(sim)` decodes the run's bytes into heap records of about six
+    times their size, and `replay!` builds a record and a closure for every
+    batch (§11.5, D-543);
   - whether the trace header holds the build-free half of the `Deployment`,
     a D-254 question. It now holds the whole, and through it the `Build`
     with the component instances, which the deployment's `==` excludes, so
