@@ -867,8 +867,8 @@ function log!(run_log::RunLog, snapshot::Snapshot)
 end
 
 # Design: §11.2.
-# An unbounded log adds a page when its slots run out, the one allocation the
-# log makes in the loop.
+# An unbounded log adds a page when its slots run out. Its `order` grows on
+# the heap too, at each retained append (see `_place!`).
 function _claim_slot!(run_log::RunLog, table::SignalTable)
     isempty(run_log.free) || return pop!(run_log.free)
     run_log.n_slots += 1
