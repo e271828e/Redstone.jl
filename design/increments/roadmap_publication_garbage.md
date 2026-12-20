@@ -1116,10 +1116,49 @@ estimated from sizes that report measured, and none is timed.
     store's write and its decode as the only raw-memory sites beside the
     `unsafe_wrap` in `_mapped`.
 
+- **The pages.** Ruled on 2026-12-20.
+  - A page is 1 MiB, provisional until the mapping inside the loop is
+    measured. A mapping reserves addresses, so its own cost hardly follows
+    its size. The size sets three other things.
+    - How often the loop maps. The dense case above writes 64 kB a second,
+      so 1 MiB lasts 16 s.
+    - What a door adds to the mapped count. A default log already reserves
+      at least 24 MB a door, 360 B a slot for the status of two writers
+      over 65 538 slots. On 16 GB that is a door's collection about every
+      40 doors. A page of 1 MiB adds 4%, and one of 64 MiB would triple it.
+    - What Windows commits, which is the whole mapping.
+  - If a mapping in the loop breaks a deadline, a larger page only makes
+    the late frame rarer. The answer is then a spare page mapped ahead.
+  - Rejected for now: pages that grow geometrically. They serve the short
+    run and the long one, and they add a policy before a figure asks for
+    it.
+  - The door maps the first page, beside the log's reservation and before
+    the install. The first staged frame then pays for none. A refused
+    mapping is the log's refusal with another argument,
+    `ArgumentInvalid(call = door, reason = :reservation, argument = :trace)`,
+    with the old run intact. Under `trace = false` nothing is mapped, and
+    the placeholder run of a new `Simulation` maps nothing.
+  - The fit test is exact. The write first sums the record's bytes and its
+    `n` over the mask, then tests the fit, then writes. That is two scans
+    of the mask, as `_record!` has today. A page's end wastes less than one
+    record.
+    - Rejected: a new page whenever the writer's largest record might not
+      fit, which is one constant comparison. A writer whose largest record
+      is half a page or more would then start a page for almost every
+      record, even one that touches a single face.
+  - A page is the larger of 1 MiB and the largest record, the header and
+    every position with its value, over the trace's writers. The door
+    computes it once. No model is refused and no diagnostic is added.
+  - A record allocates nothing. A new page allocates the array over its
+    mapping, its finalizer and a place in the page list, all kept until
+    the run is replaced.
+  - The pages count in `LOG_MAPPED`, and the door's collection frees a
+    dropped trace. The trace has no ceiling, so no advisory is reported,
+    as for the log under `log_max = Inf`.
+  - The simulation's `show` gains no line for the trace in this step.
+
 Open before the prototype:
 
-- The page's size, and the door's check that a writer's largest record
-  fits one page.
 - Where the types by position live. `Writer.types` holds them for a run's
   own writers. A replay's store also holds the recording's writers.
 - How replay re-records. `_replay_drain!` copies each record's `entries`
