@@ -1272,8 +1272,8 @@ estimated from sizes that report measured, and none is timed.
     for a test.
 
 Not ruled, and ahead of the prototype: the step's scope and process, and
-its accepting figures. Staging's step comes first in `../pending.md`'s
-order.
+its accepting figures. The user put this step ahead of staging's on
+2026-12-20.
 
 Figures the prototype owes:
 
@@ -1306,7 +1306,8 @@ page "the one allocation the log makes in the loop".
   `../reports/20261219_lateness_quiet/report.md`: 2.1 kB and 48 objects a
   staged frame for four inputs, and collections of 3.8 to 6.8 ms. The user
   made them this item's next two steps on 2026-12-20, staging first, and
-  `../pending.md`'s bullet holds their state. The trace's rulings are in
+  put the trace ahead later that day. `../pending.md`'s bullet holds their
+  state. The trace's rulings are in
   "The trace's kept records" above.
 - **Device-side garbage.** What remains once B and C land. The framework's
   share was staging's rebuild of every batch and the boxing of a device's

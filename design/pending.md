@@ -21,13 +21,6 @@ item changes what the spec says, the spec edit is part of the item.
   whose `harness/` holds `stage_sites.jl`, which counts each site's
   allocation, and `rt2.jl`, a paced harness with a staging device and a stamp
   on each collection. Left after them: the roadmap's "Open after both".
-  - **Staging's garbage.** One `stage!` of four inputs allocates 1.5 kB and
-    34 objects. `_normalize` in `src/dataplane.jl` takes 1184 B and 27
-    objects of it: an `Any` vector, a mask vector, a findings vector, a
-    batch built through a splat, and a dynamic `convert` per value.
-    `stage_batch!` boxes the batch in a `RefValue`, the one allocation a
-    stage pays by D-202's Rationale. The spec sets staging no allocation
-    budget, and the item rules one.
   - **The trace's kept records.** `_record!` in `src/trace.jl` keeps every
     drained batch on the heap for the life of the run, 611 B and 14 objects
     for four inputs. Each collection pays for the records kept since the
@@ -41,6 +34,13 @@ item changes what the spec says, the spec edit is part of the item.
     stream on mapped pages, and `Trace` keeps D-176's record format. The
     rulings, the figures its prototype owes and what is still open are in
     the roadmap's section "The trace's kept records".
+  - **Staging's garbage.** One `stage!` of four inputs allocates 1.5 kB and
+    34 objects. `_normalize` in `src/dataplane.jl` takes 1184 B and 27
+    objects of it: an `Any` vector, a mask vector, a findings vector, a
+    batch built through a splat, and a dynamic `convert` per value.
+    `stage_batch!` boxes the batch in a `RefValue`, the one allocation a
+    stage pays by D-202's Rationale. The spec sets staging no allocation
+    budget, and the item rules one.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
