@@ -1287,12 +1287,16 @@ estimated from sizes that report measured, and none is timed.
   - *Out.* Staging, a `Trace` that decodes on access, the packed feed, a
     line in `show`, persistence, and the log's index list under
     `log_max = Inf`, which is under "Open after both".
-  - *The docs.* The coordinator writes them after the readings round, as
-    one commit ahead of the patch. The figures can still move §11.5's
-    sentences on cost and the page's size, and the log entry draws on this
-    section's rejections. The prototyper reports each spec sentence its
-    build contradicts, as a reading. Expected: §11.5, §12.7, the glossary,
-    and one entry that amends D-176, D-524 and D-530.
+  - *The docs.* They landed on 2026-12-20, ahead of the prototype, as
+    D-543 with its passages in §9.8, §11.5, §12.6, §12.7, the glossary and
+    Appendices B and C. D-176, D-391, D-524, D-530 and D-531 are annotated.
+    The first ruling placed the docs after the readings round, and the user
+    moved them ahead the same day, so the prototype conforms to a landed
+    spec. After that round the cure's figures join D-543's Rationale, and
+    a reading that changes a shape amends the spec, before any push. The
+    spec fixes neither the record's layout nor a page's size. Both stay in
+    this section and go to the increment's record. The prototyper reports
+    each spec sentence its build contradicts, as a reading.
   - *The accepting figures.* Three pass or fail:
     1. The full gate and the examples' tests pass.
     2. A drain that records allocates 0 B, for a dense writer, for a writer
@@ -1322,15 +1326,15 @@ Figures the prototype owes:
 - `trace(sim)` after a long dense run: its time, its bytes and its count of
   objects.
 
-What §11.5 owes:
+What §11.5 owed, all landed with D-543:
 
 - "One small allocation per drained batch, plus the values boxed into that
-  allocation" becomes no allocation.
-- The comparison with the snapshot that publication allocates goes, since
+  allocation" became no allocation.
+- The comparison with the snapshot that publication allocated went, since
   publication allocates none (D-540).
-- "Tens of MB per hour worst case" does not hold for a device that stages
-  at every frame at 1 kHz: 2.2 GB an hour on the heap today, and about
-  230 MB in the storage.
+- "Tens of MB per hour worst case" did not hold for a device that stages
+  at every frame at 1 kHz: 2.2 GB an hour on the heap in the old records,
+  and about 230 MB in the storage.
 
 ## Open after both
 

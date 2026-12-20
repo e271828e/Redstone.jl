@@ -6781,8 +6781,8 @@ staging and no snapshot readers). The third is the canary. An unexpected
 allocation is Julia's most reliable symptom of type instability. A zero
 baseline therefore makes `@allocated == 0` a CI-testable invariant. That
 invariant catches inference regressions at the offending commit. The section
-states the invariant's scope, the policy's three budgets, the log's memory,
-and why the framework schedules no collection.
+states the invariant's scope, the policy's four budgets, the log's memory,
+the trace's memory, and why the framework schedules no collection.
 
 The zero-allocation invariant is scoped to the stepping loop, and the
 [stopped-sim](#g-stopped-sim) services were always allocation-tolerant ([D-135][d-135], [D-305][d-305],
@@ -6794,7 +6794,7 @@ allocates nothing** ([D-540][d-540]). The loop writes it into a pooled
 since the last one. A noisy boundary's status carries the diagnostics the
 drain took, which the loop allocated when it took them ([§11.8][s11-8]).
 
-The policy sets three budgets.
+The policy sets four budgets.
 
 - The continuous hot path is per-stage evaluation, plus everything else that
   runs unconditionally per frame or boundary. Those unconditional items are
@@ -6816,6 +6816,13 @@ The policy sets three budgets.
   ([§4.1][s4-1], [D-518][d-518]), so a copy reaches no other object. Under
   `log_max = Inf` the log reserves its storage in pieces as it fills, and it
   allocates in the loop when it reserves one.
+- **Recording a drained [batch](#g-batch) allocates nothing** ([D-543][d-543]). A batch
+  is one writer's staged set of root-input values. The input
+  [trace](#g-trace) (the run's record of every batch the loop applied) keeps
+  each one as bytes in storage of its own ([§11.5][s11-5]). Every value in a batch is
+  isbits ([D-518][d-518]), so its bytes are the whole of it. The trace has no bound.
+  It reserves its storage in pages as it fills, and it allocates in the loop
+  when it maps one.
 
 The log's memory needs rules of its own, since the collector does not see it.
 **The log's storage is memory-mapped, outside the collector's accounting**
@@ -6874,6 +6881,25 @@ A reservation does not promise memory. If memory runs short mid-run, a write
 to the log stalls the loop or the system ends the process, with no exception
 for Julia to catch. The door's advisory warns of a log that large
 ([§11.2][s11-2]).
+
+The trace's memory follows the log's rules. **The trace's pages are
+memory-mapped outside the collector's accounting, and they count with the
+logs' toward the door's collection** ([D-543][d-543]). The collector alone unmaps them,
+as it does a log. A dropped trace is therefore freed by the collection above.
+
+**The door maps the trace's first page beside the log's reservation**
+([D-543][d-543]), so the first staged frame maps none. The loop maps a further page
+when one fills. A page holds at least the largest record a writer of the run
+can make, so no root input is too wide to record. Under `trace = false` the
+door maps nothing for the trace. **A first page the system refuses is the
+door's refusal, `ArgumentInvalid` with the reason `:reservation` and the
+argument `trace`** ([D-543][d-543]). The door has written nothing then, and the old run
+stays installed. **A page the system refuses inside the loop ends the run
+`errored`** ([D-543][d-543]). `trace(sim)` still returns what the run recorded
+([§11.5][s11-5]). That is every frame before the failing one, and the failing frame's
+batches from the writers drained ahead of the refusal. The trace has no
+ceiling, so no advisory warns of its size. If memory runs short, a write to
+the trace stalls the loop or ends the process as a write to the log does.
 
 Julia frees no object on request, so a process pays for its garbage in pauses.
 **The framework schedules no collection and never switches the collector off**
@@ -9463,9 +9489,13 @@ holding place where a device's pending batch waits between drains. Its masked
 (touched) batch entries are recorded as (position ⇒ value) pairs, against the
 writer's [face](#g-face)-name → position schema in the `schemas` list (below). A face is
 the name a port wears on its [component](#g-component)'s boundary. A component is the unit of
-modeling, a primitive or an assembly. The recording is an O(surface-width) scan
-and one small allocation per drained batch, plus the values boxed into that
-allocation.
+modeling, a primitive or an assembly. The recording is an O(surface-width)
+scan. The run keeps the pairs as bytes in mapped pages, and the recording
+allocates nothing ([§9.8][s9-8], [D-543][d-543]).
+
+**The drain records a batch before it applies it** ([D-543][d-543]). A page the system
+refuses then throws before any root input is written ([§9.8][s9-8]). So the
+trace never lacks a batch the model received.
 
 The rule is uniform because the *width* of a [claim](#g-claim) (the set of faces a device
 *may* write) is a fact about one [binding](#g-binding), not about a category of writers. A
@@ -9492,10 +9522,14 @@ boundaries) ([D-029][d-029]). On the dense component the conversion costs about
 alone. That changes no order of magnitude, and it leaves the budget ([D-029][d-029])
 standing for every writer at once.
 
-The allocation is of the same sort as publication's, on the framework side of
-the stepping loop's scope ([§9.8][s9-8]). Per [boundary](#g-boundary) (a published consistency point) it is smaller than the
-[snapshot](#g-snapshot) (the per-boundary publication) that
-publication allocates.
+The recording is of the same sort as publication, on the framework side of
+the stepping loop's scope ([§9.8][s9-8]). Publication writes each
+[boundary](#g-boundary) (a published consistency point) into a pooled
+[snapshot](#g-snapshot) (the per-boundary publication), and the recording
+writes each batch into the run's pages. Neither allocates. The format above is
+what `trace(sim)` returns. The bytes the run keeps are no part of it. Only the
+write at the drain and the decode in `trace(sim)` read them, so their layout
+can change and no reader of a trace sees it.
 The decision is reversible as pure implementation. The conversion is lossless in
 both directions, so verbatim retention could return as a per-record storage
 optimization if a marathon-session measurement ever asks for it. Such a return
@@ -9556,12 +9590,18 @@ recomputable" (below) requires.
 
 #### The `Trace` value
 
-**`Trace` is that fixed header, the fixed list `schemas`, the append-only list
+**`Trace` is that fixed header, the fixed list `schemas`, the list
 `batches` and its length** ([D-524][d-524]). A trace records a `Simulation`, which runs
-only a `Model{Float64}`, so `Trace` takes no scalar parameter ([D-317][d-317]). The
+only a `Model{Float64}`, so `Trace` takes no scalar parameter ([D-317][d-317]).
+**`trace(sim)` decodes the run's bytes into a `Trace`, an immutable value, at
+each call** ([D-543][d-543]). The run's own trace holds the same header, the same
+`schemas` and the same length beside its pages, and no reader holds it. Each
+value decodes to its face's declared type, which the `Build` fixes
+([§9.2][s9-2]). A roster change after the run moves no face's type, so the
+decode needs no writer. The
 header is written once, by the [door](#g-door) that builds the run (`init!`, `overlay!`,
 `restore!` or `replay!`, [§12.6][s12-6]), and never again, which is what makes it an artifact. The
-batches grow in place at every drain. The length is the frame
+run's records grow at every drain. The length is the frame
 index of the last drain on the live trace ([D-217][d-217], [D-260][d-260]), frozen into the value
 `trace(sim)` hands back. It advances at the top of each drain, and the frame
 ordinal every record of that drain carries is this frame index ([D-260][d-260]). Under
@@ -9605,9 +9645,15 @@ what bit-identical replay means ([§2.4][s2-4]). An untraced interactive session
 contrast, is unreproducible, permanently.
 
 The cost supports the default. The trace retains one small sparse record per
-drained batch (above), at drain-rate × device-count. That is tens of MB per hour
-worst case, two orders of magnitude below the log. There is no sampling
-and no rolling window ([D-029][d-029]).
+drained batch (above), at drain-rate × device-count. A record takes a few
+bytes beside each value it holds. A writer that stages four `Float64` root
+inputs at every frame, at 1000 frames per second, records about a quarter of
+a gigabyte per hour. A front end that stages one input at display rate
+records a few megabytes. There is no sampling
+and no rolling window ([D-029][d-029]). The run's bytes sit outside the
+collector's accounting ([§9.8][s9-8]). A decode does not. `trace(sim)`
+allocates every record it returns, several times the bytes the run holds,
+so its cost follows the run's length and falls on the caller.
 
 ### 11.6 Devices: one authoring contract, no taxonomy
 
@@ -11426,7 +11472,8 @@ than its model's, so the order decides what a throw inside it leaves. The door
 makes its checks and resolves its condition before any write. **It reserves the
 new run's log after its checks, and it replaces the last run's log at the
 install** ([D-530][d-530]). The reservation writes nothing to the simulation, so a
-reservation the system refuses is one more refusal. The door's first write
+reservation the system refuses is one more refusal. The door maps the trace's
+first page in the same step ([§9.8][s9-8], [D-543][d-543]). The door's first write
 installs the new run, unopened. A collection may follow the install ([§9.8][s9-8]), and
 then the new log's advisory ([§11.2][s11-2]). The door compiles the drains against that
 run. It then empties the staging cells, resets the writers' accounts and clears
@@ -11868,7 +11915,12 @@ and the continuation starts at the halt.
 
 **Replay re-records** ([D-101][d-101], [D-391][d-391]). The drain records normally. Under the
 default form the new trace inherits the old header and accumulates the
-re-drained batches, a bit-identical prefix. Under `restore = false` the new
+re-drained batches, a bit-identical prefix. **Replay records the batch it
+applied, its values in the target's declared types** ([D-543][d-543]). The entry pass
+has converted each recorded value to that type, and it refuses a target whose
+root input has another type than the recording's. A recording the loop made
+therefore comes back bit for bit. A trace edited by hand comes back equal by
+value, an integer written for a `Float64` face as that `Float64`. Under `restore = false` the new
 trace's header is the simulation's own checkpoint (below). A
 replayed-then-continued session therefore leaves behind a complete, valid
 trace of *itself*, with no special stitching.
@@ -16687,7 +16739,8 @@ Authoring list above carries it.
   log and trace ([§12.6][s12-6], [D-261][d-261]). `overlay!`, `restore!` and
   `replay!` take the same five. The door reserves the log's storage after its
   checks and before its first write, and its install replaces the last run's
-  log, which the collector unmaps ([§9.8][s9-8], [D-530][d-530]). A reservation
+  log, which the collector unmaps ([§9.8][s9-8], [D-530][d-530]). It maps the
+  trace's first page in the same step ([D-543][d-543]). A reservation
   the system refuses is `ArgumentInvalid` with the reason `:reservation`, and a
   finite bound past half the machine's memory warns as `LogMemory`
   ([§11.2][s11-2]).
@@ -16811,8 +16864,8 @@ Authoring list above carries it.
   `FrameworkStatus` each. A run opened with `log_status = false` refuses it as
   `ArgumentInvalid` with reason `:disabled` ([§11.2][s11-2], [§11.8][s11-8],
   [D-529][d-529]).
-- `trace(sim) → trc`. Retrieves the input trace, on by default
-  ([§11.5][s11-5]).
+- `trace(sim) → trc`. Returns the input trace, on by default, as a `Trace`
+  decoded at the call ([§11.5][s11-5], [D-543][d-543]).
 - `replay!(sim2, trc; to_boundary = nothing, to_time = nothing, pace = Inf,
   margin = 0.003, t_end = Inf, ignore_stop_requests = (), trace = true,
   log_signals = true, log_status = true, log_every = 1, log_max = 65536,
@@ -17480,7 +17533,9 @@ activation):
   `log_signals = false` and `status_series` under `log_status = false`
   ([D-529][d-529]). A door whose log's storage the system refuses to reserve,
   or whose size no `Int` holds, is reason `:reservation`, with the argument
-  `log_max` and its value ([§9.8][s9-8], [D-531][d-531]). `step!` given both `frames`
+  `log_max` and its value ([§9.8][s9-8], [D-531][d-531]). A door whose trace's
+  first page the system refuses is the same reason, with the argument `trace`
+  ([D-543][d-543]). `step!` given both `frames`
   and `t_plus`, and `replay!` given both `to_boundary` and `to_time`, are
   reason `:both_given`. `live!` on a simulation already `:live` is reason
   `:not_replaying`. `stage!` on a simulation refuses a face that names no
@@ -18678,9 +18733,10 @@ stop policy and no schema list ([§11.5][s11-5], [§14.5][s14-5], [D-274][d-274]
 
 <a id="g-trace-record"></a>**trace record** — the retained form of a drained [batch](#g-batch), uniform for every
 writer: (position ⇒ value) pairs for the masked (touched) entries, converted
-at the [drain](#g-drain) against the [trace's](#g-trace) `schemas` list. Trace size therefore tracks
+at the [drain](#g-drain) against the [trace's](#g-trace) `schemas` list. The run keeps the pairs
+as bytes, and `trace(sim)` returns them as values. Trace size therefore tracks
 information rather than surface width, and consumers meet one format and
-one [replay](#g-replay) path ([§11.5][s11-5], [D-176][d-176]).
+one [replay](#g-replay) path ([§11.5][s11-5], [D-176][d-176], [D-543][d-543]).
 
 <a id="g-what-if-replay"></a>**what-if replay** — replaying a [trace](#g-trace) against the same structure with
 changed parameters: deterministic re-driving of the recorded inputs through
@@ -19440,6 +19496,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-540]: log.md#d-540--publish-into-pooled-snapshots-that-hazard-slots-guard-and-copy-at-every-take
 [d-541]: log.md#d-541--make-the-simulations-two-polled-reads-garbage-collector-safepoints
 [d-542]: log.md#d-542--schedule-no-collection-and-never-switch-the-collector-off
+[d-543]: log.md#d-543--keep-the-runs-trace-as-bytes-in-mapped-pages-and-decode-it-at-trace
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

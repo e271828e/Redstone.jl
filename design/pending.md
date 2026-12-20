@@ -27,13 +27,13 @@ item changes what the spec says, the spec edit is part of the item.
     last, 3.8 to 6.8 ms at 80% load. The trace is on by default (D-029).
     Step 1 cured the same fault in the log by mapping it outside the
     collector's count (D-528, D-530), and its record is
-    `design/increments/20261214_run_log/notes_run_log.md`. §11.5 changes
-    with it: it counts the recording as "one small allocation per drained
-    batch", smaller than a snapshot that publication no longer allocates
-    (D-540). Ruled on 2026-12-20: the trace's storage is a sparse byte
-    stream on mapped pages, and `Trace` keeps D-176's record format. The
-    rulings, the figures its prototype owes and what is still open are in
-    the roadmap's section "The trace's kept records".
+    `design/increments/20261214_run_log/notes_run_log.md`. Ruled on
+    2026-12-20: the trace's storage is a sparse byte stream on mapped pages,
+    and `Trace` keeps D-176's record format. Stage reached: the docs landed
+    as D-543, ahead of the code, and the prototype is next. The rulings,
+    the scope, the accepting figures and the figures the prototype owes are
+    in the roadmap's section "The trace's kept records". The increment's
+    folder is `design/increments/20261220_trace_storage/`.
   - **Staging's garbage.** One `stage!` of four inputs allocates 1.5 kB and
     34 objects. `_normalize` in `src/dataplane.jl` takes 1184 B and 27
     objects of it: an `Any` vector, a mask vector, a findings vector, a

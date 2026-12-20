@@ -540,6 +540,7 @@ were derived.
 | [D-540][d-540] | Publish into pooled snapshots that hazard slots guard, and copy at every take | ratified |
 | [D-541][d-541] | Make the simulation's two polled reads garbage-collector safepoints | ratified |
 | [D-542][d-542] | Schedule no collection and never switch the collector off | ratified |
+| [D-543][d-543] | Keep the run's trace as bytes in mapped pages, and decode it at `trace` | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -7366,6 +7367,10 @@ exists to erase.
 
 Annotation (2026-10-13): the schema list left the header for the trace itself
 ([D-255][d-255]), so records convert against the trace's schema list.
+
+Annotation (2026-12-20): amended by [D-543][d-543]. The run keeps a drained batch as
+bytes in mapped pages, and recording allocates nothing. This entry's format is
+the one `trace(sim)` returns.
 
 **Rejected.**
 - *Keying retention by claim source:* a dichotomy needing re-justification at
@@ -17034,6 +17039,10 @@ Replay ending `initialized` and devices running as readers are not
 restated, because [D-218][d-218]'s Position states them. The entry decides nothing
 new.
 
+Annotation (2026-12-20): amended by [D-543][d-543]. Replay re-records the batch it
+applied, its values in the target's declared types. The prefix is bit-identical
+for a recording the loop made, and equal by value for a trace built by hand.
+
 **Rejected.** None beyond [D-101][d-101]'s list.
 
 ### D-392 — Never re-check the thread budget per attach
@@ -25722,6 +25731,10 @@ live continuation's against its own run's.
 With one writing site the list is complete before the trace is built, which is
 [D-261][d-261]'s rule that an object is built after its inputs exist.
 
+Annotation (2026-12-20): amended by [D-543][d-543]. A replayed record is written as
+applied and no longer as it was. It keeps its index into the recording's
+schemas.
+
 **Rejected.**
 - *Superseded position — the list growing at each roster change, as [D-217][d-217] left
   it:* it serves a change inside a run, which [D-522][d-522] refuses.
@@ -26213,6 +26226,10 @@ bytes are exact. The bound stays a count for another reason. A count gives
 the log a coverage in time, and a byte budget would change the retained
 density whenever a model gains a cell.
 
+Annotation (2026-12-20): amended by [D-543][d-543]. The count of mapped bytes takes in
+the pages of every run's trace, and a door's collection frees those of a
+dropped trace as it frees a log.
+
 **Rejected.**
 - *Superseded position — the log's storage on the collector's heap, sized by
   a `sizehint!` to the bound ([D-137][d-137]):* the log's size then sets how long the
@@ -26307,6 +26324,11 @@ and a finite bound reserves everything at the door, so the case is rare.
 
 The `show` line prints written beside reserved, since a reservation costs no
 memory and the written figure is what the process holds.
+
+Annotation (2026-12-20): amended by [D-543][d-543]. A door also refuses with the reason
+`:reservation` and the argument `trace`, when the system refuses the trace's
+first page. A page of the trace refused inside the loop ends the run `errored`
+under any `log_max`.
 
 **Rejected.**
 - *`Sys.free_memory()` as the measure:* it read 0.83 GB of 16 GB on the
@@ -26949,6 +26971,137 @@ and a component's scratch is its workspace ([§8.2][s8-2]). The sentence is remo
   allocates with the gate open, so garbage builds up to a forced collection of
   0.87 to 1.22 ms.
 
+### D-543 — Keep the run's trace as bytes in mapped pages, and decode it at `trace`
+
+**Status.** ratified
+
+**Position.** A run keeps its trace as bytes in memory-mapped pages, and
+`trace(sim)` decodes them into a `Trace` ([§9.8][s9-8], [§11.5][s11-5]).
+
+- Recording a drained batch allocates nothing. The loop writes the frame, the
+  writer's index and each touched position with its value into the pages as
+  bytes. The layout of those bytes is the package's own, and only the write
+  and the decode read it.
+- The pages are mapped outside the collector's accounting, as the log's
+  storage is. They count with the logs' toward the door's collection, and the
+  collector alone unmaps them.
+- The door maps the first page beside the log's reservation, and the loop maps
+  a further page when one fills. A page holds at least the largest record a
+  writer of the run can make. Under `trace = false` nothing is mapped.
+- A first page the system refuses is the door's refusal, `ArgumentInvalid`
+  with the reason `:reservation` and the argument `trace`. The old run stays
+  installed.
+- A page the system refuses inside the loop ends the run `errored`.
+  `trace(sim)` still returns what was recorded.
+- The drain records a batch before it applies it, so the trace never lacks a
+  batch the signal table holds.
+- `Trace` is an immutable value. `trace(sim)` builds one at each call, its
+  records in the format of [D-176][d-176]. A value's type is its face's declared type,
+  which the decode reads from the layout.
+- Replay re-records the batch it applied, its values in the target's declared
+  types.
+
+Amends [D-176][d-176], [D-391][d-391], [D-524][d-524], [D-530][d-530] and [D-531][d-531].
+
+**Spec.** [§9.8][s9-8], [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** [D-176][d-176]'s record was a vector of position and value pairs with
+each value boxed. A batch of four inputs cost 611 B and 14 objects, and the
+trace kept them for the run. The collector promotes what is kept, and each
+collection pays for the records kept since the last. A device staged four
+inputs at every frame of a 1 kHz run whose work filled four fifths of each
+period. Its collections took 3.8 to 6.8 ms, and 41 to 115 frames of 60 000
+started more than 200 µs late. With `trace = false` the longest pause was
+1.2 ms, and the pauses of 60 s came to 1.7 ms against 19 to 21 ms
+(`design/reports/20261219_lateness_quiet/report.md`, sections 5.1 and 5.6). It
+is the fault [D-528][d-528] found in the log of snapshots.
+
+Every value a batch holds is isbits. Staging converts it to the root input's
+declared type, and [D-518][d-518] admits no other. So the heap shape came from the
+container and not from the data. The log's matrices do not fit a record, whose
+length varies with the positions touched and whose values differ in type by
+position. Bytes fit both. The trace never drops a record ([D-029][d-029]), each is
+written once at the end, and replay reads them in the order written. The
+storage therefore needs a cursor, and neither a free list nor an index.
+
+In the layout the increment builds, a record is a header of 16 B and 4 B beside
+each value. Four `Float64` inputs take 64 B, and an hour of them at 1 kHz takes
+230 MB, where the boxed records took 2.2 GB. The size follows the positions
+touched and not the surface's width, which is [D-176][d-176]'s point. The spec does not
+fix the layout, so an on-disk format is free to differ. A save runs at a
+stopped point and can write another form.
+
+The pages are mapped for [D-530][d-530]'s reason, and through its mechanism. A page from
+the collector's heap is counted when it is allocated, and an allocation inside
+the loop is where a collection starts. The trace has no bound, so the door
+knows no size, and the pages are mapped one at a time as the log's are under
+`log_max = Inf`. The door maps the first, so the first staged frame pays for
+none. A run under a finite `log_max` maps nothing else inside the loop. A
+mapping inside the loop was not timed.
+
+`trace(sim)` decodes because no reader holds mapped storage, which is [D-528][d-528]'s
+rule for the log. The cost moves from the loop to the reader who asks. An
+hour's trace of the case above decodes into about 2.2 GB and up to 50 million
+objects, by the sizes measured. A full collection marks them all while the
+value lives. A `Trace` that held the bytes and decoded on access would spare
+that. It is left to the on-disk format, which must first say what a loaded
+trace is in memory. `Trace` was mutable only as the run's own trace, whose
+header the door writes late and whose length each drain advances. The value
+has neither need.
+
+The decode needs each value's type. The write does not, since the batch's own
+type serves it. A face's type is a fact of the layout, and a simulation holds
+one model for its life. The roster may change once a run has stopped ([D-522][d-522]),
+and the layout does not. One function gives a face's type to a writer's
+constructor and to the decode, so the two cannot disagree.
+
+A refused page throws from inside the drain. With the record first, the throw
+comes before the signal table is touched. The refused writer's batch is lost,
+taken from its staging cell and neither recorded nor applied, so the trace and
+the table agree. The run ends `errored` as at any throw in the loop, which is
+[D-531][d-531]'s ruling for the log. A mapping of a page's size is refused when the
+process is out of address space or of commit, and an ordinary allocation is
+then about to fail as well. No such case was run.
+
+The bytes of a position hold its declared type, so replay cannot write a
+recorded value of another type as it was. Replay's entry pass refuses a target
+whose root input has another type than the recording's, by the fingerprint
+([§11.5][s11-5]). The case is left to a trace built or edited by hand, where an integer
+given for a `Float64` face comes back as that `Float64`, and the two compare
+equal. The replay records through the function the live drain calls, so the
+two paths cannot differ in what they record.
+
+**Rejected.**
+- *Superseded position — the record kept on the heap as boxed pairs, one small
+  allocation per drained batch ([D-176][d-176]):* it needs no raw memory access and no
+  decode. A pause follows the count of the objects the collector finds, and
+  this keeps 14 for each batch of four inputs. [D-176][d-176] held the allocation
+  smaller than the snapshot each boundary allocated, which [D-540][d-540] removed.
+- *A dense column of whole batches for each writer:* a batch is isbits and maps
+  with no encoding. Its size follows the surface's width, 2.7 kB a drained
+  batch for a greedy claim of 300 `Float64` faces whatever was touched, which
+  [D-176][d-176] rejects.
+- *An index column and one value column for each leaf eltype, as the signal
+  table and the log have:* it needs no raw memory access. Several columns then
+  grow at different rates, and a value's leaves are spread over them.
+- *Pages of bytes on the collector's heap:* they remove the count of objects,
+  and the trace is small beside the log, so [D-530][d-530]'s argument from the size of
+  live memory is weak here. A page allocated inside the loop is counted and
+  can start a collection inside the frame's work, and it is a second mechanism
+  beside the log's mapping.
+- *The types kept in a list beside `schemas`:* a second home for a fact of the
+  layout, to be kept in step with the bytes.
+- *The types read from the roster's writers:* the roster may change once the
+  run has stopped, and [D-524][d-524] leaves that run's trace as it was.
+- *The batch applied before it is recorded:* a refused page then leaves in the
+  signal table a batch the trace lacks.
+- *On a page refused inside the loop, recording stopped and the run kept:* a
+  truncated trace looks complete, so `trace(sim)` would have to refuse or mark
+  the gap. The trace is the primary data and on by default ([D-029][d-029]), and it
+  would stop without the user having asked. It adds a diagnostic kind for a
+  rare case. A user who would rather lose the trace than the run has
+  `trace = false`.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -27465,6 +27618,7 @@ and a component's scratch is its workspace ([§8.2][s8-2]). The sentence is remo
 [d-540]: #d-540--publish-into-pooled-snapshots-that-hazard-slots-guard-and-copy-at-every-take
 [d-541]: #d-541--make-the-simulations-two-polled-reads-garbage-collector-safepoints
 [d-542]: #d-542--schedule-no-collection-and-never-switch-the-collector-off
+[d-543]: #d-543--keep-the-runs-trace-as-bytes-in-mapped-pages-and-decode-it-at-trace
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
