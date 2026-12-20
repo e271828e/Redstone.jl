@@ -1,0 +1,873 @@
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 73c8066f..65fbb280 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -302,9 +302,16 @@ end
+ 
+ _port_type(::CellAddr{P,K}) where {P,K} = P
+ 
++# Design: §11.5, D-543.
++# The trace's decode reads its values' types here too, so a writer and the
++# bytes it recorded cannot disagree.
++"""Each face's declared root-input type, by position."""
++_face_types(layout::Layout, faces::Vector{Symbol}) =
++    Any[_port_type(layout.addr[("", f)]) for f in faces]
++
+ function Writer(layout::Layout, faces::Vector{Symbol})
+     addrs = Tuple(layout.addr[("", f)] for f in faces)
+-    types = Any[_port_type(a) for a in addrs]
++    types = _face_types(layout, faces)
+     probes = Dict(f => v for (f, v) in layout.root_inputs)
+     placeholders = Tuple(convert(types[i], probes[faces[i]]) for i in eachindex(faces))
+     blank = Batch(convert(Tuple{types...}, placeholders), ntuple(_ -> false, length(faces)))
+@@ -411,15 +418,24 @@ end
+     end
+ end
+ 
++# Design: §11.4, §11.5, §12.7, D-543.
++# The record precedes the scatter, so a page refused inside `_record!` throws
++# before the table is touched. A replay thunk calls it too. `trc` is untyped
++# for include order alone.
++"""Record `batch` into the run's trace under `writer_index`, then apply it to `table`."""
++function _record_and_apply!(table, addrs::Tuple, batch::Batch, trc, writer_index::Int)
++    trc === nothing || _record!(trc, writer_index, batch)
++    _apply!(table, addrs, batch)
++    nothing
++end
++
+ # Design: §11.4, §11.5, D-260.
+ # The trace records here and nowhere earlier, since only the drained batch is
+-# the coalesced truth. `trc` is untyped for include order alone.
++# the coalesced truth.
+ function _drain!(table, writer::Writer, trc, writer_index::Int)
+     taken = @atomicswap writer.cell.pending = nothing
+     taken === nothing && return false
+-    batch = taken[]
+-    _apply!(table, writer.addrs, batch)
+-    trc === nothing || _record!(trc, writer_index, batch)
++    _record_and_apply!(table, writer.addrs, taken[], trc, writer_index)
+     true          # a batch reached the table: the drain's report (§10.3, D-447)
+ end
+ 
+@@ -669,28 +685,28 @@ end
+ """The bytes one page of the log reserves under `log_max = Inf`."""
+ const LOG_PAGE_BYTES = 64 * 2^20
+ 
+-"""The bytes the process's logs hold mapped."""
++"""The bytes the process's logs and traces hold mapped."""
+ const LOG_MAPPED = Threads.Atomic{Int}(0)
+ 
+ """The mark a door's collection sets to `LOG_MAPPED`, lowered to it whenever the count falls below."""
+ const LOG_KEPT = Threads.Atomic{Int}(0)
+ 
+-"""Set by an exit hook, after which no log's storage is unmapped."""
++"""Set by an exit hook, after which no log's or trace's storage is unmapped."""
+ const LOG_EXITING = Ref(false)
+ 
+ # Design: §11.2.
+ # At exit Julia runs every finalizer while a loop on another thread may still
+-# write its log, so an unmapping then would crash the process.
++# write its log or its trace, so an unmapping then would crash the process.
+ _keep_logs_mapped() = (LOG_EXITING[] = true; nothing)
+ 
+-# Design: §9.8, §11.2.
++# Design: §9.8, §11.2, D-543.
+ # Mapped outside the collector's accounting, and private. An empty array maps
+ # nothing. Only the collector unmaps, so a reader holding a log never meets
+ # unmapped memory. The counts fall in a finalizer, which may not lock.
+-"""A zeroed array of `dims` mapped for a log."""
++"""A zeroed array of `dims` mapped for a log or a trace."""
+ function _reserved(::Type{A}, dims::Tuple) where {A<:Array}
+     prod(dims) == 0 && return A(undef, dims)
+-    _mapped(A, dims, prod(dims) * sizeof(eltype(A)))   # bounded by `RunLog`'s checks
++    _mapped(A, dims, prod(dims) * sizeof(eltype(A)))   # a log's size bounded by `RunLog`'s checks
+ end
+ 
+ # The mark follows the count down, so a log freed elsewhere never delays a door's collection.
+diff --git a/src/sim.jl b/src/sim.jl
+index 383d059f..d1ea083f 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -146,7 +146,8 @@ struct TerminationRecord
+     residue::Vector{ResidueRecord}
+ end
+ 
+-# Design: §11.5, §12.6, Appendix B, D-218, D-255, D-260, D-261, D-317, D-527.
++# Design: §11.5, §12.6, Appendix B, D-218, D-255, D-260, D-261, D-317, D-527,
++# D-543.
+ """
+     Run
+ 
+@@ -164,15 +165,15 @@ A call that throws after replacing the run leaves it unopened, and
+ [`lifecycle`](@ref) reads `:built`.
+ 
+ The run's contents are read through the simulation. [`series`](@ref) and
+-[`status_series`](@ref) read the log. [`trace`](@ref) returns a copy of the trace, and [`termination`](@ref)
+-the record of how the run ended. [`mode`](@ref) says whether a recording is
+-attached. The two counters are the [frame](@ref g-frame) index and the
+-[boundary](@ref g-boundary) ordinal, which [`checkpoint`](@ref) returns beside
+-the model's state.
++[`status_series`](@ref) read the log. [`trace`](@ref) builds a [`Trace`](@ref)
++from the trace. [`termination`](@ref) returns the record of how the run ended.
++[`mode`](@ref) says whether a recording is attached. The two counters are the
++[frame](@ref g-frame) index and the [boundary](@ref g-boundary) ordinal, which
++[`checkpoint`](@ref) returns beside the model's state.
+ """
+ mutable struct Run
+     const log::RunLog                             # §11.2's retained boundaries
+-    const trace::Union{Nothing,Trace}             # §11.5's recording, `nothing` under the switch
++    const trace::Union{Nothing,RunTrace}          # §11.5's recording, `nothing` under the switch
+     feed::Union{Nothing,ReplayFeed}               # the attached recording: the mode's one source
+     termination::Union{Nothing,TerminationRecord}   # the tail's one write (§13.5)
+     frame::Int                                    # the frame index, completed frames since `t₀`
+@@ -662,6 +663,25 @@ Base.@nospecializeinfer function _reserve_log(sim::Simulation, call::Symbol, rec
+     end
+ end
+ 
++# Design: §9.8, §11.5, §12.6, D-543.
++# After `_reserve_log`, so a log the system refuses leaves no page mapped for
++# its collection to miss. A refused page maps nothing.
++"""
++Reserve the trace of the run a door opens, `nothing` under `trace = false`, or throw
++`ArgumentInvalid` with the reason `:reservation` when the system refuses its first page.
++"""
++function _reserve_trace(sim::Simulation, call::Symbol,
++                        inherited::Vector{Pair{String,Vector{Symbol}}}, trace_switch::Bool)
++    trace_switch || return nothing
++    try
++        RunTrace(sim.model.exec.act.layout, vcat(inherited, _writer_schemas(sim.data_plane)))
++    catch err
++        err isa SystemError || err isa OutOfMemoryError || rethrow()
++        throw(DiagnosticError(ArgumentInvalid(call = call, reason = :reservation,
++                                              argument = :trace, value = trace_switch)))
++    end
++end
++
+ # Design: §9.8, §11.2.
+ # The collector does not count mapped memory, so only a collection finds a log
+ # nothing holds. The mark is what the last one here left, or the lowest count since.
+@@ -688,31 +708,30 @@ function _report_log_memory!(plane::DataPlane, run_log::RunLog, total::Integer)
+ end
+ 
+ # Design: §11.2, §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524, D-527,
+-# D-540.
++# D-540, D-543.
+ # The trace's length starts at `frame`, so its records carry the trajectory's
+ # own frame ordinals. A door calls it first among its writes, so a throw past it
+ # leaves an unopened run. Only the collector unmaps the replaced log.
+ """
+-Install the run a door opens, with `run_log` its log, `header` its checkpoint or `nothing`
+-where the door takes it later and `inherited` a recording's schemas.
++Install the run a door opens, with `run_log` its log, `run_trace` its trace, `header` its
++checkpoint or `nothing` where the door takes it later and `inherited` a recording's schemas.
+ """
+-function _open_run!(sim::Simulation, run_log::RunLog, header, inherited, feed, frame::Int,
+-                    boundary::Int, trace_switch::Bool)
+-    schemas = vcat(inherited, _writer_schemas(sim.data_plane))
+-    trc = trace_switch ? Trace(header, schemas, TraceBatch[], frame) : nothing
+-    sim.run = Run(run_log, trc, feed, nothing, frame, boundary, false)
++function _open_run!(sim::Simulation, run_log::RunLog, run_trace::Union{Nothing,RunTrace},
++                    header, inherited, feed, frame::Int, boundary::Int)
++    run_trace === nothing || (run_trace.header = header; run_trace.frames = frame)
++    sim.run = Run(run_log, run_trace, feed, nothing, frame, boundary, false)
+     _fill_pool!(sim.data_plane, sim.model.exec.table, sim.model.deployment.build,
+                 length(sim.data_plane.roster) + 2)
+     _collect_dropped_logs(Sys.total_memory())
+     _take!(sim.data_plane.loop_diag)              # a replaced log's advisory, which no frame drained
+     _report_log_memory!(sim.data_plane, run_log, Sys.total_memory())
+-    _compile_drains!(sim.data_plane, sim.model.exec.table, trc, length(inherited))
++    _compile_drains!(sim.data_plane, sim.model.exec.table, run_trace, length(inherited))
+     nothing
+ end
+ 
+ # Design: §6.3, §10.5, §10.6, §11.2, §11.4, §11.5, §11.8, §12.6, §12.7, §13.4,
+ # §13.5, §13.6, §14.1, §14.3, §14.5, §14.6, Appendix B, D-029, D-038, D-063,
+-# D-205, D-218, D-223, D-255, D-260, D-261, D-274, D-317, D-457, D-527.
++# D-205, D-218, D-223, D-255, D-260, D-261, D-274, D-317, D-457, D-527, D-543.
+ """
+     init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
+           log_signals = true, log_status = true, log_every = 1,
+@@ -758,7 +777,9 @@ condition's place. To start again from a saved state, call
+ Time is a keyword, never a condition [entry](@ref g-entry).
+ 
+ Turn `trace` off only to save memory in a long session, since an untraced
+-session can never be reproduced.
++session can never be reproduced. The trace keeps its batches in pages, the first
++reserved here and the others as it fills. A page the system refuses ends the
++run `errored`, and [`trace`](@ref) still returns what the run recorded.
+ 
+ The [log](@ref g-log) keeps the run's first and latest
+ [boundaries](@ref g-boundary), and at `log_max` it thins its middle by doubling
+@@ -777,16 +798,16 @@ this call opens, and the next run follows whatever its own call declares.
+ 
+ `init!` is refused as `ServiceLifecycle` while the simulation is `running`, and
+ once it is `errored`. A recording keyword out of range is refused as
+-`ArgumentInvalid`, and so is a log whose storage the system refuses to reserve,
+-with the reason `:reservation`. A `log_signals` read that does not resolve is
+-refused as `PathResolution` or `ReadResolution`. A condition that does not
++`ArgumentInvalid`, and so is a log's storage or a trace's first page that the
++system refuses to reserve, with the reason `:reservation`. A `log_signals` read
++that does not resolve is refused as `PathResolution` or `ReadResolution`. A condition that does not
+ resolve against the build is refused as
+ `ConditionResolution`, `PathResolution`, `DuplicateConditionLeaf` or
+ `ConditionNodeMisuse`, and a root input the condition leaves without a value as
+ `UninitializedInputs`. Every refusal comes before any write, so a refused
+-`init!` leaves the simulation exactly as it was. The log's reservation comes
+-last, and a reservation the system refuses or an interrupt cuts leaves the old
+-run and its log as they were too.
++`init!` leaves the simulation exactly as it was. The reservations of the log
++and of the trace's first page come last, and one the system refuses or an
++interrupt cuts leaves the old run and its log as they were too.
+ 
+ A throw inside boundary zero, an `InterruptException` included, arrives as a
+ `StepError` with `boundary` 0 and host `:boundary_zero`. It leaves the
+@@ -825,7 +846,8 @@ function init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
+     plan = resolve_condition(condition, sim.model.deployment.build, Float64)   # both refusals precede every write
+     assert_total(plan, sim.model.deployment.build.structure, :init!)
+     run_log = _reserve_log(sim, :init!, recording, log_signals, log_status, log_every, log_max)
+-    _open_run!(sim, run_log, nothing, Pair{String,Vector{Symbol}}[], nothing, 0, 0, trace)
++    run_trace = _reserve_trace(sim, :init!, Pair{String,Vector{Symbol}}[], trace)
++    _open_run!(sim, run_log, run_trace, nothing, Pair{String,Vector{Symbol}}[], nothing, 0, 0)
+     _reset_periphery!(sim)
+     init!(sim.model, plan; t0, hooks = LoopHooks(sim, sim.data_plane.roster, nothing, Bool[]))
+     # taken after boundary zero, so a throw inside it leaves no header
+@@ -931,8 +953,9 @@ function overlay!(sim::Simulation, condition = set(); trace = true, @nospecializ
+     plan = resolve_condition(condition, sim.model.deployment.build, Float64;
+                              bases = _store_values(sim.model.exec))   # the refusals precede every write
+     run_log = _reserve_log(sim, :overlay!, recording, log_signals, log_status, log_every, log_max)
+-    _open_run!(sim, run_log, nothing, Pair{String,Vector{Symbol}}[], nothing, sim.run.frame,
+-               sim.run.boundary, trace)
++    run_trace = _reserve_trace(sim, :overlay!, Pair{String,Vector{Symbol}}[], trace)
++    _open_run!(sim, run_log, run_trace, nothing, Pair{String,Vector{Symbol}}[], nothing,
++               sim.run.frame, sim.run.boundary)
+     _reset_periphery!(sim)
+     sim.run.boundary -= 1   # the settling re-publishes the stopped run's last ordinal
+     overlay!(sim.model, plan; hooks = LoopHooks(sim, sim.data_plane.roster, nothing, Bool[]))
+@@ -949,10 +972,10 @@ end
+ # A checkpoint is taken after its boundary's publication, so its ordinal is one
+ # past that boundary's, and the step back re-publishes under the same ordinal.
+ """Open a run from `cp` and copy its state back, publishing one snapshot."""
+-function _enter_checkpoint!(sim::Simulation, run_log::RunLog, cp::Checkpoint, inherited, feed,
+-                            trace_switch::Bool)
+-    _open_run!(sim, run_log, trace_switch ? _detach(cp) : nothing, inherited, feed, cp.frame,
+-               cp.boundary, trace_switch)
++function _enter_checkpoint!(sim::Simulation, run_log::RunLog, run_trace::Union{Nothing,RunTrace},
++                            cp::Checkpoint, inherited, feed)
++    _open_run!(sim, run_log, run_trace, run_trace === nothing ? nothing : _detach(cp), inherited,
++               feed, cp.frame, cp.boundary)
+     _reset_periphery!(sim)
+     sim.run.boundary -= 1
+     _restore_state!(sim.model, cp.state; hooks = LoopHooks(sim, sim.data_plane.roster, nothing, Bool[]))
+@@ -1022,7 +1045,8 @@ function restore!(sim::Simulation, cp::Checkpoint; trace = true, @nospecialize(l
+     _check_grid!(diags, cp.state)
+     isempty(diags) || throw(DiagnosticError(diags))
+     run_log = _reserve_log(sim, :restore!, recording, log_signals, log_status, log_every, log_max)
+-    _enter_checkpoint!(sim, run_log, cp, Pair{String,Vector{Symbol}}[], nothing, trace)
++    run_trace = _reserve_trace(sim, :restore!, Pair{String,Vector{Symbol}}[], trace)
++    _enter_checkpoint!(sim, run_log, run_trace, cp, Pair{String,Vector{Symbol}}[], nothing)
+     nothing
+ end
+ 
+@@ -1039,9 +1063,10 @@ function restore!(sim::Simulation, model_state::ModelState{Float64}; trace = tru
+     k = _check_grid!(diags, model_state)   # the frame the state's clock sits inside
+     isempty(diags) || throw(DiagnosticError(diags))
+     run_log = _reserve_log(sim, :restore!, recording, log_signals, log_status, log_every, log_max)
++    run_trace = _reserve_trace(sim, :restore!, Pair{String,Vector{Symbol}}[], trace)
+     # a fresh trajectory at frame `k`, its restored boundary under ordinal 0
+-    _enter_checkpoint!(sim, run_log, Checkpoint(model_state, k, 1), Pair{String,Vector{Symbol}}[],
+-                       nothing, trace)
++    _enter_checkpoint!(sim, run_log, run_trace, Checkpoint(model_state, k, 1),
++                       Pair{String,Vector{Symbol}}[], nothing)
+     nothing
+ end
+ 
+@@ -1294,10 +1319,11 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
+     (policy, ignore_mask) = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
+     cp = restore ? trc.header : Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary)
+     run_log = _reserve_log(sim, :replay!, recording, log_signals, log_status, log_every, log_max)
++    run_trace = _reserve_trace(sim, :replay!, trc.schemas, trace)
+     # placed before the door's first write, so no run holds the feed unplaced (D-527)
+     feed.next = something(findfirst(record -> record.frame > cp.frame, feed.records),
+                           length(feed.records) + 1)
+-    _enter_checkpoint!(sim, run_log, cp, trc.schemas, feed, trace)
++    _enter_checkpoint!(sim, run_log, run_trace, cp, trc.schemas, feed)
+     upto = to_boundary === nothing ? trc.frames : Int(to_boundary)
+     @atomic control.pace = p
+     @atomic control.margin = margin_seconds
+@@ -2403,16 +2429,9 @@ function _replay_drain!(sim::Simulation, roster::Vector{RosterEntry}, feed::Repl
+     # `==` cannot strand the cursor, since the records are sorted by frame,
+     # `replay!` starts the cursor past the frame the feed starts from, and the
+     # loop visits each later frame once.
++    trc = sim.run.trace
+     while i ≤ record_count && feed.records[i].frame == frame
+-        replay_record = feed.records[i]
+-        replay_record.thunk()
+-        # re-recorded as an equal value rather than shared, since the two traces
+-        # are two values
+-        trc = sim.run.trace
+-        trc === nothing || push!(trc.batches,
+-                                 TraceBatch(replay_record.record.frame,
+-                                            replay_record.record.writer,
+-                                            copy(replay_record.record.entries)))
++        feed.records[i].thunk(trc)
+         i += 1
+     end
+     applied = i > feed.next          # a record reached the table (D-447)
+@@ -2725,19 +2744,23 @@ function status_series(sim::Simulation)
+                  FrameworkStatus[_status_at(run_log, slot) for slot in slots])
+ end
+ 
+-# Design: §11.5, §12.6, §12.7, §13.4, D-029, D-038, D-261, D-274.
++# Design: §11.5, §12.6, §12.7, §13.4, D-029, D-038, D-261, D-274, D-543.
+ """
+     trace(sim::Simulation) -> Trace
+ 
+-Return a copy of the current run's input [trace](@ref g-trace), the value
++Return the current run's input [trace](@ref g-trace) as a new value, the one
+ [`replay!`](@ref) takes.
+ 
+ The returned [`Trace`](@ref) holds the [checkpoint](@ref g-checkpoint) the run
+ opened from and every [batch](@ref g-batch) the loop applied since. The state
+ trajectory, the [log](@ref g-log) included, is derived from it, never the
+-reverse. The copy is detached from the run, so later [frames](@ref g-frame)
++reverse. The value is detached from the run, so later [frames](@ref g-frame)
+ never reach it.
+ 
++The run keeps its trace in a compact form of its own. Each call builds a new
++`Trace` from it and allocates every record anew, so its cost follows the run's
++length.
++
+ `trace` is refused as `MissingInit` while the simulation is `built`. A
+ simulation is `built` before [`init!`](@ref) or another call that opens a run,
+ and after an `init!` whose [boundary zero](@ref g-boundary-zero) threw. Under
+@@ -2750,7 +2773,8 @@ function trace(sim::Simulation)
+         throw(DiagnosticError(MissingInit(op = :trace, status = lifecycle_state)))
+     trc === nothing &&        # §11.5's kill switch, which rides on the run's trace (D-260)
+         throw(DiagnosticError(ArgumentInvalid(call = :trace, reason = :disabled)))
+-    Trace(_detach(trc.header), copy(trc.schemas), copy(trc.batches), trc.frames)
++    Trace(_detach(trc.header), copy(trc.schemas),
++          _decoded_batches(trc, sim.model.exec.act.layout), trc.frames)
+ end
+ 
+ # The table's reads on the simulation, each forwarded to its model (model.jl, D-317).
+diff --git a/src/trace.jl b/src/trace.jl
+index 7327e48f..76a3cbe0 100644
+--- a/src/trace.jl
++++ b/src/trace.jl
+@@ -1,8 +1,8 @@
+-# The input trace (§11.5, §12.7, D-029, D-038, D-176, D-274), and replay's
+-# entry pass at the tail of this file. The trace's `Simulation`-facing surface,
+-# with `trace(sim)`, `_compile_feed` and `replay!`, lives in sim.jl. The drain
+-# thunks that carry a writer's schema index compile in roster.jl's
+-# `_compile_drains!`.
++# The input trace (§11.5, §12.7, D-029, D-038, D-176, D-274, D-543), the run's
++# record of it as bytes in mapped pages, and replay's entry pass at the tail of
++# this file. The trace's `Simulation`-facing surface, with `trace(sim)`,
++# `_compile_feed` and `replay!`, lives in sim.jl. The drain thunks that carry a
++# writer's schema index compile in roster.jl's `_compile_drains!`.
+ 
+ # Design: §11.5, D-176.
+ # `frame` is the frame at whose top the batch drained. The top hook and the
+@@ -21,17 +21,18 @@ Base.:(==)(a::TraceBatch, b::TraceBatch) =
+ Base.hash(record::TraceBatch, seed::UInt) =
+     hash(record.entries, hash(record.writer, hash(record.frame, seed)))
+ 
+-# Design: §11.5, §11.8, §12.7, Appendix B, D-255, D-260, D-274, D-317, D-319,
+-# D-524.
++# Design: §11.5, §11.8, §12.6, §12.7, Appendix B, D-255, D-260, D-274, D-317,
++# D-319, D-524, D-543.
+ """
+     Trace
+ 
+ The input recording of a run, holding the [checkpoint](@ref g-checkpoint) it
+ opened from and every [batch](@ref g-batch) the loop applied since.
+ 
+-[`trace`](@ref) returns a copy of the current run's [trace](@ref g-trace), and
+-[`replay!`](@ref) takes one to re-drive a simulation. The copy is detached, so
+-later [frames](@ref g-frame) never reach it. A trace holds these fields.
++[`trace`](@ref) builds one from the current run's [trace](@ref g-trace) at each
++call, and [`replay!`](@ref) takes one to re-drive a simulation. The value is
++detached from the run, so later [frames](@ref g-frame) never reach it. A trace
++holds these fields.
+ 
+ - `header`: the [`Checkpoint`](@ref) the run opened from, written once by the
+   call that opened it and never again.
+@@ -49,24 +50,150 @@ writers of the recording first. A writer is named as in a
+ `"harness"`.
+ 
+ Each `batches` record holds its frame, its writer's index into `schemas` and its
+-entries by position, so it reads only through its own schema entry.
++entries by position, so it reads only through its own schema entry. Each value
++has its [root input](@ref g-root-input)'s declared type.
+ 
+ `frames` starts at the header's frame index, so a trace opened from a restored
+ checkpoint keys its records by the trajectory's own frames.
++
++The run reserves the trace's storage as it fills. A page of it that the system
++refuses ends the run `errored`, and `trace` still returns every batch recorded
++before the refusal.
++"""
++struct Trace
++    header::Checkpoint
++    schemas::Vector{Pair{String,Vector{Symbol}}}   # writer tag => face-name-by-position
++    batches::Vector{TraceBatch}                    # in drain order: by frame, then by writer index
++    frames::Int
++end
++
++# Design: §9.8, §11.5, D-543.
++"""The least bytes of one page of a run's trace."""
++const TRACE_PAGE_BYTES = 2^20
++
++# Design: §9.8, §11.5, D-274, D-524, D-543.
++# Only `_record!` and `_decoded_batches` read the pages' bytes, so the layout
++# can change in those two alone.
++"""
++A run's trace as it records: the header, the schemas, and the records as bytes
++in pages mapped outside the collector's count.
+ """
+-mutable struct Trace
++mutable struct RunTrace
+     header::Union{Nothing,Checkpoint}             # written once, by the door (D-274)
+-    const schemas::Vector{Pair{String,Vector{Symbol}}}   # writer tag => face-name-by-position
+-    const batches::Vector{TraceBatch}              # in drain order: by frame, then by writer index
++    const schemas::Vector{Pair{String,Vector{Symbol}}}
++    const pages::Vector{Vector{UInt8}}
++    const page_bytes::Int                         # at least the largest record of any writer
++    used::Int                                     # the bytes written in the last page
+     frames::Int
+ end
+ 
+-# Design: §12.7.
++"""The bytes of a record of every position of a writer of `types`."""
++_largest_record(types::Vector{Any}) = 16 + sum(T -> 4 + sizeof(T), types; init = 0)
++
++# Design: §9.8, §11.5, D-543.
+ """
+-One normalized record, the frame it applies at, its compiled scatter as a thunk
+-and the `TraceBatch` a replayed frame re-records.
++A run's trace over `schemas` with its first page mapped, or throw the
++`SystemError` or `OutOfMemoryError` of a mapping the system refuses.
+ """
+-const ReplayRecord = @NamedTuple{frame::Int, thunk::Function, record::TraceBatch}
++function RunTrace(layout::Layout, schemas::Vector{Pair{String,Vector{Symbol}}})
++    largest = maximum(((_, faces),) -> _largest_record(_face_types(layout, faces)), schemas)
++    page_bytes = max(TRACE_PAGE_BYTES, largest)
++    RunTrace(nothing, schemas, [_reserved(Vector{UInt8}, (page_bytes,))], page_bytes, 0, 0)
++end
++
++# Design: §11.5, D-543.
++"""A batch's record in bytes, and its count of touched positions."""
++@generated function _record_size(batch::Batch{V}) where {V}
++    statements = [:(batch.mask[$i] && (n += 1; bytes += $(4 + sizeof(fieldtype(V, i)))))
++                  for i in 1:fieldcount(V)]
++    quote
++        n, bytes = 0, 16
++        $(statements...)
++        (bytes, n)
++    end
++end
++
++# Design: §11.5, D-543.
++"""Write each touched position and its value from `at` on."""
++@generated function _store_entries!(at::Ptr{UInt8}, batch::Batch{V}) where {V}
++    statements = map(1:fieldcount(V)) do i
++        T = fieldtype(V, i)
++        :(if batch.mask[$i]
++              unsafe_store!(Ptr{Int32}(at), Int32($i))
++              unsafe_store!(Ptr{$T}(at + 4), batch.staged[$i])
++              at += $(4 + sizeof(T))
++          end)
++    end
++    quote
++        $(statements...)
++        nothing
++    end
++end
++
++# Design: §9.8, §11.5, D-543.
++# The fit test is the write's one bound: a raw store has no bounds check for
++# `--check-bounds=yes` to restore. A refused page throws before any byte moves.
++"""Append `batch`'s record at the trace's cursor, mapping a page when it does not fit."""
++function _record!(trc::RunTrace, writer_index::Int, batch::Batch)
++    bytes, n = _record_size(batch)
++    if trc.used + bytes > trc.page_bytes
++        push!(trc.pages, _reserved(Vector{UInt8}, (trc.page_bytes,)))
++        trc.used = 0
++    end
++    page = trc.pages[end]
++    GC.@preserve page begin
++        at = pointer(page) + trc.used
++        unsafe_store!(Ptr{Int64}(at), trc.frames)
++        unsafe_store!(Ptr{Int32}(at + 8), Int32(writer_index))
++        unsafe_store!(Ptr{Int32}(at + 12), Int32(n))
++        _store_entries!(at + 16, batch)
++    end
++    trc.used += bytes
++    nothing
++end
++
++# A dynamic call boxes an `Int` or a `Ptr` argument, so the value's address
++# rides in a `Ref` the decode reuses.
++_loaded(::Type{T}, at::Base.RefValue{Ptr{UInt8}}) where {T} = unsafe_load(Ptr{T}(at[]))
++
++# Design: §11.5, D-176, D-543.
++"""Every record of `trc`, in the order written, each value of its face's declared type."""
++function _decoded_batches(trc::RunTrace, layout::Layout)
++    types = [_face_types(layout, faces) for (_, faces) in trc.schemas]
++    batches = TraceBatch[]
++    value_at = Ref(Ptr{UInt8}(0))
++    for page in trc.pages
++        GC.@preserve page begin
++            at, page_end = pointer(page), pointer(page) + length(page)
++            # a mapped page is zeroed, so a zero writer index marks its unwritten end
++            while at + 16 ≤ page_end
++                writer_index = Int(unsafe_load(Ptr{Int32}(at + 8)))
++                writer_index == 0 && break
++                frame = Int(unsafe_load(Ptr{Int64}(at)))
++                entries = Vector{Pair{Int,Any}}(undef, unsafe_load(Ptr{Int32}(at + 12)))
++                writer_types = types[writer_index]
++                at += 16
++                for j in eachindex(entries)
++                    position = Int(unsafe_load(Ptr{Int32}(at)))
++                    T = writer_types[position]
++                    value_at[] = at + 4
++                    # not `=>`, which would dispatch on the value's type
++                    entries[j] = Pair{Int,Any}(position, _loaded(T, value_at))
++                    at += 4 + sizeof(T)
++                end
++                push!(batches, TraceBatch(frame, writer_index, entries))
++            end
++        end
++    end
++    batches
++end
++
++# Design: §12.7, D-543.
++"""
++One normalized record, the frame it applies at, its writer's index and a thunk
++that records and applies its batch into the trace it is given.
++"""
++const ReplayRecord = @NamedTuple{frame::Int, writer::Int, thunk::Function}
+ 
+ # Design: §12.7, D-101, D-218.
+ # `frames` is the recording's own length, the cap on every advance in
+@@ -81,24 +208,6 @@ mutable struct ReplayFeed
+     frames::Int
+ end
+ 
+-# Design: §11.5, D-176.
+-# Two scans of the mask, so `entries` is allocated once at its final length.
+-# `_normalize` drops a batch with no touched position, so no record is empty.
+-function _record!(trc::Trace, writer_index::Int, batch::Batch)
+-    mask = batch.mask
+-    touched = 0
+-    for i in 1:length(mask)
+-        mask[i] && (touched += 1)
+-    end
+-    entries = Vector{Pair{Int,Any}}(undef, touched)
+-    j = 0
+-    for i in 1:length(mask)
+-        mask[i] && (entries[j += 1] = i => batch.staged[i])
+-    end
+-    push!(trc.batches, TraceBatch(trc.frames, writer_index, entries))
+-    nothing
+-end
+-
+ # --- replay's entry pass, validation then normalization (§12.7) ---
+ 
+ # `sim` is untyped for include order alone. Its scalar gate is `_compile_feed`
+@@ -118,9 +227,11 @@ function _check_schemas!(diags::Vector{Diagnostic}, faces::Vector{Symbol},
+     nothing
+ end
+ 
+-# Captures its arguments concretely, so `_apply!` specializes once per writer
+-# off the loop (see `_drain_thunk`).
+-_apply_thunk(table, addrs::Tuple, batch::Batch) = () -> _apply!(table, addrs, batch)
++# Design: §12.7, D-543.
++# Captures its arguments concretely, so the batch's write and scatter
++# specialize once per writer off the loop (see `_drain_thunk`).
++_replay_thunk(table, addrs::Tuple, batch::Batch, writer_index::Int) =
++    trc -> _record_and_apply!(table, addrs, batch, trc, writer_index)
+ 
+ """
+ The target's `Writer` for one recorded schema, or `nothing` with each absent
+@@ -198,10 +309,10 @@ function _compile_records!(diags::Vector{Diagnostic}, sim, trc::Trace, faces::Ve
+         resolved || continue
+         batch = Batch(convert(typeof(writer.blank.staged), (batch_values...,)), (mask...,))
+         push!(replay_records,
+-              (frame = record.frame, thunk = _apply_thunk(table, writer.addrs, batch),
+-               record = record))
++              (frame = record.frame, writer = record.writer,
++               thunk = _replay_thunk(table, writer.addrs, batch, record.writer)))
+     end
+     # stable, so a trace already in drain order keeps its recorded order (§11.5)
+-    sort!(replay_records; by = r -> (r.frame, r.record.writer), alg = MergeSort)
++    sort!(replay_records; by = r -> (r.frame, r.writer), alg = MergeSort)
+     replay_records
+ end
+diff --git a/test/test_dataplane.jl b/test/test_dataplane.jl
+index e7f49da2..6054e2dc 100644
+--- a/test/test_dataplane.jl
++++ b/test/test_dataplane.jl
+@@ -214,12 +214,8 @@ function dataplane_exchange()
+     end
+ 
+     @testset "a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-202)" begin
+-        # `trace = false`: what this measures is the *scatter's* cost, and §11.5's
+-        # sparse record is the drain's one admitted allocation (D-176, pinned in
+-        # test_trace.jl) — it would otherwise stand between the measurement and
+-        # D-202's claim.
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+-        init!(sim, set(u = (a = 0.0, b = 0.0)); trace = false)
++        init!(sim, set(u = (a = 0.0, b = 0.0)))
+         stage!(sim, "a" => 1.0); drain!(sim, sim.data_plane.roster)  # warm the writer's one scatter
+         stage!(sim, "a" => 1.0)
+         @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
+@@ -246,9 +242,8 @@ wide_zero(n) = set(u = NamedTuple(Symbol(p, i) => 0.0
+ 
+ function dataplane_wide_surface()
+     @testset "a wide surface stages, merges and drains like a narrow one (§11.4, D-202)" begin
+-        # `trace = false` for the two allocation assertions below, as above
+         sim = Simulation(wide_root_inputs(17); Δt_frame = 1//10)   # 34 root faces
+-        init!(sim, wide_zero(17); trace = false)
++        init!(sim, wide_zero(17))
+         stage!(sim, "a3" => 1.5)
+         stage!(sim, "b9" => -2.0, "a3" => 2.5)           # merge: newest wins, untouched survive
+         drain!(sim, sim.data_plane.roster)
+diff --git a/test/test_log.jl b/test/test_log.jl
+index 9a00a164..d9c95f24 100644
+--- a/test/test_log.jl
++++ b/test/test_log.jl
+@@ -82,6 +82,10 @@ function mapped_after(f)
+     end
+ end
+ 
++# The bytes the run's trace holds mapped, which count with the log's (§9.8).
++trace_bytes(sim) =
++    sim.run.trace === nothing ? 0 : length(sim.run.trace.pages) * sim.run.trace.page_bytes
++
+ # Opens `door` on `sim` with the replaced log held in `DROPPED`, as a reader on
+ # another task would hold it, and checks it maps and reads as it was through a
+ # collection. Its own frame, so no root of the caller's keeps the log.
+@@ -89,7 +93,8 @@ end
+     DROPPED[] = sim.run.log
+     before = status_series(sim).boundary
+     mapped = Redstone.LOG_MAPPED[]
+-    opened = mapped_after(door) == mapped + Redstone._reservation_bytes(sim.run.log)
++    opened = mapped_after(door) ==
++             mapped + Redstone._reservation_bytes(sim.run.log) + trace_bytes(sim)
+     GC.gc()
+     reads = [Redstone._stamp_at(DROPPED[], slot).boundary
+              for slot in Redstone._retained_slots(DROPPED[])] == before
+@@ -498,7 +503,8 @@ function test_log()
+         doors = (() -> init!(sim, set(u = (in = 1.0,))), () -> overlay!(sim),
+                  () -> restore!(sim, cp), () -> restore!(sim, cp.state),
+                  () -> replay!(sim, trace(sim)),
+-                 () -> init!(sim, set(u = (in = 1.0,)); log_signals = false, log_status = false))
++                 () -> init!(sim, set(u = (in = 1.0,)); log_signals = false, log_status = false,
++                             trace = false))
+         for door in doors
+             step!(sim; frames = 2)
+             held, old_bytes = held_through_door(sim, door)
+@@ -508,12 +514,12 @@ function test_log()
+             GC.gc()
+             @test settles(() -> Redstone.LOG_MAPPED[] ≤ mapped - old_bytes)
+         end
+-        @test isempty(sim.run.log.pages)                     # both parts off reserve nothing
++        @test isempty(sim.run.log.pages) && sim.run.trace === nothing   # all off reserve nothing
+         # an unbounded log maps its first page at boundary zero's write, as the
+         # loop maps the next, and counts it
+         mapped = Redstone.LOG_MAPPED[]
+         @test mapped_after(() -> init!(sim, set(u = (in = 1.0,)); log_max = Inf)) ==
+-              mapped + Redstone._reservation_bytes(sim.run.log)
++              mapped + Redstone._reservation_bytes(sim.run.log) + trace_bytes(sim)
+         @test length(sim.run.log.pages) == 1 && Redstone._reservation_bytes(sim.run.log) > 0
+     end
+ 
+diff --git a/test/test_roster.jl b/test/test_roster.jl
+index 9c547678..3315cfb5 100644
+--- a/test/test_roster.jl
++++ b/test/test_roster.jl
+@@ -413,12 +413,10 @@ function test_roster()
+     end
+ 
+     @testset "a populated device drain is as free as an empty one (§11.4, D-202)" begin
+-        # `trace = false`: the scatter's cost is what this measures, §11.5's sparse
+-        # record being the drain's one admitted allocation (test_dataplane.jl)
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         handle_a = attach!(sim, Pad("da"), Enumerated("a"))
+         greedy_handle = attach!(sim, Pad("gui"), Greedy())
+-        init!(sim, set(u = (a = 0.0, b = 0.0)); trace = false)
++        init!(sim, set(u = (a = 0.0, b = 0.0)))
+         # warm both scatters
+         stage!(handle_a, "a" => 1.0); stage!(greedy_handle, "b" => 1.0); drain!(sim, sim.data_plane.roster)
+         stage!(handle_a, "a" => 2.0)
+diff --git a/test/test_trace.jl b/test/test_trace.jl
+index 2e782726..ca4174f7 100644
+--- a/test/test_trace.jl
++++ b/test/test_trace.jl
+@@ -185,6 +185,122 @@ function trace_recording()
+     end
+ end
+ 
++# --- the run's storage (§9.8, §11.5, D-543) ------------------------------------
++# The run keeps its records as bytes in mapped pages, and `trace(sim)` decodes
++# them. The tests read the records through `trace(sim)` alone, and a page's
++# fill through the run's page list.
++
++# A `Bool` then a `Float64`, with seven bytes of padding between.
++struct PaddedLevel
++    on::Bool
++    level::Float64
++end
++probe_value(::Type{PaddedLevel}) = PaddedLevel(false, 0.0)
++
++# One root input of each kind a record's bytes must carry whole: a padded
++# struct, an enum, a `Bool` and an `SVector`.
++struct RecordedKinds <: AbstractComponent end
++x_init(::RecordedKinds) = nothing
++u_types(::RecordedKinds) = (p = PaddedLevel, e = ModePhase, b = Bool, v = SVector{3,Float64})
++y_types(::RecordedKinds) = (s = Float64,)
++y_feedthrough(::RecordedKinds, _) = (s = 1.0,)
++
++recorded_kinds() = Group((; k = RecordedKinds());
++                         input_wires = ("p" => "k/p", "e" => "k/e", "b" => "k/b", "v" => "k/v"))
++kinds_zero() = set(u = (p = PaddedLevel(false, 0.0), e = IDLE, b = false, v = SVector(0.0, 0.0, 0.0)))
++
++# The value frame `k` stages on each face, distinct from frame to frame.
++kind_value(face, k) = face === :p ? PaddedLevel(isodd(k), k / 7) :
++                      face === :e ? ModePhase(k % 3) :
++                      face === :b ? iseven(k) : SVector(Float64(k), -k / 3, k / 9)
++
++# Stages each frame's faces from the harness and steps it, and returns the
++# records the trace must then hold: one per frame, positions in schema order.
++function record_kinds!(sim, frame_faces)
++    schema = [:p, :e, :b, :v]
++    expected = TraceBatch[]
++    for faces in frame_faces
++        k = sim.run.frame + 1
++        stage!(sim, (String(face) => kind_value(face, k) for face in faces)...)
++        step!(sim)
++        positions = sort!([findfirst(==(face), schema) for face in faces])
++        push!(expected, TraceBatch(k, 1, Pair{Int,Any}[i => kind_value(schema[i], k) for i in positions]))
++    end
++    expected
++end
++
++# Four `Float64` root inputs, the dense writer's case.
++four_root_inputs() = Group((; s = Sum(sa = 1.0, sb = 1.0), t = Sum(sa = 1.0, sb = 1.0));
++                           input_wires = ("a" => "s/a", "b" => "s/b", "c" => "t/a", "d" => "t/b"))
++four_zero() = set(u = (a = 0.0, b = 0.0, c = 0.0, d = 0.0))
++stage_four!(sim, k) = stage!(sim, "a" => k + 0.5, "b" => -k, "c" => k / 3, "d" => 2.0^-k)
++
++function trace_storage()
++    @testset "each value decodes in its declared type, across a page a record fills exactly or misses by a byte (§11.5, D-543)" begin
++        sim = Simulation(recorded_kinds(); Δt_frame = 1//10)
++        all_faces, pev = [:p, :e, :b, :v], [:p, :e, :v]
++        # A record of every face is 16 + 20 + 8 + 5 + 28 = 77 bytes, and one of
++        # `p`, `e` and `v` 72: 13 616 of the first and two of the second fill a
++        # page of 2^20 bytes exactly.
++        init!(sim, kinds_zero())
++        @test only(trace(sim).schemas) == ("harness" => [:p, :e, :b, :v])
++        @test length(sim.run.trace.pages) == 1          # mapped by the door
++        expected = record_kinds!(sim, [fill(all_faces, 13_616); [pev, pev]])
++        @test length(sim.run.trace.pages) == 1
++        append!(expected, record_kinds!(sim, [[:b]]))
++        @test length(sim.run.trace.pages) == 2
++        trc = trace(sim)
++        @test trc.batches == expected && trc.frames == 13_619
++        @test [typeof(v) for (_, v) in trc.batches[1].entries] ==
++              [PaddedLevel, ModePhase, Bool, SVector{3,Float64}]
++
++        # `e` alone is 24 bytes and `v` alone 44, which leave a record of every
++        # face one byte past the page's end.
++        init!(sim, kinds_zero())
++        expected = record_kinds!(sim, [fill(all_faces, 13_616); [[:e], [:v]]])
++        @test length(sim.run.trace.pages) == 1
++        append!(expected, record_kinds!(sim, [all_faces, [:b]]))
++        @test length(sim.run.trace.pages) == 2
++        @test trace(sim).batches == expected
++    end
++
++    @testset "a drain that records allocates nothing: a dense writer, one face of 300, and a replayed record (§9.8, §11.5, D-543)" begin
++        sim = Simulation(four_root_inputs(); Δt_frame = 1//10)
++        init!(sim, four_zero())
++        stage_four!(sim, 1); drain!(sim, sim.data_plane.roster)    # warm the writer's write
++        stage_four!(sim, 2)
++        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
++        @test last(trace(sim).batches) == TraceBatch(2, 1, Pair{Int,Any}[1 => 2.5, 2 => -2.0,
++                                                                         3 => 2 / 3, 4 => 0.25])
++
++        # 300 root faces, of `test_dataplane.jl`'s wide surface
++        wide = Simulation(wide_root_inputs(150); Δt_frame = 1//10)
++        init!(wide, wide_zero(150))
++        stage!(wide, "a7" => 1.0); drain!(wide, wide.data_plane.roster)
++        stage!(wide, "b120" => -2.0)
++        @test allocated_bytes(drain!, wide, wide.data_plane.roster) == 0
++        faces = last(only(trace(wide).schemas))
++        @test last(trace(wide).batches) ==
++              TraceBatch(2, 1, Pair{Int,Any}[findfirst(==(:b120), faces) => -2.0])
++
++        # A replay halted at frame 2 re-records frames 3 and 4 at their tops.
++        source = Simulation(four_root_inputs(); Δt_frame = 1//10)
++        init!(source, four_zero())
++        for k in 1:6
++            stage_four!(source, k)
++            step!(source)
++        end
++        recording = trace(source)
++        target = Simulation(four_root_inputs(); Δt_frame = 1//10)
++        init!(target, four_zero())
++        replay!(target, recording; to_boundary = 2)
++        hooks = LoopHooks(target, target.data_plane.roster, nothing, Bool[])
++        frame_top!(hooks)
++        @test allocated_bytes(frame_top!, hooks) == 0
++        @test trace(target).batches == recording.batches[1:4]
++    end
++end
++
+ # --- replay's entry pass (§12.7, increment 23 stage 2) ---------------------------
+ # Validation and normalization, tested through `_compile_feed` alone: `replay!`
+ # and its loop are stage 3, and the pass is what a trace has to survive before a
+@@ -432,17 +548,15 @@ function trace_entry_pass()
+         feed = _compile_feed(target, trc)
+         @test [record.frame for record in feed.records] == [1, 2]
+         @test feed.next == 1 && length(feed.records) == 2
+-        # The recorded batch rides beside its thunk: a replay re-records, and what it
+-        # re-records is the recording's own value (§12.7).
+-        @test [record.record for record in feed.records] == trc.batches
+ 
+         # The thunks *are* the recording, applied to this build's cells: sparse, so
+-        # an untouched face keeps whatever the target's own `init!` put there.
++        # an untouched face keeps whatever the target's own `init!` put there. With
++        # no trace given, a thunk applies alone.
+         cells() = (signal(target, "", :a), signal(target, "", :b), signal(target, "", :c))
+         @test cells() == (0.0, 0.0, 0.0)
+-        feed.records[1].thunk()
++        feed.records[1].thunk(nothing)
+         @test cells() == (0.0, 1.0, 0.0)
+-        feed.records[2].thunk()
++        feed.records[2].thunk(nothing)
+         @test cells() == (2.0, 1.0, 3.0)
+ 
+         # A continuation's trace holds two schema sets, the recording's and its own
+@@ -456,9 +570,9 @@ function trace_entry_pass()
+         continued = trace(session)
+         @test continued.schemas == ["harness" => [:a, :b, :c], "device 1 (Pad)" => [:a], "harness" => [:b, :c]]
+         feed = _compile_feed(target, continued)
+-        @test [record.record.writer for record in feed.records] == [1, 1, 3]
++        @test [record.writer for record in feed.records] == [1, 1, 3]
+         @test cells() == (2.0, 1.0, 3.0)
+-        last(feed.records).thunk()
++        last(feed.records).thunk(nothing)
+         @test cells() == (2.0, 2.0, 3.0)
+ 
+         # `restore = false` inherits the recording's schemas too, so the trace it
+@@ -1887,6 +2001,7 @@ end
+ 
+ function test_trace()
+     trace_recording()
++    trace_storage()
+     trace_entry_pass()
+     trace_replay_loop()
+     trace_discarded_staging()

@@ -1,0 +1,12 @@
+diff -ru wt/src/trace.jl probes/wt_refuse/src/trace.jl
+--- wt/src/trace.jl	2026-12-20 23:43:22
++++ probes/wt_refuse/src/trace.jl	2026-12-20 23:02:41
+@@ -137,7 +137,7 @@
+ function _record!(trc::RunTrace, writer_index::Int, batch::Batch)
+     bytes, n = _record_size(batch)
+     if trc.used + bytes > trc.page_bytes
+-        push!(trc.pages, _reserved(Vector{UInt8}, (trc.page_bytes,)))
++        throw(SystemError("memory mapping failed", Libc.ENOMEM))   # PROBE: the second page is refused
+         trc.used = 0
+     end
+     page = trc.pages[end]

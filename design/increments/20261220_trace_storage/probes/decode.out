@@ -1,0 +1,8 @@
+6.0 min at 1 kHz: 360000 records in 0.9 s; storage 22 pages = 23.1 MB mapped, 23.0 MB written
+trace(sim): 0.39 s, 236.7 MB allocated, 9360058 objects, 1 collections, 0.01 s of collection; 360000 records
+a full collection with the decoded trace alive: 24.1 ms
+a full collection after it is dropped: 8.6 ms
+60.0 min at 1 kHz: 3600000 records in 7.7 s; storage 220 pages = 230.7 MB mapped, 230.4 MB written
+trace(sim): 4.04 s, 2326.9 MB allocated, 93600066 objects, 10 collections, 0.26 s of collection; 3600000 records
+a full collection with the decoded trace alive: 144.5 ms
+a full collection after it is dropped: 8.9 ms

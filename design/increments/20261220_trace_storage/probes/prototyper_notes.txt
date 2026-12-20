@@ -1,0 +1,144 @@
+# Prototyper's notes, the trace's storage (worktree wt/, detached at 18f74fac)
+
+## 2026-12-20, start
+- Read: code_rules.md, notes_trace_storage.md, D-543, §9.8/§11.5/§12.6/§12.7,
+  increment_rules "The prototype and its probes", docstring_rules.md.
+- Plan of the shape:
+  - trace.jl: TraceBatch unchanged; Trace immutable (header::Checkpoint);
+    RunTrace (mutable: header, schemas, pages, page_bytes, used, frames);
+    TRACE_PAGE_BYTES = 2^20; _record_size / _store_entries! (generated);
+    _record!(::RunTrace, writer_index, batch); decode for trace(sim);
+    ReplayRecord = (frame, writer, thunk); _replay_thunk(trc) records and applies.
+  - dataplane.jl: _face_types(layout, faces) shared by Writer and the decode;
+    _record_and_apply! (record first, then apply) called by _drain! and the
+    replay thunk.
+  - sim.jl: _reserve_trace at each door, before _reserve_log; Run.trace is
+    Union{Nothing,RunTrace}; _open_run! takes the RunTrace and writes its
+    header and frames; trace(sim) decodes; _replay_drain! calls thunk(trc).
+
+## Shape built (first pass)
+- dataplane.jl: `_face_types(layout, faces)` (Writer calls it); `_record_and_apply!`
+  (record, then `_apply!`), called by `_drain!` and the replay thunk; mapping
+  count names kept (LOG_MAPPED...), docstrings widened to "logs and traces".
+- trace.jl: immutable `Trace` (header::Checkpoint); `TRACE_PAGE_BYTES = 2^20`;
+  `RunTrace` (header, schemas, pages, page_bytes, used, frames) whose
+  constructor maps the first page; `_largest_record`; generated `_record_size`
+  and `_store_entries!`; `_record!` (exact fit, map a page when it does not
+  fit); `_decoded_batches` (zero writer index ends a page); `ReplayRecord =
+  (frame, writer, thunk)`; `_replay_thunk(table, addrs, batch, writer_index)`
+  returns `trc -> _record_and_apply!(...)`.
+- sim.jl: `_reserve_trace(sim, call, inherited, trace_switch)` called by each
+  door AFTER `_reserve_log` (so a refused log leaves no trace page rooted
+  through its collection); `_open_run!(sim, run_log, run_trace, header,
+  inherited, feed, frame, boundary)` writes header and frames into the
+  RunTrace; `_enter_checkpoint!(sim, run_log, run_trace, cp, inherited, feed)`;
+  `_replay_drain!` calls `thunk(sim.run.trace)`; `trace(sim)` decodes.
+- tests: test_trace.jl `trace_storage()` (round trip + page fill exact / by a
+  byte; 0 B dense, 300 faces, replayed); feed `record` line gone, thunks take
+  `nothing`; test_log.jl `trace_bytes(sim)` in the door sums, last door also
+  `trace = false`; test_dataplane/test_roster drop `trace = false` and the
+  now-false comments.
+- First routed run: only test_log door sums failed (fixed).
+
+## Milestone: routed subset green, probe and figures (2026-12-20 ~23:10)
+- Routed subset + build: 2624 assertions, 0 failed, 8 files (probes/routed_2.txt).
+  trace 625, log 189, lifecycle 517, devices 348, dataplane 112, roster 111,
+  bindings 64, build 658 (Dual sweep 64 skipped, unchanged).
+- Refused page probe (probes/page_refused.jl on probes/wt_refuse, out in
+  probes/page_refused.out): StepError{SystemError}, cursor phase :drain,
+  host :loop, boundary 13107; lifecycle errored, run frame 13108; trace(sim)
+  26214 records, frames 13108, last = device's record at 13108 (harness's
+  refused); table a = 13108 (device applied), b = -13107 (refused batch not
+  applied); the partial trace replays on a twin to frame 13108.
+- Unpaced figures (probes/figures_unpaced.out): record 64 B (4 Float64), 28 B
+  (one face of 300); largest record of the 300-face writer 3616 B, page stays
+  1 MiB; mmap of a page 0.63 µs median, 4.1 µs max; first touch of a fresh
+  page's 64 system pages 40 µs median (1.2 ms max outlier); `_record!` that
+  maps 1.8 µs median, 7.8 µs max (n=40); other `_record!` 0.042 µs median;
+  init! door 18.5 vs 16.8 µs (trace on/off, tiny model), +1 048 576 B mapped;
+  `_reserve_trace` alone 0.96 µs median.
+- Seams taken so far: names `_record_and_apply!`, `_face_types`; LOG_MAPPED &c.
+  keep their names, docstrings widened; trace page reserved after the log
+  (no collection on the trace's refusal); refusal wording in init!'s and
+  Trace's docstrings (other doors defer to init!'s), Run's docstring gains
+  none.
+- Inspector: no Julia hit for Trace/TraceBatch/trace(/replay! (frontend's own
+  `trace(` is the canvas's signal tracing). No pin bump.
+- Phase B prepared: probes/harness/ (rt2.jl copy with `pages=on`, rt2.sh,
+  summ.py, gcstamp.c + libgcstamp.dylib, matrix_b.sh, quiet_b.sh,
+  tabulate_b.py). One launch: `sh probes/harness/quiet_b.sh` (background).
+  Page rule checked offline (probes/page_frames_check.jl): computed = run's.
+- Mutants running: probes/mutants.py -> probes/mutants.out.
+
+## Readings drafted (for the phase A report)
+- Seam 1 names: `_record_and_apply!` (spec: "the drain records a batch before
+  it applies it"); rejected `_enter_batch!`/`_take_batch!` (coin a verb).
+  `_face_types` (layout, faces) -> Vector{Any}; rejected a name with "root
+  input" (`_root_input_types`), longer for one meaning.
+- Seam 2: LOG_MAPPED, LOG_KEPT, LOG_EXITING, _keep_logs_mapped,
+  _collect_dropped_logs, _count_unmapped, _reserved keep their names; only
+  docstrings widened. Alternative rename touches dataplane.jl, sim.jl,
+  linearize.jl:166-168, precompile.jl:57 and ~20 lines of test_log.jl.
+- Seam 3: refusal wording in init!'s docstring (the doors defer to it for the
+  recording keywords) and in Trace's; Run's gains none; trace(sim)'s says it
+  decodes at each call.
+- Seam 4 (other): the trace's first page is mapped after the log; a refused
+  page runs no collection, so a log the door just mapped waits for a later
+  collection. Alternative: both in one @noinline frame with a collection on
+  either refusal (needs a stage marker to name the argument).
+- Spec/D-543 staleness: §11.5 "about 2x" (record 64 B for 32 B of values: 2.0x
+  with the header, 1.5x on the entries alone); "a quarter of a gigabyte per
+  hour" and "several times the bytes the run holds" await the decode figure;
+  D-543 "A mapping inside the loop was not timed" now timed.
+
+## Left, in order (coordinator's budget note at 304k)
+1. mutant table (running: probes/mutants.out)  2. full gate (background)
+3. examples (env instantiated in wt)  4. compile300 probe (fresh processes)
+5. decode figure (`figures.jl decode <minutes>`), last.  Refused-page probe done.
+
+## Mutant table (probes/mutants.out): every mutant red but apply_first
+- fit_ge -> test_trace:249 (exact fill page count); fit_overrun, no_cursor_reset,
+  entry_stride -> worker SIGSEGV (file errored); zero_mark, entry_count,
+  frame_stamp, position -> many trace tests; decode_types -> :239 (kinds round
+  trip); record_alloc -> :272/:281/:299; replay_alloc -> :299;
+  replay_unrecorded -> :300 and the replay tests; door_unmapped -> :247;
+  off_maps -> test_log:511 (held_through_door sum). Survivor apply_first:
+  the order shows only on a refused page (probe), by design.
+
+## Figures 1 and the compile figure
+- Gate (probes/gate.txt): 13744 assertions, 0 failed, 37 files, 296.7 s.
+- Examples (probes/examples.txt): Longitudinal 344/344.
+- compile300 (probes/compile300.out, fresh processes): first frame draining one
+  face of 300: 1030-1039 ms trace on, 733 ms trace off -> the write's compile
+  ~300 ms, in the first frame that drains (as the scatter's is). First
+  trace(sim) 52 ms (decode compile).
+- Decode figure running: probes/decode.out (6 and 60 min).
+
+## Decode figure (probes/decode.out first cut, decode_r2.out final)
+- First cut 26 objects a record (dynamic `=>` and boxed Ptr args). Decode
+  changed: `Pair{Int,Any}(...)` and the value address in a reused Ref
+  (`_loaded(T, ::RefValue{Ptr{UInt8}})`): 14 a record.
+- Hour at 1 kHz, four Float64: storage 220 pages, 230.7 MB mapped (230.4 MB
+  written); trace(sim) 2.11 s, 1405 MB allocated, 50.4 M objects; a full
+  collection with it alive 64 ms, after drop 9 ms. Six minutes: 0.24 s,
+  144.5 MB, 5.04 M objects (linear).
+- Full gate rerun after the decode change: probes/gate_r2.txt.
+
+## Phase A closed (2026-12-21)
+- Gate after the decode change: 13744/13744, 37 files (probes/gate_r2.txt).
+  Then comment/wrap-only edits (decode comment line, Run docstring wrap,
+  `_reserve_trace` signature wrap); routed subset on the final text: 1966/1966
+  in 7 files (probes/routed_3.txt; base at b0cba041 was 1952).
+- Patch files: src/dataplane.jl, src/sim.jl, src/trace.jl, test/test_dataplane.jl,
+  test/test_log.jl, test/test_roster.jl, test/test_trace.jl. No new file, no
+  docs/ or examples/ change.
+- Phase B: one launch `sh probes/harness/quiet_b.sh` (run_in_background),
+  results under probes/results/.
+
+## Phase B (2026-12-21, probes/results/phase_b_20261220_2353.txt + .tables.md)
+- 9 runs, 0 failed, load 1.53-2.76. wt_on vs wt_off: gcs 4/5/5 vs 4/4/5,
+  total pause 2.38/2.41/2.81 vs 2.51/2.66/2.71 ms, heap 48/56/57 vs 45/53/65 MB.
+  base 5/5/5, 20.5/21.4/21.6 ms, 66/67/75 MB. Figure 3 passes under the
+  proposed tolerance (gcs +-1, total pause +-0.5 ms, heap +-20 MB on medians).
+- Page-end frames: 12 over 3 runs, 12.5-18.7 us late; fault frames (288 a
+  run) max 31 us; nothing at a page's end passed 200 us. No spare page.

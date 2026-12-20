@@ -1,0 +1,4 @@
+trace = true: first draining step! 1029.5 ms, second 0.013 ms, first trace(sim) 52.7 ms
+trace = false: first draining step! 733.1 ms, second 0.008 ms, first trace(sim) 0.0 ms
+trace = true: first draining step! 1039.1 ms, second 0.011 ms, first trace(sim) 51.6 ms
+trace = false: first draining step! 733.8 ms, second 0.009 ms, first trace(sim) 0.0 ms

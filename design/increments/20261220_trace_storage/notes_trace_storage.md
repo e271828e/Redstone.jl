@@ -1,15 +1,16 @@
 # The trace's storage: the increment's notes
 
-The trace's step of `../roadmap_publication_garbage.md`. The prototype is
-meant to be the implementation, so this file becomes the increment's record
-and there is no brief. It holds the rulings, which stood in that roadmap
-until it was pruned on 2026-12-20, and what the spec and the log do not
-carry.
+The trace's step of `../roadmap_publication_garbage.md`. The prototype is the
+implementation, so this file is the increment's record and there is no brief.
+It holds the rulings, which stood in that roadmap until it was pruned on
+2026-12-20, what the spec and the log do not carry, and the record of what
+was built and measured.
 
-## State, 2026-12-20
+## State, 2026-12-21
 
-Stage reached: the rulings are made and the docs have landed. No prototype
-is launched, and no scratch exists.
+Stage reached: the prototype is settled, its readings are ruled, and this
+record is written. The patch is `patches/trace_storage.patch`, the
+prototype's own diff. Applying it is next, then the cold review.
 
 | what | commit |
 |---|---|
@@ -21,14 +22,17 @@ is launched, and no scratch exists.
 | scope, process, accepting figures, and the unbounded log's index list | `e4d6979a` |
 | the comment on `_claim_slot!` | `b0cba041` |
 | D-543 and its spec passages | `5ee05944` |
+| the measured figures in §11.5 and D-543's Rationale | `1bb7072e` |
 
 - None of these is pushed. `origin/master` stands at `ea8f576c`.
-- The gate has not run on the tip. The routed subset for `src/dataplane.jl`
-  passed at `b0cba041`, 1952 assertions in seven files. Every later commit
-  touches `design/` alone.
+- The user was away for the readings round and delegated it. The
+  coordinator's rulings are under "Rulings of the readings round", each for
+  the user to confirm or reverse.
+- The gate passed in the prototype's worktree at `18f74fac` with the patch,
+  13 744 assertions in 37 files, and the examples with 344.
 - The inspector's source and tests name neither `Trace`, `TraceBatch`,
-  `trace(` nor `replay!`, by a grep on 2026-12-20. No pin bump is expected,
-  and the prototyper confirms it.
+  `trace(` nor `replay!`. The prototyper confirmed it, and no pin bump is
+  owed.
 
 ## Where each ruling lives
 
@@ -40,59 +44,14 @@ is launched, and no scratch exists.
 - **D-543** holds the design content, with its passages in §9.8, §11.5,
   §12.6, §12.7, the glossary and Appendices B and C. D-176, D-391, D-524,
   D-530 and D-531 are annotated.
+- **"Rulings of the readings round"** holds the coordinator's rulings on the
+  prototype's seven readings and on the third figure's tolerance.
 - **This file alone** holds what the spec does not fix: the record's
   layout, a page's size, the exact fit test, `RunTrace`'s fields,
   `ReplayRecord`'s shape, the one function that records and applies, and the
-  tests, the probes and the figures owed.
+  tests, the probes and the figures.
 - **`../../pending.md`** holds the stage reached, on the bullet "The trace's
   kept records".
-
-## For the coordinator who launches the prototype
-
-The pipeline is `../../rules/increment_rules.md`'s. The points below are what
-this arc adds to it.
-
-- **The worktree.** A fresh `git worktree` under
-  `../Redstone.jl-worktrees/trace_storage/`, from the tip, with the root
-  `Manifest.toml` copied in. Its probes and the prototyper's notes sit beside
-  it there.
-- **What the prototyper reads first.** `../../rules/code_rules.md` whole,
-  `../../rules/docstring_rules.md` for the docstrings of `Trace`, `trace` and
-  the doors, "The rulings" below, D-543, and §9.8 and §11.5 through the
-  spec's outline.
-- **What is ruled and what is a seam.** Every point of "The rulings" is
-  ruled. The seams the prototyper reads and reports are few:
-  - the name of the function that records and applies, and of the one that
-    gives a face's types;
-  - whether `LOG_MAPPED` and its helpers keep names that say "log" once they
-    count a trace's pages;
-  - how `Run`'s docstring and the doors' word the new refusal;
-  - anything in D-543 or the spec that its build contradicts.
-- **The page's size is provisional.** It stands at 1 MiB unless the mapping
-  measures badly. If the worst frame at a page's end passes the 200 µs
-  tolerance, the prototyper reports the figure and builds no spare page. A
-  spare page mapped ahead is a design change, and it waits for the user.
-- **The tests owed.** A round trip over a padded struct, an enum, a `Bool`
-  and an `SVector` in one writer, with a record that fills a page exactly and
-  one that misses the fit by a byte. A drain that records allocates 0 B, for
-  a dense writer, for a writer of 300 faces with one touched, and for a
-  replayed record. The line of `test_trace.jl` that pins each feed entry's
-  `record` goes. Each pin names the mutant that turns it red.
-- **The probe owed.** A page refused mid-run, on a mutated tree that refuses
-  the second page, as `../20261214_run_log/probes/page_refused.jl` did for the
-  log. It reads the lifecycle, the cursor, `trace(sim)` and the table. No
-  hook enters `src/` for it.
-- **The figures.** "The rulings" lists the three that pass or fail and those
-  reported. The paced rows use `rt2.jl` of
-  `../../reports/20261219_lateness_quiet/harness/`, which takes the door's
-  keywords as options. They run last, alone on the machine, under the user's
-  rules for a timing run.
-- **After the readings round.** The cure's figures join D-543's Rationale.
-  Two sentences of §11.5 hold estimates to replace with what is measured:
-  "about a quarter of a gigabyte per hour", and "several times the bytes the
-  run holds" for a decode. §11.5 also still says the format costs "about 2×"
-  on a dense writer, where the layout gives about 1.5 times.
-- **Nothing is pushed** before the user has verified the arc's diff.
 
 ## The rulings
 
@@ -430,6 +389,276 @@ Figures the prototype owes:
 - `trace(sim)` after a long dense run: its time, its bytes and its count of
   objects.
 
+## Rulings of the readings round, 2026-12-20
+
+The coordinator's, made overnight on the user's delegation. The user confirms
+or reverses each when the arc's diff is verified. The prototype's phase A
+report gave seven readings, and none changes a ruled shape.
+
+- **R1. `_record_and_apply!` records and applies.** Accepted. The name states
+  the order, which is the ruling the function exists to hold. Rejected: a
+  coined verb such as `_enter_batch!`, which hides the order.
+- **R2. `_face_types(layout, faces)` gives the faces' types.** Accepted.
+  Rejected: `_root_input_types`, longer for the same content.
+- **R3. `LOG_MAPPED` and its helpers keep their names.** Accepted. Their
+  docstrings now say that they count logs and traces, and §9.8 words it the
+  same way, "they count with the logs'". Rejected: a rename to a neutral name.
+  It touches `src/dataplane.jl`, `src/sim.jl`, `src/linearize.jl`,
+  `src/precompile.jl` and about 20 lines of `test/test_log.jl`, none of them
+  this increment's own, and it can land alone later as a mechanical sweep.
+- **R4. `init!`'s docstring words the refusal, and the other doors defer to
+  it.** Accepted, since `overlay!`, `restore!` and `replay!` already defer to
+  `init!` for the five recording keywords, the log's refusal among them.
+  `Trace`'s docstring says that a refused page ends the run `errored`.
+  Rejected: the paragraph repeated in each door.
+- **R5. The door reserves the log first and the trace's page second, and a
+  refused page runs no collection.** Accepted as built, and the one reading
+  with a cost.
+  - The order follows from the log's refusal. That refusal collects, to free
+    what it had mapped, and a page the door already holds would survive the
+    collection, since the door's frame roots it. The test "a refused
+    reservation leaves the old run" then reads 1 MiB too many.
+  - The cost: when the page is refused, the log the door has just reserved
+    stays mapped until a later collection. It is counted, so the next door's
+    collection sees it, and a retry that the system refuses at the log
+    collects it.
+  - A page of 1 MiB refused just after a log of 24 MB or more was granted is
+    the rarest of the refusals. §9.8 promises the collection for the log's
+    refusal alone, so no spec sentence is denied.
+  - Rejected: one `@noinline` frame that maps both and collects on either
+    refusal. It needs a marker to tell the refused argument, for a case no
+    test can reach. The hunks under it are `_reserve_log`, `_mapped_log` and
+    `_reserve_trace` in `src/sim.jl` and the five doors' calls.
+- **R6. The decode loads each value behind a function barrier, its address in
+  a reused `Ref`, and builds each entry as `Pair{Int,Any}`.** Accepted. The
+  plain form made 26 objects a record, and this one 14, which is the count of
+  the heap record it replaces (`probes/decode.out`, `probes/decode_r2.out`).
+- **R7. The write compiles in the first frame that drains.** Accepted, with
+  no change. A writer of 300 faces pays about 300 ms there, beside the 733 ms
+  that the frame already pays for `_apply!`. Compiling a writer's drain at the
+  door would cure both and is outside this increment. It is listed under
+  "Found beside the increment".
+- **§11.5's "about 2×" stays a factor of two.** The record of four `Float64`
+  takes 64 B for 32 B of values. The sentence gives the position beside each
+  value as the whole reason, which accounts for 1.5 times, and it gains the
+  record's header. The spec still fixes no layout.
+- **The suite keeps one survivor.** The mutant that applies a batch before it
+  records it turns no test red, since the order shows only at a refused page.
+  The probe `page_refused.jl` shows it.
+
+- **The third figure's tolerance.** On the medians of three repeats, the
+  trace on against `trace = false`: collections within 1, total pause within
+  0.5 ms, live heap within 20 MB. It is the prototyper's proposal, accepted.
+  The repeats under `trace = false` spread by 1 collection, 0.2 ms and 20 MB
+  among themselves, and the fault was a difference of 19 ms.
+- **The page stays at 1 MiB, and no spare page is built.** The frames that
+  mapped a page started 13 to 19 µs late, against the tolerance of 200 µs.
+  The point that waited for the user does not arise.
+
+## The accepting figures
+
+Measured on 2026-12-20 in the prototype's worktree, `18f74fac` with the
+patch.
+
+1. The gate passes with 13 744 assertions in 37 files, and the examples with
+   344 (`probes/prototyper_notes.txt`). The routed subset has 1966, where it
+   had 1952 at `b0cba041`.
+2. A drain that records allocates 0 B: for a dense writer of four `Float64`,
+   for a writer of 300 faces with one touched, and for a replayed record.
+   The tests read it through `allocated_bytes` under the gate's flags.
+   `phase_bodies` does not reach the drain, so the tests measure `drain!`
+   and the top hook themselves.
+3. The trace costs the collector nothing, under the tolerance ruled above.
+   The rows are `log=off device=hil busy=0.8 seconds=60 cells=10240 hz=1000`,
+   three interleaved repeats each on a quiet machine, the display asleep.
+   Each cell is the least, the median and the greatest of the three. `base`
+   is the tree at `18f74fac`, run the same night.
+
+   | row | collections | total pause, ms | longest pause, µs | live heap, MB | frames over 200 µs late | overruns | worst lateness, µs |
+   |---|---|---|---|---|---|---|---|
+   | trace on | 4/5/5 | 2.38/2.41/2.81 | 1137/1345/1500 | 48/56/57 | 8/17/19 | 5/6/9 | 1061/1246/1429 |
+   | `trace = false` | 4/4/5 | 2.51/2.66/2.71 | 1244/1698/1759 | 45/53/65 | 10/11/11 | 4/4/5 | 1142/1636/1697 |
+   | `base`, trace on | 5/5/5 | 20.51/21.42/21.58 | 4855/5007/5144 | 66/67/75 | 93/120/132 | 6/7/8 | 4792/4926/5038 |
+
+   - The medians differ by 1 collection, 0.25 ms and 3 MB, so the figure
+     passes.
+   - The two worktree rows allocate 1504 B a frame, which is staging's, and
+     `base` 2137 to 2180 B. A collection comes about every 13 s, so a run of
+     60 s holds 4 or 5 by its phase.
+   - Lateness is reported and not gated. The frames left late follow
+     staging's collections in both rows. With three repeats, 17 against 11
+     late frames and 6 against 4 overruns do not separate the rows, and the
+     worst frame is the earlier one with the trace on.
+   - The raw output and the tables are in `results/`, and the harness in
+     `harness/`. `harness/rt2.jl` is the report's with `page_frames` added.
+
+## The figures reported
+
+From `probes/figures_unpaced.out`, `probes/compile300.out`,
+`probes/decode_r2.out` and `results/`.
+
+- **A record's size.** 64 B for four `Float64` and 28 B for one face of 300,
+  as estimated. The largest record of the writer of 300 faces is 3616 B, so
+  its page stays at 1 MiB.
+- **A mapping alone.** `_reserved` for one page takes 0.63 µs at the median
+  and 4.1 µs at worst, of 500. The log under `log_max = Inf` maps through
+  the same function.
+- **A write that maps a page** takes 1.8 µs at the median and 7.8 µs at
+  worst, of 40. Any other write takes 0.042 µs at the median.
+- **The first touch of a page.** The system backs a mapping in pieces of
+  16 KiB as each is first written, one about every 204 to 256 records. All
+  64 of a page, touched at once, take 40 µs at the median.
+- **The worst frame at a page's end.** In the three paced runs with the
+  trace on, the 12 frames that mapped a page started 12.5 to 18.7 µs late.
+  The 288 frames of each run that first wrote to a new piece started 4.5 to
+  6.7 µs late at the median and 31 µs at worst. The other frames started 0.3
+  to 2.5 µs late at the median. The harness finds those frames from
+  `trace(sim)` by the fit rule, with no hook in `src/`, and its count of
+  pages matched the run's in each run.
+- **`trace(sim)` after an hour at 1 kHz**, four `Float64` inputs and 3.6
+  million records: 2.11 s, 1405 MB allocated and 50.4 million objects. The
+  storage holds 230.7 MB in 220 pages. A full collection takes 64 ms while
+  the value lives and 9 ms once it is dropped. Six minutes scale by a tenth.
+- **The write's compile time** for a writer of 300 faces: the first frame
+  that drains takes 1030 to 1039 ms with the trace on and 733 ms with it
+  off, in a fresh process. The first `trace(sim)` takes 52 ms.
+- **The first page at a door.** `init!` of a small model takes 18.5 µs with
+  the trace on and 16.8 µs with it off, at the median. The door maps
+  1 048 576 B more.
+
+## The shape built
+
+- `_face_types(layout, faces)` (`src/dataplane.jl`) gives each face's
+  declared type. `Writer`'s constructor and the decode call it.
+- `_record_and_apply!(table, addrs, batch, trc, writer_index)`
+  (`src/dataplane.jl`) records and then applies. `_drain!` and the replay
+  thunk call it.
+- `RunTrace` (`src/trace.jl`) holds `header`, `schemas`, `pages`,
+  `page_bytes`, `used` and `frames`. Its constructor sizes the page as the
+  larger of `TRACE_PAGE_BYTES` and the largest record of its writers, and
+  maps the first page through `_reserved`.
+- `_record!(::RunTrace, writer_index, batch)` writes the layout ruled above.
+  `_record_size` and `_store_entries!` are generated unrolls over the batch.
+  A comment says that the fit test is the write's one bound.
+- `_decoded_batches(trc, layout)` decodes for `trace(sim)`. It stops a page
+  at a zero writer index or where no header fits.
+- `Trace` is an immutable struct whose `header` is a `Checkpoint`.
+- `ReplayRecord` holds `frame`, `writer` and `thunk`. `_replay_thunk` returns
+  a function of the run's trace, and `_replay_drain!` calls it with
+  `sim.run.trace`.
+- `_reserve_trace(sim, call, inherited, trace_switch)` (`src/sim.jl`) builds
+  the `RunTrace`, or returns `nothing` under `trace = false`. It turns a
+  refused mapping into `ArgumentInvalid` with the reason `:reservation` and
+  the argument `:trace`. Each door calls it right after `_reserve_log`:
+  `init!`, `overlay!`, both methods of `restore!`, and `replay!`.
+- `_open_run!` and `_enter_checkpoint!` take the `RunTrace` and write its
+  header and `frames`. `Run.trace` is a `Union{Nothing,RunTrace}`.
+- `LOG_MAPPED`, `LOG_KEPT` and their helpers keep their names and count the
+  trace's pages too.
+
+## What the tests pin
+
+`test/test_trace.jl` gains two testsets. The first holds a padded struct, an
+enum, a `Bool` and an `SVector{3,Float64}` in one writer, with records of
+77, 72, 24, 44 and 21 B. A page is filled exactly by 13 616 records of 77 B
+and 2 of 72 B, and missed by a byte with 13 616 of 77 B, one of 24 B and one
+of 44 B. The second holds the three drains that allocate nothing.
+
+`probes/mutants.py` applies each mutant alone to a copy of the worktree, and
+`probes/mutants.out` is its output.
+
+| property | mutant | what goes red |
+|---|---|---|
+| a record that fills a page exactly stays in it | `>` becomes `>=` in the fit test | the count of pages |
+| the fit test bounds the write | the test admits one byte more | the worker dies on a segmentation fault |
+| a new page starts at its head | the cursor not reset | the worker dies on a segmentation fault |
+| an entry is a position and its value | one byte more a stride | the worker dies on a segmentation fault |
+| a zero writer ends a page | no stop at a zero writer | 48 errors |
+| the position stored | a wrong position | 32 failures and 5 errors |
+| `n` counts the entries | `n - 1` | 39 errors |
+| a record holds its frame | `frames - 1` | 11 failures and 31 errors |
+| each value decodes in its declared type | `Float64` for every face | the round trip of the four kinds |
+| a drain that records allocates nothing | one allocation a record | the three allocation checks |
+| a replayed record allocates nothing | one allocation in the thunk | the replayed check |
+| replay re-records | the thunk applies alone | the replayed read-back and the replay tests |
+| the door maps the first page | the first page mapped at the first record | the count of pages after the door |
+| `trace = false` maps nothing | a page mapped under it | `test_log.jl`'s mapped bytes at each door |
+| the drain records before it applies | the batch applied first | nothing; the survivor ruled above |
+
+- `test_trace.jl` loses the line that pinned each feed entry's `record`.
+- `test_log.jl` adds the trace's bytes to its two sums of mapped bytes.
+- `test_dataplane.jl` and `test_roster.jl` drop `trace = false` from three
+  allocation checks. Those drains now record and still read 0 B.
+- No test pins a page refused mid-run. `probes/page_refused.jl` does, on the
+  worktree with `probes/wt_refuse.patch`, and `probes/page_refused.out` is
+  its output:
+  - `step!` threw a `StepError` over a `SystemError`. The cursor names the
+    `:drain` phase, the loop and boundary 13 107.
+  - The lifecycle is `errored`.
+  - `trace(sim)` returns 26 214 records with `frames` at 13 108. Its last
+    record is the device's batch of that frame.
+  - The table holds the device's batch of frame 13 108 and lacks the
+    harness's, which is the one refused.
+  - The partial trace replays on a twin to the same values.
+
+## Bookkeeping
+
+- The patch touches `src/dataplane.jl`, `src/sim.jl`, `src/trace.jl`,
+  `test/test_dataplane.jl`, `test/test_log.jl`, `test/test_roster.jl` and
+  `test/test_trace.jl`, with 388 lines added and 123 removed. It adds no
+  file and no dependency.
+- `src/sim.jl` routes to the whole suite, so the code commit runs the gate
+  and the examples.
+- `docs/` and `examples/` hold nothing the change denies. The replay
+  tutorial reads `header.frame`, `batches`, `frames` and `schemas`, which
+  stand.
+- No descriptor changes and the inspector calls none of the names, so no pin
+  bump is owed.
+- When the code lands, the bullet of `../../pending.md` names the stage, the
+  bullet "Log and trace persistence" there gains its question, and the row
+  of `../roadmap_publication_garbage.md` its state.
+
+## Out of scope
+
+Staging's garbage. A `Trace` that decodes on access, and a packed replay
+feed. A line for the trace in `show`. Persistence. The log's index list
+under `log_max = Inf`. A writer's drain compiled at the door.
+
+## The cold review's charter
+
+Read the code commit against "The rulings", the readings round above, D-543
+and §9.8, §11.5, §12.6 and §12.7, with an open mind on the shape. Empty is
+acceptable. Look above all for:
+
+- a raw store or load that passes a page's end or reads bytes never written:
+  the fit test, the cursor at a new page, the zero mark, a record with no
+  entries, and a page larger than 1 MiB for a wide writer;
+- a raw load from a page that nothing roots at that instant, in `trace(sim)`
+  on one task while a door on another replaces the run, and whether a
+  `Trace` value or a replay feed can hold anything mapped;
+- a case where the types the write stored and those the decode reads differ:
+  an `attach!` or a `detach!` once the run has stopped, a replay's inherited
+  writers, a continuation that records behind inherited schemas, and a
+  `restore!`;
+- a path on which the trace and the table disagree, or a replayed record
+  takes another frame than the live one did;
+- an allocation in a drain that records, for a shape the three checks do not
+  hold: mixed types, wide values, more than 32 faces touched;
+- pages counted twice or never counted down, and a door that leaves a page
+  mapped after a refusal or under `trace = false`;
+- a refusal of `replay!` that comes after a write (D-391);
+- a comparison the changed tests weakened, and a mutant that survives beside
+  the one accepted;
+- a sentence of the spec, the docstrings or the tutorial that the code
+  denies, and a comment against `../../rules/code_rules.md`.
+
+## Found beside the increment
+
+- The first frame that drains a writer compiles its scatter and its write.
+  For a writer of 300 faces that frame takes 733 ms without the trace and
+  about 1030 ms with it (`probes/compile300.out`). A paced run would miss
+  that deadline by the whole of it. Nothing in `../../pending.md` names it.
+
 ## Open
 
 - The unbounded log's index list, under "Open after both" in
@@ -444,5 +673,19 @@ Figures the prototype owes:
 
 ## Scratch
 
-None yet. `../Redstone.jl-worktrees/pooled_snapshots/` holds two worktrees of
-step 2, which is pushed. They are another unit's and were left as found.
+All under `/Users/miguel/.julia/dev/Redstone.jl-worktrees/trace_storage/`, on
+one machine, and cleared after the push.
+
+- `wt/` is the prototype's worktree, detached at `18f74fac`, its diff
+  uncommitted. `patches/trace_storage.patch` here is that diff.
+- `probes/` holds the probes, their outputs, the harness and the paced
+  results. What this record cites is copied into `probes/`, `harness/` and
+  `results/` here. Left there alone: `wt_mut/` and `wt_refuse/`, two copies
+  of the worktree of 53 MB each, the logs of the gate and the routed runs,
+  and `harness/libgcstamp.dylib`, built from `gcstamp.c`.
+- `prototyper_notes.txt` is the prototyper's own notes, copied to
+  `probes/prototyper_notes.txt` here.
+- The copied scripts keep the absolute paths of that scratch.
+
+`../Redstone.jl-worktrees/pooled_snapshots/` holds two worktrees of step 2,
+which is pushed. They are another unit's and were left as found.

@@ -1,0 +1,11 @@
+step! threw: StepError{SystemError}
+cursor: CursorFrame(nothing, :none, :drain, 0, 0), host loop, boundary 13107, cause SystemError
+message: StepError: drain of the frame from boundary 13107 (t = 1310.7):
+  replay!(sim2, trc; to_boundary = 13107) then step!(sim2) reproduces it
+  cause: SystemError: memory mapping failed: Cannot allocate memory
+lifecycle: errored, run frame 13108, termination TerminationRecord(1310.7, Redstone.StopPolicy(Inf, String[]), LoopError(StepError{SystemError}(CursorFrame(nothing, :none, :drain, 0, 0), 1310.7, 13107, :loop, SystemError("memory mapping failed", 12, nothing))), ResidueRecord[])
+trace(sim): 26214 records, frames 13108, last two TraceBatch[TraceBatch(13107, 2, Pair{Int64, Any}[1 => -13107.0, 2 => 4369.0, 3 => 13107.25]), TraceBatch(13108, 1, Pair{Int64, Any}[1 => 13108.0])]
+pages 1, used 1048536 of 1048576
+table: a = 13108.0, b = -13107.0, c = 4369.0
+replay of the partial trace: lifecycle initialized, frame 13108, a = 13108.0, b = -13107.0
+init! after threw DiagnosticError{ServiceLifecycle}: DiagnosticError: ServiceLifecycle: `init!` on a simulation that ended `errored` — terminally stopped, never resumable or re-initialized; reproduction is replaying its trace on a fresh `Simulation` (§13.6, §12.7)

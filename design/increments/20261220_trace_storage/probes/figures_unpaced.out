@@ -1,0 +1,24 @@
+┌ Warning: Assignment to `times` in soft scope is ambiguous because a global variable by the same name exists: `times` will be treated as a new local. Disambiguate by using `local times` to suppress this warning or `global times` to assign to the existing global variable.
+└ @ ~/.julia/dev/Redstone.jl-worktrees/trace_storage/probes/figures.jl:64
+┌ Warning: Assignment to `before` in soft scope is ambiguous because a global variable by the same name exists: `before` will be treated as a new local. Disambiguate by using `local before` to suppress this warning or `global before` to assign to the existing global variable.
+└ @ ~/.julia/dev/Redstone.jl-worktrees/trace_storage/probes/figures.jl:66
+┌ Warning: Assignment to `t` in soft scope is ambiguous because a global variable by the same name exists: `t` will be treated as a new local. Disambiguate by using `local t` to suppress this warning or `global t` to assign to the existing global variable.
+└ @ timing.jl:464
+record of four Float64: 64 B
+record of one face of 300: 28 B; page 1048576 B; largest record 3616 B
+┌ Warning: Assignment to `before` in soft scope is ambiguous because a global variable by the same name exists: `before` will be treated as a new local. Disambiguate by using `local before` to suppress this warning or `global before` to assign to the existing global variable.
+└ @ ~/.julia/dev/Redstone.jl-worktrees/trace_storage/probes/figures.jl:66
+┌ Warning: Assignment to `t` in soft scope is ambiguous because a global variable by the same name exists: `t` will be treated as a new local. Disambiguate by using `local t` to suppress this warning or `global t` to assign to the existing global variable.
+└ @ timing.jl:464
+map one page (µs) median/p99/max: (0.625, 0.919, 4.08)
+first touch of a page's 64 system pages (µs) median/p99/max: (40.2, 58.5, 1230.0)
+_record! mapping a page (µs), n=40 median/p99/max: (1.83, 7.26, 7.79)
+_record! otherwise (µs), n=655320 median/p99/max: (0.042, 0.084, 18.2)
+└ @ ~/.julia/dev/Redstone.jl-worktrees/trace_storage/probes/figures.jl:66
+┌ Warning: Assignment to `t` in soft scope is ambiguous because a global variable by the same name exists: `t` will be treated as a new local. Disambiguate by using `local t` to suppress this warning or `global t` to assign to the existing global variable.
+└ @ timing.jl:464
+init! trace = true (µs) median/p99/max: (18.5, 25.3, 25.6); mapped per door [28836656] B
+init! trace = false (µs) median/p99/max: (16.8, 21.9, 22.7); mapped per door [27788080] B
+init! trace = true (µs) median/p99/max: (18.2, 32.2, 39.2); mapped per door [28836656] B
+init! trace = false (µs) median/p99/max: (15.4, 21.9, 23.2); mapped per door [27788080] B
+_reserve_trace alone (µs) median/p99/max: (0.958, 1.17, 1.75)
