@@ -994,20 +994,23 @@ against the tip, and a second matrix followed it the same day. The record is
 - **Staging's garbage, and the trace's kept records.** Measured on
   2026-12-19, in sections 5.1 and 5.6 of
   `../reports/20261219_lateness_quiet/report.md`: 2.1 kB and 48 objects a
-  staged frame for four inputs, and collections of 3.8 to 6.8 ms. No ruling
-  yet. Two things are in it:
-  - The trace keeps 14 heap objects for each drained batch, for the life of
-    the run (`_record!` in `src/trace.jl`). They cause most of the pause. With
-    the trace off the median pause is 0.23 to 0.26 ms. It is the fault step 1
-    cured in the log.
-  - The staging call allocates 1.5 kB and 34 objects that die at once, most
-    of them in `_normalize` in `src/dataplane.jl`.
+  staged frame for four inputs, and collections of 3.8 to 6.8 ms. The user
+  made them two items of `../pending.md`'s work order on 2026-12-20, staging
+  first, and each item's bullet holds its state.
 - **Device-side garbage.** What remains once B and C land. The framework's
-  share is staging's rebuild of every batch (`_normalize`) and the boxing
-  of a device's gather, which the typed holder noted under step 2 would
-  end. The larger share is a device's own work, which a
-  guide note for device authors addresses, and for a bridge an encoding in
-  another process.
+  share was staging's rebuild of every batch and the boxing of a device's
+  gather. The boxing ended with D-537, and a device that waits and gathers
+  allocates nothing (`20261217_pooled_snapshots/notes_pooled_snapshots.md`,
+  section 4). Staging is its own item, above. The larger share is a device's
+  own work, which a guide note for device authors addresses, and for a
+  bridge an encoding in another process.
+- **A scheduled collection on the tip.** D-542 rejects a young collection in
+  the pacer's wait on measurements of the tree before steps 1 and 2. On the
+  tip a device's collections already start at the head of the wait, so a
+  schedule has no pause to move. It could still shorten the pauses by
+  collecting more often, and the tip's pauses beside an allocating device are
+  longer than the base's, for a cause not found. Neither was measured
+  (`../reports/20261219_lateness_quiet/report.md`, sections 5.2 and 5.5).
 - **Diagnostic records.** A report copies its writer's ring, so a
   diagnostic reported every frame allocates a record a frame, as a run held
   at the step floor does through `StepFloor`. Neither prototype changes it.
