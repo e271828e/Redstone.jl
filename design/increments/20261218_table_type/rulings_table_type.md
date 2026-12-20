@@ -1,7 +1,7 @@
 # The table's type as a parameter: the rulings ahead of the increment
 
-The section "Ahead of step 2" of `../roadmap_publication_garbage.md`.
-They stood in that roadmap until 2026-12-20 and moved here whole when it was
+The section "Ahead of step 2" of `../roadmap_publication_garbage.md`. It
+stood in that roadmap until 2026-12-20 and moved here whole when it was
 pruned. The text is as it stood, and only its relative paths changed. Where
 it says "this file" it means the roadmap. The increment's record is
 `notes_table_type.md`, and the design content is D-537.
