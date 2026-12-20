@@ -12,56 +12,32 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Publication's garbage** (§9.8, §10.7, §11.2, §11.4, §11.5, D-023, D-029,
-  D-137, D-176, D-202, D-269, D-528, D-530, D-537, D-539, D-540, D-541,
-  D-542). A paced hardware-in-the-loop run needs that no collection pause
-  breaks a frame deadline. The analysis is
-  `design/reports/20261211_publication_garbage/report.md`, and the plan and
-  its rulings are `design/increments/roadmap_publication_garbage.md`. Stage
-  reached: step 1, the log in mapped storage, landed on 2026-12-16, and its
-  record is `design/increments/20261214_run_log/notes_run_log.md`. No full
-  collection ran in its measured paced runs. Step 2, publication into pooled
-  snapshots, was pushed on 2026-12-19 after its cold review, and its record
-  is `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`.
-  Ahead of it landed the table's type as a parameter (D-537) and a safepoint
-  at every call on a device handle and at the simulation's two polled reads
-  (D-539, D-541). A quiet publication allocates nothing, and no collection
-  ran in the paced runs whose devices are quiet. The roadmap's third item, the
-  two spec corrections in §9.8 and §12.2, landed on 2026-12-19 as D-542.
-  Lateness was read on a quiet machine the same day, in
-  `design/reports/20261219_lateness_quiet/report.md`. With quiet devices no
-  frame started more than 63 µs late. With an allocating device the worst
-  frame is 300 to 405 µs late, later than before step 2. The same report
-  found two more sources of garbage on the input path, which come next, in
-  this order. Their figures are in its sections 5.1 and 5.6, and its
-  `harness/` holds the probe `stage_sites.jl`, which counts each site, and
-  `rt2.jl`, the paced harness with a staging device and a stamp on each
-  collection. Left after them: the rest of the roadmap's "Open after both".
+- **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
+  D-530, D-540). A paced hardware-in-the-loop run needs that no collection
+  pause breaks a frame deadline. The plan, its rulings and what stays open
+  are `design/increments/roadmap_publication_garbage.md`. Two sources of
+  garbage on the input path come next, in this order. Their figures are in
+  sections 5.1 and 5.6 of `design/reports/20261219_lateness_quiet/report.md`,
+  whose `harness/` holds `stage_sites.jl`, which counts each site's
+  allocation, and `rt2.jl`, a paced harness with a staging device and a stamp
+  on each collection. Left after them: the roadmap's "Open after both".
   - **Staging's garbage.** One `stage!` of four inputs allocates 1.5 kB and
-    34 objects, all dead by the next drain. `_normalize` in
-    `src/dataplane.jl` takes 1184 B and 27 objects of it: an `Any` vector, a
-    mask vector, a findings vector, a batch built through a splat, and a
-    dynamic `convert` per value. `stage_batch!` boxes the batch in a
-    `RefValue`, the one allocation a stage pays by D-202's Rationale. With
-    the trace off, a run that stages at every frame at 1 kHz collected about
-    every 20 s, with pauses of 0.23 to 0.26 ms at the median and 1.2 ms at
-    the longest. The spec sets staging no allocation budget, and the item
-    rules one.
-  - **The trace's kept records.** The trace keeps every drained batch on the
-    heap for the life of the run. `_record!` in `src/trace.jl` allocates a
-    `Vector{Pair{Int,Any}}`, boxes each value into it and pushes a
-    `TraceBatch`, 611 B and 14 objects for four inputs. Each collection pays
-    for the records kept since the last, the fault step 1 cured in the log
-    by mapping it outside the collector's count (D-528, D-530). The trace is
-    on by default (D-029), so every run with a staging device pays it. At 80%
-    load a collection then took 3.8 to 6.8 ms, and 41 to 115 frames in 60 s
-    started more than 200 µs late. With the trace off the median pause was
-    0.23 to 0.26 ms. No run longer than 60 s was measured, and no full
-    collection ran. Two passages of §11.5 change with it. It calls the
-    recording "one small allocation per drained batch", and it argues that
-    cost as smaller than the snapshot publication allocates, which D-540
-    removed. It also calls the storage reversible as pure implementation, so
-    the record format of D-176 may stay.
+    34 objects. `_normalize` in `src/dataplane.jl` takes 1184 B and 27
+    objects of it: an `Any` vector, a mask vector, a findings vector, a
+    batch built through a splat, and a dynamic `convert` per value.
+    `stage_batch!` boxes the batch in a `RefValue`, the one allocation a
+    stage pays by D-202's Rationale. The spec sets staging no allocation
+    budget, and the item rules one.
+  - **The trace's kept records.** `_record!` in `src/trace.jl` keeps every
+    drained batch on the heap for the life of the run, 611 B and 14 objects
+    for four inputs. Each collection pays for the records kept since the
+    last, 3.8 to 6.8 ms at 80% load. The trace is on by default (D-029).
+    Step 1 cured the same fault in the log by mapping it outside the
+    collector's count (D-528, D-530), and its record is
+    `design/increments/20261214_run_log/notes_run_log.md`. §11.5 changes
+    with it: it counts the recording as "one small allocation per drained
+    batch", smaller than a snapshot that publication no longer allocates
+    (D-540). Its record format (D-176) may stay.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
