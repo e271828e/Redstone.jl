@@ -2355,13 +2355,24 @@ discards it, and a batch that lands during an advance after its last frame top
 is discarded as that advance ends. Batches merge, the newest value winning per
 [face](@ref g-face), so a face not staged again keeps its pending value.
 
-A face that names no root input, and a value that does not convert to its root
-input's type, are refused as `ArgumentInvalid`. The refusal names every such
-write of the call, and nothing of the call is staged or recorded.
+Each value must be exactly of its root input's declared type, since `stage!` never
+converts. A `Float64` root input takes `1.0` and never `1`. A
+[condition](@ref g-condition) does convert, so [`init!`](@ref) accepts a `1`
+there. The pair's own type must name the value's type, so the pairs of a
+`Dict{String,Any}` are rebuilt from their values, as in
+`(k => v for (k, v) in dict)...`.
+
+A call that stages up to 32 pairs, written out or splatted from a tuple,
+allocates nothing when every write stands. The splat of a `Dict` or a `Vector`
+allocates at the caller.
+
+A face that names no root input, and a pair that does not name its root input's
+type, are refused as `ArgumentInvalid`. The refusal names every such write of
+the call, and nothing of the call is staged or recorded.
 
 A face a [rostered](@ref g-roster) [device](@ref g-device)
 [claims](@ref g-claim) lies outside the harness writer's
-[surface](@ref g-write-surface). A write to it of a value that converts is
+[surface](@ref g-write-surface). A write to it of the declared type is
 discarded as `ClaimedFaceEntry` and recorded in the harness writer's
 [diagnostic cell](@ref g-diagnostic-cell), not thrown to the caller. The rest of
 the batch stands, unless another write refuses the call. A rostered

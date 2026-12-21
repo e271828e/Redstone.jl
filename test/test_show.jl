@@ -717,7 +717,7 @@ function test_show()
         claimed = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(claimed, Pad("d"), Enumerated("a"))
         init!(claimed, set(u = (a = 0.0, b = 0.0)))
-        stage!(claimed, "a" => 1)
+        stage!(claimed, "a" => 1.0)
         @test occursin("\n  status: FrameworkStatus(3 writers, no occurrences, unpaced)\n", plain(claimed))
         step!(claimed; frames = 1)
         @test endswith(plain(claimed), "\n  devices: device 1 (Pad)\n" *

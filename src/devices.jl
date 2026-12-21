@@ -29,9 +29,9 @@ capabilities, not the simulation.
 
 The handle also carries the attachment's binding, read back with
 [`binding`](@ref). The loop's [`map_input`](@ref) and [`map_output`](@ref) calls
-take it from the handle, so the device need not carry its configuration. The
-reads a GUI device uses to show its widgets, [`port_views`](@ref),
-[`pending`](@ref) and [`peek`](@ref), take the handle too.
+take it from the handle, so the device need not carry its configuration. A GUI
+device passes the handle to [`port_views`](@ref) to learn which ports it
+commands.
 
 The handle's reads rewrite its one snapshot, so they are called from one task
 at a time. A device that reads on a second task hands it `copy(snapshot)`.
@@ -188,8 +188,8 @@ loop(dev::AbstractDevice, handle) =
 
 # Design: §11.6, §11.8, §12.2, §12.4, D-539.
 # The primitives store the heartbeat through `_beat!`, so a device blocked in
-# none of them reads as alive. `binding`, `stop!` and `peek` store none of their
-# own and call `GC.safepoint()`. A new call does one or the other.
+# none of them reads as alive. `binding` and `stop!` store none of their own and
+# call `GC.safepoint()`. A new call does one or the other.
 """
     running(handle::DeviceHandle) -> Bool
 
@@ -202,9 +202,9 @@ and returns once it reads `false`. It turns `false` only after the run's final
 read a complete final snapshot.
 
 Each call refreshes the device's [heartbeat](@ref g-heartbeat), as
-[`latest`](@ref), [`pending`](@ref), [`stage!`](@ref), [`gather`](@ref),
-[`report!`](@ref) and [`wait_next_snapshot`](@ref) do. A loop that makes these
-calls needs no separate liveness signal.
+[`latest`](@ref), [`stage!`](@ref), [`gather`](@ref), [`report!`](@ref) and
+[`wait_next_snapshot`](@ref) do. A loop that makes these calls needs no separate
+liveness signal.
 """
 running(handle::DeviceHandle) =
     (_beat!(handle.diag_cell); !(@atomic handle.control.stopped))
@@ -261,63 +261,6 @@ use [`wait_next_snapshot`](@ref).
 latest(handle::DeviceHandle) =
     (_beat!(handle.diag_cell); take_snapshot!(handle.snapshot, handle.hazard, handle.published))
 
-# Design: §11.4, §11.7, D-244.
-"""
-    pending(handle::DeviceHandle, slot::Int) -> Some or nothing
-
-Return the [device](@ref g-device)'s own staged value at `slot`, wrapped in
-`Some`, or `nothing` when none is pending.
-
-`slot` is a [face](@ref g-face)'s position in the device's
-[claim](@ref g-claim), as the `slot` field of a view from [`port_views`](@ref)
-gives it.
-
-The read removes nothing. The value stays in the
-[staging cell](@ref g-staging-cell) until the next [frame top](@ref g-frame)
-[drains](@ref g-drain) it. `Some` keeps "nothing pending" apart from a pending
-value that is itself `nothing`. As a read, `pending` stays legal after
-[`detach!`](@ref).
-
-A read waits out a `stage!` in flight on another task. A frame top that meets
-a read in progress leaves the device's pending writes to the next frame top.
-"""
-function pending(handle::DeviceHandle, slot::Int)
-    _beat!(handle.diag_cell)
-    _pending_slot(handle.writer, slot)
-end
-
-# Design: §11.4, §11.7.
-# Waits out a stage in flight, which would tear the read, and throws on a bad slot
-# before the take. A take that finds the slot's bit clear allocates nothing; one that
-# finds it set takes again, to copy into a buffer made in between (see `_loaded`).
-"""The staged value at `slot` wrapped in `Some`, or `nothing`."""
-function _pending_slot(@nospecialize(writer::Writer), slot::Int)
-    declared = writer.types[slot]
-    cell = writer.cell
-    values_type, values_at, mask_at, _ = _batch_layout(cell)
-    bit_at, value_at = mask_at + slot - 1, values_at + Int(fieldoffset(values_type, slot))
-    value_size = UInt(sizeof(declared)::Int)
-    _copy_slot!(cell, bit_at, value_at, Ptr{UInt8}(C_NULL), value_size) || return nothing
-    value_bytes = Vector{UInt8}(undef, value_size)
-    GC.@preserve value_bytes begin
-        _copy_slot!(cell, bit_at, value_at, pointer(value_bytes), value_size) || return nothing
-        Some(_loaded(declared, Ref(pointer(value_bytes))))
-    end
-end
-
-"""Whether the slot whose mask byte is at `bit_at` holds a value, copied to `destination` unless null."""
-function _copy_slot!(@nospecialize(cell::StagingCell), bit_at::Int, value_at::Int,
-                     destination::Ptr{UInt8}, value_size::UInt)
-    GC.@preserve cell begin
-        _wait_pending!(cell) || return false
-        address = _cell_address(cell)
-        staged = unsafe_load(address + bit_at) != 0x00
-        staged && destination != C_NULL && unsafe_copyto!(destination, address + value_at, value_size)
-        _leave!(cell, CELL_PENDING)
-        staged
-    end
-end
-
 # Design: §11.4, §11.6, §12.7, D-244, D-451.
 """
     stage!(handle::DeviceHandle, writes::Pair...) -> Nothing
@@ -336,14 +279,24 @@ that advance ends. Batches merge, the newest value winning per
 usually stages what [`map_input`](@ref) returns. The calling code stages
 through the [harness writer](@ref g-harness-writer) with `stage!(sim, …)`.
 
+Each value must be exactly of its face's declared type, since `stage!` never
+converts. A `Float64` face takes `1.0` and never `1`, so a loop whose parser may
+return an `Int` stages `"face" => Float64(value)`. The pair's own type must name
+the value's type, so the pairs of a `Dict{String,Any}` are rebuilt from their
+values, as in `(k => v for (k, v) in dict)...`.
+
 A frame top that meets a call in flight leaves the device's pending writes to
-the next frame top. A call allocates nothing when each value already has its
-face's type. A value that must convert, such as an `Int` for a `Float64` face,
-allocates, and so does a call with a discarded write.
+the next frame top.
+
+A call that stages up to 32 pairs, written out or splatted from a tuple,
+allocates nothing when every write stands. The splat of a `Dict` or a `Vector`
+allocates at the caller. A device that stages more pairs at once allocates
+nothing if it splits them over several calls, and a frame top may fall between
+two of them.
 
 A face outside the claim is discarded as `OutOfClaimEntry`, which names the
-device that claims it, if any. A value that does not convert to the face's type
-is discarded as `EntryTypeMismatch`. The rest of the batch stands. The findings
+device that claims it, if any. A pair that does not name its face's type is
+discarded as `EntryTypeMismatch`. The rest of the batch stands. The findings
 go to the device's [diagnostic cell](@ref g-diagnostic-cell), not to the caller.
 After [`detach!`](@ref), the call is refused as `DeviceContractMismatch`.
 """
@@ -455,9 +408,9 @@ The view of one [port](@ref g-port) for one run, with its source, its writer
 and whether the [device](@ref g-device) commands it.
 
 [`port_views`](@ref) returns a table of them, one per port of the build, settled
-at the `port_views` call. [`peek`](@ref) and [`incumbent_status`](@ref) take
-one. Each view holds these fields, beside the source's address that `peek`
-reads.
+at the `port_views` call. [`incumbent_status`](@ref) takes one, and
+`signal(snapshot, view.source...)` reads the source's value off a
+[snapshot](@ref g-snapshot). Each view holds these fields.
 
 - `path` and `port`: the port the view describes.
 - `source`: the output or [root input](@ref g-root-input) that ultimately feeds
@@ -465,8 +418,6 @@ reads.
   `(path, port)`, with `("", face)` also naming a root input.
 - `live`: `true` when the source is a root input inside the device's
   [claim](@ref g-claim), so the device commands the port.
-- `slot`: that root input's position in the claim, as [`pending`](@ref) takes
-  it, or `0` when the view is not live.
 - `incumbent`: the writer of the root input that drives the port, as this
   device's name when live, another device's name, `"harness"` for a face no
   device claims, or `""` when no root input drives it.
@@ -476,8 +427,6 @@ struct PortView
     port::Symbol
     source::Tuple{String,Symbol}
     live::Bool
-    slot::Int
-    addr::CellAddr
     incumbent::String
 end
 
@@ -502,12 +451,11 @@ an [assembly](@ref g-assembly)'s input face shares its source with the ports
 behind it. A root input and a produced output are their own sources.
 
 A GUI device's loop calls `port_views` once, at its top, after the run has fixed
-the [roster](@ref g-roster). [`peek`](@ref) and [`incumbent_status`](@ref) read
-a view and a [snapshot](@ref g-snapshot).
+the [roster](@ref g-roster). [`incumbent_status`](@ref) reads a view and a
+[snapshot](@ref g-snapshot).
 """
 function port_views(handle::DeviceHandle)
     faces = handle.writer.faces
-    addr = handle.layout.addr
     root_inputs = Symbol[f for (f, _) in handle.layout.root_inputs]
     function view_of(path, port_name, source)
         (producer_path, face) = source
@@ -516,8 +464,7 @@ function port_views(handle::DeviceHandle)
         incumbent = live ? handle.who :
                     producer_path == "" && face in root_inputs ?
                     something(face_incumbent(handle.claimedby, face), "harness") : ""
-        PortView(path, port_name, source, live, live ? findfirst(==(face), faces) : 0,
-                 addr[source], incumbent)
+        PortView(path, port_name, source, live, incumbent)
     end
     views = Dict{Tuple{String,Symbol},PortView}()
     structure = handle.structure
@@ -532,35 +479,12 @@ function port_views(handle::DeviceHandle)
         views[(path, port_name)] =
             view_of(path, port_name, terminal_producer(structure, (path, port_name)))
     end
-    for key in keys(addr)
+    for key in keys(handle.layout.addr)
         (path, port_name) = key
         path == "" && port_name in root_inputs && continue
         views[key] = view_of(path, port_name, key)
     end
     views
-end
-
-# Design: §11.6, §11.7, D-270, D-539.
-"""
-    peek(view::PortView, handle::DeviceHandle, snapshot::Snapshot) -> Any
-
-Return the value a widget shows for a [port](@ref g-port), the
-[device](@ref g-device)'s own pending write if any, else the
-[snapshot](@ref g-snapshot)'s.
-
-A [live view](@ref g-derived-liveness) shows the device's own staged value, read
-with [`pending`](@ref), while one is pending. Otherwise it shows the source's
-value in the snapshot. A view that is not live reads the snapshot alone. Between
-a [frame](@ref g-frame)'s [drain](@ref g-drain) and its publication, a view
-shows the previous snapshot's value.
-"""
-function peek(view::PortView, handle::DeviceHandle, snapshot::Snapshot)
-    GC.safepoint()
-    if view.live
-        staged = pending(handle, view.slot)
-        staged === nothing || return something(staged)
-    end
-    gather_cell(snapshot.table, view.addr)
 end
 
 # Design: §11.7, §11.8, §12.2.

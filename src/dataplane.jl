@@ -412,26 +412,29 @@ end
     Expr(:block, Expr(:meta, :inline), positions)
 end
 
+# This test and the one in `_stage_findings!` are all that keep a value of
+# another type out of the raw store in `_store_values!`.
 """The position of `key`'s face, or 0 off the surface or for a `value_type` not its face's."""
 function _typed_position(faces::Vector{Symbol}, types::Vector{Any}, key, value_type::Type)
     position = something(findfirst(==(Symbol(key)), faces), 0)
     position > 0 && types[position] === value_type ? position : 0
 end
 
-# Design: §11.3, §11.4, §11.8, §14.3, Appendix C, D-044, D-492, D-494, D-498.
+# Design: §11.3, §11.4, §11.8, Appendix C, D-044, D-492, D-494, D-498.
 # `device` is `nothing` for the harness writer, which alone reads `layout`. Its
 # caller holds the roster's lock, so a root input off its surface has an
-# incumbent in the index. Every `convert` runs here, before the word is taken.
+# incumbent in the index.
 """
-Stage each standing entry of `writes`, converted, throwing every `ArgumentInvalid`
-together before it reports the other findings into `diag_cell`.
+Stage each standing entry of `writes`, throwing every `ArgumentInvalid` together
+before it reports the other findings into `diag_cell`.
 """
 @noinline function _stage_findings!(@nospecialize(writer::Writer), @nospecialize(writes::Tuple),
                                     claimed_by::ClaimIndex, diag_cell::DiagCell,
                                     device::Union{Nothing,String}, layout)
     positions, standing = Int[], Pair[]
     findings = Diagnostic[]
-    for (key, value) in writes
+    for write in writes
+        (key, value) = write
         face = Symbol(key)
         face_position = findfirst(==(face), writer.faces)
         if face_position === nothing && device !== nothing
@@ -449,12 +452,9 @@ together before it reports the other findings into `diag_cell`.
         # checked against the declared type before the roster is read (D-494).
         declared = face_position === nothing ? _port_type(layout.addr[("", face)]) :
                                                writer.types[face_position]
-        # The assert keeps a `convert` that returns another type out of the raw store.
-        converted = try
-            convert(declared, value)::declared
-        catch
+        if fieldtype(typeof(write), 2) !== declared    # `_typed_position`'s comparison
             push!(findings, device !== nothing ? EntryTypeMismatch(face, value, declared) :
-                            ArgumentInvalid(call = :stage!, reason = :unconvertible,
+                            ArgumentInvalid(call = :stage!, reason = :type_mismatch,
                                             argument = face, value = value, related = declared))
             continue
         end
@@ -463,7 +463,7 @@ together before it reports the other findings into `diag_cell`.
             continue
         end
         push!(positions, face_position)
-        push!(standing, face => converted)
+        push!(standing, face => value)
     end
     any(d -> d isa ArgumentInvalid, findings) &&
         throw(DiagnosticError(Diagnostic[d for d in findings if d isa ArgumentInvalid]))

@@ -261,7 +261,7 @@ end
 four_root_inputs() = Group((; s = Sum(sa = 1.0, sb = 1.0), t = Sum(sa = 1.0, sb = 1.0));
                            input_wires = ("a" => "s/a", "b" => "s/b", "c" => "t/a", "d" => "t/b"))
 four_zero() = set(u = (a = 0.0, b = 0.0, c = 0.0, d = 0.0))
-stage_four!(sim, k) = stage!(sim, "a" => k + 0.5, "b" => -k, "c" => k / 3, "d" => 2.0^-k)
+stage_four!(sim, k) = stage!(sim, "a" => k + 0.5, "b" => -Float64(k), "c" => k / 3, "d" => 2.0^-k)
 
 function trace_storage()
     @testset "each value decodes in its declared type, across a page a record fills exactly or misses by a byte (§11.5, D-543)" begin
@@ -1212,7 +1212,7 @@ function trace_discarded_late_staging()
         who = "device 1 (ExitNudge)"
         @test writer_status(latest(sim2), who).totals.replay_discarded == 0
         @test length(discard_reports(sim2, logs, who)) == 1
-        @test pending(handle, 1) === nothing
+        @test staged_batch(handle.writer) === nothing
 
         # …and the live continuation does not apply it.
         batch_count = length(trace(sim2).batches)

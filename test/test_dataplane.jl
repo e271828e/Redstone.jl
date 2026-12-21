@@ -69,20 +69,18 @@ function dataplane_exchange()
     @testset "the harness writer refuses at its caller a write no run of the build could apply (§11.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        # A face that names no root input and a value that does not convert are
-        # facts of the build, the two a condition's `u` entry is refused for
-        # (§14.3). The call throws them collected, and stages and records nothing,
-        # the entry that would have stood included.
+        # A face that names no root input and a value of another type than its
+        # root input's are facts of the build. The call throws them collected, and
+        # stages and records nothing, the entry that would have stood included.
         refusal = @test_throws DiagnosticError stage!(sim, "b" => 4.0, "flaps" => 1.0, "a" => "high")
         refused = diagnostics(refusal.value)
         @test [(d.call, d.reason, d.argument) for d in refused] ==
-              [(:stage!, :unknown_root_input, :flaps), (:stage!, :unconvertible, :a)]
+              [(:stage!, :unknown_root_input, :flaps), (:stage!, :type_mismatch, :a)]
         @test refused[1].value == 1.0 && refused[1].vocabulary == [:a, :b]
         @test refused[2].value == "high" && refused[2].related === Float64
         @test staged_batch(sim.data_plane.harness) === nothing
         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
-        # What converts is staged converted, as before.
-        stage!(sim, "b" => 4)
+        stage!(sim, "b" => 4.0)
         run!(sim; t_end = 0.1)
         @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 4.0
         @test _total(writer_status(latest(sim), "harness").totals) == 0
@@ -97,7 +95,7 @@ function dataplane_exchange()
         @test read_knob(sim.model) === (knob = (z = 3.0 + 0.0im, gear = down), re = 3.0)
         # A value of another shape is refused at the caller, naming the declared type.
         d = only(diagnostics(failure(() -> stage!(sim, "in" => 2.0 + 0.0im))))
-        @test d.reason === :unconvertible && d.argument === :in && d.related === Knob
+        @test d.reason === :type_mismatch && d.argument === :in && d.related === Knob
     end
 
     # No shim test at a `Dual` root input: the plane writes only a `Float64` model (D-317).
@@ -510,14 +508,11 @@ mixed_root() = Group((; m = MixedSink());
                      input_wires = ("a" => "m/a", "c" => "m/c", "k" => "m/k", "on" => "m/on"))
 mixed_zero() = set(u = (a = 0.0, c = SVector(0.0, 0.0, 0.0), k = 0, on = false))
 
-# A value whose `convert` to `Float64` breaks its contract, returning a `Float32`.
-struct NarrowConvert
-    x::Float64
-end
-Base.convert(::Type{Float64}, value::NarrowConvert) = Float32(value.x)
-
 # The device loop's idiom, as one call to measure.
 stage_datum(handle, datum) = stage!(handle, map_input(datum, binding(handle))...)
+
+# The same splat of a tuple in hand, onto either writer.
+stage_all(target, writes) = stage!(target, writes...)
 
 # Stager `i`'s sixteen faces, and its levels 1, 2, … until `stop`, each written
 # to all of them in one call; the last level lands in `last_levels[i]`. It yields
@@ -567,17 +562,36 @@ function dataplane_cell()
         @test signal(tabled, "", :a) === 0.5 && signal(tabled, "", :k) === 3
     end
 
-    @testset "a `pending` read that finds no value allocates nothing: an empty cell, a batch without the face (§9.8, §11.7)" begin
+    @testset "a clean `stage!` through the harness writer allocates nothing: mixed types, a merge and a wide writer (§9.8, §11.4)" begin
         sim = Simulation(mixed_root(); Δt_frame = 1//10)
-        handle = attach!(sim, Pad("m"), Enumerated("a", "c", "k", "on"))
         init!(sim, mixed_zero())
-        pending(handle, 1); pending(handle, 2)                 # warm the read
-        @test allocated_bytes(pending, handle, 1) == 0          # a Float64 face, the cell empty
-        @test allocated_bytes(pending, handle, 2) == 0          # an SVector{3,Float64} face
-        stage!(handle, "k" => 4)
-        @test allocated_bytes(pending, handle, 1) == 0          # pending, without either face
-        @test allocated_bytes(pending, handle, 2) == 0
-        @test pending(handle, 1) === nothing && pending(handle, 3) === Some(4)
+        four = ("a" => 0.5, "c" => SVector(1.0, 2.0, 3.0), "k" => 7, "on" => true)
+        stage!(sim, four...); step!(sim)                      # warm the shim and the drain
+        @test allocated_bytes(stage!, sim, four...) == 0      # into the empty cell
+        stage!(sim, :k => 8)
+        @test allocated_bytes(stage!, sim, :k => 9) == 0      # merged into the pending batch
+        step!(sim)
+        @test signal(sim, "", :k) === 9 && signal(sim, "", :a) === 0.5 && signal(sim, "", :on)
+
+        wide = Simulation(wide_root_inputs(150); Δt_frame = 1//10)   # 300 root faces
+        init!(wide, wide_zero(150))
+        stage!(wide, "b150" => 1.0); step!(wide)
+        @test allocated_bytes(stage!, wide, "b150" => 2.0) == 0
+        step!(wide)
+        @test signal(wide, "", :b150) === 2.0
+    end
+
+    @testset "a splatted call of 32 pairs, the budget's bound, allocates nothing on either writer (§9.8)" begin
+        writes = ntuple(i -> (isodd(i) ? "a" : "b") * string((i + 1) ÷ 2) => Float64(i), Val(32))
+        for rostered in (false, true)
+            sim = Simulation(wide_root_inputs(16); Δt_frame = 1//10)
+            target = rostered ? attach!(sim, Pad("d"), Greedy()) : sim
+            init!(sim, wide_zero(16))
+            stage_all(target, writes); step!(sim)             # warm the shim and the drain
+            @test allocated_bytes(stage_all, target, writes) == 0
+            step!(sim)
+            @test signal(sim, "", :a1) === 1.0 && signal(sim, "", :b16) === 32.0
+        end
     end
 
     @testset "tasks staging through one handle while the loop drains lose no write, tear no batch and keep the newest (§11.4)" begin
@@ -612,7 +626,8 @@ function dataplane_cell()
         stage!(handle, "a" => 1.0)
         step!(sim)
         stage!(handle, "b" => 2.0)
-        @test pending(handle, 1) === nothing && pending(handle, 2) === Some(2.0)
+        fresh = staged_batch(handle.writer)
+        @test fresh.mask == (false, true) && fresh.staged[2] === 2.0
         step!(sim)
         @test trace(sim).batches == [TraceBatch(1, 1, Pair{Int,Any}[1 => 1.0]),
                                      TraceBatch(2, 1, Pair{Int,Any}[2 => 2.0])]
@@ -628,24 +643,48 @@ function dataplane_cell()
         @test isempty(trace(sim).batches)
     end
 
-    @testset "a `convert` that returns another type than the face's is a mismatch and stores nothing (§11.4)" begin
+    @testset "a value converts on neither writer: a device's entry is discarded, the harness writer's call refused (§11.4, D-492)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        stage!(handle, "b" => 7.0)
-        stage!(handle, "a" => NarrowConvert(0.1))
+        stage!(handle, "a" => 1, "b" => 7.0)
+        stage!(handle, "a" => 1.0f0)
         ring = (@atomic handle.diag_cell.batch).ring
-        @test length(ring) == 1 && ring[1] isa EntryTypeMismatch && ring[1].face === :a &&
-              ring[1].declared === Float64
-        @test pending(handle, 1) === nothing && pending(handle, 2) === Some(7.0)
+        @test all(d -> d isa EntryTypeMismatch && d.face === :a && d.declared === Float64, ring)
+        @test [d.value for d in ring] == [1, 1.0f0] && typeof.([d.value for d in ring]) == [Int, Float32]
+        batch = staged_batch(handle.writer)
+        @test batch.mask == (false, true) && batch.staged[2] === 7.0
+
+        harnessed = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        init!(harnessed, set(u = (a = 0, b = 0.0)))             # a condition's entry converts (§14.3)
+        for value in (1, 1.0f0)
+            refused = only(diagnostics(failure(() -> stage!(harnessed, "b" => 7.0, "a" => value))))
+            @test (refused.call, refused.reason, refused.argument) == (:stage!, :type_mismatch, :a)
+            @test refused.value === value && refused.related === Float64
+            @test staged_batch(harnessed.data_plane.harness) === nothing
+        end
+    end
+
+    @testset "a pair whose type hides its value's type is refused, though the value is of the declared type (§11.4, D-492)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        stage!(handle, Pair{String,Any}("a", 1.0), "b" => 7.0)
+        mismatch = only((@atomic handle.diag_cell.batch).ring)
+        @test mismatch isa EntryTypeMismatch &&
+              (mismatch.face, mismatch.value, mismatch.declared) === (:a, 1.0, Float64)
+        batch = staged_batch(handle.writer)
+        @test batch.mask == (false, true) && batch.staged[2] === 7.0
 
         harnessed = Simulation(two_root_inputs(); Δt_frame = 1//10)
         init!(harnessed, set(u = (a = 0.0, b = 0.0)))
-        refusal = failure(() -> stage!(harnessed, "a" => NarrowConvert(0.1)))
-        @test refusal isa DiagnosticError &&
-              [(d.reason, d.argument, d.related) for d in diagnostics(refusal)] ==
-              [(:unconvertible, :a, Float64)]
+        hidden = Dict{String,Any}("a" => 1.0, "b" => 2.0)
+        refused = diagnostics(failure(() -> stage!(harnessed, hidden...)))
+        @test Set((d.reason, d.argument, d.value, d.related) for d in refused) ==
+              Set([(:type_mismatch, :a, 1.0, Float64), (:type_mismatch, :b, 2.0, Float64)])
         @test staged_batch(harnessed.data_plane.harness) === nothing
+        stage!(harnessed, (face => value for (face, value) in hidden)...)     # each pair rebuilt
+        @test staged_batch(harnessed.data_plane.harness).staged === (1.0, 2.0)
     end
 
     @testset "a frame top that meets a stage in flight leaves the writer's whole pending set to the next top (§11.4)" begin
@@ -680,22 +719,8 @@ function dataplane_cell()
         Redstone._leave!(cell, Redstone.CELL_PENDING)
         @test timedwait(() -> istaskdone(stager), 60.0; pollint = 0.01) === :ok
         wait(stager)
-        @test pending(handle, 1) === Some(1.0) && pending(handle, 2) === Some(2.0)
-    end
-
-    @testset "a `pending` read waits out a stage in flight, yielding, and reads the value once the word is left (§11.4, §11.7)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
-        init!(sim, set(u = (a = 0.0, b = 0.0)))
-        stage!(handle, "a" => 1.0)
-        cell = handle.writer.cell
-        Redstone._wait_busy!(cell)              # a stage in flight, as another task holds it
-        reader = @async pending(handle, 1)
-        yield()                                 # parks the reader as it parks the stager above
-        @test !istaskdone(reader)
-        Redstone._leave!(cell, Redstone.CELL_PENDING)
-        @test timedwait(() -> istaskdone(reader), 60.0; pollint = 0.01) === :ok
-        @test fetch(reader) === Some(1.0)
+        merged = staged_batch(handle.writer)
+        @test merged.mask == (true, true) && merged.staged === (1.0, 2.0)
     end
 
     @testset "a door waits out a stage in flight and leaves every cell empty (§11.4, §12.6)" begin

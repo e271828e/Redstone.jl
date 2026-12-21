@@ -26,16 +26,6 @@ claims(::Drifted) = ("a",)
 struct Unwritten <: AbstractBinding end              # output side only: absent here
 is_output(::Unwritten) = true
 
-# A staged value that records, as the shim converts it, whether the roster's
-# lock is held (§11.3, D-498). On one task, only the call converting it can
-# hold the lock.
-struct LockWitness
-    lock::ReentrantLock
-    held::Vector{Bool}
-end
-Base.convert(::Type{Float64}, witness::LockWitness) =
-    (push!(witness.held, islocked(witness.lock)); 1.0)
-
 # Empties the roster from its loop body and reports one datum, then stops the
 # run once a frame top has drained the report. The write reaches past §11.3's
 # gate, which refuses `detach!` while running; `shutdown!` is logged.
@@ -106,7 +96,7 @@ function test_roster()
         handle_b = attach!(sim, dev_b, Enumerated("b"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle_a, "a" => 1.0)
-        stage!(handle_b, "b" => 2)                       # the shim converts to the root input's Float64
+        stage!(handle_b, "b" => 2.0)
         @test signal(sim, "", :a) === 0.0                  # staged is pending, never applied (§11.1)
         step!(sim; frames = 1)
         @test signal(sim, "", :a) === 1.0
@@ -117,7 +107,7 @@ function test_roster()
         # into its record at the next frame top.
         stage!(handle_a, "b" => 9.0, "a" => 3.0)
         stage!(handle_a, "flaps" => 1.0)
-        # A device has no caller to refuse, so its unconvertible value is
+        # A device has no caller to refuse, so its value of another type is
         # recorded the same way, as `EntryTypeMismatch` (§11.4).
         stage!(handle_a, "a" => "high")
         step!(sim; frames = 1)
@@ -226,24 +216,24 @@ function test_roster()
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         # A value of the wrong type is a fact of the build under any roster, so
         # a claimed face's is refused as a headless one is.
-        refusal = @test_throws DiagnosticError{Vector{Diagnostic}} stage!(sim, "a" => "high")
+        refusal = @test_throws DiagnosticError{Vector{Diagnostic}} stage!(sim, "a" => 1)
         refused = only(diagnostics(refusal.value))
-        @test (refused.call, refused.reason, refused.argument) == (:stage!, :unconvertible, :a)
-        @test refused.value == "high" && refused.related === Float64
+        @test (refused.call, refused.reason, refused.argument) == (:stage!, :type_mismatch, :a)
+        @test refused.value === 1 && refused.related === Float64
         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
         @test staged_batch(sim.data_plane.harness) === nothing
         # Beside an entry that would stand, the refusal is collected with the
         # call's others, and the call stages and records nothing.
         refusal = @test_throws DiagnosticError stage!(sim, "b" => 2.0, "a" => "high", "bb" => 1.0)
         @test [(d.reason, d.argument) for d in diagnostics(refusal.value)] ==
-              [(:unconvertible, :a), (:unknown_root_input, :bb)]
+              [(:type_mismatch, :a), (:unknown_root_input, :bb)]
         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
         @test staged_batch(sim.data_plane.harness) === nothing
-        # A value that converts leaves the claim to decide: recorded as the
-        # caller wrote it, the rest of the call standing.
-        stage!(sim, "a" => 1, "b" => 2)
+        # A value of the declared type leaves the claim to decide: recorded, the
+        # rest of the call standing.
+        stage!(sim, "a" => 1.0, "b" => 2.0)
         entry = only((@atomic sim.data_plane.harness_diag.batch).ring)
-        @test entry isa ClaimedFaceEntry && entry.face === :a && entry.value === 1 &&
+        @test entry isa ClaimedFaceEntry && entry.face === :a && entry.value === 1.0 &&
               entry.incumbent == "device 1 (Pad)"
         step!(sim; frames = 1)
         @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 2.0
@@ -254,22 +244,28 @@ function test_roster()
         dev = Pad("d")
         attach!(sim, dev, Enumerated("a"))
         roster_lock = sim.data_plane.claimedby.lock
-        # The shim converts a staged value while `stage!` holds the lock, and
-        # the call releases it, a refused one included.
-        witness = LockWitness(roster_lock, Bool[])
-        stage!(sim, "b" => witness)
-        @test witness.held == [true] && !islocked(roster_lock)
-        @test_throws DiagnosticError stage!(sim, "b" => "high")
+        parks(task) = timedwait(() -> istaskdone(task) || parked_in(task, roster_lock.cond_wait), 60.0) === :ok &&
+                      !istaskdone(task)
+        # The lock is held as far as the merge. The stager runs on this thread and
+        # is queued ahead of this task, so it waits on the busy word, inside its
+        # call, once the yield returns.
+        cell = sim.data_plane.harness.cell
+        Redstone._wait_busy!(cell)
+        stager = @async stage!(sim, "b" => 1.0)
+        yield()
+        @test islocked(roster_lock) && !istaskdone(stager)
+        Redstone._leave!(cell, Redstone.CELL_EMPTY)
+        wait(stager)
+        @test !islocked(roster_lock) && staged_batch(sim.data_plane.harness).staged == (1.0,)
+        @test_throws DiagnosticError stage!(sim, "b" => "high")   # a refused call releases it too
         @test !islocked(roster_lock)
-        # A roster change on another task waits for the lock: while this task
-        # holds it, the roster, the harness writer and the index stand. The wait
-        # cannot end early under a lock that holds, so its length bounds only how
-        # long a missing one has to show.
+        # A roster change on another task parks on the lock: while this task holds
+        # it, the roster, the harness writer and the index stand.
         old_harness = sim.data_plane.harness
         lock(roster_lock)
         change = Threads.@spawn detach!(sim, dev)
         try
-            @test timedwait(() -> istaskdone(change), 0.2; pollint = 0.01) === :timed_out
+            @test parks(change)
             @test length(sim.data_plane.roster) == 1
             @test sim.data_plane.harness === old_harness
             @test sim.data_plane.claimedby.incumbents == Dict(:a => "device 1 (Pad)")
@@ -277,10 +273,22 @@ function test_roster()
         finally
             unlock(roster_lock)
         end
-        @test timedwait(() -> istaskdone(change), 60.0; pollint = 0.01) === :ok
+        wait(change)
         @test sim.data_plane.harness !== old_harness && isempty(sim.data_plane.claimedby.incumbents)
         # The write staged ahead of the change landed whole, in the old writer's cell.
         @test staged_batch(old_harness).staged == (3.0,)
+        # A stage parks on the lock likewise, and reads the writer only once it
+        # holds it, so a change made meanwhile is the one it stages under.
+        lock(roster_lock)
+        stager = Threads.@spawn stage!(sim, "b" => 4.0)
+        try
+            @test parks(stager)
+            attach!(sim, dev, Enumerated("a"))
+        finally
+            unlock(roster_lock)
+        end
+        wait(stager)
+        @test staged_batch(sim.data_plane.harness).staged == (4.0,)
     end
 
     @testset "a roster change drops a pending harness batch (§11.4, D-525)" begin

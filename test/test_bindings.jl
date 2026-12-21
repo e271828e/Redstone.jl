@@ -115,6 +115,10 @@ function test_bindings()
         @test value((; stick = 1.0)) ≈ 1.0
         @test value((; stick = -1.0)) ≈ -1.0
         @test value((; stick = 1.7)) ≈ 1.0
+        # The value keeps its datum's float type inside the band and outside it,
+        # whatever the parameters' own, since `stage!` takes one type per face.
+        @test all(value(NamedTuple{(channel,)}((level,))) isa Float32
+                  for channel in (:stick, :dzo, :exo, :thr) for level in (0.05f0, 0.55f0))
         # Deadzone alone: the band edge is continuous and the remainder rescales.
         @test value((; dzo = 0.1)) ≈ 0.0 atol = 1e-15
         @test value((; dzo = 0.55)) ≈ 0.5

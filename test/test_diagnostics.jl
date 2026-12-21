@@ -753,7 +753,7 @@ function diagnostics_kind_set()
             ArgumentInvalid(call = :TableBinding, reason = :expo, entry = :a, value = 2.0),
             ArgumentInvalid(call = :stage!, reason = :unknown_root_input, argument = :flaps,
                             value = 1.0, vocabulary = [:a, :b]),
-            ArgumentInvalid(call = :stage!, reason = :unconvertible, argument = :a,
+            ArgumentInvalid(call = :stage!, reason = :type_mismatch, argument = :a,
                             value = "high", related = Float64),
             ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r),
             ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set),
@@ -969,10 +969,31 @@ function diagnostics_kind_set()
                                       argument = :flaps, value = 1.0, vocabulary = [:a, :b])) ==
               "`stage!` writes root inputs, and `flaps` is no root input face — the root's " *
               "inputs are `a`, `b`; nothing of the call is staged (§11.4)"
-        @test message(ArgumentInvalid(call = :stage!, reason = :unconvertible, argument = :a,
-                                      value = "high", related = Float64)) ==
-              "`stage!` writes root input `a`, which takes Float64, and the value is " *
-              "\"high\"::String, which does not convert — nothing of the call is staged (§11.4)"
+        # A staging mismatch names the cast to write where one exists, or says that
+        # the pair hides a value of the declared type, on both kinds alike.
+        mismatch(value, declared) = message(ArgumentInvalid(call = :stage!, reason = :type_mismatch,
+                                                            argument = :a, value = value, related = declared))
+        @test mismatch(4, Float64) ==
+              "`stage!` writes root input `a`, declared Float64, and the value is 4::Int64 — an " *
+              "integer where a real is declared, and `stage!` never converts: write the cast, " *
+              "`Float64(4)`; nothing of the call is staged (§11.4)"
+        @test occursin("1.5f0::Float32 — `stage!` never converts: write the cast, `Float64(1.5f0)`; ",
+                       mismatch(1.5f0, Float64))
+        @test endswith(mismatch(SVector(1.0f0, 2.0f0), SVector{2,Float64}),
+                       "write the cast, `convert($(SVector{2,Float64}), value)`; nothing of the call is staged (§11.4)")
+        @test endswith(mismatch("high", Float64),
+                       "\"high\"::String — `stage!` never converts: write a value of the declared " *
+                       "type; nothing of the call is staged (§11.4)")
+        @test mismatch(4.0, Float64) ==
+              "`stage!` writes root input `a`, declared Float64, and the value is 4.0::Float64 in a " *
+              "pair whose own type hides the value's, as a `Pair{String,Any}` does — build the " *
+              "pair from the value itself, `face => value`; nothing of the call is staged (§11.4)"
+        @test endswith(message(EntryTypeMismatch(:a, 4.0, Float64)),
+                       "build the pair from the value itself, `face => value`; the entry is discarded (§11.4)")
+        @test message(EntryTypeMismatch(:a, 4, Float64)) ==
+              "`a` is declared Float64, and the value is 4::Int64 — an integer where a real is " *
+              "declared, and `stage!` never converts: write the cast, `Float64(4)`; the entry is " *
+              "discarded (§11.4)"
         @test message(DeploymentInvalid(parameter = :Δt_frame, reason = :range,
                                         value = big(2)^70)) ==
               "`Δt_frame` must be positive and finite in `Rational{Int}`, got " *

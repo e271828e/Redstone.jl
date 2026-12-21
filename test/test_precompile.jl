@@ -44,13 +44,32 @@ sim = Simulation(build(Redstone.workload_loop()); Δt_frame = 1//1000)
 stage!(sim, "disturbance" => 0.1)
 """
 
-# The Redstone methods a fresh process running `script` compiles. An
-# instrumented process ignores the image's native code.
+# A device's first stage on the workload's model, printing how many
+# specializations of the shim it adds. Its process is its own, since a trace
+# names the `stage!` that compiles for the new handle type.
+const DEVICE_STAGE_ON_WORKLOAD_MODEL = """
+using Redstone
+import Redstone: AbstractBinding, AbstractDevice, Simulation, attach!, build, claims, is_input, loop, stage!
+struct Stager <: AbstractDevice end
+loop(::Stager, handle) = nothing
+struct Claiming <: AbstractBinding end
+is_input(::Claiming) = true
+claims(::Claiming) = ("disturbance",)
+handle = attach!(Simulation(build(Redstone.workload_loop()); Δt_frame = 1//1000), Stager(), Claiming())
+shims() = count(!isnothing, Base.specializations(only(methods(Redstone.stage_writes!))))
+before = shims()
+stage!(handle, "disturbance" => 0.1)
+print(shims() - before)
+"""
+
+# A fresh process's command. An instrumented one ignores the image's native code.
+fresh_julia() = `$(filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)) --project=$(Base.active_project())`
+
+# The Redstone methods a fresh process running `script` compiles.
 function compiled_in_fresh_process(script)
-    julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
     mktempdir() do dir
         trace_file = joinpath(dir, "trace.jl")
-        run(`$julia --project=$(Base.active_project()) --trace-compile=$trace_file -e $script`)
+        run(`$(fresh_julia()) --trace-compile=$trace_file -e $script`)
         filter(contains("Redstone"), readlines(trace_file))
     end
 end
@@ -66,5 +85,9 @@ function test_precompile()
         staging = filter(contains("stage"), compiled_in_fresh_process(STAGE_ON_WORKLOAD_MODEL))
         foreach(statement -> println(first(statement, 200)), staging)
         @test isempty(staging)
+    end
+
+    @testset "the image holds the shim of a device's one-pair stage, so a first one adds no specialization (§9.7, §11.4, D-289)" begin
+        @test read(`$(fresh_julia()) -e $DEVICE_STAGE_ON_WORKLOAD_MODEL`, String) == "0"
     end
 end

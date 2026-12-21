@@ -1097,13 +1097,13 @@ function test_devices()
         @test returned && success(child)
     end
 
-    # As above, one child per call, the three at once. Each call stores no
+    # As above, one child per call, the two at once. Each call stores no
     # heartbeat, so its own safepoint is the only one in the spin.
-    @testset "a loop that spins on `binding`, `stop!` or `peek` alone lets a collection in (§11.6, D-539)" begin
+    @testset "a loop that spins on `binding` or `stop!` alone lets a collection in (§11.6, D-539)" begin
         script = """
             using Redstone
             import Redstone: AbstractDevice, AbstractBinding, Simulation, attach!, init!, set,
-                run!, stop!, latest, binding, peek, port_views, loop, is_input, claims
+                run!, stop!, binding, loop, is_input, claims
             mutable struct Spinner <: AbstractDevice
                 const call::Symbol
                 @atomic polls::Int
@@ -1113,19 +1113,8 @@ function test_devices()
             is_input(::Silent) = true
             claims(::Silent) = ()
             function loop(dev::Spinner, handle)
-                snapshot = latest(handle)
-                while snapshot === nothing
-                    snapshot = latest(handle)
-                end
-                view = first(values(port_views(handle)))   # not live, since the claim is empty
                 while !(@atomic dev.done)
-                    if dev.call === :binding
-                        binding(handle)
-                    elseif dev.call === :stop!
-                        stop!(handle)
-                    else
-                        peek(view, handle, snapshot)
-                    end
+                    dev.call === :binding ? binding(handle) : stop!(handle)
                     @atomic dev.polls += 1
                 end
             end
@@ -1145,7 +1134,7 @@ function test_devices()
             """
         julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
         children = [run(`$julia --threads=3,1 --project=$(Base.active_project()) -e $script $call`; wait = false)
-                    for call in ("binding", "stop!", "peek")]
+                    for call in ("binding", "stop!")]
         for child in children
             returned = timedwait(() -> process_exited(child), 120.0) === :ok
             returned || kill(child, Base.SIGKILL)
@@ -1363,37 +1352,33 @@ function test_devices()
         # Three primitive inputs, `inner`'s two faces, the root's two, five produced cells.
         @test length(views) == 12
         view = views[("ctl", :e)]
-        @test view.live && view.slot == 1 && view.source == ("", :in) &&
-              view.incumbent == "device 1 (Pad)"
+        @test view.live && view.source == ("", :in) && view.incumbent == "device 1 (Pad)"
         view = views[("inner/g", :e)]
-        @test !view.live && view.slot == 0 && view.source == ("", :gain_in) &&
+        @test !view.live && view.source == ("", :gain_in) &&
               view.incumbent == "device 2 (Pad)"
         # An assembly's face shares the producer and the verdict of the port behind it.
         face_view = views[("inner", :e)]
-        @test (face_view.source, face_view.live, face_view.slot, face_view.addr,
-               face_view.incumbent) ==
-              (view.source, view.live, view.slot, view.addr, view.incumbent)
+        @test (face_view.source, face_view.live, face_view.incumbent) ==
+              (view.source, view.live, view.incumbent)
         @test views[("inner", :u)].source == ("ctl", :u) && !views[("inner", :u)].live
         # A root input's own view is its source, live for the handle claiming it.
         view = views[("", :in)]
-        @test view.live && view.slot == 1 && view.source == ("", :in) &&
-              view.incumbent == "device 1 (Pad)"
+        @test view.live && view.source == ("", :in) && view.incumbent == "device 1 (Pad)"
         @test !views[("", :gain_in)].live && views[("", :gain_in)].incumbent == "device 2 (Pad)"
         view = views[("inner/c", :u)]
-        @test !view.live && view.slot == 0 && view.source == ("ctl", :u) && view.incumbent == ""
+        @test !view.live && view.source == ("ctl", :u) && view.incumbent == ""
         produced = [("ctl", :u), ("inner", :θ), ("inner/c", :θ), ("inner/c", :ω), ("inner/g", :out)]
         @test all(k -> !views[k].live && views[k].source == k && views[k].incumbent == "", produced)
         greedy_views = port_views(greedy_handle)
-        @test greedy_views[("inner/g", :e)].live && greedy_views[("inner/g", :e)].slot == 1
+        @test greedy_views[("inner/g", :e)].live
         @test greedy_views[("ctl", :e)].incumbent == "device 1 (Pad)"
         # Baked before the second attach, the incumbent is the harness (D-270).
         @test alone_views[("inner/g", :e)].incumbent == "harness"
-        # Fan-out: two ports on one root input share liveness, slot and address.
+        # Fan-out: two ports on one root input share liveness and source.
         fan_sim = Simulation(fanned_gains(); Δt_frame = 1//10)
         fan_views = port_views(attach!(fan_sim, Pad("f"), Greedy()))
         @test fan_views[("a", :e)].live && fan_views[("b", :e)].live
-        @test (fan_views[("a", :e)].slot, fan_views[("a", :e)].addr) ==
-              (fan_views[("b", :e)].slot, fan_views[("b", :e)].addr)
+        @test fan_views[("a", :e)].source == fan_views[("b", :e)].source
     end
 
     @testset "a root's exported output reads as a produced port, its root inputs keeping the harness (§11.7, D-270)" begin
@@ -1405,52 +1390,29 @@ function test_devices()
         out_view = views[("", :out)]
         @test !out_view.live && out_view.source == ("", :out) && out_view.incumbent == ""
         @test incumbent_status(out_view, latest(sim)) === nothing
-        @test peek(out_view, handle, latest(sim)) ≈ 6.0
+        @test signal(latest(sim), out_view.source...) ≈ 6.0
         in_view = views[("", :in)]
         @test in_view.incumbent == "harness"
         @test incumbent_status(in_view, latest(sim)).who == "harness"
     end
 
-    @testset "pending reads the cell without taking it, and the peek composes it with the snapshot (§11.7, §11.4)" begin
+    @testset "a device's staged write sits in its own cell until the drain, and a view's source reads the snapshot (§11.4, §11.7)" begin
         sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        dev = Pad("a")
-        enumerated_handle = attach!(sim, dev, Enumerated("in"))
+        enumerated_handle = attach!(sim, Pad("a"), Enumerated("in"))
         greedy_handle = attach!(sim, Pad("b"), Greedy())
         init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
         views = port_views(enumerated_handle)
-        @test pending(enumerated_handle, 1) === nothing
-        stage!(enumerated_handle, "in" => 3)             # converted at staging
-        @test pending(enumerated_handle, 1) === Some(3.0)
-        @test staged_batch(enumerated_handle.writer) !== nothing   # a read, never a take
-        @test pending(greedy_handle, 1) === nothing       # another device's write is invisible
-        snapshot = latest(sim)
-        @test peek(views[("ctl", :e)], enumerated_handle, snapshot) === 3.0
-        @test signal(snapshot, "", :in) === 1.0
-        @test peek(views[("inner/g", :e)], enumerated_handle, snapshot) === 2.0
-        @test peek(views[("inner/g", :out)], enumerated_handle, snapshot) === 4.0
-        stage!(enumerated_handle, "in" => 4.0)
-        @test pending(enumerated_handle, 1) === Some(4.0) # newest wins
+        stage!(enumerated_handle, "in" => 3.0)
+        @test staged_batch(enumerated_handle.writer).staged === (3.0,)
+        @test staged_batch(greedy_handle.writer) === nothing
+        @test [signal(latest(sim), views[key].source...)
+               for key in (("ctl", :e), ("inner/g", :e), ("inner/g", :out))] == [1.0, 2.0, 4.0]
         run!(sim; t_end = 0.3)
-        @test pending(enumerated_handle, 1) === nothing   # the drain took it
-        @test signal(latest(sim), "", :in) === 4.0
-        detach!(sim, dev)
-        @test pending(enumerated_handle, 1) === nothing   # a read, legal on a retired handle
+        @test staged_batch(enumerated_handle.writer) === nothing   # the drain took it
+        @test signal(latest(sim), views[("ctl", :e)].source...) === 3.0
     end
 
-    @testset "an edge widget counts multi-click through the pending peek (§11.7)" begin
-        sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        handle = attach!(sim, Pad("a"), Enumerated("in"))
-        init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
-        view = port_views(handle)[("ctl", :e)]
-        snapshot = latest(sim)
-        for _ in 1:3
-            stage!(handle, "in" => peek(view, handle, snapshot) + 1.0)
-        end
-        @test pending(handle, 1) === Some(4.0)
-        @test signal(latest(sim), "", :in) === 1.0
-    end
-
-    @testset "a staged edit shows through the peek while paused, and through the snapshot after the un-pause drain (§11.7, §12.1)" begin
+    @testset "a write staged while paused waits in the cell, and reaches the snapshot after the un-pause drain (§11.4, §12.1)" begin
         sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
         handle = attach!(sim, Pad("a"), Enumerated("in"))
         init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
@@ -1461,18 +1423,18 @@ function test_devices()
             pause!(sim)
             parked = timedwait(() -> parked_in(loop_task, sim.control.wake), 10.0) === :ok
             stage!(handle, "in" => 7.0)
-            peeked = peek(view, handle, latest(sim))
+            held = staged_batch(handle.writer)
             held_back = signal(latest(sim), "", :in)
             resume!(sim)
             applied = timedwait(() -> signal(latest(sim), "", :in) == 7.0, 10.0) === :ok
-            after = pending(handle, 1)
+            after = staged_batch(handle.writer)
             stop!(sim)
-            (parked, peeked, held_back, applied, after)
+            (parked, held, held_back, applied, after)
         end
         run!(sim; t_end = 1.0e6)
-        (parked, peeked, held_back, applied, after) = fetch(observer)
+        (parked, held, held_back, applied, after) = fetch(observer)
         @test parked
-        @test peeked === 7.0
+        @test held.staged === (7.0,)
         @test held_back === 1.0                  # the snapshot waits for the drain
         @test applied
         @test after === nothing

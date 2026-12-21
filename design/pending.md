@@ -174,10 +174,10 @@ breaking user code, and each may benefit from user feedback first.
   (JuliaLang/julia#64025), whichever comes first. The build tests for an
   `InterruptException` too, outside §12.4 and outside both reports, and
   the item covers those sites: `_passes_frame` and the guard of
-  `_inputs_spelling` in `src/declare.jl` (§13.2). It also covers three bare
+  `_inputs_spelling` in `src/declare.jl` (§13.2). It also covers two bare
   `catch` blocks that take an interrupt for a failed conversion or lookup, in
-  `_normalize` (`src/dataplane.jl`), in the compilation of a replayed record
-  (`src/trace.jl`) and in `_constant` (`src/descriptor.jl`).
+  the compilation of a replayed record (`src/trace.jl`) and in `_constant`
+  (`src/descriptor.jl`).
   It covers a staging cell's busy span too, which a forced interrupt leaves
   busy for good (§11.4, D-545).
   No interrupt handling is added before then, since the new delivery replaces

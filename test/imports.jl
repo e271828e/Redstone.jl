@@ -69,7 +69,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     logline, loop, m_init, map_input, map_output, margin, margin!, membership, message, mode, modes,
     nleaves, offtick_boundary!, orphaned, pinning_consumers,
     output_wires, output_faces, output_passthrough, overlay!,
-    override, pace, pace!, path, pause!, paused, peek, pending, phase_bodies,
+    override, pace, pace!, path, pause!, paused, phase_bodies,
     port_views, probe_value, publish!, reads,
     reconstruct, replay!, report!, resolve, resolve_condition, resolve_dest, restore!,
     resolve_source, resolve_terminal, resume!, retype, retype_entry, retype_value, run!, run_frame!, running,

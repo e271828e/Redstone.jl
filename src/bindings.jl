@@ -88,6 +88,11 @@ in the datum's field order, each value conditioned by its channel's `deadzone`
 and `expo`. A sparse datum therefore stages a sparse [batch](@ref g-batch),
 which [merges](@ref g-coalescing) with what is already pending.
 
+Each value keeps the type of its datum field, except that an integer under
+`deadzone` or `expo` becomes a float. [`stage!`](@ref) refuses a value of
+another type than its face's, so the loop builds the datum at the faces'
+declared types, as in `(roll = Float64(axis),)`.
+
 The loop idiom is `stage!(handle, map_input(datum, binding(handle))...)`, on the
 device's own task. Building the tuple allocates nothing when the table's
 [faces](@ref g-face) are `String`s, however many fields the datum carries.
@@ -154,6 +159,8 @@ and ships no method.
 function map_output end
 
 # Design: §11.4.
+# The result has `float(value)`'s type whatever the parameters' own, since
+# `stage!` refuses another type than the face's.
 function _condition(value, entry)
     deadzone = get(entry, :deadzone, nothing)
     expo = get(entry, :expo, nothing)
@@ -164,5 +171,5 @@ function _condition(value, entry)
         (magnitude = magnitude <= deadzone ?
             zero(magnitude) : (magnitude - deadzone) / (1 - deadzone))
     expo === nothing || (magnitude = (1 - expo) * magnitude + expo * magnitude^3)
-    flipsign(magnitude, clamped)
+    oftype(clamped, flipsign(magnitude, clamped))
 end

@@ -112,8 +112,6 @@ binding
 gather
 report!
 port_views
-pending
-peek
 incumbent_status
 orphaned
 stale
