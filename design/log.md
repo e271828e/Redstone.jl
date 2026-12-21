@@ -27158,6 +27158,19 @@ door fails to compile compiles in the frame that first calls it, as before.
 The probes and their outputs are
 `design/increments/20261221_drain_compile/probes/`.
 
+The figures were measured at `b6891594` on Julia 1.13.5 and Apple Silicon, in
+two fresh processes each, on a harness writer of `Float64` faces and frames
+of 10 ms. Without the door's compile, a first paced run carried a debt of
+4 ms for a writer of 4 faces with the trace on. For a writer of 300 faces it
+carried 489 to 496 ms with the trace off and 748 to 750 ms with it on. With
+two devices rostered it carried 26 ms at 4 faces and 286 to 303 ms at 300. A
+replay's first applied record took 13 to 16 ms at 4 faces and 760 to 769 ms
+at 300, with the trace on. With the door's compile every paced run above
+carried no debt. The door pays 16 to 19 ms for a writer of 4 faces with the
+trace on and 6 ms with it off. For one of 300 it pays 756 to 764 ms and 496
+to 504 ms. A later door pays 0.004 to 0.007 ms. The suite's summed file
+times rose 1.2 % with the doors' compile, inside their noise.
+
 **Rejected.**
 - *Compile at `attach!`:* the trace's type is unknown there, and the harness
   writer changes at every roster change.

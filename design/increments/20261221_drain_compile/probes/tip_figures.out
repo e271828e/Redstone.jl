@@ -1,0 +1,36 @@
+[tip] live faces=4 trace=true door=true: precompile 16.09 (returned true, again 0.005), quiet first 217.816, quiet second 0.004, stage or replay! 90.654, first applying 0.022, second applying 0.002
+[tip] replay faces=4 trace=true door=false: precompile 0.0 (returned true, again 0.0), quiet first 32.802, quiet second 0.0, stage or replay! 627.464, first applying 15.734, second applying 0.005
+[tip] paced faces=4 trace=true door=false: first run peak debt 4.025, forgiven 0.0, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+[tip] live faces=4 trace=false door=true: precompile 6.306 (returned true, again 0.005), quiet first 218.005, quiet second 0.004, stage or replay! 86.194, first applying 0.011, second applying 0.002
+[tip] replay faces=4 trace=false door=false: precompile 0.0 (returned true, again 0.0), quiet first 32.745, quiet second 0.0, stage or replay! 607.814, first applying 3.082, second applying 0.002
+[tip] paced faces=4 trace=false door=false: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+[tip] live faces=300 trace=true door=true: precompile 755.655 (returned true, again 0.006), quiet first 224.064, quiet second 0.002, stage or replay! 535.658, first applying 0.03, second applying 0.007
+[tip] replay faces=300 trace=true door=false: precompile 0.0 (returned true, again 0.0), quiet first 31.937, quiet second 0.0, stage or replay! 630.163, first applying 769.329, second applying 0.007
+[tip] paced faces=300 trace=true door=false: first run peak debt 749.868, forgiven 749.868, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+[tip] live faces=300 trace=false door=true: precompile 503.651 (returned true, again 0.006), quiet first 225.415, quiet second 0.002, stage or replay! 520.83, first applying 0.02, second applying 0.007
+[tip] replay faces=300 trace=false door=false: precompile 0.0 (returned true, again 0.0), quiet first 33.452, quiet second 0.0, stage or replay! 635.102, first applying 488.751, second applying 0.008
+[tip] paced faces=300 trace=false door=false: first run peak debt 495.514, forgiven 495.514, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+[door] paced faces=4 trace=true door=false: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+[tip] paced with devices, Redstone.jl faces=4 trace=true: first run peak debt 25.796, forgiven 0.0, overruns 1; second run peak debt 0.0, overruns 0
+[door] paced with devices, wt faces=4 trace=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, overruns 0
+[door] paced faces=300 trace=true door=false: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+[tip] paced with devices, Redstone.jl faces=300 trace=true: first run peak debt 302.772, forgiven 302.772, overruns 1; second run peak debt 0.0, overruns 0
+[door] paced with devices, wt faces=300 trace=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, overruns 0
+[tip] live faces=4 trace=true door=true: precompile 19.09 (returned true, again 0.004), quiet first 223.161, quiet second 0.004, stage or replay! 92.477, first applying 0.017, second applying 0.002
+[tip] replay faces=4 trace=true door=false: precompile 0.0 (returned true, again 0.0), quiet first 32.542, quiet second 0.0, stage or replay! 621.057, first applying 12.89, second applying 0.002
+[tip] paced faces=4 trace=true door=false: first run peak debt 4.415, forgiven 0.0, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+[tip] live faces=4 trace=false door=true: precompile 6.393 (returned true, again 0.006), quiet first 225.957, quiet second 0.003, stage or replay! 92.405, first applying 0.011, second applying 0.001
+[tip] replay faces=4 trace=false door=false: precompile 0.0 (returned true, again 0.0), quiet first 32.84, quiet second 0.0, stage or replay! 624.581, first applying 3.092, second applying 0.002
+[tip] paced faces=4 trace=false door=false: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+[tip] live faces=300 trace=true door=true: precompile 764.442 (returned true, again 0.005), quiet first 225.771, quiet second 0.002, stage or replay! 537.465, first applying 0.028, second applying 0.005
+[tip] replay faces=300 trace=true door=false: precompile 0.0 (returned true, again 0.0), quiet first 32.678, quiet second 0.0, stage or replay! 641.906, first applying 760.42, second applying 0.012
+[tip] paced faces=300 trace=true door=false: first run peak debt 748.203, forgiven 748.203, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+[tip] live faces=300 trace=false door=true: precompile 496.3 (returned true, again 0.007), quiet first 231.386, quiet second 0.003, stage or replay! 531.215, first applying 0.035, second applying 0.004
+[tip] replay faces=300 trace=false door=false: precompile 0.0 (returned true, again 0.0), quiet first 33.27, quiet second 0.0, stage or replay! 631.016, first applying 494.033, second applying 0.008
+[tip] paced faces=300 trace=false door=false: first run peak debt 488.92, forgiven 488.92, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+[door] paced faces=4 trace=true door=false: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+[tip] paced with devices, Redstone.jl faces=4 trace=true: first run peak debt 26.544, forgiven 0.0, overruns 1; second run peak debt 0.0, overruns 0
+[door] paced with devices, wt faces=4 trace=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, overruns 0
+[door] paced faces=300 trace=true door=false: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+[tip] paced with devices, Redstone.jl faces=300 trace=true: first run peak debt 285.744, forgiven 285.744, overruns 1; second run peak debt 0.0, overruns 0
+[door] paced with devices, wt faces=300 trace=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, overruns 0

@@ -9417,7 +9417,10 @@ in [pacer debt](#g-pacing). The door is the first stopped-sim point that can
 compile a drain, because the compiled drain holds the run's trace, which the
 door creates. **Every door pays the compile**, whether or not its run
 advances, and no keyword turns it off ([D-544][d-544]). A door pays for a writer type
-once per process and per trace switch. A later door finds the drain compiled.
+once per process and per trace switch. With the trace on that is about 17 ms
+for a writer of 4 faces and 760 ms for one of 300. With it off it is 6 ms and
+500 ms. A later door finds the drain compiled and pays about 0.005 ms. The
+figures were measured in 2026-12 on Julia 1.13 and Apple Silicon.
 
 Two shapes were rejected, per-input atomic cells and a shared lock-free batch
 stack ([D-024][d-024]). The worked example below examines both.
