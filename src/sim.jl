@@ -2339,7 +2339,8 @@ end
 
 # --- the data plane (§11): staging, the drain, publication ---------------------
 
-# Design: §11.1, §11.3, §11.4, §11.8, §12.7, D-192, D-451, D-492, D-494, D-498.
+# Design: §9.8, §11.1, §11.3, §11.4, §11.8, §12.7, D-192, D-451, D-492, D-494,
+# D-498, D-546.
 """
     stage!(sim::Simulation, writes::Pair...) -> Nothing
 
@@ -2363,8 +2364,10 @@ there. The pair's own type must name the value's type, so the pairs of a
 `(k => v for (k, v) in dict)...`.
 
 A call that stages up to 32 pairs, written out or splatted from a tuple,
-allocates nothing when every write stands. The splat of a `Dict` or a `Vector`
-allocates at the caller.
+allocates nothing when every write stands and each face is a `String`, a
+`SubString{String}` or a `Symbol`. A key of another type may allocate as it
+becomes a `Symbol`. The splat of a `Dict` or a `Vector` allocates at the
+caller.
 
 A face that names no root input, and a pair that does not name its root input's
 type, are refused as `ArgumentInvalid`. The refusal names every such write of

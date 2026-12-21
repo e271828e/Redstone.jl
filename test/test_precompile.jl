@@ -44,9 +44,10 @@ sim = Simulation(build(Redstone.workload_loop()); Δt_frame = 1//1000)
 stage!(sim, "disturbance" => 0.1)
 """
 
-# A device's first stage on the workload's model, printing how many
+# A device's first stage on the workload's model, printing how many compiled
 # specializations of the shim it adds. Its process is its own, since a trace
-# names the `stage!` that compiles for the new handle type.
+# names the `stage!` that compiles for the new handle type. A specialization
+# inference alone left has a CodeInstance with no `invoke`, or no cache at all.
 const DEVICE_STAGE_ON_WORKLOAD_MODEL = """
 using Redstone
 import Redstone: AbstractBinding, AbstractDevice, Simulation, attach!, build, claims, is_input, loop, stage!
@@ -56,7 +57,8 @@ struct Claiming <: AbstractBinding end
 is_input(::Claiming) = true
 claims(::Claiming) = ("disturbance",)
 handle = attach!(Simulation(build(Redstone.workload_loop()); Δt_frame = 1//1000), Stager(), Claiming())
-shims() = count(!isnothing, Base.specializations(only(methods(Redstone.stage_writes!))))
+compiled(mi) = mi !== nothing && isdefined(mi, :cache) && mi.cache.invoke != C_NULL
+shims() = count(compiled, Base.specializations(only(methods(Redstone.stage_writes!))))
 before = shims()
 stage!(handle, "disturbance" => 0.1)
 print(shims() - before)
@@ -87,7 +89,7 @@ function test_precompile()
         @test isempty(staging)
     end
 
-    @testset "the image holds the shim of a device's one-pair stage, so a first one adds no specialization (§9.7, §11.4, D-289)" begin
+    @testset "the image holds the shim of a device's one-pair stage, so a first one compiles no specialization of it (§9.7, §11.4, D-289)" begin
         @test read(`$(fresh_julia()) -e $DEVICE_STAGE_ON_WORKLOAD_MODEL`, String) == "0"
     end
 end

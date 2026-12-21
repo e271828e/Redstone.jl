@@ -1874,18 +1874,16 @@ path(d::ChatteringBudget) = d.path
 path(d::FiringBudget) = d.path
 
 # Design: §11.4.
-"""The clause of a staging mismatch that says what to write, naming the cast where one exists."""
+"""The clause of a staging mismatch that says what to write, naming the cast where it cannot throw."""
 function _staging_remedy(declared::Type, value)
     typeof(value) === declared &&
         return " in a pair whose own type hides the value's, as a `Pair{String,Any}` does — " *
                "build the pair from the value itself, `face => value`"
-    hasmethod(convert, Tuple{Type{declared},typeof(value)}) ||
-        return " — `stage!` never converts: write a value of the declared type"
-    cast = declared <: Number && value isa Number ? "$declared($(repr(value)))" :
-                                                    "convert($declared, value)"
-    (value isa Integer && declared <: AbstractFloat ?
-     " — an integer where a real is declared, and `stage!` never converts: " :
-     " — `stage!` never converts: ") * "write the cast, `$cast`"
+    value isa Real && declared <: AbstractFloat ||
+        return " — `stage!` never converts: write a value of the declared type, `$declared`"
+    (value isa Integer ? " — an integer where a real is declared, and `stage!` never converts: " :
+                         " — `stage!` never converts: ") *
+        "write the cast, `$declared($(repr(value)))`"
 end
 
 message(d::MalformedDatum) =

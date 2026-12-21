@@ -389,7 +389,7 @@ ClaimIndex() = ClaimIndex(ReentrantLock(), Dict{Symbol,String}())
 face_incumbent(index::ClaimIndex, face::Symbol) =
     @lock index.lock get(index.incumbents, face, nothing)
 
-# Design: §11.4, §11.6, §12.7, D-104, D-202.
+# Design: §11.4, §11.6, §12.7, D-104, D-202, D-546.
 # Takes the writer untyped, so the call into it is static whatever the writer's
 # type and specializes on the pairs' types alone.
 """Stage `writes` into `writer`'s cell, or record or throw what a finding requires."""
@@ -420,7 +420,7 @@ function _typed_position(faces::Vector{Symbol}, types::Vector{Any}, key, value_t
     position > 0 && types[position] === value_type ? position : 0
 end
 
-# Design: §11.3, §11.4, §11.8, Appendix C, D-044, D-492, D-494, D-498.
+# Design: §11.3, §11.4, §11.8, Appendix C, D-044, D-492, D-494, D-498, D-546.
 # `device` is `nothing` for the harness writer, which alone reads `layout`. Its
 # caller holds the roster's lock, so a root input off its surface has an
 # incumbent in the index.

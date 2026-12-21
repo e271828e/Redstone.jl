@@ -261,7 +261,7 @@ use [`wait_next_snapshot`](@ref).
 latest(handle::DeviceHandle) =
     (_beat!(handle.diag_cell); take_snapshot!(handle.snapshot, handle.hazard, handle.published))
 
-# Design: §11.4, §11.6, §12.7, D-244, D-451.
+# Design: §9.8, §11.4, §11.6, §12.7, D-244, D-451, D-546.
 """
     stage!(handle::DeviceHandle, writes::Pair...) -> Nothing
 
@@ -289,10 +289,11 @@ A frame top that meets a call in flight leaves the device's pending writes to
 the next frame top.
 
 A call that stages up to 32 pairs, written out or splatted from a tuple,
-allocates nothing when every write stands. The splat of a `Dict` or a `Vector`
-allocates at the caller. A device that stages more pairs at once allocates
-nothing if it splits them over several calls, and a frame top may fall between
-two of them.
+allocates nothing when every write stands and each face is a `String`, a
+`SubString{String}` or a `Symbol`. A key of another type may allocate as it
+becomes a `Symbol`. The splat of a `Dict` or a `Vector` allocates at the
+caller. A device that stages more pairs at once allocates nothing if it splits
+them over several calls, and a frame top may fall between two of them.
 
 A face outside the claim is discarded as `OutOfClaimEntry`, which names the
 device that claims it, if any. A pair that does not name its face's type is

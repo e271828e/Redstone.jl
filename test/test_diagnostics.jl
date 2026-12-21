@@ -969,8 +969,8 @@ function diagnostics_kind_set()
                                       argument = :flaps, value = 1.0, vocabulary = [:a, :b])) ==
               "`stage!` writes root inputs, and `flaps` is no root input face — the root's " *
               "inputs are `a`, `b`; nothing of the call is staged (§11.4)"
-        # A staging mismatch names the cast to write where one exists, or says that
-        # the pair hides a value of the declared type, on both kinds alike.
+        # A staging mismatch names the cast to write where it cannot throw, or says
+        # that the pair hides a value of the declared type, on both kinds alike.
         mismatch(value, declared) = message(ArgumentInvalid(call = :stage!, reason = :type_mismatch,
                                                             argument = :a, value = value, related = declared))
         @test mismatch(4, Float64) ==
@@ -979,11 +979,15 @@ function diagnostics_kind_set()
               "`Float64(4)`; nothing of the call is staged (§11.4)"
         @test occursin("1.5f0::Float32 — `stage!` never converts: write the cast, `Float64(1.5f0)`; ",
                        mismatch(1.5f0, Float64))
+        @test endswith(mismatch(1.5, Int),
+                       "1.5::Float64 — `stage!` never converts: write a value of the declared " *
+                       "type, `Int64`; nothing of the call is staged (§11.4)")
         @test endswith(mismatch(SVector(1.0f0, 2.0f0), SVector{2,Float64}),
-                       "write the cast, `convert($(SVector{2,Float64}), value)`; nothing of the call is staged (§11.4)")
+                       "write a value of the declared type, `$(SVector{2,Float64})`; nothing of the " *
+                       "call is staged (§11.4)")
         @test endswith(mismatch("high", Float64),
                        "\"high\"::String — `stage!` never converts: write a value of the declared " *
-                       "type; nothing of the call is staged (§11.4)")
+                       "type, `Float64`; nothing of the call is staged (§11.4)")
         @test mismatch(4.0, Float64) ==
               "`stage!` writes root input `a`, declared Float64, and the value is 4.0::Float64 in a " *
               "pair whose own type hides the value's, as a `Pair{String,Any}` does — build the " *
