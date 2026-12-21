@@ -13,7 +13,7 @@ is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
 - **A writer's drain compiles inside the loop** (§9.7, §11.4, §12.7, D-260,
-  D-289). A door builds each writer's drain thunk in `_compile_drains!`
+  D-289, D-544). A door builds each writer's drain thunk in `_compile_drains!`
   (`src/roster.jl`), but nothing compiles it there. The loop calls every
   thunk at every frame top, staged or not, through an untyped field. So the
   thunk's body, the scatter `_apply!` and the trace's write, compiles in the
@@ -47,7 +47,33 @@ item changes what the spec says, the spec edit is part of the item.
     `design/increments/20261221_drain_compile/notes_drain_compile.md`, with
     what was found beside the item: how the compile grows with a writer's
     width, and a floor of 20 ms per writer type in the trace's write.
-  - Left: the record, the docs commit, the patch and the cold review.
+  - D-544 and its passages in §9.7, §11.4 and §12.7 landed as `88fd25c3`,
+    without their figures. The prototype's patch stands on that commit, and
+    its pins, mutants and gate passed there.
+  - Left: the figures measured on the tip, the record, the patch and the
+    cold review.
+- **Two helpers of the generated functions compile again per type** (§9.7,
+  D-289). `_bundle_expr` (`src/executor.jl`) builds a bundle's arguments in
+  a `map` whose closure captures the state type, so the `collect` over it
+  compiles again for every continuous state type, at about 6 ms each. The
+  four expression builders of `src/leaves.jl`, and `_atom` with them, take
+  the type they walk as `::Type{P}`, so each compiles again for every type.
+  Both rewrites emit the same code. From `build` through the first `step!`
+  they save 2 to 5 % on models of 10 to 128 components, and 9 to 11 % on two
+  models of 64 distinct state types written to stress the cost. A first
+  `linearize` pays again, since the state type at `Dual` is new. The audit,
+  the rewrites' text and the figures are
+  `design/reports/20261221_generator_compile/report.md`.
+  - A loose fix in two commits, with no ruling. `_bundle_expr` takes a loop,
+    as `_record_size` did, and has no pin. The builders take the type with
+    `@nospecialize`, with a pin through `test_build.jl`'s
+    `specialization_counts` across a build of a new type and a second
+    sentence on the caveat in `design/rules/code_rules.md`. A change to
+    `leaves.jl` runs the gate.
+  - Not part of the item: the report's third rewrite, and the four
+    generators that compile again per tuple width.
+  - Not looked into: the per-type compile costs outside the generators that
+    the report's section 5 reads off one trace.
 - **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
   D-530, D-540). A paced hardware-in-the-loop run needs that no collection
   pause breaks a frame deadline. The plan, where each step's rulings live
