@@ -32,8 +32,6 @@ end
 # --- 2. probing ---------------------------------------------------------------
 
 # Design: §5.3, §9.3, §9.4, D-220.
-# The bundles' `Δt = 1.0` is a placeholder, since `Δt` in seconds does not exist
-# until the `Deployment` binds `Δt_base`, and the probe checks types.
 """
 Probe `y_state` for every component and return its stage-1 products, empty
 where the component is frozen or has no `y_state`.
@@ -53,8 +51,7 @@ function probe_stage1(structure::Structure, decls::Vector{Decls},
             bundle_fields = bundle_names(y_state, comp, entry.tier, ())
             returned = invoke_probed(y_state, :y_state, path, comp, entry.tier,
                                      _bundle_values(bundle_fields, decl, NamedTuple(), NamedTuple(),
-                                                    T; ws = workspaces[ci], m = mstores[ci],
-                                                    Δt = 1.0))
+                                                    NamedTuple(), workspaces[ci], mstores[ci], T))
             # The declared shape picks the law (§9.3, D-437).
             if !is_bare(decl.outs)
                 returned isa NamedTuple ||
@@ -71,9 +68,15 @@ function probe_stage1(structure::Structure, decls::Vector{Decls},
 end
 
 # Design: §5.2, D-437.
+# `Δt = 1.0` is a placeholder, since `Δt` in seconds does not exist until the
+# `Deployment` binds `Δt_base`, and the probe checks types.
+# No keywords, since a keyword call compiles per type of its values, whatever
+# `@nospecialize` says.
 """The probe bundle, from `u`, `y1` and `y` keyed as the products are."""
-function _bundle_values(bundle_fields, decl::Decls, u, y1, ::Type{T}; y = NamedTuple(),
-                        ws = nothing, m = nothing, Δt = 0.0) where {T}
+Base.@nospecializeinfer function _bundle_values(bundle_fields, decl::Decls, @nospecialize(u),
+                                                @nospecialize(y1), @nospecialize(y),
+                                                @nospecialize(ws), @nospecialize(m),
+                                                ::Type{T}) where {T}
     field_values = map(bundle_fields) do field
         field === :x   ? decl.x :
         field === :s   ? decl.s :
@@ -84,13 +87,13 @@ function _bundle_values(bundle_fields, decl::Decls, u, y1, ::Type{T}; y = NamedT
         field === :y   ? _bundle_side(decl.outs, y) :
         field === :ws  ? ws :
         field === :t   ? zero(T) :
-        field === :Δt  ? Δt : throw(InternalInvariant("no probe source for $field"))
+        field === :Δt  ? 1.0 : throw(InternalInvariant("no probe source for $field"))
     end
     NamedTuple{bundle_fields}(field_values)
 end
 
 # Design: §5.2, D-437.
-_bundle_side(@nospecialize(contract), side_values::NamedTuple) =
+_bundle_side(@nospecialize(contract), @nospecialize(side_values::NamedTuple)) =
     is_bare(contract) ? only(side_values) : side_values
 
 # Design: D-437.
@@ -944,7 +947,7 @@ _frozen(tier::Tier, ::Type{T}) where {T} = tier === DISCRETE && T !== Float64
 
 # Design: §9.1, §9.3, §9.4, D-213, D-253, D-481,
 # `frozen_discrete_walkthrough.md`.
-# The bundles' `Δt = 1.0` is a placeholder (see `probe_stage1`).
+# The bundles' `Δt = 1.0` is a placeholder (see `_bundle_values`).
 """
 Probe stage 2 in execution order, then the update laws and `x_projection`, and
 return the complete products, a frozen component's taken from `carry`.
@@ -976,8 +979,8 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
             # The stage receives its unmarked faces alone (§5.2, §8.2).
             received = in_values(ci, decl, feedthrough_faces(comp, entry.tier))
             returned = invoke_probed(y_feedthrough, :y_feedthrough, path, comp, entry.tier,
-                                     _bundle_values(bundle_fields, decl, received, s1, T;
-                                                    ws = workspaces[ci], m = mstores[ci], Δt = 1.0))
+                                     _bundle_values(bundle_fields, decl, received, s1, NamedTuple(),
+                                                    workspaces[ci], mstores[ci], T))
             # The declared shape picks the law, as in `probe_stage1` (§9.3, D-437).
             if !is_bare(decl.outs)
                 returned isa NamedTuple ||
@@ -1018,9 +1021,8 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
             comp = entry.instance                  # read here, not captured: see `probe_stage1`
             update = update_of(tier)
             bundle_fields = bundle_names(update, comp, tier, tuple(keys(stage1[ci])...))
-            bundle = _bundle_values(bundle_fields, decl, in_values(ci, decl), stage1[ci], T;
-                                    y = products[ci], ws = workspaces[ci], m = mstores[ci],
-                                    Δt = 1.0)
+            bundle = _bundle_values(bundle_fields, decl, in_values(ci, decl), stage1[ci],
+                                    products[ci], workspaces[ci], mstores[ci], T)
             append!(diags, tier === CONTINUOUS ?
                 _check_derivative(path,
                     invoke_probed(x_deriv, :x_deriv, path, comp, tier, bundle),
@@ -1097,8 +1099,8 @@ function probe_events(structure::Structure, act::Activation{Float64})
             u = NamedTuple{tuple(keys(keyed_ins(decl))...)}(tuple(
                 (_probe_input(structure, layout, products, ci, face, keyed_ins(decl)[face], Float64)
                  for face in keys(keyed_ins(decl)))...))
-            bundle = _bundle_values(bundle_fields, decl, u, NamedTuple(), Float64;
-                                    y = products[ci], ws = workspaces[ci], m = mstores[ci])
+            bundle = _bundle_values(bundle_fields, decl, u, NamedTuple(), products[ci],
+                                    workspaces[ci], mstores[ci], Float64)
             # A loop, because a `map` closure would capture the instance (see
             # `probe_stage1`).
             declared_names = tuple(keys(declared_events)...)

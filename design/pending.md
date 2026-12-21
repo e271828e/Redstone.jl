@@ -206,16 +206,13 @@ breaking user code, and each may benefit from user feedback first.
   `design/reports/20261221_generator_compile/report.md`, left three groups,
   and none is ruled. In order of what they cost:
   - The build's code outside the generators, the report's section 5. Its
-    largest entry, the keyword calls, is one function, `_bundle_values`
-    (`src/build.jl`). It runs once per probed stage and compiles again for
-    every set of value types it bundles. A throwaway rewrite took the values
-    unspecialized and dropped the keywords, over three runs each on a machine
-    in use. It cut `build` by 0.2 to 0.7 s of 2.5 to 3.0 s on the report's
-    `small` model, and by 3.9 to 4.7 s of 17 to 20 s on `structs`, its worst
-    case. Next on `structs`, by the trace, come `place!` in `cell_layout`,
-    `invoke_probed`, `retype_value`, `_check_derivative`, `_embed_ports` and
-    `_check_ports`. Part of `invoke_probed`'s figure may be the user's stage
-    bodies, which must compile anyway.
+    largest entry, the keyword calls, was one function, `_bundle_values`
+    (`src/build.jl`), and is cured. Next on `structs`, the report's worst
+    case, come by the trace `place!` in `cell_layout`, `invoke_probed`,
+    `retype_value`, `_check_derivative`, `_embed_ports` and `_check_ports`.
+    On its `small` model each is about 0.1 s or less. Part of
+    `invoke_probed`'s figure may be the user's stage bodies, which must
+    compile anyway.
   - The report's third rewrite, R3, which takes the type unspecialized in
     `leaf_types`, `leaf_eltypes` and `_accepts`. It saved 60 to 310 ms on
     four models and nothing on the fifth. `place!` calls the first two, so it

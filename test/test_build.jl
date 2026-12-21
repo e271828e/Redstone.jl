@@ -2661,21 +2661,22 @@ function build_specializations()
         @test specialization_counts(SCALAR_FREE_LAYER) == counts
     end
 
-    @testset "nor does a new state or port type compile the expression builders again (§9.7, D-289)" begin
-        # The first width compiles what the builders compile once. The frame
+    @testset "nor does a new state or port type compile the probe bundle or the expression builders again (§9.7, D-289)" begin
+        # The first width compiles what the functions compile once. The frame
         # after the build runs the gathers and scatters the build does not.
         # `_atom` is off the list, since walks compiled per type infer it too.
-        builders = (Redstone._reconstruct_expr, Redstone._rebuild_expr, Redstone._flatten_expr,
-                    _mreconstruct_expr, _mflatten_expr)
+        layer = (Redstone._bundle_values, Redstone._bundle_side,
+                 Redstone._reconstruct_expr, Redstone._rebuild_expr, Redstone._flatten_expr,
+                 _mreconstruct_expr, _mflatten_expr)
         function first_frame(N)
             sim = Simulation(build_opaque(FreshWidth{N}(1.0)); Δt_frame = 1//10)
             init!(sim)
             step!(sim)
         end
         first_frame(41)
-        counts = specialization_counts(builders)
+        counts = specialization_counts(layer)
         first_frame(43)
-        @test specialization_counts(builders) == counts
+        @test specialization_counts(layer) == counts
     end
 end
 

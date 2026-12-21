@@ -1298,8 +1298,9 @@ state_events(::FreshSawtooth) =
     FreshWidth{N}(rate)
 
 An integrator over one `SVector{N,Float64}`, published and read back, so each
-width is a new state type and a new port type. One test counts what the
-expression builders compile for them (§9.7), at widths no other test uses.
+width is a new state type and a new port type. One test counts what the probe
+bundle and the expression builders compile for them (§9.7), at widths no other
+test uses.
 """
 struct FreshWidth{N} <: AbstractComponent
     rate::Float64
