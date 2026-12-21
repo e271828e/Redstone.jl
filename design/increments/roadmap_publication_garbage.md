@@ -110,6 +110,15 @@ against the tip, and a second matrix followed it the same day. The record is
   section 4). Staging is its own item, above. The larger share is a device's
   own work, which a guide note for device authors addresses, and for a
   bridge an encoding in another process.
+  - **`pending` allocates on every read.** Found on 2026-12-21, beside
+    staging's step, and the user ruled it no budget there. The type of the
+    value it returns is known only at run time, so the read boxes it. A
+    device that staged in a hot loop and read four slots a pass brought 150
+    collections in 200 000 unpaced frames, where the same device without
+    the reads brought none. A GUI that peeks every widget at each render is
+    the case that would pay. What one read allocates, before the step and
+    after it, is measured for the step's record,
+    `20261221_staging_garbage/notes_staging_garbage.md`.
 - **A scheduled collection on the tip.** D-542 rejects a young collection in
   the pacer's wait on measurements of the tree before steps 1 and 2. On the
   tip a device's collections already start at the head of the wait, so a

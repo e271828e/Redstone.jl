@@ -7,21 +7,23 @@ once the prototype reports, what was built and measured.
 
 ## State, 2026-12-21
 
-Stage reached: ruled in part, and the prototype launched. No spec passage
-and no log entry is written yet. They land as a docs commit after the
-readings round and before the code.
+Stage reached: prototyped, and the readings round ruled. The paced rows are
+not run. No spec passage and no log entry is written yet. They land as a
+docs commit before the code.
 
 - The user ruled the cell's shape, the budget, who may wait, a call with a
   finding, the harness writer and the spec's home on 2026-12-21. They are
   "The rulings" below.
-- Five questions wait for the prototype's readings. They are "Open for the
-  prototype" below.
-- The drain's compile increment (`../20261221_drain_compile/`) has its code
-  still to land. This prototype's worktree carries that increment's patch,
-  and nothing of this one reaches `src/` or `test/` before that code and its
-  review's fix are committed. The session `writer-drain` runs that
-  increment, and the two sessions tell each other before a gate or a timing
-  run.
+- The first prototyper built the increment and reported on 2026-12-21. The
+  user ratified its readings the same day, under "Rulings of the readings
+  round".
+- A successor prototyper continues in the same worktree. It rebases onto
+  master's `6169982b`, adds one test, answers the question on the masked
+  wait, takes the figures still owed, runs the mutants, the gate and the
+  examples on the final tree, and makes the paced rows ready.
+- The drain's compile increment (`../20261221_drain_compile/`) closed on
+  2026-12-21, and its final code is `ec118d9d` with one more assertion in
+  `c9f3e10a`. The prototype was built on that increment's first patch.
 
 ## Where the item stood
 
@@ -112,34 +114,83 @@ The user's, on 2026-12-21, each on the coordinator's recommendation.
    names in the writer's type, and names that arrive at run time are the
    case §11.4 designed for.
 
-## Open for the prototype
+## Rulings of the readings round, 2026-12-21
 
-Each comes back as a reading, in the form `../../rules/increment_rules.md`
-gives.
+The user's, on the first prototyper's readings and the coordinator's
+recommendations. The figures are the prototyper's, from the probes named in
+"Scratch", and they join the record with the final tree's.
 
-- **A value that converts.** `_normalize` converts through a dynamic call,
-  since the declared types are a `Vector{Any}`. A value already of its
-  declared type can go into the cell at its position's offset, as the
-  trace's record is written since D-543. Whether a value that converts, such
-  as an `Int` staged to a `Float64` face, is inside the budget depends on
-  what a typed path for it costs. A `convert` is user-extensible code, so it
-  never runs while the word is busy.
-- **The handle's type.** `DeviceHandle` declares `writer::Writer`, so the
-  call into the shim is dynamic and the tuple of pairs is boxed. The
-  coordinator read this as the source of the 256 B at the call and did not
-  measure it. The cure would be D-537's move again, the handle's type
-  carrying the writer's.
-- **The first `stage!`'s compile.** It takes 83 to 89 ms for a writer of 4
-  faces and 507 to 535 ms for one of 300, on the caller's task
-  (`../20261221_drain_compile/probes/first_drain.out`). It is measured on
-  the new shim. The question then is whether D-544's door compiles a
-  writer's stage path too.
-- **How a stager waits**, and how `pending` reads one slot.
-- **Whether lateness gates.** Step 4 reported it and did not gate it.
+1. **A value that converts is outside the budget.** An `Int` staged to a
+   `Float64` face takes the path of a call with a finding. It costs 496 B
+   and 796 ns, against 76 to 79 ns for a value of its declared type. Its
+   `convert` runs before the stager takes the word.
+   - *Rejected, a typed path for it:* it needs the face's declared type at
+     compile time, so the handle's type would carry the writer's, which
+     ruling 2 rejects.
+2. **The handle's type stays, and the shim takes the writer unspecialized.**
+   - The 256 B at `stage!`'s own call came from its unspecialized `Vararg`,
+     which boxed the pairs into a dynamic call. `Vararg{Pair,N}` and a
+     static call into the shim end it.
+   - The shim compiles per call shape and never per writer. The first
+     `stage!` on a writer of 300 faces takes 133 to 152 ms, where it took
+     507 to 535 ms, and it no longer grows with the writer's width.
+   - The shim does not know the cell's type. It reads and writes the word
+     and the batch through the cell's address, and it stores each value at
+     an offset read off the cell's runtime type, as the trace's record is
+     written since D-543. The cold review probes this code.
+   - *Rejected, the handle's type carrying the writer's, D-537's move:* a
+     device's `loop` with its primitives compiles in 182.6 ms for the first
+     handle type and 17.9 ms for each further one, the shim would compile
+     per writer type, and every handle primitive would change.
+   - *Rejected, the offsets kept in the `Writer`:* a second home for the
+     batch's layout. *Rejected, a generated switch over positions:* its
+     compile grows with the width.
+3. **A waiter yields and retries, and the busy span is masked against
+   interrupts.**
+   - A pure spin deadlocks when the holder is a task on the waiter's own
+     thread.
+   - An interrupt between the take and the leave would leave the cell busy
+     for good, and every later door would hang. `src/sim.jl` masks spans
+     for §12.4 already.
+   - `pending` copies the bytes of one slot while it holds the word, and
+     builds the value after it leaves.
+   - Ratified subject to the successor's answer on whether a waiter can
+     yield while masked.
+4. **No door compiles a writer's stage path.** A door could compile the
+   one-pair shapes alone. That costs 195 to 211 ms on a process's first
+   door, and a four-pair call would still compile for 58 to 62 ms at its
+   first use. The call's shape is the author's, and no door knows it. A
+   paced row reads whether a device's first stage, some frames into a run,
+   reaches the loop.
+5. **`pending` has no budget.** It allocates on every read, since the type
+   of what it returns is known only at run time. The finding is under
+   "Device-side garbage" in `../roadmap_publication_garbage.md`.
+
+## Open
+
+- **Whether lateness gates.** It waits for the paced rows. Step 4 reported
+  lateness and did not gate it.
+- **The masked wait**, on which ruling 3 of the readings round depends.
+- **The figures still owed:** the first `stage!`'s compile at 4 faces, and
+  what one `pending` read allocates before the step and after it.
+
+## Found beside the increment
+
+By the first prototyper, on 2026-12-21. None is acted on here.
+
+- **`_replay_drain!` boxes the frame number.** It calls `_discard_staged!`
+  through abstractly typed values, so a frame past 511 is boxed. That is
+  16 B for each writer at each replayed frame, as before this step.
+- **A stage of many pairs is quadratic in its face lookups.** Each pair
+  finds its position by a linear search of the writer's faces. A call of
+  300 pairs on a writer of 300 faces takes 54 µs. A table from face to
+  position would end it, and would be a second home for the schema.
+- **`_replay_writer` builds a `Writer` whose staging cell nothing uses.**
+- **`step!(sim)` allocates 336 B at each call**, through its keywords.
 
 ## The accepting figures
 
-Proposed by the coordinator, and the tolerances wait for the readings round.
+Proposed by the coordinator, and the tolerances wait for the paced rows.
 
 1. The gate and the examples' tests pass.
 2. `allocated_bytes` reads zero on a `stage!` through a handle: four faces
@@ -157,9 +208,12 @@ faces, what `stage!(sim, …)` allocates, and the first `stage!`'s compile.
 
 ## Scratch
 
-- The worktree is `../Redstone.jl-worktrees/staging_garbage/wt`, detached at
-  `00dfae79` with `../20261221_drain_compile/patches/prototype.patch`
-  applied and the root `Manifest.toml` copied in.
-- The prototyper's probes and notes go in
-  `../Redstone.jl-worktrees/staging_garbage/probes/` and
-  `../Redstone.jl-worktrees/staging_garbage/notes_prototype.md`.
+- The worktree is `../Redstone.jl-worktrees/staging_garbage/wt`, with the
+  root `Manifest.toml` copied in. The first prototyper worked at `3affcfbb`,
+  a scratch commit of the drain's compile's first patch on `00dfae79`. The
+  successor moves it to master's `6169982b`.
+- Beside it, under `../Redstone.jl-worktrees/staging_garbage/`:
+  `notes_prototype.md`, the prototypers' notes; `report_phase_a.md`, the
+  first prototyper's report; and `probes/`, with the probes, their outputs,
+  the mutant driver and the paced harness. What the record rests on is
+  committed to this folder before the scratch is cleared.
