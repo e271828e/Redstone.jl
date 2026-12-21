@@ -1,0 +1,30 @@
+== handle
+(Pair{String, Float64},)                                               finding=false bytes=0
+(Pair{Symbol, Float64},)                                               finding=false bytes=0
+(Pair{SubString{String}, Float64},)                                    finding=false bytes=0
+(Pair{Char, Float64},)                                                 finding=false bytes=32   <-- OUTSIDE THE PARTITION
+(Pair{MyKey, Float64},)                                                finding=false bytes=128   <-- OUTSIDE THE PARTITION
+(Pair{Any, Float64},)                                                  finding=false bytes=0
+(Pair{Union{String, Symbol}, Float64},)                                finding=false bytes=0
+(Pair{String, SVector{3, Float64}},)                                   finding=false bytes=0
+(Pair{String, SVector{3, Float32}},)                                   finding=true bytes=672
+(Pair{String, Some{Float64}},)                                         finding=true bytes=640
+(Pair{String, Nothing},)                                               finding=true bytes=528
+(Pair{String, Union{Nothing, Float64}},)                               finding=true bytes=640
+(Pair{String, Bool},)                                                  finding=false bytes=0
+(Pair{String, Int32},)                                                 finding=true bytes=608
+== harness
+(Pair{String, Float64},)                                               finding=false bytes=0
+(Pair{Symbol, Float64},)                                               finding=false bytes=0
+(Pair{SubString{String}, Float64},)                                    finding=false bytes=0
+(Pair{Char, Float64},)                                                 finding=false bytes=32   <-- OUTSIDE THE PARTITION
+(Pair{MyKey, Float64},)                                                finding=false bytes=128   <-- OUTSIDE THE PARTITION
+(Pair{Any, Float64},)                                                  finding=false bytes=0
+(Pair{Union{String, Symbol}, Float64},)                                finding=false bytes=0
+(Pair{String, SVector{3, Float64}},)                                   finding=false bytes=0
+(Pair{String, SVector{3, Float32}},)                                   finding=true bytes=-1
+(Pair{String, Some{Float64}},)                                         finding=true bytes=-1
+(Pair{String, Nothing},)                                               finding=true bytes=-1
+(Pair{String, Union{Nothing, Float64}},)                               finding=true bytes=-1
+(Pair{String, Bool},)                                                  finding=false bytes=0
+(Pair{String, Int32},)                                                 finding=true bytes=-1

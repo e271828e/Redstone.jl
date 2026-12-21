@@ -1,0 +1,16 @@
+calls 848, result type not float(value)'s 0
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=0.1 ex=0.1 -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=0.1 ex=0.1f0 -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=0.1 ex=1//10 -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=0.1 ex=nothing -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=0.1f0 ex=0.1 -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=0.1f0 ex=0.1f0 -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=0.1f0 ex=1//10 -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=0.1f0 ex=nothing -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=1//10 ex=0.1 -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=1//10 ex=0.1f0 -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=1//10 ex=1//10 -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=1//10 ex=nothing -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=nothing ex=0.1 -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=nothing ex=0.1f0 -> Float64
+DOCSTRING CLAIM FALSE: Rational{Int64} under dz=nothing ex=1//10 -> Float64

@@ -1,0 +1,84 @@
+Running 37 files on 4 workers, `--threads=1,0 --warn-overwrite=yes` each, after 47.1 s of startup
+Test Summary:       | Pass  Total   Time
+library_controllers | 1216   1216  46.8s
+Test Summary: | Pass  Total   Time
+linearize     |  230    230  49.1s
+Test Summary:      | Pass  Total   Time
+library_continuous |  938    938  59.9s
+  Dual sweep: 164 covered, 64 skipped, 131 refused at nominal, in 26.2 s
+Test Summary: | Pass  Total     Time
+build         |  659    659  1m12.5s
+Test Summary: | Pass  Total   Time
+failures      |  355    355  36.8s
+Test Summary: | Pass  Total   Time
+trim          |  341    341  38.9s
+Test Summary: | Pass  Total   Time
+conditions    |  486    486  27.0s
+Test Summary: | Pass  Total   Time
+executor      |  135    135  18.5s
+Test Summary: | Pass  Total   Time
+stepper       |  133    133  24.1s
+┌ Warning: ThreadBudget from loop, past the final snapshot's account: the run occupies 3 tasks, the loop and one per rostered device, on 1 thread, so co-resident tasks share a thread and inputs lag — start Julia with `julia -t 3` or more (§12.2)
+└ @ Redstone ~/.julia/dev/Redstone.jl-worktrees/exact_staging/review/src/sim.jl:1773
+┌ Warning: ThreadBudget from loop, past the final snapshot's account: the run occupies 3 tasks, the loop and one per rostered device, on 1 thread, so co-resident tasks share a thread and inputs lag — start Julia with `julia -t 3` or more (§12.2)
+└ @ Redstone ~/.julia/dev/Redstone.jl-worktrees/exact_staging/review/src/sim.jl:1773
+Test Summary: | Pass  Total   Time
+trace         |  652    652  45.7s
+Test Summary:  | Pass  Total   Time
+library_linear |  518    518  26.8s
+Test Summary:    | Pass  Total   Time
+library_discrete |  531    531  25.5s
+Test Summary:     | Pass  Total   Time
+library_junctions |  603    603  28.9s
+Test Summary: | Pass  Total   Time
+readers       |  520    520  27.5s
+Test Summary: | Pass  Total   Time
+descriptor    |  943    943  18.5s
+Test Summary: | Pass  Total   Time
+adaptive      |  131    131  18.7s
+Test Summary:   | Pass  Total   Time
+library_sources |  332    332  19.5s
+Test Summary: | Pass  Total   Time
+discrete      |  319    319  19.3s
+Test Summary: | Pass  Total   Time
+events        |  117    117  14.6s
+Test Summary: | Pass  Total   Time
+table         |  115    115  11.4s
+Test Summary:           | Pass  Total   Time
+library_discontinuities |  181    181  16.9s
+Test Summary: | Pass  Total   Time
+library       |  411    411  10.3s
+Test Summary: | Pass  Total   Time
+lattices      |  228    228  17.9s
+Test Summary: | Pass  Total   Time
+lifecycle     |  517    517  25.9s
+Test Summary: | Pass  Total   Time
+localization  |   96     96  12.1s
+Test Summary: | Pass  Total  Time
+show          |  247    247  8.4s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1272   1272  2.6s
+Test Summary: | Pass  Total  Time
+continuous    |   25     25  2.4s
+Test Summary: | Pass  Total  Time
+assembly      |  419    419  8.6s
+Test Summary: | Pass  Total   Time
+devices       |  338    338  18.6s
+Test Summary: | Pass  Total  Time
+precompile    |    3      3  2.4s
+Test Summary: | Pass  Total  Time
+roster        |  118    118  3.9s
+Test Summary: | Pass  Total  Time
+bindings      |   65     65  1.5s
+Test Summary: | Pass  Total  Time
+leaves        |  219    219  0.8s
+Test Summary: | Pass  Total   Time
+log           |  189    189  20.1s
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total   Time
+dataplane     |  158    158  16.8s
+
+Redstone: 13824 assertions, 13824 passed, 0 failed, 0 errored, 0 broken, in 37 files and 326.4 s
+Slowest, from its call to its result: build 89 s, trace 71 s, library_continuous 68 s, linearize 63 s, library_controllers 59 s
+exit 0

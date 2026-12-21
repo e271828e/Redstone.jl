@@ -1,0 +1,7 @@
+-- after using Redstone
+   svec(Redstone.Writer, Tuple{Pair{String, Float64}}, Redstone.ClaimIndex, Redstone.DiagCell, String, Nothing)  code instances (min, max, invoke set, inferred): Any[]
+-- after attach!
+   svec(Redstone.Writer, Tuple{Pair{String, Float64}}, Redstone.ClaimIndex, Redstone.DiagCell, String, Nothing)  code instances (min, max, invoke set, inferred): Any[]
+-- after the device's first stage!
+   svec(Redstone.Writer, Tuple{Pair{String, Float64}}, Redstone.ClaimIndex, Redstone.DiagCell, String, Nothing)  code instances (min, max, invoke set, inferred): Any[(0x00000000000099ca, 0xffffffffffffffff, true, false)]
+compile time of the first stage!: 106.147625 ms

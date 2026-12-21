@@ -6838,7 +6838,9 @@ The policy sets five budgets.
   ([§11.4][s11-4]). **The budget covers a call of up to 32 pairs**
   ([D-546][d-546]), written out or splatted from a tuple. The splat of a
   wider tuple, or of another collection, allocates at the caller before
-  `stage!` runs. A call that raises a diagnostic allocates it.
+  `stage!` runs. It covers each face given as a `String`, a
+  `SubString{String}` or a `Symbol`. A key of another type may allocate as it
+  becomes a `Symbol`. A call that raises a diagnostic allocates it.
 
 The log's memory needs rules of its own, since the collector does not see it.
 **The log's storage is memory-mapped, outside the collector's accounting**

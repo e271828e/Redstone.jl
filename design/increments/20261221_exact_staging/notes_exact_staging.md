@@ -11,8 +11,9 @@ them.
 Stage reached: the design is landed as D-546 (`918627cf`), this record as
 `8a54b93b`, and the code as `3449c576`, none of it pushed. On `3449c576`'s tree
 the gate passed with 13 824 assertions in 37 files and the examples with 344.
-The cold review is running, under the charter below, in
-`../Redstone.jl-worktrees/exact_staging/review`. The spec, the log and the code are unchanged, and the spec edit is
+The cold review reported, as `reports/report_cold_review.md`, its probes in
+`probes/review/`, and the user ruled on its findings, under "Rulings on the
+review". The fixer is landing the code half. The spec, the log and the code are unchanged, and the spec edit is
 part of the item. Staging's garbage is closed and pushed.
 
 - The worktree is `../Redstone.jl-worktrees/exact_staging/wt`, detached at
@@ -182,6 +183,41 @@ and D-545.
   (`RedstoneInspector.jl/design/initial_design.md`). The candidate needs a
   read on the handle that does not exist. It is ruled when that stage
   reaches it, and nothing is added before.
+
+## Rulings on the review, 2026-12-21
+
+The user's, on the coordinator's recommendations. The findings are F1 to F6 of
+`reports/report_cold_review.md`. The coordinator checked each against the code
+and the review's probes before recommending.
+
+1. **F1: the budget is stated for a face given as a `String`, a
+   `SubString{String}` or a `Symbol`.** Another key type, a `Char` or a string
+   type of the caller's own, allocates 32 B or 128 B as it becomes a `Symbol`.
+   §9.8, D-546 and both `stage!` docstrings say so. D-546 is not pushed, so it
+   is corrected in place. No code changes.
+2. **F2: the message names a cast only where the cast cannot throw**, a real
+   value for a floating-point face, as `Float64(4)`, `Float64(1//3)` or
+   `Float64(true)`. Every other mismatch reads "write a value of the declared
+   type" and names that type. `Int64(1.5)`, `Bool(2)`, `Float64(1.0 + 2.0im)`
+   and the `convert` of an `SVector` of another length were named casts that
+   throw, 8 of the review's 25 cases. A rendering test holds `1.5` on an `Int`
+   face.
+   - *Rejected, trying the `convert` when the message renders:* it runs user
+     code at render.
+3. **F3: the pin on a device's first `stage!` counts only the specializations
+   with compiled code.** A code-less MethodInstance planted for the device route
+   kept the pin green while the first `stage!` compiled for 106 ms. The count by
+   `invoke` reads 1 on that mutant and 0 on the tip.
+4. **F4: `code_rules.md`'s caveat on a staged root input** is worded for the
+   rule that nothing converts.
+5. **F5: the reviewer's wording for `map_input`'s docstring and `_condition`'s
+   comment.**
+6. **F6: D-546, and §9.8 where the budget is stated, join the `# Design:` lines
+   of both `stage!` methods, `stage_writes!` and `_stage_findings!`.**
+
+The docs half, F1's spec and log wording and F4, lands as one commit. A fresh
+fixer lands the code half, F1's docstrings, F2, F3, F5 and F6, as one commit,
+and the reviewer checks the delta.
 
 ## The shape built
 

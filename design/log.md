@@ -27386,7 +27386,8 @@ its entry is refused, on a device's handle and on the harness writer alike
   second type parameter. A pair whose own type hides its value's, as a
   `Pair{String,Any}` does, is refused even when the value fits.
 - The budget covers both writers, up to 32 pairs a call, written out or
-  splatted from a tuple.
+  splatted from a tuple, each face given as a `String`, a `SubString{String}`
+  or a `Symbol`.
 - `pending` and `peek` are withdrawn. A front end that shows its own unapplied
   writes keeps track of them itself. A port view carries no staging slot and
   no cell address.
@@ -27404,7 +27405,9 @@ converts outside the budget, at 496 B a call. Nothing reported the conversion,
 so a device that staged an `Int` to a `Float64` face made garbage at every poll
 and its author had one docstring sentence to learn it from. With the refusal, a
 call within 32 pairs either allocates nothing or carries a finding, in a kind
-that exists. The rule is the comparison the shim's fast path already made, and
+that exists. That holds for faces given as strings or symbols. A key of another
+type, a `Char` or a string type of the caller's own, allocates as it becomes a
+`Symbol`, 32 B and 128 B on a one-pair call. The rule is the comparison the shim's fast path already made, and
 a stage return is held to the same one ([§9.5][s9-5], [D-053][d-053]). A declared type is
 concrete, since every signal is a bits type ([D-518][d-518]), so one comparison decides
 it. No user code runs on a staged value any more, `convert` having been the
