@@ -1,0 +1,6 @@
+mixed, all 12 touched: 0
+mixed, w and p: 0
+device and harness, mixed: 0
+40 faces touched: 0
+drain that maps a page: 176 B allocated, pages 2, mapped +1048576
+replayed mixed record: 0 B; read-back equal: true

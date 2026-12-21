@@ -1,0 +1,3 @@
+after detach!/attach!: equal true schemas true
+after restore!: schemas ["device 2 (Pad)" => [:e, :t], "device 3 (Pad)" => [:m, :f, :w], "harness" => [:g, :i8, :i, :b, :p, :v, :u]] records 5 types DataType[Mix3, SVector{20, Float64}] frames 55 header 50
+replay of the pre-change trace on a twin: true

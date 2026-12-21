@@ -17287,7 +17287,8 @@ activation):
   (`attach!`/`detach!`/`init!`/`restore!`/`overlay!`/`trim!`/`checkpoint`/`linearize`,
   the advances `run!`/`step!`/`replay!`/`live!`, a model's `frame!`
   ([D-526][d-526]), or the readers
-  `series`/`status_series`/`gather`/`signal`/`state`/`modes` on a simulation,
+  `series`/`status_series`/`trace`/`gather`/`signal`/`state`/`modes` on a
+  simulation,
   [D-488][d-488]), the current status, the legal statuses. A refusal on a
   model names `:inconsistent` and `[:consistent]` ([D-527][d-527]).
 - **`StopRequestInvalid`** ([§13.5][s13-5]). Error · service · collected,

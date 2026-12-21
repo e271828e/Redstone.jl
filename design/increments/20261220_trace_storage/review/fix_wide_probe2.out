@@ -1,0 +1,105 @@
+
+[3788] signal 15: Terminated: 15
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/trace_storage/fix/wide_probe.jl:17
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+_ZNK4llvm19SmallPtrSetImplBase6doFindEPKv at /Users/miguel/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+contains_imp at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/usr/include/llvm/ADT/SmallPtrSet.h:230 [inlined]
+count at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/usr/include/llvm/ADT/SmallPtrSet.h:453 [inlined]
+PoisonValues at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/llvm-propagate-addrspaces.cpp:75
+LiftPointer at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/llvm-propagate-addrspaces.cpp:149
+visitMemop at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/llvm-propagate-addrspaces.cpp:218
+visit<llvm::ilist_iterator_w_bits<llvm::ilist_detail::node_options<llvm::Instruction, false, false, void, true, llvm::BasicBlock>, false, false> > at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/usr/include/llvm/IR/InstVisitor.h:89 [inlined]
+visit at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/usr/include/llvm/IR/InstVisitor.h:104 [inlined]
+visit<llvm::ilist_iterator<llvm::ilist_detail::node_options<llvm::BasicBlock, false, false, void, false, void>, false, false> > at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/usr/include/llvm/IR/InstVisitor.h:89 [inlined]
+visit at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/usr/include/llvm/IR/InstVisitor.h:100 [inlined]
+propagateJuliaAddrspaces at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/llvm-propagate-addrspaces.cpp:290
+run at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/llvm-propagate-addrspaces.cpp:306
+_ZN4llvm11PassManagerINS_8FunctionENS_15AnalysisManagerIS1_JEEEJEE3runERS1_RS3_ at /Users/miguel/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm27ModuleToFunctionPassAdaptor3runERNS_6ModuleERNS_15AnalysisManagerIS1_JEEE at /Users/miguel/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+_ZN4llvm11PassManagerINS_6ModuleENS_15AnalysisManagerIS1_JEEEJEE3runERS1_RS3_ at /Users/miguel/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/libLLVM.dylib (unknown line)
+run at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/pipeline.cpp:828
+operator() at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/jitlayers.cpp:1512 [inlined]
+withModuleDo<(lambda at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/jitlayers.cpp:1473:30)> at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/usr/include/llvm/ExecutionEngine/Orc/ThreadSafeModule.h:136 [inlined]
+operator() at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/jitlayers.cpp:1473
+operator() at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/jitlayers.cpp:1648 [inlined]
+addModule at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/jitlayers.cpp:2117
+jl_compile_codeinst_now at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/jitlayers.cpp:681
+jl_compile_codeinst_impl at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/jitlayers.cpp:875
+jl_compile_method_internal at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/gf.c:3739
+_jl_invoke at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/gf.c:4201 [inlined]
+ijl_apply_generic at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/gf.c:4410
+#compile#388 at /Users/miguel/.julia/dev/Redstone.jl/src/build.jl:1283
+compile at /Users/miguel/.julia/dev/Redstone.jl/src/build.jl:1242 [inlined]
+_materialize at /Users/miguel/.julia/dev/Redstone.jl/src/model.jl:115
+jfptr__materialize_34052 at /Users/miguel/.julia/compiled/v1.13/Redstone/lAjwA_xAW8D.dylib (unknown line)
+#Model#592 at /Users/miguel/.julia/dev/Redstone.jl/src/model.jl:106
+Model at /Users/miguel/.julia/dev/Redstone.jl/src/model.jl:98 [inlined]
+Model at /Users/miguel/.julia/dev/Redstone.jl/src/model.jl:98 [inlined]
+#Simulation#660 at /Users/miguel/.julia/dev/Redstone.jl/src/sim.jl:320
+Simulation at /Users/miguel/.julia/dev/Redstone.jl/src/sim.jl:320 [inlined]
+#Simulation#661 at /Users/miguel/.julia/dev/Redstone.jl/src/sim.jl:322 [inlined]
+Simulation at /Users/miguel/.julia/dev/Redstone.jl/src/sim.jl:322
+jfptr_Simulation_30250 at /Users/miguel/.julia/compiled/v1.13/Redstone/lAjwA_xAW8D.dylib (unknown line)
+#Simulation#662 at /Users/miguel/.julia/dev/Redstone.jl/src/sim.jl:324
+Simulation at /Users/miguel/.julia/dev/Redstone.jl/src/sim.jl:324
+unknown function (ip: 0x13c250077) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/julia.h:2319 [inlined]
+do_call at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/interpreter.c:123
+eval_stmt_value at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/interpreter.c:194 [inlined]
+eval_body at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/interpreter.c:675
+jl_interpret_toplevel_thunk at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/interpreter.c:884
+jl_toplevel_eval_flex at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/toplevel.c:742
+jl_eval_toplevel_stmts at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/toplevel.c:585
+jl_toplevel_eval_flex at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/toplevel.c:683
+ijl_toplevel_eval at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/toplevel.c:754 [inlined]
+ijl_toplevel_eval_in at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/toplevel.c:799
+eval at ./boot.jl:489
+include_string at ./loading.jl:3091
+_include at ./loading.jl:3151
+include at ./Base.jl:309
+exec_options at ./client.jl:344
+_start at ./client.jl:577
+jfptr__start_62984.1 at /Users/miguel/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/lib/julia/sys.dylib (unknown line)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/julia.h:2319 [inlined]
+true_main at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/jlapi.c:985
+jl_repl_entrypoint at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/jlapi.c:1152
+unknown function (ip: 0x0) at (unknown file)
+Allocations: 193195596 (Pool: 193194771; Big: 825); GC: 235
+EXIT 137

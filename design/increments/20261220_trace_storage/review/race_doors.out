@@ -1,0 +1,5 @@
+task done: true failed: false
+threads: 4 calls: 63669 bad records: 0
+trace errors: Dict("DiagnosticError{MissingInit}" => 182)
+door errors: Dict{String, Int64}()
+DiagnosticError: MissingInit: `trace` before `init!`: no run has opened and this simulation is `built` — `init!` is mandatory (§12.6)

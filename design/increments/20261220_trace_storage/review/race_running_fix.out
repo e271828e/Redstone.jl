@@ -1,0 +1,15 @@
+task done: true failed: false lifecycle: stopped
+threads: 4 calls: 957613 frames: 100000 pages: 45
+anomalies: Dict{String, Int64}()
+errors: Dict("DiagnosticError{ServiceLifecycle}" => 957613)
+call 1 threw DiagnosticError: ServiceLifecycle: `trace` is a stopped-sim operation and the simulation is running — the roster is frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6
+call 2 threw DiagnosticError: ServiceLifecycle: `trace` is a stopped-sim operation and the simulation is running — the roster is frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6
+call 3 threw DiagnosticError: ServiceLifecycle: `trace` is a stopped-sim operation and the simulation is running — the roster is frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6
+call 4 threw DiagnosticError: ServiceLifecycle: `trace` is a stopped-sim operation and the simulation is running — the roster is frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6
+call 5 threw DiagnosticError: ServiceLifecycle: `trace` is a stopped-sim operation and the simulation is running — the roster is frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6
+call 6 threw DiagnosticError: ServiceLifecycle: `trace` is a stopped-sim operation and the simulation is running — the roster is frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6
+call 7 threw DiagnosticError: ServiceLifecycle: `trace` is a stopped-sim operation and the simulation is running — the roster is frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6
+call 8 threw DiagnosticError: ServiceLifecycle: `trace` is a stopped-sim operation and the simulation is running — the roster is frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6
+call 9 threw DiagnosticError: ServiceLifecycle: `trace` is a stopped-sim operation and the simulation is running — the roster is frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6
+call 10 threw DiagnosticError: ServiceLifecycle: `trace` is a stopped-sim operation and the simulation is running — the roster is frozen per run and the loop owns the stores between drains (§11.3, §12.5, §12.6
+final trace clean: true

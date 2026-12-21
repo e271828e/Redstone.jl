@@ -1,0 +1,8 @@
+schemas = ["device 1 (Pad)" => [:p, :g], "device 2 (Pad)" => [:e, :w, :i8], "harness" => [:f, :i, :b, :m, :v, :t, :u]]
+records = 72357 pages = 6 used = 305918 frames = 40000
+round trip vs oracle: true
+second call equal: true
+replayed trace equal: true schemas false frames true
+final inputs equal: true
+halted prefix equal: true
+continuation step ok, frames 20004

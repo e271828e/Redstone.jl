@@ -8,9 +8,10 @@ was built and measured.
 
 ## State, 2026-12-21
 
-Stage reached: the prototype is settled, its readings are ruled, and this
-record is written. The patch is `patches/trace_storage.patch`, the
-prototype's own diff. Applying it is next, then the cold review.
+Stage reached: the code is committed, reviewed cold, fixed, and the fix is
+verified by the reviewer. What is left is the user's: a word on the
+coordinator's rulings, the reading of the arc's diff, and the push. The
+scratch is cleared after the push.
 
 | what | commit |
 |---|---|
@@ -23,13 +24,26 @@ prototype's own diff. Applying it is next, then the cold review.
 | the comment on `_claim_slot!` | `b0cba041` |
 | D-543 and its spec passages | `5ee05944` |
 | the measured figures in §11.5 and D-543's Rationale | `1bb7072e` |
+| this record, with the patch and the probes | `2496c166` |
+| the code | `ee83d5ba` |
+| the stage on the bullet, and the question on the persistence bullet | `4e2f5b46` |
+| `trace` refused while the simulation runs, in §11.5, Appendix B and D-543 | `8be7e2ca` |
+| the review's fixes | `a33e5ae1` |
 
-- None of these is pushed. `origin/master` stands at `ea8f576c`.
-- The user was away for the readings round and delegated it. The
-  coordinator's rulings are under "Rulings of the readings round", each for
-  the user to confirm or reverse.
-- The gate passed in the prototype's worktree at `18f74fac` with the patch,
-  13 744 assertions in 37 files, and the examples with 344.
+- None of these is pushed. `origin/master` stands at `ea8f576c`. The arc to
+  read is `18f74fac..HEAD`.
+- The gate passed on `a33e5ae1` with 13 752 assertions in 37 files, and the
+  examples with 344. Every later commit touches `design/` alone.
+- The user was away for the readings round and the review, and delegated
+  both. The coordinator's rulings wait for the user's word:
+  - the seven readings, the third figure's tolerance and the two accepted
+    survivors, under "Rulings of the readings round" and "The cold review";
+  - above all R5, the door's order with no collection at a refused page,
+    and the refusal of `trace` while the simulation runs, which changes
+    what a call does and added a bullet to D-543's Position.
+- The paced rows ran on the prototype's worktree, before the review. The
+  fix renames locals in the write and adds one check to `trace`, so the rows
+  were not run again.
 - The inspector's source and tests name neither `Trace`, `TraceBatch`,
   `trace(` nor `replay!`. The prototyper confirmed it, and no pin bump is
   owed.
@@ -658,7 +672,7 @@ The review of `ee83d5ba` passed the gate on Julia 1.13.5 with 13 744
 assertions, the examples with 344 and the docs build. Its probes, its nine
 mutants and its notes are in
 `/Users/miguel/.julia/dev/Redstone.jl-worktrees/trace_storage/review/`, to be
-copied to `review/` here before the scratch is cleared. The rulings are the
+and its scripts and outputs are copied to `review/` here. The rulings are the
 coordinator's, as in the readings round.
 
 | finding | ruling |
@@ -698,7 +712,32 @@ coordinator's, as in the readings round.
   The reviewer's `empty_at_end.jl` shows the case right. A test would
   replay about 16 000 frames to pin it.
 
+The fixer landed the rulings as `a33e5ae1`, with the gate at 13 752
+assertions and the examples at 344. Each new test goes red with its fix
+reverted or its mutant applied. Its attempt at a record over 1 MiB ran past
+six minutes before the build, so the page's floor keeps its survivor
+(`review/fix_wide_probe.jl`). The reviewer verified the delta and closed the
+seven findings:
+
+- `race_running.jl` on the fix made 957 613 calls of `trace(sim)` beside a
+  run. All were refused, and the trace after the stop was whole.
+- The mutants of findings 1, 4 and 5 now go red. The routed files pass with
+  1974 assertions.
+- Appendix C's entry for `ServiceLifecycle` left `trace` out of its readers.
+  It is added.
+
+The copies under `review/` here keep the absolute paths of the scratch.
+
 ## Found beside the increment
+
+- The test of a later page reads `LOG_MAPPED` and then calls `mapped_after`,
+  which holds the collector only inside its body. A collection between the
+  two would free pages that earlier testsets dropped and turn the test red
+  for no fault. `held_through_door` and the test under `log_max = Inf` in
+  `test/test_log.jl` have had the same window. The reviewer saw no
+  collection there in 200 tries (`review/gc_window.jl`). The cure is a
+  helper that holds the collector, reads the count, calls and returns the
+  rise, for the three tests.
 
 - A replay feed sorted by frame alone, without the writer's index, passes
   the suite. The order shows only for a hand-built trace whose records of
@@ -740,6 +779,12 @@ one machine, and cleared after the push.
   and `harness/libgcstamp.dylib`, built from `gcstamp.c`.
 - `prototyper_notes.txt` is the prototyper's own notes, copied to
   `probes/prototyper_notes.txt` here.
+- `review_wt/` is the reviewer's worktree, detached at `a33e5ae1` and clean.
+  `review/` holds its probes, outputs and notes, with two copies of the
+  tree, `mut_wt/` and `refuse_wt/`.
+- `fix/` holds the fixer's four mutated copies and its outputs.
+- `landing/` holds the output of the gate and of the examples at the code
+  commit.
 - The copied scripts keep the absolute paths of that scratch.
 
 `../Redstone.jl-worktrees/pooled_snapshots/` holds two worktrees of step 2,

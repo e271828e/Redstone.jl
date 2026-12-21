@@ -1,0 +1,9 @@
+init!            refused as ruled: true old run: true lifecycle: initialized trace same: true mapped held: 27788080 after gc: 0
+overlay!         refused as ruled: true old run: true lifecycle: initialized trace same: true mapped held: 27788080 after gc: 0
+restore!(cp)     refused as ruled: true old run: true lifecycle: initialized trace same: true mapped held: 27788080 after gc: 0
+restore!(state)  refused as ruled: true old run: true lifecycle: initialized trace same: true mapped held: 27788080 after gc: 0
+replay!          refused as ruled: true old run: true lifecycle: initialized trace same: true mapped held: 27788080 after gc: 0
+loop refusal: StepError{SystemError} cause SystemError lifecycle errored
+records 16384 last frame 16384 frames 16385 staged up to k = 16385
+table a = 16384.0 last recorded a = 16384.0
+twin inputs equal: true

@@ -1,0 +1,80 @@
+# Cold review of ee83d5ba (trace storage), reviewer notes
+Worktree review_wt detached at 4e2f5b46. Probes here. prelude.jl loads the suite's names
+(run probes from review_wt with JULIA_LOAD_PATH="@:@stdlib" --project=test --check-bounds=yes).
+
+[M1] Gate on 1.13.5 (Project floor 1.13): 13744 assertions, all passed, 37 files, 311 s, exit 0 (gate.out).
+Read: code_rules, notes (rulings, readings round, tests pin, charter), D-543, §11.5, diff of all 7 files.
+Leads to probe:
+ L1 trace(sim) is not refused while running (series etc. are, D-488). Decode ignores `used` and reads
+    to the zero mark -> a concurrent decode can read a half-written record (n=0 / position 0 -> BoundsError,
+    torn values). Also `for page in trc.pages` while the loop push!es.
+ L2 _largest_record vs _record_size: page > 1 MiB unreachable in the suite; mutant on _largest_record likely survives.
+ L3 decode `at + 16 ≤ page_end` -> `<` survives? (empty record at exact page end; hand-built trace only)
+ L4 first-page refusal path (_reserve_trace catch) has no test; probe on a mutated copy.
+[M2] fuzz_roundtrip.jl seed 1, 40000 frames, 3 writers, 12 mixed types (padded structs, enum, Bool, NaN payloads,
+  -0.0, SVector{20}, NTuple{3,UInt8}, Int->Float64 conversion, coalesced stages): 72357 records, 6 pages,
+  round trip === oracle; replay whole and halted equal; continuation steps. SOUND. (fuzz_roundtrip_s1.out)
+  race_running.jl (pace 20, 100k frames, -t 4, 40-face device): 122910 trace(sim) calls during run!,
+  1 BoundsError "40-element Vector{Any} at index [0]" -> FINDING F1 (decode reads a record the loop is writing;
+  trace(sim) is legal while running, unlike series). race_running.out.
+  mutants.py running 9 mutants M1..M9 on mut_wt (routed subset), output mutants.out, logs mut_*.log.
+[M3] partial_states.jl (deterministic): stores of one _record! replayed by hand past the cursor:
+  writer stored before n -> trace(sim) returns an extra EMPTY record silently; n stored before positions ->
+  BoundsError; positions before values -> record of 0.0 values silently. Confirms F1 mechanism (decode reads
+  to the zero mark, ignores `used`, no publication order). partial_states.out.
+  race_doors.jl: 63669 trace(sim) calls beside 300 doors+steps on another thread: only MissingInit (legit,
+  run unopened mid-door), no crash, no bad record. SOUND. race_doors.out.
+  page_refusal.jl on refuse_wt (probe-only REFUSE_AT in _reserved): every door refused as ArgumentInvalid
+  :reservation :trace, old run kept, trace same, log 27.8 MB held until gc then 0 (R5 as ruled). Mid-run
+  refusal: StepError{SystemError}, errored, 16384 records, table == last record, twin replay equal. SOUND.
+  Naming: locals/params `at` in trace.jl shadow exported Redstone.at (conditions.jl) -> rule nit F-naming
+  (pre-existing `at` local in dataplane.jl:974 too). `position` is a Base fn: check if src calls it (no hit).
+[M4] mutants M1 (page ignores largest record) and M2 (decode `≤`->`<`) SURVIVE the routed subset.
+  empty_at_end.jl: hand-built trace, empty record ending page 1 exactly, replayed with trace on ->
+  equal under current code (M2 would drop it). Reachable through the public 4-arg Trace.
+  alloc_shapes.jl first run had a probe bug (fill bound 16 B -> endless pages); killed my pid 98064; rerun.
+  Draft findings: F1 race (crash/corruption); F2 _largest_record third home of layout + comment trace.jl:74
+  false + M1 survives; F3 M2 survives (missing test, low); F4 `at` locals shadow Redstone.at (rule);
+  F5 Trace docstring "Each value has its root input's declared type" false for hand-built traces (nit).
+  Pending: M3..M9 results, alloc_shapes, examples tests, docs build.
+[M5] examples: 344/344 pass (examples.out). docs build: whole site exit 0, only the deploy-skip warning (docs.out).
+  worktree status clean.
+  alloc_shapes: 0 B for 12 mixed faces, w+p, device+harness mixed, 40 faces, replayed mixed record; a drain
+  that maps a page: 176 B, +1048576 mapped (as §9.8 admits). SOUND.
+  small_pages.jl: RunTrace with page == largest record (303 B), 3000 random-mask records via _record!,
+  2509 pages, decode == oracle; _largest_record == _record_size(full). SOUND (current code).
+  M3 (later pages on the heap) SURVIVES -> F6 missing test. M4 red (1 failure in trace), M5 red.
+[M6] mutants (routed subset `trace log dataplane roster devices lifecycle bindings`, gate flags, 1966 baseline):
+  M1 page ignores largest        SURVIVES (F2)
+  M2 decode ≤ -> <               SURVIVES (F3)
+  M3 later pages on the heap      SURVIVES (F4)
+  M4 replay thunk writer 1        red, 1 failure (trace)
+  M5 run_trace.frames = 0         red, 13 F 2 E
+  M6 restore!(state) ignores trace=false  SURVIVES (F5)
+  M7 overlay! ignores trace=false red, 1 F
+  M8 replay! ignores trace=false  red, 2 F 1 E
+  M9 sort by frame only           SURVIVES, pre-existing (the sort key only renamed) -> beside the increment
+  mut_wt src verified restored.
+FINDINGS for the fix-commit check:
+  F1 trace(sim) while running decodes a record mid-write (race_running.out, partial_states.out). Re-run both
+     probes on the fix (race_running.jl 20 100 with -t 4; partial_states.jl expects decode to stop at cursor
+     or a ServiceLifecycle refusal while running).
+  F2 _largest_record = third home of the layout; comment trace.jl:75 false; M1 survives.
+  F3 M2 survives (empty record ending a page; empty_at_end.jl). Accept or test.
+  F4 M3 survives: no test that a later page is mapped/counted. Re-run M3 on the fix.
+  F5 M6 survives: no test of restore!(sim, state; trace = false). Re-run M6 on the fix.
+  F6 `at` locals shadow Redstone.at (trace.jl:118,145,157,167); `T` local Type at trace.jl:178.
+  F7 Trace docstring trace.jl:53-54 "Each value has its root input's declared type" false for hand-built.
+To verify the fix: gate on the fix tip, mutants M1-M3,M6 via mutants.py (update strings if code moved),
+  probes race_running, partial_states, empty_at_end, small_pages, fuzz_roundtrip, alloc_shapes.
+[M7] roster_change.jl: trace(sim) after stop + detach!/attach! equals the pre-change trace; restore! continues with new schemas and right types; twin replay equal. SOUND. Report sent next.
+[D1] Delta check of a33e5ae1 (docs 8be7e2ca). review_wt at a33e5ae1. mut_wt resynced; mutants.py gained M10
+  (drop `assert_stopped(sim, :trace)`). Running: routed_fix.out, then mutants_fix.out (M3, M6, M10).
+  race_running.jl (end wait now bounded) on fix: 957613 calls during run!, all ServiceLifecycle, 0 records
+  returned mid-run, final trace after stop clean (100k frames, 45 pages). F1 closed.
+  New nit: Appendix C ServiceLifecycle entry (spec.md:17285-17292) lists the readers without `trace`.
+  F4 test window: `mapped = LOG_MAPPED[]` read before mapped_after disables GC; a GC there finalizes earlier
+  dropped logs/pages -> spurious red possible (rare). Fix: read baseline inside the GC-disabled region.
+[D2] routed on a33e5ae1: 1974 assertions, all passed (1966 + 8). M3 red (1 F), M6 red (1 F), M10 (drop
+  assert_stopped in trace) red (1 F 2 E, the new testset). gc_window.jl: 0 of 200 collections in the window
+  between the LOG_MAPPED read and GC.enable(false) -> rare, nit. Verdict: sound to land; Appendix C nit open.

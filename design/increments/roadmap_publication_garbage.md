@@ -36,7 +36,7 @@ ahead of the code.
 | ahead of step 2: the table's type as a parameter | landed on 2026-12-18 | D-537 | `20261218_table_type/rulings_table_type.md`, `20261218_table_type/notes_table_type.md` |
 | 2. C, publication | pushed on 2026-12-19 | D-539 to D-541 | `20261217_pooled_snapshots/rulings_pooled_snapshots.md`, `20261217_pooled_snapshots/notes_pooled_snapshots.md` |
 | 3. no scheduled collection, and no switch on the collector | landed on 2026-12-19 | D-542 | the entry |
-| 4. the trace's kept records | committed on 2026-12-21 as `ee83d5ba`, not pushed, cold review next | D-543 | `20261220_trace_storage/notes_trace_storage.md` |
+| 4. the trace's kept records | committed on 2026-12-21 as `ee83d5ba`, reviewed and fixed as `a33e5ae1`, not pushed | D-543 | `20261220_trace_storage/notes_trace_storage.md` |
 | 5. staging's garbage | not started | none | `../pending.md`'s bullet |
 
 - Steps 4 and 5 are the two the user added on 2026-12-20, the trace first.

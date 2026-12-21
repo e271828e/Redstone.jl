@@ -1,0 +1,5 @@
+complete: TraceBatch[TraceBatch(1, 1, Pair{Int64, Any}[1 => 1.5, 2 => 2.5, 3 => 3.5, 4 => 4.5])]
+frame stored: TraceBatch[TraceBatch(1, 1, Pair{Int64, Any}[1 => 1.5, 2 => 2.5, 3 => 3.5, 4 => 4.5])]
+writer stored, n not yet: TraceBatch[TraceBatch(1, 1, Pair{Int64, Any}[1 => 1.5, 2 => 2.5, 3 => 3.5, 4 => 4.5]), TraceBatch(2, 1, Pair{Int64, Any}[])]
+n stored, first position not yet: threw BoundsError: attempt to access 4-element Vector{Any} at index [0]
+positions stored, values not yet (or not yet visible): TraceBatch[TraceBatch(1, 1, Pair{Int64, Any}[1 => 1.5, 2 => 2.5, 3 => 3.5, 4 => 4.5]), TraceBatch(2, 1, Pair{Int64, Any}[1 => 0.0, 2 => 0.0, 3 => 0.0, 4 => 0.0])]

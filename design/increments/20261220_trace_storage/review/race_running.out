@@ -1,0 +1,6 @@
+task done: false failed: false lifecycle: running
+threads: 4 calls: 122910 frames: 100000 pages: 45
+anomalies: Dict{String, Int64}()
+errors: Dict("BoundsError" => 1)
+call 122829 threw BoundsError: attempt to access 40-element Vector{Any} at index [0]
+final trace clean: true

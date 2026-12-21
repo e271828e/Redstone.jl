@@ -1,0 +1,46 @@
+ERROR: LoadError: DiagnosticError: 1 diagnostics
+  IllegalPortType: `k`: input face `w` declares Wide, which is a primitive type that is neither a real nor an enum, and a port value is isbits — carry the value as a real or an enum, a character as its code point `UInt32(c)` (§4.3)
+Stacktrace:
+ [1] build(root::AbstractComponent; activations::Tuple{})
+   @ Redstone ~/.julia/dev/Redstone.jl/src/build.jl:709
+ [2] build
+   @ ~/.julia/dev/Redstone.jl/src/build.jl:678 [inlined]
+ [3] Simulation(root::Group{@NamedTuple{k::WideIn}, Tuple{}, Tuple{Pair{String, String}}, Tuple{}, @NamedTuple{}}; kw::@Kwargs{Δt_frame::Rational{Int64}})
+   @ Redstone ~/.julia/dev/Redstone.jl/src/sim.jl:324
+ [4] top-level scope
+   @ ~/.julia/dev/Redstone.jl-worktrees/trace_storage/fix/wide_probe.jl:16
+ [5] include(mod::Module, _path::String)
+   @ Base ./Base.jl:309
+ [6] exec_options(opts::Base.JLOptions)
+   @ Base ./client.jl:344
+ [7] _start()
+   @ Base ./client.jl:577
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/trace_storage/fix/wide_probe.jl:16
+
+caused by: DiagnosticError: 1 diagnostics
+  IllegalPortType: `k`: input face `w` declares Wide, which is a primitive type that is neither a real nor an enum, and a port value is isbits — carry the value as a real or an enum, a character as its code point `UInt32(c)` (§4.3)
+Stacktrace:
+  [1] cell_layout(structure::Redstone.Structure, decls::Vector{Redstone.Decls}, ::Type{Float64})
+    @ Redstone ~/.julia/dev/Redstone.jl/src/build.jl:423
+  [2] _nominal(structure::Redstone.Structure)
+    @ Redstone ~/.julia/dev/Redstone.jl/src/build.jl:898
+  [3] (::Redstone.var"#363#364"{Tuple{}, Vector{Redstone.Diagnostic}})()
+    @ Redstone ~/.julia/dev/Redstone.jl/src/build.jl:698
+  [4] with(::Redstone.var"#363#364"{Tuple{}, Vector{Redstone.Diagnostic}}, ::Pair{Base.ScopedValues.ScopedValue{Union{Nothing, Vector{Redstone.Diagnostic}}}, Vector{Redstone.Diagnostic}})
+    @ Base.ScopedValues ./scopedvalues.jl:324
+  [5] build(root::AbstractComponent; activations::Tuple{})
+    @ Redstone ~/.julia/dev/Redstone.jl/src/build.jl:686
+  [6] build
+    @ ~/.julia/dev/Redstone.jl/src/build.jl:678 [inlined]
+  [7] Simulation(root::Group{@NamedTuple{k::WideIn}, Tuple{}, Tuple{Pair{String, String}}, Tuple{}, @NamedTuple{}}; kw::@Kwargs{Δt_frame::Rational{Int64}})
+    @ Redstone ~/.julia/dev/Redstone.jl/src/sim.jl:324
+  [8] top-level scope
+    @ ~/.julia/dev/Redstone.jl-worktrees/trace_storage/fix/wide_probe.jl:16
+  [9] include(mod::Module, _path::String)
+    @ Base ./Base.jl:309
+ [10] exec_options(opts::Base.JLOptions)
+    @ Base ./client.jl:344
+ [11] _start()
+    @ Base ./client.jl:577
+sizeof 1048575
+EXIT 1
