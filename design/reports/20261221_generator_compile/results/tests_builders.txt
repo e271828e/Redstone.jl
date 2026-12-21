@@ -1,0 +1,38 @@
+Running 16 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 65.9 s of startup
+Test Summary: | Pass  Total  Time
+leaves        |  219    219  1.0s
+Test Summary: | Pass  Total  Time
+continuous    |   25     25  8.1s
+Test Summary: | Pass  Total   Time
+table         |  115    115  14.0s
+Test Summary: | Pass  Total   Time
+executor      |  135    135  22.3s
+Test Summary: | Pass  Total   Time
+events        |  117    117  18.5s
+Test Summary: | Pass  Total   Time
+discrete      |  319    319  17.3s
+Test Summary: | Pass  Total  Time
+dataplane     |  112    112  8.1s
+Test Summary: | Pass  Total   Time
+linearize     |  230    230  42.6s
+Test Summary: | Pass  Total   Time
+trim          |  341    341  35.1s
+  Dual sweep: 163 covered, 64 skipped, 131 refused at nominal, in 26.6 s
+Test Summary: | Pass  Total     Time
+build         |  658    658  1m08.9s
+Test Summary: | Pass  Total  Time
+bindings      |   64     64  3.3s
+Test Summary: | Pass  Total  Time
+precompile    |    1      1  0.6s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1266   1266  2.8s
+Test Summary: | Pass  Total   Time
+devices       |  348    348  16.5s
+Test Summary: | Pass  Total   Time
+trace         |  635    635  35.4s
+Test Summary: | Pass  Total   Time
+conditions    |  486    486  26.7s
+
+Redstone: 5071 assertions, 5071 passed, 0 failed, 0 errored, 0 broken, in 16 files and 186.0 s
+Slowest, from its call to its result: build 82 s, trace 57 s, linearize 52 s, trim 48 s, conditions 37 s
+builders exit 0

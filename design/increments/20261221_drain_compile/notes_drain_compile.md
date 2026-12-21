@@ -88,8 +88,12 @@ compile of types new to the process, from `probes/width_scaling.out` and
     return to the comprehension survives the suite. The trap is an authoring
     caveat in `../../rules/code_rules.md`. The routed files passed with 1976
     assertions.
-  - The other generated functions of `src/`, 43 in all, go to an audit by a
-    high-tier agent, at the user's request.
+  - The other generated functions of `src/` went to an audit by a high-tier
+    agent, at the user's request. Its record is
+    `../../reports/20261221_generator_compile/report.md`. It found the trap
+    in one more place, `_bundle_expr` in `src/executor.jl`, and a larger cost
+    of another kind, the four expression builders of `src/leaves.jl`, which
+    compile again per type they walk. Nothing in it is ruled.
 - **`_record!` inlines the page's growth into every writer type's body.**
   Behind a function that takes no batch, `_record!` compiles in 5.5 ms
   against 9 ms, and the thunk gives most of that back. No gain.

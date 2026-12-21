@@ -1,0 +1,43 @@
+generators: 42 without a probe signature: Tuple{Symbol, Any}[]
+bindings.jl:103 map_input                    warm-up  16.85  new   0.01    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) (_map_channel(datum, b, 
+conditions.jl:748 _authored_values           warm-up  12.06  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) ((authored[1])(tree), (a
+conditions.jl:853 _writes!                   warm-up   0.02  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) _write!(writes[1], exec,
+conditions.jl:856 _sweep_prefixes            warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) _compare(prefixes[1], tr
+dataplane.jl:393 _merge                      warm-up  23.89  new    0.0    0.0    0.0    0.0    0.0   begin Batch{V, M}((if incoming.mask[1] incoming.staged[1] el
+dataplane.jl:412 _apply!                     warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin batch.mask[1] && scatter_cell!(table, addrs[1], 
+dataplane.jl:779 _cell_pages                 warm-up   0.02  new    0.0    0.0    0.0    0.0    0.0   begin NamedTuple{(:f706_1, :f706_2)}(begin $(Expr(:meta, :in
+dataplane.jl:968 _copy_ranges!               warm-up   0.02  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) _copy_ranges!(getfield(c
+executor.jl:140 make_bundle                  warm-up   5.83  new    5.7   5.73    5.7   5.66   5.71   begin begin $(Expr(:meta, :inline)) NamedTuple{(:x, :u, :t)}
+executor.jl:148 make_bundle                  warm-up   5.83  new   5.84   5.69   5.75   5.71   5.75   begin begin $(Expr(:meta, :inline)) NamedTuple{(:x, :u, :y)}
+executor.jl:155 make_bundle                  warm-up   0.02  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) NamedTuple{(:s, :u, :Δt)
+executor.jl:213 make_bundle                  warm-up    5.8  new   5.78   5.68    5.8   5.71   5.75   begin begin $(Expr(:meta, :inline)) NamedTuple{(:x, :u, :m)}
+executor.jl:223 make_handler_bundle          warm-up   5.73  new   5.71   5.69   5.68   5.82   5.71   begin begin $(Expr(:meta, :inline)) NamedTuple{(:x, :u, :m)}
+executor.jl:302 _project_chunks              warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) _project_chunk!(chunks[1
+executor.jl:306 _project_walk                warm-up  12.42  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) run_project!(projects[1]
+executor.jl:311 _guard_chunks                warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) _guard_chunk!(chunks[1],
+executor.jl:315 _guard_walk                  warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) _guard_entry!(entries[1]
+executor.jl:328 _fire_chunks                 warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) _fire_chunk!(chunks[1], 
+executor.jl:332 _fire_walk                   warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) _fire_entry!(entries[1],
+executor.jl:361 _store_successor!            warm-up    7.1  new    0.0    0.0    0.0    0.0    0.0   begin begin sstore[] = NamedTuple{(:f2006_1, :f2006_2)}(s⁺) 
+executor.jl:390 _merge_modes!                warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin mstore[] = merge(mstore[], m) nothing end end
+executor.jl:496 _walk                        warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) run_entry!(entries[1], t
+executor.jl:499 _walk_at                     warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) run_at!(entries[1], tabl
+executor.jl:518 _walk_chunks                 warm-up   0.02  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) (chunks[1])() (chunks[2]
+executor.jl:519 _walk_chunks                 warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) (chunks[1])(tick) (chunk
+leaves.jl:216 reconstruct                    warm-up  19.24  new  21.39  18.61  18.42  18.39   18.4   begin begin $(Expr(:meta, :inline)) (@NamedTuple{f2606_1::Le
+leaves.jl:357 flatten!                       warm-up  14.68  new  12.07  15.21  12.22  12.06  12.08   begin begin $(Expr(:meta, :inline)) begin begin #= (clipped)
+leaves.jl:372 flatten_state!                 warm-up   21.0  new  13.74  12.58  12.27  12.23  12.88   begin begin $(Expr(:meta, :inline)) begin begin #= (clipped)
+leaves.jl:402 flatten_state!                 warm-up  12.55  new   12.3  12.45  15.78   12.4   13.1   begin begin $(Expr(:meta, :inline)) begin begin #= (clipped)
+junctions.jl:10 resolve_names                warm-up   0.02  new    0.0    0.0    0.0    0.0    0.0   begin $(QuoteNode((:pre30061, :pre30062, :pre30063))) end
+junctions.jl:319 selected_input              warm-up   3.67  new    0.0    0.0    0.0    0.0    0.0   begin if select === 9318 getfield(u, 1) else if select === 9
+readers.jl:477 walk_steps                    warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) getfield(value, :f3206_1
+readers.jl:609 _read_entries                 warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) (_read(entries[1], sourc
+table.jl:33 gather_cell                      warm-up  28.63  new  11.85  11.24  11.16   11.1  11.21   begin begin $(Expr(:meta, :inline)) offsets = addr.offsets b
+table.jl:46 scatter_cell!                    warm-up  25.97  new  18.15  22.54  19.46  18.38  17.19   begin begin $(Expr(:meta, :inline)) offsets = addr.offsets b
+table.jl:60 gather_group                     warm-up   0.02  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) NamedTuple{(:f3606_1, :f
+table.jl:80 scatter_group!                   warm-up   0.05  new   0.02   0.01   0.01   0.02   0.01   begin begin $(Expr(:meta, :inline)) scatter_cell!(table, add
+table.jl:105 scatter_group!                  warm-up   0.03  new   0.02   0.01   0.01   0.02   0.01   begin begin $(Expr(:meta, :inline)) scatter_cell!(table, add
+table.jl:134 _captured_blocks                warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) (copy(getfield(blocks, 1
+table.jl:141 _copy_blocks!                   warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin $(Expr(:meta, :inline)) copyto!(getfield(blocks,
+trace.jl:108 _record_size                    warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin (n, bytes) = (0, 16) batch.mask[1] && begin n +=
+trace.jl:123 _store_entries!                 warm-up   0.01  new    0.0    0.0    0.0    0.0    0.0   begin begin if batch.mask[1] unsafe_store!(Ptr{Int32}(addres
