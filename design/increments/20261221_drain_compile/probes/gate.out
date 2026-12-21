@@ -6,3 +6,7 @@ Slowest, from its call to its result: build 80 s, trace 62 s, library_continuous
 Running 37 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 64.8 s of startup
 Redstone: 13764 assertions, 13764 passed, 0 failed, 0 errored, 0 broken, in 37 files and 298.2 s
 Slowest, from its call to its result: build 80 s, trace 64 s, library_continuous 60 s, linearize 57 s, library_controllers 53 s
+== wt at 88fd25c3, the patch moved onto the tip
+Running 37 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 71.7 s of startup
+Redstone: 13764 assertions, 13764 passed, 0 failed, 0 errored, 0 broken, in 37 files and 308.9 s
+Slowest, from its call to its result: build 81 s, trace 65 s, library_continuous 61 s, linearize 57 s, library_controllers 54 s

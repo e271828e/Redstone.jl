@@ -1,5 +1,5 @@
 diff --git a/src/roster.jl b/src/roster.jl
-index 03e57d19..a84ddc6b 100644
+index 03e57d19..bef3c9ca 100644
 --- a/src/roster.jl
 +++ b/src/roster.jl
 @@ -361,18 +361,20 @@ function _writer_schemas(plane)
@@ -7,7 +7,7 @@ index 03e57d19..a84ddc6b 100644
  end
  
 -# Design: §11.4, §11.5, D-255, D-260, D-261, D-524.
-+# Design: §9.7, §11.4, §11.5, D-255, D-260, D-261, D-289, D-524.
++# Design: §11.4, §11.5, D-255, D-260, D-261, D-524, D-544.
  # The indices follow `_writer_schemas`' order, behind the `inherited_count`
 -# schemas of a replayed recording.
 +# schemas of a replayed recording. The loop calls a thunk through an untyped
@@ -42,14 +42,14 @@ index 1c2dbf24..2b7d0ec5 100644
  end
  
 diff --git a/src/trace.jl b/src/trace.jl
-index e8bcec7a..08bcfe65 100644
+index 5e1f0445..24a2b239 100644
 --- a/src/trace.jl
 +++ b/src/trace.jl
-@@ -235,6 +235,20 @@ end
+@@ -239,6 +239,20 @@ end
  _replay_thunk(table, addrs::Tuple, batch::Batch, writer_index::Int) =
      trc -> _record_and_apply!(table, addrs, batch, trc, writer_index)
  
-+# Design: §9.7, §12.7, D-289.
++# Design: §12.7, D-544.
 +# A writer's thunks share one type, so its first record compiles them all. A
 +# thunk left uncompiled here compiles inside the first frame that applies it.
 +"""Compile each recorded writer's replay thunk for the run whose trace is `trc`."""
@@ -67,7 +67,7 @@ index e8bcec7a..08bcfe65 100644
  The target's `Writer` for one recorded schema, or `nothing` with each absent
  face collected into `diags`.
 diff --git a/test/test_roster.jl b/test/test_roster.jl
-index 3315cfb5..b43a9c78 100644
+index 3315cfb5..a786d91a 100644
 --- a/test/test_roster.jl
 +++ b/test/test_roster.jl
 @@ -424,4 +424,29 @@ function test_roster()
@@ -75,7 +75,7 @@ index 3315cfb5..b43a9c78 100644
          @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
      end
 +
-+    @testset "a door compiles every writer's drain, and the run's frames compile none (§9.7, §11.4, D-289)" begin
++    @testset "a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544)" begin
 +        # A device writer of 21 faces and a harness writer of 23, two widths no
 +        # other test drains, so each drain compiles first here.
 +        drain_layer = (Redstone._drain!, Redstone._apply!, Redstone._record!)
@@ -101,14 +101,14 @@ index 3315cfb5..b43a9c78 100644
 +    end
  end
 diff --git a/test/test_trace.jl b/test/test_trace.jl
-index 023de428..6f616677 100644
+index 023de428..15710298 100644
 --- a/test/test_trace.jl
 +++ b/test/test_trace.jl
 @@ -691,6 +691,34 @@ function replay_twin(k = 4.0; kw...)
  end
  
  function trace_replay_loop()
-+    @testset "replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§9.7, §12.7, D-289)" begin
++    @testset "replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§12.7, D-544)" begin
 +        # A recorded writer of 25 faces, a width no other test drains or
 +        # replays, so its thunk compiles first here.
 +        replay_layer = (Redstone._record_and_apply!, Redstone._apply!, Redstone._record!)
