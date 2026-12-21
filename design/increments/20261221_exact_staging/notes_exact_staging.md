@@ -1,8 +1,9 @@
 # Exact types at staging: the increment's notes
 
-Three rulings on staging, made on 2026-12-21 beside the landing of staging's
-garbage (`../20261221_staging_garbage/notes_staging_garbage.md`). This
-file holds the rulings and their reasons until the spec and the log carry
+The rulings on exact types at staging, made on 2026-12-21. The first three came
+beside the landing of staging's garbage
+(`../20261221_staging_garbage/notes_staging_garbage.md`), and the rest during
+the prototype. This file holds the rulings and their reasons until the spec and the log carry
 them.
 
 ## State, 2026-12-21
@@ -14,8 +15,6 @@ part of the item. Staging's garbage is closed and pushed.
 - The worktree is `../Redstone.jl-worktrees/exact_staging/wt`, detached at
   `dc9a7427`, whose code is what was pushed. The probes and the prototyper's
   notes are beside it.
-- The prototype builds one reading that the user has not ruled,
-  `:type_mismatch` for the reason of the harness writer's refusal.
 
 ## Where the item stands
 
@@ -133,6 +132,11 @@ The user's, on 2026-12-21.
      names its value's:* the coordinator's first recommendation. The
      allocation would stay, and nothing would report it.
 
+6. **The harness writer's refusal takes the reason `:type_mismatch`.** It
+   matches `EntryTypeMismatch`, the device's kind for the same fault. A
+   condition's entry keeps `:unconvertible`, since a condition converts.
+   Ruled by the user on 2026-12-21, during the prototype.
+
 ## Open
 
 - **What the `precompile` statement saves.** `src/precompile.jl` ends in a
@@ -145,9 +149,6 @@ The user's, on 2026-12-21.
   pin: in a fresh process, the delta of `stage_writes!`'s specializations
   across a device's first one-pair stage reads 0 with the statement and 1
   without it. Nobody built it.
-- **The reason's name.** The harness writer's refusal takes `:unconvertible`
-  today. A condition's entry keeps that word, and staging needs one that
-  says mismatch.
 - **The message.** Didactic, in the manner of §9.5's, and it names the cast.
 - **`LockWitness`.** The fixture of `test/test_roster.jl` pins D-498 by
   reading the roster's lock from inside its own `convert`. With no conversion
