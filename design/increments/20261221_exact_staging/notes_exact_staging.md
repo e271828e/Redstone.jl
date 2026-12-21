@@ -8,9 +8,10 @@ them.
 
 ## State, 2026-12-21
 
-Stage reached: the prototype has reported, the user has ruled its readings,
-and the design is landing as D-546. The prototyper is making the two changes of
-rulings 8 and 9 and running the gate again. The spec, the log and the code are unchanged, and the spec edit is
+Stage reached: the prototype is final and the design is landed as D-546
+(`918627cf`). This file is now the increment's record. It goes to the user
+before the code lands, and then the coordinator applies `patches/prototype.patch`
+to the real tree, runs the gate and the examples, and commits. The spec, the log and the code are unchanged, and the spec edit is
 part of the item. Staging's garbage is closed and pushed.
 
 - The worktree is `../Redstone.jl-worktrees/exact_staging/wt`, detached at
@@ -181,16 +182,154 @@ and D-545.
   read on the handle that does not exist. It is ruled when that stage
   reaches it, and nothing is added before.
 
-## What it touches, by a grep
+## The shape built
 
-Not sized by a prototype.
+The patch is `patches/prototype.patch`, 16 files, 294 lines added and 300
+removed, from `git diff` of the worktree over `dc9a7427`. It applies to
+`918627cf`. The prototyper's notes are `reports/notes_prototype.md`, and its two
+reports are `reports/report_prototype.md`.
 
-- The spec: §9.8, §11.1, §11.3, §11.4, §11.7 and Appendix C. One log
-  entry, which amends D-104, D-105, D-270, D-492, D-494 and D-545.
-- The code: `_stage_findings!` in `src/dataplane.jl`, whose `try` and
-  `convert` go, the docstrings of both `stage!` methods, and `peek`,
-  `pending` and the read behind them in `src/devices.jl`.
-- The tests: seven `stage!` lines pass an integer literal, four through a
-  handle and three through the harness writer. `docs/` and `examples/` hold
-  none. Beside them, `LockWitness` and the tests that assert
-  `:unconvertible` on a `stage!`.
+- **`src/dataplane.jl`.** `_stage_findings!` has no `convert` and no `try`. It
+  compares `fieldtype(typeof(write), 2)` with the declared type, the comparison
+  `_typed_position` makes, so the two paths cannot disagree. A device's entry
+  becomes `EntryTypeMismatch` and the rest of its batch stands. The harness
+  writer throws `ArgumentInvalid` `:type_mismatch` for the whole call, the type
+  judged before the roster (D-494). The `::declared` assertion is gone.
+- **`src/diagnostics.jl`.** `_staging_remedy` ends both messages, in three
+  cases: the cast to write where a `convert` method exists, as "an integer where
+  a real is declared ... write the cast, `Float64(4)`"; a value of the declared
+  type to write where none does; and a pair whose type hides its value's.
+- **`src/devices.jl`.** `pending`, `_pending_slot`, `_copy_slot!`, `peek`,
+  `PortView.slot` and `PortView.addr` are gone. `PortView`'s docstring points to
+  `signal(snapshot, view.source...)`. The `stage!` docstring states the exact
+  type, the hidden pair and the bound of 32 pairs.
+- **`src/sim.jl`.** The harness `stage!`'s docstring, the same three points and
+  that a condition converts.
+- **`src/bindings.jl`.** `_condition` returns `float(value)`'s type through
+  `oftype`, and `map_input`'s docstring says the loop builds the datum at the
+  faces' types.
+- **`src/precompile.jl`.** The `precompile(stage_writes!, …)` line is gone.
+- **`docs/src/api.md`**, **`test/imports.jl`**: `pending` and `peek` are gone.
+- **The tests.** `NarrowConvert` and `LockWitness` are gone. D-498 is pinned by
+  three deterministic parks: a stager parked on a busy cell with the lock read,
+  and two waits until a task is queued on the lock. The old 0.2 s window is gone.
+  The tests that read a cell through `pending` read `staged_batch(writer)`. The
+  tests of `pending` and `peek` themselves go, among them the edge widget's
+  multi-click. `test/test_precompile.jl` gains `fresh_julia()` and the script
+  `DEVICE_STAGE_ON_WORKLOAD_MODEL`, in a process of its own, since the existing
+  filter on traced "stage" lines would see the device's handle compile.
+
+## The figures
+
+The prototyper's, from the probes in `probes/`, Julia 1.13.5 on Apple Silicon.
+
+| what | figure | conditions |
+|---|---|---|
+| `stage!(sim, …)` parked on the roster's lock | 0 B at its own call | 1000 deterministic parks under `Profile.Allocs` at rate 1, with a positive control |
+| the same, by bytes | 336 B parked and 336 B free, all the spawned task's | 1000 each, `-t 4` |
+| 2, 4 and 8 harness stagers on one writer | about 0.002 B a call | 200 000 calls each, `-t 8` |
+| `stage!(sim, …)` beside 600 roster changes | nothing allocated under `stage!` | 119 calls found the lock held |
+| 32 pairs | 0 B written out, 0 B splatted | both writers |
+| 33 pairs | 0 B written out, 1376 B splatted | both writers |
+| 64 and 65 pairs | 0 B written out, 2624 B and 2656 B splatted | both writers |
+| 96 pairs | 1632 B written out, 5552 B splatted | both writers |
+| a call written out starts to allocate | between 81 and 88 pairs | both writers |
+| a splatted one-pair `Vector`, `Dict{String,Float64}` | 64 B, 96 B | harness writer |
+| a device's first `stage!` | 4.19 / 4.27 / 4.91 ms with the `precompile` line, 4.20 / 4.27 / 4.85 ms without | least, median, most of 20 fresh processes each, interleaved, display asleep |
+| the same without the workload's `stage!` too | 98 / 106 / 115 ms | as above |
+| calls through a handle, the harness writer and the harness writer beside a claim | 22 clean at 0 B, 458 with a finding, none outside | `probes/partition.jl`, 480 calls |
+
+- The record of staging's garbage put the shim's own allocation past 64 pairs.
+  A call written out stays at 0 B up to 81.
+- User code inside a `stage!` (`probes/keys.jl`): none runs on a value.
+  `Symbol(key)` runs a key type's own `print`, `Symbol` method or `iterate`,
+  before the word is taken and, on the harness writer, under the roster's lock.
+- Every type mismatch the suite raised, logged before the ruling on hidden
+  pairs, was one a test intends (`probes/audit.out`, `probes/audit2.out`). The
+  log was not repeated after it.
+
+## What the tests pin
+
+Each with the mutant that turns it red, from `probes/mutants.py` and
+`probes/mutants_precompile.py`, their outputs in `probes/mutants/`.
+
+| pin | mutant |
+|---|---|
+| a value converts on neither writer | `convert_back` |
+| a pair whose type hides its value's is refused, the rest of a device's batch standing | `hidden_pair_stands` |
+| the harness writer judges the type before the roster, with an `Int` on a claimed face | `roster_before_type`, `convert_back` |
+| a clean `stage!(sim, …)` allocates nothing | `harness_vararg` |
+| 32 pairs splatted allocate nothing, on both writers | `map_positions`, `harness_vararg` |
+| D-498, the lock held as far as the merge | `harness_no_lock`, `harness_lock_released_early` |
+| D-498, a roster change parks on the lock | `reclaim_no_lock` |
+| D-498, a stage reads the writer only under the lock | `harness_reads_writer_first` |
+| conditioning keeps the datum's float type | `condition_no_oftype` |
+| the messages name the cast and explain the hidden pair | `cast_unnamed`, `hidden_unexplained` |
+| a drained cell starts fresh, and a stager merges | `no_mask_clear`, `mask_always_cleared` |
+| a device's write waits in its own cell, and a paused one too | `drain_leaves_pending` |
+| the late discard empties the cell | `late_discard_gone` |
+| `binding` passes a safepoint | `binding_no_safepoint` |
+| a device's first one-pair `stage!` adds no specialization of the shim | `no_workload_stage`, which also turns the traced-lines pin red |
+
+- Dropping either type check in front of the raw store was run by
+  `probes/narrow_pin.jl` on a copy of the pin's body, with no value wider than
+  its face, since a dropped check writes past the value. Both went red and no
+  worker was left.
+- `stop!`'s safepoint was not mutated.
+
+## Verification
+
+- On the final tree the gate passed with 13 824 assertions in 37 files, under
+  the gate's exact command, and the examples with 344. The routed subset
+  `precompile devices` after the last two changes passed with 341.
+- The Documenter build, `docs/make.jl` without `deploydocs`, doctests and
+  `checkdocs = :exports` included, exited 0 with no warning.
+- `comment_check.jl` is clean on `src/`. It reports `test/test_precompile.jl`
+  at lines 36 and 45, two script constants read as a docstring, the false
+  positive the last increment recorded.
+- Not run: the suite at `-t 1`.
+
+## Bookkeeping
+
+- D-546, with its passages and the annotations of D-026, D-047, D-104, D-105,
+  D-270, D-310, D-492, D-494, D-539 and D-545: `918627cf`.
+- `../../pending.md`: the item's bullet goes at the close. The Julia 1.15
+  interrupt bullet names a bare `catch` in `_normalize`, which no longer exists,
+  and a staging cell's busy span, which stays. The code's commit corrects the
+  first.
+- The inspector's source and tests name none of `pending`, `peek`, `PortView`'s
+  fields or `stage!`, so no pin bump is owed.
+
+## Out of scope
+
+- An entry that takes the tuple of pairs unsplatted (D-546, Rejected).
+- A key of the caller's own type running its code under the roster's lock.
+- The read that tells the bridge the loop took its write, and how the bridge
+  types what a browser sends: both are the inspector's stage 2.
+
+## The cold review's charter
+
+- The partition: within 32 pairs, a call allocates nothing or carries a
+  finding. Look for a call that is neither, a key type and a container
+  included.
+- The raw store: no path stores a value whose type is not the face's.
+- D-498's three parks: that each can fail, and that none waits by timing.
+- The messages, against §9.5's register and the remedy each case gives.
+- `_condition`'s `oftype` against every combination of deadzone and expo, and
+  integer data.
+- Every test removed with `pending` and `peek`: what property it held, and
+  whether another test still holds it where the property survives.
+- The pin on a device's first `stage!`: whether it can pass for the wrong
+  reason, for example from a specialization made earlier in the process.
+- The docstrings and comments against D-546 and its passages.
+- The gate on the tip, and the suite at `-t 1`.
+
+## Scratch
+
+Under `../Redstone.jl-worktrees/exact_staging/`, on one machine. All of it goes
+when the increment closes.
+
+- `wt`, the worktree, detached at `dc9a7427` with the increment as its diff.
+- `probes/` and the mutants' outputs, copied here, and `mutants/tree`, a
+  throwaway copy of the tree, not copied.
+- `notes_prototype.md`, copied to `reports/`.

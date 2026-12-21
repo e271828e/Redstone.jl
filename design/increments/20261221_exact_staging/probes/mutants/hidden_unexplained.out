@@ -1,0 +1,46 @@
+Running 1 file on 1 worker, `--threads=10,1` each, after 64.1 s of startup
+
+rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:987
+  Expression: mismatch(4.0, Float64) == "`stage!` writes root input `a`, declared Float64, and the value is 4.0::Float64 in a " * "pair whose own type hides the value's, as a `Pair{String,Any}` does — build the " * "pair from the value itself, `face => value`; nothing of the call is staged (§11.4)"
+   Evaluated: "`stage!` writes root input `a`, declared Float64, and the value is 4.0::Float64 — `stage!` never converts: write the cast, `Float64(4.0)`; nothing of the call is staged (§11.4)" == "`stage!` writes root input `a`, declared Float64, and the value is 4.0::Float64 in a pair whose own type hides the value's, as a `Pair{String,Any}` does — build the pair from the value itself, `face => value`; nothing of the call is staged (§11.4)"
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:987 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] diagnostics_kind_set()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:877
+
+rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:991
+  Expression: endswith(message(EntryTypeMismatch(:a, 4.0, Float64)), "build the pair from the value itself, `face => value`; the entry is discarded (§11.4)")
+   Evaluated: endswith("`a` is declared Float64, and the value is 4.0::Float64 — `stage!` never converts: write the cast, `Float64(4.0)`; the entry is discarded (§11.4)", "build the pair from the value itself, `face => value`; the entry is discarded (§11.4)")
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:991 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] diagnostics_kind_set()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:877
+Test Summary:                                                                         | Pass  Fail  Total  Time
+diagnostics                                                                           | 1270     2   1272  6.1s
+  a bad datum is tolerated: catch, stage nothing, report, continue (§11.6)            |    4            4  2.6s
+  the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)       |    3            3  0.1s
+  a quiet publication allocates nothing, its status included (§11.8, D-241, D-540)    |    2            2  0.0s
+  the status: the delta rides one snapshot, totals ride every one (§11.8, §11.2)      |    8            8  0.0s
+  liveness: heartbeat and task_state ride the device's record (§11.8, §12.2, §12.4)   |    3            3  0.1s
+  the run's-end sweep: past the final frame top, loud rather than lost (§11.8, §12.4) |    2            2  0.1s
+  totals count since the run began: `run!` after `step!` keeps the account (§11.8)    |    3            3  0.0s
+  the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)        |    4            4  0.1s
+  the cell is kind-generic: mixed rings, per-kind suppression (§11.8, §13.2)          |   14           14  0.0s
+  the heartbeat rides in the cell, stored by the handle primitives (§11.8, §12.2)     |    3            3  0.0s
+  diagnostic kinds (§13.2, Appendix C, D-214, D-215)                                  |  950          950  1.3s
+  rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)            |  274     2    276  1.6s
+RNG of the outermost testset: Random.Xoshiro(0x963adcd5cf92beb0, 0x49f786b4288e0b96, 0x0acd59a00dc11565, 0x7bef762d95a5c566, 0x0db06c51a58ab235)
+
+Redstone: 1272 assertions, 1270 passed, 2 failed, 0 errored, 0 broken, in 1 file and 77.5 s
+Slowest, from its call to its result: diagnostics 13 s
+Failed: diagnostics

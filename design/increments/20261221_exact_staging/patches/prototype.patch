@@ -1,0 +1,1134 @@
+diff --git a/docs/src/api.md b/docs/src/api.md
+index 94b032c8..ba0a2983 100644
+--- a/docs/src/api.md
++++ b/docs/src/api.md
+@@ -112,8 +112,6 @@ binding
+ gather
+ report!
+ port_views
+-pending
+-peek
+ incumbent_status
+ orphaned
+ stale
+diff --git a/src/bindings.jl b/src/bindings.jl
+index 21111616..c14a00b3 100644
+--- a/src/bindings.jl
++++ b/src/bindings.jl
+@@ -88,6 +88,11 @@ in the datum's field order, each value conditioned by its channel's `deadzone`
+ and `expo`. A sparse datum therefore stages a sparse [batch](@ref g-batch),
+ which [merges](@ref g-coalescing) with what is already pending.
+ 
++Each value keeps the type of its datum field, except that an integer under
++`deadzone` or `expo` becomes a float. [`stage!`](@ref) refuses a value of
++another type than its face's, so the loop builds the datum at the faces'
++declared types, as in `(roll = Float64(axis),)`.
++
+ The loop idiom is `stage!(handle, map_input(datum, binding(handle))...)`, on the
+ device's own task. Building the tuple allocates nothing when the table's
+ [faces](@ref g-face) are `String`s, however many fields the datum carries.
+@@ -154,6 +159,8 @@ and ships no method.
+ function map_output end
+ 
+ # Design: §11.4.
++# The result has `float(value)`'s type whatever the parameters' own, since
++# `stage!` refuses another type than the face's.
+ function _condition(value, entry)
+     deadzone = get(entry, :deadzone, nothing)
+     expo = get(entry, :expo, nothing)
+@@ -164,5 +171,5 @@ function _condition(value, entry)
+         (magnitude = magnitude <= deadzone ?
+             zero(magnitude) : (magnitude - deadzone) / (1 - deadzone))
+     expo === nothing || (magnitude = (1 - expo) * magnitude + expo * magnitude^3)
+-    flipsign(magnitude, clamped)
++    oftype(clamped, flipsign(magnitude, clamped))
+ end
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 6f0c02ab..6d821f0f 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -412,26 +412,29 @@ end
+     Expr(:block, Expr(:meta, :inline), positions)
+ end
+ 
++# This test and the one in `_stage_findings!` are all that keep a value of
++# another type out of the raw store in `_store_values!`.
+ """The position of `key`'s face, or 0 off the surface or for a `value_type` not its face's."""
+ function _typed_position(faces::Vector{Symbol}, types::Vector{Any}, key, value_type::Type)
+     position = something(findfirst(==(Symbol(key)), faces), 0)
+     position > 0 && types[position] === value_type ? position : 0
+ end
+ 
+-# Design: §11.3, §11.4, §11.8, §14.3, Appendix C, D-044, D-492, D-494, D-498.
++# Design: §11.3, §11.4, §11.8, Appendix C, D-044, D-492, D-494, D-498.
+ # `device` is `nothing` for the harness writer, which alone reads `layout`. Its
+ # caller holds the roster's lock, so a root input off its surface has an
+-# incumbent in the index. Every `convert` runs here, before the word is taken.
++# incumbent in the index.
+ """
+-Stage each standing entry of `writes`, converted, throwing every `ArgumentInvalid`
+-together before it reports the other findings into `diag_cell`.
++Stage each standing entry of `writes`, throwing every `ArgumentInvalid` together
++before it reports the other findings into `diag_cell`.
+ """
+ @noinline function _stage_findings!(@nospecialize(writer::Writer), @nospecialize(writes::Tuple),
+                                     claimed_by::ClaimIndex, diag_cell::DiagCell,
+                                     device::Union{Nothing,String}, layout)
+     positions, standing = Int[], Pair[]
+     findings = Diagnostic[]
+-    for (key, value) in writes
++    for write in writes
++        (key, value) = write
+         face = Symbol(key)
+         face_position = findfirst(==(face), writer.faces)
+         if face_position === nothing && device !== nothing
+@@ -449,12 +452,9 @@ together before it reports the other findings into `diag_cell`.
+         # checked against the declared type before the roster is read (D-494).
+         declared = face_position === nothing ? _port_type(layout.addr[("", face)]) :
+                                                writer.types[face_position]
+-        # The assert keeps a `convert` that returns another type out of the raw store.
+-        converted = try
+-            convert(declared, value)::declared
+-        catch
++        if fieldtype(typeof(write), 2) !== declared    # `_typed_position`'s comparison
+             push!(findings, device !== nothing ? EntryTypeMismatch(face, value, declared) :
+-                            ArgumentInvalid(call = :stage!, reason = :unconvertible,
++                            ArgumentInvalid(call = :stage!, reason = :type_mismatch,
+                                             argument = face, value = value, related = declared))
+             continue
+         end
+@@ -463,7 +463,7 @@ together before it reports the other findings into `diag_cell`.
+             continue
+         end
+         push!(positions, face_position)
+-        push!(standing, face => converted)
++        push!(standing, face => value)
+     end
+     any(d -> d isa ArgumentInvalid, findings) &&
+         throw(DiagnosticError(Diagnostic[d for d in findings if d isa ArgumentInvalid]))
+diff --git a/src/devices.jl b/src/devices.jl
+index c1dd023f..863bb938 100644
+--- a/src/devices.jl
++++ b/src/devices.jl
+@@ -29,9 +29,9 @@ capabilities, not the simulation.
+ 
+ The handle also carries the attachment's binding, read back with
+ [`binding`](@ref). The loop's [`map_input`](@ref) and [`map_output`](@ref) calls
+-take it from the handle, so the device need not carry its configuration. The
+-reads a GUI device uses to show its widgets, [`port_views`](@ref),
+-[`pending`](@ref) and [`peek`](@ref), take the handle too.
++take it from the handle, so the device need not carry its configuration. A GUI
++device passes the handle to [`port_views`](@ref) to learn which ports it
++commands.
+ 
+ The handle's reads rewrite its one snapshot, so they are called from one task
+ at a time. A device that reads on a second task hands it `copy(snapshot)`.
+@@ -188,8 +188,8 @@ loop(dev::AbstractDevice, handle) =
+ 
+ # Design: §11.6, §11.8, §12.2, §12.4, D-539.
+ # The primitives store the heartbeat through `_beat!`, so a device blocked in
+-# none of them reads as alive. `binding`, `stop!` and `peek` store none of their
+-# own and call `GC.safepoint()`. A new call does one or the other.
++# none of them reads as alive. `binding` and `stop!` store none of their own and
++# call `GC.safepoint()`. A new call does one or the other.
+ """
+     running(handle::DeviceHandle) -> Bool
+ 
+@@ -202,9 +202,9 @@ and returns once it reads `false`. It turns `false` only after the run's final
+ read a complete final snapshot.
+ 
+ Each call refreshes the device's [heartbeat](@ref g-heartbeat), as
+-[`latest`](@ref), [`pending`](@ref), [`stage!`](@ref), [`gather`](@ref),
+-[`report!`](@ref) and [`wait_next_snapshot`](@ref) do. A loop that makes these
+-calls needs no separate liveness signal.
++[`latest`](@ref), [`stage!`](@ref), [`gather`](@ref), [`report!`](@ref) and
++[`wait_next_snapshot`](@ref) do. A loop that makes these calls needs no separate
++liveness signal.
+ """
+ running(handle::DeviceHandle) =
+     (_beat!(handle.diag_cell); !(@atomic handle.control.stopped))
+@@ -261,63 +261,6 @@ use [`wait_next_snapshot`](@ref).
+ latest(handle::DeviceHandle) =
+     (_beat!(handle.diag_cell); take_snapshot!(handle.snapshot, handle.hazard, handle.published))
+ 
+-# Design: §11.4, §11.7, D-244.
+-"""
+-    pending(handle::DeviceHandle, slot::Int) -> Some or nothing
+-
+-Return the [device](@ref g-device)'s own staged value at `slot`, wrapped in
+-`Some`, or `nothing` when none is pending.
+-
+-`slot` is a [face](@ref g-face)'s position in the device's
+-[claim](@ref g-claim), as the `slot` field of a view from [`port_views`](@ref)
+-gives it.
+-
+-The read removes nothing. The value stays in the
+-[staging cell](@ref g-staging-cell) until the next [frame top](@ref g-frame)
+-[drains](@ref g-drain) it. `Some` keeps "nothing pending" apart from a pending
+-value that is itself `nothing`. As a read, `pending` stays legal after
+-[`detach!`](@ref).
+-
+-A read waits out a `stage!` in flight on another task. A frame top that meets
+-a read in progress leaves the device's pending writes to the next frame top.
+-"""
+-function pending(handle::DeviceHandle, slot::Int)
+-    _beat!(handle.diag_cell)
+-    _pending_slot(handle.writer, slot)
+-end
+-
+-# Design: §11.4, §11.7.
+-# Waits out a stage in flight, which would tear the read, and throws on a bad slot
+-# before the take. A take that finds the slot's bit clear allocates nothing; one that
+-# finds it set takes again, to copy into a buffer made in between (see `_loaded`).
+-"""The staged value at `slot` wrapped in `Some`, or `nothing`."""
+-function _pending_slot(@nospecialize(writer::Writer), slot::Int)
+-    declared = writer.types[slot]
+-    cell = writer.cell
+-    values_type, values_at, mask_at, _ = _batch_layout(cell)
+-    bit_at, value_at = mask_at + slot - 1, values_at + Int(fieldoffset(values_type, slot))
+-    value_size = UInt(sizeof(declared)::Int)
+-    _copy_slot!(cell, bit_at, value_at, Ptr{UInt8}(C_NULL), value_size) || return nothing
+-    value_bytes = Vector{UInt8}(undef, value_size)
+-    GC.@preserve value_bytes begin
+-        _copy_slot!(cell, bit_at, value_at, pointer(value_bytes), value_size) || return nothing
+-        Some(_loaded(declared, Ref(pointer(value_bytes))))
+-    end
+-end
+-
+-"""Whether the slot whose mask byte is at `bit_at` holds a value, copied to `destination` unless null."""
+-function _copy_slot!(@nospecialize(cell::StagingCell), bit_at::Int, value_at::Int,
+-                     destination::Ptr{UInt8}, value_size::UInt)
+-    GC.@preserve cell begin
+-        _wait_pending!(cell) || return false
+-        address = _cell_address(cell)
+-        staged = unsafe_load(address + bit_at) != 0x00
+-        staged && destination != C_NULL && unsafe_copyto!(destination, address + value_at, value_size)
+-        _leave!(cell, CELL_PENDING)
+-        staged
+-    end
+-end
+-
+ # Design: §11.4, §11.6, §12.7, D-244, D-451.
+ """
+     stage!(handle::DeviceHandle, writes::Pair...) -> Nothing
+@@ -336,14 +279,24 @@ that advance ends. Batches merge, the newest value winning per
+ usually stages what [`map_input`](@ref) returns. The calling code stages
+ through the [harness writer](@ref g-harness-writer) with `stage!(sim, …)`.
+ 
++Each value must be exactly of its face's declared type, since `stage!` never
++converts. A `Float64` face takes `1.0` and never `1`, so a loop whose parser may
++return an `Int` stages `"face" => Float64(value)`. The pair's own type must name
++the value's type, so the pairs of a `Dict{String,Any}` are rebuilt from their
++values, as in `(k => v for (k, v) in dict)...`.
++
+ A frame top that meets a call in flight leaves the device's pending writes to
+-the next frame top. A call allocates nothing when each value already has its
+-face's type. A value that must convert, such as an `Int` for a `Float64` face,
+-allocates, and so does a call with a discarded write.
++the next frame top.
++
++A call that stages up to 32 pairs, written out or splatted from a tuple,
++allocates nothing when every write stands. The splat of a `Dict` or a `Vector`
++allocates at the caller. A device that stages more pairs at once allocates
++nothing if it splits them over several calls, and a frame top may fall between
++two of them.
+ 
+ A face outside the claim is discarded as `OutOfClaimEntry`, which names the
+-device that claims it, if any. A value that does not convert to the face's type
+-is discarded as `EntryTypeMismatch`. The rest of the batch stands. The findings
++device that claims it, if any. A pair that does not name its face's type is
++discarded as `EntryTypeMismatch`. The rest of the batch stands. The findings
+ go to the device's [diagnostic cell](@ref g-diagnostic-cell), not to the caller.
+ After [`detach!`](@ref), the call is refused as `DeviceContractMismatch`.
+ """
+@@ -455,9 +408,9 @@ The view of one [port](@ref g-port) for one run, with its source, its writer
+ and whether the [device](@ref g-device) commands it.
+ 
+ [`port_views`](@ref) returns a table of them, one per port of the build, settled
+-at the `port_views` call. [`peek`](@ref) and [`incumbent_status`](@ref) take
+-one. Each view holds these fields, beside the source's address that `peek`
+-reads.
++at the `port_views` call. [`incumbent_status`](@ref) takes one, and
++`signal(snapshot, view.source...)` reads the source's value off a
++[snapshot](@ref g-snapshot). Each view holds these fields.
+ 
+ - `path` and `port`: the port the view describes.
+ - `source`: the output or [root input](@ref g-root-input) that ultimately feeds
+@@ -465,8 +418,6 @@ reads.
+   `(path, port)`, with `("", face)` also naming a root input.
+ - `live`: `true` when the source is a root input inside the device's
+   [claim](@ref g-claim), so the device commands the port.
+-- `slot`: that root input's position in the claim, as [`pending`](@ref) takes
+-  it, or `0` when the view is not live.
+ - `incumbent`: the writer of the root input that drives the port, as this
+   device's name when live, another device's name, `"harness"` for a face no
+   device claims, or `""` when no root input drives it.
+@@ -476,8 +427,6 @@ struct PortView
+     port::Symbol
+     source::Tuple{String,Symbol}
+     live::Bool
+-    slot::Int
+-    addr::CellAddr
+     incumbent::String
+ end
+ 
+@@ -502,12 +451,11 @@ an [assembly](@ref g-assembly)'s input face shares its source with the ports
+ behind it. A root input and a produced output are their own sources.
+ 
+ A GUI device's loop calls `port_views` once, at its top, after the run has fixed
+-the [roster](@ref g-roster). [`peek`](@ref) and [`incumbent_status`](@ref) read
+-a view and a [snapshot](@ref g-snapshot).
++the [roster](@ref g-roster). [`incumbent_status`](@ref) reads a view and a
++[snapshot](@ref g-snapshot).
+ """
+ function port_views(handle::DeviceHandle)
+     faces = handle.writer.faces
+-    addr = handle.layout.addr
+     root_inputs = Symbol[f for (f, _) in handle.layout.root_inputs]
+     function view_of(path, port_name, source)
+         (producer_path, face) = source
+@@ -516,8 +464,7 @@ function port_views(handle::DeviceHandle)
+         incumbent = live ? handle.who :
+                     producer_path == "" && face in root_inputs ?
+                     something(face_incumbent(handle.claimedby, face), "harness") : ""
+-        PortView(path, port_name, source, live, live ? findfirst(==(face), faces) : 0,
+-                 addr[source], incumbent)
++        PortView(path, port_name, source, live, incumbent)
+     end
+     views = Dict{Tuple{String,Symbol},PortView}()
+     structure = handle.structure
+@@ -532,7 +479,7 @@ function port_views(handle::DeviceHandle)
+         views[(path, port_name)] =
+             view_of(path, port_name, terminal_producer(structure, (path, port_name)))
+     end
+-    for key in keys(addr)
++    for key in keys(handle.layout.addr)
+         (path, port_name) = key
+         path == "" && port_name in root_inputs && continue
+         views[key] = view_of(path, port_name, key)
+@@ -540,29 +487,6 @@ function port_views(handle::DeviceHandle)
+     views
+ end
+ 
+-# Design: §11.6, §11.7, D-270, D-539.
+-"""
+-    peek(view::PortView, handle::DeviceHandle, snapshot::Snapshot) -> Any
+-
+-Return the value a widget shows for a [port](@ref g-port), the
+-[device](@ref g-device)'s own pending write if any, else the
+-[snapshot](@ref g-snapshot)'s.
+-
+-A [live view](@ref g-derived-liveness) shows the device's own staged value, read
+-with [`pending`](@ref), while one is pending. Otherwise it shows the source's
+-value in the snapshot. A view that is not live reads the snapshot alone. Between
+-a [frame](@ref g-frame)'s [drain](@ref g-drain) and its publication, a view
+-shows the previous snapshot's value.
+-"""
+-function peek(view::PortView, handle::DeviceHandle, snapshot::Snapshot)
+-    GC.safepoint()
+-    if view.live
+-        staged = pending(handle, view.slot)
+-        staged === nothing || return something(staged)
+-    end
+-    gather_cell(snapshot.table, view.addr)
+-end
+-
+ # Design: §11.7, §11.8, §12.2.
+ """
+     incumbent_status(view::PortView, snapshot::Snapshot) -> WriterStatus or nothing
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index e0f69d0c..503a3424 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -1722,8 +1722,8 @@ end
+ 
+ # Design: §11.4.
+ """
+-Unconvertible value in a device's write, rejected at staging; the harness writer
+-refuses one as `ArgumentInvalid`.
++A device's write whose pair type does not name its root input's declared type as
++the value's, rejected at staging; the harness writer refuses one as `ArgumentInvalid`.
+ """
+ struct EntryTypeMismatch <: Diagnostic
+     face::Symbol
+@@ -1873,6 +1873,21 @@ severity(::ReplayDiscardedStaging) = :warning  # COV_EXCL_LINE
+ path(d::ChatteringBudget) = d.path
+ path(d::FiringBudget) = d.path
+ 
++# Design: §11.4.
++"""The clause of a staging mismatch that says what to write, naming the cast where one exists."""
++function _staging_remedy(declared::Type, value)
++    typeof(value) === declared &&
++        return " in a pair whose own type hides the value's, as a `Pair{String,Any}` does — " *
++               "build the pair from the value itself, `face => value`"
++    hasmethod(convert, Tuple{Type{declared},typeof(value)}) ||
++        return " — `stage!` never converts: write a value of the declared type"
++    cast = declared <: Number && value isa Number ? "$declared($(repr(value)))" :
++                                                    "convert($declared, value)"
++    (value isa Integer && declared <: AbstractFloat ?
++     " — an integer where a real is declared, and `stage!` never converts: " :
++     " — `stage!` never converts: ") * "write the cast, `$cast`"
++end
++
+ message(d::MalformedDatum) =
+     "a datum could not be mapped: $(d.cause) (§11.6)"
+ message(d::OutOfClaimEntry) =
+@@ -1883,8 +1898,8 @@ message(d::ClaimedFaceEntry) =
+     "`$(d.face)` is claimed by $(d.incumbent) — the harness write $(repr(d.value)) is " *
+     "discarded at staging (§11.3, §11.4)"
+ message(d::EntryTypeMismatch) =
+-    "`$(d.face)` is declared $(d.declared), and $(repr(d.value)) does not convert — the " *
+-    "entry is discarded at staging (§11.4)"
++    "`$(d.face)` is declared $(d.declared), and the value is $(repr(d.value))::" *
++    "$(typeof(d.value))$(_staging_remedy(d.declared, d.value)); the entry is discarded (§11.4)"
+ message(d::ChatteringBudget) =
+     "`$(d.path)`.$(d.event) exhausted its localization budget $(d.budget) at t = $(d.t) " *
+     "after $(d.count) localizations — further crossings this frame fire at boundary " *
+@@ -2574,14 +2589,14 @@ function message(d::ArgumentInvalid)
+     d.reason === :range && d.call === :Absolute &&
+         return "`Absolute` holds an exact `Rational{Int}`, and $(repr(d.value)) " *
+                "is past `Int` or not finite (§8.7)"
+-    # The harness writer's two refusals (§11.4, §14.3, D-492).
++    # The harness writer's two refusals (§11.4, D-492).
+     d.reason === :unknown_root_input &&
+         return "`stage!` writes root inputs, and `$(d.argument)` is no root input face — the " *
+                "root's inputs are $(_namelist(d.vocabulary)); nothing of the call is staged (§11.4)"
+-    d.reason === :unconvertible &&
+-        return "`stage!` writes root input `$(d.argument)`, which takes $(d.related), and the " *
+-               "value is $(repr(d.value))::$(typeof(d.value)), which does not convert — nothing " *
+-               "of the call is staged (§11.4)"
++    d.reason === :type_mismatch &&
++        return "`stage!` writes root input `$(d.argument)`, declared $(d.related), and the " *
++               "value is $(repr(d.value))::$(typeof(d.value))$(_staging_remedy(d.related, d.value)); " *
++               "nothing of the call is staged (§11.4)"
+     d.reason === :both_given &&
+         return d.call === :replay! ?
+                "replay! takes `to_boundary` or `to_time`, not both — the boundary index and " *
+diff --git a/src/precompile.jl b/src/precompile.jl
+index b3378f5a..6d37d6bb 100644
+--- a/src/precompile.jl
++++ b/src/precompile.jl
+@@ -57,8 +57,4 @@ end
+ # The exit hook runs once, at exit, where nothing else would compile it first.
+ precompile(_keep_logs_mapped, ())
+ 
+-# A device's one-pair `stage!` of a `Float64`, whatever its writer: the shim
+-# that `workload`'s harness stage compiles, on the device route.
+-precompile(stage_writes!, (Writer, Tuple{Pair{String,Float64}}, ClaimIndex, DiagCell, String, Nothing))
+-
+ # COV_EXCL_STOP
+diff --git a/src/sim.jl b/src/sim.jl
+index 09da0fa7..e0683018 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -2355,13 +2355,24 @@ discards it, and a batch that lands during an advance after its last frame top
+ is discarded as that advance ends. Batches merge, the newest value winning per
+ [face](@ref g-face), so a face not staged again keeps its pending value.
+ 
+-A face that names no root input, and a value that does not convert to its root
+-input's type, are refused as `ArgumentInvalid`. The refusal names every such
+-write of the call, and nothing of the call is staged or recorded.
++Each value must be exactly of its root input's declared type, since `stage!` never
++converts. A `Float64` root input takes `1.0` and never `1`. A
++[condition](@ref g-condition) does convert, so [`init!`](@ref) accepts a `1`
++there. The pair's own type must name the value's type, so the pairs of a
++`Dict{String,Any}` are rebuilt from their values, as in
++`(k => v for (k, v) in dict)...`.
++
++A call that stages up to 32 pairs, written out or splatted from a tuple,
++allocates nothing when every write stands. The splat of a `Dict` or a `Vector`
++allocates at the caller.
++
++A face that names no root input, and a pair that does not name its root input's
++type, are refused as `ArgumentInvalid`. The refusal names every such write of
++the call, and nothing of the call is staged or recorded.
+ 
+ A face a [rostered](@ref g-roster) [device](@ref g-device)
+ [claims](@ref g-claim) lies outside the harness writer's
+-[surface](@ref g-write-surface). A write to it of a value that converts is
++[surface](@ref g-write-surface). A write to it of the declared type is
+ discarded as `ClaimedFaceEntry` and recorded in the harness writer's
+ [diagnostic cell](@ref g-diagnostic-cell), not thrown to the caller. The rest of
+ the batch stands, unless another write refuses the call. A rostered
+diff --git a/test/imports.jl b/test/imports.jl
+index 3909c8bd..889903dd 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -69,7 +69,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
+     logline, loop, m_init, map_input, map_output, margin, margin!, membership, message, mode, modes,
+     nleaves, offtick_boundary!, orphaned, pinning_consumers,
+     output_wires, output_faces, output_passthrough, overlay!,
+-    override, pace, pace!, path, pause!, paused, peek, pending, phase_bodies,
++    override, pace, pace!, path, pause!, paused, phase_bodies,
+     port_views, probe_value, publish!, reads,
+     reconstruct, replay!, report!, resolve, resolve_condition, resolve_dest, restore!,
+     resolve_source, resolve_terminal, resume!, retype, retype_entry, retype_value, run!, run_frame!, running,
+diff --git a/test/test_bindings.jl b/test/test_bindings.jl
+index fdfe1cd6..f3eb6445 100644
+--- a/test/test_bindings.jl
++++ b/test/test_bindings.jl
+@@ -115,6 +115,10 @@ function test_bindings()
+         @test value((; stick = 1.0)) ≈ 1.0
+         @test value((; stick = -1.0)) ≈ -1.0
+         @test value((; stick = 1.7)) ≈ 1.0
++        # The value keeps its datum's float type inside the band and outside it,
++        # whatever the parameters' own, since `stage!` takes one type per face.
++        @test all(value(NamedTuple{(channel,)}((level,))) isa Float32
++                  for channel in (:stick, :dzo, :exo, :thr) for level in (0.05f0, 0.55f0))
+         # Deadzone alone: the band edge is continuous and the remainder rescales.
+         @test value((; dzo = 0.1)) ≈ 0.0 atol = 1e-15
+         @test value((; dzo = 0.55)) ≈ 0.5
+diff --git a/test/test_dataplane.jl b/test/test_dataplane.jl
+index a5a21972..3f2201d4 100644
+--- a/test/test_dataplane.jl
++++ b/test/test_dataplane.jl
+@@ -69,20 +69,18 @@ function dataplane_exchange()
+     @testset "the harness writer refuses at its caller a write no run of the build could apply (§11.4)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+-        # A face that names no root input and a value that does not convert are
+-        # facts of the build, the two a condition's `u` entry is refused for
+-        # (§14.3). The call throws them collected, and stages and records nothing,
+-        # the entry that would have stood included.
++        # A face that names no root input and a value of another type than its
++        # root input's are facts of the build. The call throws them collected, and
++        # stages and records nothing, the entry that would have stood included.
+         refusal = @test_throws DiagnosticError stage!(sim, "b" => 4.0, "flaps" => 1.0, "a" => "high")
+         refused = diagnostics(refusal.value)
+         @test [(d.call, d.reason, d.argument) for d in refused] ==
+-              [(:stage!, :unknown_root_input, :flaps), (:stage!, :unconvertible, :a)]
++              [(:stage!, :unknown_root_input, :flaps), (:stage!, :type_mismatch, :a)]
+         @test refused[1].value == 1.0 && refused[1].vocabulary == [:a, :b]
+         @test refused[2].value == "high" && refused[2].related === Float64
+         @test staged_batch(sim.data_plane.harness) === nothing
+         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
+-        # What converts is staged converted, as before.
+-        stage!(sim, "b" => 4)
++        stage!(sim, "b" => 4.0)
+         run!(sim; t_end = 0.1)
+         @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 4.0
+         @test _total(writer_status(latest(sim), "harness").totals) == 0
+@@ -97,7 +95,7 @@ function dataplane_exchange()
+         @test read_knob(sim.model) === (knob = (z = 3.0 + 0.0im, gear = down), re = 3.0)
+         # A value of another shape is refused at the caller, naming the declared type.
+         d = only(diagnostics(failure(() -> stage!(sim, "in" => 2.0 + 0.0im))))
+-        @test d.reason === :unconvertible && d.argument === :in && d.related === Knob
++        @test d.reason === :type_mismatch && d.argument === :in && d.related === Knob
+     end
+ 
+     # No shim test at a `Dual` root input: the plane writes only a `Float64` model (D-317).
+@@ -510,15 +508,12 @@ mixed_root() = Group((; m = MixedSink());
+                      input_wires = ("a" => "m/a", "c" => "m/c", "k" => "m/k", "on" => "m/on"))
+ mixed_zero() = set(u = (a = 0.0, c = SVector(0.0, 0.0, 0.0), k = 0, on = false))
+ 
+-# A value whose `convert` to `Float64` breaks its contract, returning a `Float32`.
+-struct NarrowConvert
+-    x::Float64
+-end
+-Base.convert(::Type{Float64}, value::NarrowConvert) = Float32(value.x)
+-
+ # The device loop's idiom, as one call to measure.
+ stage_datum(handle, datum) = stage!(handle, map_input(datum, binding(handle))...)
+ 
++# The same splat of a tuple in hand, onto either writer.
++stage_all(target, writes) = stage!(target, writes...)
++
+ # Stager `i`'s sixteen faces, and its levels 1, 2, … until `stop`, each written
+ # to all of them in one call; the last level lands in `last_levels[i]`. It yields
+ # now and then, so a run on one thread interleaves.
+@@ -567,17 +562,36 @@ function dataplane_cell()
+         @test signal(tabled, "", :a) === 0.5 && signal(tabled, "", :k) === 3
+     end
+ 
+-    @testset "a `pending` read that finds no value allocates nothing: an empty cell, a batch without the face (§9.8, §11.7)" begin
++    @testset "a clean `stage!` through the harness writer allocates nothing: mixed types, a merge and a wide writer (§9.8, §11.4)" begin
+         sim = Simulation(mixed_root(); Δt_frame = 1//10)
+-        handle = attach!(sim, Pad("m"), Enumerated("a", "c", "k", "on"))
+         init!(sim, mixed_zero())
+-        pending(handle, 1); pending(handle, 2)                 # warm the read
+-        @test allocated_bytes(pending, handle, 1) == 0          # a Float64 face, the cell empty
+-        @test allocated_bytes(pending, handle, 2) == 0          # an SVector{3,Float64} face
+-        stage!(handle, "k" => 4)
+-        @test allocated_bytes(pending, handle, 1) == 0          # pending, without either face
+-        @test allocated_bytes(pending, handle, 2) == 0
+-        @test pending(handle, 1) === nothing && pending(handle, 3) === Some(4)
++        four = ("a" => 0.5, "c" => SVector(1.0, 2.0, 3.0), "k" => 7, "on" => true)
++        stage!(sim, four...); step!(sim)                      # warm the shim and the drain
++        @test allocated_bytes(stage!, sim, four...) == 0      # into the empty cell
++        stage!(sim, :k => 8)
++        @test allocated_bytes(stage!, sim, :k => 9) == 0      # merged into the pending batch
++        step!(sim)
++        @test signal(sim, "", :k) === 9 && signal(sim, "", :a) === 0.5 && signal(sim, "", :on)
++
++        wide = Simulation(wide_root_inputs(150); Δt_frame = 1//10)   # 300 root faces
++        init!(wide, wide_zero(150))
++        stage!(wide, "b150" => 1.0); step!(wide)
++        @test allocated_bytes(stage!, wide, "b150" => 2.0) == 0
++        step!(wide)
++        @test signal(wide, "", :b150) === 2.0
++    end
++
++    @testset "a splatted call of 32 pairs, the budget's bound, allocates nothing on either writer (§9.8)" begin
++        writes = ntuple(i -> (isodd(i) ? "a" : "b") * string((i + 1) ÷ 2) => Float64(i), Val(32))
++        for rostered in (false, true)
++            sim = Simulation(wide_root_inputs(16); Δt_frame = 1//10)
++            target = rostered ? attach!(sim, Pad("d"), Greedy()) : sim
++            init!(sim, wide_zero(16))
++            stage_all(target, writes); step!(sim)             # warm the shim and the drain
++            @test allocated_bytes(stage_all, target, writes) == 0
++            step!(sim)
++            @test signal(sim, "", :a1) === 1.0 && signal(sim, "", :b16) === 32.0
++        end
+     end
+ 
+     @testset "tasks staging through one handle while the loop drains lose no write, tear no batch and keep the newest (§11.4)" begin
+@@ -612,7 +626,8 @@ function dataplane_cell()
+         stage!(handle, "a" => 1.0)
+         step!(sim)
+         stage!(handle, "b" => 2.0)
+-        @test pending(handle, 1) === nothing && pending(handle, 2) === Some(2.0)
++        fresh = staged_batch(handle.writer)
++        @test fresh.mask == (false, true) && fresh.staged[2] === 2.0
+         step!(sim)
+         @test trace(sim).batches == [TraceBatch(1, 1, Pair{Int,Any}[1 => 1.0]),
+                                      TraceBatch(2, 1, Pair{Int,Any}[2 => 2.0])]
+@@ -628,24 +643,48 @@ function dataplane_cell()
+         @test isempty(trace(sim).batches)
+     end
+ 
+-    @testset "a `convert` that returns another type than the face's is a mismatch and stores nothing (§11.4)" begin
++    @testset "a value converts on neither writer: a device's entry is discarded, the harness writer's call refused (§11.4, D-492)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+-        stage!(handle, "b" => 7.0)
+-        stage!(handle, "a" => NarrowConvert(0.1))
++        stage!(handle, "a" => 1, "b" => 7.0)
++        stage!(handle, "a" => 1.0f0)
+         ring = (@atomic handle.diag_cell.batch).ring
+-        @test length(ring) == 1 && ring[1] isa EntryTypeMismatch && ring[1].face === :a &&
+-              ring[1].declared === Float64
+-        @test pending(handle, 1) === nothing && pending(handle, 2) === Some(7.0)
++        @test all(d -> d isa EntryTypeMismatch && d.face === :a && d.declared === Float64, ring)
++        @test [d.value for d in ring] == [1, 1.0f0] && typeof.([d.value for d in ring]) == [Int, Float32]
++        batch = staged_batch(handle.writer)
++        @test batch.mask == (false, true) && batch.staged[2] === 7.0
++
++        harnessed = Simulation(two_root_inputs(); Δt_frame = 1//10)
++        init!(harnessed, set(u = (a = 0, b = 0.0)))             # a condition's entry converts (§14.3)
++        for value in (1, 1.0f0)
++            refused = only(diagnostics(failure(() -> stage!(harnessed, "b" => 7.0, "a" => value))))
++            @test (refused.call, refused.reason, refused.argument) == (:stage!, :type_mismatch, :a)
++            @test refused.value === value && refused.related === Float64
++            @test staged_batch(harnessed.data_plane.harness) === nothing
++        end
++    end
++
++    @testset "a pair whose type hides its value's type is refused, though the value is of the declared type (§11.4, D-492)" begin
++        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
++        init!(sim, set(u = (a = 0.0, b = 0.0)))
++        stage!(handle, Pair{String,Any}("a", 1.0), "b" => 7.0)
++        mismatch = only((@atomic handle.diag_cell.batch).ring)
++        @test mismatch isa EntryTypeMismatch &&
++              (mismatch.face, mismatch.value, mismatch.declared) === (:a, 1.0, Float64)
++        batch = staged_batch(handle.writer)
++        @test batch.mask == (false, true) && batch.staged[2] === 7.0
+ 
+         harnessed = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         init!(harnessed, set(u = (a = 0.0, b = 0.0)))
+-        refusal = failure(() -> stage!(harnessed, "a" => NarrowConvert(0.1)))
+-        @test refusal isa DiagnosticError &&
+-              [(d.reason, d.argument, d.related) for d in diagnostics(refusal)] ==
+-              [(:unconvertible, :a, Float64)]
++        hidden = Dict{String,Any}("a" => 1.0, "b" => 2.0)
++        refused = diagnostics(failure(() -> stage!(harnessed, hidden...)))
++        @test Set((d.reason, d.argument, d.value, d.related) for d in refused) ==
++              Set([(:type_mismatch, :a, 1.0, Float64), (:type_mismatch, :b, 2.0, Float64)])
+         @test staged_batch(harnessed.data_plane.harness) === nothing
++        stage!(harnessed, (face => value for (face, value) in hidden)...)     # each pair rebuilt
++        @test staged_batch(harnessed.data_plane.harness).staged === (1.0, 2.0)
+     end
+ 
+     @testset "a frame top that meets a stage in flight leaves the writer's whole pending set to the next top (§11.4)" begin
+@@ -680,22 +719,8 @@ function dataplane_cell()
+         Redstone._leave!(cell, Redstone.CELL_PENDING)
+         @test timedwait(() -> istaskdone(stager), 60.0; pollint = 0.01) === :ok
+         wait(stager)
+-        @test pending(handle, 1) === Some(1.0) && pending(handle, 2) === Some(2.0)
+-    end
+-
+-    @testset "a `pending` read waits out a stage in flight, yielding, and reads the value once the word is left (§11.4, §11.7)" begin
+-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+-        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
+-        init!(sim, set(u = (a = 0.0, b = 0.0)))
+-        stage!(handle, "a" => 1.0)
+-        cell = handle.writer.cell
+-        Redstone._wait_busy!(cell)              # a stage in flight, as another task holds it
+-        reader = @async pending(handle, 1)
+-        yield()                                 # parks the reader as it parks the stager above
+-        @test !istaskdone(reader)
+-        Redstone._leave!(cell, Redstone.CELL_PENDING)
+-        @test timedwait(() -> istaskdone(reader), 60.0; pollint = 0.01) === :ok
+-        @test fetch(reader) === Some(1.0)
++        merged = staged_batch(handle.writer)
++        @test merged.mask == (true, true) && merged.staged === (1.0, 2.0)
+     end
+ 
+     @testset "a door waits out a stage in flight and leaves every cell empty (§11.4, §12.6)" begin
+diff --git a/test/test_devices.jl b/test/test_devices.jl
+index a618a934..c8c72603 100644
+--- a/test/test_devices.jl
++++ b/test/test_devices.jl
+@@ -1097,13 +1097,13 @@ function test_devices()
+         @test returned && success(child)
+     end
+ 
+-    # As above, one child per call, the three at once. Each call stores no
++    # As above, one child per call, the two at once. Each call stores no
+     # heartbeat, so its own safepoint is the only one in the spin.
+-    @testset "a loop that spins on `binding`, `stop!` or `peek` alone lets a collection in (§11.6, D-539)" begin
++    @testset "a loop that spins on `binding` or `stop!` alone lets a collection in (§11.6, D-539)" begin
+         script = """
+             using Redstone
+             import Redstone: AbstractDevice, AbstractBinding, Simulation, attach!, init!, set,
+-                run!, stop!, latest, binding, peek, port_views, loop, is_input, claims
++                run!, stop!, binding, loop, is_input, claims
+             mutable struct Spinner <: AbstractDevice
+                 const call::Symbol
+                 @atomic polls::Int
+@@ -1113,19 +1113,8 @@ function test_devices()
+             is_input(::Silent) = true
+             claims(::Silent) = ()
+             function loop(dev::Spinner, handle)
+-                snapshot = latest(handle)
+-                while snapshot === nothing
+-                    snapshot = latest(handle)
+-                end
+-                view = first(values(port_views(handle)))   # not live, since the claim is empty
+                 while !(@atomic dev.done)
+-                    if dev.call === :binding
+-                        binding(handle)
+-                    elseif dev.call === :stop!
+-                        stop!(handle)
+-                    else
+-                        peek(view, handle, snapshot)
+-                    end
++                    dev.call === :binding ? binding(handle) : stop!(handle)
+                     @atomic dev.polls += 1
+                 end
+             end
+@@ -1145,7 +1134,7 @@ function test_devices()
+             """
+         julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
+         children = [run(`$julia --threads=3,1 --project=$(Base.active_project()) -e $script $call`; wait = false)
+-                    for call in ("binding", "stop!", "peek")]
++                    for call in ("binding", "stop!")]
+         for child in children
+             returned = timedwait(() -> process_exited(child), 120.0) === :ok
+             returned || kill(child, Base.SIGKILL)
+@@ -1363,37 +1352,33 @@ function test_devices()
+         # Three primitive inputs, `inner`'s two faces, the root's two, five produced cells.
+         @test length(views) == 12
+         view = views[("ctl", :e)]
+-        @test view.live && view.slot == 1 && view.source == ("", :in) &&
+-              view.incumbent == "device 1 (Pad)"
++        @test view.live && view.source == ("", :in) && view.incumbent == "device 1 (Pad)"
+         view = views[("inner/g", :e)]
+-        @test !view.live && view.slot == 0 && view.source == ("", :gain_in) &&
++        @test !view.live && view.source == ("", :gain_in) &&
+               view.incumbent == "device 2 (Pad)"
+         # An assembly's face shares the producer and the verdict of the port behind it.
+         face_view = views[("inner", :e)]
+-        @test (face_view.source, face_view.live, face_view.slot, face_view.addr,
+-               face_view.incumbent) ==
+-              (view.source, view.live, view.slot, view.addr, view.incumbent)
++        @test (face_view.source, face_view.live, face_view.incumbent) ==
++              (view.source, view.live, view.incumbent)
+         @test views[("inner", :u)].source == ("ctl", :u) && !views[("inner", :u)].live
+         # A root input's own view is its source, live for the handle claiming it.
+         view = views[("", :in)]
+-        @test view.live && view.slot == 1 && view.source == ("", :in) &&
+-              view.incumbent == "device 1 (Pad)"
++        @test view.live && view.source == ("", :in) && view.incumbent == "device 1 (Pad)"
+         @test !views[("", :gain_in)].live && views[("", :gain_in)].incumbent == "device 2 (Pad)"
+         view = views[("inner/c", :u)]
+-        @test !view.live && view.slot == 0 && view.source == ("ctl", :u) && view.incumbent == ""
++        @test !view.live && view.source == ("ctl", :u) && view.incumbent == ""
+         produced = [("ctl", :u), ("inner", :θ), ("inner/c", :θ), ("inner/c", :ω), ("inner/g", :out)]
+         @test all(k -> !views[k].live && views[k].source == k && views[k].incumbent == "", produced)
+         greedy_views = port_views(greedy_handle)
+-        @test greedy_views[("inner/g", :e)].live && greedy_views[("inner/g", :e)].slot == 1
++        @test greedy_views[("inner/g", :e)].live
+         @test greedy_views[("ctl", :e)].incumbent == "device 1 (Pad)"
+         # Baked before the second attach, the incumbent is the harness (D-270).
+         @test alone_views[("inner/g", :e)].incumbent == "harness"
+-        # Fan-out: two ports on one root input share liveness, slot and address.
++        # Fan-out: two ports on one root input share liveness and source.
+         fan_sim = Simulation(fanned_gains(); Δt_frame = 1//10)
+         fan_views = port_views(attach!(fan_sim, Pad("f"), Greedy()))
+         @test fan_views[("a", :e)].live && fan_views[("b", :e)].live
+-        @test (fan_views[("a", :e)].slot, fan_views[("a", :e)].addr) ==
+-              (fan_views[("b", :e)].slot, fan_views[("b", :e)].addr)
++        @test fan_views[("a", :e)].source == fan_views[("b", :e)].source
+     end
+ 
+     @testset "a root's exported output reads as a produced port, its root inputs keeping the harness (§11.7, D-270)" begin
+@@ -1405,52 +1390,29 @@ function test_devices()
+         out_view = views[("", :out)]
+         @test !out_view.live && out_view.source == ("", :out) && out_view.incumbent == ""
+         @test incumbent_status(out_view, latest(sim)) === nothing
+-        @test peek(out_view, handle, latest(sim)) ≈ 6.0
++        @test signal(latest(sim), out_view.source...) ≈ 6.0
+         in_view = views[("", :in)]
+         @test in_view.incumbent == "harness"
+         @test incumbent_status(in_view, latest(sim)).who == "harness"
+     end
+ 
+-    @testset "pending reads the cell without taking it, and the peek composes it with the snapshot (§11.7, §11.4)" begin
++    @testset "a device's staged write sits in its own cell until the drain, and a view's source reads the snapshot (§11.4, §11.7)" begin
+         sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
+-        dev = Pad("a")
+-        enumerated_handle = attach!(sim, dev, Enumerated("in"))
++        enumerated_handle = attach!(sim, Pad("a"), Enumerated("in"))
+         greedy_handle = attach!(sim, Pad("b"), Greedy())
+         init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
+         views = port_views(enumerated_handle)
+-        @test pending(enumerated_handle, 1) === nothing
+-        stage!(enumerated_handle, "in" => 3)             # converted at staging
+-        @test pending(enumerated_handle, 1) === Some(3.0)
+-        @test staged_batch(enumerated_handle.writer) !== nothing   # a read, never a take
+-        @test pending(greedy_handle, 1) === nothing       # another device's write is invisible
+-        snapshot = latest(sim)
+-        @test peek(views[("ctl", :e)], enumerated_handle, snapshot) === 3.0
+-        @test signal(snapshot, "", :in) === 1.0
+-        @test peek(views[("inner/g", :e)], enumerated_handle, snapshot) === 2.0
+-        @test peek(views[("inner/g", :out)], enumerated_handle, snapshot) === 4.0
+-        stage!(enumerated_handle, "in" => 4.0)
+-        @test pending(enumerated_handle, 1) === Some(4.0) # newest wins
++        stage!(enumerated_handle, "in" => 3.0)
++        @test staged_batch(enumerated_handle.writer).staged === (3.0,)
++        @test staged_batch(greedy_handle.writer) === nothing
++        @test [signal(latest(sim), views[key].source...)
++               for key in (("ctl", :e), ("inner/g", :e), ("inner/g", :out))] == [1.0, 2.0, 4.0]
+         run!(sim; t_end = 0.3)
+-        @test pending(enumerated_handle, 1) === nothing   # the drain took it
+-        @test signal(latest(sim), "", :in) === 4.0
+-        detach!(sim, dev)
+-        @test pending(enumerated_handle, 1) === nothing   # a read, legal on a retired handle
+-    end
+-
+-    @testset "an edge widget counts multi-click through the pending peek (§11.7)" begin
+-        sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
+-        handle = attach!(sim, Pad("a"), Enumerated("in"))
+-        init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
+-        view = port_views(handle)[("ctl", :e)]
+-        snapshot = latest(sim)
+-        for _ in 1:3
+-            stage!(handle, "in" => peek(view, handle, snapshot) + 1.0)
+-        end
+-        @test pending(handle, 1) === Some(4.0)
+-        @test signal(latest(sim), "", :in) === 1.0
++        @test staged_batch(enumerated_handle.writer) === nothing   # the drain took it
++        @test signal(latest(sim), views[("ctl", :e)].source...) === 3.0
+     end
+ 
+-    @testset "a staged edit shows through the peek while paused, and through the snapshot after the un-pause drain (§11.7, §12.1)" begin
++    @testset "a write staged while paused waits in the cell, and reaches the snapshot after the un-pause drain (§11.4, §12.1)" begin
+         sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
+         handle = attach!(sim, Pad("a"), Enumerated("in"))
+         init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
+@@ -1461,18 +1423,18 @@ function test_devices()
+             pause!(sim)
+             parked = timedwait(() -> parked_in(loop_task, sim.control.wake), 10.0) === :ok
+             stage!(handle, "in" => 7.0)
+-            peeked = peek(view, handle, latest(sim))
++            held = staged_batch(handle.writer)
+             held_back = signal(latest(sim), "", :in)
+             resume!(sim)
+             applied = timedwait(() -> signal(latest(sim), "", :in) == 7.0, 10.0) === :ok
+-            after = pending(handle, 1)
++            after = staged_batch(handle.writer)
+             stop!(sim)
+-            (parked, peeked, held_back, applied, after)
++            (parked, held, held_back, applied, after)
+         end
+         run!(sim; t_end = 1.0e6)
+-        (parked, peeked, held_back, applied, after) = fetch(observer)
++        (parked, held, held_back, applied, after) = fetch(observer)
+         @test parked
+-        @test peeked === 7.0
++        @test held.staged === (7.0,)
+         @test held_back === 1.0                  # the snapshot waits for the drain
+         @test applied
+         @test after === nothing
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index 247400da..f6322348 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -753,7 +753,7 @@ function diagnostics_kind_set()
+             ArgumentInvalid(call = :TableBinding, reason = :expo, entry = :a, value = 2.0),
+             ArgumentInvalid(call = :stage!, reason = :unknown_root_input, argument = :flaps,
+                             value = 1.0, vocabulary = [:a, :b]),
+-            ArgumentInvalid(call = :stage!, reason = :unconvertible, argument = :a,
++            ArgumentInvalid(call = :stage!, reason = :type_mismatch, argument = :a,
+                             value = "high", related = Float64),
+             ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r),
+             ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set),
+@@ -969,10 +969,31 @@ function diagnostics_kind_set()
+                                       argument = :flaps, value = 1.0, vocabulary = [:a, :b])) ==
+               "`stage!` writes root inputs, and `flaps` is no root input face — the root's " *
+               "inputs are `a`, `b`; nothing of the call is staged (§11.4)"
+-        @test message(ArgumentInvalid(call = :stage!, reason = :unconvertible, argument = :a,
+-                                      value = "high", related = Float64)) ==
+-              "`stage!` writes root input `a`, which takes Float64, and the value is " *
+-              "\"high\"::String, which does not convert — nothing of the call is staged (§11.4)"
++        # A staging mismatch names the cast to write where one exists, or says that
++        # the pair hides a value of the declared type, on both kinds alike.
++        mismatch(value, declared) = message(ArgumentInvalid(call = :stage!, reason = :type_mismatch,
++                                                            argument = :a, value = value, related = declared))
++        @test mismatch(4, Float64) ==
++              "`stage!` writes root input `a`, declared Float64, and the value is 4::Int64 — an " *
++              "integer where a real is declared, and `stage!` never converts: write the cast, " *
++              "`Float64(4)`; nothing of the call is staged (§11.4)"
++        @test occursin("1.5f0::Float32 — `stage!` never converts: write the cast, `Float64(1.5f0)`; ",
++                       mismatch(1.5f0, Float64))
++        @test endswith(mismatch(SVector(1.0f0, 2.0f0), SVector{2,Float64}),
++                       "write the cast, `convert($(SVector{2,Float64}), value)`; nothing of the call is staged (§11.4)")
++        @test endswith(mismatch("high", Float64),
++                       "\"high\"::String — `stage!` never converts: write a value of the declared " *
++                       "type; nothing of the call is staged (§11.4)")
++        @test mismatch(4.0, Float64) ==
++              "`stage!` writes root input `a`, declared Float64, and the value is 4.0::Float64 in a " *
++              "pair whose own type hides the value's, as a `Pair{String,Any}` does — build the " *
++              "pair from the value itself, `face => value`; nothing of the call is staged (§11.4)"
++        @test endswith(message(EntryTypeMismatch(:a, 4.0, Float64)),
++                       "build the pair from the value itself, `face => value`; the entry is discarded (§11.4)")
++        @test message(EntryTypeMismatch(:a, 4, Float64)) ==
++              "`a` is declared Float64, and the value is 4::Int64 — an integer where a real is " *
++              "declared, and `stage!` never converts: write the cast, `Float64(4)`; the entry is " *
++              "discarded (§11.4)"
+         @test message(DeploymentInvalid(parameter = :Δt_frame, reason = :range,
+                                         value = big(2)^70)) ==
+               "`Δt_frame` must be positive and finite in `Rational{Int}`, got " *
+diff --git a/test/test_precompile.jl b/test/test_precompile.jl
+index 5d060a16..bfc00a3d 100644
+--- a/test/test_precompile.jl
++++ b/test/test_precompile.jl
+@@ -44,13 +44,32 @@ sim = Simulation(build(Redstone.workload_loop()); Δt_frame = 1//1000)
+ stage!(sim, "disturbance" => 0.1)
+ """
+ 
+-# The Redstone methods a fresh process running `script` compiles. An
+-# instrumented process ignores the image's native code.
++# A device's first stage on the workload's model, printing how many
++# specializations of the shim it adds. Its process is its own, since a trace
++# names the `stage!` that compiles for the new handle type.
++const DEVICE_STAGE_ON_WORKLOAD_MODEL = """
++using Redstone
++import Redstone: AbstractBinding, AbstractDevice, Simulation, attach!, build, claims, is_input, loop, stage!
++struct Stager <: AbstractDevice end
++loop(::Stager, handle) = nothing
++struct Claiming <: AbstractBinding end
++is_input(::Claiming) = true
++claims(::Claiming) = ("disturbance",)
++handle = attach!(Simulation(build(Redstone.workload_loop()); Δt_frame = 1//1000), Stager(), Claiming())
++shims() = count(!isnothing, Base.specializations(only(methods(Redstone.stage_writes!))))
++before = shims()
++stage!(handle, "disturbance" => 0.1)
++print(shims() - before)
++"""
++
++# A fresh process's command. An instrumented one ignores the image's native code.
++fresh_julia() = `$(filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)) --project=$(Base.active_project())`
++
++# The Redstone methods a fresh process running `script` compiles.
+ function compiled_in_fresh_process(script)
+-    julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
+     mktempdir() do dir
+         trace_file = joinpath(dir, "trace.jl")
+-        run(`$julia --project=$(Base.active_project()) --trace-compile=$trace_file -e $script`)
++        run(`$(fresh_julia()) --trace-compile=$trace_file -e $script`)
+         filter(contains("Redstone"), readlines(trace_file))
+     end
+ end
+@@ -67,4 +86,8 @@ function test_precompile()
+         foreach(statement -> println(first(statement, 200)), staging)
+         @test isempty(staging)
+     end
++
++    @testset "the image holds the shim of a device's one-pair stage, so a first one adds no specialization (§9.7, §11.4, D-289)" begin
++        @test read(`$(fresh_julia()) -e $DEVICE_STAGE_ON_WORKLOAD_MODEL`, String) == "0"
++    end
+ end
+diff --git a/test/test_roster.jl b/test/test_roster.jl
+index 8ca1cbd6..fceb15e7 100644
+--- a/test/test_roster.jl
++++ b/test/test_roster.jl
+@@ -26,16 +26,6 @@ claims(::Drifted) = ("a",)
+ struct Unwritten <: AbstractBinding end              # output side only: absent here
+ is_output(::Unwritten) = true
+ 
+-# A staged value that records, as the shim converts it, whether the roster's
+-# lock is held (§11.3, D-498). On one task, only the call converting it can
+-# hold the lock.
+-struct LockWitness
+-    lock::ReentrantLock
+-    held::Vector{Bool}
+-end
+-Base.convert(::Type{Float64}, witness::LockWitness) =
+-    (push!(witness.held, islocked(witness.lock)); 1.0)
+-
+ # Empties the roster from its loop body and reports one datum, then stops the
+ # run once a frame top has drained the report. The write reaches past §11.3's
+ # gate, which refuses `detach!` while running; `shutdown!` is logged.
+@@ -106,7 +96,7 @@ function test_roster()
+         handle_b = attach!(sim, dev_b, Enumerated("b"))
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+         stage!(handle_a, "a" => 1.0)
+-        stage!(handle_b, "b" => 2)                       # the shim converts to the root input's Float64
++        stage!(handle_b, "b" => 2.0)
+         @test signal(sim, "", :a) === 0.0                  # staged is pending, never applied (§11.1)
+         step!(sim; frames = 1)
+         @test signal(sim, "", :a) === 1.0
+@@ -117,7 +107,7 @@ function test_roster()
+         # into its record at the next frame top.
+         stage!(handle_a, "b" => 9.0, "a" => 3.0)
+         stage!(handle_a, "flaps" => 1.0)
+-        # A device has no caller to refuse, so its unconvertible value is
++        # A device has no caller to refuse, so its value of another type is
+         # recorded the same way, as `EntryTypeMismatch` (§11.4).
+         stage!(handle_a, "a" => "high")
+         step!(sim; frames = 1)
+@@ -226,24 +216,24 @@ function test_roster()
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+         # A value of the wrong type is a fact of the build under any roster, so
+         # a claimed face's is refused as a headless one is.
+-        refusal = @test_throws DiagnosticError{Vector{Diagnostic}} stage!(sim, "a" => "high")
++        refusal = @test_throws DiagnosticError{Vector{Diagnostic}} stage!(sim, "a" => 1)
+         refused = only(diagnostics(refusal.value))
+-        @test (refused.call, refused.reason, refused.argument) == (:stage!, :unconvertible, :a)
+-        @test refused.value == "high" && refused.related === Float64
++        @test (refused.call, refused.reason, refused.argument) == (:stage!, :type_mismatch, :a)
++        @test refused.value === 1 && refused.related === Float64
+         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
+         @test staged_batch(sim.data_plane.harness) === nothing
+         # Beside an entry that would stand, the refusal is collected with the
+         # call's others, and the call stages and records nothing.
+         refusal = @test_throws DiagnosticError stage!(sim, "b" => 2.0, "a" => "high", "bb" => 1.0)
+         @test [(d.reason, d.argument) for d in diagnostics(refusal.value)] ==
+-              [(:unconvertible, :a), (:unknown_root_input, :bb)]
++              [(:type_mismatch, :a), (:unknown_root_input, :bb)]
+         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
+         @test staged_batch(sim.data_plane.harness) === nothing
+-        # A value that converts leaves the claim to decide: recorded as the
+-        # caller wrote it, the rest of the call standing.
+-        stage!(sim, "a" => 1, "b" => 2)
++        # A value of the declared type leaves the claim to decide: recorded, the
++        # rest of the call standing.
++        stage!(sim, "a" => 1.0, "b" => 2.0)
+         entry = only((@atomic sim.data_plane.harness_diag.batch).ring)
+-        @test entry isa ClaimedFaceEntry && entry.face === :a && entry.value === 1 &&
++        @test entry isa ClaimedFaceEntry && entry.face === :a && entry.value === 1.0 &&
+               entry.incumbent == "device 1 (Pad)"
+         step!(sim; frames = 1)
+         @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 2.0
+@@ -254,22 +244,28 @@ function test_roster()
+         dev = Pad("d")
+         attach!(sim, dev, Enumerated("a"))
+         roster_lock = sim.data_plane.claimedby.lock
+-        # The shim converts a staged value while `stage!` holds the lock, and
+-        # the call releases it, a refused one included.
+-        witness = LockWitness(roster_lock, Bool[])
+-        stage!(sim, "b" => witness)
+-        @test witness.held == [true] && !islocked(roster_lock)
+-        @test_throws DiagnosticError stage!(sim, "b" => "high")
++        parks(task) = timedwait(() -> istaskdone(task) || parked_in(task, roster_lock.cond_wait), 60.0) === :ok &&
++                      !istaskdone(task)
++        # The lock is held as far as the merge. The stager runs on this thread and
++        # is queued ahead of this task, so it waits on the busy word, inside its
++        # call, once the yield returns.
++        cell = sim.data_plane.harness.cell
++        Redstone._wait_busy!(cell)
++        stager = @async stage!(sim, "b" => 1.0)
++        yield()
++        @test islocked(roster_lock) && !istaskdone(stager)
++        Redstone._leave!(cell, Redstone.CELL_EMPTY)
++        wait(stager)
++        @test !islocked(roster_lock) && staged_batch(sim.data_plane.harness).staged == (1.0,)
++        @test_throws DiagnosticError stage!(sim, "b" => "high")   # a refused call releases it too
+         @test !islocked(roster_lock)
+-        # A roster change on another task waits for the lock: while this task
+-        # holds it, the roster, the harness writer and the index stand. The wait
+-        # cannot end early under a lock that holds, so its length bounds only how
+-        # long a missing one has to show.
++        # A roster change on another task parks on the lock: while this task holds
++        # it, the roster, the harness writer and the index stand.
+         old_harness = sim.data_plane.harness
+         lock(roster_lock)
+         change = Threads.@spawn detach!(sim, dev)
+         try
+-            @test timedwait(() -> istaskdone(change), 0.2; pollint = 0.01) === :timed_out
++            @test parks(change)
+             @test length(sim.data_plane.roster) == 1
+             @test sim.data_plane.harness === old_harness
+             @test sim.data_plane.claimedby.incumbents == Dict(:a => "device 1 (Pad)")
+@@ -277,10 +273,22 @@ function test_roster()
+         finally
+             unlock(roster_lock)
+         end
+-        @test timedwait(() -> istaskdone(change), 60.0; pollint = 0.01) === :ok
++        wait(change)
+         @test sim.data_plane.harness !== old_harness && isempty(sim.data_plane.claimedby.incumbents)
+         # The write staged ahead of the change landed whole, in the old writer's cell.
+         @test staged_batch(old_harness).staged == (3.0,)
++        # A stage parks on the lock likewise, and reads the writer only once it
++        # holds it, so a change made meanwhile is the one it stages under.
++        lock(roster_lock)
++        stager = Threads.@spawn stage!(sim, "b" => 4.0)
++        try
++            @test parks(stager)
++            attach!(sim, dev, Enumerated("a"))
++        finally
++            unlock(roster_lock)
++        end
++        wait(stager)
++        @test staged_batch(sim.data_plane.harness).staged == (4.0,)
+     end
+ 
+     @testset "a roster change drops a pending harness batch (§11.4, D-525)" begin
+diff --git a/test/test_show.jl b/test/test_show.jl
+index 126eff98..6288ef49 100644
+--- a/test/test_show.jl
++++ b/test/test_show.jl
+@@ -717,7 +717,7 @@ function test_show()
+         claimed = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         attach!(claimed, Pad("d"), Enumerated("a"))
+         init!(claimed, set(u = (a = 0.0, b = 0.0)))
+-        stage!(claimed, "a" => 1)
++        stage!(claimed, "a" => 1.0)
+         @test occursin("\n  status: FrameworkStatus(3 writers, no occurrences, unpaced)\n", plain(claimed))
+         step!(claimed; frames = 1)
+         @test endswith(plain(claimed), "\n  devices: device 1 (Pad)\n" *
+diff --git a/test/test_trace.jl b/test/test_trace.jl
+index a9c6b116..7586489a 100644
+--- a/test/test_trace.jl
++++ b/test/test_trace.jl
+@@ -261,7 +261,7 @@ end
+ four_root_inputs() = Group((; s = Sum(sa = 1.0, sb = 1.0), t = Sum(sa = 1.0, sb = 1.0));
+                            input_wires = ("a" => "s/a", "b" => "s/b", "c" => "t/a", "d" => "t/b"))
+ four_zero() = set(u = (a = 0.0, b = 0.0, c = 0.0, d = 0.0))
+-stage_four!(sim, k) = stage!(sim, "a" => k + 0.5, "b" => -k, "c" => k / 3, "d" => 2.0^-k)
++stage_four!(sim, k) = stage!(sim, "a" => k + 0.5, "b" => -Float64(k), "c" => k / 3, "d" => 2.0^-k)
+ 
+ function trace_storage()
+     @testset "each value decodes in its declared type, across a page a record fills exactly or misses by a byte (§11.5, D-543)" begin
+@@ -1212,7 +1212,7 @@ function trace_discarded_late_staging()
+         who = "device 1 (ExitNudge)"
+         @test writer_status(latest(sim2), who).totals.replay_discarded == 0
+         @test length(discard_reports(sim2, logs, who)) == 1
+-        @test pending(handle, 1) === nothing
++        @test staged_batch(handle.writer) === nothing
+ 
+         # …and the live continuation does not apply it.
+         batch_count = length(trace(sim2).batches)

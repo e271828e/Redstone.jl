@@ -1,0 +1,66 @@
+Running 1 file on 1 worker, `--threads=10,1` each, after 63.5 s of startup
+
+the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:256
+  Expression: islocked(roster_lock) && !(istaskdone(stager))
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:256 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_roster()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:243
+
+the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:285
+  Expression: parks(stager)
+   Evaluated: parks(Task (done) @0x000000014f5ec010)
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:285 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_roster()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:243
+
+the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:291
+  Test threw exception
+  Expression: (staged_batch(sim.data_plane.harness)).staged == (4.0,)
+  FieldError: type Nothing has no field `staged`; Nothing has no fields at all.
+  Stacktrace:
+   [1] getproperty(x::Nothing, f::Symbol)
+     @ Base ./Base_compiler.jl:57
+   [2] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:291 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [5] test_roster()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:243
+Test Summary:                                                                                                      | Pass  Fail  Error  Total  Time
+roster                                                                                                             |  115     2      1    118  8.5s
+  the binding conformance check names every drift at the attach point (§11.6)                                      |   13                  13  1.5s
+  admission is three checks in spec order (§11.3)                                                                  |    8                   8  0.1s
+  a device writes inside its claim, every check at its own staging (§11.3, §11.4)                                  |   11                  11  1.0s
+  the computed claim is the complement at the attach instant (§11.3, §11.6)                                        |   11                  11  0.3s
+  the harness surface is the unclaimed complement, recomputed at roster changes (§11.3)                            |    8                   8  0.0s
+  a claimed face beside a refused one is neither staged nor recorded (§11.4)                                       |    4                   4  0.0s
+  the harness writer checks a value against its root input's type before the roster (§11.4, D-494)                 |   11                  11  0.1s
+  the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)                |    9     2      1     12  1.2s
+  a roster change drops a pending harness batch (§11.4, D-525)                                                     |    4                   4  0.0s
+  device ids are monotonic per Simulation and never reused (§11.3)                                                 |    4                   4  0.0s
+  the roster is fixed from a run's door to its end: attach and detach are refused while it is open (§11.3, D-522)  |   12                  12  1.6s
+  stop! then step! closes an open run, and restore! carries the session over a roster change (§11.3, §12.1, D-522) |    4                   4  1.4s
+  the run drains and reports the roster it read at run!, not the plane's (§11.3)                                   |    7                   7  0.3s
+  the frame's outcome is a pure function of the drained batches, whoever staged them (§11.4)                       |    1                   1  0.0s
+  an empty drain stays free with a populated roster (§11.1, §11.4)                                                 |    1                   1  0.0s
+  a populated device drain is as free as an empty one (§11.4, D-202)                                               |    2                   2  0.0s
+  a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544)                           |    5                   5  1.0s
+RNG of the outermost testset: Random.Xoshiro(0x8c0985c2d0169244, 0xff3a025074a8e9a7, 0xa234ac3bb474e487, 0xe4c4569dd69af872, 0xf61d482f929690fa)
+
+Redstone: 118 assertions, 115 passed, 2 failed, 1 errored, 0 broken, in 1 file and 76.0 s
+Slowest, from its call to its result: roster 12 s
+Failed: roster

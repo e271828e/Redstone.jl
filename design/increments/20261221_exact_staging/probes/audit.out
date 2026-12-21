@@ -1,0 +1,89 @@
+Running 37 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 72.7 s of startup
+Test Summary:       | Pass  Total   Time
+library_controllers | 1216   1216  48.9s
+Test Summary: | Pass  Total   Time
+linearize     |  230    230  50.5s
+Test Summary:      | Pass  Total     Time
+library_continuous |  938    938  1m01.7s
+  Dual sweep: 164 covered, 64 skipped, 131 refused at nominal, in 27.3 s
+Test Summary: | Pass  Total     Time
+build         |  659    659  1m15.2s
+Test Summary: | Pass  Total   Time
+failures      |  355    355  39.5s
+Test Summary: | Pass  Total   Time
+trim          |  341    341  42.0s
+Test Summary: | Pass  Total   Time
+conditions    |  486    486  30.5s
+Test Summary: | Pass  Total   Time
+executor      |  135    135  20.5s
+Test Summary: | Pass  Total   Time
+stepper       |  133    133  27.2s
+Test Summary: | Pass  Total   Time
+trace         |  652    652  50.4s
+Test Summary:  | Pass  Total   Time
+library_linear |  518    518  25.6s
+Test Summary:    | Pass  Total   Time
+library_discrete |  531    531  23.7s
+Test Summary:     | Pass  Total   Time
+library_junctions |  603    603  27.1s
+Test Summary: | Pass  Total   Time
+readers       |  520    520  24.1s
+Test Summary: | Pass  Total   Time
+descriptor    |  943    943  15.7s
+Test Summary: | Pass  Total   Time
+adaptive      |  131    131  16.6s
+Test Summary:   | Pass  Total   Time
+library_sources |  332    332  16.9s
+Test Summary: | Pass  Total   Time
+discrete      |  319    319  17.1s
+Test Summary: | Pass  Total   Time
+events        |  117    117  13.9s
+Test Summary: | Pass  Total   Time
+table         |  115    115  10.7s
+Test Summary:           | Pass  Total   Time
+library_discontinuities |  181    181  15.0s
+Test Summary: | Pass  Total   Time
+library       |  411    411  10.2s
+Test Summary: | Pass  Total   Time
+lattices      |  228    228  19.5s
+Test Summary: | Pass  Total   Time
+lifecycle     |  517    517  30.3s
+Test Summary: | Pass  Total   Time
+localization  |   96     96  16.9s
+Test Summary: | Pass  Total   Time
+show          |  247    247  12.1s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1270   1270  5.1s
+Test Summary: | Pass  Total   Time
+devices       |  338    338  24.9s
+Test Summary: | Pass  Total  Time
+continuous    |   25     25  3.3s
+Test Summary: | Pass  Total   Time
+assembly      |  419    419  14.6s
+Test Summary: | Pass  Total   Time
+log           |  189    189  19.8s
+Test Summary: | Pass  Total  Time
+precompile    |    2      2  1.5s
+Test Summary: | Pass  Total  Time
+leaves        |  219    219  1.5s
+Test Summary: | Pass  Total  Time
+declare       |   64     64  0.1s
+Test Summary: | Pass  Total  Time
+bindings      |   64     64  2.4s
+AUDIT device 1 (Pad) :a String Float64
+AUDIT harness :a Int64 Float64
+AUDIT harness :a String Float64
+AUDIT harness :b String Float64
+Test Summary: | Pass  Total  Time
+roster        |  118    118  5.7s
+AUDIT harness :a String Float64
+AUDIT harness :in Base.Complex{Float64} NamedTuple{(:z, :gear), Tuple{Base.Complex{Float64}, RedstoneTests.Gear}}
+AUDIT device 1 (Pad) :a Int64 Float64
+AUDIT device 1 (Pad) :a Float32 Float64
+AUDIT harness :a Int64 Float64
+AUDIT harness :a Float32 Float64
+Test Summary: | Pass  Total   Time
+dataplane     |  155    155  13.4s
+
+Redstone: 13817 assertions, 13817 passed, 0 failed, 0 errored, 0 broken, in 37 files and 364.9 s
+Slowest, from its call to its result: build 91 s, trace 77 s, library_continuous 69 s, linearize 64 s, library_controllers 61 s

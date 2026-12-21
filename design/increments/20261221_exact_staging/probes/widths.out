@@ -1,0 +1,17 @@
+n =  1  harness literal 0 splatted 0  handle literal 0 splatted 0
+n =  8  harness literal 0 splatted 0  handle literal 0 splatted 0
+n = 31  harness literal 0 splatted 0  handle literal 0 splatted 0
+n = 32  harness literal 0 splatted 0  handle literal 0 splatted 0
+n = 33  harness literal 0 splatted 1376  handle literal 0 splatted 1376
+n = 34  harness literal 0 splatted 1408  handle literal 0 splatted 1408
+n = 48  harness literal 0 splatted 1968  handle literal 0 splatted 1968
+n = 64  harness literal 0 splatted 2624  handle literal 0 splatted 2624
+n = 65  harness literal 0 splatted 2656  handle literal 0 splatted 2656
+n = 96  harness literal 1632 splatted 5552  handle literal 1632 splatted 5552
+String key         harness 0  handle 0
+Symbol key         harness 0  handle 0
+SubString key      harness 0  handle 0
+Pair{String,Any}   harness 432  handle 432
+Dict{String,Any}, two pairs, splatted: harness 800  handle 800
+Dict{String,Float64}, two pairs, splatted: harness 160  handle 160
+Vector of two pairs, splatted: harness 96  handle 96

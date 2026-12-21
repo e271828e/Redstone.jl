@@ -1,0 +1,32 @@
+Running 1 file on 1 worker, `--threads=10,1` each, after 65.6 s of startup
+
+the conditioning: deadzone rescales, expo attenuates, endpoints fixed (§11.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_bindings.jl:120
+  Expression: all((value(NamedTuple{(channel,)}((level,))) isa Float32 for channel = (:stick, :dzo, :exo, :thr) for level = (0.05f0, 0.55f0)))
+   Evaluated: all(Base.Iterators.Flatten{Base.Generator{NTuple{4, Symbol}, Main.RedstoneTests.var"#test_bindings##11#test_bindings##12"{Main.RedstoneTests.var"#value#test_bindings##10"{Redstone.TableBinding{@NamedTuple{stick::@NamedTuple{face::String, deadzone::Float64, expo::Float64}, dzo::@NamedTuple{face::String, deadzone::Float64}, exo::@NamedTuple{face::String, expo::Float64}, thr::@NamedTuple{face::String}}}}}}}(Base.Generator{NTuple{4, Symbol}, Main.RedstoneTests.var"#test_bindings##11#test_bindings##12"{Main.RedstoneTests.var"#value#test_bindings##10"{Redstone.TableBinding{@NamedTuple{stick::@NamedTuple{face::String, deadzone::Float64, expo::Float64}, dzo::@NamedTuple{face::String, deadzone::Float64}, exo::@NamedTuple{face::String, expo::Float64}, thr::@NamedTuple{face::String}}}}}}(Main.RedstoneTests.var"#test_bindings##11#test_bindings##12"{Main.RedstoneTests.var"#value#test_bindings##10"{Redstone.TableBinding{@NamedTuple{stick::@NamedTuple{face::String, deadzone::Float64, expo::Float64}, dzo::@NamedTuple{face::String, deadzone::Float64}, exo::@NamedTuple{face::String, expo::Float64}, thr::@NamedTuple{face::String}}}}}(Main.RedstoneTests.var"#value#test_bindings##10"{Redstone.TableBinding{@NamedTuple{stick::@NamedTuple{face::String, deadzone::Float64, expo::Float64}, dzo::@NamedTuple{face::String, deadzone::Float64}, exo::@NamedTuple{face::String, expo::Float64}, thr::@NamedTuple{face::String}}}}(Redstone.TableBinding{@NamedTuple{stick::@NamedTuple{face::String, deadzone::Float64, expo::Float64}, dzo::@NamedTuple{face::String, deadzone::Float64}, exo::@NamedTuple{face::String, expo::Float64}, thr::@NamedTuple{face::String}}}((stick = (face = "a", deadzone = 0.1, expo = 0.5), dzo = (face = "a", deadzone = 0.1), exo = (face = "a", expo = 0.5), thr = (face = "b",))))), (:stick, :dzo, :exo, :thr))))
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_bindings.jl:120 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_bindings()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_bindings.jl:105
+Test Summary:                                                                          | Pass  Fail  Total  Time
+bindings                                                                               |   64     1     65  5.9s
+  TableBinding construction validates the table's shape (§11.6)                        |    5            5  0.0s
+  the input side is declared and the claim is the table's face set (§11.6)             |    3            3  1.5s
+  the conditioning: deadzone rescales, expo attenuates, endpoints fixed (§11.4)        |   13     1     14  0.8s
+  map_input is sparse over the datum, and an unknown channel is drift (§11.4, §11.6)   |    3            3  0.0s
+  map_input over 64 channels allocates nothing and stays concrete (§11.6, §9.8)        |    4            4  0.1s
+  the loop idiom end to end: poll → map_input(binding(handle)) → stage! (§11.6)        |    7            7  1.4s
+  the output side completes the conformance check, both directions (§11.6)             |    9            9  0.1s
+  reads resolve at attach: binding drift fails there, never on the wire (§11.2, §14.4) |    9            9  0.9s
+  the compiled gather: wait → gather → map_output on the device task (§11.2, §12.3)    |    6            6  0.9s
+  gather without an output side is a contract misuse, by name (§11.6)                  |    2            2  0.1s
+  a bidirectional binding composes both halves (§11.6)                                 |    3            3  0.2s
+RNG of the outermost testset: Random.Xoshiro(0x77dfe9c6ed2c3c60, 0x8172bc86ef5a657b, 0x6d2225413b92f533, 0xbc39efa03c94e50d, 0x437867038d2c7a2b)
+
+Redstone: 65 assertions, 64 passed, 1 failed, 0 errored, 0 broken, in 1 file and 75.2 s
+Slowest, from its call to its result: bindings 9 s
+Failed: bindings

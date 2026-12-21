@@ -1,0 +1,154 @@
+Running 1 file on 1 worker, `--threads=10,1` each, after 63.9 s of startup
+
+staging past a replay's last frame top is discarded at the halt (§12.7, D-451): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1214
+  Expression: length(discard_reports(sim2, logs, who)) == 1
+   Evaluated: 0 == 1
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1214 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] trace_discarded_late_staging()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1201
+
+staging past a replay's last frame top is discarded at the halt (§12.7, D-451): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1215
+  Expression: staged_batch(handle.writer) === nothing
+   Evaluated: Redstone.Batch{Tuple{Float64}, Tuple{Bool}}((99.0,), (true,)) === nothing
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1215 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] trace_discarded_late_staging()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1201
+
+staging past a replay's last frame top is discarded at the halt (§12.7, D-451): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1220
+  Expression: length((trace(sim2)).batches) == batch_count
+   Evaluated: 3 == 2
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1220 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] trace_discarded_late_staging()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1201
+
+a stepped replay's halt discards late staging, reported at the next frame top (§12.7, D-451): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1256
+  Expression: length((trace(sim2)).batches) == batch_count
+   Evaluated: 2 == 1
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1256 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] trace_discarded_stepped_staging()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1237
+
+a stepped replay's halt discards late staging, reported at the next frame top (§12.7, D-451): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1257
+  Expression: (writer_status(latest(sim2), "harness")).totals.replay_discarded == 1
+   Evaluated: 0 == 1
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1257 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] trace_discarded_stepped_staging()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1237
+
+a stepped replay's halt discards late staging, reported at the next frame top (§12.7, D-451): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1262
+  Test threw exception
+  Expression: (only(seen)).faces == [:in] && (only(seen)).frame == trc.frames + 1
+  ArgumentError: Collection is empty, must contain exactly 1 element
+  Stacktrace:
+   [1] _only
+     @ ./iterators.jl:1622 [inlined]
+   [2] only
+     @ ./iterators.jl:1617 [inlined]
+   [3] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1262 [inlined]
+   [4] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:755 [inlined]
+   [5] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1262 [inlined]
+   [6] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [7] trace_discarded_stepped_staging()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1237
+
+a replaying advance's tail waits out a stage in flight and discards its batch (§11.4, §12.7): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1326
+  Expression: staged_batch(sim2.data_plane.harness) === nothing
+   Evaluated: Redstone.Batch{Tuple{Float64}, Tuple{Bool}}((9.0,), (true,)) === nothing
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1326 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] trace_discarded_inflight_staging()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_trace.jl:1312
+Test Summary:                                                                                                                                                           | Pass  Fail  Error  Total   Time
+trace                                                                                                                                                                   |  645     6      1    652  44.8s
+  one sparse record per drained batch, against the writer's schema (§11.5, D-176)                                                                                       |   11                  11   2.4s
+  the header is the post-sequence checkpoint (§11.5, §12.6, D-274)                                                                                                      |   14                  14   1.6s
+  the kill switch, and the clearing at `init!` (§11.5, D-029)                                                                                                           |    8                   8   0.0s
+  `trace` is refused while the simulation runs, and legal once the run returns (§11.5, §12.6, D-543)                                                                    |    5                   5   1.7s
+  the door fixes the writer set, and a closed run's trace stays as it ended (§11.5, D-524)                                                                              |    8                   8   0.2s
+  each value decodes in its declared type, across a page a record fills exactly or misses by a byte (§11.5, D-543)                                                      |   11                  11   2.4s
+  a drain that records allocates nothing: a dense writer, one face of 300, and a replayed record (§9.8, §11.5, D-543)                                                   |    6                   6   3.0s
+  the scalar is a type, not a comparison (§12.7, D-317)                                                                                                                 |    1                   1   0.1s
+  the header is compared against the build and the deployment binding (§12.7)                                                                                           |   14                  14   1.0s
+  a time quantity compares by its exact value: two that round to one Float64 are two deployments, and replay! refuses one's recording in the other (§9.2, §12.7, D-454) |   11                  11   1.4s
+  a schedule row whose column differs is refused by path and column (§12.7)                                                                                             |    6                   6   0.9s
+  a recorded schema is validated against the target's own faces (§11.5, §12.7)                                                                                          |    4                   4   0.1s
+  every position resolves through its schema, and the misses collect (§12.7)                                                                                            |    5                   5   0.0s
+  a frame ordinal outside the recording's own length is refused (§12.7)                                                                                                 |    7                   7   0.3s
+  a valid trace normalizes to compiled scatters, in drain order (§12.7, D-101)                                                                                          |   13                  13   0.1s
+  replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544)                                   |    8                   8   1.6s
+  a replay reproduces the recorded trajectory bitwise (§12.7, D-101)                                                                                                    |   23                  23   1.6s
+  replay! paces, bit-identical to the unpaced replay (§12.7, §10.7)                                                                                                     |    5                   5   0.1s
+  a device's recorded batches replay on a deviceless twin (§12.7)                                                                                                       |    5                   5   0.1s
+  partial replay halts at a frame top, and the next frame reproduces (§12.7, §13.4)                                                                                     |    9                   9   0.2s
+  `to_time` addresses the same halt by time (§12.7, D-219)                                                                                                              |   15                  15   0.3s
+  `to_time`'s refusals precede every write (§12.7, D-219)                                                                                                               |   23                  23   0.0s
+  the recording bounds a replaying advance, and the end flips the mode (§12.7, D-218)                                                                                   |   11                  11   0.1s
+  a `step!` past the recording's end advances only to it (§12.7, D-218)                                                                                                 |    5                   5   0.0s
+  `init!` after a partial replay returns the mode to `:live` (§12.6, D-218)                                                                                             |    5                   5   0.0s
+  a continuation is a live session from the replayed boundary (§12.7)                                                                                                   |    9                   9   0.0s
+  `live!` takes a replayed halt live, and the session records itself (§12.7, D-219)                                                                                     |   16                  16   0.0s
+  `live!`'s refusals are loud, never a no-op (§12.7, §12.6, D-219)                                                                                                      |   14                  14   1.0s
+  the replay door checks the thread budget too (§12.2, §11.3)                                                                                                           |    4                   4   0.1s
+  live staging met by a replay is discarded, and reported (§12.7, §11.8)                                                                                                |    7                   7   0.1s
+  staging past a replay's last frame top is discarded at the halt (§12.7, D-451)                                                                                        |    3     3             6   0.8s
+  a stepped replay's halt discards late staging, reported at the next frame top (§12.7, D-451)                                                                          |    3     2      1      6   1.3s
+  a replaying frame top skips a stage in flight, and the next top discards it under its own frame (§11.4, §12.7)                                                        |    5                   5   1.0s
+  a replaying advance's tail waits out a stage in flight and discards its batch (§11.4, §12.7)                                                                          |    3     1             4   1.0s
+  live staging into the harness is discarded on its own cell (§12.7, §11.8)                                                                                             |    8                   8   0.1s
+  a changed parameter replays deterministically: the what-if replay (§12.7, D-274)                                                                                      |   11                  11   0.0s
+  the lifecycle and range refusals of `replay!` (§12.7, §12.6)                                                                                                          |   17                  17   0.3s
+  a replay runs under the kill switch, and records nothing (§11.5, §12.7)                                                                                               |    5                   5   0.0s
+  `restore!` is a door: a fresh run from the checkpoint, one snapshot (§12.6, D-274)                                                                                    |   27                  27   0.1s
+  bare and named stores and ports checkpoint and replay bitwise (§12.6, §12.7, D-437, D-438)                                                                            |    7                   7   2.5s
+  the refusals of `checkpoint` and `restore!` (§12.6, D-274)                                                                                                            |   47                  47   6.0s
+  a seek: `restore!` then the feed from the next frame (§12.7, D-274)                                                                                                   |    8                   8   0.0s
+  a halt before the feed's first frame is refused (§12.7, D-274)                                                                                                        |   25                  25   0.0s
+  the fingerprint covers what the restore copies by position (§12.6, §12.7, D-274)                                                                                      |   24                  24   4.2s
+  the fingerprint covers the guards: the priors are copied by position (§12.6, D-274)                                                                                   |   29                  29   4.9s
+  `checkpoint` and `restore!` on a model: the state alone, and a standalone state entering a simulation (§12.6, D-319)                                                  |   77                  77   0.4s
+  `restore = false` feeds on the recording's clock (§12.7, D-274)                                                                                                       |   45                  45   0.1s
+  `overlay!` is a door: a fresh run whose header is the post-settling checkpoint (§11.5, §12.6, D-429)                                                                  |   18                  18   1.7s
+RNG of the outermost testset: Random.Xoshiro(0xc153d2a2ba921138, 0xe9c5964af9f3d231, 0x7654a1c658433337, 0x38d57241f095c37d, 0x5c21de30f5d5e049)
+
+Redstone: 652 assertions, 645 passed, 6 failed, 1 errored, 0 broken, in 1 file and 130.8 s
+Slowest, from its call to its result: trace 66 s
+Failed: trace

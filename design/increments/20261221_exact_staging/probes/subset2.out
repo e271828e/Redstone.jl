@@ -1,0 +1,12 @@
+Running 4 files on 4 workers, `--threads=10,1 --warn-overwrite=yes` each, after 96.1 s of startup
+Test Summary: | Pass  Total  Time
+bindings      |   64     64  5.9s
+Test Summary: | Pass  Total  Time
+roster        |  118    118  8.7s
+Test Summary: | Pass  Total  Time
+diagnostics   | 1270   1270  5.9s
+Test Summary: | Pass  Total   Time
+dataplane     |  155    155  18.9s
+
+Redstone: 1607 assertions, 1607 passed, 0 failed, 0 errored, 0 broken, in 4 files and 121.0 s
+Slowest, from its call to its result: dataplane 24 s, diagnostics 14 s, roster 13 s, bindings 10 s

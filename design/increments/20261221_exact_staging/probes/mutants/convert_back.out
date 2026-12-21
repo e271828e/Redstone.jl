@@ -1,0 +1,233 @@
+Running 2 files on 2 workers, `--threads=10,1` each, after 68.5 s of startup
+
+the harness writer checks a value against its root input's type before the roster (§11.4, D-494): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:219
+  Expression: stage!(sim, "a" => 1)
+    Expected: Redstone.DiagnosticError{Vector{Redstone.Diagnostic}}
+  No exception thrown
+  Stacktrace:
+   [1] do_test_throws
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:915 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:219 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] test_roster()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:214
+
+the harness writer checks a value against its root input's type before the roster (§11.4, D-494): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:213
+  Got exception outside of a @test
+  MethodError: no method matching diagnostics(::String)
+  The function `diagnostics` exists, but no method is defined for this combination of argument types.
+  Closest candidates are:
+    diagnostics(!Matched::Redstone.DiagnosticError{Vector{Redstone.Diagnostic}})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/src/diagnostics.jl:85
+  Stacktrace:
+    [1] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:220 [inlined]
+    [2] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [3] test_roster()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_roster.jl:214
+    [4] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:120 [inlined]
+    [5] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [6] (::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_roster)})()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:120
+    [7] redirect_stdio(f::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_roster)}; stdin::Nothing, stderr::IOStream, stdout::IOStream)
+      @ Base ./stream.jl:1468
+    [8] redirect_stdio
+      @ ./stream.jl:1431 [inlined]
+    [9] #run_file##0
+      @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:118 [inlined]
+   [10] open(::Main.RedstoneTests.var"#run_file##0#run_file##1"{String, typeof(Main.RedstoneTests.test_roster)}, ::String, ::Vararg{String}; kwargs::@Kwargs{})
+      @ Base ./io.jl:429
+   [11] open
+      @ ./io.jl:426 [inlined]
+   [12] run_file(name::String, path::String)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:117
+   [13] top-level scope
+      @ none:1
+   [14] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [15] (::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+   [16] run_work_thunk(thunk::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}}, print_error::Bool)
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:70
+   [17] (::Distributed.var"#handle_msg##2#handle_msg##3"{Distributed.CallMsg{:call_fetch}, Distributed.MsgHeader, Sockets.TCPSocket})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+Test Summary:                                                                                                      | Pass  Fail  Error  Total  Time
+roster                                                                                                             |  107     1      1    109  9.1s
+  the binding conformance check names every drift at the attach point (§11.6)                                      |   13                  13  1.7s
+  admission is three checks in spec order (§11.3)                                                                  |    8                   8  0.1s
+  a device writes inside its claim, every check at its own staging (§11.3, §11.4)                                  |   11                  11  1.0s
+  the computed claim is the complement at the attach instant (§11.3, §11.6)                                        |   11                  11  0.4s
+  the harness surface is the unclaimed complement, recomputed at roster changes (§11.3)                            |    8                   8  0.0s
+  a claimed face beside a refused one is neither staged nor recorded (§11.4)                                       |    4                   4  0.0s
+  the harness writer checks a value against its root input's type before the roster (§11.4, D-494)                 |          1      1      2  1.0s
+  the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)                |   12                  12  0.3s
+  a roster change drops a pending harness batch (§11.4, D-525)                                                     |    4                   4  0.0s
+  device ids are monotonic per Simulation and never reused (§11.3)                                                 |    4                   4  0.0s
+  the roster is fixed from a run's door to its end: attach and detach are refused while it is open (§11.3, D-522)  |   12                  12  1.7s
+  stop! then step! closes an open run, and restore! carries the session over a roster change (§11.3, §12.1, D-522) |    4                   4  1.5s
+  the run drains and reports the roster it read at run!, not the plane's (§11.3)                                   |    7                   7  0.3s
+  the frame's outcome is a pure function of the drained batches, whoever staged them (§11.4)                       |    1                   1  0.0s
+  an empty drain stays free with a populated roster (§11.1, §11.4)                                                 |    1                   1  0.0s
+  a populated device drain is as free as an empty one (§11.4, D-202)                                               |    2                   2  0.0s
+  a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544)                           |    5                   5  1.0s
+RNG of the outermost testset: Random.Xoshiro(0xac1a32d890cd401c, 0x9df3077b640d960e, 0xf5174b6e13e2d2fd, 0x04534bda48f32852, 0x6daed5691f0a3b75)
+
+a value converts on neither writer: a device's entry is discarded, the harness writer's call refused (§11.4, D-492): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:654
+  Expression: [d.value for d = ring] == [1, 1.0f0] && typeof.([d.value for d = ring]) == [Int, Float32]
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:654 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] dataplane_cell()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:647
+
+a value converts on neither writer: a device's entry is discarded, the harness writer's call refused (§11.4, D-492): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:656
+  Expression: batch.mask == (false, true) && batch.staged[2] === 7.0
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:656 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] dataplane_cell()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:647
+
+a value converts on neither writer: a device's entry is discarded, the harness writer's call refused (§11.4, D-492): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:646
+  Got exception outside of a @test
+  MethodError: no method matching diagnostics(::Nothing)
+  The function `diagnostics` exists, but no method is defined for this combination of argument types.
+  Closest candidates are:
+    diagnostics(!Matched::Redstone.DiagnosticError{Vector{Redstone.Diagnostic}})
+     @ Redstone ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/src/diagnostics.jl:85
+  Stacktrace:
+    [1] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:661 [inlined]
+    [2] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [3] dataplane_cell()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:647
+    [4] test_dataplane
+      @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:747 [inlined]
+    [5] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:120 [inlined]
+    [6] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [7] (::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_dataplane)})()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:120
+    [8] redirect_stdio(f::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_dataplane)}; stdin::Nothing, stderr::IOStream, stdout::IOStream)
+      @ Base ./stream.jl:1468
+    [9] redirect_stdio
+      @ ./stream.jl:1431 [inlined]
+   [10] #run_file##0
+      @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:118 [inlined]
+   [11] open(::Main.RedstoneTests.var"#run_file##0#run_file##1"{String, typeof(Main.RedstoneTests.test_dataplane)}, ::String, ::Vararg{String}; kwargs::@Kwargs{})
+      @ Base ./io.jl:429
+   [12] open
+      @ ./io.jl:426 [inlined]
+   [13] run_file(name::String, path::String)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:117
+   [14] top-level scope
+      @ none:1
+   [15] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [16] (::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+   [17] run_work_thunk(thunk::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}}, print_error::Bool)
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:70
+   [18] (::Distributed.var"#handle_msg##2#handle_msg##3"{Distributed.CallMsg{:call_fetch}, Distributed.MsgHeader, Sockets.TCPSocket})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+
+a pair whose type hides its value's type is refused, though the value is of the declared type (§11.4, D-492): Error During Test at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:668
+  Got exception outside of a @test
+  ArgumentError: Collection is empty, must contain exactly 1 element
+  Stacktrace:
+    [1] _only
+      @ ./iterators.jl:1622 [inlined]
+    [2] only
+      @ ./iterators.jl:1617 [inlined]
+    [3] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:673 [inlined]
+    [4] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [5] dataplane_cell()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:669
+    [6] test_dataplane
+      @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_dataplane.jl:747 [inlined]
+    [7] macro expansion
+      @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:120 [inlined]
+    [8] macro expansion
+      @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+    [9] (::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_dataplane)})()
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:120
+   [10] redirect_stdio(f::Main.RedstoneTests.var"#run_file##2#run_file##3"{String, typeof(Main.RedstoneTests.test_dataplane)}; stdin::Nothing, stderr::IOStream, stdout::IOStream)
+      @ Base ./stream.jl:1468
+   [11] redirect_stdio
+      @ ./stream.jl:1431 [inlined]
+   [12] #run_file##0
+      @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:118 [inlined]
+   [13] open(::Main.RedstoneTests.var"#run_file##0#run_file##1"{String, typeof(Main.RedstoneTests.test_dataplane)}, ::String, ::Vararg{String}; kwargs::@Kwargs{})
+      @ Base ./io.jl:429
+   [14] open
+      @ ./io.jl:426 [inlined]
+   [15] run_file(name::String, path::String)
+      @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/RedstoneTests.jl:117
+   [16] top-level scope
+      @ none:1
+   [17] eval(m::Module, e::Any)
+      @ Core ./boot.jl:489
+   [18] (::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+   [19] run_work_thunk(thunk::Distributed.var"#handle_msg##4#handle_msg##5"{Distributed.CallMsg{:call_fetch}}, print_error::Bool)
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:70
+   [20] (::Distributed.var"#handle_msg##2#handle_msg##3"{Distributed.CallMsg{:call_fetch}, Distributed.MsgHeader, Sockets.TCPSocket})()
+      @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/process_messages.jl:287
+Test Summary:                                                                                                                    | Pass  Fail  Error  Total   Time
+dataplane                                                                                                                        |  145     2      2    149  19.3s
+  a staged batch lands at its frame top, and nowhere earlier (§11.1, §11.4)                                                      |    4                   4   2.5s
+  a staged batch waits for the first frame top; one predating init! clears with it (§11.3, §12.6)                                |    4                   4   1.6s
+  coalescing: merge only — newest wins per face, untouched faces survive (§11.4)                                                 |    3                   3   1.1s
+  the harness writer refuses at its caller a write no run of the build could apply (§11.4)                                       |    8                   8   0.1s
+  a container root input stages whole and reads back by face and by leaf (§9.3, §11.4)                                           |    3                   3   1.9s
+  publication: one value per frame-top boundary (§11.2)                                                                          |   11                  11   1.2s
+  the simulation, its plane and its handles carry the model's table type, so every snapshot read infers (§11.2, §12.6, D-537)    |    6                   6   0.2s
+  every snapshot's status carries the pacer's record, Inf and zeros where no pacer runs (§10.7, §11.8)                           |    4                   4   0.1s
+  the exchange is wait-free and coherent: no reader ever sees a torn world (§11.2)                                               |    2                   2   0.0s
+  staging from another task: the merge under the cell's word loses nothing it shouldn't (§11.4)                                  |    2                   2   0.0s
+  an empty drain is free: the frame top adds no work to a quiet loop (§11.1)                                                     |    1                   1   0.0s
+  a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-202)                                        |    3                   3   0.0s
+  a wide surface stages, merges and drains like a narrow one (§11.4, D-202)                                                      |    6                   6   0.7s
+  a quiet publication allocates nothing with devices attached (§9.8, §11.2, D-540)                                               |    2                   2   0.1s
+  the loop never writes a snapshot that `latest` or a hazard slot names, and a take missing either step is caught (§11.2, D-540) |   10                  10   0.2s
+  a device's snapshot is one object across takes, whole at each (§11.2, §11.6, D-540)                                            |   11                  11   0.0s
+  a snapshot from latest(sim) or copy never changes, across a publication, a door and a restore (§11.2, §12.6, D-540)            |    4                   4   0.2s
+  latest(sim) returns the same copy until a new boundary is published (§11.2, §12.6, D-540)                                      |    5                   5   0.0s
+  the pool holds a snapshot per rostered device and three more, and a second door adds none (§11.2, D-540)                       |    7                   7   0.0s
+  with every pooled snapshot named, the loop adds one and writes no named one (§11.2, D-540)                                     |    3                   3   0.0s
+  a detached handle's take stays legal and pins nothing (§11.2, D-244, D-540)                                                    |    4                   4   0.0s
+  the status of a reader's snapshot never changes under it, a noisy boundary included (§11.2, §11.8, D-540)                      |    7                   7   0.0s
+  two tasks in latest(sim) take one at a time (§11.2, §12.6, D-532, D-540)                                                       |    2                   2   0.0s
+  a clean `stage!` through a handle allocates nothing: mixed types, a merge, a wide writer and `map_input` (§9.8, §11.4)         |    7                   7   3.8s
+  a clean `stage!` through the harness writer allocates nothing: mixed types, a merge and a wide writer (§9.8, §11.4)            |    5                   5   0.1s
+  a splatted call of 32 pairs, the budget's bound, allocates nothing on either writer (§9.8)                                     |    4                   4   1.1s
+  tasks staging through one handle while the loop drains lose no write, tear no batch and keep the newest (§11.4)                |    2                   2   2.7s
+  a stage into a drained cell starts a fresh batch, with no face of the drained one (§11.4, D-202)                               |    2                   2   0.2s
+  a stage of no pairs leaves the cell as it was, and the frame top records no batch (§11.4, §11.5)                               |    2                   2   0.0s
+  a value converts on neither writer: a device's entry is discarded, the harness writer's call refused (§11.4, D-492)            |    1     2      1      4   1.2s
+  a pair whose type hides its value's type is refused, though the value is of the declared type (§11.4, D-492)                   |                 1      1   0.0s
+  a frame top that meets a stage in flight leaves the writer's whole pending set to the next top (§11.4)                         |    4                   4   0.0s
+  a stager waits out a stage in flight, yielding, and merges once the word is left (§11.4)                                       |    3                   3   0.0s
+  a door waits out a stage in flight and leaves every cell empty (§11.4, §12.6)                                                  |    3                   3   0.0s
+RNG of the outermost testset: Random.Xoshiro(0x5783523f28790dee, 0x0917fc56de241b85, 0x16f0c9881e5ef924, 0xf629467cfd68d866, 0xa0a02457489e28fb)
+
+Redstone: 258 assertions, 252 passed, 3 failed, 3 errored, 0 broken, in 2 files and 93.3 s
+Slowest, from its call to its result: dataplane 24 s, roster 13 s
+Failed: roster, dataplane

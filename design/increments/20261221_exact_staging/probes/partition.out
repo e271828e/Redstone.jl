@@ -1,0 +1,5 @@
+clean 22  with a finding 458  outside the partition 0
+pairs of a NamedTuple of one type: 0 B
+Dict{String,Float64}: 96 B
+Vector: 64 B
+rebuilt Dict{String,Any} of two: 240 B

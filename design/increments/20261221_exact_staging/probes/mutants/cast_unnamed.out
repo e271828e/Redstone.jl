@@ -1,0 +1,72 @@
+Running 1 file on 1 worker, `--threads=10,1` each, after 64.3 s of startup
+
+rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:976
+  Expression: mismatch(4, Float64) == "`stage!` writes root input `a`, declared Float64, and the value is 4::Int64 — an " * "integer where a real is declared, and `stage!` never converts: write the cast, " * "`Float64(4)`; nothing of the call is staged (§11.4)"
+   Evaluated: "`stage!` writes root input `a`, declared Float64, and the value is 4::Int64 — `stage!` never converts: write a value of the declared type; nothing of the call is staged (§11.4)" == "`stage!` writes root input `a`, declared Float64, and the value is 4::Int64 — an integer where a real is declared, and `stage!` never converts: write the cast, `Float64(4)`; nothing of the call is staged (§11.4)"
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:976 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] diagnostics_kind_set()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:877
+
+rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:980
+  Expression: occursin("1.5f0::Float32 — `stage!` never converts: write the cast, `Float64(1.5f0)`; ", mismatch(1.5f0, Float64))
+   Evaluated: occursin("1.5f0::Float32 — `stage!` never converts: write the cast, `Float64(1.5f0)`; ", "`stage!` writes root input `a`, declared Float64, and the value is 1.5f0::Float32 — `stage!` never converts: write a value of the declared type; nothing of the call is staged (§11.4)")
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:980 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] diagnostics_kind_set()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:877
+
+rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:982
+  Expression: endswith(mismatch(SVector(1.0f0, 2.0f0), SVector{2, Float64}), "write the cast, `convert($(SVector{2, Float64}), value)`; nothing of the call is staged (§11.4)")
+   Evaluated: endswith("`stage!` writes root input `a`, declared StaticArraysCore.SVector{2, Float64}, and the value is Float32[1.0, 2.0]::StaticArraysCore.SVector{2, Float32} — `stage!` never converts: write a value of the declared type; nothing of the call is staged (§11.4)", "write the cast, `convert(StaticArraysCore.SVector{2, Float64}, value)`; nothing of the call is staged (§11.4)")
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:982 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] diagnostics_kind_set()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:877
+
+rendering: the carrier compiler-style, the didactic style (§13.1, §13.2): Test Failed at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:993
+  Expression: message(EntryTypeMismatch(:a, 4, Float64)) == "`a` is declared Float64, and the value is 4::Int64 — an integer where a real is " * "declared, and `stage!` never converts: write the cast, `Float64(4)`; the entry is " * "discarded (§11.4)"
+   Evaluated: "`a` is declared Float64, and the value is 4::Int64 — `stage!` never converts: write a value of the declared type; the entry is discarded (§11.4)" == "`a` is declared Float64, and the value is 4::Int64 — an integer where a real is declared, and `stage!` never converts: write the cast, `Float64(4)`; the entry is discarded (§11.4)"
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:993 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] diagnostics_kind_set()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl-worktrees/exact_staging/mutants/tree/test/test_diagnostics.jl:877
+Test Summary:                                                                         | Pass  Fail  Total  Time
+diagnostics                                                                           | 1268     4   1272  6.0s
+  a bad datum is tolerated: catch, stage nothing, report, continue (§11.6)            |    4            4  2.6s
+  the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)       |    3            3  0.1s
+  a quiet publication allocates nothing, its status included (§11.8, D-241, D-540)    |    2            2  0.0s
+  the status: the delta rides one snapshot, totals ride every one (§11.8, §11.2)      |    8            8  0.0s
+  liveness: heartbeat and task_state ride the device's record (§11.8, §12.2, §12.4)   |    3            3  0.1s
+  the run's-end sweep: past the final frame top, loud rather than lost (§11.8, §12.4) |    2            2  0.1s
+  totals count since the run began: `run!` after `step!` keeps the account (§11.8)    |    3            3  0.0s
+  the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)        |    4            4  0.1s
+  the cell is kind-generic: mixed rings, per-kind suppression (§11.8, §13.2)          |   14           14  0.0s
+  the heartbeat rides in the cell, stored by the handle primitives (§11.8, §12.2)     |    3            3  0.0s
+  diagnostic kinds (§13.2, Appendix C, D-214, D-215)                                  |  950          950  1.3s
+  rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)            |  272     4    276  1.6s
+RNG of the outermost testset: Random.Xoshiro(0xe2e735a475d9d313, 0x93d69eab61929d66, 0x88bf472550cd5499, 0xc55404fbabb8c3ee, 0xaf739842e0a1adc4)
+
+Redstone: 1272 assertions, 1268 passed, 4 failed, 0 errored, 0 broken, in 1 file and 77.5 s
+Slowest, from its call to its result: diagnostics 13 s
+Failed: diagnostics

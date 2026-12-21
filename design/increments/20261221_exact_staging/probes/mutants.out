@@ -1,0 +1,66 @@
+convert_back: RED
+    test_dataplane.jl:668 a pair whose type hides its value's type is refused, though the value is of the declared type (§11.4, D-492)
+    test_dataplane.jl:646 a value converts on neither writer: a device's entry is discarded, the harness writer's call refused (§11.4, D-492)
+    test_dataplane.jl:654 a value converts on neither writer: a device's entry is discarded, the harness writer's call refused (§11.4, D-492)
+    test_dataplane.jl:656 a value converts on neither writer: a device's entry is discarded, the harness writer's call refused (§11.4, D-492)
+    test_roster.jl:213 the harness writer checks a value against its root input's type before the roster (§11.4, D-494)
+    test_roster.jl:219 the harness writer checks a value against its root input's type before the roster (§11.4, D-494)
+hidden_pair_stands: RED
+    test_dataplane.jl:668 a pair whose type hides its value's type is refused, though the value is of the declared type (§11.4, D-492)
+roster_before_type: RED
+    test_roster.jl:213 the harness writer checks a value against its root input's type before the roster (§11.4, D-494)
+    test_roster.jl:219 the harness writer checks a value against its root input's type before the roster (§11.4, D-494)
+harness_vararg: RED
+    test_dataplane.jl:570 a clean `stage!` through the harness writer allocates nothing: mixed types, a merge and a wide writer (§9.8, §11.4)
+    test_dataplane.jl:591 a splatted call of 32 pairs, the budget's bound, allocates nothing on either writer (§9.8)
+map_positions: RED
+    test_dataplane.jl:668 a pair whose type hides its value's type is refused, though the value is of the declared type (§11.4, D-492)
+    test_dataplane.jl:591 a splatted call of 32 pairs, the budget's bound, allocates nothing on either writer (§9.8)
+harness_no_lock: RED
+    test_roster.jl:256 the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)
+    test_roster.jl:285 the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)
+    test_roster.jl:291 the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)
+harness_lock_released_early: RED
+    test_roster.jl:256 the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)
+harness_reads_writer_first: RED
+    test_roster.jl:291 the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)
+reclaim_no_lock: RED
+    test_roster.jl:268 the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)
+    test_roster.jl:269 the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)
+    test_roster.jl:270 the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)
+    test_roster.jl:271 the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)
+    test_roster.jl:279 the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)
+condition_no_oftype: RED
+    test_bindings.jl:120 the conditioning: deadzone rescales, expo attenuates, endpoints fixed (§11.4)
+cast_unnamed: RED
+    test_diagnostics.jl:976 rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)
+    test_diagnostics.jl:980 rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)
+    test_diagnostics.jl:982 rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)
+    test_diagnostics.jl:993 rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)
+hidden_unexplained: RED
+    test_diagnostics.jl:987 rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)
+    test_diagnostics.jl:991 rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)
+no_mask_clear: RED
+    test_dataplane.jl:630 a stage into a drained cell starts a fresh batch, with no face of the drained one (§11.4, D-202)
+    test_dataplane.jl:632 a stage into a drained cell starts a fresh batch, with no face of the drained one (§11.4, D-202)
+mask_always_cleared: RED
+    test_dataplane.jl:703 a frame top that meets a stage in flight leaves the writer's whole pending set to the next top (§11.4)
+    test_dataplane.jl:704 a frame top that meets a stage in flight leaves the writer's whole pending set to the next top (§11.4)
+    test_dataplane.jl:723 a stager waits out a stage in flight, yielding, and merges once the word is left (§11.4)
+    test_dataplane.jl:65 coalescing: merge only — newest wins per face, untouched faces survive (§11.4)
+    test_dataplane.jl:66 coalescing: merge only — newest wins per face, untouched faces survive (§11.4)
+    test_dataplane.jl:619 tasks staging through one handle while the loop drains lose no write, tear no batch and keep the newest (§11.4)
+drain_leaves_pending: RED
+    test_devices.jl:316 a device stages through its handle from its own task, and departure consults should_abort (§11.6, §12.4)
+    test_devices.jl:1411 a device's staged write sits in its own cell until the drain, and a view's source reads the snapshot (§11.4, §11.7)
+    test_devices.jl:1440 a write staged while paused waits in the cell, and reaches the snapshot after the un-pause drain (§11.4, §12.1)
+late_discard_gone: RED
+    test_trace.jl:1326 a replaying advance's tail waits out a stage in flight and discards its batch (§11.4, §12.7)
+    test_trace.jl:1256 a stepped replay's halt discards late staging, reported at the next frame top (§12.7, D-451)
+    test_trace.jl:1257 a stepped replay's halt discards late staging, reported at the next frame top (§12.7, D-451)
+    test_trace.jl:1262 a stepped replay's halt discards late staging, reported at the next frame top (§12.7, D-451)
+    test_trace.jl:1214 staging past a replay's last frame top is discarded at the halt (§12.7, D-451)
+    test_trace.jl:1215 staging past a replay's last frame top is discarded at the halt (§12.7, D-451)
+    test_trace.jl:1220 staging past a replay's last frame top is discarded at the halt (§12.7, D-451)
+binding_no_safepoint: RED
+    test_devices.jl:1142 a loop that spins on `binding` or `stop!` alone lets a collection in (§11.6, D-539)

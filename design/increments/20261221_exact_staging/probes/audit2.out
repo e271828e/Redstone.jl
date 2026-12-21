@@ -1,0 +1,160 @@
+ERROR: LoadError: On worker 2:
+LoadError: The following 1 package failed to precompile:
+
+Redstone 
+Failed to precompile Redstone [653472ee-a41b-4fb0-9ffa-a5db0d34d125] to "/Users/miguel/.julia/compiled/v1.13/Redstone/jl_zdd0tN" (ProcessExited(1)).
+
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/test/RedstoneTests.jl:1
+
+...and 3 more exceptions.
+
+Stacktrace:
+  [1] sync_end(c::Channel{Any})
+    @ Base ./task.jl:630
+  [2] macro expansion
+    @ ./task.jl:663 [inlined]
+  [3] remotecall_eval(m::Module, procs::Vector{Int64}, ex::Expr)
+    @ Distributed ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/macros.jl:222
+  [4] macro expansion
+    @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Distributed/src/macros.jl:206 [inlined]
+  [5] start_workers(n::Int64)
+    @ Main ~/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/test/runtests.jl:33
+  [6] main(names::Vector{String})
+    @ Main ~/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/test/runtests.jl:57
+  [7] top-level scope
+    @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/test/runtests.jl:99
+  [8] include(mod::Module, _path::String)
+    @ Base ./Base.jl:309
+  [9] exec_options(opts::Base.JLOptions)
+    @ Base ./client.jl:344
+ [10] _start()
+    @ Base ./client.jl:577
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/test/runtests.jl:99
+      From worker 2:	ERROR: LoadError: syntax: invalid syntax &\ around /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:455
+      From worker 2:	Stacktrace:
+      From worker 2:	  [1] top-level scope
+      From worker 2:	    @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:427
+      From worker 2:	  [2] include(mapexpr::Function, mod::Module, _path::String)
+      From worker 2:	    @ Base ./Base.jl:310
+      From worker 2:	  [3] top-level scope
+      From worker 2:	    @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/Redstone.jl:20
+      From worker 2:	  [4] include(mod::Module, _path::String)
+      From worker 2:	    @ Base ./Base.jl:309
+      From worker 2:	  [5] include_package_for_output(pkg::Base.PkgId, input::String, depot_path::Vector{String}, dl_load_path::Vector{String}, load_path::Vector{String}, concrete_deps::Vector{Pair{Base.PkgId, UInt128}}, source::Nothing, preresolved::Vector{Pair{Base.PkgId, String}})
+      From worker 2:	    @ Base ./loading.jl:3256
+      From worker 2:	  [6] top-level scope
+      From worker 2:	    @ stdin:5
+      From worker 2:	  [7] eval(m::Module, e::Any)
+      From worker 2:	    @ Core ./boot.jl:489
+      From worker 2:	  [8] include_string(mapexpr::typeof(identity), mod::Module, code::String, filename::String)
+      From worker 2:	    @ Base ./loading.jl:3091
+      From worker 2:	  [9] include_string
+      From worker 2:	    @ ./loading.jl:3101 [inlined]
+      From worker 2:	 [10] exec_options(opts::Base.JLOptions)
+      From worker 2:	    @ Base ./client.jl:342
+      From worker 2:	 [11] _start()
+      From worker 2:	    @ Base ./client.jl:577
+      From worker 2:	in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:427
+      From worker 2:	in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/Redstone.jl:1
+      From worker 2:	in expression starting at stdin:5
+      From worker 2:	
+      From worker 2:	  1 dependency had output during precompilation:
+      From worker 2:	┌ Redstone
+      From worker 2:	│  [Output was shown above]
+      From worker 2:	└  
+      From worker 3:	ERROR: LoadError: syntax: invalid syntax &\ around /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:455
+      From worker 3:	Stacktrace:
+      From worker 3:	  [1] top-level scope
+      From worker 3:	    @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:427
+      From worker 3:	  [2] include(mapexpr::Function, mod::Module, _path::String)
+      From worker 3:	    @ Base ./Base.jl:310
+      From worker 3:	  [3] top-level scope
+      From worker 3:	    @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/Redstone.jl:20
+      From worker 3:	  [4] include(mod::Module, _path::String)
+      From worker 3:	    @ Base ./Base.jl:309
+      From worker 3:	  [5] include_package_for_output(pkg::Base.PkgId, input::String, depot_path::Vector{String}, dl_load_path::Vector{String}, load_path::Vector{String}, concrete_deps::Vector{Pair{Base.PkgId, UInt128}}, source::Nothing, preresolved::Vector{Pair{Base.PkgId, String}})
+      From worker 3:	    @ Base ./loading.jl:3256
+      From worker 3:	  [6] top-level scope
+      From worker 3:	    @ stdin:5
+      From worker 3:	  [7] eval(m::Module, e::Any)
+      From worker 3:	    @ Core ./boot.jl:489
+      From worker 3:	  [8] include_string(mapexpr::typeof(identity), mod::Module, code::String, filename::String)
+      From worker 3:	    @ Base ./loading.jl:3091
+      From worker 3:	  [9] include_string
+      From worker 3:	    @ ./loading.jl:3101 [inlined]
+      From worker 3:	 [10] exec_options(opts::Base.JLOptions)
+      From worker 3:	    @ Base ./client.jl:342
+      From worker 3:	 [11] _start()
+      From worker 3:	    @ Base ./client.jl:577
+      From worker 3:	in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:427
+      From worker 3:	in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/Redstone.jl:1
+      From worker 3:	in expression starting at stdin:5
+      From worker 3:	
+      From worker 3:	  1 dependency had output during precompilation:
+      From worker 3:	┌ Redstone
+      From worker 3:	│  [Output was shown above]
+      From worker 3:	└  
+      From worker 4:	ERROR: LoadError: syntax: invalid syntax &\ around /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:455
+      From worker 4:	Stacktrace:
+      From worker 4:	  [1] top-level scope
+      From worker 4:	    @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:427
+      From worker 4:	  [2] include(mapexpr::Function, mod::Module, _path::String)
+      From worker 4:	    @ Base ./Base.jl:310
+      From worker 4:	  [3] top-level scope
+      From worker 4:	    @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/Redstone.jl:20
+      From worker 4:	  [4] include(mod::Module, _path::String)
+      From worker 4:	    @ Base ./Base.jl:309
+      From worker 4:	  [5] include_package_for_output(pkg::Base.PkgId, input::String, depot_path::Vector{String}, dl_load_path::Vector{String}, load_path::Vector{String}, concrete_deps::Vector{Pair{Base.PkgId, UInt128}}, source::Nothing, preresolved::Vector{Pair{Base.PkgId, String}})
+      From worker 4:	    @ Base ./loading.jl:3256
+      From worker 4:	  [6] top-level scope
+      From worker 4:	    @ stdin:5
+      From worker 4:	  [7] eval(m::Module, e::Any)
+      From worker 4:	    @ Core ./boot.jl:489
+      From worker 4:	  [8] include_string(mapexpr::typeof(identity), mod::Module, code::String, filename::String)
+      From worker 4:	    @ Base ./loading.jl:3091
+      From worker 4:	  [9] include_string
+      From worker 4:	    @ ./loading.jl:3101 [inlined]
+      From worker 4:	 [10] exec_options(opts::Base.JLOptions)
+      From worker 4:	    @ Base ./client.jl:342
+      From worker 4:	 [11] _start()
+      From worker 4:	    @ Base ./client.jl:577
+      From worker 4:	in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:427
+      From worker 4:	in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/Redstone.jl:1
+      From worker 4:	in expression starting at stdin:5
+      From worker 4:	
+      From worker 4:	  1 dependency had output during precompilation:
+      From worker 4:	┌ Redstone
+      From worker 4:	│  [Output was shown above]
+      From worker 4:	└  
+      From worker 5:	ERROR: LoadError: syntax: invalid syntax &\ around /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:455
+      From worker 5:	Stacktrace:
+      From worker 5:	  [1] top-level scope
+      From worker 5:	    @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:427
+      From worker 5:	  [2] include(mapexpr::Function, mod::Module, _path::String)
+      From worker 5:	    @ Base ./Base.jl:310
+      From worker 5:	  [3] top-level scope
+      From worker 5:	    @ ~/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/Redstone.jl:20
+      From worker 5:	  [4] include(mod::Module, _path::String)
+      From worker 5:	    @ Base ./Base.jl:309
+      From worker 5:	  [5] include_package_for_output(pkg::Base.PkgId, input::String, depot_path::Vector{String}, dl_load_path::Vector{String}, load_path::Vector{String}, concrete_deps::Vector{Pair{Base.PkgId, UInt128}}, source::Nothing, preresolved::Vector{Pair{Base.PkgId, String}})
+      From worker 5:	    @ Base ./loading.jl:3256
+      From worker 5:	  [6] top-level scope
+      From worker 5:	    @ stdin:5
+      From worker 5:	  [7] eval(m::Module, e::Any)
+      From worker 5:	    @ Core ./boot.jl:489
+      From worker 5:	  [8] include_string(mapexpr::typeof(identity), mod::Module, code::String, filename::String)
+      From worker 5:	    @ Base ./loading.jl:3091
+      From worker 5:	  [9] include_string
+      From worker 5:	    @ ./loading.jl:3101 [inlined]
+      From worker 5:	 [10] exec_options(opts::Base.JLOptions)
+      From worker 5:	    @ Base ./client.jl:342
+      From worker 5:	 [11] _start()
+      From worker 5:	    @ Base ./client.jl:577
+      From worker 5:	in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/dataplane.jl:427
+      From worker 5:	in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/exact_staging/audit/src/Redstone.jl:1
+      From worker 5:	in expression starting at stdin:5
+      From worker 5:	
+      From worker 5:	  1 dependency had output during precompilation:
+      From worker 5:	┌ Redstone
+      From worker 5:	│  [Output was shown above]
+      From worker 5:	└  
