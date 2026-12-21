@@ -981,13 +981,16 @@ function diagnostics_kind_set()
                        mismatch(1.5f0, Float64))
         @test endswith(mismatch(1.5, Int),
                        "1.5::Float64 — `stage!` never converts: write a value of the declared " *
-                       "type, `Int64`; nothing of the call is staged (§11.4)")
+                       "type; nothing of the call is staged (§11.4)")
+        @test endswith(mismatch(ForwardDiff.Dual(1.0, 1.0), Float64),
+                       " — `stage!` never converts: write a value of the declared type; nothing " *
+                       "of the call is staged (§11.4)")
         @test endswith(mismatch(SVector(1.0f0, 2.0f0), SVector{2,Float64}),
-                       "write a value of the declared type, `$(SVector{2,Float64})`; nothing of the " *
-                       "call is staged (§11.4)")
+                       " — `stage!` never converts: write a value of the declared type; nothing " *
+                       "of the call is staged (§11.4)")
         @test endswith(mismatch("high", Float64),
                        "\"high\"::String — `stage!` never converts: write a value of the declared " *
-                       "type, `Float64`; nothing of the call is staged (§11.4)")
+                       "type; nothing of the call is staged (§11.4)")
         @test mismatch(4.0, Float64) ==
               "`stage!` writes root input `a`, declared Float64, and the value is 4.0::Float64 in a " *
               "pair whose own type hides the value's, as a `Pair{String,Any}` does — build the " *

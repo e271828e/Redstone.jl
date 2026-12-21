@@ -47,7 +47,8 @@ stage!(sim, "disturbance" => 0.1)
 # A device's first stage on the workload's model, printing how many compiled
 # specializations of the shim it adds. Its process is its own, since a trace
 # names the `stage!` that compiles for the new handle type. A specialization
-# inference alone left has a CodeInstance with no `invoke`, or no cache at all.
+# counts once a native CodeInstance valid in this world has code, which neither
+# inference alone nor an invalidated image leaves.
 const DEVICE_STAGE_ON_WORKLOAD_MODEL = """
 using Redstone
 import Redstone: AbstractBinding, AbstractDevice, Simulation, attach!, build, claims, is_input, loop, stage!
@@ -57,7 +58,15 @@ struct Claiming <: AbstractBinding end
 is_input(::Claiming) = true
 claims(::Claiming) = ("disturbance",)
 handle = attach!(Simulation(build(Redstone.workload_loop()); Δt_frame = 1//1000), Stager(), Claiming())
-compiled(mi) = mi !== nothing && isdefined(mi, :cache) && mi.cache.invoke != C_NULL
+function compiled(mi)
+    (mi === nothing || !isdefined(mi, :cache)) && return false
+    ci = mi.cache
+    while true
+        ci.owner === nothing && ci.max_world == typemax(UInt) && ci.invoke != C_NULL && return true
+        isdefined(ci, :next) || return false
+        ci = ci.next
+    end
+end
 shims() = count(compiled, Base.specializations(only(methods(Redstone.stage_writes!))))
 before = shims()
 stage!(handle, "disturbance" => 0.1)

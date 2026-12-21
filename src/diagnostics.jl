@@ -1879,8 +1879,8 @@ function _staging_remedy(declared::Type, value)
     typeof(value) === declared &&
         return " in a pair whose own type hides the value's, as a `Pair{String,Any}` does — " *
                "build the pair from the value itself, `face => value`"
-    value isa Real && declared <: AbstractFloat ||
-        return " — `stage!` never converts: write a value of the declared type, `$declared`"
+    value isa Union{Integer,AbstractFloat,Rational,AbstractIrrational} && declared <: AbstractFloat ||
+        return " — `stage!` never converts: write a value of the declared type"
     (value isa Integer ? " — an integer where a real is declared, and `stage!` never converts: " :
                          " — `stage!` never converts: ") *
         "write the cast, `$declared($(repr(value)))`"
