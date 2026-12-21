@@ -143,6 +143,24 @@ function trace_recording()
         @test table_inputs(sim, trc.header) == Pair{Symbol,Any}[:a => 5.0, :b => 0.0, :c => 0.0]
     end
 
+    @testset "`trace` is refused while the simulation runs, and legal once the run returns (§11.5, §12.6, D-543)" begin
+        sim = Simulation(armed(); Δt_frame = 1//100)
+        attach!(sim, TailProbe(), NoClaim())   # the loop yields every frame (§12.2)
+        init!(sim, set(u = (in = 0.0,)))
+        task = Threads.@spawn run!(sim; t_end = 3.0e5)
+        while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs
+            yield()
+        end
+        err = try trace(sim) catch err; err end
+        stage!(sim, "in" => 1.0)                 # the trigger's stop ends the run
+        wait(task)
+        @test err isa DiagnosticError{ServiceLifecycle}
+        @test diagnostic(err).op === :trace && diagnostic(err).status === :running
+        @test diagnostic(err).legal == [:built, :initialized, :stopped, :errored]
+        @test lifecycle(sim) === :stopped
+        @test last(trace(sim).batches).entries == Pair{Int,Any}[1 => 1.0]
+    end
+
     @testset "the door fixes the writer set, and a closed run's trace stays as it ended (§11.5, D-524)" begin
         sim = Simulation(three_root_inputs(); Δt_frame = 1//10)
         dev = Pad("d")
@@ -245,9 +263,16 @@ function trace_storage()
         init!(sim, kinds_zero())
         @test only(trace(sim).schemas) == ("harness" => [:p, :e, :b, :v])
         @test length(sim.run.trace.pages) == 1          # mapped by the door
+        # the page's floor sizes a record as the write does
+        full = Redstone.Batch(Tuple(kind_value(face, 1) for face in all_faces), (true, true, true, true))
+        @test Redstone._largest_record(Redstone._face_types(sim.model.exec.act.layout, all_faces)) ==
+              first(Redstone._record_size(full)) == 77
         expected = record_kinds!(sim, [fill(all_faces, 13_616); [pev, pev]])
         @test length(sim.run.trace.pages) == 1
-        append!(expected, record_kinds!(sim, [[:b]]))
+        # the later page is mapped too, and counted with the log's bytes
+        mapped = Redstone.LOG_MAPPED[]
+        @test mapped_after(() -> append!(expected, record_kinds!(sim, [[:b]]))) ==
+              mapped + sim.run.trace.page_bytes
         @test length(sim.run.trace.pages) == 2
         trc = trace(sim)
         @test trc.batches == expected && trc.frames == 13_619
@@ -1462,6 +1487,8 @@ function trace_checkpoints()
         # Under the door's kill switch the run has no trace at all (§11.5, D-261).
         untraced = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
         restore!(untraced, cp; trace = false)
+        @test untraced.run.trace === nothing && lifecycle(untraced) === :initialized
+        restore!(untraced, cp.state; trace = false)    # and so does the state's door
         @test untraced.run.trace === nothing && lifecycle(untraced) === :initialized
     end
 

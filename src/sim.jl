@@ -2761,12 +2761,14 @@ The run keeps its trace in a compact form of its own. Each call builds a new
 `Trace` from it and allocates every record anew, so its cost follows the run's
 length.
 
-`trace` is refused as `MissingInit` while the simulation is `built`. A
-simulation is `built` before [`init!`](@ref) or another call that opens a run,
-and after an `init!` whose [boundary zero](@ref g-boundary-zero) threw. Under
-the opening call's `trace = false` it is refused as `ArgumentInvalid`.
+`trace` is refused as `ServiceLifecycle` while `running`, as [`series`](@ref)
+is, and as `MissingInit` while the simulation is `built`. A simulation is
+`built` before [`init!`](@ref) or another call that opens a run, and after an
+`init!` whose [boundary zero](@ref g-boundary-zero) threw. Under the opening
+call's `trace = false` it is refused as `ArgumentInvalid`.
 """
 function trace(sim::Simulation)
+    assert_stopped(sim, :trace)
     lifecycle_state = lifecycle(sim)
     trc = sim.run.trace
     lifecycle_state === :built &&

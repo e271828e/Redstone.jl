@@ -50,8 +50,9 @@ writers of the recording first. A writer is named as in a
 `"harness"`.
 
 Each `batches` record holds its frame, its writer's index into `schemas` and its
-entries by position, so it reads only through its own schema entry. Each value
-has its [root input](@ref g-root-input)'s declared type.
+entries by position, so it reads only through its own schema entry. In a trace
+that [`trace`](@ref) returns, each value has its
+[root input](@ref g-root-input)'s declared type.
 
 `frames` starts at the header's frame index, so a trace opened from a restored
 checkpoint keys its records by the trajectory's own frames.
@@ -72,8 +73,9 @@ end
 const TRACE_PAGE_BYTES = 2^20
 
 # Design: §9.8, §11.5, D-274, D-524, D-543.
-# Only `_record!` and `_decoded_batches` read the pages' bytes, so the layout
-# can change in those two alone.
+# Only `_record!` and `_decoded_batches` read the pages' bytes, and
+# `_largest_record` sizes a record beside them, so the layout changes in those
+# three alone.
 """
 A run's trace as it records: the header, the schemas, and the records as bytes
 in pages mapped outside the collector's count.
@@ -114,14 +116,14 @@ end
 end
 
 # Design: §11.5, D-543.
-"""Write each touched position and its value from `at` on."""
-@generated function _store_entries!(at::Ptr{UInt8}, batch::Batch{V}) where {V}
+"""Write each touched position and its value from `address` on."""
+@generated function _store_entries!(address::Ptr{UInt8}, batch::Batch{V}) where {V}
     statements = map(1:fieldcount(V)) do i
         T = fieldtype(V, i)
         :(if batch.mask[$i]
-              unsafe_store!(Ptr{Int32}(at), Int32($i))
-              unsafe_store!(Ptr{$T}(at + 4), batch.staged[$i])
-              at += $(4 + sizeof(T))
+              unsafe_store!(Ptr{Int32}(address), Int32($i))
+              unsafe_store!(Ptr{$T}(address + 4), batch.staged[$i])
+              address += $(4 + sizeof(T))
           end)
     end
     quote
@@ -142,11 +144,11 @@ function _record!(trc::RunTrace, writer_index::Int, batch::Batch)
     end
     page = trc.pages[end]
     GC.@preserve page begin
-        at = pointer(page) + trc.used
-        unsafe_store!(Ptr{Int64}(at), trc.frames)
-        unsafe_store!(Ptr{Int32}(at + 8), Int32(writer_index))
-        unsafe_store!(Ptr{Int32}(at + 12), Int32(n))
-        _store_entries!(at + 16, batch)
+        address = pointer(page) + trc.used
+        unsafe_store!(Ptr{Int64}(address), trc.frames)
+        unsafe_store!(Ptr{Int32}(address + 8), Int32(writer_index))
+        unsafe_store!(Ptr{Int32}(address + 12), Int32(n))
+        _store_entries!(address + 16, batch)
     end
     trc.used += bytes
     nothing
@@ -154,32 +156,32 @@ end
 
 # A dynamic call boxes an `Int` or a `Ptr` argument, so the value's address
 # rides in a `Ref` the decode reuses.
-_loaded(::Type{T}, at::Base.RefValue{Ptr{UInt8}}) where {T} = unsafe_load(Ptr{T}(at[]))
+_loaded(::Type{T}, address::Base.RefValue{Ptr{UInt8}}) where {T} = unsafe_load(Ptr{T}(address[]))
 
 # Design: §11.5, D-176, D-543.
 """Every record of `trc`, in the order written, each value of its face's declared type."""
 function _decoded_batches(trc::RunTrace, layout::Layout)
     types = [_face_types(layout, faces) for (_, faces) in trc.schemas]
     batches = TraceBatch[]
-    value_at = Ref(Ptr{UInt8}(0))
+    value_address = Ref(Ptr{UInt8}(0))
     for page in trc.pages
         GC.@preserve page begin
-            at, page_end = pointer(page), pointer(page) + length(page)
+            address, page_end = pointer(page), pointer(page) + length(page)
             # a mapped page is zeroed, so a zero writer index marks its unwritten end
-            while at + 16 ≤ page_end
-                writer_index = Int(unsafe_load(Ptr{Int32}(at + 8)))
+            while address + 16 ≤ page_end
+                writer_index = Int(unsafe_load(Ptr{Int32}(address + 8)))
                 writer_index == 0 && break
-                frame = Int(unsafe_load(Ptr{Int64}(at)))
-                entries = Vector{Pair{Int,Any}}(undef, unsafe_load(Ptr{Int32}(at + 12)))
+                frame = Int(unsafe_load(Ptr{Int64}(address)))
+                entries = Vector{Pair{Int,Any}}(undef, unsafe_load(Ptr{Int32}(address + 12)))
                 writer_types = types[writer_index]
-                at += 16
+                address += 16
                 for j in eachindex(entries)
-                    position = Int(unsafe_load(Ptr{Int32}(at)))
-                    T = writer_types[position]
-                    value_at[] = at + 4
+                    position = Int(unsafe_load(Ptr{Int32}(address)))
+                    face_type = writer_types[position]
+                    value_address[] = address + 4
                     # not `=>`, which would dispatch on the value's type
-                    entries[j] = Pair{Int,Any}(position, _loaded(T, value_at))
-                    at += 4 + sizeof(T)
+                    entries[j] = Pair{Int,Any}(position, _loaded(face_type, value_address))
+                    address += 4 + sizeof(face_type)
                 end
                 push!(batches, TraceBatch(frame, writer_index, entries))
             end
