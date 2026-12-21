@@ -13,7 +13,12 @@ Stage reached: the design is landed as D-546 (`918627cf`), this record as
 the gate passed with 13 824 assertions in 37 files and the examples with 344.
 The cold review reported, as `reports/report_cold_review.md`, its probes in
 `probes/review/`, and the user ruled on its findings, under "Rulings on the
-review". The fixer is landing the code half. The spec, the log and the code are unchanged, and the spec edit is
+review". The docs half is `dab9700d`. The fixer landed the code half as
+`e454a00e` and the delta check's three as `790071d9`. On `790071d9`'s tree the
+gate passed with 13 826 assertions in 37 files and the examples with 344. The
+reviewer checked both fix commits, rerunning its probes, and found nothing new
+and no survivor (`probes/review/notes_review.md`, milestones 4 and 5). Left:
+the user's diff, the push and the scratch. The spec, the log and the code are unchanged, and the spec edit is
 part of the item. Staging's garbage is closed and pushed.
 
 - The worktree is `../Redstone.jl-worktrees/exact_staging/wt`, detached at
@@ -214,6 +219,24 @@ and the review's probes before recommending.
    comment.**
 6. **F6: D-546, and §9.8 where the budget is stated, join the `# Design:` lines
    of both `stage!` methods, `stage_writes!` and `_stage_findings!`.**
+
+The user's, later that day, on the delta check, which found the six fixes
+right and raised F7 and F8 of the same report:
+
+7. **F7: a cast is named only for a value of Base's number kinds**, an
+   `Integer`, an `AbstractFloat`, a `Rational` or an `AbstractIrrational`, on an
+   `AbstractFloat` face. A `ForwardDiff.Dual` is a `Real`, and `Float64(dual)`
+   throws. A rendering case holds it.
+8. **F8: the pin counts a specialization only once a native CodeInstance valid
+   in the current world has code**, walking the chain. Reading the newest
+   instance alone counted an invalidated one: a method that invalidates the
+   shim's image code let the first `stage!` recompile for 26.5 ms with the pin
+   at 0.
+9. **The fallback names the declared type once.** Both messages open with it,
+   and no expected string then prints a full type.
+10. **An `SVector` of another element type gets no named `convert`.** The
+    message still names the declared type, and a branch for static arrays
+    would be the special case ruling 2 avoids.
 
 The docs half, F1's spec and log wording and F4, lands as one commit. A fresh
 fixer lands the code half, F1's docstrings, F2, F3, F5 and F6, as one commit,

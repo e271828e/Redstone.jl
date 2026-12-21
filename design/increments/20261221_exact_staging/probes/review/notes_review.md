@@ -23,3 +23,15 @@
 - condition.out: 848 calls over deadzone/expo in {nothing, 0.1, 0.1f0, 1//10}, 8 data types, 9 levels: result type always float(value)'s under a parameter, value's own otherwise. map_input docstring false for a Rational datum (becomes Float64).
 - stub_mutant.out / stub_mutant_pin.out: mutant_tree drops the workload's harness stage and plants a code-less MI of the device route. First stage! compiles 106 ms, pin script prints 0: passes for the wrong reason.
 - pin_compiled.out: counting MIs whose CodeInstance has invoke set gives 1 on the mutant, 0 on the tip.
+
+## Milestone 4: delta e454a00e / dab9700d
+- Worktree moved to e454a00e (src identical to fix/tip).
+- remedy2.out: no named cast throws among Base reals; a ForwardDiff.Dual on a Float64 face gets `Float64(Dual...)`, which throws MethodError.
+- pin_fix.out: new shims() gives 1 on fix/mutant, 0 on fix/tip; stub_mutant_fix.out: 101 ms compile on the mutant.
+- ci_chain.out: newest CodeInstance sits at the head; an invalidated one keeps invoke set with a finite max_world.
+- pin_invalidated.out: after invalidating the image's shim (Base.isempty method), the fixed pin prints 0 while 26.5 ms compile; a predicate that walks the chain for owner nothing, max_world typemax and invoke set prints 1, and gives 0 on tip, 1 on mutant.
+
+## Milestone 5: 790071d9
+- pin_790.out: pin 0 on tip, 1 with invalidation (27 ms compile).
+- remedy3.out: no named cast throws; Dual, SVector{2,Float32} and 1.5 on Int get the plain fallback.
+- Worktree review removed.

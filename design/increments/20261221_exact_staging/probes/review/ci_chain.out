@@ -1,0 +1,4 @@
+compiled:        Any[(min = 39348, max = "∞", invoke = true, owner = nothing)]  world 39354
+after redefining: Any[(min = 39348, max = 39354, invoke = true, owner = nothing)]  world 39355
+after recall:     Any[(min = 39355, max = "∞", invoke = true, owner = nothing), (min = 39348, max = 39354, invoke = true, owner = nothing)]
+CodeInstance fields: (:def, :owner, :next, :min_world, :max_world, :rettype, :exctype, :rettype_const, :inferred, :debuginfo, :edges, :analysis_results, :ipo_purity_bits, :time_infer_total, :time_infer_cache_saved, :time_infer_self, :time_compile, :flags, :precompile, :invoke, :specptr)

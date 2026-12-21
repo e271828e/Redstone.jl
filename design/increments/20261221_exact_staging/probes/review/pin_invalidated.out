@@ -1,0 +1,4 @@
+tip, pin_invalidated.jl: 0  compile 26.537166 ms
+tip, pin_invalidated_valid.jl: 1  compile 26.874499 ms
+tip, pin_valid.jl: 0
+mutant, pin_valid.jl: 1
