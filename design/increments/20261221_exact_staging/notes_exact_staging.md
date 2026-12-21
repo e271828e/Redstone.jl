@@ -1,8 +1,8 @@
 # Exact types at staging: the increment's notes
 
-Two rulings on `stage!`, made on 2026-12-21 beside the landing of staging's
+Three rulings on staging, made on 2026-12-21 beside the landing of staging's
 garbage (`../20261221_staging_garbage/notes_staging_garbage.md`), with a
-leaning and a sketch that came up with them. Nothing here is prototyped. This
+sketch that came up with them. Nothing here is prototyped. This
 file holds the rulings and their reasons until the spec and the log carry
 them.
 
@@ -74,6 +74,22 @@ The user's, on 2026-12-21.
      promise as a device's author does.
    - The coordinator proposed it without having checked that the roster's
      lock allocates nothing under contention. The prototype checks that.
+3. **`peek` and `pending` are removed before the first release.** The user
+   intends no built-in GUI.
+   - §11.7's four functions assume an in-process GUI whose widgets keep no
+     state and call `peek` at every render. D-310 parked that GUI.
+   - The inspector's stage 2 puts the widgets in a browser. Its client keeps
+     a pending map of its own and composes the peek itself
+     (`RedstoneInspector.jl/design/initial_design.md`, "Stage 2: the
+     bridge"). `port_views` and `incumbent_status` keep their jobs there.
+     `peek` has no caller, and `pending` is an echo that record calls
+     optional.
+   - In this repo only `src/devices.jl` and three test files name the two.
+   - With rulings 1 and 2, staging keeps one kind of allocating call, a
+     `stage!` with a finding. A read that finds a value allocates 80 to
+     128 B today, with no budget.
+   - The removal takes a taker of the cell's word away, so no read can make
+     a drain skip.
 
 ## Open
 
@@ -91,33 +107,14 @@ The user's, on 2026-12-21.
   casts its datum, or the binding's docstring says so.
 - **The inspector.** Its `src` holds no `stage!` call today. How the bridge
   of its stage 2 types what a browser sends is checked before the code lands.
-- **The drop of `peek` and `pending`**, the user's leaning and not ruled.
-  It is below.
+- **What goes with the two.** `PortView.slot` exists to feed `pending`.
+  Whether it goes, and which passages of §11.4, §11.7, D-270 and D-545 name
+  the read, is not sized.
+- **The inspector's record.** Its settled passage on the peek rule cites
+  `pending(handle, slot)`. It owes an amendment, and the sketch below is the
+  candidate for what replaces the echo.
 
-## The drop of `peek` and `pending`
-
-The user intends no built-in GUI, and leans to dropping both before the
-first release.
-
-- §11.7's four functions assume an in-process GUI whose widgets keep no
-  state and call `peek` at every render. D-310 parked that GUI.
-- The inspector's stage 2 puts the widgets in a browser. Its client keeps a
-  pending map of its own and composes the peek itself
-  (`RedstoneInspector.jl/design/initial_design.md`, "Stage 2: the bridge").
-  `port_views` and `incumbent_status` keep their jobs there. `peek` has no
-  caller, and `pending` is an echo the record calls optional.
-- In this repo only `src/devices.jl` and three test files name them.
-- With rulings 1 and 2, the drop leaves one kind of allocating call in
-  staging, a `stage!` with a finding. A read that finds a value allocates 80
-  to 128 B today, with no budget.
-- The drop removes a taker of the cell's word, so no read can make a drain
-  skip.
-- Not sized: `PortView.slot`, which exists to feed `pending`, and the
-  passages of §11.4, §11.7, D-270 and D-545 that name the read.
-- The inspector's record cites `pending(handle, slot)`. It is amended when
-  the drop is ruled.
-
-### The bridge's acknowledgement, a sketch
+## The bridge's acknowledgement, a sketch
 
 The coordinator's, unverified, kept for the inspector's stage 2. Without
 `pending` the bridge needs another way to tell a client that its write was
@@ -153,11 +150,11 @@ frame's publication, which §11.7 admits for the in-process peek.
 
 Not sized by a prototype.
 
-- The spec: §9.8, §11.1, §11.3, §11.4 and Appendix C, with §11.7 if the
-  drop is ruled. One log entry, which amends D-104, D-105, D-492, D-494 and
-  D-545.
+- The spec: §9.8, §11.1, §11.3, §11.4, §11.7 and Appendix C. One log
+  entry, which amends D-104, D-105, D-270, D-492, D-494 and D-545.
 - The code: `_stage_findings!` in `src/dataplane.jl`, whose `try` and
-  `convert` go, and the docstrings of both `stage!` methods.
+  `convert` go, the docstrings of both `stage!` methods, and `peek`,
+  `pending` and the read behind them in `src/devices.jl`.
 - The tests: seven `stage!` lines pass an integer literal, four through a
   handle and three through the harness writer. `docs/` and `examples/` hold
   none. Beside them, `LockWitness` and the tests that assert
