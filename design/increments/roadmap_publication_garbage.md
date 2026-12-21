@@ -141,6 +141,17 @@ against the tip, and a second matrix followed it the same day. The record is
   Found on 2026-12-21, in the same place. `run!`'s loop does not pay it. A
   script that paces itself, one `step!` a frame, pays it at every frame.
   Where in the call the bytes come from was not looked for.
+- **A stall beside a device that stages in a hot loop.** Found on
+  2026-12-21, in step 5's paced rows. A device that staged about 6.5 million
+  times a second beside a loop at 1 kHz brought one stall of about 1 ms in 4
+  runs of 8 with the probe's counting drain, and one frame 219 µs late in 5
+  runs without it. A drain that spins on busy and the cell under Julia's
+  lock held none in 8 runs each. The rows do not separate the counting
+  drain, which does not ship, from the cell. The user ruled that it does not
+  hold the step and that the step's cold review runs the deciding probe. The
+  figures and the ruling are in
+  `20261221_staging_garbage/notes_staging_garbage.md`, "The paced rows" and
+  "Rulings at the landing".
 - **Linux.** Nothing was measured there. The baseline and the combined tree
   are measured again on a Linux host before the release notes claim a
   figure.

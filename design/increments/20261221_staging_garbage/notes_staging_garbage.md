@@ -7,10 +7,10 @@ once the prototype reports, what was built and measured.
 
 ## State, 2026-12-21
 
-Stage reached: the design is landed as D-545, and this record is written. The
-code is not on master. Two points under "Open" wait for the user. Then the
-patch is applied to the real tree with the routed runners, and the cold review
-follows. "Handover" says how a fresh session takes it from here.
+Stage reached: the design is landed as D-545, this record is written, and the
+user ruled the two points that "Open" held, under "Rulings at the landing".
+A fresh session lands the code by the steps of "Handover": the patch on the
+real tree, the gate, the commit and the cold review.
 
 | what | commit |
 |---|---|
@@ -222,15 +222,25 @@ The user's, on the coordinator's recommendations.
    a first `stage!` takes 6 to 8 ms, and a new call shape 34 to 55 ms. The
    successor measures whether the package's cache keeps that compile.
 
+## Rulings at the landing, 2026-12-21
+
+The user's, on the recommendations of both coordinators.
+
+1. **The stall beside a hot-loop stager does not hold the increment.** The
+   cold review runs the probe that decides it, and the finding is on the
+   roadmap's "Open after both". The figures are under "The paced rows".
+   - The stall clusters on the probe's counting drain, which does not ship.
+     Without the counter one frame of 300 000 started 219 µs late.
+   - The review comes before the push, so the user rules on its probe before
+     the code leaves the machine.
+   - A probe that blames the cell reopens ruling 2 and D-545. A drain that
+     spins on busy has the hazard that ruling rejected Julia's lock for.
+2. **The staging device's row gates on lateness, and the hot-loop row is
+   reported.** The third accepting figure is met. The fourth is a count of
+   skips and sets no threshold.
+
 ## Open
 
-- **The stall beside a hot-loop stager**, for the user to rule. The
-  coordinator recommends not holding the increment on it, recording it here
-  and on the roadmap, and charging the cold review with the probe that
-  decides it. The figures are under "The paced rows".
-- **Whether lateness gates**, for the user to rule. The coordinator
-  recommends that the staging device's row gates, which is met, and that the
-  hot-loop row is reported and not gated.
 - **Glosses left as they were.** Other sections gloss the drain as "the
   frame-top swap" and the cell as an "atomic holding place". Both still read
   true loosely, and D-545's docs commit did not sweep them.
@@ -390,9 +400,9 @@ unchanged.
 - The door test's window of 0.2 s, and whether the pattern of the stager's
   test can replace it.
 - The docstrings and the comments against D-545 and its passages.
-- The stall beside the hot-loop stager, if the user rules so: ten repeats
-  each without the counter and on the spinning drain, or a counter that
-  writes nothing on the loop's path.
+- The stall beside the hot-loop stager, by ruling 1 at the landing: ten
+  repeats each without the counter and on the spinning drain, or a counter
+  that writes nothing on the loop's path.
 - The gate on the tip, the first over `9b86c5f2`.
 
 ## Handover
@@ -402,10 +412,10 @@ This session stops at its context limit. A fresh session lands the increment.
 - It reads this file, `../../pending.md`'s sub-bullet,
   `../../rules/increment_rules.md` and `../../rules/code_rules.md`, and never
   the old transcript.
-- Its steps: the user's two rulings under "Open"; `git apply
-  patches/prototype.patch` on the real tree; the routed runners
-  (`dataplane roster bindings devices trace lifecycle log precompile`) and
-  the commit; the cold review by a fresh high-tier agent, under the charter
+- Its steps: the user's two rulings, since made; `git apply
+  patches/prototype.patch` on the real tree; the gate and the examples'
+  tests, which `src/sim.jl`'s row of the routing table asks for, and the
+  commit; the cold review by a fresh high-tier agent, under the charter
   above; the adjudication, the fixer and the reviewer's check of the delta;
   the user's diff; the push; and the scratch cleared.
 - The prototypers answer only the session that launched them. A revision
@@ -434,8 +444,8 @@ and the last are also under "Open after both" in
 ## The accepting figures
 
 Proposed by the coordinator. All four are met on the final tree, and the
-figures are under "The figures". Whether the lateness of the third gates is
-under "Open".
+figures are under "The figures". The third gates on lateness and the fourth
+is reported, by ruling 2 at the landing.
 
 1. The gate and the examples' tests pass.
 2. `allocated_bytes` reads zero on a `stage!` through a handle: four faces
