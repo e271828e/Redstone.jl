@@ -12,6 +12,28 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **A writer's first drain compiles inside the loop** (§9.7, §11.4, §12.7,
+  D-260, D-289). A door builds each writer's drain thunk in
+  `_compile_drains!` (`src/roster.jl`), but nothing compiles it there. Its
+  body, the scatter `_apply!` and the trace's write, compiles in the first
+  frame that drains a batch from that writer. That frame is the device's
+  first stage, which in a paced session can come minutes into the run. For a
+  writer of 300 faces the frame took 733 ms with the trace off and about
+  1030 ms with it on (`design/increments/20261220_trace_storage/probes/compile300.out`).
+  A process pays it once per writer type, and again under `trace = false`,
+  since the trace's type is part of the thunk's. Replay's thunks compile at
+  the first replayed frame of each writer, so a paced playback stalls too.
+  Measured for 300 faces only.
+  - The probe comes first, in a fresh process under `--startup-file=no`. It
+    takes the first drain of a writer of 4 faces and one of 300, trace on and
+    off, and a replay's first frame, with a `precompile(thunk, ())` at the
+    door and without it. It reports what the door adds, and whether
+    `precompile` reaches the whole call graph.
+  - The candidate cure compiles each thunk at the door, the replay's one per
+    recorded writer. Where a door pays the compile is a visible latency, so
+    the item rules it, likely as a fourth measure under D-289 in §9.7.
+  - A test pins where the specialization appears, through `test_build.jl`'s
+    `specialization_counts`, on a writer type that no other test drains.
 - **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
   D-530, D-540). A paced hardware-in-the-loop run needs that no collection
   pause breaks a frame deadline. The plan, where each step's rulings live
