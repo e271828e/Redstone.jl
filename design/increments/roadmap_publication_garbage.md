@@ -37,7 +37,7 @@ ahead of the code.
 | 2. C, publication | pushed on 2026-12-19 | D-539 to D-541 | `20261217_pooled_snapshots/rulings_pooled_snapshots.md`, `20261217_pooled_snapshots/notes_pooled_snapshots.md` |
 | 3. no scheduled collection, and no switch on the collector | landed on 2026-12-19 | D-542 | the entry |
 | 4. the trace's kept records | pushed on 2026-12-21 | D-543 | `20261220_trace_storage/notes_trace_storage.md` |
-| 5. staging's garbage | the design landed on 2026-12-21, the code not yet | D-545 | `20261221_staging_garbage/notes_staging_garbage.md` |
+| 5. staging's garbage | the design landed on 2026-12-21, and the code is committed and under review, not pushed | D-545 | `20261221_staging_garbage/notes_staging_garbage.md` |
 
 - Steps 4 and 5 are the two the user added on 2026-12-20, the trace first.
 - An older record that cites a decision of step 1 by its number, or a
