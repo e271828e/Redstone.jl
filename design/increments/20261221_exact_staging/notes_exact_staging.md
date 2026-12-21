@@ -8,10 +8,11 @@ them.
 
 ## State, 2026-12-21
 
-Stage reached: the prototype is final and the design is landed as D-546
-(`918627cf`). This file is now the increment's record. It goes to the user
-before the code lands, and then the coordinator applies `patches/prototype.patch`
-to the real tree, runs the gate and the examples, and commits. The spec, the log and the code are unchanged, and the spec edit is
+Stage reached: the design is landed as D-546 (`918627cf`), this record as
+`8a54b93b`, and the code as `3449c576`, none of it pushed. On `3449c576`'s tree
+the gate passed with 13 824 assertions in 37 files and the examples with 344.
+The cold review is running, under the charter below, in
+`../Redstone.jl-worktrees/exact_staging/review`. The spec, the log and the code are unchanged, and the spec edit is
 part of the item. Staging's garbage is closed and pushed.
 
 - The worktree is `../Redstone.jl-worktrees/exact_staging/wt`, detached at

@@ -17,9 +17,9 @@ item changes what the spec says, the spec edit is part of the item.
   staged value is of its root input's declared type or its entry is refused,
   on both writers, so no `stage!` converts. The fifth budget of §9.8 covers
   the harness writer too, with a pin on `stage!(sim, …)`. `peek` and
-  `pending` are removed before the release. Stage reached: the prototype is
-  built on `dc9a7427` and its readings are ruled. The design is D-546, and the
-  code is not landed. The budget is bounded at 32 pairs a call, and a pair whose own type
+  `pending` are removed before the release. Stage reached: the design is
+  D-546 (`918627cf`), the record is `8a54b93b`, and the code is committed as
+  `3449c576` on a green gate, not pushed. The cold review is running. The budget is bounded at 32 pairs a call, and a pair whose own type
   hides its value's is refused. The rulings, their reasons, the alternatives rejected and what
   is open are
   `design/increments/20261221_exact_staging/notes_exact_staging.md`.
