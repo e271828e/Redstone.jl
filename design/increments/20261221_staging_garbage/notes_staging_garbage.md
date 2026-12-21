@@ -188,6 +188,8 @@ and the last are also under "Open after both" in
   300 pairs on a writer of 300 faces takes 54 µs. A table from face to
   position would end it, and would be a second home for the schema.
 - **`_replay_writer` builds a `Writer` whose staging cell nothing uses.**
+  It is on the persistence bullet of `../../pending.md`, with the question
+  of what a loaded trace is in memory.
 - **`step!(sim)` allocates 336 B at each call**, through its keywords.
 
 ## The accepting figures

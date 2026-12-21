@@ -154,7 +154,9 @@ breaking user code, and each may benefit from user feedback first.
   - what a loaded trace is in memory, and whether replay reads it packed.
     `trace(sim)` decodes the run's bytes into heap records of about six
     times their size, and `replay!` builds a record and a closure for every
-    batch (§11.5, D-543);
+    batch (§11.5, D-543). It also builds a whole `Writer` for each recorded
+    schema, in `_replay_writer` (`src/trace.jl`), whose staging cell nothing
+    uses, so the question includes what a replayed writer is;
   - whether the trace header holds the build-free half of the `Deployment`,
     a D-254 question. It now holds the whole, and through it the `Build`
     with the component instances, which the deployment's `==` excludes, so
