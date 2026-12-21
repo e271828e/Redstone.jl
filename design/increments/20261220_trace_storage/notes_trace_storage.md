@@ -9,9 +9,9 @@ was built and measured.
 ## State, 2026-12-21
 
 Stage reached: the code is committed, reviewed cold, fixed, and the fix is
-verified by the reviewer. What is left is the user's: a word on the
-coordinator's rulings, the reading of the arc's diff, and the push. The
-scratch is cleared after the push.
+verified by the reviewer. The user approved every ruling and verified the
+arc's diff on 2026-12-21. The push is next, and the scratch is cleared
+after it.
 
 | what | commit |
 |---|---|
@@ -35,12 +35,11 @@ scratch is cleared after the push.
 - The gate passed on `a33e5ae1` with 13 752 assertions in 37 files, and the
   examples with 344. Every later commit touches `design/` alone.
 - The user was away for the readings round and the review, and delegated
-  both. The coordinator's rulings wait for the user's word:
-  - the seven readings, the third figure's tolerance and the two accepted
-    survivors, under "Rulings of the readings round" and "The cold review";
-  - above all R5, the door's order with no collection at a refused page,
-    and the refusal of `trace` while the simulation runs, which changes
-    what a call does and added a bullet to D-543's Position.
+  both. On 2026-12-21 the user approved every ruling the coordinator made:
+  the seven readings, the third figure's tolerance and the two accepted
+  survivors, under "Rulings of the readings round" and "The cold review".
+  Among them are R5, the door's order with no collection at a refused page,
+  and the refusal of `trace` while the simulation runs.
 - The paced rows ran on the prototype's worktree, before the review. The
   fix renames locals in the write and adds one check to `trace`, so the rows
   were not run again.
@@ -405,8 +404,8 @@ Figures the prototype owes:
 
 ## Rulings of the readings round, 2026-12-20
 
-The coordinator's, made overnight on the user's delegation. The user confirms
-or reverses each when the arc's diff is verified. The prototype's phase A
+The coordinator's, made overnight on the user's delegation. The user approved
+each on 2026-12-21. The prototype's phase A
 report gave seven readings, and none changes a ruled shape.
 
 - **R1. `_record_and_apply!` records and applies.** Accepted. The name states

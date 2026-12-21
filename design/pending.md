@@ -33,10 +33,8 @@ item changes what the spec says, the spec edit is part of the item.
     and `Trace` keeps D-176's record format. Stage reached: the docs landed
     as D-543, the code is committed as `ee83d5ba` with its record as
     `2496c166`, and the cold review's findings are fixed as `a33e5ae1`,
-    which the reviewer verified. Nothing is pushed. The user was away for
-    the readings round and the review, so the coordinator's rulings wait
-    for the user's word, and the user's reading of the arc's diff comes
-    before the push. The rulings, the figures and the record are in the
+    which the reviewer verified. The user approved the rulings and verified
+    the arc's diff on 2026-12-21. The push is next. The rulings, the figures and the record are in the
     increment's notes,
     `design/increments/20261220_trace_storage/notes_trace_storage.md`.
   - **Staging's garbage.** One `stage!` of four inputs allocates 1.5 kB and
