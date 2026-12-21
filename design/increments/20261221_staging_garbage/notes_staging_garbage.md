@@ -7,14 +7,12 @@ once the prototype reports, what was built and measured.
 
 ## State, 2026-12-21
 
-Stage reached: the design is landed as D-545, the user ruled the two points
-that "Open" held, under "Rulings at the landing", and the code is committed
-as `e2185ca0`, not pushed. The cold review reported, and its report is
-`reports/report_cold_review.md`. The user ruled on its findings, under
-"Rulings on the review", and the fixes are committed as `79764489`, under
-"The review's record". The reviewer checked the delta and found nothing
-wrong in it. The user's diff and the push follow, and then the scratch is
-cleared.
+Stage reached: closed and pushed. The design is D-545, and the code is
+`e2185ca0`, reviewed cold and fixed as `79764489`, with the reviewer's check
+of the delta. The user ruled on the landing and on the review, diffed the arc
+and asked for the push, all on 2026-12-21. The gate passed on the pushed
+code, with 13 813 assertions in 37 files, and the examples with 344. The
+sub-bullet is retired from `../../pending.md`, and the scratch is cleared.
 
 | what | commit |
 |---|---|
@@ -30,8 +28,11 @@ cleared.
 | the cold review's report | `6457b60b` |
 | the rulings on the review, with F4's wording in the spec and D-545 | `9ffee97a` |
 | the review's fixes | `79764489` |
+| the delta check's record, with the review's and the fixer's probes | `7b144e23` |
 
-- None of these is pushed.
+- All are pushed, through `7b144e23`. That push also carried `9b86c5f2`,
+  another session's fix to `src/build.jl`, and `eaf4865d`, `d2f4fb5c` and
+  `99091da0`, the rulings of exact types at staging.
 - On `e2185ca0`'s tree, before its commit, the gate passed with 13 803
   assertions in 37 files and the examples with 344, under Julia 1.13.5 at
   `-t auto`. It was the first full gate over `9b86c5f2`.
@@ -569,8 +570,12 @@ faces, what `stage!(sim, …)` allocates, and the first `stage!`'s compile.
 
 ## Scratch
 
-Under `../Redstone.jl-worktrees/staging_garbage/`, which exists on one
-machine. All of it goes when the increment closes.
+Cleared on 2026-12-21, after the push. It was under
+`../Redstone.jl-worktrees/staging_garbage/`, and what it held is listed
+below. The review's worktrees and its folder, the fixer's folder and the
+coordinator's gate logs went with it. What the record rests on is in this
+folder: `patches/`, `probes/`, with `probes/review/` and `probes/fix/`, and
+`reports/`.
 
 - `wt`, the worktree, detached at `6169982b` with the increment as its
   uncommitted diff and the root `Manifest.toml` copied in.

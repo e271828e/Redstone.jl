@@ -31,34 +31,10 @@ item changes what the spec says, the spec edit is part of the item.
   and what stays open are
   `design/increments/roadmap_publication_garbage.md`. The trace's kept
   records were cured on 2026-12-21 (D-543), and staging's garbage, the
-  other source on the input path, comes next. Its figures are in
-  sections 5.1 and 5.6 of `design/reports/20261219_lateness_quiet/report.md`,
-  whose `harness/` holds `stage_sites.jl`, which counts each site's
-  allocation, and `rt2.jl`, a paced harness with a staging device and a stamp
-  on each collection. Left after it: the roadmap's "Open after both".
-  - **Staging's garbage.** One `stage!` of four inputs allocates 1.5 kB and
-    34 objects. `_normalize` in `src/dataplane.jl` takes 1184 B and 27
-    objects of it: an `Any` vector, a mask vector, a findings vector, a
-    batch built through a splat, and a dynamic `convert` per value.
-    `stage_batch!` boxes the batch in a `RefValue`, the one allocation a
-    stage pays by D-202's Rationale. The code that meets D-545's budget is
-    committed as `e2185ca0` and not pushed.
-    - Stage reached: prototyped, ruled and measured, and the design landed
-      on 2026-12-21 as D-545 with its passages in §9.8, §11.1, §11.4 and
-      §11.7. A clean `stage!` through a handle allocates nothing, and the
-      cell holds its batch itself, under a word the loop only tries.
-    - The rulings, the figures and what is open are
-      `design/increments/20261221_staging_garbage/notes_staging_garbage.md`.
-    - The user ruled the two points the notes held open on 2026-12-21: the
-      stall beside a hot-loop stager does not hold the increment, and only
-      the staging device's row gates on lateness.
-    - The gate and the examples' tests passed on the patched tip. The cold
-      review reported on 2026-12-21, and the user ruled on its findings and
-      on its probe of the stall, which does not hold the push.
-    - The review's fixes are committed as `79764489`, on a green gate, and
-      the reviewer's check of the delta found nothing wrong.
-    - Left: the user's diff, the push and the scratch. The notes file is
-      the record.
+  other source on the input path, the same day (D-545), pushed through
+  `7b144e23`. Its record is
+  `design/increments/20261221_staging_garbage/notes_staging_garbage.md`.
+  Left: the roadmap's "Open after both".
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
