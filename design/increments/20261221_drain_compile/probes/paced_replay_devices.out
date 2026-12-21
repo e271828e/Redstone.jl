@@ -1,0 +1,6 @@
+paced replay, 3 devices, discard compiled first=false: peak debt ms, first 78.6, second 0.0
+paced replay, 3 devices, discard compiled first=false: peak debt ms, first 98.9, second 2.0
+paced replay, 3 devices, discard compiled first=false: peak debt ms, first 82.8, second 0.0
+paced replay, 3 devices, discard compiled first=true: peak debt ms, first 0.0, second 0.0
+paced replay, 3 devices, discard compiled first=true: peak debt ms, first 0.0, second 0.0
+paced replay, 3 devices, discard compiled first=true: peak debt ms, first 0.0, second 0.0

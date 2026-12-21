@@ -1,0 +1,15 @@
+paced replay faces=4 trace=true discard_precompiled=false (0.0 ms): first peak 3.999 forgiven 0.0; second peak 0.0; _discard_staged! specializations 1 -> 2
+paced replay faces=4 trace=true discard_precompiled=false (0.0 ms): first peak 9.686 forgiven 0.0; second peak 0.0; _discard_staged! specializations 1 -> 2
+paced replay faces=4 trace=true discard_precompiled=false (0.0 ms): first peak 8.029 forgiven 0.0; second peak 0.0; _discard_staged! specializations 1 -> 2
+paced replay faces=4 trace=true discard_precompiled=true (16.304 ms): first peak 0.0 forgiven 0.0; second peak 0.0; _discard_staged! specializations 2 -> 2
+paced replay faces=4 trace=true discard_precompiled=true (24.21 ms): first peak 0.0 forgiven 0.0; second peak 0.0; _discard_staged! specializations 2 -> 2
+paced replay faces=4 trace=true discard_precompiled=true (17.02 ms): first peak 0.0 forgiven 0.0; second peak 0.0; _discard_staged! specializations 2 -> 2
+paced replay faces=300 trace=true discard_precompiled=false (0.0 ms): first peak 6.923 forgiven 0.0; second peak 0.0; _discard_staged! specializations 1 -> 2
+paced replay faces=300 trace=true discard_precompiled=false (0.0 ms): first peak 8.871 forgiven 0.0; second peak 0.0; _discard_staged! specializations 1 -> 2
+paced replay faces=300 trace=true discard_precompiled=false (0.0 ms): first peak 7.975 forgiven 0.0; second peak 0.0; _discard_staged! specializations 1 -> 2
+paced replay faces=300 trace=true discard_precompiled=true (16.483 ms): first peak 0.0 forgiven 0.0; second peak 0.0; _discard_staged! specializations 2 -> 2
+paced replay faces=300 trace=true discard_precompiled=true (15.27 ms): first peak 0.0 forgiven 0.0; second peak 0.0; _discard_staged! specializations 2 -> 2
+paced replay faces=300 trace=true discard_precompiled=true (16.681 ms): first peak 0.0 forgiven 0.0; second peak 0.0; _discard_staged! specializations 2 -> 2
+paced replay faces=300 trace=false discard_precompiled=false (0.0 ms): first peak 9.092 forgiven 0.0; second peak 0.0; _discard_staged! specializations 1 -> 2
+paced replay faces=300 trace=false discard_precompiled=false (0.0 ms): first peak 4.201 forgiven 0.0; second peak 0.0; _discard_staged! specializations 1 -> 2
+paced replay faces=300 trace=false discard_precompiled=false (0.0 ms): first peak 12.79 forgiven 0.0; second peak 0.0; _discard_staged! specializations 1 -> 2

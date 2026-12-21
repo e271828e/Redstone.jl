@@ -7,7 +7,8 @@ carry.
 
 ## State, 2026-12-21
 
-Stage reached: the code is committed, and the cold review is next.
+Stage reached: reviewed cold and adjudicated. The docs carry the review's
+ruling, and the fixer is next.
 
 | what | commit |
 |---|---|
@@ -62,6 +63,49 @@ The user approved all six as the coordinator recommended them.
   loudly.
   - Rejected: a fixture with a port type of its own, which joins
     `test_build.jl`'s `Dual` sweep.
+
+## The cold review, 2026-12-21
+
+An independent high-tier agent read `b177a09a` cold in a worktree at
+`2adac9ff`. Its gate passed with 13 764 assertions, and it edited nothing.
+Its probes of the first finding are in `probes/`: `paced_replay.jl`,
+`paced_replay_devices.jl`, their outputs and `candidate_cure.out`.
+
+- **F1, a defect: a replayed frame still compiles per writer type.**
+  `_replay_drain!` calls `_discard_staged!` once per rostered writer and once
+  for the harness writer, through abstractly typed values, so the first
+  replayed frame compiles one method per writer type. A first paced replay
+  with two `Pad`s and a `TailProbe` carried 79 to 99 ms of debt, and none
+  with the discards compiled first. No probe of the builder paced a replay.
+  - **R7. The replay door also compiles `_discard_staged!` for each
+    writer.** The user ruled it on 2026-12-21, over narrowing D-544's and
+    §12.7's wording. It is the same ruling on the path it missed, and its
+    cost follows R2. D-544 and §12.7 carry the clause.
+  - A trap for its pin: `replay!` to boundary 0 compiles `_discard_staged!`
+    in its tail, in `_discard_late_staging!`, cure or not.
+- **F2, F3, F4, missing tests.** A `_precompile_feed` that stops after the
+  first recorded writer passed the pins, as did a `_compile_drains!` that
+  compiled the first device alone, and one that skipped the devices at a
+  replay door. Accepted: a second recorded writer, a second device, and a
+  device in the replay pin.
+- **F5, §11.4 said the compile is incurred "at stopped-sim attach points"**,
+  beside D-544's door. Accepted: "attach" goes.
+- **F6, two statements of D-544's Rationale lacked their basis.** The
+  300-face run with the trace off was not run with the patch on the tip. The
+  reviewer measured it at 0 (`probes/paced_first_300_off.out`). The 1.2 % is
+  from `11b68e95`, which the paragraph now names.
+- **F7, the bullet's lead in `../../pending.md` is false since the code
+  landed.** The bullet retires at the close.
+- **F8, `_open_run!`'s citation tag** lacks §12.7 and D-544. Accepted.
+- **Acceptable survivors.** Dropping `_precompile_feed`'s `BitSet` skip: a
+  repeat call compiles nothing and costs about 0.005 ms. Compiling only the
+  records past the feed's cursor: a record before it never applies in that
+  run.
+- Found sound: no drain or replay thunk compiled inside an advance on any of
+  the four doors, with the trace on and off, with devices, or in a
+  continuation by `live!` or by the recording's end. `precompile` returned
+  `true` for every face type tried, and a door called from an older world
+  left the frame nothing to compile.
 
 ## The shape built
 

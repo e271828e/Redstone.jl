@@ -9404,7 +9404,7 @@ Because the roster is a fixed value at `run!`, the drain is fully compilable
 *known* tuple the frame function can specialize on, which means zero dynamic
 dispatch at frame top. That is the same per-configuration compile trade the
 [executor](#g-executor) (the compiled form of the stage execution order, [§9.7][s9-7]) already makes,
-now incurred only at stopped-sim attach points. The specialization is an
+now incurred only at stopped-sim points. The specialization is an
 implementation freedom the freeze creates, not an obligation ([D-106][d-106], [D-374][d-374]).
 Iterating a roster array costs a handful of dispatches per frame and remains
 acceptable.
@@ -12007,11 +12007,13 @@ the trace's `schemas` list, once, off the loop ([D-101][d-101], [D-391][d-391],
 drain therefore applies compiled scatters exactly as the live drain does, and
 no face name is resolved per frame under replay either.
 
-**The replay door also compiles the application of each recorded writer's
-batches** ([D-544][d-544]). A recorded writer's batches apply only at the frames that
-hold one, so the first of them would otherwise compile in the middle of the
-run. The door compiles the live drains as every door does ([§11.4][s11-4]), and a
-continuation calls them.
+**The replay door also compiles what a replayed frame calls for each
+writer** ([D-544][d-544]). That is the application of a recorded writer's batches and
+the discard of a writer's staged batch. A recorded writer's batches apply
+only at the frames that hold one, so the first of them would otherwise
+compile in the middle of the run. The discard runs at every replayed frame
+top, so it would otherwise compile in the first. The door compiles the live
+drains as every door does ([§11.4][s11-4]), and a continuation calls them.
 
 *Structural* mismatch is an error. *Parametric* difference is not
 ([D-101][d-101], [D-391][d-391]).

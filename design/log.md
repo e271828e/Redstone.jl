@@ -27137,8 +27137,9 @@ so no frame of the run compiles one ([§11.4][s11-4], [§12.7][s12-7]).
 
 - The door compiles each rostered device's drain and the harness writer's,
   for the run's own trace.
-- The replay door also compiles the application of each recorded writer's
-  batches.
+- The replay door also compiles what a replayed frame calls for each
+  writer: the application of a recorded writer's batches, and the discard of
+  a writer's staged batch.
 - Every door pays, whether or not its run advances, and no keyword turns the
   compile off.
 
@@ -27150,8 +27151,11 @@ call, which comes after the run's first anchor ([§10.7][s10-7]). A first paced 
 therefore started with a debt equal to the compile. The loop's own code
 compiles before the anchor and costs a paced run nothing. A recorded writer's
 batches apply only at the frames that hold one, so their application compiled
-in the middle of a replay. With the door's compile a first paced run carries
-no debt, with devices rostered or without. The door is the first stopped-sim
+in the middle of a replay. Under replay the drain also discards each writer's
+staged batch at every frame top ([§12.7][s12-7]), through a call that dispatches on the
+writer's type, so that call compiled in the first replayed frame. With the
+door's compile a first paced run carries no debt, live or replayed, with
+devices rostered or without. The door is the first stopped-sim
 point where a drain's type exists, since the type holds the run's trace
 ([D-260][d-260]), and a door follows every roster change ([D-522][d-522]). A drain that the
 door fails to compile compiles in the frame that first calls it, as before.
@@ -27168,8 +27172,15 @@ replay's first applied record took 13 to 16 ms at 4 faces and 760 to 769 ms
 at 300, with the trace on. With the door's compile every paced run above
 carried no debt. The door pays 16 to 19 ms for a writer of 4 faces with the
 trace on and 6 ms with it off. For one of 300 it pays 756 to 764 ms and 496
-to 504 ms. A later door pays 0.004 to 0.007 ms. The suite's summed file
-times rose 1.2 % with the doors' compile, inside their noise.
+to 504 ms. A later door pays 0.004 to 0.007 ms. At `11b68e95` the suite's
+summed file times rose 1.2 % with the doors' compile, inside their noise.
+
+The discard's figures are the cold review's, at `b177a09a`, in three fresh
+processes each on a shared machine. A first paced replay carried 4 to 10 ms
+of debt with the harness writer alone, at 4 faces and at 300. With two `Pad`s
+and a `TailProbe` over 20 faces it carried 79 to 99 ms. With each writer's
+discard compiled first it carried none. A replay door pays 15 to 24 ms for a
+harness writer's discard.
 
 **Rejected.**
 - *Compile at `attach!`:* the trace's type is unknown there, and the harness
