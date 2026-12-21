@@ -17,10 +17,16 @@ docs commit before the code.
 - The first prototyper built the increment and reported on 2026-12-21. The
   user ratified its readings the same day, under "Rulings of the readings
   round".
-- A successor prototyper continues in the same worktree. It rebases onto
-  master's `6169982b`, adds one test, answers the question on the masked
-  wait, takes the figures still owed, runs the mutants, the gate and the
-  examples on the final tree, and makes the paced rows ready.
+- A successor prototyper continued in the same worktree. It rebased onto
+  master's `6169982b`, added two tests, answered the question on the masked
+  wait and took the figures still owed. On that tree the gate passed with
+  13 798 assertions in 37 files and the examples with 344.
+- The user ruled on the successor's readings the same day, under "Rulings on
+  the successor's readings". The successor is making the one revision they
+  ask for, and then runs the gate again and the paced rows.
+- The sessions `writer-drain` and `generated` have ended. Master moved past
+  `6169982b` in `src/build.jl`, `test/test_build.jl`, `test/fixtures.jl` and
+  `design/` alone.
 - The drain's compile increment (`../20261221_drain_compile/`) closed on
   2026-12-21, and its final code is `ec118d9d` with one more assertion in
   `c9f3e10a`. The prototype was built on that increment's first patch.
@@ -166,13 +172,58 @@ recommendations. The figures are the prototyper's, from the probes named in
    of what it returns is known only at run time. The finding is under
    "Device-side garbage" in `../roadmap_publication_garbage.md`.
 
+## Rulings on the successor's readings, 2026-12-21
+
+The user's, on the coordinator's recommendations.
+
+1. **The late discard is a function of its own.** A replaying frame top
+   keeps `_discard_staged!(writer, cell, frame)`, which tries. The tail of a
+   replaying advance calls `_discard_late_batch!`, which waits. So D-544's
+   compile of the discard at the replay door, and the pins on it, stand as
+   the drain's compile increment wrote them. The late discard compiles once
+   per writer type at the first replaying advance's tail, in 4.4 ms for a
+   device's writer and 5.2 ms for the harness writer, after the last frame.
+   - *Rejected, one function that takes the try or the wait as an argument:*
+     the door's `precompile` would match no method, and the waiting variants
+     would be further specializations after the door, which the replay pin
+     reads.
+2. **The busy span is not masked.** This replaces the mask of ruling 3 of
+   the readings round.
+   - An ordinary interrupt lands at a safepoint, and a busy span holds none:
+     no call, no allocation, no yield. A mask there defers nothing. A forced
+     interrupt throws inside a mask and clears it. Both were probed.
+   - The pins that read zero allocation watch the span for a safepoint that
+     a later edit would add.
+   - The successor had kept the mask and shown that a task may yield while
+     masked, since the count belongs to the task. With no mask the question
+     is closed.
+3. **A forced interrupt inside a busy span leaves the cell busy for good,
+   and that is accepted.** A later door, every stager and every `pending`
+   read of that cell then wait forever, and the drain skips that writer.
+   The window is one copy long. Julia warns that a forced interrupt may
+   leave state inconsistent. The spec says so, and the span joins the sites
+   of the Julia 1.15 interrupt bullet in `../../pending.md`.
+4. **`pending` allocates nothing when nothing is pending.** The prototype's
+   read made its copy buffer before the take, whatever the cell held: 32 B
+   for a `Float64` face and 48 B for an `SVector{3,Float64}` one, where
+   master's read allocated nothing. It is the common case for a GUI. The
+   read now returns on an empty word or a clear mask bit before it
+   allocates, and a pin holds it at zero. A read that finds a value has no
+   budget, by ruling 5 of the readings round: 80 B and 128 B for those two
+   faces, where master's took 192 B and 224 B.
+5. **One `stage!` is tried in the package's precompile workload.** A
+   process's first `stage!` costs 139 to 189 ms at 4 faces and at 300, read
+   under load, where it cost 83 to 89 ms and 507 to 535 ms. Nearly all of it
+   is the shim's one compile, which does not depend on the writer. After it
+   a first `stage!` takes 6 to 8 ms, and a new call shape 34 to 55 ms. The
+   successor measures whether the package's cache keeps that compile.
+
 ## Open
 
 - **Whether lateness gates.** It waits for the paced rows. Step 4 reported
   lateness and did not gate it.
-- **The masked wait**, on which ruling 3 of the readings round depends.
-- **The figures still owed:** the first `stage!`'s compile at 4 faces, and
-  what one `pending` read allocates before the step and after it.
+- **The precompile workload's figures**, on which ruling 5 of the
+  successor's round depends.
 
 ## Found beside the increment
 
