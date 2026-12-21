@@ -201,25 +201,6 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
-- **What a model still compiles per type or per width** (§9.7, D-289). The
-  audit of the generated functions,
-  `design/reports/20261221_generator_compile/report.md`, left three groups,
-  and none is ruled. In order of what they cost:
-  - The build's code outside the generators, the report's section 5. Its
-    largest entry, the keyword calls, was one function, `_bundle_values`
-    (`src/build.jl`), and is cured. Next on `structs`, the report's worst
-    case, come by the trace `place!` in `cell_layout`, `invoke_probed`,
-    `retype_value`, `_check_derivative`, `_embed_ports` and `_check_ports`.
-    On its `small` model each is about 0.1 s or less. Part of
-    `invoke_probed`'s figure may be the user's stage bodies, which must
-    compile anyway.
-  - The report's third rewrite, R3, which takes the type unspecialized in
-    `leaf_types`, `leaf_eltypes` and `_accepts`. It saved 60 to 310 ms on
-    four models and nothing on the fifth. `place!` calls the first two, so it
-    belongs with the group above.
-  - The four generators that compile again per tuple width, `map_input`,
-    `_store_successor!`, `scatter_group!` and `_cell_pages`. They cost 3 to
-    13 ms per new width, and a process meets few widths.
 
 ## Deviations
 
