@@ -121,18 +121,20 @@ UpdateEntry{BN}(comp, inputs, y, clock, sstore, ws, Δt, path, ci) where {BN} =
 # their consumers write a store by field store alone, the shape the compiler's
 # escape analysis runs on. The others gather inline and write a buffer.
 function _bundle_expr(BN, XT, gather::Symbol = :gather_input)
-    args = map(BN) do field
-        field === :x   ? :(reconstruct($XT, xbuf, entry.x_off)) :
-        field === :s   ? :(entry.sstore[]) :
-        field === :m   ? :(entry.mstore[]) :
-        field === :u   ? :($gather(entry.inputs, table)) :
-        field === :y_x ? :($gather(entry.y1, table)) :
-        field === :y_s ? :($gather(entry.y1, table)) :
-        field === :y   ? :($gather(entry.y, table)) :
-        field === :ws  ? :(entry.ws) :
-        field === :t   ? :(entry.clock.t) :
-        field === :Δt  ? :(entry.Δt) :
-        throw(InternalInvariant("no source for bundle field $field"))
+    args = Expr[]
+    for field in BN    # a loop, not a closure over `XT` (code_rules.md, "Source")
+        push!(args,
+              field === :x   ? :(reconstruct($XT, xbuf, entry.x_off)) :
+              field === :s   ? :(entry.sstore[]) :
+              field === :m   ? :(entry.mstore[]) :
+              field === :u   ? :($gather(entry.inputs, table)) :
+              field === :y_x ? :($gather(entry.y1, table)) :
+              field === :y_s ? :($gather(entry.y1, table)) :
+              field === :y   ? :($gather(entry.y, table)) :
+              field === :ws  ? :(entry.ws) :
+              field === :t   ? :(entry.clock.t) :
+              field === :Δt  ? :(entry.Δt) :
+              throw(InternalInvariant("no source for bundle field $field")))
     end
     :(NamedTuple{$BN}(($(args...),)))
 end
