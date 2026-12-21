@@ -7,10 +7,11 @@ carry.
 
 ## State, 2026-12-21
 
-Stage reached: closed, and not pushed. The code is committed, reviewed cold
-and fixed, and the reviewer verified the fix. The user approved the arc on
-2026-12-21, with one more assertion. The bullet is retired from
-`../../pending.md`.
+Stage reached: closed and pushed. The code is committed, reviewed cold and
+fixed, and the reviewer verified the fix. The user approved the arc on
+2026-12-21, with one more assertion, and asked for the push. The gate passed
+on the pushed tip, `6169982b`, with 13 768 assertions in 37 files. The bullet
+is retired from `../../pending.md`, and the scratch is cleared.
 
 | what | commit |
 |---|---|
@@ -32,22 +33,14 @@ and fixed, and the reviewer verified the fix. The user approved the arc on
 | the delta's verification, and its one figure in D-544 | `9e344523` |
 | the assertion the user approved from the reviewer's remark | `c9f3e10a` |
 
-- None is pushed.
 - The fixer's gate passed on the content of `ec118d9d` with 13 766
   assertions in 37 files.
 - The user read the record and approved landing the code on 2026-12-21.
 - The gate passed on `b177a09a` with 13 764 assertions in 37 files.
-- Left: the gate on the tip to be pushed, the push when the user asks, and
-  the scratch. The tip also holds commits of two other sessions:
-  `8bf5864f`, staging's rulings, and `38b835f9` and `dc1a05c4`, the
-  generators' helpers, whose gate passed with 13 767 assertions.
-- The scratch to clear after the push, all under `../Redstone.jl-worktrees/`
-  on the machine that ran the work: the worktrees `drain_compile/wt`,
-  `drain_compile/review` and `generator_audit/wt`, by `git worktree remove`,
-  and the folders `drain_compile/probes`, `drain_compile/review_probes`,
-  `drain_compile/fix_probes` and `generator_audit/probes`. What the record
-  rests on is already in this folder and in
-  `../../reports/20261221_generator_compile/`.
+- All are pushed, through `6169982b`. That push also carried `8bf5864f`,
+  staging's rulings, and `38b835f9` and `dc1a05c4`, the generators' helpers.
+- The unit's worktrees and probe folders are removed. What the record rests
+  on is in this folder and in `../../reports/20261221_generator_compile/`.
 
 ## Rulings of the readings round, 2026-12-21
 
