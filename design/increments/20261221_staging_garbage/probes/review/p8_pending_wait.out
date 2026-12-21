@@ -1,0 +1,6 @@
+real code (1 threads): parked 30/30, value 30/30
+pending_tries (1 threads): parked 0/30, value 0/30
+reader_no_take (1 threads): parked 0/30, value 30/30
+real code (10 threads): parked 30/30, value 30/30
+pending_tries (10 threads): parked 0/30, value 0/30
+reader_no_take (10 threads): parked 0/30, value 30/30

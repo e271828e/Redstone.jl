@@ -1,0 +1,8 @@
+(threads = 10, frames = 20000, seconds = 15.4, torn = 0, regressed = 0, landed = true, last = [8083206, 7791880, 7442519, 7263417], reads = 14610780, torn_pending = 0, pending_back = 0)
+(threads = 10, frames = 20000, seconds = 16.6, torn = 0, regressed = 0, landed = true, last = [8477227, 8117513, 8103459, 7818819], reads = 14973588, torn_pending = 0, pending_back = 0)
+(threads = 10, frames = 20000, seconds = 17.1, torn = 0, regressed = 0, landed = true, last = [8697375, 8553876, 8318122, 8118390], reads = 15381288, torn_pending = 0, pending_back = 0)
+(threads = 10, frames = 20000, seconds = 16.0, torn = 0, regressed = 0, landed = true, last = [8182980, 7930201, 7842183, 7535668], reads = 14313384, torn_pending = 0, pending_back = 0)
+(threads = 10, frames = 20000, seconds = 16.1, torn = 0, regressed = 0, landed = true, last = [8375837, 8017216, 7864884, 7764014], reads = 15036156, torn_pending = 0, pending_back = 0)
+(threads = 10, frames = 20000, seconds = 17.7, torn = 0, regressed = 0, landed = true, last = [9089218, 8870488, 8602759, 8399551], reads = 16175016, torn_pending = 0, pending_back = 0)
+(threads = 1, frames = 20000, seconds = 10.8, torn = 0, regressed = 0, landed = true, last = [2559872, 2559872, 2559872, 2559872], reads = 2879928, torn_pending = 0, pending_back = 0)
+(threads = 1, frames = 20000, seconds = 10.8, torn = 0, regressed = 0, landed = true, last = [2559872, 2559872, 2559872, 2559872], reads = 2879928, torn_pending = 0, pending_back = 0)

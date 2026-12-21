@@ -1,0 +1,11 @@
+precompile(Tuple{typeof(Redstone.build), Redstone.AbstractComponent})
+precompile(Tuple{typeof(Core.kwcall), NamedTuple{(:binding, :reason), Tuple{String, Symbol}}, Type{Redstone.BindingContractMismatch}})
+precompile(Tuple{Redstone.var"##BindingContractMismatch#88", String, Symbol, Nothing, Type{Redstone.BindingContractMismatch}})
+precompile(Tuple{Type{Redstone.BindingContractMismatch}, String, Symbol, Nothing})
+precompile(Tuple{typeof(Core.kwcall), NamedTuple{(:device, :reason), Tuple{String, Symbol}}, Type{Redstone.DeviceContractMismatch}})
+precompile(Tuple{Redstone.var"##DeviceContractMismatch#89", String, Symbol, Type{Redstone.DeviceContractMismatch}})
+precompile(Tuple{Type{Redstone.DeviceContractMismatch}, String, Symbol})
+precompile(Tuple{typeof(Redstone.attach!), Redstone.Simulation{Redstone.Model{Float64, Redstone.Executor{Float64, Redstone.SignalTable{NamedTuple{(:var"Core.Flo
+precompile(Tuple{Type{Redstone.StagingCell{Redstone.Batch{Tuple{}, Tuple{}}}}, UInt8, Redstone.Batch{Tuple{}, Tuple{}}})
+precompile(Tuple{Type{Redstone.Writer{Redstone.Batch{Tuple{}, Tuple{}}, Tuple{}}}, Array{Symbol, 1}, Array{Any, 1}, Tuple{}, Redstone.Batch{Tuple{}, Tuple{}}, R
+precompile(Tuple{typeof(Redstone.stage!), Redstone.DeviceHandle{Main.Disturbance, Nothing, Redstone.SignalTable{NamedTuple{(:var"Core.Float64", :var"Core.Int8")

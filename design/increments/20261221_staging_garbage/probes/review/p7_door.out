@@ -1,0 +1,4 @@
+real code (1 threads, 50 runs): parked 50, done 50, empty 50, all green 50
+door_tries (1 threads, 50 runs): parked 0, done 50, empty 0, all green 0
+real code (10 threads, 50 runs): parked 50, done 50, empty 50, all green 50
+door_tries (10 threads, 50 runs): parked 0, done 50, empty 0, all green 0

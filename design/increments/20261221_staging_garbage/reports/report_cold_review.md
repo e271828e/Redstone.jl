@@ -1,8 +1,8 @@
 # Cold review of staging's garbage (`e2185ca0`)
 
-The reviewer's report of 2026-12-21, as handed back. A path under `review/` is
-under `../Redstone.jl-worktrees/staging_garbage/review/` until the increment
-closes.
+The reviewer's report of 2026-12-21, as handed back. A path under `review/`,
+or under `/Users/miguel/.julia/dev/Redstone.jl-worktrees/staging_garbage/review/`,
+is under `../probes/review/` here, where the review's folder was copied.
 
 ## 1. Verdict
 

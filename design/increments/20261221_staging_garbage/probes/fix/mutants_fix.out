@@ -1,0 +1,12 @@
+f1_no_assert: exit 1
+empty_stage_merges: exit 1
+pending_tries: exit 1
+reader_no_take: exit 1
+door_tries: exit 1
+no_workload_stage: exit 0
+no_precompile_stmt: exit 0
+ M src/dataplane.jl
+ M src/precompile.jl
+ M test/test_dataplane.jl
+ M test/test_precompile.jl
+

@@ -1,0 +1,6 @@
+== review_base
+empty cell, slot 2: nothing; slot 0: nothing
+pending cell, slot 2: BoundsError
+== review_wt
+empty cell, slot 2: BoundsError; slot 0: BoundsError
+pending cell, slot 2: BoundsError

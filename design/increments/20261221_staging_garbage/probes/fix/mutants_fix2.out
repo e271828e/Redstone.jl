@@ -1,0 +1,8 @@
+f1_no_assert: exit 1
+no_workload_stage: exit 1
+no_precompile_stmt: exit 0
+ M src/dataplane.jl
+ M src/precompile.jl
+ M test/test_dataplane.jl
+ M test/test_precompile.jl
+

@@ -1,0 +1,16 @@
+Narrow(0.1) to a, stage!: nothing
+  a = 0.10000000149011612  diagnostics 0
+Wide(5.0) to a beside pending b and c, stage!: threw MethodError
+  pending b Some(7.0) c Some([1.0, 2.0, 3.0])
+  a = 0.10000000149011612 b = 7.0 c = [1.0, 2.0, 3.0]
+== tip
+Narrow(0.1) to a, stage!: nothing
+  a = 5.122630465e-315  diagnostics 0
+Wide(5.0) to a beside pending b and c, stage!: nothing
+  pending b Some(5.0) c Some([5.0, 2.0, 3.0])
+  a = 5.0 b = 5.0 c = [5.0, 2.0, 3.0]
+== tip, HUGE=1
+Huge(1.0) to a: nothing
+
+[34702] signal 11 (2): Segmentation fault: 11
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/staging_garbage/review/p6_convert.jl:30

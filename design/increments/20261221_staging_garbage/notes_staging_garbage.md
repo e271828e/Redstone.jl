@@ -12,8 +12,9 @@ that "Open" held, under "Rulings at the landing", and the code is committed
 as `e2185ca0`, not pushed. The cold review reported, and its report is
 `reports/report_cold_review.md`. The user ruled on its findings, under
 "Rulings on the review", and the fixes are committed as `79764489`, under
-"The review's record". The reviewer is checking the delta. The user's diff
-and the push follow, by the steps of "Handover".
+"The review's record". The reviewer checked the delta and found nothing
+wrong in it. The user's diff and the push follow, and then the scratch is
+cleared.
 
 | what | commit |
 |---|---|
@@ -330,6 +331,19 @@ with 344.
 - `design/tools/comment_check.jl` reads two consecutive triple-quoted string
   constants as a docstring, and so reports `test/test_precompile.jl:36`. The
   tool is left as it is.
+- **The delta check.** The reviewer read the delta from `e2185ca0` to
+  `79764489` against its findings and `../../rules/code_rules.md`, and found
+  each fix as asked and nothing beyond the findings. On a scratch copy at
+  `79764489` the three mutants of the lasting pins went red: `door_tries` at
+  `test_dataplane.jl:710` and `:714`, `empty_stage_merges` at `:626` and
+  `:628`, and `no_workload_stage` at `test_precompile.jl:68`. The script and
+  its output are `probes/review/mutants_delta.py` and `mutants_delta.out`.
+- The reviewer holds that `no_precompile_stmt` can be pinned, by a delta of
+  `stage_writes!`'s specializations across a device's first stage in a fresh
+  process. It is not built here, and it is under "Open" in the notes of exact
+  types at staging, with the statement's timing.
+- The review's folder and the fixer's are copied to `probes/review/` and
+  `probes/fix/`.
 
 ## Open
 

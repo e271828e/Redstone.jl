@@ -1,0 +1,26 @@
+cell type Redstone.StagingCell{Redstone.Batch{Tuple{Float64, Float64, StaticArraysCore.SVector{3, Float64}, Int64, Bool}, NTuple{5, Bool}}}
+isbitstype(B) true  allocatedinline true
+fieldoffset state 0 batch 8  batch: staged 0 mask 56 sizeof 64
+_batch_layout (Tuple{Float64, Float64, StaticArraysCore.SVector{3, Float64}, Int64, Bool}, 8, 64, 0x0000000000000005)
+value offsets UInt64[0x0000000000000000, 0x0000000000000008, 0x0000000000000010, 0x0000000000000028, 0x0000000000000030]
+word via @atomic 1 via pointer 1
+batch via field Redstone.Batch{Tuple{Float64, Float64, StaticArraysCore.SVector{3, Float64}, Int64, Bool}, NTuple{5, Bool}}((1.5, 0.0, [0.0, 0.0, 0.0], 0, false), (true, false, false, false, false))
+   via _held_batch Redstone.Batch{Tuple{Float64, Float64, StaticArraysCore.SVector{3, Float64}, Int64, Bool}, NTuple{5, Bool}}((1.5, 0.0, [0.0, 0.0, 0.0], 0, false), (true, false, false, false, false))
+duplicate face: 0 B
+  newest wins: 2.0
+five Symbol keys: 0 B
+no pair: 0 B
+SubString key: 0 B
+wide writer, 16 pairs: 0 B, 1.16 µs a call, applied true
+wide writer, 32 pairs: 139552 B, 2.34 µs a call, applied true
+wide writer, 33 pairs: 148016 B, 2.46 µs a call, applied true
+wide writer, 40 pairs: 156624 B, 3.38 µs a call, applied true
+wide writer, 64 pairs: 180656 B, 5.67 µs a call, applied true
+wide writer, 300 pairs: 483664 B, 63.33 µs a call, applied true
+stage!(sim, two pairs): 0 B
+pending(handle, 99) on an empty cell: BoundsError
+a Narrow staged to a: pending Some(1.0000002302229405) diag ring 0
+  applied a = 1.0000002302229405
+a Wide staged to a: pending a Some(5.0) b nothing c nothing
+  raw batch Redstone.Batch{Tuple{Float64, Float64, StaticArraysCore.SVector{3, Float64}, Int64, Bool}, NTuple{5, Bool}}((5.0, 5.0, [5.0, 2.0, 3.0], 3, true), (true, false, false, false, false))
+  applied a = 5.0 b = 7.0 c = [1.0, 2.0, 3.0]

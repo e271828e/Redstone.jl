@@ -113,7 +113,10 @@ The user's, on 2026-12-21.
   `stage!` to trace the same with the statement and without it, since
   `--trace-compile` names only the root of a compile. The prototype times a
   device's first `stage!` in a fresh process both ways, and the line goes if
-  it saves nothing.
+  it saves nothing. If it stays, the reviewer of staging's garbage proposed a
+  pin: in a fresh process, the delta of `stage_writes!`'s specializations
+  across a device's first one-pair stage reads 0 with the statement and 1
+  without it. Nobody built it.
 - **The reason's name.** The harness writer's refusal takes `:unconvertible`
   today. A condition's entry keeps that word, and staging needs one that
   says mismatch.

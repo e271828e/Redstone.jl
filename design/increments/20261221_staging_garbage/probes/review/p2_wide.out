@@ -1,0 +1,12 @@
+16 pairs: stage! 0 B, the shim 0 B, 898.8 ns a call, applied true
+31 pairs: stage! 0 B, the shim 0 B, 1691.8 ns a call, applied true
+32 pairs: stage! 0 B, the shim 0 B, 2163.3 ns a call, applied true
+33 pairs: stage! 1376 B, the shim 0 B, 2175.6 ns a call, applied true
+40 pairs: stage! 1648 B, the shim 0 B, 3000.7 ns a call, applied true
+64 pairs: stage! 2624 B, the shim 0 B, 7066.9 ns a call, applied true
+300 pairs: stage! 17312 B, the shim 5120 B, 60769.2 ns a call, applied true
+positions type NTuple{32, Int64}
+_typed_positions: 0 B
+all: 0 B
+_value_offsets: 0 B
+_merge_cell!: 0 B

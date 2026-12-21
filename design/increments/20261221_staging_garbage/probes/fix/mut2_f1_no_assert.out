@@ -1,0 +1,90 @@
+Running 1 file on 1 worker, `--threads=10,1 --warn-overwrite=yes` each, after 63.0 s of startup
+
+a `convert` that returns another type than the face's is a mismatch and stores nothing (§11.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl/test/test_dataplane.jl:638
+  Expression: length(ring) == 1 && (ring[1] isa EntryTypeMismatch && ((ring[1]).face === :a && (ring[1]).declared === Float64))
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl/test/test_dataplane.jl:638 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] dataplane_cell()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl/test/test_dataplane.jl:632
+
+a `convert` that returns another type than the face's is a mismatch and stores nothing (§11.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl/test/test_dataplane.jl:640
+  Expression: pending(handle, 1) === nothing && pending(handle, 2) === Some(7.0)
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl/test/test_dataplane.jl:640 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] dataplane_cell()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl/test/test_dataplane.jl:632
+
+a `convert` that returns another type than the face's is a mismatch and stores nothing (§11.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl/test/test_dataplane.jl:645
+  Expression: refusal isa DiagnosticError && [(d.reason, d.argument, d.related) for d = diagnostics(refusal)] == [(:unconvertible, :a, Float64)]
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl/test/test_dataplane.jl:645 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] dataplane_cell()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl/test/test_dataplane.jl:632
+
+a `convert` that returns another type than the face's is a mismatch and stores nothing (§11.4): Test Failed at /Users/miguel/.julia/dev/Redstone.jl/test/test_dataplane.jl:648
+  Expression: staged_batch(harnessed.data_plane.harness) === nothing
+   Evaluated: Redstone.Batch{Tuple{Float64, Float64}, Tuple{Bool, Bool}}((5.122630465e-315, 0.0), (true, false)) === nothing
+  Stacktrace:
+   [1] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:758 [inlined]
+   [2] macro expansion
+     @ ~/.julia/dev/Redstone.jl/test/test_dataplane.jl:648 [inlined]
+   [3] macro expansion
+     @ ~/.julia/juliaup/julia-1.13.5+0.aarch64.apple.darwin14/Julia-1.13.app/Contents/Resources/julia/share/julia/stdlib/v1.13/Test/src/Test.jl:1967 [inlined]
+   [4] dataplane_cell()
+     @ Main.RedstoneTests ~/.julia/dev/Redstone.jl/test/test_dataplane.jl:632
+Test Summary:                                                                                                                    | Pass  Fail  Total   Time
+dataplane                                                                                                                        |  143     4    147  17.1s
+  a staged batch lands at its frame top, and nowhere earlier (§11.1, §11.4)                                                      |    4            4   2.4s
+  a staged batch waits for the first frame top; one predating init! clears with it (§11.3, §12.6)                                |    4            4   1.4s
+  coalescing: merge only — newest wins per face, untouched faces survive (§11.4)                                                 |    3            3   1.0s
+  the harness writer refuses at its caller a write no run of the build could apply (§11.4)                                       |    8            8   0.1s
+  a container root input stages whole and reads back by face and by leaf (§9.3, §11.4)                                           |    3            3   1.7s
+  publication: one value per frame-top boundary (§11.2)                                                                          |   11           11   1.1s
+  the simulation, its plane and its handles carry the model's table type, so every snapshot read infers (§11.2, §12.6, D-537)    |    6            6   0.2s
+  every snapshot's status carries the pacer's record, Inf and zeros where no pacer runs (§10.7, §11.8)                           |    4            4   0.1s
+  the exchange is wait-free and coherent: no reader ever sees a torn world (§11.2)                                               |    2            2   0.0s
+  staging from another task: the merge under the cell's word loses nothing it shouldn't (§11.4)                                  |    2            2   0.0s
+  an empty drain is free: the frame top adds no work to a quiet loop (§11.1)                                                     |    1            1   0.0s
+  a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-202)                                        |    3            3   0.0s
+  a wide surface stages, merges and drains like a narrow one (§11.4, D-202)                                                      |    6            6   0.7s
+  a quiet publication allocates nothing with devices attached (§9.8, §11.2, D-540)                                               |    2            2   0.1s
+  the loop never writes a snapshot that `latest` or a hazard slot names, and a take missing either step is caught (§11.2, D-540) |   10           10   0.2s
+  a device's snapshot is one object across takes, whole at each (§11.2, §11.6, D-540)                                            |   11           11   0.0s
+  a snapshot from latest(sim) or copy never changes, across a publication, a door and a restore (§11.2, §12.6, D-540)            |    4            4   0.2s
+  latest(sim) returns the same copy until a new boundary is published (§11.2, §12.6, D-540)                                      |    5            5   0.0s
+  the pool holds a snapshot per rostered device and three more, and a second door adds none (§11.2, D-540)                       |    7            7   0.0s
+  with every pooled snapshot named, the loop adds one and writes no named one (§11.2, D-540)                                     |    3            3   0.0s
+  a detached handle's take stays legal and pins nothing (§11.2, D-244, D-540)                                                    |    4            4   0.0s
+  the status of a reader's snapshot never changes under it, a noisy boundary included (§11.2, §11.8, D-540)                      |    7            7   0.0s
+  two tasks in latest(sim) take one at a time (§11.2, §12.6, D-532, D-540)                                                       |    2            2   0.0s
+  a clean `stage!` through a handle allocates nothing: mixed types, a merge, a wide writer and `map_input` (§9.8, §11.4)         |    7            7   3.6s
+  a `pending` read that finds no value allocates nothing: an empty cell, a batch without the face (§9.8, §11.7)                  |    5            5   0.0s
+  tasks staging through one handle while the loop drains lose no write, tear no batch and keep the newest (§11.4)                |    2            2   3.1s
+  a stage into a drained cell starts a fresh batch, with no face of the drained one (§11.4, D-202)                               |    2            2   0.2s
+  a stage of no pairs leaves the cell as it was, and the frame top records no batch (§11.4, §11.5)                               |    2            2   0.0s
+  a `convert` that returns another type than the face's is a mismatch and stores nothing (§11.4)                                 |          4      4   0.6s
+  a frame top that meets a stage in flight leaves the writer's whole pending set to the next top (§11.4)                         |    4            4   0.0s
+  a stager waits out a stage in flight, yielding, and merges once the word is left (§11.4)                                       |    3            3   0.0s
+  a `pending` read waits out a stage in flight, yielding, and reads the value once the word is left (§11.4, §11.7)               |    3            3   0.0s
+  a door waits out a stage in flight and leaves every cell empty (§11.4, §12.6)                                                  |    3            3   0.0s
+RNG of the outermost testset: Random.Xoshiro(0xf09f6bf4bafda2d4, 0xdd688f580f50c286, 0x9f392c55336eeab2, 0xd361edcd05183b34, 0x6ca478420dc41e4c)
+
+Redstone: 147 assertions, 143 passed, 4 failed, 0 errored, 0 broken, in 1 file and 84.7 s
+Slowest, from its call to its result: dataplane 21 s
+Failed: dataplane
