@@ -510,6 +510,12 @@ mixed_root() = Group((; m = MixedSink());
                      input_wires = ("a" => "m/a", "c" => "m/c", "k" => "m/k", "on" => "m/on"))
 mixed_zero() = set(u = (a = 0.0, c = SVector(0.0, 0.0, 0.0), k = 0, on = false))
 
+# A value whose `convert` to `Float64` breaks its contract, returning a `Float32`.
+struct NarrowConvert
+    x::Float64
+end
+Base.convert(::Type{Float64}, value::NarrowConvert) = Float32(value.x)
+
 # The device loop's idiom, as one call to measure.
 stage_datum(handle, datum) = stage!(handle, map_input(datum, binding(handle))...)
 
@@ -612,6 +618,36 @@ function dataplane_cell()
                                      TraceBatch(2, 1, Pair{Int,Any}[2 => 2.0])]
     end
 
+    @testset "a stage of no pairs leaves the cell as it was, and the frame top records no batch (§11.4, §11.5)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        stage!(handle)
+        @test staged_batch(handle.writer) === nothing
+        step!(sim)
+        @test isempty(trace(sim).batches)
+    end
+
+    @testset "a `convert` that returns another type than the face's is a mismatch and stores nothing (§11.4)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        stage!(handle, "b" => 7.0)
+        stage!(handle, "a" => NarrowConvert(0.1))
+        ring = (@atomic handle.diag_cell.batch).ring
+        @test length(ring) == 1 && ring[1] isa EntryTypeMismatch && ring[1].face === :a &&
+              ring[1].declared === Float64
+        @test pending(handle, 1) === nothing && pending(handle, 2) === Some(7.0)
+
+        harnessed = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        init!(harnessed, set(u = (a = 0.0, b = 0.0)))
+        refusal = failure(() -> stage!(harnessed, "a" => NarrowConvert(0.1)))
+        @test refusal isa DiagnosticError &&
+              [(d.reason, d.argument, d.related) for d in diagnostics(refusal)] ==
+              [(:unconvertible, :a, Float64)]
+        @test staged_batch(harnessed.data_plane.harness) === nothing
+    end
+
     @testset "a frame top that meets a stage in flight leaves the writer's whole pending set to the next top (§11.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
@@ -647,6 +683,21 @@ function dataplane_cell()
         @test pending(handle, 1) === Some(1.0) && pending(handle, 2) === Some(2.0)
     end
 
+    @testset "a `pending` read waits out a stage in flight, yielding, and reads the value once the word is left (§11.4, §11.7)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        stage!(handle, "a" => 1.0)
+        cell = handle.writer.cell
+        Redstone._wait_busy!(cell)              # a stage in flight, as another task holds it
+        reader = @async pending(handle, 1)
+        yield()                                 # parks the reader as it parks the stager above
+        @test !istaskdone(reader)
+        Redstone._leave!(cell, Redstone.CELL_PENDING)
+        @test timedwait(() -> istaskdone(reader), 60.0; pollint = 0.01) === :ok
+        @test fetch(reader) === Some(1.0)
+    end
+
     @testset "a door waits out a stage in flight and leaves every cell empty (§11.4, §12.6)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         handle = attach!(sim, Pad("d"), Enumerated("a"))
@@ -654,10 +705,9 @@ function dataplane_cell()
         stage!(sim, "b" => 2.0)
         cell = handle.writer.cell
         Redstone._wait_busy!(cell)              # a stage in flight into the empty device cell
-        door = Threads.@spawn init!(sim, set(u = (a = 0.0, b = 0.0)))
-        # The door cannot pass a word that stays busy, so the wait's length
-        # bounds only how long a door that does not wait has to show.
-        @test timedwait(() -> istaskdone(door), 0.2; pollint = 0.01) === :timed_out
+        door = @async init!(sim, set(u = (a = 0.0, b = 0.0)))
+        yield()                                 # parks the door as it parks the stager above
+        @test !istaskdone(door)
         Redstone._leave!(cell, Redstone.CELL_PENDING)   # the stage lands
         @test timedwait(() -> istaskdone(door), 60.0; pollint = 0.01) === :ok
         wait(door)

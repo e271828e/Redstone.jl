@@ -23,8 +23,8 @@ _cell_address(@nospecialize(cell::StagingCell)) = Ptr{UInt8}(pointer_from_objref
 
 # Design: §11.4.
 # Only the loop inside a frame tries; every other taker waits, yielding as it spins.
-# A busy span holds no call, allocation, yield or safepoint, so an ordinary interrupt
-# cannot land in it. A forced one can, and leaves the word busy for good.
+# A busy span holds no call into Julia code, no allocation, yield or safepoint, so an
+# ordinary interrupt cannot land in it. A forced one can, and leaves the word busy for good.
 """Take a pending batch, leaving the word busy, or return `false` and take nothing."""
 _try_pending!(@nospecialize(cell::StagingCell)) =
     GC.@preserve cell unsafe_replace!(_cell_address(cell), CELL_PENDING, CELL_BUSY,
@@ -149,8 +149,9 @@ end
 const EMPTY_DIAG = DiagBatch(DiagValue[], KindCounts())
 
 # Design: §11.8, §12.2, §12.4, D-138, D-317.
-# Single-writer, so it takes no lock. The heartbeat is never reset after
-# `attach!`, and its initial `0.0` reads stale until the first beat.
+# No lock, since `report_cell!` appends by CAS for every writer. The heartbeat
+# is never reset after `attach!`, and its initial `0.0` reads stale until the
+# first beat.
 """One writer's diagnostic cell, its pending batch beside its heartbeat."""
 mutable struct DiagCell
     @atomic batch::DiagBatch
@@ -390,8 +391,7 @@ face_incumbent(index::ClaimIndex, face::Symbol) =
 
 # Design: §11.4, §11.6, §12.7, D-104, D-202.
 # Takes the writer untyped, so the call into it is static whatever the writer's
-# type and specializes on the pairs' types alone. A call whose every entry is
-# clean merges its values as they are; any other call takes `_stage_findings!`.
+# type and specializes on the pairs' types alone.
 """Stage `writes` into `writer`'s cell, or record or throw what a finding requires."""
 function stage_writes!(@nospecialize(writer::Writer), writes::Tuple{Vararg{Pair}},
                        claimed_by::ClaimIndex, diag_cell::DiagCell,
@@ -449,8 +449,9 @@ together before it reports the other findings into `diag_cell`.
         # checked against the declared type before the roster is read (D-494).
         declared = face_position === nothing ? _port_type(layout.addr[("", face)]) :
                                                writer.types[face_position]
+        # The assert keeps a `convert` that returns another type out of the raw store.
         converted = try
-            convert(declared, value)
+            convert(declared, value)::declared
         catch
             push!(findings, device !== nothing ? EntryTypeMismatch(face, value, declared) :
                             ArgumentInvalid(call = :stage!, reason = :unconvertible,

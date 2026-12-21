@@ -58,7 +58,7 @@ end
 precompile(_keep_logs_mapped, ())
 
 # A device's one-pair `stage!` of a `Float64`, whatever its writer: the shim
-# `workload`'s harness stage compiles, on the device route.
+# that `workload`'s harness stage compiles, on the device route.
 precompile(stage_writes!, (Writer, Tuple{Pair{String,Float64}}, ClaimIndex, DiagCell, String, Nothing))
 
 # COV_EXCL_STOP

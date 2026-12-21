@@ -35,16 +35,36 @@ state_events(::Crossings) =
 Redstone.workload()
 """
 
+# A first harness stage on the workload's model. The trace names only a
+# compile's root, never a static callee such as the shim `stage_writes!`.
+const STAGE_ON_WORKLOAD_MODEL = """
+using Redstone
+import Redstone: Simulation, build, stage!
+sim = Simulation(build(Redstone.workload_loop()); Δt_frame = 1//1000)
+stage!(sim, "disturbance" => 0.1)
+"""
+
+# The Redstone methods a fresh process running `script` compiles. An
+# instrumented process ignores the image's native code.
+function compiled_in_fresh_process(script)
+    julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
+    mktempdir() do dir
+        trace_file = joinpath(dir, "trace.jl")
+        run(`$julia --project=$(Base.active_project()) --trace-compile=$trace_file -e $script`)
+        filter(contains("Redstone"), readlines(trace_file))
+    end
+end
+
 function test_precompile()
     @testset "declaring components costs a cold process none of the package image (§9.7, D-289)" begin
-        # An instrumented process ignores the image's native code.
-        julia = filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)
-        compiled = mktempdir() do dir
-            trace_file = joinpath(dir, "trace.jl")
-            run(`$julia --project=$(Base.active_project()) --trace-compile=$trace_file -e $DECLARE_THEN_WORKLOAD`)
-            filter(contains("Redstone"), readlines(trace_file))
-        end
+        compiled = compiled_in_fresh_process(DECLARE_THEN_WORKLOAD)
         foreach(statement -> println(first(statement, 200)), first(compiled, 20))
         @test length(compiled) == 0
+    end
+
+    @testset "the image holds the workload's harness stage, so a first one on its model compiles none (§9.7, §11.4, D-289)" begin
+        staging = filter(contains("stage"), compiled_in_fresh_process(STAGE_ON_WORKLOAD_MODEL))
+        foreach(statement -> println(first(statement, 200)), staging)
+        @test isempty(staging)
     end
 end
