@@ -1,37 +1,90 @@
-== no compile of a device writer's thunk
-a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at test/test_roster.jl:437
-   Evaluated: [5, 5, 4] == [6, 6, 5]
-a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at test/test_roster.jl:442
-   Evaluated: [6, 6, 5] == [5, 5, 4]
-a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at test/test_roster.jl:446
-   Evaluated: [7, 6, 5] == [7, 5, 4]
-a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at test/test_roster.jl:450
-   Evaluated: [8, 6, 5] == [7, 6, 5]
-pins                                                                                                               |  261     4    265  22.2s
-== no compile of the harness writer's thunk
-a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at test/test_roster.jl:437
-   Evaluated: [5, 5, 4] == [6, 6, 5]
-a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at test/test_roster.jl:442
-   Evaluated: [6, 6, 5] == [5, 5, 4]
-a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at test/test_roster.jl:446
-   Evaluated: [7, 6, 5] == [7, 5, 4]
-a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at test/test_roster.jl:450
-   Evaluated: [8, 6, 5] == [7, 6, 5]
-replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§12.7, D-544): Test Failed at test/test_trace.jl:716
-   Evaluated: [10, 7, 6] == [11, 7, 6]
-pins                                                                                                               |  260     5    265  21.7s
-== no compile of the feed's thunks
-replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§12.7, D-544): Test Failed at test/test_trace.jl:707
-   Evaluated: [9, 7, 6] == [10, 8, 7]
-replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§12.7, D-544): Test Failed at test/test_trace.jl:711
-   Evaluated: [10, 8, 7] == [9, 7, 6]
-replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§12.7, D-544): Test Failed at test/test_trace.jl:716
-   Evaluated: [11, 8, 7] == [11, 7, 6]
-replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§12.7, D-544): Test Failed at test/test_trace.jl:719
-   Evaluated: [12, 8, 7] == [11, 8, 7]
-pins                                                                                                               |  261     4    265  21.7s
- M src/roster.jl
- M src/sim.jl
- M src/trace.jl
- M test/test_roster.jl
- M test/test_trace.jl
+== M0 baseline
+   pins          |  267    267  31.0s
+== M1 no discard compile at all
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:729
+      Evaluated: 1 == 4
+   pins                                                                                                                                  |  266     1    267  24.5s
+   ERROR: LoadError: Some tests did not pass: 266 passed, 1 failed, 0 errored, 0 broken.
+== M2 no device writer's discard
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:729
+      Evaluated: 2 == 4
+   pins                                                                                                                                  |  266     1    267  25.0s
+   ERROR: LoadError: Some tests did not pass: 266 passed, 1 failed, 0 errored, 0 broken.
+== M3 no harness writer's discard
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:729
+      Evaluated: 3 == 4
+   pins                                                                                                                                  |  266     1    267  25.0s
+   ERROR: LoadError: Some tests did not pass: 266 passed, 1 failed, 0 errored, 0 broken.
+== M4 the first device's discard alone
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:729
+      Evaluated: 3 == 4
+   pins                                                                                                                                  |  266     1    267  25.8s
+   ERROR: LoadError: Some tests did not pass: 266 passed, 1 failed, 0 errored, 0 broken.
+== M5 the first device's drain alone
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:438
+      Evaluated: [6, 6, 5] == [7, 7, 6]
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:444
+      Evaluated: [7, 7, 6] == [6, 6, 5]
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:448
+      Evaluated: [9, 7, 6] == [9, 6, 5]
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:452
+      Evaluated: [10, 7, 6] == [9, 7, 6]
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:739
+      Evaluated: [18, 11, 10] == [19, 11, 10]
+   pins                                                                                                                                  |  262     5    267  27.5s
+   ERROR: LoadError: Some tests did not pass: 262 passed, 5 failed, 0 errored, 0 broken.
+== M6 the first recorded writer's thunk alone
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:726
+      Evaluated: [14, 11, 10] == [15, 12, 11]
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:734
+      Evaluated: [15, 12, 11] == [14, 11, 10]
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:739
+      Evaluated: [19, 12, 11] == [19, 11, 10]
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:742
+      Evaluated: [20, 12, 11] == [19, 12, 11]
+   pins                                                                                                                                  |  263     4    267  26.4s
+   ERROR: LoadError: Some tests did not pass: 263 passed, 4 failed, 0 errored, 0 broken.
+== M7 no device drains at a replay door
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:739
+      Evaluated: [18, 12, 11] == [20, 12, 11]
+   pins                                                                                                                                  |  266     1    267  25.2s
+   ERROR: LoadError: Some tests did not pass: 266 passed, 1 failed, 0 errored, 0 broken.
+== M8 no precompile of a device writer's drain
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:438
+      Evaluated: [5, 5, 4] == [7, 7, 6]
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:444
+      Evaluated: [7, 7, 6] == [5, 5, 4]
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:448
+      Evaluated: [8, 7, 6] == [8, 5, 4]
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:452
+      Evaluated: [10, 7, 6] == [8, 7, 6]
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:739
+      Evaluated: [16, 10, 9] == [18, 10, 9]
+   pins                                                                                                                                  |  262     5    267  25.3s
+   ERROR: LoadError: Some tests did not pass: 262 passed, 5 failed, 0 errored, 0 broken.
+== M9 no precompile of the harness writer's drain
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:438
+      Evaluated: [6, 6, 5] == [7, 7, 6]
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:444
+      Evaluated: [7, 7, 6] == [6, 6, 5]
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:448
+      Evaluated: [9, 7, 6] == [9, 6, 5]
+   a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544): Test Failed at ../wt/test/test_roster.jl:452
+      Evaluated: [10, 7, 6] == [9, 7, 6]
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:739
+      Evaluated: [18, 11, 10] == [19, 11, 10]
+   pins                                                                                                                                  |  262     5    267  25.5s
+   ERROR: LoadError: Some tests did not pass: 262 passed, 5 failed, 0 errored, 0 broken.
+== M10 no call of _precompile_feed
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:726
+      Evaluated: [13, 10, 9] == [15, 12, 11]
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:729
+      Evaluated: 1 == 4
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:734
+      Evaluated: [15, 12, 11] == [13, 10, 9]
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:739
+      Evaluated: [18, 12, 11] == [18, 10, 9]
+   replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544): Test Failed at ../wt/test/test_trace.jl:742
+      Evaluated: [20, 12, 11] == [18, 12, 11]
+   pins                                                                                                                                  |  262     5    267  23.6s
+   ERROR: LoadError: Some tests did not pass: 262 passed, 5 failed, 0 errored, 0 broken.

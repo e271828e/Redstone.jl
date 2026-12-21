@@ -1,0 +1,177 @@
+diff --git a/src/sim.jl b/src/sim.jl
+index 2b7d0ec5..d21da9f3 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -707,8 +707,8 @@ function _report_log_memory!(plane::DataPlane, run_log::RunLog, total::Integer)
+     nothing
+ end
+ 
+-# Design: §11.2, §11.5, §12.6, D-255, D-260, D-261, D-274, D-317, D-524, D-527,
+-# D-540, D-543.
++# Design: §11.2, §11.5, §12.6, §12.7, D-255, D-260, D-261, D-274, D-317, D-524,
++# D-527, D-540, D-543, D-544.
+ # The trace's length starts at `frame`, so its records carry the trajectory's
+ # own frame ordinals. A door calls it first among its writes, so a throw past it
+ # leaves an unopened run. Only the collector unmaps the replaced log.
+@@ -726,7 +726,7 @@ function _open_run!(sim::Simulation, run_log::RunLog, run_trace::Union{Nothing,R
+     _take!(sim.data_plane.loop_diag)              # a replaced log's advisory, which no frame drained
+     _report_log_memory!(sim.data_plane, run_log, Sys.total_memory())
+     _compile_drains!(sim.data_plane, sim.model.exec.table, run_trace, length(inherited))
+-    feed === nothing || _precompile_feed(feed, run_trace)
++    feed === nothing || _precompile_feed(feed, sim.data_plane, run_trace)
+     nothing
+ end
+ 
+diff --git a/src/trace.jl b/src/trace.jl
+index 24a2b239..093a2eec 100644
+--- a/src/trace.jl
++++ b/src/trace.jl
+@@ -240,16 +240,23 @@ _replay_thunk(table, addrs::Tuple, batch::Batch, writer_index::Int) =
+     trc -> _record_and_apply!(table, addrs, batch, trc, writer_index)
+ 
+ # Design: §12.7, D-544.
+-# A writer's thunks share one type, so its first record compiles them all. A
+-# thunk left uncompiled here compiles inside the first frame that applies it.
+-"""Compile each recorded writer's replay thunk for the run whose trace is `trc`."""
+-function _precompile_feed(feed::ReplayFeed, trc)
++# A writer's thunks share one type, so its first record compiles them all. What
++# is left uncompiled here compiles inside the first frame that calls it.
++"""
++Compile each recorded writer's replay thunk for the run whose trace is `trc`, and
++the discard of each of `plane`'s writers.
++"""
++function _precompile_feed(feed::ReplayFeed, plane, trc)
+     compiled = BitSet()
+     for record in feed.records
+         record.writer in compiled && continue
+         push!(compiled, record.writer)
+         precompile(record.thunk, (typeof(trc),))
+     end
++    for entry in plane.roster
++        precompile(_discard_staged!, (typeof(_handle(entry).writer), DiagCell, Int))
++    end
++    precompile(_discard_staged!, (typeof(plane.harness), DiagCell, Int))
+     nothing
+ end
+ 
+diff --git a/test/test_roster.jl b/test/test_roster.jl
+index a786d91a..5d691d46 100644
+--- a/test/test_roster.jl
++++ b/test/test_roster.jl
+@@ -426,26 +426,28 @@ function test_roster()
+     end
+ 
+     @testset "a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544)" begin
+-        # A device writer of 21 faces and a harness writer of 23, two widths no
+-        # other test drains, so each drain compiles first here.
++        # Two device writers of 21 and 20 faces and a harness writer of 23, widths
++        # no other test drains, so each drain compiles first here.
+         drain_layer = (Redstone._drain!, Redstone._apply!, Redstone._record!)
+         compiled() = last.(specialization_counts(drain_layer))
+-        sim = Simulation(wide_root_inputs(22); Δt_frame = 1//10)
+-        handle = attach!(sim, Pad("wide"), Enumerated(("a$i" for i in 1:21)...))
++        sim = Simulation(wide_root_inputs(32); Δt_frame = 1//10)
++        handle_a = attach!(sim, Pad("a"), Enumerated(("a$i" for i in 1:21)...))
++        handle_b = attach!(sim, Pad("b"), Enumerated(("b$i" for i in 1:20)...))
+         counts = compiled()
+-        init!(sim, wide_zero(22))
+-        @test compiled() == counts .+ 2
++        init!(sim, wide_zero(32))
++        @test compiled() == counts .+ 3
+         counts = compiled()
+-        stage!(handle, "a21" => 1.0); stage!(sim, "b22" => 2.0)
++        stage!(handle_a, "a21" => 1.0); stage!(handle_b, "b20" => 5.0); stage!(sim, "b32" => 2.0)
+         step!(sim; frames = 2)
+-        @test signal(sim, "", :a21) === 1.0 && signal(sim, "", :b22) === 2.0
++        @test signal(sim, "", :a21) === 1.0 && signal(sim, "", :b20) === 5.0 &&
++              signal(sim, "", :b32) === 2.0
+         @test compiled() == counts
+         # The trace's type is part of a thunk's, so a door under the switch
+-        # compiles both drains again, over the scatters it already has.
+-        init!(sim, wide_zero(22); trace = false)
+-        @test compiled() == counts .+ [2, 0, 0]
++        # compiles every drain again, over the scatters it already has.
++        init!(sim, wide_zero(32); trace = false)
++        @test compiled() == counts .+ [3, 0, 0]
+         counts = compiled()
+-        stage!(handle, "a21" => 3.0); stage!(sim, "b22" => 4.0)
++        stage!(handle_a, "a21" => 3.0); stage!(handle_b, "b20" => 6.0); stage!(sim, "b32" => 4.0)
+         step!(sim; frames = 2)
+         @test compiled() == counts
+     end
+diff --git a/test/test_trace.jl b/test/test_trace.jl
+index 15710298..ea8c2632 100644
+--- a/test/test_trace.jl
++++ b/test/test_trace.jl
+@@ -11,6 +11,16 @@ mutable struct Nudge <: AbstractDevice
+ end
+ loop(dev::Nudge, handle) = (stage!(handle, dev.face => dev.v); nothing)
+ 
++# A device whose `init!` keeps what `probe` returns. An advance calls it past the
++# door and ahead of its first frame top, so it reads what the door alone did.
++mutable struct DoorProbe <: AbstractDevice
++    probe::Function
++    found::Any
++end
++DoorProbe(probe) = DoorProbe(probe, nothing)
++init!(dev::DoorProbe) = (dev.found = dev.probe(); nothing)
++loop(::DoorProbe, handle) = nothing
++
+ # --- the input trace (§11.5, increment 23) --------------------------------------
+ # The header, the checkpoint `init!` takes at the end of boundary zero, and one
+ # sparse record per drained batch behind it: what replay (§12.7) consumes, and
+@@ -691,29 +701,42 @@ function replay_twin(k = 4.0; kw...)
+ end
+ 
+ function trace_replay_loop()
+-    @testset "replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§12.7, D-544)" begin
+-        # A recorded writer of 25 faces, a width no other test drains or
+-        # replays, so its thunk compiles first here.
++    @testset "replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544)" begin
++        # Two recorded writers of 25 and 27 faces, two devices' of 22 and 24 and
++        # a harness writer of 18, widths no other test drains, replays or
++        # discards, so each compiles first here.
+         replay_layer = (Redstone._record_and_apply!, Redstone._apply!, Redstone._record!)
+         compiled() = last.(specialization_counts(replay_layer))
+-        sim = Simulation(wide_root_inputs(22); Δt_frame = 1//10)
+-        init!(sim, wide_zero(22))
+-        schema = "recorder" => [Symbol(:a, i) for i in 1:22] ∪ [:b1, :b2, :b3]
+-        recording = Trace(trace(sim).header, [schema],
++        discards() = last(only(specialization_counts((Redstone._discard_staged!,))))
++        sim = Simulation(wide_root_inputs(32); Δt_frame = 1//10)
++        door_probe = DoorProbe(discards)
++        attach!(sim, door_probe, Enumerated(("a$i" for i in 1:22)...))
++        attach!(sim, Pad("b"), Enumerated(("b$i" for i in 1:24)...))
++        discard_count = discards()
++        init!(sim, wide_zero(32))
++        @test discards() == discard_count          # a live door compiles no discard
++        schemas = ["early" => [Symbol(:a, i) for i in 1:25],
++                   "late" => [Symbol(:b, i) for i in 1:27]]
++        recording = Trace(trace(sim).header, schemas,
+                           [TraceBatch(1, 1, Pair{Int,Any}[25 => 1.0]),
+-                           TraceBatch(2, 1, Pair{Int,Any}[1 => 2.0])], 2)
++                           TraceBatch(2, 1, Pair{Int,Any}[1 => 2.0]),
++                           TraceBatch(2, 2, Pair{Int,Any}[27 => 3.0])], 2)
+         counts = compiled()
+         replay!(sim, recording; to_boundary = 0)
+-        @test compiled() == counts .+ 1
++        @test compiled() == counts .+ 2
++        # Read by the device, since the advance's tail discards too and would
++        # compile what the door left.
++        @test door_probe.found == discard_count + 3
+         counts = compiled()
+         step!(sim; frames = 2)
+-        @test signal(sim, "", :b3) === 1.0 && signal(sim, "", :a1) === 2.0
++        @test signal(sim, "", :a25) === 1.0 && signal(sim, "", :a1) === 2.0 &&
++              signal(sim, "", :b27) === 3.0
+         @test compiled() == counts
+         # The trace's type is the thunk's argument, so a door under the switch
+-        # compiles the thunk again, and the harness writer's drain with it, each
++        # compiles both thunks again, and the three live drains with them, each
+         # over the scatter it already has.
+         replay!(sim, recording; to_boundary = 0, trace = false)
+-        @test compiled() == counts .+ [2, 0, 0]
++        @test compiled() == counts .+ [5, 0, 0]
+         counts = compiled()
+         step!(sim; frames = 2)
+         @test compiled() == counts

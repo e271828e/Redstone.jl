@@ -1,7 +1,7 @@
-# The two pins alone, in one process: julia --project=test --startup-file=no run_pins.jl
+# The two pins, in one process. ARGS "replay" runs the replay loop's tests alone.
 include(joinpath(pwd(), "test", "RedstoneTests.jl"))
 using Test
 @testset "pins" begin
-    RedstoneTests.test_roster()
+    "replay" in ARGS || RedstoneTests.test_roster()
     RedstoneTests.trace_replay_loop()
 end

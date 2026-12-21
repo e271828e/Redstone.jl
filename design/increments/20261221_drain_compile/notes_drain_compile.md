@@ -7,8 +7,8 @@ carry.
 
 ## State, 2026-12-21
 
-Stage reached: reviewed cold and adjudicated. The docs carry the review's
-ruling, and the fixer is next.
+Stage reached: reviewed cold, adjudicated and fixed. The reviewer's check of
+the delta is next.
 
 | what | commit |
 |---|---|
@@ -24,7 +24,12 @@ ruling, and the fixer is next.
 | this record | `00dfae79` |
 | the code | `b177a09a` |
 
+| the review's ruling in D-544 and §12.7, and the review's record | `472d24b1` |
+| the review's fixes | `ec118d9d` |
+
 - None is pushed.
+- The fixer's gate passed on the content of `ec118d9d` with 13 766
+  assertions in 37 files.
 - The user read the record and approved landing the code on 2026-12-21.
 - The gate passed on `b177a09a` with 13 764 assertions in 37 files.
 - Left: the cold review, its fixes, the user's read of the diff, the push
@@ -63,6 +68,8 @@ The user approved all six as the coordinator recommended them.
   loudly.
   - Rejected: a fixture with a port type of its own, which joins
     `test_build.jl`'s `Dual` sweep.
+  - Since the review's fix the widths are 20, 21 and 23 in the roster pin,
+    and 18, 22, 24, 25 and 27 in the replay pin.
 
 ## The cold review, 2026-12-21
 
@@ -121,6 +128,14 @@ Its probes of the first finding are in `probes/`: `paced_replay.jl`,
   feed is attached. All four doors open their run there, and it is the first
   point that holds the run's trace.
 
+- Since the review's fix, `ec118d9d`, `_precompile_feed` takes the plane
+  too. After the thunks it calls
+  `precompile(_discard_staged!, (typeof(writer), DiagCell, Int))` for each
+  rostered writer and for the harness writer (R7). It runs only where a feed
+  is attached, so a live door compiles no discard.
+  - Rejected by the fixer: `_compile_drains!`, which runs at every door and
+    would need a flag for replay, and a helper of its own beside the two.
+
 ## The figures
 
 Measured on the tip, the real tree at `853d9be0` and the worktree with the
@@ -154,8 +169,7 @@ in ms.
 ## What the tests pin
 
 Both pins read `test_build.jl`'s `specialization_counts` as deltas, on
-writer widths that no other test drains. `probes/mutants.sh` reverts each
-compile site alone, and `probes/mutants.out` is its output on the tip.
+writer widths that no other test drains. A script reverted each compile site alone.
 
 | pin | what it asserts | the mutant that turns it red |
 |---|---|---|
@@ -167,6 +181,33 @@ compile site alone, and `probes/mutants.out` is its output on the tip.
   frame would be a debt.
 - No test covers `precompile` returning `false` (R4). Nothing in the suite
   makes it do so.
+
+### After the review's fix
+
+The table above describes `b177a09a`. In `ec118d9d` the roster pin has two
+devices and the replay pin two recorded writers, the second with its first
+record in frame 2, and two devices. A new device fixture in `test_trace.jl`,
+`DoorProbe`, reads the discard's specialization count from its `init!`,
+which an advance calls past the door and ahead of the first frame top. The
+advance's tail discards too, in `_discard_late_staging!`, and would compile
+what the door left, so a count read after `replay!` returns proves nothing.
+
+`probes/mutants.jl` runs each mutant alone in a fresh process, and
+`probes/mutants.out` is its output. None survives.
+
+| mutant | red |
+|---|---|
+| no discard compile | the probe's count, `1 == 4` |
+| no device writer's discard, no harness writer's, only the first device's | the probe's count |
+| only the first device's thunk compiled | 4 in the roster pin, 1 in the replay pin |
+| `_precompile_feed` stops its thunks after the first writer | 4 in the replay pin |
+| no device drains at a replay door | 1 in the replay pin, under `trace = false` |
+| no `precompile` of a device writer's thunk, or of the harness writer's | 4 in the roster pin, 1 in the replay pin |
+| no call of `_precompile_feed` | 5 in the replay pin |
+
+A first paced replay with two `Pad`s and a `TailProbe` carries no debt on
+the fixed tree, in three fresh processes
+(`probes/paced_replay_devices_fixed.out`). It carried 79 to 99 ms before.
 
 ## Bookkeeping
 
