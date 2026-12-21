@@ -14,9 +14,9 @@ part of the item. Staging's garbage is closed and pushed.
 - The worktree is `../Redstone.jl-worktrees/exact_staging/wt`, detached at
   `dc9a7427`, whose code is what was pushed. The probes and the prototyper's
   notes are beside it.
-- The prototype builds three readings that the user has not ruled: the two
-  limits of the budget under "Open", each as the coordinator recommends
-  there, and `:type_mismatch` for the refusal's reason.
+- The prototype builds two readings that the user has not ruled: the refusal
+  of a pair whose type hides its value's, under "Open", and `:type_mismatch`
+  for the reason of the harness writer's refusal.
 
 ## Where the item stands
 
@@ -97,6 +97,21 @@ The user's, on 2026-12-21.
    - The removal takes a taker of the cell's word away, so no read can make
      a drain skip.
 
+4. **The budget is bounded at 32 pairs a call.** §9.8 and the docstrings of
+   both `stage!` methods state it, and a pin holds it at 32 pairs. Ruled by
+   the user on 2026-12-21, during the prototype, on the coordinator's
+   recommendation.
+   - Past 32 pairs a splat allocates at the caller, before `stage!` runs, so
+     nothing inside `stage!` can end it: 1376 B at 33 pairs and 17 kB at 300.
+     The finding is F5 of
+     `../20261221_staging_garbage/reports/report_cold_review.md`.
+   - A device wider than that stages in several calls, and a frame top may
+     fall between two of them, or in one call that allocates.
+   - *Rejected for now, an entry that takes the tuple unsplatted:* a second
+     way to call `stage!`, and the shim's offsets, which allocate past 64
+     pairs, would need rework. It can be added after the release without
+     breaking a caller.
+
 ## Open
 
 - **A pair whose own type hides its value's.** The shim compares the declared
@@ -109,26 +124,16 @@ The user's, on 2026-12-21.
     budget then carries a finding.
   - The candidates: a budget worded for a pair whose type names its value's,
     with `typeof(value)` checked on the slow path, or a refusal of the pair.
-    The coordinator recommends the first, since the second refuses a correct
-    value because of its container.
-- **The budget past 32 pairs a call.** Found by the cold review of staging's
-  garbage, F5 of `../20261221_staging_garbage/reports/report_cold_review.md`,
-  and put here by the user on 2026-12-21, since this item rewrites the fifth
-  budget and both docstrings.
-  - A clean call of 32 pairs allocates nothing. A splatted call of 33 pairs
-    or more allocates at the caller's splat, 1376 B at 33 pairs and 17 kB at
-    300, and the `map_input` idiom splats. A literal call of 33 pairs
-    allocates nothing.
-  - Past 64 pairs the shim's `_value_offsets` allocates about 17 B a pair.
-  - The figures are a device's handle's. That the same limits apply to
-    `stage!(sim, …)` is an inference, which the prototype checks.
-  - Until this item rules, §9.8 and the docstring of `stage!` state the
-    budget with no bound, which the code does not meet past 32 pairs.
-  - The candidates: a bound of 32 pairs a call, with which a wider device
-    stages in several calls and a frame top may fall between two of them, or
-    an entry that takes the tuple unsplatted, with an unrolled walk. The
-    coordinator recommends the bound, since it needs no code and the entry
-    can be added after the release.
+  - The user leans to the refusal, and the coordinator now recommends it. The
+    prototype builds it. A call within 32 pairs then either allocates nothing
+    or carries a finding.
+  - The refusal costs a bridge little. JSON does not carry Julia's types, so
+    a bridge converts each value to its face's declared type under ruling 1
+    anyway, and `face => value` built from the converted value has the exact
+    type. The declared type is `typeof(signal(snapshot, "", face))`.
+  - The remedy for a container is `(k => v for (k, v) in dict)...`. Beside a
+    `Dict{String,Any}`, `pairs` of a `NamedTuple` of mixed types hides its
+    values' types too.
 - **What the `precompile` statement saves.** `src/precompile.jl` ends in a
   `precompile` of `stage_writes!` on a device's route. No test pins it and
   nobody measured it. The fixer of staging's garbage found a device's first
