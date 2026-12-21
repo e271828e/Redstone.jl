@@ -8,22 +8,12 @@ them.
 
 ## State, 2026-12-21
 
-Stage reached: the design is landed as D-546 (`918627cf`), this record as
-`8a54b93b`, and the code as `3449c576`, none of it pushed. On `3449c576`'s tree
-the gate passed with 13 824 assertions in 37 files and the examples with 344.
-The cold review reported, as `reports/report_cold_review.md`, its probes in
-`probes/review/`, and the user ruled on its findings, under "Rulings on the
-review". The docs half is `dab9700d`. The fixer landed the code half as
-`e454a00e` and the delta check's three as `790071d9`. On `790071d9`'s tree the
-gate passed with 13 826 assertions in 37 files and the examples with 344. The
-reviewer checked both fix commits, rerunning its probes, and found nothing new
-and no survivor (`probes/review/notes_review.md`, milestones 4 and 5). Left:
-the user's diff, the push and the scratch. The spec, the log and the code are unchanged, and the spec edit is
-part of the item. Staging's garbage is closed and pushed.
-
-- The worktree is `../Redstone.jl-worktrees/exact_staging/wt`, detached at
-  `dc9a7427`, whose code is what was pushed. The probes and the prototyper's
-  notes are beside it.
+Closed. The design is D-546 (`918627cf`, with `dab9700d`), the code is
+`3449c576` with the review's fixes `e454a00e` and `790071d9`, and all of it is
+pushed, through `daece65a`. On `790071d9`'s tree the gate passed with 13 826
+assertions in 37 files and the examples with 344. The scratch under
+`../Redstone.jl-worktrees/exact_staging/` is cleared, and everything the record
+rests on is in this folder. The item's bullet in `../../pending.md` is retired.
 
 ## Where the item stands
 
@@ -386,8 +376,7 @@ Each with the mutant that turns it red, from `probes/mutants.py` and
 
 ## Scratch
 
-Under `../Redstone.jl-worktrees/exact_staging/`, on one machine. All of it goes
-when the increment closes.
+Cleared at the close. It was under `../Redstone.jl-worktrees/exact_staging/`.
 
 - `wt`, the worktree, detached at `dc9a7427` with the increment as its diff.
 - `probes/` and the mutants' outputs, copied here, and `mutants/tree`, a

@@ -12,19 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Exact types at staging** (§9.5, §9.8, §11.3, §11.4, §11.7, D-053, D-104,
-  D-105, D-270, D-492, D-545). Ruled on 2026-12-21, beside staging's garbage. A
-  staged value is of its root input's declared type or its entry is refused,
-  on both writers, so no `stage!` converts. The fifth budget of §9.8 covers
-  the harness writer too, with a pin on `stage!(sim, …)`. `peek` and
-  `pending` are removed before the release. Stage reached: the design is
-  D-546 (`918627cf`), the record is `8a54b93b`, and the code is committed as
-  `3449c576` on a green gate, not pushed. The cold review's fixes are
-  `e454a00e` and `790071d9`, checked by the reviewer, on a green gate. Left: the
-  user's diff, the push and the scratch. The budget is bounded at 32 pairs a call, and a pair whose own type
-  hides its value's is refused. The rulings, their reasons, the alternatives rejected and what
-  is open are
-  `design/increments/20261221_exact_staging/notes_exact_staging.md`.
 - **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
   D-530, D-540). A paced hardware-in-the-loop run needs that no collection
   pause breaks a frame deadline. The plan, where each step's rulings live
@@ -108,9 +95,9 @@ item changes what the spec says, the spec edit is part of the item.
   its binding and its exit, since a closed tab ends no bridge loop (stage
   2); and a ruling on how §11.7's client half spells a panel, as a
   description, and on §11.7's "assembly panels compose children by path",
-  a constraint on that half with no entry (stage 4). `pending` goes under
-  "Exact types at staging" above, so stage 2 also owes the read that tells
-  the bridge the loop has taken its writes. A candidate acknowledgement is
+  a constraint on that half with no entry (stage 4). `pending` is withdrawn
+  (D-546), so stage 2 also owes the read that tells the bridge the loop has
+  taken its writes. A candidate acknowledgement is
   among stage 2's pending questions in
   `RedstoneInspector.jl/design/initial_design.md`.
 - **The user guide and the API reference.** The reference is the Documenter
