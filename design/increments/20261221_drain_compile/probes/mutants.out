@@ -1,0 +1,37 @@
+== no compile of a device writer's thunk
+a door compiles every writer's drain, and the run's frames compile none (§9.7, §11.4, D-289): Test Failed at test/test_roster.jl:437
+   Evaluated: [5, 5, 4] == [6, 6, 5]
+a door compiles every writer's drain, and the run's frames compile none (§9.7, §11.4, D-289): Test Failed at test/test_roster.jl:442
+   Evaluated: [6, 6, 5] == [5, 5, 4]
+a door compiles every writer's drain, and the run's frames compile none (§9.7, §11.4, D-289): Test Failed at test/test_roster.jl:446
+   Evaluated: [7, 6, 5] == [7, 5, 4]
+a door compiles every writer's drain, and the run's frames compile none (§9.7, §11.4, D-289): Test Failed at test/test_roster.jl:450
+   Evaluated: [8, 6, 5] == [7, 6, 5]
+pins                                                                                                               |  261     4    265  22.2s
+== no compile of the harness writer's thunk
+a door compiles every writer's drain, and the run's frames compile none (§9.7, §11.4, D-289): Test Failed at test/test_roster.jl:437
+   Evaluated: [5, 5, 4] == [6, 6, 5]
+a door compiles every writer's drain, and the run's frames compile none (§9.7, §11.4, D-289): Test Failed at test/test_roster.jl:442
+   Evaluated: [6, 6, 5] == [5, 5, 4]
+a door compiles every writer's drain, and the run's frames compile none (§9.7, §11.4, D-289): Test Failed at test/test_roster.jl:446
+   Evaluated: [7, 6, 5] == [7, 5, 4]
+a door compiles every writer's drain, and the run's frames compile none (§9.7, §11.4, D-289): Test Failed at test/test_roster.jl:450
+   Evaluated: [8, 6, 5] == [7, 6, 5]
+replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§9.7, §12.7, D-289): Test Failed at test/test_trace.jl:716
+   Evaluated: [10, 7, 6] == [11, 7, 6]
+pins                                                                                                               |  260     5    265  21.6s
+== no compile of the feed's thunks
+replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§9.7, §12.7, D-289): Test Failed at test/test_trace.jl:707
+   Evaluated: [9, 7, 6] == [10, 8, 7]
+replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§9.7, §12.7, D-289): Test Failed at test/test_trace.jl:711
+   Evaluated: [10, 8, 7] == [9, 7, 6]
+replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§9.7, §12.7, D-289): Test Failed at test/test_trace.jl:716
+   Evaluated: [11, 8, 7] == [11, 7, 6]
+replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§9.7, §12.7, D-289): Test Failed at test/test_trace.jl:719
+   Evaluated: [12, 8, 7] == [11, 8, 7]
+pins                                                                                                               |  261     4    265  21.8s
+ M src/roster.jl
+ M src/sim.jl
+ M src/trace.jl
+ M test/test_roster.jl
+ M test/test_trace.jl

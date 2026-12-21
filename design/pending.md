@@ -12,28 +12,41 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **A writer's first drain compiles inside the loop** (§9.7, §11.4, §12.7,
-  D-260, D-289). A door builds each writer's drain thunk in
-  `_compile_drains!` (`src/roster.jl`), but nothing compiles it there. Its
-  body, the scatter `_apply!` and the trace's write, compiles in the first
-  frame that drains a batch from that writer. That frame is the device's
-  first stage, which in a paced session can come minutes into the run. For a
-  writer of 300 faces the frame took 733 ms with the trace off and about
-  1030 ms with it on (`design/increments/20261220_trace_storage/probes/compile300.out`).
-  A process pays it once per writer type, and again under `trace = false`,
-  since the trace's type is part of the thunk's. Replay's thunks compile at
-  the first replayed frame of each writer, so a paced playback stalls too.
-  Measured for 300 faces only.
-  - The probe comes first, in a fresh process under `--startup-file=no`. It
-    takes the first drain of a writer of 4 faces and one of 300, trace on and
-    off, and a replay's first frame, with a `precompile(thunk, ())` at the
-    door and without it. It reports what the door adds, and whether
-    `precompile` reaches the whole call graph.
-  - The candidate cure compiles each thunk at the door, the replay's one per
-    recorded writer. Where a door pays the compile is a visible latency, so
-    the item rules it, likely as a fourth measure under D-289 in §9.7.
-  - A test pins where the specialization appears, through `test_build.jl`'s
-    `specialization_counts`, on a writer type that no other test drains.
+- **A writer's drain compiles inside the loop** (§9.7, §11.4, §12.7, D-260,
+  D-289). A door builds each writer's drain thunk in `_compile_drains!`
+  (`src/roster.jl`), but nothing compiles it there. The loop calls every
+  thunk at every frame top, staged or not, through an untyped field. So the
+  thunk's body, the scatter `_apply!` and the trace's write, compiles in the
+  first frame of the first run that holds a writer of that type, after the
+  pacer's anchor. A paced run starts with that debt. It is 25 ms for a writer
+  of 4 faces with the trace on, 480 ms for one of 300 with the trace off and
+  760 ms with it on, and 325 ms for two of 150. A replay's thunk runs only
+  when a record is due, so it compiles mid-run, in the first frame that
+  applies a record of its writer: 33 ms for 4 faces and 775 ms for 300. A
+  process that has drained that writer type live under the same trace switch
+  pays only the thunk's shell there. A process pays once per writer type and
+  per trace switch, since the trace's type is part of the thunk's. The loop's
+  own compile, about 215 ms in the first frame's call, precedes the anchor
+  and costs a paced run nothing.
+  - Stage reached: probed and prototyped, and the readings are with the
+    user. The prototype compiles each thunk at the door with `precompile`,
+    and one replay thunk per recorded writer once the run's trace exists.
+    A paced first run then carries no debt, with devices rostered or
+    without, and `precompile` reaches the whole call graph. A later door's
+    call on a compiled thunk type costs 0.005 to 0.02 ms. The gate passes on
+    the prototype, its summed file times 1.2 % over the baseline's, within
+    the noise. Two pins read `test_build.jl`'s `specialization_counts`
+    across the door and across the frames after it, on writer widths no
+    other test drains, and three mutants turn them red.
+  - The probes, their outputs and the prototype's patch are
+    `design/increments/20261221_drain_compile/`. The earlier figure of
+    733 ms, from
+    `design/increments/20261220_trace_storage/probes/compile300.out`, timed
+    a first `step!` that staged first, so it could not tell the first frame
+    from the first drain, and it held the loop's own compile.
+  - Left: the rulings, among them where the spec states that a door pays
+    the compile, then the record, the docs commit, the patch and the cold
+    review.
 - **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
   D-530, D-540). A paced hardware-in-the-loop run needs that no collection
   pause breaks a frame deadline. The plan, where each step's rulings live

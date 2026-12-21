@@ -1,0 +1,16 @@
+paced faces=4 trace=true door=false: first run peak debt 25.228, forgiven 0.0, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=4 trace=true door=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=4 trace=false door=false: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=4 trace=false door=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=300 trace=true door=false: first run peak debt 762.002, forgiven 762.002, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=300 trace=true door=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=300 trace=false door=false: first run peak debt 476.128, forgiven 476.128, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=300 trace=false door=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=4 trace=true door=false: first run peak debt 28.466, forgiven 0.0, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=4 trace=true door=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=4 trace=false door=false: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=4 trace=false door=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=300 trace=true door=false: first run peak debt 754.144, forgiven 754.144, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=300 trace=true door=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=300 trace=false door=false: first run peak debt 483.723, forgiven 483.723, overruns 1; second run peak debt 0.0, forgiven 0.0, overruns 0
+paced faces=300 trace=false door=true: first run peak debt 0.0, forgiven 0.0, overruns 0; second run peak debt 0.0, forgiven 0.0, overruns 0
