@@ -732,6 +732,7 @@ function trace_replay_loop()
         @test signal(sim, "", :a25) === 1.0 && signal(sim, "", :a1) === 2.0 &&
               signal(sim, "", :b27) === 3.0
         @test compiled() == counts
+        @test discards() == discard_count + 3      # nor did the tail or a frame compile a discard
         # The trace's type is the thunk's argument, so a door under the switch
         # compiles both thunks again, and the three live drains with them, each
         # over the scatter it already has.
