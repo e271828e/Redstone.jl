@@ -80,6 +80,14 @@ against the tip, and a second matrix followed it the same day. The record is
   2026-12-21, and its record is
   `20261220_trace_storage/notes_trace_storage.md`. `../pending.md`'s bullet
   holds staging's state.
+  - Found on 2026-12-21, beside the drain's compile: the first `stage!` on
+    a writer type compiles on the caller's task, outside the frame. The call
+    takes 83 to 89 ms for a harness writer of 4 faces and 507 to 535 ms for
+    one of 300. Not measured: how the time splits between `_normalize`,
+    which specializes per writer type and builds the batch through a splat,
+    and the rest of the call. The probe is
+    `20261221_drain_compile/probes/first_drain.jl`, and the figure is "stage
+    or replay!" on the live rows of its output beside it.
 - **The unbounded log's index list.** Found on 2026-12-20, beside the
   trace's step. Under `log_max = Inf` `_reserve!` returns before it maps the
   index lists, since no page exists yet. `order` then stays a plain vector,
