@@ -240,16 +240,23 @@ _replay_thunk(table, addrs::Tuple, batch::Batch, writer_index::Int) =
     trc -> _record_and_apply!(table, addrs, batch, trc, writer_index)
 
 # Design: §12.7, D-544.
-# A writer's thunks share one type, so its first record compiles them all. A
-# thunk left uncompiled here compiles inside the first frame that applies it.
-"""Compile each recorded writer's replay thunk for the run whose trace is `trc`."""
-function _precompile_feed(feed::ReplayFeed, trc)
+# A writer's thunks share one type, so its first record compiles them all. What
+# is left uncompiled here compiles inside the first frame that calls it.
+"""
+Compile each recorded writer's replay thunk for the run whose trace is `trc`, and
+the discard of each of `plane`'s writers.
+"""
+function _precompile_feed(feed::ReplayFeed, plane, trc)
     compiled = BitSet()
     for record in feed.records
         record.writer in compiled && continue
         push!(compiled, record.writer)
         precompile(record.thunk, (typeof(trc),))
     end
+    for entry in plane.roster
+        precompile(_discard_staged!, (typeof(_handle(entry).writer), DiagCell, Int))
+    end
+    precompile(_discard_staged!, (typeof(plane.harness), DiagCell, Int))
     nothing
 end
 

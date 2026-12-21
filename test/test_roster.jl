@@ -426,26 +426,28 @@ function test_roster()
     end
 
     @testset "a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544)" begin
-        # A device writer of 21 faces and a harness writer of 23, two widths no
-        # other test drains, so each drain compiles first here.
+        # Two device writers of 21 and 20 faces and a harness writer of 23, widths
+        # no other test drains, so each drain compiles first here.
         drain_layer = (Redstone._drain!, Redstone._apply!, Redstone._record!)
         compiled() = last.(specialization_counts(drain_layer))
-        sim = Simulation(wide_root_inputs(22); Δt_frame = 1//10)
-        handle = attach!(sim, Pad("wide"), Enumerated(("a$i" for i in 1:21)...))
+        sim = Simulation(wide_root_inputs(32); Δt_frame = 1//10)
+        handle_a = attach!(sim, Pad("a"), Enumerated(("a$i" for i in 1:21)...))
+        handle_b = attach!(sim, Pad("b"), Enumerated(("b$i" for i in 1:20)...))
         counts = compiled()
-        init!(sim, wide_zero(22))
-        @test compiled() == counts .+ 2
+        init!(sim, wide_zero(32))
+        @test compiled() == counts .+ 3
         counts = compiled()
-        stage!(handle, "a21" => 1.0); stage!(sim, "b22" => 2.0)
+        stage!(handle_a, "a21" => 1.0); stage!(handle_b, "b20" => 5.0); stage!(sim, "b32" => 2.0)
         step!(sim; frames = 2)
-        @test signal(sim, "", :a21) === 1.0 && signal(sim, "", :b22) === 2.0
+        @test signal(sim, "", :a21) === 1.0 && signal(sim, "", :b20) === 5.0 &&
+              signal(sim, "", :b32) === 2.0
         @test compiled() == counts
         # The trace's type is part of a thunk's, so a door under the switch
-        # compiles both drains again, over the scatters it already has.
-        init!(sim, wide_zero(22); trace = false)
-        @test compiled() == counts .+ [2, 0, 0]
+        # compiles every drain again, over the scatters it already has.
+        init!(sim, wide_zero(32); trace = false)
+        @test compiled() == counts .+ [3, 0, 0]
         counts = compiled()
-        stage!(handle, "a21" => 3.0); stage!(sim, "b22" => 4.0)
+        stage!(handle_a, "a21" => 3.0); stage!(handle_b, "b20" => 6.0); stage!(sim, "b32" => 4.0)
         step!(sim; frames = 2)
         @test compiled() == counts
     end
