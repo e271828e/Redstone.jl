@@ -7,9 +7,24 @@ carry.
 
 ## State, 2026-12-21
 
-Stage reached: the readings are ruled. The probes, their outputs and the
-prototype's patch are committed beside this file as `5857467a`. The record's
-other sections, the docs commit and the code are left.
+Stage reached: the record is written and the docs have landed. The code is
+the patch beside this file, not yet applied.
+
+| what | commit |
+|---|---|
+| the bullet corrected to what the probes measured, with the probes | `5857467a` |
+| the six rulings | `1dc99e0a` |
+| the growth with a writer's width, corrected, and the trace write's floor | `410d4d62` |
+| the trace write's generators built in loops, a loose fix | `b6891594` |
+| D-544 and its passages in §9.7, §11.4 and §12.7 | `88fd25c3` |
+| the audit of the generated functions, filed | `31209c47` |
+| the patch moved onto the tip, with its mutants and gate | `f1f4a225` |
+| the audit's two rewrites on the work order | `853d9be0` |
+| the figures in §11.4 and D-544's Rationale | `8663dbd1` |
+
+- None is pushed.
+- Left: the patch applied and committed, the cold review, its fixes, the
+  user's read of the diff, the push and the scratch.
 
 ## Rulings of the readings round, 2026-12-21
 
@@ -44,6 +59,108 @@ The user approved all six as the coordinator recommended them.
   loudly.
   - Rejected: a fixture with a port type of its own, which joins
     `test_build.jl`'s `Dual` sweep.
+
+## The shape built
+
+`patches/prototype.patch`, 23 source lines in three files, on `88fd25c3`.
+
+- `_compile_drains!` (`src/roster.jl`) calls `precompile(thunk, ())` on each
+  rostered writer's thunk and on the harness writer's, as it builds them.
+- `_precompile_feed` (`src/trace.jl`), new, calls
+  `precompile(record.thunk, (typeof(trc),))` on the first record of each
+  recorded writer. A writer's thunks share one type, so one call serves all
+  its records. A `BitSet` holds the writers done.
+- `_open_run!` (`src/sim.jl`) calls it after `_compile_drains!`, where a
+  feed is attached. All four doors open their run there, and it is the first
+  point that holds the run's trace.
+
+## The figures
+
+Measured on the tip, the real tree at `853d9be0` and the worktree with the
+patch, in two fresh processes each (`probes/tip_figures.out`). The harness
+writer has `Float64` faces, and a paced run has frames of 10 ms. Times are
+in ms.
+
+| | 4 faces, trace on | 4, off | 300, on | 300, off |
+|---|---|---|---|---|
+| a first paced run's debt, no cure | 4.0 to 4.4 | 0 | 748 to 750 | 489 to 496 |
+| the same with the patch | 0 | not run | 0 | not run |
+| a replay's first applied record, no cure | 13 to 16 | 3.1 | 760 to 769 | 489 to 494 |
+| what the door pays | 16 to 19 | 6.3 to 6.4 | 756 to 764 | 496 to 504 |
+| what a later door pays | 0.004 to 0.005 | 0.005 to 0.006 | 0.005 to 0.006 | 0.006 to 0.007 |
+
+- With a `Pad` and a `TailProbe` rostered and the trace on, a first paced
+  run's debt is 26 ms at 4 faces and 286 to 303 ms at 300 with no cure, and
+  0 with the patch.
+- A replay's first applied record with the cure was measured before the
+  generators' fix only, through the probe's own `precompile`: 0.01 to
+  0.04 ms (`probes/first_drain.out`). On the tip the pin stands for it.
+- The gate on the worktree at `88fd25c3`: 13 764 assertions in 37 files, 0
+  failed (`probes/gate.out`). The baseline at `11b68e95` had 13 754, and the
+  ten more are the two pins.
+- The files' summed times, baseline against the patch on `11b68e95`: 625.4 s
+  and 633.2 s, with single files moving 2 to 4 s both ways.
+- The figures of `probes/first_drain.out`, `probes/paced_first.out` and
+  `probes/paced_device.out` predate the generators' fix, which took about
+  20 ms off every writer type with the trace on.
+
+## What the tests pin
+
+Both pins read `test_build.jl`'s `specialization_counts` as deltas, on
+writer widths that no other test drains. `probes/mutants.sh` reverts each
+compile site alone, and `probes/mutants.out` is its output on the tip.
+
+| pin | what it asserts | the mutant that turns it red |
+|---|---|---|
+| `test_roster.jl`, "a door compiles every writer's drain, and the run's frames compile none" | `init!` adds two specializations each to `_drain!`, `_apply!` and `_record!`, for a device writer of 21 faces and a harness writer of 23. Two frames that drain both add none. A door under `trace = false` adds two to `_drain!` alone, and its frames none. | no `precompile` of a device writer's thunk: 4 red. No `precompile` of the harness writer's: 5 red, one of them in the replay pin. |
+| `test_trace.jl`, "replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none" | `replay!` to boundary 0 adds one each to `_record_and_apply!`, `_apply!` and `_record!`, for a recorded writer of 25 faces. The two replayed frames add none. A replay under `trace = false` adds two to `_record_and_apply!` alone, the recorded writer's and the harness writer's drain. | no call of `_precompile_feed`: 4 red. |
+
+- The pins show that inference reached each function at the door. They do
+  not show native code. The paced probes show that: a compile left for the
+  frame would be a debt.
+- No test covers `precompile` returning `false` (R4). Nothing in the suite
+  makes it do so.
+
+## Bookkeeping
+
+- `src/roster.jl`, `src/sim.jl`, `src/trace.jl`, `test/test_roster.jl`,
+  `test/test_trace.jl`: the patch.
+- `design/pending.md`: the door's bullet retires with the code's commit. No
+  deviation was listed, so none retires.
+- `sim` is in the routing table's last row, so the commit's routed run is
+  the gate.
+- The inspector calls none of the names touched, and the descriptor's format
+  does not change, so it takes no pin bump.
+- No docstring of an exported name changes.
+
+## Out of scope
+
+- Chunking the scatter (D-544's last rejection).
+- The audit's two rewrites, the next bullet of `../../pending.md`.
+- The first `stage!`'s compile on the caller's task, on staging's bullet in
+  `../roadmap_publication_garbage.md`.
+- The compile of a device's own code on its task.
+
+## The cold review's charter
+
+An independent high-tier agent reads the increment cold, with an open mind,
+and an empty review is acceptable.
+
+- The commits: the code's commit, and of the docs `88fd25c3` and `8663dbd1`.
+  `b6891594`, the generators' loose fix, is in range and may be read too.
+- It checks the code against §11.4, §12.7 and D-544, and against
+  `../../rules/code_rules.md`, the comment and naming rules included.
+- It looks for a door or a path that hands the loop a thunk that
+  `_compile_drains!` or `_precompile_feed` did not compile: each of the four
+  doors, `replay!` under `restore = false`, a replay continued by `live!`
+  and by the recording's end, a recorded writer with no record after the
+  feed's cursor, and a run under `trace = false`.
+- It asks whether `precompile` can return `false` or compile for a world the
+  loop does not run in, and what a door then costs.
+- It reverts each compile site alone on a scratch copy and shows a pin go
+  red, and names any survivor.
+- It runs the gate on the Julia floor that `Project.toml` declares.
+- Its probes stay outside the tree, and it edits nothing.
 
 ## Found beside the increment
 
