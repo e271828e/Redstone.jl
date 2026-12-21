@@ -7,8 +7,10 @@ carry.
 
 ## State, 2026-12-21
 
-Stage reached: reviewed cold, fixed, and the delta verified. The user's read
-of the arc is next, then the close and the push.
+Stage reached: closed, and not pushed. The code is committed, reviewed cold
+and fixed, and the reviewer verified the fix. The user approved the arc on
+2026-12-21, with one more assertion. The bullet is retired from
+`../../pending.md`.
 
 | what | commit |
 |---|---|
@@ -26,14 +28,26 @@ of the arc is next, then the close and the push.
 
 | the review's ruling in D-544 and §12.7, and the review's record | `472d24b1` |
 | the review's fixes | `ec118d9d` |
+| the fixer's evidence, in this folder | `6b19e2f0` |
+| the delta's verification, and its one figure in D-544 | `9e344523` |
+| the assertion the user approved from the reviewer's remark | `c9f3e10a` |
 
 - None is pushed.
 - The fixer's gate passed on the content of `ec118d9d` with 13 766
   assertions in 37 files.
 - The user read the record and approved landing the code on 2026-12-21.
 - The gate passed on `b177a09a` with 13 764 assertions in 37 files.
-- Left: the cold review, its fixes, the user's read of the diff, the push
-  and the scratch.
+- Left: the gate on the tip to be pushed, the push when the user asks, and
+  the scratch. The tip also holds commits of two other sessions:
+  `8bf5864f`, staging's rulings, and `38b835f9` and `dc1a05c4`, the
+  generators' helpers, whose gate passed with 13 767 assertions.
+- The scratch to clear after the push, all under `../Redstone.jl-worktrees/`
+  on the machine that ran the work: the worktrees `drain_compile/wt`,
+  `drain_compile/review` and `generator_audit/wt`, by `git worktree remove`,
+  and the folders `drain_compile/probes`, `drain_compile/review_probes`,
+  `drain_compile/fix_probes` and `generator_audit/probes`. What the record
+  rests on is already in this folder and in
+  `../../reports/20261221_generator_compile/`.
 
 ## Rulings of the readings round, 2026-12-21
 
@@ -135,10 +149,11 @@ had.
 - An acceptable survivor: no discard compiled under `trace = false`. The
   discard's signature does not hold the trace, so only a branch on the trace
   written on purpose would bring it about.
-- A remark, not taken: the replay pin's name says the replayed frames
-  compile none, and no assertion rereads the discard's count after the
-  frames. `@test discards() == door_probe.found` after the first `replay!`
-  would. The user decides.
+- A remark, taken on the user's word: the replay pin's name says the
+  replayed frames compile none, and no assertion reread the discard's count
+  after the frames. The pin now asserts `discards() == discard_count + 3`
+  after them. It compares with the door's count, since `step!` calls the
+  device's `init!` again and refreshes what the probe found.
 
 ## The shape built
 

@@ -12,49 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **A writer's drain compiles inside the loop** (§9.7, §11.4, §12.7, D-260,
-  D-289, D-544). A door builds each writer's drain thunk in `_compile_drains!`
-  (`src/roster.jl`), but nothing compiles it there. The loop calls every
-  thunk at every frame top, staged or not, through an untyped field. So the
-  thunk's body, the scatter `_apply!` and the trace's write, compiles in the
-  first frame of the first run that holds a writer of that type, after the
-  pacer's anchor. A paced run starts with that debt. It is 25 ms for a writer
-  of 4 faces with the trace on, and for one of 300 it is 480 ms with the
-  trace off and 760 ms with it on. A replay's thunk runs only
-  when a record is due, so it compiles mid-run, in the first frame that
-  applies a record of its writer: 33 ms for 4 faces and 775 ms for 300. A
-  process that has drained that writer type live under the same trace switch
-  pays only the thunk's shell there. A process pays once per writer type and
-  per trace switch, since the trace's type is part of the thunk's. The loop's
-  own compile, about 215 ms in the first frame's call, precedes the anchor
-  and costs a paced run nothing.
-  - Stage reached: probed, prototyped and ruled. The prototype compiles each thunk at the door with `precompile`,
-    and one replay thunk per recorded writer once the run's trace exists.
-    A paced first run then carries no debt, with devices rostered or
-    without, and `precompile` reaches the whole call graph. A later door's
-    call on a compiled thunk type costs 0.005 to 0.02 ms. The gate passes on
-    the prototype, its summed file times 1.2 % over the baseline's, within
-    the noise. Two pins read `test_build.jl`'s `specialization_counts`
-    across the door and across the frames after it, on writer widths no
-    other test drains, and three mutants turn them red.
-  - The probes, their outputs and the prototype's patch are
-    `design/increments/20261221_drain_compile/`. The earlier figure of
-    733 ms, from
-    `design/increments/20261220_trace_storage/probes/compile300.out`, timed
-    a first `step!` that staged first, so it could not tell the first frame
-    from the first drain, and it held the loop's own compile.
-  - The six readings were ruled on 2026-12-21, and they are in the notes,
-    `design/increments/20261221_drain_compile/notes_drain_compile.md`, with
-    what was found beside the item: how the compile grows with a writer's
-    width, and a floor of 20 ms per writer type in the trace's write.
-  - D-544 and its passages in §9.7, §11.4 and §12.7 landed as `88fd25c3`,
-    without their figures. The prototype's patch stands on that commit, and
-    its pins, mutants and gate passed there.
-  - The figures are in §11.4 and D-544's Rationale as `8663dbd1`, the
-    record is the notes file, and the code is committed as `b177a09a`, the
-    gate passing on it with 13 764 assertions.
-  - Left: the cold review, its fixes, the user's read of the diff and the
-    push.
 - **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
   D-530, D-540). A paced hardware-in-the-loop run needs that no collection
   pause breaks a frame deadline. The plan, where each step's rulings live
