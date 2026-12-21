@@ -28,8 +28,8 @@ item changes what the spec says, the spec edit is part of the item.
     objects of it: an `Any` vector, a mask vector, a findings vector, a
     batch built through a splat, and a dynamic `convert` per value.
     `stage_batch!` boxes the batch in a `RefValue`, the one allocation a
-    stage pays by D-202's Rationale. The code does not yet meet the budget
-    D-545 sets.
+    stage pays by D-202's Rationale. The code that meets D-545's budget is
+    committed as `e2185ca0` and not pushed.
     - Stage reached: prototyped, ruled and measured, and the design landed
       on 2026-12-21 as D-545 with its passages in §9.8, §11.1, §11.4 and
       §11.7. A clean `stage!` through a handle allocates nothing, and the
@@ -39,9 +39,11 @@ item changes what the spec says, the spec edit is part of the item.
     - The user ruled the two points the notes held open on 2026-12-21: the
       stall beside a hot-loop stager does not hold the increment, and only
       the staging device's row gates on lateness.
-    - Left: the patch's commit and the cold review, which runs the probe on
-      the stall. The notes file is the record, with the handover to the
-      session that lands the code.
+    - The gate and the examples' tests passed on the patched tip, and the
+      cold review is running, with the probe on the stall in its charter.
+    - Left: the adjudication, the fixes, the reviewer's check of the delta,
+      the user's diff, the push and the scratch. The notes file is the
+      record.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

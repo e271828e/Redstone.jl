@@ -7,10 +7,11 @@ once the prototype reports, what was built and measured.
 
 ## State, 2026-12-21
 
-Stage reached: the design is landed as D-545, this record is written, and the
-user ruled the two points that "Open" held, under "Rulings at the landing".
-A fresh session lands the code by the steps of "Handover": the patch on the
-real tree, the gate, the commit and the cold review.
+Stage reached: the design is landed as D-545, the user ruled the two points
+that "Open" held, under "Rulings at the landing", and the code is committed
+as `e2185ca0`, not pushed. The cold review runs under the charter below. The
+adjudication, the fixes, the reviewer's check of the delta, the user's diff
+and the push follow it, by the steps of "Handover".
 
 | what | commit |
 |---|---|
@@ -20,15 +21,20 @@ real tree, the gate, the commit and the cold review.
 | the replayed writer's unused cell on the persistence bullet | `502723ed` |
 | the rulings on the successor's readings | `85825db3` |
 | D-545 and its spec passages | `fc2cc5b5` |
+| this record | `7dee2da6` |
+| the rulings at the landing | `b6857369` |
+| the code, `patches/prototype.patch` as it stood | `e2185ca0` |
 
-- None of these was pushed by this session.
+- None of these is pushed.
+- On `e2185ca0`'s tree, before its commit, the gate passed with 13 803
+  assertions in 37 files and the examples with 344, under Julia 1.13.5 at
+  `-t auto`. It was the first full gate over `9b86c5f2`.
 - The final tree is the worktree's `6169982b` with `patches/prototype.patch`,
   11 files, 501 lines added and 85 removed. On it the gate passed with 13 803
   assertions in 37 files and the examples with 344. The patch applies to
   `fc2cc5b5`, checked with `git apply --check`.
-- Master's `9b86c5f2`, a fix to `src/build.jl` by another session, passed
-  its routed subset alone. The cold review's gate on the tip is the first
-  full gate over it.
+- Master's `9b86c5f2`, a fix to `src/build.jl` by another session, had
+  passed its routed subset alone.
 - The inspector's source and tests name none of `DeviceHandle`'s parameters,
   `pending`, `stage!` or `StagingCell`. No pin bump is owed.
 - Two prototypers built this. The first stopped at its context limit, and
