@@ -130,9 +130,9 @@ item changes what the spec says, the spec edit is part of the item.
   description, and on §11.7's "assembly panels compose children by path",
   a constraint on that half with no entry (stage 4). `pending` goes under
   "Exact types at staging" above, so stage 2 also owes the read that tells
-  the bridge the loop has taken its writes. That item's notes hold a sketch
-  of the acknowledgement. `RedstoneInspector.jl/design/initial_design.md`
-  still cites `pending(handle, slot)` and owes its amendment.
+  the bridge the loop has taken its writes. A candidate acknowledgement is
+  among stage 2's pending questions in
+  `RedstoneInspector.jl/design/initial_design.md`.
 - **The user guide and the API reference.** The reference is the Documenter
   build under `docs/`, deployed from master and already live over the
   current docstrings. The guide grows from the tutorial and the companions.

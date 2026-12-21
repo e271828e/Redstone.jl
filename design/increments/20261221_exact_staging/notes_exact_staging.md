@@ -1,8 +1,7 @@
 # Exact types at staging: the increment's notes
 
 Three rulings on staging, made on 2026-12-21 beside the landing of staging's
-garbage (`../20261221_staging_garbage/notes_staging_garbage.md`), with a
-sketch that came up with them. Nothing here is prototyped. This
+garbage (`../20261221_staging_garbage/notes_staging_garbage.md`). Nothing here is prototyped. This
 file holds the rulings and their reasons until the spec and the log carry
 them.
 
@@ -82,7 +81,7 @@ The user's, on 2026-12-21.
      a pending map of its own and composes the peek itself
      (`RedstoneInspector.jl/design/initial_design.md`, "Stage 2: the
      bridge"). `port_views` and `incumbent_status` keep their jobs there.
-     `peek` has no caller, and `pending` is an echo that record calls
+     `peek` has no caller, and `pending` was an echo that record called
      optional.
    - In this repo only `src/devices.jl` and three test files name the two.
    - With rulings 1 and 2, staging keeps one kind of allocating call, a
@@ -110,41 +109,13 @@ The user's, on 2026-12-21.
 - **What goes with the two.** `PortView.slot` exists to feed `pending`.
   Whether it goes, and which passages of §11.4, §11.7, D-270 and D-545 name
   the read, is not sized.
-- **The inspector's record.** Its settled passage on the peek rule cites
-  `pending(handle, slot)`. It owes an amendment, and the sketch below is the
-  candidate for what replaces the echo.
-
-## The bridge's acknowledgement, a sketch
-
-The coordinator's, unverified, kept for the inspector's stage 2. Without
-`pending` the bridge needs another way to tell a client that its write was
-taken. The client already holds the value it sent, so the bridge needs one
-fact from the cell: whether the loop has taken its writes.
-
-1. The client sends a write with a sequence number, and the bridge stages it.
-2. The bridge later reads the cell empty. Every write so far was drained at
-   some frame top.
-3. The next snapshot the bridge receives was published after that drain, so
-   it carries those writes.
-4. With that snapshot the bridge tells the client the last number applied,
-   and the client drops its entries up to it.
-
-A loop that orders its two reads has no window between a drain and that
-frame's publication, which §11.7 admits for the in-process peek.
-
-- For a device that stages from one task, the fact is one atomic load of
-  the cell's word, with no take and no allocation.
-- **Empty is not always applied.** A door drops a pending batch and replay
-  discards it. The sketch does not say what the bridge tells the client
-  across a door.
-- **It assumes one staging task.** With a second stager a busy word is a
-  drain or a merge, and one load cannot tell which.
-- **It needs a read on the handle that is not public today.** It is ruled
-  when stage 2 reaches it, and nothing is added before.
-- *A rival that needs nothing from the core:* a device is the only writer of
-  its claimed faces, so a face's value in the snapshot is the device's last
-  drained write, and the client compares. It fails on a quick change from A
-  to B and back to A.
+- **The read the bridge needs.** The inspector's record was amended on
+  2026-12-21, as its `8fce7ae`, and no longer cites `pending`. What tells a
+  client that the loop has taken its write is a pending question of its
+  stage 2, with a candidate acknowledgement
+  (`RedstoneInspector.jl/design/initial_design.md`). The candidate needs a
+  read on the handle that does not exist. It is ruled when that stage
+  reaches it, and nothing is added before.
 
 ## What it touches, by a grep
 
