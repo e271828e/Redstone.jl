@@ -7,29 +7,33 @@ once the prototype reports, what was built and measured.
 
 ## State, 2026-12-21
 
-Stage reached: prototyped, and the readings round ruled. The paced rows are
-not run. No spec passage and no log entry is written yet. They land as a
-docs commit before the code.
+Stage reached: the design is landed as D-545, and this record is written. The
+code is not on master. Two points under "Open" wait for the user. Then the
+patch is applied to the real tree with the routed runners, and the cold review
+follows. "Handover" says how a fresh session takes it from here.
 
-- The user ruled the cell's shape, the budget, who may wait, a call with a
-  finding, the harness writer and the spec's home on 2026-12-21. They are
-  "The rulings" below.
-- The first prototyper built the increment and reported on 2026-12-21. The
-  user ratified its readings the same day, under "Rulings of the readings
-  round".
-- A successor prototyper continued in the same worktree. It rebased onto
-  master's `6169982b`, added two tests, answered the question on the masked
-  wait and took the figures still owed. On that tree the gate passed with
-  13 798 assertions in 37 files and the examples with 344.
-- The user ruled on the successor's readings the same day, under "Rulings on
-  the successor's readings". The successor is making the one revision they
-  ask for, and then runs the gate again and the paced rows.
-- The sessions `writer-drain` and `generated` have ended. Master moved past
-  `6169982b` in `src/build.jl`, `test/test_build.jl`, `test/fixtures.jl` and
-  `design/` alone.
-- The drain's compile increment (`../20261221_drain_compile/`) closed on
-  2026-12-21, and its final code is `ec118d9d` with one more assertion in
-  `c9f3e10a`. The prototype was built on that increment's first patch.
+| what | commit |
+|---|---|
+| the first rulings, and the probe of a batch held in the cell | `8bf5864f` |
+| the readings round, the four issues found beside, `pending` on the roadmap | `bc3db577` |
+| replay's boxed frame and `step!`'s 336 B on the roadmap | `d2f1f4c0` |
+| the replayed writer's unused cell on the persistence bullet | `502723ed` |
+| the rulings on the successor's readings | `85825db3` |
+| D-545 and its spec passages | `fc2cc5b5` |
+
+- None of these was pushed by this session.
+- The final tree is the worktree's `6169982b` with `patches/prototype.patch`,
+  11 files, 501 lines added and 85 removed. On it the gate passed with 13 803
+  assertions in 37 files and the examples with 344. The patch applies to
+  `fc2cc5b5`, checked with `git apply --check`.
+- Master's `9b86c5f2`, a fix to `src/build.jl` by another session, passed
+  its routed subset alone. The cold review's gate on the tip is the first
+  full gate over it.
+- The inspector's source and tests name none of `DeviceHandle`'s parameters,
+  `pending`, `stage!` or `StagingCell`. No pin bump is owed.
+- Two prototypers built this. The first stopped at its context limit, and
+  the second rebased, revised and ran the paced rows. Their four reports and
+  their notes are in `reports/`.
 
 ## Where the item stood
 
@@ -220,10 +224,194 @@ The user's, on the coordinator's recommendations.
 
 ## Open
 
-- **Whether lateness gates.** It waits for the paced rows. Step 4 reported
-  lateness and did not gate it.
-- **The precompile workload's figures**, on which ruling 5 of the
-  successor's round depends.
+- **The stall beside a hot-loop stager**, for the user to rule. The
+  coordinator recommends not holding the increment on it, recording it here
+  and on the roadmap, and charging the cold review with the probe that
+  decides it. The figures are under "The paced rows".
+- **Whether lateness gates**, for the user to rule. The coordinator
+  recommends that the staging device's row gates, which is met, and that the
+  hot-loop row is reported and not gated.
+- **Glosses left as they were.** Other sections gloss the drain as "the
+  frame-top swap" and the cell as an "atomic holding place". Both still read
+  true loosely, and D-545's docs commit did not sweep them.
+
+## The shape built
+
+Per file, from the prototypers' reports in `reports/`.
+
+- **`src/dataplane.jl`.** `StagingCell{B}` holds `@atomic state::UInt8`, one
+  of `CELL_EMPTY`, `CELL_PENDING` and `CELL_BUSY`, and the batch `batch::B`.
+  - Every taker reaches the word and the batch through the cell's address:
+    `_try_pending!`, one compare-and-swap from pending to busy;
+    `_wait_pending!` and `_wait_busy!`, which yield and retry; `_leave!`; and
+    `_held_batch`, which copies the batch ahead of the leave.
+  - The shim is `stage_writes!`. It takes the writer unspecialized and
+    specializes on the pairs' types alone. `_typed_positions` gives each
+    pair's position, or 0 for a face off the surface or a value not of its
+    face's declared type. With every position found, `_merge_cell!` stores
+    each value at its offset, sets the mask bytes and leaves the word
+    pending. A stage into an empty cell clears the stale mask first.
+  - Any other call goes to `_stage_findings!`, the old `_normalize` with
+    every diagnostic site, D-492's refusal of the whole call and D-494's
+    order. It converts before the take.
+  - `_drain!` tries, and returns `false` on a busy or an empty word.
+    `_normalize`, `_merge` and `stage_batch!` are gone.
+- **`src/devices.jl`.** `stage!(handle, writes::Vararg{Pair,N}) where {N}`
+  calls the shim. `pending` reads through `_copy_slot!`: a first take reads
+  the slot's mask byte alone and returns before any allocation, and a set bit
+  brings a second take that copies the slot's bytes. The docstrings of
+  `stage!` and `pending` say the skip, the budget and the wait.
+- **`src/sim.jl`.** A door's `_reset_periphery!` empties each cell through
+  `_empty_cell!`, which waits. `stage!(sim, …)` calls the same shim under the
+  roster's lock. `_discard_staged!(writer, cell, frame)` tries, and
+  `_discard_late_batch!` waits. Both end in `_discard_held!`.
+- **`src/precompile.jl`.** The workload stages one pair through the harness
+  writer, and one `precompile` statement covers the same shape on a device's
+  route.
+- **The tests.** `test/utils.jl` gains `staged_batch(writer)`, which every
+  former read of `cell.pending` uses. `test/test_dataplane.jl` gains the
+  fixture `MixedSink` and the testsets below. `test/test_trace.jl` gains the
+  two replay tests.
+
+## The figures
+
+The prototypers', from the probes in `probes/`. Compile figures are from
+fresh processes with `--startup-file=no`.
+
+| what | before | now |
+|---|---|---|
+| `stage!(handle, four pairs)`, into an empty cell or merging | 1504 B | 0 B |
+| `stage!(sim, …)`, clean | not measured | 0 B |
+| an `Int` staged to a `Float64` face | not measured | 496 B, 796 ns |
+| a face off the claim | not measured | 451 B, 15 objects |
+| one pair, a writer of 4 faces | not measured | 76 to 79 ns |
+| one pair, a writer of 300 faces | not measured | 253 to 256 ns |
+| a process's first one-pair `stage!`, 4 faces | 83 to 89 ms | 3.8 to 4.9 ms |
+| the same, 300 faces | 507 to 535 ms | 3.8 to 5.4 ms |
+| the same without the workload's line | as above | 93 to 111 ms |
+| a first four-pair call | with the above | 27 to 36 ms |
+| `pending`, nothing pending | 0 B | 0 B |
+| `pending`, a `Float64` found | 192 B | 80 B |
+| `pending`, an `SVector{3,Float64}` found | 224 B | 128 B |
+
+- The package's precompile and load take 15.3 to 15.6 s with the workload's
+  line and without it.
+- An empty `drain!` takes 129 to 133 ns, and four pending values add 30 to
+  60 ns.
+- Unpaced, a device staging in a hot loop made 1.3 % of 200 000 frame tops
+  skip, and 1.8 % with four `pending` reads a pass.
+
+### The paced rows
+
+At 1 kHz, the frame's work filling 80 % of the budget, for 60 s, log off, the
+display asleep. Each cell is the least, the median and the most of its
+repeats. No row had a collection.
+
+| row | repeats | B a frame | worst lateness, µs | frames over 200 µs late | peak debt, µs |
+|---|---|---|---|---|---|
+| the staging device | 3 | 0 | 64/65/79 | 0/0/0 | 0/0/19 |
+| the same before this step, trace on | 3 | 1504 | 1061/1246/1429 | 8/17/19 | not kept |
+| a first stage 5 s in | 3 | 125 | 71/71/76 | 0/0/0 | 0/0/0 |
+| the same, its call precompiled by the probe | 3 | 15 | 65/66/73 | 0/0/0 | 0/0/0 |
+| hot-loop stager, the probe's counting drain | 5 | 0 | 51/51/1069 | 0/0/12 | 0/0/1041 |
+| hot-loop stager, no counter | 5 | 0 | 41/62/219 | 0/0/1 | 0/0/192 |
+| hot-loop stager, a drain that spins on busy | 5 | 0 | 50/62/81 | 0/0/0 | 0/0/0 |
+
+- The staging device's row before this step had 4 to 5 collections and 2.4
+  to 2.8 ms of pause.
+- A first stage 5 s into a run compiled for 36 ms on the device's task, and
+  for 10 ms with its call precompiled.
+- The hot-loop stager staged about 6.5 million times a second, and 6.3 to
+  6.9 % of its frame tops skipped.
+- **The stall.** With the counting drain 4 runs of 8 held one stall, the
+  first three repeats included. Without it 1 run of 5 held one of 219 µs.
+  The spinning drain held none in 8. Each stall has one frame that computes
+  about 200 µs long, and then one frame that starts about a period late.
+  - Excluded: a collection, the stager on the loop's thread, and a skip at
+    the stalled frame's top or within two frames of it.
+  - Not separated: the counting drain, which the probe installs and which
+    does not ship, from the ruled cell.
+- A first try of the rerun was stopped, since the display woke two and a half
+  minutes in. Its output is not kept.
+
+## What the tests pin
+
+Each with the mutant that turns it red, all run on the final tree through
+`probes/mutants.py`, its output `probes/mutants_rev.out`.
+
+- A clean `stage!` allocates nothing: four pairs of mixed types into an
+  empty cell (`vararg`, `closure_offsets`), a merge with a `Symbol` key
+  (`merge_alloc`), one face of 300 (`wide_alloc`), and `map_input` end to
+  end (`map_input_alloc`).
+- A `pending` read that finds no value allocates nothing, on an empty cell
+  and on a batch without the face (`pending_alloc_first`,
+  `pending_bit_ignored`).
+- Four stagers through one handle beside a draining task lose no write and
+  tear no batch (`drain_ignores_busy`, `stager_no_take`).
+- A stage into a drained cell starts a fresh batch (`no_mask_clear`).
+- A frame top that meets a stage in flight leaves the whole pending set to
+  the next top (`drain_ignores_busy`).
+- A stager waits out a stage in flight, yielding, and merges
+  (`stager_no_take`, red on 5 runs of 5).
+- A door waits out a stage in flight and leaves every cell empty
+  (`door_tries`). Its kill rests on a window of 0.2 s.
+- A replaying frame top skips a stage in flight, and the next top discards it
+  (`replay_ignores_busy`).
+- A replaying advance's tail waits out a stage in flight and discards its
+  batch (`late_tries`).
+
+The drain's compile increment's pins on `specialization_counts` stand
+unchanged.
+
+## Bookkeeping
+
+- D-545, with annotations on D-022, D-024, D-104, D-200, D-202 and D-270.
+- `../../pending.md`: the sub-bullet "Staging's garbage", and the busy span
+  on the Julia 1.15 interrupt bullet.
+- `../roadmap_publication_garbage.md`: step 5's row, and three entries under
+  "Open after both".
+- The code's commit retires nothing. The sub-bullet goes at the increment's
+  close.
+
+## Out of scope
+
+- The four issues under "Found beside the increment".
+- What a `pending` read allocates when it finds a value.
+- A stage of a value that converts.
+
+## The cold review's charter
+
+- The pointer code: the offsets against Julia's layout, every
+  `GC.@preserve`, and the orderings of the word's loads, stores and
+  compare-and-swaps.
+- That no busy span holds a call, an allocation, a yield or a safepoint, in
+  the compiled code.
+- The cell under real concurrency, at `-t 1` and at `-t auto`.
+- The door test's window of 0.2 s, and whether the pattern of the stager's
+  test can replace it.
+- The docstrings and the comments against D-545 and its passages.
+- The stall beside the hot-loop stager, if the user rules so: ten repeats
+  each without the counter and on the spinning drain, or a counter that
+  writes nothing on the loop's path.
+- The gate on the tip, the first over `9b86c5f2`.
+
+## Handover
+
+This session stops at its context limit. A fresh session lands the increment.
+
+- It reads this file, `../../pending.md`'s sub-bullet,
+  `../../rules/increment_rules.md` and `../../rules/code_rules.md`, and never
+  the old transcript.
+- Its steps: the user's two rulings under "Open"; `git apply
+  patches/prototype.patch` on the real tree; the routed runners
+  (`dataplane roster bindings devices trace lifecycle log precompile`) and
+  the commit; the cold review by a fresh high-tier agent, under the charter
+  above; the adjudication, the fixer and the reviewer's check of the delta;
+  the user's diff; the push; and the scratch cleared.
+- The prototypers answer only the session that launched them. A revision
+  goes to a fresh agent, from this file and `reports/`.
+- The sessions `writer-drain` and `generated` have ended, and no other
+  session works on the tree.
 
 ## Found beside the increment
 
@@ -245,7 +433,9 @@ and the last are also under "Open after both" in
 
 ## The accepting figures
 
-Proposed by the coordinator, and the tolerances wait for the paced rows.
+Proposed by the coordinator. All four are met on the final tree, and the
+figures are under "The figures". Whether the lateness of the third gates is
+under "Open".
 
 1. The gate and the examples' tests pass.
 2. `allocated_bytes` reads zero on a `stage!` through a handle: four faces
@@ -263,12 +453,12 @@ faces, what `stage!(sim, …)` allocates, and the first `stage!`'s compile.
 
 ## Scratch
 
-- The worktree is `../Redstone.jl-worktrees/staging_garbage/wt`, with the
-  root `Manifest.toml` copied in. The first prototyper worked at `3affcfbb`,
-  a scratch commit of the drain's compile's first patch on `00dfae79`. The
-  successor moves it to master's `6169982b`.
-- Beside it, under `../Redstone.jl-worktrees/staging_garbage/`:
-  `notes_prototype.md`, the prototypers' notes; `report_phase_a.md`, the
-  first prototyper's report; and `probes/`, with the probes, their outputs,
-  the mutant driver and the paced harness. What the record rests on is
-  committed to this folder before the scratch is cleared.
+Under `../Redstone.jl-worktrees/staging_garbage/`, which exists on one
+machine. All of it goes when the increment closes.
+
+- `wt`, the worktree, detached at `6169982b` with the increment as its
+  uncommitted diff and the root `Manifest.toml` copied in.
+- `probes/`, of which this folder's `probes/` and `patches/` hold a copy,
+  less the throwaway trees `wt_mut`, `wt_baseline`, `wt_master` and
+  `tip_export`.
+- `notes_prototype.md` and the four reports, copied to `reports/` here.

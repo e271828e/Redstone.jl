@@ -1,0 +1,28 @@
+LOAD { 2.06 2.06 2.36 } cycle=1 state=without
+precompile and load: 15.3 s
+load alone: 0.24 s
+faces=4 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 105.458, second 0.011, first of four pairs 29.826, first Int 26.101, second Int 0.009
+faces=4 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 101.251, second 0.014, first of four pairs 28.671, first Int 26.614, second Int 0.025
+faces=300 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 105.572, second 0.012, first of four pairs 29.595, first Int 25.51, second Int 0.008
+faces=300 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 93.091, second 0.01, first of four pairs 26.717, first Int 23.157, second Int 0.008
+LOAD { 2.28 2.11 2.37 } cycle=1 state=with
+precompile and load: 15.6 s
+load alone: 0.24 s
+faces=4 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 4.915, second 0.006, first of four pairs 31.631, first Int 26.201, second Int 0.008
+faces=4 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 3.807, second 0.007, first of four pairs 29.411, first Int 24.725, second Int 0.009
+faces=300 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 5.398, second 0.007, first of four pairs 33.912, first Int 29.122, second Int 0.012
+faces=300 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 3.806, second 0.006, first of four pairs 29.106, first Int 24.292, second Int 0.011
+LOAD { 2.47 2.18 2.38 } cycle=2 state=without
+precompile and load: 15.6 s
+load alone: 0.24 s
+faces=4 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 109.506, second 0.009, first of four pairs 31.184, first Int 26.915, second Int 0.008
+faces=4 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 95.481, second 0.01, first of four pairs 36.2, first Int 25.044, second Int 0.009
+faces=300 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 110.807, second 0.01, first of four pairs 30.727, first Int 26.688, second Int 0.009
+faces=300 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 103.664, second 0.012, first of four pairs 27.701, first Int 23.866, second Int 0.009
+LOAD { 2.42 2.19 2.38 } cycle=2 state=with
+precompile and load: 15.6 s
+load alone: 0.24 s
+faces=4 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 4.933, second 0.006, first of four pairs 34.1, first Int 26.71, second Int 0.008
+faces=4 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 3.817, second 0.006, first of four pairs 29.627, first Int 24.772, second Int 0.011
+faces=300 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 4.939, second 0.006, first of four pairs 34.877, first Int 26.749, second Int 0.011
+faces=300 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 3.769, second 0.006, first of four pairs 28.952, first Int 24.665, second Int 0.007

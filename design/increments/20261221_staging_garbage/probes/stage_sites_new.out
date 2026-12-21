@@ -1,0 +1,24 @@
+trace = true
+  step!(sim), nothing staged                                     336 B    6.0 objects
+  stage!(handle, four pairs), the cell empty                       0 B    0.0 objects
+    stage_writes! alone, the cell empty                          128 B    1.0 objects
+    emptying the cell alone                                        0 B    0.0 objects
+  stage!(handle, four pairs), the cell pending (a merge)           0 B    0.0 objects
+  stage!(handle, four pairs) and step!(sim)                      336 B    6.0 objects
+  stage!(handle, one pair) and step!(sim)                        336 B    6.0 objects
+  stage!(handle, an Int to a Float64 face) and step!(sim)        832 B   22.0 objects
+  stage!(handle, a face off the claim)                           451 B   15.0 objects
+  stage!(sim, four pairs) and step!(sim), the harness            160 B    5.0 objects
+  stage!(sim, one pair) and step!(sim), the harness              160 B    5.0 objects
+trace = false
+  step!(sim), nothing staged                                     336 B    6.0 objects
+  stage!(handle, four pairs), the cell empty                       0 B    0.0 objects
+    stage_writes! alone, the cell empty                          128 B    1.0 objects
+    emptying the cell alone                                        0 B    0.0 objects
+  stage!(handle, four pairs), the cell pending (a merge)           0 B    0.0 objects
+  stage!(handle, four pairs) and step!(sim)                      336 B    6.0 objects
+  stage!(handle, one pair) and step!(sim)                        336 B    6.0 objects
+  stage!(handle, an Int to a Float64 face) and step!(sim)        832 B   22.0 objects
+  stage!(handle, a face off the claim)                           451 B   15.0 objects
+  stage!(sim, four pairs) and step!(sim), the harness            160 B    5.0 objects
+  stage!(sim, one pair) and step!(sim), the harness              160 B    5.0 objects

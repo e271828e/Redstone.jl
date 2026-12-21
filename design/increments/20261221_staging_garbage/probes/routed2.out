@@ -1,0 +1,11 @@
+Running 3 files on 3 workers, `--threads=10,1 --warn-overwrite=yes` each, after 88.4 s of startup
+Test Summary: | Pass  Total   Time
+dataplane     |  128    128  24.4s
+Test Summary: | Pass  Total     Time
+trace         |  645    645  1m11.2s
+  Dual sweep: 164 covered, 64 skipped, 131 refused at nominal, in 39.8 s
+Test Summary: | Pass  Total     Time
+build         |  658    658  1m45.4s
+
+Redstone: 1431 assertions, 1431 passed, 0 failed, 0 errored, 0 broken, in 3 files and 218.7 s
+Slowest, from its call to its result: build 129 s, trace 108 s, dataplane 33 s

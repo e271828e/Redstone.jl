@@ -1,0 +1,905 @@
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 65fbb280..43c40a1e 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -6,14 +6,68 @@
+ # in sim.jl.
+ 
+ # Design: §11.1, §11.4.
+-# The batch rides in a `Ref`, so each handoff is one pointer-width atomic
+-# operation and the CAS compares identity. A failed replace means the batch was
+-# intercepted, so the retry re-reads and never re-stages it.
+-"""The staging cell, one atomic reference to a writer's pending batch."""
++# Every taker reaches the word and the batch through the cell's address
++# (`_cell_address`), since `stage!`'s shim holds the cell untyped and a field
++# atomic on an untyped object boxes its result. The word is the first field.
++"""The staging cell, a writer's batch held in place under a word of three states."""
+ mutable struct StagingCell{B}
+-    @atomic pending::Union{Nothing,Base.RefValue{B}}
++    @atomic state::UInt8      # CELL_EMPTY, CELL_PENDING or CELL_BUSY
++    batch::B                  # read and written only by the taker that left the word busy
+ end
+ 
++const CELL_EMPTY = 0x00
++const CELL_PENDING = 0x01
++const CELL_BUSY = 0x02
++
++_cell_address(@nospecialize(cell::StagingCell)) = Ptr{UInt8}(pointer_from_objref(cell))
++
++# Design: §11.4.
++# Only the loop inside a frame tries; every other taker waits, yielding as it spins.
++# A busy span holds no call, allocation, yield or safepoint, so an ordinary interrupt
++# cannot land in it. A forced one can, and leaves the word busy for good.
++"""Take a pending batch, leaving the word busy, or return `false` and take nothing."""
++_try_pending!(@nospecialize(cell::StagingCell)) =
++    GC.@preserve cell unsafe_replace!(_cell_address(cell), CELL_PENDING, CELL_BUSY,
++                                      :acquire, :monotonic).success
++
++"""Wait out busy, then take a pending batch as `_try_pending!` does, or return `false` on an empty cell."""
++function _wait_pending!(@nospecialize(cell::StagingCell))
++    GC.@preserve cell begin
++        word = _cell_address(cell)
++        while true
++            state = unsafe_load(word, :monotonic)
++            state == CELL_EMPTY && return false
++            state == CELL_PENDING &&
++                unsafe_replace!(word, CELL_PENDING, CELL_BUSY, :acquire, :monotonic).success &&
++                return true
++            yield()
++        end
++    end
++end
++
++"""Wait out busy and leave the word busy, returning the state it held."""
++function _wait_busy!(@nospecialize(cell::StagingCell))
++    GC.@preserve cell begin
++        word = _cell_address(cell)
++        while true
++            state = unsafe_load(word, :monotonic)
++            state != CELL_BUSY &&
++                unsafe_replace!(word, state, CELL_BUSY, :acquire, :monotonic).success &&
++                return state
++            yield()
++        end
++    end
++end
++
++"""Leave the word at `state`, publishing what the holder wrote."""
++_leave!(@nospecialize(cell::StagingCell), state::UInt8) =
++    (GC.@preserve cell unsafe_store!(_cell_address(cell), state, :release); nothing)
++
++# Copied by a load ahead of the leave, so the copy never reads a later stage.
++"""The batch of `cell`, which the caller holds busy."""
++_held_batch(cell::StagingCell{B}) where {B} =
++    GC.@preserve cell unsafe_load(Ptr{B}(_cell_address(cell) + fieldoffset(StagingCell{B}, 2)))
++
+ # --- the diagnostic channel (§11.8, §13.2, Appendix C) -------------------------
+ 
+ # Design: §11.8, Appendix C.
+@@ -316,7 +370,7 @@ function Writer(layout::Layout, faces::Vector{Symbol})
+     placeholders = Tuple(convert(types[i], probes[faces[i]]) for i in eachindex(faces))
+     blank = Batch(convert(Tuple{types...}, placeholders), ntuple(_ -> false, length(faces)))
+     Writer{typeof(blank),typeof(addrs)}(faces, types, addrs, blank,
+-                                        StagingCell{typeof(blank)}(nothing))
++                                        StagingCell{typeof(blank)}(CELL_EMPTY, blank))
+ end
+ 
+ # Design: §11.3, D-498, D-536.
+@@ -334,21 +388,50 @@ ClaimIndex() = ClaimIndex(ReentrantLock(), Dict{Symbol,String}())
+ face_incumbent(index::ClaimIndex, face::Symbol) =
+     @lock index.lock get(index.incumbents, face, nothing)
+ 
++# Design: §11.4, §11.6, §12.7, D-104, D-202.
++# Takes the writer untyped, so the call into it is static whatever the writer's
++# type and specializes on the pairs' types alone. A call whose every entry is
++# clean merges its values as they are; any other call takes `_stage_findings!`.
++"""Stage `writes` into `writer`'s cell, or record or throw what a finding requires."""
++function stage_writes!(@nospecialize(writer::Writer), writes::Tuple{Vararg{Pair}},
++                       claimed_by::ClaimIndex, diag_cell::DiagCell,
++                       device::Union{Nothing,String}, layout)
++    isempty(writes) && return nothing
++    positions = _typed_positions(writer.faces, writer.types, writes)
++    all(>(0), positions) ? _merge_cell!(writer.cell, positions, writes) :
++                           _stage_findings!(writer, writes, claimed_by, diag_cell, device, layout)
++    nothing
++end
++
++@generated function _typed_positions(faces::Vector{Symbol}, types::Vector{Any}, writes::Tuple)
++    positions = Expr(:tuple)
++    for i in 1:fieldcount(writes)
++        push!(positions.args, :(_typed_position(faces, types, writes[$i].first,
++                                                $(fieldtype(fieldtype(writes, i), 2)))))
++    end
++    Expr(:block, Expr(:meta, :inline), positions)
++end
++
++"""The position of `key`'s face, or 0 off the surface or for a `value_type` not its face's."""
++function _typed_position(faces::Vector{Symbol}, types::Vector{Any}, key, value_type::Type)
++    position = something(findfirst(==(Symbol(key)), faces), 0)
++    position > 0 && types[position] === value_type ? position : 0
++end
++
+ # Design: §11.3, §11.4, §11.8, §14.3, Appendix C, D-044, D-492, D-494, D-498.
+ # `device` is `nothing` for the harness writer, which alone reads `layout`. Its
+ # caller holds the roster's lock, so a root input off its surface has an
+-# incumbent in the index.
++# incumbent in the index. Every `convert` runs here, before the word is taken.
+ """
+-Return `entries` as a `Batch`, or `nothing` with no entry left, throwing every
+-`ArgumentInvalid` together before it reports the other findings into `cell`.
++Stage each standing entry of `writes`, converted, throwing every `ArgumentInvalid`
++together before it reports the other findings into `diag_cell`.
+ """
+-function _normalize(writer::Writer, entries, claimed_by::ClaimIndex,
+-                    cell::DiagCell; device::Union{Nothing,String} = nothing,
+-                    layout = nothing)
+-    staged = Any[writer.blank.staged...]
+-    mask = fill(false, length(writer.faces))
++@noinline function _stage_findings!(@nospecialize(writer::Writer), @nospecialize(writes::Tuple),
++                                    claimed_by::ClaimIndex, diag_cell::DiagCell,
++                                    device::Union{Nothing,String}, layout)
++    positions, standing = Int[], Pair[]
+     findings = Diagnostic[]
+-    for (key, value) in entries
++    for (key, value) in writes
+         face = Symbol(key)
+         face_position = findfirst(==(face), writer.faces)
+         if face_position === nothing && device !== nothing
+@@ -378,34 +461,62 @@ function _normalize(writer::Writer, entries, claimed_by::ClaimIndex,
+             push!(findings, ClaimedFaceEntry(face, claimed_by.incumbents[face], value))
+             continue
+         end
+-        staged[face_position] = converted
+-        mask[face_position] = true
++        push!(positions, face_position)
++        push!(standing, face => converted)
+     end
+     any(d -> d isa ArgumentInvalid, findings) &&
+         throw(DiagnosticError(Diagnostic[d for d in findings if d isa ArgumentInvalid]))
+-    foreach(d -> report_cell!(cell, d), findings)
+-    any(mask) || return nothing
+-    Batch(convert(typeof(writer.blank.staged), (staged...,)), (mask...,))
++    foreach(d -> report_cell!(diag_cell, d), findings)
++    isempty(standing) || _merge_cell!(writer.cell, Tuple(positions), Tuple(standing))
++    nothing
+ end
+ 
+ # Design: §11.4, D-202.
+-# Generated, so width never degrades the unroll (code_rules.md, "Source").
+-@generated function _merge(held::Batch{V,M}, incoming::Batch{V,M}) where {V,M}
+-    value_exprs = [:(incoming.mask[$i] ? incoming.staged[$i] : held.staged[$i])
+-                   for i in 1:fieldcount(M)]
+-    mask_exprs = [:(held.mask[$i] | incoming.mask[$i]) for i in 1:fieldcount(M)]
+-    :(Batch{V,M}(($(value_exprs...),), ($(mask_exprs...),)))
++# Read off the cell's type, so the shim needs no parameter of the writer's.
++"""
++The batch's values tuple type, the byte offsets from the cell's address of that
++tuple and of the mask, and the mask's size in bytes.
++"""
++function _batch_layout(@nospecialize(cell::StagingCell))
++    cell_type = typeof(cell)::DataType
++    batch_type = fieldtype(cell_type, 2)::DataType
++    at = Int(fieldoffset(cell_type, 2))
++    (fieldtype(batch_type, 1)::DataType, at + Int(fieldoffset(batch_type, 1)),
++     at + Int(fieldoffset(batch_type, 2)), UInt(sizeof(fieldtype(batch_type, 2)::DataType)::Int))
+ end
+ 
+-# Design: §11.4.
+-function stage_batch!(writer::Writer{B}, batch::B) where {B}
+-    cell = writer.cell
+-    while true
+-        held = @atomic cell.pending
+-        merged = held === nothing ? batch : _merge(held[], batch)
+-        (; success) = @atomicreplace cell.pending held => Base.RefValue{B}(merged)
+-        success && return nothing
++# A closure capturing the values type would be a type per batch, built at the call.
++@generated _value_offsets(values_type::DataType, values_at::Int, positions::NTuple{N,Int}) where {N} =
++    _unrolled_tuple(i -> :(values_at + Int(fieldoffset(values_type, positions[$i]))), N)
++
++# Design: §11.1, §11.4, D-104, D-202.
++# Every offset is read before the take, and an empty cell's stale mask of bytes
++# is cleared first.
++"""Write each value of `writes` at its position into `cell`'s batch, the newest winning, and leave it pending."""
++function _merge_cell!(@nospecialize(cell::StagingCell), positions::Tuple{Vararg{Int}},
++                      writes::Tuple)
++    values_type, values_at, mask_at, mask_size = _batch_layout(cell)
++    value_ats = _value_offsets(values_type, values_at, positions)
++    GC.@preserve cell begin
++        address = _cell_address(cell)
++        _wait_busy!(cell) == CELL_EMPTY && Libc.memset(address + mask_at, 0, mask_size)
++        _store_values!(address, value_ats, writes)
++        for position in positions
++            unsafe_store!(address + mask_at + position - 1, 0x01)
++        end
++        _leave!(cell, CELL_PENDING)
++    end
++    nothing
++end
++
++@generated function _store_values!(address::Ptr{UInt8}, value_ats::Tuple, writes::Tuple)
++    statements = Expr(:block, Expr(:meta, :inline))
++    for i in 1:fieldcount(writes)
++        push!(statements.args, :(unsafe_store!(Ptr{$(fieldtype(fieldtype(writes, i), 2))}(address + value_ats[$i]),
++                                               writes[$i].second)))
+     end
++    push!(statements.args, :nothing)
++    statements
+ end
+ 
+ # Design: §11.4, D-202.
+@@ -433,9 +544,11 @@ end
+ # The trace records here and nowhere earlier, since only the drained batch is
+ # the coalesced truth.
+ function _drain!(table, writer::Writer, trc, writer_index::Int)
+-    taken = @atomicswap writer.cell.pending = nothing
+-    taken === nothing && return false
+-    _record_and_apply!(table, writer.addrs, taken[], trc, writer_index)
++    cell = writer.cell
++    _try_pending!(cell) || return false   # a stage in flight leaves its batch to the next frame top
++    batch = _held_batch(cell)
++    _leave!(cell, CELL_EMPTY)
++    _record_and_apply!(table, writer.addrs, batch, trc, writer_index)
+     true          # a batch reached the table: the drain's report (§10.3, D-447)
+ end
+ 
+diff --git a/src/devices.jl b/src/devices.jl
+index 7a42e9c5..c1dd023f 100644
+--- a/src/devices.jl
++++ b/src/devices.jl
+@@ -261,9 +261,7 @@ use [`wait_next_snapshot`](@ref).
+ latest(handle::DeviceHandle) =
+     (_beat!(handle.diag_cell); take_snapshot!(handle.snapshot, handle.hazard, handle.published))
+ 
+-# Design: §11.7, D-244.
+-# One acquire load of the staging cell, never a take. It sees a complete batch
+-# or none, since the CAS merge never mutates a published batch.
++# Design: §11.4, §11.7, D-244.
+ """
+     pending(handle::DeviceHandle, slot::Int) -> Some or nothing
+ 
+@@ -279,12 +277,45 @@ The read removes nothing. The value stays in the
+ [drains](@ref g-drain) it. `Some` keeps "nothing pending" apart from a pending
+ value that is itself `nothing`. As a read, `pending` stays legal after
+ [`detach!`](@ref).
++
++A read waits out a `stage!` in flight on another task. A frame top that meets
++a read in progress leaves the device's pending writes to the next frame top.
+ """
+ function pending(handle::DeviceHandle, slot::Int)
+     _beat!(handle.diag_cell)
+-    held = @atomic :acquire handle.writer.cell.pending
+-    held === nothing && return nothing
+-    held[].mask[slot] ? Some(held[].staged[slot]) : nothing
++    _pending_slot(handle.writer, slot)
++end
++
++# Design: §11.4, §11.7.
++# Waits out a stage in flight, which would tear the read, and throws on a bad slot
++# before the take. A take that finds the slot's bit clear allocates nothing; one that
++# finds it set takes again, to copy into a buffer made in between (see `_loaded`).
++"""The staged value at `slot` wrapped in `Some`, or `nothing`."""
++function _pending_slot(@nospecialize(writer::Writer), slot::Int)
++    declared = writer.types[slot]
++    cell = writer.cell
++    values_type, values_at, mask_at, _ = _batch_layout(cell)
++    bit_at, value_at = mask_at + slot - 1, values_at + Int(fieldoffset(values_type, slot))
++    value_size = UInt(sizeof(declared)::Int)
++    _copy_slot!(cell, bit_at, value_at, Ptr{UInt8}(C_NULL), value_size) || return nothing
++    value_bytes = Vector{UInt8}(undef, value_size)
++    GC.@preserve value_bytes begin
++        _copy_slot!(cell, bit_at, value_at, pointer(value_bytes), value_size) || return nothing
++        Some(_loaded(declared, Ref(pointer(value_bytes))))
++    end
++end
++
++"""Whether the slot whose mask byte is at `bit_at` holds a value, copied to `destination` unless null."""
++function _copy_slot!(@nospecialize(cell::StagingCell), bit_at::Int, value_at::Int,
++                     destination::Ptr{UInt8}, value_size::UInt)
++    GC.@preserve cell begin
++        _wait_pending!(cell) || return false
++        address = _cell_address(cell)
++        staged = unsafe_load(address + bit_at) != 0x00
++        staged && destination != C_NULL && unsafe_copyto!(destination, address + value_at, value_size)
++        _leave!(cell, CELL_PENDING)
++        staged
++    end
+ end
+ 
+ # Design: §11.4, §11.6, §12.7, D-244, D-451.
+@@ -305,17 +336,21 @@ that advance ends. Batches merge, the newest value winning per
+ usually stages what [`map_input`](@ref) returns. The calling code stages
+ through the [harness writer](@ref g-harness-writer) with `stage!(sim, …)`.
+ 
++A frame top that meets a call in flight leaves the device's pending writes to
++the next frame top. A call allocates nothing when each value already has its
++face's type. A value that must convert, such as an `Int` for a `Float64` face,
++allocates, and so does a call with a discarded write.
++
+ A face outside the claim is discarded as `OutOfClaimEntry`, which names the
+ device that claims it, if any. A value that does not convert to the face's type
+ is discarded as `EntryTypeMismatch`. The rest of the batch stands. The findings
+ go to the device's [diagnostic cell](@ref g-diagnostic-cell), not to the caller.
+ After [`detach!`](@ref), the call is refused as `DeviceContractMismatch`.
+ """
+-function stage!(handle::DeviceHandle, writes::Pair...)
++function stage!(handle::DeviceHandle, writes::Vararg{Pair,N}) where {N}
+     _assert_attached(handle)
+     _beat!(handle.diag_cell)
+-    batch = _normalize(handle.writer, writes, handle.claimedby, handle.diag_cell; device = handle.who)
+-    batch === nothing || stage_batch!(handle.writer, batch)
++    stage_writes!(handle.writer, writes, handle.claimedby, handle.diag_cell, handle.who, nothing)
+     nothing
+ end
+ 
+diff --git a/src/precompile.jl b/src/precompile.jl
+index 43a523f2..d5f1412b 100644
+--- a/src/precompile.jl
++++ b/src/precompile.jl
+@@ -25,6 +25,7 @@ function workload()
+     sprint(show, MIME"text/plain"(), loop_build)
+     sim = Simulation(loop_build; Δt_frame = 1//1000)
+     init!(sim, set(u = (disturbance = 0.0,)))
++    stage!(sim, "disturbance" => 0.1)
+     step!(sim)
+     run!(sim; t_end = 0.1)
+     signal(sim, "plant")
+@@ -56,4 +57,8 @@ end
+ # The exit hook runs once, at exit, where nothing else would compile it first.
+ precompile(_keep_logs_mapped, ())
+ 
++# A device's one-pair `stage!` of a `Float64`, whatever its writer: the shim
++# `workload`'s harness stage compiles, on the device route.
++precompile(stage_writes!, (Writer, Tuple{Pair{String,Float64}}, ClaimIndex, DiagCell, String, Nothing))
++
+ # COV_EXCL_STOP
+diff --git a/src/sim.jl b/src/sim.jl
+index d21da9f3..09da0fa7 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -545,17 +545,21 @@ apply!(sim::Simulation, plan::ConditionPlan) = _apply_plan!(sim.model, plan)
+ 
+ # Design: §11.4, §11.8, §12.6, D-255, D-274.
+ # The log, the trace, the feed and the record need no clearing, since each door
+-# has installed a fresh `Run` before this call.
++# has installed a fresh `Run` before this call. A stage in flight is waited out,
++# so every cell is left empty.
+ function _reset_periphery!(sim::Simulation)
+     _reset_accounts!(sim, sim.data_plane.roster)
+     for entry in sim.data_plane.roster
+-        @atomic _handle(entry).writer.cell.pending = nothing
++        _empty_cell!(_handle(entry).writer.cell)
+     end
+-    @atomic sim.data_plane.harness.cell.pending = nothing
++    _empty_cell!(sim.data_plane.harness.cell)
+     @atomic sim.control.stop_issuer = nothing
+     nothing
+ end
+ 
++_empty_cell!(@nospecialize(cell::StagingCell)) =
++    (_wait_pending!(cell) && _leave!(cell, CELL_EMPTY); nothing)
++
+ # Design: §9.1, §11.2, D-229, D-261.
+ # Each door calls it after its lifecycle gate and before its first write. Neither
+ # it nor `_reserve_log` compiles for a read set's type, so a new selection costs little.
+@@ -2366,16 +2370,13 @@ the batch stands, unless another write refuses the call. A rostered
+ A device stages through its [`DeviceHandle`](@ref) against its own claim, where
+ every finding is recorded and none is refused.
+ """
+-function stage!(sim::Simulation, writes::Pair...)
++function stage!(sim::Simulation, writes::Vararg{Pair,N}) where {N}
+     plane = sim.data_plane
+     # The roster's lock from the read of the writer to the merge (D-498): a
+     # roster change on another task recompiles the writer and replaces its cell.
+-    @lock plane.claimedby.lock begin
+-        harness = plane.harness
+-        batch = _normalize(harness, writes, plane.claimedby, plane.harness_diag;
+-                           layout = sim.model.exec.act.layout)
+-        batch === nothing || stage_batch!(harness, batch)
+-    end
++    @lock plane.claimedby.lock stage_writes!(plane.harness, writes, plane.claimedby,
++                                             plane.harness_diag, nothing,
++                                             sim.model.exec.act.layout)
+     nothing
+ end
+ 
+@@ -2407,12 +2408,13 @@ function drain!(sim::Simulation, roster::Vector{RosterEntry})
+     wrote
+ end
+ 
+-# Design: §11.8, §12.7, D-260, D-274, D-317.
+-# Every cell is still taken, in the same order, so nothing accumulates behind
+-# the replay and a continuation starts clean.
++# Design: §11.4, §11.8, §12.7, D-260, D-274, D-317.
++# Every cell is still tried, in the same order, and the late discard waits out
++# a stage in flight, so nothing accumulates behind the replay and a
++# continuation starts clean.
+ """
+-Drop every staged batch, apply and re-record the recording's batches for this
+-frame, and return whether one applied.
++Drop every staged batch no stage holds, apply and re-record the recording's
++batches for this frame, and return whether one applied.
+ """
+ function _replay_drain!(sim::Simulation, roster::Vector{RosterEntry}, feed::ReplayFeed)
+     plane = sim.data_plane
+@@ -2440,12 +2442,26 @@ function _replay_drain!(sim::Simulation, roster::Vector{RosterEntry}, feed::Repl
+     applied
+ end
+ 
+-# Design: §12.7.
+-"""Drop `writer`'s staged batch, and report its faces on `cell`."""
++# Design: §11.4, §12.7.
++# Typed on the writer, as `_discard_late_batch!` is, so the dispatch here comes
++# before the take. A stage in flight leaves its batch to the next top's discard.
++"""Drop `writer`'s pending batch unless a stage holds it, and report its faces on `cell`."""
+ function _discard_staged!(writer::Writer, cell::DiagCell, frame::Int)
+-    ref = @atomicswap writer.cell.pending = nothing
+-    ref === nothing && return nothing
+-    mask = ref[].mask
++    _try_pending!(writer.cell) && _discard_held!(writer, cell, frame)
++    nothing
++end
++
++# Design: §11.4, §12.7.
++"""Wait out a stage in flight, then drop `writer`'s pending batch as `_discard_staged!` does."""
++function _discard_late_batch!(writer::Writer, cell::DiagCell, frame::Int)
++    _wait_pending!(writer.cell) && _discard_held!(writer, cell, frame)
++    nothing
++end
++
++"""Drop the batch the caller holds busy in `writer`'s cell, and report its faces on `cell`."""
++function _discard_held!(writer::Writer, cell::DiagCell, frame::Int)
++    mask = _held_batch(writer.cell).mask
++    _leave!(writer.cell, CELL_EMPTY)
+     report_cell!(cell, ReplayDiscardedStaging(Symbol[writer.faces[i] for i in 1:length(mask)
+                                                      if mask[i]],
+                                               frame))
+@@ -2461,9 +2477,9 @@ function _discard_late_staging!(sim::Simulation, roster::Vector{RosterEntry})
+     frame = sim.run.frame + 1
+     for entry in roster
+         handle = _handle(entry)
+-        _discard_staged!(handle.writer, handle.diag_cell, frame)
++        _discard_late_batch!(handle.writer, handle.diag_cell, frame)
+     end
+-    _discard_staged!(sim.data_plane.harness, sim.data_plane.harness_diag, frame)
++    _discard_late_batch!(sim.data_plane.harness, sim.data_plane.harness_diag, frame)
+     nothing
+ end
+ 
+diff --git a/test/test_dataplane.jl b/test/test_dataplane.jl
+index 6054e2dc..f9381be6 100644
+--- a/test/test_dataplane.jl
++++ b/test/test_dataplane.jl
+@@ -46,7 +46,7 @@ function dataplane_exchange()
+         sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
+         stage!(sim, "in" => 1.0)                 # predates boundary zero: cleared by init!
+         init!(sim, set(u = (in = 0.0,)))
+-        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
++        @test staged_batch(sim.data_plane.harness) === nothing
+         @test modes(sim, "c").count == 0
+         stage!(sim, "in" => 1.0)                 # the pre-run sequence: init! → stage! → run!
+         @test modes(sim, "c").count == 0
+@@ -79,7 +79,7 @@ function dataplane_exchange()
+               [(:stage!, :unknown_root_input, :flaps), (:stage!, :unconvertible, :a)]
+         @test refused[1].value == 1.0 && refused[1].vocabulary == [:a, :b]
+         @test refused[2].value == "high" && refused[2].related === Float64
+-        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
++        @test staged_batch(sim.data_plane.harness) === nothing
+         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
+         # What converts is staged converted, as before.
+         stage!(sim, "b" => 4)
+@@ -190,7 +190,7 @@ function dataplane_exchange()
+         @test latest(sim).t == sim.model.exec.clock.t
+     end
+ 
+-    @testset "staging from another task: the CAS merge loses nothing it shouldn't (§11.4)" begin
++    @testset "staging from another task: the merge under the cell's word loses nothing it shouldn't (§11.4)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+         writer = Threads.@spawn for i in 1:1000
+@@ -498,8 +498,176 @@ function dataplane_pool()
+     end
+ end
+ 
++# --- the staging cell: the budget, the word and its takers (§9.8, §11.4) --------
++
++# Four root inputs of four types.
++struct MixedSink <: AbstractComponent end
++x_init(::MixedSink) = nothing
++u_types(::MixedSink) = (a = Float64, c = SVector{3,Float64}, k = Int, on = Bool)
++y_types(::MixedSink) = (y = Float64,)
++y_feedthrough(::MixedSink, (; u)) = (y = u.a + u.c[1] + u.k * u.on,)
++mixed_root() = Group((; m = MixedSink());
++                     input_wires = ("a" => "m/a", "c" => "m/c", "k" => "m/k", "on" => "m/on"))
++mixed_zero() = set(u = (a = 0.0, c = SVector(0.0, 0.0, 0.0), k = 0, on = false))
++
++# The device loop's idiom, as one call to measure.
++stage_datum(handle, datum) = stage!(handle, map_input(datum, binding(handle))...)
++
++# Stager `i`'s sixteen faces, and its levels 1, 2, … until `stop`, each written
++# to all of them in one call; the last level lands in `last_levels[i]`. It yields
++# now and then, so a run on one thread interleaves.
++stager_faces(i) = [Symbol(p, j) for p in ("a", "b") for j in (8i - 7):8i]
++function stage_levels!(handle, i, stop, last_levels)
++    faces = Tuple(String.(stager_faces(i)))
++    k = 0
++    while !stop[]
++        k += 1
++        stage!(handle, ntuple(j -> faces[j] => Float64(k), Val(16))...)
++        k % 64 == 0 && yield()
++    end
++    last_levels[i] = k
++end
++
++function dataplane_cell()
++    @testset "a clean `stage!` through a handle allocates nothing: mixed types, a merge, a wide writer and `map_input` (§9.8, §11.4)" begin
++        sim = Simulation(mixed_root(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("m"), Enumerated("a", "c", "k", "on"))
++        init!(sim, mixed_zero())
++        four = ("a" => 0.5, "c" => SVector(1.0, 2.0, 3.0), "k" => 7, "on" => true)
++        stage!(handle, four...); step!(sim)                   # warm the shim and the drain
++        @test allocated_bytes(stage!, handle, four...) == 0   # into the empty cell
++        stage!(handle, :k => 8)
++        @test allocated_bytes(stage!, handle, :k => 9) == 0   # merged into the pending batch
++        step!(sim)
++        @test signal(sim, "", :k) === 9 && signal(sim, "", :a) === 0.5 && signal(sim, "", :on)
++
++        wide = Simulation(wide_root_inputs(150); Δt_frame = 1//10)   # 300 root faces
++        gui = attach!(wide, Pad("gui"), Greedy())
++        init!(wide, wide_zero(150))
++        stage!(gui, "b150" => 1.0); step!(wide)
++        @test allocated_bytes(stage!, gui, "b150" => 2.0) == 0
++        step!(wide)
++        @test signal(wide, "", :b150) === 2.0 && signal(wide, "", :a1) === 0.0
++
++        tabled = Simulation(mixed_root(); Δt_frame = 1//10)
++        stick = attach!(tabled, Pad("stick"),
++                        TableBinding(x = (face = "a", deadzone = 0.5), trim = (face = "k",),
++                                     gear = (face = "on",)))
++        init!(tabled, mixed_zero())
++        datum = (x = 0.75, trim = 3, gear = true)
++        stage_datum(stick, datum); step!(tabled)
++        @test allocated_bytes(stage_datum, stick, datum) == 0
++        step!(tabled)
++        @test signal(tabled, "", :a) === 0.5 && signal(tabled, "", :k) === 3
++    end
++
++    @testset "a `pending` read that finds no value allocates nothing: an empty cell, a batch without the face (§9.8, §11.7)" begin
++        sim = Simulation(mixed_root(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("m"), Enumerated("a", "c", "k", "on"))
++        init!(sim, mixed_zero())
++        pending(handle, 1); pending(handle, 2)                 # warm the read
++        @test allocated_bytes(pending, handle, 1) == 0          # a Float64 face, the cell empty
++        @test allocated_bytes(pending, handle, 2) == 0          # an SVector{3,Float64} face
++        stage!(handle, "k" => 4)
++        @test allocated_bytes(pending, handle, 1) == 0          # pending, without either face
++        @test allocated_bytes(pending, handle, 2) == 0
++        @test pending(handle, 1) === nothing && pending(handle, 3) === Some(4)
++    end
++
++    @testset "tasks staging through one handle while the loop drains lose no write, tear no batch and keep the newest (§11.4)" begin
++        # Each stager writes its sixteen faces together, so drained faces that
++        # disagree are a torn batch and a level below the last drained one is a
++        # lost newer write.
++        sim = Simulation(wide_root_inputs(32); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("many"), Greedy())
++        init!(sim, wide_zero(32))
++        stop, last_levels = Threads.Atomic{Bool}(false), zeros(Int, 4)
++        stagers = [Threads.@spawn(stage_levels!(handle, i, stop, last_levels)) for i in 1:4]
++        drained, torn, regressed = zeros(4), 0, 0
++        for frame in 1:2001
++            frame == 2001 && (stop[] = true; foreach(wait, stagers))   # the last frame drains the rest
++            step!(sim)
++            for i in 1:4
++                levels = [signal(sim, "", face) for face in stager_faces(i)]
++                torn += !allequal(levels)
++                regressed += levels[1] < drained[i]
++                drained[i] = levels[1]
++            end
++            yield()
++        end
++        @test torn == 0 && regressed == 0
++        @test drained == Float64.(last_levels) && all(>(0), last_levels)
++    end
++
++    @testset "a stage into a drained cell starts a fresh batch, with no face of the drained one (§11.4, D-202)" begin
++        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
++        init!(sim, set(u = (a = 0.0, b = 0.0)))
++        stage!(handle, "a" => 1.0)
++        step!(sim)
++        stage!(handle, "b" => 2.0)
++        @test pending(handle, 1) === nothing && pending(handle, 2) === Some(2.0)
++        step!(sim)
++        @test trace(sim).batches == [TraceBatch(1, 1, Pair{Int,Any}[1 => 1.0]),
++                                     TraceBatch(2, 1, Pair{Int,Any}[2 => 2.0])]
++    end
++
++    @testset "a frame top that meets a stage in flight leaves the writer's whole pending set to the next top (§11.4)" begin
++        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
++        init!(sim, set(u = (a = 0.0, b = 0.0)))
++        stage!(handle, "a" => 1.0)
++        stage!(handle, "b" => 2.0)
++        cell = handle.writer.cell
++        Redstone._wait_busy!(cell)              # a stage in flight, as another task holds it
++        step!(sim)
++        @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 0.0
++        @test isempty(trace(sim).batches)
++        Redstone._leave!(cell, Redstone.CELL_PENDING)
++        step!(sim)
++        @test signal(sim, "", :a) === 1.0 && signal(sim, "", :b) === 2.0
++        @test trace(sim).batches == [TraceBatch(2, 1, Pair{Int,Any}[1 => 1.0, 2 => 2.0])]
++    end
++
++    @testset "a stager waits out a stage in flight, yielding, and merges once the word is left (§11.4)" begin
++        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
++        init!(sim, set(u = (a = 0.0, b = 0.0)))
++        stage!(handle, "a" => 1.0)
++        cell = handle.writer.cell
++        Redstone._wait_busy!(cell)              # a stage in flight, as another task holds it
++        # Sticky to this thread and queued ahead of this task, so the stager has
++        # met the busy word once the yield returns, and has yielded back.
++        stager = @async stage!(handle, "b" => 2.0)
++        yield()
++        @test !istaskdone(stager)
++        Redstone._leave!(cell, Redstone.CELL_PENDING)
++        @test timedwait(() -> istaskdone(stager), 60.0; pollint = 0.01) === :ok
++        wait(stager)
++        @test pending(handle, 1) === Some(1.0) && pending(handle, 2) === Some(2.0)
++    end
++
++    @testset "a door waits out a stage in flight and leaves every cell empty (§11.4, §12.6)" begin
++        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
++        handle = attach!(sim, Pad("d"), Enumerated("a"))
++        init!(sim, set(u = (a = 0.0, b = 0.0)))
++        stage!(sim, "b" => 2.0)
++        cell = handle.writer.cell
++        Redstone._wait_busy!(cell)              # a stage in flight into the empty device cell
++        door = Threads.@spawn init!(sim, set(u = (a = 0.0, b = 0.0)))
++        # The door cannot pass a word that stays busy, so the wait's length
++        # bounds only how long a door that does not wait has to show.
++        @test timedwait(() -> istaskdone(door), 0.2; pollint = 0.01) === :timed_out
++        Redstone._leave!(cell, Redstone.CELL_PENDING)   # the stage lands
++        @test timedwait(() -> istaskdone(door), 60.0; pollint = 0.01) === :ok
++        wait(door)
++        @test staged_batch(handle.writer) === nothing && staged_batch(sim.data_plane.harness) === nothing
++    end
++end
++
+ function test_dataplane()
+     dataplane_exchange()
+     dataplane_wide_surface()
+     dataplane_pool()
++    dataplane_cell()
+ end
+diff --git a/test/test_devices.jl b/test/test_devices.jl
+index 34ab9c2c..a618a934 100644
+--- a/test/test_devices.jl
++++ b/test/test_devices.jl
+@@ -314,9 +314,9 @@ function test_devices()
+         # pends in the cell — exactly one of the two, timing's choice — and init!
+         # clears whatever pends with the trajectory it predates (§12.6).
+         @test (signal(sim, "", :a) === 0.7) ⊻
+-              ((@atomic handle.writer.cell.pending) !== nothing)
++              (staged_batch(handle.writer) !== nothing)
+         init!(sim, set(u = (a = 0.0, b = 0.0)))
+-        @test (@atomic handle.writer.cell.pending) === nothing
++        @test staged_batch(handle.writer) === nothing
+     end
+ 
+     @testset "wait_next_snapshot observes ordered boundaries and wakes on the stop (§12.3, §12.4)" begin
+@@ -1421,7 +1421,7 @@ function test_devices()
+         @test pending(enumerated_handle, 1) === nothing
+         stage!(enumerated_handle, "in" => 3)             # converted at staging
+         @test pending(enumerated_handle, 1) === Some(3.0)
+-        @test (@atomic enumerated_handle.writer.cell.pending) !== nothing   # a read, never a take
++        @test staged_batch(enumerated_handle.writer) !== nothing   # a read, never a take
+         @test pending(greedy_handle, 1) === nothing       # another device's write is invisible
+         snapshot = latest(sim)
+         @test peek(views[("ctl", :e)], enumerated_handle, snapshot) === 3.0
+diff --git a/test/test_diagnostics.jl b/test/test_diagnostics.jl
+index d8096a86..247400da 100644
+--- a/test/test_diagnostics.jl
++++ b/test/test_diagnostics.jl
+@@ -99,8 +99,8 @@ function diagnostics_channel()
+         # The stream's good datums survived — newest wins within the staged batch —
+         # applied by a drain the stop did not beat, or still pending in the cell:
+         # exactly one of the two, timing's choice.
+-        p = @atomic handle.writer.cell.pending
+-        @test (p === nothing ? signal(sim, "", :a) : p[].staged[1]) === 0.9
++        p = staged_batch(handle.writer)
++        @test (p === nothing ? signal(sim, "", :a) : p.staged[1]) === 0.9
+     end
+ 
+     @testset "the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)" begin
+diff --git a/test/test_lifecycle.jl b/test/test_lifecycle.jl
+index 71bc0449..67441cd1 100644
+--- a/test/test_lifecycle.jl
++++ b/test/test_lifecycle.jl
+@@ -91,7 +91,7 @@ function test_lifecycle()
+             @test d.call === :init! && d.reason === :range && d.argument === :t0
+             @test latest(sim) === before && lifecycle(sim) === :initialized
+             @test sim.run === run_before
+-            @test (@atomic sim.data_plane.harness.cell.pending) !== nothing
++            @test staged_batch(sim.data_plane.harness) !== nothing
+             @test sim.model.exec.clock.t₀ == 3.0 && sim.model.exec.xbuf == x_before
+ 
+             # A fresh simulation stays unopened, its trace unreadable as before.
+@@ -164,12 +164,12 @@ function test_lifecycle()
+         # staged batch stand.
+         function refused(sim, argument, f)
+             before, run_before = latest(sim), sim.run
+-            pending = @atomic sim.data_plane.harness.cell.pending
++            staged = staged_batch(sim.data_plane.harness)
+             ds = carried_diagnostics(failure(f))
+             @test length(ds) == 1 && ds[1] isa ArgumentInvalid && ds[1].reason === :range
+             @test ds[1].argument === argument
+             @test latest(sim) === before && sim.run === run_before && lifecycle(sim) === :initialized
+-            @test (@atomic sim.data_plane.harness.cell.pending) === pending
++            @test staged_batch(sim.data_plane.harness) === staged
+         end
+         sim = fresh()
+         for t_end in (1e300, big"1e400")   # the second converts to `Inf`: checked as given
+@@ -1071,7 +1071,7 @@ function test_lifecycle()
+         step!(sim; frames = 3)
+         cp = checkpoint(sim)
+         rig.at_restore[] = () -> (seen[] = (sim.run, lifecycle(sim), @atomic(sim.run.opened),
+-                                             @atomic(sim.data_plane.harness.cell.pending)))
++                                             staged_batch(sim.data_plane.harness)))
+         for door in (() -> restore!(sim, cp), () -> replay!(sim, recording; restore = false,
+                                                               to_boundary = 3))
+             old = sim.run
+diff --git a/test/test_roster.jl b/test/test_roster.jl
+index 5d691d46..8ca1cbd6 100644
+--- a/test/test_roster.jl
++++ b/test/test_roster.jl
+@@ -217,7 +217,7 @@ function test_roster()
+         @test refused.reason === :unknown_root_input && refused.argument === :bb &&
+               refused.vocabulary == [:a, :b]
+         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
+-        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
++        @test staged_batch(sim.data_plane.harness) === nothing
+     end
+ 
+     @testset "the harness writer checks a value against its root input's type before the roster (§11.4, D-494)" begin
+@@ -231,14 +231,14 @@ function test_roster()
+         @test (refused.call, refused.reason, refused.argument) == (:stage!, :unconvertible, :a)
+         @test refused.value == "high" && refused.related === Float64
+         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
+-        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
++        @test staged_batch(sim.data_plane.harness) === nothing
+         # Beside an entry that would stand, the refusal is collected with the
+         # call's others, and the call stages and records nothing.
+         refusal = @test_throws DiagnosticError stage!(sim, "b" => 2.0, "a" => "high", "bb" => 1.0)
+         @test [(d.reason, d.argument) for d in diagnostics(refusal.value)] ==
+               [(:unconvertible, :a), (:unknown_root_input, :bb)]
+         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
+-        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
++        @test staged_batch(sim.data_plane.harness) === nothing
+         # A value that converts leaves the claim to decide: recorded as the
+         # caller wrote it, the rest of the call standing.
+         stage!(sim, "a" => 1, "b" => 2)
+@@ -280,12 +280,12 @@ function test_roster()
+         @test timedwait(() -> istaskdone(change), 60.0; pollint = 0.01) === :ok
+         @test sim.data_plane.harness !== old_harness && isempty(sim.data_plane.claimedby.incumbents)
+         # The write staged ahead of the change landed whole, in the old writer's cell.
+-        @test (@atomic old_harness.cell.pending)[].staged == (3.0,)
++        @test staged_batch(old_harness).staged == (3.0,)
+     end
+ 
+     @testset "a roster change drops a pending harness batch (§11.4, D-525)" begin
+         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+-        pending_batch() = @atomic sim.data_plane.harness.cell.pending
++        pending_batch() = staged_batch(sim.data_plane.harness)
+         dev = Pad("d")
+         # The whole batch goes, the write to the face still unclaimed too, and
+         # nothing is recorded, as at a door (§12.6).
+diff --git a/test/test_trace.jl b/test/test_trace.jl
+index 585f0710..a9c6b116 100644
+--- a/test/test_trace.jl
++++ b/test/test_trace.jl
+@@ -1263,6 +1263,75 @@ function trace_discarded_stepped_staging()
+     end
+ end
+ 
++# The cell `release_held` leaves pending, once, from inside a frame: on the loop
++# task, past that frame's top, as a stage in flight on another task would land.
++const HELD_CELL = Ref{Any}(nothing)
++function release_held(u)
++    cell = HELD_CELL[]
++    cell === nothing || (HELD_CELL[] = nothing; Redstone._leave!(cell, Redstone.CELL_PENDING))
++    u
++end
++release_model() = Group((; c = Fn{Float64}(release_held));
++                        input_wires = ("in" => "c/u",), output_wires = ("c/y" => "y",))
++
++# The same, through a task scheduled from inside the advance's last frame. Queued
++# on the loop task's thread, it first runs once the advance's tail yields.
++function release_from_tail(u)
++    cell = HELD_CELL[]
++    cell === nothing || (HELD_CELL[] = nothing; @async Redstone._leave!(cell, Redstone.CELL_PENDING))
++    u
++end
++tail_release_model() = Group((; c = Fn{Float64}(release_from_tail));
++                             input_wires = ("in" => "c/u",), output_wires = ("c/y" => "y",))
++
++function trace_discarded_inflight_staging()
++    @testset "a replaying frame top skips a stage in flight, and the next top discards it under its own frame (§11.4, §12.7)" begin
++        sim = Simulation(release_model(); Δt_frame = 1//10)
++        init!(sim, set(u = (in = 0.0,)))
++        stage!(sim, "in" => 1.0)
++        step!(sim; frames = 4)
++        trc = trace(sim)
++
++        sim2 = Simulation(release_model(); Δt_frame = 1//10)
++        init!(sim2, set(u = (in = 0.0,)))
++        replay!(sim2, trc; to_boundary = 1)
++        stage!(sim2, "in" => 9.0)
++        cell = sim2.data_plane.harness.cell
++        Redstone._wait_busy!(cell)                  # a stage in flight at frame 2's top
++        HELD_CELL[] = cell                          # that lands inside frame 2
++        @test step!(sim2; frames = 2) == 2
++        @test HELD_CELL[] === nothing
++        seen = [d for status in status_series(sim2).status
++                  for d in writer_status(status, "harness").recent if d isa ReplayDiscardedStaging]
++        @test only(seen).faces == [:in] && only(seen).frame == 3
++        @test staged_batch(sim2.data_plane.harness) === nothing
++        @test signal(sim2, "", :in) === 1.0         # the recording's level, never 9.0
++    end
++
++    @testset "a replaying advance's tail waits out a stage in flight and discards its batch (§11.4, §12.7)" begin
++        sim = Simulation(tail_release_model(); Δt_frame = 1//10)
++        init!(sim, set(u = (in = 0.0,)))
++        stage!(sim, "in" => 1.0)
++        step!(sim; frames = 4)
++        trc = trace(sim)
++
++        sim2 = Simulation(tail_release_model(); Δt_frame = 1//10)
++        init!(sim2, set(u = (in = 0.0,)))
++        replay!(sim2, trc; to_boundary = 1)
++        stage!(sim2, "in" => 9.0)
++        cell = sim2.data_plane.harness.cell
++        Redstone._wait_busy!(cell)                  # a stage in flight through frame 2
++        HELD_CELL[] = cell                          # that lands in the tail's wait
++        @test step!(sim2; frames = 1) == 1
++        @test staged_batch(sim2.data_plane.harness) === nothing
++        step!(sim2)                                 # whose top reports the tail's discard
++        seen = [d for status in status_series(sim2).status
++                  for d in writer_status(status, "harness").recent if d isa ReplayDiscardedStaging]
++        @test only(seen).faces == [:in] && only(seen).frame == 3
++        @test signal(sim2, "", :in) === 1.0
++    end
++end
++
+ # The harness arm of the same discard, with a concurrent route into it: a
+ # spawned device whose `stage!(sim, …)` — the harness writer's own surface,
+ # not the device's claim — lands mid-replay, frame after frame, from its own
+@@ -2094,6 +2163,7 @@ function test_trace()
+     trace_discarded_staging()
+     trace_discarded_late_staging()
+     trace_discarded_stepped_staging()
++    trace_discarded_inflight_staging()
+     trace_discarded_harness()
+     trace_checkpoints()
+     trace_overlay()
+diff --git a/test/utils.jl b/test/utils.jl
+index 667ff774..527ea8ac 100644
+--- a/test/utils.jl
++++ b/test/utils.jl
+@@ -41,6 +41,15 @@ poke!(sim, face, v) =
+     (scatter_cell!(sim.model.exec.table, sim.model.exec.act.layout.addr[("", Symbol(face))], v);
+      nothing)
+ 
++# A writer's pending batch, copied under its word as the drain copies it, or
++# `nothing` from an empty cell (§11.4).
++function staged_batch(writer)
++    Redstone._wait_pending!(writer.cell) || return nothing
++    batch = Redstone._held_batch(writer.cell)
++    Redstone._leave!(writer.cell, Redstone.CELL_PENDING)
++    batch
++end
++
+ # Two signal tables block by block: a `SignalTable` defines no `==`, and a
+ # checkpoint's `==` is identity.
+ same_table(a::SignalTable, b::SignalTable) =

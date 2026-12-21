@@ -1,0 +1,4 @@
+stage!(sim, two pairs), the cell empty: 0 B
+stage!(sim, two pairs), merging: 0 B
+stage!(sim, an Int to a Float64 face): 496 B
+stage!(handle, an Int to a Float64 face): 496 B

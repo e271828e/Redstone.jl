@@ -1,0 +1,12 @@
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/staging_garbage/probes/first_stage.jl:42
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/staging_garbage/probes/first_stage.jl:42
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/staging_garbage/probes/first_stage.jl:42
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/staging_garbage/probes/first_stage.jl:42
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/staging_garbage/probes/first_stage.jl:42
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/staging_garbage/probes/first_stage.jl:42
+faces=300 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 151.767, second 0.022, first of four pairs 61.847, first Int 69.651, second Int 0.016
+faces=300 harness split=true ahead=false: ahead 0.0, shim alone 155.22, first stage! 6.97, second 0.02, first of four pairs 62.096, first Int 69.291, second Int 0.02
+faces=300 harness split=false ahead=true: ahead 195.092, shim alone 0.0, first stage! 6.685, second 0.011, first of four pairs 60.321, first Int 48.866, second Int 0.019
+faces=300 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 132.886, second 0.016, first of four pairs 58.589, first Int 68.736, second Int 0.029
+faces=300 device split=true ahead=false: ahead 0.0, shim alone 122.579, first stage! 5.589, second 0.013, first of four pairs 56.481, first Int 66.628, second Int 0.018
+faces=300 device split=false ahead=true: ahead 211.389, shim alone 0.0, first stage! 5.705, second 0.017, first of four pairs 57.808, first Int 48.9, second Int 0.016

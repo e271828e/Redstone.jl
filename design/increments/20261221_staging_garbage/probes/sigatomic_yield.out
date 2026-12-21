@@ -1,0 +1,4 @@
+nthreads 1: masked task ran on threads [1] and ended its mask; other tasks meanwhile: [:clean]
+8 SIGINTs into a masked span: thrown_inside_the_mask, then sigatomic_end called in non-sigatomic region
+nthreads 4: masked task ran on threads [2, 3, 4, 5] and ended its mask; other tasks meanwhile: [:clean]
+8 SIGINTs into a masked span: thrown_inside_the_mask, then sigatomic_end called in non-sigatomic region

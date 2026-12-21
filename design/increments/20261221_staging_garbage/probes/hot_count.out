@@ -1,0 +1,2 @@
+threads=10 reads=false seconds=200.0 wall_s=3.86 frames=200000 stages=23173303 device_drains_tried=200000 skipped=2607 applied=197379 skipped_per_1e6_tries=13035.0 gcs=0 B_per_frame=0
+threads=10 reads=true seconds=200.0 wall_s=3.47 frames=200000 stages=2951321 device_drains_tried=200000 skipped=3603 applied=196246 skipped_per_1e6_tries=18015.0 gcs=150 B_per_frame=5350

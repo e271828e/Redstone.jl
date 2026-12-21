@@ -1,0 +1,1 @@
+caller's first call 192.46 ms; then the callee's first call 0.04 ms; its twin, never reached by a compiled caller, 177.19 ms

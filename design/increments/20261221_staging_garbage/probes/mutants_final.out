@@ -1,0 +1,17 @@
+vararg ['Redstone: 133 assertions, 132 passed, 1 failed, 0 errored, 0 broken, in 1 file and 92.8 s'] ['test_dataplane.jl:538'] [] 
+closure_offsets ['Redstone: 133 assertions, 129 passed, 4 failed, 0 errored, 0 broken, in 1 file and 93.0 s'] ['test_dataplane.jl:538', 'test_dataplane.jl:540', 'test_dataplane.jl:548', 'test_dataplane.jl:559'] [] 
+merge_alloc ['Redstone: 133 assertions, 132 passed, 1 failed, 0 errored, 0 broken, in 1 file and 85.1 s'] ['test_dataplane.jl:540'] [] 
+wide_alloc ['Redstone: 133 assertions, 132 passed, 1 failed, 0 errored, 0 broken, in 1 file and 84.5 s'] ['test_dataplane.jl:548'] [] 
+map_input_alloc ['Redstone: 133 assertions, 132 passed, 1 failed, 0 errored, 0 broken, in 1 file and 84.4 s'] ['test_dataplane.jl:559'] [] 
+drain_ignores_busy ['Redstone: 133 assertions, 129 passed, 4 failed, 0 errored, 0 broken, in 1 file and 85.8 s'] ['test_dataplane.jl:585', 'test_dataplane.jl:611', 'test_dataplane.jl:612', 'test_dataplane.jl:616'] [] 
+stager_no_take ['Redstone: 133 assertions, 131 passed, 2 failed, 0 errored, 0 broken, in 1 file and 83.4 s'] ['test_dataplane.jl:585', 'test_dataplane.jl:630'] [] 
+door_tries ['Redstone: 133 assertions, 131 passed, 2 failed, 0 errored, 0 broken, in 1 file and 84.6 s'] ['test_dataplane.jl:647', 'test_dataplane.jl:651'] [] 
+replay_ignores_busy ['Redstone: 652 assertions, 650 passed, 1 failed, 1 errored, 0 broken, in 1 file and 129.5 s'] ['test_trace.jl:1306', 'test_trace.jl:1330'] [] 
+late_tries ['Redstone: 652 assertions, 651 passed, 1 failed, 0 errored, 0 broken, in 1 file and 129.1 s'] ['test_trace.jl:1326'] [] 
+no_mask_clear ['Redstone: 597 assertions, 595 passed, 2 failed, 0 errored, 0 broken, in 3 files and 98.2 s'] ['test_dataplane.jl:596', 'test_dataplane.jl:598'] [] 
+stager_no_take ['Redstone: 133 assertions, 131 passed, 2 failed, 0 errored, 0 broken, in 1 file and 83.5 s'] ['test_dataplane.jl:585', 'test_dataplane.jl:630'] [] 
+stager_no_take ['Redstone: 133 assertions, 131 passed, 2 failed, 0 errored, 0 broken, in 1 file and 63.4 s'] ['test_dataplane.jl:585', 'test_dataplane.jl:630'] [] 
+stager_no_take ['Redstone: 133 assertions, 131 passed, 2 failed, 0 errored, 0 broken, in 1 file and 63.8 s'] ['test_dataplane.jl:585', 'test_dataplane.jl:630'] [] 
+stager_no_take ['Redstone: 133 assertions, 131 passed, 2 failed, 0 errored, 0 broken, in 1 file and 63.5 s'] ['test_dataplane.jl:585', 'test_dataplane.jl:630'] [] 
+== -t 1
+Redstone: 785 assertions, 785 passed, 0 failed, 0 errored, 0 broken, in 2 files and 130.0 s

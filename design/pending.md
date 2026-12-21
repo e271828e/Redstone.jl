@@ -36,7 +36,9 @@ item changes what the spec says, the spec edit is part of the item.
       cell holds its batch itself, under a word the loop only tries.
     - The rulings, the figures and what is open are
       `design/increments/20261221_staging_garbage/notes_staging_garbage.md`.
-    - Left: the record, the patch and the cold review.
+    - Left: the user's rulings on the two points the notes hold open, the
+      patch and the cold review. The notes file is the record, with the
+      handover to the session that lands the code.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

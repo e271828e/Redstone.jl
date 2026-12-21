@@ -1,0 +1,11 @@
+trace = true
+  4 faces: stage one pair 79.39999999999999, four pairs 156.5, four merging 155.1; an empty drain! 132.8
+           drain! of four pending 194.39999999999998, of one 127.80000000000001
+  300 faces: stage one pair (the last face) 255.90000000000003, all 300 pairs 53877.5; an empty drain! 133.2
+           drain! of one pending 366.3999999999999, of 300 1924.5999999999985
+trace = false
+  4 faces: stage one pair 75.7, four pairs 157.70000000000002, four merging 155.1; an empty drain! 128.8
+           drain! of four pending 161.59999999999997, of one 94.60000000000001
+  300 faces: stage one pair (the last face) 253.1, all 300 pairs 54592.700000000004; an empty drain! 140.1
+           drain! of one pending 161.9, of 300 -821.5000000000073
+  4 faces: stage one Int to a Float64 face 795.8, one Float64 76.2

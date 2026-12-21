@@ -1,0 +1,4 @@
+Float64 face, not pending: 0 B, 0 objects
+SVector{3,Float64} face, not pending: 0 B, 0 objects
+Float64 face, pending: 80 B, 4 objects
+SVector{3,Float64} face, pending: 128 B, 4 objects

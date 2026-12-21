@@ -1,0 +1,14 @@
+{ 8.14 6.29 6.03 }
+faces=4 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 188.086, second 0.02, first of four pairs 50.139, first Int 47.402, second Int 0.027
+faces=4 harness split=true ahead=false: ahead 0.0, shim alone 135.53, first stage! 7.933, second 0.038, first of four pairs 39.676, first Int 35.706, second Int 0.027
+faces=4 harness split=false ahead=true: ahead 222.553, shim alone 0.0, first stage! 7.097, second 0.018, first of four pairs 33.602, first Int 23.179, second Int 0.018
+faces=4 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 138.604, second 0.027, first of four pairs 35.477, first Int 47.762, second Int 0.041
+faces=4 device split=true ahead=false: ahead 0.0, shim alone 115.121, first stage! 6.448, second 0.019, first of four pairs 43.372, first Int 33.03, second Int 0.027
+faces=4 device split=false ahead=true: ahead 167.736, shim alone 0.0, first stage! 7.286, second 0.042, first of four pairs 37.564, first Int 23.999, second Int 0.021
+faces=300 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 142.477, second 0.021, first of four pairs 45.684, first Int 30.478, second Int 0.021
+faces=300 harness split=true ahead=false: ahead 0.0, shim alone 165.611, first stage! 7.673, second 0.024, first of four pairs 42.572, first Int 39.207, second Int 0.026
+faces=300 harness split=false ahead=true: ahead 191.912, shim alone 0.0, first stage! 7.57, second 0.02, first of four pairs 45.092, first Int 32.136, second Int 0.03
+faces=300 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 189.112, second 0.032, first of four pairs 55.349, first Int 69.01, second Int 0.049
+faces=300 device split=true ahead=false: ahead 0.0, shim alone 154.095, first stage! 7.117, second 0.031, first of four pairs 44.204, first Int 73.78, second Int 0.038
+faces=300 device split=false ahead=true: ahead 213.453, shim alone 0.0, first stage! 7.901, second 0.039, first of four pairs 49.639, first Int 39.917, second Int 0.034
+{ 11.21 7.61 6.55 }

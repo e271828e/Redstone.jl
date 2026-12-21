@@ -1,0 +1,12 @@
+faces=4 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 177.204, second 0.023, first of four pairs 68.174, first Int 82.015, second Int 0.025
+faces=4 harness split=true ahead=false: ahead 0.0, shim alone 159.675, first stage! 8.108, second 0.021, first of four pairs 72.181, first Int 93.514, second Int 0.026
+faces=4 harness split=false ahead=true: ahead 280.452, shim alone 0.0, first stage! 7.268, second 0.021, first of four pairs 69.991, first Int 54.72, second Int 0.02
+faces=4 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 162.201, second 0.026, first of four pairs 74.004, first Int 89.868, second Int 0.033
+faces=4 device split=true ahead=false: ahead 0.0, shim alone 157.322, first stage! 5.767, second 0.036, first of four pairs 87.422, first Int 74.585, second Int 0.029
+faces=4 device split=false ahead=true: ahead 226.167, shim alone 0.0, first stage! 12.315, second 0.021, first of four pairs 70.561, first Int 46.456, second Int 0.016
+faces=300 harness split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 162.666, second 0.035, first of four pairs 76.467, first Int 95.683, second Int 0.048
+faces=300 harness split=true ahead=false: ahead 0.0, shim alone 174.13, first stage! 7.807, second 0.017, first of four pairs 66.85, first Int 76.818, second Int 0.021
+faces=300 harness split=false ahead=true: ahead 219.624, shim alone 0.0, first stage! 7.157, second 0.018, first of four pairs 67.224, first Int 60.442, second Int 0.027
+faces=300 device split=false ahead=false: ahead 0.0, shim alone 0.0, first stage! 170.135, second 0.022, first of four pairs 64.971, first Int 77.481, second Int 0.022
+faces=300 device split=true ahead=false: ahead 0.0, shim alone 149.108, first stage! 5.741, second 0.016, first of four pairs 65.246, first Int 81.76, second Int 0.026
+faces=300 device split=false ahead=true: ahead 215.231, shim alone 0.0, first stage! 8.209, second 0.016, first of four pairs 67.026, first Int 60.151, second Int 0.02

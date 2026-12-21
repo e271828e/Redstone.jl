@@ -1,0 +1,12 @@
+== wt_master
+ [1] include(mod::Module, _path::String)
+   @ Base ./Base.jl:309
+ [2] exec_options(opts::Base.JLOptions)
+   @ Base ./client.jl:344
+ [3] _start()
+   @ Base ./client.jl:577
+== ../wt
+Float64 face, not pending: 32 B, 1 objects
+SVector{3,Float64} face, not pending: 48 B, 1 objects
+Float64 face, pending: 80 B, 4 objects
+SVector{3,Float64} face, pending: 128 B, 4 objects
