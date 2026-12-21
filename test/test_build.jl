@@ -2660,6 +2660,23 @@ function build_specializations()
         build_opaque(Vehicle(); activations = (Float64, FreshDual))
         @test specialization_counts(SCALAR_FREE_LAYER) == counts
     end
+
+    @testset "nor does a new state or port type compile the expression builders again (§9.7, D-289)" begin
+        # The first width compiles what the builders compile once. The frame
+        # after the build runs the gathers and scatters the build does not.
+        # `_atom` is off the list, since walks compiled per type infer it too.
+        builders = (Redstone._reconstruct_expr, Redstone._rebuild_expr, Redstone._flatten_expr,
+                    _mreconstruct_expr, _mflatten_expr)
+        function first_frame(N)
+            sim = Simulation(build_opaque(FreshWidth{N}(1.0)); Δt_frame = 1//10)
+            init!(sim)
+            step!(sim)
+        end
+        first_frame(41)
+        counts = specialization_counts(builders)
+        first_frame(43)
+        @test specialization_counts(builders) == counts
+    end
 end
 
 # --- every component at `ProbeDual` (§9.4, D-099) -----------------------------

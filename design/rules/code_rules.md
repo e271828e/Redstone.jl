@@ -106,7 +106,13 @@ Traps the code does not warn about, each hit more than once while building.
   over it compiles again for every type the function is generated for.
   `_record_size` and `_store_entries!` paid about 10 ms each per batch type
   (`design/increments/20261221_drain_compile/notes_drain_compile.md`). A
-  comprehension that captures no type, as `_apply!`'s, pays nothing;
+  comprehension that captures no type, as `_apply!`'s, pays nothing. A helper
+  that a generator calls on a type takes it with `@nospecialize`, not through
+  `where {P}`, and walks its fields by index, since `fieldtypes` returns a
+  tuple and a loop over one compiles per length. The expression builders of
+  `leaves.jl` paid 120 ms on a small model and 1.2 s on one of 64
+  state and port types
+  (`design/reports/20261221_generator_compile/report.md`);
 - assert a store's type on the `Ref` — `(v[ci]::Base.RefValue{S})[]` — never
   after `[]`, which boxes 16 bytes;
 - **a type's printed form depends on the printing module**, so never

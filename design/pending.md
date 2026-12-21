@@ -55,28 +55,6 @@ item changes what the spec says, the spec edit is part of the item.
     gate passing on it with 13 764 assertions.
   - Left: the cold review, its fixes, the user's read of the diff and the
     push.
-- **Two helpers of the generated functions compile again per type** (§9.7,
-  D-289). `_bundle_expr` (`src/executor.jl`) builds a bundle's arguments in
-  a `map` whose closure captures the state type, so the `collect` over it
-  compiles again for every continuous state type, at about 6 ms each. The
-  four expression builders of `src/leaves.jl`, and `_atom` with them, take
-  the type they walk as `::Type{P}`, so each compiles again for every type.
-  Both rewrites emit the same code. From `build` through the first `step!`
-  they save 2 to 5 % on models of 10 to 128 components, and 9 to 11 % on two
-  models of 64 distinct state types written to stress the cost. A first
-  `linearize` pays again, since the state type at `Dual` is new. The audit,
-  the rewrites' text and the figures are
-  `design/reports/20261221_generator_compile/report.md`.
-  - A loose fix in two commits, with no ruling. `_bundle_expr` takes a loop,
-    as `_record_size` did, and has no pin. The builders take the type with
-    `@nospecialize`, with a pin through `test_build.jl`'s
-    `specialization_counts` across a build of a new type and a second
-    sentence on the caveat in `design/rules/code_rules.md`. A change to
-    `leaves.jl` runs the gate.
-  - Not part of the item: the report's third rewrite, and the four
-    generators that compile again per tuple width.
-  - Not looked into: the per-type compile costs outside the generators that
-    the report's section 5 reads off one trace.
 - **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
   D-530, D-540). A paced hardware-in-the-loop run needs that no collection
   pause breaks a frame deadline. The plan, where each step's rulings live

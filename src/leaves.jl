@@ -6,7 +6,7 @@
 
 # Design: §4.3, D-518.
 # Every walk below assumes placement has refused a type that is not isbits.
-_atom(::Type{P}) where {P} = P <: Real || P <: Enum
+_atom(@nospecialize(P::Type)) = P <: Real || P <: Enum
 
 """
     nleaves(P)
@@ -130,17 +130,20 @@ function _misnamed_position(::Type{P}, prefix) where {P}
 end
 
 # --- expression builders (compile time) --------------------------------------
+# The generators call these at every new type, so they and `_atom` take the type
+# with `@nospecialize` and walk its fields by index. `where {P}` would compile
+# each again per type (code_rules.md, "Source").
 
 """
 The expression rebuilding a `P` from `buffer` at `offset + base + 1`, and the
 next base.
 """
-function _reconstruct_expr(::Type{P}, base::Int) where {P}
+function _reconstruct_expr(@nospecialize(P::Type), base::Int)
     _atom(P) && return :(@inbounds buffer[offset + $(base + 1)]), base + 1
     args = Expr[]
     next_base = base
-    for field_type in fieldtypes(P)
-        child_expr, next_base = _reconstruct_expr(field_type, next_base)
+    for i in 1:fieldcount(P)
+        child_expr, next_base = _reconstruct_expr(fieldtype(P, i), next_base)
         push!(args, child_expr)
     end
     _rebuild_expr(P, args), next_base
@@ -149,7 +152,7 @@ end
 # Design: §7.1, D-507.
 # `new` calls none of `P`'s constructors, so a gather returns the value its
 # producer stored.
-_rebuild_expr(::Type{P}, args) where {P} =
+_rebuild_expr(@nospecialize(P::Type), args) =
     P <: Tuple ? Expr(:tuple, args...) :
     P <: NamedTuple ? Expr(:call, P, Expr(:tuple, args...)) :
     Expr(:new, P, args...)
@@ -158,15 +161,16 @@ _rebuild_expr(::Type{P}, args) where {P} =
 The block storing the leaves of the expression `value_expr` into `buffer` at
 `offset + base + 1`, and the next base.
 """
-function _flatten_expr(::Type{P}, value_expr, base::Int) where {P}
+function _flatten_expr(@nospecialize(P::Type), value_expr, base::Int)
     statements = Expr[]
     if _atom(P)
         push!(statements, :(@inbounds buffer[offset + $(base + 1)] = $value_expr))
         return Expr(:block, statements...), base + 1
     else
         next_base = base
-        for (i, field_type) in enumerate(fieldtypes(P))
-            block, next_base = _flatten_expr(field_type, :(getfield($value_expr, $i)), next_base)
+        for i in 1:fieldcount(P)
+            block, next_base = _flatten_expr(fieldtype(P, i), :(getfield($value_expr, $i)),
+                                             next_base)
             push!(statements, block)
         end
         return Expr(:block, statements...), next_base
@@ -179,21 +183,25 @@ end
 The expression rebuilding a `P` from the blocks `block<k>` at `offsets[k]`,
 advancing `bases`, one per eltype.
 """
-function _mreconstruct_expr(::Type{P}, eltypes::Vector, bases::Vector{Int}) where {P}
+function _mreconstruct_expr(@nospecialize(P::Type), eltypes::Vector, bases::Vector{Int})
     if _atom(P)
         eltype_index = findfirst(==(P), eltypes)
         bases[eltype_index] += 1
         return :(@inbounds $(Symbol(:block, eltype_index))[offsets[$eltype_index] +
                                                            $(bases[eltype_index])])
     end
-    _rebuild_expr(P, [_mreconstruct_expr(field_type, eltypes, bases) for field_type in fieldtypes(P)])
+    args = Expr[]
+    for i in 1:fieldcount(P)
+        push!(args, _mreconstruct_expr(fieldtype(P, i), eltypes, bases))
+    end
+    _rebuild_expr(P, args)
 end
 
 """
 The block storing the leaves of `value_expr` into the blocks `block<k>` at
 `offsets[k]`, advancing `bases`, one per eltype.
 """
-function _mflatten_expr(::Type{P}, value_expr, eltypes::Vector, bases::Vector{Int}) where {P}
+function _mflatten_expr(@nospecialize(P::Type), value_expr, eltypes::Vector, bases::Vector{Int})
     statements = Expr[]
     if _atom(P)
         eltype_index = findfirst(==(P), eltypes)
@@ -202,9 +210,9 @@ function _mflatten_expr(::Type{P}, value_expr, eltypes::Vector, bases::Vector{In
                                                                       $(bases[eltype_index])] =
                                                                       $value_expr))
     else
-        for (i, field_type) in enumerate(fieldtypes(P))
+        for i in 1:fieldcount(P)
             push!(statements,
-                  _mflatten_expr(field_type, :(getfield($value_expr, $i)), eltypes, bases))
+                  _mflatten_expr(fieldtype(P, i), :(getfield($value_expr, $i)), eltypes, bases))
         end
     end
     Expr(:block, statements...)

@@ -1294,6 +1294,23 @@ fresh_sawtooth_handler(::FreshSawtooth, (; x)) = (x = (q = x.q - 1.0,),)
 state_events(::FreshSawtooth) =
     (wrap = StateEvent(fresh_sawtooth_guard, fresh_sawtooth_handler),)
 
+"""
+    FreshWidth{N}(rate)
+
+An integrator over one `SVector{N,Float64}`, published and read back, so each
+width is a new state type and a new port type. One test counts what the
+expression builders compile for them (§9.7), at widths no other test uses.
+"""
+struct FreshWidth{N} <: AbstractComponent
+    rate::Float64
+end
+
+x_init(::FreshWidth{N}) where {N} = (q = zero(SVector{N,Float64}),)
+y_types(::FreshWidth{N}) where {N} = (q = SVector{N,Float64},)
+
+y_state(::FreshWidth, (; x)) = (q = x.q,)
+x_deriv(c::FreshWidth, (; y)) = (q = c.rate .- y.q,)
+
 """A primitive that also holds a component, a field the flatten pass never descends into (§8.5)."""
 struct OpaqueLeaf <: AbstractComponent
     hidden::Gain
