@@ -19,8 +19,8 @@ item changes what the spec says, the spec edit is part of the item.
   thunk's body, the scatter `_apply!` and the trace's write, compiles in the
   first frame of the first run that holds a writer of that type, after the
   pacer's anchor. A paced run starts with that debt. It is 25 ms for a writer
-  of 4 faces with the trace on, 480 ms for one of 300 with the trace off and
-  760 ms with it on, and 325 ms for two of 150. A replay's thunk runs only
+  of 4 faces with the trace on, and for one of 300 it is 480 ms with the
+  trace off and 760 ms with it on. A replay's thunk runs only
   when a record is due, so it compiles mid-run, in the first frame that
   applies a record of its writer: 33 ms for 4 faces and 775 ms for 300. A
   process that has drained that writer type live under the same trace switch
@@ -28,8 +28,7 @@ item changes what the spec says, the spec edit is part of the item.
   per trace switch, since the trace's type is part of the thunk's. The loop's
   own compile, about 215 ms in the first frame's call, precedes the anchor
   and costs a paced run nothing.
-  - Stage reached: probed and prototyped, and the readings are with the
-    user. The prototype compiles each thunk at the door with `precompile`,
+  - Stage reached: probed, prototyped and ruled. The prototype compiles each thunk at the door with `precompile`,
     and one replay thunk per recorded writer once the run's trace exists.
     A paced first run then carries no debt, with devices rostered or
     without, and `precompile` reaches the whole call graph. A later door's
@@ -44,9 +43,11 @@ item changes what the spec says, the spec edit is part of the item.
     `design/increments/20261220_trace_storage/probes/compile300.out`, timed
     a first `step!` that staged first, so it could not tell the first frame
     from the first drain, and it held the loop's own compile.
-  - Left: the rulings, among them where the spec states that a door pays
-    the compile, then the record, the docs commit, the patch and the cold
-    review.
+  - The six readings were ruled on 2026-12-21, and they are in the notes,
+    `design/increments/20261221_drain_compile/notes_drain_compile.md`, with
+    what was found beside the item: how the compile grows with a writer's
+    width, and a floor of 20 ms per writer type in the trace's write.
+  - Left: the record, the docs commit, the patch and the cold review.
 - **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
   D-530, D-540). A paced hardware-in-the-loop run needs that no collection
   pause breaks a frame deadline. The plan, where each step's rulings live
