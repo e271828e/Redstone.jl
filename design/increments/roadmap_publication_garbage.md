@@ -118,7 +118,9 @@ against the tip, and a second matrix followed it the same day. The record is
     the reads brought none. A GUI that peeks every widget at each render is
     the case that would pay. What one read allocates, before the step and
     after it, is measured for the step's record,
-    `20261221_staging_garbage/notes_staging_garbage.md`.
+    `20261221_staging_garbage/notes_staging_garbage.md`. The user leans to
+    dropping `pending` before the release, under "Exact types at staging" in
+    `../pending.md`.
 - **A scheduled collection on the tip.** D-542 rejects a young collection in
   the pacer's wait on measurements of the tree before steps 1 and 2. On the
   tip a device's collections already start at the head of the wait, so a

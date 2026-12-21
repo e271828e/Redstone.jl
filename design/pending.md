@@ -44,6 +44,17 @@ item changes what the spec says, the spec edit is part of the item.
     - Left: the adjudication, the fixes, the reviewer's check of the delta,
       the user's diff, the push and the scratch. The notes file is the
       record.
+- **Exact types at staging** (§9.5, §9.8, §11.3, §11.4, §11.7, D-053, D-104,
+  D-105, D-492, D-545). Ruled on 2026-12-21, beside staging's garbage. A
+  staged value is of its root input's declared type or its entry is refused,
+  on both writers, so no `stage!` converts. The fifth budget of §9.8 covers
+  the harness writer too, with a pin on `stage!(sim, …)`. The user also
+  leans to dropping `peek` and `pending` before the release, which is not
+  ruled. Stage reached: ruled and not started. The spec, the log and the
+  code are unchanged, and the spec edit is part of the item. It waits for
+  staging's garbage to close. The rulings, their reasons, the alternatives
+  rejected and what is open are
+  `design/increments/20261221_exact_staging/notes_exact_staging.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -117,7 +128,10 @@ item changes what the spec says, the spec edit is part of the item.
   its binding and its exit, since a closed tab ends no bridge loop (stage
   2); and a ruling on how §11.7's client half spells a panel, as a
   description, and on §11.7's "assembly panels compose children by path",
-  a constraint on that half with no entry (stage 4).
+  a constraint on that half with no entry (stage 4). If `pending` is
+  dropped, under "Exact types at staging" above, stage 2 also owes the read
+  that tells the bridge the loop has taken its writes. That item's notes
+  hold a sketch of the acknowledgement.
 - **The user guide and the API reference.** The reference is the Documenter
   build under `docs/`, deployed from master and already live over the
   current docstrings. The guide grows from the tutorial and the companions.
