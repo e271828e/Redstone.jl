@@ -1,0 +1,46 @@
+== baseline -t 1
+   pins          |  267    267  22.7s
+== N1 no discard compile
+   red test_trace.jl:729
+   Evaluated: 1 == 4
+   pins                                                                                                                                  |  266     1    267  24.6s
+== N2 (M7) only the first recorded writer
+   red test_trace.jl:726
+   Evaluated: [14, 11, 10] == [15, 12, 11]
+   red test_trace.jl:734
+   Evaluated: [15, 12, 11] == [14, 11, 10]
+   red test_trace.jl:739
+   Evaluated: [19, 12, 11] == [19, 11, 10]
+   red test_trace.jl:742
+   Evaluated: [20, 12, 11] == [19, 12, 11]
+   pins                                                                                                                                  |  263     4    267  24.4s
+== N3 (M8) only the first rostered device
+   red test_roster.jl:438
+   Evaluated: [6, 6, 5] == [7, 7, 6]
+   red test_roster.jl:444
+   Evaluated: [7, 7, 6] == [6, 6, 5]
+   red test_roster.jl:448
+   Evaluated: [9, 7, 6] == [9, 6, 5]
+   red test_roster.jl:452
+   Evaluated: [10, 7, 6] == [9, 7, 6]
+   red test_trace.jl:739
+   Evaluated: [18, 11, 10] == [19, 11, 10]
+   pins                                                                                                                                  |  262     5    267  24.2s
+== N4 (M12) no device drains at a replay door
+   red test_trace.jl:739
+   Evaluated: [18, 12, 11] == [20, 12, 11]
+   pins                                                                                                                                  |  266     1    267  26.7s
+== N5 every door compiles the discards
+   red test_trace.jl:717
+   Evaluated: 10 == 7
+   pins                                                                                                                                  |  266     1    267  25.6s
+== N6 discards for the abstract Writer
+   red test_trace.jl:729
+   Evaluated: 1 == 4
+   pins                                                                                                                                  |  266     1    267  23.1s
+== N7 no discard compile under trace = false
+   pins          |  267    267  26.3s
+== N8 discards compiled in _run_body! past the devices' init!
+   red test_trace.jl:729
+   Evaluated: 1 == 4
+   pins                                                                                                                                  |  266     1    267  29.7s

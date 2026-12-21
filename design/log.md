@@ -27177,7 +27177,8 @@ summed file times rose 1.2 % with the doors' compile, inside their noise.
 
 The discard's figures are the cold review's, at `b177a09a`, in three fresh
 processes each on a shared machine. A first paced replay carried 4 to 10 ms
-of debt with the harness writer alone, at 4 faces and at 300. With two `Pad`s
+of debt with the harness writer alone and the trace on, at 4 faces and at
+300. With two `Pad`s
 and a `TailProbe` over 20 faces it carried 79 to 99 ms. With each writer's
 discard compiled first it carried none. A replay door pays 15 to 24 ms for a
 harness writer's discard.

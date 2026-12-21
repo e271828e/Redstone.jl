@@ -7,8 +7,8 @@ carry.
 
 ## State, 2026-12-21
 
-Stage reached: reviewed cold, adjudicated and fixed. The reviewer's check of
-the delta is next.
+Stage reached: reviewed cold, fixed, and the delta verified. The user's read
+of the arc is next, then the close and the push.
 
 | what | commit |
 |---|---|
@@ -113,6 +113,32 @@ Its probes of the first finding are in `probes/`: `paced_replay.jl`,
   continuation by `live!` or by the recording's end. `precompile` returned
   `true` for every face type tried, and a door called from an older world
   left the frame nothing to compile.
+
+### The delta, verified
+
+The reviewer, resumed with its context, read `472d24b1` and `ec118d9d` and
+reran mutants on a scratch copy (`probes/review_delta_mutants.out`,
+`probes/review_delta_paced.out`). It did not rerun the gate, which the fixer
+had.
+
+- F1 to F6 and F8 are closed, and D-544's Position and §12.7's paragraph say
+  what `_precompile_feed` does.
+- One docs mismatch, fixed: the harness-only figure of the discard, 4 to
+  10 ms, holds with the trace on. With it off at 300 faces the reviewer read
+  4 to 13 ms. D-544's Rationale now says "the trace on".
+- The `DoorProbe` pin is sound. `_init_devices!` calls a device's `init!` on
+  the caller's task, past the door and ahead of every device task and frame,
+  so the thread layout cannot reorder it. The pins pass under `-t 1`.
+- Eight mutants of its own: seven go red, among them every door compiling
+  the discards, the discards compiled for the abstract `Writer`, and the
+  discards compiled past the devices' `init!`.
+- An acceptable survivor: no discard compiled under `trace = false`. The
+  discard's signature does not hold the trace, so only a branch on the trace
+  written on purpose would bring it about.
+- A remark, not taken: the replay pin's name says the replayed frames
+  compile none, and no assertion rereads the discard's count after the
+  frames. `@test discards() == door_probe.found` after the first `replay!`
+  would. The user decides.
 
 ## The shape built
 

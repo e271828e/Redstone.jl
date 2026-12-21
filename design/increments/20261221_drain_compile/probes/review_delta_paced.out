@@ -1,0 +1,4 @@
+[ec118d9d] paced replay, 3 devices, discard compiled first=false: peak debt ms, first 0.0, second 0.0
+[ec118d9d] paced replay, 3 devices, discard compiled first=false: peak debt ms, first 0.0, second 0.0
+[ec118d9d] paced replay, 3 devices, discard compiled first=false: peak debt ms, first 0.0, second 0.0
+[ec118d9d] paced replay faces=300 trace=false discard_precompiled=false (0.0 ms): first peak 0.0 forgiven 0.0; second peak 0.0; _discard_staged! specializations 1 -> 2
