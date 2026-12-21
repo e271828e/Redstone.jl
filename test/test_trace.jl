@@ -599,6 +599,15 @@ function trace_entry_pass()
         last(feed.records).thunk(nothing)
         @test cells() == (2.0, 2.0, 3.0)
 
+        # One frame's records apply in writer order, whatever order a hand-built
+        # trace lists them in. Writers 1 and 3 share `b`, so the order decides it.
+        swapped = rebatch(continued, [TraceBatch(1, 3, Pair{Int,Any}[1 => 9.0]),
+                                      TraceBatch(1, 1, Pair{Int,Any}[2 => 8.0])], 1)
+        feed = _compile_feed(target, swapped)
+        @test [record.writer for record in feed.records] == [1, 3]
+        foreach(record -> record.thunk(nothing), feed.records)
+        @test cells() == (2.0, 9.0, 3.0)
+
         # `restore = false` inherits the recording's schemas too, so the trace it
         # leaves replays under any roster.
         joined = Simulation(three_root_inputs(); Δt_frame = 1//10)
