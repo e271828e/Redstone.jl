@@ -176,7 +176,9 @@ recommendations. The figures are the prototyper's, from the probes named in
 
 ## Found beside the increment
 
-By the first prototyper, on 2026-12-21. None is acted on here.
+By the first prototyper, on 2026-12-21. None is acted on here. The first
+and the last are also under "Open after both" in
+`../roadmap_publication_garbage.md`, at the user's ruling.
 
 - **`_replay_drain!` boxes the frame number.** It calls `_discard_staged!`
   through abstractly typed values, so a frame past 511 is boxed. That is

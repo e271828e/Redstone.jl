@@ -130,6 +130,17 @@ against the tip, and a second matrix followed it the same day. The record is
   diagnostic reported every frame allocates a record a frame, as a run held
   at the step floor does through `StepFloor`. Neither prototype changes it.
   The finding is in item 3 of `roadmap_test_suite.md`.
+- **Replay boxes the frame number.** Found on 2026-12-21, beside staging's
+  step. `_replay_drain!` calls `_discard_staged!` through abstractly typed
+  values, so a frame number past 511 is boxed. That is 16 B for each writer
+  at each replayed frame, so a replay makes garbage at every frame from the
+  512th on. Its pauses in a paced replay were not measured. The finding is
+  in `20261221_staging_garbage/notes_staging_garbage.md`, "Found beside the
+  increment".
+- **`step!(sim)` allocates 336 B at each call**, through its keywords.
+  Found on 2026-12-21, in the same place. `run!`'s loop does not pay it. A
+  script that paces itself, one `step!` a frame, pays it at every frame.
+  Where in the call the bytes come from was not looked for.
 - **Linux.** Nothing was measured there. The baseline and the combined tree
   are measured again on a Linux host before the release notes claim a
   figure.
