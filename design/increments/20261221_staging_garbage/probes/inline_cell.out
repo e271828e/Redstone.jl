@@ -1,0 +1,9 @@
+4 mixed faces: sizeof(batch) = 56 B, isbits = true
+  stage (merge in place):   (0, 15.67708)
+  stage then drain:         (0, 21.95625, 100000)
+  quiet drain (swap blank): (0, 6.37, 0)
+300 Float64 faces: sizeof(batch) = 2704 B, isbits = true
+  stage (merge in place):   (0, 508.66375)
+  stage then drain:         (0, 534.96625, 100000)
+  quiet drain (swap blank): (0, 29.67708, 0)
+1.13.5

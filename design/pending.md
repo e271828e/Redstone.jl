@@ -91,7 +91,17 @@ item changes what the spec says, the spec edit is part of the item.
     batch built through a splat, and a dynamic `convert` per value.
     `stage_batch!` boxes the batch in a `RefValue`, the one allocation a
     stage pays by D-202's Rationale. The spec sets staging no allocation
-    budget, and the item rules one.
+    budget yet.
+    - Stage reached: ruled in part on 2026-12-21, and the prototype
+      launched. A clean `stage!` through a handle is to allocate nothing,
+      and the cell is to hold its batch itself, under a word the loop only
+      tries.
+    - The rulings, what waits for the prototype's readings and the accepting
+      figures are
+      `design/increments/20261221_staging_garbage/notes_staging_garbage.md`.
+    - Left: the readings round, the docs commit, the record, the patch and
+      the cold review. The code lands after the drain's compile, the first
+      bullet, whose patch the prototype's worktree carries.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
