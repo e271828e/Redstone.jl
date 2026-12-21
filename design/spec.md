@@ -6717,6 +6717,11 @@ section 4).
   round-off, so a trace recorded at one level need not replay bit for bit
   at the other.
 
+One compile is placed, not reduced. The loop would compile each writer's
+[drain](#g-drain) (the frame-top step that applies staged inputs) inside a
+run's first frame. A [door](#g-door) (an entry point that builds a run)
+compiles it instead ([§11.4][s11-4], [D-544][d-544]).
+
 #### The measurement seam
 
 **The phase bodies are the [§9.8][s9-8] measurement seam**
@@ -9404,6 +9409,16 @@ implementation freedom the freeze creates, not an obligation ([D-106][d-106], [D
 Iterating a roster array costs a handful of dispatches per frame and remains
 acceptable.
 
+**A [door](#g-door) (an entry point that builds a run) compiles the drain of
+every writer of its run** ([D-544][d-544]). The loop calls each drain at every frame
+top, staged or not. A drain left uncompiled would compile inside the run's
+first frame, after the run's first anchor ([§10.7][s10-7]), and a paced run would start
+in [pacer debt](#g-pacing). The door is the first stopped-sim point that can
+compile a drain, because the compiled drain holds the run's trace, which the
+door creates. **Every door pays the compile**, whether or not its run
+advances, and no keyword turns it off ([D-544][d-544]). A door pays for a writer type
+once per process and per trace switch. A later door finds the drain compiled.
+
 Two shapes were rejected, per-input atomic cells and a shared lock-free batch
 stack ([D-024][d-024]). The worked example below examines both.
 
@@ -11988,6 +12003,12 @@ the trace's `schemas` list, once, off the loop ([D-101][d-101], [D-391][d-391],
 [D-176][d-176]). Replay has the whole trace in hand before frame 1. The replay
 drain therefore applies compiled scatters exactly as the live drain does, and
 no face name is resolved per frame under replay either.
+
+**The replay door also compiles the application of each recorded writer's
+batches** ([D-544][d-544]). A recorded writer's batches apply only at the frames that
+hold one, so the first of them would otherwise compile in the middle of the
+run. The door compiles the live drains as every door does ([§11.4][s11-4]), and a
+continuation calls them.
 
 *Structural* mismatch is an error. *Parametric* difference is not
 ([D-101][d-101], [D-391][d-391]).
@@ -19503,6 +19524,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-541]: log.md#d-541--make-the-simulations-two-polled-reads-garbage-collector-safepoints
 [d-542]: log.md#d-542--schedule-no-collection-and-never-switch-the-collector-off
 [d-543]: log.md#d-543--keep-the-runs-trace-as-bytes-in-mapped-pages-and-decode-it-at-trace
+[d-544]: log.md#d-544--compile-every-writers-drain-at-the-door
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
