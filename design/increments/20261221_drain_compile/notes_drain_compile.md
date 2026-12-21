@@ -7,8 +7,7 @@ carry.
 
 ## State, 2026-12-21
 
-Stage reached: the record is written and the docs have landed. The code is
-the patch beside this file, not yet applied.
+Stage reached: the code is committed, and the cold review is next.
 
 | what | commit |
 |---|---|
@@ -21,10 +20,14 @@ the patch beside this file, not yet applied.
 | the patch moved onto the tip, with its mutants and gate | `f1f4a225` |
 | the audit's two rewrites on the work order | `853d9be0` |
 | the figures in §11.4 and D-544's Rationale | `8663dbd1` |
+| this record | `00dfae79` |
+| the code | `b177a09a` |
 
 - None is pushed.
-- Left: the patch applied and committed, the cold review, its fixes, the
-  user's read of the diff, the push and the scratch.
+- The user read the record and approved landing the code on 2026-12-21.
+- The gate passed on `b177a09a` with 13 764 assertions in 37 files.
+- Left: the cold review, its fixes, the user's read of the diff, the push
+  and the scratch.
 
 ## Rulings of the readings round, 2026-12-21
 

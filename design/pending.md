@@ -50,8 +50,11 @@ item changes what the spec says, the spec edit is part of the item.
   - D-544 and its passages in §9.7, §11.4 and §12.7 landed as `88fd25c3`,
     without their figures. The prototype's patch stands on that commit, and
     its pins, mutants and gate passed there.
-  - Left: the figures measured on the tip, the record, the patch and the
-    cold review.
+  - The figures are in §11.4 and D-544's Rationale as `8663dbd1`, the
+    record is the notes file, and the code is committed as `b177a09a`, the
+    gate passing on it with 13 764 assertions.
+  - Left: the cold review, its fixes, the user's read of the diff and the
+    push.
 - **Two helpers of the generated functions compile again per type** (§9.7,
   D-289). `_bundle_expr` (`src/executor.jl`) builds a bundle's arguments in
   a `map` whose closure captures the state type, so the `collect` over it
