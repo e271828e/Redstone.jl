@@ -17,12 +17,12 @@ item changes what the spec says, the spec edit is part of the item.
   staged value is of its root input's declared type or its entry is refused,
   on both writers, so no `stage!` converts. The fifth budget of §9.8 covers
   the harness writer too, with a pin on `stage!(sim, …)`. `peek` and
-  `pending` are removed before the release. Stage reached: ruled and not
-  started. The spec, the log and the code are unchanged, and the spec edit
-  is part of the item. It waits for staging's garbage, the sub-bullet below,
-  to close. The item also rules the budget past 32 pairs a call, where §9.8
-  and the docstring of `stage!` state no bound and a splatted call
-  allocates. The rulings, their reasons, the alternatives rejected and what
+  `pending` are removed before the release. Stage reached: the prototype is
+  being built on `dc9a7427`, whose code is what staging's garbage pushed. The
+  spec, the log and the code are unchanged, and the spec edit is part of the
+  item. The item also rules two limits of the budget that §9.8 and the
+  docstring of `stage!` do not state. A splatted call past 32 pairs
+  allocates, and so does a pair whose own type hides its value's. The rulings, their reasons, the alternatives rejected and what
   is open are
   `design/increments/20261221_exact_staging/notes_exact_staging.md`.
 - **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,

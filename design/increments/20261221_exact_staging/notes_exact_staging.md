@@ -1,15 +1,22 @@
 # Exact types at staging: the increment's notes
 
 Three rulings on staging, made on 2026-12-21 beside the landing of staging's
-garbage (`../20261221_staging_garbage/notes_staging_garbage.md`). Nothing here is prototyped. This
+garbage (`../20261221_staging_garbage/notes_staging_garbage.md`). This
 file holds the rulings and their reasons until the spec and the log carry
 them.
 
 ## State, 2026-12-21
 
-Stage reached: ruled, not started. The spec, the log and the code are
-unchanged, and the spec edit is part of the item. The item waits for staging's
-garbage to close, whose code is `e2185ca0`.
+Stage reached: a prototype of the whole item is being built, and has not
+reported. The spec, the log and the code are unchanged, and the spec edit is
+part of the item. Staging's garbage is closed and pushed.
+
+- The worktree is `../Redstone.jl-worktrees/exact_staging/wt`, detached at
+  `dc9a7427`, whose code is what was pushed. The probes and the prototyper's
+  notes are beside it.
+- The prototype builds three readings that the user has not ruled: the two
+  limits of the budget under "Open", each as the coordinator recommends
+  there, and `:type_mismatch` for the refusal's reason.
 
 ## Where the item stands
 
@@ -92,6 +99,18 @@ The user's, on 2026-12-21.
 
 ## Open
 
+- **A pair whose own type hides its value's.** The shim compares the declared
+  type with the pair's type parameter. A `Pair{String,Any}` whose value is a
+  `Float64` therefore misses the fast path on a `Float64` face. It is staged,
+  carries no finding, and allocates.
+  - Measured on 2026-12-21 through the harness writer at `dc9a7427`: 432 B
+    for one such pair, and 800 B for two splatted from a `Dict{String,Any}`.
+  - It contradicts a reason under ruling 1, that every call that leaves the
+    budget then carries a finding.
+  - The candidates: a budget worded for a pair whose type names its value's,
+    with `typeof(value)` checked on the slow path, or a refusal of the pair.
+    The coordinator recommends the first, since the second refuses a correct
+    value because of its container.
 - **The budget past 32 pairs a call.** Found by the cold review of staging's
   garbage, F5 of `../20261221_staging_garbage/reports/report_cold_review.md`,
   and put here by the user on 2026-12-21, since this item rewrites the fifth
@@ -101,12 +120,15 @@ The user's, on 2026-12-21.
     300, and the `map_input` idiom splats. A literal call of 33 pairs
     allocates nothing.
   - Past 64 pairs the shim's `_value_offsets` allocates about 17 B a pair.
-  - The same limits apply to `stage!(sim, …)`.
+  - The figures are a device's handle's. That the same limits apply to
+    `stage!(sim, …)` is an inference, which the prototype checks.
   - Until this item rules, §9.8 and the docstring of `stage!` state the
     budget with no bound, which the code does not meet past 32 pairs.
   - The candidates: a bound of 32 pairs a call, with which a wider device
     stages in several calls and a frame top may fall between two of them, or
-    an entry that takes the tuple unsplatted, with an unrolled walk.
+    an entry that takes the tuple unsplatted, with an unrolled walk. The
+    coordinator recommends the bound, since it needs no code and the entry
+    can be added after the release.
 - **What the `precompile` statement saves.** `src/precompile.jl` ends in a
   `precompile` of `stage_writes!` on a device's route. No test pins it and
   nobody measured it. The fixer of staging's garbage found a device's first
