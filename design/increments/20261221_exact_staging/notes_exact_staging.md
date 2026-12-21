@@ -8,8 +8,9 @@ them.
 
 ## State, 2026-12-21
 
-Stage reached: a prototype of the whole item is being built, and has not
-reported. The spec, the log and the code are unchanged, and the spec edit is
+Stage reached: the prototype has reported, the user has ruled its readings,
+and the design is landing as D-546. The prototyper is making the two changes of
+rulings 8 and 9 and running the gate again. The spec, the log and the code are unchanged, and the spec edit is
 part of the item. Staging's garbage is closed and pushed.
 
 - The worktree is `../Redstone.jl-worktrees/exact_staging/wt`, detached at
@@ -51,7 +52,10 @@ The user's, on 2026-12-21.
      integer literal where a real was declared.
    - Every call that leaves the budget then carries a finding, in a kind
      that exists.
-   - No user code runs inside a `stage!`, since `convert` was the only one.
+   - No user code runs on a staged value, since `convert` was the only one. A
+     face key of the caller's own type still runs that type's code as it
+     becomes a `Symbol`, before the word is taken, found by the prototype.
+     The code stands, by the user's ruling on the readings.
    - A condition keeps its conversion (§14.3). A condition is applied at a
      door, on a stopped simulation. Staging is a live write path on both
      writers. That is why `1` is accepted in a condition and refused in a
@@ -137,32 +141,38 @@ The user's, on 2026-12-21.
    condition's entry keeps `:unconvertible`, since a condition converts.
    Ruled by the user on 2026-12-21, during the prototype.
 
+7. **`TableBinding` does not cast, and the loop builds its datum at the faces'
+   declared types.** `map_input`'s docstring says so. `_condition` returns
+   `float(value)`'s type through one `oftype`, so a `Float32` axis under a
+   deadzone no longer comes out `Float32` inside the band and `Float64` outside
+   it, which would have made the stick's position decide the refusal. Ruled by
+   the user on 2026-12-21, on the prototype's reading.
+   - *Rejected, a binding that always returns `Float64`:* it refuses every
+     `Float32` face.
+8. **`PortView.addr` goes with `PortView.slot`.** Only `peek` read either. The
+   view's source names the same cell, read as `signal(snapshot, view.source...)`.
+   Ruled by the user on 2026-12-21, on the coordinator's recommendation.
+9. **A pin holds a device's first one-pair `stage!` in the package image.**
+   The `precompile(stage_writes!, …)` line saved nothing and is removed: a
+   device's first `stage!` took 4.27 ms at the median of 20 fresh processes with
+   the line and without it, and 106 ms without the workload's harness `stage!`
+   as well. That workload line is then what keeps the device's route compiled,
+   and the pin holds it. Ruled by the user on 2026-12-21.
+10. **The peek rule leaves §11.7.** The core offers no read of a staging cell,
+    and a front end that shows its own unapplied writes keeps track of them
+    itself. Ruled by the user on 2026-12-21, on the coordinator's
+    recommendation. The inspector's stage 2 already keeps a pending map on the
+    client.
+
+The docs commit that carries rulings 1 to 10 is D-546, with its passages in
+§9.8, §11.2, §11.3, §11.4, §11.6, §11.7, §13.2 and Appendices B, C and D, and
+annotations on D-026, D-047, D-104, D-105, D-270, D-310, D-492, D-494, D-539
+and D-545.
+
 ## Open
 
-- **What the `precompile` statement saves.** `src/precompile.jl` ends in a
-  `precompile` of `stage_writes!` on a device's route. No test pins it and
-  nobody measured it. The fixer of staging's garbage found a device's first
-  `stage!` to trace the same with the statement and without it, since
-  `--trace-compile` names only the root of a compile. The prototype times a
-  device's first `stage!` in a fresh process both ways, and the line goes if
-  it saves nothing. If it stays, the reviewer of staging's garbage proposed a
-  pin: in a fresh process, the delta of `stage_writes!`'s specializations
-  across a device's first one-pair stage reads 0 with the statement and 1
-  without it. Nobody built it.
-- **The message.** Didactic, in the manner of §9.5's, and it names the cast.
-- **`LockWitness`.** The fixture of `test/test_roster.jl` pins D-498 by
-  reading the roster's lock from inside its own `convert`. With no conversion
-  at staging it needs another witness. A candidate is a roster change parked
-  with the lock held, and `stage!` shown to block on it.
-- **`TableBinding` passes the datum's type through.** `_condition` returns
-  the value as it came when the entry has no deadzone and no expo, and
-  `float(value)` keeps a `Float32` otherwise. A device bound by a table
-  casts its datum, or the binding's docstring says so.
 - **The inspector.** Its `src` holds no `stage!` call today. How the bridge
   of its stage 2 types what a browser sends is checked before the code lands.
-- **What goes with the two.** `PortView.slot` exists to feed `pending`.
-  Whether it goes, and which passages of §11.4, §11.7, D-270 and D-545 name
-  the read, is not sized.
 - **The read the bridge needs.** The inspector's record was amended on
   2026-12-21, as its `8fce7ae`, and no longer cites `pending`. What tells a
   client that the loop has taken its write is a pending question of its

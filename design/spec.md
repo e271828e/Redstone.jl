@@ -72,7 +72,7 @@
     - [11.4 Inbound: per-device staging, representation and the drain](#114-inbound-per-device-staging-representation-and-the-drain)
     - [11.5 Inbound: the input trace](#115-inbound-the-input-trace)
     - [11.6 Devices: one authoring contract, no taxonomy](#116-devices-one-authoring-contract-no-taxonomy)
-    - [11.7 The GUI write path: port resolution, peek, staging contract](#117-the-gui-write-path-port-resolution-peek-staging-contract)
+    - [11.7 The GUI write path: port resolution and the staging contract](#117-the-gui-write-path-port-resolution-and-the-staging-contract)
     - [11.8 Diagnostics and liveness: the per-writer diagnostic cell](#118-diagnostics-and-liveness-the-per-writer-diagnostic-cell)
   - [12. Runtime periphery: lifecycle and orchestration](#12-runtime-periphery-lifecycle-and-orchestration)
     - [12.1 Control plane](#121-control-plane)
@@ -6828,16 +6828,17 @@ The policy sets five budgets.
   isbits ([D-518][d-518]), so its bytes are the whole of it. The trace has no bound.
   It reserves its storage in pages as it fills, and it allocates in the loop
   when it maps one.
-- **A clean `stage!` through a device's handle allocates nothing**
-  ([D-545][d-545]). A call is clean when it raises no diagnostic and every
-  value is of its root input's declared type. Staging runs on the stager's
-  task and not in the loop, so its garbage would count as a device's own.
-  The [staging cell](#g-staging-cell) (the holding place of a writer's
-  pending batch) holds the batch itself, so a stage builds no object
-  ([§11.4][s11-4]). A call that raises a diagnostic allocates it, and a value
-  of another type allocates its conversion. The
-  [harness writer](#g-harness-writer) (the calling code's own write path)
-  has no budget for its `stage!`.
+- **A clean `stage!` allocates nothing, on either writer** ([D-545][d-545],
+  [D-546][d-546]). A call is clean when it raises no diagnostic. The writers
+  are a device's handle and the [harness writer](#g-harness-writer) (the
+  calling code's own write path). Staging runs on the stager's task and not
+  in the loop, so its garbage would count as that task's own. The
+  [staging cell](#g-staging-cell) (the holding place of a writer's pending
+  batch) holds the batch itself, so a stage builds no object
+  ([§11.4][s11-4]). **The budget covers a call of up to 32 pairs**
+  ([D-546][d-546]), written out or splatted from a tuple. The splat of a
+  wider tuple, or of another collection, allocates at the caller before
+  `stage!` runs. A call that raises a diagnostic allocates it.
 
 The log's memory needs rules of its own, since the collector does not see it.
 **The log's storage is memory-mapped, outside the collector's accounting**
@@ -8590,9 +8591,8 @@ is then an authored fact like every other.
 **The captured table also includes the [root inputs](#g-root-input)** ([D-047][d-047]). Root inputs are
 the root component's own input [faces](#g-face) (the names ports wear on their component's
 boundary). They are source cells of the table, not state stores, so they ride
-along. That is essential, not incidental. The [peek](#g-peek) (showing a widget's own
-pending write, else the snapshot value, [§11.7][s11-7]) falls back to the snapshot, and
-that fallback is what an idle live widget displays. Read-only mirrors of claimed
+along. That is essential, not incidental. An idle live widget displays the
+snapshot's value of its root input ([§11.7][s11-7]). Read-only mirrors of claimed
 root inputs, such as the axis sliders under joystick [claim](#g-claim) (the set of faces a
 device may write), show the applied root-input value from the snapshot. Root
 input values in the log are derived data, recomputable from the [trace](#g-trace) (the
@@ -9036,8 +9036,8 @@ stage!(sim, "face" => value, …)
 It stages a batch from any task, the [calling task](#g-calling-task) (the task that invoked `run!`)
 included ([D-200][d-200]). Its always-present staging cell, the [harness cell](#g-harness-cell), is drained,
 traced and surface-checked exactly as any device's. One thing differs at
-staging. The harness writer refuses at its caller a write that no run of the
-build could apply ([§11.4][s11-4]).
+staging. The harness writer refuses at its caller a write that is wrong under
+any roster ([§11.4][s11-4]).
 
 The harness writer's surface is the one thing in the design that is *derived*
 rather than claimed ([D-174][d-174], [D-370][d-370]). It is the unclaimed complement, the faces no
@@ -9229,20 +9229,19 @@ writer) works the same way, and several tasks may stage into it concurrently
 **Only the loop inside a frame tries the word, and every other taker waits**
 ([D-545][d-545]). The loop never waits on a device ([§12.3][s12-3]). A try that
 finds the word busy gives up for that frame, as the drain below describes. A
-stager, a read of a pending value ([§11.7][s11-7]) and a
-[door](#g-door) (an entry point that builds a run) wait out a busy word, each
-for one copy at most. A waiter yields to other tasks while it waits. A door has
+stager and a [door](#g-door) (an entry point that builds a run) wait out a busy
+word, each for one copy at most. A waiter yields to other tasks while it waits. A door has
 to wait, since it leaves every cell empty ([§12.6][s12-6]).
 
 **A busy span holds a copy of one batch and nothing else** ([D-545][d-545]). It
 holds no call into Julia code, no allocation, no yield, and no point where the
 collector or an operator's interrupt could stop the task ([§12.4][s12-4]). The
 compiler may emit the copy as a call into the C library, which holds none of
-these. A conversion is
-user-extensible code, so `stage!` converts before it takes the word
-([§11.1][s11-1]). **A forced interrupt that lands inside a busy span leaves the
-cell busy for good** ([D-545][d-545]). A later door, every stager and every read
-of that cell then wait forever, and the drain skips that writer. The span is
+these. `stage!` runs no user code on a value. A face key of the caller's own
+type runs that type's code as it becomes a `Symbol`, before `stage!` takes the
+word ([§11.1][s11-1]). **A forced interrupt that lands inside a busy span leaves the
+cell busy for good** ([D-545][d-545]). A later door and every stager of that
+cell then wait forever, and the drain skips that writer. The span is
 one copy long. No mask closes it, since a forced interrupt ignores the mask
 ([§12.4][s12-4]).
 
@@ -9325,7 +9324,7 @@ In sketch form:
 values :: Tuple{T₁, …, Tₙ};  mask :: NTuple{n, Bool}
 
 # stage!, on the device task: the shim turns the author's face ⇒ value pairs
-# into `incoming` — name → position, convert to Tᵢ, set the mask
+# into `incoming` — name → position, check the type against Tᵢ, set the mask
 
 # staging merges into the pending batch, newest wins per face:
 merged.values[i] = incoming.mask[i] ? incoming.values[i] : pending.values[i]
@@ -9355,13 +9354,33 @@ That scatter is the exact mirror of the compiled output gather ([§11.2][s11-2])
 Authors never build the shape by hand. `map_input` returns face ⇒ value pairs
 for whatever the datum touched, and `stage!` normalizes those pairs through a
 shim over the schema that attach compiled ([D-104][d-104]). The shim does three
-things. It maps name to position, converts to the root input's declared type,
-and sets the mask. A value already of its declared type goes into the cell as
-it is. A value of another type is converted first, outside the busy span. The
-shim thereby confines the residual name-shaped dynamism to one framework-owned
-conversion on the task that stages, at the point where wire-shaped data becomes
-system-shaped data. Author-built total tuples are rejected as a padding form,
+things. It maps name to position, checks the pair's type against the root
+input's declared type, and sets the mask. The shim thereby confines the residual
+name-shaped dynamism to one framework-owned lookup on the task that stages.
+Author-built total tuples are rejected as a padding form,
 the same disease [D-074][d-074] and the handler return law refuse ([D-104][d-104]).
+
+**A staged value is exactly of its root input's declared type, or its entry is
+refused** ([D-546][d-546]). Neither writer converts, so an `Int` staged to a
+`Float64` face is refused, as an `Int` returned by a stage is
+([§9.5][s9-5]). The message names the cast to write. **The check compares the
+type the pair names** ([D-546][d-546]), its second type parameter. A pair whose
+own type hides its value's is therefore refused even when the value fits.
+
+```julia
+stage!(sim, "h_ref" => 1050.0)                       # stands
+stage!(sim, "h_ref" => 1050)                         # refused: an integer for a real
+stage!(sim, Pair{String,Any}("h_ref", 1050.0))       # refused: the pair names `Any`
+
+commands = Dict("h_ref" => 1050.0, "engage" => true) # its pairs name `Real`
+stage!(sim, (k => v for (k, v) in commands)...)      # stands: each pair is built from its value
+```
+
+A front end that decodes a wire format converts each value to its face's
+declared type first, and a pair built from the result names that type. The
+declared type of a face is `typeof(signal(snapshot, "", face))`. A
+[condition](#g-condition) (the authored value set a run starts from) does
+convert ([§14.3][s14-3]), since it is applied at a door, on a stopped simulation.
 
 A device with a [greedy claim](#g-greedy-claim) (the unclaimed complement, computed by the
 framework) needs no special treatment here ([D-174][d-174]). Its claim was computed at
@@ -9391,7 +9410,7 @@ schemas, and empty.
 #### Diagnostic sites
 
 Diagnostic sites follow the compilation, every one of them to staging ([D-044][d-044]).
-Face-name validity, surface membership and value convertibility are all static
+Face-name validity, surface membership and a value's type are all static
 facts of the run. Every check therefore runs in `stage!`'s normalization, on the
 writer's own task. A device's out-of-claim face has no position in the schema
 and is rejected with `OutOfClaimEntry`. Staging is an earlier, better-attributed
@@ -9399,21 +9418,20 @@ site than the drain for that rejection, and the kind and [payload](#g-payload) (
 data a diagnostic carries beside its kind) are the same either way. A greedy
 claimant is included, its claim being an ordinary one. A *harness* write to a claimed face
 is rejected the same way, with `ClaimedFaceEntry` naming the incumbent device
-([D-174][d-174], [D-370][d-370]). And a device's value that cannot convert to its root input's declared
-type is discarded with `EntryTypeMismatch` ([Appendix C][sC], [D-105][d-105]), at the same
-spot.
+([D-174][d-174], [D-370][d-370]). And a device's pair that does not name its root input's declared
+type is discarded with `EntryTypeMismatch` ([Appendix C][sC], [D-105][d-105],
+[D-546][d-546]), at the same spot.
 
-**The harness writer refuses at its caller a write that no run of the build
-could apply** ([D-492][d-492]). Two entries are such writes. One names a face that is
-no root input. The other carries a value that cannot convert to its root
-input's declared type. Both are facts of the build, and they are the two a
-condition's root-input entry is refused for ([§14.3][s14-3]). The call collects
-them over its entries and throws them as `ArgumentInvalid` ([Appendix C][sC]).
-A face that is no root input takes the reason `:unknown_root_input` and
-carries the root's inputs, the claimed ones included. A value that cannot
-convert takes the reason `:unconvertible` and carries the declared type.
-**The harness writer checks a value against its root input's type before it
-consults the roster** ([D-494][d-494]), so it refuses such a value on a claimed face
+**The harness writer refuses at its caller a write that is wrong under any
+roster** ([D-492][d-492]). Two entries are such writes. One names a face that is
+no root input. The other is a pair that does not name its root input's declared
+type. Both are judged against the build alone. The call collects them over its
+entries and throws them as `ArgumentInvalid` ([Appendix C][sC]). A face that is
+no root input takes the reason `:unknown_root_input` and carries the root's
+inputs, the claimed ones included. A pair of another type takes the reason
+`:type_mismatch` and carries the declared type.
+**The harness writer checks a pair against its root input's type before it
+consults the roster** ([D-494][d-494]), so it refuses such a pair on a claimed face
 too.
 **A refused call stages nothing and records nothing** ([D-492][d-492]), the entries
 that would have stood and an entry to a claimed face among them.
@@ -9422,8 +9440,8 @@ The two fates follow from who stands behind the write. The harness writer's
 caller is the author of a script or of a line at the REPL, and stands at the
 faulty line. A device task has no caller, and a throw there ends the device
 for the run ([§11.6][s11-6]), so a device's findings stay recorded. A claimed
-face is a fact of the roster and not of the build. A write to it of a value
-that converts stays a recorded `ClaimedFaceEntry`, and the rest of its batch
+face is a fact of the roster and not of the build. A write to it of the
+declared type stays a recorded `ClaimedFaceEntry`, and the rest of its batch
 stands.
 
 Nothing remains at the drain. With surfaces frozen for the run, there is no fact
@@ -9496,9 +9514,8 @@ a concrete interleaving did.
 Root-input exclusivity rules out the very contest the setup builds. Under
 root-input exclusivity ([§11.3][s11-3]) the contested-`u_cmd` scenario cannot arise,
 because a second writer on `u_cmd` is an attach-time error. What the test
-settles is therefore the cell *shapes*: atomicity, coalescing, pause behavior
-and the [peek](#g-peek) rule (a widget shows its own pending write if any, else the
-snapshot value). Its conflict-precedence comparison and the active-widget
+settles is therefore the cell *shapes*: atomicity, coalescing and pause
+behavior. Its conflict-precedence comparison and the active-widget
 stage-every-pass contract ([§11.7][s11-7]) describe a contested-input world the design
 does not have. The findings below are read under that scope.
 
@@ -9518,9 +9535,10 @@ does not have. The findings below are read under that scope.
   overwrites the user's `u_cmd` edit about 10 ms later ([D-024][d-024]). The knob visibly
   snaps back and the edit never applies. Under the batch stack, the edit is
   buried under newer pushes, and the pending chain grows at the polling rate,
-  about 10³ nodes per 10 s pause, with every peek walking that chain ([D-024][d-024]).
+  about 10³ nodes per 10 s pause, with every read of a pending value walking that chain ([D-024][d-024]).
   Under per-device cells, the `u_cmd` edit holds in the GUI's own cell across
-  the pause, and the knob keeps the edit by the [§11.7][s11-7] peek rule. That edit
+  the pause, and the knob keeps the edit where the front end shows its own
+  unapplied writes ([§11.7][s11-7]). That edit
   merges with the `τ` edit, which is the sparse-accumulation case, and applies
   at the un-pause drain. It holds for one deterministic frame before the
   joystick reclaims the root input. That one-frame application is the honest
@@ -9924,9 +9942,9 @@ A device loop shares Julia's garbage collector with every other task in the
 process. A collection starts only once every thread has reached a safepoint (a
 point in compiled code where a thread lets the collector run). Compiled code has
 none at a loop's back edge. **Every call on a device handle is a safepoint**
-([D-539][d-539]). `running`, `latest`, `pending`, `stage!`, `gather`, `report!`
-and `wait_next_snapshot` pass one before they store the heartbeat. `binding`,
-`stop!` and `peek` store no heartbeat of their own and pass one alone.
+([D-539][d-539]). `running`, `latest`, `stage!`, `gather`, `report!` and
+`wait_next_snapshot` pass one before they store the heartbeat. `binding` and
+`stop!` store no heartbeat of their own and pass one alone.
 `port_views` allocates, which reaches one too. A device's longest stretch of
 code without a safepoint is added to every collection pause the process sees. A
 loop that never reaches one stops the first collection for good. Every other
@@ -10176,7 +10194,7 @@ in [Appendix A][sA]. Cross-datum state, such as press counters and edge detectio
 lives in the device struct, maintained by the loop, and arrives *inside* the
 datum. `map_input` stays pure.
 
-### 11.7 The GUI write path: port resolution, peek, staging contract
+### 11.7 The GUI write path: port resolution and the staging contract
 
 This section specifies how a GUI widget resolves its [port](#g-port) (the addressable unit,
 one declared name) to the [root input](#g-root-input) (the root component's own input face)
@@ -10195,8 +10213,8 @@ which one?* Every input port has exactly one source ([§6.1][s6-1]), so the reso
 total, with two outcomes.
 
 - If the port is root-driven within a front end's [claim](#g-claim) (the set of faces a device
-  *may* write), its widget is live ([D-310][d-310]). It [peeks](#g-peek) (the GUI display rule, specified
-  below) and stages the resolved root input through the front end's own [staging cell](#g-staging-cell)
+  *may* write), its widget is live ([D-310][d-310]). It displays the resolved root
+  input and stages it through the front end's own [staging cell](#g-staging-cell)
   (the per-device atomic holding place for pending writes).
 - If the port is component-driven, or root-driven under the claim of another
   [device](#g-device) (any attached participant in the periphery), its widget is a read-only
@@ -10254,30 +10272,28 @@ from outside the model at run time. A front end therefore cannot write an input
 `u` that no assembly above exports, by the visibility rule of the
 [contract](#g-contract) (the declared interface of a component, [§8.3][s8-3]).
 
-#### The peek and the staging contract
+#### What a widget displays and when it stages
 
-Under the peek rule, **a widget displays its own pending write if any, else the
-snapshot value** ([D-026][d-026]). It peeks its own staging cell only. Another device's
-pending write is invisible by design. Its applied value arrives via the snapshot
-one [frame](#g-frame) (one iteration of the loop) later, and cross-device peek is rejected
-([D-026][d-026]). While paused, staged edits display indefinitely and apply at the
-un-pause [drain](#g-drain) (the frame-top swap that applies staged writes to the root
-inputs). Fan-out is consistent for free. Widgets on ports resolving to the same
-root input peek the same pending value.
+A widget displays its port's value from the snapshot. A staged edit reaches the
+snapshot at the end of the [frame](#g-frame) (one iteration of the loop) whose
+[drain](#g-drain) (the frame-top step that applies staged writes to the root
+inputs) takes it. While paused no frame runs, and a staged edit applies at the
+un-pause drain. **A front end that shows its own unapplied writes keeps track of
+them itself** ([D-546][d-546]), since the core offers no read of a staging cell.
 
 **Widgets stage on interaction events only** ([D-047][d-047]). This GUI staging contract
 is [stage-on-interaction](#g-stage-on-interaction) (staging on edit or activation, never per render pass).
 Value widgets (sliders, drags) stage the new absolute level on edit. Edge
-widgets (buttons) stage on activation, as a level computed from the peek. A
-button that lowers an aircraft's wing flaps one notch peeks the current press
-counter `k` and stages `k+1`. The [levels doctrine](#g-levels-doctrine)
+widgets (buttons) stage on activation, as a level computed from the value they
+display. A button that lowers an aircraft's wing flaps one notch reads the
+current press counter `k` and stages `k+1`. The [levels doctrine](#g-levels-doctrine)
 (staged values are levels, never deltas) makes this safe by construction.
 Repeated staging of the same level within a drain window is idempotent, so there
-is no repeat-increment hazard. Multi-click within one window counts correctly
-through the own-pending-first peek (`k` → stage `k+1`; second click peeks pending
-`k+1` → stages `k+2`). Held buttons do not re-stage. After the drain applies and the
-snapshot catches up, re-staging from the peek would auto-repeat at frame rate.
-The activation edge is the intent.
+is no repeat-increment hazard. A second click within one window counts only if
+the front end computes it from its own unapplied `k+1`, and not from the
+snapshot's `k`. Held buttons do not re-stage. After the drain applies and the
+snapshot catches up, re-staging from the value displayed would auto-repeat at
+frame rate. The activation edge is the intent.
 
 The alternative, active widgets staging on *every* render pass, is rejected
 ([D-026][d-026]). Under root-input exclusivity ([§11.3][s11-3]) it has no motivation. As
@@ -10304,58 +10320,36 @@ The panel convention has two halves. **The framework's half is fixed here, and
 the client's half is deferred** ([D-270][d-270], [D-310][d-310]). A panel reaches the framework
 through three values, a port view, the device handle and a snapshot. The port
 view is this section's baked verdict, one per declared port of every component,
-input and output. The handle supplies the two reads the peek composes and the
-one write, `stage!`. The snapshot supplies every driven value and the writer
+input and output. The handle supplies the one write, `stage!`. The snapshot supplies every driven value and the writer
 status the orphan label reads. Nothing a panel needs reaches into the loop
-([D-270][d-270]). The block below lists four functions, and the paragraphs after it
+([D-270][d-270]). The block below lists two functions, and the paragraphs after it
 specify each.
 
 ```julia
 port_views(handle)
-pending(handle, slot)
-peek(view, handle, snapshot)
 incumbent_status(view, snapshot)
 ```
 
 **`port_views(handle)` builds one view per port of every component**, keyed by
 `(path, port)`, from the build's wiring, the handle's claim and the exclusivity
 index ([D-270][d-270]). A view carries the port's terminal producer (`("", face)` when
-root-driven), the liveness verdict, the port's position in the handle's staging
-schema when live, the producer's cell address, and the incumbent writer of a
-root-driven port the front end does not command. The front end's loop body builds the table
+root-driven), the liveness verdict and the incumbent writer of a root-driven port
+the front end does not command. The front end's loop body builds the table
 once at its top. That point is after the roster freeze, so the incumbents are
-the run's, and nothing at render resolves a name. The handle carries the build's
+the run's. The producer's value is `signal(snapshot, view.source...)`. The handle carries the build's
 `Structure` and the nominal `Layout` by reference for this, the two things the
 bake needs that the handle did not hold. An output port's view is read-only with
 itself as producer, so a generated panel reads every face through one lookup.
 
-| the port resolves to | live | slot | incumbent |
-|---|---|---|---|
-| a root input inside the front end's claim | yes | its position | the front end |
-| a root input in another device's claim | no | none | that device |
-| a root input no device claims | no | none | the harness |
-| another component's port, or its own output | no | none | none |
+| the port resolves to | live | incumbent |
+|---|---|---|
+| a root input inside the front end's claim | yes | the front end |
+| a root input in another device's claim | no | that device |
+| a root input no device claims | no | the harness |
+| another component's port, or its own output | no | none |
 
-**`pending(handle, slot)` reads the handle's own staging cell and removes
-nothing from it** ([D-270][d-270]). It returns `Some(value)` when the slot is
-touched, else `nothing`. **The read holds the cell's word busy while it copies
-the one slot** ([D-545][d-545]), so it sees a whole value or none
-([§11.4][s11-4]). It waits out a stage in flight, and a frame top that meets
-the read skips that writer as it skips one that is staging. A read that finds
-nothing pending allocates nothing.
-`peek(view, handle, snapshot)` composes that read with the snapshot. A live view
-returns its own pending value when one is touched, and the producer's cell off
-the snapshot otherwise. A read-only view skips the staging cell and reads the
-producer's cell. Two ports resolving to one root input share slot and address,
-which is the fan-out consistency above.
-
-The peek rule has one visible consequence, and it is the rule's own. Between the
-frame-top drain that takes the staging cell and the publication of that frame's
-snapshot, a live widget finds nothing pending and shows the previous snapshot's
-value, for at most one frame's compute ([D-270][d-270]). A click inside that window peeks
-the old level and stages a level already drained, which the levels doctrine
-makes idempotent. No device task reads the loop's store, so no reading is more
-current than this one.
+Two ports resolving to one root input share their source, so their widgets show
+one value.
 
 **`incumbent_status(view, snapshot)` returns the incumbent's writer record**
 from the snapshot's status ([§11.8][s11-8], [D-270][d-270]). It returns the
@@ -10375,8 +10369,8 @@ simulation over a socket ([§13.9][s13-9]).
 receives beside the three values, how a panel scopes to a child
 component, and the widgets. Its constraints are fixed here. Panels name their
 own ports by face-name string. Resolution to root inputs and the liveness
-verdict are baked at run start, never performed at render. Liveness and peek
-arrive through the framework-supplied context, never by reaching into the loop.
+verdict are baked at run start, never performed at render. Liveness arrives
+through the framework-supplied context, never by reaching into the loop.
 And assembly panels compose children by path.
 
 ### 11.8 Diagnostics and liveness: the per-writer diagnostic cell
@@ -12487,8 +12481,8 @@ The committed runtime warnings, in one place, are these.
   nothing. `OutOfClaimEntry` ([§11.3][s11-3]) is a
   device's name with no position in its attach-compiled schema. `ClaimedFaceEntry` ([§11.3][s11-3],
   [§11.4][s11-4]) is a harness write to a face claimed in the run's frozen partition, and
-  it names the incumbent. `EntryTypeMismatch` ([§11.4][s11-4]) is a device's value
-  unconvertible to the declared type of its [root input](#g-root-input) (the root component's own
+  it names the incumbent. `EntryTypeMismatch` ([§11.4][s11-4]) is a device's pair
+  that does not name the declared type of its [root input](#g-root-input) (the root component's own
   input face), rejected at staging. The harness writer refuses its own two
   such faults at its caller as `ArgumentInvalid`, an error and no warning
   ([§11.4][s11-4], [D-492][d-492]).
@@ -16781,11 +16775,10 @@ Authoring list above carries it.
   ([§11.6][s11-6], [D-268][d-268]). `latest(handle)` and `wait_next_snapshot(handle)`
   return `nothing` before the first publication.
 - The panel kit ([§11.7][s11-7]). `port_views(handle)`, the baked table of port
-  views; `pending(handle, slot)`; [`peek(view, handle, snapshot)`](#g-peek); `incumbent_status(view,
-  snapshot)`, with `orphaned(record)` and `stale(record; now = time())`
+  views; `incumbent_status(view, snapshot)`, with `orphaned(record)` and `stale(record; now = time())`
   reading the record it returns.
 - Holder types. `PortView` is an entry of the table `port_views` returns,
-  the view `peek` and `incumbent_status` take. `WriterStatus` is the record
+  the view `incumbent_status` takes. `WriterStatus` is the record
   `incumbent_status` returns. `MalformedDatum` is the occurrence `report!`
   takes, which a device builds as `MalformedDatum(cause)`.
 
@@ -16913,8 +16906,8 @@ Authoring list above carries it.
 - `stage!(sim, "face" => value, …)`. Staging from any task, the calling task
   included, into the [harness writer](#g-harness-writer). Its surface is the
   currently unclaimed faces ([§11.3][s11-3]). A face that names no root input, or
-  a value that does not convert, is refused as `ArgumentInvalid`, and nothing
-  of the call is staged ([§11.4][s11-4]).
+  a pair that does not name its root input's declared type, is refused as
+  `ArgumentInvalid`, and nothing of the call is staged ([§11.4][s11-4]).
 - `latest(sim) → snapshot`. A copy of the current published snapshot, which
   nothing writes again, or `nothing` before the first publication
   ([§11.2][s11-2]).
@@ -17631,8 +17624,8 @@ activation):
   reason `:both_given`. `live!` on a simulation already `:live` is reason
   `:not_replaying`. `stage!` on a simulation refuses a face that names no
   root input as `:unknown_root_input`, with the root's inputs as the
-  vocabulary, and a value that does not convert as `:unconvertible`, with
-  the declared type ([§11.4][s11-4], [D-492][d-492]). `trim!` and `linearize` on a `Model` at another scalar raise it
+  vocabulary, and a pair that does not name its root input's declared type as
+  `:type_mismatch`, with that type ([§11.4][s11-4], [D-492][d-492], [D-546][d-546]). `trim!` and `linearize` on a `Model` at another scalar raise it
   with reason `:non_nominal` ([D-319][d-319]). `linearize` refuses a `width` below 1 as
   `:nonpositive_width`, a `t0` without `about` as `:t0_without_about`
   ([D-420][d-420]), and a second argument that is no tap set as `:not_a_tap_set`.
@@ -17730,8 +17723,9 @@ activation):
   Emitted by the author's loop body via `report!(handle, …)`.
 - **`EntryTypeMismatch`** ([§11.4][s11-4]). Warning · runtime · rate-limited.
   Face name, the root input's declared type, the discarded value. A device's
-  write raises it. The harness writer refuses the same fault as
-  `ArgumentInvalid` `:unconvertible` ([§11.4][s11-4]).
+  pair that does not name the declared type raises it, whether the value is of
+  another type or the pair's own type hides it. The harness writer refuses the
+  same fault as `ArgumentInvalid` `:type_mismatch` ([§11.4][s11-4]).
 - **`UnboundedRun`** ([§11.8][s11-8], [§13.5][s13-5]). Warning · runtime,
   raised at `run!` in `:live` when `t_end` is `Inf` and no stop request is
   honoured, the model having no requester or the advance ignoring them all
@@ -18678,10 +18672,6 @@ is not detach. The [roster](#g-roster) entry and claims persist to run end, the 
 inputs](#g-root-input) hold their last-drained values, and the GUI renders the fact in the
 widget's source label. Recovery is between runs ([§11.3][s11-3]).
 
-<a id="g-peek"></a>**peek** — the GUI display rule: a widget shows its own pending write if
-any, else the [snapshot](#g-snapshot) value. It reads its own cell only, which is what
-makes multi-click counting and paused editing correct ([§11.7][s11-7]).
-
 <a id="g-periphery"></a>**periphery** — everything outside the loop that exchanges data with it
 (GUI, input [devices](#g-device), network I/O, logging), together with the concurrency
 model binding them: staged writes inbound, [snapshot](#g-snapshot) reads outbound, control
@@ -18723,7 +18713,7 @@ final cumulative diagnostic counters ([§12.4][s12-4], [§13.5][s13-5]).
 
 <a id="g-stage-on-interaction"></a>**stage-on-interaction** — the GUI staging contract. Value widgets stage the
 new level on edit, and edge widgets stage on activation, as a level computed
-from the [peek](#g-peek). Held buttons do not re-stage, and no widget stages per render
+from the value they display. Held buttons do not re-stage, and no widget stages per render
 pass ([§11.7][s11-7]).
 
 <a id="g-stop-policy"></a>**`StopPolicy`** — the immutable value one advance
@@ -19591,6 +19581,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-543]: log.md#d-543--keep-the-runs-trace-as-bytes-in-mapped-pages-and-decode-it-at-trace
 [d-544]: log.md#d-544--compile-every-writers-drain-at-the-door
 [d-545]: log.md#d-545--hold-a-staged-batch-in-its-cell-under-a-word-the-loop-only-tries
+[d-546]: log.md#d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
@@ -19607,7 +19598,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [s11-4]: #114-inbound-per-device-staging-representation-and-the-drain
 [s11-5]: #115-inbound-the-input-trace
 [s11-6]: #116-devices-one-authoring-contract-no-taxonomy
-[s11-7]: #117-the-gui-write-path-port-resolution-peek-staging-contract
+[s11-7]: #117-the-gui-write-path-port-resolution-and-the-staging-contract
 [s11-8]: #118-diagnostics-and-liveness-the-per-writer-diagnostic-cell
 [s12]: #12-runtime-periphery-lifecycle-and-orchestration
 [s12-1]: #121-control-plane

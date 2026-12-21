@@ -352,7 +352,7 @@ lines, so only that sweep finds them.
   And D-226 makes a name public by standing on B, so a diagnostic kind is
   public only where B names it; whether Appendix C's kind set is public
   as a whole is the audit's to settle.
-- **Seven boundary cases** the convention does not settle are flagged for
+- **Six boundary cases** the convention does not settle are flagged for
   the sweep, none a defect of its list:
   - `input_faces`/`output_faces` (§13.3), build primitives named by nouns
     where class (4) asks for plain verbs, mitigated by being
@@ -368,10 +368,6 @@ lines, so only that sweep finds them.
     two senses, the overload pattern D-122 and D-144 retire;
   - whether class (1) needs an explicit exemption for predicate traits
     (`is_input`, `is_greedy`);
-  - whether an unexported name on the extension-only surface may coincide
-    with a public Base name when the spec's verb is that word, reached by
-    qualified name or explicit import; `peek` (§11.7, D-270) is the first
-    instance, the panel kit's verb beside `Base.peek`;
   - `labeled` (§14.10, D-475), a participle where every class asks for a
     noun phrase or a verb; it converts a `Linearization` to its labeled
     form and mutates nothing;

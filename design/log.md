@@ -543,6 +543,7 @@ were derived.
 | [D-543][d-543] | Keep the run's trace as bytes in mapped pages, and decode it at `trace` | ratified |
 | [D-544][d-544] | Compile every writer's drain at the door | ratified |
 | [D-545][d-545] | Hold a staged batch in its cell, under a word the loop only tries | ratified |
+| [D-546][d-546] | Stage exact types alone, at no allocation on either writer, and withdraw the peek | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -1192,6 +1193,9 @@ on interaction events ([D-047][d-047]).
 Annotation (2026-10-13): resolution is baked at run start, when the GUI's loop
 body builds its port views after the roster freeze ([D-270][d-270]), not at build.
 
+Annotation (2026-12-21): amended by [D-546][d-546]. The core offers no read of a staging
+cell, so showing an own pending write is a front end's own business.
+
 **Rejected.**
 - *Superseded position — staging every render pass (the earlier design of
   record):* its motivating contest (two writers racing within a frame) died
@@ -1839,6 +1843,10 @@ demoted to display-sync sugar.
 **Rationale.** No claim-transition policy exists — mid-run claim transitions
 cannot occur under the [D-106][d-106] freeze, liveness is baked once per run, and the
 orphan case (claiming device's task dead) renders in the widget's source label.
+
+Annotation (2026-12-21): amended by [D-546][d-546]. The peek is withdrawn. An edge widget
+computes its level from the value it displays, and a front end that keeps its
+own unapplied writes counts a second click within one window.
 
 **Rejected.**
 - *Stage-every-pass:* motivating contest died with exclusivity; as insurance it
@@ -3824,6 +3832,9 @@ Annotation (2026-12-01): the staging-sited diagnostics are a device's and
 the claimed face's. The harness writer refuses at its caller what no run of
 the build could apply ([D-492][d-492]).
 
+Annotation (2026-12-21): amended by [D-546][d-546]. The shim converts nothing. It checks
+the type a pair names against the root input's declared type.
+
 **Rejected.**
 - *Name-keyed interactive batches, the earlier design of record:* justified
   only by the mid-session-mutable surface the [D-106][d-106] freeze removed.
@@ -3870,6 +3881,9 @@ interrupt ([D-132][d-132]) and the raise a device's `unblock!` provokes ([D-402]
 Annotation (2026-12-01): amended by [D-492][d-492]. `EntryTypeMismatch` is a device's
 alone. The harness writer refuses the same fault at its caller, since its
 caller is the author and no device task.
+
+Annotation (2026-12-21): amended by [D-546][d-546]. `EntryTypeMismatch` is a pair that
+does not name its root input's declared type, whether or not the value converts.
 
 **Rejected.**
 - *A marked exception type (`InputMappingError` successor):* vestigial under
@@ -12640,6 +12654,10 @@ Annotation (2026-11-26): `incumbent_status` returns the harness writer's record
 for a root input no device claims, and `nothing` only for a port no root input
 drives ([§11.7][s11-7]).
 
+Annotation (2026-12-21): amended by [D-546][d-546]. `pending` and `peek` are withdrawn,
+and a port view carries neither the staging slot nor the cell address.
+`port_views` and `incumbent_status` stand.
+
 **Rejected.**
 - *A snapshot-only widget, no peek:* blind while paused and before `run!`,
   lost clicks on edge widgets inside a drain window, and a slider that
@@ -14639,6 +14657,9 @@ identity by instance, the stable id at attach, `AlreadyAttached` and
 falls whole. The parked design, its source and its tests last stand
 together at commit b6f08b1, and the GUI record's built-in half was folded
 into the inspector's record when this entry was written.
+
+Annotation (2026-12-21): amended by [D-546][d-546]. The peek is no longer among [§11.7][s11-7]'s
+semantics. A front end keeps track of its own unapplied writes.
 
 **Rejected.**
 - *Keeping `needs_calling_task` as harmless machinery:* two run topologies
@@ -23095,6 +23116,11 @@ A claimed face is a fact of the roster. A script written for a headless
 session stays right when a front end claims a face, which is why [D-192][d-192]
 calls such a write informative. It keeps its record.
 
+Annotation (2026-12-21): amended by [D-546][d-546]. The second refused entry is a pair
+that does not name its root input's declared type, under the reason
+`:type_mismatch`. The parity with a condition's two faults ends there, since a
+condition converts.
+
 **Rejected.**
 - *Leave the framework and teach the reading of the status:* the trap
   stays, and nothing at the call, in the log or on the display points to
@@ -23220,6 +23246,10 @@ face, and refused again once the front end detached. The claim itself is
 still no fault, so [D-492][d-492]'s rejection of refusing a claimed face stands. The
 attach's renormalization cannot meet the fault, since its entries were
 converted when they were staged.
+
+Annotation (2026-12-21): amended by [D-546][d-546]. The value judged first is one whose
+pair does not name the declared type. A write of that type to a claimed face
+stays a recorded `ClaimedFaceEntry`.
 
 **Rejected.**
 - *Judge a claimed face by the roster alone, its value unchecked:* the fate
@@ -26773,6 +26803,9 @@ cooperative. What stays in the author's hands is taught, not enforced.
 Annotation (2026-12-18): amended by [D-541][d-541]. The simulation's two reads a
 script may poll beside a run, `latest` and `lifecycle`, are safepoints too.
 
+Annotation (2026-12-21): amended by [D-546][d-546]. `pending` and `peek` are withdrawn, so
+six calls store the heartbeat, and `binding` and `stop!` pass a safepoint alone.
+
 **Rejected.**
 - *The safepoint in `running` alone:* it misses an inner loop that polls
   without checking `running`.
@@ -27307,6 +27340,9 @@ mask there defers nothing. A forced interrupt throws inside a mask and clears
 it. Both were probed. The compiled spans call the C library's copy routines
 and no Julia code.
 
+Annotation (2026-12-21): amended by [D-546][d-546]. The budget covers the harness writer
+too, up to 32 pairs a call. No value converts, and `pending` is withdrawn.
+
 **Rejected.**
 - *A fresh box at every stage, [D-202][d-202]'s recorded cost:* one object a stage
   still brings a young collection, about every five minutes at four inputs by
@@ -27333,6 +27369,92 @@ and no Julia code.
   interrupt could deliver there and does not hold a forced one.
 - *A door that compiles the one-pair shapes:* 195 to 211 ms at a process's
   first door, and every other shape still compiles at its first call.
+
+### D-546 — Stage exact types alone, at no allocation on either writer, and withdraw the peek
+
+**Status.** ratified
+
+**Position.** A staged value is exactly of its root input's declared type, or
+its entry is refused, on a device's handle and on the harness writer alike
+([§11.4][s11-4]). A clean `stage!` then allocates nothing on either ([§9.8][s9-8]).
+
+- Neither writer converts. A device's entry is discarded as
+  `EntryTypeMismatch`, and the rest of its batch stands. The harness writer
+  throws `ArgumentInvalid` with the reason `:type_mismatch` at its caller, and
+  nothing of the call is staged.
+- The check compares the declared type with the type the pair names, its
+  second type parameter. A pair whose own type hides its value's, as a
+  `Pair{String,Any}` does, is refused even when the value fits.
+- The budget covers both writers, up to 32 pairs a call, written out or
+  splatted from a tuple.
+- `pending` and `peek` are withdrawn. A front end that shows its own unapplied
+  writes keeps track of them itself. A port view carries no staging slot and
+  no cell address.
+- A condition still converts ([§14.3][s14-3]), and its refusal keeps the reason
+  `:unconvertible`.
+
+This amends [D-104][d-104]'s conversion in the shim, the line [D-105][d-105], [D-492][d-492] and [D-494][d-494]
+draw at a value that cannot convert, the budget of [D-545][d-545], [D-026][d-026]'s display of a
+pending write, and [D-270][d-270]'s `pending`, `peek` and staging slot.
+
+**Spec.** [§9.8][s9-8], [§11.2][s11-2], [§11.3][s11-3], [§11.4][s11-4], [§11.6][s11-6], [§11.7][s11-7], [§13.2][s13-2], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** [D-545][d-545] left a clean `stage!` at no allocation and a value that
+converts outside the budget, at 496 B a call. Nothing reported the conversion,
+so a device that staged an `Int` to a `Float64` face made garbage at every poll
+and its author had one docstring sentence to learn it from. With the refusal, a
+call within 32 pairs either allocates nothing or carries a finding, in a kind
+that exists. The rule is the comparison the shim's fast path already made, and
+a stage return is held to the same one ([§9.5][s9-5], [D-053][d-053]). A declared type is
+concrete, since every signal is a bits type ([D-518][d-518]), so one comparison decides
+it. No user code runs on a staged value any more, `convert` having been the
+only one.
+
+A condition is applied at a door, on a stopped simulation, where a conversion
+costs no run anything. Staging is a live write path on both writers, since a
+task may feed a paced run through `stage!(sim, …)`. That is why the harness
+writer has the budget too. It holds the roster's lock from the read of its
+writer to the merge ([D-498][d-498]), and a stage that waits for a contended lock still
+allocates nothing. That was measured over 1000 waits.
+
+A pair whose type hides its value's missed the fast path and was staged by the
+slow one, at 432 B, with no finding. It is the hidden allocation this entry
+ends, so it is refused. The cost to a bridge is small. A wire format does not
+carry Julia's types, so a bridge converts each value to its face's declared
+type anyway, and `face => value` built from the result names that type.
+
+Past 32 pairs a splat allocates at the caller before `stage!` runs, 1376 B at
+33 pairs, and nothing inside `stage!` can end it. A device wider than that
+stages in several calls, between which a frame top may fall, or in one call
+that allocates.
+
+`pending` and `peek` served a GUI inside the process, whose widgets keep no
+state and read the staging cell at every render. [D-310][d-310] parked that GUI. A
+browser front end keeps its own unapplied writes on its side of the bridge and
+never calls either. Their removal also takes away the one reader that could
+hold a staging cell's word and make a drain skip.
+
+**Rejected.**
+- *A warning kind, reported once per face and per run:* it costs a kind, a
+  counter, a row of [Appendix C][sC] and a flag per face on the writer, and the
+  conversion stays as a fallback that allocates. A warning at every conversion
+  would move the garbage into the loop's publication.
+- *A fast path for a fixed list of targets, such as any `Real` to `Float64`:* a
+  special case beside the mechanism, and a `Float32` staged for an `SVector`
+  face would still convert silently.
+- *The handle's type carrying the writer's:* [D-545][d-545]'s rejection stands, and this
+  one case was the gain.
+- *Refusal on the handle alone:* it rested on the harness writer serving a
+  stopped simulation only, which it does not.
+- *Stage a pair whose type hides its value's, and word the budget around it:*
+  the allocation stays and nothing reports it.
+- *An entry that takes the tuple of pairs unsplatted:* a second way to call
+  `stage!`, and it needs an unrolled offset walk past 81 pairs. It can be added
+  later without breaking a caller.
+- *Keep `peek` and `pending` for a front end to come:* the bridge's design
+  calls neither, and a read that finds a value allocates.
+- *Keep the producer's cell address on the port view:* only `peek` read it, and
+  the view's source names the same cell.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -27853,6 +27975,7 @@ and no Julia code.
 [d-543]: #d-543--keep-the-runs-trace-as-bytes-in-mapped-pages-and-decode-it-at-trace
 [d-544]: #d-544--compile-every-writers-drain-at-the-door
 [d-545]: #d-545--hold-a-staged-batch-in-its-cell-under-a-word-the-loop-only-tries
+[d-546]: #d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
@@ -27866,7 +27989,7 @@ and no Julia code.
 [s11-4]: spec.md#114-inbound-per-device-staging-representation-and-the-drain
 [s11-5]: spec.md#115-inbound-the-input-trace
 [s11-6]: spec.md#116-devices-one-authoring-contract-no-taxonomy
-[s11-7]: spec.md#117-the-gui-write-path-port-resolution-peek-staging-contract
+[s11-7]: spec.md#117-the-gui-write-path-port-resolution-and-the-staging-contract
 [s11-8]: spec.md#118-diagnostics-and-liveness-the-per-writer-diagnostic-cell
 [s12]: spec.md#12-runtime-periphery-lifecycle-and-orchestration
 [s12-1]: spec.md#121-control-plane

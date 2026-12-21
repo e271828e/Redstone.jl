@@ -214,9 +214,9 @@ reading the same way, not an arbitration policy.
 reaches a root input iff the named face is inside the writer's surface; anything
 else is rejected in `stage!`'s normalization, on the writer's own task. A
 device's rejection is a runtime warning. The harness writer refuses at its
-caller a face that names no root input and a value that does not convert to its
-root input's declared type ([D-492][d-492], [D-494][d-494]), and a write to a
-claimed face of a value that converts is the recorded warning. A device's
+caller a face that names no root input and a pair that does not name its root
+input's declared type ([D-492][d-492], [D-494][d-494], [D-546][d-546]), and a
+write of that type to a claimed face is the recorded warning. A device's
 surface is its claim set, however that set was acquired; the harness writer's is
 the derived remainder — and under the roster freeze both are static per run,
 which is why staging can be the *only* enforcement point: there is no fact left
@@ -292,11 +292,12 @@ attached next under the greedy binding (claim computed at that instant:
 [d-177]: ../log.md#d-177--re-found-the-periphery-on-mandatory-roots-plus-declared-traits
 [d-492]: ../log.md#d-492--the-harness-writer-refuses-at-its-caller-a-write-no-run-of-the-build-could-apply
 [d-494]: ../log.md#d-494--the-harness-writer-judges-a-value-against-its-root-inputs-type-whoever-claims-the-face
+[d-546]: ../log.md#d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
 [s11-2]: ../spec.md#112-outbound-snapshot-publication
 [s11-3]: ../spec.md#113-inbound-root-inputs-claims-and-the-frozen-roster
 [s11-4]: ../spec.md#114-inbound-per-device-staging-representation-and-the-drain
 [s11-6]: ../spec.md#116-devices-one-authoring-contract-no-taxonomy
-[s11-7]: ../spec.md#117-the-gui-write-path-port-resolution-peek-staging-contract
+[s11-7]: ../spec.md#117-the-gui-write-path-port-resolution-and-the-staging-contract
 [s12-2]: ../spec.md#122-loop-scheduling-wait-primitive-yields-thread-budget
 [s12-7]: ../spec.md#127-replay-the-trace-re-drives-the-ordinary-loop
 [s14-4]: ../spec.md#144-two-ways-to-apply-a-resolved-condition

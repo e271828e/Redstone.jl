@@ -381,19 +381,19 @@ One frame each:
   traces it, and the avionics tick reads the
   root input fresh. The worst-case stick-to-physics latency
   is the poll interval plus one frame, now by stated semantics.
-- *Flaps click.* The button peeks the counter `k`
-  (own-pending-else-snapshot) and stages level `k+1` on
+- *Flaps click.* The button reads the counter `k`
+  (the front end's own unapplied write, else the snapshot) and stages level `k+1` on
   activation. The drain applies it. The avionics compares the root-input
   counter to its `s` counter, moves the detent, and stores. Multiple clicks in
-  one window count through the own-pending-first peek, and repeated staging is
+  one window count because the front end keeps its unapplied writes, and repeated staging is
   idempotent ([§11.7][s11-7]).
-- *Mode engage.* The GUI stages `mode_req`, plus optionally peek-captured
+- *Mode engage.* The GUI stages `mode_req`, plus optionally display-captured
   setpoint root inputs. **Bumpless-engage semantics live in the FCS already.**
   The current `ControlLaws` latches each controller's reference from the
   present command vector on mode transitions. So the capture fork dissolved.
   Semantic capture is aircraft design. That arrangement is the status quo, and
   it is uniform across writers, so a script engages sanely by staging one
-  value. The GUI peek-batch ([D-047][d-047]) therefore survives as
+  value. That captured batch ([D-047][d-047]) therefore survives as
   display and input-sync sugar only. One residual check remains for migration:
   the order-sensitivity of the latch against a sync-write on the same
   boundary. None is believed to exist, because both derive from
@@ -401,7 +401,7 @@ One frame each:
 - *Wind slider.* A sparse CAS merge, the uncontested-`τ` case
   ([§11.4][s11-4]), live in the real cast.
 - *Pause/un-pause.* The control plane handles it. GUI
-  edits hold in its cell, and peek displays them. The joystick cell coalesces,
+  edits hold in its cell, and the front end displays its own. The joystick cell coalesces,
   bounded. The un-pause drain applies both, since the root inputs are disjoint
   and exclusivity makes the contested question unaskable. The pacer
   re-anchors.
@@ -528,7 +528,7 @@ ladder. The items below take the three claims in turn.
 [s11-3]: ../spec.md#113-inbound-root-inputs-claims-and-the-frozen-roster
 [s11-4]: ../spec.md#114-inbound-per-device-staging-representation-and-the-drain
 [s11-5]: ../spec.md#115-inbound-the-input-trace
-[s11-7]: ../spec.md#117-the-gui-write-path-port-resolution-peek-staging-contract
+[s11-7]: ../spec.md#117-the-gui-write-path-port-resolution-and-the-staging-contract
 [s12]: ../spec.md#12-runtime-periphery-lifecycle-and-orchestration
 [s12-1]: ../spec.md#121-control-plane
 [s12-3]: ../spec.md#123-the-next-snapshot-wait

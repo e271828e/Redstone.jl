@@ -18,9 +18,8 @@ item changes what the spec says, the spec edit is part of the item.
   on both writers, so no `stage!` converts. The fifth budget of §9.8 covers
   the harness writer too, with a pin on `stage!(sim, …)`. `peek` and
   `pending` are removed before the release. Stage reached: the prototype is
-  being built on `dc9a7427`, whose code is what staging's garbage pushed. The
-  spec, the log and the code are unchanged, and the spec edit is part of the
-  item. The budget is bounded at 32 pairs a call, and a pair whose own type
+  built on `dc9a7427` and its readings are ruled. The design is D-546, and the
+  code is not landed. The budget is bounded at 32 pairs a call, and a pair whose own type
   hides its value's is refused. The rulings, their reasons, the alternatives rejected and what
   is open are
   `design/increments/20261221_exact_staging/notes_exact_staging.md`.
@@ -76,7 +75,7 @@ item changes what the spec says, the spec edit is part of the item.
   review's pass over the diagnostic messages, which waits for the names.
   Until the second runs the module exports nothing (D-226). It decides the
   export list, the extension-only surface, the operator side's packaging
-  and the boundary cases, `peek` among them (D-270). The scope and the
+  and the boundary cases. The scope and the
   items are `design/increments/roadmap_api_audit.md`.
 - **The API docstrings' two later passes**, under
   `design/rules/docstring_rules.md`. An unexported name's docstring follows
