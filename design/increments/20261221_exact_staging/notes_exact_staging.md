@@ -14,9 +14,8 @@ part of the item. Staging's garbage is closed and pushed.
 - The worktree is `../Redstone.jl-worktrees/exact_staging/wt`, detached at
   `dc9a7427`, whose code is what was pushed. The probes and the prototyper's
   notes are beside it.
-- The prototype builds two readings that the user has not ruled: the refusal
-  of a pair whose type hides its value's, under "Open", and `:type_mismatch`
-  for the reason of the harness writer's refusal.
+- The prototype builds one reading that the user has not ruled,
+  `:type_mismatch` for the reason of the harness writer's refusal.
 
 ## Where the item stands
 
@@ -112,28 +111,30 @@ The user's, on 2026-12-21.
      pairs, would need rework. It can be added after the release without
      breaking a caller.
 
+5. **A pair whose own type hides its value's is refused, on both writers.**
+   The rule compares the declared type with the pair's type parameter, so a
+   `Pair{String,Any}` holding a `Float64` is refused on a `Float64` face.
+   Ruled by the user on 2026-12-21, during the prototype.
+   - Hidden allocations are what this item set out to end. Such a pair took
+     the slow path, was staged and carried no finding: 432 B for one through
+     the harness writer at `dc9a7427`, and 800 B for two splatted from a
+     `Dict{String,Any}`. With the refusal, a call within 32 pairs either
+     allocates nothing or carries a finding, as ruling 1 reasons.
+   - The kinds and the fates are ruling 1's. The message says that the pair's
+     type hides the value's, and gives the remedy.
+   - It costs a bridge little. JSON does not carry Julia's types, so a bridge
+     converts each value to its face's declared type under ruling 1 anyway,
+     and `face => value` built from the converted value has the exact type.
+     The declared type is `typeof(signal(snapshot, "", face))`.
+   - It also refuses the pairs of a `Dict` of mixed values and of `pairs` over
+     a `NamedTuple` of mixed types. The remedy is
+     `(k => v for (k, v) in dict)...`.
+   - *Rejected, staging the pair under a budget worded for a pair whose type
+     names its value's:* the coordinator's first recommendation. The
+     allocation would stay, and nothing would report it.
+
 ## Open
 
-- **A pair whose own type hides its value's.** The shim compares the declared
-  type with the pair's type parameter. A `Pair{String,Any}` whose value is a
-  `Float64` therefore misses the fast path on a `Float64` face. It is staged,
-  carries no finding, and allocates.
-  - Measured on 2026-12-21 through the harness writer at `dc9a7427`: 432 B
-    for one such pair, and 800 B for two splatted from a `Dict{String,Any}`.
-  - It contradicts a reason under ruling 1, that every call that leaves the
-    budget then carries a finding.
-  - The candidates: a budget worded for a pair whose type names its value's,
-    with `typeof(value)` checked on the slow path, or a refusal of the pair.
-  - The user leans to the refusal, and the coordinator now recommends it. The
-    prototype builds it. A call within 32 pairs then either allocates nothing
-    or carries a finding.
-  - The refusal costs a bridge little. JSON does not carry Julia's types, so
-    a bridge converts each value to its face's declared type under ruling 1
-    anyway, and `face => value` built from the converted value has the exact
-    type. The declared type is `typeof(signal(snapshot, "", face))`.
-  - The remedy for a container is `(k => v for (k, v) in dict)...`. Beside a
-    `Dict{String,Any}`, `pairs` of a `NamedTuple` of mixed types hides its
-    values' types too.
 - **What the `precompile` statement saves.** `src/precompile.jl` ends in a
   `precompile` of `stage_writes!` on a device's route. No test pins it and
   nobody measured it. The fixer of staging's garbage found a device's first

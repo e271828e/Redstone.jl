@@ -20,9 +20,8 @@ item changes what the spec says, the spec edit is part of the item.
   `pending` are removed before the release. Stage reached: the prototype is
   being built on `dc9a7427`, whose code is what staging's garbage pushed. The
   spec, the log and the code are unchanged, and the spec edit is part of the
-  item. The item also states two limits of the budget that §9.8 and the
-  docstring of `stage!` leave out: 32 pairs a call, as ruled, and a pair
-  whose own type hides its value's, still open. The rulings, their reasons, the alternatives rejected and what
+  item. The budget is bounded at 32 pairs a call, and a pair whose own type
+  hides its value's is refused. The rulings, their reasons, the alternatives rejected and what
   is open are
   `design/increments/20261221_exact_staging/notes_exact_staging.md`.
 - **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
