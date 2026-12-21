@@ -20,7 +20,9 @@ item changes what the spec says, the spec edit is part of the item.
   `pending` are removed before the release. Stage reached: ruled and not
   started. The spec, the log and the code are unchanged, and the spec edit
   is part of the item. It waits for staging's garbage, the sub-bullet below,
-  to close. The rulings, their reasons, the alternatives rejected and what
+  to close. The item also rules the budget past 32 pairs a call, where §9.8
+  and the docstring of `stage!` state no bound and a splatted call
+  allocates. The rulings, their reasons, the alternatives rejected and what
   is open are
   `design/increments/20261221_exact_staging/notes_exact_staging.md`.
 - **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
@@ -50,11 +52,12 @@ item changes what the spec says, the spec edit is part of the item.
     - The user ruled the two points the notes held open on 2026-12-21: the
       stall beside a hot-loop stager does not hold the increment, and only
       the staging device's row gates on lateness.
-    - The gate and the examples' tests passed on the patched tip, and the
-      cold review is running, with the probe on the stall in its charter.
-    - Left: the adjudication, the fixes, the reviewer's check of the delta,
-      the user's diff, the push and the scratch. The notes file is the
-      record.
+    - The gate and the examples' tests passed on the patched tip. The cold
+      review reported on 2026-12-21, and the user ruled on its findings and
+      on its probe of the stall, which does not hold the push.
+    - Left: the commit of the review's fixes, the reviewer's check of the
+      delta, the user's diff, the push and the scratch. The notes file is
+      the record.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

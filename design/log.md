@@ -27246,9 +27246,10 @@ through a device's handle allocates nothing ([§9.8][s9-8], [§11.4][s11-4]).
   whole pending set waits for the next frame top.
 - Every other taker waits out a busy word: a stager, `pending`, a door, and
   the discard that ends a replaying advance.
-- A busy span holds a copy of one batch and no call, allocation, yield or
-  safepoint. It carries no interrupt mask. A forced interrupt that lands in
-  one leaves the cell busy for good, and that is accepted.
+- A busy span holds a copy of one batch and no call into Julia code, no
+  allocation, yield or safepoint. It carries no interrupt mask. A forced
+  interrupt that lands in one leaves the cell busy for good, and that is
+  accepted.
 - A call is clean when it raises no diagnostic and every value is of its root
   input's declared type. A call with a diagnostic, a value that converts, the
   harness writer's `stage!` and a `pending` read that finds a value have no
@@ -27282,8 +27283,10 @@ price is the skip. A device that staged without pause, about 6.5 million
 times a second, made 6.3 to 6.9 % of its own frame tops skip in a paced run.
 In that row, with the probe's counting drain installed, 4 runs of 8 held one
 stall of about 1 ms. Without the counter 1 run of 5 held one of 219 µs, and a
-drain that spins on busy held none in 8. The cause was not found, and the
-counter does not ship.
+drain that spins on busy held none in 8. Ten later repeats of each held a
+frame more than 200 µs late in 4 runs on this cell without the counter and in
+2 on the spinning drain, so the stall is not the try's. The cause was not
+found, and the counter does not ship.
 
 The shim takes the writer unspecialized and stores each value at an offset
 read off the cell's type, as the trace's record is written ([D-543][d-543]). So it
@@ -27301,7 +27304,8 @@ its declared type. A `pending` read that finds a value takes 80 B for a
 
 An ordinary interrupt lands at a safepoint, and a busy span holds none, so a
 mask there defers nothing. A forced interrupt throws inside a mask and clears
-it. Both were probed.
+it. Both were probed. The compiled spans call the C library's copy routines
+and no Julia code.
 
 **Rejected.**
 - *A fresh box at every stage, [D-202][d-202]'s recorded cost:* one object a stage

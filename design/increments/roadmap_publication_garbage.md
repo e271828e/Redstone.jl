@@ -154,6 +154,15 @@ against the tip, and a second matrix followed it the same day. The record is
   figures and the ruling are in
   `20261221_staging_garbage/notes_staging_garbage.md`, "The paced rows" and
   "Rulings at the landing".
+  - The review ran ten repeats of each, interleaved, the same day. A frame
+    started more than 200 µs late in 4 runs on the cell without the counter,
+    two of them over 1 ms, and in 2 runs on the spinning drain, both over
+    1 ms. So the stall is neither the counter's alone nor the try's, and the
+    user ruled that it does not hold the push. The rows are in section 4 of
+    `20261221_staging_garbage/reports/report_cold_review.md`.
+  - Not separated: a hot stager from the machine that day, since no row ran
+    without the stager, and what lengthens the one frame. The spinning drain
+    read 0 of 8 for the prototypers and 2 of 10 for the review.
 - **Linux.** Nothing was measured there. The baseline and the combined tree
   are measured again on a Linux host before the release notes claim a
   figure.

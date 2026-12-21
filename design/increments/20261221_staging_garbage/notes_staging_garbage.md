@@ -9,9 +9,11 @@ once the prototype reports, what was built and measured.
 
 Stage reached: the design is landed as D-545, the user ruled the two points
 that "Open" held, under "Rulings at the landing", and the code is committed
-as `e2185ca0`, not pushed. The cold review runs under the charter below. The
-adjudication, the fixes, the reviewer's check of the delta, the user's diff
-and the push follow it, by the steps of "Handover".
+as `e2185ca0`, not pushed. The cold review reported, and its report is
+`reports/report_cold_review.md`. The user ruled on its findings, under
+"Rulings on the review". The fixes are in the working tree with the gate
+running on them. Their commit, the reviewer's check of the delta, the user's
+diff and the push follow, by the steps of "Handover".
 
 | what | commit |
 |---|---|
@@ -244,6 +246,50 @@ The user's, on the recommendations of both coordinators.
 2. **The staging device's row gates on lateness, and the hot-loop row is
    reported.** The third accepting figure is met. The fourth is a count of
    skips and sets no threshold.
+
+## Rulings on the review, 2026-12-21
+
+The user's, on the coordinator's recommendations. The findings are F1 to F10
+of `reports/report_cold_review.md`. Between the review and these rulings the
+user ruled the next increment, exact types at staging
+(`../20261221_exact_staging/notes_exact_staging.md`), which removes `convert`
+from staging and removes `pending`. Four of the six are read with it in view.
+
+1. **The stall does not hold the push.** The review's ten repeats of each row
+   held a frame more than 200 µs late in 4 runs on the cell without the
+   counter and in 2 on the spinning drain. The stall is therefore neither the
+   counting drain's alone nor the try's, and nothing reopens ruling 2 or
+   D-545. The reviewer runs the missing control at the delta check, ten
+   repeats of the quiet staging device.
+2. **A busy span holds "no call into Julia code" (F4).** The compiled spans
+   call the C library's copy routines, which hold no safepoint. The wording
+   changes in §11.1, §11.4, D-545 and the comment on `_try_pending!`, and the
+   code stands. D-545 was not pushed, so it is corrected in place.
+3. **The budget past 32 pairs goes to exact types at staging (F5).** That
+   item rewrites the fifth budget and both docstrings and extends the budget
+   to the harness writer, so the choice between a bound and a tuple entry is
+   made once, there. Until then §9.8 and the docstring of `stage!` state no
+   bound. The finding is under that item's "Open" and on its bullet of
+   `../../pending.md`.
+4. **`pending` with a slot outside the claim takes nothing (F9).** The read
+   now throws `BoundsError` whatever the cell holds, where master returned
+   `nothing` on an empty cell. No docstring sentence and no pin record it,
+   since `pending` is removed before the release.
+5. **F1's fix and its pin stay until exact types at staging deletes them.**
+   The defect corrupts memory in what this increment pushes, and the fix is
+   one type assertion.
+6. **The pin that `pending` waits out a busy word stays (F2)**, for as long
+   as `pending` does.
+
+The coordinator's own, on the rest:
+
+- F3, F6's workload line, F7, F8 and F10 are fixed as the review asked.
+- The two mutants that weaken the word's memory orderings and
+  `pending_no_second_check` are accepted survivors, for the review's reasons.
+- `no_precompile_stmt` is an accepted survivor. The fixer found no
+  deterministic pin, since `--trace-compile` names only the root of a compile
+  and the shim is a static callee of the outer `stage!`. Nobody measured what
+  the statement saves, and the reviewer times it at the delta check.
 
 ## Open
 

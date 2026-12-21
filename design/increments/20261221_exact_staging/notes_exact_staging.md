@@ -92,6 +92,21 @@ The user's, on 2026-12-21.
 
 ## Open
 
+- **The budget past 32 pairs a call.** Found by the cold review of staging's
+  garbage, F5 of `../20261221_staging_garbage/reports/report_cold_review.md`,
+  and put here by the user on 2026-12-21, since this item rewrites the fifth
+  budget and both docstrings.
+  - A clean call of 32 pairs allocates nothing. A splatted call of 33 pairs
+    or more allocates at the caller's splat, 1376 B at 33 pairs and 17 kB at
+    300, and the `map_input` idiom splats. A literal call of 33 pairs
+    allocates nothing.
+  - Past 64 pairs the shim's `_value_offsets` allocates about 17 B a pair.
+  - The same limits apply to `stage!(sim, …)`.
+  - Until this item rules, §9.8 and the docstring of `stage!` state the
+    budget with no bound, which the code does not meet past 32 pairs.
+  - The candidates: a bound of 32 pairs a call, with which a wider device
+    stages in several calls and a frame top may fall between two of them, or
+    an entry that takes the tuple unsplatted, with an unrolled walk.
 - **The reason's name.** The harness writer's refusal takes `:unconvertible`
   today. A condition's entry keeps that word, and staging needs one that
   says mismatch.

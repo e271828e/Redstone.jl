@@ -8430,7 +8430,8 @@ Two rules bind the implementation.
 - **No user code, no unbounded work, ever, inside a framework critical section**
   ([D-022][d-022]). Arbitrary code under a shared lock makes the loop wait on that
   code. The one section a device shares with the loop is a staging cell's busy
-  span. It holds a copy of one batch and no call, and the loop only tries it
+  span. It holds a copy of one batch and no call into Julia code, and the loop
+  only tries it
   ([§11.4][s11-4]). Here mappings run on device tasks ([§11.4][s11-4]), rendering runs against
   snapshots, and the loop's frame contains framework and model code only. A
   stalled device produces stale snapshots and late staging. It cannot stall the
@@ -9234,8 +9235,10 @@ for one copy at most. A waiter yields to other tasks while it waits. A door has
 to wait, since it leaves every cell empty ([§12.6][s12-6]).
 
 **A busy span holds a copy of one batch and nothing else** ([D-545][d-545]). It
-holds no call, no allocation, no yield, and no point where the collector or an
-operator's interrupt could stop the task ([§12.4][s12-4]). A conversion is
+holds no call into Julia code, no allocation, no yield, and no point where the
+collector or an operator's interrupt could stop the task ([§12.4][s12-4]). The
+compiler may emit the copy as a call into the C library, which holds none of
+these. A conversion is
 user-extensible code, so `stage!` converts before it takes the word
 ([§11.1][s11-1]). **A forced interrupt that lands inside a busy span leaves the
 cell busy for good** ([D-545][d-545]). A later door, every stager and every read
