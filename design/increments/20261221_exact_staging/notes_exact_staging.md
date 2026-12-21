@@ -107,6 +107,13 @@ The user's, on 2026-12-21.
   - The candidates: a bound of 32 pairs a call, with which a wider device
     stages in several calls and a frame top may fall between two of them, or
     an entry that takes the tuple unsplatted, with an unrolled walk.
+- **What the `precompile` statement saves.** `src/precompile.jl` ends in a
+  `precompile` of `stage_writes!` on a device's route. No test pins it and
+  nobody measured it. The fixer of staging's garbage found a device's first
+  `stage!` to trace the same with the statement and without it, since
+  `--trace-compile` names only the root of a compile. The prototype times a
+  device's first `stage!` in a fresh process both ways, and the line goes if
+  it saves nothing.
 - **The reason's name.** The harness writer's refusal takes `:unconvertible`
   today. A condition's entry keeps that word, and staging needs one that
   says mismatch.

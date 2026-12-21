@@ -55,9 +55,9 @@ item changes what the spec says, the spec edit is part of the item.
     - The gate and the examples' tests passed on the patched tip. The cold
       review reported on 2026-12-21, and the user ruled on its findings and
       on its probe of the stall, which does not hold the push.
-    - Left: the commit of the review's fixes, the reviewer's check of the
-      delta, the user's diff, the push and the scratch. The notes file is
-      the record.
+    - The review's fixes are committed as `79764489`, on a green gate.
+    - Left: the reviewer's check of the delta, the user's diff, the push
+      and the scratch. The notes file is the record.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

@@ -11,9 +11,9 @@ Stage reached: the design is landed as D-545, the user ruled the two points
 that "Open" held, under "Rulings at the landing", and the code is committed
 as `e2185ca0`, not pushed. The cold review reported, and its report is
 `reports/report_cold_review.md`. The user ruled on its findings, under
-"Rulings on the review". The fixes are in the working tree with the gate
-running on them. Their commit, the reviewer's check of the delta, the user's
-diff and the push follow, by the steps of "Handover".
+"Rulings on the review", and the fixes are committed as `79764489`, under
+"The review's record". The reviewer is checking the delta. The user's diff
+and the push follow, by the steps of "Handover".
 
 | what | commit |
 |---|---|
@@ -26,6 +26,9 @@ diff and the push follow, by the steps of "Handover".
 | this record | `7dee2da6` |
 | the rulings at the landing | `b6857369` |
 | the code, `patches/prototype.patch` as it stood | `e2185ca0` |
+| the cold review's report | `6457b60b` |
+| the rulings on the review, with F4's wording in the spec and D-545 | `9ffee97a` |
+| the review's fixes | `79764489` |
 
 - None of these is pushed.
 - On `e2185ca0`'s tree, before its commit, the gate passed with 13 803
@@ -259,8 +262,10 @@ from staging and removes `pending`. Four of the six are read with it in view.
    held a frame more than 200 µs late in 4 runs on the cell without the
    counter and in 2 on the spinning drain. The stall is therefore neither the
    counting drain's alone nor the try's, and nothing reopens ruling 2 or
-   D-545. The reviewer runs the missing control at the delta check, ten
-   repeats of the quiet staging device.
+   D-545. The control the review lacked, ten repeats of the quiet staging
+   device, was first set for the delta check and then dropped. Nothing in the
+   push depends on it, and it compares only against rows of its own day, so
+   whoever takes the stall from the roadmap runs every row together.
 2. **A busy span holds "no call into Julia code" (F4).** The compiled spans
    call the C library's copy routines, which hold no safepoint. The wording
    changes in §11.1, §11.4, D-545 and the comment on `_try_pending!`, and the
@@ -289,7 +294,42 @@ The coordinator's own, on the rest:
 - `no_precompile_stmt` is an accepted survivor. The fixer found no
   deterministic pin, since `--trace-compile` names only the root of a compile
   and the shim is a static callee of the outer `stage!`. Nobody measured what
-  the statement saves, and the reviewer times it at the delta check.
+  the statement saves. Exact types at staging changes the shim and measures a
+  first `stage!` again, so the timing is under that item's "Open".
+
+The user's, later that day, on the rest of the review: the delta check is
+narrowed to a reading of the delta and the mutants of the pins that outlast
+exact types at staging, the door's, the empty stage's and the workload's. The
+reviewer runs no gate, since the coordinator ran it on the fixes' tree.
+
+## The review's record
+
+The report is `reports/report_cold_review.md`. The fixes are `79764489`, by a
+fixer and, for F4's comment, the coordinator. On that tree the gate passed
+with 13 813 assertions in 37 files, ten more than before, and the examples
+with 344.
+
+| finding | what was done | the pin's mutant, and where it goes red |
+|---|---|---|
+| F1, a `convert` that returns another type reaches the raw store | `convert(declared, value)::declared` in `_stage_findings!`, so the case is an `EntryTypeMismatch` or an `:unconvertible` refusal | `f1_no_assert`: four lines of the new testset in `test_dataplane.jl` |
+| F2, nothing pins that `pending` waits | a testset by the stager test's pattern | `pending_tries` and `reader_no_take`: the parked check |
+| F3, the door test's 0.2 s window | the door parks on the busy word, and the window is gone | `door_tries`: the parked check and the empty cells |
+| F4, "no call" | the wording, by ruling 2 | none, a wording |
+| F5, the budget past 32 pairs | nothing here, by ruling 3 | none |
+| F6, the workload's stage line | a second fresh process stages on the workload's model, and its trace names no `stage` | `no_workload_stage`: the trace shows the harness `stage!` compiling |
+| F6, the `precompile` statement | nothing, an accepted survivor | `no_precompile_stmt` survives |
+| F7, a stage of no pairs | a testset: the cell stays empty and the trace takes no batch | `empty_stage_merges`: both lines |
+| F8, F10 | the comments corrected | none |
+| F9, `pending` with a bad slot | nothing, by ruling 4 | none |
+
+- A `Float32` returned by a `convert` to `Float64` was converted again on
+  master, silently. It is now a mismatch or a refusal.
+- The accepted survivors: `leave_monotonic`, `cas_monotonic`,
+  `pending_no_second_check` and `no_precompile_stmt`. The stress probe that
+  catches the first two on arm64 is `p5_stress.jl` of the review's probes.
+- `design/tools/comment_check.jl` reads two consecutive triple-quoted string
+  constants as a docstring, and so reports `test/test_precompile.jl:36`. The
+  tool is left as it is.
 
 ## Open
 
