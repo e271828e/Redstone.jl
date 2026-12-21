@@ -63,32 +63,14 @@ against the tip, and a second matrix followed it the same day. The record is
 - **Staging breaks deadlines.** A device that stages four inputs at every
   frame makes the framework allocate 2.1 kB a frame. A collection follows
   about every 13 s and takes 3.8 to 6.8 ms. In 60 s at 80% load 41 to 115
-  frames started more than 200 µs late. It is the first entry of "Open after
-  both" below.
+  frames started more than 200 µs late. Steps 4 and 5 cured it (D-543,
+  D-545).
 - D-542's rejection of a young collection in the pacer's wait rests on the
   tree before steps 1 and 2. The report's section 5.5 says what a schedule
   could still do on the tip, which nobody measured.
 
 ## Open after both
 
-- **Staging's garbage, and the trace's kept records.** Measured on
-  2026-12-19, in sections 5.1 and 5.6 of
-  `../reports/20261219_lateness_quiet/report.md`: 2.1 kB and 48 objects a
-  staged frame for four inputs, and collections of 3.8 to 6.8 ms. The user
-  made them this item's next two steps on 2026-12-20, staging first, and
-  put the trace ahead later that day. The trace's step was pushed on
-  2026-12-21, and its record is
-  `20261220_trace_storage/notes_trace_storage.md`. Staging's step was pushed
-  the same day, and its record is
-  `20261221_staging_garbage/notes_staging_garbage.md`.
-  - Found on 2026-12-21, beside the drain's compile: the first `stage!` on
-    a writer type compiles on the caller's task, outside the frame. The call
-    takes 83 to 89 ms for a harness writer of 4 faces and 507 to 535 ms for
-    one of 300. Not measured: how the time splits between `_normalize`,
-    which specializes per writer type and builds the batch through a splat,
-    and the rest of the call. The probe is
-    `20261221_drain_compile/probes/first_drain.jl`, and the figure is "stage
-    or replay!" on the live rows of its output beside it.
 - **The unbounded log's index list.** Found on 2026-12-20, beside the
   trace's step. Under `log_max = Inf` `_reserve!` returns before it maps the
   index lists, since no page exists yet. `order` then stays a plain vector,
@@ -108,7 +90,7 @@ against the tip, and a second matrix followed it the same day. The record is
   share was staging's rebuild of every batch and the boxing of a device's
   gather. The boxing ended with D-537, and a device that waits and gathers
   allocates nothing (`20261217_pooled_snapshots/notes_pooled_snapshots.md`,
-  section 4). Staging is its own item, above. The larger share is a device's
+  section 4). Staging was step 5. The larger share is a device's
   own work, which a guide note for device authors addresses, and for a
   bridge an encoding in another process.
   - **`pending` allocates on every read.** Found on 2026-12-21, beside
