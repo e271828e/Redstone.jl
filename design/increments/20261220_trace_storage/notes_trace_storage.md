@@ -8,10 +8,10 @@ was built and measured.
 
 ## State, 2026-12-21
 
-Stage reached: the code is committed, reviewed cold, fixed, and the fix is
-verified by the reviewer. The user approved every ruling and verified the
-arc's diff on 2026-12-21. The push is next, and the scratch is cleared
-after it.
+Stage reached: closed. The code is committed, reviewed cold, fixed, and the
+fix is verified by the reviewer. The user approved every ruling and verified
+the arc's diff on 2026-12-21, the arc was pushed the same day, and the
+scratch is cleared.
 
 | what | commit |
 |---|---|
@@ -30,8 +30,7 @@ after it.
 | `trace` refused while the simulation runs, in §11.5, Appendix B and D-543 | `8be7e2ca` |
 | the review's fixes | `a33e5ae1` |
 
-- None of these is pushed. `origin/master` stands at `ea8f576c`. The arc to
-  read is `18f74fac..HEAD`.
+- All are pushed, through `27052732`.
 - The gate passed on `a33e5ae1` with 13 752 assertions in 37 files, and the
   examples with 344. Every later commit touches `design/` alone.
 - The user was away for the readings round and the review, and delegated
@@ -766,25 +765,8 @@ The copies under `review/` here keep the absolute paths of the scratch.
 
 ## Scratch
 
-All under `/Users/miguel/.julia/dev/Redstone.jl-worktrees/trace_storage/`, on
-one machine, and cleared after the push.
-
-- `wt/` is the prototype's worktree, detached at `18f74fac`, its diff
-  uncommitted. `patches/trace_storage.patch` here is that diff.
-- `probes/` holds the probes, their outputs, the harness and the paced
-  results. What this record cites is copied into `probes/`, `harness/` and
-  `results/` here. Left there alone: `wt_mut/` and `wt_refuse/`, two copies
-  of the worktree of 53 MB each, the logs of the gate and the routed runs,
-  and `harness/libgcstamp.dylib`, built from `gcstamp.c`.
-- `prototyper_notes.txt` is the prototyper's own notes, copied to
-  `probes/prototyper_notes.txt` here.
-- `review_wt/` is the reviewer's worktree, detached at `a33e5ae1` and clean.
-  `review/` holds its probes, outputs and notes, with two copies of the
-  tree, `mut_wt/` and `refuse_wt/`.
-- `fix/` holds the fixer's four mutated copies and its outputs.
-- `landing/` holds the output of the gate and of the examples at the code
-  commit.
-- The copied scripts keep the absolute paths of that scratch.
-
-`../Redstone.jl-worktrees/pooled_snapshots/` holds two worktrees of step 2,
-which is pushed. They are another unit's and were left as found.
+Cleared on 2026-12-21, after the push. What this record cites is in
+`patches/`, `probes/`, `harness/`, `results/` and `review/` here, and the
+copied scripts keep the absolute paths of the cleared scratch.
+`../Redstone.jl-worktrees/pooled_snapshots/` and `tutorial_baseline/` belong
+to other units and were left as found.

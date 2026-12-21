@@ -36,7 +36,7 @@ ahead of the code.
 | ahead of step 2: the table's type as a parameter | landed on 2026-12-18 | D-537 | `20261218_table_type/rulings_table_type.md`, `20261218_table_type/notes_table_type.md` |
 | 2. C, publication | pushed on 2026-12-19 | D-539 to D-541 | `20261217_pooled_snapshots/rulings_pooled_snapshots.md`, `20261217_pooled_snapshots/notes_pooled_snapshots.md` |
 | 3. no scheduled collection, and no switch on the collector | landed on 2026-12-19 | D-542 | the entry |
-| 4. the trace's kept records | committed on 2026-12-21 as `ee83d5ba`, reviewed and fixed as `a33e5ae1`, not pushed | D-543 | `20261220_trace_storage/notes_trace_storage.md` |
+| 4. the trace's kept records | pushed on 2026-12-21 | D-543 | `20261220_trace_storage/notes_trace_storage.md` |
 | 5. staging's garbage | not started | none | `../pending.md`'s bullet |
 
 - Steps 4 and 5 are the two the user added on 2026-12-20, the trace first.
@@ -76,9 +76,10 @@ against the tip, and a second matrix followed it the same day. The record is
   `../reports/20261219_lateness_quiet/report.md`: 2.1 kB and 48 objects a
   staged frame for four inputs, and collections of 3.8 to 6.8 ms. The user
   made them this item's next two steps on 2026-12-20, staging first, and
-  put the trace ahead later that day. `../pending.md`'s bullet holds their
-  state. The trace's rulings are in
-  `20261220_trace_storage/notes_trace_storage.md`.
+  put the trace ahead later that day. The trace's step was pushed on
+  2026-12-21, and its record is
+  `20261220_trace_storage/notes_trace_storage.md`. `../pending.md`'s bullet
+  holds staging's state.
 - **The unbounded log's index list.** Found on 2026-12-20, beside the
   trace's step. Under `log_max = Inf` `_reserve!` returns before it maps the
   index lists, since no page exists yet. `order` then stays a plain vector,

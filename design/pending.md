@@ -16,27 +16,13 @@ item changes what the spec says, the spec edit is part of the item.
   D-530, D-540). A paced hardware-in-the-loop run needs that no collection
   pause breaks a frame deadline. The plan, where each step's rulings live
   and what stays open are
-  `design/increments/roadmap_publication_garbage.md`. Two sources of
-  garbage on the input path come next, in this order. Their figures are in
+  `design/increments/roadmap_publication_garbage.md`. The trace's kept
+  records were cured on 2026-12-21 (D-543), and staging's garbage, the
+  other source on the input path, comes next. Its figures are in
   sections 5.1 and 5.6 of `design/reports/20261219_lateness_quiet/report.md`,
   whose `harness/` holds `stage_sites.jl`, which counts each site's
   allocation, and `rt2.jl`, a paced harness with a staging device and a stamp
-  on each collection. Left after them: the roadmap's "Open after both".
-  - **The trace's kept records.** `_record!` in `src/trace.jl` keeps every
-    drained batch on the heap for the life of the run, 611 B and 14 objects
-    for four inputs. Each collection pays for the records kept since the
-    last, 3.8 to 6.8 ms at 80% load. The trace is on by default (D-029).
-    Step 1 cured the same fault in the log by mapping it outside the
-    collector's count (D-528, D-530), and its record is
-    `design/increments/20261214_run_log/notes_run_log.md`. Ruled on
-    2026-12-20: the trace's storage is a sparse byte stream on mapped pages,
-    and `Trace` keeps D-176's record format. Stage reached: the docs landed
-    as D-543, the code is committed as `ee83d5ba` with its record as
-    `2496c166`, and the cold review's findings are fixed as `a33e5ae1`,
-    which the reviewer verified. The user approved the rulings and verified
-    the arc's diff on 2026-12-21. The push is next. The rulings, the figures and the record are in the
-    increment's notes,
-    `design/increments/20261220_trace_storage/notes_trace_storage.md`.
+  on each collection. Left after it: the roadmap's "Open after both".
   - **Staging's garbage.** One `stage!` of four inputs allocates 1.5 kB and
     34 objects. `_normalize` in `src/dataplane.jl` takes 1184 B and 27
     objects of it: an `Any` vector, a mask vector, a findings vector, a
