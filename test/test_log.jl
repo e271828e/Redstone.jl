@@ -70,13 +70,14 @@ same_status(a::FrameworkStatus, b::FrameworkStatus) =
             x.totals === y.totals && x.heartbeat === y.heartbeat && x.task_state === y.task_state
     end
 
-# The process's mapped log bytes after `f()`, with no collection inside it to
-# unmap another simulation's log.
-function mapped_after(f)
+# The rise in the process's mapped bytes across `f()`. The count is read with
+# the collector held, so no collection unmaps another simulation's pages.
+function mapped_rise(f)
     GC.enable(false)
     try
+        before = Redstone.LOG_MAPPED[]
         f()
-        Redstone.LOG_MAPPED[]
+        Redstone.LOG_MAPPED[] - before
     finally
         GC.enable(true)
     end
@@ -92,9 +93,8 @@ trace_bytes(sim) =
 @noinline function held_through_door(sim, door)
     DROPPED[] = sim.run.log
     before = status_series(sim).boundary
-    mapped = Redstone.LOG_MAPPED[]
-    opened = mapped_after(door) ==
-             mapped + Redstone._reservation_bytes(sim.run.log) + trace_bytes(sim)
+    opened = mapped_rise(door) ==
+             Redstone._reservation_bytes(sim.run.log) + trace_bytes(sim)
     GC.gc()
     reads = [Redstone._stamp_at(DROPPED[], slot).boundary
              for slot in Redstone._retained_slots(DROPPED[])] == before
@@ -517,9 +517,8 @@ function test_log()
         @test isempty(sim.run.log.pages) && sim.run.trace === nothing   # all off reserve nothing
         # an unbounded log maps its first page at boundary zero's write, as the
         # loop maps the next, and counts it
-        mapped = Redstone.LOG_MAPPED[]
-        @test mapped_after(() -> init!(sim, set(u = (in = 1.0,)); log_max = Inf)) ==
-              mapped + Redstone._reservation_bytes(sim.run.log) + trace_bytes(sim)
+        @test mapped_rise(() -> init!(sim, set(u = (in = 1.0,)); log_max = Inf)) ==
+              Redstone._reservation_bytes(sim.run.log) + trace_bytes(sim)
         @test length(sim.run.log.pages) == 1 && Redstone._reservation_bytes(sim.run.log) > 0
     end
 

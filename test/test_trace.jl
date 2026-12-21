@@ -270,9 +270,8 @@ function trace_storage()
         expected = record_kinds!(sim, [fill(all_faces, 13_616); [pev, pev]])
         @test length(sim.run.trace.pages) == 1
         # the later page is mapped too, and counted with the log's bytes
-        mapped = Redstone.LOG_MAPPED[]
-        @test mapped_after(() -> append!(expected, record_kinds!(sim, [[:b]]))) ==
-              mapped + sim.run.trace.page_bytes
+        @test mapped_rise(() -> append!(expected, record_kinds!(sim, [[:b]]))) ==
+              sim.run.trace.page_bytes
         @test length(sim.run.trace.pages) == 2
         trc = trace(sim)
         @test trc.batches == expected && trc.frames == 13_619
