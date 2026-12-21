@@ -28,18 +28,15 @@ item changes what the spec says, the spec edit is part of the item.
     objects of it: an `Any` vector, a mask vector, a findings vector, a
     batch built through a splat, and a dynamic `convert` per value.
     `stage_batch!` boxes the batch in a `RefValue`, the one allocation a
-    stage pays by D-202's Rationale. The spec sets staging no allocation
-    budget yet.
-    - Stage reached: ruled in part on 2026-12-21, and the prototype
-      launched. A clean `stage!` through a handle is to allocate nothing,
-      and the cell is to hold its batch itself, under a word the loop only
-      tries.
-    - The rulings, what waits for the prototype's readings and the accepting
-      figures are
+    stage pays by D-202's Rationale. The code does not yet meet the budget
+    D-545 sets.
+    - Stage reached: prototyped, ruled and measured, and the design landed
+      on 2026-12-21 as D-545 with its passages in §9.8, §11.1, §11.4 and
+      §11.7. A clean `stage!` through a handle allocates nothing, and the
+      cell holds its batch itself, under a word the loop only tries.
+    - The rulings, the figures and what is open are
       `design/increments/20261221_staging_garbage/notes_staging_garbage.md`.
-    - Left: the readings round, the docs commit, the record, the patch and
-      the cold review. The code lands after the drain's compile, the first
-      bullet, whose patch the prototype's worktree carries.
+    - Left: the record, the patch and the cold review.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -181,6 +178,8 @@ breaking user code, and each may benefit from user feedback first.
   `catch` blocks that take an interrupt for a failed conversion or lookup, in
   `_normalize` (`src/dataplane.jl`), in the compilation of a replayed record
   (`src/trace.jl`) and in `_constant` (`src/descriptor.jl`).
+  It covers a staging cell's busy span too, which a forced interrupt leaves
+  busy for good (§11.4, D-545).
   No interrupt handling is added before then, since the new delivery replaces
   it all.
 - **An implicit method for stiff models** (§7.2, §10.2, §14.10, D-017, D-266,

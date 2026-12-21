@@ -6786,7 +6786,7 @@ staging and no snapshot readers). The third is the canary. An unexpected
 allocation is Julia's most reliable symptom of type instability. A zero
 baseline therefore makes `@allocated == 0` a CI-testable invariant. That
 invariant catches inference regressions at the offending commit. The section
-states the invariant's scope, the policy's four budgets, the log's memory,
+states the invariant's scope, the policy's five budgets, the log's memory,
 the trace's memory, and why the framework schedules no collection.
 
 The zero-allocation invariant is scoped to the stepping loop, and the
@@ -6799,7 +6799,7 @@ allocates nothing** ([D-540][d-540]). The loop writes it into a pooled
 since the last one. A noisy boundary's status carries the diagnostics the
 drain took, which the loop allocated when it took them ([§11.8][s11-8]).
 
-The policy sets four budgets.
+The policy sets five budgets.
 
 - The continuous hot path is per-stage evaluation, plus everything else that
   runs unconditionally per frame or boundary. Those unconditional items are
@@ -6828,6 +6828,16 @@ The policy sets four budgets.
   isbits ([D-518][d-518]), so its bytes are the whole of it. The trace has no bound.
   It reserves its storage in pages as it fills, and it allocates in the loop
   when it maps one.
+- **A clean `stage!` through a device's handle allocates nothing**
+  ([D-545][d-545]). A call is clean when it raises no diagnostic and every
+  value is of its root input's declared type. Staging runs on the stager's
+  task and not in the loop, so its garbage would count as a device's own.
+  The [staging cell](#g-staging-cell) (the holding place of a writer's
+  pending batch) holds the batch itself, so a stage builds no object
+  ([§11.4][s11-4]). A call that raises a diagnostic allocates it, and a value
+  of another type allocates its conversion. The
+  [harness writer](#g-harness-writer) (the calling code's own write path)
+  has no budget for its `stage!`.
 
 The log's memory needs rules of its own, since the collector does not see it.
 **The log's storage is memory-mapped, outside the collector's accounting**
@@ -8408,20 +8418,20 @@ The replacement has five planes.
 
 Two rules bind the implementation.
 
-- **Every handoff is one atomic reference operation** ([D-022][d-022]). The [staging cells](#g-staging-cell)
-  (where a device's pending write batch waits between drains) and publication's
-  store of the reference to the published snapshot reduce their mutable surface
-  to single words, `@atomic` fields. A reader's take of a published snapshot
-  follows the hazard-slot protocol instead ([§11.2][s11-2]). The GC reclaims a
-  staged batch, since a batch a reader still holds is reachable and therefore
-  never recycled. For staged batches that dissolves the reclamation problem
-  (hazard pointers, epochs, read-copy-update grace periods) which makes
-  lock-free handoffs hard in non-GC languages. Deep immutability of a batch is
-  what makes this sound. Reused snapshots bring the problem back, and the hazard
-  slots solve it ([§11.2][s11-2], [D-540][d-540]).
+- **Every handoff is one atomic operation on a single word** ([D-022][d-022], [D-545][d-545]).
+  Publication stores the reference to the published snapshot in one `@atomic`
+  field. A [staging cell](#g-staging-cell) (where a writer's pending write
+  batch waits between drains) has one atomic state word, and whoever holds
+  that word busy is alone with the batch the cell holds ([§11.4][s11-4]). A
+  reader's take of a published snapshot follows the hazard-slot protocol
+  instead ([§11.2][s11-2]). No handoff leans on the collector to reclaim what
+  it passed. A staging cell reuses its own storage under its word, and the
+  hazard slots guard the reused snapshots ([§11.2][s11-2], [D-540][d-540]).
 - **No user code, no unbounded work, ever, inside a framework critical section**
   ([D-022][d-022]). Arbitrary code under a shared lock makes the loop wait on that
-  code. Here mappings run on device tasks ([§11.4][s11-4]), rendering runs against
+  code. The one section a device shares with the loop is a staging cell's busy
+  span. It holds a copy of one batch and no call, and the loop only tries it
+  ([§11.4][s11-4]). Here mappings run on device tasks ([§11.4][s11-4]), rendering runs against
   snapshots, and the loop's frame contains framework and model code only. A
   stalled device produces stale snapshots and late staging. It cannot stall the
   loop. Two exposures are residual and pre-existing, GC pauses and OS
@@ -8945,7 +8955,7 @@ taken at attach and never recomputed ([§11.7][s11-7], [D-174][d-174], [D-370][d
 *policy* ([D-044][d-044]), such as attachment-order precedence at the [drain](#g-drain) (the
 frame-top swap that applies staged writes to the root inputs). Per-device
 [staging cells](#g-staging-cell) (where each device's pending batch waits between drains), the
-compare-and-swap (CAS) merge and the atomicswap drain all stay. They serve
+merge and the frame-top drain all stay. They serve
 atomicity and [coalescing](#g-coalescing) (keeping one pending batch per device), not
 arbitration.
 
@@ -9048,9 +9058,10 @@ roster change's included. The roster change holds the lock for the installation
 alone, and the `stage!` holds it from reading the writer to merging its batch.
 So the call lands wholly before the change or wholly after it. A batch that
 lands before goes with the cell the change replaces ([§11.4][s11-4]). A device's
-staging takes no lock, since its writer and its cell are its own and no roster
-change recompiles them. A device takes the lock only to look up who claims a
-face. The loop never takes it, since the drain is one atomic take per cell.
+staging does not take that lock, since its writer and its cell are its own and
+no roster change recompiles them. A device takes the lock only to look up who
+claims a face. The loop never takes it, since the drain reaches each cell
+through the cell's own word ([§11.4][s11-4]).
 
 **The harness cell drains last**, by convention ([D-096][d-096], [D-174][d-174]). With every
 surface disjoint the order is unobservable, so the rule exists to make the trace
@@ -9182,7 +9193,7 @@ can apply. That something is the [staging cell](#g-staging-cell) (the per-device
 place for pending writes), a compound term distinct from a table cell ([D-121][d-121]).
 Unlike a table cell it is mutated frame by frame, outside the table's
 publish-once discipline. This section first fixes the [coalescing](#g-coalescing) policy (the
-compare-and-swap, or CAS, merge that keeps one pending set of writes per device)
+merge that keeps one pending set of writes per device)
 under which a device writes into its staging cell. It then fixes the doctrine
 for staged values, the mappings that produce them, the shape the staging cell
 holds, the sites of the staging diagnostics, and the [drain](#g-drain) (the frame-top swap
@@ -9192,19 +9203,45 @@ example closes the section.
 #### The coalescing policy
 
 **Staging keeps one atomic staging cell per attached device** ([D-024][d-024]). **Staging
-has one coalescing policy, CAS merge, newest wins per face** ([D-104][d-104]). A device's
-staging cell has a single writer, its own device task. It holds that device's
+has one coalescing policy, a merge in which the newest value wins per face**
+([D-104][d-104]). A device's staging cell holds that device's
 latest pending [batch](#g-batch) (a set of writes applied whole at the next drain). Each
 write in it targets a [root input](#g-root-input) (the root component's own input face). Staging
 merges the incoming batch into the pending one. Untouched [faces](#g-face) (the names ports
 wear on their component's boundary) survive, and re-staged faces take the newest
-level. That is the per-face zero-order hold (ZOH). For a device's staging cell,
-the CAS can fail only because a drain intercepted the old batch, so the retry is
-bounded. The failure case is precisely correct as well. Intercepted writes are
-already applied, and must not be re-staged. The [harness cell](#g-harness-cell) (the always-present
-staging cell of the harness writer) is the exception to the single writer, since
-several tasks may stage into it concurrently, and a CAS that fails because
-another stager merged first retries the same way ([D-200][d-200]).
+level. That is the per-face zero-order hold (ZOH).
+
+**A staging cell holds its batch itself, under a state word that the loop only
+tries** ([D-545][d-545]). The word reads empty, pending or busy. A stager waits
+while the word is busy, takes it, merges its batch into the cell's in place and
+leaves the word pending. Whoever holds the word busy is alone with the batch.
+So a merge never meets a drain halfway, and a write the drain took is never
+staged again. Every staged value is a bits type ([§4.1][s4-1], [D-518][d-518]), so the
+batch is plain bytes and a stage builds no object ([§9.8][s9-8]).
+
+**Any task may stage through one handle** ([D-545][d-545]). Stagers take turns
+on the word, so a second task's stage merges as the first's does. The
+[harness cell](#g-harness-cell) (the always-present staging cell of the harness
+writer) works the same way, and several tasks may stage into it concurrently
+([D-200][d-200]).
+
+**Only the loop inside a frame tries the word, and every other taker waits**
+([D-545][d-545]). The loop never waits on a device ([§12.3][s12-3]). A try that
+finds the word busy gives up for that frame, as the drain below describes. A
+stager, a read of a pending value ([§11.7][s11-7]) and a
+[door](#g-door) (an entry point that builds a run) wait out a busy word, each
+for one copy at most. A waiter yields to other tasks while it waits. A door has
+to wait, since it leaves every cell empty ([§12.6][s12-6]).
+
+**A busy span holds a copy of one batch and nothing else** ([D-545][d-545]). It
+holds no call, no allocation, no yield, and no point where the collector or an
+operator's interrupt could stop the task ([§12.4][s12-4]). A conversion is
+user-extensible code, so `stage!` converts before it takes the word
+([§11.1][s11-1]). **A forced interrupt that lands inside a busy span leaves the
+cell busy for good** ([D-545][d-545]). A later door, every stager and every read
+of that cell then wait forever, and the drain skips that writer. The span is
+one copy long. No mask closes it, since a forced interrupt ignores the mask
+([§12.4][s12-4]).
 
 Merge is the *only* policy because it is always correct. A *complete* writer
 covers every face in every batch it stages. A joystick delivering its full
@@ -9269,9 +9306,9 @@ framework fixes the staging cell's content type there. **The content type is a
 pair of positional tuples over the claim set** ([D-202][d-202]). One is a values tuple,
 concretely typed `Tuple{T₁, …, Tₙ}`, and the other a parallel `Bool`
 touched-mask. A set mask position means *staged this time*. A clear one means
-*not touched*, never "reset". Untouched positions carry placeholder values and
-are never read. The mask guards every consumer, so no placeholder ever reaches
-the model. The batch is therefore isbits with one concrete layout per writer.
+*not touched*, never "reset". Untouched positions carry values that are never
+read, a placeholder or a level staged before the last drain. The mask guards
+every consumer, so no such value ever reaches the model. The batch is therefore isbits with one concrete layout per writer.
 The levels doctrine is untouched, and root inputs only ever receive masked
 positions. The writer's [roster](#g-roster) entry, its record in the list of attached
 devices, holds the face-name → position schema ([D-104][d-104]).
@@ -9300,9 +9337,10 @@ alternative carrier, `Union{Nothing, Tᵢ}` per face with the marker riding in t
 value, has no such layout. Tuple types are covariant, so each combination of
 touched faces is its own concrete type, and applying a batch would specialize at
 frame top on which faces it touched ([D-202][d-202]). The mask buys the layout back at
-the price of dead placeholders. Those are filled from the declaration's [probe](#g-probe)
+the price of dead positions. A fresh cell fills them from the declaration's [probe](#g-probe)
 values (the real values the build evaluates each user function with), which are
-constructible for every declared type and unreachable behind the mask guard.
+constructible for every declared type. A drained cell keeps its old levels in
+them. Both are unreachable behind the mask guard.
 
 The consequences are each mechanical. The merge is positional and mask-driven
 (the sketch above), so it compiles straight-line, leans on no small-tuple
@@ -9312,10 +9350,12 @@ root-input cell, statically typed, with masked-off positions skipped ([D-104][d-
 That scatter is the exact mirror of the compiled output gather ([§11.2][s11-2]).
 
 Authors never build the shape by hand. `map_input` returns face ⇒ value pairs
-for whatever the datum touched, and `stage!` normalizes those pairs through an
-attach-compiled shim ([D-104][d-104]). The shim does three things. It maps name to
-position, converts to the root input's declared type, and sets the mask. It
-thereby confines the residual name-shaped dynamism to one framework-owned
+for whatever the datum touched, and `stage!` normalizes those pairs through a
+shim over the schema that attach compiled ([D-104][d-104]). The shim does three
+things. It maps name to position, converts to the root input's declared type,
+and sets the mask. A value already of its declared type goes into the cell as
+it is. A value of another type is converted first, outside the busy span. The
+shim thereby confines the residual name-shaped dynamism to one framework-owned
 conversion on the task that stages, at the point where wire-shaped data becomes
 system-shaped data. Author-built total tuples are rejected as a padding form,
 the same disease [D-074][d-074] and the handler return law refuse ([D-104][d-104]).
@@ -9388,9 +9428,14 @@ only the drain can know, and the drain is pure application ([D-106][d-106], [D-0
 
 #### The drain
 
-At frame top **the drain takes each device's staging cell with one
-`atomicswap(cell, nothing)`** ([D-024][d-024]). The swap is an indivisible take, so there
-is no lost-write window. Each taken staging cell is then applied through its
+At frame top **the drain takes each device's staging cell in one indivisible
+step** ([D-024][d-024]). It tries the cell's word from pending to busy, copies the
+batch and leaves the word empty, so there is no lost-write window. **A drain
+that finds the word busy skips that writer, and the writer's whole pending set
+waits for the next frame top** ([D-545][d-545]). No write is lost. A stage in
+flight had not finished when the frame began, so the next frame is where the
+wall clock puts it. A device that stages without pause can delay its own inputs
+this way, and no other writer's. Each taken staging cell is then applied through its
 compiled scatter, in attachment order ([D-024][d-024]), the harness cell last ([§11.3][s11-3]).
 Attachment order is retained as a deterministic application order. Under
 root-input exclusivity, cross-device writes to one root input cannot arise, so
@@ -9409,8 +9454,7 @@ implementation freedom the freeze creates, not an obligation ([D-106][d-106], [D
 Iterating a roster array costs a handful of dispatches per frame and remains
 acceptable.
 
-**A [door](#g-door) (an entry point that builds a run) compiles the drain of
-every writer of its run** ([D-544][d-544]). The loop calls each drain at every frame
+**A door compiles the drain of every writer of its run** ([D-544][d-544]). The loop calls each drain at every frame
 top, staged or not. A drain left uncompiled would compile inside the run's
 first frame, after the run's first anchor ([§10.7][s10-7]), and a paced run would start
 in [pacer debt](#g-pacing). The door is the first stopped-sim point that can
@@ -9421,6 +9465,11 @@ once per process and per trace switch. With the trace on that is about 17 ms
 for a writer of 4 faces and 760 ms for one of 300. With it off it is 6 ms and
 500 ms. A later door finds the drain compiled and pays about 0.005 ms. The
 figures were measured in 2026-12 on Julia 1.13 and Apple Silicon.
+
+**No door compiles a writer's `stage!`** ([D-545][d-545]). `stage!` compiles at
+a stager's first call of each shape, the count and the types of its pairs, and
+not once per writer. That compile runs on the stager's task, outside the loop's
+frame.
 
 Two shapes were rejected, per-input atomic cells and a shared lock-free batch
 stack ([D-024][d-024]). The worked example below examines both.
@@ -9476,7 +9525,7 @@ does not have. The findings below are read under that scope.
   under all three shapes.
 - *Corrections the exercise forced.* The sparse-writer lost-write hazard is
   specific to one-cell-per-device layouts. Per-input cells cannot lose
-  independent-input writes, so the CAS merge is per-device cells' antidote, not
+  independent-input writes, so the merge is per-device cells' antidote, not
   a general need. And the batch stack's conflict order is temporal, not an
   attachment-order policy ([D-024][d-024]).
 - *Discoveries.* There were two: the active-widget contract, and the
@@ -10284,10 +10333,13 @@ itself as producer, so a generated panel reads every face through one lookup.
 | a root input no device claims | no | none | the harness |
 | another component's port, or its own output | no | none | none |
 
-**`pending(handle, slot)` reads the handle's own staging cell with one acquire
-load and never takes it** ([D-270][d-270]). It returns `Some(value)` when the slot is
-touched, else `nothing`. A staged batch is never mutated after it is published
-into the staging cell, so the load sees a complete batch or none.
+**`pending(handle, slot)` reads the handle's own staging cell and removes
+nothing from it** ([D-270][d-270]). It returns `Some(value)` when the slot is
+touched, else `nothing`. **The read holds the cell's word busy while it copies
+the one slot** ([D-545][d-545]), so it sees a whole value or none
+([§11.4][s11-4]). It waits out a stage in flight, and a frame top that meets
+the read skips that writer as it skips one that is staging. A read that finds
+nothing pending allocates nothing.
 `peek(view, handle, snapshot)` composes that read with the snapshot. A live view
 returns its own pending value when one is touched, and the producer's cell off
 the snapshot otherwise. A read-only view skips the staging cell and reads the
@@ -10370,12 +10422,13 @@ frame writes the chattering and firing-budget reports there. The [drain](#g-drai
 frame-top swap that applies staged writes to the root inputs) folds that
 diagnostic cell into the loop's account beside the loop's own ([D-317][d-317]).
 
-A device's diagnostic cell, the loop's and the `Model`'s each have a single
-writer, by the same ownership argument as the [staging cells](#g-staging-cell) (each device's
-atomic holding place for pending writes). There is no locking, no arbitration
+A device's diagnostic cell, the loop's and the `Model`'s each have one writer
+in the usual case. There is no locking, no arbitration
 and no new primitive ([D-136][d-136]). **The harness writer's diagnostic cell is written
-from whichever task stages**, exactly as its staging cell is, and the same CAS
-(compare-and-swap) append arbitrates ([D-200][d-200]). It carries no heartbeat, and its
+from whichever task stages**, as its [staging cell](#g-staging-cell) (a writer's
+atomic holding place for pending writes) is, and a compare-and-swap (CAS)
+append arbitrates ([D-200][d-200]). A device's diagnostic cell takes the same
+append when a second task stages through its handle ([§11.4][s11-4]). It carries no heartbeat, and its
 status record no `task_state`, because it has no task of its own to be alive or
 dead. The loop's own record carries neither, for the same reason ([D-240][d-240], [D-193][d-193]).
 
@@ -10836,7 +10889,7 @@ all waiters and each predicate then routes its owner out ([D-028][d-028]).
 
 **The wait's semantics are newest-wins, no queues** ([D-028][d-028]). A slow consumer
 skips boundaries and always receives the current world. This mirrors the inbound
-side. Inbound [coalescing](#g-coalescing) (the compare-and-swap merge that leaves one pending
+side. Inbound [coalescing](#g-coalescing) (the merge that leaves one pending
 batch per device) keeps the newest level per face, and the wait delivers the
 newest snapshot, the same zero-order hold (ZOH) decision. No backpressure exists
 in either direction, and the loop never waits on anyone. Per-consumer
@@ -11968,7 +12021,10 @@ replay.
 on every exit, and discards what it finds** ([D-451][d-451]). A device can
 stage after the last frame top, late in its loop or from its exit path.
 Without the take, that batch would wait in its cell, and the live
-continuation would apply it once the mode flips. The take reports each
+continuation would apply it once the mode flips. **This take waits out a
+stage in flight, where a replaying frame top only tries** ([D-545][d-545]). A
+batch that a frame top's try misses is discarded at the next frame top, under
+that frame's number ([§11.4][s11-4]). The take reports each
 discard as a frame top does. The report names the frame after the halt, the
 one the batch was staged for. The take runs after the tail joins the device
 tasks ([§12.4][s12-4]). It therefore catches every device's batch except one
@@ -17986,7 +18042,8 @@ consistency is a [boundary](#g-boundary) property, and within a step it is trans
 integrator [scratch](#g-scratch) ([§10.3][s10-3]).
 
 <a id="g-staging-cell"></a>**staging cell** — the per-[device](#g-device) atomic holding place where a device's
-pending write [batch](#g-batch) waits between [drains](#g-drain). It is mutated [frame](#g-frame) by frame,
+pending write [batch](#g-batch) waits between [drains](#g-drain). It holds the batch itself,
+under a state word that reads empty, pending or busy. It is mutated [frame](#g-frame) by frame,
 hence outside the table's publish-once discipline ([§11.4][s11-4]). Not a
 table [cell](#g-cell) ([§4.1][s4-1]).
 
@@ -18511,7 +18568,7 @@ unclaimed complement under `is_greedy`, and released at detach. Claiming an
 already-claimed face is an attach-time error (`ClaimConflict`), and a broad
 claim costs widget liveness ([§11.3][s11-3], [D-378][d-378]).
 
-<a id="g-coalescing"></a>**coalescing** — the CAS merge keeping one pending [batch](#g-batch) per [device](#g-device).
+<a id="g-coalescing"></a>**coalescing** — the merge keeping one pending [batch](#g-batch) per [device](#g-device).
 Untouched [faces](#g-face) survive, and re-staged faces take the newest level (the
 per-face ZOH). Its outbound mirror is newest-wins [snapshot](#g-snapshot) delivery
 ([§11.4][s11-4], [§12.3][s12-3]).
@@ -18546,7 +18603,7 @@ status](#g-framework-status) ([§11.8][s11-8]).
 write marks its run opened ([D-527][d-527]).
 
 <a id="g-drain"></a>**drain** — the single point at the top of each [frame](#g-frame) where the loop takes
-each [staging cell](#g-staging-cell) by `atomicswap` and applies it through the attach-compiled
+each [staging cell](#g-staging-cell) whose word is not busy and applies it through the attach-compiled
 scatter, in attachment order. It never runs at a `t*` [boundary](#g-boundary), and under
 the [roster](#g-roster) freeze it performs no checks at all ([§11.1][s11-1],
 [§11.4][s11-4]). The [diagnostic cells](#g-diagnostic-cell) are taken at the same point
@@ -19530,6 +19587,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-542]: log.md#d-542--schedule-no-collection-and-never-switch-the-collector-off
 [d-543]: log.md#d-543--keep-the-runs-trace-as-bytes-in-mapped-pages-and-decode-it-at-trace
 [d-544]: log.md#d-544--compile-every-writers-drain-at-the-door
+[d-545]: log.md#d-545--hold-a-staged-batch-in-its-cell-under-a-word-the-loop-only-tries
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

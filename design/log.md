@@ -542,6 +542,7 @@ were derived.
 | [D-542][d-542] | Schedule no collection and never switch the collector off | ratified |
 | [D-543][d-543] | Keep the run's trace as bytes in mapped pages, and decode it at `trace` | ratified |
 | [D-544][d-544] | Compile every writer's drain at the door | ratified |
+| [D-545][d-545] | Hold a staged batch in its cell, under a word the loop only tries | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -1069,6 +1070,11 @@ snapshots the reclamation the collector no longer does.
 - *Full message-passing periphery:* per-device typed channels — same design
   with heavier ceremony.
 
+Annotation (2026-12-21): amended by [D-545][d-545]. A staging cell no longer hands its
+batch over by reference. It holds the batch itself under one atomic state
+word, and nothing rests on the collector to reclaim a staged batch.
+Publication's handoff stands.
+
 ### D-023 — Snapshot publication via atomic acquire-release
 
 **Status.** ratified
@@ -1140,6 +1146,11 @@ interception alone ([D-200][d-200]).
   taxing peeks.
 - *Ordered write queue:* preserves intra-frame order nothing downstream can
   observe.
+
+Annotation (2026-12-21): amended by [D-545][d-545]. The drain takes a cell by trying
+its state word, and no longer by `atomicswap`. A try that finds the word busy
+leaves that writer's pending set to the next frame top. One cell per device,
+the indivisible take and the attachment order stand.
 
 ### D-025 — One uniform device kind
 
@@ -3826,6 +3837,11 @@ the build could apply ([D-492][d-492]).
   loop's frame.
 - *One build-wide shape over all root faces:* trace memory inflates by
   faces/entries, and only the interactive writer would need it.
+
+Annotation (2026-12-21): amended by [D-545][d-545]. The merge runs in place under the
+cell's state word, and no longer as a compare-and-swap of a new batch. The
+policy, newest wins per face, stands. The shim compiles per shape of call and
+reads the schema compiled at attach.
 
 ### D-105 — Split device-side bad-datum handling into tolerated garbage and propagated crashes
 
@@ -8385,6 +8401,10 @@ beside the channel.
 - *A synchronous warning at staging, outside the channel:* unbounded under a flooding stager, invisible to status readers, and a second presentation path where the design has one record.
 - *One cell per staging task:* the writer identity that matters is the surface, not the task, and per-task cells would multiply drains for no attribution gain.
 
+Annotation (2026-12-21): amended by [D-545][d-545]. The stagers of the harness cell take
+turns on the cell's state word, as the stagers of any cell do, and no longer
+retry a compare-and-swap. The diagnostic cell's append stands.
+
 ### D-201 — The terminal account closes at the final frame top
 
 **Status.** ratified
@@ -8448,6 +8468,11 @@ already supply.
   is out-of-band by construction.
 - *Precompiling every sparsity pattern at attach:* 2ⁿ specializations;
   unpayable beyond toy widths.
+
+Annotation (2026-12-21): amended by [D-545][d-545]. A stage allocates no box. The cell
+holds the batch, so the recorded cost of one claim-wide allocation per stage
+is gone, and an untouched position may hold a level staged before the last
+drain. The values tuple and the mask stand.
 
 ### D-203 — The termination record carries typed sources and the tail residue
 
@@ -12664,6 +12689,10 @@ keeps its own.
 Annotation (2026-10-07): the input views come off `terminal_producer` over
 every input face at every level, `Structure.in_faces` having gone with [D-315][d-315].
 The rulings stand.
+
+Annotation (2026-12-21): amended by [D-545][d-545]. `pending` holds the cell's state
+word busy while it copies one slot, and no longer reads by one load. It still
+removes nothing.
 
 ### D-271 — Admit the component index on `get_input` and `get_face`
 
@@ -27202,6 +27231,105 @@ harness writer's discard.
   faces runs 1.5 to 2 times slower. A door pays the compile once per process,
   and writers that wide are rare.
 
+### D-545 — Hold a staged batch in its cell, under a word the loop only tries
+
+**Status.** ratified
+
+**Position.** A staging cell holds its writer's pending batch itself, under an
+atomic state word that reads empty, pending or busy, and a clean `stage!`
+through a device's handle allocates nothing ([§9.8][s9-8], [§11.4][s11-4]).
+
+- A stager waits out a busy word, takes it, merges its batch into the cell's
+  in place and leaves the word pending. Any task may stage through one handle.
+- Only the loop inside a frame tries the word. The drain and replay's discard
+  at a frame top try it. A try that finds it busy skips that writer, whose
+  whole pending set waits for the next frame top.
+- Every other taker waits out a busy word: a stager, `pending`, a door, and
+  the discard that ends a replaying advance.
+- A busy span holds a copy of one batch and no call, allocation, yield or
+  safepoint. It carries no interrupt mask. A forced interrupt that lands in
+  one leaves the cell busy for good, and that is accepted.
+- A call is clean when it raises no diagnostic and every value is of its root
+  input's declared type. A call with a diagnostic, a value that converts, the
+  harness writer's `stage!` and a `pending` read that finds a value have no
+  budget. A `pending` read that finds nothing allocates nothing.
+- No door compiles a writer's `stage!`.
+
+This amends [D-022][d-022], whose handoff by one atomic reference no longer covers
+staging, [D-024][d-024]'s drain by `atomicswap`, the compare-and-swap merge of [D-104][d-104]
+and [D-200][d-200], [D-202][d-202]'s boxed batch and [D-270][d-270]'s `pending` by one load. The values
+tuple and the mask, the merge policy and every diagnostic site stand.
+
+**Spec.** [§9.8][s9-8], [§11.1][s11-1], [§11.3][s11-3], [§11.4][s11-4], [§11.7][s11-7], [§11.8][s11-8], [§12.3][s12-3], [§12.7][s12-7]
+
+**Rationale.** A paced run needs that no collection pause breaks a frame
+deadline, and a young pause is about as long as a 200 µs tolerance whatever
+is pending ([D-542][d-542]). Staging was the last garbage the framework made on the
+input path. One `stage!` of four inputs allocated 1504 B: 256 B at the call,
+whose unspecialized `Vararg` boxed its pairs, 1184 B in the normalization and
+64 B for the boxed batch. A device that staged at every frame of a run paced
+at 1 kHz, its work filling four fifths of the budget, brought 4 to 5
+collections in 60 s and 8 to 19 frames more than 200 µs late (2026-12).
+
+The box existed for [D-022][d-022]'s rule that a handoff is one atomic reference, and
+it rested on the collector to reclaim each batch. Every signal is a bits type
+since [D-518][d-518], so a whole batch is plain bytes and the cell can hold it. With
+the batch in the cell, the same device brings no collection and no late
+frame. Its worst frame starts 64 to 79 µs late, as with quiet devices.
+
+The loop only tries the word, so it never waits on a device ([§12.3][s12-3]). The
+price is the skip. A device that staged without pause, about 6.5 million
+times a second, made 6.3 to 6.9 % of its own frame tops skip in a paced run.
+In that row, with the probe's counting drain installed, 4 runs of 8 held one
+stall of about 1 ms. Without the counter 1 run of 5 held one of 219 µs, and a
+drain that spins on busy held none in 8. The cause was not found, and the
+counter does not ship.
+
+The shim takes the writer unspecialized and stores each value at an offset
+read off the cell's type, as the trace's record is written ([D-543][d-543]). So it
+compiles per shape of call and not per writer. A process's first `stage!`
+takes 139 to 189 ms at 4 faces and at 300, where it took 83 to 89 ms and 507
+to 535 ms. The package's own precompile workload stages one pair, which
+leaves 4 to 5 ms of that, and a new shape of call compiles in 27 to 36 ms. A
+device's first `stage!` five seconds into a paced run compiled for 36 ms on
+its own task and cost the loop no late frame and no debt, so no door pays
+for it.
+
+A value that converts costs 496 B and 796 ns, against 76 to 79 ns for one of
+its declared type. A `pending` read that finds a value takes 80 B for a
+`Float64` and 128 B for an `SVector{3,Float64}`.
+
+An ordinary interrupt lands at a safepoint, and a busy span holds none, so a
+mask there defers nothing. A forced interrupt throws inside a mask and clears
+it. Both were probed.
+
+**Rejected.**
+- *A fresh box at every stage, [D-202][d-202]'s recorded cost:* one object a stage
+  still brings a young collection, about every five minutes at four inputs by
+  the collector's interval, and the box is as wide as the claim, 2704 B for
+  300 `Float64` faces.
+- *Three boxes per writer that the stager reuses, each with a flag the drain
+  sets when done:* neither side waits, but it needs one stager at a time, a
+  release at every taker of the cell, and the most code.
+- *The batch as an `@atomic` field under Julia's own lock:* the least code,
+  and it allocates nothing, but the lock spins, so the drain would wait for
+  as long as the system keeps a device's thread off its core inside a copy.
+- *A cell per face:* [D-024][d-024] stands. It would drop the merge, but it loses a
+  batch applied whole, and a value wider than a word needs the same guard.
+- *The handle's type carrying the writer's, as [D-537][d-537] did the table's:* a
+  device's loop with its primitives compiles in 183 ms for the first handle
+  type and 18 ms for each further one, the shim would compile per writer
+  type, and every handle primitive would change.
+- *A typed path for a value that converts:* it needs the face's declared type
+  at compile time, which is the alternative above.
+- *A `NamedTuple` entry beside the pairs:* a static shim, but a second way in,
+  or face names in the writer's type, and names that arrive at run time are
+  the case [§11.4][s11-4] serves.
+- *An interrupt mask over the busy span:* it defers nothing an ordinary
+  interrupt could deliver there and does not hold a forced one.
+- *A door that compiles the one-pair shapes:* 195 to 211 ms at a process's
+  first door, and every other shape still compiles at its first call.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -27720,6 +27848,7 @@ harness writer's discard.
 [d-542]: #d-542--schedule-no-collection-and-never-switch-the-collector-off
 [d-543]: #d-543--keep-the-runs-trace-as-bytes-in-mapped-pages-and-decode-it-at-trace
 [d-544]: #d-544--compile-every-writers-drain-at-the-door
+[d-545]: #d-545--hold-a-staged-batch-in-its-cell-under-a-word-the-loop-only-tries
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
