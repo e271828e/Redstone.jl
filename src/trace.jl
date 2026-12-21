@@ -239,6 +239,20 @@ end
 _replay_thunk(table, addrs::Tuple, batch::Batch, writer_index::Int) =
     trc -> _record_and_apply!(table, addrs, batch, trc, writer_index)
 
+# Design: §12.7, D-544.
+# A writer's thunks share one type, so its first record compiles them all. A
+# thunk left uncompiled here compiles inside the first frame that applies it.
+"""Compile each recorded writer's replay thunk for the run whose trace is `trc`."""
+function _precompile_feed(feed::ReplayFeed, trc)
+    compiled = BitSet()
+    for record in feed.records
+        record.writer in compiled && continue
+        push!(compiled, record.writer)
+        precompile(record.thunk, (typeof(trc),))
+    end
+    nothing
+end
+
 """
 The target's `Writer` for one recorded schema, or `nothing` with each absent
 face collected into `diags`.

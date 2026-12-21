@@ -424,4 +424,29 @@ function test_roster()
         stage!(greedy_handle, "b" => 2.0)
         @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
     end
+
+    @testset "a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544)" begin
+        # A device writer of 21 faces and a harness writer of 23, two widths no
+        # other test drains, so each drain compiles first here.
+        drain_layer = (Redstone._drain!, Redstone._apply!, Redstone._record!)
+        compiled() = last.(specialization_counts(drain_layer))
+        sim = Simulation(wide_root_inputs(22); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("wide"), Enumerated(("a$i" for i in 1:21)...))
+        counts = compiled()
+        init!(sim, wide_zero(22))
+        @test compiled() == counts .+ 2
+        counts = compiled()
+        stage!(handle, "a21" => 1.0); stage!(sim, "b22" => 2.0)
+        step!(sim; frames = 2)
+        @test signal(sim, "", :a21) === 1.0 && signal(sim, "", :b22) === 2.0
+        @test compiled() == counts
+        # The trace's type is part of a thunk's, so a door under the switch
+        # compiles both drains again, over the scatters it already has.
+        init!(sim, wide_zero(22); trace = false)
+        @test compiled() == counts .+ [2, 0, 0]
+        counts = compiled()
+        stage!(handle, "a21" => 3.0); stage!(sim, "b22" => 4.0)
+        step!(sim; frames = 2)
+        @test compiled() == counts
+    end
 end

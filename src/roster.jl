@@ -361,18 +361,20 @@ function _writer_schemas(plane)
     schemas
 end
 
-# Design: §11.4, §11.5, D-255, D-260, D-261, D-524.
+# Design: §11.4, §11.5, D-255, D-260, D-261, D-524, D-544.
 # The indices follow `_writer_schemas`' order, behind the `inherited_count`
-# schemas of a replayed recording.
+# schemas of a replayed recording. The loop calls a thunk through an untyped
+# field, so one left uncompiled here compiles inside the run's first frame.
 """Compile every writer's drain thunk for the run whose trace is `trc`."""
 function _compile_drains!(plane, table, trc, inherited_count::Int)
     for (i, entry) in enumerate(plane.roster)
-        plane.roster[i] = RosterEntry(
-            entry.dev, entry.id,
-            _drain_thunk(table, _handle(entry).writer, trc, inherited_count + i),
-            entry.should_abort, entry.account, entry.handle)
+        thunk = _drain_thunk(table, _handle(entry).writer, trc, inherited_count + i)
+        precompile(thunk, ())
+        plane.roster[i] = RosterEntry(entry.dev, entry.id, thunk, entry.should_abort,
+                                      entry.account, entry.handle)
     end
     plane.harness_drain =
         _drain_thunk(table, plane.harness, trc, inherited_count + length(plane.roster) + 1)
+    precompile(plane.harness_drain, ())
     nothing
 end

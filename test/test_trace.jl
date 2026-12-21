@@ -691,6 +691,34 @@ function replay_twin(k = 4.0; kw...)
 end
 
 function trace_replay_loop()
+    @testset "replay!'s door compiles each recorded writer's thunk, and the replayed frames compile none (§12.7, D-544)" begin
+        # A recorded writer of 25 faces, a width no other test drains or
+        # replays, so its thunk compiles first here.
+        replay_layer = (Redstone._record_and_apply!, Redstone._apply!, Redstone._record!)
+        compiled() = last.(specialization_counts(replay_layer))
+        sim = Simulation(wide_root_inputs(22); Δt_frame = 1//10)
+        init!(sim, wide_zero(22))
+        schema = "recorder" => [Symbol(:a, i) for i in 1:22] ∪ [:b1, :b2, :b3]
+        recording = Trace(trace(sim).header, [schema],
+                          [TraceBatch(1, 1, Pair{Int,Any}[25 => 1.0]),
+                           TraceBatch(2, 1, Pair{Int,Any}[1 => 2.0])], 2)
+        counts = compiled()
+        replay!(sim, recording; to_boundary = 0)
+        @test compiled() == counts .+ 1
+        counts = compiled()
+        step!(sim; frames = 2)
+        @test signal(sim, "", :b3) === 1.0 && signal(sim, "", :a1) === 2.0
+        @test compiled() == counts
+        # The trace's type is the thunk's argument, so a door under the switch
+        # compiles the thunk again, and the harness writer's drain with it, each
+        # over the scatter it already has.
+        replay!(sim, recording; to_boundary = 0, trace = false)
+        @test compiled() == counts .+ [2, 0, 0]
+        counts = compiled()
+        step!(sim; frames = 2)
+        @test compiled() == counts
+    end
+
     @testset "a replay reproduces the recorded trajectory bitwise (§12.7, D-101)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()

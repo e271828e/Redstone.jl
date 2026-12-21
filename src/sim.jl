@@ -726,6 +726,7 @@ function _open_run!(sim::Simulation, run_log::RunLog, run_trace::Union{Nothing,R
     _take!(sim.data_plane.loop_diag)              # a replaced log's advisory, which no frame drained
     _report_log_memory!(sim.data_plane, run_log, Sys.total_memory())
     _compile_drains!(sim.data_plane, sim.model.exec.table, run_trace, length(inherited))
+    feed === nothing || _precompile_feed(feed, run_trace)
     nothing
 end
 
