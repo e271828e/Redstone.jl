@@ -106,8 +106,11 @@ end
 # Design: §11.5, D-543.
 """A batch's record in bytes, and its count of touched positions."""
 @generated function _record_size(batch::Batch{V}) where {V}
-    statements = [:(batch.mask[$i] && (n += 1; bytes += $(4 + sizeof(fieldtype(V, i)))))
-                  for i in 1:fieldcount(V)]
+    statements = Expr[]
+    for i in 1:fieldcount(V)    # a loop, not a closure over `V` (code_rules.md, "Source")
+        push!(statements,
+              :(batch.mask[$i] && (n += 1; bytes += $(4 + sizeof(fieldtype(V, i))))))
+    end
     quote
         n, bytes = 0, 16
         $(statements...)
@@ -118,13 +121,14 @@ end
 # Design: §11.5, D-543.
 """Write each touched position and its value from `address` on."""
 @generated function _store_entries!(address::Ptr{UInt8}, batch::Batch{V}) where {V}
-    statements = map(1:fieldcount(V)) do i
+    statements = Expr[]
+    for i in 1:fieldcount(V)    # a loop, as in `_record_size`
         T = fieldtype(V, i)
-        :(if batch.mask[$i]
-              unsafe_store!(Ptr{Int32}(address), Int32($i))
-              unsafe_store!(Ptr{$T}(address + 4), batch.staged[$i])
-              address += $(4 + sizeof(T))
-          end)
+        push!(statements, :(if batch.mask[$i]
+                                unsafe_store!(Ptr{Int32}(address), Int32($i))
+                                unsafe_store!(Ptr{$T}(address + 4), batch.staged[$i])
+                                address += $(4 + sizeof(T))
+                            end))
     end
     quote
         $(statements...)

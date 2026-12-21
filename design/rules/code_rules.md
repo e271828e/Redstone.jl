@@ -100,6 +100,13 @@ Traps the code does not warn about, each hit more than once while building.
   captures. It captures the `@nospecialize` argument itself, which it stores
   untyped, or reads the instance from an entry's or the draft's field.
   Code the executor runs stays specialized (§9.7, D-289);
+- **a generator whose statements read a type parameter builds them in a
+  `for` loop.** A comprehension or a `map` there is a closure that captures
+  the type, and a closure is a type per type it captures, so the `collect`
+  over it compiles again for every type the function is generated for.
+  `_record_size` and `_store_entries!` paid about 10 ms each per batch type
+  (`design/increments/20261221_drain_compile/notes_drain_compile.md`). A
+  comprehension that captures no type, as `_apply!`'s, pays nothing;
 - assert a store's type on the `Ref` — `(v[ci]::Base.RefValue{S})[]` — never
   after `[]`, which boxes 16 bytes;
 - **a type's printed form depends on the printing module**, so never

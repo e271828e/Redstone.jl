@@ -83,8 +83,13 @@ compile of types new to the process, from `probes/width_scaling.out` and
   pushed in a `for` loop each costs 3 to 5 ms, and the pieces of a writer
   of 8 faces fall from 42 ms to 23 ms. The slope per face does not change.
   `_apply!` and `_merge` capture no type and have no such floor.
-  - Not ruled. Not audited: the other generated functions of `src/`, 43 in
-    all.
+  - The user ruled the rewrite on 2026-12-21, as a loose fix in a commit of
+    its own. It has no pin, since the closure's type cannot be named, and a
+    return to the comprehension survives the suite. The trap is an authoring
+    caveat in `../../rules/code_rules.md`. The routed files passed with 1976
+    assertions.
+  - The other generated functions of `src/`, 43 in all, go to an audit by a
+    high-tier agent, at the user's request.
 - **`_record!` inlines the page's growth into every writer type's body.**
   Behind a function that takes no batch, `_record!` compiles in 5.5 ms
   against 9 ms, and the thunk gives most of that back. No gain.
