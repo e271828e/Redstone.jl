@@ -261,9 +261,7 @@ use [`wait_next_snapshot`](@ref).
 latest(handle::DeviceHandle) =
     (_beat!(handle.diag_cell); take_snapshot!(handle.snapshot, handle.hazard, handle.published))
 
-# Design: §11.7, D-244.
-# One acquire load of the staging cell, never a take. It sees a complete batch
-# or none, since the CAS merge never mutates a published batch.
+# Design: §11.4, §11.7, D-244.
 """
     pending(handle::DeviceHandle, slot::Int) -> Some or nothing
 
@@ -279,12 +277,45 @@ The read removes nothing. The value stays in the
 [drains](@ref g-drain) it. `Some` keeps "nothing pending" apart from a pending
 value that is itself `nothing`. As a read, `pending` stays legal after
 [`detach!`](@ref).
+
+A read waits out a `stage!` in flight on another task. A frame top that meets
+a read in progress leaves the device's pending writes to the next frame top.
 """
 function pending(handle::DeviceHandle, slot::Int)
     _beat!(handle.diag_cell)
-    held = @atomic :acquire handle.writer.cell.pending
-    held === nothing && return nothing
-    held[].mask[slot] ? Some(held[].staged[slot]) : nothing
+    _pending_slot(handle.writer, slot)
+end
+
+# Design: §11.4, §11.7.
+# Waits out a stage in flight, which would tear the read, and throws on a bad slot
+# before the take. A take that finds the slot's bit clear allocates nothing; one that
+# finds it set takes again, to copy into a buffer made in between (see `_loaded`).
+"""The staged value at `slot` wrapped in `Some`, or `nothing`."""
+function _pending_slot(@nospecialize(writer::Writer), slot::Int)
+    declared = writer.types[slot]
+    cell = writer.cell
+    values_type, values_at, mask_at, _ = _batch_layout(cell)
+    bit_at, value_at = mask_at + slot - 1, values_at + Int(fieldoffset(values_type, slot))
+    value_size = UInt(sizeof(declared)::Int)
+    _copy_slot!(cell, bit_at, value_at, Ptr{UInt8}(C_NULL), value_size) || return nothing
+    value_bytes = Vector{UInt8}(undef, value_size)
+    GC.@preserve value_bytes begin
+        _copy_slot!(cell, bit_at, value_at, pointer(value_bytes), value_size) || return nothing
+        Some(_loaded(declared, Ref(pointer(value_bytes))))
+    end
+end
+
+"""Whether the slot whose mask byte is at `bit_at` holds a value, copied to `destination` unless null."""
+function _copy_slot!(@nospecialize(cell::StagingCell), bit_at::Int, value_at::Int,
+                     destination::Ptr{UInt8}, value_size::UInt)
+    GC.@preserve cell begin
+        _wait_pending!(cell) || return false
+        address = _cell_address(cell)
+        staged = unsafe_load(address + bit_at) != 0x00
+        staged && destination != C_NULL && unsafe_copyto!(destination, address + value_at, value_size)
+        _leave!(cell, CELL_PENDING)
+        staged
+    end
 end
 
 # Design: §11.4, §11.6, §12.7, D-244, D-451.
@@ -305,17 +336,21 @@ that advance ends. Batches merge, the newest value winning per
 usually stages what [`map_input`](@ref) returns. The calling code stages
 through the [harness writer](@ref g-harness-writer) with `stage!(sim, …)`.
 
+A frame top that meets a call in flight leaves the device's pending writes to
+the next frame top. A call allocates nothing when each value already has its
+face's type. A value that must convert, such as an `Int` for a `Float64` face,
+allocates, and so does a call with a discarded write.
+
 A face outside the claim is discarded as `OutOfClaimEntry`, which names the
 device that claims it, if any. A value that does not convert to the face's type
 is discarded as `EntryTypeMismatch`. The rest of the batch stands. The findings
 go to the device's [diagnostic cell](@ref g-diagnostic-cell), not to the caller.
 After [`detach!`](@ref), the call is refused as `DeviceContractMismatch`.
 """
-function stage!(handle::DeviceHandle, writes::Pair...)
+function stage!(handle::DeviceHandle, writes::Vararg{Pair,N}) where {N}
     _assert_attached(handle)
     _beat!(handle.diag_cell)
-    batch = _normalize(handle.writer, writes, handle.claimedby, handle.diag_cell; device = handle.who)
-    batch === nothing || stage_batch!(handle.writer, batch)
+    stage_writes!(handle.writer, writes, handle.claimedby, handle.diag_cell, handle.who, nothing)
     nothing
 end
 

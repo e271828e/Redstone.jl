@@ -91,7 +91,7 @@ function test_lifecycle()
             @test d.call === :init! && d.reason === :range && d.argument === :t0
             @test latest(sim) === before && lifecycle(sim) === :initialized
             @test sim.run === run_before
-            @test (@atomic sim.data_plane.harness.cell.pending) !== nothing
+            @test staged_batch(sim.data_plane.harness) !== nothing
             @test sim.model.exec.clock.t₀ == 3.0 && sim.model.exec.xbuf == x_before
 
             # A fresh simulation stays unopened, its trace unreadable as before.
@@ -164,12 +164,12 @@ function test_lifecycle()
         # staged batch stand.
         function refused(sim, argument, f)
             before, run_before = latest(sim), sim.run
-            pending = @atomic sim.data_plane.harness.cell.pending
+            staged = staged_batch(sim.data_plane.harness)
             ds = carried_diagnostics(failure(f))
             @test length(ds) == 1 && ds[1] isa ArgumentInvalid && ds[1].reason === :range
             @test ds[1].argument === argument
             @test latest(sim) === before && sim.run === run_before && lifecycle(sim) === :initialized
-            @test (@atomic sim.data_plane.harness.cell.pending) === pending
+            @test staged_batch(sim.data_plane.harness) === staged
         end
         sim = fresh()
         for t_end in (1e300, big"1e400")   # the second converts to `Inf`: checked as given
@@ -1071,7 +1071,7 @@ function test_lifecycle()
         step!(sim; frames = 3)
         cp = checkpoint(sim)
         rig.at_restore[] = () -> (seen[] = (sim.run, lifecycle(sim), @atomic(sim.run.opened),
-                                             @atomic(sim.data_plane.harness.cell.pending)))
+                                             staged_batch(sim.data_plane.harness)))
         for door in (() -> restore!(sim, cp), () -> replay!(sim, recording; restore = false,
                                                               to_boundary = 3))
             old = sim.run

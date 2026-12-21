@@ -25,6 +25,7 @@ function workload()
     sprint(show, MIME"text/plain"(), loop_build)
     sim = Simulation(loop_build; Δt_frame = 1//1000)
     init!(sim, set(u = (disturbance = 0.0,)))
+    stage!(sim, "disturbance" => 0.1)
     step!(sim)
     run!(sim; t_end = 0.1)
     signal(sim, "plant")
@@ -55,5 +56,9 @@ end
 
 # The exit hook runs once, at exit, where nothing else would compile it first.
 precompile(_keep_logs_mapped, ())
+
+# A device's one-pair `stage!` of a `Float64`, whatever its writer: the shim
+# `workload`'s harness stage compiles, on the device route.
+precompile(stage_writes!, (Writer, Tuple{Pair{String,Float64}}, ClaimIndex, DiagCell, String, Nothing))
 
 # COV_EXCL_STOP

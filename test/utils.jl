@@ -41,6 +41,15 @@ poke!(sim, face, v) =
     (scatter_cell!(sim.model.exec.table, sim.model.exec.act.layout.addr[("", Symbol(face))], v);
      nothing)
 
+# A writer's pending batch, copied under its word as the drain copies it, or
+# `nothing` from an empty cell (§11.4).
+function staged_batch(writer)
+    Redstone._wait_pending!(writer.cell) || return nothing
+    batch = Redstone._held_batch(writer.cell)
+    Redstone._leave!(writer.cell, Redstone.CELL_PENDING)
+    batch
+end
+
 # Two signal tables block by block: a `SignalTable` defines no `==`, and a
 # checkpoint's `==` is identity.
 same_table(a::SignalTable, b::SignalTable) =

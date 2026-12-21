@@ -1263,6 +1263,75 @@ function trace_discarded_stepped_staging()
     end
 end
 
+# The cell `release_held` leaves pending, once, from inside a frame: on the loop
+# task, past that frame's top, as a stage in flight on another task would land.
+const HELD_CELL = Ref{Any}(nothing)
+function release_held(u)
+    cell = HELD_CELL[]
+    cell === nothing || (HELD_CELL[] = nothing; Redstone._leave!(cell, Redstone.CELL_PENDING))
+    u
+end
+release_model() = Group((; c = Fn{Float64}(release_held));
+                        input_wires = ("in" => "c/u",), output_wires = ("c/y" => "y",))
+
+# The same, through a task scheduled from inside the advance's last frame. Queued
+# on the loop task's thread, it first runs once the advance's tail yields.
+function release_from_tail(u)
+    cell = HELD_CELL[]
+    cell === nothing || (HELD_CELL[] = nothing; @async Redstone._leave!(cell, Redstone.CELL_PENDING))
+    u
+end
+tail_release_model() = Group((; c = Fn{Float64}(release_from_tail));
+                             input_wires = ("in" => "c/u",), output_wires = ("c/y" => "y",))
+
+function trace_discarded_inflight_staging()
+    @testset "a replaying frame top skips a stage in flight, and the next top discards it under its own frame (§11.4, §12.7)" begin
+        sim = Simulation(release_model(); Δt_frame = 1//10)
+        init!(sim, set(u = (in = 0.0,)))
+        stage!(sim, "in" => 1.0)
+        step!(sim; frames = 4)
+        trc = trace(sim)
+
+        sim2 = Simulation(release_model(); Δt_frame = 1//10)
+        init!(sim2, set(u = (in = 0.0,)))
+        replay!(sim2, trc; to_boundary = 1)
+        stage!(sim2, "in" => 9.0)
+        cell = sim2.data_plane.harness.cell
+        Redstone._wait_busy!(cell)                  # a stage in flight at frame 2's top
+        HELD_CELL[] = cell                          # that lands inside frame 2
+        @test step!(sim2; frames = 2) == 2
+        @test HELD_CELL[] === nothing
+        seen = [d for status in status_series(sim2).status
+                  for d in writer_status(status, "harness").recent if d isa ReplayDiscardedStaging]
+        @test only(seen).faces == [:in] && only(seen).frame == 3
+        @test staged_batch(sim2.data_plane.harness) === nothing
+        @test signal(sim2, "", :in) === 1.0         # the recording's level, never 9.0
+    end
+
+    @testset "a replaying advance's tail waits out a stage in flight and discards its batch (§11.4, §12.7)" begin
+        sim = Simulation(tail_release_model(); Δt_frame = 1//10)
+        init!(sim, set(u = (in = 0.0,)))
+        stage!(sim, "in" => 1.0)
+        step!(sim; frames = 4)
+        trc = trace(sim)
+
+        sim2 = Simulation(tail_release_model(); Δt_frame = 1//10)
+        init!(sim2, set(u = (in = 0.0,)))
+        replay!(sim2, trc; to_boundary = 1)
+        stage!(sim2, "in" => 9.0)
+        cell = sim2.data_plane.harness.cell
+        Redstone._wait_busy!(cell)                  # a stage in flight through frame 2
+        HELD_CELL[] = cell                          # that lands in the tail's wait
+        @test step!(sim2; frames = 1) == 1
+        @test staged_batch(sim2.data_plane.harness) === nothing
+        step!(sim2)                                 # whose top reports the tail's discard
+        seen = [d for status in status_series(sim2).status
+                  for d in writer_status(status, "harness").recent if d isa ReplayDiscardedStaging]
+        @test only(seen).faces == [:in] && only(seen).frame == 3
+        @test signal(sim2, "", :in) === 1.0
+    end
+end
+
 # The harness arm of the same discard, with a concurrent route into it: a
 # spawned device whose `stage!(sim, …)` — the harness writer's own surface,
 # not the device's claim — lands mid-replay, frame after frame, from its own
@@ -2094,6 +2163,7 @@ function test_trace()
     trace_discarded_staging()
     trace_discarded_late_staging()
     trace_discarded_stepped_staging()
+    trace_discarded_inflight_staging()
     trace_discarded_harness()
     trace_checkpoints()
     trace_overlay()

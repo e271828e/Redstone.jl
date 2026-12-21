@@ -46,7 +46,7 @@ function dataplane_exchange()
         sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
         stage!(sim, "in" => 1.0)                 # predates boundary zero: cleared by init!
         init!(sim, set(u = (in = 0.0,)))
-        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
+        @test staged_batch(sim.data_plane.harness) === nothing
         @test modes(sim, "c").count == 0
         stage!(sim, "in" => 1.0)                 # the pre-run sequence: init! → stage! → run!
         @test modes(sim, "c").count == 0
@@ -79,7 +79,7 @@ function dataplane_exchange()
               [(:stage!, :unknown_root_input, :flaps), (:stage!, :unconvertible, :a)]
         @test refused[1].value == 1.0 && refused[1].vocabulary == [:a, :b]
         @test refused[2].value == "high" && refused[2].related === Float64
-        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
+        @test staged_batch(sim.data_plane.harness) === nothing
         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
         # What converts is staged converted, as before.
         stage!(sim, "b" => 4)
@@ -190,7 +190,7 @@ function dataplane_exchange()
         @test latest(sim).t == sim.model.exec.clock.t
     end
 
-    @testset "staging from another task: the CAS merge loses nothing it shouldn't (§11.4)" begin
+    @testset "staging from another task: the merge under the cell's word loses nothing it shouldn't (§11.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         writer = Threads.@spawn for i in 1:1000
@@ -498,8 +498,176 @@ function dataplane_pool()
     end
 end
 
+# --- the staging cell: the budget, the word and its takers (§9.8, §11.4) --------
+
+# Four root inputs of four types.
+struct MixedSink <: AbstractComponent end
+x_init(::MixedSink) = nothing
+u_types(::MixedSink) = (a = Float64, c = SVector{3,Float64}, k = Int, on = Bool)
+y_types(::MixedSink) = (y = Float64,)
+y_feedthrough(::MixedSink, (; u)) = (y = u.a + u.c[1] + u.k * u.on,)
+mixed_root() = Group((; m = MixedSink());
+                     input_wires = ("a" => "m/a", "c" => "m/c", "k" => "m/k", "on" => "m/on"))
+mixed_zero() = set(u = (a = 0.0, c = SVector(0.0, 0.0, 0.0), k = 0, on = false))
+
+# The device loop's idiom, as one call to measure.
+stage_datum(handle, datum) = stage!(handle, map_input(datum, binding(handle))...)
+
+# Stager `i`'s sixteen faces, and its levels 1, 2, … until `stop`, each written
+# to all of them in one call; the last level lands in `last_levels[i]`. It yields
+# now and then, so a run on one thread interleaves.
+stager_faces(i) = [Symbol(p, j) for p in ("a", "b") for j in (8i - 7):8i]
+function stage_levels!(handle, i, stop, last_levels)
+    faces = Tuple(String.(stager_faces(i)))
+    k = 0
+    while !stop[]
+        k += 1
+        stage!(handle, ntuple(j -> faces[j] => Float64(k), Val(16))...)
+        k % 64 == 0 && yield()
+    end
+    last_levels[i] = k
+end
+
+function dataplane_cell()
+    @testset "a clean `stage!` through a handle allocates nothing: mixed types, a merge, a wide writer and `map_input` (§9.8, §11.4)" begin
+        sim = Simulation(mixed_root(); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("m"), Enumerated("a", "c", "k", "on"))
+        init!(sim, mixed_zero())
+        four = ("a" => 0.5, "c" => SVector(1.0, 2.0, 3.0), "k" => 7, "on" => true)
+        stage!(handle, four...); step!(sim)                   # warm the shim and the drain
+        @test allocated_bytes(stage!, handle, four...) == 0   # into the empty cell
+        stage!(handle, :k => 8)
+        @test allocated_bytes(stage!, handle, :k => 9) == 0   # merged into the pending batch
+        step!(sim)
+        @test signal(sim, "", :k) === 9 && signal(sim, "", :a) === 0.5 && signal(sim, "", :on)
+
+        wide = Simulation(wide_root_inputs(150); Δt_frame = 1//10)   # 300 root faces
+        gui = attach!(wide, Pad("gui"), Greedy())
+        init!(wide, wide_zero(150))
+        stage!(gui, "b150" => 1.0); step!(wide)
+        @test allocated_bytes(stage!, gui, "b150" => 2.0) == 0
+        step!(wide)
+        @test signal(wide, "", :b150) === 2.0 && signal(wide, "", :a1) === 0.0
+
+        tabled = Simulation(mixed_root(); Δt_frame = 1//10)
+        stick = attach!(tabled, Pad("stick"),
+                        TableBinding(x = (face = "a", deadzone = 0.5), trim = (face = "k",),
+                                     gear = (face = "on",)))
+        init!(tabled, mixed_zero())
+        datum = (x = 0.75, trim = 3, gear = true)
+        stage_datum(stick, datum); step!(tabled)
+        @test allocated_bytes(stage_datum, stick, datum) == 0
+        step!(tabled)
+        @test signal(tabled, "", :a) === 0.5 && signal(tabled, "", :k) === 3
+    end
+
+    @testset "a `pending` read that finds no value allocates nothing: an empty cell, a batch without the face (§9.8, §11.7)" begin
+        sim = Simulation(mixed_root(); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("m"), Enumerated("a", "c", "k", "on"))
+        init!(sim, mixed_zero())
+        pending(handle, 1); pending(handle, 2)                 # warm the read
+        @test allocated_bytes(pending, handle, 1) == 0          # a Float64 face, the cell empty
+        @test allocated_bytes(pending, handle, 2) == 0          # an SVector{3,Float64} face
+        stage!(handle, "k" => 4)
+        @test allocated_bytes(pending, handle, 1) == 0          # pending, without either face
+        @test allocated_bytes(pending, handle, 2) == 0
+        @test pending(handle, 1) === nothing && pending(handle, 3) === Some(4)
+    end
+
+    @testset "tasks staging through one handle while the loop drains lose no write, tear no batch and keep the newest (§11.4)" begin
+        # Each stager writes its sixteen faces together, so drained faces that
+        # disagree are a torn batch and a level below the last drained one is a
+        # lost newer write.
+        sim = Simulation(wide_root_inputs(32); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("many"), Greedy())
+        init!(sim, wide_zero(32))
+        stop, last_levels = Threads.Atomic{Bool}(false), zeros(Int, 4)
+        stagers = [Threads.@spawn(stage_levels!(handle, i, stop, last_levels)) for i in 1:4]
+        drained, torn, regressed = zeros(4), 0, 0
+        for frame in 1:2001
+            frame == 2001 && (stop[] = true; foreach(wait, stagers))   # the last frame drains the rest
+            step!(sim)
+            for i in 1:4
+                levels = [signal(sim, "", face) for face in stager_faces(i)]
+                torn += !allequal(levels)
+                regressed += levels[1] < drained[i]
+                drained[i] = levels[1]
+            end
+            yield()
+        end
+        @test torn == 0 && regressed == 0
+        @test drained == Float64.(last_levels) && all(>(0), last_levels)
+    end
+
+    @testset "a stage into a drained cell starts a fresh batch, with no face of the drained one (§11.4, D-202)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        stage!(handle, "a" => 1.0)
+        step!(sim)
+        stage!(handle, "b" => 2.0)
+        @test pending(handle, 1) === nothing && pending(handle, 2) === Some(2.0)
+        step!(sim)
+        @test trace(sim).batches == [TraceBatch(1, 1, Pair{Int,Any}[1 => 1.0]),
+                                     TraceBatch(2, 1, Pair{Int,Any}[2 => 2.0])]
+    end
+
+    @testset "a frame top that meets a stage in flight leaves the writer's whole pending set to the next top (§11.4)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        stage!(handle, "a" => 1.0)
+        stage!(handle, "b" => 2.0)
+        cell = handle.writer.cell
+        Redstone._wait_busy!(cell)              # a stage in flight, as another task holds it
+        step!(sim)
+        @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 0.0
+        @test isempty(trace(sim).batches)
+        Redstone._leave!(cell, Redstone.CELL_PENDING)
+        step!(sim)
+        @test signal(sim, "", :a) === 1.0 && signal(sim, "", :b) === 2.0
+        @test trace(sim).batches == [TraceBatch(2, 1, Pair{Int,Any}[1 => 1.0, 2 => 2.0])]
+    end
+
+    @testset "a stager waits out a stage in flight, yielding, and merges once the word is left (§11.4)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        stage!(handle, "a" => 1.0)
+        cell = handle.writer.cell
+        Redstone._wait_busy!(cell)              # a stage in flight, as another task holds it
+        # Sticky to this thread and queued ahead of this task, so the stager has
+        # met the busy word once the yield returns, and has yielded back.
+        stager = @async stage!(handle, "b" => 2.0)
+        yield()
+        @test !istaskdone(stager)
+        Redstone._leave!(cell, Redstone.CELL_PENDING)
+        @test timedwait(() -> istaskdone(stager), 60.0; pollint = 0.01) === :ok
+        wait(stager)
+        @test pending(handle, 1) === Some(1.0) && pending(handle, 2) === Some(2.0)
+    end
+
+    @testset "a door waits out a stage in flight and leaves every cell empty (§11.4, §12.6)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        handle = attach!(sim, Pad("d"), Enumerated("a"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        stage!(sim, "b" => 2.0)
+        cell = handle.writer.cell
+        Redstone._wait_busy!(cell)              # a stage in flight into the empty device cell
+        door = Threads.@spawn init!(sim, set(u = (a = 0.0, b = 0.0)))
+        # The door cannot pass a word that stays busy, so the wait's length
+        # bounds only how long a door that does not wait has to show.
+        @test timedwait(() -> istaskdone(door), 0.2; pollint = 0.01) === :timed_out
+        Redstone._leave!(cell, Redstone.CELL_PENDING)   # the stage lands
+        @test timedwait(() -> istaskdone(door), 60.0; pollint = 0.01) === :ok
+        wait(door)
+        @test staged_batch(handle.writer) === nothing && staged_batch(sim.data_plane.harness) === nothing
+    end
+end
+
 function test_dataplane()
     dataplane_exchange()
     dataplane_wide_surface()
     dataplane_pool()
+    dataplane_cell()
 end

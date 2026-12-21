@@ -314,9 +314,9 @@ function test_devices()
         # pends in the cell — exactly one of the two, timing's choice — and init!
         # clears whatever pends with the trajectory it predates (§12.6).
         @test (signal(sim, "", :a) === 0.7) ⊻
-              ((@atomic handle.writer.cell.pending) !== nothing)
+              (staged_batch(handle.writer) !== nothing)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        @test (@atomic handle.writer.cell.pending) === nothing
+        @test staged_batch(handle.writer) === nothing
     end
 
     @testset "wait_next_snapshot observes ordered boundaries and wakes on the stop (§12.3, §12.4)" begin
@@ -1421,7 +1421,7 @@ function test_devices()
         @test pending(enumerated_handle, 1) === nothing
         stage!(enumerated_handle, "in" => 3)             # converted at staging
         @test pending(enumerated_handle, 1) === Some(3.0)
-        @test (@atomic enumerated_handle.writer.cell.pending) !== nothing   # a read, never a take
+        @test staged_batch(enumerated_handle.writer) !== nothing   # a read, never a take
         @test pending(greedy_handle, 1) === nothing       # another device's write is invisible
         snapshot = latest(sim)
         @test peek(views[("ctl", :e)], enumerated_handle, snapshot) === 3.0

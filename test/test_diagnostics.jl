@@ -99,8 +99,8 @@ function diagnostics_channel()
         # The stream's good datums survived — newest wins within the staged batch —
         # applied by a drain the stop did not beat, or still pending in the cell:
         # exactly one of the two, timing's choice.
-        p = @atomic handle.writer.cell.pending
-        @test (p === nothing ? signal(sim, "", :a) : p[].staged[1]) === 0.9
+        p = staged_batch(handle.writer)
+        @test (p === nothing ? signal(sim, "", :a) : p.staged[1]) === 0.9
     end
 
     @testset "the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)" begin

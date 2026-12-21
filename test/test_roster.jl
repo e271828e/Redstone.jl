@@ -217,7 +217,7 @@ function test_roster()
         @test refused.reason === :unknown_root_input && refused.argument === :bb &&
               refused.vocabulary == [:a, :b]
         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
-        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
+        @test staged_batch(sim.data_plane.harness) === nothing
     end
 
     @testset "the harness writer checks a value against its root input's type before the roster (§11.4, D-494)" begin
@@ -231,14 +231,14 @@ function test_roster()
         @test (refused.call, refused.reason, refused.argument) == (:stage!, :unconvertible, :a)
         @test refused.value == "high" && refused.related === Float64
         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
-        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
+        @test staged_batch(sim.data_plane.harness) === nothing
         # Beside an entry that would stand, the refusal is collected with the
         # call's others, and the call stages and records nothing.
         refusal = @test_throws DiagnosticError stage!(sim, "b" => 2.0, "a" => "high", "bb" => 1.0)
         @test [(d.reason, d.argument) for d in diagnostics(refusal.value)] ==
               [(:unconvertible, :a), (:unknown_root_input, :bb)]
         @test isempty((@atomic sim.data_plane.harness_diag.batch).ring)
-        @test (@atomic sim.data_plane.harness.cell.pending) === nothing
+        @test staged_batch(sim.data_plane.harness) === nothing
         # A value that converts leaves the claim to decide: recorded as the
         # caller wrote it, the rest of the call standing.
         stage!(sim, "a" => 1, "b" => 2)
@@ -280,12 +280,12 @@ function test_roster()
         @test timedwait(() -> istaskdone(change), 60.0; pollint = 0.01) === :ok
         @test sim.data_plane.harness !== old_harness && isempty(sim.data_plane.claimedby.incumbents)
         # The write staged ahead of the change landed whole, in the old writer's cell.
-        @test (@atomic old_harness.cell.pending)[].staged == (3.0,)
+        @test staged_batch(old_harness).staged == (3.0,)
     end
 
     @testset "a roster change drops a pending harness batch (§11.4, D-525)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        pending_batch() = @atomic sim.data_plane.harness.cell.pending
+        pending_batch() = staged_batch(sim.data_plane.harness)
         dev = Pad("d")
         # The whole batch goes, the write to the face still unclaimed too, and
         # nothing is recorded, as at a door (§12.6).

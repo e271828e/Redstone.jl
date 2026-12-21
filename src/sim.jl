@@ -545,16 +545,20 @@ apply!(sim::Simulation, plan::ConditionPlan) = _apply_plan!(sim.model, plan)
 
 # Design: §11.4, §11.8, §12.6, D-255, D-274.
 # The log, the trace, the feed and the record need no clearing, since each door
-# has installed a fresh `Run` before this call.
+# has installed a fresh `Run` before this call. A stage in flight is waited out,
+# so every cell is left empty.
 function _reset_periphery!(sim::Simulation)
     _reset_accounts!(sim, sim.data_plane.roster)
     for entry in sim.data_plane.roster
-        @atomic _handle(entry).writer.cell.pending = nothing
+        _empty_cell!(_handle(entry).writer.cell)
     end
-    @atomic sim.data_plane.harness.cell.pending = nothing
+    _empty_cell!(sim.data_plane.harness.cell)
     @atomic sim.control.stop_issuer = nothing
     nothing
 end
+
+_empty_cell!(@nospecialize(cell::StagingCell)) =
+    (_wait_pending!(cell) && _leave!(cell, CELL_EMPTY); nothing)
 
 # Design: §9.1, §11.2, D-229, D-261.
 # Each door calls it after its lifecycle gate and before its first write. Neither
@@ -2366,16 +2370,13 @@ the batch stands, unless another write refuses the call. A rostered
 A device stages through its [`DeviceHandle`](@ref) against its own claim, where
 every finding is recorded and none is refused.
 """
-function stage!(sim::Simulation, writes::Pair...)
+function stage!(sim::Simulation, writes::Vararg{Pair,N}) where {N}
     plane = sim.data_plane
     # The roster's lock from the read of the writer to the merge (D-498): a
     # roster change on another task recompiles the writer and replaces its cell.
-    @lock plane.claimedby.lock begin
-        harness = plane.harness
-        batch = _normalize(harness, writes, plane.claimedby, plane.harness_diag;
-                           layout = sim.model.exec.act.layout)
-        batch === nothing || stage_batch!(harness, batch)
-    end
+    @lock plane.claimedby.lock stage_writes!(plane.harness, writes, plane.claimedby,
+                                             plane.harness_diag, nothing,
+                                             sim.model.exec.act.layout)
     nothing
 end
 
@@ -2407,12 +2408,13 @@ function drain!(sim::Simulation, roster::Vector{RosterEntry})
     wrote
 end
 
-# Design: §11.8, §12.7, D-260, D-274, D-317.
-# Every cell is still taken, in the same order, so nothing accumulates behind
-# the replay and a continuation starts clean.
+# Design: §11.4, §11.8, §12.7, D-260, D-274, D-317.
+# Every cell is still tried, in the same order, and the late discard waits out
+# a stage in flight, so nothing accumulates behind the replay and a
+# continuation starts clean.
 """
-Drop every staged batch, apply and re-record the recording's batches for this
-frame, and return whether one applied.
+Drop every staged batch no stage holds, apply and re-record the recording's
+batches for this frame, and return whether one applied.
 """
 function _replay_drain!(sim::Simulation, roster::Vector{RosterEntry}, feed::ReplayFeed)
     plane = sim.data_plane
@@ -2440,12 +2442,26 @@ function _replay_drain!(sim::Simulation, roster::Vector{RosterEntry}, feed::Repl
     applied
 end
 
-# Design: §12.7.
-"""Drop `writer`'s staged batch, and report its faces on `cell`."""
+# Design: §11.4, §12.7.
+# Typed on the writer, as `_discard_late_batch!` is, so the dispatch here comes
+# before the take. A stage in flight leaves its batch to the next top's discard.
+"""Drop `writer`'s pending batch unless a stage holds it, and report its faces on `cell`."""
 function _discard_staged!(writer::Writer, cell::DiagCell, frame::Int)
-    ref = @atomicswap writer.cell.pending = nothing
-    ref === nothing && return nothing
-    mask = ref[].mask
+    _try_pending!(writer.cell) && _discard_held!(writer, cell, frame)
+    nothing
+end
+
+# Design: §11.4, §12.7.
+"""Wait out a stage in flight, then drop `writer`'s pending batch as `_discard_staged!` does."""
+function _discard_late_batch!(writer::Writer, cell::DiagCell, frame::Int)
+    _wait_pending!(writer.cell) && _discard_held!(writer, cell, frame)
+    nothing
+end
+
+"""Drop the batch the caller holds busy in `writer`'s cell, and report its faces on `cell`."""
+function _discard_held!(writer::Writer, cell::DiagCell, frame::Int)
+    mask = _held_batch(writer.cell).mask
+    _leave!(writer.cell, CELL_EMPTY)
     report_cell!(cell, ReplayDiscardedStaging(Symbol[writer.faces[i] for i in 1:length(mask)
                                                      if mask[i]],
                                               frame))
@@ -2461,9 +2477,9 @@ function _discard_late_staging!(sim::Simulation, roster::Vector{RosterEntry})
     frame = sim.run.frame + 1
     for entry in roster
         handle = _handle(entry)
-        _discard_staged!(handle.writer, handle.diag_cell, frame)
+        _discard_late_batch!(handle.writer, handle.diag_cell, frame)
     end
-    _discard_staged!(sim.data_plane.harness, sim.data_plane.harness_diag, frame)
+    _discard_late_batch!(sim.data_plane.harness, sim.data_plane.harness_diag, frame)
     nothing
 end
 
