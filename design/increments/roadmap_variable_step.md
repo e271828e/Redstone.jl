@@ -530,6 +530,10 @@ relaxation; the controller's constants as keywords; the adapter; the
 three-stage 3(2) pair on BS3's first three stages, as a second token and
 stepper behind the same seam (added 2026-11-15).
 
+Since 2026-12-22 Dormand–Prince 5(4) is wanted. It is an item of the work
+order in `design/pending.md`, before the first release, and its rulings are
+`design/increments/20261222_dp5/notes_dp5.md`.
+
 ## Risks
 
 - Publication allocates once per boundary, so a transient of many

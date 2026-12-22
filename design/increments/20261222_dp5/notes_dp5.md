@@ -208,6 +208,11 @@ Rejected:
 
 The ruling's docs commit comes before both, by the increment rules.
 
+**R7. The precompile workload gains a `DP5` run** beside `BS3`'s in
+`src/precompile.jl`, so a user's first `DP5` run pays no compilation of
+the stepper. The user ruled it on 2026-12-22. The coordinator's own
+addition: the prototype reports what the run adds to the precompile time.
+
 ## What the tests show
 
 - **The tableau.** A script proves the order conditions in rational
@@ -234,6 +239,7 @@ The ruling's docs commit comes before both, by the increment rules.
 - `src/diagnostics.jl`: three messages name `BS3`, at lines 1522, 2563
   and 2734 at `55170d09`.
 - `src/checkpoint.jl`: the docstring's line on the carried state.
+- `src/precompile.jl`: a `DP5` run beside `BS3`'s (R7).
 - `docs/src/api.md`: the list.
 - The spec: §10.2's in-house backends and its "case for low order",
   §10.4's passages on the interpolant, the glossary's "interpolant".
@@ -284,15 +290,14 @@ method. It says:
 
 ## Open
 
-- Whether `src/precompile.jl` gains a `DP5` run beside `BS3`'s. The
-  session did not discuss it.
 - The inspector's pin. The descriptor records the algorithm as text and a
   `proposes` flag, so its format should not change. The inspector's repo
   was not checked.
 - Whether `dopri5`'s four shared constants match, as R4 says from memory.
-- The entry in `design/increments/roadmap_variable_step.md` under "Later,
-  when wanted" names this method. Whether that roadmap takes a line is
-  the user's.
+
+`design/increments/roadmap_variable_step.md` listed this method under
+"Later, when wanted". It took a line on 2026-12-22 that points here, as
+the user ruled.
 
 ## Out of scope
 
