@@ -236,7 +236,8 @@ _who(entry::RosterEntry) = _handle(entry).writer.who
 
 # Design: §11.2, §11.3, §11.5, §11.8, §12.2, §12.4, D-193, D-200, D-256, D-260,
 # D-261, D-537, D-540.
-# The table and the trace stay off the plane (code_rules.md).
+# The trace stays off the plane, and so does the table but for the `ports` of
+# its writers, each over the cell a root input holds (code_rules.md).
 """The data plane's mutable holder of the roster, the writers and the publication."""
 mutable struct DataPlane{ST<:SignalTable}
     roster::Vector{RosterEntry}     # attachment order (§11.3)
