@@ -408,7 +408,8 @@ function trace_entry_pass()
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
         d = only(d for d in diagnostics(err) if d.name === :paths)
         @test d.what === :layout && d.expected == ["s", "g"] && d.found == ["s", "g", "k"]
-        @test any(d -> d.what === :layout && d.name === :sizes, diagnostics(err))
+        d = only(d for d in diagnostics(err) if d.name === :sizes)
+        @test d.what === :layout && all(size -> last(size) > 0, [d.expected; d.found])
 
         # The seven trajectory-determining parameters, one assertion each where the
         # keyword is independently settable. `Δt_frame` moves the default bound

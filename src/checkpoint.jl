@@ -146,9 +146,11 @@ function _check_layout!(diags::Vector{Diagnostic}, exec::Executor{T}, build::Bui
     recorded, target = activation(recorded_build, T), exec.act
     component_paths(each) = String[entry.path for entry in each.structure.components]
     faces(act) = Symbol[face for (face, _) in act.layout.root_inputs]
+    # every table has the common leaf types' blocks, empty ones too
+    sizes(act) = filter(size -> last(size) > 0, act.layout.sizes)
     held(value) = value === nothing ? nothing : typeof(value)
     recorded_paths, paths = component_paths(recorded_build), component_paths(build)
-    _compare!(diags, :layout, "", :sizes, recorded.layout.sizes, target.layout.sizes)
+    _compare!(diags, :layout, "", :sizes, sizes(recorded), sizes(target))
     _compare!(diags, :layout, "", :paths, recorded_paths, paths)
     _compare!(diags, :root_input, "", nothing, faces(recorded), faces(target))
     recorded_paths == paths || return nothing
