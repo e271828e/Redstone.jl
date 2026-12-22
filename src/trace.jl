@@ -254,9 +254,9 @@ function _precompile_feed(feed::ReplayFeed, plane, trc)
         precompile(record.thunk, (typeof(trc),))
     end
     for entry in plane.roster
-        precompile(_discard_staged!, (typeof(_handle(entry).writer), DiagCell, Int))
+        precompile(_discard_staged!, (typeof(_handle(entry).writer), DiagCell, Run))
     end
-    precompile(_discard_staged!, (typeof(plane.harness), DiagCell, Int))
+    precompile(_discard_staged!, (typeof(plane.harness), DiagCell, Run))
     nothing
 end
 

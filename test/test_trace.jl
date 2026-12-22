@@ -333,6 +333,26 @@ function trace_storage()
         @test allocated_bytes(frame_top!, hooks) == 0
         @test trace(target).batches == recording.batches[1:4]
     end
+
+    @testset "a replayed frame past 511 allocates nothing, nor does a stepped one, a device rostered (§9.8, §12.7)" begin
+        # Each writer's discard is dispatched at run time, where a frame number
+        # past 511 would be boxed. The recording holds frames and no batch.
+        source = Simulation(four_root_inputs(); Δt_frame = 1//10)
+        init!(source, four_zero())
+        step!(source; frames = 1200)
+        recording = trace(source)
+        target = Simulation(four_root_inputs(); Δt_frame = 1//10)
+        attach!(target, Pad("a"), Enumerated("a"))
+        init!(target, four_zero())
+        replay!(target, recording; to_boundary = 1100)
+        hooks = LoopHooks(target, target.data_plane.roster, nothing, String[])
+        frame_top!(hooks)
+        @test allocated_bytes(frame_top!, hooks) == 0
+        replay!(target, recording; to_boundary = 1100)
+        step!(target)
+        @test allocated_bytes(step!, target) == 0          # its late discard too
+        @test mode(target) === :replay && target.run.frame == 1102
+    end
 end
 
 # --- replay's entry pass (§12.7, increment 23 stage 2) ---------------------------

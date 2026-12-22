@@ -2437,14 +2437,14 @@ Drop every staged batch no stage holds, apply and re-record the recording's
 batches for this frame, and return whether one applied.
 """
 function _replay_drain!(sim::Simulation, roster::Vector{RosterEntry}, feed::ReplayFeed)
-    plane = sim.data_plane
-    frame = sim.run.frame              # under the switch no trace holds it
+    plane, run = sim.data_plane, sim.run
+    frame = run.frame                  # under the switch no trace holds it
     for entry in roster
         handle = _handle(entry)
-        _discard_staged!(handle.writer, handle.diag_cell, frame)
+        _discard_staged!(handle.writer, handle.diag_cell, run)
         _fold!(entry.account, handle.diag_cell)
     end
-    _discard_staged!(plane.harness, plane.harness_diag, frame)
+    _discard_staged!(plane.harness, plane.harness_diag, run)
     _fold!(plane.harness_account, plane.harness_diag)
     _fold!(sim.data_plane.loop_account, sim.data_plane.loop_diag)
     _fold!(sim.data_plane.loop_account, sim.model.frame_diag)   # the frame's own cell (§11.8, D-317)
@@ -2465,16 +2465,17 @@ end
 # Design: §11.4, §12.7.
 # Typed on the writer, as `_discard_late_batch!` is, so the dispatch here comes
 # before the take. A stage in flight leaves its batch to the next top's discard.
+# Both take the run, since a frame number is boxed at that dispatch.
 """Drop `writer`'s pending batch unless a stage holds it, and report its faces on `cell`."""
-function _discard_staged!(writer::Writer, cell::DiagCell, frame::Int)
-    _try_pending!(writer.cell) && _discard_held!(writer, cell, frame)
+function _discard_staged!(writer::Writer, cell::DiagCell, run::Run)
+    _try_pending!(writer.cell) && _discard_held!(writer, cell, run.frame)
     nothing
 end
 
 # Design: §11.4, §12.7.
-"""Wait out a stage in flight, then drop `writer`'s pending batch as `_discard_staged!` does."""
-function _discard_late_batch!(writer::Writer, cell::DiagCell, frame::Int)
-    _wait_pending!(writer.cell) && _discard_held!(writer, cell, frame)
+"""Wait out a stage in flight, then drop `writer`'s pending batch, for the frame after the last."""
+function _discard_late_batch!(writer::Writer, cell::DiagCell, run::Run)
+    _wait_pending!(writer.cell) && _discard_held!(writer, cell, run.frame + 1)
     nothing
 end
 
@@ -2493,13 +2494,13 @@ end
 # and before the mode's flip, which detaches the feed.
 """Drop the batches staged past a replaying advance's last frame top."""
 function _discard_late_staging!(sim::Simulation, roster::Vector{RosterEntry})
-    sim.run.feed === nothing && return nothing
-    frame = sim.run.frame + 1
+    run = sim.run
+    run.feed === nothing && return nothing
     for entry in roster
         handle = _handle(entry)
-        _discard_late_batch!(handle.writer, handle.diag_cell, frame)
+        _discard_late_batch!(handle.writer, handle.diag_cell, run)
     end
-    _discard_late_batch!(sim.data_plane.harness, sim.data_plane.harness_diag, frame)
+    _discard_late_batch!(sim.data_plane.harness, sim.data_plane.harness_diag, run)
     nothing
 end
 
