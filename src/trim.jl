@@ -287,11 +287,6 @@ end
 
 # --- setup validation (§14.7, §13.1) --------------------------------------------
 
-function _report_trim!(diags::Vector{Diagnostic})
-    isempty(diags) && return nothing
-    refuse(diags)
-end
-
 _trim_violation(field::Symbol, reason::Symbol; kw...) =
     TrimProblemInvalid(; field = field, reason = reason, kw...)
 
@@ -508,7 +503,7 @@ Base.@nospecializeinfer function _trim!(@nospecialize(model::Model{Float64}), pr
     _check_tolerances!(diags, :tolerances, problem.tolerances)
     _check_tolerances!(diags, :check_tolerances, problem.check_tolerances)
     reader = _check_reads!(diags, problem, model.deployment.build)
-    _report_trim!(diags)
+    refuse_any(diags)
 
     # The guess evaluation, the nominal scratch's first (§13.4). The search's time
     # is the commit's (§14.8).
@@ -523,7 +518,7 @@ Base.@nospecializeinfer function _trim!(@nospecialize(model::Model{Float64}), pr
     append!(diags, _check_equations(:residuals, residuals, problem.tolerances))
     append!(diags, _check_equations(:checks, problem.checks(gathered, problem.guess),
                                     problem.check_tolerances))
-    _report_trim!(diags)
+    refuse_any(diags)
 
     solved = isempty(problem.guess) ?
         (d = Float64[], r = _packed(residuals, problem.tolerances), status = :bypassed,
@@ -561,7 +556,7 @@ Base.@nospecializeinfer function _search(@nospecialize(nominal::Model{Float64}),
             residuals = problem.residuals(gather_reads(reader, exec), decisions)
             if !checked[]
                 checked[] = true
-                _report_trim!(_check_equations(:residuals, residuals, problem.tolerances))
+                refuse_any(_check_equations(:residuals, residuals, problem.tolerances))
             end
             for (i, name) in enumerate(keys(problem.tolerances))
                 r[i] = _readback!(J, i, getfield(residuals, name), group)

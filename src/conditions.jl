@@ -444,7 +444,7 @@ function resolve_condition(node::ConditionNode, build::Build, ::Type{T} = Float6
             push!(xs, (last(_state_location(decl, layout, ci, (entry.field,))), v)) :
             push!(get!(() -> Pair{Symbol,Any}[], overlays, (entry.store, ci)), entry.field => v)
     end
-    _report_violations(diags)
+    refuse_any(diags)
 
     # each partial store merged onto its base now (§14.1, §14.3, D-429)
     stores = Tuple{Symbol,Int,Any}[]
@@ -596,12 +596,6 @@ end
 
 _seeded_into_pinned(::Type{V}, ::Type{P}, ::Type{T}) where {V,P,T} =
     T !== Float64 && _carries(V, T) && !(T in leaf_types(P))
-
-# Design: §13.1.
-function _report_violations(diags::Vector{Diagnostic})
-    isempty(diags) && return nothing
-    refuse(diags)
-end
 
 # --- root-input totality (§14.6) ------------------------------------------------
 
