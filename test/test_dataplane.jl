@@ -98,6 +98,43 @@ function dataplane_exchange()
         @test d.reason === :type_mismatch && d.argument === :in && d.related === Knob
     end
 
+    @testset "an enum root input, alone and inside a struct, stages, publishes, logs, records, replays and restores as itself (§9.7, §11.2, §11.5, §12.7)" begin
+        geared() = Simulation(Group((; rd = GearReader(), lag = KnobLag());
+                                           input_wires = ("gear" => "rd/gear", "x" => "rd/x",
+                                                          "knob" => "lag/knob")); Δt_frame = 1//10)
+        inputs = reads(gear = get_input("", :gear), inner = get_input("", "knob.gear"),
+                       knob = get_input("", :knob))
+        sim = geared()
+        init!(sim, set(u = (gear = up, x = 1.0, knob = (z = 1.0 + 2.0im, gear = up))))
+        stage!(sim, "gear" => down)
+        step!(sim; t_plus = 0.1)
+        stage!(sim, "gear" => up, "knob" => (z = 3.0 + 0.0im, gear = down))
+        step!(sim; t_plus = 0.1)
+        last_read = (gear = up, inner = down, knob = (z = 3.0 + 0.0im, gear = down))
+        # The live table, a snapshot and a device's typed reader.
+        @test gather(sim, inputs) === gather(latest(sim), inputs) === last_read
+        reader = Redstone.BindingReader(_compile_reads(inputs, sim.model.deployment.build, Float64; source = :table))
+        @test gather_reads(reader, latest(sim)) === last_read
+        # The log of the whole table.
+        logged = series(sim, inputs)
+        @test logged.gear == [up, down, up] && logged.inner == [up, up, down]
+        @test eltype(logged.gear) === Gear
+        # The trace holds the values as staged, and their replay logs one enum's cell
+        # and not its neighbour's.
+        trc = trace(sim)
+        @test [record.entries for record in trc.batches] ==
+              [[1 => down], [1 => up, 3 => (z = 3.0 + 0.0im, gear = down)]]
+        twin = geared()
+        replay!(twin, trc; log_signals = reads(gear = get_input("", :gear)))
+        @test series(twin, reads(gear = get_input("", :gear))).gear == logged.gear
+        d = only(diagnostics(failure(() -> series(twin, reads(inner = get_input("", "knob.gear"))))))
+        @test d isa ReadResolution && d.reason === :not_logged
+        @test gather(twin, inputs) === last_read && signal(twin, "rd", :code) == 1
+        restored = geared()
+        restore!(restored, checkpoint(sim))
+        @test gather(restored, inputs) === last_read
+    end
+
     # No shim test at a `Dual` root input: the plane writes only a `Float64` model (D-317).
 
     @testset "publication: one value per frame-top boundary (§11.2)" begin

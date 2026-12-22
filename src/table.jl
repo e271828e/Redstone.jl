@@ -13,8 +13,9 @@ struct CellAddr{P,K}
 end
 
 # Design: §9.7, D-162.
-# One concrete table type per model keeps `Chunk`'s table parameter one type,
-# so the chunk-type count, not the model's size, bounds the compile curve.
+# One concrete table type, which most models share (see `COMMON_LEAVES`), keeps
+# `Chunk`'s table parameter one type, so the chunk-type count, not the model's
+# size, bounds the compile curve.
 """The signal table, one homogeneous `Vector` per leaf eltype, keyed by `_cell_key`."""
 struct SignalTable{NT<:NamedTuple}
     blocks::NT

@@ -342,7 +342,7 @@ function leaves_roundtrip()
         # positional constructor: the third branch of the builder.
         roundtrip((1.0, SVector(2.0, 3.0), (q = 4.0, w = 5.0)), 1)
 
-        # An enum leaf rides whole through the same builders.
+        # An enum leaf rides as its integer through the same builders.
         roundtrip(down, 3; E = Any)
         roundtrip((g = down, x = 2.5), 1; E = Any)
 
@@ -376,7 +376,7 @@ function leaves_mixed()
         # One running base per eltype, each left at that eltype's leaf count.
         scatter, scatter_counts = mscatter(P)
         @test scatter_counts == [2, 1]
-        @test scatter_counts == [count(==(L), leaf_types(P)) for L in leaf_eltypes(P)]
+        @test scatter_counts == [count(==(L), cell_types(P)) for L in leaf_eltypes(P)]
 
         # Every leaf lands in its own eltype's block, at that block's own
         # offset. The `Int` is stored as an `Int`, never widened into the
@@ -396,9 +396,9 @@ function leaves_mixed()
         # The tuple branch, over the same two buffers.
         tuple_gather, _ = mgather(Tuple{Float64, Int, Float64})
         @test tuple_gather([9.5, 8.5], [4], (0, 0)) === (9.5, 4, 8.5)
-        # An enum is its own eltype, so it binds its own buffer.
+        # An enum's cell holds its integer, so it binds that type's buffer.
         enum_gather, _ = mgather(@NamedTuple{g::Gear, x::Float64})
-        @test enum_gather([down], [9.5], (0, 0)) === (g = down, x = 9.5)
+        @test enum_gather([Int32(down)], [9.5], (0, 0)) === (g = down, x = 9.5)
 
         # `K = 1` is the homogeneous case, where the builders emit the
         # single-base expressions: what `flatten!` wrote reads back through them.

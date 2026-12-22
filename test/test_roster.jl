@@ -452,8 +452,8 @@ function test_roster()
             step!(sim; frames = 2)
             @test signal(sim, "", :b) === zeros7 .+ 1.0 && signal(sim, "", :c) === zeros9 .+ 2.0
         end
-        # a table with a block of another leaf type leaves the write's type as it was
-        other = Simulation(model(m = TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
+        # a table with a block of a leaf type no other holds leaves the write's type as it was
+        other = Simulation(model(m = Constant(Int16(1))); Δt_frame = 1//10)
         @test typeof(other.model.exec.table) !== typeof(sim.model.exec.table) && compiled() == counts
     end
 end

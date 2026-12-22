@@ -1583,7 +1583,7 @@ input_wires(rig::TerrainRig) = (input_passthrough(rig, "dut"; except = ("terrain
 
 @enum Gear up = 1 down = 2
 
-"""A discrete producer of an enum port: the cell's eltype is `Gear` itself."""
+"""A discrete producer of an enum port, whose cell holds the integer of the `Gear`."""
 struct GearSelector <: AbstractComponent end
 
 s_init(::GearSelector) = (n = 0,)

@@ -496,8 +496,7 @@ _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
                       residue)
 
 # Design: §13.5, D-261, D-316, D-547.
-# The requester roster is index-aligned with the `StopFlag` block, which a model
-# without requesters does not have.
+# The requester roster is index-aligned with the `StopFlag` block.
 """The first honoured requester holding in the latest snapshot, or `nothing`."""
 function _stop_hit(sim::Simulation, ignored::Vector{String})
     requesters = sim.model.exec.act.layout.requesters
@@ -582,7 +581,7 @@ function _selected_ranges(layout::Layout, blocks::NamedTuple{K}, entries::Vector
     cell_at = Dict{Tuple{Symbol,Int},Any}()   # (eltype key, leaf position) => the cell holding it
     for addr in values(layout.addr)
         P = typeof(addr).parameters[1]
-        for (k, L) in enumerate(leaf_eltypes(P)), j in 1:count(==(L), leaf_types(P))
+        for (k, L) in enumerate(leaf_eltypes(P)), j in 1:count(==(L), cell_types(P))
             cell_at[(_cell_key(L), addr.offsets[k] + j)] = addr
         end
     end
@@ -593,7 +592,7 @@ function _selected_ranges(layout::Layout, blocks::NamedTuple{K}, entries::Vector
         cell = cell_at[(_cell_key(first(leaf_eltypes(leaf_type))), leaf.offsets[1] + 1)]
         P = typeof(cell).parameters[1]
         for (k, L) in enumerate(leaf_eltypes(P))
-            push!(wanted[_cell_key(L)], cell.offsets[k] .+ (1:count(==(L), leaf_types(P))))
+            push!(wanted[_cell_key(L)], cell.offsets[k] .+ (1:count(==(L), cell_types(P))))
         end
     end
     NamedTuple{K}(Tuple(_merged(wanted[key]) for key in K))

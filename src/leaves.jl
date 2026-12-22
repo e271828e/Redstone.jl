@@ -24,7 +24,15 @@ leaf_types(::Type{P}) where {P} =
 
 # Layout's cursors and the signal table's generated blocks both index by this
 # order, one per entry.
-leaf_eltypes(::Type{P}) where {P} = unique(leaf_types(P))
+leaf_eltypes(::Type{P}) where {P} = unique(cell_types(P))
+
+# Design: §9.7, D-162.
+# A user's enum would give the table a block, and so a type, of its own. A
+# `StopFlag` keeps its block, whose cells are the stop requests (§13.5).
+"""The type each leaf of `P` is stored under in the table, in walk order, an enum as its integer."""
+cell_types(@nospecialize(P::Type)) = Type[_cell_type(L) for L in leaf_types(P)]
+_cell_type(::Type{L}) where {L} = L
+_cell_type(::Type{<:Enum{I}}) where {I} = I
 
 # Design: §13.4, §14.4, D-276, D-510, D-511.
 # Cold path: it allocates a string per leaf, so the nonfinite sweep calls it
@@ -134,10 +142,15 @@ end
 # with `@nospecialize` and walk its fields by index. `where {P}` would compile
 # each again per type (code_rules.md, "Source").
 
-# A walk calls `leaf` on each leaf's type in order, once, so `leaf` counts them.
+# A walk calls `leaf` on the type each leaf is stored under, in order, once, so
+# `leaf` counts them.
 """The expression rebuilding a `P` from the places `leaf` names."""
 function _reconstruct_expr(leaf, @nospecialize(P::Type))
-    _atom(P) && return :(@inbounds $(leaf(P)))
+    if _atom(P)
+        stored = _cell_type(P)
+        place = :(@inbounds $(leaf(stored)))
+        return stored === P ? place : :(reinterpret($P, $place))
+    end
     args = Expr[]
     for i in 1:fieldcount(P)
         push!(args, _reconstruct_expr(leaf, fieldtype(P, i)))
@@ -155,7 +168,11 @@ _rebuild_expr(@nospecialize(P::Type), args) =
 
 """The block storing the leaves of `value_expr`, a `P`, into the places `leaf` names."""
 function _flatten_expr(leaf, @nospecialize(P::Type), value_expr)
-    _atom(P) && return Expr(:block, :(@inbounds $(leaf(P)) = $value_expr))
+    if _atom(P)
+        stored = _cell_type(P)
+        stored === P || (value_expr = :(reinterpret($stored, $value_expr)))
+        return Expr(:block, :(@inbounds $(leaf(stored)) = $value_expr))
+    end
     statements = Expr[]
     for i in 1:fieldcount(P)
         push!(statements, _flatten_expr(leaf, fieldtype(P, i), :(getfield($value_expr, $i))))
@@ -235,6 +252,7 @@ A `StopFlag` nested in a port of another type, and a
 An input port of this type is an ordinary input.
 """
 @enum StopFlag NO_STOP STOP_REQUESTED
+_cell_type(::Type{StopFlag}) = StopFlag
 
 # Design: D-263, D-265.
 # A contract entry goes through `retype_entry`, which strips a top marker:

@@ -279,12 +279,18 @@ struct Layout
     requesters::Vector{Requester}            # entry `i` owns offset `i - 1` of the `StopFlag` buffer (§13.5, D-316)
 end
 
+# Design: §9.7, D-162, D-289.
+# Every table holds their blocks, empty or not, so most models share one table
+# type and the loop the package image compiled for it.
+"""The leaf eltypes a table has a block for whatever its cells."""
+const COMMON_LEAVES = (Float64, Bool, Int64, Int32, Int8, StopFlag)
+
 # Design: §13.1, §13.9, D-507, D-519.
 """The cell `Layout` at `T`, throwing every placement refusal at once."""
 function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) where {T}
     addr = Dict{Tuple{String,Symbol},Any}()
     root_inputs = Tuple{Symbol,Any}[]
-    offsets = Dict{DataType,Int}()
+    offsets = Dict{DataType,Int}(L => 0 for L in (T, COMMON_LEAVES...))
     # The barrier throws before the alias pass, which would look up an address
     # placement never made.
     diags = Diagnostic[]
@@ -319,7 +325,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
         eltypes = leaf_eltypes(P)
         addr[(path, name)] = CellAddr{P,length(eltypes)}(Tuple(get(offsets, L, 0) for L in eltypes))
         for L in eltypes
-            offsets[L] = get(offsets, L, 0) + count(==(L), leaves)
+            offsets[L] = get(offsets, L, 0) + count(==(L), cell_types(P))
         end
         true
     end

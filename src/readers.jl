@@ -393,13 +393,13 @@ function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
         if in_hand <: SArray
             k = LinearIndices(size(in_hand))[step...]
             for _ in 1:k-1
-                append!(before, leaf_types(eltype(in_hand)))
+                append!(before, cell_types(eltype(in_hand)))
             end
             in_hand = eltype(in_hand)
         else
             k = step isa Symbol ? Base.fieldindex(in_hand, step) : only(step)
             for i in 1:k-1
-                append!(before, leaf_types(fieldtype(in_hand, i)))
+                append!(before, cell_types(fieldtype(in_hand, i)))
             end
             in_hand = fieldtype(in_hand, k)
         end

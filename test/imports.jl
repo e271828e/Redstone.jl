@@ -57,7 +57,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     _typename, _value_spelling, _walk!, _walk,
     _walked_children, _wall_now, _warn!, _workspace, activation, anchor!, apply!, at, at_component, attach!,
     binding, boundary!,
-    build, bundle_names, capture_table, check_store_form, check_stores,
+    build, bundle_names, capture_table, cell_types, check_store_form, check_stores,
     checkpoint, local_wires, claims,
     classify, classify_bundle_field, classify_tier, closed, combine, compile,
     condition, declarations, declared_at, descriptor,

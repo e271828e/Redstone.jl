@@ -149,8 +149,9 @@ struct MixedLeaves{T}
     on::Bool
     t::Tuple{Int,T,NamedTuple{(:g, :z),Tuple{Detent,T}}}
     b::SVector{2,T}
+    h::Detent
 end
-mixed_leaves(q) = MixedLeaves(7, q, true, (9, 2q, (g = DETENT_B, z = 3q)), SVector(4q, 5q))
+mixed_leaves(q) = MixedLeaves(7, q, true, (9, 2q, (g = DETENT_B, z = 3q)), SVector(4q, 5q), DETENT_A)
 struct TupleSource <: AbstractComponent end
 x_init(::TupleSource) = (q = 0.5,)
 y_types(::TupleSource) = (t = Tuple{Int,Float64,Tuple{Bool,Float64}},
@@ -177,7 +178,7 @@ x_deriv(::LocatedSource, (; x)) = (q = -x.q,)
 function located_table(value)
     P = typeof(value)
     eltypes = leaf_eltypes(P)
-    blocks = Tuple(Vector{L}(undef, 3 + count(==(L), leaf_types(P))) for L in eltypes)
+    blocks = Tuple(Vector{L}(undef, 3 + count(==(L), cell_types(P))) for L in eltypes)
     table = SignalTable(NamedTuple{Tuple(_cell_key(L) for L in eltypes)}(blocks))
     addr = CellAddr{P,length(eltypes)}(ntuple(Returns(3), length(eltypes)))
     scatter_cell!(table, addr, value)
@@ -305,7 +306,7 @@ function test_readers()
         # plus the leaves of that eltype before it; the empty one gathers nothing.
         value = mixed_leaves(0.5)
         table, addr = located_table(value)
-        for chain in ((:t,), (:t, (3,)), (:t, (3,), :z), (:b,), ())
+        for chain in ((:t,), (:t, (3,)), (:t, (3,), :z), (:b,), (:h,), ())
             @test gather_cell(table, _location(addr, chain)) === _walk_steps(value, chain)
         end
         @test _location(addr, (:t, (3,))) === CellAddr{NamedTuple{(:g, :z),Tuple{Detent,Float64}},2}((3, 5))

@@ -445,9 +445,9 @@ function test_library_junctions()
             @test signal(sim, "s") == out
             @test isapprox(linearize(sim, selector_taps).D, row; atol = 1e-12)
         end
-        # The selector is held: its cell keeps the enum type, and no tap seeds it.
+        # The selector is held: its cell keeps the integer of the enum, and no tap seeds it.
         select_build = build(select_root(); activations = (Float64, ServiceDual))
-        @test (FlightLeg => 1) in activation(select_build, ServiceDual).layout.sizes
+        @test (Int32 => 1) in activation(select_build, ServiceDual).layout.sizes
         sim = Simulation(select_build; Δt_frame = 1//100)
         init!(sim, set(u = (; inputs..., leg = CRUISE)))
         err = failure(() -> linearize(sim, taps(u = (leg = get_input("", :leg),), y = (out = get_output("", :out),))))

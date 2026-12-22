@@ -940,7 +940,7 @@ _stamp_at(run_log::RunLog, slot::Int) =
 function _logged_addr(addr::CellAddr{P,K}, ranges::NamedTuple) where {P,K}
     offsets = Int[]
     for (k, L) in enumerate(leaf_eltypes(P))
-        span = addr.offsets[k] .+ (1:count(==(L), leaf_types(P)))
+        span = addr.offsets[k] .+ (1:count(==(L), cell_types(P)))
         before, found = 0, false
         for range in getfield(ranges, _cell_key(L))
             if first(range) ≤ first(span) && last(span) ≤ last(range)
