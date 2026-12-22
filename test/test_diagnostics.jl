@@ -409,6 +409,14 @@ contract_refusals() =
      () -> gather(rostered(Enumerated("a")), latest(opened()));
      () -> stage!(detached(), "a" => 1.0)]
 
+# One call per refusal of a value that is no condition node or no read set.
+misuse_refusals() =
+    [() -> combine(set(), (q = 1.0,)), () -> combine((q = 1.0,), 2), () -> set(u = nothing),
+     () -> set(m = nothing), () -> at("", set()), () -> at("", reads()),
+     () -> reads(q = 2.0), () -> reads(q = 2.0, r = get_output("", :a)),
+     () -> series(opened(), (q = 1.0,)), () -> series(opened(), lin_taps()),
+     () -> taps(x = 2.0), () -> series(opened(), reads(t = get_input("", :a)))]
+
 function diagnostics_kind_set()
     @testset "diagnostic kinds (§13.2, Appendix C, D-214, D-215)" begin
         occurrences = Diagnostic[
@@ -651,10 +659,6 @@ function diagnostics_kind_set()
                                 observed = String, value = "x", origin = "set(u).p"),
             DuplicateConditionLeaf(path = "a/b", store = :x, field = :p,
                                    origins = ["set", "at(\"a\") → set"]),
-            ConditionNodeMisuse(observed = NamedTuple, in_hand = [:Fragment]),
-            ConditionNodeMisuse(observed = Nothing, reason = :set_payload, payload = :u),
-            ConditionNodeMisuse(observed = Nothing, reason = :set_payload, payload = :m),
-            ConditionNodeMisuse(observed = String, reason = :empty_prefix),
             UninitializedInputs(op = :init!, faces = [:a, :b]),
             ReadResolution(label = :r, selector = "get_state(\"a\", :x)", reason = :assembly_path,
                            path = "a"),
@@ -762,11 +766,6 @@ function diagnostics_kind_set()
             TrimCommitEvents(events = [("a/b", :snap)]),
             TrimCommitResiduals(residuals = [(:r, 1.0, 0.5)]),
             TrimCommitChecks(checks = [(:EAS, 0.3, 0.1)]),
-            ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r),
-            ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set),
-            ReadSetMisuse(observed = Float64, reason = :not_a_tap_list, label = :x),
-            ReadSetMisuse(observed = String, reason = :empty_prefix),
-            ReadSetMisuse(observed = ReadSelector, reason = :reserved_label, label = :t),
             NotAttached(device = "Pad", roster = ["device 1 (Pad)"]),
             CheckpointMismatch(what = :scalar, expected = Float64, found = D8),
             CheckpointMismatch(what = :layout, name = :paths, expected = ["a"],
@@ -821,7 +820,8 @@ function diagnostics_kind_set()
             ReplayDiscardedStaging([:a, :b], 3),
         ]
         # The kinds whose text is written at the check are refused there.
-        for refused in [argument_refusals(); deployment_refusals(); contract_refusals()]
+        for refused in [argument_refusals(); deployment_refusals(); contract_refusals();
+                        misuse_refusals()]
             append!(occurrences, refusals(refused))
         end
 
@@ -859,8 +859,7 @@ function diagnostics_kind_set()
         @test endswith(first(split(rendered, '\n')), "with `Absolute` (§9.2)")
         @test occursin("\n    5²  a period, b offset", rendered)
         # A label `series` reserves names itself and the four fields (D-474).
-        rendered = message(only(d for d in occurrences
-                                if d isa ReadSetMisuse && d.reason === :reserved_label))
+        rendered = refusal(() -> series(opened(), reads(t = get_input("", :a))))
         @test startswith(rendered, "the read labeled `t` takes the name of a `Series` field")
         @test occursin("`t`, `frame`, `boundary` and `columns`", rendered)
 
@@ -1281,7 +1280,7 @@ function diagnostics_kind_set()
                                      declares = :output_port)) ==
               "the read is get_output(\"sink\"), and the address names no output port, and `sink` " *
               "declares no output port (§14.4, D-437)"
-        @test message(ReadSetMisuse(observed = Taps, reason = :tap_set)) ==
+        @test refusal(() -> series(opened(), lin_taps())) ==
               "a tap set is three read sets, not one — `series` takes its `u` or `y` list, as in " *
               "series(sim, tap_set.y), and the log keeps no state for its `x` list (§11.2, §14.10)"
         # At a primitive root the input is a root input, read with the empty path.
@@ -1352,7 +1351,7 @@ function diagnostics_kind_set()
                        message(ReadResolution(label = :a, selector = "get_input(\"\", \"thr[2]\")",
                                               reason = :undeclared, declares = :input_face,
                                               field = Symbol("thr[2]"), candidates = [:thr])))
-        @test message(ConditionNodeMisuse(observed = Nothing, reason = :set_payload, payload = :u)) ==
+        @test refusal(() -> set(u = nothing)) ==
               "`set`'s `u` payload is `nothing`, which sets nothing — omit the keyword, or give " *
               "the value it sets (§14.2)"
 
@@ -1727,11 +1726,11 @@ function diagnostics_kind_set()
                                    "*store* selector") &&
               occursin("the remedy is to declare the field public", rendered)
         # A value that is no read set is shown a read `gather` takes on every source.
-        @test endswith(message(ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set)),
+        @test endswith(refusal(() -> series(opened(), (q = 1.0,))),
                        "wrap the labeled selectors in `reads(…)`: reads(name = get_output(\"path\", :port), …) " *
                        "(§14.4, §14.7)")
         # A read set's misuse lists the five selectors (§14.4, D-490).
-        @test endswith(message(ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r)),
+        @test endswith(refusal(() -> reads(r = 1)),
                        "get_state / get_deriv / get_mode / get_input / get_output (§14.4)")
         # A mode's refusal names the output port as its one way into the log (D-490).
         @test message(ReadResolution(label = :p, selector = "get_mode(\"p\", :phase)",

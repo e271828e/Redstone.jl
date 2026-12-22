@@ -176,7 +176,9 @@ end
 # Design: §14.3, D-437, D-438.
 """Throw `ConditionNodeMisuse` where the payload `p` is `nothing`."""
 _payload(name, p) = p !== nothing ||
-    refuse(ConditionNodeMisuse(observed = typeof(p), reason = :set_payload, payload = name))
+    refuse(ConditionNodeMisuse(observed = typeof(p), reason = :set_payload, payload = name, text =
+        "`set`'s `$name` payload is `nothing`, which sets nothing — omit the keyword, or " *
+        "give the value it sets (§14.2)"))
 
 # Design: §14.2, §14.3, §14.9, D-277, D-278.
 """
@@ -201,11 +203,16 @@ is `ConditionNodeMisuse` on a condition node, and `ReadSetMisuse` on a read set.
 A second argument of any other type is refused as `ConditionNodeMisuse`.
 """
 at(prefix::AbstractString, node::ConditionNode) =
-    isempty(prefix) ? refuse(ConditionNodeMisuse(observed = typeof(prefix), reason = :empty_prefix)) :
-    Scoped(String(prefix), node)
+    !isempty(prefix) ? Scoped(String(prefix), node) :
+    refuse(ConditionNodeMisuse(observed = typeof(prefix), reason = :empty_prefix, text =
+        "`at` was given an empty prefix, which names no child — a node meant for the level " *
+        "where it is authored stays unwrapped (§14.2)"))
 at(prefix::AbstractString, read_set::Reads) =
-    isempty(prefix) ? refuse(ReadSetMisuse(observed = typeof(prefix), reason = :empty_prefix)) :
-    Reads(String[prefix; read_set.prefixes], read_set.labels, read_set.selectors)
+    !isempty(prefix) ?
+    Reads(String[prefix; read_set.prefixes], read_set.labels, read_set.selectors) :
+    refuse(ReadSetMisuse(observed = typeof(prefix), reason = :empty_prefix, text =
+        "`at` was given an empty prefix for a read set, which names no child — a read set " *
+        "meant for the level where it is authored stays unwrapped (§14.9)"))
 at(::AbstractString, other) = _node_misuse(other, ())
 
 # Design: §14.2, D-065, D-204.
@@ -263,8 +270,10 @@ override(layers...) = _misuse_in(layers)
 _misuse_in(args::Tuple) = _node_misuse(args[findfirst(n -> !(n isa ConditionNode), args)],
                                        Tuple(nameof(typeof(n)) for n in args if n isa ConditionNode))
 
-_node_misuse(v, in_hand) = refuse(ConditionNodeMisuse(observed = typeof(v),
-                                                      in_hand = Symbol[in_hand...]))
+_node_misuse(@nospecialize(v), in_hand) =
+    refuse(ConditionNodeMisuse(observed = typeof(v), in_hand = Symbol[in_hand...], text =
+        "$(typeof(v)) is not a condition node$(_in_hand("node kind(s)", in_hand)) — wrap the " *
+        "NamedTuple in `set(…)`, or in `at(prefix, set(…))`, and combine nodes with nodes (§14.2)"))
 
 # --- flattening (§14.3) --------------------------------------------------------
 # The only place path strings are ever concatenated.

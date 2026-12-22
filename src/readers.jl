@@ -483,9 +483,14 @@ function _reads(@nospecialize(selectors::NamedTuple))
     labels = Symbol[keys(selectors)...]
     for label in labels
         selector = getfield(selectors, label)
-        selector isa ReadSelector || refuse(ReadSetMisuse(
-            observed = typeof(selector), reason = :not_a_selector, label = label,
-            in_hand = Symbol[Symbol(:get_, v.kind) for v in values(selectors) if v isa ReadSelector]))
+        selector isa ReadSelector && continue
+        selector_kinds = Symbol[Symbol(:get_, v.kind) for v in values(selectors) if v isa ReadSelector]
+        refuse(ReadSetMisuse(observed = typeof(selector), reason = :not_a_selector, label = label,
+            in_hand = selector_kinds, text =
+            "the read labeled `$label` is $(typeof(selector))" *
+            _in_hand("selector kind(s)", selector_kinds) *
+            " — a read set is labeled *selectors*, get_state / get_deriv / get_mode / " *
+            "get_input / get_output (§14.4)"))
     end
     Reads(String[], labels, ReadSelector[values(selectors)...])
 end
@@ -564,7 +569,7 @@ end
 
 # Design: D-407.
 _compile_reads(@nospecialize(other), ::Build, ::Type = Float64; source = :executor) =
-    refuse(ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set))
+    _not_a_read_set(other)
 
 # Design: §13.1, §14.8, §14.9, D-277, D-488.
 # Each read is resolved before the next is rebased, so the refusals keep the
@@ -839,5 +844,7 @@ gather_read_set(read_set::Reads, build::Build, ::Type{T}, source::Symbol, holder
     gather_reads(_compile_reads(read_set, build, T; source), holder)
 
 # Design: D-407.
-_not_a_read_set(@nospecialize(other)) = refuse(ReadSetMisuse(
-    observed = typeof(other), reason = :not_a_read_set))
+_not_a_read_set(@nospecialize(other)) =
+    refuse(ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set, text =
+        "$(typeof(other)) is not a read set — wrap the labeled selectors in `reads(…)`: " *
+        "reads(name = get_output(\"path\", :port), …) (§14.4, §14.7)"))

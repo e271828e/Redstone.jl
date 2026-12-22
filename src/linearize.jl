@@ -77,11 +77,15 @@ gather(snapshot::Snapshot, tap_set::Taps) =
     (x = gather(snapshot, tap_set.x), u = gather(snapshot, tap_set.u), y = gather(snapshot, tap_set.y))
 
 # Design: §11.2, D-488.
-_not_a_read_set(::Taps) = refuse(ReadSetMisuse(observed = Taps, reason = :tap_set))
+_not_a_read_set(::Taps) = refuse(ReadSetMisuse(observed = Taps, reason = :tap_set, text =
+    "a tap set is three read sets, not one — `series` takes its `u` or `y` list, as in " *
+    "series(sim, tap_set.y), and the log keeps no state for its `x` list (§11.2, §14.10)"))
 
 _tap_list(::Symbol, selectors::NamedTuple) = _reads(selectors)
-_tap_list(list::Symbol, other) = refuse(ReadSetMisuse(observed = typeof(other),
-                                                      reason = :not_a_tap_list, label = list))
+_tap_list(list::Symbol, other) =
+    refuse(ReadSetMisuse(observed = typeof(other), reason = :not_a_tap_list, label = list, text =
+        "the tap list `$list` is $(typeof(other)) — a tap list is a NamedTuple of labeled " *
+        "selectors: taps(x = (θ = get_state(\"path\", :θ),), u = (…), y = (…)) (§14.10)"))
 
 # --- the return (§14.10, D-272) -------------------------------------------------
 

@@ -2520,7 +2520,10 @@ function series(sim::Simulation, read_set::Reads)
     # (D-474); refused before the lifecycle, as the bare NamedTuple is
     for label in read_set.labels
         label in _SERIES_FIELDS && refuse(ReadSetMisuse(observed = ReadSelector,
-                                                        reason = :reserved_label, label = label))
+            reason = :reserved_label, label = label, text =
+            "the read labeled `$label` takes the name of a `Series` field — `t`, `frame`, " *
+            "`boundary` and `columns` are the series' own, so `series` refuses them as labels; " *
+            "label the read otherwise (§11.2)"))
     end
     _assert_lifecycle(sim, :series, READER_LEGAL)
     run_log = sim.run.log

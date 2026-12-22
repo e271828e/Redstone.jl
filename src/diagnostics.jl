@@ -59,6 +59,7 @@ _pathlist(paths) = isempty(paths) ? "none" : join((_at_path(p) for p in paths), 
 _namelist(list) = isempty(list) ? "none" : join(("`$n`" for n in list), ", ")
 _faceset(list) = isempty(list) ? "empty" : "{$(join(list, ", "))}"
 _plainlist(list) = join(list, ", ")
+_in_hand(kinds::String, list) = isempty(list) ? "" : ", and the $kinds in hand are $(_plainlist(list))"
 _symtuple(list) = "(" * join((":$n" for n in list), ", ") * (length(list) == 1 ? ",)" : ")")
 
 _named(prefix, name::Symbol, sep::AbstractString = ".") = string(prefix, sep, name)
@@ -2092,19 +2093,8 @@ Base.@kwdef struct ConditionNodeMisuse <: Diagnostic
     reason::Symbol = :not_a_node             # :not_a_node | :set_payload | :empty_prefix
     payload::Union{Nothing,Symbol} = nothing # which `set` payload, for :set_payload
     in_hand::Vector{Symbol} = Symbol[]       # the node kinds in hand
+    text::String
 end
-message(d::ConditionNodeMisuse) =
-    d.reason === :empty_prefix ?
-    "`at` was given an empty prefix, which names no child — a node meant for the level " *
-    "where it is authored stays unwrapped (§14.2)" :
-    d.reason === :set_payload ?
-    "`set`'s `$(d.payload)` payload is `nothing`, which sets nothing — omit the keyword, " *
-    "or give the value it sets (§14.2)" :
-    "$(d.observed) is not a condition node" *
-    (isempty(d.in_hand) ? "" :
-     ", and the node kind(s) in hand are $(_plainlist(d.in_hand))") *
-    " — wrap the NamedTuple in `set(…)`, or in `at(prefix, set(…))`, and " *
-    "combine nodes with nodes (§14.2)"
 
 # Design: §14.6.
 """An application whose condition leaves a root input with no value — nothing is written."""
@@ -2396,29 +2386,8 @@ Base.@kwdef struct ReadSetMisuse <: Diagnostic
     reason::Symbol = :not_a_read_set         # :not_a_selector | :not_a_read_set | :tap_set | :not_a_tap_list | :empty_prefix | :reserved_label
     label::Union{Nothing,Symbol} = nothing   # the read's label, or the tap list's (`x`/`u`/`y`)
     in_hand::Vector{Symbol} = Symbol[]       # the selector kinds in hand
+    text::String
 end
-message(d::ReadSetMisuse) =
-    d.reason === :reserved_label ?
-    "the read labeled `$(d.label)` takes the name of a `Series` field — `t`, `frame`, " *
-    "`boundary` and `columns` are the series' own, so `series` refuses them as labels; " *
-    "label the read otherwise (§11.2)" :
-    d.reason === :empty_prefix ?
-    "`at` was given an empty prefix for a read set, which names no child — a read set " *
-    "meant for the level where it is authored stays unwrapped (§14.9)" :
-    d.reason === :tap_set ?
-    "a tap set is three read sets, not one — `series` takes its `u` or `y` list, as in " *
-    "series(sim, tap_set.y), and the log keeps no state for its `x` list (§11.2, §14.10)" :
-    d.reason === :not_a_tap_list ?
-    "the tap list `$(d.label)` is $(d.observed) — a tap list is a NamedTuple of labeled " *
-    "selectors: taps(x = (θ = get_state(\"path\", :θ),), u = (…), y = (…)) (§14.10)" :
-    d.reason === :not_a_selector ?
-    "the read labeled `$(d.label)` is $(d.observed)" *
-    (isempty(d.in_hand) ? "" :
-     ", and the selector kind(s) in hand are $(_plainlist(d.in_hand))") *
-    " — a read set is labeled *selectors*, " *
-    "get_state / get_deriv / get_mode / get_input / get_output (§14.4)" :
-    "$(d.observed) is not a read set — wrap the labeled selectors in `reads(…)`: " *
-    "reads(name = get_output(\"path\", :port), …) (§14.4, §14.7)"
 
 # Design: §11.3, D-215.
 """`detach!` offered a device the roster does not hold — `AlreadyAttached`'s mirror."""
