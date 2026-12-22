@@ -120,7 +120,6 @@ function _frame_steps!(model::Model, k::Int, hooks::FrameHooks)
         end
         position = target
     end
-    model.fresh = false     # nothing past the frame may read its last table as fresh
     false
 end
 

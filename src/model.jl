@@ -803,7 +803,6 @@ accepted length, `k` the frame a nonfinite report names.
     t = clock.t
     if isempty(exec.xbuf)
         _phase!(cursor, :integrate)
-        model.fresh = false             # no stage runs to clear it
         clock.t = t + h
         return h
     end
@@ -813,7 +812,6 @@ accepted length, `k` the frame a nonfinite report names.
         _phase!(cursor, :integrate)     # §13.4: `evaluate!` counts the stages from here
         cursor.attempt = attempt
         accepted = attempt!(model.stepper, model, h)
-        model.fresh = false             # a backend may run no stage
         # no shorter step is allowed, so the floor's attempt is taken (D-460)
         accepted || (_at_floor(model, h, t, t_limit) &&
                      (accepted = _report_floor!(model, t, h, attempt, :rejected)))
@@ -1162,7 +1160,6 @@ marking `model` not consistent.
     try
         f(model)
     catch err
-        model.fresh = false
         @atomic :release model.consistent = false   # whatever the host (D-527)
         rethrow(_wrap_step(model, entry_boundary, host, err))
     end
