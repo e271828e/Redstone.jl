@@ -1115,12 +1115,13 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     buffers = Buffers(table, xbuf, ẋbuf, clock, cursor, fill(false, n_events), zeros(n_events),
                       fill(false, n_events))
 
-    compiled(FN, fn, ci, bundle_fields, inputs, y, out) =
-        Entry{FN,typeof(decls[ci].x),bundle_fields}(
-            fn, components[ci].instance, inputs, y, out, x_offs[ci], sstores[ci], mstores[ci],
-            workspaces[ci], Δt_c[ci], components[ci].path, ci)
-    gated(ci, entry) =
-        components[ci].tier === DISCRETE ? Gated(entry, D_c[ci], Φ_c[ci]) : entry
+    compiled(FN, @nospecialize(fn), ci, @nospecialize(bundle_fields), @nospecialize(inputs),
+             @nospecialize(y), @nospecialize(out)) =
+        _typed_entry(FN, typeof(decls[ci].x), bundle_fields,
+                     Any[fn, components[ci].instance, inputs, y, out, x_offs[ci], sstores[ci],
+                         mstores[ci], workspaces[ci], Δt_c[ci], components[ci].path, ci])
+    gated(ci, @nospecialize(entry)) = components[ci].tier === DISCRETE ?
+        _new(Gated{typeof(entry)}, Any[entry, D_c[ci], Φ_c[ci]]) : entry
 
     stage1_entries, stage2_entries, rhs_entries, tick_entries = Any[], Any[], Any[], Any[]
     guard_entries, handler_entries, projection_entries = Any[], Any[], Any[]

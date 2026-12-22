@@ -97,10 +97,10 @@ struct Entry{FN,XT,BN,F,Comp,IA<:SideAddrs,YA<:SideAddrs,O,SS,MS,WS}
     path::String    # the component's path, for the write's diagnostic (§9.5)
     ci::Int         # the schedule index, for the cursor's store (§13.4)
 end
-Entry{FN,XT,BN}(fn::F, comp::Comp, inputs::IA, y::YA, out::O, x_off, sstore::SS, mstore::MS,
-                ws::WS, Δt, path, ci) where {FN,XT,BN,F,Comp,IA,YA,O,SS,MS,WS} =
-    Entry{FN,XT,BN,F,Comp,IA,YA,O,SS,MS,WS}(fn, comp, inputs, y, out, x_off, sstore, mstore,
-                                            ws, Δt, path, ci)
+# Through `_new`, since a constructor compiles per entry type.
+"""The `Entry` of these `fields`, in the struct's order, its field types read off them."""
+_typed_entry(FN, @nospecialize(XT::Type), @nospecialize(BN::Tuple), fields::Vector{Any}) =
+    _new(Entry{FN,XT,BN,Any[typeof(fields[i]) for i in (1:5..., 7:9...)]...}, fields)
 
 """A handler's `out`: its event, and the component's projection entry or `nothing`."""
 struct HandlerOut{P}
