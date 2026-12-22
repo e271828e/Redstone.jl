@@ -13,7 +13,7 @@ is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
 - **An adaptive run's first step, estimated** (§10.2, §10.3, §13.4, D-447,
-  D-452, D-461, D-534). In two steps. First the seam hands a backend the
+  D-452, D-461, D-534, D-549). In two steps. First the seam hands a backend the
   executor: `attempt!` takes it where it takes the `Model`, which holds the
   stepper itself, the freshness flag moves to it, and the two `evaluate!`
   methods become one. No result changes, bit for bit. Then Hairer's
@@ -22,7 +22,7 @@ item changes what the spec says, the spec edit is part of the item.
   evaluate the model at a run's start, and the starting bound retires.
   `BS3`'s root moves from `cbrt` to a power in the same item, as its own
   commit. The item replaces the floor start. Stage reached: the seam's step
-  agreed and not started, the estimate prototyped and not ruled. The notes are
+  agreed and not started, the estimate prototyped and ruled. The notes are
   `design/increments/20261223_starting_estimate/notes_starting_estimate.md`.
 - **Dormand–Prince 5(4)** (§10.2, §10.4, D-018, D-461, D-534). `DP5`, a
   second adaptive backend for offline studies of smooth models, with its

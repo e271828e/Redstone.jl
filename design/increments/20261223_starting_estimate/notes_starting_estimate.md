@@ -10,8 +10,10 @@ item replaces that one. `DP5` builds on it
 ## State, 2026-12-23
 
 - The user ruled the item's place and its parts, one item in two steps, the
-  seam's step first. The estimate itself waits for the user's ruling, and the
-  spec and the log wait for it.
+  seam's step first. The user then ruled the estimate, which is D-549 and its
+  passages in the spec.
+- The spec's `propose!` takes the `Model`, as its `attempt!` does. The seam's
+  step changes both signatures in its own docs commit, once prototyped.
 - The estimate is prototyped, on the seam as it stands, with the `Model` as
   its argument. The patch is `prototype_starting_estimate.patch`, against
   `2fb080ef`. The seam's step is not prototyped.
@@ -83,7 +85,8 @@ The `Model`'s side is one helper, `_proposal!`, at the two sites that ask for a
 proposal. It hands `fresh` over and takes it back, since the probe spends the
 boundary's table. It enters a new cursor phase, `:start`, so that a throw in
 the probe reads "starting estimate, evaluation 2" and not an integration
-stage.
+stage. The user ruled that the `Model` enters it, before every proposal, so
+that no backend writes the cursor.
 
 What retires: `_starting_bound`, `BS3_START_FRACTION`, the `starting` flag in
 `attempt!`, §10.2's sentences on the unbounded first proposal, the paragraph of
@@ -154,10 +157,6 @@ boundary in the log.
 
 ## Open
 
-- The ruling on the estimate.
-- Who enters `:start`. In the prototype the `Model` does, before every
-  proposal, and a backend leaves the cursor alone. The alternative is
-  `_starting_step!` itself.
 - The names of the constants `0.01` and `100`, which `DP5` shares.
 
 ## Not yet done
@@ -166,8 +165,9 @@ boundary in the log.
 - The pages. The tutorial quotes 418 steps, 4e-4 m/s and steps "growing from
   2 ms". The first and the third held in the probe. The airspeed was not
   compared.
-- The log entry that rules it, which supersedes part of D-461 and annotates
-  D-452, and the phase in §13.4.
+- Section 5 of `design/companions/frame_walkthrough.md`, which quotes the
+  call and explains the starting bound, and `BS3`'s docstring. Both follow the
+  code, in its commit.
 
 ## Out of scope
 
