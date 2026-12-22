@@ -164,9 +164,9 @@ stamped() = Group((; src = Sawtooth(1.0), s = Stamper(0.315)); local_wires = ("s
 function test_stepper()
     @testset "the method is a deployment binding by instance, RK4() the default (§10.2, D-442, D-449)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//100)
-        @test sim.model.stepper isa RK4Stepper{Float64}
+        @test sim.model.stepper isa RKStepper{RK4,Float64}
         heun_sim = Simulation(feedback_model(); Δt_frame = 1//100, algorithm = Heun())
-        @test heun_sim.model.stepper isa HeunStepper{Float64}
+        @test heun_sim.model.stepper isa RKStepper{Heun,Float64}
         @test sim.model.deployment.algorithm == RK4() && heun_sim.model.deployment.algorithm == Heun()
         @test sim.model.deployment != heun_sim.model.deployment
         # A token carries no step: the bound is the deployment's `h_max` (D-449).

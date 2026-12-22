@@ -50,12 +50,12 @@ struct Rigged <: AbstractAlgorithm
     at_restore::Base.RefValue{Any}
 end
 Rigged() = Rigged(Ref{Any}(Returns(nothing)), Ref{Any}(Returns(nothing)))
-struct RiggedStepper{T} <: AbstractStepper
-    inner::HeunStepper{T}
+struct RiggedStepper{S<:RKStepper{Heun}} <: AbstractStepper
+    inner::S
     rig::Rigged
 end
 bind_stepper(rig::Rigged, ::Type{T}, n_x::Int) where {T} =
-    RiggedStepper{T}(bind_stepper(Heun(), T, n_x), rig)
+    RiggedStepper(bind_stepper(Heun(), T, n_x), rig)
 proposes(::Rigged) = false
 propose(stepper::RiggedStepper) = propose(stepper.inner)
 attempt!(stepper::RiggedStepper, model::Model, h) = attempt!(stepper.inner, model, h)
