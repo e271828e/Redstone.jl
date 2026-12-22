@@ -873,7 +873,9 @@ function assembly_rate_chains()
 
         # One row per assembly a key names: `fcs`, at the timing everything under
         # it folds from. `src` and `gnss` are not assemblies, so neither has a row.
-        @test structure.scopes == [(path = "fcs", key = :fcs, timing = (anchor = 0, D = 1, Φ = 0))]
+        @test structure.scopes == [(path = "fcs", key = :fcs,
+                                     rates = [(scope = "", key = :fcs, entry = Relative(1))],
+                                     timing = (anchor = 0, D = 1, Φ = 0))]
     end
 end
 

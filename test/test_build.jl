@@ -2597,12 +2597,12 @@ end
 # per type before the layer was unspecialized. `at_component` is among them
 # because every closure created per component passes through it.
 const DECLARATION_LAYER = (
-    build, flatten_tree!, _walk!, StructureDraft, at_component,
+    build, flatten_tree, _walk!, _enter_level!, at_component,
     invoke_declaration, invoke_probed, declarations, classify, classify_tier,
     check_store_form, check_stores, check_state_leaves, _check_root_faces, _check_wire_shape,
     leaf_declarations, declarations_found, foreign_declarations,
     has_stage, _declares, _declares_workspace, declared_at, bundle_names,
-    event_bundle_names, children, _children, _walked_children, _contract,
+    event_bundle_names, _children, _walked_children, _contract,
     resolve_terminal, resolve_endpoint, _workspace, _check_handler,
     _wire!, _check_transparent, _container_fields, _elements, _element_keys,
     _is_container, terminal_producer, face_routes, membership, LevelEntry, Child,

@@ -86,18 +86,28 @@ end
 
 # --- children (§8.5, D-211) ---------------------------------------------------
 
-"""`segment => instance` for every child of `comp`, in field order."""
-children(path::String, @nospecialize(comp)) = first(_children(path, comp))
+# Design: §8.5, §8.7, D-315.
+"""One child of an assembly, its segment, the field that contributed it and the instance."""
+struct Child
+    segment::String             # "trim", "loops/l1", or "l1" under a transparent container
+    field::Symbol
+    instance::AbstractComponent
+end
+
+# Design: §8.5, D-211.
+"""How `child` joined its assembly, `:field`, `:container` or `:transparent`."""
+membership(child::Child) =
+    child.segment == String(child.field) ? :field :
+    startswith(child.segment, String(child.field) * "/") ? :container : :transparent
 
 # Design: §6.1, §8.5, §8.7, §13.1.
 """
-`(kids, fields)`, the children of `comp` as `segment => instance` pairs and the
-field each came from, or a `DiagnosticError` of every naming violation.
+Every `Child` of `comp`, in field order, or a `DiagnosticError` of every naming
+violation.
 """
 function _children(path::String, @nospecialize(comp))
     transparent_field = invoke_declaration(transparent_container, comp)
-    kids = Pair{String,Any}[]
-    fields = Symbol[]
+    kids = Child[]
     contributors = String[]                    # per child, who contributed it
     diags = Diagnostic[]
     # Built first, since a shadowed field may follow the transparent one.
@@ -113,8 +123,7 @@ function _children(path::String, @nospecialize(comp))
         value = getfield(comp, name)
         if value isa AbstractComponent
             _named_child!(diags, path, name, name) || continue
-            push!(kids, Pair{String,Any}(string(name), value))
-            push!(fields, name)
+            push!(kids, Child(string(name), name, value))
             push!(contributors, "field `$name`")
         elseif value isa NamedTuple || value isa Tuple
             # Elements and keys as vectors: a generic walk over the tuple itself
@@ -157,8 +166,7 @@ function _children(path::String, @nospecialize(comp))
                     hit = true
                 end
                 hit && continue
-                push!(kids, Pair{String,Any}(bare ? string(key) : string(name, "/", key), element))
-                push!(fields, name)
+                push!(kids, Child(bare ? string(key) : string(name, "/", key), name, element))
                 push!(contributors, contributor)
             end
         end
@@ -166,7 +174,7 @@ function _children(path::String, @nospecialize(comp))
     _check_transparent(path, comp, transparent_field, diags)
     _check_child_names(path, kids, contributors, diags)
     isempty(diags) || throw(DiagnosticError(diags))
-    kids, fields
+    kids
 end
 
 # Design: §8.5, §8.7.
@@ -233,8 +241,8 @@ end
 
 function _check_child_names(path::String, kids, contributors, diags::Vector{Diagnostic})
     for i in eachindex(kids), j in 1:(i - 1)
-        first(kids[i]) == first(kids[j]) &&
-            push!(diags, ChildNameCollision(path = path, name = first(kids[i]),
+        kids[i].segment == kids[j].segment &&
+            push!(diags, ChildNameCollision(path = path, name = kids[i].segment,
                                            reason = :two_children,
                                            declarations = [contributors[j], contributors[i]]))
     end
@@ -259,7 +267,7 @@ function resolve_terminal(entry::String, base::String, @nospecialize(assembly), 
     # A container element's key segment is part of its child segment, so a
     # two-segment path naming the element is the child alone, not a face.
     alone = length(segments) == 1 ||
-            any(kid -> first(kid) == path, _walked_children(base, assembly))
+            any(kid -> kid.segment == path, _walked_children(base, assembly))
     resolved = _one_level(entry, base, assembly, path, segments, alone ? 0 : 1, diags; owner)
     resolved === nothing && return nothing
     kid, segment = resolved
@@ -277,24 +285,24 @@ function _one_level(entry::String, base::String, @nospecialize(assembly), path::
                     segments::Vector{String}, tail::Int, diags::Vector{Diagnostic};
                     owner::String = _at_path(base))
     kids = _walked_children(base, assembly)
-    child_index = findfirst(kid -> first(kid) == segments[1], kids)
+    child_index = findfirst(kid -> kid.segment == segments[1], kids)
     child_index === nothing && length(segments) > 1 + tail &&
-        (child_index = findfirst(kid -> first(kid) == segments[1] * "/" * segments[2], kids))
+        (child_index = findfirst(kid -> kid.segment == segments[1] * "/" * segments[2], kids))
     if child_index === nothing
         push!(diags, PathResolution(entry = entry, spelling = String(path),
                                    reason = :unknown_child, owner = owner,
                                    segment = segments[1],
-                                   candidates = String[first(k) for k in kids]))
+                                   candidates = String[kid.segment for kid in kids]))
         return nothing
     end
-    segment, kid = kids[child_index]
+    (; segment, instance) = kids[child_index]
     if count(==('/'), segment) + 1 + tail != length(segments)
         push!(diags, PathResolution(entry = entry, spelling = String(path),
                                    reason = :reaches_past, owner = owner,
                                    segment = segment, level = _join(base, segment), tail = tail))
         return nothing
     end
-    kid, segment
+    instance, segment
 end
 
 # --- §13.3's build primitives -------------------------------------------------
@@ -769,16 +777,16 @@ const WALK_FACES = ScopedValue{Union{Nothing,IdDict{Any,Tuple{Vector{String},Vec
 The child lists the running walk derived, keyed by instance, `nothing` outside a
 walk.
 """
-const WALK_CHILDREN = ScopedValue{Union{Nothing,IdDict{Any,Vector{Pair{String,Any}}}}}(nothing)
+const WALK_CHILDREN = ScopedValue{Union{Nothing,IdDict{Any,Vector{Child}}}}(nothing)
 
 # A hit is the cached vector itself, shared and uncopied, so a caller only
 # searches it. Not `get!`, whose closure would capture `assembly` (see `_walk!`).
 function _walked_children(base::String, @nospecialize(assembly))
     memo = WALK_CHILDREN[]
-    memo === nothing && return children(base, assembly)
+    memo === nothing && return _children(base, assembly)
     hit = get(memo, assembly, nothing)
     hit === nothing || return hit
-    memo[assembly] = children(base, assembly)
+    memo[assembly] = _children(base, assembly)
 end
 
 # --- the anonymous assembly (§8.5, §13.7, D-211, D-472) -----------------------

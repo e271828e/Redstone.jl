@@ -658,16 +658,16 @@ Base.@nospecializeinfer function build(@nospecialize(root::AbstractComponent);
     built = try
         with(BUILD_WARNINGS => raised_warnings) do
             diags = Diagnostic[]
-            draft = StructureDraft(root)
-            flatten_tree!(draft, root, diags)    # structure, tiers, claims, the obligation check
-            _check_trial_binding(draft, diags)   # some deployment binds it (§9.1, D-465)
-            _check_event_declarations(draft, diags)
+            flattened = flatten_tree(root, diags)    # structure, tiers, wires, the obligation check
+            _check_trial_binding(flattened, diags)   # some deployment binds it (§9.1, D-465)
+            _check_event_declarations(flattened, diags)
             # The wire pass needs a clean walk's wiring (§13.1, D-229).
             isempty(diags) || throw(DiagnosticError(diags))
-            root_types = _check_wires(draft, diags)
+            root_types = _check_wires(flattened, diags)
             # The structure step's barrier (§13.1, D-229).
             isempty(diags) || throw(DiagnosticError(diags))
-            structure = Structure(draft, root_types)   # the artifact, complete at construction (D-261)
+            append!(flattened.root_types, root_types)
+            structure = flattened                    # complete, so an error past here carries it
             outputs, events, nominal = _nominal(structure)
             built = Build(structure, outputs, events, Dict{DataType,Any}(Float64 => nominal),
                           ReentrantLock(), raised_warnings)
@@ -692,11 +692,11 @@ end
 
 # Design: §8.2, §13.1.
 """Check that every event has a guard and a handler method, collecting into `diags`."""
-function _check_event_declarations(draft::StructureDraft, diags::Vector{Diagnostic})
-    # By index, since a closure must not capture the instance (see `_walk!`).
-    for (ci, path) in enumerate(draft.paths)
+function _check_event_declarations(structure::Structure, diags::Vector{Diagnostic})
+    for entry in structure.components
+        path = entry.path
         at_component(path) do
-            comp = draft.instances[ci]
+            comp = entry.instance      # read here, not captured: see `probe_stage1`
             for (name, event) in pairs(invoke_declaration(state_events, comp))
                 if !(event isa StateEvent)
                     push!(diags, EventHalfMissing(path = path, event = name,
@@ -730,36 +730,34 @@ Base.show(io::IO, ::Type{Marker}) = print(io, "T")   # a declaration at the mark
 Check every resolved wire and root input, collecting into `diags`, and return
 the root-input types, `nothing` where every consumer's entry is abstract.
 """
-function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
-    # By index, since a closure must not capture the instance (see `_walk!`).
-    conns = [[face => terminal_producer(draft, (draft.paths[ci], face))
-              for face in keys(_contract(u_types, draft.instances[ci]))]
-             for ci in eachindex(draft.paths)]
-    contracts_at(fn, scalar) = [at_component(() -> declared_at(fn, draft.instances[ci],
-                                                               draft.tiers[ci], scalar),
-                                             draft.paths[ci])
-                                for ci in eachindex(draft.paths)]
+function _check_wires(structure::Structure, diags::Vector{Diagnostic})
+    components = structure.components
+    conns = [[face => terminal_producer(structure, (entry.path, face))
+              for face in keys(_contract(u_types, entry.instance))]
+             for entry in components]
+    contracts_at(fn, scalar) =
+        [at_component(() -> declared_at(fn, entry.instance, entry.tier, scalar), entry.path)
+         for entry in components]
     ins_F, outs_F = contracts_at(u_types, Float64), contracts_at(y_types, Float64)
     ins_M, outs_M = contracts_at(u_types, Marker), contracts_at(y_types, Marker)
-    index_by_path = Dict(path => ci for (ci, path) in enumerate(draft.paths))
     for (ci, consumer_conns) in enumerate(conns),
         (face, (producer_path, producer_port)) in consumer_conns
         isempty(producer_path) && continue           # a root input: typed below
-        producer_ci = index_by_path[producer_path]
+        producer_ci = index_of(structure, producer_path)
         P_F, V_F = ins_F[ci][face], outs_F[producer_ci][producer_port]
         if !_accepts_wire(P_F, V_F, Float64)
-            push!(diags, WireTypeMismatch(path = draft.paths[ci], face = face, declared = P_F,
+            push!(diags, WireTypeMismatch(path = components[ci].path, face = face, declared = P_F,
                                           producer_path = producer_path,
                                           producer_port = producer_port, observed = V_F))
             continue        # the walk clause reads a shape the bound clause has vouched for
         end
-        draft.tiers[ci] === CONTINUOUS || continue    # D-263's tier scope
+        components[ci].tier === CONTINUOUS || continue    # D-263's tier scope
         P_M, V_M = ins_M[ci][face], outs_M[producer_ci][producer_port]
         _accepts_wire(P_M, V_M, Marker) && continue
         walking = _walking_leaf(P_M, V_M)
         walking === nothing && continue               # nothing walks: placement refuses the port
         leaf, declared, observed = walking
-        push!(diags, WalkingFaceAtFrozenEntry(path = draft.paths[ci], face = face,
+        push!(diags, WalkingFaceAtFrozenEntry(path = components[ci].path, face = face,
                                               producer_path = producer_path,
                                               producer_port = producer_port,
                                               leaf = leaf, declared = declared,
@@ -767,15 +765,15 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
     end
     root_types = Any[]
     # Each root input's consumers, grouped in one pass over the connections.
-    consumers_by_face = Dict(face => (String[], Symbol[], Any[], Any[]) for face in draft.root_inputs)
+    consumers_by_face = Dict(face => (String[], Symbol[], Any[], Any[]) for face in structure.root_inputs)
     for (ci, consumer_conns) in enumerate(conns), (consumer_face, producer) in consumer_conns
         isempty(first(producer)) || continue
         paths, faces, consumer_types, marker_types = consumers_by_face[last(producer)]
-        push!(paths, draft.paths[ci]); push!(faces, consumer_face)
+        push!(paths, components[ci].path); push!(faces, consumer_face)
         push!(consumer_types, ins_F[ci][consumer_face])
         push!(marker_types, ins_M[ci][consumer_face])
     end
-    for face in draft.root_inputs
+    for face in structure.root_inputs
         paths, faces, consumer_types, marker_types = consumers_by_face[face]
         isempty(paths) && throw(InternalInvariant("root input face `$face` routes to no input"))
         concrete = findall(isconcretetype, consumer_types)

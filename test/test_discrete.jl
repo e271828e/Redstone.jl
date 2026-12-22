@@ -927,9 +927,7 @@ function discrete_deployment()
         three(Δt) = anchored((; a = Absolute(Δt), b = Absolute(1, 1//4099),
                                c = Absolute(1, 1//4111)))
         root = three(2^40)
-        draft = StructureDraft(root)
-        flatten_tree!(draft, root, Diagnostic[])
-        report = _grid_report(draft.anchors)
+        report = _grid_report(flatten_tree(root, Diagnostic[]).anchors)
         @test report.admissible == 1//16850989 &&
               [e.factor for e in report.pool] == [1, 1, 1, 4099, 4111]
         @test refusals(three(2^40)) == [(true, "", :a, Absolute(2^40))]

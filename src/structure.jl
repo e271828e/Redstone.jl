@@ -1,53 +1,14 @@
 # The structure step (§9.1, D-261): the walk that turns the component tree into
-# a `Structure`, and the reads over one. Endpoint resolution over the draft, the
-# row types, `Structure` and `StructureDraft`, the flatten pass with its
-# sample-time fold, the grid arithmetic with the trial binding (D-465), the
+# a `Structure`, and the reads over one. The row types and `Structure`, endpoint
+# resolution over the rows walked so far, the flatten pass with its sample-time
+# fold, the grid arithmetic with the trial binding (D-465), the
 # wiring's resolution over the level rows (D-315) and the service walk (D-414).
 # The declarations it reads are `assembly.jl`'s.
 
-# --- endpoint resolution (§8.6, D-172) ----------------------------------------
+# --- the rows (§9.1, D-315) ---------------------------------------------------
 
 """One end of a wire, a path and the face or port it names there."""
 const Hop = Tuple{String,Symbol}
-
-# Design: §13.1, D-229, D-437.
-"""
-The hop the endpoint `path` spells on its `wanted` side, `:producer` or
-`:consumer`, or `nothing` with the refusal collected in `diags`.
-"""
-function resolve_endpoint(draft, entry::String, base::String, @nospecialize(assembly),
-                          path::AbstractString, wanted::Symbol, diags::Vector{Diagnostic})
-    resolved = resolve_terminal(entry, base, assembly, path, diags)
-    resolved === nothing && return nothing
-    comp, comp_path, name = resolved
-    faces, other_faces = wanted === :producer ? (output_faces, input_faces) :
-                                                (input_faces, output_faces)
-    if name !== nothing && String(name) in faces(comp)
-        # Children are walked before wires, so an output face of theirs that
-        # nothing feeds was refused there, once.
-        refused = wanted === :producer && haskey(draft.level_index, comp_path) &&
-                  !haskey(draft.feeds, (comp_path, name))
-        return refused ? nothing : (comp_path, name)
-    end
-    if name !== nothing && String(name) in other_faces(comp)
-        push!(diags, FaceDirectionConflict(entry = entry, path = comp_path,
-                                          spelling = String(path),
-                                          found = wanted === :producer ? :input : :output,
-                                          wanted = wanted))
-        return nothing
-    end
-    push!(diags, UnknownPort(entry = entry,
-                            endpoint = wanted === :producer ? :source : :destination,
-                            path = comp_path, spelling = String(path), port = name,
-                            candidates = Symbol.(name === nothing ? faces(comp) :
-                                                 vcat(input_faces(comp), output_faces(comp)))))
-    nothing
-end
-
-_endpoints(inner::AbstractString) = (inner,)
-_endpoints(inner::Tuple) = inner
-
-# --- the flatten pass ---------------------------------------------------------
 
 # Design: §9.1, D-253.
 """One `sample_times` link, the declaring scope's path, the key and the value under it."""
@@ -60,8 +21,8 @@ base grid, and its divisor and phase in that anchor's ticks.
 """
 const Timing = @NamedTuple{anchor::Int, D::Int, Φ::Int}
 
-"""One keyed scope: the assembly an explicit `sample_times` key names, and its timing."""
-const RateScope = @NamedTuple{path::String, key::Symbol, timing::Timing}
+"""One keyed scope: the assembly a `sample_times` key names, its links, its own last, and its timing."""
+const RateScope = @NamedTuple{path::String, key::Symbol, rates::Vector{RateLink}, timing::Timing}
 
 # Design: §9.1, §9.2.
 # Anchor 0, the base grid, has no record.
@@ -86,20 +47,6 @@ struct ComponentEntry
     timing::Timing
 end
 
-# Design: §8.5, §8.7, D-315.
-"""One child of an assembly, its segment, the field that contributed it and the instance."""
-struct Child
-    segment::String             # "trim", "loops/l1", or "l1" under a transparent container
-    field::Symbol
-    instance::AbstractComponent
-end
-
-# Design: §8.5, D-211.
-"""How `child` joined its assembly, `:field`, `:container` or `:transparent`."""
-membership(child::Child) =
-    child.segment == String(child.field) ? :field :
-    startswith(child.segment, String(child.field) * "/") ? :container : :transparent
-
 # Design: §9.1, D-315.
 # `wires` holds the `local_wires` pairs, then the `input_wires` ones, then the
 # `output_wires` ones, and an input entry fanning out is one pair per target.
@@ -112,7 +59,8 @@ struct LevelEntry
 end
 
 # Design: §9.1, §11.3, §13.3, D-210, D-253, D-261, D-315.
-# Nothing pushes into a `Structure`'s vectors after construction.
+# The walk fills one, `build` adds the `root_types` its wire check fixes, and
+# nothing changes it after.
 """
     Structure
 
@@ -131,7 +79,8 @@ A `Structure` holds these fields.
   pair (period and offset in rational seconds) with the declaring
   [scope](@ref g-rate-scope) and key.
 - `scopes`: one entry per [assembly](@ref g-assembly) a `sample_times` key
-  names, with its path, the key and the timing the build derived for it.
+  names, with its path, the key, the `sample_times` entries met on the way down
+  to it and the timing the build derived for it.
 - `root_inputs`: the [root inputs](@ref g-root-input), in order.
 - `root_types`: the types the wire check fixed for the root inputs, in order.
 - `levels`: one entry per assembly, in pre-order with the root first, holding
@@ -154,38 +103,8 @@ struct Structure
     feeds::Dict{Hop,Hop}                   # every level's wires in one, consumer => producer, since one level alone wires a hop (D-207)
 end
 
-# Design: D-236, D-261.
-# The root-input types and the violations are arguments, never fields.
-"""The structure step's accumulator, the columns and scratch a `Structure` is built from."""
-struct StructureDraft
-    root::AbstractComponent
-    paths::Vector{String}
-    instances::Vector{AbstractComponent}
-    tiers::Vector{Union{Nothing,Tier}}   # per primitive, beside `paths`; `nothing` = recorded
-    rates::Vector{Vector{RateLink}}      # per primitive: the links met on the way down
-    timings::Vector{Timing}              # per primitive: the fold's value
-    anchors::Vector{Anchor}
-    scopes::Vector{RateScope}
-    scope_rates::Vector{Vector{RateLink}}   # per rate scope, beside `scopes`: the links met on the way down, its own last
-    root_inputs::Vector{Symbol}
-    feeds::Dict{Hop,Hop}                 # as `Structure.feeds`
-    faces::IdDict{Any,Tuple{Vector{String},Vector{String}}}   # per assembly instance, (inputs, outputs)
-    child_lists::Dict{String,Tuple{Vector{Pair{String,Any}},Vector{Symbol}}}   # per assembly path: `_children`'s two lists
-    level_paths::Vector{String}          # per assembly, in walk pre-order
-    level_index::Dict{String,Int}        # path => its place in `level_paths`
-    wires::Vector{Vector{Pair{Hop,Hop}}}   # per assembly, beside `level_paths`: its declared wires
-end
-
-StructureDraft(@nospecialize(root::AbstractComponent)) =
-    StructureDraft(root, String[], AbstractComponent[],
-                   Union{Nothing,Tier}[],
-                   Vector{RateLink}[], Timing[],
-                   Anchor[], RateScope[], Vector{RateLink}[],
-                   Symbol[],
-                   Dict{Hop,Hop}(),
-                   IdDict{Any,Tuple{Vector{String},Vector{String}}}(),
-                   Dict{String,Tuple{Vector{Pair{String,Any}},Vector{Symbol}}}(),
-                   String[], Dict{String,Int}(), Vector{Pair{Hop,Hop}}[])
+Structure() = Structure(ComponentEntry[], Anchor[], RateScope[], Symbol[], Type[], LevelEntry[],
+                        Dict{String,Int}(), Dict{String,Int}(), Dict{Hop,Hop}())
 
 function index_of(structure::Structure, path::String)
     ci = get(structure.component_index, path, nothing)
@@ -193,11 +112,51 @@ function index_of(structure::Structure, path::String)
     ci
 end
 
+# --- endpoint resolution (§8.6, D-172) ----------------------------------------
+
+# Design: §13.1, D-229, D-437.
+"""
+The hop the endpoint `path` spells on its `wanted` side, `:producer` or
+`:consumer`, or `nothing` with the refusal collected in `diags`.
+"""
+function resolve_endpoint(structure::Structure, entry::String, base::String,
+                          @nospecialize(assembly), path::AbstractString, wanted::Symbol,
+                          diags::Vector{Diagnostic})
+    resolved = resolve_terminal(entry, base, assembly, path, diags)
+    resolved === nothing && return nothing
+    comp, comp_path, name = resolved
+    faces, other_faces = wanted === :producer ? (output_faces, input_faces) :
+                                                (input_faces, output_faces)
+    if name !== nothing && String(name) in faces(comp)
+        # Children are walked before wires, so an output face of theirs that
+        # nothing feeds was refused there, once.
+        refused = wanted === :producer && haskey(structure.level_index, comp_path) &&
+                  !haskey(structure.feeds, (comp_path, name))
+        return refused ? nothing : (comp_path, name)
+    end
+    if name !== nothing && String(name) in other_faces(comp)
+        push!(diags, FaceDirectionConflict(entry = entry, path = comp_path,
+                                          spelling = String(path),
+                                          found = wanted === :producer ? :input : :output,
+                                          wanted = wanted))
+        return nothing
+    end
+    push!(diags, UnknownPort(entry = entry,
+                            endpoint = wanted === :producer ? :source : :destination,
+                            path = comp_path, spelling = String(path), port = name,
+                            candidates = Symbol.(name === nothing ? faces(comp) :
+                                                 vcat(input_faces(comp), output_faces(comp)))))
+    nothing
+end
+
+_endpoints(inner::AbstractString) = (inner,)
+_endpoints(inner::Tuple) = inner
+
 # --- the sample-time fold (§6.3, §8.7, §9.1, D-478) ---------------------------
 
 # Design: §6.3, §8.7, §9.1, §13.1.
 """Collect into `diags` every constraint a scope's `sample_times` breaks."""
-function _check_sample_times(path::String, rate_decl, kids, fields, diags::Vector{Diagnostic})
+function _check_sample_times(path::String, rate_decl, kids::Vector{Child}, diags::Vector{Diagnostic})
     record_violation(reason; kw...) =
         push!(diags, RatesViolation(; path = path, reason = reason, kw...))
     if !(rate_decl isa NamedTuple)
@@ -218,10 +177,9 @@ function _check_sample_times(path::String, rate_decl, kids, fields, diags::Vecto
                            record_violation(:offset; key = key, value = rate.τ)) :
                           record_violation(:period; key = key, value = rate.Δt)
         end
-        any(seg == String(key) for (seg, _) in kids) ||
-            any(String(fld) == String(key) for fld in fields) ||
+        any(kid -> kid.segment == String(key) || kid.field === key, kids) ||
             record_violation(:unknown_child; key = key,
-                             candidates = String[first(p) for p in kids])
+                             candidates = String[kid.segment for kid in kids])
     end
     nothing
 end
@@ -247,9 +205,9 @@ _extend(chain::Vector{RateLink}, link::Union{Nothing,RateLink}) =
 The child's timing and the link its key declared, or the enclosing timing and
 `nothing` for an unlisted child.
 """
-function _child_scope(draft::StructureDraft, path::String, rate_decl, segment::String,
-                      field::Symbol, scope::Timing, diags::Vector{Diagnostic})
-    hit = _rate_entry(rate_decl, segment, field)
+function _child_scope(structure::Structure, path::String, rate_decl, kid::Child, scope::Timing,
+                      diags::Vector{Diagnostic})
+    hit = _rate_entry(rate_decl, kid.segment, kid.field)
     hit === nothing && return scope, nothing
     (key, rate) = hit
     # The fold runs on past a value the sample-times check refused (§13.1).
@@ -270,10 +228,10 @@ function _child_scope(draft::StructureDraft, path::String, rate_decl, segment::S
     else
         # The elements under a bare container key share one anchor (§8.7, §9.1).
         anchor_index = findfirst(anchor -> anchor.scope == path && anchor.key === key,
-                                 draft.anchors)
+                                 structure.anchors)
         if anchor_index === nothing
-            push!(draft.anchors, Anchor(rate.Δt, rate.τ, path, key))
-            anchor_index = length(draft.anchors)
+            push!(structure.anchors, Anchor(rate.Δt, rate.τ, path, key))
+            anchor_index = length(structure.anchors)
         end
         Timing((anchor_index, 1, 0)), link
     end
@@ -283,32 +241,31 @@ end
 
 # Design: §6.1, §9.1, D-208.
 """
-Walk the tree from `root` into `draft`, collecting violations into `diags` and
-throwing only the fail-fast ones.
+The `Structure` of the tree at `root`, its `root_types` still empty, collecting
+violations into `diags` and throwing only the fail-fast ones.
 """
-Base.@nospecializeinfer function flatten_tree!(draft::StructureDraft, @nospecialize(root),
-                                          diags::Vector{Diagnostic})
+Base.@nospecializeinfer function flatten_tree(@nospecialize(root), diags::Vector{Diagnostic})
+    structure = Structure()
     # The root scope is anchor 0, with no link above it and none of its own. The
     # memos are bound around the walk alone, since the loop below reads none.
-    with(WALK_FACES => draft.faces,
-         WALK_CHILDREN => IdDict{Any,Vector{Pair{String,Any}}}()) do
-        _walk!(draft, "", root, Timing((0, 1, 0)), RateLink[], nothing, diags)
+    with(WALK_FACES => IdDict{Any,Tuple{Vector{String},Vector{String}}}(),
+         WALK_CHILDREN => IdDict{Any,Vector{Child}}()) do
+        _walk!(structure, "", root, Timing((0, 1, 0)), RateLink[], nothing, diags)
     end
 
-    # A primitive root's inputs are the root inputs, fed by the model's writers.
-    haskey(draft.level_index, "") || return nothing
-    # By index, since the closure must not capture the instance (see `_walk!`).
-    for (ci, path) in enumerate(draft.paths)
-        at_component(path) do
-            for (face, declared) in pairs(_contract(u_types, draft.instances[ci]))
-                handed = _unfed_chain(draft.feeds, (path, face))
+    for entry in structure.components
+        # A primitive root's inputs are the root inputs, which no wire feeds.
+        isempty(entry.path) && continue
+        at_component(entry.path) do
+            for (face, declared) in pairs(_contract(u_types, entry.instance))
+                handed = _unfed_chain(structure.feeds, (entry.path, face))
                 handed === nothing ||
-                    push!(diags, UnconnectedInput(path = path, face = face,
+                    push!(diags, UnconnectedInput(path = entry.path, face = face,
                                                  declared = declared, handed = handed))
             end
         end
     end
-    nothing
+    structure
 end
 
 # Design: §6.1, §9.1.
@@ -330,46 +287,15 @@ function _unfed_chain(feeds::Dict{Hop,Hop}, consumer::Hop)
     handed
 end
 
-# Design: §13.1, D-229, D-261.
-# Called on a clean walk alone, where no tier is `nothing`.
-function Structure(draft::StructureDraft, root_types::Vector{Any})
-    # The instances sit in a vector, indexed through a table, since a `Dict` of
-    # them would compile its `setindex!` once per component type (§9.7, D-289).
-    tree_instances = AbstractComponent[]
-    push!(tree_instances, draft.root)
-    index_by_path = Dict{String,Int}("" => 1)
-    for (parent_path, (kids, _)) in draft.child_lists, (segment, kid) in kids
-        push!(tree_instances, kid)
-        index_by_path[_join(parent_path, segment)] = length(tree_instances)
-    end
-    levels = LevelEntry[]
-    for (path, wires) in zip(draft.level_paths, draft.wires)
-        kids, fields = draft.child_lists[path]
-        push!(levels, LevelEntry(path, tree_instances[index_by_path[path]],
-                                 [Child(segment, field, kid)
-                                  for ((segment, kid), field) in zip(kids, fields)],
-                                 wires))
-    end
-    # A primitive root enters no level in the walk, yet the root has a row.
-    isempty(levels) && push!(levels, LevelEntry("", draft.root, Child[], Pair{Hop,Hop}[]))
-    Structure([ComponentEntry(path, instance, tier, rates, timing)
-               for (path, instance, tier, rates, timing) in
-                   zip(draft.paths, draft.instances, Vector{Tier}(draft.tiers),
-                       draft.rates, draft.timings)],
-              draft.anchors, draft.scopes, draft.root_inputs, Vector{Type}(root_types), levels,
-              Dict(path => ci for (ci, path) in enumerate(draft.paths)),
-              Dict(level.path => k for (k, level) in enumerate(levels)), draft.feeds)
-end
-
 # Design: §9.7, D-289.
 # A closure created per component never captures a local holding the instance,
 # since a closure is a type per type of what it captures. It captures the
-# `@nospecialize` argument, or reads the instance off an entry or the draft.
+# `@nospecialize` argument, or reads the instance off an entry.
 """
-Walk `comp` at `path` into `draft`, `chain` the links above it, outermost first,
+Walk `comp` at `path` into `structure`, `chain` the links above it, outermost first,
 and `link` its own or `nothing`, returning a primitive's tier or `nothing`.
 """
-Base.@nospecializeinfer function _walk!(draft::StructureDraft, path::String,
+Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
                                         @nospecialize(comp), scope::Timing,
                                         chain::Vector{RateLink}, link::Union{Nothing,RateLink},
                                         diags::Vector{Diagnostic})
@@ -382,10 +308,6 @@ Base.@nospecializeinfer function _walk!(draft::StructureDraft, path::String,
     if classify(path, comp) === PRIMITIVE
         # Under the component frame, where the path is known (§13.2, D-248).
         return at_component(path) do
-            push!(draft.paths, path)
-            push!(draft.instances, comp)
-            push!(draft.timings, scope)
-            push!(draft.rates, _extend(chain, link))
             # The store-form check gates the rest, since the tier classifier
             # reads `(;)` as a store (§8.2).
             if check_store_form(path, comp, diags)
@@ -397,39 +319,39 @@ Base.@nospecializeinfer function _walk!(draft::StructureDraft, path::String,
             else
                 tier = nothing                      # read no further
             end
-            push!(draft.tiers, tier)
+            # A refused primitive's `CONTINUOUS` is read by nothing: the walk's
+            # diagnostics throw first.
+            push!(structure.components,
+                  ComponentEntry(path, comp, something(tier, CONTINUOUS), _extend(chain, link), scope))
+            structure.component_index[path] = length(structure.components)
             # A root's `u_types` keys are its root inputs (§8.6, §11.3, D-208).
             if isempty(path)
                 _check_root_faces(comp, diags)
                 # A bare `u_types` is the root input `u` (D-437).
-                append!(draft.root_inputs, keys(_contract(u_types, comp)))
+                append!(structure.root_inputs, keys(_contract(u_types, comp)))
+                _enter_level!(structure, path, comp, Child[])   # it has a row, though no level
             end
             tier
         end
     end
     at_component(path) do
         below = _extend(chain, link)
-        if link !== nothing
-            push!(draft.scopes, RateScope((path = path, key = link.key, timing = scope)))
-            push!(draft.scope_rates, below)
-        end
+        link === nothing ||
+            push!(structure.scopes,
+                  RateScope((path = path, key = link.key, rates = below, timing = scope)))
         rate_decl = invoke_declaration(sample_times, comp)
-        kids, fields = draft.child_lists[path] = _children(path, comp)
+        kids = _children(path, comp)
         # The one place a level is entered, ahead of its children: pre-order.
-        push!(draft.level_paths, path)
-        draft.level_index[path] = length(draft.level_paths)
-        level_wires = Pair{Hop,Hop}[]
-        push!(draft.wires, level_wires)
-        _check_sample_times(path, rate_decl, kids, fields, diags)
-        for ((segment, kid), field) in zip(kids, fields)
-            child_path = _join(path, segment)
-            kid_scope, kid_link = _child_scope(draft, path, rate_decl, segment, field, scope,
-                                               diags)
-            tier = _walk!(draft, child_path, kid, kid_scope, below, kid_link, diags)
+        level_wires = _enter_level!(structure, path, comp, kids)
+        _check_sample_times(path, rate_decl, kids, diags)
+        for kid in kids
+            kid_scope, kid_link = _child_scope(structure, path, rate_decl, kid, scope, diags)
+            tier = _walk!(structure, _join(path, kid.segment), kid.instance, kid_scope, below,
+                          kid_link, diags)
             # A key on a continuous child is refused (§8.7).
             kid_link !== nothing && tier === CONTINUOUS &&
                 push!(diags, RatesViolation(path = path, reason = :continuous_child,
-                                           key = Symbol(segment)))
+                                           key = Symbol(kid.segment)))
         end
 
         # Read after the children are walked, since a computed entry classifies
@@ -446,19 +368,19 @@ Base.@nospecializeinfer function _walk!(draft::StructureDraft, path::String,
         _check_wire_shape(path, :output_wires, output_entries, shape_diags)
         isempty(shape_diags) || throw(DiagnosticError(shape_diags))
         # The evaluated face lists, read later through `WALK_FACES`.
-        draft.faces[comp] = (String[String(f) for (f, _) in input_entries],
-                             String[String(f) for (_, f) in output_entries])
+        WALK_FACES[][comp] = (String[String(f) for (f, _) in input_entries],
+                              String[String(f) for (_, f) in output_entries])
         _check_face_names(path, input_entries, output_entries, diags)
 
         # A refused endpoint is recorded, and its wire leaves the consumer unfed.
         wired = Dict{Hop,Tuple{String,Hop}}()   # consumer => the entry that wired it, its producer
         for (source, destination) in local_entries
             entry = _entry("local_wires", path, source => destination)
-            producer = resolve_endpoint(draft, entry, path, comp, source, :producer, diags)
+            producer = resolve_endpoint(structure, entry, path, comp, source, :producer, diags)
             producer === nothing && continue
-            consumer = resolve_endpoint(draft, entry, path, comp, destination, :consumer, diags)
+            consumer = resolve_endpoint(structure, entry, path, comp, destination, :consumer, diags)
             consumer === nothing ||
-                _wire!(draft, level_wires, wired, producer, consumer, entry, diags)
+                _wire!(structure, level_wires, wired, producer, consumer, entry, diags)
         end
         for (face, inner) in input_entries
             entry = _entry("input_wires", path, face => inner)
@@ -466,23 +388,30 @@ Base.@nospecializeinfer function _walk!(draft::StructureDraft, path::String,
             isempty(endpoints) &&                 # an entry declared empty (D-210)
                 push!(diags, UnknownPort(entry = entry, endpoint = :connection,
                                         path = path, port = Symbol(face)))
-            isempty(path) && push!(draft.root_inputs, Symbol(face))
+            isempty(path) && push!(structure.root_inputs, Symbol(face))
             for endpoint in endpoints
-                consumer = resolve_endpoint(draft, entry, path, comp, endpoint, :consumer, diags)
+                consumer = resolve_endpoint(structure, entry, path, comp, endpoint, :consumer, diags)
                 consumer === nothing ||
-                    _wire!(draft, level_wires, wired, (path, Symbol(face)), consumer, entry, diags)
+                    _wire!(structure, level_wires, wired, (path, Symbol(face)), consumer, entry, diags)
             end
         end
         for (source, face) in output_entries
             entry = _entry("output_wires", path, source => face)
-            producer = resolve_endpoint(draft, entry, path, comp, source, :producer, diags)
+            producer = resolve_endpoint(structure, entry, path, comp, source, :producer, diags)
             producer === nothing && continue
             # A face declared twice is refused by its name alone, above.
             push!(level_wires, producer => (path, Symbol(face)))
-            draft.feeds[(path, Symbol(face))] = producer
+            structure.feeds[(path, Symbol(face))] = producer
         end
     end
     nothing
+end
+
+"""Enter the level row of `comp` at `path`, and return its wires, yet to be declared."""
+function _enter_level!(structure::Structure, path::String, @nospecialize(comp), kids::Vector{Child})
+    push!(structure.levels, LevelEntry(path, comp, kids, Pair{Hop,Hop}[]))
+    structure.level_index[path] = length(structure.levels)
+    last(structure.levels).wires
 end
 
 _entry(method::String, path::String, pair::Pair) =
@@ -495,7 +424,7 @@ _entry(method::String, path::String, pair::Pair) =
 Record the wire `producer => consumer` that `entry` declares, or collect a
 `TwoProducers` if the level feeds `consumer` already.
 """
-function _wire!(draft::StructureDraft, level_wires::Vector{Pair{Hop,Hop}},
+function _wire!(structure::Structure, level_wires::Vector{Pair{Hop,Hop}},
                 wired::Dict{Hop,Tuple{String,Hop}}, producer::Hop, consumer::Hop,
                 entry::String, diags::Vector{Diagnostic})
     if haskey(wired, consumer)
@@ -507,7 +436,7 @@ function _wire!(draft::StructureDraft, level_wires::Vector{Pair{Hop,Hop}},
         return nothing                     # the incumbent keeps the consumer
     end
     wired[consumer] = (entry, producer)
-    draft.feeds[consumer] = producer
+    structure.feeds[consumer] = producer
     push!(level_wires, producer => consumer)
     nothing
 end
@@ -725,7 +654,7 @@ end
 Collect into `diags` a `:range` violation on each entry whose count leaves `Int`
 when the structure binds at `Δt_frame = Δt_base = gcd(pool)`.
 """
-function _check_trial_binding(draft::StructureDraft, diags::Vector{Diagnostic})
+function _check_trial_binding(structure::Structure, diags::Vector{Diagnostic})
     any(d -> d isa RatesViolation, diags) && return nothing
     # One refusal per entry, as the fold refuses its own `:range` (D-459).
     refuse(link::RateLink) =
@@ -734,21 +663,22 @@ function _check_trial_binding(draft::StructureDraft, diags::Vector{Diagnostic})
         push!(diags, RatesViolation(path = link.scope, reason = :range, key = link.key,
                                     value = link.entry))
     # An anchor's entry is a link on the chain of everything below it.
-    chains = [draft.rates; draft.scope_rates]
+    chains = [[entry.rates for entry in structure.components];
+              [scope.rates for scope in structure.scopes]]
     anchor_link(anchor::Anchor) =
         first(link for chain in chains for link in chain
               if link.scope == anchor.scope && link.key === anchor.key)
 
-    pool = [[anchor.Δt for anchor in draft.anchors];
-            [anchor.τ for anchor in draft.anchors if anchor.τ != 0]]
+    pool = [[anchor.Δt for anchor in structure.anchors];
+            [anchor.τ for anchor in structure.anchors if anchor.τ != 0]]
     Δt_base = isempty(pool) ? 1//1 : _exact_or_nothing(() -> reduce(gcd, pool))
     if Δt_base === nothing
-        foreach(anchor -> refuse(anchor_link(anchor)), draft.anchors)
+        foreach(anchor -> refuse(anchor_link(anchor)), structure.anchors)
         return nothing
     end
     # Anchor 0 is the base grid itself.
     D_anchors, Φ_anchors, counted = [1], [0], [true]
-    for anchor in draft.anchors
+    for anchor in structure.anchors
         D, Φ = _anchor_counts(anchor, Δt_base)
         formed = D !== nothing && Φ !== nothing
         formed || refuse(anchor_link(anchor))
@@ -762,19 +692,18 @@ function _check_trial_binding(draft::StructureDraft, diags::Vector{Diagnostic})
         counts === nothing && refuse(_composing_link(chain, D_anchors[timing.anchor + 1], typemax(Int)))
         counts === nothing ? nothing : first(counts)
     end
-    discrete = [ci for ci in eachindex(draft.paths) if draft.tiers[ci] === DISCRETE]
-    tick_divisors = [tick_divisor(draft.timings[ci], draft.rates[ci]) for ci in discrete]
-    scope_divisors = [tick_divisor(scope.timing, chain)
-                      for (scope, chain) in zip(draft.scopes, draft.scope_rates)]
+    discrete = filter(entry -> entry.tier === DISCRETE, structure.components)
+    tick_divisors = [tick_divisor(entry.timing, entry.rates) for entry in discrete]
+    scope_divisors = [tick_divisor(scope.timing, scope.rates) for scope in structure.scopes]
     all(counted) && !any(isnothing, tick_divisors) && !any(isnothing, scope_divisors) ||
         return nothing
     # The frame margin at one unit each, over the components' divisors alone, as
     # `_lattice` reads it.
     _max_frame(Int128(1), Int128(1), tick_divisors) ≥ 1 && return nothing
     largest = maximum(tick_divisors)
-    for (ci, D) in zip(discrete, tick_divisors)
+    for (entry, D) in zip(discrete, tick_divisors)
         D == largest || continue
-        refuse(_composing_link(draft.rates[ci], D_anchors[draft.timings[ci].anchor + 1], largest - 1))
+        refuse(_composing_link(entry.rates, D_anchors[entry.timing.anchor + 1], largest - 1))
     end
     nothing
 end
@@ -792,9 +721,9 @@ _boundary_outputs(level::LevelEntry) =
 # Design: §9.2, D-315.
 """
 The producer `(path, port)` of `face` at any level, `("", face)` for a root
-input, or `face` itself where no wire feeds it, over a structure or its draft.
+input, or `face` itself where no wire feeds it.
 """
-function terminal_producer(structure::Union{Structure,StructureDraft}, face::Hop)
+function terminal_producer(structure::Structure, face::Hop)
     while haskey(structure.feeds, face)
         face = structure.feeds[face]
         haskey(structure.level_index, first(face)) || return face     # a primitive's port
