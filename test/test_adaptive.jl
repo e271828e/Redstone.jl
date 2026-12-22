@@ -180,8 +180,8 @@ function test_adaptive()
         @test all(errs[i] < 20 * tols[i] for i in eachindex(tols))
     end
 
-    @testset "the attempt loop allocates nothing, rejections included, at Float64 and at LinearizeDual (§9.8, D-461)" begin
-        for T in (Float64, LinearizeDual)
+    @testset "the attempt loop allocates nothing, rejections included, at Float64 and at ServiceDual (§9.8, D-461)" begin
+        for T in (Float64, ServiceDual)
             deployed() = Model(seam_rig(), T; Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20,
                                algorithm = BS3(reltol = 1e-6, abstol = 1e-9))
             # The frame loop over subcycled frames, a due instant inside each.

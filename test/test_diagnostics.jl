@@ -738,8 +738,6 @@ function diagnostics_kind_set()
             ArgumentInvalid(call = :linearize, argument = :taps, reason = :not_a_tap_set,
                             value = "NamedTuple"),
             ArgumentInvalid(call = :linearize, argument = :t0, reason = :t0_without_about),
-            ArgumentInvalid(call = :linearize, argument = :width, reason = :nonpositive_width,
-                            value = 0),
             ArgumentInvalid(call = :trace, reason = :disabled),
             ArgumentInvalid(call = :TableBinding, reason = :entry_shape, entry = :a),
             ArgumentInvalid(call = :TableBinding, reason = :no_face, entry = :a),

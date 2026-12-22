@@ -643,8 +643,8 @@ The framework's public canonical [probe](@ref g-probe) scalar, the concrete
 none.
 
 Its width is one because the check tests that the tree's types follow the
-scalar, not any particular Jacobian. [`linearize`](@ref) sets its own width with
-its `width` keyword.
+scalar, not any particular Jacobian. [`trim!`](@ref) and [`linearize`](@ref)
+evaluate at [`ServiceDual`](@ref), which carries eight.
 """
 const ProbeDual = ForwardDiff.Dual{ProbeTag,Float64,1}
 

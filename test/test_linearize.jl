@@ -1,6 +1,6 @@
 # --- the linearization service (§14.10; increment 54) ------------------------------
 # The tap set, its collecting resolution with the four tap refusals, the seeded
-# passes of `width` directions over D-213's two-half scratch world, and the
+# passes of eight directions over D-213's two-half scratch world, and the
 # returned value checked against the closed forms. The fixtures live at top
 # level for `code_rules.md`'s local-scope reason; `PEND_G_L` and `PEND_C` are
 # test_trim.jl's, `resume_condition` test_lifecycle.jl's, `LeafPose`
@@ -253,7 +253,7 @@ rig_lin_pend() = Group((; rig = lin_pend()); input_wires = ("torque" => "rig/τ"
 # output is refused below -10 and its derivative is not a real number below 0,
 # so an `about` point at -20 fails the round and one at -1 the first pass.
 # `ShyState` is cut by an interrupt once its own state is seeded, which with
-# `width = 1` and `shy` the second `x` tap is the second pass.
+# `shy` the ninth `x` tap, past the bank's eight, is the second pass.
 struct FloorLag <: AbstractComponent end
 x_init(::FloorLag) = (v = 1.0,)
 u_types(::FloorLag) = (u = Float64,)
@@ -269,8 +269,12 @@ x_deriv(::ShyState, (; x)) = (w = shy_rate(x.w),)
 shy_rate(w::Float64) = -w
 shy_rate(w::ForwardDiff.Dual) = iszero(ForwardDiff.partials(w)) ? -w : throw(InterruptException())
 
-shy_world() = Group((; lag = FloorLag(), shy = ShyState()); input_wires = ("in" => "lag/u",))
+shy_world() = Group((; lag = FloorLag(), shy = ShyState(),
+                      bank = Group(NamedTuple{ntuple(i -> Symbol(:s, i), 8)}(ntuple(_ -> Sawtooth(1.0), 8))));
+                    input_wires = ("in" => "lag/u",))
 shy_taps() = taps(x = (v = get_state("lag", :v), w = get_state("shy", :w)), u = (;), y = (;))
+shy_last_taps() = taps(x = (; (Symbol(:q, i) => get_state("bank/s$i", :q) for i in 1:8)...,
+                            w = get_state("shy", :w)))
 
 function test_linearize()
     @testset "a throw of model code in the round or a pass is a `StepError` under host `:linearize` (§13.4, §14.10)" begin
@@ -290,7 +294,7 @@ function test_linearize()
         init!(model, at_lag(1.0))
         frames!(model, 2)
         before = checkpoint(model)
-        err = failure(() -> linearize(model, shy_taps(); width = 1))
+        err = failure(() -> linearize(model, shy_last_taps()))
         @test err isa StepError{InterruptException}
         @test err.host === :linearize && err.boundary == 2 && err.t == 0.2
         @test err.cursor == CursorFrame("shy", :x_deriv, :evaluation, 2)
@@ -299,9 +303,9 @@ function test_linearize()
         @test after.x == before.x && after.t == before.t && same_table(after.table, before.table)
         sim = Simulation(shy_world(); Δt_frame = 1//10)
         init!(sim, at_lag(1.0))
-        @test failure(() -> linearize(sim, shy_taps(); width = 1)) isa StepError{InterruptException}
+        @test failure(() -> linearize(sim, shy_last_taps())) isa StepError{InterruptException}
         @test lifecycle(sim) === :initialized
-        # At a width holding both taps the one pass seeds `shy`.
+        # Within the first eight taps the one pass seeds `shy`.
         @test failure(() -> linearize(model, shy_taps())).cursor ==
               CursorFrame("shy", :x_deriv, :evaluation, 1)
     end
@@ -446,8 +450,6 @@ function test_linearize()
         # would be silently ignored: refused instead.
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} linearize(sim, lin_taps(); t0 = 1.0))
         @test d.call === :linearize && d.reason === :t0_without_about && d.argument === :t0
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} linearize(sim, lin_taps(); about = lin_point(), width = 0))
-        @test d.reason === :nonpositive_width && d.value == 0
 
         # `running` is the §11.3 freeze for both forms, as in test_trim. Both ends
         # of the run are test-controlled.
@@ -489,29 +491,31 @@ function test_linearize()
         @test lifecycle(sim) === :built
     end
 
-    @testset "the width groups the directions and never changes the answer (§14.10, D-272)" begin
-        sim = Simulation(lin_pend(); Δt_frame = 1//10)
-        init!(sim, lin_point())
-        results = [linearize(sim, lin_taps(); width = w) for w in (1, 3, LINEARIZE_WIDTH)]
-        for linearization in results
-            @test isapprox(linearization.A, lin_closed_A(); atol = 1e-12) &&
-                  isapprox(linearization.B, [0 0; 1 -1]; atol = 1e-12) &&
-                  isapprox(linearization.C, [1 0; 0 0]; atol = 1e-12) && isapprox(linearization.D, [0 0; 1 -1]; atol = 1e-12)
+    @testset "past eight directions the passes group them, and the grouping never changes the answer (§14.10, D-272)" begin
+        # Five pendulums, ten states and five inputs: two passes. Each pendulum's
+        # block, seeded in one pass of its own, is bitwise the block of the whole,
+        # since a partial is the same arithmetic whatever slot it rides in.
+        ids = ntuple(i -> "c$i", 5)
+        sim = Simulation(Group(NamedTuple{Symbol.(ids)}(ntuple(_ -> Pendulum(), 5));
+                               input_wires = Tuple("in_$id" => "$id/u" for id in ids)); Δt_frame = 1//10)
+        init!(sim, combine((combine(at(ids[i], set(x = (θ = 0.1i, ω = 0.0))),
+                                    set(u = (; Symbol(:in_, ids[i]) => 0.5i))) for i in 1:5)...))
+        state_taps(id) = (; Symbol(id, :θ) => get_state(id, :θ), Symbol(id, :ω) => get_state(id, :ω))
+        input_taps(id) = (; Symbol(id, :u) => get_input("", Symbol(:in_, id)))
+        state_outputs(id) = (; Symbol(id, :yθ) => get_output(id, :θ), Symbol(id, :yω) => get_output(id, :ω))
+        whole = linearize(sim, taps(x = merge(state_taps.(ids)...), u = merge(input_taps.(ids)...),
+                                    y = merge(state_outputs.(ids)...)))
+        for (i, id) in enumerate(ids)
+            own = linearize(sim, taps(x = state_taps(id), u = input_taps(id), y = state_outputs(id)))
+            states, input = 2i-1:2i, i:i
+            @test isapprox(own.A, lin_closed_A(0.1i); atol = 1e-12)
+            @test (own.A, own.B) == (whole.A[states, states], whole.B[states, input])
+            @test (own.C, own.D) == (whole.C[states, states], whole.D[states, input])
+            @test (own.ẋ₀, own.x₀, own.u₀, own.y₀) ==
+                  (whole.ẋ₀[states], whole.x₀[states], whole.u₀[input], whole.y₀[states])
+            others = setdiff(1:10, states)
+            @test iszero(whole.A[states, others]) && iszero(whole.C[states, others])
         end
-        # Bitwise: each partial is the same arithmetic whatever slot it rides in.
-        @test same_linearization(results[1], results[2]) && same_linearization(results[2], results[3])
-    end
-
-    @testset "the default width's activation is pre-materializable, and a custom width keys its own (§9.7, D-272)" begin
-        materialized = build(lin_pend(); activations = (Float64, LinearizeDual))
-        @test haskey(materialized.activations, LinearizeDual)
-        sim = Simulation(materialized; Δt_frame = 1//10)
-        init!(sim, lin_point())
-        before = Set(keys(materialized.activations))
-        linearize(sim, lin_taps())
-        @test Set(keys(materialized.activations)) == before            # no activation at the call
-        linearize(sim, lin_taps(); width = 3)
-        @test setdiff(Set(keys(materialized.activations)), before) == Set([ForwardDiff.Dual{LinearizeTag,Float64,3}])
     end
 
     @testset "indexed taps on vector leaves, on both sides (§14.10, D-276)" begin
@@ -833,17 +837,12 @@ function test_linearize()
         @test isapprox(linearization.y₀, [1.0, 0.25, 6.0, 16.5, 1.5]; atol = 1e-12)
     end
 
-    @testset "a seed is free past 32 partials, in or out of its pass's group (§14.10, §9.8)" begin
-        T = ForwardDiff.Dual{LinearizeTag, Float64, 33}
-        seed = _seed(T, 1.5, 3)
-        @test ForwardDiff.value(seed) === 1.5
-        @test ForwardDiff.partials(seed).values === ntuple(j -> Float64(j == 3), 33)
-        @test iszero(ForwardDiff.partials(_seed(T, 1.5, 0)))
-        # The type is written out inside a function: one passed as an argument
-        # reaches the call as a `DataType`, and the result comes back boxed.
-        seed_at = (v, j) -> _seed(ForwardDiff.Dual{LinearizeTag, Float64, 33}, v, j)
-        seed_at(1.5, 3)
-        @test allocated_bytes(seed_at, 1.5, 3) == 0
+    @testset "a seed carries its one partial in its slot of the pass's group, and none outside it (§14.10, §9.8)" begin
+        seed = _seed(1.5, 11, 9:12)
+        @test seed isa ServiceDual && ForwardDiff.value(seed) === 1.5
+        @test ForwardDiff.partials(seed).values === ntuple(j -> Float64(j == 3), 8)
+        @test iszero(ForwardDiff.partials(_seed(1.5, 11, 1:8))) && iszero(ForwardDiff.partials(_seed(1.5, 1, 1:0)))
+        @test allocated_bytes(_seed, 1.5, 11, 9:12) == 0
     end
 
     @testset "the tap set is a type, and the misuses are directives (§14.2, D-272)" begin

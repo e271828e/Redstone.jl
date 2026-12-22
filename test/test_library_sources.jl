@@ -37,44 +37,44 @@ step_model(source; x0 = 0.0) = Group((; s = source, i = Integrator(x0 = x0)); lo
 step_events(model) = only(row for row in build(model).events.components if row.path == "s")
 
 function test_library_sources()
-    @testset "the stateless sources' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the stateless sources' phase bodies, at Float64 and at ServiceDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (fed_by(Source(sin), Integrator()), fed_by(Source(t -> 2 * sin(t)), Integrator()),
                       vector_source_model())
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
 
-    @testset "the noise models' phase bodies, at Float64 and at LinearizeDual, allocate nothing (§9.8)" begin
+    @testset "the noise models' phase bodies, at Float64 and at ServiceDual, allocate nothing (§9.8)" begin
         for model in (noise_model(GaussianWhiteNoise(seed = 42, σ = 1.0)),
                       noise_model(GaussianWhiteNoise(seed = 7, μ = SVector(1.0, -1.0), σ = SVector(1.0, 2.0))))
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
 
-    @testset "the step model's phase bodies, at Float64 and at LinearizeDual, and its quiet boundary allocate nothing (§9.8)" begin
+    @testset "the step model's phase bodies, at Float64 and at ServiceDual, and its quiet boundary allocate nothing (§9.8)" begin
         for localized in (true, false), (before, after) in ((0.0, 1.0), (SVector(0.0, 0.0), SVector(1.0, -1.0)))
             source = Step(t_step = 0.25, before = before, after = after, localized = localized)
             sim = Simulation(step_model(source; x0 = zero(before)); Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
 
-    @testset "the sequence model's phase bodies, at Float64 and at LinearizeDual, and its quiet boundary allocate nothing (§9.8)" begin
+    @testset "the sequence model's phase bodies, at Float64 and at ServiceDual, and its quiet boundary allocate nothing (§9.8)" begin
         for localized in (true, false),
             levels in ((0.0, 1.0, -1.0, 2.0), (SVector(0.0, 0.0), SVector(1.0, -1.0), SVector(-1.0, 1.0), SVector(2.0, 0.0)))
             sequence = Sequence(times = (0.25, 0.45, 0.75), values = levels, localized = localized)
             sim = Simulation(step_model(sequence; x0 = zero(first(levels))); Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -87,18 +87,18 @@ function test_library_sources()
         @test signal(sim, "k") == sin(1.0)    # a frame-top stamp of the grid time
         @test y_types(Source(sin)) == Pinned{Float64}
         @test typeof(Source(sin)) === Source{Float64, typeof(sin)}
-        @test build(fed_by(Source(sin), Integrator()); activations = (Float64, LinearizeDual)) isa Build
+        @test build(fed_by(Source(sin), Integrator()); activations = (Float64, ServiceDual)) isa Build
         vector_sim = Simulation(vector_source_model(); Δt_frame = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1)
         @test isapprox(state(vector_sim, "c"), SVector(1 - cos(1), sin(1)); atol = 1e-10)
-        @test build(vector_source_model(); activations = (Float64, LinearizeDual)) isa Build
+        @test build(vector_source_model(); activations = (Float64, ServiceDual)) isa Build
         start_sim = Simulation(single(Source(t -> 2t)); Δt_frame = 1//10)
         init!(start_sim, set(); t0 = 1.0)
         @test signal(start_sim, "c") == 2.0
         # The pinned source feeds a pinned entry, which a walking `out` could not.
         model = Group((; s = Source(sin), e = PinnedEntry()); local_wires = ("s/y" => "e/u",))
-        @test build(model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(model; activations = (Float64, ServiceDual)) isa Build
         integer_sim = Simulation(single(Source{Int}(t -> 1)); Δt_frame = 1//10)
         init!(integer_sim, set())
         @test signal(integer_sim, "c") === 1
@@ -166,7 +166,7 @@ function test_library_sources()
         @test abs(stream_moments.kurtosis - 3) < 0.05
         @test Redstone.has_stage(y_state, vector_noise)
         @test !Redstone.has_stage(y_feedthrough, vector_noise)
-        @test build(noise_integrator_model(); activations = (Float64, LinearizeDual)) isa Build
+        @test build(noise_integrator_model(); activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "the noise's density form scales by the period (§7.3, §6.3)" begin
@@ -183,7 +183,7 @@ function test_library_sources()
         for consumer in (RealEntry(), PinnedEntry())
             model = Group((; k = Constant(0.0), e = consumer); local_wires = ("k/y" => "e/u",))
             @test build(model) isa Build
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
         end
     end
 
@@ -229,7 +229,7 @@ function test_library_sources()
         step!(sim; t_plus = 0.3)
         @test signal(sim, "c") == SVector(1.0, -1.0)
         @test Step(t_step = 0.25, after = 2) isa Step{Float64, true}
-        @test build(step_model(Step(t_step = 0.25)); activations = (Float64, LinearizeDual)) isa Build
+        @test build(step_model(Step(t_step = 0.25)); activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "the sequence publishes its values between its breakpoints, each jump at its crossing or at the next boundary (§2.3, §10.4, D-179)" begin
@@ -250,7 +250,7 @@ function test_library_sources()
             step!(sim; t_plus = 2h)
             @test state(sim, "i") ≈ integral atol = atol
             @test step_events(step_model(sequence)).policies === (advance = localized ? :localized : :non_localized,)
-            @test build(step_model(sequence); activations = (Float64, LinearizeDual, ProbeDual)) isa Build
+            @test build(step_model(sequence); activations = (Float64, ServiceDual, ProbeDual)) isa Build
         end
     end
 
@@ -302,6 +302,6 @@ function test_library_sources()
             step!(sim; t_plus = t_plus)
             @test signal(sim, "c") === out
         end
-        @test build(single(sequence); activations = (Float64, LinearizeDual, ProbeDual)) isa Build
+        @test build(single(sequence); activations = (Float64, ServiceDual, ProbeDual)) isa Build
     end
 end

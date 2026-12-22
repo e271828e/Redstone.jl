@@ -267,7 +267,7 @@ function test_executor()
               d.field === :y && d.observed === Int && d.declared === Float64
         # Over bare contracts at depth, under a `Dual` activation too, the phase
         # bodies allocate nothing, the check folded away.
-        for T in (Float64, LinearizeDual)
+        for T in (Float64, ServiceDual)
             model = Model(bare_ports_world(), T; Δt_frame = 1//100, Δt_base = 1//100)
             init!(model, set(u = (u = 0.5,)))
             bodies = phase_bodies(model)

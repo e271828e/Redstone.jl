@@ -52,21 +52,21 @@ bang_bang_loop() =
           local_wires = ("relay/y" => "integrator/u", "integrator/y" => "relay/u"))
 
 function test_library_discontinuities()
-    @testset "the comparator models' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the comparator models' phase bodies, at Float64 and at ServiceDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (comparator_switch_model(true), comparator_switch_model(false),
                       vector_comparator_model(true), vector_comparator_model(false))
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
 
-    @testset "the relay models' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the relay models' phase bodies, at Float64 and at ServiceDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (bang_bang_loop(), vector_relay_model())
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -179,7 +179,7 @@ function test_library_discontinuities()
         @test comparator_events(comparator_switch_model(false)).policies ===
               (switch_on = :non_localized, switch_off = :non_localized)
         for localized in (true, false)
-            @test build(comparator_switch_model(localized); activations = (Float64, LinearizeDual, ProbeDual)) isa Build
+            @test build(comparator_switch_model(localized); activations = (Float64, ServiceDual, ProbeDual)) isa Build
         end
     end
 
@@ -207,7 +207,7 @@ function test_library_discontinuities()
                 step!(sim; t_plus = t_plus)
                 @test signal(sim, "c") === out && modes(sim, "c") === Int8.(out)
             end
-            @test build(vector_comparator_model(localized); activations = (Float64, LinearizeDual, ProbeDual)) isa Build
+            @test build(vector_comparator_model(localized); activations = (Float64, ServiceDual, ProbeDual)) isa Build
         end
         policy = (:non_localized, :localized)
         for localized in (true, false)
@@ -218,7 +218,7 @@ function test_library_discontinuities()
 
     @testset "the bang-bang loop builds with no algebraic loop and cycles between the thresholds (§5.3, §13.7)" begin
         @test build(bang_bang_loop()) isa Build
-        @test build(bang_bang_loop(); activations = (Float64, LinearizeDual)) isa Build
+        @test build(bang_bang_loop(); activations = (Float64, ServiceDual)) isa Build
         sim = Simulation(bang_bang_loop(); Δt_frame = 1//10)
         init!(sim, set())
         step!(sim; t_plus = 5.0)

@@ -49,7 +49,7 @@ hold_pair_model(num, den, continuous; sample_times = (;)) =
           local_wires = ("k/y" => "d/u", "k/y" => "c/u"), sample_times = sample_times)
 
 function test_library_linear()
-    @testset "the discrete linear systems' phase bodies, at Float64 and at LinearizeDual, allocate nothing (§9.8)" begin
+    @testset "the discrete linear systems' phase bodies, at Float64 and at ServiceDual, allocate nothing (§9.8)" begin
         for model in (fed_by(Constant(1.0), scalar_hold()),
                       fed_by(Constant(1.0), DiscretizedStateSpace(; scalar_direct()...)),
                       fed_by(Constant(SVector(1.0, -1.0)), DiscretizedStateSpace(two_state_system())),
@@ -63,23 +63,23 @@ function test_library_linear()
                       fed_by(Constant(SVector(1.0, -1.0)), two_state_discrete(D = two_state_direct())),
                       fed_by(Constant(1.0), DiscreteTransferFunction(num = (0.5,), den = (1, -0.5))),
                       fed_by(Constant(1.0), DiscreteTransferFunction(num = (1, -0.9), den = (1, -0.5))))
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
 
-    @testset "the linear systems' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the linear systems' phase bodies, at Float64 and at ServiceDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (fed_by(Constant(SVector(1.0, -1.0)), two_state_system()),
                       fed_by(Constant(SVector(1.0, -1.0)), two_state_system(D = two_state_direct())),
                       feedback_loop(0.0), fed_by(Constant(1.0), StateSpace(; scalar_direct()...)),
                       fed_by(Constant(1.0), lag_form()), lead_lag_loop())
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -135,9 +135,9 @@ function test_library_linear()
         step!(sim; t_plus = 1.0)
         @test state(sim, "c")[1] ≈ 1 + exp(-1) rtol = 1e-7
         @test signal(sim, "c") == state(sim, "c")[1]
-        @test build(scalar_model; activations = (Float64, LinearizeDual)) isa Build
-        @test build(fed_by(Constant(SVector(1.0, -1.0)), two_state_system()); activations = (Float64, LinearizeDual)) isa Build
-        @test build(linear_root_model(two_state_system()); activations = (Float64, LinearizeDual)) isa Build
+        @test build(scalar_model; activations = (Float64, ServiceDual)) isa Build
+        @test build(fed_by(Constant(SVector(1.0, -1.0)), two_state_system()); activations = (Float64, ServiceDual)) isa Build
+        @test build(linear_root_model(two_state_system()); activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "the transfer function realizes in controllable canonical form, the direct term split off (§13.7, D-313)" begin
@@ -165,7 +165,7 @@ function test_library_linear()
         @test signal(sim, "tf") ≈ signal(sim, "l") rtol = 1e-12
         # The realized state is the lag's scaled by `τ`.
         @test state(sim, "tf")[1] ≈ 0.5 * state(sim, "l") rtol = 1e-12
-        @test build(lag_pair_model(); activations = (Float64, LinearizeDual)) isa Build
+        @test build(lag_pair_model(); activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "the lead-lag and the second-order system linearize to their transfer functions (§14.10, D-313)" begin
@@ -271,7 +271,7 @@ function test_library_linear()
         init!(sim, set())
         step!(sim; t_plus = 5//100)
         @test signal(sim, "c") == 2(1 - 0.5^5)
-        @test build(fed_by(Constant(1.0), system); activations = (Float64, LinearizeDual)) isa Build
+        @test build(fed_by(Constant(1.0), system); activations = (Float64, ServiceDual)) isa Build
         @test build(feedback_loop(system)) isa Build
         err = failure(() -> build(feedback_loop(DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;], D = [1.0;;]))))
         @test err isa DiagnosticError
@@ -288,7 +288,7 @@ function test_library_linear()
         init!(two_state_sim, set())
         step!(two_state_sim; t_plus = 3//100)
         @test isapprox(signal(two_state_sim, "c"), SVector(1.98, 2.44); atol = 1e-12)
-        @test build(two_state_model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(two_state_model; activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "the discrete transfer function realizes in `z`, starts at `G(1) u0` and refuses a pole at `z = 1` with `u0` by tolerance (§13.7, D-313)" begin
@@ -300,7 +300,7 @@ function test_library_linear()
         init!(sim, set())
         step!(sim; t_plus = 5//100)
         @test signal(sim, "c") == 0.96875
-        @test build(fed_by(Constant(1.0), strict); activations = (Float64, LinearizeDual)) isa Build
+        @test build(fed_by(Constant(1.0), strict); activations = (Float64, ServiceDual)) isa Build
         # The steady state solves `(I - A) q = B u0`, so `out` starts at `G(1) u0`.
         steady = DiscreteTransferFunction(num = (0.5,), den = (1, -0.5), u0 = 2.0)
         @test Redstone.Library.held(steady).s0 == SVector(4.0)
@@ -374,7 +374,7 @@ function test_library_linear()
         lead_lag_hold = DiscretizedTransferFunction(num = (1, 2), den = (1, 5))
         @test typeof(lag) === DiscretizedTransferFunction{1, false, 1, 2, 1}
         @test typeof(lead_lag_hold) === DiscretizedTransferFunction{1, true, 2, 2, 1}
-        @test build(feedback_loop(lag); activations = (Float64, LinearizeDual)) isa Build
+        @test build(feedback_loop(lag); activations = (Float64, ServiceDual)) isa Build
         err = failure(() -> build(feedback_loop(lead_lag_hold)))
         @test err isa DiagnosticError
         d = only(diagnostics(err))

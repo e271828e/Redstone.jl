@@ -547,6 +547,6 @@ function test_events()
         step!(sim; t_plus = 1.0)
         @test modes(sim, "c") === true && signal(sim, "c", :latched) === true
         @test state(sim, "c") ≈ SVector(0.5, -1.0) atol = 1e-9
-        @test build(single(BareLatch()); activations = (Float64, LinearizeDual)) isa Build
+        @test build(single(BareLatch()); activations = (Float64, ServiceDual)) isa Build
     end
 end

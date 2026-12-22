@@ -8,11 +8,6 @@
 const PEND_G_L = 9.81      # the pendulum's g/l and damping throughout, so the
 const PEND_C = 0.5         # analytic solutions below read as what they are
 
-# Thirty-three decision names, a constant so that inference sees them, as it
-# does in `trim!`. Built inside the testset, they meet a wrong inference of
-# Julia 1.14 that kills the process (JuliaLang/julia#65408).
-const SEEDED_KEYS_33 = Val(ntuple(i -> Symbol(:d, i), 33))
-
 # The smallest model a trim problem can be posed on: one nonlinear continuous
 # component whose torque input is the root's (`fed`, test/utils.jl — root input
 # `in`, child `c`). The baseline covers that one root input, which is what
@@ -995,18 +990,37 @@ function test_trim()
         @test only(probe.J) ≈ -PEND_G_L * cos(0.1)
     end
 
-    @testset "the seeded decisions are free past 32 of them (§14.7, §9.8)" begin
-        # Past 32, a splat of the partials into `Dual` dispatches per element.
-        T = ForwardDiff.Dual{TrimTag, Float64, 33}
-        d = collect(range(0.0, 1.0; length = 33))
-        seeded = _seeded(SEEDED_KEYS_33, d, T)
-        @test ForwardDiff.value(seeded.d7) === d[7]
-        @test ForwardDiff.partials(seeded.d7).values === ntuple(j -> Float64(j == 7), 33)
-        # The type is written out inside a function: one passed as an argument
-        # reaches the call as a `DataType`, and the result comes back boxed.
-        seeded_at = d -> _seeded(SEEDED_KEYS_33, d, ForwardDiff.Dual{TrimTag, Float64, 33})
-        seeded_at(d)
-        @test allocated_bytes(seeded_at, d) == 0
+    @testset "past eight decisions one evaluation of the problem takes two passes, and its Jacobian is whole (§14.7, §14.8, D-272)" begin
+        # Ten pendulums, each torque a decision: `ω̇ᵢ = -g_l·sin(θᵢ) + uᵢ`, so the
+        # Jacobian is the identity and the solution the ten static torques.
+        ids = ntuple(i -> Symbol(:c, i), 10)
+        θs = NamedTuple{ids}(ntuple(i -> 0.05i, 10))
+        world = Group(NamedTuple{ids}(ntuple(_ -> Pendulum(), 10));
+                      input_wires = Tuple("in_$id" => "$id/u" for id in ids))
+        decisions(v) = NamedTuple{ids}(ntuple(_ -> v, 10))
+        problem = TrimProblem(
+            guess = decisions(0.0), lower = decisions(-Inf), upper = decisions(Inf),
+            condition = d -> combine((combine(at("$id", set(x = (θ = θs[id], ω = 0.0))),
+                                              set(u = (; Symbol(:in_, id) => d[id]))) for id in ids)...),
+            reads = reads(; (id => get_deriv("$id", :ω) for id in ids)...),
+            residuals = (r, d) -> r, tolerances = decisions(1e-9))
+        probe = JacobianProbe(Float64[], Float64[])
+        sim = Simulation(world; Δt_frame = 1//10)
+        trim!(sim, problem; baseline = set(), backend = probe)
+        @test reshape(probe.J, 10, 10) == [Float64(i == j) for i in 1:10, j in 1:10]
+        report = trim!(sim, problem; baseline = set())
+        @test report.converged
+        @test all(id -> report.solution[id] ≈ PEND_G_L * sin(θs[id]), ids)
+    end
+
+    @testset "a build that lists `ServiceDual` holds the activation of both services (§9.7, D-272)" begin
+        materialized = build(fed(Pendulum(), :u); activations = (Float64, ServiceDual))
+        before = Set(keys(materialized.activations))
+        @test ServiceDual in before
+        sim = Simulation(materialized; Δt_frame = 1//10)
+        @test trim!(sim, u_problem(); baseline = pend_base()).converged
+        linearize(sim, taps(x = (θ = get_state("c", :θ),), u = (u = get_input("", :in),)))
+        @test Set(keys(materialized.activations)) == before    # no activation at either call
     end
 
     @testset "`trim!` is a stopped-sim service on a nominal deployment (§14.8, §12.6)" begin

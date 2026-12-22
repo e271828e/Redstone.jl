@@ -47,6 +47,7 @@ Outputs
 Events
 descriptor
 ProbeDual
+ServiceDual
 resolve
 input_faces
 output_faces

@@ -377,7 +377,7 @@ function tracker_cascade(; delay = true, hold = true)
 end
 
 function test_library_controllers()
-    @testset "the discrete controllers' phase bodies, at Float64 and at LinearizeDual, allocate nothing (§9.8)" begin
+    @testset "the discrete controllers' phase bodies, at Float64 and at ServiceDual, allocate nothing (§9.8)" begin
         standby_pid = DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 0.1, hold = true, tracking = true)
         for (model, inputs) in
                 (map(model -> (model, (;)),
@@ -389,15 +389,15 @@ function test_library_controllers()
                       tracker_loop(DiscreteLQRTracker(; tracker_loop_gains()...))))...,
                  (standby_siblings(standby_pid, standby_pid, DiscreteIntegrator(); delay = true), (mode = false,)),
                  (tracker_cascade(), (mode = false,)))
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set(u = inputs))
         end
     end
 
-    @testset "the loops' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the loops' phase bodies, at Float64 and at ServiceDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (pid_single_loop(pid_controller(false, false)), vector_pid_loop(), vector_standby_loop(),
                       scheduled_pid_loop(),
                       pid_single_loop(pid_assembly(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0)),
@@ -406,7 +406,7 @@ function test_library_controllers()
                       tracker_loop(LQRTracker(; tracker_loop_gains()...)))
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -511,7 +511,7 @@ function test_library_controllers()
                  (false, true, (r = 0.0, y = 0.0, v = 0.0), tracking_matrices),
                  (true, true, (r = 0.0, y = 0.0, saturation = Int8(0), engaged = true, v = 0.0), both_matrices))
             model = pid_root_model(pid_controller(hold, tracking))
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             init!(sim, set(u = inputs))
             real_inputs = tracking ? (r = get_input("", :r), y = get_input("", :y), v = get_input("", :v)) :
@@ -533,7 +533,7 @@ function test_library_controllers()
     end
 
     @testset "a tracking input wired from a clamp of the PID's own output builds, `v` being `NoFeedthrough` (§5.4, §8.2)" begin
-        @test build(pid_clamp_loop(); activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_clamp_loop(); activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "a scheduled parameter is a port: it carries partials, freezes through `Freeze`, and closes a cycle from the own output (§13.7, §5.4, §14.10)" begin
@@ -541,7 +541,7 @@ function test_library_controllers()
         # inside the limits, so `∂u/∂Kp = b r - y` and the correction is zero.
         controller = PID(; first(pid_gain_sets())..., Kp = AsPort())
         operating_point = (r = 1.0, y = 0.25, Kp = 1.0)
-        @test build(scheduled_pid_root(controller); activations = (Float64, LinearizeDual)) isa Build
+        @test build(scheduled_pid_root(controller); activations = (Float64, ServiceDual)) isa Build
         linearization = pid_linearization(scheduled_pid_root(controller), operating_point)
         @test linearization.D[1, 3] ≈ 0.75 atol = 1e-12
         @test all(iszero, linearization.B[:, 3])
@@ -555,7 +555,7 @@ function test_library_controllers()
         d = only(diagnostics(err))
         @test d isa AlgebraicCycle
         @test d.wires == ["controller/u" => "gain/u", "gain/y" => "controller/Kp"]
-        @test build(scheduled_pid_cycle(:Ki); activations = (Float64, LinearizeDual)) isa Build
+        @test build(scheduled_pid_cycle(:Ki); activations = (Float64, ServiceDual)) isa Build
         samples = loop_samples(sim -> signal(sim, "", :y), scheduled_pid_loop(), 20)
         plain_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
         @test maximum(abs.(samples .- plain_samples)) <= 1e-12
@@ -593,7 +593,7 @@ function test_library_controllers()
                 end
             end
         end
-        @test build(vector_pid_loop(); activations = (Float64, LinearizeDual)) isa Build
+        @test build(vector_pid_loop(); activations = (Float64, ServiceDual)) isa Build
         samples = loop_samples(sim -> signal(sim, "", :y), vector_pid_loop(), 20)
         first_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
         second_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(PID(; second_gains...); level = 3.0), 20)
@@ -604,7 +604,7 @@ function test_library_controllers()
 
     @testset "the PID's correction against its own limits stops a single loop's windup (§13.7, D-313)" begin
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, u_min = -1.0, u_max = 1.0)
-        @test build(pid_single_loop(PID(; gains..., Tt = 1.0)); activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_single_loop(PID(; gains..., Tt = 1.0)); activations = (Float64, ServiceDual)) isa Build
         uncorrected, corrected =
             (loop_samples(sim -> (y = signal(sim, "", :y), u_int = state(sim, "controller").u_int),
                           pid_single_loop(PID(; gains..., Tt = Tt)), 40) for Tt in (Inf, 1.0))
@@ -618,7 +618,7 @@ function test_library_controllers()
 
     @testset "the PID assembled from library components runs and linearizes as the primitive (§13.7, §5.4, §8.5)" begin
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0)
-        @test build(pid_single_loop(pid_assembly(; gains...)); activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_single_loop(pid_assembly(; gains...)); activations = (Float64, ServiceDual)) isa Build
         # One law in another association order. The assembly's integral term is
         # its child `int`, and its `u` a face. At `Tt = 2.0` the division by `Tt`
         # changes the correction.
@@ -639,7 +639,7 @@ function test_library_controllers()
         for (model, state_taps) in
                 ((pid_root_model(pid_controller(false, false)), (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf))),
                  (pid_assembly(; gains...), (u_int = get_state("int"), yf = get_state("lag"))))
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             init!(sim, set(u = (r = 0.0, y = 0.0)))
             linearization = linearize(sim, taps(x = state_taps, u = (r = get_input("", :r), y = get_input("", :y)),
@@ -654,7 +654,7 @@ function test_library_controllers()
     @testset "the tracking PID follows a stateful servo, whose `v` from state closes no cycle (§13.7, §5.4, D-313)" begin
         # The positive half of the cycle refusal above.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1)
-        @test build(pid_servo_loop(PID(; gains..., tracking = true, Tt = 1.0)); activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_servo_loop(PID(; gains..., tracking = true, Tt = 1.0)); activations = (Float64, ServiceDual)) isa Build
         untracked, tracked = (loop_samples(sim -> signal(sim, "", :y), pid_servo_loop(controller), 40)
                               for controller in (PID(; gains...), PID(; gains..., tracking = true, Tt = 1.0)))
         @test maximum(untracked) > 8.5    # 8.71
@@ -668,7 +668,7 @@ function test_library_controllers()
         # integrator to the inner loop's transients, and costs a gated one nothing.
         gains = (Kp = 0.5, Ki = 0.1)
         @test build(pid_cascade(PID(; gains..., Tt = 2.0, hold = true, tracking = true); hold = true, tracking = true);
-                    activations = (Float64, LinearizeDual)) isa Build
+                    activations = (Float64, ServiceDual)) isa Build
         plain, held, tracking_long, tracking_short, gated_long, gated_short =
             (loop_samples(sim -> signal(sim, "", :y),
                           pid_cascade(PID(; gains..., Tt = Tt, hold = hold, tracking = tracking);
@@ -763,7 +763,7 @@ function test_library_controllers()
         # and limits: 5.327 at 11.3 on the single loop, 5.931 at 23.6 on the servo,
         # 5.202 at 26.9 on the cascade.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, u_min = -1.0, u_max = 1.0)
-        @test build(pid_single_loop(DiscretePID(; gains..., Tt = 1.0)); activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_single_loop(DiscretePID(; gains..., Tt = 1.0)); activations = (Float64, ServiceDual)) isa Build
         for (model, t_end, peak, settled) in
                 ((pid_single_loop(DiscretePID(; gains..., Tt = 1.0)), 40, 5.329, 11.3),
                  (pid_single_loop(DiscretePID(; gains..., Tt = Inf)), 40, 8.194, 18.7),
@@ -779,14 +779,14 @@ function test_library_controllers()
         end
         @test build(pid_single_loop(DiscretePID(; gains..., Tt = 1.0); plant = DiscreteIntegrator())) isa Build
         @test build(pid_cascade(DiscretePID(Kp = 0.5, Ki = 0.1, Tt = 2.0, hold = true, tracking = true);
-                                hold = true, tracking = true); activations = (Float64, LinearizeDual)) isa Build
+                                hold = true, tracking = true); activations = (Float64, ServiceDual)) isa Build
         # The hold wired from a discrete limited integrator's stage-1 code.
         @test build(discrete_hold_loop(DiscretePID(; gains..., Tt = 1.0, hold = true))) isa Build
     end
 
     @testset "a tracking input wired from a clamp of the discrete PID's own output builds, `v` being `NoFeedthrough` (§5.4, §8.2)" begin
         @test build(pid_clamp_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, Tt = 1.0, tracking = true));
-                    activations = (Float64, LinearizeDual)) isa Build
+                    activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "a tracking controller not engaged follows the selected command and engages without a bump, and the switch with no delay builds, `v` and `engaged` being `NoFeedthrough` (§13.7, §5.4, §8.2, §13.8, D-385)" begin
@@ -797,7 +797,7 @@ function test_library_controllers()
         continuous_pair = PID(; gains..., Tt = 0.1, hold = true, tracking = true)
         # With the marks stripped the edges return, and with them the refusal.
         for (pair, plant) in ((discrete_pair, DiscreteIntegrator()), (continuous_pair, Integrator()))
-            @test build(standby_siblings(pair, pair, plant; delay = false); activations = (Float64, LinearizeDual)) isa Build
+            @test build(standby_siblings(pair, pair, plant; delay = false); activations = (Float64, ServiceDual)) isa Build
             stripped = MarksStripped(pair)
             d = only(diagnostics(failure(() -> build(standby_siblings(stripped, stripped, plant; delay = false)))))
             @test d isa AlgebraicCycle
@@ -806,7 +806,7 @@ function test_library_controllers()
         end
         @test build(standby_siblings(continuous_pair, continuous_pair, Integrator(); delay = true)) isa Build
         model = standby_siblings(discrete_pair, discrete_pair, DiscreteIntegrator(); delay = true)
-        @test build(model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(model; activations = (Float64, ServiceDual)) isa Build
         plain = DiscretePID(; gains..., Tt = 0.1)
         @test switchover_bump(model) < 0.01                                                                # 0.0042
         @test switchover_bump(standby_siblings(plain, plain, DiscreteIntegrator(); delay = true)) > 4.0    # 4.76
@@ -821,7 +821,7 @@ function test_library_controllers()
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 0.1)
         frozen_pair = DiscretePID(; gains..., hold = true)
         model = standby_siblings(frozen_pair, frozen_pair, DiscreteIntegrator(); delay = false)
-        @test build(model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(model; activations = (Float64, ServiceDual)) isa Build
         sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set(u = (mode = false,)))
         u_int0 = state(sim, "a").u_int
@@ -846,7 +846,7 @@ function test_library_controllers()
         # The inner PID publishes the code at the tick `u_raw` first passes
         # `u_max`, and the outer update of that tick reads it. Up to the tick
         # before, the two runs are one.
-        @test build(discrete_pid_cascade(hold = true); activations = (Float64, LinearizeDual)) isa Build
+        @test build(discrete_pid_cascade(hold = true); activations = (Float64, ServiceDual)) isa Build
         free, held = (cascade_frames(discrete_pid_cascade(; hold), 3000) for hold in (false, true))
         first_saturated = findfirst(frame -> frame.u_raw > 1, free)
         @test free[first_saturated - 1].saturated === Int8(0)
@@ -1003,7 +1003,7 @@ function test_library_controllers()
         @test samples[first_saturated - 1].saturated === SVector{2, Int8}(0, 0)
         @test samples[first_saturated].saturated === SVector{2, Int8}(1, 0)
         for component_type in (LQRTracker, DiscreteLQRTracker)
-            @test build(tracker_loop(component_type(; integral...)); activations = (Float64, LinearizeDual)) isa Build
+            @test build(tracker_loop(component_type(; integral...)); activations = (Float64, ServiceDual)) isa Build
         end
     end
 
@@ -1016,7 +1016,7 @@ function test_library_controllers()
             @test d isa AlgebraicCycle
             @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/z_ref"]
             @test build(tracker_cycle(component_type(; gains..., tracking = true), :v);
-                        activations = (Float64, LinearizeDual)) isa Build
+                        activations = (Float64, ServiceDual)) isa Build
         end
     end
 
@@ -1042,7 +1042,7 @@ function test_library_controllers()
                                     (LQRTracker(; tracker_scheduled...), tracker_faces),
                                     (DiscreteLQRTracker(; tracker_scheduled...), tracker_faces))
             for face in faces
-                @test build(face_loop(controller, face); activations = (Float64, LinearizeDual)) isa Build
+                @test build(face_loop(controller, face); activations = (Float64, ServiceDual)) isa Build
                 d = only(diagnostics(failure(() -> build(face_loop(MarksStripped(controller), face)))))
                 @test d isa AlgebraicCycle
                 @test d.wires == ["controller/u" => "feedback/u", "feedback/y" => "controller/$face"]
@@ -1057,7 +1057,7 @@ function test_library_controllers()
         # term converges on the selected command at `Tt = 1` as the plant settles.
         for component_type in (LQRTracker, DiscreteLQRTracker)
             model = tracker_siblings(component_type(; tracker_loop_gains()..., hold = true, tracking = true))
-            built = build(model; activations = (Float64, LinearizeDual))
+            built = build(model; activations = (Float64, ServiceDual))
             @test occursin("feedthrough: a/u → sel/in1, b/u → sel/in2\n", sprint(show, MIME"text/plain"(), built) * "\n")
             sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
             init!(sim, set(u = (mode = false,)))
@@ -1072,10 +1072,10 @@ function test_library_controllers()
         # Each sibling's `u` reaches the switch and the switch's output its `v`,
         # which is `NoFeedthrough`, so the model builds with no delay; the
         # tracker's `u` reaches the plant, whose `out` is stage 1.
-        @test build(tracker_cascade(delay = false); activations = (Float64, LinearizeDual)) isa Build
+        @test build(tracker_cascade(delay = false); activations = (Float64, ServiceDual)) isa Build
         model = tracker_cascade()
         @test build(model) isa Build
-        @test build(model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(model; activations = (Float64, ServiceDual)) isa Build
         @test switchover_bump(model) < 0.01    # 0.0057
         # With `a` in command from the start, the trims hold channel 2 at its lower
         # limit until the step at 0.5, which lifts `u_raw[1]` to 1.08 at once.

@@ -128,6 +128,51 @@ Model(root::AbstractComponent, ::Type{T} = Float64; kw...) where {T} =
 
 # --- the seeded-half scratch world (§14.8, D-213, D-481) ----------------------
 
+# Design: §9.4.
+"""The tag that keeps the services' activation apart from any other's."""
+struct ServiceTag end
+
+# Design: §14.10, D-272.
+"""The number of directions one evaluation seeds."""
+const SERVICE_WIDTH = 8
+
+# Design: §9.4, §9.7, §14.8, §14.10, D-272.
+"""
+    ServiceDual
+
+The scalar that [`trim!`](@ref) and [`linearize`](@ref) evaluate a model at, the
+concrete `ForwardDiff.Dual{ServiceTag,Float64,8}`.
+
+Its eight partials carry the derivatives along eight directions, the decisions
+of a trim or the taps of a linearization. A call with more directions evaluates
+once per eight. A build that lists it, as in
+`build(root; activations = (Float64, ServiceDual))`, holds the
+[activation](@ref g-activation) of both services, which neither then makes at
+its first call.
+"""
+const ServiceDual = ForwardDiff.Dual{ServiceTag,Float64,SERVICE_WIDTH}
+
+"""
+Groups of the directions `1:n` that one evaluation seeds each, one empty group
+where there is no direction or `seeded` is false.
+"""
+_seed_groups(n::Int, seeded::Bool = true) =
+    n == 0 || !seeded ? (1:0,) : Iterators.partition(1:n, SERVICE_WIDTH)
+
+"""The seed of `value` as direction `k` of a pass over `group`, constant outside it."""
+_seed(value::Float64, k::Int, group) =
+    ServiceDual(value, ForwardDiff.Partials(ntuple(j -> Float64(j + first(group) - 1 == k && k in group),
+                                                   Val(SERVICE_WIDTH))))
+
+# A frozen `Float64` read carries no partials, and its row is zero.
+"""Write the group's partials of `reading` into row `i` of `J`, and return its value."""
+function _readback!(J, i::Int, reading, group)
+    for (slot, k) in enumerate(group)
+        J[i, k] = reading isa ForwardDiff.Dual ? ForwardDiff.partials(reading, slot) : 0.0
+    end
+    ForwardDiff.value(reading)
+end
+
 # Design: §9.2, §14.8, D-317, D-534.
 _scratch(model::Model, ::Type{T}) where {T} =
     _materialize(model.deployment, T, model.exec.chunk_size, nothing)

@@ -2598,9 +2598,6 @@ function message(d::ArgumentInvalid)
         return "`linearize` was given `t0` without `about` — the default operating point is " *
                "`checkpoint(sim)`, which carries its own clock, and `t0` places an " *
                "explicit `about` (§14.10)"
-    d.reason === :nonpositive_width &&
-        return "`width` must be an integer ≥ 1 — the seeded directions per pass — got " *
-               "$(repr(d.value)) (§14.10, D-272)"
     d.reason === :not_a_problem &&
         return "`trim!` takes a `TrimProblem` and was given $(d.value) — the problem is " *
                "one value with a closed field set: TrimProblem(; guess, lower, upper, " *

@@ -2232,7 +2232,7 @@ x_deriv(::BareUnproduced, _) = 0.0
 
 function build_bare_contracts()
     @testset "a bare contract is one port keyed by its default face in every pair (§8.2, §9.1, D-437)" begin
-        built = build(bare_ports_world(); activations = (Float64, ProbeDual, LinearizeDual))
+        built = build(bare_ports_world(); activations = (Float64, ProbeDual, ServiceDual))
         @test built isa Build
         structure = built.structure
         loop_row = only(level for level in structure.levels if level.path == "plant/loop")
@@ -2248,7 +2248,7 @@ function build_bare_contracts()
         # Stage 2 on stage 2 is the one dependence: `scale` runs before `echo`.
         order = [structure.components[ci].path for ci in built.outputs.order]
         @test findfirst(==("plant/loop/scale"), order) < findfirst(==("plant/loop/echo"), order)
-        for T in (Float64, ProbeDual, LinearizeDual)
+        for T in (Float64, ProbeDual, ServiceDual)
             act = activation(built, T)
             @test haskey(act.layout.addr, ("plant/loop/flow", :y))
             @test act.layout.addr[("plant", :total)] === act.layout.addr[("plant/summer", :y)]
@@ -3066,7 +3066,7 @@ x_deriv(::DoubleMark, (; u)) = u.a
 
 function build_input_mark()
     @testset "a `NoFeedthrough` face adds no feedthrough edge, so a loop through it builds and the unmarked one is refused (§5.3, §8.2, §13.8)" begin
-        built = build(marked_loop(); activations = (Float64, LinearizeDual))
+        built = build(marked_loop(); activations = (Float64, ServiceDual))
         @test occursin("feedthrough: sum/y → gain/u\n", sprint(show, MIME"text/plain"(), built) * "\n")
         d = only(diagnostics(failure(() -> build(marked_loop(UnmarkedSum())))))
         @test d isa AlgebraicCycle && d.wires == ["sum/y" => "gain/u", "gain/y" => "sum/b"]

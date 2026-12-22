@@ -95,10 +95,6 @@ at(prefix::AbstractString, problem::TrimProblem) = TrimProblem(
     residuals = problem.residuals, tolerances = problem.tolerances,
     checks = problem.checks, check_tolerances = problem.check_tolerances)
 
-# Design: §9.4.
-"""The tag of the `Dual{TrimTag,Float64,N}` scalar trim seeds its decisions through."""
-struct TrimTag end
-
 # --- the report (§14.8) ---------------------------------------------------------
 
 # Design: §14.5, §14.8, D-070, D-158, D-262.
@@ -532,41 +528,33 @@ function _solve_problem(model::Model{Float64}, problem::TrimProblem; baseline, t
     end
 
     # --- the seeded half ---------------------------------------------------------
-    T = ForwardDiff.Dual{TrimTag,Float64,N}
+    T = ServiceDual
     act = activation(build, T)                # the cached activation (§9.4)
     seeded = _scratch(model, T)
     seeded_exec = seeded.exec
     _set_origin!(seeded_exec.clock, t0, model.deployment.lattice.unit)
     _establish_frozen!(seeded_exec, act, nominal_exec, model.deployment.build)
     _phase!(seeded_exec.cursor, :evaluation)   # `evaluate!` counts the seeded evaluations from 1
-    # The names enter the closure as types: captured as a `Tuple` of `Symbol`s,
-    # they would leave every `NamedTuple` `eval!` builds to runtime dispatch.
-    decision_keys, residual_keys = Val(decision_names), Val(residual_names)
     seeded_reader = _compile_reads(problem.reads, build, T)
 
     # The return is checked again at the first seeded evaluation: a residual
-    # function may answer another key set at `Dual`, and the reorder would then
-    # throw a bare `ErrorException`.
+    # function may answer another key set at `Dual`.
     checked = Ref(false)
     function eval!(r::Vector{Float64}, J, d::Vector{Float64})
-        decisions = _seeded(decision_keys, d, T)
-        # Over the defaults each time, so a leaf a branch leaves out keeps no
-        # earlier iterate's value, as at the commit.
-        _establish_condition!(seeded_exec, override(baseline, problem.condition(decisions)), build,
-                              :trim!)
-        _hosted(evaluate!, seeded, 0, :trim)
-        raw = problem.residuals(gather_reads(seeded_reader, seeded_exec), decisions)
-        if !checked[]
-            checked[] = true
-            _report_trim!(_check_equations(:residuals, raw, tolerances))
-        end
-        residuals = _reordered(residual_keys, raw)
-        for i in eachindex(r)
-            residual = residuals[i]
-            r[i] = ForwardDiff.value(residual)
-            J === nothing && continue
-            for j in 1:N
-                J[i, j] = ForwardDiff.partials(residual, j)
+        for group in _seed_groups(N, J !== nothing)
+            decisions = NamedTuple{decision_names}(Tuple(_seed(d[k], k, group) for k in 1:N))
+            # Over the defaults each time, so a leaf a branch leaves out keeps no
+            # earlier iterate's value, as at the commit.
+            _establish_condition!(seeded_exec, override(baseline, problem.condition(decisions)),
+                                  build, :trim!)
+            _hosted(evaluate!, seeded, 0, :trim)
+            residuals = problem.residuals(gather_reads(seeded_reader, seeded_exec), decisions)
+            if !checked[]
+                checked[] = true
+                _report_trim!(_check_equations(:residuals, residuals, tolerances))
+            end
+            for (i, name) in enumerate(residual_names)
+                r[i] = _readback!(J, i, getfield(residuals, name), group)
             end
         end
         nothing
@@ -587,17 +575,6 @@ function _solve_problem(model::Model{Float64}, problem::TrimProblem; baseline, t
 end
 
 # --- the pieces the service is built out of --------------------------------------
-
-# Design: §14.7.
-"""Seed `decisions`, read by position, field `i` carrying the unit partial in slot `i`."""
-_seeded(::Val{decision_names}, decisions,
-        ::Type{ForwardDiff.Dual{TG,Float64,N}}) where {decision_names,TG,N} =
-    NamedTuple{decision_names}(
-        ntuple(i -> ForwardDiff.Dual{TG}(Float64(decisions[i]),
-                                         ForwardDiff.Partials(ntuple(j -> Float64(i == j), Val(N)))),
-               Val(N)))
-
-_reordered(::Val{names}, values::NamedTuple) where {names} = NamedTuple{names}(values)
 
 # Design: §14.8.
 # Exact `==`, since the projection assigns the bound itself.

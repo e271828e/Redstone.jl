@@ -41,7 +41,7 @@ discrete_reset_model(integrator, h; input = 1.0) =
                          "c/y" => "d/reset", "k/y" => "d/u"))
 
 function test_library_discrete()
-    @testset "the discrete tier's phase bodies, at Float64 and at LinearizeDual, allocate nothing (§9.8)" begin
+    @testset "the discrete tier's phase bodies, at Float64 and at ServiceDual, allocate nothing (§9.8)" begin
         for model in (fed_by(Constant(1.0), DiscreteIntegrator()), feedback_loop(DiscreteIntegrator()),
                       discrete_limited_model(), limiter_model(0.0, 1.0),
                       discrete_reset_model(DiscreteIntegrator(s0 = 0.5, reset = true), 1//100),
@@ -58,10 +58,10 @@ function test_library_discrete()
                       fed_by(Constant(1.0), Delay(K = 50, v0 = 0.0)),
                       fed_by(Constant(SVector(1.0, -1.0)), Delay(K = 50, v0 = SVector(0.0, 0.0))), window_model(50),
                       fed_by(Constant(SVector(1.0, -1.0)), Delay(K = 50, v0 = SVector(0.0, 0.0), taps = true)))
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -159,7 +159,7 @@ function test_library_discrete()
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1//10)
         @test isapprox(signal(vector_sim, "c"), SVector(0.1, 0.8); atol = 1e-12)
-        @test build(vector_model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(vector_model; activations = (Float64, ServiceDual)) isa Build
         @test !Redstone.has_stage(y_feedthrough, DiscreteIntegrator())
         @test Redstone.has_stage(y_state, DiscreteIntegrator())
         # Forward Euler around unit feedback: the error decays by `1 - Δt` per tick.
@@ -193,7 +193,7 @@ function test_library_discrete()
         @test signal(vector_sim, "c", :out) == SVector(0.03, -0.02)
         @test signal(vector_sim, "c", :saturation) === SVector{2, Int8}(1, -1)
         @test y_types(vector_integrator) == (out = SVector{2, Float64}, saturation = SVector{2, Int8})
-        @test build(vector_model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(vector_model; activations = (Float64, ServiceDual)) isa Build
         @test !Redstone.has_stage(y_feedthrough, vector_integrator)
     end
 
@@ -233,7 +233,7 @@ function test_library_discrete()
                 @test signal(sim, "c") === reset
                 @test out(sim) ≈ value atol = 1e-12
             end
-            @test build(discrete_reset_model(integrator, h); activations = (Float64, LinearizeDual, ProbeDual)) isa Build
+            @test build(discrete_reset_model(integrator, h); activations = (Float64, ServiceDual, ProbeDual)) isa Build
         end
         # The limited integrator's reset lands `s0` clamped.
         clamped = Simulation(held_reset_model(DiscreteLimitedIntegrator(lower = 0, upper = 1, s0 = 2, reset = true), 1.0); Δt_frame = h, Δt_base = h)
@@ -243,7 +243,7 @@ function test_library_discrete()
         vector_models = (held_reset_model(DiscreteIntegrator(s0 = SVector(0.0, 1.0), reset = true), SVector(1.0, -1.0)),
                          held_reset_model(DiscreteLimitedIntegrator(lower = SVector(0, 0), upper = SVector(1, 1), reset = true), SVector(1.0, -1.0)))
         for model in vector_models
-            @test build(model; activations = (Float64, LinearizeDual, ProbeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual, ProbeDual)) isa Build
         end
     end
 
@@ -284,7 +284,7 @@ function test_library_discrete()
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1//10)
         @test isapprox(signal(vector_sim, "c"), SVector(0.22, -0.55); atol = 1e-12)
-        @test build(vector_model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(vector_model; activations = (Float64, ServiceDual)) isa Build
         # The rates broadcast with `s0`, so each component slews at its own.
         rates_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)),
                                       RateLimiter(rising = SVector(2.0, 1.0), falling = SVector(5.0, 3.0))); Δt_frame = 1//100, Δt_base = 1//100)
@@ -328,7 +328,7 @@ function test_library_discrete()
         vector_sim = Simulation(vector_model; Δt_frame = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
         @test isapprox(signal(vector_sim, "c"), SVector(0.9, -0.8); atol = 1e-12)
-        @test build(vector_model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(vector_model; activations = (Float64, ServiceDual)) isa Build
         width_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)),
                                       Backlash(width = 0.2, s0 = SVector(0.0, 0.0))); Δt_frame = 1//100, Δt_base = 1//100)
         init!(width_sim, set())

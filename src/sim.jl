@@ -1129,8 +1129,8 @@ trim!(sim::Simulation, other; kw...) = trim!(sim.model, other; kw...)
 
 # Design: §14, §14.10, D-319.
 """
-    linearize(sim::Simulation, tap_set::Taps; about = nothing, t0 = nothing,
-              width::Int = 8) -> Linearization
+    linearize(sim::Simulation, tap_set::Taps; about = nothing,
+              t0 = nothing) -> Linearization
 
 Return the linearization of the simulation's model at an operating point.
 
@@ -1145,15 +1145,14 @@ The default form is legal where [`checkpoint`](@ref) is. It is refused as
 `ServiceLifecycle` unless the simulation is `initialized` or `stopped`. It is
 refused as `CheckpointMidFrame` with the clock off a frame top. The `about` form
 is legal where [`init!`](@ref) is. A second argument that is not a tap set from
-[`taps`](@ref) is refused as `ArgumentInvalid`, and so are a `width` below 1 and
-a `t0` without `about`.
+[`taps`](@ref) is refused as `ArgumentInvalid`, and so is a `t0` without
+`about`.
 
 A throw of model code inside an evaluation arrives as a `StepError` with host
 `:linearize`, and leaves the simulation as it was.
 """
-function linearize(sim::Simulation, tap_set::Taps; about = nothing,
-                   t0 = nothing, width::Int = LINEARIZE_WIDTH)
-    _check_linearize_call(about, t0, width)
+function linearize(sim::Simulation, tap_set::Taps; about = nothing, t0 = nothing)
+    _check_about_time(about, t0)
     # The gate runs before any resolution and names `linearize` for both forms,
     # which leaves `checkpoint` only the mid-frame refusal (§14).
     lifecycle_state = lifecycle(sim)
@@ -1162,7 +1161,7 @@ function linearize(sim::Simulation, tap_set::Taps; about = nothing,
         throw(DiagnosticError(ServiceLifecycle(op = :linearize, status = lifecycle_state,
                                                legal = legal)))
     operating_point = about === nothing ? checkpoint(sim).state : nothing
-    _linearize(sim.model, tap_set, operating_point, about, t0, width)
+    _linearize(sim.model, tap_set, operating_point, about, t0)
 end
 
 linearize(sim::Simulation, other; kw...) = linearize(sim.model, other; kw...)
