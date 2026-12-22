@@ -34,7 +34,7 @@ const STOP_FLAG_KEY = _cell_key(StopFlag)
     eltypes = leaf_eltypes(P)
     binds = [:($(Symbol(:block, k)) = getfield(table.blocks, $(QuoteNode(_cell_key(L)))))
              for (k, L) in enumerate(eltypes)]
-    expr = _mreconstruct_expr(P, eltypes, zeros(Int, K))
+    expr = _reconstruct_expr(_block_leaves(eltypes), P)
     quote
         $(Expr(:meta, :inline))
         offsets = addr.offsets
@@ -47,7 +47,7 @@ end
     eltypes = leaf_eltypes(P)
     binds = [:($(Symbol(:block, k)) = getfield(table.blocks, $(QuoteNode(_cell_key(L)))))
              for (k, L) in enumerate(eltypes)]
-    writes = _mflatten_expr(P, :value, eltypes, zeros(Int, K))
+    writes = _flatten_expr(_block_leaves(eltypes), P, :value)
     quote
         $(Expr(:meta, :inline))
         offsets = addr.offsets

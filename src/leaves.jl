@@ -134,19 +134,15 @@ end
 # with `@nospecialize` and walk its fields by index. `where {P}` would compile
 # each again per type (code_rules.md, "Source").
 
-"""
-The expression rebuilding a `P` from `buffer` at `offset + base + 1`, and the
-next base.
-"""
-function _reconstruct_expr(@nospecialize(P::Type), base::Int)
-    _atom(P) && return :(@inbounds buffer[offset + $(base + 1)]), base + 1
+# A walk calls `leaf` on each leaf's type in order, once, so `leaf` counts them.
+"""The expression rebuilding a `P` from the places `leaf` names."""
+function _reconstruct_expr(leaf, @nospecialize(P::Type))
+    _atom(P) && return :(@inbounds $(leaf(P)))
     args = Expr[]
-    next_base = base
     for i in 1:fieldcount(P)
-        child_expr, next_base = _reconstruct_expr(fieldtype(P, i), next_base)
-        push!(args, child_expr)
+        push!(args, _reconstruct_expr(leaf, fieldtype(P, i)))
     end
-    _rebuild_expr(P, args), next_base
+    _rebuild_expr(P, args)
 end
 
 # Design: §7.1, D-507.
@@ -157,75 +153,39 @@ _rebuild_expr(@nospecialize(P::Type), args) =
     P <: NamedTuple ? Expr(:call, P, Expr(:tuple, args...)) :
     Expr(:new, P, args...)
 
-"""
-The block storing the leaves of the expression `value_expr` into `buffer` at
-`offset + base + 1`, and the next base.
-"""
-function _flatten_expr(@nospecialize(P::Type), value_expr, base::Int)
+"""The block storing the leaves of `value_expr`, a `P`, into the places `leaf` names."""
+function _flatten_expr(leaf, @nospecialize(P::Type), value_expr)
+    _atom(P) && return Expr(:block, :(@inbounds $(leaf(P)) = $value_expr))
     statements = Expr[]
-    if _atom(P)
-        push!(statements, :(@inbounds buffer[offset + $(base + 1)] = $value_expr))
-        return Expr(:block, statements...), base + 1
-    else
-        next_base = base
-        for i in 1:fieldcount(P)
-            block, next_base = _flatten_expr(fieldtype(P, i), :(getfield($value_expr, $i)),
-                                             next_base)
-            push!(statements, block)
-        end
-        return Expr(:block, statements...), next_base
-    end
-end
-
-# --- mixed-cell expression builders (compile time) ----------------------------
-
-"""
-The expression rebuilding a `P` from the blocks `block<k>` at `offsets[k]`,
-advancing `bases`, one per eltype.
-"""
-function _mreconstruct_expr(@nospecialize(P::Type), eltypes::Vector, bases::Vector{Int})
-    if _atom(P)
-        eltype_index = findfirst(==(P), eltypes)
-        bases[eltype_index] += 1
-        return :(@inbounds $(Symbol(:block, eltype_index))[offsets[$eltype_index] +
-                                                           $(bases[eltype_index])])
-    end
-    args = Expr[]
     for i in 1:fieldcount(P)
-        push!(args, _mreconstruct_expr(fieldtype(P, i), eltypes, bases))
-    end
-    _rebuild_expr(P, args)
-end
-
-"""
-The block storing the leaves of `value_expr` into the blocks `block<k>` at
-`offsets[k]`, advancing `bases`, one per eltype.
-"""
-function _mflatten_expr(@nospecialize(P::Type), value_expr, eltypes::Vector, bases::Vector{Int})
-    statements = Expr[]
-    if _atom(P)
-        eltype_index = findfirst(==(P), eltypes)
-        bases[eltype_index] += 1
-        push!(statements, :(@inbounds $(Symbol(:block, eltype_index))[offsets[$eltype_index] +
-                                                                      $(bases[eltype_index])] =
-                                                                      $value_expr))
-    else
-        for i in 1:fieldcount(P)
-            push!(statements,
-                  _mflatten_expr(fieldtype(P, i), :(getfield($value_expr, $i)), eltypes, bases))
-        end
+        push!(statements, _flatten_expr(leaf, fieldtype(P, i), :(getfield($value_expr, $i))))
     end
     Expr(:block, statements...)
+end
+
+"""The leaf function of one `buffer`, read from `offset + 1` on."""
+function _buffer_leaves()
+    taken = Ref(0)
+    leaf(@nospecialize(P)) = :(buffer[offset + $(taken[] += 1)])
+end
+
+"""The leaf function of the blocks `block<k>`, one per eltype, read from `offsets[k] + 1` on."""
+function _block_leaves(eltypes::Vector{Type})
+    taken = zeros(Int, length(eltypes))
+    function leaf(@nospecialize(P))
+        k = 1
+        while eltypes[k] !== P; k += 1 end    # `findfirst`'s closure would capture `P`
+        :($(Symbol(:block, k))[offsets[$k] + $(taken[k] += 1)])
+    end
 end
 
 # --- evaluation-path entry points --------------------------------------------
 
 """Rebuild a `P` from the `nleaves(P)` entries of `buffer` from `offset + 1` on."""
 @generated function reconstruct(::Type{P}, buffer::AbstractVector, offset::Int) where {P}
-    expr, _ = _reconstruct_expr(P, 0)
     quote
         $(Expr(:meta, :inline))
-        $expr
+        $(_reconstruct_expr(_buffer_leaves(), P))
     end
 end
 
@@ -422,10 +382,9 @@ end
 
 """Store the leaves of `value` into `buffer` from `offset + 1` on."""
 @generated function flatten!(buffer::AbstractVector, offset::Int, value::P) where {P}
-    block, _ = _flatten_expr(P, :value, 0)
     quote
         $(Expr(:meta, :inline))
-        $block
+        $(_flatten_expr(_buffer_leaves(), P, :value))
         nothing
     end
 end
@@ -442,15 +401,14 @@ Write the state `value` into `buffer` from `offset + 1` on, or throw a
     # `:state` and `:x_init` are one law.
     isempty(_mismatches("", "", nothing, :state, XT, value, T)) ||
         return :(_refuse_write(path, what, event, shape, XT, typeof(value), T))
-    statements, base = Expr[], 0
+    leaf, statements = _buffer_leaves(), Expr[]
     if XT <: NamedTuple
         for field in fieldnames(XT)
-            block, base = _flatten_expr(fieldtype(XT, field),
-                                        :(getfield(value, $(QuoteNode(field)))), base)
-            push!(statements, block)
+            push!(statements, _flatten_expr(leaf, fieldtype(XT, field),
+                                            :(getfield(value, $(QuoteNode(field))))))
         end
     else
-        push!(statements, first(_flatten_expr(XT, :value, 0)))
+        push!(statements, _flatten_expr(leaf, XT, :value))
     end
     quote
         $(Expr(:meta, :inline))

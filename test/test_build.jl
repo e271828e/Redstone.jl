@@ -2680,8 +2680,8 @@ function build_specializations()
         # after the build runs the gathers and scatters the build does not.
         # `_atom` is off the list, since walks compiled per type infer it too.
         layer = (Redstone._bundle_values, Redstone._bundle_side,
-                 Redstone._reconstruct_expr, Redstone._rebuild_expr, Redstone._flatten_expr,
-                 _mreconstruct_expr, _mflatten_expr)
+                 _reconstruct_expr, Redstone._rebuild_expr, _flatten_expr, Redstone._buffer_leaves,
+                 _block_leaves, Redstone._mismatches, Redstone._field_names, Redstone._side_type)
         function first_frame(N)
             sim = Simulation(build_opaque(FreshWidth{N}(1.0)); Δt_frame = 1//10)
             init!(sim)

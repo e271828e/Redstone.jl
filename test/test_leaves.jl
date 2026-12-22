@@ -147,25 +147,25 @@ function roundtrip(v, off; E = Float64)
     @test all(isnan, buffer[off+n+1:end])
 end
 
-# `_mreconstruct_expr` and `_mflatten_expr` build the bodies of `table.jl`'s
+# `_reconstruct_expr` and `_flatten_expr` over `_block_leaves` build the bodies of `table.jl`'s
 # generated gather and scatter: one block bound per leaf eltype, every index
 # static against `offsets`. Compiling one into a function of exactly the arguments
 # the generator binds runs it with no signal table in the way. Both take a
 # `block2` even at `K = 1`, where the built expression ignores it. Each returns
-# the `bases` vector the builder mutated as it walked, and wraps the compiled
+# the leaves the builder took from each block as it walked, and wraps the compiled
 # method in `invokelatest`, which is what a method defined mid-call costs.
 function mgather(P)
-    bases = zeros(Int, length(leaf_eltypes(P)))
-    e = _mreconstruct_expr(P, leaf_eltypes(P), bases)
+    leaf = _block_leaves(leaf_eltypes(P))
+    e = _reconstruct_expr(leaf, P)
     fn = Core.eval(@__MODULE__, Expr(:->, Expr(:tuple, :block1, :block2, :offsets), e))
-    (a...) -> Base.invokelatest(fn, a...), bases
+    (a...) -> Base.invokelatest(fn, a...), leaf.taken
 end
 
 function mscatter(P)
-    bases = zeros(Int, length(leaf_eltypes(P)))
-    e = _mflatten_expr(P, :v, leaf_eltypes(P), bases)
+    leaf = _block_leaves(leaf_eltypes(P))
+    e = _flatten_expr(leaf, P, :v)
     fn = Core.eval(@__MODULE__, Expr(:->, Expr(:tuple, :block1, :block2, :offsets, :v), e))
-    (a...) -> Base.invokelatest(fn, a...), bases
+    (a...) -> Base.invokelatest(fn, a...), leaf.taken
 end
 
 function leaves_shape()
@@ -374,9 +374,9 @@ function leaves_mixed()
         value = P(SVector(1.5, 2.5), 7)
 
         # One running base per eltype, each left at that eltype's leaf count.
-        scatter, scatter_bases = mscatter(P)
-        @test scatter_bases == [2, 1]
-        @test scatter_bases == [count(==(L), leaf_types(P)) for L in leaf_eltypes(P)]
+        scatter, scatter_counts = mscatter(P)
+        @test scatter_counts == [2, 1]
+        @test scatter_counts == [count(==(L), leaf_types(P)) for L in leaf_eltypes(P)]
 
         # Every leaf lands in its own eltype's block, at that block's own
         # offset. The `Int` is stored as an `Int`, never widened into the
@@ -386,8 +386,8 @@ function leaves_mixed()
         @test block1 == [0.0, 0.0, 0.0, 1.5, 2.5, 0.0]
         @test block2 == [0, 7, 0, 0]
 
-        compiled_gather, gather_bases = mgather(P)
-        @test gather_bases == scatter_bases
+        compiled_gather, gather_counts = mgather(P)
+        @test gather_counts == scatter_counts
         @test compiled_gather(block1, block2, (3, 1)) === value
 
         # The NamedTuple branch of the same builder.
@@ -406,8 +406,8 @@ function leaves_mixed()
                     SMatrix{2,2}(6.0, 7.0, 8.0, 9.0))
         buffer = zeros(12)
         flatten!(buffer, 2, body)
-        homogeneous_gather, homogeneous_bases = mgather(Body)
-        @test homogeneous_bases == [nleaves(Body)]
+        homogeneous_gather, homogeneous_counts = mgather(Body)
+        @test homogeneous_counts == [nleaves(Body)]
         @test homogeneous_gather(buffer, buffer, (2,)) === body
     end
 end
