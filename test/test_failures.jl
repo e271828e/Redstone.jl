@@ -613,12 +613,12 @@ function failures_runtime()
         # A throw from the drain, the top hook's act after the index advanced:
         # the frame is cut like any, its pointer the boundary it started from, and
         # the index the clock's frame plus one. No fixture throws from inside the
-        # drain, so the harness writer's thunk is replaced in place, which only a
-        # door recompiles.
+        # drain, so the port of the harness writer's one face is replaced in place.
         sim = Simulation(fed(Interrupter(), "arm"); Δt_frame = 1//10)
         init!(sim, set(u = (in = false,)))
         step!(sim; frames = 2)
-        sim.data_plane.harness_drain = () -> error("the drain failed")
+        sim.data_plane.harness.ports[1] = BrokenPort()
+        stage!(sim, "in" => true)
         err = failure(() -> step!(sim))
         @test err isa StepError{ErrorException} && err.host === :loop && err.boundary == 2
         @test err.cursor == CursorFrame(nothing, :none, :drain, 0)
@@ -1150,6 +1150,10 @@ function failures_conformance()
         @test lifecycle(sim) === :errored
     end
 end
+
+# An input port whose write throws, for a failure from inside the drain.
+struct BrokenPort end
+Redstone._write_input!(::BrokenPort, value) = error("the drain failed")
 
 function test_failures()
     failures_runtime()

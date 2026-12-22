@@ -205,7 +205,6 @@ end
 struct RosterEntry
     dev::AbstractDevice
     id::Int
-    drain::Function                 # the compiled (cell, scatter) pair as a callable, see _drain_thunk
     should_abort::Bool              # the per-attachment failure policy (§11.6, §12.4)
     account::WriterAccount          # the loop's private account behind the cell (§11.8)
     handle::Any                     # the DeviceHandle; `Any` for include order only
@@ -219,26 +218,14 @@ _handle(entry::RosterEntry) = entry.handle::DeviceHandle
 # A fresh string per publication would allocate on the quiet frame.
 _who(entry::RosterEntry) = _handle(entry).who
 
-# Design: §11.4, §11.5, D-202, D-260.
-# The dynamic call that builds a thunk captures `table`, `writer` and `trc`
-# concretely, so a drain allocates nothing and its record branch folds. Only
-# `_compile_drains!` compiles one.
-_drain_thunk(table, writer::Writer, trc, writer_index::Int) =
-    () -> _drain!(table, writer, trc, writer_index)
-
-# Design: D-261.
-_no_drain() = throw(InternalInvariant("drain thunk called before a door compiled it"))
-
 # Design: §11.2, §11.3, §11.5, §11.8, §12.2, §12.4, D-193, D-200, D-256, D-260,
 # D-261, D-537, D-540.
-# Mutable and abstractly typed, since the harness writer's type changes at each
-# roster change. `run_tasks` has no lock, since only the loop's task touches it.
+# `run_tasks` has no lock, since only the loop's task touches it.
 # The table and the trace stay off the plane (code_rules.md).
 """The data plane's mutable holder of the roster, the writers and their diagnostic cells."""
 mutable struct DataPlane{ST<:SignalTable}
     roster::Vector{RosterEntry}     # attachment order (§11.3): the drain applies in it
     harness::Writer                 # the derived-surface writer, recompiled at roster changes
-    harness_drain::Function         # its drain thunk, compiled at each door
     harness_diag::DiagCell          # the harness writer's diagnostic cell (§11.8)
     harness_account::WriterAccount  # and the account behind it
     loop_diag::DiagCell             # the loop's own diagnostic cell (§11.8)
@@ -255,10 +242,10 @@ mutable struct DataPlane{ST<:SignalTable}
     next_id::Int
 end
 
-function DataPlane{ST}(layout::Layout) where {ST}
-    harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs])
+function DataPlane{ST}(exec::Executor) where {ST}
+    harness = Writer(exec, Symbol[f for (f, _) in exec.act.layout.root_inputs])
     sim_hazard = HazardSlot{ST}(nothing)
-    DataPlane{ST}(RosterEntry[], harness, _no_drain, DiagCell(EMPTY_DIAG),
+    DataPlane{ST}(RosterEntry[], harness, DiagCell(EMPTY_DIAG),
                   WriterAccount(), DiagCell(EMPTY_DIAG), WriterAccount(), Published{ST}(nothing),
                   Snapshot{ST}[], 0, sim_hazard, [sim_hazard], ReentrantLock(), nothing,
                   Dict{Int,Task}(), ClaimIndex(), 1)
@@ -334,10 +321,10 @@ end
 Install `roster` with the exclusivity index and the harness writer it implies,
 dropping the batch pending in the old writer's cell.
 """
-function reclaim!(plane::DataPlane, layout::Layout, roster::Vector{RosterEntry})
+function reclaim!(plane::DataPlane, exec::Executor, roster::Vector{RosterEntry})
     incumbents = Dict{Symbol,String}(face => _who(entry) for entry in roster
                                      for face in _handle(entry).writer.faces)
-    harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs
+    harness = Writer(exec, Symbol[f for (f, _) in exec.act.layout.root_inputs
                                     if !haskey(incumbents, f)])
     index = plane.claimedby
     @lock index.lock begin
@@ -359,22 +346,4 @@ function _writer_schemas(plane)
                                           for e in plane.roster]
     push!(schemas, "harness" => copy(plane.harness.faces))
     schemas
-end
-
-# Design: §11.4, §11.5, D-255, D-260, D-261, D-524, D-544.
-# The indices follow `_writer_schemas`' order, behind the `inherited_count`
-# schemas of a replayed recording. The loop calls a thunk through an untyped
-# field, so one left uncompiled here compiles inside the run's first frame.
-"""Compile every writer's drain thunk for the run whose trace is `trc`."""
-function _compile_drains!(plane, table, trc, inherited_count::Int)
-    for (i, entry) in enumerate(plane.roster)
-        thunk = _drain_thunk(table, _handle(entry).writer, trc, inherited_count + i)
-        precompile(thunk, ())
-        plane.roster[i] = RosterEntry(entry.dev, entry.id, thunk, entry.should_abort,
-                                      entry.account, entry.handle)
-    end
-    plane.harness_drain =
-        _drain_thunk(table, plane.harness, trc, inherited_count + length(plane.roster) + 1)
-    precompile(plane.harness_drain, ())
-    nothing
 end

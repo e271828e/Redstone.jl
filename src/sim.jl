@@ -256,7 +256,7 @@ mutable struct Simulation{M<:Model{Float64},ST<:SignalTable}
         run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
                   nothing, nothing, nothing, 0, 0, false)
         ST = typeof(table)
-        new{M,ST}(model, DataPlane{ST}(model.exec.act.layout),
+        new{M,ST}(model, DataPlane{ST}(model.exec),
                   Control(Float64(join_timeout)), run)
     end
 end
@@ -521,9 +521,6 @@ end
 # Forwarded to the model (model.jl, D-317).
 phase_bodies(sim::Simulation) = phase_bodies(sim.model)
 
-_empty_cell!(@nospecialize(cell::StagingCell)) =
-    (_wait_pending!(cell) && _leave!(cell, CELL_EMPTY); nothing)
-
 # Design: §9.1, §11.2, D-229, D-261, D-530.
 """A door's recording keywords, checked, with the cells a `log_signals` read set keeps."""
 struct Recording{R<:NamedTuple}
@@ -641,14 +638,14 @@ end
 
 # Design: §9.8, §11.5, §12.6, D-543.
 """
-Reserve the trace of the run a door opens over `schemas`, `nothing` under `trace = false`,
-or throw `ArgumentInvalid` with the reason `:reservation` when the system refuses its first page.
+Reserve the trace of the run a door opens, `nothing` under `trace = false`, or throw
+`ArgumentInvalid` with the reason `:reservation` when the system refuses its first page.
 """
 function _reserve_trace(sim::Simulation, call::Symbol, recording::Recording,
-                        schemas::Vector{Pair{String,Vector{Symbol}}})
+                        inherited::Vector{Pair{String,Vector{Symbol}}})
     recording.trace || return nothing
     try
-        RunTrace(sim.model.exec.act.layout, schemas)
+        RunTrace(sim.model.exec.act.layout, vcat(inherited, _writer_schemas(sim.data_plane)), length(inherited))
     catch err
         err isa SystemError || err isa OutOfMemoryError || rethrow()
         throw(DiagnosticError(ArgumentInvalid(call = call, reason = :reservation,
@@ -697,7 +694,7 @@ function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::R
                 frame::Int, boundary::Int, inherited = NO_SCHEMAS, feed = nothing)
     plane, table = sim.data_plane, sim.model.exec.table
     run_log = _reserve_log(sim, op, recording)
-    run_trace = _reserve_trace(sim, op, recording, vcat(inherited, _writer_schemas(plane)))
+    run_trace = _reserve_trace(sim, op, recording, inherited)
     # the trace's length starts at `frame`, so its records carry the trajectory's ordinals
     run_trace === nothing || (run_trace.frames = frame)
     # the first write, so a throw past it leaves an unopened run
@@ -706,13 +703,11 @@ function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::R
     _collect_dropped_logs(Sys.total_memory())
     _take!(plane.loop_diag)              # a replaced log's advisory, which no frame drained
     _report_log_memory!(plane, run_log, Sys.total_memory())
-    _compile_drains!(plane, table, run_trace, length(inherited))
-    feed === nothing || _precompile_feed(feed, plane, run_trace)
     _reset_accounts!(sim, plane.roster)
     for entry in plane.roster
-        _empty_cell!(_handle(entry).writer.cell)
+        _take_batch!(_handle(entry).writer, true)
     end
-    _empty_cell!(plane.harness.cell)
+    _take_batch!(plane.harness, true)
     @atomic sim.control.stop_issuer = nothing
     settle(LoopHooks(sim, plane.roster, nothing, NONE_IGNORED))
     # taken after the settling, so a throw inside it leaves no header
@@ -1093,9 +1088,10 @@ function _compile_feed(sim::Simulation, trc::Trace, restore::Bool = true)
     end
     _check_schemas!(diags, faces, trc.schemas)
     isempty(diags) || throw(DiagnosticError(diags))
-    records = _compile_records!(diags, sim, trc, faces)
+    writers = Writer[Writer(sim.model.exec, schema) for (_, schema) in trc.schemas]
+    records = _compile_records!(diags, writers, trc, faces)
     isempty(diags) || throw(DiagnosticError(diags))
-    ReplayFeed(records, 1, trc.frames)
+    ReplayFeed(writers, records, 1, trc.frames)
 end
 
 # Design: §10.4, §11.1, §11.5, §12.1, §12.4, §12.6, §12.7, §13.4, §13.5, D-218,
@@ -2181,7 +2177,7 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
                                sim.model.deployment.build) : nothing
     device_id = plane.next_id                             # assigned on admission alone: a
     plane.next_id += 1                             # rejected attach consumes no id
-    writer = Writer(sim.model.exec.act.layout, claim)
+    writer = Writer(sim.model.exec, claim)
     diag_cell = DiagCell(EMPTY_DIAG)                    # the device's diagnostic cell (§11.8)
     hazard = HazardSlot{typeof(sim.model.exec.table)}(nothing)   # scanned for the simulation's life
     handle = DeviceHandle("device $device_id ($(_typename(dev)))", new_binding, writer,
@@ -2189,8 +2185,8 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
                           _blank_snapshot(sim.model.exec.table, sim.model.deployment.build, 0),
                           diag_cell, gatherer, sim.model.deployment.build.structure,
                           sim.model.exec.act.layout, sim.control.counter, false)
-    entry = RosterEntry(dev, device_id, _no_drain, should_abort, WriterAccount(), handle)
-    reclaim!(plane, sim.model.exec.act.layout, RosterEntry[plane.roster; entry])
+    entry = RosterEntry(dev, device_id, should_abort, WriterAccount(), handle)
+    reclaim!(plane, sim.model.exec, RosterEntry[plane.roster; entry])
     push!(plane.hazards, hazard)
     if is_greedy(new_binding) && isempty(claim)
         # The entry's own cell holds the warning, which every status from the
@@ -2230,7 +2226,7 @@ function detach!(sim::Simulation, dev::AbstractDevice)
     slot === nothing && throw(DiagnosticError(NotAttached(
         device = _typename(dev), roster = [_who(e) for e in plane.roster])))
     handle = plane.roster[slot].handle
-    reclaim!(plane, sim.model.exec.act.layout, deleteat!(copy(plane.roster), slot))
+    reclaim!(plane, sim.model.exec, deleteat!(copy(plane.roster), slot))
     @atomic :release handle.detached = true   # D-244
     nothing
 end
@@ -2302,18 +2298,20 @@ return whether a batch reached the table.
 """
 function drain!(sim::Simulation, roster::Vector{RosterEntry})
     plane = sim.data_plane
-    # counted before any thunk runs, on both paths, since the count is the
-    # ordinal each record takes (§11.5, D-260)
+    # counted ahead of every record, since the count is the ordinal each takes (§11.5, D-260)
     trc = sim.run.trace
     trc === nothing || (trc.frames += 1)
     feed = sim.run.feed
     feed === nothing || return _replay_drain!(sim, roster, feed)
     wrote = false
-    for entry in roster
-        wrote |= entry.drain()::Bool
+    inherited = trc === nothing ? 0 : trc.inherited     # the indices follow `_writer_schemas`' order
+    for (i, entry) in enumerate(roster)
+        writer = _handle(entry).writer
+        _take_batch!(writer, false) && (wrote = true; _record_and_apply!(writer, trc, inherited + i))
         _fold!(entry.account, _handle(entry).diag_cell)
     end
-    wrote |= plane.harness_drain()::Bool
+    _take_batch!(plane.harness, false) &&
+        (wrote = true; _record_and_apply!(plane.harness, trc, inherited + length(roster) + 1))
     _fold!(plane.harness_account, plane.harness_diag)
     _fold!(sim.data_plane.loop_account, sim.data_plane.loop_diag)
     _fold!(sim.data_plane.loop_account, sim.model.frame_diag)   # the frame's own cell (§11.8, D-317)
@@ -2333,66 +2331,47 @@ function _replay_drain!(sim::Simulation, roster::Vector{RosterEntry}, feed::Repl
     frame = run.frame                  # under the switch no trace holds it
     for entry in roster
         handle = _handle(entry)
-        _discard_staged!(handle.writer, handle.diag_cell, run)
+        _discard_staged!(handle.writer, handle.diag_cell, frame, false)
         _fold!(entry.account, handle.diag_cell)
     end
-    _discard_staged!(plane.harness, plane.harness_diag, run)
+    _discard_staged!(plane.harness, plane.harness_diag, frame, false)
     _fold!(plane.harness_account, plane.harness_diag)
     _fold!(sim.data_plane.loop_account, sim.data_plane.loop_diag)
     _fold!(sim.data_plane.loop_account, sim.model.frame_diag)   # the frame's own cell (§11.8, D-317)
-    i, record_count = feed.next, length(feed.records)
+    first_record = feed.next
     # `==` cannot strand the cursor, since the records are sorted by frame,
     # `replay!` starts the cursor past the frame the feed starts from, and the
     # loop visits each later frame once.
-    trc = sim.run.trace
-    while i ≤ record_count && feed.records[i].frame == frame
-        feed.records[i].thunk(trc)
-        i += 1
+    while feed.next ≤ length(feed.records) && feed.records[feed.next].frame == frame
+        _apply_record!(feed, feed.records[feed.next], run.trace)
+        feed.next += 1
     end
-    applied = i > feed.next          # a record reached the table (D-447)
-    feed.next = i
-    applied
+    feed.next > first_record         # a record reached the table (D-447)
 end
 
 # Design: §11.4, §12.7.
-# Typed on the writer, as `_discard_late_batch!` is, so the dispatch here comes
-# before the take. A stage in flight leaves its batch to the next top's discard.
-# Both take the run, since a frame number is boxed at that dispatch.
-"""Drop `writer`'s pending batch unless a stage holds it, and report its faces on `cell`."""
-function _discard_staged!(writer::Writer, cell::DiagCell, run::Run)
-    _try_pending!(writer.cell) && _discard_held!(writer, cell, run.frame)
-    nothing
-end
-
-# Design: §11.4, §12.7.
-"""Wait out a stage in flight, then drop `writer`'s pending batch, for the frame after the last."""
-function _discard_late_batch!(writer::Writer, cell::DiagCell, run::Run)
-    _wait_pending!(writer.cell) && _discard_held!(writer, cell, run.frame + 1)
-    nothing
-end
-
-"""Drop the batch the caller holds busy in `writer`'s cell, and report its faces on `cell`."""
-function _discard_held!(writer::Writer, cell::DiagCell, frame::Int)
-    mask = _held_batch(writer.cell).mask
-    _leave!(writer.cell, CELL_EMPTY)
-    report_cell!(cell, ReplayDiscardedStaging(Symbol[writer.faces[i] for i in 1:length(mask)
-                                                     if mask[i]],
-                                              frame))
+"""Take `writer`'s pending batch as `_take_batch!` does and drop it, reporting its faces on `cell`."""
+function _discard_staged!(writer::Writer, cell::DiagCell, frame::Int, waits::Bool)
+    _take_batch!(writer, waits) &&
+        report_cell!(cell, ReplayDiscardedStaging(writer.faces[writer.taken.touched], frame))
     nothing
 end
 
 # Design: §12.7, D-451.
 # Callers run it after the tail's joins, which catches a device's exit path,
 # and before the mode's flip, which detaches the feed.
-"""Drop the batches staged past a replaying advance's last frame top."""
+"""
+Drop the batches staged past a replaying advance's last frame top, a stage in flight waited
+out, and report them for the frame after it.
+"""
 function _discard_late_staging!(sim::Simulation, roster::Vector{RosterEntry})
     run = sim.run
     run.feed === nothing && return nothing
     for entry in roster
         handle = _handle(entry)
-        _discard_late_batch!(handle.writer, handle.diag_cell, run)
+        _discard_staged!(handle.writer, handle.diag_cell, run.frame + 1, true)
     end
-    _discard_late_batch!(sim.data_plane.harness, sim.data_plane.harness_diag, run)
+    _discard_staged!(sim.data_plane.harness, sim.data_plane.harness_diag, run.frame + 1, true)
     nothing
 end
 

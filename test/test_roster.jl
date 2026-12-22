@@ -249,12 +249,11 @@ function test_roster()
         # The lock is held as far as the merge. The stager runs on this thread and
         # is queued ahead of this task, so it waits on the busy word, inside its
         # call, once the yield returns.
-        cell = sim.data_plane.harness.cell
-        Redstone._wait_busy!(cell)
+        hold_word!(sim.data_plane.harness)
         stager = @async stage!(sim, "b" => 1.0)
         yield()
         @test islocked(roster_lock) && !istaskdone(stager)
-        Redstone._leave!(cell, Redstone.CELL_EMPTY)
+        leave_word!(sim.data_plane.harness, Redstone.CELL_EMPTY)
         wait(stager)
         @test !islocked(roster_lock) && staged_batch(sim.data_plane.harness).staged == (1.0,)
         @test_throws DiagnosticError stage!(sim, "b" => "high")   # a refused call releases it too
@@ -425,7 +424,7 @@ function test_roster()
         handle_a = attach!(sim, Pad("da"), Enumerated("a"))
         greedy_handle = attach!(sim, Pad("gui"), Greedy())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        # warm both scatters
+        # warm both writes
         stage!(handle_a, "a" => 1.0); stage!(greedy_handle, "b" => 1.0); drain!(sim, sim.data_plane.roster)
         stage!(handle_a, "a" => 2.0)
         @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
@@ -433,30 +432,28 @@ function test_roster()
         @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
     end
 
-    @testset "a door compiles every writer's drain, and the run's frames compile none (§11.4, D-544)" begin
-        # Two device writers of 21 and 20 faces and a harness writer of 23, widths
-        # no other test drains, so each drain compiles first here.
-        drain_layer = (Redstone._drain!, Redstone._apply!, Redstone._record!)
-        compiled() = last.(specialization_counts(drain_layer))
-        sim = Simulation(wide_root_inputs(32); Δt_frame = 1//10)
-        handle_a = attach!(sim, Pad("a"), Enumerated(("a$i" for i in 1:21)...))
-        handle_b = attach!(sim, Pad("b"), Enumerated(("b$i" for i in 1:20)...))
+    @testset "a writer compiles each port type's write as it is built, once for every model, and the run's frames compile none (§11.4, D-544)" begin
+        # Two port types no other test feeds, each to a writer of its own.
+        model(; extra...) = Group((; s = SumJunction{SVector{7,Float64},2}(),
+                                   t = SumJunction{SVector{9,Float64},2}(), extra...);
+                                  input_wires = ("a" => "s/in1", "b" => "s/in2",
+                                                 "c" => "t/in1", "d" => "t/in2"))
+        zeros7, zeros9 = zero(SVector{7,Float64}), zero(SVector{9,Float64})
+        point = set(u = (a = zeros7, b = zeros7, c = zeros9, d = zeros9))
+        compiled() = last.(specialization_counts((Redstone._write_input!,)))
         counts = compiled()
-        init!(sim, wide_zero(32))
-        @test compiled() == counts .+ 3
+        sim = Simulation(model(); Δt_frame = 1//10)
+        @test compiled() == counts .+ 2
         counts = compiled()
-        stage!(handle_a, "a21" => 1.0); stage!(handle_b, "b20" => 5.0); stage!(sim, "b32" => 2.0)
-        step!(sim; frames = 2)
-        @test signal(sim, "", :a21) === 1.0 && signal(sim, "", :b20) === 5.0 &&
-              signal(sim, "", :b32) === 2.0
-        @test compiled() == counts
-        # The trace's type is part of a thunk's, so a door under the switch
-        # compiles every drain again, over the scatters it already has.
-        init!(sim, wide_zero(32); trace = false)
-        @test compiled() == counts .+ [3, 0, 0]
-        counts = compiled()
-        stage!(handle_a, "a21" => 3.0); stage!(handle_b, "b20" => 6.0); stage!(sim, "b32" => 4.0)
-        step!(sim; frames = 2)
-        @test compiled() == counts
+        handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
+        for trace in (true, false)
+            init!(sim, point; trace)
+            stage!(handle, "b" => zeros7 .+ 1.0); stage!(sim, "c" => zeros9 .+ 2.0)
+            step!(sim; frames = 2)
+            @test signal(sim, "", :b) === zeros7 .+ 1.0 && signal(sim, "", :c) === zeros9 .+ 2.0
+        end
+        # a table with a block of another leaf type leaves the write's type as it was
+        other = Simulation(model(m = TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
+        @test typeof(other.model.exec.table) !== typeof(sim.model.exec.table) && compiled() == counts
     end
 end

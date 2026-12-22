@@ -41,13 +41,27 @@ poke!(sim, face, v) =
     (scatter_cell!(sim.model.exec.table, sim.model.exec.act.layout.addr[("", Symbol(face))], v);
      nothing)
 
-# A writer's pending batch, copied under its word as the drain copies it, or
-# `nothing` from an empty cell (§11.4).
+# Leaves `writer`'s word busy, as a stage in flight does, and returns the state it
+# held. `leave_word!` ends the stage.
+function hold_word!(writer)
+    while true
+        state = @atomic writer.word
+        state != Redstone.CELL_BUSY &&
+            (@atomicreplace writer.word state => Redstone.CELL_BUSY).success && return state
+        yield()
+    end
+end
+leave_word!(writer, state = Redstone.CELL_PENDING) = (@atomic writer.word = state; nothing)
+
+# A writer's pending batch by position, its staged values, `nothing` for a face not
+# staged, and its marks, or `nothing` from an empty cell (§11.4).
 function staged_batch(writer)
-    Redstone._wait_pending!(writer.cell) || return nothing
-    batch = Redstone._held_batch(writer.cell)
-    Redstone._leave!(writer.cell, Redstone.CELL_PENDING)
-    batch
+    state = hold_word!(writer)
+    (; staged, touched) = writer.pending
+    batch = (staged = Tuple(mark ? value[] : nothing for (value, mark) in zip(staged, touched)),
+             mask = Tuple(touched))
+    leave_word!(writer, state)
+    state == Redstone.CELL_EMPTY ? nothing : batch
 end
 
 # Two signal tables block by block: a `SignalTable` defines no `==`, and a

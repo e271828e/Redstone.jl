@@ -11,15 +11,6 @@ mutable struct Nudge <: AbstractDevice
 end
 loop(dev::Nudge, handle) = (stage!(handle, dev.face => dev.v); nothing)
 
-# A device whose `init!` keeps what `probe` returns. An advance calls it past the
-# door and ahead of its first frame top, so it reads what the door alone did.
-mutable struct DoorProbe <: AbstractDevice
-    probe::Function
-    found::Any
-end
-DoorProbe(probe) = DoorProbe(probe, nothing)
-init!(dev::DoorProbe) = (dev.found = dev.probe(); nothing)
-loop(::DoorProbe, handle) = nothing
 
 # --- the input trace (§11.5, increment 23) --------------------------------------
 # The header, the checkpoint `init!` takes at the end of boundary zero, and one
@@ -273,12 +264,11 @@ function trace_storage()
         init!(sim, kinds_zero())
         @test only(trace(sim).schemas) == ("harness" => [:p, :e, :b, :v])
         @test length(sim.run.trace.pages) == 1          # mapped by the door
-        # the page's floor sizes a record as the write does
-        full = Redstone.Batch(Tuple(kind_value(face, 1) for face in all_faces), (true, true, true, true))
-        @test Redstone._largest_record(Redstone._face_types(sim.model.exec.act.layout, all_faces)) ==
-              first(Redstone._record_size(full)) == 77
         expected = record_kinds!(sim, [fill(all_faces, 13_616); [pev, pev]])
-        @test length(sim.run.trace.pages) == 1
+        @test length(sim.run.trace.pages) == 1 &&
+              sim.run.trace.used == sim.run.trace.page_bytes == 13_616 * 77 + 2 * 72
+        # the page's floor sizes a record as the write does
+        @test Redstone._largest_record(Redstone._face_types(sim.model.exec.act.layout, all_faces)) == 77
         # the later page is mapped too, and counted with the log's bytes
         @test mapped_rise(() -> append!(expected, record_kinds!(sim, [[:b]]))) ==
               sim.run.trace.page_bytes
@@ -335,8 +325,8 @@ function trace_storage()
     end
 
     @testset "a replayed frame past 511 allocates nothing, nor does a stepped one, a device rostered (§9.8, §12.7)" begin
-        # Each writer's discard is dispatched at run time, where a frame number
-        # past 511 would be boxed. The recording holds frames and no batch.
+        # A frame number past 511 would be boxed by a call dispatched at run time.
+        # The recording holds frames and no batch.
         source = Simulation(four_root_inputs(); Δt_frame = 1//10)
         init!(source, four_zero())
         step!(source; frames = 1200)
@@ -596,21 +586,22 @@ function trace_entry_pass()
         @test [d.found for d in diagnostics(err)] == [1, 2]
     end
 
-    @testset "a valid trace normalizes to compiled scatters, in drain order (§12.7, D-101)" begin
+    @testset "a valid trace normalizes to typed records, in drain order (§12.7, D-101)" begin
         trc = recorded_session()
         target = replay_target()
         feed = _compile_feed(target, trc)
         @test [record.frame for record in feed.records] == [1, 2]
         @test feed.next == 1 && length(feed.records) == 2
 
-        # The thunks *are* the recording, applied to this build's cells: sparse, so
+        # The records *are* the recording, applied to this build's cells: sparse, so
         # an untouched face keeps whatever the target's own `init!` put there. With
-        # no trace given, a thunk applies alone.
+        # no trace given, a record applies alone.
+        apply_record!(feed, record) = Redstone._apply_record!(feed, record, nothing)
         cells() = (signal(target, "", :a), signal(target, "", :b), signal(target, "", :c))
         @test cells() == (0.0, 0.0, 0.0)
-        feed.records[1].thunk(nothing)
+        apply_record!(feed, feed.records[1])
         @test cells() == (0.0, 1.0, 0.0)
-        feed.records[2].thunk(nothing)
+        apply_record!(feed, feed.records[2])
         @test cells() == (2.0, 1.0, 3.0)
 
         # A continuation's trace holds two schema sets, the recording's and its own
@@ -626,7 +617,7 @@ function trace_entry_pass()
         feed = _compile_feed(target, continued)
         @test [record.writer for record in feed.records] == [1, 1, 3]
         @test cells() == (2.0, 1.0, 3.0)
-        last(feed.records).thunk(nothing)
+        apply_record!(feed, last(feed.records))
         @test cells() == (2.0, 2.0, 3.0)
 
         # One frame's records apply in writer order, whatever order a hand-built
@@ -635,7 +626,7 @@ function trace_entry_pass()
                                       TraceBatch(1, 1, Pair{Int,Any}[2 => 8.0])], 1)
         feed = _compile_feed(target, swapped)
         @test [record.writer for record in feed.records] == [1, 3]
-        foreach(record -> record.thunk(nothing), feed.records)
+        foreach(record -> apply_record!(feed, record), feed.records)
         @test cells() == (2.0, 9.0, 3.0)
 
         # `restore = false` inherits the recording's schemas too, so the trace it
@@ -721,46 +712,20 @@ function replay_twin(k = 4.0; kw...)
 end
 
 function trace_replay_loop()
-    @testset "replay!'s door compiles each recorded writer's thunk and each writer's discard, and the replayed frames compile none (§12.7, D-544)" begin
-        # Two recorded writers of 25 and 27 faces, two devices' of 22 and 24 and
-        # a harness writer of 18, widths no other test drains, replays or
-        # discards, so each compiles first here.
-        replay_layer = (Redstone._record_and_apply!, Redstone._apply!, Redstone._record!)
-        compiled() = last.(specialization_counts(replay_layer))
-        discards() = last(only(specialization_counts((Redstone._discard_staged!,))))
-        sim = Simulation(wide_root_inputs(32); Δt_frame = 1//10)
-        door_probe = DoorProbe(discards)
-        attach!(sim, door_probe, Enumerated(("a$i" for i in 1:22)...))
-        attach!(sim, Pad("b"), Enumerated(("b$i" for i in 1:24)...))
-        discard_count = discards()
-        init!(sim, wide_zero(32))
-        @test discards() == discard_count          # a live door compiles no discard
-        schemas = ["early" => [Symbol(:a, i) for i in 1:25],
-                   "late" => [Symbol(:b, i) for i in 1:27]]
-        recording = Trace(trace(sim).header, schemas,
-                          [TraceBatch(1, 1, Pair{Int,Any}[25 => 1.0]),
-                           TraceBatch(2, 1, Pair{Int,Any}[1 => 2.0]),
-                           TraceBatch(2, 2, Pair{Int,Any}[27 => 3.0])], 2)
-        counts = compiled()
-        replay!(sim, recording; to_boundary = 0)
-        @test compiled() == counts .+ 2
-        # Read by the device, since the advance's tail discards too and would
-        # compile what the door left.
-        @test door_probe.found == discard_count + 3
-        counts = compiled()
-        step!(sim; frames = 2)
-        @test signal(sim, "", :a25) === 1.0 && signal(sim, "", :a1) === 2.0 &&
-              signal(sim, "", :b27) === 3.0
-        @test compiled() == counts
-        @test discards() == discard_count + 3      # nor did the tail or a frame compile a discard
-        # The trace's type is the thunk's argument, so a door under the switch
-        # compiles both thunks again, and the three live drains with them, each
-        # over the scatter it already has.
-        replay!(sim, recording; to_boundary = 0, trace = false)
-        @test compiled() == counts .+ [5, 0, 0]
-        counts = compiled()
-        step!(sim; frames = 2)
-        @test compiled() == counts
+    @testset "a replayed frame compiles no write, its writers' port types compiled as the simulation was built (§12.7, D-544)" begin
+        # A port type no other test feeds, recorded by a writer the simulation has not.
+        sim = Simulation(Group((; s = SumJunction{SVector{11,Float64},2}());
+                               input_wires = ("a" => "s/in1", "b" => "s/in2")); Δt_frame = 1//10)
+        level = zero(SVector{11,Float64})
+        attach!(sim, Pad("d"), Enumerated("a"))
+        init!(sim, set(u = (a = level, b = level)))
+        recording = Trace(trace(sim).header, ["other" => [:b, :a]],
+                          [TraceBatch(1, 1, Pair{Int,Any}[1 => level .+ 1.0]),
+                           TraceBatch(2, 1, Pair{Int,Any}[2 => level .+ 2.0])], 2)
+        counts = specialization_counts((Redstone._write_input!,))
+        replay!(sim, recording)
+        @test signal(sim, "", :b) === level .+ 1.0 && signal(sim, "", :a) === level .+ 2.0
+        @test specialization_counts((Redstone._write_input!,)) == counts
     end
 
     @testset "a replay reproduces the recorded trajectory bitwise (§12.7, D-101)" begin
@@ -1283,12 +1248,12 @@ function trace_discarded_stepped_staging()
     end
 end
 
-# The cell `release_held` leaves pending, once, from inside a frame: on the loop
+# The writer whose word `release_held` leaves pending, once, from inside a frame: on the loop
 # task, past that frame's top, as a stage in flight on another task would land.
-const HELD_CELL = Ref{Any}(nothing)
+const HELD_WRITER = Ref{Any}(nothing)
 function release_held(u)
-    cell = HELD_CELL[]
-    cell === nothing || (HELD_CELL[] = nothing; Redstone._leave!(cell, Redstone.CELL_PENDING))
+    writer = HELD_WRITER[]
+    writer === nothing || (HELD_WRITER[] = nothing; leave_word!(writer))
     u
 end
 release_model() = Group((; c = Fn{Float64}(release_held));
@@ -1297,8 +1262,8 @@ release_model() = Group((; c = Fn{Float64}(release_held));
 # The same, through a task scheduled from inside the advance's last frame. Queued
 # on the loop task's thread, it first runs once the advance's tail yields.
 function release_from_tail(u)
-    cell = HELD_CELL[]
-    cell === nothing || (HELD_CELL[] = nothing; @async Redstone._leave!(cell, Redstone.CELL_PENDING))
+    writer = HELD_WRITER[]
+    writer === nothing || (HELD_WRITER[] = nothing; @async leave_word!(writer))
     u
 end
 tail_release_model() = Group((; c = Fn{Float64}(release_from_tail));
@@ -1316,11 +1281,11 @@ function trace_discarded_inflight_staging()
         init!(sim2, set(u = (in = 0.0,)))
         replay!(sim2, trc; to_boundary = 1)
         stage!(sim2, "in" => 9.0)
-        cell = sim2.data_plane.harness.cell
-        Redstone._wait_busy!(cell)                  # a stage in flight at frame 2's top
-        HELD_CELL[] = cell                          # that lands inside frame 2
+        writer = sim2.data_plane.harness
+        hold_word!(writer)                          # a stage in flight at frame 2's top
+        HELD_WRITER[] = writer                      # that lands inside frame 2
         @test step!(sim2; frames = 2) == 2
-        @test HELD_CELL[] === nothing
+        @test HELD_WRITER[] === nothing
         seen = [d for status in status_series(sim2).status
                   for d in writer_status(status, "harness").recent if d isa ReplayDiscardedStaging]
         @test only(seen).faces == [:in] && only(seen).frame == 3
@@ -1339,9 +1304,9 @@ function trace_discarded_inflight_staging()
         init!(sim2, set(u = (in = 0.0,)))
         replay!(sim2, trc; to_boundary = 1)
         stage!(sim2, "in" => 9.0)
-        cell = sim2.data_plane.harness.cell
-        Redstone._wait_busy!(cell)                  # a stage in flight through frame 2
-        HELD_CELL[] = cell                          # that lands in the tail's wait
+        writer = sim2.data_plane.harness
+        hold_word!(writer)                          # a stage in flight through frame 2
+        HELD_WRITER[] = writer                      # that lands in the tail's wait
         @test step!(sim2; frames = 1) == 1
         @test staged_batch(sim2.data_plane.harness) === nothing
         step!(sim2)                                 # whose top reports the tail's discard

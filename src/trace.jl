@@ -1,8 +1,7 @@
 # The input trace (§11.5, §12.7, D-029, D-038, D-176, D-274, D-543), the run's
 # record of it as bytes in mapped pages, and replay's entry pass at the tail of
 # this file. The trace's `Simulation`-facing surface, with `trace(sim)`,
-# `_compile_feed` and `replay!`, lives in sim.jl. The drain thunks that carry a
-# writer's schema index compile in roster.jl's `_compile_drains!`.
+# `_compile_feed` and `replay!`, lives in sim.jl.
 
 # Design: §11.5, D-176.
 # `frame` is the frame at whose top the batch drained. The top hook and the
@@ -83,6 +82,7 @@ in pages mapped outside the collector's count.
 mutable struct RunTrace
     header::Union{Nothing,Checkpoint}             # written once, by the door (D-274)
     const schemas::Vector{Pair{String,Vector{Symbol}}}
+    const inherited::Int                          # the schemas of a replayed recording, ahead of the run's own
     const pages::Vector{Vector{UInt8}}
     const page_bytes::Int                         # at least the largest record of any writer
     used::Int                                     # the bytes written in the last page
@@ -94,67 +94,58 @@ _largest_record(types::Vector{Any}) = 16 + sum(T -> 4 + sizeof(T), types; init =
 
 # Design: §9.8, §11.5, D-543.
 """
-A run's trace over `schemas` with its first page mapped, or throw the
-`SystemError` or `OutOfMemoryError` of a mapping the system refuses.
+A run's trace over `schemas`, the first `inherited` of them a recording's, with its first
+page mapped, or throw the `SystemError` or `OutOfMemoryError` of a mapping the system refuses.
 """
-function RunTrace(layout::Layout, schemas::Vector{Pair{String,Vector{Symbol}}})
+function RunTrace(layout::Layout, schemas::Vector{Pair{String,Vector{Symbol}}}, inherited::Int)
     largest = maximum(((_, faces),) -> _largest_record(_face_types(layout, faces)), schemas)
     page_bytes = max(TRACE_PAGE_BYTES, largest)
-    RunTrace(nothing, schemas, [_reserved(Vector{UInt8}, (page_bytes,))], page_bytes, 0, 0)
-end
-
-# Design: §11.5, D-543.
-"""A batch's record in bytes, and its count of touched positions."""
-@generated function _record_size(batch::Batch{V}) where {V}
-    statements = Expr[]
-    for i in 1:fieldcount(V)    # a loop, not a closure over `V` (code_rules.md, "Source")
-        push!(statements,
-              :(batch.mask[$i] && (n += 1; bytes += $(4 + sizeof(fieldtype(V, i))))))
-    end
-    quote
-        n, bytes = 0, 16
-        $(statements...)
-        (bytes, n)
-    end
-end
-
-# Design: §11.5, D-543.
-"""Write each touched position and its value from `address` on."""
-@generated function _store_entries!(address::Ptr{UInt8}, batch::Batch{V}) where {V}
-    statements = Expr[]
-    for i in 1:fieldcount(V)    # a loop, as in `_record_size`
-        T = fieldtype(V, i)
-        push!(statements, :(if batch.mask[$i]
-                                unsafe_store!(Ptr{Int32}(address), Int32($i))
-                                unsafe_store!(Ptr{$T}(address + 4), batch.staged[$i])
-                                address += $(4 + sizeof(T))
-                            end))
-    end
-    quote
-        $(statements...)
-        nothing
-    end
+    RunTrace(nothing, schemas, inherited, [_reserved(Vector{UInt8}, (page_bytes,))], page_bytes, 0, 0)
 end
 
 # Design: §9.8, §11.5, D-543.
 # The fit test is the write's one bound: a raw store has no bounds check for
 # `--check-bounds=yes` to restore. A refused page throws before any byte moves.
-"""Append `batch`'s record at the trace's cursor, mapping a page when it does not fit."""
-function _record!(trc::RunTrace, writer_index::Int, batch::Batch)
-    bytes, n = _record_size(batch)
+"""Append the record of `writer`'s taken batch at the trace's cursor, mapping a page when it does not fit."""
+function _record!(trc::RunTrace, writer_index::Int, writer::Writer)
+    (; staged, touched) = writer.taken
+    n, bytes = 0, 16
+    for i in eachindex(touched)
+        touched[i] && (n += 1; bytes += 4 + writer.sizes[i])
+    end
     if trc.used + bytes > trc.page_bytes
         push!(trc.pages, _reserved(Vector{UInt8}, (trc.page_bytes,)))
         trc.used = 0
     end
     page = trc.pages[end]
-    GC.@preserve page begin
+    GC.@preserve page staged begin
         address = pointer(page) + trc.used
         unsafe_store!(Ptr{Int64}(address), trc.frames)
         unsafe_store!(Ptr{Int32}(address + 8), Int32(writer_index))
         unsafe_store!(Ptr{Int32}(address + 12), Int32(n))
-        _store_entries!(address + 16, batch)
+        address += 16
+        for i in eachindex(touched)
+            touched[i] || continue
+            unsafe_store!(Ptr{Int32}(address), Int32(i))
+            unsafe_copyto!(address + 4, Ptr{UInt8}(pointer_from_objref(staged[i])), writer.sizes[i])
+            address += 4 + writer.sizes[i]
+        end
     end
     trc.used += bytes
+    nothing
+end
+
+# Design: §11.4, §11.5, §12.7, D-260, D-543.
+# The live drain and a replay both end here, so only the coalesced batch is recorded. The
+# record precedes the writes, so a page refused inside `_record!` throws before the
+# table is touched.
+"""Record `writer`'s taken batch under `writer_index` where the run traces, then write it to the table."""
+function _record_and_apply!(writer::Writer, trc::Union{Nothing,RunTrace}, writer_index::Int)
+    trc === nothing || _record!(trc, writer_index, writer)
+    (; staged, touched) = writer.taken
+    for i in eachindex(touched)
+        touched[i] && _write_input!(writer.ports[i], staged[i])
+    end
     nothing
 end
 
@@ -194,24 +185,31 @@ function _decoded_batches(trc::RunTrace, layout::Layout)
     batches
 end
 
-# Design: §12.7, D-543.
-"""
-One normalized record, the frame it applies at, its writer's index and a thunk
-that records and applies its batch into the trace it is given.
-"""
-const ReplayRecord = @NamedTuple{frame::Int, writer::Int, thunk::Function}
-
 # Design: §12.7, D-101, D-218.
 # `frames` is the recording's own length, the cap on every advance in
 # `:replay`, held here so `step!` and `run!` cap without the `Trace`.
 """
-The recording as `_compile_feed` hands it to the loop, its records in drain
-order with `next` the first not yet applied.
+The recording as `_compile_feed` hands it to the loop, a writer per schema and the records in
+drain order, each value in a `Ref` as `Batch` holds it, with `next` the first not yet applied.
 """
 mutable struct ReplayFeed
-    records::Vector{ReplayRecord}
+    const writers::Vector{Writer}
+    const records::Vector{TraceBatch}
     next::Int
-    frames::Int
+    const frames::Int
+end
+
+# Design: §12.7, D-543.
+"""Load `record` into its writer's taken batch, then record and apply it as a live drain does."""
+function _apply_record!(feed::ReplayFeed, record::TraceBatch, trc::Union{Nothing,RunTrace})
+    writer = feed.writers[record.writer]
+    (; staged, touched) = writer.taken
+    fill!(touched, false)
+    for (position, value) in record.entries
+        staged[position] = value
+        touched[position] = true
+    end
+    _record_and_apply!(writer, trc, record.writer)
 end
 
 # --- replay's entry pass, validation then normalization (§12.7) ---
@@ -233,113 +231,44 @@ function _check_schemas!(diags::Vector{Diagnostic}, faces::Vector{Symbol},
     nothing
 end
 
-# Design: §12.7, D-543.
-# Captures its arguments concretely, so the batch's write and scatter
-# specialize once per writer off the loop (see `_drain_thunk`).
-_replay_thunk(table, addrs::Tuple, batch::Batch, writer_index::Int) =
-    trc -> _record_and_apply!(table, addrs, batch, trc, writer_index)
-
-# Design: §12.7, D-544.
-# A writer's thunks share one type, so its first record compiles them all. What
-# is left uncompiled here compiles inside the first frame that calls it.
-"""
-Compile each recorded writer's replay thunk for the run whose trace is `trc`, and
-the discard of each of `plane`'s writers.
-"""
-function _precompile_feed(feed::ReplayFeed, plane, trc)
-    compiled = BitSet()
-    for record in feed.records
-        record.writer in compiled && continue
-        push!(compiled, record.writer)
-        precompile(record.thunk, (typeof(trc),))
-    end
-    for entry in plane.roster
-        precompile(_discard_staged!, (typeof(_handle(entry).writer), DiagCell, Run))
-    end
-    precompile(_discard_staged!, (typeof(plane.harness), DiagCell, Run))
-    nothing
-end
-
-"""
-The target's `Writer` for one recorded schema, or `nothing` with each absent
-face collected into `diags`.
-"""
-function _replay_writer(layout::Layout, diags::Vector{Diagnostic}, tag::String,
-                        schema::Vector{Symbol}, frame::Int, faces::Vector{Symbol})
-    absent = Symbol[f for f in schema if !haskey(layout.addr, ("", f))]
-    isempty(absent) && return Writer(layout, schema)
-    for face in absent
-        push!(diags, ReplayUnknownFace(face = face, frame = frame, writer = tag,
-                                       faces = faces))
-    end
-    nothing
-end
-
 # Design: §12.7, Appendix C, D-176.
 """
-The `ReplayRecord`s of every trace batch, in drain order, collecting each
-failure into `diags` and skipping the batch it came from.
+Every trace batch as `ReplayFeed` holds its records, over the schemas' `writers`, collecting
+each failure into `diags`.
 """
-function _compile_records!(diags::Vector{Diagnostic}, sim, trc::Trace, faces::Vector{Symbol})
-    layout, table, schemas = sim.model.exec.act.layout, sim.model.exec.table, trc.schemas
-    writers = Dict{Int,Writer}()
-    replay_records = ReplayRecord[]
+function _compile_records!(diags::Vector{Diagnostic}, writers::Vector{Writer}, trc::Trace,
+                           faces::Vector{Symbol})
+    schemas = trc.schemas
+    records = TraceBatch[]
     recorded_frames = (trc.header.frame + 1):trc.frames
     for record in trc.batches
+        # a writer index past the schemas has no name, so it is spelled as given (§11.8)
+        known = 1 ≤ record.writer ≤ length(schemas)
+        tag = known ? first(schemas[record.writer]) : "writer #$(record.writer)"
         if !(record.frame in recorded_frames)
             # an ordinal outside the trace's frames would never apply
-            push!(diags, CheckpointMismatch(
-                what = :frame,
-                name = 1 ≤ record.writer ≤ length(schemas) ?
-                       Symbol(first(schemas[record.writer])) :
-                       Symbol("writer #$(record.writer)"),
-                expected = recorded_frames, found = record.frame))
+            push!(diags, CheckpointMismatch(what = :frame, name = Symbol(tag),
+                                            expected = recorded_frames, found = record.frame))
             continue
         end
-        if !(1 ≤ record.writer ≤ length(schemas))
-            # no schema, so the writer's tag is spelled by index (§11.8)
-            for (face_position, _) in record.entries
-                push!(diags, ReplayUnknownFace(face = face_position, frame = record.frame,
-                                               writer = "writer #$(record.writer)",
-                                               faces = faces))
-            end
-            continue
-        end
-        (tag, schema) = schemas[record.writer]
-        if !haskey(writers, record.writer)
-            writer = _replay_writer(layout, diags, tag, schema, record.frame, faces)
-            writer === nothing && continue
-            writers[record.writer] = writer
-        end
-        writer = writers[record.writer]
-        batch_values, mask, resolved =
-            Any[writer.blank.staged...], fill(false, length(schema)), true
-        for (face_position, value) in record.entries
-            if !(1 ≤ face_position ≤ length(schema))
-                push!(diags, ReplayUnknownFace(face = face_position, frame = record.frame,
+        types = known ? writers[record.writer].types : Any[]
+        entries = Pair{Int,Any}[]
+        for (position, value) in record.entries
+            if !(1 ≤ position ≤ length(types))
+                push!(diags, ReplayUnknownFace(face = position, frame = record.frame,
                                                writer = tag, faces = faces))
-                resolved = false
                 continue
             end
-            batch_values[face_position] = try
-                convert(writer.types[face_position], value)
+            try
+                push!(entries, Pair{Int,Any}(position, Base.RefValue{types[position]}(value)))   # converts
             catch
                 push!(diags, CheckpointMismatch(what = :root_input,
-                                                name = schema[face_position],
-                                                expected = writer.types[face_position],
-                                                found = value))
-                resolved = false
-                continue
+                                                name = last(schemas[record.writer])[position],
+                                                expected = types[position], found = value))
             end
-            mask[face_position] = true
         end
-        resolved || continue
-        batch = Batch(convert(typeof(writer.blank.staged), (batch_values...,)), (mask...,))
-        push!(replay_records,
-              (frame = record.frame, writer = record.writer,
-               thunk = _replay_thunk(table, writer.addrs, batch, record.writer)))
+        push!(records, TraceBatch(record.frame, record.writer, entries))
     end
     # stable, so a trace already in drain order keeps its recorded order (§11.5)
-    sort!(replay_records; by = r -> (r.frame, r.writer), alg = MergeSort)
-    replay_records
+    sort!(records; by = record -> (record.frame, record.writer), alg = MergeSort)
 end

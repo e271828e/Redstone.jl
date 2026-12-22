@@ -214,11 +214,11 @@ function dataplane_exchange()
     @testset "a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-202)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        stage!(sim, "a" => 1.0); drain!(sim, sim.data_plane.roster)  # warm the writer's one scatter
+        stage!(sim, "a" => 1.0); drain!(sim, sim.data_plane.roster)  # warm the port type's one write
         stage!(sim, "a" => 1.0)
         @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
-        # A never-drained sparsity pattern costs the same nothing: the scatter is
-        # one specialization per writer, never one per touched-face combination.
+        # A never-drained sparsity pattern costs the same nothing: the write is one
+        # specialization per port type, never one per touched-face combination.
         stage!(sim, "b" => 1.0)
         @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
         stage!(sim, "a" => 1.0, "b" => 2.0)
@@ -250,7 +250,7 @@ function dataplane_wide_surface()
         @test signal(sim, "", :a1) === 0.0                 # never staged, never touched
         dense = () -> stage!(sim, ("a$i" => Float64(i) for i in 1:17)...,
                                   ("b$i" => -Float64(i) for i in 1:17)...)
-        dense(); drain!(sim, sim.data_plane.roster)            # warm the wide scatter
+        dense(); drain!(sim, sim.data_plane.roster)            # warm it
         @test signal(sim, "", :b17) === -17.0
         stage!(sim, "a7" => 1.0)
         @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
@@ -693,12 +693,11 @@ function dataplane_cell()
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle, "a" => 1.0)
         stage!(handle, "b" => 2.0)
-        cell = handle.writer.cell
-        Redstone._wait_busy!(cell)              # a stage in flight, as another task holds it
+        hold_word!(handle.writer)                   # a stage in flight, as another task holds it
         step!(sim)
         @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 0.0
         @test isempty(trace(sim).batches)
-        Redstone._leave!(cell, Redstone.CELL_PENDING)
+        leave_word!(handle.writer)
         step!(sim)
         @test signal(sim, "", :a) === 1.0 && signal(sim, "", :b) === 2.0
         @test trace(sim).batches == [TraceBatch(2, 1, Pair{Int,Any}[1 => 1.0, 2 => 2.0])]
@@ -709,14 +708,13 @@ function dataplane_cell()
         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle, "a" => 1.0)
-        cell = handle.writer.cell
-        Redstone._wait_busy!(cell)              # a stage in flight, as another task holds it
+        hold_word!(handle.writer)                   # a stage in flight, as another task holds it
         # Sticky to this thread and queued ahead of this task, so the stager has
         # met the busy word once the yield returns, and has yielded back.
         stager = @async stage!(handle, "b" => 2.0)
         yield()
         @test !istaskdone(stager)
-        Redstone._leave!(cell, Redstone.CELL_PENDING)
+        leave_word!(handle.writer)
         @test timedwait(() -> istaskdone(stager), 60.0; pollint = 0.01) === :ok
         wait(stager)
         merged = staged_batch(handle.writer)
@@ -728,12 +726,11 @@ function dataplane_cell()
         handle = attach!(sim, Pad("d"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(sim, "b" => 2.0)
-        cell = handle.writer.cell
-        Redstone._wait_busy!(cell)              # a stage in flight into the empty device cell
+        hold_word!(handle.writer)                   # a stage in flight into the empty device cell
         door = @async init!(sim, set(u = (a = 0.0, b = 0.0)))
         yield()                                 # parks the door as it parks the stager above
         @test !istaskdone(door)
-        Redstone._leave!(cell, Redstone.CELL_PENDING)   # the stage lands
+        leave_word!(handle.writer)   # the stage lands
         @test timedwait(() -> istaskdone(door), 60.0; pollint = 0.01) === :ok
         wait(door)
         @test staged_batch(handle.writer) === nothing && staged_batch(sim.data_plane.harness) === nothing

@@ -1,72 +1,13 @@
 # The data plane (§10.7, §11, §11.1, §11.2, §11.8, §13.2). It holds the staging
-# cells and their drain, the diagnostic channel and the framework status, and
+# cells, the diagnostic channel and the framework status, and
 # snapshot publication with the log. The cells' owners live in roster.jl, the
 # device tasks in devices.jl, the trace in trace.jl, the pacer in control.jl and
 # the kinds in diagnostics.jl. `stage!`, `drain!`, `publish!` and `latest` live
 # in sim.jl.
 
-# Design: §11.1, §11.4.
-# Every taker reaches the word and the batch through the cell's address
-# (`_cell_address`), since `stage!`'s shim holds the cell untyped and a field
-# atomic on an untyped object boxes its result. The word is the first field.
-"""The staging cell, a writer's batch held in place under a word of three states."""
-mutable struct StagingCell{B}
-    @atomic state::UInt8      # CELL_EMPTY, CELL_PENDING or CELL_BUSY
-    batch::B                  # read and written only by the taker that left the word busy
-end
-
 const CELL_EMPTY = 0x00
 const CELL_PENDING = 0x01
 const CELL_BUSY = 0x02
-
-_cell_address(@nospecialize(cell::StagingCell)) = Ptr{UInt8}(pointer_from_objref(cell))
-
-# Design: §11.4.
-# Only the loop inside a frame tries; every other taker waits, yielding as it spins.
-# A busy span holds no call into Julia code, no allocation, yield or safepoint, so an
-# ordinary interrupt cannot land in it. A forced one can, and leaves the word busy for good.
-"""Take a pending batch, leaving the word busy, or return `false` and take nothing."""
-_try_pending!(@nospecialize(cell::StagingCell)) =
-    GC.@preserve cell unsafe_replace!(_cell_address(cell), CELL_PENDING, CELL_BUSY,
-                                      :acquire, :monotonic).success
-
-"""Wait out busy, then take a pending batch as `_try_pending!` does, or return `false` on an empty cell."""
-function _wait_pending!(@nospecialize(cell::StagingCell))
-    GC.@preserve cell begin
-        word = _cell_address(cell)
-        while true
-            state = unsafe_load(word, :monotonic)
-            state == CELL_EMPTY && return false
-            state == CELL_PENDING &&
-                unsafe_replace!(word, CELL_PENDING, CELL_BUSY, :acquire, :monotonic).success &&
-                return true
-            yield()
-        end
-    end
-end
-
-"""Wait out busy and leave the word busy, returning the state it held."""
-function _wait_busy!(@nospecialize(cell::StagingCell))
-    GC.@preserve cell begin
-        word = _cell_address(cell)
-        while true
-            state = unsafe_load(word, :monotonic)
-            state != CELL_BUSY &&
-                unsafe_replace!(word, state, CELL_BUSY, :acquire, :monotonic).success &&
-                return state
-            yield()
-        end
-    end
-end
-
-"""Leave the word at `state`, publishing what the holder wrote."""
-_leave!(@nospecialize(cell::StagingCell), state::UInt8) =
-    (GC.@preserve cell unsafe_store!(_cell_address(cell), state, :release); nothing)
-
-# Copied by a load ahead of the leave, so the copy never reads a later stage.
-"""The batch of `cell`, which the caller holds busy."""
-_held_batch(cell::StagingCell{B}) where {B} =
-    GC.@preserve cell unsafe_load(Ptr{B}(_cell_address(cell) + fieldoffset(StagingCell{B}, 2)))
 
 # --- the diagnostic channel (§11.8, §13.2, Appendix C) -------------------------
 
@@ -297,28 +238,6 @@ stale(record::WriterStatus; now::Float64 = time()) =
 # The wrapper catches every non-interrupt throw, so a device task never fails.
 _task_state(task::Task) = istaskdone(task) ? :done : :running
 
-# Design: §11.4, D-202.
-# Never a tuple of `Union{Nothing,Tᵢ}`, whose touched-face patterns would each
-# be a concrete type and make the drain's scatter specialize per pattern.
-"""One writer's staged values and their touched mask, as two positional tuples."""
-struct Batch{V<:Tuple,M<:Tuple}
-    staged::V                  # position → the staged (or placeholder) value
-    mask::M                  # position → touched this time (NTuple{n,Bool})
-end
-
-# Design: §11.3, §11.4, D-202.
-"""
-One write surface compiled at a stopped-sim point, its schema, types, addresses
-and blank batch beside its staging cell.
-"""
-struct Writer{B<:Batch,A<:Tuple}
-    faces::Vector{Symbol}    # position → face name: the schema
-    types::Vector{Any}       # position → the root input's declared type Tᵢ
-    addrs::A                 # position → the root input's cell address
-    blank::B                 # placeholders under an all-clear mask
-    cell::StagingCell{B}
-end
-
 _port_type(::CellAddr{P,K}) where {P,K} = P
 
 # Design: §11.5, D-543.
@@ -328,14 +247,75 @@ _port_type(::CellAddr{P,K}) where {P,K} = P
 _face_types(layout::Layout, faces::Vector{Symbol}) =
     Any[_port_type(layout.addr[("", f)]) for f in faces]
 
-function Writer(layout::Layout, faces::Vector{Symbol})
-    addrs = Tuple(layout.addr[("", f)] for f in faces)
+# Design: §11.4.
+# It holds the blocks, since a dynamic call boxes a `SignalTable` argument, and only
+# those `P` lies in (see `_input_port`), so its type is the same across models.
+"""One root input's cell address beside the blocks it writes."""
+struct InputPort{P,K,ST<:SignalTable}
+    addr::CellAddr{P,K}
+    table::ST
+end
+_input_port(addr::CellAddr{P}, table::SignalTable) where {P} =
+    InputPort(addr, SignalTable(NamedTuple{Tuple(_cell_key(L) for L in leaf_eltypes(P))}(table.blocks)))
+
+_write_input!(port::InputPort{P}, value::Base.RefValue{P}) where {P} =
+    scatter_cell!(port.table, port.addr, value[])
+
+# Design: §11.4, D-202.
+"""One writer's staged values and the marks of the faces staged, by position."""
+struct Batch
+    staged::Vector{Any}        # position → a `Base.RefValue` of the root input's declared type
+    touched::Vector{Bool}
+end
+Batch(types::Vector{Any}) = Batch(Any[Base.RefValue{P}() for P in types], fill(false, length(types)))
+
+# Design: §11.1, §11.3, §11.4, D-545.
+# While the word is busy its holder alone touches `pending`, and only the loop's task
+# touches `taken`. An empty word leaves no mark in `pending` (see `_take_batch!`).
+"""
+One write surface compiled at a stopped-sim point, its schema and its staging cell, a
+word of three states over the batch stagers fill, beside the batch the loop took last.
+"""
+mutable struct Writer
+    const faces::Vector{Symbol}    # position → face name: the schema
+    const types::Vector{Any}       # position → the root input's declared type
+    const sizes::Vector{Int}       # position → that type's bytes
+    const ports::Vector{Any}       # position → the root input's `InputPort`
+    @atomic word::UInt8            # CELL_EMPTY, CELL_PENDING or CELL_BUSY
+    pending::Batch
+    taken::Batch
+end
+
+# Design: §11.4, D-544.
+# A frame reaches `_write_input!` by a dynamic call, so each type's compile is paid here.
+function Writer(exec::Executor, faces::Vector{Symbol})
+    layout = exec.act.layout
     types = _face_types(layout, faces)
-    probes = Dict(f => v for (f, v) in layout.root_inputs)
-    placeholders = Tuple(convert(types[i], probes[faces[i]]) for i in eachindex(faces))
-    blank = Batch(convert(Tuple{types...}, placeholders), ntuple(_ -> false, length(faces)))
-    Writer{typeof(blank),typeof(addrs)}(faces, types, addrs, blank,
-                                        StagingCell{typeof(blank)}(CELL_EMPTY, blank))
+    ports = Any[_input_port(layout.addr[("", f)], exec.table) for f in faces]
+    for (port_type, P) in unique(zip(map(typeof, ports), types))
+        precompile(_write_input!, (port_type, Base.RefValue{P}))
+    end
+    Writer(faces, types, Int[sizeof(P) for P in types], ports, CELL_EMPTY, Batch(types), Batch(types))
+end
+
+# Design: §11.1, §11.4, D-545.
+# Only the loop inside a frame tries; every other taker waits, yielding as it spins.
+# A busy span here or in `_merge_batch!` holds no call into Julia code, no allocation,
+# yield or safepoint, so an ordinary interrupt cannot land in it. A forced one can, and
+# leaves the word busy for good.
+"""
+Swap the pending batch into `writer.taken` and leave the cell empty, or return `false` with
+nothing pending. A stage in flight is waited out under `waits`, and else counts as nothing.
+"""
+function _take_batch!(writer::Writer, waits::Bool)
+    fill!(writer.taken.touched, false)
+    while !(@atomicreplace :acquire :monotonic writer.word CELL_PENDING => CELL_BUSY).success
+        waits && (@atomic :monotonic writer.word) != CELL_EMPTY || return false
+        yield()
+    end
+    writer.pending, writer.taken = writer.taken, writer.pending
+    @atomic :release writer.word = CELL_EMPTY
+    true
 end
 
 # Design: §11.3, D-498, D-536.
@@ -354,15 +334,13 @@ face_incumbent(index::ClaimIndex, face::Symbol) =
     @lock index.lock get(index.incumbents, face, nothing)
 
 # Design: §11.4, §11.6, §12.7, D-104, D-202, D-546.
-# Takes the writer untyped, so the call into it is static whatever the writer's
-# type and specializes on the pairs' types alone.
 """Stage `writes` into `writer`'s cell, or record or throw what a finding requires."""
-function stage_writes!(@nospecialize(writer::Writer), writes::Tuple{Vararg{Pair}},
+function stage_writes!(writer::Writer, writes::Tuple{Vararg{Pair}},
                        claimed_by::ClaimIndex, diag_cell::DiagCell,
                        device::Union{Nothing,String}, layout)
     isempty(writes) && return nothing
     positions = _typed_positions(writer.faces, writer.types, writes)
-    all(>(0), positions) ? _merge_cell!(writer.cell, positions, writes) :
+    all(>(0), positions) ? _merge_batch!(writer, positions, writes) :
                            _stage_findings!(writer, writes, claimed_by, diag_cell, device, layout)
     nothing
 end
@@ -376,8 +354,6 @@ end
     Expr(:block, Expr(:meta, :inline), positions)
 end
 
-# This test and the one in `_stage_findings!` are all that keep a value of
-# another type out of the raw store in `_store_values!`.
 """The position of `key`'s face, or 0 off the surface or for a `value_type` not its face's."""
 function _typed_position(faces::Vector{Symbol}, types::Vector{Any}, key, value_type::Type)
     position = something(findfirst(==(Symbol(key)), faces), 0)
@@ -392,7 +368,7 @@ end
 Stage each standing entry of `writes`, throwing every `ArgumentInvalid` together
 before it reports the other findings into `diag_cell`.
 """
-@noinline function _stage_findings!(@nospecialize(writer::Writer), @nospecialize(writes::Tuple),
+@noinline function _stage_findings!(writer::Writer, @nospecialize(writes::Tuple),
                                     claimed_by::ClaimIndex, diag_cell::DiagCell,
                                     device::Union{Nothing,String}, layout)
     positions, standing = Int[], Pair[]
@@ -432,89 +408,35 @@ before it reports the other findings into `diag_cell`.
     any(d -> d isa ArgumentInvalid, findings) &&
         throw(DiagnosticError(Diagnostic[d for d in findings if d isa ArgumentInvalid]))
     foreach(d -> report_cell!(diag_cell, d), findings)
-    isempty(standing) || _merge_cell!(writer.cell, Tuple(positions), Tuple(standing))
+    isempty(standing) || _merge_batch!(writer, Tuple(positions), Tuple(standing))
     nothing
 end
 
-# Design: §11.4, D-202.
-# Read off the cell's type, so the shim needs no parameter of the writer's.
-"""
-The batch's values tuple type, the byte offsets from the cell's address of that
-tuple and of the mask, and the mask's size in bytes.
-"""
-function _batch_layout(@nospecialize(cell::StagingCell))
-    cell_type = typeof(cell)::DataType
-    batch_type = fieldtype(cell_type, 2)::DataType
-    at = Int(fieldoffset(cell_type, 2))
-    (fieldtype(batch_type, 1)::DataType, at + Int(fieldoffset(batch_type, 1)),
-     at + Int(fieldoffset(batch_type, 2)), UInt(sizeof(fieldtype(batch_type, 2)::DataType)::Int))
-end
-
-# A closure capturing the values type would be a type per batch, built at the call.
-@generated _value_offsets(values_type::DataType, values_at::Int, positions::NTuple{N,Int}) where {N} =
-    _unrolled_tuple(i -> :(values_at + Int(fieldoffset(values_type, positions[$i]))), N)
-
-# Design: §11.1, §11.4, D-104, D-202.
-# Every offset is read before the take, and an empty cell's stale mask of bytes
-# is cleared first.
-"""Write each value of `writes` at its position into `cell`'s batch, the newest winning, and leave it pending."""
-function _merge_cell!(@nospecialize(cell::StagingCell), positions::Tuple{Vararg{Int}},
-                      writes::Tuple)
-    values_type, values_at, mask_at, mask_size = _batch_layout(cell)
-    value_ats = _value_offsets(values_type, values_at, positions)
-    GC.@preserve cell begin
-        address = _cell_address(cell)
-        _wait_busy!(cell) == CELL_EMPTY && Libc.memset(address + mask_at, 0, mask_size)
-        _store_values!(address, value_ats, writes)
-        for position in positions
-            unsafe_store!(address + mask_at + position - 1, 0x01)
-        end
-        _leave!(cell, CELL_PENDING)
+# Design: §11.1, §11.4, D-104, D-202, D-545.
+"""Write each value of `writes` at its position into the pending batch, the newest winning."""
+function _merge_batch!(writer::Writer, positions::Tuple{Vararg{Int}}, writes::Tuple)
+    while true
+        state = @atomic :monotonic writer.word
+        state != CELL_BUSY &&
+            (@atomicreplace :acquire :monotonic writer.word state => CELL_BUSY).success && break
+        yield()
     end
+    _store_values!(writer.pending, positions, writes)
+    @atomic :release writer.word = CELL_PENDING
     nothing
 end
 
-@generated function _store_values!(address::Ptr{UInt8}, value_ats::Tuple, writes::Tuple)
+# Inlined, since a call could be a safepoint (see `_take_batch!`).
+@generated function _store_values!(batch::Batch, positions::Tuple, writes::Tuple)
     statements = Expr(:block, Expr(:meta, :inline))
     for i in 1:fieldcount(writes)
-        push!(statements.args, :(unsafe_store!(Ptr{$(fieldtype(fieldtype(writes, i), 2))}(address + value_ats[$i]),
-                                               writes[$i].second)))
+        P = fieldtype(fieldtype(writes, i), 2)
+        push!(statements.args,
+              :((batch.staged[positions[$i]]::Base.RefValue{$P})[] = writes[$i].second),
+              :(batch.touched[positions[$i]] = true))
     end
     push!(statements.args, :nothing)
     statements
-end
-
-# Design: §11.4, D-202.
-@generated function _apply!(table, addrs::Tuple, batch::Batch)
-    statements = [:(batch.mask[$i] && scatter_cell!(table, addrs[$i], batch.staged[$i]))
-                  for i in 1:fieldcount(fieldtype(batch, :mask))]
-    quote
-        $(statements...)
-        nothing
-    end
-end
-
-# Design: §11.4, §11.5, §12.7, D-543.
-# The record precedes the scatter, so a page refused inside `_record!` throws
-# before the table is touched. A replay thunk calls it too. `trc` is untyped
-# for include order alone.
-"""Record `batch` into the run's trace under `writer_index`, then apply it to `table`."""
-function _record_and_apply!(table, addrs::Tuple, batch::Batch, trc, writer_index::Int)
-    trc === nothing || _record!(trc, writer_index, batch)
-    _apply!(table, addrs, batch)
-    nothing
-end
-
-# Design: §11.4, §11.5, D-260.
-# The trace records here and nowhere earlier, since only the drained batch is
-# the coalesced truth.
-function _drain!(table, writer::Writer, trc, writer_index::Int)
-    cell = writer.cell
-    _try_pending!(cell) || return false   # a stage in flight leaves its batch to the next frame top
-    batch = _held_batch(cell)
-    _leave!(cell, CELL_EMPTY)
-    _record_and_apply!(table, writer.addrs, batch, trc, writer_index)
-    true          # a batch reached the table: the drain's report (§10.3, D-447)
 end
 
 # --- publication (§11.2) -------------------------------------------------------
