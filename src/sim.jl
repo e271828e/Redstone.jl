@@ -1559,7 +1559,7 @@ function _init_devices!(sim::Simulation, roster, live)
     for entry in roster
         push!(live, entry)
         try
-            init!(entry.dev)
+            invokelatest(init!, entry.dev)    # (see `invoke_declaration`)
         catch err
             _shutdown!(entry)
             pop!(live)                        # released, so an interrupt in an arm can't repeat it
@@ -1602,7 +1602,7 @@ function _tail!(sim::Simulation, entries::Vector{RosterEntry}, tasks::Vector{Tas
     try
         for entry in entries
             try
-                unblock!(entry.dev)
+                invokelatest(unblock!, entry.dev)
             catch err
                 err isa InterruptException && rethrow()
                 @warn "unblock! of $(_who(entry)) threw; its task can now exit only " *

@@ -717,8 +717,9 @@ _keep_logs_mapped() = (LOG_EXITING[] = true; nothing)
 # unmapped memory. The counts fall in a finalizer, which may not lock.
 """A zeroed array of `dims` mapped for a log or a trace."""
 function _reserved(::Type{A}, dims::Tuple) where {A<:Array}
-    prod(dims) == 0 && return A(undef, dims)
-    _mapped(A, dims, prod(dims) * sizeof(eltype(A)))   # a log's size bounded by `RunLog`'s checks
+    n_elements = *(dims...)   # never `prod`, which a package's `mapreduce` method would invalidate
+    n_elements == 0 && return A(undef, dims)
+    _mapped(A, dims, n_elements * sizeof(eltype(A)))   # a log's size bounded by `RunLog`'s checks
 end
 
 # The mark follows the count down, so a log freed elsewhere never delays a door's collection.

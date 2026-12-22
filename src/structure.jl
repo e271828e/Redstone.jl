@@ -777,22 +777,23 @@ function resolve_authored(entry::String, base::String, @nospecialize(level), pat
     segments = String.(split(path, '/'))
     here, here_path, i = level, base, 1
     while i ≤ length(segments)
+        # Bound per step, since a closure over the reassigned `i` would box it.
+        segment = segments[i]
+        pair = i < length(segments) ? segment * "/" * segments[i + 1] : segment
         # A primitive has no level row below the root, and a component field of
         # one is inert (§8.5, `ClassUnreadable.holds_components`).
         row = _level_index(structure, here_path)
         if row === nothing
             push!(diags, PathResolution(path = here_path, entry = entry, spelling = String(path),
-                                       reason = :unknown_child, segment = segments[i]))
+                                       reason = :unknown_child, segment = segment))
             return nothing
         end
         kids = structure.levels[row].children
-        child_index = findfirst(kid -> kid.segment == segments[i], kids)
-        child_index === nothing && i < length(segments) &&
-            (child_index =
-                 findfirst(kid -> kid.segment == segments[i] * "/" * segments[i + 1], kids))
+        child_index = something(findfirst(kid -> kid.segment == segment, kids),
+                                findfirst(kid -> kid.segment == pair, kids), Some(nothing))
         if child_index === nothing
             push!(diags, PathResolution(path = here_path, entry = entry, spelling = String(path),
-                                       reason = :unknown_child, segment = segments[i],
+                                       reason = :unknown_child, segment = segment,
                                        candidates = String[kid.segment for kid in kids]))
             return nothing
         end

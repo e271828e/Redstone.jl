@@ -585,7 +585,8 @@ function _undeclared(entry::CEntry, comp_entry::ComponentEntry, fields::NamedTup
     role = haskey(_keyed(declared.outs, default_name(y_types)), entry.field) ? :output_port :
            haskey(_keyed(declared.ins, default_name(u_types)), entry.field) ? :input_port :
            declares(declared, ws_init) &&
-           haskey(ws_init(instance, tier === CONTINUOUS ? T : Float64), entry.field) ? :workspace :
+           haskey(invoke_declaration(ws_init, instance, tier === CONTINUOUS ? T : Float64), entry.field) ?
+               :workspace :
            nothing
     _condition_violation(entry, :undeclared_field; candidates = collect(keys(fields)), role = role)
 end

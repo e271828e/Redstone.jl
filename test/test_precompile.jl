@@ -1,13 +1,16 @@
 # --- the precompile workload (§9.7) ----------------------------------------------
-# A fresh process declares component types of its own, as a user's file does, then
-# runs the call that built the package image. A Redstone method it still compiles
-# is one the image lacks or one the declarations invalidated. `test_build.jl`'s
+# A fresh process declares component types, a device type and an operator of its
+# own, as a user's file and the packages it loads do, then runs the call that
+# built the package image. A Redstone method it still compiles is one the image
+# lacks or one the declarations invalidated. `test_build.jl`'s
 # specialization counts hold the other half, that a new type needs no new code.
 
 const DECLARE_THEN_WORKLOAD = """
 using Redstone, StaticArrays
-import Redstone: AbstractComponent, StateEvent, x_init, s_init, m_init, u_types, y_types,
-    y_state, y_feedthrough, x_deriv, s_update, state_events
+import Redstone: AbstractComponent, AbstractDevice, StateEvent, StopFlag, NO_STOP, x_init,
+    s_init, m_init, ws_init, u_types, y_types, y_state, y_feedthrough, x_deriv, s_update,
+    x_projection, state_events, stop_reason, local_wires, input_wires, output_wires,
+    sample_times, init!, loop, shutdown!, unblock!
 
 struct Oscillator <: AbstractComponent end
 x_init(::Oscillator) = SVector(0.0, 0.0)
@@ -31,6 +34,33 @@ y_types(::Crossings) = (count = Int,)
 y_state(::Crossings, (; m)) = (count = m.count,)
 state_events(::Crossings) =
     (cross = StateEvent((_, (; u)) -> u - 0.02, (_, (; m)) -> (m = (count = m.count + 1,),)),)
+
+struct Attitude <: AbstractComponent end
+x_init(::Attitude) = SVector(1.0, 0.0)
+ws_init(::Attitude, ::Type{T}) where {T} = zeros(T, 2)
+y_types(::Attitude) = (stop = StopFlag,)
+y_state(::Attitude, _) = (stop = NO_STOP,)
+x_deriv(::Attitude, (; x)) = SVector(-x[2], x[1])
+x_projection(::Attitude, x) = x / sqrt(x[1]^2 + x[2]^2)
+stop_reason(::Attitude) = "never"
+
+struct Loop <: AbstractComponent
+    plant::Oscillator
+    ctl::Regulator
+end
+local_wires(::Loop) = ("ctl/u" => "plant/u", "plant/y" => "ctl/y")
+input_wires(::Loop) = ("r" => "ctl/r",)
+output_wires(::Loop) = ("plant/y" => "y",)
+sample_times(::Loop) = (;)
+
+struct Panel <: AbstractDevice end
+init!(::Panel) = nothing
+loop(::Panel, handle) = nothing
+shutdown!(::Panel) = nothing
+unblock!(::Panel) = nothing
+
+struct Polynomial{T} end
+Base.:*(p::P, ::T) where {T, P <: Polynomial{T}} = p
 
 Redstone.workload()
 """

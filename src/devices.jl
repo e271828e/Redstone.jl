@@ -528,7 +528,7 @@ orphaned(record::WriterStatus) = record.task_state === :done
 """Run the device's `shutdown!`, logging a throw and forwarding an interrupt as a stop."""
 function _shutdown!(entry::RosterEntry)
     try
-        shutdown!(entry.dev)
+        invokelatest(shutdown!, entry.dev)      # (see `invoke_declaration`)
     catch err
         if err isa InterruptException
             @warn "shutdown! of $(_who(entry)) was interrupted; its resources may leak (§11.6, §12.4)"
@@ -552,7 +552,7 @@ and run `shutdown!` and the abort check on every exit.
 """
 function _wrap(entry::RosterEntry)
     try
-        loop(entry.dev, entry.handle)
+        invokelatest(loop, entry.dev, entry.handle)
     catch err
         if err isa InterruptException
             # The operator's stop, forwarded and never a crash (§11.6, D-132).

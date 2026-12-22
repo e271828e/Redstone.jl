@@ -1018,15 +1018,16 @@ _passes_frame(err) =
     err isa DiagnosticError || err isa InternalInvariant || err isa InterruptException
 
 # Design: §13.2, D-248.
-# A read may stay bare where the build already invoked the same declaration
-# through here and it returned, as `conditions.jl` reads `ws_init`.
+# `invokelatest`, here and at a device's methods, leaves compiled code no edge
+# to `fn`'s method table. A user's first `x_projection` or `init!` would
+# otherwise invalidate the package image.
 """
 `fn(comp, args...)`, a throw out of it framed as a `UserCodeFraming` at the path
 `at_component` bound.
 """
 function invoke_declaration(fn, @nospecialize(comp), args...)
     try
-        fn(comp, args...)
+        invokelatest(fn, comp, args...)
     catch err
         _passes_frame(err) && rethrow()
         refuse(UserCodeFraming(path = COMPONENT_PATH[], fn = String(nameof(fn)), cause = err))
