@@ -176,8 +176,7 @@ end
 # Design: §14.3, D-437, D-438.
 """Throw `ConditionNodeMisuse` where the payload `p` is `nothing`."""
 _payload(name, p) = p !== nothing ||
-    throw(DiagnosticError(ConditionNodeMisuse(
-        observed = typeof(p), reason = :set_payload, payload = name)))
+    refuse(ConditionNodeMisuse(observed = typeof(p), reason = :set_payload, payload = name))
 
 # Design: §14.2, §14.3, §14.9, D-277, D-278.
 """
@@ -202,11 +201,10 @@ is `ConditionNodeMisuse` on a condition node, and `ReadSetMisuse` on a read set.
 A second argument of any other type is refused as `ConditionNodeMisuse`.
 """
 at(prefix::AbstractString, node::ConditionNode) =
-    isempty(prefix) ? throw(DiagnosticError(ConditionNodeMisuse(
-        observed = typeof(prefix), reason = :empty_prefix))) : Scoped(String(prefix), node)
+    isempty(prefix) ? refuse(ConditionNodeMisuse(observed = typeof(prefix), reason = :empty_prefix)) :
+    Scoped(String(prefix), node)
 at(prefix::AbstractString, read_set::Reads) =
-    isempty(prefix) ? throw(DiagnosticError(ReadSetMisuse(
-        observed = typeof(prefix), reason = :empty_prefix))) :
+    isempty(prefix) ? refuse(ReadSetMisuse(observed = typeof(prefix), reason = :empty_prefix)) :
     Reads(String[prefix; read_set.prefixes], read_set.labels, read_set.selectors)
 at(::AbstractString, other) = _node_misuse(other, ())
 
@@ -265,8 +263,8 @@ override(layers...) = _misuse_in(layers)
 _misuse_in(args::Tuple) = _node_misuse(args[findfirst(n -> !(n isa ConditionNode), args)],
                                        Tuple(nameof(typeof(n)) for n in args if n isa ConditionNode))
 
-_node_misuse(v, in_hand) = throw(DiagnosticError(ConditionNodeMisuse(
-    observed = typeof(v), in_hand = Symbol[in_hand...])))
+_node_misuse(v, in_hand) = refuse(ConditionNodeMisuse(observed = typeof(v),
+                                                      in_hand = Symbol[in_hand...]))
 
 # --- flattening (§14.3) --------------------------------------------------------
 # The only place path strings are ever concatenated.
@@ -595,7 +593,7 @@ _seeded_into_pinned(::Type{V}, ::Type{P}, ::Type{T}) where {V,P,T} =
 # Design: §13.1.
 function _report_violations(diags::Vector{Diagnostic})
     isempty(diags) && return nothing
-    throw(DiagnosticError(diags))
+    refuse(diags)
 end
 
 # --- root-input totality (§14.6) ------------------------------------------------
@@ -608,7 +606,7 @@ function assert_total(plan::ConditionPlan, structure::Structure, op::Symbol)
     covered = Set(plan.faces)
     uncovered = [f for f in structure.root_inputs if !(f in covered)]
     isempty(uncovered) && return nothing
-    throw(DiagnosticError(UninitializedInputs(op = op, faces = uncovered)))
+    refuse(UninitializedInputs(op = op, faces = uncovered))
 end
 
 # --- the write (§14.4) ----------------------------------------------------

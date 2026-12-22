@@ -448,7 +448,7 @@ end
 function _declared_quantity(to_exact, call::Symbol, value)
     quantity = _exact_or_nothing(() -> to_exact(value))
     quantity !== nothing && isfinite(quantity) && return quantity
-    throw(DiagnosticError(ArgumentInvalid(call = call, reason = :range, value = value)))
+    refuse(ArgumentInvalid(call = call, reason = :range, value = value))
 end
 
 # Design: §6.3, §8.7, §9.1, D-459, D-478.
@@ -487,8 +487,8 @@ struct Relative
     Relative(D::Integer, Φ::Integer = 0) =
         new(_declared_quantity(Int, :Relative, D), _declared_quantity(Int, :Relative, Φ))
     Relative(D::Real, Φ::Real = 0) =
-        throw(DiagnosticError(ArgumentInvalid(call = :Relative, reason = :not_a_count,
-                                              value = D isa Integer ? Φ : D)))
+        refuse(ArgumentInvalid(call = :Relative, reason = :not_a_count,
+                               value = D isa Integer ? Φ : D))
 end
 
 # Design: §6.3, §8.7, §9.1, §9.2, D-186, D-469, D-478, D-479.
@@ -528,9 +528,8 @@ struct Absolute
             _declared_quantity(Rational{Int}, :Absolute, τ))
     function Absolute(Δt::Real, τ::Real = 0)
         exact = Δt isa Union{Integer,Rational{<:Integer}}
-        throw(DiagnosticError(ArgumentInvalid(call = :Absolute, reason = :inexact,
-                                              argument = exact ? :τ : :Δt,
-                                              value = exact ? τ : Δt)))
+        refuse(ArgumentInvalid(call = :Absolute, reason = :inexact, argument = exact ? :τ : :Δt,
+                               value = exact ? τ : Δt))
     end
 end
 
@@ -972,7 +971,7 @@ function probe_value(::Type{P}) where {P<:Number}
         zero(P)
     catch err
         _passes_chain(err) && rethrow()
-        throw(DiagnosticError(UserCodeFraming(path = COMPONENT_PATH[], fn = "zero", inner = P, cause = err)))
+        refuse(UserCodeFraming(path = COMPONENT_PATH[], fn = "zero", inner = P, cause = err))
     end
 end
 probe_value(::Type{E}) where {E<:Enum} = first(instances(E))
@@ -994,8 +993,8 @@ function synthesize_probe_value(::Type{P}) where {P}
         probe_value(P)
     catch err
         _passes_chain(err) && rethrow()
-        throw(DiagnosticError(UserCodeFraming(path = COMPONENT_PATH[], fn = "probe_value", inner = P,
-                                              cause = err)))
+        refuse(UserCodeFraming(path = COMPONENT_PATH[], fn = "probe_value", inner = P,
+                               cause = err))
     end
     value isa P || throw(ProbeValueMiss(:wrong_type, P, typeof(value)))
     value
@@ -1020,8 +1019,7 @@ function invoke_declaration(fn, @nospecialize(comp), args...)
         fn(comp, args...)
     catch err
         _passes_frame(err) && rethrow()
-        throw(DiagnosticError(UserCodeFraming(path = COMPONENT_PATH[], fn = String(nameof(fn)),
-                                              cause = err)))
+        refuse(UserCodeFraming(path = COMPONENT_PATH[], fn = String(nameof(fn)), cause = err))
     end
 end
 
@@ -1038,20 +1036,21 @@ function invoke_probed(fn, family::Symbol, entry, @nospecialize(bundle::NamedTup
         _passes_frame(err) && rethrow()
         withheld = withheld_faces(entry.declared)
         if err isa FieldError && err.type === typeof(bundle)
-            throw(DiagnosticError(BundleFieldError(path = path, family = String(family),
-                tier = tier === CONTINUOUS ? :continuous : :discrete, field = err.field,
-                legal = collect(keys(bundle)),
-                reason = bundle_read_reason(family, tier, withheld, err.field))))
+            refuse(BundleFieldError(path = path, family = String(family),
+                                    tier = tier === CONTINUOUS ? :continuous : :discrete,
+                                    field = err.field, legal = collect(keys(bundle)),
+                                    reason = bundle_read_reason(family, tier, withheld, err.field)))
         end
         # A withheld face read off a `u` that carries the rest (§5.2, §8.2).
         if err isa FieldError && family === :y_feedthrough && haskey(bundle, :u) &&
            err.type === typeof(bundle.u) && err.field in withheld
-            throw(DiagnosticError(BundleFieldError(path = path, family = String(family),
-                tier = tier === CONTINUOUS ? :continuous : :discrete, field = err.field,
-                legal = collect(keys(bundle.u)), reason = :no_feedthrough)))
+            refuse(BundleFieldError(path = path, family = String(family),
+                                    tier = tier === CONTINUOUS ? :continuous : :discrete,
+                                    field = err.field, legal = collect(keys(bundle.u)),
+                                    reason = :no_feedthrough))
         end
-        throw(DiagnosticError(UserCodeFraming(path = path, fn = String(family),
-            bundle = collect(keys(bundle)), inputs = _inputs_spelling(bundle), cause = err)))
+        refuse(UserCodeFraming(path = path, fn = String(family), bundle = collect(keys(bundle)),
+                               inputs = _inputs_spelling(bundle), cause = err))
     end
 end
 

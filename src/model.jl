@@ -96,13 +96,13 @@ _embeds_float64(::Type) = false  # COV_EXCL_LINE
 
 # Design: Appendix C, D-256, D-534.
 function Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) where {T}
-    _embeds_float64(T) || throw(DiagnosticError(
-        ArgumentInvalid(call = :Model, reason = :scalar, argument = :T, value = T)))
+    _embeds_float64(T) || refuse(ArgumentInvalid(call = :Model, reason = :scalar, argument = :T,
+                                                 value = T))
     diags = Diagnostic[]
     chunk_size isa Integer && chunk_size ≥ 1 ||
         push!(diags, ArgumentInvalid(call = :Model, reason = :range,
                                      argument = :chunk_size, value = chunk_size))
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     _materialize(deployment, T, Int(chunk_size), deployment.algorithm)
 end
 
@@ -350,8 +350,8 @@ settled!(::NoHooks) = false  # COV_EXCL_LINE
 # compiles the check away on the loop's path.
 """Throw `ArgumentInvalid` if `model` is claimed and the hooks are not its simulation's."""
 _claimed_gate(model::Model, ::FrameHooks, call::Symbol) =
-    (@atomic :acquire model.claimed) && throw(DiagnosticError(ArgumentInvalid(
-        call = call, reason = :claimed, argument = :model)))
+    (@atomic :acquire model.claimed) && refuse(ArgumentInvalid(
+        call = call, reason = :claimed, argument = :model))
 
 # Design: §9.4, §13.4, §14.3, §14.5, §14.6, D-223, D-317, D-441, D-481, D-527.
 """
@@ -435,8 +435,7 @@ refuses it or the run from it could take no frame.
 function _check_origin(model::Model, call::Symbol, t0)
     origin = _origin(call, t0, model.deployment)
     _last_frame(model.deployment, _origin_clock(origin)) ≥ 1 ||
-        throw(DiagnosticError(ArgumentInvalid(call = call, reason = :range, argument = :t0,
-                                              value = t0)))
+        refuse(ArgumentInvalid(call = call, reason = :range, argument = :t0, value = t0))
     origin
 end
 
@@ -461,8 +460,8 @@ function _origin(call::Symbol, t0, deployment::Deployment)
         exact === nothing || _clock_integers(exact, deployment)
         exact
     end
-    origin === nothing && throw(DiagnosticError(ArgumentInvalid(
-        call = call, reason = :range, argument = :t0, value = t0)))
+    origin === nothing && refuse(ArgumentInvalid(call = call, reason = :range, argument = :t0,
+                                                 value = t0))
     origin
 end
 
@@ -892,13 +891,13 @@ end
     cursor.comp = owner; cursor.fn = FN_NONE  # the sweep is the framework's own act between the
     cursor.index = 0                          # stages and the commit — no stage, so no ordinal
     x_leaf_names = leaf_names(typeof(_keyed(exec.act.decls[owner].x, default_name(x_init))))
-    throw(DiagnosticError(NonfiniteState(
+    refuse(NonfiniteState(
         path = model.deployment.build.structure.components[owner].path,
         leaf = x_leaf_names[flat_index - first(xblocks[owner]) + 1],
         value = x[flat_index],
         t = _seconds(exec.clock.t),
         # the frame-entry index, passed down since a step may end inside its frame (D-445)
-        boundary = k - 1)))
+        boundary = k - 1))
 end
 
 # Design: §9.2, §11.8, D-250.
@@ -1131,7 +1130,7 @@ function _component_index(model::Model, call::Symbol, path::AbstractString)
     structure = model.deployment.build.structure
     diags = Diagnostic[]
     resolve_authored("`$call`", "", first(structure.levels).instance, path, structure, diags)
-    isempty(diags) || throw(DiagnosticError(only(diags)))
+    isempty(diags) || refuse(only(diags))
     _component_index(structure, path)
 end
 
@@ -1235,8 +1234,8 @@ end
 # Design: §12.6, §14, D-319, D-526, D-527.
 """Throw `ServiceLifecycle` unless `model` is consistent."""
 function _assert_consistent(model::Model, op::Symbol)
-    (@atomic :acquire model.consistent) || throw(DiagnosticError(ServiceLifecycle(
-        op = op, status = :inconsistent, legal = [:consistent])))
+    (@atomic :acquire model.consistent) || refuse(ServiceLifecycle(
+        op = op, status = :inconsistent, legal = [:consistent]))
     nothing
 end
 
@@ -1251,8 +1250,7 @@ function _assert_at_rest(model::Model, op::Symbol)
     k = _frames_to(model.deployment, clock.t, clock.t₀)
     t_frame = _grid_time(model, k)
     clock.t == oftype(clock.t, t_frame) ||
-        throw(DiagnosticError(CheckpointMidFrame(t = _seconds(clock.t), t_frame = t_frame,
-                                                 frame = k)))
+        refuse(CheckpointMidFrame(t = _seconds(clock.t), t_frame = t_frame, frame = k))
     k
 end
 
@@ -1325,13 +1323,13 @@ function restore!(model::Model{T}, model_state::ModelState{T};
     diags = Diagnostic[]
     _check_checkpoint!(diags, model, model_state)
     _check_grid!(diags, model_state)
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     _restore_state!(model, model_state; hooks)
 end
 
 # Design: D-319.
 restore!(::Model{T}, ::ModelState{S}; kw...) where {T,S} =
-    throw(DiagnosticError(CheckpointMismatch(what = :scalar, expected = S, found = T)))
+    refuse(CheckpointMismatch(what = :scalar, expected = S, found = T))
 
 # Design: D-318, D-319, D-452, D-527, D-534.
 # Ungated, and it trusts the state's grid, so a caller runs the door's checks

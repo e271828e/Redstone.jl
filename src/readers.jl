@@ -483,9 +483,9 @@ function _reads(@nospecialize(selectors::NamedTuple))
     labels = Symbol[keys(selectors)...]
     for label in labels
         selector = getfield(selectors, label)
-        selector isa ReadSelector || throw(DiagnosticError(ReadSetMisuse(
+        selector isa ReadSelector || refuse(ReadSetMisuse(
             observed = typeof(selector), reason = :not_a_selector, label = label,
-            in_hand = Symbol[Symbol(:get_, v.kind) for v in values(selectors) if v isa ReadSelector])))
+            in_hand = Symbol[Symbol(:get_, v.kind) for v in values(selectors) if v isa ReadSelector]))
     end
     Reads(String[], labels, ReadSelector[values(selectors)...])
 end
@@ -558,13 +558,13 @@ Resolve `read_set` against `build` for a reader over `source`, `:executor`,
 function _compile_reads(read_set::Reads, build::Build, ::Type{T} = Float64;
                         source::Symbol = :executor) where {T}
     reader, diags = _resolve_reads(read_set, build, T; source)
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     reader
 end
 
 # Design: D-407.
 _compile_reads(@nospecialize(other), ::Build, ::Type = Float64; source = :executor) =
-    throw(DiagnosticError(ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set)))
+    refuse(ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set))
 
 # Design: §13.1, §14.8, §14.9, D-277, D-488.
 # Each read is resolved before the next is rebased, so the refusals keep the
@@ -832,12 +832,12 @@ function gather_selector(selector::ReadSelector, build::Build, ::Type{T}, source
     diags = Diagnostic[]
     entry = _resolve_read(selector, nothing, "", first(build.structure.levels).instance, build,
                           activation(build, T), source, diags)
-    entry === nothing && throw(DiagnosticError(only(diags)))
+    entry === nothing && refuse(only(diags))
     _read(entry, holder)
 end
 gather_read_set(read_set::Reads, build::Build, ::Type{T}, source::Symbol, holder) where {T} =
     gather_reads(_compile_reads(read_set, build, T; source), holder)
 
 # Design: D-407.
-_not_a_read_set(@nospecialize(other)) = throw(DiagnosticError(
-    ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set)))
+_not_a_read_set(@nospecialize(other)) = refuse(ReadSetMisuse(
+    observed = typeof(other), reason = :not_a_read_set))

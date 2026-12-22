@@ -249,10 +249,9 @@ mutable struct Simulation{M<:Model{Float64},ST<:SignalTable}
                                          argument = :model))
         (@atomic :acquire model.claimed) &&
             push!(diags, ArgumentInvalid(call = :Simulation, reason = :claimed, argument = :model))
-        isempty(diags) || throw(DiagnosticError(diags))
+        refuse_any(diags)
         (@atomicreplace model.claimed false => true).success ||
-            throw(DiagnosticError(ArgumentInvalid(call = :Simulation, reason = :claimed,
-                                                  argument = :model)))
+            refuse(ArgumentInvalid(call = :Simulation, reason = :claimed, argument = :model))
         table = model.exec.table
         run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
                   nothing, nothing, nothing, 0, 0, false)
@@ -332,18 +331,15 @@ warnings(sim::Simulation) = warnings(sim.model)
 """`t_end` as a `Float64`, or a thrown `ArgumentInvalid` that names `call`."""
 _t_bound(sim::Simulation, t_end, call::Symbol) =
     (t_end isa Real && t_end ≥ 0 && _frames_fit(sim.model, t_end)) ? Float64(t_end) :
-    throw(DiagnosticError(ArgumentInvalid(call = call, reason = :range,
-                                          argument = :t_end, value = t_end)))
+    refuse(ArgumentInvalid(call = call, reason = :range, argument = :t_end, value = t_end))
 
 # Design: §12.1, D-269.
 """`p` as a `Float64`, or a thrown `ArgumentInvalid` that names `call`."""
 _pace_value(p, call::Symbol) = (p isa Real && p > 0) ? Float64(p) :
-    throw(DiagnosticError(ArgumentInvalid(call = call, reason = :range,
-                                          argument = :pace, value = p)))
+    refuse(ArgumentInvalid(call = call, reason = :range, argument = :pace, value = p))
 """`value` as a `Float64`, or a thrown `ArgumentInvalid` that names `call`."""
 _margin_value(value, call::Symbol) = (value isa Real && value ≥ 0) ? Float64(value) :
-    throw(DiagnosticError(ArgumentInvalid(call = call, reason = :range,
-                                          argument = :margin, value = value)))
+    refuse(ArgumentInvalid(call = call, reason = :range, argument = :margin, value = value))
 
 _t_end_frame(sim::Simulation, t_end::Float64) = _frames_to(sim.model, t_end)
 
@@ -382,13 +378,12 @@ const NONE_IGNORED = String[]
 """The collecting method's paths, or a thrown `DiagnosticError` of every refusal."""
 function _ignored_requests(layout::Layout, ignore_stop_requests; site::Symbol)
     ignore_stop_requests === :all || !(ignore_stop_requests isa Union{Symbol,AbstractString}) ||
-        throw(DiagnosticError(ArgumentInvalid(call = site, reason = :range,
-                                              argument = :ignore_stop_requests,
-                                              value = ignore_stop_requests)))
+        refuse(ArgumentInvalid(call = site, reason = :range, argument = :ignore_stop_requests,
+                               value = ignore_stop_requests))
     ignore_stop_requests === () && return NONE_IGNORED
     diags = Diagnostic[]
     r = _ignored_requests(layout, ignore_stop_requests, diags; site)
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     r
 end
 
@@ -513,8 +508,8 @@ end
 """Throw `ServiceLifecycle` unless `sim`'s state is in `legal`, one of diagnostics.jl's lists."""
 function _assert_lifecycle(sim::Simulation, op::Symbol, legal::Tuple{Vararg{Symbol}})
     state_label = lifecycle(sim)
-    state_label in legal || throw(DiagnosticError(
-        ServiceLifecycle(op = op, status = state_label, legal = collect(legal))))
+    state_label in legal || refuse(ServiceLifecycle(op = op, status = state_label,
+                                                    legal = collect(legal)))
     nothing
 end
 
@@ -564,7 +559,7 @@ Base.@nospecializeinfer function _recording(sim::Simulation, call::Symbol, trace
     (log_max isa Integer && 1 ≤ log_max ≤ typemax(Int)) || log_max === Inf ||
         _arg(:log_max, log_max)
     restore isa Bool || _arg(:restore, restore)
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     Recording(trace_switch, log_signals !== false, log_status, ranges, labels, Int(log_every),
               log_max === Inf ? typemax(Int) : Int(log_max))
 end
@@ -630,9 +625,8 @@ function _reserve_log(sim::Simulation, call::Symbol, recording::Recording)
     catch err
         err isa SystemError || err isa OverflowError || err isa OutOfMemoryError || rethrow()
         err isa OverflowError || GC.gc()         # frees what the refused log had mapped
-        throw(DiagnosticError(ArgumentInvalid(
-            call = call, reason = :reservation, argument = :log_max,
-            value = recording.log_max == typemax(Int) ? Inf : recording.log_max)))
+        refuse(ArgumentInvalid(call = call, reason = :reservation, argument = :log_max,
+                               value = recording.log_max == typemax(Int) ? Inf : recording.log_max))
     end
 end
 
@@ -648,8 +642,8 @@ function _reserve_trace(sim::Simulation, call::Symbol, recording::Recording,
         RunTrace(sim.model.exec.act.layout, vcat(inherited, _writer_schemas(sim.data_plane)), length(inherited))
     catch err
         err isa SystemError || err isa OutOfMemoryError || rethrow()
-        throw(DiagnosticError(ArgumentInvalid(call = call, reason = :reservation,
-                                              argument = :trace, value = true)))
+        refuse(ArgumentInvalid(call = call, reason = :reservation, argument = :trace,
+                               value = true))
     end
 end
 
@@ -967,14 +961,14 @@ the simulation `built`.
 function restore!(sim::Simulation, source::Union{Checkpoint,ModelState}; trace = true,
                   @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
     model_state = source isa Checkpoint ? source.state : source
-    model_state isa ModelState{Float64} || throw(DiagnosticError(CheckpointMismatch(
-        what = :scalar, expected = typeof(model_state.t), found = Float64)))
+    model_state isa ModelState{Float64} || refuse(CheckpointMismatch(
+        what = :scalar, expected = typeof(model_state.t), found = Float64))
     _assert_lifecycle(sim, :restore!, STOPPED_SIM_LEGAL)
     recording = _recording(sim, :restore!, trace, log_signals, log_status, log_every, log_max)
     diags = Diagnostic[]
     _check_checkpoint!(diags, sim.model, model_state)
     k = _check_grid!(diags, model_state)   # the frame the state's clock sits inside
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     # a model's state starts a trajectory at frame `k`, its restored boundary under ordinal 0
     _enter_checkpoint!(sim, :restore!, recording,
                        source isa Checkpoint ? source : Checkpoint(model_state, k, 1))
@@ -1081,10 +1075,10 @@ function _compile_feed(sim::Simulation, trc::Trace, restore::Bool = true)
             what = :clock, name = :frame, expected = feedable, found = sim.run.frame))
     end
     _check_schemas!(diags, faces, trc.schemas)
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     writers = Writer[Writer(sim.model.exec, tag, schema) for (tag, schema) in trc.schemas]
     records = _compile_records!(diags, writers, trc)
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     ReplayFeed(writers, records, 1, trc.frames)
 end
 
@@ -1191,15 +1185,15 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
     recording = _recording(sim, :replay!, trace, log_signals, log_status, log_every, log_max, restore)
     p, margin_seconds = _pace_value(pace, :replay!), _margin_value(margin, :replay!)
     to_boundary === nothing || to_time === nothing ||
-        throw(DiagnosticError(ArgumentInvalid(call = :replay!, reason = :both_given)))
+        refuse(ArgumentInvalid(call = :replay!, reason = :both_given))
     # The entry pass precedes the halt's range checks, so a halt beside a
     # simulation off the recording's clock is refused for the clock.
     feed = _compile_feed(sim, trc, restore)
     first_frame = restore ? trc.header.frame : sim.run.frame
     to_boundary === nothing || (to_boundary isa Integer && to_boundary ≥ first_frame &&
-        to_boundary ≤ trc.frames) || throw(DiagnosticError(
-            ArgumentInvalid(call = :replay!, reason = :range, argument = :to_boundary,
-                            value = to_boundary)))
+        to_boundary ≤ trc.frames) || refuse(ArgumentInvalid(call = :replay!, reason = :range,
+                                                            argument = :to_boundary,
+                                                            value = to_boundary))
     if to_time !== nothing
         # Floored on the header's `t₀` and `Δt_frame`, unlike `t_end`, which
         # reaches or exceeds (§12.4, D-219). A plain floor without `_frame_at`'s
@@ -1207,12 +1201,11 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
         t₀, recorded = trc.header.state.t₀, trc.header.state.deployment
         to_time isa Real && isfinite(to_time) && to_time ≥ _origin_clock(t₀) &&
             _frames_fit(recorded, to_time, t₀) ||
-            throw(DiagnosticError(ArgumentInvalid(call = :replay!, reason = :range,
-                                                  argument = :to_time, value = to_time)))
+            refuse(ArgumentInvalid(call = :replay!, reason = :range, argument = :to_time,
+                                   value = to_time))
         to_boundary = _frame_at(recorded, Float64(to_time), t₀)
-        first_frame ≤ to_boundary ≤ trc.frames || throw(DiagnosticError(
-            ArgumentInvalid(call = :replay!, reason = :range, argument = :to_time,
-                            value = to_time)))
+        first_frame ≤ to_boundary ≤ trc.frames || refuse(ArgumentInvalid(
+            call = :replay!, reason = :range, argument = :to_time, value = to_time))
     end
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
     cp = restore ? trc.header : _checkpoint(sim)
@@ -1253,8 +1246,7 @@ already `:live` is refused as `ArgumentInvalid`, since it has no recording to dr
 function live!(sim::Simulation)
     _assert_lifecycle(sim, :live!, ADVANCE_LEGAL)
     run = sim.run
-    run.feed === nothing && throw(DiagnosticError(
-        ArgumentInvalid(call = :live!, reason = :not_replaying)))
+    run.feed === nothing && refuse(ArgumentInvalid(call = :live!, reason = :not_replaying))
     run.feed = nothing
     nothing
 end
@@ -1852,15 +1844,15 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
     _assert_lifecycle(sim, :step!, ADVANCE_LEGAL)
     # own keywords first, then the policy, then the write: `replay!`'s order too
     frames === nothing || t_plus === nothing ||
-        throw(DiagnosticError(ArgumentInvalid(call = :step!, reason = :both_given)))
+        refuse(ArgumentInvalid(call = :step!, reason = :both_given))
     if t_plus === nothing
         # bounded by the last frame the run may take, so the sum below never
         # wraps (§12.6, D-445, D-450)
         frame_count = frames === nothing ? 1 : frames
         frame_count isa Integer &&
             1 ≤ frame_count ≤ _last_frame(sim.model) - sim.run.frame ||
-            throw(DiagnosticError(ArgumentInvalid(call = :step!, reason = :range,
-                                                  argument = :frames, value = frame_count)))
+            refuse(ArgumentInvalid(call = :step!, reason = :range, argument = :frames,
+                                   value = frame_count))
         frame_count = Int(frame_count)
     else
         # Checked as the frame index it lands on before the conversion, then as
@@ -1869,12 +1861,12 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
         t = sim.model.exec.clock.t                  # the frame top the duration counts from
         t_plus isa Real && isfinite(t_plus) && t_plus > 0 &&
             _frames_fit(sim.model, t + t_plus) ||
-            throw(DiagnosticError(ArgumentInvalid(call = :step!, reason = :range,
-                                                  argument = :t_plus, value = t_plus)))
+            refuse(ArgumentInvalid(call = :step!, reason = :range, argument = :t_plus,
+                                   value = t_plus))
         frame_count = max(1, _frames_to(sim.model.deployment, t + Float64(t_plus), t))
         frame_count ≤ _last_frame(sim.model) - sim.run.frame ||
-            throw(DiagnosticError(ArgumentInvalid(call = :step!, reason = :range,
-                                                  argument = :t_plus, value = t_plus)))
+            refuse(ArgumentInvalid(call = :step!, reason = :range, argument = :t_plus,
+                                   value = t_plus))
     end
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :step!)
     t_end_frame = _t_end_frame(sim, policy.t_end)
@@ -2124,9 +2116,9 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
     check_binding(new_binding)
     check_device(dev, new_binding)
     for entry in plane.roster                          # identity, before claims (§11.3)
-        entry.dev === dev && throw(DiagnosticError(AlreadyAttached(
-            device = _typename(dev), incumbent = _who(entry),
-            binding = _typename(binding(_handle(entry))))))
+        entry.dev === dev && refuse(AlreadyAttached(device = _typename(dev),
+                                                    incumbent = _who(entry),
+                                                    binding = _typename(binding(_handle(entry)))))
     end
     claim = is_input(new_binding) ?
         _claim(plane, sim.model.exec.act.layout, new_binding, _typename(dev)) : Symbol[]
@@ -2135,7 +2127,7 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
         haskey(plane.claimedby.incumbents, face) && push!(claim_diags, ClaimConflict(
             face = face, device = _typename(dev), incumbent = plane.claimedby.incumbents[face]))
     end
-    isempty(claim_diags) || throw(DiagnosticError(claim_diags))
+    refuse_any(claim_diags)
     # The output side: reads → one gather, resolved before admission commits.
     gatherer = is_output(new_binding) ?
         _compile_binding_reads(reads(new_binding), typeof(new_binding),
@@ -2185,8 +2177,8 @@ function detach!(sim::Simulation, dev::AbstractDevice)
     plane = sim.data_plane
     _assert_lifecycle(sim, :detach!, ROSTER_LEGAL)
     slot = findfirst(e -> e.dev === dev, plane.roster)
-    slot === nothing && throw(DiagnosticError(NotAttached(
-        device = _typename(dev), roster = [_who(e) for e in plane.roster])))
+    slot === nothing && refuse(NotAttached(device = _typename(dev),
+                                           roster = [_who(e) for e in plane.roster]))
     handle = plane.roster[slot].handle
     reclaim!(plane, sim.model.exec, deleteat!(copy(plane.roster), slot))
     @atomic :release handle.detached = true   # D-244
@@ -2441,8 +2433,8 @@ Base.hash(x::Series, seed::UInt) = hash(x.columns, hash(x.boundary, hash(x.frame
 function (log_series::Series)(t::Real)
     stamps, instant = log_series.t, Float64(t)
     span = isempty(stamps) ? nothing : (first(stamps), last(stamps))
-    span !== nothing && first(span) ≤ instant ≤ last(span) || throw(DiagnosticError(ArgumentInvalid(
-        call = :Series, reason = :range, argument = :t, value = t, related = span)))
+    span !== nothing && first(span) ≤ instant ≤ last(span) || refuse(ArgumentInvalid(
+        call = :Series, reason = :range, argument = :t, value = t, related = span))
     row = searchsortedlast(stamps, instant)
     map(column -> column[row], log_series.columns)
 end
@@ -2481,12 +2473,12 @@ function series(sim::Simulation, read_set::Reads)
     # a label the series' fields already take could not read as a property
     # (D-474); refused before the lifecycle, as the bare NamedTuple is
     for label in read_set.labels
-        label in _SERIES_FIELDS && throw(DiagnosticError(ReadSetMisuse(
-            observed = ReadSelector, reason = :reserved_label, label = label)))
+        label in _SERIES_FIELDS && refuse(ReadSetMisuse(observed = ReadSelector,
+                                                        reason = :reserved_label, label = label))
     end
     _assert_lifecycle(sim, :series, READER_LEGAL)
     run_log = sim.run.log
-    run_log.signals || throw(DiagnosticError(ArgumentInvalid(call = :series, reason = :disabled)))
+    run_log.signals || refuse(ArgumentInvalid(call = :series, reason = :disabled))
     reader = _compile_reads(read_set, sim.model.deployment.build, Float64; source = :table)
     entries = _logged_entries(run_log, read_set, reader.entries)
     slots = _retained_slots(run_log)
@@ -2515,7 +2507,7 @@ function _logged_entries(run_log::RunLog, read_set::Reads, entries::Vector{Any})
             push!(logged_entries, CellRead(addr))
         end
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     logged_entries
 end
 
@@ -2576,7 +2568,7 @@ function status_series(sim::Simulation)
     _assert_lifecycle(sim, :status_series, READER_LEGAL)
     run_log = sim.run.log
     run_log.status ||
-        throw(DiagnosticError(ArgumentInvalid(call = :status_series, reason = :disabled)))
+        refuse(ArgumentInvalid(call = :status_series, reason = :disabled))
     slots = _retained_slots(run_log)
     stamps = LogStamp[_stamp_at(run_log, slot) for slot in slots]
     StatusSeries([stamp.t for stamp in stamps], [stamp.frame for stamp in stamps],
@@ -2611,7 +2603,7 @@ function trace(sim::Simulation)
     _assert_lifecycle(sim, :trace, RECORDED_LEGAL)
     trc = sim.run.trace
     trc === nothing &&        # §11.5's kill switch, which rides on the run's trace (D-260)
-        throw(DiagnosticError(ArgumentInvalid(call = :trace, reason = :disabled)))
+        refuse(ArgumentInvalid(call = :trace, reason = :disabled))
     Trace(_detach(trc.header), copy(trc.schemas),
           _decoded_batches(trc, sim.model.exec.act.layout), trc.frames)
 end

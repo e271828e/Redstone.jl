@@ -49,10 +49,9 @@ function probe_stage1(structure::Structure, decls::Vector{Decls},
             # The declared shape picks the law (§9.3, D-437).
             if !is_bare(decl.outs)
                 returned isa NamedTuple ||
-                    throw(DiagnosticError(ConformanceFailure(path = path, what = stage,
-                                                        reason = :return_type, shape = :ports,
-                                                        observed = typeof(returned))))
-                isempty(returned) && throw(DiagnosticError(DeadStage(path = path, stage = stage)))
+                    refuse(ConformanceFailure(path = path, what = stage, reason = :return_type,
+                                              shape = :ports, observed = typeof(returned)))
+                isempty(returned) && refuse(DeadStage(path = path, stage = stage))
             end
             y = _keyed_return(decl.outs, returned)
             _check_ports(path, stage, y, keyed_outs(decl), T)
@@ -110,7 +109,7 @@ function _check_ports(path, stage, y::NamedTuple, outs::NamedTuple, ::Type{T}) w
                                            observed = typeof(value), declared = outs[name],
                                            activation = T))
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     nothing
 end
 
@@ -171,8 +170,8 @@ function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
     end
 
     length(order) == n_components ||
-        throw(DiagnosticError(_cycle_diagnostics(structure, edges,
-                                                 setdiff(BitSet(1:n_components), order))))
+        refuse(_cycle_diagnostics(structure, edges,
+                                  setdiff(BitSet(1:n_components), order)))
     Outputs([ComponentOutputs(entry.path, stage1_names[ci], stage2_names[ci])
              for (ci, entry) in enumerate(structure.components)], order)
 end
@@ -374,16 +373,15 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
                 continue
             elseif err isa DiagnosticError{UserCodeFraming} && err.carried.inner !== nothing
                 framing = err.carried
-                throw(DiagnosticError(UserCodeFraming(fn = framing.fn, face = face,
-                                                      inner = framing.inner,
-                                                      cause = framing.cause)))
+                refuse(UserCodeFraming(fn = framing.fn, face = face, inner = framing.inner,
+                                       cause = framing.cause))
             end
             rethrow()
         end
         # The lift runs no user code, so it takes no frame (see `_embed`).
         push!(root_inputs, (face, _embed(cell_type, value, T)))
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     # Assembly output faces alone: a primitive's input face enters nothing, since
     # a primitive below the root may share a key between its contracts (D-210).
     for level in structure.levels, face in _boundary_outputs(level)
@@ -648,10 +646,10 @@ Base.@nospecializeinfer function build(@nospecialize(root::AbstractComponent);
             _check_trial_binding(flattened, diags)   # some deployment binds it (§9.1, D-465)
             _check_event_declarations(flattened, diags)
             # The wire pass needs a clean walk's wiring (§13.1, D-229).
-            isempty(diags) || throw(DiagnosticError(diags))
+            refuse_any(diags)
             root_types = _check_wires(flattened, diags)
             # The structure step's barrier (§13.1, D-229).
-            isempty(diags) || throw(DiagnosticError(diags))
+            refuse_any(diags)
             append!(flattened.root_types, root_types)
             structure = flattened                    # complete, so an error past here carries it
             outputs, events, nominal = _nominal(structure)
@@ -925,17 +923,16 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
             # The declared shape picks the law, as in `probe_stage1` (§9.3, D-437).
             if !is_bare(decl.outs)
                 returned isa NamedTuple ||
-                    throw(DiagnosticError(ConformanceFailure(path = path, what = stage,
-                                                        reason = :return_type, shape = :namedtuple,
-                                                        observed = typeof(returned))))
-                isempty(returned) && throw(DiagnosticError(DeadStage(path = path, stage = stage)))
+                    refuse(ConformanceFailure(path = path, what = stage, reason = :return_type,
+                                              shape = :namedtuple, observed = typeof(returned)))
+                isempty(returned) && refuse(DeadStage(path = path, stage = stage))
             end
             y2 = _keyed_return(decl.outs, returned)
             _check_ports(path, stage, y2, keyed_outs(decl), T)
             # A port both stages return is written twice (§5.3, §8.3).
             twice = intersect(keys(s1), keys(y2))
             isempty(twice) ||
-                throw(DiagnosticError(ProducedByTwoStages(path = path, ports = collect(twice))))
+                refuse(ProducedByTwoStages(path = path, ports = collect(twice)))
             products[ci] = merge(s1, _embed_ports(y2, keyed_outs(decl), T))
         end
     end
@@ -952,7 +949,7 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
                                                 name for (_, letter, contents) in _stores(entry.declared)
                                                 for (name, _) in store_fields(contents, letter)]))
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
 
     # The update laws, against the complete table, a frozen one skipped (§9.4).
     empty!(diags)
@@ -971,7 +968,7 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
                                        typeof(state_decls(decl, tier)), typeof(returned), T))
         end
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
 
     # `x_projection`, held complete against `X`'s shape at `T` (§5.3, §9.3).
     empty!(diags)
@@ -983,7 +980,7 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
             _mismatches(path, "x_projection", nothing, :state, typeof(decl.x), typeof(projected), T)
         end)
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     products
 end
 
@@ -1010,8 +1007,7 @@ function probe_events(structure::Structure, act::Activation{Float64})
                 σ = invoke_probed(declared_events[name].guard, :guard, entry, bundle)
                 policy = σ isa Bool ? :non_localized :
                          σ isa Float64 ? :localized :
-                         throw(DiagnosticError(GuardForm(path = path, event = name,
-                                                    observed = typeof(σ))))
+                         refuse(GuardForm(path = path, event = name, observed = typeof(σ)))
                 _check_handler(entry, name,
                                invoke_probed(declared_events[name].handler, :handler, entry, bundle))
                 push!(event_policies, policy)
@@ -1029,9 +1025,8 @@ function _check_handler(entry::ComponentEntry, name::Symbol, returned)
     path, (; x, m) = entry.path, entry.declared
     what = "handler"        # the event rides beside it, and the renderer composes the two
     returned isa NamedTuple ||
-        throw(DiagnosticError(ConformanceFailure(path = path, what = what, event = name,
-                                            reason = :return_type,
-                                            shape = :stores, observed = typeof(returned))))
+        refuse(ConformanceFailure(path = path, what = what, event = name, reason = :return_type,
+                                  shape = :stores, observed = typeof(returned)))
     stores = Symbol[]
     x === nothing || push!(stores, :x)
     m === nothing || push!(stores, :m)
@@ -1047,7 +1042,7 @@ function _check_handler(entry::ComponentEntry, name::Symbol, returned)
                                    typeof(returned.x), Float64))
     haskey(returned, :m) && :m in stores &&
         append!(diags, _mismatches(path, what, name, :mode, typeof(m), typeof(returned.m), Float64))
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     nothing
 end
 

@@ -88,6 +88,16 @@ DiagnosticError(diags::AbstractVector{<:Diagnostic},
                 warning_list::Vector{Diagnostic} = Diagnostic[], structure = nothing) =
     DiagnosticError{Vector{Diagnostic}}(Vector{Diagnostic}(diags), warning_list, structure)
 
+# Out of line and unspecialized, so a throwing call site compiles no carrier.
+"""Throw `d`, the one diagnostic of a fail-fast site."""
+@noinline refuse(@nospecialize(d::Diagnostic)) = throw(DiagnosticError(d))
+
+"""Throw the collection `diags`."""
+@noinline refuse(diags::Vector{Diagnostic}) = throw(DiagnosticError(diags))
+
+"""Throw the collection `diags` unless it is empty."""
+refuse_any(diags::Vector{Diagnostic}) = isempty(diags) ? nothing : refuse(diags)
+
 diagnostic(carrier::DiagnosticError{<:Diagnostic}) = carrier.carried
 
 diagnostics(carrier::DiagnosticError{Vector{Diagnostic}}) = carrier.carried

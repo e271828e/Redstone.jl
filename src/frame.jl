@@ -59,8 +59,8 @@ function run_frame!(model::Model, k::Int, hooks::FrameHooks, continued::Bool)
     _assert_consistent(model, :frame!)
     last_frame = _last_frame(model)
     k ≤ last_frame ||
-        throw(DiagnosticError(ArgumentInvalid(call = :frame!, reason = :range, argument = :k,
-                                              value = k, related = last_frame)))
+        refuse(ArgumentInvalid(call = :frame!, reason = :range, argument = :k, value = k,
+                               related = last_frame))
     _hosted(model, k - 1, :loop) do model
         _phase!(model.exec.cursor, :drain)
         wrote = frame_top!(hooks)

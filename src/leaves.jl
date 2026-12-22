@@ -338,25 +338,25 @@ Base.@nospecializeinfer function _mismatches(path::String, what::String,
                                              @nospecialize(declared::Type),
                                              @nospecialize(observed::Type), @nospecialize(T::Type))
     diags = Diagnostic[]
-    refuse(reason; payload...) =
+    flag(reason; payload...) =
         push!(diags, ConformanceFailure(; path, what, event, shape, reason, payload...))
     activation = shape === :s_init || shape === :mode ? nothing : T
     if !(declared <: NamedTuple)
         declared === observed || _accepts(declared, observed, T) ||
-            refuse(:field_type; field = getfield(BARE_FIELD, shape), observed, declared, activation)
+            flag(:field_type; field = getfield(BARE_FIELD, shape), observed, declared, activation)
         return diags
     end
-    observed <: NamedTuple || (refuse(:return_type; observed); return diags)
+    observed <: NamedTuple || (flag(:return_type; observed); return diags)
     declared_fields, observed_fields = _field_names(declared), _field_names(observed)
     if shape !== :mode && !issetequal(declared_fields, observed_fields)
-        refuse(:field_set; observed_fields, declared_fields)
+        flag(:field_set; observed_fields, declared_fields)
         return diags
     end
     for field in (shape === :mode ? observed_fields : declared_fields)
-        field in declared_fields || (refuse(:field_set; field, declared_fields); continue)
+        field in declared_fields || (flag(:field_set; field, declared_fields); continue)
         P, V = fieldtype(declared, field), fieldtype(observed, field)
         P === V || _accepts(P, V, T) ||
-            refuse(:field_type; field, observed = V, declared = P, activation)
+            flag(:field_type; field, observed = V, declared = P, activation)
     end
     diags
 end
@@ -377,7 +377,7 @@ end
 @noinline _refuse_write(path::String, what::Symbol, event::Union{Nothing,Symbol}, shape::Symbol,
                         @nospecialize(declared::Type), @nospecialize(observed::Type),
                         @nospecialize(T::Type)) =
-    throw(DiagnosticError(first(_mismatches(path, String(what), event, shape, declared, observed, T))))
+    refuse(first(_mismatches(path, String(what), event, shape, declared, observed, T)))
 
 # Design: §8.2, D-263.
 _pin_hint(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =

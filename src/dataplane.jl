@@ -407,7 +407,7 @@ before it reports the other findings.
         push!(standing, face => value)
     end
     any(d -> d isa ArgumentInvalid, findings) &&
-        throw(DiagnosticError(Diagnostic[d for d in findings if d isa ArgumentInvalid]))
+        refuse(Diagnostic[d for d in findings if d isa ArgumentInvalid])
     foreach(d -> report_cell!(writer.diag, d), findings)
     isempty(standing) || _merge_batch!(writer, Tuple(positions), Tuple(standing))
     nothing

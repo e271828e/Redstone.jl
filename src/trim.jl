@@ -289,7 +289,7 @@ end
 
 function _report_trim!(diags::Vector{Diagnostic})
     isempty(diags) && return nothing
-    throw(DiagnosticError(diags))
+    refuse(diags)
 end
 
 _trim_violation(field::Symbol, reason::Symbol; kw...) =
@@ -481,13 +481,13 @@ Base.@nospecializeinfer function trim!(model::Model{Float64}, problem::TrimProbl
            condition -> init!(model, condition; t0 = origin))
 end
 
-trim!(::Model, other; kw...) = throw(DiagnosticError(
-    ArgumentInvalid(call = :trim!, argument = :problem, reason = :not_a_problem,
-                    value = string(typeof(other)))))
+trim!(::Model, other; kw...) = refuse(ArgumentInvalid(call = :trim!, argument = :problem,
+                                                      reason = :not_a_problem,
+                                                      value = string(typeof(other))))
 
 # Design: D-319.
-trim!(::Model{T}, ::TrimProblem; kw...) where {T} = throw(DiagnosticError(
-    ArgumentInvalid(call = :trim!, reason = :non_nominal, value = "Model{$T}")))
+trim!(::Model{T}, ::TrimProblem; kw...) where {T} = refuse(ArgumentInvalid(
+    call = :trim!, reason = :non_nominal, value = "Model{$T}"))
 
 # Design: §13.4, §14.4, §14.7, §14.8, D-213, D-319.
 """

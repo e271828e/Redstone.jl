@@ -134,8 +134,8 @@ method is refused at attach as `BindingContractMismatch`. A face that names no
 root input is refused as `AttachUnknownFace`, and a face another device already
 claims as `ClaimConflict`.
 """
-claims(b::AbstractBinding) = throw(DiagnosticError(
-    BindingContractMismatch(binding = _typename(b), reason = :claims_missing)))
+claims(b::AbstractBinding) = refuse(BindingContractMismatch(binding = _typename(b),
+                                                            reason = :claims_missing))
 
 # Design: §11.6, §14.4.
 """
@@ -160,8 +160,8 @@ selector that does not resolve as `ReadResolution`.
 The keyword method, `reads(; selectors...)`, builds the read set a service such
 as [`series`](@ref) takes.
 """
-reads(b::AbstractBinding) = throw(DiagnosticError(
-    BindingContractMismatch(binding = _typename(b), reason = :reads_missing)))
+reads(b::AbstractBinding) = refuse(BindingContractMismatch(binding = _typename(b),
+                                                           reason = :reads_missing))
 
 # Design: §11.6.
 """Throw `BindingContractMismatch` where a binding's traits disagree with its methods."""
@@ -170,16 +170,16 @@ function check_binding(b::AbstractBinding)
     input_side, output_side, greedy = is_input(b), is_output(b), is_greedy(b)
     claims_drifted = which(claims, Tuple{binding_type}) !== which(claims, Tuple{AbstractBinding})
     reads_drifted = which(reads, Tuple{binding_type}) !== which(reads, Tuple{AbstractBinding})
-    greedy && !input_side && throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type), reason = :greedy_without_input)))
-    input_side || output_side || throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type), reason = :neither_side)))
-    input_side && greedy && claims_drifted && throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type), reason = :greedy_with_claims)))
-    input_side || !claims_drifted || throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type), reason = :claims_without_input)))
-    output_side || !reads_drifted || throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type), reason = :reads_without_output)))
+    greedy && !input_side && refuse(BindingContractMismatch(binding = _typename(binding_type),
+                                                            reason = :greedy_without_input))
+    input_side || output_side || refuse(BindingContractMismatch(
+        binding = _typename(binding_type), reason = :neither_side))
+    input_side && greedy && claims_drifted && refuse(BindingContractMismatch(
+        binding = _typename(binding_type), reason = :greedy_with_claims))
+    input_side || !claims_drifted || refuse(BindingContractMismatch(
+        binding = _typename(binding_type), reason = :claims_without_input))
+    output_side || !reads_drifted || refuse(BindingContractMismatch(
+        binding = _typename(binding_type), reason = :reads_without_output))
     nothing
 end
 
@@ -193,8 +193,7 @@ function check_device(dev::AbstractDevice, b::AbstractBinding)
     handle_type = DeviceHandle{typeof(b)}
     which(loop, Tuple{device_type,handle_type}) ===
         which(loop, Tuple{AbstractDevice,handle_type}) &&
-        throw(DiagnosticError(DeviceContractMismatch(
-            device = _typename(device_type), reason = :no_loop)))
+        refuse(DeviceContractMismatch(device = _typename(device_type), reason = :no_loop))
     nothing
 end
 
@@ -299,9 +298,8 @@ function _claim(plane::DataPlane, layout::Layout, b::AbstractBinding, device::St
     claim = Symbol[]
     for claimed in claims(b)
         face = Symbol(claimed)
-        face in face_set || throw(DiagnosticError(
-            AttachUnknownFace(device = device, binding = _typename(b), face = face,
-                              candidates = face_set)))
+        face in face_set || refuse(AttachUnknownFace(device = device, binding = _typename(b),
+                                                     face = face, candidates = face_set))
         face in claim || push!(claim, face)
     end
     claim

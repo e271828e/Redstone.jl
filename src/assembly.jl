@@ -17,15 +17,14 @@ function classify(path::String, @nospecialize(comp),
                   leaves::Vector{Symbol} = defined_names(LEAF_FAMILY, comp))
     if _declares(local_wires, comp)
         isempty(leaves) ||
-            throw(DiagnosticError(ClassMixed(path = path, declarations = leaves)))
+            refuse(ClassMixed(path = path, declarations = leaves))
         return ASSEMBLY
     end
     isempty(leaves) || return PRIMITIVE
-    throw(DiagnosticError(ClassUnreadable(path = path, type = _typename(comp),
-                                     found = defined_names(DECLARATION_FAMILY, comp),
-                                     assembly_family = [:local_wires],
-                                     leaf_family = nameof.(LEAF_FAMILY),
-                                     holds_components = _holds_components(comp))))
+    refuse(ClassUnreadable(path = path, type = _typename(comp),
+                           found = defined_names(DECLARATION_FAMILY, comp),
+                           assembly_family = [:local_wires], leaf_family = nameof.(LEAF_FAMILY),
+                           holds_components = _holds_components(comp)))
 end
 
 """The producer `terminal` spelled for a payload string."""
@@ -133,7 +132,7 @@ function _children(path::String, @nospecialize(comp))
     end
     _check_transparent(path, comp, transparent_field, diags)
     _check_child_names(path, kids, contributors, diags)
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     kids
 end
 
@@ -291,12 +290,12 @@ that names no child, are refused as `PathResolution` too.
 function resolve(@nospecialize(assembly), path::AbstractString)
     who = "`resolve` on `$(nameof(typeof(assembly)))`"
     isempty(path) &&
-        throw(DiagnosticError(PathResolution(path = COMPONENT_PATH[], entry = who, spelling = "",
-                                             reason = :empty_path, from_body = true)))
+        refuse(PathResolution(path = COMPONENT_PATH[], entry = who, spelling = "",
+                              reason = :empty_path, from_body = true))
     diags = Diagnostic[]
     resolved = _one_level(who, "", assembly, path, String.(split(path, '/')), 0, diags;
                           from_body = true)
-    resolved === nothing && throw(DiagnosticError(only(diags)))
+    resolved === nothing && refuse(only(diags))
     first(resolved)
 end
 
@@ -309,7 +308,7 @@ function resolve_terminal(@nospecialize(assembly), path::AbstractString)
     diags = Diagnostic[]
     resolved = resolve_terminal("`resolve_terminal` on `$(nameof(typeof(assembly)))`",
                                 "", assembly, path, diags; from_body = true)
-    resolved === nothing && throw(DiagnosticError(only(diags)))
+    resolved === nothing && refuse(only(diags))
     comp, _, name = resolved
     comp, name === nothing ? "" : String(name)
 end
@@ -368,7 +367,7 @@ function _walked_faces(@nospecialize(comp), side::Int, contract, wires, face_of)
     entries = invoke_declaration(wires, comp)
     # The walk's shape check, which a miss has not met (D-477).
     shape_diags = _check_wire_shape("", nameof(wires), entries, Diagnostic[])
-    isempty(shape_diags) || throw(DiagnosticError(shape_diags))
+    refuse_any(shape_diags)
     String[String(face_of(pair)) for pair in entries]
 end
 
@@ -516,14 +515,12 @@ function _passthrough_faces(who::String, child_path::AbstractString,
     isempty(only_faces) || push!(given, :only)
     select === nothing || push!(given, :select)
     length(given) ≤ 1 ||
-        throw(DiagnosticError(UnknownFaceSelection(who = who, path = at,
-                                              reason = :multiple_selectors,
-                                              names = String[String(g) for g in given])))
+        refuse(UnknownFaceSelection(who = who, path = at, reason = :multiple_selectors,
+                                    names = String[String(g) for g in given]))
     unknown = [String(n) for n in (except_faces..., only_faces...) if !(String(n) in names)]
     isempty(unknown) ||
-        throw(DiagnosticError(UnknownFaceSelection(who = who, path = at,
-                                              reason = :unknown_names, names = unknown,
-                                              candidates = names)))
+        refuse(UnknownFaceSelection(who = who, path = at, reason = :unknown_names,
+                                    names = unknown, candidates = names))
     wanted = !isempty(only_faces) ? String[String(n) for n in only_faces] :
              select !== nothing ? filter(select, names) :
                                   setdiff(names, String[String(n) for n in except_faces])

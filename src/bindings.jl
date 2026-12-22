@@ -68,7 +68,7 @@ function TableBinding(; entries...)
         expo === nothing || 0 <= expo <= 1 || push!(diags, ArgumentInvalid(
             call = :TableBinding, reason = :expo, entry = channel, value = expo))
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     TableBinding(table)
 end
 
@@ -126,15 +126,13 @@ end
 # Design: §11.2, §11.6, §14.4.
 """Compile one attachment's `reads`, throwing at a contract violation."""
 function _compile_binding_reads(selectors, binding_type::Type, build::Build)
-    selectors isa NamedTuple || throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type),
-                                 reason = :reads_not_namedtuple,
-                                 observed = typeof(selectors))))
+    selectors isa NamedTuple || refuse(BindingContractMismatch(
+        binding = _typename(binding_type), reason = :reads_not_namedtuple,
+        observed = typeof(selectors)))
     for selector in values(selectors)
-        selector isa ReadSelector || throw(DiagnosticError(
-            BindingContractMismatch(binding = _typename(binding_type),
-                                     reason = :reads_not_selectors,
-                                     observed = typeof(selector))))
+        selector isa ReadSelector || refuse(BindingContractMismatch(
+            binding = _typename(binding_type), reason = :reads_not_selectors,
+            observed = typeof(selector)))
     end
     BindingReader(_compile_reads(_reads(selectors), build, Float64; source = :table))
 end

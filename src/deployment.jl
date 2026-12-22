@@ -348,7 +348,7 @@ struct BS3 <: AbstractAlgorithm
                 push!(diags, ArgumentInvalid(call = :BS3, reason = :range, argument = argument,
                                              value = value))
         end
-        isempty(diags) || throw(DiagnosticError(diags))
+        refuse_any(diags)
         new(Float64(reltol), Float64(abstol))
     end
 end
@@ -490,7 +490,7 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
     proposing = algorithm isa AbstractAlgorithm && proposes(algorithm)
     bound = bind_schedule(build, Δt_frame, Δt_base, h_max, h_min, proposing, diags)
     # One throw per call (§9.1, D-229).
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     # No diagnostic is a deployment warning, so the list is empty (§9.2, D-250,
     # D-484, D-485).
     Deployment(build, bound.Δt_frame, bound.Δt_base, bound.h_max, bound.h_min,

@@ -77,11 +77,11 @@ gather(snapshot::Snapshot, tap_set::Taps) =
     (x = gather(snapshot, tap_set.x), u = gather(snapshot, tap_set.u), y = gather(snapshot, tap_set.y))
 
 # Design: §11.2, D-488.
-_not_a_read_set(::Taps) = throw(DiagnosticError(ReadSetMisuse(observed = Taps, reason = :tap_set)))
+_not_a_read_set(::Taps) = refuse(ReadSetMisuse(observed = Taps, reason = :tap_set))
 
 _tap_list(::Symbol, selectors::NamedTuple) = _reads(selectors)
-_tap_list(list::Symbol, other) = throw(DiagnosticError(
-    ReadSetMisuse(observed = typeof(other), reason = :not_a_tap_list, label = list)))
+_tap_list(list::Symbol, other) = refuse(ReadSetMisuse(observed = typeof(other),
+                                                      reason = :not_a_tap_list, label = list))
 
 # --- the return (§14.10, D-272) -------------------------------------------------
 
@@ -244,19 +244,19 @@ function linearize(model::Model{Float64}, tap_set::Taps; about = nothing, t0 = n
     _linearize(model, tap_set, operating_point, about, t0)
 end
 
-linearize(::Model, other; kw...) = throw(DiagnosticError(
-    ArgumentInvalid(call = :linearize, argument = :taps, reason = :not_a_tap_set,
-                    value = string(typeof(other)))))
+linearize(::Model, other; kw...) = refuse(ArgumentInvalid(call = :linearize, argument = :taps,
+                                                          reason = :not_a_tap_set,
+                                                          value = string(typeof(other))))
 
 # Design: D-319.
-linearize(::Model{T}, ::Taps; kw...) where {T} = throw(DiagnosticError(
-    ArgumentInvalid(call = :linearize, reason = :non_nominal, value = "Model{$T}")))
+linearize(::Model{T}, ::Taps; kw...) where {T} = refuse(ArgumentInvalid(
+    call = :linearize, reason = :non_nominal, value = "Model{$T}"))
 
 # Design: Appendix B, D-272.
 """Throw the refusal of a `t0` without `about`, which both `linearize` methods make first."""
 _check_about_time(about, t0) =
-    about === nothing && t0 !== nothing && throw(DiagnosticError(ArgumentInvalid(
-        call = :linearize, argument = :t0, reason = :t0_without_about)))
+    about === nothing && t0 !== nothing && refuse(ArgumentInvalid(
+        call = :linearize, argument = :t0, reason = :t0_without_about))
 
 # Design: §7.1, §14.10, D-319, D-507, D-509.
 """The query at `operating_point`, the default form's state or `nothing` under `about`."""
@@ -360,7 +360,7 @@ function _resolve_taps(tap_set::Taps, build::Build, ::Type{T}) where {T}
         end
         resolved
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     entries
 end
 

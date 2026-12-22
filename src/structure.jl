@@ -309,9 +309,8 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
     # The forgotten import first, since `classify` would throw a misleading
     # `ClassUnreadable` off the empty declaration set (§8.1, D-246).
     foreign = foreign_declarations(comp)
-    isempty(foreign) || throw(DiagnosticError(DeclarationShadowed(
-        path = path, names = foreign,
-        parent_module = string(parentmodule(typeof(comp))))))
+    isempty(foreign) || refuse(DeclarationShadowed(
+        path = path, names = foreign, parent_module = string(parentmodule(typeof(comp)))))
     leaves = defined_names(LEAF_FAMILY, comp)
     if classify(path, comp, leaves) === PRIMITIVE
         # Under the component frame, where the path is known (§13.2, D-248).
@@ -374,7 +373,7 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
         _check_wire_shape(path, :local_wires, local_entries, shape_diags)
         _check_wire_shape(path, :input_wires, input_entries, shape_diags)
         _check_wire_shape(path, :output_wires, output_entries, shape_diags)
-        isempty(shape_diags) || throw(DiagnosticError(shape_diags))
+        refuse_any(shape_diags)
         # The evaluated face lists, read later through `WALK_FACES`.
         WALK_FACES[][comp] = (String[String(f) for (f, _) in input_entries],
                               String[String(f) for (_, f) in output_entries])
@@ -462,19 +461,19 @@ endpoints, and return `diags`.
 """
 function _check_wire_shape(path::String, declaration::Symbol, @nospecialize(entries),
                            diags::Vector{Diagnostic})
-    refuse(reason, @nospecialize(value)) =
+    flag(reason, @nospecialize(value)) =
         push!(diags, IllegalWireEntry(path = path, declaration = declaration, reason = reason,
                                       spelling = _spelled(value)))
     if entries isa Pair
-        refuse(:bare_pair, entries)
+        flag(:bare_pair, entries)
     # A string iterates its characters, yet counts as no collection.
     elseif entries isa AbstractString || !applicable(iterate, entries)
-        refuse(:not_a_collection, entries)
+        flag(:not_a_collection, entries)
     else
         for entry in (entries isa Tuple ? _elements(entries) : entries)
             entry isa Pair ?
-                _well_formed(declaration, entry) || refuse(:malformed, entry) :
-                refuse(:not_a_pair, entry)
+                _well_formed(declaration, entry) || flag(:malformed, entry) :
+                flag(:not_a_pair, entry)
         end
     end
     diags
@@ -668,7 +667,7 @@ when the structure binds at `Δt_frame = Δt_base = gcd(pool)`.
 function _check_trial_binding(structure::Structure, diags::Vector{Diagnostic})
     any(d -> d isa RatesViolation, diags) && return nothing
     # One refusal per entry, as the fold refuses its own `:range` (D-459).
-    refuse(link::RateLink) =
+    flag(link::RateLink) =
         any(d -> d isa RatesViolation && d.path == link.scope && d.key === link.key &&
                  d.reason === :range, diags) ||
         push!(diags, RatesViolation(path = link.scope, reason = :range, key = link.key,
@@ -684,7 +683,7 @@ function _check_trial_binding(structure::Structure, diags::Vector{Diagnostic})
             [anchor.τ for anchor in structure.anchors if anchor.τ != 0]]
     Δt_base = isempty(pool) ? 1//1 : _exact_or_nothing(() -> reduce(gcd, pool))
     if Δt_base === nothing
-        foreach(anchor -> refuse(anchor_link(anchor)), structure.anchors)
+        foreach(anchor -> flag(anchor_link(anchor)), structure.anchors)
         return nothing
     end
     # Anchor 0 is the base grid itself.
@@ -692,7 +691,7 @@ function _check_trial_binding(structure::Structure, diags::Vector{Diagnostic})
     for anchor in structure.anchors
         D, Φ = _anchor_counts(anchor, Δt_base)
         formed = D !== nothing && Φ !== nothing
-        formed || refuse(anchor_link(anchor))
+        formed || flag(anchor_link(anchor))
         push!(D_anchors, something(D, 1)); push!(Φ_anchors, something(Φ, 0)); push!(counted, formed)
     end
     # A row's divisor, or `nothing` where it leaves `Int` or its anchor did. The
@@ -700,7 +699,7 @@ function _check_trial_binding(structure::Structure, diags::Vector{Diagnostic})
     function tick_divisor(timing::Timing, chain::Vector{RateLink})
         counted[timing.anchor + 1] || return nothing
         counts = _exact_or_nothing(() -> _timing_counts(timing, D_anchors, Φ_anchors))
-        counts === nothing && refuse(_composing_link(chain, D_anchors[timing.anchor + 1], typemax(Int)))
+        counts === nothing && flag(_composing_link(chain, D_anchors[timing.anchor + 1], typemax(Int)))
         counts === nothing ? nothing : first(counts)
     end
     discrete = filter(entry -> entry.tier === DISCRETE, structure.components)
@@ -714,7 +713,7 @@ function _check_trial_binding(structure::Structure, diags::Vector{Diagnostic})
     largest = maximum(tick_divisors)
     for (entry, D) in zip(discrete, tick_divisors)
         D == largest || continue
-        refuse(_composing_link(entry.rates, D_anchors[entry.timing.anchor + 1], largest - 1))
+        flag(_composing_link(entry.rates, D_anchors[entry.timing.anchor + 1], largest - 1))
     end
     nothing
 end

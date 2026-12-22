@@ -58,8 +58,8 @@ end
 
 # Design: D-244.
 _assert_attached(handle::DeviceHandle) =
-    (@atomic :acquire handle.detached) && throw(DiagnosticError(
-        DeviceContractMismatch(device = handle.writer.who, reason = :detached)))
+    (@atomic :acquire handle.detached) && refuse(DeviceContractMismatch(
+        device = handle.writer.who, reason = :detached))
 
 # --- the authoring contract (§11.6) --------------------------------------------
 
@@ -325,8 +325,8 @@ On a handle whose binding declares no output side, the call is refused as
 """
 function gather(handle::DeviceHandle, snapshot::Snapshot)
     _beat!(handle.writer.diag)
-    handle.gatherer === nothing && throw(DiagnosticError(
-        DeviceContractMismatch(device = handle.writer.who, reason = :no_output_side)))
+    handle.gatherer === nothing && refuse(DeviceContractMismatch(
+        device = handle.writer.who, reason = :no_output_side))
     gather_reads(handle.gatherer, snapshot)
 end
 
