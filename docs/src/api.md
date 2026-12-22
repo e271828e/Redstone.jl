@@ -272,8 +272,7 @@ Backlash
 AbstractDiscreteLinearSystem
 DiscreteStateSpace
 DiscreteTransferFunction
-DiscretizedStateSpace
-DiscretizedTransferFunction
+Discretized
 ```
 
 ### Stop-gradient

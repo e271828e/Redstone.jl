@@ -40,20 +40,20 @@ lead_lag_loop() =
                          "controller/y" => "plant/u"))
 
 # The hold of the scalar lag `1/(s + 1)` from `x0`.
-scalar_hold(; x0 = 0.0) = DiscretizedStateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], x0 = x0)
+scalar_hold(; x0 = 0.0) = Discretized(StateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], x0 = x0))
 
 # The hold of the transfer function `num / den` beside a continuous component,
 # both fed by one constant, under the given rates.
 hold_pair_model(num, den, continuous; sample_times = (;)) =
-    Group((; k = Constant(1.0), d = DiscretizedTransferFunction(num = num, den = den), c = continuous);
+    Group((; k = Constant(1.0), d = Discretized(TransferFunction(num = num, den = den)), c = continuous);
           local_wires = ("k/y" => "d/u", "k/y" => "c/u"), sample_times = sample_times)
 
 function test_library_linear()
     @testset "the discrete linear systems' phase bodies, at Float64 and at ServiceDual, allocate nothing (§9.8)" begin
         for model in (fed_by(Constant(1.0), scalar_hold()),
-                      fed_by(Constant(1.0), DiscretizedStateSpace(; scalar_direct()...)),
-                      fed_by(Constant(SVector(1.0, -1.0)), DiscretizedStateSpace(two_state_system())),
-                      fed_by(Constant(SVector(1.0, -1.0)), DiscretizedStateSpace(two_state_system(D = two_state_direct()))),
+                      fed_by(Constant(1.0), Discretized(StateSpace(; scalar_direct()...))),
+                      fed_by(Constant(SVector(1.0, -1.0)), Discretized(two_state_system())),
+                      fed_by(Constant(SVector(1.0, -1.0)), Discretized(two_state_system(D = two_state_direct()))),
                       hold_pair_model((1,), (0.5, 1), FirstOrderLag(τ = 0.5)),
                       hold_pair_model((4,), (1, 1.2, 4), second_order()),
                       hold_pair_model((1, 2), (1, 5), FirstOrderLag(τ = 0.5)),
@@ -226,7 +226,7 @@ function test_library_linear()
         sim = Simulation(linear_root_model(scaled); Δt_frame = 1//100)
         init!(sim, set(u = (in = 2.0,)))
         @test signal(sim, "c") ≈ 2.0 rtol = 1e-12
-        # The discrete pair take the same spelling, the roots in `z` and in `s`.
+        # The discrete twin takes the same spelling, the roots in `z`.
         in_z = DiscreteTransferFunction(zeros = (0.9,), poles = (0.5,))
         @test in_z.num == (1.0, -0.9) && in_z.den == (1.0, -0.5)
         @test_throws ArgumentError DiscreteTransferFunction(poles = (1.0,), u0 = 1.0)
@@ -239,9 +239,7 @@ function test_library_linear()
         # Each refusal names the spelling it saw.
         @test_throws "without `poles`" TransferFunction(zeros = (-1,))
         @test_throws "zeros over" TransferFunction(zeros = (-1, -2), poles = (-3,))
-        held_lead_lag = DiscretizedTransferFunction(zeros = (-2,), poles = (-5,))
-        @test held_lead_lag.num == (1.0, 2.0) && held_lead_lag.den == (1.0, 5.0)
-        @test Redstone.Library.held(held_lead_lag) == Redstone.Library.held(DiscretizedTransferFunction(num = (1, 2), den = (1, 5)))
+        @test TransferFunction(zeros = (-2,), poles = (-5,)) === TransferFunction(num = (1, 2), den = (1, 5))
         for spelling in ((num = (1,), den = (1, 2), poles = (-2,)), (num = (1,), den = (1, 2), gain = 2.0),
                          (zeros = (-1,),), (gain = 2.0,), (;), (poles = (),),
                          (poles = (-1 + 1im, -2),), (zeros = (-1 + 1im, -1 + 1im), poles = (-2, -3)),
@@ -249,7 +247,6 @@ function test_library_linear()
                          (poles = (-2,), gain = 2im))
             @test_throws ArgumentError TransferFunction(; spelling...)
             @test_throws ArgumentError DiscreteTransferFunction(; spelling...)
-            @test_throws ArgumentError DiscretizedTransferFunction(; spelling...)
         end
     end
 
@@ -341,7 +338,7 @@ function test_library_linear()
         @test A[1] ≈ exp(-0.01) && B[1] ≈ 1 - exp(-0.01)
         # The two-state hold against the continuous system it wraps, RK4 at the
         # same h.
-        hold_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)), DiscretizedStateSpace(two_state_system()));
+        hold_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)), Discretized(two_state_system()));
                               Δt_frame = 1//100, Δt_base = 1//100)
         continuous_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)), two_state_system()); Δt_frame = 1//100)
         for sim in (hold_sim, continuous_sim)
@@ -359,7 +356,7 @@ function test_library_linear()
         init!(slow_sim, set())
         step!(slow_sim; t_plus = 1)
         @test signal(slow_sim, "d") ≈ 1 - exp(-2) atol = 1e-12
-        steady_sim = Simulation(fed_by(Constant(3.0), DiscretizedTransferFunction(num = (1,), den = (0.5, 1), u0 = 3.0));
+        steady_sim = Simulation(fed_by(Constant(3.0), Discretized(TransferFunction(num = (1,), den = (0.5, 1), u0 = 3.0)));
                                 Δt_frame = 1//100, Δt_base = 1//100)
         init!(steady_sim, set())
         @test signal(steady_sim, "c") == 3.0
@@ -370,10 +367,10 @@ function test_library_linear()
         step!(second_sim; t_plus = 1)
         @test signal(second_sim, "d") ≈ signal(second_sim, "c") atol = 1e-9
         # The class is the continuous one: the lag breaks a loop, the lead-lag closes one.
-        lag = DiscretizedTransferFunction(num = (1,), den = (0.5, 1))
-        lead_lag_hold = DiscretizedTransferFunction(num = (1, 2), den = (1, 5))
-        @test typeof(lag) === DiscretizedTransferFunction{1, false, 1, 2, 1}
-        @test typeof(lead_lag_hold) === DiscretizedTransferFunction{1, true, 2, 2, 1}
+        lag = Discretized(TransferFunction(num = (1,), den = (0.5, 1)))
+        lead_lag_hold = Discretized(TransferFunction(num = (1, 2), den = (1, 5)))
+        @test lag isa Discretized{false}
+        @test lead_lag_hold isa Discretized{true}
         @test build(feedback_loop(lag); activations = (Float64, ServiceDual)) isa Build
         err = failure(() -> build(feedback_loop(lead_lag_hold)))
         @test err isa DiagnosticError
@@ -381,6 +378,5 @@ function test_library_linear()
         @test d isa AlgebraicCycle
         @test !Redstone.has_stage(y_feedthrough, lag)
         @test !Redstone.has_stage(y_state, lead_lag_hold)
-        @test_throws ArgumentError DiscretizedTransferFunction(num = (1,), den = (1, 0), u0 = 1.0)
     end
 end

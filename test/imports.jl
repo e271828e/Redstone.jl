@@ -86,4 +86,4 @@ import Redstone.Library: Junction, SumJunction, Or, And, Pack, Unpack, Switch, S
     GaussianWhiteNoise, Integrator, FirstOrderLag, Step, LimitedIntegrator, LimitedDoubleIntegrator, Relay, Comparator, PID, DiscretePID, AsPort,
     LQRTracker, DiscreteLQRTracker,
     StateSpace, TransferFunction, DiscreteStateSpace, DiscreteTransferFunction,
-    DiscretizedStateSpace, DiscretizedTransferFunction
+    Discretized

@@ -89,8 +89,8 @@ function test_library()
         @test TransferFunction(num = [1], den = [1, 2]) isa TransferFunction{1, false}
         @test DiscreteStateSpace(A = [1;;], B = [1;;], C = [1;;]) isa DiscreteStateSpace{1, 1, 1, false}
         @test DiscreteTransferFunction(num = (1,), den = (2, -1)) isa DiscreteTransferFunction{1, false}
-        @test DiscretizedStateSpace(A = [-1;;], B = [1;;], C = [1;;]) isa DiscretizedStateSpace{1, 1, 1, false}
-        @test DiscretizedTransferFunction(num = (1,), den = (1, 2)) isa DiscretizedTransferFunction{1, false}
+        @test Discretized(StateSpace(A = [-1;;], B = [1;;], C = [1;;])) isa Discretized{false}
+        @test Discretized(TransferFunction(num = (1,), den = (1, 2))) isa Discretized{false}
         for pid in (PID, DiscretePID)
             @test pid(Kp = 1, Tt = 2, v = 3).fixed ===
                   (saturation = Int8(0), engaged = true, v = 3.0, Kp = 1.0, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = 2.0,
@@ -259,9 +259,9 @@ function test_library()
                      lag_form(), lead_lag(), second_order(),
                      DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;]),
                      DiscreteTransferFunction(num = (0.5,), den = (1, -0.5)), scalar_hold(),
-                     DiscretizedStateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], D = [1.0;;]),
-                     DiscretizedTransferFunction(num = (1,), den = (0.5, 1)),
-                     DiscretizedTransferFunction(num = (1, 2), den = (1, 5)),
+                     Discretized(StateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], D = [1.0;;])),
+                     Discretized(TransferFunction(num = (1,), den = (0.5, 1))),
+                     Discretized(TransferFunction(num = (1, 2), den = (1, 5))),
                      DiscretePID(Kp = 1.0), DiscretePID(Kp = 1.0, saturation = AsPort(), engaged = AsPort()),
                      DiscretePID(Kp = 1.0, Tt = 1.0, v = AsPort()), DiscretePID(Kp = 1.0, Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()),
                      DiscretePID(Kp = 1.0, Tt = 0.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()),
