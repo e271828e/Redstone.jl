@@ -1083,7 +1083,7 @@ function _compile_feed(sim::Simulation, trc::Trace, restore::Bool = true)
     _check_schemas!(diags, faces, trc.schemas)
     isempty(diags) || throw(DiagnosticError(diags))
     writers = Writer[Writer(sim.model.exec, tag, schema) for (tag, schema) in trc.schemas]
-    records = _compile_records!(diags, writers, trc, faces)
+    records = _compile_records!(diags, writers, trc)
     isempty(diags) || throw(DiagnosticError(diags))
     ReplayFeed(writers, records, 1, trc.frames)
 end

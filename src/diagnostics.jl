@@ -2832,20 +2832,13 @@ message(d::ReplaySchemaMismatch) =
     "it (§11.5, §12.7)"
 
 # Design: §12.7.
-"""
-A record position that resolves to no face — no such position in the writer's
-schema, or no such face here.
-"""
+"""A record position past the writer's recorded schema, so it resolves to no face."""
 Base.@kwdef struct ReplayUnknownFace <: Diagnostic
-    face::Union{Symbol,Int}                  # the name when the schema has one, else the bare position
+    position::Int
     frame::Int                               # the frame ordinal the record replays at
     writer::String                           # the trace's writer tag
-    faces::Vector{Symbol} = Symbol[]         # the target's root input-face list
 end
 message(d::ReplayUnknownFace) =
-    d.face isa Int ?
-    "replay: the frame-$(d.frame) record for $(d.writer) touches position $(d.face), which " *
+    "replay: the frame-$(d.frame) record for $(d.writer) touches position $(d.position), which " *
     "its recorded schema does not reach — a sparse record is a position against that " *
-    "schema, and nothing else resolves it (§11.5, §12.7)" :
-    "replay: the frame-$(d.frame) record for $(d.writer) names `$(d.face)`, which is no " *
-    "root input face of this model — its root inputs are $(_faceset(d.faces)) (§12.7)"
+    "schema, and nothing else resolves it (§11.5, §12.7)"

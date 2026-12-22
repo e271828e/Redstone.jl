@@ -250,8 +250,7 @@ end
 Every trace batch as `ReplayFeed` holds its records, over the schemas' `writers`, collecting
 each failure into `diags`.
 """
-function _compile_records!(diags::Vector{Diagnostic}, writers::Vector{Writer}, trc::Trace,
-                           faces::Vector{Symbol})
+function _compile_records!(diags::Vector{Diagnostic}, writers::Vector{Writer}, trc::Trace)
     schemas = trc.schemas
     records = TraceBatch[]
     recorded_frames = (trc.header.frame + 1):trc.frames
@@ -269,8 +268,8 @@ function _compile_records!(diags::Vector{Diagnostic}, writers::Vector{Writer}, t
         entries = Pair{Int,Any}[]
         for (position, value) in record.entries
             if !(1 ≤ position ≤ length(types))
-                push!(diags, ReplayUnknownFace(face = position, frame = record.frame,
-                                               writer = tag, faces = faces))
+                push!(diags, ReplayUnknownFace(position = position, frame = record.frame,
+                                               writer = tag))
                 continue
             end
             try

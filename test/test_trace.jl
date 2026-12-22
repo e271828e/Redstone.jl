@@ -534,9 +534,8 @@ function trace_entry_pass()
                             TraceBatch(2, 9, Pair{Int,Any}[1 => 1.0])], 2)
         err = failure(() -> _compile_feed(replay_target(), bad))
         @test err isa DiagnosticError && all(d isa ReplayUnknownFace for d in diagnostics(err))
-        @test [(d.face, d.frame, d.writer) for d in diagnostics(err)] ==
+        @test [(d.position, d.frame, d.writer) for d in diagnostics(err)] ==
               [(7, 1, "harness"), (0, 2, "harness"), (1, 2, "writer #9")]
-        @test all(d -> d.faces == [:a, :b, :c], diagnostics(err))
 
         # An unconvertible recorded value is not a face problem: the face is known
         # and the *value* is what the target's compiled scatter cannot take.
