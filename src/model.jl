@@ -601,10 +601,6 @@ phase_bodies(model::Model) = model.exec.bodies
 """The `Float64` nearest frame top `k`, `t₀ + k·Δt_frame`, not yet in the clock's scalar."""
 _grid_time(model::Model, k::Int) = _instant(model.exec.clock, k * model.deployment.lattice.frame)
 
-# Design: §10.4, D-445, D-449, D-456.
-"""The float nearest the due instant `t₀ + n·Δt_base`, `n` its base-tick index."""
-_tick_time(model::Model, n::Int) = _instant(model.exec.clock, n * model.deployment.lattice.base)
-
 # Design: §10.5, D-445.
 # `Lattice`'s `max_frame` keeps both results inside `Int`.
 """
@@ -787,7 +783,7 @@ end
 # --- the stepper seam, framework side (§10.2, D-452) ----------------------------
 
 @inline integrate!(model::Model, h) =
-    (integrate_step!(model, h, model.exec.clock.t + h, nothing, false); nothing)
+    (integrate_step!(model, h, model.exec.clock.t + h, nothing); nothing)
 
 # Design: §10.2, §10.3, §13.4, D-157, D-447, D-452, D-460.
 # A rejected attempt leaves its stages in the table, so the next one sweeps.
@@ -795,14 +791,15 @@ end
 # `_at_floor` accepts, so a step makes at most `attempt_budget + 1` attempts.
 """
 Step from the clock, offered `h` first and never past `t_limit`, and return the
-accepted length, `k` the frame a nonfinite report names, `fresh` a fresh table.
+accepted length, `k` the frame a nonfinite report names.
 """
-@inline function integrate_step!(model::Model, h, t_limit, k::Union{Nothing,Int}, fresh::Bool)
+@inline function integrate_step!(model::Model, h, t_limit, k::Union{Nothing,Int})
     exec = model.exec
     cursor, clock = exec.cursor, exec.clock
     t = clock.t
     if isempty(exec.xbuf)
         _phase!(cursor, :integrate)
+        model.fresh = false             # no stage runs to clear it
         clock.t = t + h
         return h
     end
@@ -811,9 +808,8 @@ accepted length, `k` the frame a nonfinite report names, `fresh` a fresh table.
         attempt += 1
         _phase!(cursor, :integrate)     # §13.4: `evaluate!` counts the stages from here
         cursor.attempt = attempt
-        model.fresh = fresh
         accepted = attempt!(model.stepper, model, h)
-        model.fresh = false
+        model.fresh = false             # a backend may run no stage
         # no shorter step is allowed, so the floor's attempt is taken (D-460)
         accepted || (_at_floor(model, h, t, t_limit) &&
                      (accepted = _report_floor!(model, t, h, attempt, :rejected)))
@@ -826,7 +822,6 @@ accepted length, `k` the frame a nonfinite report names, `fresh` a fresh table.
         end
         copyto!(exec.xbuf, first(start_point(model.stepper)))
         clock.t = t
-        fresh = false
         if attempt == model.deployment.attempt_budget
             h = _shaped(model, Float64(model.deployment.h_min), t, t_limit)
             _report_floor!(model, t, h, attempt, :budget)
@@ -886,15 +881,6 @@ end
         "the backend proposed a step of $proposal s at t = $(_seconds(t)) s, which is not " *
         "a number (§10.2)"))
 end
-
-# Design: D-452.
-"""
-The clock at the end of a step from `t` offered `h` toward `t_next`, of which
-the backend accepted `h_accepted`.
-"""
-@inline _step_end(t, h, h_accepted, t_next, t_limit) =
-    h_accepted == h ? oftype(t, t_next) :
-    h_accepted == t_limit - t ? oftype(t, t_limit) : t + h_accepted
 
 # Design: §13.4, D-157.
 @inline function _check_finite!(model::Model, x::Vector, k::Union{Nothing,Int})
