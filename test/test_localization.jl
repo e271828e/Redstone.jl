@@ -16,6 +16,19 @@ frame_top!(hooks::RecordingHooks) = (hooks.tops += 1; false)
 settled!(hooks::RecordingHooks) =
     (push!(hooks.boundaries, hooks.model.exec.clock.t); hooks.abandon)
 
+# Resets where `level` falls to its state. Its derivative is undefined past 0.2,
+# which a Heun step from 0 ends beyond with neither stage there.
+struct ShortDomain <: AbstractComponent end
+x_init(::ShortDomain) = (q = 0.0,)
+m_init(::ShortDomain) = (count = 0,)
+u_types(::ShortDomain) = (level = Float64,)
+y_types(::ShortDomain) = (q = Float64,)
+y_state(::ShortDomain, (; x)) = (q = x.q,)
+x_deriv(::ShortDomain, (; x, t)) = x.q > 0.2 ? throw(DomainError(x.q)) : (q = 1.0 + 40t,)
+short_domain_guard(::ShortDomain, (; x, u)) = x.q - u.level
+short_domain_handler(::ShortDomain, (; m)) = (x = (q = 0.0,), m = (count = m.count + 1,))
+state_events(::ShortDomain) = (hit = StateEvent(short_domain_guard, short_domain_handler),)
+
 function test_localization()
     @testset "a localized event fires at t*, within tol of the true crossing (§10.4)" begin
         # Linear trajectory: RK4 and the cubic Hermite are both exact, so the stamp
@@ -81,6 +94,14 @@ function test_localization()
         @test modes(sim, "c").t_fired == Float64(4 * sim.model.deployment.Δt_frame)     # the grid point itself
         @test modes(unfired, "c").count == 0
         @test state(sim, "r") === state(unfired, "r")
+    end
+
+    @testset "a trigger the validation refuses evaluates no arrival derivative (§10.4, D-182)" begin
+        sim = Simulation(fed(ShortDomain(), "level"); Δt_frame = 1//10, algorithm = Heun())
+        init!(sim, set(u = (in = 10.0,)))
+        stage!(sim, "in" => 0.0)
+        step!(sim)
+        @test modes(sim, "c").count == 1 && state(sim, "c").q == 0.0
     end
 
     @testset "t* = tₙ₊₁ exactly degenerates to the grid boundary (§10.4)" begin

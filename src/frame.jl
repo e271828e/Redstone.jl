@@ -156,31 +156,36 @@ function _localize!(model::Model, t, h, t_end, localizations::Int)
         return t_end
     end
 
-    # ẋₙ₊₁ off the arrival sweep, while the table still holds it. It stays in
-    # `ẋbuf` through the trials, since only the flow writes it, as xₙ₊₁ stays in
-    # the stepper's `end_point`.
-    exec.cursor.index = 1        # the walk is an evaluation's, as `evaluate!` would count it
-    exec.bodies.rhs()
-
     # The θ = 0 validation at xₙ, the start of the last attempt (§10.2, §10.4).
     copyto!(exec.xbuf, first(start_point(stepper)))
     exec.clock.t = t
     _phase!(exec.cursor, :validation)
     _sample_guards!(model)
     copyto!(σ0, σ)
+    for i in eachindex(triggered)
+        triggered[i] &= σ0[i] < 0
+    end
+    copyto!(exec.xbuf, end_point(stepper))
+    any(triggered) || return t_end
+
+    # ẋₙ₊₁, paid only past a validated trigger (§10.4). It stays in `ẋbuf`
+    # through the trials, since only the flow writes it, as xₙ₊₁ stays in the
+    # stepper's `end_point`.
+    exec.clock.t = t + h
+    _phase!(exec.cursor, :arrival)
+    evaluate!(exec)
 
     # The boundary fires at the earliest validated crossing (§10.4).
     θ★ = 1.0
     for i in eachindex(triggered)
-        triggered[i] && σ0[i] < 0 || continue
-        θ★ = min(θ★, _crossing(model, i, σ0[i], σ1[i], t, h))
+        triggered[i] && (θ★ = min(θ★, _crossing(model, i, σ0[i], σ1[i], t, h)))
     end
     # The clock strictly after the step's start (§10.4): `t + θ★·h` rounds onto
     # `t` once `θ★·h` is below half its ulp.
     t★ = max(t + θ★ * h, nextfloat(t))
     if θ★ ≥ 1.0 || t★ ≥ t_end
-        # No edge began inside the step, or the crossing is its end (§10.4,
-        # D-446). `t + h` can fall an ulp short of `t_end`, or `t★` round onto it.
+        # The crossing is the step's end (§10.4, D-446). `t + h` can fall an ulp
+        # short of `t_end`, or `t★` round onto it.
         copyto!(exec.xbuf, end_point(stepper))
         return t_end
     end
