@@ -645,7 +645,7 @@ end
 # Its own frame, so no root keeps a refused log through `_reserve_log`'s collection.
 @noinline function _mapped_log(table::SignalTable, log_parameters...)
     run_log = RunLog(log_parameters..., table)
-    _reserve!(run_log, table)
+    (run_log.signals || run_log.status) && _add_page!(run_log, table)
     run_log
 end
 
@@ -708,12 +708,10 @@ function _collect_dropped_logs(total::Integer)
 end
 
 # Design: §9.8, §11.2, D-027.
-# `total` is an argument so a test can drive the check below the machine's
-# memory. Under `log_max = Inf` there is no ceiling.
+# `total` is an argument so a test can drive the check below the machine's memory.
 function _report_log_memory!(plane::DataPlane, run_log::RunLog, total::Integer)
     reserved = _reservation_bytes(run_log)
-    run_log.log_max != typemax(Int) && reserved > total ÷ 2 &&
-        report_cell!(plane.loop_diag, LogMemory(reserved, Int(total)))
+    reserved > total ÷ 2 && report_cell!(plane.loop_diag, LogMemory(reserved, Int(total)))
     nothing
 end
 
@@ -795,9 +793,9 @@ run `errored`, and [`trace`](@ref) still returns what the run recorded.
 The [log](@ref g-log) keeps the run's first and latest
 [boundaries](@ref g-boundary), and at `log_max` it thins its middle by doubling
 its stride. It copies each boundary it keeps into storage it reserves here: up
-to `log_max + 2` boundaries under a finite bound, reserved whole, and storage
-added as it fills under `log_max = Inf`. Memory is committed as a boundary is
-first written. [`series`](@ref) reads the signals it logged and
+to `log_max + 2` boundaries under a finite bound, reserved whole, and under
+`log_max = Inf` a first page, with others added as it fills. Memory is committed
+as a boundary is first written. [`series`](@ref) reads the signals it logged and
 [`status_series`](@ref) the framework status. Under `log_max = Inf`, a page the
 system refuses ends the run `errored`, and both still read what the log holds.
 A finite bound reserves all its storage here, so it cannot fail this way.
@@ -843,7 +841,7 @@ simulation `built`. The last run's log is gone by then, and [`series`](@ref) and
 - `log_every`: keep every `log_every`-th published [boundary](@ref g-boundary)
   in the log, an integer of at least 1.
 - `log_max`: the most boundaries the log keeps between its first and latest, an
-  integer of at least 1, or `Inf` for no bound.
+  integer of at least 1, or `Inf` for no bound. An odd bound keeps one fewer.
 """
 function init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
                @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)

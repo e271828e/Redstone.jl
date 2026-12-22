@@ -8,11 +8,11 @@
 plain(x) = sprint(show, MIME("text/plain"), x)
 
 # The bytes the log line names, from the size of a slot: `boundaries` slots
-# written, and the default bound's `65536 + 2` slots with its two index lists.
+# written, and the default bound's `65536 + 2` slots.
 function log_bytes(sim, boundaries)
     slot_bytes = sim.run.log.slot_bytes
     "$(Base.format_bytes(boundaries * slot_bytes)) written, " *
-        "$(Base.format_bytes(65538 * slot_bytes + 2 * sizeof(Int) * 65536)) reserved"
+        "$(Base.format_bytes(65538 * slot_bytes)) reserved"
 end
 
 # The one-line form: what a container or `repr` prints.

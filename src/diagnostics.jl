@@ -1809,7 +1809,7 @@ A large log: the storage a door reserved for its run's log, under a finite
 loop's cell. A warning, never a hard error.
 """
 struct LogMemory <: Diagnostic
-    reserved::Int       # bytes the door reserved, `log_max + 2` boundaries and their index
+    reserved::Int       # bytes the door reserved, `log_max + 2` boundaries at most
     total::Int          # `Sys.total_memory()`, in bytes
 end
 

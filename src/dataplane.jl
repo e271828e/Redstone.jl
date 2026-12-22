@@ -863,12 +863,12 @@ else
 end
 
 # Design: §11.2, §11.8, D-137.
-# The thinning moves slot numbers, never rows. The `k`-th retained append of a
-# generation releases `order[2k - 1]`, moves `order[2k]` to `next[k]` and takes
-# `next[log_max ÷ 2 + k]`, and the generation's last swaps the two lists.
+# The `q`-th boundary on `log_every` goes to slot `mod(q, log_max + 1) + 2`. The stride
+# is `log_every` times a power of two and the modulus is odd, so no two retained
+# boundaries share a slot, and a doubled stride writes over the ones it dropped first.
 """
-The run's log in storage it owns: a slot per retained boundary, the newest
-boundary in a slot of its own while no retention holds it.
+The run's log in storage it owns: a ring of slots from the second on for the
+retained boundaries, and the first slot for a newest boundary no retention holds.
 """
 mutable struct RunLog{C<:NamedTuple,R<:NamedTuple}
     const signals::Bool
@@ -876,23 +876,16 @@ mutable struct RunLog{C<:NamedTuple,R<:NamedTuple}
     const ranges::R                     # per leaf eltype, the sorted ranges of the live block it keeps
     const labels::Vector{Symbol}        # a selection's labels, a refusal's candidates
     const names::Vector{String}         # the writers, in drain order, fixed at the door
-    const log_max::Int                  # what bounds `live`, never the endpoints; `typemax(Int)` for `Inf`
+    const log_every::Int
+    const log_max::Int                  # even, the most retained past the first endpoint
     const per_page::Int
     const slot_bytes::Int
     const pages::Vector{LogPage{C}}
     const noisy::Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}   # by slot
     stride::Int                         # log_every · 2^generation
-    n_slots::Int                        # the slots ever claimed
-    const free::Vector{Int}
-    first::Int                          # the first endpoint's slot; 0 before any publication
-    first_boundary::Int
-    last::Int
-    last_alone::Bool                    # `last` is held by no retention
-    order::Vector{Int}                  # mapped, `log_max` long; empty under `Inf` (see `_place!`)
-    n_order::Int                        # the entries of `order` in use
-    next::Vector{Int}
-    live::Int                           # retained middles, the count `log_max` bounds
-    cursor::Int                         # the next odd index to release; 0 when not thinning
+    filled::Int                         # the ring's slots written, a prefix of it
+    first_boundary::Int                 # the first endpoint's ordinal
+    last::Int                           # the newest boundary's slot; 0 before any publication
 end
 
 # Design: §11.2.
@@ -916,6 +909,7 @@ function _slot_bytes(signals::Bool, status::Bool, ranges::NamedTuple, blocks::Na
 end
 
 # Design: §9.8, §11.2, D-137.
+# `Inf` arrives as `typemax(Int)`, a bound no run meets.
 """
 A run's log over `table`, `ranges` the cells it keeps, with no storage yet, or
 throw the `OverflowError` of a reservation whose size no `Int` holds.
@@ -923,47 +917,25 @@ throw the `OverflowError` of a reservation whose size no `Int` holds.
 function RunLog(signals::Bool, status::Bool, ranges::NamedTuple, labels::Vector{Symbol},
                 names::Vector{String}, log_every::Int, log_max::Int, table::SignalTable)
     slot_bytes = _slot_bytes(signals, status, ranges, table.blocks, length(names))
-    bounded = log_max != typemax(Int)
-    per_page = bounded ? Base.Checked.checked_add(log_max, 2) : max(1, LOG_PAGE_BYTES ÷ slot_bytes)
-    bounded && Base.Checked.checked_add(Base.Checked.checked_mul(per_page, slot_bytes),
-                                        Base.Checked.checked_mul(2 * sizeof(Int), log_max))
+    per_page = log_max == typemax(Int) ? max(1, LOG_PAGE_BYTES ÷ slot_bytes) :
+                                         Base.Checked.checked_add(log_max - isodd(log_max), 2)
+    Base.Checked.checked_mul(per_page, slot_bytes)
     C = typeof(_cell_pages(ranges, table.blocks, 0))
-    RunLog{C,typeof(ranges)}(signals, status, ranges, labels, names, log_max, per_page,
-                             slot_bytes, LogPage{C}[],
+    RunLog{C,typeof(ranges)}(signals, status, ranges, labels, names, log_every,
+                             log_max - isodd(log_max), per_page, slot_bytes, LogPage{C}[],
                              Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}(),
-                             log_every, 0, sizehint!(Int[], 4), 0, 0, 0, false,
-                             Int[], 0, Int[], 0, 0)
+                             log_every, 0, 0, 0)
 end
 
-# Design: §9.8, §11.2.
-# The collection reads it ahead of the mapping, `show` and the advisory after.
-"""
-The bytes the log reserves: under a finite bound its page and index lists, from
-the door on, and under `Inf` the pages mapped so far.
-"""
-function _reservation_bytes(run_log::RunLog)
-    run_log.signals || run_log.status || return 0
-    page_bytes = run_log.per_page * run_log.slot_bytes
-    run_log.log_max == typemax(Int) ? length(run_log.pages) * page_bytes :
-                                      page_bytes + 2 * sizeof(Int) * run_log.log_max
-end
+"""The bytes of the pages the log has mapped, under a finite bound all it will map."""
+_reservation_bytes(run_log::RunLog) = length(run_log.pages) * run_log.per_page * run_log.slot_bytes
 
 # Design: §9.8, §11.2, D-137.
-# A finite bound is one page of every slot it can hold, reserved here. A
-# refusal leaves what it mapped to the collector.
+# A finite bound is one page of every slot it can hold.
 """
-Map a finite log's index lists and its page, or throw the `SystemError` or
-`OutOfMemoryError` of a reservation the system refuses.
+Map a page of the log, or throw the `SystemError` or `OutOfMemoryError` of a
+mapping the system refuses.
 """
-function _reserve!(run_log::RunLog, table::SignalTable)
-    _reservation_bytes(run_log) == 0 && return nothing
-    run_log.order = _reserved(Vector{Int}, (run_log.log_max,))
-    run_log.next = _reserved(Vector{Int}, (run_log.log_max,))
-    _add_page!(run_log, table)
-    nothing
-end
-
-# Design: §11.2.
 function _add_page!(run_log::RunLog{C}, table::SignalTable) where {C}
     slots = run_log.per_page
     status_slots, n_writers = run_log.status ? (slots, length(run_log.names)) : (0, 0)
@@ -977,108 +949,38 @@ end
 
 @inline _page_column(run_log::RunLog, slot::Int) = divrem(slot - 1, run_log.per_page) .+ 1
 
-# Design: §9.8, §11.2, §12.3, D-230, D-274.
-# Every boundary is written once, into `last`'s slot, which a retained boundary
-# keeps. Under a finite bound nothing here allocates.
+# Design: §9.8, §11.2, §12.3, D-137, D-230, D-274.
+# At the fill point the stride doubles at once and the candidate re-tests against
+# it. Under a finite bound nothing here allocates.
 """Enter one published boundary in the log, on the loop task."""
 function log!(run_log::RunLog, snapshot::Snapshot)
     run_log.signals || run_log.status || return nothing
-    if run_log.first == 0
-        slot = _claim_slot!(run_log, snapshot.table)
-        _write_slot!(run_log, slot, snapshot)
-        run_log.first = run_log.last = slot
-        run_log.first_boundary = snapshot.boundary
-        run_log.last_alone = false
-        return nothing
-    end
-    run_log.last_alone && push!(run_log.free, run_log.last)
+    run_log.last == 0 && (run_log.first_boundary = snapshot.boundary)
     # counted from the first endpoint's ordinal, which a restore places past zero
     ordinal = snapshot.boundary - run_log.first_boundary
-    retained = ordinal % run_log.stride == 0 && _make_room!(run_log, ordinal)
-    slot = _claim_slot!(run_log, snapshot.table)
+    ordinal % run_log.stride == 0 && ordinal ÷ run_log.stride > run_log.log_max &&
+        (run_log.stride *= 2)
+    slot = ordinal % run_log.stride == 0 ?
+        mod(ordinal ÷ run_log.log_every, run_log.log_max + 1) + 2 : 1
+    while slot > length(run_log.pages) * run_log.per_page    # under `Inf` alone
+        _add_page!(run_log, snapshot.table)
+    end
     _write_slot!(run_log, slot, snapshot)
-    retained && _place!(run_log, slot)
+    run_log.filled = max(run_log.filled, slot - 1)
     run_log.last = slot
-    run_log.last_alone = !retained
     nothing
 end
 
 # Design: §11.2.
-# An unbounded log adds a page when its slots run out. The count rises after it,
-# so a refused page skips no slot (see `_place!`).
-function _claim_slot!(run_log::RunLog, table::SignalTable)
-    isempty(run_log.free) || return pop!(run_log.free)
-    run_log.n_slots == length(run_log.pages) * run_log.per_page && _add_page!(run_log, table)
-    run_log.n_slots += 1
-end
-
-# Design: §11.2, D-137.
-# At the fill point the stride doubles at once and the candidate re-tests
-# against it. While thinning, each retained append first releases the slot at
-# the cursor, so the bound holds continuously.
-function _make_room!(run_log::RunLog, ordinal::Int)
-    if run_log.cursor == 0 && run_log.live == run_log.log_max
-        run_log.stride *= 2
-        run_log.cursor = 1
-        ordinal % run_log.stride == 0 || return false
-    end
-    if run_log.cursor > 0
-        slot = run_log.order[run_log.cursor]
-        push!(run_log.free, slot)
-        run_log.live -= 1
-    end
-    true
-end
-
-# Design: §9.8, §11.2, D-137.
-# An unbounded log keeps no list. It thins nothing and frees only a lone
-# `last`, whose slot the next boundary takes back, so its middle is always the
-# slots `2:live+1`.
-function _place!(run_log::RunLog, slot::Int)
-    run_log.live += 1
-    run_log.log_max == typemax(Int) && return nothing
-    if run_log.cursor == 0
-        run_log.n_order += 1
-        run_log.order[run_log.n_order] = slot
-        return nothing
-    end
-    k = (run_log.cursor + 1) ÷ 2
-    2k ≤ run_log.log_max && (run_log.next[k] = run_log.order[2k])
-    run_log.next[run_log.log_max ÷ 2 + k] = slot
-    run_log.cursor += 2
-    if run_log.cursor > run_log.log_max
-        run_log.order, run_log.next = run_log.next, run_log.order
-        run_log.cursor = 0
-    end
-    nothing
-end
-
-# Design: §11.2.
-# While thinning, the middle is the moved survivors, the part of `order` the
-# cursor has not reached, and this generation's appends.
-"""The retained slots, oldest first: the first endpoint, the middle, and `last` where it is alone."""
+"""The retained slots, oldest first: the ring's, and the first slot where it holds the newest."""
 function _retained_slots(run_log::RunLog)
-    slots = Int[]
-    run_log.first == 0 && return slots
-    push!(slots, run_log.first)
-    if run_log.log_max == typemax(Int)
-        append!(slots, 2:run_log.live+1)         # see `_place!`
-    elseif run_log.cursor == 0
-        append!(slots, view(run_log.order, 1:run_log.n_order))
-    else
-        k = (run_log.cursor - 1) ÷ 2
-        half = run_log.log_max ÷ 2
-        append!(slots, view(run_log.next, 1:k))
-        append!(slots, view(run_log.order, 2k+1:run_log.log_max))
-        append!(slots, view(run_log.next, half+1:half+k))
-    end
-    run_log.last_alone && push!(slots, run_log.last)
-    slots
+    slots = collect(2:run_log.filled+1)
+    run_log.last == 1 && push!(slots, 1)
+    sort!(slots; by = slot -> _stamp_at(run_log, slot).boundary)
 end
 
 """The count of the log's retained slots, read off its counters alone (see `_log_line`)."""
-_retained_count(run_log::RunLog) =
-    run_log.first == 0 ? 0 : 1 + run_log.live + run_log.last_alone
+_retained_count(run_log::RunLog) = run_log.filled + (run_log.last == 1)
 
 function _write_slot!(run_log::RunLog, slot::Int, snapshot::Snapshot)
     page, column = _page_column(run_log, slot)

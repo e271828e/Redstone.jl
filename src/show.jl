@@ -497,13 +497,12 @@ Base.show(io::IO, record::TerminationRecord) =
 
 # Design: §11.2, §12.6.
 # A running loop owns the log, so the caller skips the line then. A run can start
-# after that check, so the line reads no index list, which the run may be writing.
-# Written is a high-water mark, since a slot thinning frees stays committed.
+# after that check, so the line reads the log's counters alone.
 function _log_line(sim::Simulation)
     run_log = sim.run.log
     run_log.signals || run_log.status || return "log: off"
     retained = _retained_count(run_log)
-    reserved, written = _reservation_bytes(run_log), run_log.n_slots * run_log.slot_bytes
+    reserved, written = _reservation_bytes(run_log), retained * run_log.slot_bytes
     "log: " * _count(retained, "boundary", "boundaries") *
         ", $(Base.format_bytes(written)) written, $(Base.format_bytes(reserved)) reserved"
 end
