@@ -35,7 +35,10 @@ function workload()
     adaptive = Simulation(loop_build; Δt_frame = 1//1000, h_min = 1//10^6, algorithm = BS3())
     init!(adaptive, set(u = (disturbance = 0.0,)))
     run!(adaptive; t_end = 0.1)
-    trim_sim = Simulation(loop_build; Δt_frame = 1//1000)
+    # The other common grid keywords, and one node of each kind in the condition.
+    trim_sim = Simulation(loop_build; Δt_frame = 1//1000, Δt_base = 1//1000)
+    init!(trim_sim, override(combine(set(u = (disturbance = 0.0,)), at("actuator", set(x = 0.0))),
+                             set(u = (disturbance = 0.1,))))
     trim!(trim_sim, TrimProblem(
         guess = (d = 0.3,), lower = (d = -1.0,), upper = (d = 1.0,),
         condition = d -> set(u = (disturbance = d.d,)),
