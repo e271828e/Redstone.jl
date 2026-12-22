@@ -29,7 +29,7 @@ g-inspection-read), and at any other path
 [inspection reads](@ref g-inspection-read).
 """
 struct ReadSelector
-    kind::Symbol                 # :state | :deriv | :mode | :input | :output
+    kind::Symbol                 # :state | :deriv | :mode | :input | :output; :signal for a value read
     path::String
     leaf::Union{Symbol,String}
 end
@@ -228,7 +228,7 @@ get_input(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
 
 """The call that builds `selector`, spelled as its author wrote it."""
 _spell(selector::ReadSelector) =
-    "get_$(selector.kind)(\"$(selector.path)\"" *
+    (selector.kind === :signal ? "signal" : "get_$(selector.kind)") * "(\"$(selector.path)\"" *
     (isempty(String(selector.leaf)) ? ")" : ", $(repr(selector.leaf)))")
 
 _leaf_string(selector) = String(selector.leaf)
@@ -676,24 +676,29 @@ function _rebase_signal(authored::ReadSelector, label::Union{Nothing,Symbol}, mo
     ci = findfirst(component -> component.path == path, structure.components)
     inputs = _input_faces_at(structure, decls, path)
     outputs = ci === nothing ? _exported_faces(structure, path) : _ports(build.outputs.components[ci])
-    reads_input = authored.kind === :input
+    # `signal` reads an output, or an input where the name is an input's alone.
+    either = authored.kind === :signal
+    reads_input = authored.kind === :input || either && !(head in outputs) && head in inputs
     names, other_names = reads_input ? (inputs, outputs) : (outputs, inputs)
-    side = ci === nothing ? (reads_input ? :input_face : :output_face) :
-                            (reads_input ? :input_port : :output_port)
+    side = either ? :signal : ci === nothing ? (reads_input ? :input_face : :output_face) :
+                                               (reads_input ? :input_port : :output_port)
     if head === nothing
         contract = ci === nothing ? nothing : reads_input ? decls[ci].ins : decls[ci].outs
         head = contract === nothing ? nothing :
                _supplied_head(contract, default_name(reads_input ? u_types : y_types))
         head === nothing &&
-            return (push!(diags, _reader_violation(label, authored, mount, :port_shape;
-                                                   declares = side, candidates = names)); nothing)
+            return (push!(diags, _reader_violation(
+                        label, authored, mount, :port_shape;
+                        declares = either && ci === nothing ? :assembly_face : side,
+                        candidates = either && isempty(path) ? sort(union(names, inputs)) : names)); nothing)
     end
     if !(head in names)
         wrong_side = head in other_names
         reason = wrong_side ? (reads_input ? :output_not_input : :input_not_output) : :undeclared
         push!(diags, _reader_violation(label, authored, mount, reason; field = head,
                                        declares = wrong_side ? nothing : side,
-                                       candidates = wrong_side ? Symbol[] : names))
+                                       candidates = wrong_side ? Symbol[] :
+                                                    either ? sort(union(names, inputs)) : names))
         return nothing
     end
     producer = !reads_input && ci !== nothing ? (path, head) : terminal_producer(structure, (path, head))
@@ -813,29 +818,3 @@ gather_read_set(read_set::Reads, build::Build, ::Type{T}, source::Symbol, holder
 # Design: D-407.
 _not_a_read_set(@nospecialize(other)) = throw(DiagnosticError(
     ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set)))
-
-# Design: §11.2, D-437, D-488, D-516.
-# A value read takes no leaf address, so `name` is never parsed.
-"""Return the cell address `signal` reads at `path` under `name`, or throw its refusal."""
-function signal_addr(build::Build, layout::Layout, path::String, name::Union{Nothing,Symbol,AbstractString})
-    refuse_path(:signal, layout.component_paths, path)
-    signal_names = sort!(Symbol[last(key) for key in keys(layout.addr) if first(key) == path])
-    signal_name = name === nothing ? nothing : Symbol(name)
-    refusal(reason; kw...) = throw(DiagnosticError(ReadResolution(;
-        selector = "signal(\"$path\"$(name === nothing ? "" : ", $(repr(name))"))", reason = reason,
-        path = path, field = signal_name, kw...)))
-    if name === nothing
-        is_primitive = any(entry -> entry.path == path, build.structure.components)
-        path in layout.bare_outputs ||
-            refusal(:port_shape; declares = is_primitive ? :signal : :assembly_face,
-                    candidates = signal_names)
-        return layout.addr[(path, default_name(y_types))]
-    end
-    signal_name in signal_names && return layout.addr[(path, signal_name)]
-    decls = activation(build, Float64).decls
-    producer = _face_producer(build.structure, decls, path, signal_name)
-    producer === nothing &&
-        refusal(:undeclared; declares = :signal,
-                candidates = sort!(union(signal_names, _input_faces_at(build.structure, decls, path))))
-    layout.addr[producer]
-end

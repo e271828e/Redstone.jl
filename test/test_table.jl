@@ -178,12 +178,13 @@ function table_portless_reads()
         @test state(sim, "") === nothing && modes(sim, "") === nothing
         @test modes(sim, "sink") === nothing && state(sim, "sink") == (n = 1,)
         @test state(sim, "inner/g") === nothing
-        # A typo below an assembly stops at the assembly, whose children it lists.
+        # A typo below an assembly stops at the assembly, whose children it lists
+        # as declared.
         for read in (() -> signal(sim, "inner/zz", :y), () -> state(sim, "inner/zz"),
                      () -> modes(sim, "inner/zz"), () -> signal(snapshot, "inner/zz", :y))
             d = diagnostic(try read(); nothing catch e; e end)
             @test d isa PathResolution && d.reason === :unknown_child && d.segment == "zz"
-            @test d.owner == "`inner`" && d.candidates == ["g", "k"]
+            @test d.owner == "`inner`" && d.candidates == ["k", "g"]
         end
         # A sibling of a portless component lists it among the root's children.
         d = diagnostic(try signal(snapshot, "sinkk", :y); nothing catch e; e end)

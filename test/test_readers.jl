@@ -928,14 +928,15 @@ function test_readers()
             @test err isa DiagnosticError && diagnostic(err) isa PathResolution
             @test diagnostic(err).segment == "zzz" && "plant" in diagnostic(err).candidates
         end
-        # The refusal names the call it came from, on every source.
+        # The refusal names the read it came from, on every source.
         named_sim = Simulation(bare_world(); Δt_frame = 1//100, Δt_base = 1//100)
         init!(named_sim, set(u = (u = 0.5, p = 0.0)))
-        for (call, read) in (("signal", () -> signal(named, "zzz")), ("signal", () -> signal(named_sim, "zzz")),
-                             ("signal", () -> signal(latest(named_sim), "zzz")),
-                             ("modes", () -> modes(named, "zzz")), ("modes", () -> modes(named_sim, "zzz")),
-                             ("state", () -> state(named, "zzz")), ("state", () -> state(named_sim, "zzz")))
-            @test diagnostic(failure(read)).entry == "`$call`"
+        signal_entry = "the read signal(\"zzz\")"
+        for (entry, read) in ((signal_entry, () -> signal(named, "zzz")), (signal_entry, () -> signal(named_sim, "zzz")),
+                              (signal_entry, () -> signal(latest(named_sim), "zzz")),
+                              ("`modes`", () -> modes(named, "zzz")), ("`modes`", () -> modes(named_sim, "zzz")),
+                              ("`state`", () -> state(named, "zzz")), ("`state`", () -> state(named_sim, "zzz")))
+            @test diagnostic(failure(read)).entry == entry
         end
         acc_root = Model(BareAccumulator(); Δt_frame = 1//10)
         @test diagnostic(failure(() -> signal(acc_root, ""))).reason === :port_shape
@@ -1118,7 +1119,7 @@ function test_gather_by_hand()
         @test diagnostic(failure(() -> gather(sim, (a = get_output("plant", :y),)))) isa ReadSetMisuse
         @test diagnostic(failure(() -> gather(latest(sim), (a = get_output("plant", :y),)))) isa ReadSetMisuse
     end
-    @testset "a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-488, D-511)" begin
+    @testset "`signal` takes a leaf address as a selector does, `state` reads the whole state, and each takes any string as a path (§14.4, D-488, D-511)" begin
         sim = Simulation(parsed_model(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, parsed_condition())
         for source in (sim, sim.model, latest(sim))
@@ -1127,20 +1128,25 @@ function test_gather_by_hand()
             @test signal(source, "", :att_theta) === 0.5 === signal(source, "c", :θ)
             @test signal(source, "c", :pose).m[1, 2] === 3.0
             @test signal(source, "", :left_brake)[2] === 2.5
-            # A name with steps is no name the table holds: no head is parsed.
-            for name in (Symbol("pose.v[2]"), Symbol("pose.m"), Symbol("pose.v"))
-                d = diagnostic(failure(() -> signal(source, "", name)))
-                @test (d.reason, d.declares, d.field, d.label) == (:undeclared, :signal, name, nothing)
-                @test d.candidates == [:att_theta, :left_brake, :pose, :v]
-            end
-            # A string is the name itself, never an address, and the refusal spells it as given.
+            # A leaf step reads what the walked value holds, at an output and at an input.
+            @test signal(source, "", "pose.v[2]") === -0.25 === signal(source, "c", "pose.v[2]")
+            @test signal(source, "", "left_brake[2]") === 2.5
             @test signal(source, "", "v") === SVector(7.0, 8.0, 9.0)
-            @test signal(source, "c", "θ") === 0.5 === signal(source, "c", SubString("xθ", 2))
-            d = diagnostic(failure(() -> signal(source, "", "pose.v[2]")))
-            @test d isa ReadResolution
-            @test (d.reason, d.declares, d.field, d.label) == (:undeclared, :signal, Symbol("pose.v[2]"), nothing)
+            # A `SubString` serves as a path and as an address.
+            (path, address) = split("c/θ", '/')
+            @test signal(source, path, address) === 0.5 === signal(source, path, :θ)
+            # A refusal spells the read as given.
+            d = diagnostic(failure(() -> signal(source, "", "pose.w[2]")))
+            @test d isa ReadResolution && (d.reason, d.step, d.label) == (:no_such_field, ".w", nothing)
+            @test d.selector == "signal(\"\", \"pose.w[2]\")"
+            d = diagnostic(failure(() -> signal(source, "", :nope)))
+            @test (d.reason, d.declares, d.field) == (:undeclared, :signal, :nope)
             @test d.candidates == [:att_theta, :left_brake, :pose, :v]
-            @test d.selector == "signal(\"\", \"pose.v[2]\")"
+        end
+        component_path = first(split("c/θ", '/'))
+        for source in (sim, sim.model)
+            @test state(source, component_path) === state(source, "c")
+            @test modes(source, component_path) === modes(source, "c") === nothing
         end
         model = Model(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(model, readable_condition())

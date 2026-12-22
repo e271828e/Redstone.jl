@@ -950,31 +950,28 @@ warnings(model::Model) = vcat(warnings(model.deployment.build), warnings(model.d
 # Design: §7.3, §11.2, §11.3, §14.4, Appendix B, D-317, D-437, D-440, D-488,
 # D-511, D-516.
 """
-    signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
-    signal(sim::Simulation, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
+    signal(model::Model, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> Any
+    signal(sim::Simulation, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> Any
 
 Return a [signal](@ref g-signal)'s current value in the model's
 [signal table](@ref g-signal-table).
 
-`path` names a [component](@ref g-component), and `name` is a name the table
-holds there, a `Symbol` or a string, matched whole. At a
-[primitive](@ref g-primitive)'s path the names are its output
-[ports](@ref g-port). An [assembly](@ref g-assembly)'s own path addresses its
-output faces, which resolve to the [cells](@ref g-cell) they derive from. The
-empty path addresses the [root inputs](@ref g-root-input) and the outputs the
-root exports, or a primitive root's own ports. A string is the name itself,
-never an address. So `signal(sim, "", "pose")` reads the face `pose`, and
-`signal(sim, "", "pose.q[2]")` is refused as a name the table does not hold. Leave the name out to read a [bare](@ref g-bare-contract) port,
-the port `y`, as in
-`signal(sim, "integrator")`. Below the root, the name of an input
-[face](@ref g-face) reads the cell that feeds it, a root input or the feeding
-component's port.
+`path` names a [component](@ref g-component), and `leaf` is a
+[leaf address](@ref g-leaf-address) that starts with the name of an output or an
+input there, as in `signal(sim, "plant", "pose.q[2]")`. A bare `Symbol` is the
+short form of a plain name. At a [primitive](@ref g-primitive)'s path the
+outputs are its [ports](@ref g-port). An [assembly](@ref g-assembly)'s own path
+addresses its output faces, which resolve to the [cells](@ref g-cell) they
+derive from. The empty path addresses the [root inputs](@ref g-root-input) and
+the outputs the root exports, or a primitive root's own ports. Leave the name
+out to read a [bare](@ref g-bare-contract) port, the port `y`, as in
+`signal(sim, "integrator")`. The name of an input reads the cell that feeds it,
+a root input or the feeding component's port.
 
-`signal`, [`state`](@ref) and [`modes`](@ref) are the
-[value reads](@ref g-value-read). Each returns what one home holds, and Julia's
-own access walks the value, as in `signal(sim, "plant", :pose).q[2]`. A
-[selector](@ref g-selector) takes a [leaf address](@ref g-leaf-address) instead,
-and [`gather`](@ref) evaluates one now.
+`signal` reads what [`gather`](@ref) reads through [`get_output`](@ref), or
+through [`get_input`](@ref) where the name is an input's alone. It takes one
+address and labels nothing. [`state`](@ref) and [`modes`](@ref) are its siblings
+for a component's [stores](@ref g-store).
 
 The value follows whether the model is consistent. Before the first [`init!`](@ref) the
 [stores](@ref g-store) hold their declared initial values and the table what the
@@ -984,14 +981,14 @@ so the read explains a failed `init!` or a failed [frame](@ref g-frame).
 
 A path naming no component is refused as `PathResolution`, with the children of
 the level it stopped at. Any other miss is refused as `ReadResolution`, a name
-the path does not hold or a name left out where the output
-[contract](@ref g-contract) is named or at an assembly. The names in hand
-include the path's inputs.
+the path does not hold, a step the value's type cannot take, or a name left out
+where the output [contract](@ref g-contract) is named or at an assembly. The
+names in hand include the path's inputs.
 
-A simulation's `signal(sim, path, name)` reads its model's, and is refused as
+A simulation's `signal(sim, path, leaf)` reads its model's, and is refused as
 `ServiceLifecycle` while the simulation runs. A published
 [snapshot](@ref g-snapshot) serves a running simulation, as in
-`signal(latest(sim), path, name)`.
+`signal(latest(sim), path, leaf)`.
 
 # Examples
 
@@ -1017,13 +1014,13 @@ julia> signal(sim, "", :level)
 1.0
 ```
 """
-signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
-    gather_cell(model.exec.table, signal_addr(model.deployment.build, model.exec.act.layout, path, name))
+signal(model::Model, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
+    gather(model, ReadSelector(:signal, String(path), _authored_leaf(leaf)))
 
 # Design: §7.3, §11.3, §14.4, Appendix B, D-317, D-440, D-488.
 """
-    state(model::Model, path::String) -> Any
-    state(sim::Simulation, path::String) -> Any
+    state(model::Model, path::AbstractString) -> Any
+    state(sim::Simulation, path::AbstractString) -> Any
 
 Return the state of the [component](@ref g-component) at `path`, from whichever
 [store](@ref g-store) holds it.
@@ -1050,7 +1047,7 @@ the level it stopped at.
 A simulation's state is its model's, and the read is refused as
 `ServiceLifecycle` while the simulation runs.
 """
-function state(model::Model{T}, path::String) where {T}
+function state(model::Model{T}, path::AbstractString) where {T}
     ci = _component_index(model, :state, path)
     ci === nothing && return nothing
     model.exec.sstores[ci] === nothing || return model.exec.sstores[ci][]
@@ -1061,8 +1058,8 @@ end
 
 # Design: §7.3, §11.3, §14.4, Appendix B, D-317, D-440, D-488, D-490.
 """
-    modes(model::Model, path::String) -> Any
-    modes(sim::Simulation, path::String) -> Any
+    modes(model::Model, path::AbstractString) -> Any
+    modes(sim::Simulation, path::AbstractString) -> Any
 
 Return the modes of the [component](@ref g-component) at `path`, from its `m`
 [store](@ref g-store).
@@ -1089,7 +1086,7 @@ the level it stopped at.
 A simulation's modes are its model's, and the read is refused as
 `ServiceLifecycle` while the simulation runs.
 """
-function modes(model::Model, path::String)
+function modes(model::Model, path::AbstractString)
     ci = _component_index(model, :modes, path)
     ci === nothing && return nothing
     store = model.exec.mstores[ci]
@@ -1117,9 +1114,9 @@ here what it means in a trim problem or a [binding](@ref g-binding), so
 `gather` shows what such a read set reads at the model's current state.
 
 A selector takes a [leaf address](@ref g-leaf-address), and `gather` evaluates
-it now. [`signal`](@ref), [`state`](@ref) and [`modes`](@ref), the
-[value reads](@ref g-value-read), each return what one home holds, and Julia's
-own access walks the value. `gather` serves several
+it now. [`signal`](@ref) reads one signal by such an address, and
+[`state`](@ref) and [`modes`](@ref) each return a component's whole store.
+`gather` serves several
 values in one call, a read set or a tap set already in hand such as a trim
 problem's, a read only a selector names such as an inner assembly's input
 face, and reads under a shared prefix, which a mount states once.
@@ -1157,9 +1154,12 @@ gather(::Model, @nospecialize(other)) = _not_a_read_set(other)
 The index of the primitive at `path`, or `nothing` at an assembly, a path naming
 no component thrown as `PathResolution`.
 """
-function _component_index(model::Model, call::Symbol, path::String)
-    refuse_path(call, model.exec.act.layout.component_paths, path)
-    findfirst(entry -> entry.path == path, model.deployment.build.structure.components)
+function _component_index(model::Model, call::Symbol, path::AbstractString)
+    structure = model.deployment.build.structure
+    diags = Diagnostic[]
+    resolve_authored("`$call`", "", first(structure.levels).instance, path, structure, diags)
+    isempty(diags) || throw(DiagnosticError(only(diags)))
+    findfirst(entry -> entry.path == path, structure.components)
 end
 
 # Design: §13.4, D-441, D-527.

@@ -2818,8 +2818,8 @@ end
 # The table's reads on the simulation, each forwarded to its model (model.jl, D-317).
 
 # Design: §7.3, §11.3, §14.4, Appendix B, D-317, D-440, D-488.
-signal(sim::Simulation, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
-    (assert_stopped(sim, :signal); signal(sim.model, path, name))
-state(sim::Simulation, path::String) = (assert_stopped(sim, :state); state(sim.model, path))
+signal(sim::Simulation, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
+    (assert_stopped(sim, :signal); signal(sim.model, path, leaf))
+state(sim::Simulation, path::AbstractString) = (assert_stopped(sim, :state); state(sim.model, path))
 gather(sim::Simulation, @nospecialize(read)) = (assert_stopped(sim, :gather); gather(sim.model, read))
-modes(sim::Simulation, path::String) = (assert_stopped(sim, :modes); modes(sim.model, path))
+modes(sim::Simulation, path::AbstractString) = (assert_stopped(sim, :modes); modes(sim.model, path))

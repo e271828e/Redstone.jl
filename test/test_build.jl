@@ -2257,7 +2257,6 @@ function build_bare_contracts()
             @test spin.outs === SVector{2,T} && is_bare(spin.outs) && is_bare(spin.ins)
             @test keyed_outs(spin) == (y = SVector{2,T},) && keyed_ins(spin) == (u = T,)
             @test keys(act.products[index_of(structure, "plant/loop/flow")]) == (:y,)
-            @test act.layout.bare_outputs ⊇ Set(["plant/loop/flow", "plant/spin", "ramp"])
         end
         # The run: `ẋ = -2x` from 1, the summer counting `u` per tick.
         sim = Simulation(built; Δt_frame = 1//100, Δt_base = 1//100)
@@ -2286,8 +2285,7 @@ function build_bare_contracts()
         @test keyed_outs(only(activation(named, Float64).decls)) ==
               keyed_outs(only(activation(bare, Float64).decls))
         @test !is_bare(only(activation(named, Float64).decls).outs)
-        @test isempty(activation(named, Float64).layout.bare_outputs)
-        @test activation(bare, Float64).layout.bare_outputs == Set([""])
+        @test is_bare(only(activation(bare, Float64).decls).outs)
     end
     @testset "a loop through bare ports is named on the default faces (§13.8, D-437)" begin
         d = only(diagnostics(failure(() -> build(Group((; a = BareScale(), b = BareScale());

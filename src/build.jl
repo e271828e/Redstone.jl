@@ -302,27 +302,6 @@ struct Layout
     sizes::Vector{Pair{DataType,Int}}        # leaf eltype => buffer length, name-sorted
     xblocks::Vector{UnitRange{Int}}          # per component: its range in the flat `x` buffer, empty where it owns none
     requesters::Vector{Requester}            # entry `i` owns offset `i - 1` of the `StopFlag` buffer (§13.5, D-316)
-    bare_outputs::Set{String}                # the primitives whose `y_types` is bare, `signal`'s default head (D-437)
-    component_paths::Vector{String}          # every component's path, assemblies and the root included, what a read's path resolves against (D-440)
-end
-
-# Design: Appendix B, D-440, D-489.
-"""
-Throw `PathResolution` unless `path` is one of `paths`, its did-you-mean from
-the longest known prefix and the children it has.
-"""
-function refuse_path(call::Symbol, paths::Vector{String}, path::String)
-    path in paths && return nothing
-    segments = split(path, '/')
-    stop = findlast(i -> join(segments[1:i], '/') in paths, 1:length(segments)-1)
-    owner = stop === nothing ? "" : join(segments[1:stop], '/')
-    segment = String(segments[stop === nothing ? 1 : stop + 1])
-    below(p) = isempty(owner) ? p : (startswith(p, owner * "/") ? p[length(owner)+2:end] : nothing)
-    candidates = unique!(sort!(String[first(split(tail, '/'))
-                                      for tail in filter(!isnothing, map(below, paths)) if !isempty(tail)]))
-    throw(DiagnosticError(PathResolution(entry = "`$call`", spelling = path, reason = :unknown_child,
-                                         owner = _at_path(owner), segment = segment,
-                                         candidates = candidates)))
 end
 
 # Design: §13.1, §13.9, D-507, D-519.
@@ -451,11 +430,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     end
     all(i -> isassigned(requesters, i), eachindex(requesters)) ||
         throw(InternalInvariant("a `StopFlag` offset with no requester"))
-    bare_outputs = Set{String}(entry.path for (entry, decl) in zip(structure.components, decls)
-                               if is_bare(decl.outs))
-    component_paths = unique!(String[String[level.path for level in structure.levels];
-                                     String[entry.path for entry in structure.components]])
-    Layout(addr, root_inputs, sizes, xblocks, requesters, bare_outputs, component_paths)
+    Layout(addr, root_inputs, sizes, xblocks, requesters)
 end
 
 # Design: D-168, D-236.

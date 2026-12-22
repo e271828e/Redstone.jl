@@ -638,7 +638,7 @@ end
 
 # Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511, D-516, D-540.
 """
-    signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
+    signal(snapshot::Snapshot, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> Any
 
 Return a [signal](@ref g-signal)'s value in the [snapshot](@ref g-snapshot)'s
 [signal table](@ref g-signal-table), as published at its
@@ -646,19 +646,14 @@ Return a [signal](@ref g-signal)'s value in the [snapshot](@ref g-snapshot)'s
 
 A snapshot carries the whole signal table, [root inputs](@ref g-root-input)
 included. Address a signal exactly as in the live table, by its
-[component](@ref g-component)'s path and a name the table holds there, a
-`Symbol` or a string, matched whole. Below the root, the name of an input
-[face](@ref g-face) reads the cell that feeds it, a root input or the feeding
-component's port. Leave the name out to read a [bare](@ref g-bare-contract) port,
-the port `y`. An [assembly](@ref g-assembly)'s own path addresses its output
-faces. The empty path addresses the root inputs and the outputs the root
-exports, or a [primitive](@ref g-primitive) root's own ports.
-
-`signal` is a [value read](@ref g-value-read). It returns what one cell holds,
-and Julia's own access walks the value, as in
-`signal(snapshot, "plant", :pose).q[2]`. A [selector](@ref g-selector)
-takes a [leaf address](@ref g-leaf-address) instead, and [`gather`](@ref)
-evaluates one on the snapshot.
+[component](@ref g-component)'s path and a [leaf address](@ref g-leaf-address)
+that starts with the name of an output or an input there. The name of an input
+reads the cell that feeds it, a root input or the feeding component's port.
+Leave the name out to read a [bare](@ref g-bare-contract) port, the port `y`. An
+[assembly](@ref g-assembly)'s own path addresses its output faces. The empty
+path addresses the root inputs and the outputs the root exports, or a
+[primitive](@ref g-primitive) root's own ports. For several values in one call,
+see [`gather`](@ref).
 
 The read is safe from any task, a running simulation's included, on a snapshot
 from [`latest`](@ref) on the simulation or from `copy`. A device's own snapshot
@@ -668,11 +663,11 @@ A path naming no component is refused as `PathResolution`, and any other
 miss as `ReadResolution`, as on the live table.
 
 A snapshot carries no state, only ports. For a signal's live value, see
-`signal(sim, path, name)` and `signal(model, path, name)`, and for snapshots
+`signal(sim, path, leaf)` and `signal(model, path, leaf)`, and for snapshots
 themselves, [`latest`](@ref).
 """
-signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
-    gather_cell(snapshot.table, signal_addr(snapshot.build, activation(snapshot.build, Float64).layout, path, name))
+signal(snapshot::Snapshot, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
+    gather(snapshot, ReadSelector(:signal, String(path), _authored_leaf(leaf)))
 
 # Design: §11.2, §14.4, §14.10, D-406, D-488, D-490, D-540.
 # The `Taps` method lives in linearize.jl, where `Taps` is defined.

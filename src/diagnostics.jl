@@ -2035,9 +2035,6 @@ Base.@kwdef struct ReadResolution <: Diagnostic
 end
 path(d::ReadResolution) = d.path
 
-# The value read `signal`, told by the call as `signal_addr` spells it (D-488).
-_signal_call(d::ReadResolution) = startswith(d.selector, "signal(")
-
 _declares_noun(declares) = declares === :output_port ? "output port" :
                            declares === :input_port ? "input port" :
                            declares === :output_face ? "output face" :
@@ -2107,7 +2104,7 @@ function message(d::ReadResolution)
                            "leaves out, and $(_at_path(d.path))'s state is not bare — its state " *
                            "field names are $(_namelist(d.candidates)); name the field at the " *
                            "head of the address", "§14.4, D-438")
-    d.reason === :port_shape && _signal_call(d) &&
+    d.reason === :port_shape && d.declares in (:signal, :assembly_face) &&
         return _read_message(d, isempty(d.candidates) ?
                            "the read leaves the name out, and $(_at_path(d.path)) " *
                            (d.declares === :assembly_face ? "is an assembly that exports no output face" :
