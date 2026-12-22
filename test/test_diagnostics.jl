@@ -854,12 +854,13 @@ function diagnostics_kind_set()
         @test occursin("`t`, `frame`, `boundary` and `columns`", rendered)
 
         # Every kind of the closed set has an occurrence above: the coverage
-        # check is over `Diagnostic`'s own subtypes, so adding a kind without an
+        # check is over the concrete subtypes of `Diagnostic`, so adding a kind without an
         # occurrence fails here rather than going unrendered. The set is the
         # framework's own — a test-local kind, such as `test_build.jl`'s
         # `SyntheticWarning`, is a fixture and answers to no roster here.
         @test Set(typeof.(occurrences)) ==
-              Set(T for T in subtypes(Diagnostic) if parentmodule(T) === parentmodule(Diagnostic))
+              Set(T for T in [subtypes(Diagnostic); subtypes(Warning)]
+                  if isconcretetype(T) && parentmodule(T) === parentmodule(Diagnostic))
 
     end
 

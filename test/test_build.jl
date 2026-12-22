@@ -2787,10 +2787,9 @@ end
 # face-name check and the face pass, so a warning raised inside one fires once
 # per call (Appendix C).
 
-struct SyntheticWarning <: Diagnostic
+struct SyntheticWarning <: Warning
     note::String
 end
-severity(::SyntheticWarning) = :warning
 message(d::SyntheticWarning) = d.note
 
 # An assembly whose declaration body warns through the channel, and whose model
@@ -2967,8 +2966,7 @@ function build_warnings()
 
     @testset "the helper refuses an error-severity kind (D-250)" begin
         # An error-severity kind is collected or thrown, never warned.
-        @test_throws InternalInvariant _warn!(UnconnectedInput(path = "a", face = :v,
-                                                               declared = Float64))
+        @test_throws MethodError _warn!(UnconnectedInput(path = "a", face = :v, declared = Float64))
     end
 end
 

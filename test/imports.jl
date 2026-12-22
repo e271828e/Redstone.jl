@@ -46,7 +46,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     TrimCommitChecks, TrimCommitEvents, TrimCommitResiduals, TrimProblem, TrimProblemInvalid, TrimReport,
     TwoProducers, UnboundedRun, UnconnectedInput, UndeclaredReturnField,
     UninitializedInputs, UnknownFaceSelection, UnknownPort, UserCodeFraming,
-    WALK_FACES, WalkingFaceAtFrozenEntry, WireTypeMismatch, WriterStatus,
+    WALK_FACES, WalkingFaceAtFrozenEntry, Warning, WireTypeMismatch, WriterStatus,
     _accepts, _accepts_wire, _walked_type, _wire!, _enter_level!, _port_type, _bump, _check_handler, _check_root_faces, _check_transparent,
     _check_wire_shape, _entry_walks, _location, _walk_steps, BufferRead, CellAddr, CellRead, ReadSelector, parse_leaf,
     resolve_leaf,
