@@ -340,8 +340,8 @@ as `FaceDirectionConflict`, an input fed twice as `TwoProducers`, and a
 component that defines `local_wires` beside any
 [primitive](@ref g-primitive) declaration as `ClassMixed`.
 
-A value that is no collection of pairs is refused as `IllegalWireEntry`. A bare
-`Pair` is one, so a single wire is written as the one-entry tuple
+A value that is no collection of such pairs is refused as `IllegalWireEntry`. A
+bare `Pair` is one, so a single wire is written as the one-entry tuple
 `("a/y" => "b/u",)`. The same holds for the two boundary declarations.
 """
 function local_wires end

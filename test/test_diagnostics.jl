@@ -383,6 +383,8 @@ function diagnostics_kind_set()
                              spelling = repr("b/y" => "c/u")),
             IllegalWireEntry(path = "a", declaration = :input_wires, reason = :not_a_pair,
                              spelling = repr("b/u")),
+            IllegalWireEntry(path = "a", declaration = :input_wires, reason = :malformed,
+                             spelling = repr("u" => :b)),
             IllegalWireEntry(path = "", declaration = :output_wires, reason = :not_a_collection,
                              spelling = "nothing"),
             FaceDirectionConflict(entry = "local_wires at `a`", path = "a/b",
@@ -1173,6 +1175,14 @@ function diagnostics_kind_set()
                                        spelling = repr("b/u"))) ==
               "`input_wires` of `a` holds the entry `\"b/u\"`, which is not a `Pair` — every " *
               "entry is written `face => \"child/face\"` (§8.6)"
+        @test message(IllegalWireEntry(path = "a", declaration = :local_wires, reason = :malformed,
+                                       spelling = repr("b/y" => ("c/u",)))) ==
+              "`local_wires` of `a` holds the malformed entry `\"b/y\" => (\"c/u\",)` — every " *
+              "entry is written `\"child/face\" => \"child/face\"` (§8.6)"
+        @test message(IllegalWireEntry(path = "a", declaration = :input_wires, reason = :malformed,
+                                       spelling = repr("u" => :b))) ==
+              "`input_wires` of `a` holds the malformed entry `\"u\" => :b` — every entry is " *
+              "written `face => \"child/face\"`, with a tuple of paths to feed several (§8.6)"
         @test message(IllegalWireEntry(path = "", declaration = :output_wires,
                                        reason = :not_a_collection, spelling = "nothing")) ==
               "`output_wires` of the root component returns `nothing`, which is no collection " *

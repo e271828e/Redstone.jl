@@ -603,9 +603,12 @@ function _claim!(draft::StructureDraft, consumer, producer, entry::String,
 end
 
 # Design: §8.6, §9.7, D-289, D-477.
-# A tuple is read through `nfields` and `getfield`, so a new model compiles
-# nothing here.
-"""Collect into `diags` each way `entries` is no collection of pairs, and return `diags`."""
+# A tuple is read as a vector (see `_elements`), so a new model compiles nothing
+# here.
+"""
+Collect into `diags` each way `entries` is no collection of pairs of faces and
+endpoints, and return `diags`.
+"""
 function _check_wire_shape(path::String, declaration::Symbol, @nospecialize(entries),
                            diags::Vector{Diagnostic})
     refuse(reason, @nospecialize(value)) =
@@ -613,19 +616,27 @@ function _check_wire_shape(path::String, declaration::Symbol, @nospecialize(entr
                                       spelling = _spelled(value)))
     if entries isa Pair
         refuse(:bare_pair, entries)
-    elseif entries isa Tuple
-        for i in 1:nfields(entries)
-            getfield(entries, i) isa Pair || refuse(:not_a_pair, getfield(entries, i))
-        end
     # A string iterates its characters, yet counts as no collection.
     elseif entries isa AbstractString || !applicable(iterate, entries)
         refuse(:not_a_collection, entries)
     else
-        for entry in entries
-            entry isa Pair || refuse(:not_a_pair, entry)
+        for entry in (entries isa Tuple ? _elements(entries) : entries)
+            entry isa Pair ?
+                _well_formed(declaration, entry) || refuse(:malformed, entry) :
+                refuse(:not_a_pair, entry)
         end
     end
     diags
+end
+
+"""Whether each side of `entry` is the face, or the path to one, that `declaration` reads there."""
+function _well_formed(declaration::Symbol, @nospecialize(entry::Pair))
+    source, target = getfield(entry, 1), getfield(entry, 2)
+    declaration === :input_wires && target isa Tuple &&
+        return source isa Union{Symbol,AbstractString} &&
+               all(path -> path isa AbstractString, _elements(target))
+    (source isa AbstractString || declaration === :input_wires && source isa Symbol) &&
+        (target isa AbstractString || declaration === :output_wires && target isa Symbol)
 end
 
 function _spelled(@nospecialize(value))

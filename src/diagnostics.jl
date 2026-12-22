@@ -709,7 +709,7 @@ message(d::FaceNameCollision) =
 Base.@kwdef struct IllegalWireEntry <: Diagnostic
     path::String
     declaration::Symbol                      # :local_wires | :input_wires | :output_wires
-    reason::Symbol                           # :bare_pair | :not_a_pair | :not_a_collection
+    reason::Symbol                           # :bare_pair | :not_a_pair | :malformed | :not_a_collection
     spelling::String                         # the value or the entry at fault, as `repr` text
 end
 path(d::IllegalWireEntry) = d.path
@@ -723,6 +723,9 @@ function message(d::IllegalWireEntry)
     d.reason === :not_a_pair &&
         return "$at holds the entry `$(d.spelling)`, which is not a `Pair` — every entry is " *
                "written $shape (§8.6)"
+    d.reason === :malformed &&
+        return "$at holds the malformed entry `$(d.spelling)` — every entry is written $shape" *
+               (d.declaration === :input_wires ? ", with a tuple of paths to feed several (§8.6)" : " (§8.6)")
     "$at returns `$(d.spelling)`, which is no collection of pairs — it returns a tuple of " *
     "entries written $shape, and `()` for none (§8.6)"
 end

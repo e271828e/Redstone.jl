@@ -667,6 +667,19 @@ function assembly_wires()
         d = only(diagnostics(failure(() -> build(Group((; g = Gain(1.0)); output_wires = "g/out")))))
         @test d.declaration === :output_wires && d.reason === :not_a_collection
 
+        # So is a pair with a side that is no path, or no face, each named as
+        # written, a fan-out read endpoint by endpoint.
+        inner(; wires...) = Group((; inner = Group((; a = Gain(1.0), b = Gain(1.0)); wires...)))
+        for (declaration, entry) in ((:local_wires, "a/out" => ("b/e",)), (:local_wires, :a => "a/e"),
+                                     (:input_wires, "x" => ["a/e"]), (:input_wires, "x" => :a),
+                                     (:input_wires, "x" => ("a/e", :b)), (:input_wires, 1 => "a/e"),
+                                     (:input_wires, 1 => ("a/e", "b/e")),
+                                     (:output_wires, "a/out" => ("p", "q")), (:output_wires, :a => "p"))
+            d = only(diagnostics(failure(() -> build(inner(; declaration => (entry,))))))
+            @test d isa IllegalWireEntry && d.path == "inner" && d.declaration === declaration &&
+                  d.reason === :malformed && d.spelling == repr(entry)
+        end
+
         # Outside a build the face primitive refuses the same way.
         d = only(diagnostics(failure(() -> input_faces(MalformedBoundary()))))
         @test d isa IllegalWireEntry && d.declaration === :input_wires && d.reason === :not_a_pair
