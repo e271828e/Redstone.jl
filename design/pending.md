@@ -12,6 +12,20 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **The floor as an adaptive run's first step** (§10.2, D-452, D-460,
+  D-461). `reset_stepper!` puts back a proposal of zero, so a run that
+  `init!` opens starts at the floor and grows, and the starting bound
+  retires. The first attempt then needs no `h_max`. `BS3`'s root moves from
+  `cbrt` to a power in the same item, so its figures change once. Stage
+  reached: agreed in principle and not prototyped. The prototype's probe of
+  the start's cost comes before the ruling. The rulings so far and the
+  probe's questions are
+  `design/increments/20261222_floor_start/notes_floor_start.md`.
+- **Dormand–Prince 5(4)** (§10.2, §10.4, D-018, D-461, D-534). `DP5`, a
+  second adaptive backend for offline studies of smooth models, with its
+  own dense output and a step controller it shares with `BS3`. It builds on
+  the bullet above. Not started. The rulings so far are
+  `design/increments/20261222_dp5/notes_dp5.md`.
 - **The loop's waits on `control.wake`** (§12.3, D-028, D-540). The loop
   takes the lock once a device at each publication to read a list that only
   its own task touches, and once more to notify, where a contended lock
