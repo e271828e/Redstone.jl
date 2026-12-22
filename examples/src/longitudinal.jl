@@ -124,10 +124,9 @@ the order `(V, γ, θ, q, h)`, the two inputs `(δe, δt)`, and the outputs
 `(h, V)`, the command variables of chapter 9's `tracker`.
 """
 longitudinal_taps() = taps(
-    x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
-         q = get_state("", :q), h = get_state("", :h)),
-    u = (δe = get_input("", :δe), δt = get_input("", :δt)),
-    y = (h = get_output("", :h), V = get_output("", :V)))
+    x = get_state("", (:V, :γ, :θ, :q, :h)),
+    u = get_input("", (:δe, :δt)),
+    y = get_output("", (:h, :V)))
 
 """
     pitch_hold(; discrete = false)

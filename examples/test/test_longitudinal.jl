@@ -46,8 +46,7 @@ end
 
 # Chapter 4's tap set on the pitch hold: the plant's states but the altitude, the controller's
 # integral term `u_int`, the reference in and the pitch angle out.
-pitch_hold_taps() = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                              q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
+pitch_hold_taps() = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_state("θ_ctl", :u_int)),
                          u = (θ_ref = get_input("", :θ_ref),), y = (θ = get_output("plant", :θ),))
 
 # Chapter 4's hand-built loop: the aircraft's `A` and `b` from elevator to its states `(V, γ, θ, q)`,
@@ -103,8 +102,7 @@ function descend!(sim; sink_rate = 1.5)
 end
 
 # The plant's four logged outputs a replay or a restore is compared on.
-plant_outputs(sim, path) = series(sim, reads(h = get_output(path, :h), θ = get_output(path, :θ),
-                                             V = get_output(path, :V), q = get_output(path, :q))).columns
+plant_outputs(sim, path) = series(sim, reads(get_output(path, (:h, :θ, :V, :q)))).columns
 
 # The instants at which a logged signal changes value.
 change_times(sim, column) = logged_times(sim)[2:end][diff(column) .!= 0]
@@ -139,11 +137,9 @@ end
 
 # The design loop's tap set: the plant's states and the tracker's two integral terms, the references
 # in and the commands out.
-design_taps() = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                          q = get_state("plant", :q), h = get_state("plant", :h),
+design_taps() = taps(x = (; get_state("plant", (:V, :γ, :θ, :q, :h))...,
                           q_δe = get_state("lqr", "[1]"), q_δt = get_state("lqr", "[2]")),
-                     u = (h_ref = get_input("", :h_ref), V_ref = get_input("", :V_ref)),
-                     y = (h = get_output("plant", :h), V = get_output("plant", :V)))
+                     u = get_input("", (:h_ref, :V_ref)), y = get_output("plant", (:h, :V)))
 
 # Chapter 9's model, or `model` in its place, flown from the trim under `mode` from the outset, the
 # altitude reference stepped `h_step` at 5 s. The latch publishes the mode at its first tick after
@@ -342,8 +338,7 @@ end
     end
 
     @testset "chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)" begin
-        loop_taps = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                              q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
+        loop_taps = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_state("θ_ctl", :u_int)),
                          u = (θ_ref = get_input("", :θ_ref),), y = (θ = get_output("plant", :θ),))
         closed = linearize(pitch_hold_at_trim(solution), loop_taps)
         # The probe's eigenvalues: -2.047 ± 8.064im, -1.392, -0.642 and -0.052.
@@ -762,10 +757,8 @@ end
         @test Matrix(gains.K_fbk) ≈ [0.0098854181 -1.4266125627 -1.9226669001 -0.4326236927 -0.0181086746
                                      0.1004478200 0.1305915226 -0.0335987217 -0.0021386110 0.0150382503] atol = 1e-6
         aircraft, _ = trimmed_aircraft()
-        permuted = linearize(aircraft, taps(x = (h = get_state("", :h), q = get_state("", :q), θ = get_state("", :θ),
-                                                 γ = get_state("", :γ), V = get_state("", :V)),
-                                            u = (δt = get_input("", :δt), δe = get_input("", :δe)),
-                                            y = (V = get_output("", :V), h = get_output("", :h))))
+        permuted = linearize(aircraft, taps(x = get_state("", (:h, :q, :θ, :γ, :V)), u = get_input("", (:δt, :δe)),
+                                            y = get_output("", (:V, :h))))
         moved = lqr_gains(permuted)
         # The probe's largest difference: 3.2e-14.
         @test Matrix(moved.K_fbk) ≈ Matrix(gains.K_fbk)[[2, 1], [5, 4, 3, 2, 1]] atol = 1e-9
@@ -795,10 +788,8 @@ end
         @test !isapprox(followed[1], followed[2]; atol = 1e-3)
         @test all(isapprox.(tracker_commands(permuted, following), followed; atol = 1e-9))
         # Labels of other names are refused by `lqr_gains`, whose default weights name them.
-        renamed = linearize(aircraft, taps(x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
-                                                q = get_state("", :q), alt = get_state("", :h)),
-                                           u = (δe = get_input("", :δe), δt = get_input("", :δt)),
-                                           y = (h = get_output("", :h), V = get_output("", :V))))
+        renamed = linearize(aircraft, taps(x = (; get_state("", (:V, :γ, :θ, :q))..., alt = get_state("", :h)),
+                                           u = get_input("", (:δe, :δt)), y = get_output("", (:h, :V))))
         @test_throws ArgumentError RedstoneExamples.tracker(renamed)
     end
 

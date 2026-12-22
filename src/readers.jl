@@ -39,9 +39,14 @@ _reads_store(selector::ReadSelector) = selector.kind in (:state, :deriv, :mode)
 _authored_leaf(leaf::Symbol) = leaf
 _authored_leaf(leaf::AbstractString) = String(leaf)
 
+"""One selector per name, each labeled by the name it reads."""
+_named_selectors(fn::Function, path::AbstractString, names::Tuple{Vararg{Symbol}}) =
+    NamedTuple{names}(map(name -> fn(path, name), names))
+
 # Design: §14.4, D-276, D-406.
 """
     get_state(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> ReadSelector
+    get_state(path::AbstractString, names::Tuple{Vararg{Symbol}}) -> NamedTuple
 
 Return a [selector](@ref g-selector) that reads one leaf of a
 [component](@ref g-component)'s state.
@@ -52,6 +57,10 @@ that starts with the field name, as in `get_state("plant", "q[2]")`. A bare
 [continuous component](@ref g-continuous-component)'s continuous state, or from
 a discrete component's discrete state. A selector is labeled in a
 [read set](@ref g-read-set) built with [`reads`](@ref).
+
+A tuple of names in place of `leaf` returns a `NamedTuple` of selectors, each
+labeled by its name, which `reads` and [`taps`](@ref) take as it is. The other
+four selector functions take one too.
 
 A [bare store](@ref g-bare-store) has the field `x` or `s`, which an address may
 leave out.
@@ -88,10 +97,12 @@ See also [`get_deriv`](@ref), [`get_mode`](@ref), [`get_input`](@ref),
 """
 get_state(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
     ReadSelector(:state, String(path), _authored_leaf(leaf))
+get_state(path::AbstractString, names::Tuple{Vararg{Symbol}}) = _named_selectors(get_state, path, names)
 
 # Design: §14.4, D-276, D-406.
 """
     get_deriv(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> ReadSelector
+    get_deriv(path::AbstractString, names::Tuple{Vararg{Symbol}}) -> NamedTuple
 
 Return a [selector](@ref g-selector) that reads one leaf of a
 [continuous component](@ref g-continuous-component)'s state derivative.
@@ -113,10 +124,12 @@ See also [`get_input`](@ref), [`get_output`](@ref).
 """
 get_deriv(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
     ReadSelector(:deriv, String(path), _authored_leaf(leaf))
+get_deriv(path::AbstractString, names::Tuple{Vararg{Symbol}}) = _named_selectors(get_deriv, path, names)
 
 # Design: §7.3, §14.4, §14.7, §14.10, D-276, D-406, D-438, D-490.
 """
     get_mode(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> ReadSelector
+    get_mode(path::AbstractString, names::Tuple{Vararg{Symbol}}) -> NamedTuple
 
 Return a [selector](@ref g-selector) that reads one leaf of a
 [component](@ref g-component)'s modes.
@@ -146,10 +159,12 @@ See also [`modes`](@ref), [`get_state`](@ref).
 """
 get_mode(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
     ReadSelector(:mode, String(path), _authored_leaf(leaf))
+get_mode(path::AbstractString, names::Tuple{Vararg{Symbol}}) = _named_selectors(get_mode, path, names)
 
 # Design: §11.2, §14.4, §14.9, D-276, D-277, D-437, D-517.
 """
     get_output(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> ReadSelector
+    get_output(path::AbstractString, names::Tuple{Vararg{Symbol}}) -> NamedTuple
 
 Return a [selector](@ref g-selector) that reads one leaf of an output of a
 [primitive](@ref g-primitive) or an [assembly](@ref g-assembly).
@@ -181,10 +196,12 @@ See also [`get_input`](@ref), [`get_state`](@ref).
 """
 get_output(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
     ReadSelector(:output, String(path), _authored_leaf(leaf))
+get_output(path::AbstractString, names::Tuple{Vararg{Symbol}}) = _named_selectors(get_output, path, names)
 
 # Design: §14.4, §14.9, §14.10, D-276, D-277, D-437, D-516, D-517.
 """
     get_input(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> ReadSelector
+    get_input(path::AbstractString, names::Tuple{Vararg{Symbol}}) -> NamedTuple
 
 Return a [selector](@ref g-selector) that reads one leaf of an input from the
 cell that feeds it.
@@ -225,6 +242,7 @@ See also [`get_output`](@ref), [`taps`](@ref).
 """
 get_input(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
     ReadSelector(:input, String(path), _authored_leaf(leaf))
+get_input(path::AbstractString, names::Tuple{Vararg{Symbol}}) = _named_selectors(get_input, path, names)
 
 """The call that builds `selector`, spelled as its author wrote it."""
 _spell(selector::ReadSelector) =
@@ -435,6 +453,7 @@ end
 # Design: §9.5, §14.7.
 """
     reads(; selectors...) -> Reads
+    reads(selectors::NamedTuple) -> Reads
 
 Return the [read set](@ref g-read-set) of the labeled
 [selectors](@ref g-selector) given, which a service such as [`series`](@ref)
@@ -446,6 +465,9 @@ A read set names each selector under a label, as in
 destructures. The order is the one written here, as everywhere a `NamedTuple`
 passes between the author and the framework.
 
+A `NamedTuple` of selectors serves as the keywords do, and a selector function
+returns one for several names, as in `reads(get_output("plant", (:h, :V)))`.
+
 See [`Reads`](@ref) for what takes a read set. A value that is not a selector is
 refused as `ReadSetMisuse`. The service that takes the set resolves each
 selector, and refuses a selector whose path names no
@@ -455,6 +477,7 @@ does not resolve as `ReadResolution`. For the read set of a
 of `reads`.
 """
 reads(; selectors...) = _reads(NamedTuple(selectors))
+reads(selectors::NamedTuple) = _reads(selectors)
 
 function _reads(@nospecialize(selectors::NamedTuple))
     labels = Symbol[keys(selectors)...]

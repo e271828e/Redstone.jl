@@ -254,6 +254,22 @@ function test_readers()
         @test gather(bank_sim, reads()) === (;)
     end
 
+    @testset "a tuple of names gives one selector per name, each labeled by it, and a read set or a tap list takes the lot (§14.4, §14.7)" begin
+        @test get_state("plant", (:q,)) === (q = get_state("plant", :q),)
+        @test get_output("c", (:y, :power)) === (y = get_output("c", :y), power = get_output("c", :power))
+        @test get_deriv("c", (:q,)) === (q = get_deriv("c", :q),)
+        @test get_mode("c", (:phase,)) === (phase = get_mode("c", :phase),)
+        @test get_state("c", ()) === (;)
+        sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
+        init!(sim, readable_condition())
+        @test gather(sim, reads(get_input("", (:u, :e)))) === (u = 1.5, e = 0.0) ===
+              gather(sim, reads(; get_input("", (:u, :e))...))
+        tap_set = taps(x = get_state("plant", (:q,)), u = get_input("", (:u, :e)))
+        @test gather(sim, tap_set) === (x = (q = SVector(0.3, -0.2),), u = (u = 1.5, e = 0.0), y = (;))
+        d = diagnostic(failure(() -> reads((a = 1.0,))))
+        @test d isa ReadSetMisuse && d.reason === :not_a_selector && d.label === :a
+    end
+
     @testset "a read set of other labels and addresses compiles nothing but its result (§14.4, D-488)" begin
         sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, readable_condition())

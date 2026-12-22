@@ -128,8 +128,7 @@ the one output is the pitch angle.
 import Redstone: linearize, labeled, taps, get_state, get_input, get_output
 import ComponentArrays
 
-loop_taps = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                      q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
+loop_taps = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_state("θ_ctl", :u_int)),
                  u = (θ_ref = get_input("", :θ_ref),),
                  y = (θ = get_output("plant", :θ),))
 closed = labeled(linearize(loop, loop_taps))

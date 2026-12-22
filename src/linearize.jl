@@ -36,8 +36,9 @@ Return the [tap set](@ref g-taps) a linearization seeds and reads, built from
 three labeled [selector](@ref g-selector) lists.
 
 A tap set is what [`linearize`](@ref) takes. Each list is a `NamedTuple` of
-selectors, and its labels become the axes of the returned matrices. Each list
-takes only what its bullet names. Every tap names one scalar leaf.
+selectors, and its labels become the axes of the returned matrices. A selector
+function returns such a list for several names, as in
+`x = get_state("plant", (:V, :h))`. Each list takes only what its bullet names. Every tap names one scalar leaf.
 
 `taps` checks only that each list is a `NamedTuple` of selectors, and refuses
 anything else as `ReadSetMisuse`. `linearize` checks membership and the rest

@@ -314,7 +314,8 @@ cruise(solution) = combine(set(u = (h_ref = 1000.0, V_ref = 50.0)),
 ```
 
 If the condition is right, nothing moves. To see that, switch every noise off
-and fly a minute.
+and fly a minute. `reads` takes the selectors of several names at once, as the
+tap set of chapter 3 did.
 
 ```@example autopilot
 import Redstone: init!, run!, series, reads, get_output
@@ -323,7 +324,7 @@ quiet = (q = 0.0, θ = 0.0, γ = 0.0, h = 0.0, V = 0.0)
 resting = Simulation(autopilot(solution; noise_psd = quiet); Δt_frame = 1//400, Δt_base = 1//200)
 init!(resting, cruise(solution))
 run!(resting; t_end = 60.0)
-rest = series(resting, reads(h = get_output("plant", :h), V = get_output("plant", :V), θ = get_output("plant", :θ)))
+rest = series(resting, reads(get_output("plant", (:h, :V, :θ))))
 (h = maximum(abs, rest.h .- 1000), V = maximum(abs, rest.V .- 50), θ = maximum(abs, rest.θ .- solution.θ))
 ```
 
@@ -344,7 +345,7 @@ import Redstone: override
 sim = Simulation(deployment)
 init!(sim, override(cruise(solution), set(u = (h_ref = 1050.0,))))
 run!(sim; t_end = 120.0)
-climb = series(sim, reads(h = get_output("plant", :h), V = get_output("plant", :V)))
+climb = series(sim, reads(get_output("plant", (:h, :V))))
 ```
 
 ```@example autopilot

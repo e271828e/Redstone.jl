@@ -49,17 +49,19 @@ quantities make up `x`, `u` and `y`, and in what order. That is the
 - `y` lists outputs, each selected with [`get_output`](@ref).
 
 Each selector takes a path and a name, and the path here is the root's `""`.
-The labels name the rows and the columns of the four matrices. A state or an
-input that you leave out stays fixed at the operating point.
+Given several names it returns the whole list, each selector labeled by its
+name, so `get_input("", (:δe, :δt))` is
+`(δe = get_input("", :δe), δt = get_input("", :δt))`. The labels name the rows
+and the columns of the four matrices. A state or an input that you leave out
+stays fixed at the operating point.
 
 ```@example linearize
 import Redstone: taps, get_state, get_input, get_output
 
 longitudinal_taps() = taps(
-    x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
-         q = get_state("", :q), h = get_state("", :h)),
-    u = (δe = get_input("", :δe), δt = get_input("", :δt)),
-    y = (h = get_output("", :h), V = get_output("", :V)))
+    x = get_state("", (:V, :γ, :θ, :q, :h)),
+    u = get_input("", (:δe, :δt)),
+    y = get_output("", (:h, :V)))
 ```
 
 [`linearize`](@ref) takes the simulation and the tap set. With nothing else it

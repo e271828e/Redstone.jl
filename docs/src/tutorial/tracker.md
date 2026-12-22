@@ -153,11 +153,9 @@ and `"[2]"` select its entries. The inputs are the two references.
 ```@example tracker
 loop = Simulation(design_loop(linearization); Δt_frame = 1//100)
 init!(loop, combine(set(u = (h_ref = 1000.0, V_ref = 50.0)), at("plant", set(x = (θ = solution.θ,)))))
-closed = linearize(loop, taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                                   q = get_state("plant", :q), h = get_state("plant", :h),
+closed = linearize(loop, taps(x = (; get_state("plant", (:V, :γ, :θ, :q, :h))...,
                                    q_δe = get_state("lqr", "[1]"), q_δt = get_state("lqr", "[2]")),
-                              u = (h_ref = get_input("", :h_ref), V_ref = get_input("", :V_ref)),
-                              y = (h = get_output("plant", :h), V = get_output("plant", :V))))
+                              u = get_input("", (:h_ref, :V_ref)), y = get_output("plant", (:h, :V))))
 ```
 
 The `ẋ₀` column is zero to 5e-12, so the loop rests where the design put it.
@@ -340,7 +338,7 @@ function climb(model, condition)
     step!(sim; t_plus = 5)
     stage!(sim, "h_ref" => 1050.0)
     run!(sim; t_end = 120)
-    series(sim, reads(h = get_output("plant", :h), V = get_output("plant", :V)))
+    series(sim, reads(get_output("plant", (:h, :V))))
 end
 
 under(mode) = override(manual(solution), set(u = (mode = mode,)))
