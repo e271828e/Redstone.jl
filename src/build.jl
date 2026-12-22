@@ -164,9 +164,9 @@ function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
     ports = [Symbol[keys(keyed_outs(decls[ci]))...] for ci in 1:n_components]
     stage1_names = [Symbol[keys(stage1[ci])...] for ci in 1:n_components]
     stage2_names = [filter(∉(stage1_names[ci]), ports[ci]) for ci in 1:n_components]
-    dependencies = [Int[] for _ in 1:n_components]
     # per consumer: (producer, port, face)
     edges = [Tuple{Int,Symbol,Symbol}[] for _ in 1:n_components]
+    successors = [Int[] for _ in 1:n_components]        # producer → consumer, one per edge
     for (ci, entry) in enumerate(structure.components)
         has_stage(y_feedthrough, entry.instance) || continue
         # A face `y_feedthrough` does not receive adds no dependence (§8.2, D-500).
@@ -176,28 +176,23 @@ function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
             producer_ci = index_of(structure, producer_path)
             # stage-1 position: no dependence
             haskey(stage1[producer_ci], producer_port) && continue
-            push!(dependencies[ci], producer_ci)
             push!(edges[ci], (producer_ci, producer_port, face))
+            push!(successors[producer_ci], ci)
         end
     end
 
-    order = Int[]
-    ready = [ci for ci in 1:n_components if isempty(dependencies[ci])]
-    remaining = Set(1:n_components)
-    while !isempty(ready)
-        ci = popfirst!(ready)
-        push!(order, ci)
-        delete!(remaining, ci)
-        for cj in collect(remaining)
-            if ci in dependencies[cj]
-                dependencies[cj] = filter(!=(ci), dependencies[cj])
-                isempty(dependencies[cj]) && push!(ready, cj)
-            end
-        end
+    # Kahn's queue, which grows as it is read. The consumers a component frees
+    # enter in index order, so repeated units order alike and share chunk types.
+    order = findall(isempty, edges)
+    waiting = length.(edges)
+    for producer_ci in order, ci in successors[producer_ci]
+        waiting[ci] -= 1
+        waiting[ci] == 0 && push!(order, ci)
     end
 
-    isempty(remaining) ||
-        throw(DiagnosticError(_cycle_diagnostics(structure, edges, remaining)))
+    length(order) == n_components ||
+        throw(DiagnosticError(_cycle_diagnostics(structure, edges,
+                                                 setdiff(BitSet(1:n_components), order))))
     Outputs([ComponentOutputs(entry.path, stage1_names[ci], stage2_names[ci])
              for (ci, entry) in enumerate(structure.components)], order)
 end
@@ -205,8 +200,8 @@ end
 # Design: §13.8, D-012.
 """One `AlgebraicCycle` per nontrivial strongly connected cluster of `remaining`."""
 function _cycle_diagnostics(structure::Structure, edges::Vector{Vector{Tuple{Int,Symbol,Symbol}}},
-                            remaining::Set{Int})
-    nodes = sort!(collect(remaining))
+                            remaining::BitSet)
+    nodes = collect(remaining)
     successors = [Int[] for _ in structure.components]  # producer → consumer, inside the residue
     for ci in nodes, (producer_ci, _, _) in edges[ci]
         producer_ci in remaining && push!(successors[producer_ci], ci)

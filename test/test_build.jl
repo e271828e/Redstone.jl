@@ -109,6 +109,22 @@ function build_schedule()
         @test length(walked(sim.model.exec.bodies.rhs)) == 1
     end
 
+    @testset "repeated units enter the schedule in one permutation, so they share chunk types (§5.3, §9.7)" begin
+        # Each unit's source frees its four consumers at once, a tie that component
+        # order breaks. At a chunk of 16 the 80 entries fill one chunk of sources
+        # and four of consumers, all four of one type.
+        unit() = Group((; s = Fn{Float64}(abs), a = Fn{Float64}(sin), b = Fn{Float64}(cos),
+                          c = Fn{Float64}(tan), d = Fn{Float64}(exp));
+                       input_wires = "in" => "s/u",
+                       local_wires = Tuple("s/y" => "$name/u" for name in (:a, :b, :c, :d)))
+        names = Tuple(Symbol(:unit, i) for i in 1:16)
+        root = Group(NamedTuple{names}(Tuple(unit() for _ in names));
+                     input_wires = "in" => Tuple("$name/in" for name in names))
+        entries = walked(Simulation(root; Δt_frame = 1//10).model.exec.bodies.sweep_2)
+        @test [entry.ci for entry in entries] == [1:5:80; [ci for ci in 1:80 if ci % 5 != 1]]
+        @test length(unique(map(typeof, chunk) for chunk in Iterators.partition(entries, 16))) == 2
+    end
+
     @testset "the nominal evaluation's products are names and an order (§9.1, D-253, D-261)" begin
         # The same model, read off the `Outputs` rather than off a compiled
         # executor: one row per component in walk order and the execution order
