@@ -55,6 +55,9 @@ message(d::Diagnostic) = d.text
 # --- the shared renderings ----------------------------------------------------
 
 _at_path(path::AbstractString) = isempty(path) ? "the root component" : "`$path`"
+"""The event `name` of the component at `path`, as the messages name it."""
+_at_event(path::AbstractString, name::Symbol) =
+    isempty(path) ? "the root component's `$name`" : "`$path`.$name"
 _pathlist(paths) = isempty(paths) ? "none" : join((_at_path(p) for p in paths), ", ")
 _namelist(list) = isempty(list) ? "none" : join(("`$n`" for n in list), ", ")
 _faceset(list) = isempty(list) ? "empty" : "{$(join(list, ", "))}"
@@ -1782,11 +1785,11 @@ message(d::EntryTypeMismatch) =
     "`$(d.face)` is declared $(d.declared), and the value is $(repr(d.value))::" *
     "$(typeof(d.value))$(_staging_remedy(d.declared, d.value)); the entry is discarded (§11.4)"
 message(d::ChatteringBudget) =
-    "$(_at_path(d.path)).$(d.event) exhausted its localization budget $(d.budget) at t = $(d.t) " *
+    "$(_at_event(d.path, d.event)) exhausted its localization budget $(d.budget) at t = $(d.t) " *
     "after $(d.count) localizations — further crossings this frame fire at boundary " *
     "resolution (§10.4)"
 message(d::FiringBudget) =
-    "$(_at_path(d.path)).$(d.event) exhausted its firing budget $(d.budget) at t = $(d.t) after " *
+    "$(_at_event(d.path, d.event)) exhausted its firing budget $(d.budget) at t = $(d.t) after " *
     "$(d.count) firings — its further edges at this boundary are lost (§10.6)"
 message(d::StepFloor) =
     d.reason === :rejected ?
@@ -2324,7 +2327,7 @@ Base.@kwdef struct TrimCommitEvents <: Warning
 end
 message(d::TrimCommitEvents) =
     "boundary zero fired " *
-    join(("$(_at_path(p)).$n" for (p, n) in d.events), ", ") * " at the commit — a handler that " *
+    join((_at_event(p, n) for (p, n) in d.events), ", ") * " at the commit — a handler that " *
     "fires there moves the committed stores off the solved point, and the committed-state " *
     "residuals are where they actually sit (§14.5, §14.8)"
 

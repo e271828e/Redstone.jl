@@ -1384,7 +1384,7 @@ function diagnostics_kind_set()
         @test startswith(refusal(() -> deployed(TickCounter())),
                          "deployment needs the base tick: the root component is/are unanchored")
         @test startswith(message(TrimCommitEvents(events = [("", :snap)])),
-                         "boundary zero fired the root component.snap at the commit")
+                         "boundary zero fired the root component's `snap` at the commit")
         @test startswith(message(StopRequestInvalid(path = "", site = :run!, candidates = ["a"])),
                          "`run!`'s `ignore_stop_requests` names the root component, which publishes no stop request")
         @test occursin("and this model's are the root component (§13.5)",
