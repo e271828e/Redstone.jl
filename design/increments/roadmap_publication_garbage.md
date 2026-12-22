@@ -71,42 +71,24 @@ against the tip, and a second matrix followed it the same day. The record is
 
 ## Open after both
 
-The user ruled the order on 2026-12-22. Items 1 to 3 are the first three
-bullets of `../pending.md`. The probes of that day are in
+The user ruled the order on 2026-12-22. Item 1 landed that day. Items 2 and 3
+are the first two bullets of `../pending.md`. The probes of that day are in
 `../reports/20261222_publication_open_entries/`.
 
-### 1. The loop's remaining allocations
+### 1. The loop's remaining allocations, landed
 
-A read of zero allocated bytes pins each of the three. None needs a paced run.
+Three loose fixes landed on 2026-12-22, each pinned by a test.
 
-- **The unbounded log's index list.** Found on 2026-12-20, beside the
-  trace's step. Under `log_max = Inf` `order` is a plain vector, and `_place!`
-  grows it by `push!` at each retained boundary. After 4000 frames it held
-  4000 entries and its buffer had moved. The probe is
-  `20261220_trace_storage/probes/order_inf.jl`, its output beside it.
-  - A plain vector grown to 3.6 million entries, an hour at 1 kHz, stalled up
-    to 2.7 to 13 ms in one `push!`, in three rough repeats
-    (`step_and_growth.out`).
-  - The candidate cure is to keep no list under `Inf`. Nothing is thinned
-    there, and `free` never holds more than the one slot the next boundary
-    takes back. The list then reads `2:(live + 1)`, as it did in 16 runs at
-    four values of `log_every` (`order_consecutive.out`). It replaces the
-    earlier candidate, the index kept in each page's mapped storage.
-- **`step!(sim)` allocates at each call.** Found on 2026-12-21, beside
-  staging's step, at 336 B. `run!`'s loop does not pay it. A script that
-  paces itself, one `step!` a frame, pays it at every frame.
-  - On a small model with no stop requester it reads 160 B, with `frames`
-    given or not. They are five empty vectors of 32 B, four in the two methods
-    of `_ignored_requests` and the call's roster (`step_sites.out`).
-  - The 336 B was not reproduced. A model with stop requesters may explain
-    it, which was not checked.
-- **Replay boxes the frame number.** Found on 2026-12-21, in the same place.
-  `_replay_drain!` calls `_discard_staged!` through abstractly typed values,
-  so a frame number past 511 is boxed. That is 16 B for each writer at each
-  replayed frame. Its pauses in a paced replay were not measured. The finding
-  is in `20261221_staging_garbage/notes_staging_garbage.md`, "Found beside the
-  increment". A candidate cure passes the `Run`, already on the heap, in place
-  of the number.
+- **The unbounded log keeps no index list.** Under `log_max = Inf` nothing is
+  thinned, so the retained slots after the first are `2:(live + 1)`. The list
+  it replaces grew by `push!` in the loop. A plain vector grown as far as an
+  hour at 1 kHz takes it stalled up to 2.7 to 13 ms in one `push!`, in three
+  rough repeats.
+- **A one-frame `step!` allocates nothing.** It read 160 B on a small model,
+  336 B with a device, whose roster it copied, and 240 B with a stop
+  requester. The ignore mask went with it (D-547).
+- **A replayed frame allocates nothing.** Two discards boxed a frame number
+  past 511, 16 B for each writer, at each frame top and at each advance's end.
 
 ### 2. The loop's waits on `control.wake`
 

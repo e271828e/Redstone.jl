@@ -12,18 +12,14 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The loop's remaining allocations** (§9.8, §11.2, §12.6, §12.7, D-528).
-  The unbounded log's index list, the empty vectors of `step!` and the frame
-  number a replay boxes. This and the next two bullets are what publication's
-  garbage leaves, whose five steps are pushed. The findings and the candidate
-  cures are items 1 to 3 under "Open after both" in
-  `design/increments/roadmap_publication_garbage.md`. Not started.
 - **The loop's waits on `control.wake`** (§12.3, D-028, D-540). The loop
   takes the lock once a device at each publication to read a list that only
   its own task touches, and once more to notify, where a contended lock
-  yields its thread. Item 2 there. Not started.
+  yields its thread. This and the next bullet are what publication's garbage
+  leaves. They are items 2 and 3 under "Open after both" in
+  `design/increments/roadmap_publication_garbage.md`. Not started.
 - **The lateness campaign on macOS** (§10.7, §12.2, §12.3). It runs on the
-  code the two bullets above leave, and reads their lateness again. Item 3
+  code the bullet above leaves, and reads its lateness again. Item 3
   there. Not started. It answers three questions, and a cure that follows
   from one becomes an item of its own:
   - whether waking the devices loses the frames in Redstone that it lost in a
