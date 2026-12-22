@@ -76,9 +76,9 @@ end
 # compiled in 40 s (`design/reports/20261106_update_entry_escape_analysis/`).
 @noinline gather_input_barrier(addrs, table) = gather_input(addrs, table)
 
-"""The type a side's addresses declare, one port's or the `NamedTuple` of its ports'."""
+"""The `NamedTuple` type of the ports a side's addresses declare, a bare side's one under `y`."""
 function _side_type(@nospecialize(addrs::Type))
-    addrs <: CellAddr && return addrs.parameters[1]
+    addrs <: CellAddr && return _keyed_type(addrs.parameters[1], :y)
     port_types = Any[]
     for i in 1:fieldcount(addrs)
         push!(port_types, fieldtype(addrs, i).parameters[1])
@@ -90,9 +90,10 @@ end
 """Write `y` to its cells, or throw a `ConformanceFailure` where it does not conform."""
 @generated function scatter_group!(table, addrs, y, ::Type{T}, path::String,
                                    what::Symbol) where {T}
-    declared = _side_type(addrs)
-    isempty(_mismatches("", "", nothing, :ports, declared, y, T)) ||
-        return :(_refuse_write(path, what, nothing, :ports, $declared, typeof(y), T))
+    # A bare port's own type may be a `NamedTuple`, so its value is keyed here.
+    declared, observed = _side_type(addrs), addrs <: CellAddr ? _keyed_type(y, :y) : y
+    isempty(_mismatches("", "", nothing, :ports, declared, observed, T)) ||
+        return :(_refuse_write(path, what, nothing, :ports, $declared, $observed, T))
     statements = Expr[]
     if addrs <: CellAddr
         push!(statements, :(scatter_cell!(table, addrs, y)))

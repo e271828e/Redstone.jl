@@ -130,6 +130,11 @@ y_types(::LateScalarPort) = (q = Float64,)
 y_state(::LateScalarPort, (; t)) = t < 0.05 ? (q = 1.0,) : 1.0
 
 # The names are the pairing: the same return in another order, at both seams.
+struct ReorderedBarePort <: AbstractComponent end
+x_init(::ReorderedBarePort) = nothing
+y_types(::ReorderedBarePort) = @NamedTuple{a::Float64, b::Float64}
+y_state(::ReorderedBarePort, (; t)) = t < 0.05 ? (a = 1.0, b = 2.0) : (b = 2.0, a = 1.0)
+
 struct ScrambledPorts <: AbstractComponent end
 x_init(::ScrambledPorts) = nothing
 y_types(::ScrambledPorts) = (a = Float64, b = Float64)
@@ -1048,6 +1053,17 @@ function failures_conformance()
         rate_sim = Simulation(single(ScrambledRate()); Δt_frame = 1//100)
         init!(rate_sim)
         run!(rate_sim; t_end = 0.1)
+    @testset "a bare port's `NamedTuple` is one value, refused with its fields reordered (§9.5, D-437)" begin
+        sim = Simulation(single(ReorderedBarePort()); Δt_frame = 1//100)
+        init!(sim)
+        err = failure(() -> run!(sim; t_end = 0.2))
+        @test err isa StepError{ConformanceFailure}
+        @test err.cause.path == "c" && err.cause.what == "y_state"
+        @test err.cause.reason === :field_type && err.cause.shape === :ports && err.cause.field === :y
+        @test err.cause.observed === @NamedTuple{b::Float64, a::Float64}
+        @test err.cause.declared === @NamedTuple{a::Float64, b::Float64}
+    end
+
         @test signal(rate_sim, "c", :pa) ≈ 1.1    # ȧ = 1, over 0.1 s
         @test signal(rate_sim, "c", :pb) == 2.0   # ḃ = 0, untouched
     end

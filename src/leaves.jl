@@ -368,7 +368,7 @@ end
 # or a mode, so `T` is `Float64` there, where `_accepts` is equality.
 """
 Every `ConformanceFailure` of a value of type `observed` where `declared` is due
-at activation `T`, by the law `shape` names.
+at activation `T`, by the law `shape` names. A bare store fails under its letter.
 """
 Base.@nospecializeinfer function _mismatches(path::String, what::String,
                                              event::Union{Nothing,Symbol}, shape::Symbol,
@@ -379,9 +379,8 @@ Base.@nospecializeinfer function _mismatches(path::String, what::String,
         push!(diags, ConformanceFailure(; path, what, event, shape, reason, payload...))
     activation = shape === :s_init || shape === :mode ? nothing : T
     if !(declared <: NamedTuple)
-        declared === observed || _accepts(declared, observed, T) ||
-            flag(:field_type; field = getfield(BARE_FIELD, shape), observed, declared, activation)
-        return diags
+        letter = shape === :mode ? :m : shape === :s_init ? :s : :x
+        declared, observed = _keyed_type(declared, letter), _keyed_type(observed, letter)
     end
     observed <: NamedTuple || (flag(:return_type; observed); return diags)
     declared_fields, observed_fields = _field_names(declared), _field_names(observed)
@@ -398,8 +397,8 @@ Base.@nospecializeinfer function _mismatches(path::String, what::String,
     diags
 end
 
-"""The field a failure names for a bare declaration, by the failure's `shape`."""
-const BARE_FIELD = (ports = :y, state = :x, x_init = :x, s_init = :s, mode = :m)
+"""The type of a bare `P` by name, a `NamedTuple` of one field under `letter`."""
+_keyed_type(@nospecialize(P::Type), letter::Symbol) = NamedTuple{(letter,),Tuple{P}}
 
 # By index, since a loop over `fieldnames` compiles per length. `fieldname` costs
 # six times the read off the tuple.
