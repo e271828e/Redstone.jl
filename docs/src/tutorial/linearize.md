@@ -215,12 +215,11 @@ The series holds more than one boundary per frame. The end of every step is a
 [boundary](@ref g-boundary), an instant at which the simulation publishes, so
 the count of boundaries after the first is the count of steps. To compare a
 flight with the reference, take the largest difference in airspeed over the
-whole seconds, which every flight here publishes.
+whole seconds, which every flight here publishes. A series called at a time
+returns the values that held then, under their labels.
 
 ```@example linearize
-at_second(flight, t) = flight.V[findfirst(==(t), flight.t)]
-gap(flight) = maximum(abs(at_second(flight, t) - at_second(reference, t))
-                      for t in 0.0:1.0:120.0)
+gap(flight) = maximum(abs(flight(t).V - reference(t).V) for t in 0:120)
 steps_and_gap(flight) = (steps = length(flight.t) - 1, gap = gap(flight))
 
 steps_and_gap(bounded)

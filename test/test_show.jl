@@ -749,6 +749,11 @@ function test_show()
         @test compact(series(sim, read_set)) == "Series(6 boundaries, t = 0.0 to 0.5; y, input)"
         @test plain(status_series(sim)) == "StatusSeries: 6 boundaries, t = 0.0 to 0.5"
         @test compact(status_series(sim)) == "StatusSeries(6 boundaries, t = 0.0 to 0.5)"
+        # A log that kept some of the boundaries says how many of how many.
+        init!(sim, set(u = (in = 1.0,)); log_every = 2)
+        run!(sim; t_end = 1.0)
+        @test compact(series(sim, reads())) == "Series(6 of 11 boundaries, t = 0.0 to 1.0; —)"
+        @test plain(status_series(sim)) == "StatusSeries: 6 of 11 boundaries, t = 0.0 to 1.0"
         stamped = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
                                    local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
         init!(stamped)

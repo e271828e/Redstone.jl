@@ -112,7 +112,8 @@ replayed
 ```
 
 The replay stopped where the flight stopped, on the same request. Compare the
-two runs with `==`, which asks for exact equality, with no tolerance.
+two runs with `==`, which asks for exact equality, with no tolerance. Two
+series are equal when their times and all their columns are.
 
 ```@example replay
 import Redstone: termination, series, reads, get_output
@@ -120,8 +121,7 @@ import Redstone: termination, series, reads, get_output
 plant_outputs(sim) = series(sim, reads(get_output("vehicle/plant", (:h, :θ, :V, :q))))
 original, again = plant_outputs(flight), plant_outputs(replayed)
 
-(stop = termination(replayed).t == termination(flight).t,
- times = again.t == original.t, outputs = again.columns == original.columns)
+(stop = termination(replayed).t == termination(flight).t, series = again == original)
 ```
 
 The instant of the stop, the times of the log and four logged outputs of the

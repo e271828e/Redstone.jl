@@ -504,12 +504,17 @@ function _lines(sim::Simulation)
          _indented(_warning_lines(warnings(sim))))
 end
 
-"""The count of retained boundaries stamped `t`, and the span of `t` they cover."""
-function _series_counts(t::Vector{Float64})
-    count_label = _count(length(t), "boundary", "boundaries")
-    isempty(t) ? count_label : count_label * ", t = $(first(t)) to $(last(t))"
+# The boundaries are numbered as they settle, so the ends of `boundary` tell how
+# many the log thinned out.
+"""The count of retained boundaries, of how many where some are not, and their span of `t`."""
+function _series_counts(log_series::Union{Series,StatusSeries})
+    t, boundary = log_series.t, log_series.boundary
+    isempty(t) && return "no boundaries"
+    settled = last(boundary) - first(boundary) + 1
+    count_label = length(t) == settled ? _count(settled, "boundary", "boundaries") :
+                                         "$(length(t)) of $settled boundaries"
+    count_label * ", t = $(first(t)) to $(last(t))"
 end
-_series_counts(log_series::Series) = _series_counts(log_series.t)
 
 Base.show(io::IO, log_series::Series) =
     print(io, "Series(", _series_counts(log_series), "; ", _names_label(keys(log_series.columns)), ")")
@@ -521,9 +526,9 @@ _lines(log_series::Series) =
                 [[String(label), string(eltype(column))] for (label, column) in pairs(log_series.columns)]))
 
 Base.show(io::IO, statuses::StatusSeries) =
-    print(io, "StatusSeries(", _series_counts(statuses.t), ")")
+    print(io, "StatusSeries(", _series_counts(statuses), ")")
 
-_lines(statuses::StatusSeries) = ["StatusSeries: " * _series_counts(statuses.t)]
+_lines(statuses::StatusSeries) = ["StatusSeries: " * _series_counts(statuses)]
 
 _verdict_label(report::TrimReport) =
     (report.converged ? "converged" : "not converged") * ", " *

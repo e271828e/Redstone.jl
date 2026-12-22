@@ -820,6 +820,38 @@ function test_log()
         @test d.reason === :reserved_label && d.label === :frame
     end
 
+    @testset "a series called at a time returns the row that held then, past an event at a doubled instant (§11.2)" begin
+        held = Series([0.0, 0.1, 0.25, 0.25, 0.3], [0, 1, 2, 2, 3], collect(0:4),
+                      (h = [1.0, 2.0, 3.0, 4.0, 5.0], armed = [false, false, false, true, true]))
+        @test held(0.0) === (h = 1.0, armed = false) && held(0.3) === (h = 5.0, armed = true)
+        @test held(0.2) === (h = 2.0, armed = false)          # between two boundaries, the earlier one's
+        @test held(0.25) === (h = 4.0, armed = true)          # the later of the two
+        @test held(1//10) === (h = 2.0, armed = false)        # `Float64(0.1)` lies above `1//10`
+        for t in (-0.1, 0.31, Inf, NaN)
+            d = carried(@test_throws DiagnosticError{ArgumentInvalid} held(t))
+            @test (d.call, d.reason, d.argument, d.related) === (:Series, :range, :t, (0.0, 0.3))
+        end
+        sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+        read_set = reads(power = get_output("c", :power))
+        d = carried(@test_throws DiagnosticError{ArgumentInvalid} series(sim, read_set)(0.0))
+        @test d.related === nothing
+        init!(sim, set(u = (in = 1.0,)))
+        run!(sim; t_end = 0.5)
+        @test series(sim, read_set)(3//10) === (power = series(sim, read_set).power[4],)
+    end
+
+    @testset "two series are equal where their stamps and columns are, and hash alike (§11.2)" begin
+        flown(input) = (sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10);
+                        init!(sim, set(u = (in = input,))); run!(sim; t_end = 0.5);
+                        series(sim, reads(power = get_output("c", :power))))
+        a, b = flown(1.0), flown(1.0)
+        @test a == b && isequal(a, b) && hash(a) == hash(b) && a !== b
+        @test a != flown(2.0)
+        @test a != Series(a.t, a.frame, a.boundary, (other = a.power,))
+        @test a != Series(a.t .+ 1, a.frame, a.boundary, a.columns)
+        @test Set([a, b]) == Set([a])
+    end
+
     @testset "empty before the first init!, typed all the same (§11.2, D-407)" begin
         sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
         empty_series = series(sim, reads(q = get_output("c", :q), q2 = get_output("c", "q[2]")))

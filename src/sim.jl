@@ -2625,6 +2625,13 @@ column included, has one entry per retained boundary.
 Each column also reads as a property under its label, the same vector
 `columns` holds under it. `propertynames` lists the four fields first, then
 the labels.
+
+A series is called at a time, as in `flight(60.0).h`, and returns a `NamedTuple`
+of the labeled values that held then, those of the last retained boundary at or
+before that time. Where two boundaries share a time, as at a
+[localized](@ref g-localized) event, it returns the later one's, after the
+event. A time outside the series is refused as `ArgumentInvalid`. Two series are
+equal where their four fields are.
 """
 struct Series{NT<:NamedTuple}
     t::Vector{Float64}
@@ -2642,6 +2649,24 @@ function Base.getproperty(x::Series, name::Symbol)
     getfield(getfield(x, :columns), name)
 end
 Base.propertynames(x::Series) = (_SERIES_FIELDS..., keys(getfield(x, :columns))...)
+
+Base.:(==)(a::Series, b::Series) =
+    a.t == b.t && a.frame == b.frame && a.boundary == b.boundary && a.columns == b.columns
+Base.isequal(a::Series, b::Series) =
+    isequal(a.t, b.t) && isequal(a.frame, b.frame) && isequal(a.boundary, b.boundary) &&
+    isequal(a.columns, b.columns)
+Base.hash(x::Series, seed::UInt) = hash(x.columns, hash(x.boundary, hash(x.frame, hash(x.t, seed))))
+
+# Rounded to `Float64` first, as the stamps are the floats nearest their exact
+# instants, so `1//10` finds the frame top at 0.1.
+function (log_series::Series)(t::Real)
+    stamps, instant = log_series.t, Float64(t)
+    span = isempty(stamps) ? nothing : (first(stamps), last(stamps))
+    span !== nothing && first(span) ≤ instant ≤ last(span) || throw(DiagnosticError(ArgumentInvalid(
+        call = :Series, reason = :range, argument = :t, value = t, related = span)))
+    row = searchsortedlast(stamps, instant)
+    map(column -> column[row], log_series.columns)
+end
 
 # Design: §11.2, §11.3, §14.4, D-406, D-407, D-474.
 # The labels never reach a compiled body, so a new label set costs no

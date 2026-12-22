@@ -2532,7 +2532,7 @@ An argument outside its constraint — `DeploymentInvalid`'s twin off the
 deployment surface.
 """
 Base.@kwdef struct ArgumentInvalid <: Diagnostic
-    call::Symbol                             # :Model|:Simulation|:init!|:overlay!|:frame!|:apply!|:restore!|:run!|:step!|:stage!|:replay!|:live!|:pace!|:margin!|:trim!|:linearize|:trace|:TableBinding|:Absolute|:Relative|:BS3
+    call::Symbol                             # :Model|:Simulation|:init!|:overlay!|:frame!|:apply!|:restore!|:run!|:step!|:stage!|:replay!|:live!|:pace!|:margin!|:trim!|:linearize|:trace|:Series|:TableBinding|:Absolute|:Relative|:BS3
     reason::Symbol
     argument::Union{Nothing,Symbol} = nothing
     value::Any = nothing
@@ -2661,6 +2661,10 @@ function message(d::ArgumentInvalid)
                "deployment from this origin may take: past it the frame's positions, counted " *
                "in Δt_unit, would leave `Int`, or two of its boundaries " *
                "could take clocks out of order (§10.5)"
+    d.call === :Series &&
+        return "a series was called at t = $(repr(d.value)), and " *
+               (d.related === nothing ? "it holds no boundary" :
+                "its boundaries run from t = $(first(d.related)) to $(last(d.related))") * " (§11.2)"
     # The `join_timeout`, recording keywords and `t_end` (D-255, D-256, D-261).
     d.argument === :join_timeout &&
         return "`join_timeout` must be a positive real — the shutdown tail's join cap in " *

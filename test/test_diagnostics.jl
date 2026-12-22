@@ -739,6 +739,8 @@ function diagnostics_kind_set()
                             value = "NamedTuple"),
             ArgumentInvalid(call = :linearize, argument = :t0, reason = :t0_without_about),
             ArgumentInvalid(call = :trace, reason = :disabled),
+            ArgumentInvalid(call = :Series, reason = :range, argument = :t, value = 2.0, related = (0.0, 1.0)),
+            ArgumentInvalid(call = :Series, reason = :range, argument = :t, value = 2.0),
             ArgumentInvalid(call = :TableBinding, reason = :entry_shape, entry = :a),
             ArgumentInvalid(call = :TableBinding, reason = :no_face, entry = :a),
             ArgumentInvalid(call = :TableBinding, reason = :face_name, entry = :a, value = 1),

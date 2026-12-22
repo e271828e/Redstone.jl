@@ -28,8 +28,7 @@ end
 
 # The largest airspeed gap between two flights at the whole seconds of chapter 3's comparison.
 airspeed_gap(flight, reference) =
-    maximum(t -> abs(flight.V[findfirst(==(t), flight.t)] - reference.V[findfirst(==(t), reference.t)]),
-            0.0:1.0:120.0)
+    maximum(t -> abs(flight(t).V - reference(t).V), 0:120)
 
 # The frame index of time `t` under the frame of 2.5 ms of chapters 5 to 8.
 frame_index(t) = round(Int, t * 400)
