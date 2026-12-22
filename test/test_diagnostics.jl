@@ -473,7 +473,7 @@ function diagnostics_kind_set()
             IllegalStateLeaf(path = "a/b", name = :q, declared = Symbol, reason = :wrapper),
             # the nominal evaluation and activation
             AlgebraicCycle(members = ["a/b", "a/c"],
-                           wires = ["a/b/y" => "a/c/u", "a/c/y" => "a/b/u"]),
+                           wires = [("a/b", :y) => ("a/c", :u), ("a/c", :y) => ("a/b", :u)]),
             ProducedByTwoStages(path = "a/b", ports = [:y, :z]),
             DeclaredNotProduced(path = "a/b", ports = [:y], products = [:z],
                                 state_fields = [:q]),
@@ -771,18 +771,18 @@ function diagnostics_kind_set()
                                found = @NamedTuple{ω::Float64, θ::Float64}),
             CheckpointMismatch(what = :layout, name = :events, expected = [("a", :low)],
                                found = [("a", :low), ("a", :high)]),
-            CheckpointMismatch(what = :layout, path = "a", name = Symbol("port.q"),
+            CheckpointMismatch(what = :port, path = "a", name = :q,
                                expected = (Float64, (0,)), found = nothing),
             CheckpointMismatch(what = :root_input, expected = [:a], found = [:a, :b]),
             CheckpointMismatch(what = :root_input, name = :a, expected = Float64, found = "x"),
             CheckpointMismatch(what = :deployment, name = :h_max, expected = 0.1, found = 0.05),
-            CheckpointMismatch(what = :deployment, path = "m/fcs", name = :D,
+            CheckpointMismatch(what = :schedule, path = "m/fcs", name = :D,
                                expected = 5, found = 10),
-            CheckpointMismatch(what = :deployment, path = "m/fcs", name = Symbol("scope.anchor"),
+            CheckpointMismatch(what = :scope, path = "m/fcs", name = :anchor,
                                expected = 0, found = 1),
-            CheckpointMismatch(what = :deployment, name = :schedule,
+            CheckpointMismatch(what = :schedule,
                                expected = ["m/fcs"], found = ["m/fcs", "m/act"]),
-            CheckpointMismatch(what = :deployment, name = Symbol("scope.key"),
+            CheckpointMismatch(what = :scope,
                                expected = ["m/fcs:fast"], found = ["m/fcs:slow"]),
             CheckpointMismatch(what = :frame, name = :harness, expected = 1:8, found = 99),
             CheckpointMismatch(what = :clock, name = :t₀, expected = 0.0, found = 0.05),
@@ -1216,8 +1216,7 @@ function diagnostics_kind_set()
         @test startswith(message(DeclarationOnWrongTier(path = "d", declaration = :u_types,
                                                         reason = :pinned_entry, entry = :u)),
                          "`d`: entry `u` is declared `Pinned` in `u_types`, ")
-        @test occursin("cell of `p`'s port `y`", message(CheckpointMismatch(what = :layout, path = "p",
-                                                                           name = Symbol("port.y"))))
+        @test occursin("cell of `p`'s port `y`", message(CheckpointMismatch(what = :port, path = "p", name = :y)))
         # A headless address against a declaration that is not bare: the store's
         # fields, a named contract's faces, an assembly's faces (D-437, D-438).
         @test message(ReadResolution(label = :a, selector = "get_state(\"p\")", reason = :store_shape,
@@ -1915,9 +1914,9 @@ function diagnostics_kind_set()
         # cluster's wires read as one loop, then every exit, the delay with its
         # tier caveat and the ladder's two remedies, and no verdict.
         @test message(AlgebraicCycle(members = ["plant", "sum", "ctl"],
-                                     wires = ["plant/power" => "sum/b",
-                                              "sum/e" => "ctl/e",
-                                              "ctl/out" => "plant/u"])) ==
+                                     wires = [("plant", :power) => ("sum", :b),
+                                              ("sum", :e) => ("ctl", :e),
+                                              ("ctl", :out) => ("plant", :u)])) ==
               "algebraic loop among `plant`, `sum`, `ctl`: " *
               "plant/power → sum/b, sum/e → ctl/e, ctl/out → plant/u. " *
               "Break it with a state, a `y_state` port, or a `UnitDelay`, which makes the " *
@@ -1957,6 +1956,11 @@ function diagnostics_kind_set()
                                               found = ["a", "b"]))
         @test occursin("when the checkpoint was taken", rendered)
         @test !occursin("boundary zero", rendered)
+        # A row or a scope of the root itself is named as one, not as a parameter.
+        for (what, named) in ((:schedule, "the schedule row for"), (:scope, "the rate scope at"))
+            @test startswith(message(CheckpointMismatch(what = what, name = :D, expected = 1, found = 2)),
+                             "$named the root component was taken with `D` = 1 and this deployment binds 2")
+        end
         # The positional copy's three facts: a component's `x` type, a port's
         # cell, its type and offsets or its absence, and the events in the
         # priors' order.
@@ -1966,7 +1970,7 @@ function diagnostics_kind_set()
         @test startswith(rendered, "the `a`'s `x` type was " *
                                    "@NamedTuple{θ::Float64, ω::Float64} when the checkpoint " *
                                    "was taken and is @NamedTuple{ω::Float64, θ::Float64} here")
-        rendered = message(CheckpointMismatch(what = :layout, path = "a", name = Symbol("port.q"),
+        rendered = message(CheckpointMismatch(what = :port, path = "a", name = :q,
                                               expected = (Float64, (0,)), found = nothing))
         @test startswith(rendered, "the cell of `a`'s port `q` was a Float64 cell at offsets " *
                                    "(0,) when the checkpoint was taken and is absent here")

@@ -372,7 +372,7 @@ function test_library_junctions()
                           input_wires = ("other" => "s/in2",),
                           local_wires = ("k/y" => "s/select", "g/y" => "s/in1", "s/y" => "g/u"))))))
                 @test d isa AlgebraicCycle
-                @test d.members == ["s", "g"] && d.wires == ["s/y" => "g/u", "g/y" => "s/in1"]
+                @test d.members == ["s", "g"] && d.wires == [("s", :y) => ("g", :u), ("g", :y) => ("s", :in1)]
             end
         end
     end
@@ -470,7 +470,7 @@ function test_library_junctions()
                       input_wires = ("climb" => "s/CLIMB", "descent" => "s/DESCENT", "leg" => "latch/u"),
                       local_wires = ("latch/y" => "s/select", "g/y" => "s/CRUISE", "s/y" => "g/u"))))))
             @test d isa AlgebraicCycle
-            @test d.members == ["s", "g"] && d.wires == ["s/y" => "g/u", "g/y" => "s/CRUISE"]
+            @test d.members == ["s", "g"] && d.wires == [("s", :y) => ("g", :u), ("g", :y) => ("s", :CRUISE)]
         end
     end
 

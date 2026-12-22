@@ -183,8 +183,7 @@ function _check_addresses!(diags::Vector{Diagnostic}, recorded::Layout, target::
         for key in port_keys
             expected, found = get(recorded_addrs, key, nothing), get(target_addrs, key, nothing)
             differs(expected, found) &&
-                push!(diags, CheckpointMismatch(what = :layout, path = first(key),
-                                                name = Symbol("port.", last(key)),
+                push!(diags, CheckpointMismatch(what = :port, path = first(key), name = last(key),
                                                 expected = expected, found = found))
         end
         length(diags) > reported && break
@@ -194,8 +193,8 @@ end
 
 # Design: §12.7, Appendix C, D-442, D-449, D-462.
 # The walk covers exactly what `Deployment`'s and `Schedule`'s `==` compare, so
-# a refusal is never silent. diagnostics.jl's `_checkpoint_deployment` spells
-# the parameters' count, "nine", in its message.
+# a refusal is never silent. `CheckpointMismatch`'s message spells the
+# parameters' count, "nine".
 """Collect into `diags` what `==` refused between two deployments, named field by field."""
 function _walk_deployment!(diags::Vector{Diagnostic}, recorded::Deployment,
                            target::Deployment)
@@ -219,26 +218,25 @@ function _walk_deployment!(diags::Vector{Diagnostic}, recorded::Deployment,
     if [r.path for r in recorded_schedule.rows] == [r.path for r in target_schedule.rows]
         for (recorded_row, target_row) in zip(recorded_schedule.rows, target_schedule.rows),
             column in (:anchor, :D, :Φ, :Δt, :rates)
-            _compare!(diags, :deployment, recorded_row.path, column, getfield(recorded_row, column),
-                              getfield(target_row, column))
+            _compare!(diags, :schedule, recorded_row.path, column, getfield(recorded_row, column),
+                      getfield(target_row, column))
         end
     else
-        _compare!(diags, :deployment, "", :schedule, [r.path for r in recorded_schedule.rows],
-                          [r.path for r in target_schedule.rows])
+        _compare!(diags, :schedule, "", nothing, [r.path for r in recorded_schedule.rows],
+                  [r.path for r in target_schedule.rows])
     end
     if [(scope.path, scope.key) for scope in recorded_schedule.scopes] ==
        [(scope.path, scope.key) for scope in target_schedule.scopes]
         for (recorded_scope, target_scope) in
                 zip(recorded_schedule.scopes, target_schedule.scopes),
             column in (:anchor, :D, :Φ)
-            _compare!(diags, :deployment, recorded_scope.path, Symbol("scope.", column),
+            _compare!(diags, :scope, recorded_scope.path, column,
                       getfield(recorded_scope, column), getfield(target_scope, column))
         end
     else
-        _compare!(diags, :deployment, "", Symbol("scope.key"),
-                          [string(scope.path, ':', scope.key)
-                           for scope in recorded_schedule.scopes],
-                          [string(scope.path, ':', scope.key) for scope in target_schedule.scopes])
+        _compare!(diags, :scope, "", nothing,
+                  [string(scope.path, ':', scope.key) for scope in recorded_schedule.scopes],
+                  [string(scope.path, ':', scope.key) for scope in target_schedule.scopes])
     end
     nothing
 end

@@ -1092,16 +1092,16 @@ end
 """
 One strongly connected cluster of the stage-2 feedthrough graph. `members` are
 component paths in walk order and `wires` the cluster's own wires as
-`producer/port => consumer/face`, in the same order. It carries no verdict on
+`(producer, port) => (consumer, face)`, in the same order. It carries no verdict on
 the cycle.
 """
 Base.@kwdef struct AlgebraicCycle <: Diagnostic
     members::Vector{String}
-    wires::Vector{Pair{String,String}}
+    wires::Vector{Pair{Tuple{String,Symbol},Tuple{String,Symbol}}}
 end
 path(d::AlgebraicCycle) = first(d.members)
 
-_wirelist(wires) = join(("$p → $c" for (p, c) in wires), ", ")
+_wirelist(wires) = join((_named(p..., "/") * " → " * _named(c..., "/") for (p, c) in wires), ", ")
 
 # Design: §13.8, D-140, D-493.
 message(d::AlgebraicCycle) =
@@ -1305,7 +1305,7 @@ message(d::HandlerReturnKey) =
 # Design: §13.2, D-248.
 """A throw out of a user-authored method the build invoked, framed with where it ran."""
 Base.@kwdef struct UserCodeFraming <: Diagnostic
-    path::String = ""                        # empty until the component frame fills it
+    path::String = ""                        # `COMPONENT_PATH` where a declaration or the chain ran
     fn::String                               # the method's name
     bundle::Vector{Symbol} = Symbol[]        # the bundle's field names; empty for a declaration
     inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`
@@ -2710,62 +2710,31 @@ A checkpoint, a trace's header included, disagrees with the target build, its
 scalar or its deployment binding.
 """
 Base.@kwdef struct CheckpointMismatch <: Diagnostic
-    what::Symbol                             # :layout | :root_input | :deployment | :scalar | :frame
-                                             # | :clock
-    path::String = ""                        # the component path: the per-component :layout arms,
-                                             # a :deployment schedule row and a rate scope (§12.7)
-    name::Union{Nothing,Symbol} = nothing    # :sizes|:paths|:events|:s|:m|:x or `port.name`, the
-                                             # root-input face, the deployment parameter, a
-                                             # schedule or `scope.` column, a list name:
-                                             # :schedule, `scope.key`, or :clock's :t₀|:frame
+    what::Symbol                             # :layout | :port | :root_input | :deployment | :schedule
+                                             # | :scope | :scalar | :frame | :clock
+    path::String = ""                        # the component path: the per-component :layout arms, a
+                                             # port, a schedule row and a rate scope (§12.7)
+    name::Union{Nothing,Symbol} = nothing    # :layout's :sizes|:paths|:events|:s|:m|:x, the port, the
+                                             # root input, the deployment parameter, the row's or
+                                             # scope's column, the writer, or :clock's :t₀|:frame;
+                                             # `nothing` for the list of root inputs, rows or scopes
     expected::Any = nothing                  # the checkpoint's value; :clock's, the recording's
     found::Any = nothing                     # the target's
 end
+
+_checkpoint_layout(subject, expected, found) =
+    "the $subject was $expected when the checkpoint was taken and is $found here — the " *
+    "structural layout is compared against the `Build`, structural mismatch being an error and " *
+    "only *parametric* difference the what-if replay (§12.7)"
 
 _checkpoint_subject(d::CheckpointMismatch) =
     d.name === :paths ? "component-path list" :
     d.name === :sizes ? "cell-size list" :
     d.name === :events ? "event list, `(path, name)` in the priors' order," :
-    startswith(String(d.name), "port.") ?
-    "cell of $(_at_path(d.path))'s port `$(chopprefix(String(d.name), "port."))`" :
     d.name === :x ? "$(_at_path(d.path))'s `x` type" :
     "$(_at_path(d.path))'s $(d.name) store type"
 
-_checkpoint_value(d::CheckpointMismatch, value) =
-    !startswith(String(d.name), "port.") ? repr(value) :
-    value === nothing ? "absent" : "a $(value[1]) cell at offsets $(value[2])"
-
-# One arm per case `_walk_deployment!` (`checkpoint.jl`) emits. The message's
-# "nine" counts that walk's parameters.
-_checkpoint_deployment(d::CheckpointMismatch) =
-    isempty(d.path) ?
-    (d.name === :schedule ?
-     "the checkpoint's schedule covers $(_pathlist(d.expected)) and " *
-     "this deployment's covers $(_pathlist(d.found)) — the rows are compared " *
-     "by component path, so a differing component list is reported whole: past the first " *
-     "difference the rows name different components (§12.7)" :
-     d.name === Symbol("scope.key") ?
-     "the checkpoint's deployment opened the rate scopes $(_namelist(d.expected)) and " *
-     "this deployment opens $(_namelist(d.found)) — a scope is identified by its " *
-     "path and its key, so a differing scope list is reported whole rather than column by " *
-     "column (§12.7)" :
-     "the checkpoint was taken at `$(d.name)` = $(d.expected) and this " *
-     "simulation is bound at $(d.found) — the nine trajectory-determining " *
-     "deployment parameters are compared, the schedule with them, never taken as a " *
-     "what-if: a deployment change moves the lattice the state continues on and the times " *
-     "a trace's batches apply at, which is different inputs rather than a modified model " *
-     "(§12.7)") :
-    startswith(String(d.name), "scope.") ?
-    "the rate scope at $(_at_path(d.path)) was taken with " *
-    "`$(chopprefix(String(d.name), "scope."))` = $(repr(d.expected)) and " *
-    "this deployment binds $(repr(d.found)) — a scope is compared with every " *
-    "column, the anchor included, because it is what the rates under it were declared " *
-    "through (§12.7)" :
-    "the schedule row for $(_at_path(d.path)) was taken with " *
-    "`$(d.name)` = $(repr(d.expected)) and this deployment binds " *
-    "$(repr(d.found)) — the schedule is " *
-    "compared with every column, the anchor and rate chain included, so a rate re-declared " *
-    "through a different anchor at the same tick table is a different deployment (§12.7)"
+_checkpoint_cell(cell) = cell === nothing ? "absent" : "a $(cell[1]) cell at offsets $(cell[2])"
 
 message(d::CheckpointMismatch) =
     # A model's checkpoint goes back only at the scalar it was taken at (D-319).
@@ -2773,7 +2742,35 @@ message(d::CheckpointMismatch) =
     "the checkpoint was taken on a `Model{$(d.expected)}` and the target is a " *
     "`Model{$(d.found)}` — the scalar is a structural fact of the activation, and a " *
     "model's state goes back into a model at the scalar it was taken at (§9.2, §12.6)" :
-    d.what === :deployment ? _checkpoint_deployment(d) :
+    d.what === :deployment ?     # "nine" counts the parameters `_walk_deployment!` compares
+    "the checkpoint was taken at `$(d.name)` = $(d.expected) and this " *
+    "simulation is bound at $(d.found) — the nine trajectory-determining " *
+    "deployment parameters are compared, the schedule with them, never taken as a " *
+    "what-if: a deployment change moves the lattice the state continues on and the times " *
+    "a trace's batches apply at, which is different inputs rather than a modified model " *
+    "(§12.7)" :
+    d.what === :schedule && d.name === nothing ?
+    "the checkpoint's schedule covers $(_pathlist(d.expected)) and " *
+    "this deployment's covers $(_pathlist(d.found)) — the rows are compared " *
+    "by component path, so a differing component list is reported whole: past the first " *
+    "difference the rows name different components (§12.7)" :
+    d.what === :schedule ?
+    "the schedule row for $(_at_path(d.path)) was taken with " *
+    "`$(d.name)` = $(repr(d.expected)) and this deployment binds " *
+    "$(repr(d.found)) — the schedule is " *
+    "compared with every column, the anchor and rate chain included, so a rate re-declared " *
+    "through a different anchor at the same tick table is a different deployment (§12.7)" :
+    d.what === :scope && d.name === nothing ?
+    "the checkpoint's deployment opened the rate scopes $(_namelist(d.expected)) and " *
+    "this deployment opens $(_namelist(d.found)) — a scope is identified by its " *
+    "path and its key, so a differing scope list is reported whole rather than column by " *
+    "column (§12.7)" :
+    d.what === :scope ?
+    "the rate scope at $(_at_path(d.path)) was taken with " *
+    "`$(d.name)` = $(repr(d.expected)) and " *
+    "this deployment binds $(repr(d.found)) — a scope is compared with every " *
+    "column, the anchor included, because it is what the rates under it were declared " *
+    "through (§12.7)" :
     d.what === :clock ?
     (d.name === :t₀ ?
      "replay: the recording's origin is t₀ = $(d.expected) and this simulation's is " *
@@ -2794,10 +2791,10 @@ message(d::CheckpointMismatch) =
      "replay: the value $(repr(d.found)) recorded for the root input `$(d.name)` does not " *
      "convert to its declared type $(d.expected) — a record is replayed through the " *
      "target's own compiled scatter (§11.4, §12.7)") :
-    "the $(_checkpoint_subject(d)) was $(_checkpoint_value(d, d.expected)) when the " *
-    "checkpoint was taken and is $(_checkpoint_value(d, d.found)) here — the structural layout " *
-    "is compared against the `Build`, structural mismatch being an error and only " *
-    "*parametric* difference the what-if replay (§12.7)"
+    d.what === :port ?
+    _checkpoint_layout("cell of $(_at_path(d.path))'s port `$(d.name)`",
+                       _checkpoint_cell(d.expected), _checkpoint_cell(d.found)) :
+    _checkpoint_layout(_checkpoint_subject(d), repr(d.expected), repr(d.found))
 
 # Design: §12.4, §12.6, §14.
 """

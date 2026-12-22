@@ -204,8 +204,8 @@ function _cycle_diagnostics(structure::Structure, edges::Vector{Vector{Tuple{Int
         sort!(wires)
         path_at(ci) = structure.components[ci].path
         cycle = AlgebraicCycle(members = String[path_at(ci) for ci in order],
-                               wires = [_named(path_at(order[producer_position]), port_name, "/") =>
-                                        _named(path_at(order[consumer_position]), face_name, "/")
+                               wires = [(path_at(order[producer_position]), port_name) =>
+                                        (path_at(order[consumer_position]), face_name)
                                         for (producer_position, consumer_position,
                                              port_name, face_name) in wires])
         push!(clusters, (minimum(scc), cycle))

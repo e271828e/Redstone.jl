@@ -479,7 +479,7 @@ function test_descriptor()
             node = only(node for node in body.structure.nodes if node.path == endpoint.path)
             @test any(face.name == endpoint.port for face in vcat(node.inputs, node.outputs))
         end
-        @test [(w.from.path * "/" * w.from.port, w.to.path * "/" * w.to.port) for w in cycle.wires] ==
+        @test [((w.from.path, Symbol(w.from.port)), (w.to.path, Symbol(w.to.port))) for w in cycle.wires] ==
               [(p, c) for (p, c) in source.wires]
         # A loop one level down: a wire's end splits at the last slash, so the
         # path keeps its own slashes.

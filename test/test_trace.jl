@@ -494,7 +494,7 @@ function trace_entry_pass()
         err = failure(() -> _compile_feed(sampled_session(2), trc))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
         d = only(x for x in diagnostics(err) if x.name === :D)
-        @test d.what === :deployment && d.path == "l/ctl"
+        @test d.what === :schedule && d.path == "l/ctl"
         @test d.expected == 1 && d.found == 2
         # the other columns the one re-declaration moves ride beside it, each named
         @test any(x -> x.path == "l/ctl" && x.name === :Δt, diagnostics(err))
@@ -1848,9 +1848,9 @@ function trace_checkpoints()
         init!(swapped, set(u = (in = 0.0,)))
         err = failure(() -> restore!(swapped, cp))
         @test err isa DiagnosticError &&
-              all(d -> d isa CheckpointMismatch && d.what === :layout && d.path == "c",
+              all(d -> d isa CheckpointMismatch && d.what === :port && d.path == "c",
                   diagnostics(err))
-        @test [d.name for d in diagnostics(err)] == [Symbol("port.θ"), Symbol("port.ω")]
+        @test [d.name for d in diagnostics(err)] == [:θ, :ω]
         @test diagnostics(err)[1].expected == (Float64, (0,)) &&
               diagnostics(err)[1].found == (Float64, (1,))
         @test swapped.run.frame == 0 && lifecycle(swapped) === :initialized
@@ -1859,9 +1859,9 @@ function trace_checkpoints()
         # and the root input they shift is not reported, having kept its type.
         err = failure(() -> restore!(Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10), cp))
         ports = [d.name for d in diagnostics(err)
-                 if d isa CheckpointMismatch && startswith(String(d.name), "port.")]
-        @test ports == [Symbol("port.power"), Symbol("port.q"), Symbol("port.θ"), Symbol("port.ω")]
-        d = only(d for d in diagnostics(err) if d.name === Symbol("port.q"))
+                 if d isa CheckpointMismatch && d.what === :port]
+        @test ports == [:power, :q, :θ, :ω]
+        d = only(d for d in diagnostics(err) if d.what === :port && d.name === :q)
         @test d.path == "c" && d.expected === nothing && d.found == (SVector{2,Float64}, (0,))
     end
 

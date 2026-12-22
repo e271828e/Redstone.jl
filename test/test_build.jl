@@ -169,7 +169,7 @@ function build_schedule()
         @test d isa AlgebraicCycle
         # the walk from the lowest flatten index, and the wires behind it
         @test d.members == ["plant", "sum", "ctl"]
-        @test d.wires == ["plant/power" => "sum/b", "sum/e" => "ctl/e", "ctl/out" => "plant/u"]
+        @test d.wires == [("plant", :power) => ("sum", :b), ("sum", :e) => ("ctl", :e), ("ctl", :out) => ("plant", :u)]
     end
 end
 
@@ -191,9 +191,9 @@ function build_algebraic_cycles()
         diags = diagnostics(err)
         @test length(diags) == 2
         @test diags[1].members == ["a", "b"]
-        @test diags[1].wires == ["a/out" => "b/e", "b/out" => "a/e"]
+        @test diags[1].wires == [("a", :out) => ("b", :e), ("b", :out) => ("a", :e)]
         @test diags[2].members == ["c", "d"]
-        @test diags[2].wires == ["c/out" => "d/e", "d/out" => "c/e"]
+        @test diags[2].wires == [("c", :out) => ("d", :e), ("d", :out) => ("c", :e)]
         @test all(d -> !("e" in d.members), diags)
     end
 
@@ -209,9 +209,9 @@ function build_algebraic_cycles()
         diags = diagnostics(err)
         @test length(diags) == 2
         @test diags[1].members == ["x", "y"]
-        @test diags[1].wires == ["x/e" => "y/e", "y/out" => "x/a"]
+        @test diags[1].wires == [("x", :e) => ("y", :e), ("y", :out) => ("x", :a)]
         @test diags[2].members == ["p", "q"]
-        @test diags[2].wires == ["p/out" => "q/e", "q/out" => "p/e"]
+        @test diags[2].wires == [("p", :out) => ("q", :e), ("q", :out) => ("p", :e)]
     end
 
     @testset "a self-wire is a one-member cluster with its wire (§13.8)" begin
@@ -219,7 +219,7 @@ function build_algebraic_cycles()
         d = only(diagnostics(failure(() -> build(
             Group((plant = Plant(),); local_wires = ("plant/power" => "plant/u",))))))
         @test d.members == ["plant"]
-        @test d.wires == ["plant/power" => "plant/u"]
+        @test d.wires == [("plant", :power) => ("plant", :u)]
     end
 
     @testset "a tangle is one cluster with every wire among its members (§13.8, D-012)" begin
@@ -231,8 +231,8 @@ function build_algebraic_cycles()
                            "s/e" => "i/b", "i/y" => "s/b"),
                   input_wires = "a" => "i/a")))))
         @test d.members == ["s", "g", "i"]
-        @test d.wires == ["s/e" => "g/e", "s/e" => "i/b",
-                          "g/out" => "s/a", "i/y" => "s/b"]
+        @test d.wires == [("s", :e) => ("g", :e), ("s", :e) => ("i", :b),
+                          ("g", :out) => ("s", :a), ("i", :y) => ("s", :b)]
     end
 
     @testset "a loop through a hop stage 2 does not route is refused all the same, and carries no verdict (§5.3, §13.8, D-493)" begin
@@ -244,7 +244,7 @@ function build_algebraic_cycles()
                   local_wires = ("d/y" => "g/e", "g/out" => "d/b"), input_wires = "a" => "d/a")))))
         @test d isa AlgebraicCycle
         @test d.members == ["d", "g"]
-        @test d.wires == ["d/y" => "g/e", "g/out" => "d/b"]
+        @test d.wires == [("d", :y) => ("g", :e), ("g", :out) => ("d", :b)]
         @test fieldnames(AlgebraicCycle) == (:members, :wires)
     end
 
@@ -254,7 +254,7 @@ function build_algebraic_cycles()
                   local_wires = ("p/b" => "q/a", "q/b" => "p/a"))))))
         @test d isa AlgebraicCycle
         @test d.members == ["p", "q"]
-        @test d.wires == ["p/b" => "q/a", "q/b" => "p/a"]
+        @test d.wires == [("p", :b) => ("q", :a), ("q", :b) => ("p", :a)]
     end
 end
 
@@ -290,7 +290,7 @@ function build_port_classes()
                   local_wires = ("plant/q" => "fb/q", "plant/power" => "g/e",
                            "g/out" => "plant/u"))))))
         @test d.members == ["plant", "g"]
-        @test d.wires == ["plant/power" => "g/e", "g/out" => "plant/u"]
+        @test d.wires == [("plant", :power) => ("g", :e), ("g", :out) => ("plant", :u)]
     end
 
     @testset "a declared port no stage returns is refused at every home (§8.3, D-252)" begin
@@ -2306,7 +2306,7 @@ function build_bare_contracts()
     @testset "a loop through bare ports is named on the default faces (§13.8, D-437)" begin
         d = only(diagnostics(failure(() -> build(Group((; a = BareScale(), b = BareScale());
                                                        local_wires = ("a/y" => "b/u", "b/y" => "a/u"))))))
-        @test d isa AlgebraicCycle && d.wires == ["a/y" => "b/u", "b/y" => "a/u"]
+        @test d isa AlgebraicCycle && d.wires == [("a", :y) => ("b", :u), ("b", :y) => ("a", :u)]
     end
 end
 
@@ -3081,7 +3081,7 @@ function build_input_mark()
         built = build(marked_loop(); activations = (Float64, ServiceDual))
         @test occursin("feedthrough: sum/y → gain/u\n", sprint(show, MIME"text/plain"(), built) * "\n")
         d = only(diagnostics(failure(() -> build(marked_loop(UnmarkedSum())))))
-        @test d isa AlgebraicCycle && d.wires == ["sum/y" => "gain/u", "gain/y" => "sum/b"]
+        @test d isa AlgebraicCycle && d.wires == [("sum", :y) => ("gain", :u), ("gain", :y) => ("sum", :b)]
         @test occursin("`NoFeedthrough`", message(d))
     end
 

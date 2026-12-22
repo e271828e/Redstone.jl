@@ -972,7 +972,7 @@ function probe_value(::Type{P}) where {P<:Number}
         zero(P)
     catch err
         _passes_chain(err) && rethrow()
-        throw(DiagnosticError(UserCodeFraming(fn = "zero", inner = P, cause = err)))
+        throw(DiagnosticError(UserCodeFraming(path = COMPONENT_PATH[], fn = "zero", inner = P, cause = err)))
     end
 end
 probe_value(::Type{E}) where {E<:Enum} = first(instances(E))
@@ -994,7 +994,8 @@ function synthesize_probe_value(::Type{P}) where {P}
         probe_value(P)
     catch err
         _passes_chain(err) && rethrow()
-        throw(DiagnosticError(UserCodeFraming(fn = "probe_value", inner = P, cause = err)))
+        throw(DiagnosticError(UserCodeFraming(path = COMPONENT_PATH[], fn = "probe_value", inner = P,
+                                              cause = err)))
     end
     value isa P || throw(ProbeValueMiss(:wrong_type, P, typeof(value)))
     value
@@ -1011,15 +1012,16 @@ _passes_frame(err) =
 # A read may stay bare where the build already invoked the same declaration
 # through here and it returned, as `conditions.jl` reads `ws_init`.
 """
-`fn(comp, args...)`, a throw out of it framed as a `UserCodeFraming` whose path
-`at_component` fills.
+`fn(comp, args...)`, a throw out of it framed as a `UserCodeFraming` at the path
+`at_component` bound.
 """
 function invoke_declaration(fn, @nospecialize(comp), args...)
     try
         fn(comp, args...)
     catch err
         _passes_frame(err) && rethrow()
-        throw(DiagnosticError(UserCodeFraming(fn = String(nameof(fn)), cause = err)))
+        throw(DiagnosticError(UserCodeFraming(path = COMPONENT_PATH[], fn = String(nameof(fn)),
+                                              cause = err)))
     end
 end
 
@@ -1068,23 +1070,5 @@ end
 """The path of the component whose frame is running, `""` outside any frame."""
 const COMPONENT_PATH = ScopedValue{String}("")
 
-# Design: §13.2, D-248.
-"""
-Run `thunk()` with `COMPONENT_PATH` bound to `path`, filling `path` into a
-`UserCodeFraming` an accessor raised without one.
-"""
-function at_component(thunk, path::String)
-    try
-        with(thunk, COMPONENT_PATH => path)
-    catch err
-        if err isa DiagnosticError{UserCodeFraming} && isempty(err.carried.path)
-            framing = err.carried
-            throw(DiagnosticError(UserCodeFraming(path = path, fn = framing.fn,
-                                                  bundle = framing.bundle,
-                                                  inputs = framing.inputs,
-                                                  face = framing.face, inner = framing.inner,
-                                                  cause = framing.cause)))
-        end
-        rethrow()
-    end
-end
+"""Run `thunk()` with `COMPONENT_PATH` bound to `path`."""
+at_component(thunk, path::String) = with(thunk, COMPONENT_PATH => path)

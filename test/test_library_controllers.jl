@@ -592,7 +592,7 @@ function test_library_controllers()
         @test err isa DiagnosticError
         d = only(diagnostics(err))
         @test d isa AlgebraicCycle
-        @test d.wires == ["controller/u" => "gain/u", "gain/y" => "controller/Kp"]
+        @test d.wires == [("controller", :u) => ("gain", :u), ("gain", :y) => ("controller", :Kp)]
         @test build(scheduled_pid_cycle(:Ki); activations = (Float64, ServiceDual)) isa Build
         samples = loop_samples(sim -> signal(sim, "", :y), scheduled_pid_loop(), 20)
         plain_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller()), 20)
@@ -842,7 +842,7 @@ function test_library_controllers()
             stripped = MarksStripped(pair)
             d = only(diagnostics(failure(() -> build(standby_siblings(stripped, stripped, plant; delay = false)))))
             @test d isa AlgebraicCycle
-            @test d.wires == ["a/u" => "sel/in1", "sel/y" => "a/v", "sel/y" => "b/v", "b/u" => "sel/in2"]
+            @test d.wires == [("a", :u) => ("sel", :in1), ("sel", :y) => ("a", :v), ("sel", :y) => ("b", :v), ("b", :u) => ("sel", :in2)]
             @test build(standby_siblings(stripped, stripped, plant; delay = true)) isa Build
         end
         @test build(standby_siblings(continuous_pair, continuous_pair, Integrator(); delay = true)) isa Build
@@ -1057,7 +1057,7 @@ function test_library_controllers()
         for component_type in (LQRTracker, DiscreteLQRTracker)
             d = only(diagnostics(failure(() -> build(tracker_cycle(component_type(; gains...), :z_ref)))))
             @test d isa AlgebraicCycle
-            @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/z_ref"]
+            @test d.wires == [("controller", :u) => ("feedback", :in1), ("feedback", :y) => ("controller", :z_ref)]
             @test build(tracker_cycle(component_type(; gains..., v = AsPort()), :v);
                         activations = (Float64, ServiceDual)) isa Build
         end
@@ -1069,7 +1069,7 @@ function test_library_controllers()
                                    (DiscreteLQRTracker(; tracker_gains()...), :z_ref))
             d = only(diagnostics(failure(() -> build(code_loop(controller, face; delay = false)))))
             @test d isa AlgebraicCycle
-            @test d.wires == ["controller/saturated" => "feedback/u", "feedback/y" => "controller/$face"]
+            @test d.wires == [("controller", :saturated) => ("feedback", :u), ("feedback", :y) => ("controller", face)]
             @test build(code_loop(controller, face; delay = true)) isa Build
         end
     end
@@ -1088,7 +1088,7 @@ function test_library_controllers()
                 @test build(face_loop(controller, face); activations = (Float64, ServiceDual)) isa Build
                 d = only(diagnostics(failure(() -> build(face_loop(MarksStripped(controller), face)))))
                 @test d isa AlgebraicCycle
-                @test d.wires == ["controller/u" => "feedback/u", "feedback/y" => "controller/$face"]
+                @test d.wires == [("controller", :u) => ("feedback", :u), ("feedback", :y) => ("controller", face)]
             end
         end
     end

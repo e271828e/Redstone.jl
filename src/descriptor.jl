@@ -132,14 +132,7 @@ _consumer_wire(d) =
 # Design: §13.8.
 _cycle(d::AlgebraicCycle) =
     (members = d.members,
-     wires = [(from = _terminal_endpoint(p), to = _terminal_endpoint(c)) for (p, c) in d.wires])
-
-# Design: D-437.
-# A face holds no `/`, so the last one splits the path from the port.
-function _terminal_endpoint(terminal::String)
-    i = findlast('/', terminal)
-    (path = terminal[1:prevind(terminal, i)], port = terminal[nextind(terminal, i):end])
-end
+     wires = [(from = _endpoint(p), to = _endpoint(c)) for (p, c) in d.wires])
 
 # --- the structure section ------------------------------------------------------
 
