@@ -318,7 +318,7 @@ _leaf_string(selector) = String(selector.leaf)
 # --- the leaf address (§14.4, D-276) --------------------------------------------
 
 # A step is a `Symbol` or an `Int` tuple so a resolved chain is a legal type
-# parameter. A condition's tree position takes the same steps (conditions.jl).
+# parameter.
 const AccessStep = Union{Symbol,Tuple{Vararg{Int}}}
 
 # Design: §14.4, D-276.

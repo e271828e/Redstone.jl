@@ -295,9 +295,7 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
     else
         origin = _origin(:linearize, something(t0, 0), model.deployment)
         _set_origin!(nominal_exec.clock, origin, model.deployment.lattice.unit)
-        plan = resolve_condition(about, build, Float64)
-        assert_total(plan, build.structure, :linearize)   # (§14.6): before any evaluation
-        apply!(nominal_exec, plan)
+        _establish_condition!(nominal_exec, about, build, :linearize)
         entry_boundary = 0
         # the establishing round, a stretch hosted on the nominal scratch (§13.4)
         _hosted(nominal, entry_boundary, :linearize) do nominal
@@ -321,7 +319,7 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
         _set_clock!(seeded_exec, operating_point.t, operating_point.t₀, model.deployment)
     else
         _set_origin!(seeded_exec.clock, origin, model.deployment.lattice.unit)
-        apply!(seeded_exec, resolve_condition(about, build, T))
+        _establish_condition!(seeded_exec, about, build, :linearize)
     end
     _establish_frozen!(seeded_exec, act, nominal_exec, build)
 

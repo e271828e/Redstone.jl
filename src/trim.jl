@@ -21,7 +21,8 @@ keywords are required, and the two check keywords default to no checks.
 
 Setup reorders the bounds to `guess`'s order, so their spelling order does not
 matter. The `condition` function takes the decisions as its one argument, and it
-closes over everything fixed for the problem.
+closes over everything fixed for the problem. It may return another condition at
+other decisions, as one that branches on them does.
 
 The checks take their reads from `reads`. A check outside its tolerance warns
 `TrimCommitChecks`.
@@ -439,9 +440,9 @@ failures beside the problem's faults. The second checks the residual and check
 returns at the guess evaluation, and the residual return again at the first
 seeded one.
 
-The baseline and the problem's condition at the guess must give every
-[root input](@ref g-root-input) a value, and one left without a value is refused
-as `UninitializedInputs`. A model a [`Simulation`](@ref) has claimed is refused
+The baseline and the problem's condition must give every
+[root input](@ref g-root-input) a value at each decision, and one left without a
+value is refused as `UninitializedInputs`. A model a [`Simulation`](@ref) has claimed is refused
 as `ArgumentInvalid`, before any check. So is a second argument that is not a
 `TrimProblem`, and a model at a scalar type other than `Float64`.
 
@@ -455,9 +456,9 @@ state arrives as a `StepError` with host `:trim`, and leaves the commit in place
 and the model consistent. No report is returned for any of the
 three. A throw from the problem's own functions propagates as it is, and at the
 committed state it leaves the commit in place. A conversion that a condition's
-entry runs is not model code either. Where it refuses a later iterate's value,
-its `UserCodeFraming` propagates as it is. It names no evaluation and leaves the
-model as it was.
+entry runs is not model code either. Where a later iterate's condition is
+refused, by such a conversion or by the resolution, the refusal propagates as it
+is. It names no evaluation and leaves the model as it was.
 
 # Keywords
 
@@ -510,9 +511,7 @@ function _solve_problem(model::Model{Float64}, problem::TrimProblem; baseline, t
     nominal = _scratch(model, Float64)
     nominal_exec = nominal.exec
     _set_origin!(nominal_exec.clock, t0, model.deployment.lattice.unit)   # the search's time is the commit's (§14.8)
-    plan = resolve_condition(override(baseline, problem.condition(guess)), build, Float64)
-    assert_total(plan, build.structure, :trim!)    # (§14.6): pre-evaluation, all-or-nothing
-    apply!(nominal_exec, plan)
+    _establish_condition!(nominal_exec, override(baseline, problem.condition(guess)), build, :trim!)
     # The guess evaluation, the nominal scratch's first (§13.4).
     _hosted(nominal, 0, :trim) do nominal
         _establishment_round!(nominal)
@@ -543,8 +542,6 @@ function _solve_problem(model::Model{Float64}, problem::TrimProblem; baseline, t
     # The names enter the closure as types: captured as a `Tuple` of `Symbol`s,
     # they would leave every `NamedTuple` `eval!` builds to runtime dispatch.
     decision_keys, residual_keys = Val(decision_names), Val(residual_names)
-    d_dual = _seeded(decision_keys, guess, T)
-    seeded_plan = compile_plan(override(baseline, problem.condition(d_dual)), build, T)
     seeded_reader = _compile_reads(problem.reads, build, T)
 
     # The return is checked again at the first seeded evaluation: a residual
@@ -553,7 +550,10 @@ function _solve_problem(model::Model{Float64}, problem::TrimProblem; baseline, t
     checked = Ref(false)
     function eval!(r::Vector{Float64}, J, d::Vector{Float64})
         decisions = _seeded(decision_keys, d, T)
-        apply!(seeded_exec, seeded_plan, override(baseline, problem.condition(decisions)))
+        # Over the defaults each time, so a leaf a branch leaves out keeps no
+        # earlier iterate's value, as at the commit.
+        _establish_condition!(seeded_exec, override(baseline, problem.condition(decisions)), build,
+                              :trim!)
         _hosted(evaluate!, seeded, 0, :trim)
         raw = problem.residuals(gather_reads(seeded_reader, seeded_exec), decisions)
         if !checked[]

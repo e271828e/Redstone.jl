@@ -829,8 +829,6 @@ function test_readers()
         authored = readable_condition()
         err = failure(() -> apply!(seeded.exec, resolve_condition(authored, nominal.model.deployment.build)))
         @test err isa InternalInvariant
-        err = failure(() -> apply!(seeded.exec, compile_plan(authored, nominal.model.deployment.build), authored))
-        @test err isa InternalInvariant
 
         @test world(seeded) == before                # every refusal left the executor alone
     end

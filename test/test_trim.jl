@@ -53,17 +53,18 @@ decide_both(d) = combine(at("c", set(x = (θ = d.θ, ω = 0.0))),
 both_reads() = reads(ω̇ = get_deriv("c", :ω), θ = get_state("c", :θ))
 both_residuals(r, d) = (torque = r.ω̇, hold = r.θ - 0.3)
 
-# A backend that only measures: it records what one warm call of the evaluation
-# closure allocates and returns the guess unsolved. The closure is the one
-# `trim!` hands every backend through the seam (§14.8).
-struct AllocProbe
-    bytes::Base.RefValue{Int}
+# A backend that records the residuals and the Jacobian at the guess and returns
+# the guess unsolved.
+struct JacobianProbe
+    r::Vector{Float64}
+    J::Vector{Float64}
 end
 
-function solve(probe::AllocProbe, eval!, d0, lower, upper, tol)
+function solve(probe::JacobianProbe, eval!, d0, lower, upper, tol)
     r, J = zeros(length(tol)), zeros(length(tol), length(d0))
     eval!(r, J, d0)
-    probe.bytes[] = allocated_bytes(eval!, r, J, d0)
+    append!(probe.r, r)
+    append!(probe.J, J)
     (; d = d0, status = :probe, n_evaluations = 1, n_iterations = 0)
 end
 
@@ -952,46 +953,46 @@ function test_trim()
         @test signal(sim, "", :in) === report.solution.u
     end
 
-    @testset "the per-iteration write and read are free at the seeded activation (§9.8)" begin
-        # The iteration is a raw write → sweep → read cycle (§14.5), and both ends
-        # of it are compiled: the shape-compiled plan and the compiled reader, at
-        # the service's own seeded scalar. The user's residual lambda is theirs, so
-        # the gates are on the two the framework owns.
+    @testset "a condition may branch on the decisions, and the commit is the last evaluation's state (§14.7, §14.8)" begin
+        # Below `u = 1` the condition holds a rate, whose damping moves the root by
+        # `2·PEND_C`. Past it the rate is left out, and stands at its declared zero
+        # rather than at the earlier iterate's value.
+        evaluated = Any[]
+        problem = TrimProblem(
+            guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,),
+            condition = d -> combine(set(u = (in = d.u,)),
+                                     at("c", set(x = d.u < 1 ? (θ = 0.5, ω = 2.0) : (θ = 0.5,)))),
+            reads = reads(θ = get_state("c", :θ), ω = get_state("c", :ω), ω̇ = get_deriv("c", :ω)),
+            residuals = (r, d) -> (push!(evaluated, map(ForwardDiff.value, r)); (torque = r.ω̇,)),
+            tolerances = (torque = 1e-9,))
         sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
-        build = sim.model.deployment.build
-        TD = ForwardDiff.Dual{TrimTag,Float64,1}
-        exec = compile(build, activation(build, TD), sim.model.deployment.schedule;
-                       chunk_size = sim.model.exec.chunk_size)
-        seeded(v) = (θ = ForwardDiff.Dual{TrimTag}(v, 1.0),)
-        plan = compile_plan(override(pend_base(), decide_θ(seeded(0.1))), build, TD)
-        reader = _compile_reads(torque_reads(), build, TD)
-        tree = override(pend_base(), decide_θ(seeded(0.2)))
-
-        apply!(exec, plan, tree)
-        evaluate!(exec)
-        @test gather_reads(reader, exec).ω̇ isa TD
-        @test allocated_bytes(apply!, exec, plan, tree) == 0
-        @test allocated_bytes(gather_reads, reader, exec) == 0
-
-        # And the seeded pass yields value and partials together: one sweep is `r`
-        # and the column of `J` beside it (§14.7).
-        seeded_torque = gather_reads(reader, exec).ω̇
-        @test ForwardDiff.value(seeded_torque) ≈ -PEND_G_L * sin(0.2) + 4.0
-        @test ForwardDiff.partials(seeded_torque, 1) ≈ -PEND_G_L * cos(0.2)
+        report = trim!(sim, problem; baseline = set())
+        @test report.converged && report.solution.u ≈ PEND_G_L * sin(0.5)
+        @test evaluated[1].ω === 2.0 && evaluated[end].ω === 0.0
+        # The last two are the search's own last evaluation and the committed one.
+        @test evaluated[end-1] == evaluated[end] && report.residuals == report.committed_residuals
+        @test state(sim, "c") === (θ = 0.5, ω = 0.0) && signal(sim, "", :in) === report.solution.u
     end
 
-    @testset "one whole evaluation is free, the names carried by type (§14.2, §14.7)" begin
-        # The closure builds two `NamedTuple`s per call: the seeded decisions and
-        # the residuals reordered to the tolerances' order, permuted here so the
-        # reorder does work. With non-allocating user lambdas, the call is free.
-        problem = TrimProblem(guess = (θ = 0.1, u = 0.0), lower = (θ = -π/2, u = -Inf),
-                              upper = (θ = π/2, u = Inf), condition = decide_both,
-                              reads = both_reads(), residuals = both_residuals,
-                              tolerances = (hold = 1e-9, torque = 1e-9))
-        probe = AllocProbe(Ref(-1))
-        trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), problem;
+    @testset "a condition that drops a root input at a later iterate is refused there (§14.6, §14.8)" begin
+        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        before = world(sim)
+        d = carried(@test_throws DiagnosticError{UninitializedInputs} trim!(sim, TrimProblem(
+            guess = (θ = 0.1,), lower = (θ = -1.0,), upper = (θ = 1.0,),
+            condition = d -> d.θ == 0.1 ? decide_θ(d) : decide_θ_alone(d),
+            reads = torque_reads(), residuals = torque_only, tolerances = (torque = 1e-9,));
+            baseline = set()))
+        @test d.faces == [:in] && d.op === :trim!
+        @test world(sim) == before && lifecycle(sim) === :built
+    end
+
+    @testset "a seeded evaluation yields the residual and its derivative together (§14.7)" begin
+        # One evaluation is `r` and the columns of `J` beside it.
+        probe = JacobianProbe(Float64[], Float64[])
+        trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), θ_problem();
               baseline = pend_base(), backend = probe)
-        @test probe.bytes[] == 0
+        @test only(probe.r) ≈ -PEND_G_L * sin(0.1) + 4.0
+        @test only(probe.J) ≈ -PEND_G_L * cos(0.1)
     end
 
     @testset "the seeded decisions are free past 32 of them (§14.7, §9.8)" begin

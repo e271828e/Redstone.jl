@@ -2529,31 +2529,6 @@ message(d::TrimCommitChecks) =
     " — the equilibrium is not the point the problem asked for, which is what a " *
     "params-vs-world mismatch produces under elimination (§14.7, D-262)"
 
-# Design: §14.4.
-"""A condition tree whose shape differs from the one its plan was compiled from."""
-Base.@kwdef struct ConditionShapeDrift <: Diagnostic
-    reason::Symbol                           # :tree_type | :prefix
-    compiled::Any = nothing                  # the compiled tree type, or the compiled prefix
-    observed::Any = nothing
-    position::Union{Nothing,Tuple} = nothing # the node position, for :prefix
-end
-
-_drift_position(node_position::Tuple) =
-    "(" * join(_step_string(step) for step in node_position) * ")"
-
-message(d::ConditionShapeDrift) =
-    d.reason === :prefix ?
-    "the `at` prefix at tree position $(_drift_position(d.position)) was " *
-    "$(repr(d.compiled)) when this plan was compiled and is $(repr(d.observed)) now — " *
-    "prefixes are runtime `String` fields the tree type cannot carry, so the specialized " *
-    "`apply!` closes the shape with a `===` sweep over them, and a condition function has " *
-    "to return one shape for every decision it is evaluated at (§14.4, §9.5, D-066)" :
-    "this plan was compiled from a condition tree of type\n    $(d.compiled)\nand the tree " *
-    "handed to `apply!` is\n    $(d.observed)\nThe specialized `apply!` proves the shape " *
-    "by dispatch, so a condition function has to return one shape for every decision it is " *
-    "evaluated at — a branch that authors a different field set, a different nesting or a " *
-    "different leaf type is a different shape, and needs its own plan (§14.4, §9.5, D-066)"
-
 # Design: §8.7, §10.5, §11.4, §11.6, §12.4, §12.6, §14.7, D-215.
 """
 An argument outside its constraint — `DeploymentInvalid`'s twin off the
