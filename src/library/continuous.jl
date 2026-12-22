@@ -111,10 +111,9 @@ x_deriv(c::FirstOrderLag, (; x, u)) = (u - x) ./ c.τ
 first_nonzero(a, b) = a != 0 ? a : b
 first_nonzero(a, b, c) = first_nonzero(a, first_nonzero(b, c))
 
-# Both limits share one law, `side` being the code of the limit: `1` at `upper`,
-# `-1` at `lower`. Every law acts on its own channel, never on a reduction over
-# the vector. A reduced hit guard holds for good once one component sits on its
-# limit, so a second arrival makes no edge.
+# `side` is the code of a limit, `1` at `upper` and `-1` at `lower`. A law never
+# reads a reduction over the vector, whose hit guard would hold for good once one
+# component sits on its limit.
 limit(c, side) = side == 1 ? c.upper : c.lower
 # The gate is on strictly inward input. Gated on the mode alone, an input of
 # exactly zero reads `-0.0`, which holds, and frees the mode with `x` on the
@@ -328,10 +327,9 @@ function x_deriv(::LimitedDoubleIntegrator, (; x, u, m))
     free = m .== 0
     (q = ifelse.(free, x.v, zero(x.v)), v = ifelse.(free, u, zero(u)))
 end
-# On the limit the hit guard, ungated (see `integrator_hit_law`), reads `v`
-# before `u`. Reading `u` at rest alone, a slow departure whose `q` rounds back
-# onto the limit holds at `0` with `v` nonzero, and the hit re-fires each step,
-# erasing `v`.
+# Ungated (see `integrator_hit_law`), and `v` read before `u`. By `u` alone, a
+# slow departure whose `q` rounds back onto the limit holds at `0`, and the hit
+# re-fires each step, erasing `v`.
 function double_integrator_hit_law(side)
     guard(c, (; x, u), i) = first_nonzero(side * (x.q[i] - limit(c, side)[i]), side * x.v[i], side * u[i])
     handler(c, (; x, m), i) = (x = (q = set_channel(x.q, limit(c, side)[i], i), v = set_channel(x.v, 0, i)),

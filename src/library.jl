@@ -78,9 +78,8 @@ set_channel(x::Real, value, _) = oftype(x, value)
 set_channel(x::StaticArray, value, i) = Base.setindex(x, value, i)
 
 """
-The state events of the `(guard, handler)` pairs `laws`, one per channel of `V`,
-each half taking the channel as its last argument. Over an array the names end in
-the channel.
+The state events of the `(guard, handler)` pairs `laws`, one per channel of `V`
+passed as each half's last argument, their names ending in it over an array.
 """
 channel_events(::Type{V}, laws) where {V <: Real} = map(law -> channel_event(law, 1), laws)
 channel_events(::Type{V}, laws) where {V <: StaticArray} =
