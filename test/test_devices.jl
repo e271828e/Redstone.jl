@@ -375,6 +375,22 @@ function test_devices()
         @test wait_next_snapshot(handle).counter == latest(sim).counter
     end
 
+    @testset "the writers' status takes no lock a device holds (§12.2, §12.3)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        attach!(sim, Collector(), Enumerated())
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        statuses, roster = latest(sim).status.writers, sim.data_plane.roster
+        settled = false
+        lock(sim.control.wake)
+        try
+            reader = Threads.@spawn Redstone._status!(statuses, sim, roster)
+            settled = timedwait(() -> istaskdone(reader), 10.0) === :ok
+        finally
+            unlock(sim.control.wake)
+        end
+        @test settled
+    end
+
     @testset "a wait allocates nothing once the counter passes the boxed-Int cache (§12.3, D-537)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//1000)
         handle = attach!(sim, Pad("a"), Enumerated("a"))

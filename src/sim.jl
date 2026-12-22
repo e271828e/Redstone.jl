@@ -1596,8 +1596,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, t_end_frame:
         @atomic control.stopped = true
         _discard_late_staging!(sim, roster)   # §12.7: a replay's staging past its last top
         residue = _sweep_tail!(sim, roster)   # the run's last take (§11.8)
-        # Under the lock `_status` reads the registry under (§12.2).
-        @lock control.wake empty!(plane.run_tasks)
+        empty!(plane.run_tasks)
         if cause !== nothing
             # assembled after the sweep, whose residue the record holds (D-203)
             error_source = LoopError(cause)
@@ -2550,7 +2549,7 @@ function _status!(statuses::Vector{WriterStatus}, sim::Simulation, roster::Vecto
     plane, control = sim.data_plane, sim.control
     no_task_state = (@atomic control.stopped) ? :none : :done
     for (i, entry) in enumerate(roster)
-        task = @lock control.wake get(plane.run_tasks, entry.id, nothing)
+        task = get(plane.run_tasks, entry.id, nothing)
         statuses[i] = _writer_status(_who(entry), entry.account, _heartbeat(_handle(entry).diag_cell),
                                      task === nothing ? no_task_state : _task_state(task))
     end

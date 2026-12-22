@@ -232,8 +232,8 @@ _no_drain() = throw(InternalInvariant("drain thunk called before a door compiled
 # Design: §11.2, §11.3, §11.5, §11.8, §12.2, §12.4, D-193, D-200, D-256, D-260,
 # D-261, D-537, D-540.
 # Mutable and abstractly typed, since the harness writer's type changes at each
-# roster change. `run_tasks` empties under `wake`'s lock, as the loop reads it
-# when it publishes. The table and the trace stay off the plane (code_rules.md).
+# roster change. `run_tasks` has no lock, since only the loop's task touches it.
+# The table and the trace stay off the plane (code_rules.md).
 """The data plane's mutable holder of the roster, the writers and their diagnostic cells."""
 mutable struct DataPlane{ST<:SignalTable}
     roster::Vector{RosterEntry}     # attachment order (§11.3): the drain applies in it
