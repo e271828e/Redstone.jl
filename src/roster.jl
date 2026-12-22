@@ -269,14 +269,14 @@ _loop_writer(plane::DataPlane) = plane.writers[end]
 function _install!(plane::DataPlane{ST}, snapshot::Snapshot{ST}) where {ST}
     @atomic :sequentially_consistent plane.published.latest = snapshot
     for (i, candidate) in enumerate(plane.pool)
-        candidate === snapshot || _named(plane.hazards, candidate) || return (plane.next_pooled = i; nothing)
+        candidate === snapshot || _is_held(plane.hazards, candidate) || return (plane.next_pooled = i; nothing)
     end
     push!(plane.pool, copy(snapshot))     # a detached handle's take holds one more
     plane.next_pooled = length(plane.pool)
     nothing
 end
 
-function _named(hazards::Vector{HazardSlot{ST}}, snapshot::Snapshot{ST}) where {ST}
+function _is_held(hazards::Vector{HazardSlot{ST}}, snapshot::Snapshot{ST}) where {ST}
     for hazard in hazards
         (@atomic :sequentially_consistent hazard.held) === snapshot && return true
     end
