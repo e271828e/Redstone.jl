@@ -1,5 +1,10 @@
 # The floor as an adaptive run's first step: the increment's notes
 
+**Replaced on 2026-12-23** by an estimated first step, whose notes are
+`design/increments/20261223_starting_estimate/notes_starting_estimate.md`. The
+estimate costs two evaluations and no ramp, and it leaves `h_min` a guard
+alone. What follows stays as the record.
+
 The rulings here come from a design discussion with the user on 2026-12-22,
 which began as a proposal for Dormand–Prince 5(4). That method's notes are
 `design/increments/20261222_dp5/notes_dp5.md`. This item comes first, and

@@ -12,15 +12,18 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The floor as an adaptive run's first step** (§10.2, D-452, D-460,
-  D-461). `reset_stepper!` puts back a proposal of zero, so a run that
-  `init!` opens starts at the floor and grows, and the starting bound
-  retires. The first attempt then needs no `h_max`. `BS3`'s root moves from
-  `cbrt` to a power in the same item, so its figures change once. Stage
-  reached: agreed in principle and not prototyped. The prototype's probe of
-  the start's cost comes before the ruling. The rulings so far and the
-  probe's questions are
-  `design/increments/20261222_floor_start/notes_floor_start.md`.
+- **An adaptive run's first step, estimated** (§10.2, §10.3, §13.4, D-447,
+  D-452, D-461, D-534). In two steps. First the seam hands a backend the
+  executor: `attempt!` takes it where it takes the `Model`, which holds the
+  stepper itself, the freshness flag moves to it, and the two `evaluate!`
+  methods become one. No result changes, bit for bit. Then Hairer's
+  two-evaluation estimate gives the first step. The state's rate sizes its
+  probe, so it needs no default length. `propose` becomes `propose!` and may
+  evaluate the model at a run's start, and the starting bound retires.
+  `BS3`'s root moves from `cbrt` to a power in the same item, as its own
+  commit. The item replaces the floor start. Stage reached: the seam's step
+  agreed and not started, the estimate prototyped and not ruled. The notes are
+  `design/increments/20261223_starting_estimate/notes_starting_estimate.md`.
 - **Dormand–Prince 5(4)** (§10.2, §10.4, D-018, D-461, D-534). `DP5`, a
   second adaptive backend for offline studies of smooth models, with its
   own dense output and a step controller it shares with `BS3`. It builds on

@@ -1,9 +1,11 @@
 # Dormand–Prince 5(4): the increment's notes
 
 The rulings here come from a design discussion with the user on
-2026-12-22. The item builds on the floor start, whose notes are
-`design/increments/20261222_floor_start/notes_floor_start.md`. The
-sketches below assume that item has landed.
+2026-12-22. The item builds on the estimated first step, whose notes are
+`design/increments/20261223_starting_estimate/notes_starting_estimate.md`.
+The sketches below assume that item has landed. It replaced the floor start
+on 2026-12-23, and the passages here that built on a ramp from the floor
+were changed that day.
 
 ## State, 2026-12-22
 
@@ -155,20 +157,23 @@ A method's `attempt!` then ends so:
 - `BS3Stepper` and `DP5Stepper` become immutable, with a `control` field
   and their vectors.
 - Each backend states its own seam one-liners, such as
-  `propose(s::DP5Stepper) = s.control.proposal`. One method over a union
-  or an abstract type would be a default, which D-452 refuses.
+  `reset_stepper!`. One method over a union or an abstract type would be a
+  default, which D-452 refuses.
+- `propose!` calls the first step's estimate at a run's start. The estimate
+  takes the controller, which holds the tolerances and the exponent it needs,
+  and each backend lends it two vectors as scratch.
 - The checkpoint's value stays the `(proposal, memory)` tuple, and
   `ModelState.stepper` is untyped, so no checkpoint code changes.
 - The body of `_decide!` is the tail of `BS3`'s `attempt!`, moved. The
-  floor start has already taken the starting bound out of it.
+  item before this one has already taken the starting bound out of it.
 
 Rejected:
 
 - *A copy of the controller in `DP5`.* Two controllers side by side, for
   one mechanism.
 - *A type parameter for the order, with `cbrt` kept for `BS3` by
-  dispatch.* It existed only to preserve `BS3`'s bits. The floor start's
-  item moves `BS3` to a power, so the controller is plain data.
+  dispatch.* It existed only to preserve `BS3`'s bits. The item before
+  this one moves `BS3` to a power, so the controller is plain data.
 
 **R4. The constants.**
 
@@ -197,7 +202,7 @@ Rejected:
 
 **R6. The commits, in order.**
 
-1. The controller's refactor, bit for bit against the tip the floor start
+1. The controller's refactor, bit for bit against the tip the item before
    leaves. `test/test_adaptive.jl` reads `stepper.proposal` and
    `stepper.memory` at about eight sites, which were lines 33 to 36, 235,
    257, 329 and 395 to 397 at `55170d09`. Those become
@@ -340,14 +345,15 @@ method. It says:
 - a run of one frame: its events are located to a millionth of the run,
   with no warning where a step is shorter than that, and its budget
   counts the whole run's localizations;
-- the first steps: they ramp from the floor, and why, in two sentences
-  (the floor start's item);
-- `h_min`: it sets the ramp's length and caps the run's reach;
-- `h_max`: set it when the model has events;
+- the first step: the method estimates it from the model at the start, at
+  two evaluations;
+- `h_min`: it caps the run's reach;
+- `h_max`: set it when the model has events, or when a late change in its
+  inputs could meet a step grown long over a quiet stretch;
 - reading the log: it is uneven, so weight by time, and do not
   difference across slivers;
-- repeated runs: a restore keeps the proposal, where `init!` pays the
-  ramp again;
+- repeated runs: a restore keeps the proposal, where `init!` estimates the
+  first step again;
 - which method: when order 5 pays, and when a kinked model starves it.
 
 ## Open

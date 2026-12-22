@@ -1,0 +1,244 @@
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -201,6 +201,7 @@
+     cursor.phase === :integrate  ? string(cursor.index == 0 ? "integration" :
+                                                          "integration stage $(cursor.index)",
+                                           cursor.attempt > 1 ? " in attempt $(cursor.attempt)" : "") :
++    cursor.phase === :start      ? "starting estimate, evaluation $(cursor.index)" :
+     cursor.phase === :arrival    ? "arrival sweep" :
+     cursor.phase === :validation ? "θ = 0 validation" :
+     cursor.phase === :trial      ? "localization trial $(cursor.index)" :
+--- a/src/frame.jl
++++ b/src/frame.jl
+@@ -100,7 +100,10 @@
+             i += 1
+             t = exec.clock.t
+             # a model with no continuous state attempts no step and asks no proposal (D-156)
+-            proposal = isempty(exec.xbuf) ? nothing : propose(model.stepper)
++            proposal = nothing
++            if !isempty(exec.xbuf)
++                (proposal, fresh) = _proposal!(model, t, t_to, fresh)
++            end
+             if proposal === nothing
+                 span_end = i == steps
+                 t_next = span_end ? t_to : _instant(exec.clock, origin + position, i, units, steps)
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -745,9 +745,26 @@
+             h = _shaped(model, Float64(model.deployment.h_min), t, t_limit)
+             _report_floor!(model, t, h, attempt, :budget)
+         else
+-            h = _shaped(model, propose(model.stepper), t, t_limit)
++            (proposal, _) = _proposal!(model, t, t_limit, false)
++            h = _shaped(model, proposal, t, t_limit)
+         end
+     end
++end
++
++# A backend may evaluate the model to propose, as a run's first step does. That
++# spends the boundary's table, so the step's first stage then sweeps (§10.3).
++"""
++The backend's proposal for the step from `t` toward `t_limit`, and whether the
++table is still the last boundary's, given `fresh` before it.
++"""
++@inline function _proposal!(model::Model, t, t_limit, fresh::Bool)
++    _phase!(model.exec.cursor, :start)
++    model.fresh = fresh
++    h_limit = min(Float64(model.deployment.h_max), _seconds(t_limit - t))
++    proposal = propose!(model.stepper, model, h_limit)
++    fresh = model.fresh                 # `evaluate!` clears it
++    model.fresh = false
++    (proposal, fresh)
+ end
+ 
+ # Design: §10.2, §10.5, D-460.
+--- a/src/stepper.jl
++++ b/src/stepper.jl
+@@ -14,9 +14,9 @@
+ # The Model asks again after every rejected attempt (see `integrate_step!`).
+ """
+ The length in seconds the backend asks for its next attempt, or `nothing` for a
+-method that proposes none.
++method that proposes none. `h_limit` is the longest the Model would take.
+ """
+-function propose end
++function propose! end
+ 
+ # Design: §10.2, D-452, D-460, D-534.
+ # The state is never empty. A backend may use the state buffer and the clock as
+@@ -79,7 +79,7 @@
+ bind_stepper(::RK4, ::Type{T}, n_x::Int) where {T} =
+     RK4Stepper{T}(ntuple(_ -> zeros(T, n_x), 6)...)
+ 
+-propose(::RK4Stepper) = nothing
++propose!(::RK4Stepper, ::Model, h_limit) = nothing
+ checkpoint_stepper(::RK4Stepper) = nothing
+ restore_stepper!(::RK4Stepper, ::Nothing) = nothing
+ reset_stepper!(::RK4Stepper) = nothing
+@@ -119,7 +119,7 @@
+ bind_stepper(::Heun, ::Type{T}, n_x::Int) where {T} =
+     HeunStepper{T}(ntuple(_ -> zeros(T, n_x), 4)...)
+ 
+-propose(::HeunStepper) = nothing
++propose!(::HeunStepper, ::Model, h_limit) = nothing
+ checkpoint_stepper(::HeunStepper) = nothing
+ restore_stepper!(::HeunStepper, ::Nothing) = nothing
+ reset_stepper!(::HeunStepper) = nothing
+@@ -161,7 +161,6 @@
+ const BS3_PI_ERROR = 0.7 / 3
+ const BS3_PI_MEMORY = 0.4 / 3
+ const BS3_MEMORY_FLOOR = 1e-4     # an exact step leaves the proposal finite
+-const BS3_START_FRACTION = 0.8
+ 
+ # The tableau. `E` is `b − b̂`, the third-order weights less the embedded ones.
+ const BS3_A21, BS3_A32 = 1 / 2, 3 / 4
+@@ -186,7 +185,13 @@
+ bind_stepper(algorithm::BS3, ::Type{T}, n_x::Int) where {T} =
+     BS3Stepper{T}(algorithm.reltol, algorithm.abstol, ntuple(_ -> zeros(T, n_x), 6)..., Inf, 0.0)
+ 
+-propose(stepper::BS3Stepper) = stepper.proposal
++function propose!(stepper::BS3Stepper, model::Model, h_limit)
++    (; x₀, k₁, reltol, abstol) = stepper
++    if stepper.proposal == Inf
++        stepper.proposal = _starting_step!(model, x₀, k₁, reltol, abstol, 1 / 3, h_limit)
++    end
++    stepper.proposal
++end
+ checkpoint_stepper(stepper::BS3Stepper) = (stepper.proposal, stepper.memory)
+ restore_stepper!(stepper::BS3Stepper, (proposal, memory)::Tuple{Float64,Float64}) =
+     (stepper.proposal = proposal; stepper.memory = memory; nothing)
+@@ -202,7 +207,6 @@
+     x, ẋ, xtrial = exec.xbuf, exec.ẋbuf, stepper.xnext
+     (; x₀, k₁, k₂, k₃, k₄, reltol, abstol) = stepper
+     t = exec.clock.t
+-    starting = stepper.proposal == Inf      # the first attempt since `reset_stepper!`
+     copyto!(x₀, x)
+ 
+     evaluate!(model); copyto!(k₁, ẋ)
+@@ -231,7 +235,6 @@
+         shrink = isfinite(scaled_error) ? max(BS3_STRONGEST, BS3_SAFETY / cbrt(scaled_error)) :
+                  BS3_STRONGEST
+         stepper.proposal = h_value * shrink
+-        starting && (stepper.proposal = min(stepper.proposal, _starting_bound(stepper)))
+         return false
+     end
+     factor = stepper.memory == 0.0 ? BS3_SAFETY / cbrt(scaled_error) :
+@@ -241,20 +244,38 @@
+     true
+ end
+ 
+-# Design: D-461.
++# Hairer's estimate. The probe moves each component by at most 1% of its scale,
++# so the rate alone sizes it and no default length is needed. The values alone
++# enter (§14.10). The result is finite, so `Inf` still marks a start.
+ """
+-The starting bound of MATLAB's `ode23`, the step over which the first stage
+-changes the state by `START_FRACTION·reltol^(1/3)` of its scale, or `Inf`.
++The first step of a run, from the derivative at the clock and at a probe `h₀`
++later, with `x₀` and `k₁` as scratch. The state and the clock are put back.
+ """
+-function _starting_bound(stepper::BS3Stepper)
+-    (; x₀, k₁, reltol, abstol) = stepper
++function _starting_step!(model::Model, x₀, k₁, reltol, abstol, exponent, h_limit)
++    exec = model.exec
++    x, ẋ, t = exec.xbuf, exec.ẋbuf, exec.clock.t
+     least_scale = abstol / reltol
++    copyto!(x₀, x)
++    evaluate!(model); copyto!(k₁, ẋ)
++
+     rate = 0.0
+     @inbounds for i in eachindex(x₀)
+         rate = max(rate, abs(_seconds(k₁[i])) / max(abs(_seconds(x₀[i])), least_scale))
+     end
+-    rate /= BS3_START_FRACTION * cbrt(reltol)
+-    rate > 0 ? 1 / rate : Inf
++    isfinite(rate) || return 0.0            # the floor, whose attempt reports it
++    h₀ = min(0.01 / rate, h_limit)          # `h_limit` at a zero rate
++
++    _stage_point!(x, x₀, k₁, h₀); exec.clock.t = t + h₀
++    evaluate!(model)
++    worst = 0.0                             # the larger of |x′| and |x″|, scaled
++    @inbounds for i in eachindex(x₀)
++        slope = _seconds(k₁[i])
++        curvature = (_seconds(ẋ[i]) - slope) / h₀
++        scale = abstol + reltol * abs(_seconds(x₀[i]))
++        worst = max(worst, abs(slope) / scale, abs(curvature) / scale)
++    end
++    copyto!(x, x₀); exec.clock.t = t
++    isfinite(worst) ? min(100h₀, (0.01 / worst)^exponent) : 0.0
+ end
+ 
+ # Design: §10.2, D-534.
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -2,7 +2,7 @@
+ # call or extend is admitted. Shared with `repl.jl`: `include` evaluates in the
+ # including module, so the same file imports into `RedstoneTests` and into `Main`.
+ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, AbstractComponent,
+-    AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, propose,
++    AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, propose!,
+     reset_stepper!, restore_stepper!, start_point, end_point, dense!, proposes, BS3, BS3Stepper,
+     StepFloor, _at_floor, _seed, _seeded, _shaped,
+     AbstractDevice, AlgebraicCycle, AlreadyAttached, Anchor, ArgumentInvalid,
+--- a/test/test_adaptive.jl
++++ b/test/test_adaptive.jl
+@@ -20,7 +20,7 @@
+ bind_stepper(algorithm::Watched, ::Type{T}, n_x::Int) where {T} =
+     WatchedStepper{T}(bind_stepper(algorithm.inner, T, n_x), NTuple{6,Any}[])
+ proposes(::Watched) = true
+-propose(stepper::WatchedStepper) = propose(stepper.inner)
++propose!(stepper::WatchedStepper, model::Model, h_limit) = propose!(stepper.inner, model, h_limit)
+ checkpoint_stepper(stepper::WatchedStepper) = checkpoint_stepper(stepper.inner)
+ restore_stepper!(stepper::WatchedStepper, carried) = restore_stepper!(stepper.inner, carried)
+ reset_stepper!(stepper::WatchedStepper) = reset_stepper!(stepper.inner)
+@@ -170,7 +170,7 @@
+             init!(model, set(u = (ref = r,)))
+             while model.exec.clock.t < 2.0
+                 discontinuity!(model.stepper)
+-                integrate!(model, min(propose(model.stepper), 0.25, 2.0 - model.exec.clock.t))
++                integrate!(model, min(propose!(model.stepper, model, 0.25), 0.25, 2.0 - model.exec.clock.t))
+             end
+             norm(state(model, "plant").q - exact(2.0))
+         end
+--- a/test/test_lattices.jl
++++ b/test/test_lattices.jl
+@@ -29,7 +29,7 @@
+ end
+ bind_stepper(::Recorder, ::Type{T}, n_x::Int) where {T} =
+     RecorderStepper{T}(zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), Float64[], Bool[])
+-propose(::RecorderStepper) = nothing
++propose!(::RecorderStepper, ::Model, h_limit) = nothing
+ checkpoint_stepper(::RecorderStepper) = nothing
+ restore_stepper!(::RecorderStepper, ::Nothing) = nothing
+ reset_stepper!(::RecorderStepper) = nothing
+--- a/test/test_lifecycle.jl
++++ b/test/test_lifecycle.jl
+@@ -57,7 +57,7 @@
+ bind_stepper(rig::Rigged, ::Type{T}, n_x::Int) where {T} =
+     RiggedStepper{T}(bind_stepper(Heun(), T, n_x), rig)
+ proposes(::Rigged) = false
+-propose(stepper::RiggedStepper) = propose(stepper.inner)
++propose!(stepper::RiggedStepper, model::Model, h_limit) = propose!(stepper.inner, model, h_limit)
+ attempt!(stepper::RiggedStepper, model::Model, h) = attempt!(stepper.inner, model, h)
+ start_point(stepper::RiggedStepper) = start_point(stepper.inner)
+ end_point(stepper::RiggedStepper) = end_point(stepper.inner)
+--- a/test/test_stepper.jl
++++ b/test/test_stepper.jl
+@@ -48,7 +48,7 @@
+     ScheduledStepper{T,N}(algorithm, zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), zeros(T, n_x),
+                           algorithm.h, 0,
+                         Tuple{Float64,Vector{T}}[], Float64[], Int[])
+-propose(stepper::ScheduledStepper) = stepper.proposal
++propose!(stepper::ScheduledStepper, ::Model, h_limit) = stepper.proposal
+ discontinuity!(stepper::ScheduledStepper) =
+     (stepper.algorithm.record && push!(stepper.notices, stepper.attempts); nothing)
+ start_point(stepper::ScheduledStepper) = (stepper.x₀, stepper.k₁)
+@@ -114,7 +114,7 @@
+                                      Tuple{Float64,Vector{T},Vector{T}}[])
+ end
+ proposes(algorithm::Recorded) = proposes(algorithm.inner)
+-propose(stepper::RecordedStepper) = propose(stepper.inner)
++propose!(stepper::RecordedStepper, model::Model, h_limit) = propose!(stepper.inner, model, h_limit)
+ checkpoint_stepper(stepper::RecordedStepper) = checkpoint_stepper(stepper.inner)
+ restore_stepper!(stepper::RecordedStepper, carried) = restore_stepper!(stepper.inner, carried)
+ reset_stepper!(stepper::RecordedStepper) = reset_stepper!(stepper.inner)
