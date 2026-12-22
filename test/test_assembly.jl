@@ -48,7 +48,7 @@ function assembly_class()
         # An empty store alone is a leaf declaration, so it makes a primitive
         # (§8.5, D-263): the fallback and a declared `(;)` are one value, and
         # method existence is what tells them apart.
-        @test leaf_declarations(EmptyStoreOnly()) == [:x_init]
+        @test Declared(EmptyStoreOnly()).names == [:x_init]
         @test classify("c", EmptyStoreOnly()) === PRIMITIVE
 
         # A component that declares nothing and defines no stage cannot be

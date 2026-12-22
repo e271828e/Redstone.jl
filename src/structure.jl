@@ -1,8 +1,8 @@
 # The structure step (§9.1, D-261): the walk that turns the component tree into
 # a `Structure`, and the reads over one. The row types and `Structure`, endpoint
 # resolution over the rows walked so far, the flatten pass with its sample-time
-# fold, the grid arithmetic with the trial binding (D-465), the
-# wiring's resolution over the level rows (D-315) and the service walk (D-414).
+# fold, the grid arithmetic with the trial binding (D-465), the wiring's
+# resolution (D-315) and the service walk (D-414).
 # The declarations it reads are `assembly.jl`'s.
 
 # --- the rows (§9.1, D-315) ---------------------------------------------------
@@ -21,7 +21,10 @@ base grid, and its divisor and phase in that anchor's ticks.
 """
 const Timing = @NamedTuple{anchor::Int, D::Int, Φ::Int}
 
-"""One keyed scope: the assembly a `sample_times` key names, its links, its own last, and its timing."""
+"""
+One keyed scope, the assembly a `sample_times` key names, the links to it, its
+own last, and its timing.
+"""
 const RateScope = @NamedTuple{path::String, key::Symbol, rates::Vector{RateLink}, timing::Timing}
 
 # Design: §9.1, §9.2.
@@ -38,10 +41,11 @@ struct Anchor
 end
 
 # Design: §9.1, D-315.
-"""One primitive of the structure, its tier, its `sample_times` links and its timing."""
+"""One primitive, its declarations, its tier, its `sample_times` links and its timing."""
 struct ComponentEntry
     path::String
     instance::AbstractComponent
+    declared::Declared
     tier::Tier
     rates::Vector{RateLink}
     timing::Timing
@@ -100,7 +104,7 @@ struct Structure
     levels::Vector{LevelEntry}             # one per assembly, in walk pre-order, the root first (D-315)
     component_index::Dict{String,Int}      # path => its place in `components`
     level_index::Dict{String,Int}          # path => its place in `levels`
-    feeds::Dict{Hop,Hop}                   # every level's wires in one, consumer => producer, since one level alone wires a hop (D-207)
+    feeds::Dict{Hop,Hop}                   # consumer => producer, every level's wires: one level alone wires a hop (D-207)
 end
 
 Structure() = Structure(ComponentEntry[], Anchor[], RateScope[], Symbol[], Type[], LevelEntry[],
@@ -156,7 +160,8 @@ _endpoints(inner::Tuple) = inner
 
 # Design: §6.3, §8.7, §9.1, §13.1.
 """Collect into `diags` every constraint a scope's `sample_times` breaks."""
-function _check_sample_times(path::String, rate_decl, kids::Vector{Child}, diags::Vector{Diagnostic})
+function _check_sample_times(path::String, rate_decl, kids::Vector{Child},
+                             diags::Vector{Diagnostic})
     record_violation(reason; kw...) =
         push!(diags, RatesViolation(; path = path, reason = reason, kw...))
     if !(rate_decl isa NamedTuple)
@@ -256,13 +261,11 @@ Base.@nospecializeinfer function flatten_tree(@nospecialize(root), diags::Vector
     for entry in structure.components
         # A primitive root's inputs are the root inputs, which no wire feeds.
         isempty(entry.path) && continue
-        at_component(entry.path) do
-            for (face, declared) in pairs(_contract(u_types, entry.instance))
-                handed = _unfed_chain(structure.feeds, (entry.path, face))
-                handed === nothing ||
-                    push!(diags, UnconnectedInput(path = entry.path, face = face,
-                                                 declared = declared, handed = handed))
-            end
+        for (face, declared) in pairs(declared_at(u_types, entry.declared, CONTINUOUS))
+            handed = _unfed_chain(structure.feeds, (entry.path, face))
+            handed === nothing ||
+                push!(diags, UnconnectedInput(path = entry.path, face = face,
+                                             declared = declared, handed = handed))
         end
     end
     structure
@@ -305,30 +308,31 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
     isempty(foreign) || throw(DiagnosticError(DeclarationShadowed(
         path = path, names = foreign,
         parent_module = string(parentmodule(typeof(comp))))))
-    if classify(path, comp) === PRIMITIVE
+    leaves = defined_names(LEAF_FAMILY, comp)
+    if classify(path, comp, leaves) === PRIMITIVE
         # Under the component frame, where the path is known (§13.2, D-248).
         return at_component(path) do
+            declared = Declared(leaves, comp)
             # The store-form check gates the rest, since the tier classifier
             # reads `(;)` as a store (§8.2).
-            if check_store_form(path, comp, diags)
-                tier = classify_tier(path, comp, diags)
-                check_stores(path, comp, diags)
-                check_state_leaves(path, comp, diags)
-                check_store_names(path, comp, diags)   # store names are identifiers too (D-511)
-                check_contract_names(path, comp, diags)
-            else
-                tier = nothing                      # read no further
+            tier = nothing
+            if check_store_form(path, declared, diags)
+                tier = classify_tier(path, comp, declared, diags)
+                check_stores(path, declared, diags)
+                check_contract_names(path, declared, diags)
             end
             # A refused primitive's `CONTINUOUS` is read by nothing: the walk's
             # diagnostics throw first.
             push!(structure.components,
-                  ComponentEntry(path, comp, something(tier, CONTINUOUS), _extend(chain, link), scope))
+                  ComponentEntry(path, comp, declared, something(tier, CONTINUOUS),
+                                 _extend(chain, link), scope))
             structure.component_index[path] = length(structure.components)
+            WALK_FACES[][comp] = (_contract_faces(declared.ins, :u), _contract_faces(declared.outs, :y))
             # A root's `u_types` keys are its root inputs (§8.6, §11.3, D-208).
             if isempty(path)
-                _check_root_faces(comp, diags)
+                _check_root_faces(declared, diags)
                 # A bare `u_types` is the root input `u` (D-437).
-                append!(structure.root_inputs, keys(_contract(u_types, comp)))
+                append!(structure.root_inputs, keys(_keyed(declared.ins, :u)))
                 _enter_level!(structure, path, comp, Child[])   # it has a row, though no level
             end
             tier
@@ -373,12 +377,13 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
         _check_face_names(path, input_entries, output_entries, diags)
 
         # A refused endpoint is recorded, and its wire leaves the consumer unfed.
-        wired = Dict{Hop,Tuple{String,Hop}}()   # consumer => the entry that wired it, its producer
+        wired = Dict{Hop,Tuple{String,Hop}}()    # consumer => its entry and producer
         for (source, destination) in local_entries
             entry = _entry("local_wires", path, source => destination)
             producer = resolve_endpoint(structure, entry, path, comp, source, :producer, diags)
             producer === nothing && continue
-            consumer = resolve_endpoint(structure, entry, path, comp, destination, :consumer, diags)
+            consumer = resolve_endpoint(structure, entry, path, comp, destination, :consumer,
+                                        diags)
             consumer === nothing ||
                 _wire!(structure, level_wires, wired, producer, consumer, entry, diags)
         end
@@ -390,9 +395,11 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
                                         path = path, port = Symbol(face)))
             isempty(path) && push!(structure.root_inputs, Symbol(face))
             for endpoint in endpoints
-                consumer = resolve_endpoint(structure, entry, path, comp, endpoint, :consumer, diags)
+                consumer = resolve_endpoint(structure, entry, path, comp, endpoint, :consumer,
+                                            diags)
                 consumer === nothing ||
-                    _wire!(structure, level_wires, wired, (path, Symbol(face)), consumer, entry, diags)
+                    _wire!(structure, level_wires, wired, (path, Symbol(face)), consumer, entry,
+                           diags)
             end
         end
         for (source, face) in output_entries
@@ -408,7 +415,8 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
 end
 
 """Enter the level row of `comp` at `path`, and return its wires, yet to be declared."""
-function _enter_level!(structure::Structure, path::String, @nospecialize(comp), kids::Vector{Child})
+function _enter_level!(structure::Structure, path::String, @nospecialize(comp),
+                       kids::Vector{Child})
     push!(structure.levels, LevelEntry(path, comp, kids, Pair{Hop,Hop}[]))
     structure.level_index[path] = length(structure.levels)
     last(structure.levels).wires
@@ -503,9 +511,8 @@ end
 
 # Design: §8.2, §8.6, D-210, D-437.
 """Collect into `diags` the keys a primitive root's `u_types` and `y_types` share."""
-function _check_root_faces(@nospecialize(comp), diags::Vector{Diagnostic})
-    output_names = keys(_contract(y_types, comp))
-    duplicates = [String(n) for n in keys(_contract(u_types, comp)) if n in output_names]
+function _check_root_faces(declared::Declared, diags::Vector{Diagnostic})
+    duplicates = intersect(_contract_faces(declared.ins, :u), _contract_faces(declared.outs, :y))
     isempty(duplicates) ||
         push!(diags, FaceNameCollision(path = "", faces = duplicates, site = :root))
     nothing

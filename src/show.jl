@@ -223,7 +223,7 @@ function _feedthrough(structure::Structure, outputs::Outputs)
     for ci in outputs.order
         isempty(outputs.components[ci].stage2) && continue
         consumer = structure.components[ci]
-        for face in feedthrough_faces(consumer.instance, consumer.tier)
+        for face in feedthrough_faces(consumer.declared)
             (producer, port_name) = terminal_producer(structure, (consumer.path, face))
             isempty(producer) && continue
             port_name in outputs.components[index_of(structure, producer)].stage2 || continue

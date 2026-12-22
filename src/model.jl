@@ -1051,7 +1051,7 @@ function state(model::Model{T}, path::AbstractString) where {T}
     ci = _component_index(model, :state, path)
     ci === nothing && return nothing
     model.exec.sstores[ci] === nothing || return model.exec.sstores[ci][]
-    decl = declarations(model.deployment.build.structure.components[ci].instance, CONTINUOUS, T)
+    decl = declarations(model.deployment.build.structure.components[ci].declared, CONTINUOUS, T)
     x_offset = first(model.exec.act.layout.xblocks[ci]) - 1
     reconstruct(typeof(decl.x), model.exec.xbuf, x_offset)
 end
@@ -1207,24 +1207,12 @@ function _species(model::Model, err::FieldError)
     cursor.comp == 0 && return err
     ci, family = cursor.comp, _fn_name(cursor.fn)
     comp_entry = model.deployment.build.structure.components[ci]
-    comp, tier = comp_entry.instance, comp_entry.tier
+    declared, tier = comp_entry.declared, comp_entry.tier
     stage1_ports = tuple(model.deployment.build.outputs.components[ci].stage1...)
-    # Reading the names invokes declarations, and a throw here would replace the
-    # author's error, the cursor frame and the `StepError` with a frame of its own.
-    legal_names, withheld, received = try
-        (family === :guard || family === :handler ?
-             event_bundle_names(comp) :
-         family === :y_state ?
-             bundle_names(y_state, comp, tier, stage1_ports) :
-         family === :y_feedthrough ?
-             bundle_names(y_feedthrough, comp, tier, stage1_ports) :
-         family === :x_deriv || family === :s_update ?
-             bundle_names(update_of(tier), comp, tier, stage1_ports) :
-         return err),
-        withheld_faces(comp), feedthrough_faces(comp, tier)
-    catch                             # an interrupt too: the frame has already failed (D-441)
-        return err
-    end
+    stage = family === :y_state ? y_state : family === :y_feedthrough ? y_feedthrough :
+            family in (:x_deriv, :s_update, :guard, :handler) ? update_of(tier) : return err
+    legal_names = bundle_names(stage, declared, tier, stage1_ports)
+    withheld, received = withheld_faces(declared), feedthrough_faces(declared)
     # By names, not by the exact type, since the runtime bundle's value types
     # differ from the probe's at a non-nominal activation (§5.2). A withheld
     # face matches the names of the `u` that `y_feedthrough` receives (§8.2).

@@ -173,7 +173,7 @@ function test_events()
 
         # `state_events` is continuous-only, beside `m_init` in the tier-agreement check.
         diags = Diagnostic[]
-        @test classify_tier("c", EventsOnDiscrete(), diags) === nothing
+        @test classify_tier("c", EventsOnDiscrete(), Declared(EventsOnDiscrete()), diags) === nothing
         @test :state_events in [d.declaration for d in diags]
         @test all(d -> d isa DeclarationOnWrongTier, diags)
 

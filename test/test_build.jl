@@ -275,7 +275,7 @@ function build_port_classes()
               (:ω, :running, :M_shaft)
         # The hand-down carries the stage-1 return, so `y_x` is now in stage 2's
         # bundle.
-        @test bundle_names(y_feedthrough, Motor(1.0), CONTINUOUS,
+        @test bundle_names(y_feedthrough, Declared(Motor(1.0)), CONTINUOUS,
                            tuple(motor_build.outputs.components[ci].stage1...)) ===
               (:x, :m, :u, :y_x, :t)
     end
@@ -1958,23 +1958,23 @@ function build_tier()
     @testset "tier is read off the store (§8.2, D-263)" begin
         # The update law decides beside a non-empty store.
         diags = Diagnostic[]
-        @test classify_tier("c", Plant(), diags) === CONTINUOUS
-        @test classify_tier("c", DiscreteCounter(), diags) === DISCRETE
+        @test classify_tier("c", Plant(), Declared(Plant()), diags) === CONTINUOUS
+        @test classify_tier("c", DiscreteCounter(), Declared(DiscreteCounter()), diags) === DISCRETE
         @test isempty(diags)
 
         # A stateless leaf's empty store decides alone, and owes no update law:
         # `Gain` declares no `x_deriv` and records nothing (D-263).
         diags = Diagnostic[]
-        @test classify_tier("c", Gain(1.0), diags) === CONTINUOUS
-        @test classify_tier("c", ZOH(), diags) === DISCRETE
-        @test classify_tier("c", DiscreteMap(), diags) === DISCRETE
+        @test classify_tier("c", Gain(1.0), Declared(Gain(1.0)), diags) === CONTINUOUS
+        @test classify_tier("c", ZOH(), Declared(ZOH()), diags) === DISCRETE
+        @test classify_tier("c", DiscreteMap(), Declared(DiscreteMap()), diags) === DISCRETE
         @test isempty(diags)
 
         # Disagreement names the offending declaration and the tier the rest
         # announce (§8.2). The classifier records and returns no tier.
         for (c, offender) in ((BothUpdates(), :s_update), (ModesOnDiscrete(), :m_init))
             diags = Diagnostic[]
-            @test classify_tier("c", c, diags) === nothing
+            @test classify_tier("c", c, Declared(c), diags) === nothing
             # The vote loop collects: every declaration off the announced tier is
             # reported, and the one this case is written around is among them.
             @test all(d -> d isa DeclarationOnWrongTier && d.reason === :tier_form, diags)
@@ -1984,14 +1984,14 @@ function build_tier()
         # Both stores on one leaf: the update law announces discrete, and the
         # empty `x_init` beside it is the one declaration off that tier.
         diags = Diagnostic[]
-        @test classify_tier("c", BothStores(), diags) === nothing
+        @test classify_tier("c", BothStores(), Declared(BothStores()), diags) === nothing
         d = only(diags)
         @test d isa DeclarationOnWrongTier && d.reason === :tier_form
         @test d.declaration === :x_init && d.announced === :discrete
 
         # A `Pinned` entry on a discrete leaf says nothing there (§8.2, §8.5, D-263).
         diags = Diagnostic[]
-        @test classify_tier("c", PinnedOnDiscrete(), diags) === nothing
+        @test classify_tier("c", PinnedOnDiscrete(), Declared(PinnedOnDiscrete()), diags) === nothing
         d = only(diags)
         @test d isa DeclarationOnWrongTier && d.reason === :pinned_entry && d.entry === :a
         @test d.declaration === :y_types && d.announced === :discrete
@@ -2002,7 +2002,7 @@ function build_tier()
         for (comp, site, entry) in ((NestedPinSource(), :port, :v), (NestedPinEntry(), :face, :v),
                                     (DiscreteNestedPin(), :port, :v), (MixedPinSource(), :port, :m))
             diags = Diagnostic[]
-            @test classify_tier("c", comp, diags) === nothing
+            @test classify_tier("c", comp, Declared(comp), diags) === nothing
             d = only(diags)
             @test d isa IllegalPortType && d.reason === :nested_marker
             @test d.site === site && d.name === entry
@@ -2028,7 +2028,7 @@ function build_tier()
                                            (NothingContractConsumer(), :face, :u, nothing),
                                            (DiscreteNothingContract(), :port, :y, nothing))
             diags = Diagnostic[]
-            @test classify_tier("c", comp, diags) === nothing
+            @test classify_tier("c", comp, Declared(comp), diags) === nothing
             d = only(diags)
             @test d isa IllegalPortType && d.reason === :not_a_type
             @test d.site === site && d.name === entry && d.declared == value
@@ -2062,14 +2062,14 @@ function build_tier()
 
         # A store with no update law is §8.2's sibling of the classless component.
         diags = Diagnostic[]
-        @test classify_tier("c", NoFlow(), diags) === nothing
+        @test classify_tier("c", NoFlow(), Declared(NoFlow()), diags) === nothing
         @test only(diags) isa StoreWithoutUpdate
 
         # The tier twin of `ClassUnreadable` (§8.2, D-263): a primitive declaring
         # neither store. `m_init` is no store, so the payload carries what the
         # component does declare, in inventory order.
         diags = Diagnostic[]
-        @test classify_tier("c", ModesNoContract(), diags) === nothing
+        @test classify_tier("c", ModesNoContract(), Declared(ModesNoContract()), diags) === nothing
         d = only(diags)
         @test d isa TierUnreadable && path(d) == "c" && d.type == "ModesNoContract"
         @test d.declarations == [:m_init, :x_deriv]
@@ -2077,7 +2077,7 @@ function build_tier()
         # An empty store and no `y_types`: a leaf that produces nothing and
         # stores nothing (§8.2, D-263).
         diags = Diagnostic[]
-        @test classify_tier("c", EmptyNoOutputs(), diags) === nothing
+        @test classify_tier("c", EmptyNoOutputs(), Declared(EmptyNoOutputs()), diags) === nothing
         d = only(diags)
         @test d isa StatelessWithoutOutputs && path(d) == "c" && d.type == "EmptyNoOutputs"
         @test d.declarations == [:x_init, :y_state]
@@ -2599,10 +2599,10 @@ end
 const DECLARATION_LAYER = (
     build, flatten_tree, _walk!, _enter_level!, at_component,
     invoke_declaration, invoke_probed, declarations, classify, classify_tier,
-    check_store_form, check_stores, check_state_leaves, _check_root_faces, _check_wire_shape,
-    leaf_declarations, declarations_found, foreign_declarations,
+    check_store_form, check_stores, _check_root_faces, _check_wire_shape,
+    Declared, defined_names, foreign_declarations,
     has_stage, _declares, _declares_workspace, declared_at, bundle_names,
-    event_bundle_names, _children, _walked_children, _contract,
+    _children, _walked_children, _walked_faces, _contract_faces,
     resolve_terminal, resolve_endpoint, _workspace, _check_handler,
     _wire!, _check_transparent, _container_fields, _elements, _element_keys,
     _is_container, terminal_producer, face_routes, membership, LevelEntry, Child,
@@ -3093,10 +3093,11 @@ function build_input_mark()
         init!(sim)
         run!(sim; t_end = 1)
         @test signal(sim, "sum") ≈ 4 * (exp(0.5) - 1) + 2 atol = 1e-8
-        @test bundle_names(y_feedthrough, MarkedSum(), CONTINUOUS, ()) == (:x, :u, :t)
-        @test bundle_names(y_feedthrough, BareMarkedReader(), CONTINUOUS, ()) == (:x, :t)
-        @test bundle_names(x_deriv, MarkedSum(), CONTINUOUS, ()) == (:x, :u, :y, :t)
-        @test withheld_faces(MarkedSum()) == [:b] && feedthrough_faces(MarkedSum(), CONTINUOUS) == [:a]
+        @test bundle_names(y_feedthrough, Declared(MarkedSum()), CONTINUOUS, ()) == (:x, :u, :t)
+        @test bundle_names(y_feedthrough, Declared(BareMarkedReader()), CONTINUOUS, ()) == (:x, :t)
+        @test bundle_names(x_deriv, Declared(MarkedSum()), CONTINUOUS, ()) == (:x, :u, :y, :t)
+        @test withheld_faces(Declared(MarkedSum())) == [:b] &&
+              feedthrough_faces(Declared(MarkedSum())) == [:a]
     end
 
     @testset "a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)" begin
