@@ -129,7 +129,7 @@ end
 The hop the endpoint `path` spells at `level` on its `wanted` side, `:producer`
 or `:consumer`, or `nothing` with the refusal collected in `diags`.
 """
-function resolve_endpoint(structure::Structure, entry::String, level::LevelEntry,
+function resolve_endpoint(structure::Structure, entry::WireEntry, level::LevelEntry,
                           path::AbstractString, wanted::Symbol, diags::Vector{Diagnostic})
     resolved = resolve_terminal(entry, level.path, level.children, path, diags)
     resolved === nothing && return nothing
@@ -144,13 +144,13 @@ function resolve_endpoint(structure::Structure, entry::String, level::LevelEntry
         return refused ? nothing : (comp_path, name)
     end
     if name !== nothing && name in other_faces
-        push!(diags, FaceDirectionConflict(entry = entry, path = comp_path,
+        push!(diags, FaceDirectionConflict(entry = String(entry), path = comp_path,
                                           spelling = String(path),
                                           found = wanted === :producer ? :input : :output,
                                           wanted = wanted))
         return nothing
     end
-    push!(diags, UnknownPort(entry = entry,
+    push!(diags, UnknownPort(entry = String(entry),
                             endpoint = wanted === :producer ? :source : :destination,
                             path = comp_path, spelling = String(path), port = name,
                             candidates = name === nothing ? copy(faces) : vcat(inputs, outputs)))
@@ -383,10 +383,10 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
         _check_face_names(level, diags)
 
         # A refused endpoint is recorded, and its wire leaves the consumer unfed.
-        wired = Dict{Hop,Tuple{String,Hop}}()    # consumer => its entry and producer
+        wired = Dict{Hop,Tuple{WireEntry,Hop}}()    # consumer => its entry and producer
         for wire in local_entries
             (source, destination) = wire
-            entry = _entry("local_wires", path, wire)
+            entry = WireEntry(:local_wires, path, wire)
             producer = resolve_endpoint(structure, entry, level, source, :producer, diags)
             producer === nothing && continue
             consumer = resolve_endpoint(structure, entry, level, destination, :consumer, diags)
@@ -395,10 +395,10 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
         end
         for wire in input_entries
             (face, inner) = wire
-            entry = _entry("input_wires", path, wire)
+            entry = WireEntry(:input_wires, path, wire)
             endpoints = _endpoints(inner)
             isempty(endpoints) &&                 # an entry declared empty (D-210)
-                push!(diags, UnknownPort(entry = entry, endpoint = :connection,
+                push!(diags, UnknownPort(entry = String(entry), endpoint = :connection,
                                         path = path, port = Symbol(face)))
             isempty(path) && push!(structure.root_inputs, Symbol(face))
             for endpoint in endpoints
@@ -410,7 +410,7 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
         end
         for wire in output_entries
             (source, face) = wire
-            entry = _entry("output_wires", path, wire)
+            entry = WireEntry(:output_wires, path, wire)
             producer = resolve_endpoint(structure, entry, level, source, :producer, diags)
             producer === nothing && continue
             # A face declared twice is refused by its name alone, above.
@@ -429,9 +429,6 @@ function _enter_level!(structure::Structure, path::String, @nospecialize(comp),
     last(structure.levels)
 end
 
-_entry(method::String, path::String, pair::Pair{Any,Any}) =
-    "$method at $(_at_path(path)), entry `$(repr(first(pair))) => $(repr(last(pair)))`"
-
 # Design: §6.1, D-207.
 # `wired` holds this level's wires alone: endpoints reach one level, so no other
 # level wires the same hop.
@@ -440,12 +437,12 @@ Record the wire `producer => consumer` that `entry` declares, or collect a
 `TwoProducers` if the level feeds `consumer` already.
 """
 function _wire!(structure::Structure, level_wires::Vector{Pair{Hop,Hop}},
-                wired::Dict{Hop,Tuple{String,Hop}}, producer::Hop, consumer::Hop,
-                entry::String, diags::Vector{Diagnostic})
+                wired::Dict{Hop,Tuple{WireEntry,Hop}}, producer::Hop, consumer::Hop,
+                entry::WireEntry, diags::Vector{Diagnostic})
     if haskey(wired, consumer)
         incumbent, incumbent_producer = wired[consumer]
         push!(diags, TwoProducers(path = consumer[1], port = consumer[2],
-                                 incumbent = incumbent, entry = entry,
+                                 incumbent = String(incumbent), entry = String(entry),
                                  incumbent_producer = _terminal(incumbent_producer),
                                  producer = _terminal(producer)))
         return nothing                     # the incumbent keeps the consumer

@@ -211,18 +211,29 @@ end
 
 # --- paths (§8.6, §6.1, D-207) ------------------------------------------------
 
+# Design: §13.1.
+# Spelled where a diagnostic takes it, since `repr` compiles per length of a fan.
+"""The wire entry `pair` of `declaration` at `path`, which `String` spells."""
+struct WireEntry
+    declaration::Symbol
+    path::String
+    pair::Pair{Any,Any}
+end
+Base.String((; declaration, path, pair)::WireEntry) =
+    "$declaration at $(_at_path(path)), entry `$(repr(first(pair))) => $(repr(last(pair)))`"
+
 # Design: §6.1, §13.1, §13.3, D-207, D-437.
 """
 `(child, its absolute path, face name)` for terminal `path`, the name `nothing`
 where `path` names the child alone, or `nothing` with the refusal in `diags`.
 """
-function resolve_terminal(entry::String, base::String, kids::Vector{Child}, path::AbstractString,
-                          diags::Vector{Diagnostic}; from_body::Bool = false)
+function resolve_terminal(entry::Union{String,WireEntry}, base::String, kids::Vector{Child},
+                          path::AbstractString, diags::Vector{Diagnostic}; from_body::Bool = false)
     segments = String.(split(path, '/'))
     if isempty(last(segments))
-        push!(diags, PathResolution(path = from_body ? COMPONENT_PATH[] : base, entry = entry,
-                                   spelling = String(path), reason = :not_a_terminal,
-                                   from_body = from_body))
+        push!(diags, PathResolution(path = from_body ? COMPONENT_PATH[] : base,
+                                   entry = String(entry), spelling = String(path),
+                                   reason = :not_a_terminal, from_body = from_body))
         return nothing
     end
     # A container element's key segment is part of its child segment, so a
@@ -242,22 +253,22 @@ end
 `(child, segment)` for the child `path` names when `tail` segments follow it, or
 `nothing` with the refusal in `diags`.
 """
-function _one_level(entry::String, base::String, kids::Vector{Child}, path::AbstractString,
-                    segments::Vector{String}, tail::Int, diags::Vector{Diagnostic};
+function _one_level(entry::Union{String,WireEntry}, base::String, kids::Vector{Child},
+                    path::AbstractString, segments::Vector{String}, tail::Int, diags::Vector{Diagnostic};
                     from_body::Bool = false)
     child_index = findfirst(kid -> kid.segment == segments[1], kids)
     child_index === nothing && length(segments) > 1 + tail &&
         (child_index = findfirst(kid -> kid.segment == segments[1] * "/" * segments[2], kids))
     level_path = from_body ? COMPONENT_PATH[] : base
     if child_index === nothing
-        push!(diags, PathResolution(path = level_path, entry = entry, spelling = String(path),
+        push!(diags, PathResolution(path = level_path, entry = String(entry), spelling = String(path),
                                    reason = :unknown_child, from_body = from_body, segment = segments[1],
                                    candidates = String[kid.segment for kid in kids]))
         return nothing
     end
     (; segment, instance) = kids[child_index]
     if count(==('/'), segment) + 1 + tail != length(segments)
-        push!(diags, PathResolution(path = level_path, entry = entry, spelling = String(path),
+        push!(diags, PathResolution(path = level_path, entry = String(entry), spelling = String(path),
                                    reason = :reaches_past, from_body = from_body, segment = segment,
                                    level = _join(base, segment), tail = tail))
         return nothing
