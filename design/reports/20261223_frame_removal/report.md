@@ -1,0 +1,356 @@
+# Removing the frame, 2026-12-23
+
+The frame dates from the time when the step was fixed and was the frame.
+Today it stands beside the step bounds and the base tick, and it looks
+redundant. This report asks what the frame still does, where each duty could
+go, and what would be left without a home. It records a discussion of
+2026-12-22 and 2026-12-23.
+
+Nothing here is ruled, and nothing in `src/`, the spec or the log changes.
+The report is open. Section 11 says where the discussion resumes.
+
+The tree was read at `4d330e95`. The tip moved to `67464f3a` during the
+discussion, with D-549. Section 7 says what that changes here. `src/` and
+`test/` did not move, so the line numbers cited hold at both.
+
+Each point carries one of five states.
+
+| State | Meaning |
+|---|---|
+| agreed for now | the user took it as the working shape |
+| standing proposal | the latest shape on the table, not yet taken |
+| noted for later | liked, and set apart from this question |
+| set aside | weighed and dropped, with the reason |
+| open | not discussed, or discussed with no outcome |
+
+## 1. Summary
+
+- **The frame does four jobs.** It places and bounds steps. It is where the
+  run meets the outside. It is the wall clock's quantum. It is the scale and
+  the window of event localization.
+- **The first job is redundant.** `h_max` caps a step and due instants end
+  it.
+- **The second and third can move to the step end.** Each move needs a
+  ruling or a measurement, and most were not discussed yet (section 8).
+- **The fourth has no home at a step end.** It was the hard part. The
+  standing proposal measures the tolerance and a spacing against the step
+  in which a crossing is detected (section 5).
+- **Nothing moves to the base tick** (section 3).
+- **Two new pieces carry what the frame's lattice gave.** A `t_end` that cuts
+  the step crossing it, and an optional keyword for mandatory instants
+  (section 4).
+- **`h_max` becomes the one required time quantity under a fixed-step
+  method.** Under an adaptive method it is optional, subject to section 7.
+
+## 2. What the frame does today
+
+### Job 1. Placing and bounding steps
+
+| Element | Where | Without the frame |
+|---|---|---|
+| Frame tops are mandatory instants | §2.1, `_frame_steps!` | Redundant. `h_max` caps a step and due instants end it. |
+| The default fixed step, `min(h_max, Δt_frame)` | §9.2, `bind_schedule` | `h_max` becomes required under a fixed-step method. With nothing due, the steps are `t₀ + i·h_max` by index. |
+| Exact instants fixed by the deployment in a continuous-only adaptive run | §2.1 | Section 4. |
+| `Δt_unit = gcd(Δt_frame, Δt_base)`, `max_frame`, the last frame, the refusal of D-450 | §10.5, `_lattice`, `_last_frame` | Simpler under one lattice. Two remain where the keyword of section 4 is set. |
+| The buildability trial at `Δt_frame = Δt_base = gcd(pool)` | D-465 | Simpler. |
+| `t_end` at the first frame top at or after it | §12.4, D-133 | Section 4. |
+
+### Job 2. Meeting the outside
+
+| Element | Where | Without the frame |
+|---|---|---|
+| The drain, and root inputs that change only at frame tops | §2.2, §11.1, §11.4, D-022 | Step end. Open. |
+| Coalescing, the newest write per face before a frame top | D-104 | Step end. |
+| The trace's ordinal, `TraceBatch.frame`, `Trace.frames` | §11.5, D-101, D-260 | A step ordinal. |
+| Input epochs and the θ = 0 validation | §10.4, D-182 | Step end. The code runs the probe at every trigger already. |
+| Table freshness and the discontinuity notice | §10.3, D-447, D-452 | Step end. |
+| Rest points: `checkpoint`, `restore!`, `overlay!`, `linearize`, `CheckpointMidFrame` | §12.6, §14, D-274 | Step end. Open. |
+| `step!(sim; frames, t_plus)` | §12.6 | A count of steps. Open. |
+| Replay's halts and the `StepError` pointer | §12.7, §13.4, D-128 | A step-entry index, which is finer. |
+| The GUI's echo at the end of the frame whose drain took the edit | §11.7 | The next step end. |
+
+### Job 3. The wall clock
+
+| Element | Where | Without the frame |
+|---|---|---|
+| The control read of pause, stop and pace | §12.1 | Step end, with shorter latency. |
+| The interrupt mask and the hosted `try` per frame | §12.4, §13.4, D-059 | Step end. To be measured. |
+| A yield at every frame with devices | §12.2, D-027 | A wall-clock interval, as the path without devices has. |
+| Pacer deadlines, the budget `Δt_frame/p`, forgiveness at `5·Δt_frame/p`, overruns | §10.7, D-021 | No home at a step end. Open. |
+| The diagnostic fold, a ring of 16 per frame | §11.8 | Each drain, or the pacer's period. |
+
+### Job 4. Events
+
+| Element | Where | Without the frame |
+|---|---|---|
+| The tolerance `localization_tol·Δt_frame` | §10.4, D-446, `src/frame.jl:273` | Section 5. |
+| `localization_budget` per frame | §10.4, D-446 | Section 5. |
+| One `ChatteringBudget` per event per frame | `src/frame.jl:180` | Section 5. |
+| One `StepFloor` per frame | `src/model.jl`, D-460 | Section 6. |
+
+### Names and counters
+
+`Δt_frame` is a keyword of `Deployment`, `Model` and `Simulation`. It enters
+deployment equality, the trace header and the descriptor's `dt_frame`. The
+model's side has `frame!`, `FrameHooks`, `frame_top!`, `settled!` and
+`NoHooks`. The counters are `run.frame`, `Snapshot.frame`, `LogStamp.frame`
+and `Checkpoint.frame`. `show(::Deployment)` states the steps per frame and
+draws its chart against the frame tops.
+
+## 3. Why the base tick takes nothing
+
+A due instant already ends a step, so "at a due instant" is a case of "at a
+step end". The base tick proper is a poor home for three reasons.
+
+- A model with no discrete component has none (§9.2).
+- Under anchors it is derived as `gcd(pool)`, bookkeeping no period depends on
+  (D-484). An anchor edit would move whatever hung from it.
+- A base tick at which nothing is due is no boundary (D-445).
+
+## 4. Instants: the end time and the mandatory keyword
+
+### What the frame's lattice gave
+
+Three uses were listed for exact instants in a continuous-only adaptive run.
+Two fell away.
+
+- A source that switches at a typed time needs none. `Step` is localized by
+  default (`src/library/sources.jl:121`).
+- Regular output is a convenience.
+- A common instant between two runs is a real need. The convergence test
+  reads the state at exactly `t = 2.0` (`test/test_adaptive.jl:144`), and
+  the tutorial compares an adaptive run against a reference. Two adaptive
+  runs at different tolerances share no instant after `t₀` unless something
+  fixes one. In practice that instant is the end time.
+
+### The rule on what shaping may see (agreed for now)
+
+An instant may shape the steps before it only if the deployment fixes it. An
+instant a call sets may cut one step, and only if the run ends there. A call
+the run continues after may stop only at a step end.
+
+| Instant | Set by | Steps before it | After it |
+|---|---|---|---|
+| A due instant, or one from the keyword below | The deployment | Shaped toward it | The run continues |
+| `t_end` | The advance | Untouched. The crossing step is cut. | Nothing. The stop is terminal. |
+| `t_plus`, `to_time`, a count of steps | The advance | Untouched | The run continues, so it stops at a step end |
+
+D-449 and D-460 stand. D-255 stands in substance, since a run to 10 is still
+the prefix of a run to 20. `t_plus` is exact wherever the deployment has an
+instant. `to_time` keeps its rounding to the step end at or before.
+
+The third row cannot cut. A cut step and its remainder give another state
+than the whole step, so `step!` then `run!` would differ from one `run!`.
+
+### The mandatory-instants keyword (agreed for now)
+
+An optional deployment keyword names instants at which a step must end. It
+has that one duty. An instant it names is an ordinary step end whose time is
+known in advance. The event window is not hung on it.
+
+Open on the keyword:
+
+- **Its form.** A period from `t₀` reuses today's lattice arithmetic whole. A
+  list of instants needs new exact comparisons. The period was preferred.
+- **The fixed step.** With the keyword set and no `h_max`, a span is one
+  period and one step, which is today's spelling with `Δt_frame` alone. The
+  alternative is that a fixed-step method always requires `h_max`.
+- **Its name.** It should say its duty, and avoid "frame" and "sample".
+
+### Open on the cut at `t_end`
+
+- **A cut end is off the step sequence.** `checkpoint`, `overlay!` and
+  `linearize` are legal in `stopped`. Refusing them there would block "run to
+  T, then linearize at T", so the rest should be legal. A fixed-step
+  continuation then takes a remainder to the next scheduled step end, the
+  mechanism that follows a `t*` (`src/frame.jl:249`). An adaptive one needs
+  nothing. D-274 deferred the same for a rest at a `t*`.
+- **Replay needs the end.** A trace's length is a count, and the last step is
+  shorter than its ordinal says. The trace would record its end as a time.
+- **Coincidence.** A `t_end` equal to a step end's clock cuts nothing, and
+  the boundary there runs as scheduled. A slack like `_frame_slack`
+  (`src/model.jl:542`) would snap a `t_end` an ulp off.
+
+## 5. Events: the standing proposal
+
+The user's, of 2026-12-23. It is the simpler of two shapes, and the second
+can follow it with no further change to its keywords.
+
+- **The detection interval is the integration step.** Guards are read at
+  step ends, as today. No interpolation is added and the trigger keeps its
+  shape. A fixed-step method bounds the interval in advance. Under an
+  adaptive method it grows with the step, and an optional `h_max` bounds it.
+- **The tolerance is a fraction of the detection interval.** The default
+  stays `1e-6`.
+- **A spacing replaces the budget.** A crossing of an event is not localized
+  within a fraction of the detection interval of that event's last `t*`. It
+  fires at its step's end, as an exhausted budget has it fire today. The
+  default weighed was an eighth. `localization_budget` retires.
+
+The check, with `τ` an event's last `t*` and `t_free` the end of its
+exclusion:
+
+```julia
+if t_end ≤ t_free                 # the whole step is too close: no trial
+    return degrade()
+elseif t_seg < t_free             # the exclusion ends inside the step
+    trial!(t_free)                # one trial, which becomes the bracket's left end
+    σ(t_free) ≥ 0 && return degrade()
+    lo = t_free
+end
+root_find(lo, t_end)
+```
+
+### What it gives
+
+- No window and no count. The limit follows the condition.
+- `h_max` and `h_min` carry no event duty. A fixed-step method never needs
+  `h_min`.
+- Localization still multiplies a run's cost by a constant.
+- The report limit comes with it. One `ChatteringBudget` at an event's first
+  refusal, and the next after that event localizes.
+- A deployment whose step is its frame keeps its tolerance, given the second
+  definition below.
+
+### The behaviour to accept
+
+The spacing allows no burst, and under an adaptive method it scales with the
+step. At a 600 s step and an eighth, an event localized at `τ` is refused
+until `τ + 75 s`. A healthy second crossing 30 s later fires at its step's
+end, up to 600 s late, with a warning. Today's budget localizes both. This
+agrees with the first bullet above. A guard that rises twice inside one step
+is seen once at most. The mitigation is an `h_max` or a smaller fraction.
+
+### Definitions to pin down
+
+- **Which length is the step.** The accepted step, never the remainder after
+  a `t*`. A remainder shorter than the width then pays no trial.
+- **Exact where known.** A fixed-step method knows the step as `l / N`. The
+  float distance between two clocks differs from it by ulps, which can move
+  where the root-finding stops.
+- **Which step the spacing reads.** The one in which the new crossing is
+  detected.
+- **A shared `t*`.** Several events can fire at one, and the rule must say
+  which take it as their last.
+- **The diagnostic.** `ChatteringBudget` carries a budget and a count today.
+- **The checkpoint.** It gains one clock per localized event.
+
+### Left for later: a sampling interval
+
+A keyword in seconds would have the guards sampled inside a step through
+dense output, in equal pieces of the step. The detection interval then
+shrinks from the step to a piece, and the tolerance and the spacing follow
+with no change. It answers a smooth model with rare, thin events, such as a
+ground-station pass on a quiet orbit. Its costs were listed and not
+measured: one interior sweep a sample, the derivative at the arrival at every
+sampled step, and a trigger that compares consecutive samples. Non-localized
+events gain nothing from it.
+
+### The unit of each event quantity
+
+A quantity that states a fact about the model is absolute and has no
+default. A quantity that tunes or guards the numerics is a fraction and has
+one. The sampling interval is of the first kind. The tolerance and the
+spacing are of the second. In seconds neither has a default that suits both
+a converter and an orbit, and `Step` would put two required keywords on most
+deployments.
+
+## 6. The `StepFloor` limit (noted for later)
+
+The limit can follow the condition. One report when a run reaches the floor,
+and the next only after a step is accepted above it. `floor_reported` then
+resets on that acceptance and never at a frame top.
+
+It stands apart from this question and works with the frame in place. The
+bullet "Diagnostic records allocate" of `pending.md` names a run held at the
+floor as one that allocates a record a frame, and this removes that half of
+its cost. Nothing was written to `pending.md`.
+
+## 7. `h_max` and `h_min` after the proposal
+
+| Method | `h_max` | `h_min` |
+|---|---|---|
+| Fixed-step | Required | Unused |
+| Adaptive | Optional, with the caveat below | Required, as today |
+
+Under an adaptive method the guide advises an `h_max` for a model with
+events of either policy. Detection is at step ends, and a thin event can
+fall whole inside a long step.
+
+**The caveat, from D-549.** The discussion took the floor start as what lets
+an adaptive run go without `h_max`. D-549 replaced it on 2026-12-23. The
+first step is now estimated, and the estimate reads `h_limit`, the lesser of
+`h_max` and the distance to the next mandatory instant. A model at rest
+takes `h_limit` whole (§10.2). Today a frame top always makes it finite.
+Without the frame, an adaptive deployment with no `h_max`, nothing due and
+no instant from the keyword has no finite `h_limit`. This is open. Taking the
+distance to `t_end` would let a policy move the first step, against the rule
+of section 4.
+
+## 8. Open points not yet discussed
+
+These come from the second table of the discussion. None was taken up.
+
+- **The drain at every step end.** D-445 rejected it, since "input timing
+  would follow the schedule's arithmetic rather than the frame". Exact replay
+  survives by induction. Under an adaptive method a what-if replay shifts
+  later batches, since an edited input moves later step ends. Under a
+  fixed-step method the scheduled step ends do not depend on the state.
+- **The drain at a `t*`.** Under a proposing method a `t*` ends its step
+  (D-460), and D-081 forbids a drain at a `t*`. One rule gives, or the drain
+  skips that step end.
+- **The pacer's period.** Pacing each step spins a core where the step is
+  below the margin. Pacing is outside the semantics (D-021), so the period
+  can sit on the simulation beside `pace`. It is the last duty of the first
+  table with no answer.
+- **`step!`'s count.** A count of steps has no fixed duration under an
+  adaptive method.
+- **Rest points inside a span.** The fixed-step clock comes from an index.
+  A checkpoint inside a span carries the span's start and the step count, or
+  finds them again from the clock by one exact comparison.
+- **The loop's overhead per step.** The yield with devices costs about 12 µs,
+  three times a small model's frame, so it moves to a wall-clock interval.
+  The hosted `try` and the interrupt mask run per step, to be measured
+  against D-059.
+
+## 9. Set aside
+
+| Alternative | Why |
+|---|---|
+| A sampler component for exact instants | It changes the model and its fingerprint, and its tick raises the discontinuity notice. The user rejected it for the keyword. |
+| `h_max` as a lattice under an adaptive method | It is the frame renamed. In a model with ticks it either changes meaning or ends D-449's equal division. |
+| `t_end` as a mandatory instant under shaping | In a continuous-only model the last span is the whole run, so a policy shapes every step. Chunking and replay follow. |
+| Giving up the shaping rule everywhere | It removes the coupling with `t_end`. It also puts a short step before every due instant, and D-460, D-450 and D-463 lean on the rule. |
+| The event window tiled on `h_max` | Workable, and it keeps today's numbers where the step is the frame. It makes `h_max` required with localized events and loads it with three duties. |
+| Spacing against `h_min` | A fixed-step method has no `h_min`. The form per event survives in section 5, against the step. |
+| A token bucket | It keeps the burst and the budget keyword, and needs a ring of clocks. |
+| The tolerance in seconds | No default suits every model, and a wrong one drops localization with no warning. |
+| The tolerance relative to `h_max` | Preferred for a while. The standing proposal takes the step, which frees `h_max`. |
+| `h_max` required under an adaptive method with events | The user's argument holds, since the method's steps know nothing of the guards. It becomes advice once events read the step. |
+
+## 10. What a ruling would touch
+
+- **The log.** D-443 and D-445 on the frame's place and the drain. D-446 on
+  both counts, with its rejection of a tolerance relative to the step. D-133
+  on the whole final frame. D-274 and D-128 on rests and pointers. D-549 on
+  `h_limit`.
+- **The DP5 notes.** R8 and R9 of
+  `design/increments/20261222_dp5/notes_dp5.md` rest on the frame as the
+  period of supervision.
+- **The spec.** The frame appears on about a thousand of its lines.
+- **The package.** Every test and tutorial that builds a `Simulation` spells
+  `Δt_frame`. The exported names of section 2 change.
+- **The inspector.** The descriptor's change is a major bump, which obliges a
+  pin bump there.
+- **Existing runs.** A deployment that sets only `Δt_frame`, with every due
+  instant on a frame top, keeps its steps and its tolerance. One whose due
+  instants split frames, or that sets `h_max` below the frame, moves.
+
+## 11. Where to resume
+
+1. Rule on section 5, starting with its definitions.
+2. Settle `h_limit` without the frame (section 7).
+3. Take the points of section 8 in order. The drain comes first, since the
+   trace, replay and the rests follow from it.
+4. Settle the keyword's form, name and fixed-step spelling (section 4).
+5. Decide whether the `StepFloor` limit lands ahead of the rest (section 6).
