@@ -1737,11 +1737,11 @@ function _interrupt_source(sim::Simulation, ignored::Vector{String})
     ControlRequestedStop(something(@atomic sim.control.stop_issuer))
 end
 
-# Design: §11.4, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6, D-218, D-255, D-268,
-# D-269, D-316.
+# Design: §11.4, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6, D-218, D-219, D-255,
+# D-268, D-269, D-316.
 """
-    step!(sim::Simulation; frames = nothing, t_plus = nothing, t_end = Inf,
-          ignore_stop_requests = ()) -> Int
+    step!(sim::Simulation; frames = nothing, t_plus = nothing, t_to = nothing,
+          t_end = Inf, ignore_stop_requests = ()) -> Int
 
 Advance the simulation by whole [frames](@ref g-frame), synchronously, and
 return the number of frames advanced.
@@ -1775,13 +1775,14 @@ from the recording, which bounds the advance. A `step!` past its end advances
 only to the last recorded frame, returns fewer frames than asked and turns the
 mode `:live`.
 
-`step!` advances one frame when neither `frames` nor `t_plus` is given. The two
-are mutually exclusive.
+`frames`, `t_plus` and `t_to` are mutually exclusive, and `step!` advances one
+frame when none is given. `t_plus` never falls short of the duration, and `t_to`
+never passes the instant.
 
 `step!` needs an `initialized` simulation, as `run!` does, and is refused as
-`ServiceLifecycle` otherwise. Both `frames`
-and `t_plus`, or either out of range, is refused as `ArgumentInvalid`, and an
-ignored path that names no requester as `StopRequestInvalid`.
+`ServiceLifecycle` otherwise. Two of the three, or one out of range, is refused
+as `ArgumentInvalid`, and an ignored path that names no requester as
+`StopRequestInvalid`.
 
 # Keywords
 
@@ -1789,26 +1790,39 @@ ignored path that names no requester as `StopRequestInvalid`.
   the frame index within the last frame the run may take.
 - `t_plus`: the duration to advance, a positive finite real within the frame
   range, in whole frames until the boundary time first covers it.
+- `t_to`: the instant to advance to, a finite real within the frame range, at
+  the last frame top at or before it. The current frame top advances nothing,
+  and an instant before it is out of range.
 - `t_end`, `ignore_stop_requests`: this advance's
   [stop policy](@ref g-stop-policy), as for [`run!`](@ref), with the same
   defaults, validated per call.
 """
-function step!(sim::Simulation; frames = nothing, t_plus = nothing,
+function step!(sim::Simulation; frames = nothing, t_plus = nothing, t_to = nothing,
                t_end = Inf, ignore_stop_requests = ())
     _assert_lifecycle(sim, :step!, ADVANCE_LEGAL)
-    # own keywords first, then the policy, then the write: `replay!`'s order too
-    frames === nothing || t_plus === nothing ||
+    first_frame = sim.run.frame
+    # own keywords first, then the policy, then the write
+    count(!isnothing, (frames, t_plus, t_to)) ≤ 1 ||
         refuse(ArgumentInvalid(call = :step!, reason = :both_given, text =
-            "step! takes `frames` or `t_plus`, not both — the count and the duration are " *
-            "two spellings of one advance (§12.6)"))
-    if t_plus === nothing
+            "step! takes one of `frames`, `t_plus` and `t_to` — the count, the duration and " *
+            "the instant are three spellings of one advance (§12.6)"))
+    # `upto` is the frame the call halts at
+    if t_to !== nothing
+        # Floored, where `t_plus` and `t_end` reach or exceed, so that a halt
+        # before an event stands before it (D-219).
+        t_to isa Real && isfinite(t_to) && t_to ≥ _origin_clock(sim.model.exec.clock.t₀) &&
+            _frames_fit(sim.model, t_to) ||
+            _refuse_step(:t_to, t_to)
+        upto = _frame_at(sim.model, Float64(t_to))
+        upto ≥ first_frame || _refuse_step(:t_to, t_to)
+    elseif t_plus === nothing
         # bounded by the last frame the run may take, so the sum below never
         # wraps (§12.6, D-445, D-450)
         frame_count = frames === nothing ? 1 : frames
         frame_count isa Integer &&
-            1 ≤ frame_count ≤ _last_frame(sim.model) - sim.run.frame ||
+            1 ≤ frame_count ≤ _last_frame(sim.model) - first_frame ||
             _refuse_step(:frames, frame_count)
-        frame_count = Int(frame_count)
+        upto = first_frame + Int(frame_count)
     else
         # Checked as the frame index it lands on before the conversion, then as
         # the frames it runs, which count from the clock under their own slack
@@ -1818,12 +1832,12 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
             _frames_fit(sim.model, t + t_plus) ||
             _refuse_step(:t_plus, t_plus)
         frame_count = max(1, _frames_to(sim.model.deployment, t + Float64(t_plus), t))
-        frame_count ≤ _last_frame(sim.model) - sim.run.frame ||
+        frame_count ≤ _last_frame(sim.model) - first_frame ||
             _refuse_step(:t_plus, t_plus)
+        upto = first_frame + frame_count
     end
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :step!)
-    first_frame = sim.run.frame
-    _run_body!(sim, policy, first_frame + frame_count, nothing)
+    _run_body!(sim, policy, upto, nothing)
     sim.run.frame - first_frame
 end
 
@@ -1833,6 +1847,9 @@ end
         (argument === :frames ?
          "frames must be an integer ≥ 1 that keeps the frame index within the last frame " *
          "the run may take, got " :
+         argument === :t_to ?
+         "t_to must be a finite real whose frame top lies between the simulation's own and the " *
+         "last the run may take — the instant spelling — got " :
          "t_plus must be a finite real > 0 whose end frame the run may take — the duration " *
          "spelling — got ") * "$value (§12.6)"))
 

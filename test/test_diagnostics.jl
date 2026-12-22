@@ -351,7 +351,7 @@ function argument_refusals()
      () -> Absolute(0.02), () -> Absolute(1//50, 0.5), () -> Absolute(big(1)//big(2)^70),
      () -> Relative(big(2)^70), () -> Relative(0.5), () -> BS3(; abstol = Inf),
      () -> step!(opened(); frames = 1, t_plus = 0.1), () -> step!(opened(); frames = 0),
-     () -> step!(opened(); t_plus = -1.0),
+     () -> step!(opened(); t_plus = -1.0), () -> step!(opened(); t_to = -1.0),
      () -> replay!(fresh(), recording; to_boundary = 1, to_time = 0.1),
      () -> replay!(fresh(), recording; to_boundary = 9),
      () -> replay!(fresh(), recording; to_time = 9.0),

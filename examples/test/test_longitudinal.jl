@@ -30,9 +30,6 @@ end
 airspeed_gap(flight, reference) =
     maximum(t -> abs(flight(t).V - reference(t).V), 0:120)
 
-# The frame index of time `t` under the frame of 2.5 ms of chapters 5 to 8.
-frame_index(t) = round(Int, t * 400)
-
 # Chapter 4's loop at the trim, on either tier, its integral term holding the trim elevator: the
 # continuous PID's state or the discrete one's store. The reference starts `θ_step` above the trim.
 function pitch_hold_at_trim(solution; discrete = false, θ_step = 0.0)
@@ -76,13 +73,13 @@ end
 # elevator 0.02 rad over [5, 7) s and, unless `engage` is false, engages the autopilot at 30 s, and
 # the simulation stops at `until`.
 function fly_by_hand!(sim, solution; until = 60.0, engage = true)
-    step!(sim; frames = frame_index(5.0))
+    step!(sim; t_to = 5)
     stage!(sim, "δe_pilot" => solution.δe - 0.02)
-    step!(sim; frames = frame_index(7.0) - frame_index(5.0))
+    step!(sim; t_to = 7)
     stage!(sim, "δe_pilot" => solution.δe)
-    step!(sim; frames = frame_index(30.0) - frame_index(7.0))
+    step!(sim; t_to = 30)
     engage && stage!(sim, "engage" => true)
-    step!(sim; frames = frame_index(until) - frame_index(30.0))
+    step!(sim; t_to = until)
 end
 
 # The approach's reference, staged by the run from 1000 m down at `sink_rate`, one write per tick of
@@ -147,7 +144,7 @@ function fly_modes(solution, linearization, mode; noise_psd = sensor_noise_psd, 
                    model = flight_modes(solution, linearization; noise_psd))
     sim = Simulation(model; loop_deployment...)
     init!(sim, override(manual(solution), set(u = (mode = mode,))))
-    step!(sim; frames = frame_index(5.0))
+    step!(sim; t_to = 5)
     stage!(sim, "h_ref" => 1000.0 + h_step)
     run!(sim; t_end)
     sim
@@ -180,10 +177,8 @@ function fly_tour(solution, linearization)
     init!(sim, manual(solution))
     writes = sort([(5.0, "δe_pilot" => solution.δe - 0.02), (7.0, "δe_pilot" => solution.δe),
                    (60.0, "h_ref" => 1050.0), ((t => ("mode" => mode) for (t, mode) in tour_modes)...)]; by = first)
-    frame = 0
     for (t, write) in writes
-        step!(sim; frames = frame_index(t) - frame)
-        frame = frame_index(t)
+        step!(sim; t_to = t)
         stage!(sim, write)
     end
     run!(sim; t_end = 190.0)

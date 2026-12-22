@@ -184,6 +184,9 @@ function _test_lifecycle_1()
             refused(sim, :t_end, () -> step!(sim; t_end))
         end
         refused(sim, :t_plus, () -> step!(sim; t_plus = 1e300))
+        for t_to in (1e300, big"1e400", -1e300, 0.05)   # the last before the frame the simulation stands at
+            refused(sim, :t_to, () -> step!(sim; t_to))
+        end
         refused(sim, :frames, () -> step!(sim; frames = big(2)^70))
         refused(sim, :frames, () -> step!(sim; frames = typemax(Int)))   # past frame 0, the sum would wrap
         refused(sim, :ignore_stop_requests, () -> run!(sim; t_end = 0.3, ignore_stop_requests = :foo))
@@ -826,11 +829,28 @@ function _test_lifecycle_2()
         @test d.call === :step! && d.argument === :frames && d.value == 0
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim2; t_plus = 0.0))
         @test d.call === :step! && d.argument === :t_plus && d.value == 0.0
-        # `step!` reads its own keywords before the policy, as `replay!` does: a
-        # call naming both a bad pair and a bad path is refused for the pair.
+        # `step!` reads its own keywords before the policy: a call naming both a
+        # bad pair and a bad path is refused for the pair.
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(
             sim2; frames = 1, t_plus = 0.1, ignore_stop_requests = ("nope",)))
         @test d.call === :step! && d.reason === :both_given
+        for pair in ((frames = 1, t_to = 0.1), (t_plus = 0.1, t_to = 0.1))
+            d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim2; pair...))
+            @test d.call === :step! && d.reason === :both_given
+        end
+    end
+
+    @testset "`t_to` advances to the last frame top at or before the instant and keeps the run open (§12.6, D-219)" begin
+        sim = Simulation(feedback_model(); Δt_frame = 1//10)
+        init!(sim, set(u = (ref = 0.0,)))
+        @test step!(sim; t_to = 0.3) == 3                # `0.3 / 0.1` falls an ulp short of 3
+        @test step!(sim; t_to = 1//2) == 2 && latest(sim).t === 0.5
+        @test step!(sim; t_to = 0.5) == 0                # already there
+        @test step!(sim; t_to = 0.75) == 2 && latest(sim).t === 0.7
+        @test step!(sim; t_to = 0.75) == 0               # within the frame ahead
+        @test lifecycle(sim) === :initialized
+        @test step!(sim; t_to = 2.0, t_end = 1.0) == 3   # `t_end` still ends the run
+        @test termination(sim).source === EndTimeReached()
     end
 
     @testset "a step! that leaves the run open allocates nothing (§9.8, §12.6)" begin

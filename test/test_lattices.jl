@@ -489,6 +489,9 @@ function test_lattices()
         @test d.argument === :t_plus
         @test sim.run.frame == 0
         @test step!(sim; frames = 5) == 5
+        # The instant spelling, counted from the origin.
+        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim; t_to = t0 + 0.2))
+        @test d.call === :step! && d.argument === :t_to
         # Replay's time spelling of the halt, against the recording's origin.
         twin = Simulation(deployment)
         init!(twin, set(u = (in = 0.0,)); t0)

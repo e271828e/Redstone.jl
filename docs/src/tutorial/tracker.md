@@ -331,7 +331,7 @@ import Redstone: step!, stage!, run!, override, series, reads
 function climb(model, condition)
     sim = Simulation(model; Δt_frame = 1//400, Δt_base = 1//200)
     init!(sim, condition)
-    step!(sim; t_plus = 5)
+    step!(sim; t_to = 5)
     stage!(sim, "h_ref" => 1050.0)
     run!(sim; t_end = 120)
     series(sim, reads(get_output("plant", (:h, :V))))
@@ -397,11 +397,9 @@ function fly_tour!(sim, solution)
     writes = (5 => "δe_pilot" => solution.δe - 0.02, 7 => "δe_pilot" => solution.δe, 30 => "mode" => CASCADE,
               60 => "h_ref" => 1050.0, 65 => "mode" => TRACKER, 120 => "mode" => CASCADE,
               150 => "mode" => TRACKER, 180 => "mode" => MANUAL)
-    t_now = 0
     for (t, write) in writes
-        step!(sim; t_plus = t - t_now)
+        step!(sim; t_to = t)
         stage!(sim, write)
-        t_now = t
     end
     run!(sim; t_end = 190)
 end

@@ -680,6 +680,7 @@ _frame_at(deployment::Deployment, t::Real, t₀::Real) =
     _frame_at(t, _origin_clock(t₀), Float64(deployment.Δt_frame))
 _frames_fit(model::Model, t::Real) = _frames_fit(model.deployment, t, model.exec.clock.t₀)
 _frames_to(model::Model, t::Real) = _frames_to(model.deployment, t, model.exec.clock.t₀)
+_frame_at(model::Model, t::Real) = _frame_at(model.deployment, t, model.exec.clock.t₀)
 
 # --- evaluation ---------------------------------------------------------------
 

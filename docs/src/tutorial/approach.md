@@ -117,11 +117,11 @@ name of the package, so the page types it again. It ends with the press of
 import Redstone: init!, step!, stage!
 
 function fly_by_hand!(sim, solution)
-    step!(sim; t_plus = 5)
+    step!(sim; t_to = 5)
     stage!(sim, "δe_pilot" => solution.δe - 0.02)
-    step!(sim; t_plus = 2)
+    step!(sim; t_to = 7)
     stage!(sim, "δe_pilot" => solution.δe)
-    step!(sim; t_plus = 23)
+    step!(sim; t_to = 30)
     stage!(sim, "engage" => true)
 end
 ```
@@ -158,7 +158,7 @@ import Redstone: at
 flight = Simulation(approach(solution); Δt_frame = 1//400, Δt_base = 1//200)
 init!(flight, at("vehicle", hand_flown(solution)))
 fly_by_hand!(flight, solution)
-step!(flight; t_plus = 30)
+step!(flight; t_to = 60)
 descend!(flight)
 flight
 ```
@@ -260,7 +260,7 @@ import RedstoneExamples
 shipped = Simulation(RedstoneExamples.approach(solution); Δt_frame = 1//400, Δt_base = 1//200)
 init!(shipped, at("vehicle", hand_flown(solution)))
 fly_by_hand!(shipped, solution)
-step!(shipped; t_plus = 30)
+step!(shipped; t_to = 60)
 descend!(shipped)
 termination(shipped).t == t_stop
 ```

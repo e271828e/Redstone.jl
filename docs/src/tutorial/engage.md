@@ -207,7 +207,7 @@ pulls back from 5 s to 7 s, moving the elevator by −0.02 rad, which pitches
 the nose up, and presses `engage` at 30 s. The run goes on to 90 s.
 
 Two functions drive it. [`step!`](@ref) advances the simulation by whole
-frames, here for a duration, and leaves it at the top of a frame with the run
+frames, here to an instant, and leaves it at the top of a frame with the run
 still open. [`stage!`](@ref) writes a root input between two such calls, and
 the write takes effect at the top of the next frame. `run!`
 then flies to the end time and closes the run. The deployment is chapter 5's.
@@ -216,11 +216,11 @@ then flies to the end time and closes the run. The deployment is chapter 5's.
 import Redstone: init!, step!, stage!, run!
 
 function fly_by_hand!(sim, solution)
-    step!(sim; t_plus = 5)
+    step!(sim; t_to = 5)
     stage!(sim, "δe_pilot" => solution.δe - 0.02)
-    step!(sim; t_plus = 2)
+    step!(sim; t_to = 7)
     stage!(sim, "δe_pilot" => solution.δe)
-    step!(sim; t_plus = 23)
+    step!(sim; t_to = 30)
     stage!(sim, "engage" => true)
 end
 
