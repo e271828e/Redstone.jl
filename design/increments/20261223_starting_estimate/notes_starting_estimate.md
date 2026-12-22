@@ -41,6 +41,34 @@ lets a step's first stage skip the sweep.
 
 It comes first so that `propose!` is written once, with its final signature.
 
+**Where the flag goes is open.** `Executor` is an immutable struct
+(`src/build.jl`), so it cannot take a field that `integrate_step!` writes. This
+was found after the step was agreed. The readings:
+
+- *A mutable `Executor` with every present field `const`*, the shape `Model`
+  has. The flag sits where the step says, and the `Model` then reaches the
+  executor through one more reference. This is the recommendation, if the
+  prototype shows no allocation and no slower frame.
+- *A field of the execution cursor*, which is mutable and the executor's. The
+  cursor says where execution stands (§13.4), and the flag is no part of that.
+- *A `Ref{Bool}` field.* It works, for one more object that holds one bit.
+
+The prototype measures the first and the user rules.
+
+The sites, at `67464f3a`:
+
+- `src/model.jl`: the field and its constructor call in `_materialize`, both
+  `evaluate!` methods, the two writes in `integrate_step!`, and the reset in
+  `_hosted`, which clears the flag after a throw.
+- `src/stepper.jl`: the three `attempt!` methods and the seam's comments.
+- `src/frame.jl`: the arrival's `evaluate!(model)`. `src/sim.jl`: the forward
+  `evaluate!(sim)`.
+- `test/`: the stubs in `test_stepper.jl`, `test_lattices.jl`,
+  `test_lifecycle.jl` and `test_adaptive.jl`. The recorder in
+  `test_lattices.jl` reads `model.fresh` in its `attempt!`.
+- `design/companions/frame_walkthrough.md`, which quotes `attempt!`'s
+  signature twice.
+
 Rejected:
 
 - *Dropping the stepper argument, `attempt!(model, h)`.* A method would
@@ -157,17 +185,40 @@ boundary in the log.
 
 ## Open
 
+- Where the freshness flag goes, under step 1.
+- The phase's name. The prototype's `:start` was named before the ruling that
+  the `Model` enters it at every proposal, so `:propose` says more truly what
+  it covers. The spec names no symbol. Recommended: `:propose`, with the
+  message as it is, since only an estimate evaluates there.
 - The names of the constants `0.01` and `100`, which `DP5` shares.
 
 ## Not yet done
 
 - The rest of the suite, and the estimate at order 5.
+- The tests that pin today's start, in `test/test_adaptive.jl`: a handler's
+  reset, the floor and the budget, the nonfinite estimate, the starting bound,
+  and the floor at half the bound. New tests pin the estimate's value by hand,
+  its zero allocation, the state and the clock put back, a checkpoint taken
+  before the first step, the first stage's sweep after a probe, and the frame of
+  a throw in the probe. `probes/checks.jl` holds most of them as prints.
 - The pages. The tutorial quotes 418 steps, 4e-4 m/s and steps "growing from
   2 ms". The first and the third held in the probe. The airspeed was not
   compared.
 - Section 5 of `design/companions/frame_walkthrough.md`, which quotes the
   call and explains the starting bound, and `BS3`'s docstring. Both follow the
   code, in its commit.
+
+## The order of the work
+
+1. Prototype step 1 in a worktree. The check is bit-for-bit equality with the
+   tip, the suite green, and no allocation or slower frame.
+2. The user rules on the flag's place. The docs commit follows: both
+   signatures in §10.2 and an annotation on D-452 or an entry, by
+   `design/rules/log_rules.md`.
+3. Step 1's code.
+4. Step 2's code, the prototype's patch adapted to the executor.
+5. `cbrt` to a power, its own commit.
+6. The cold review, then the gate on the tip before a push.
 
 ## Out of scope
 

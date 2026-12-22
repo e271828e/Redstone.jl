@@ -22,7 +22,8 @@ item changes what the spec says, the spec edit is part of the item.
   evaluate the model at a run's start, and the starting bound retires.
   `BS3`'s root moves from `cbrt` to a power in the same item, as its own
   commit. The item replaces the floor start. Stage reached: the seam's step
-  agreed and not started, the estimate prototyped and ruled. The notes are
+  agreed and not started, with the flag's place open, the estimate prototyped
+  and ruled. The notes are
   `design/increments/20261223_starting_estimate/notes_starting_estimate.md`.
 - **Dormand–Prince 5(4)** (§10.2, §10.4, D-018, D-461, D-534). `DP5`, a
   second adaptive backend for offline studies of smooth models, with its
