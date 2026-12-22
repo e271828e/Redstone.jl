@@ -88,10 +88,18 @@ function fixed_parameters(given::NamedTuple{names}, types; zero_legal::Bool) whe
         "give `Tt` finite in every channel, or as `AsPort()`"))
     u_min === AsPort() || u_max === AsPort() || all(u_min .<= u_max) ||
         throw(ArgumentError("`u_min` must not exceed `u_max`, not $u_min and $u_max"))
-    fixed_names = filter(name -> given[name] !== AsPort(), names)
-    NamedTuple{fixed_names}(map(name -> fixed_value(types[name], given[name]), fixed_names))
+    # A `filter` and a `map` over the names would compile for each mix of ports.
+    fixed_names, fixed_values = Symbol[], Any[]
+    for name in names
+        given[name] === AsPort() && continue
+        push!(fixed_names, name)
+        push!(fixed_values, fixed_value(types[name], given[name]))
+    end
+    NamedTuple{(fixed_names...,)}((fixed_values...,))
 end
 fixed_value(::Type{T}, value) where {T} = T(value .+ zero(T))
+# Broadcasting an `Array` with an `SArray` compiles for 30 to 150 ms per shape.
+fixed_value(::Type{T}, value::Array) where {T} = fixed_value(T, as_static(value))
 fixed_value(::Type, ::Nothing) = nothing
 
 """
