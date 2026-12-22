@@ -336,13 +336,14 @@ function diagnostics_kind_set()
                                      observed = Marker),
             AbstractAtRoot(face = :in, paths = ["a"], declared = Any[AbstractComponent]),
             RootInputTypeConflict(face = :in, paths = ["a", "b"], declared = Any[Float64, Bool]),
-            PathResolution(entry = "`resolve` on `Group`", spelling = "a/b/c",
+            PathResolution(path = "a", entry = "`resolve` on `Group`", spelling = "a/b/c",
                            reason = :not_a_terminal),
-            PathResolution(entry = "`resolve` on `Group`", spelling = "z/y", reason = :unknown_child,
-                           owner = "`a`", segment = "z", candidates = ["b", "c"]),
-            PathResolution(entry = "`resolve` on `Group`", spelling = "a/b/c",
+            PathResolution(path = "a", entry = "`resolve` on `Group`", spelling = "z/y",
+                           reason = :unknown_child, segment = "z", candidates = ["b", "c"]),
+            PathResolution(path = "a", entry = "`resolve` on `Group`", spelling = "a/b/c",
                            reason = :reaches_past, level = "a/b", segment = "b", tail = 1),
-            PathResolution(entry = "`resolve` on `Group`", spelling = "", reason = :empty_path),
+            PathResolution(path = "a", entry = "`resolve` on `Group`", spelling = "",
+                           reason = :empty_path, from_body = true),
             StoreWithoutUpdate(path = "a/b", store = :x_init),
             EventHalfMissing(path = "a/b", event = :snap, reason = :guard, found = "Latch"),
             EventHalfMissing(path = "a/b", event = :snap, reason = :not_an_event, found = "Int64"),
@@ -1360,6 +1361,43 @@ function diagnostics_kind_set()
             observed = String, value = "x", origin = origin))
         @test occursin("the authored value is \"x\"::String", unconvertible("set(u).p"))
         @test endswith(unconvertible("set(u).p"), "(§14.3) [set(u).p]")
+
+        # A primitive at the root is named as any other kind names it, never by
+        # its empty path.
+        failed(; kw...) = ConformanceFailure(; path = "", what = "x_deriv", kw...)
+        for d in (StoreWithoutUpdate(path = "", store = :x_init),
+                  EventHalfMissing(path = "", event = :snap, reason = :guard, found = "Latch"),
+                  EventHalfMissing(path = "", event = :snap, reason = :not_an_event, found = "Int64"),
+                  UndeclaredReturnField(path = "", stage = "y_state", name = :q),
+                  failed(reason = :return_type, shape = :x_init, observed = Int),
+                  failed(reason = :field_set, shape = :mode, field = :k),
+                  failed(reason = :field_set, shape = :x_init), failed(reason = :field_set, shape = :s_init),
+                  failed(reason = :field_type, shape = :ports, field = :y, observed = Int, declared = Bool),
+                  failed(reason = :field_type, shape = :mode, field = :m, observed = Int, declared = Bool),
+                  failed(reason = :field_type, shape = :x_init, field = :q, observed = Int, declared = Bool),
+                  failed(reason = :field_type, shape = :s_init, field = :q, observed = Int, declared = Bool),
+                  GuardForm(path = "", event = :snap, observed = Int),
+                  HandlerReturnKey(path = "", event = :snap, key = :s),
+                  ChatteringBudget("", :snap, 1.0, 8, 9), FiringBudget("", :snap, 1.0, 4, 5))
+            @test startswith(message(d), "the root component")
+        end
+        @test startswith(message(DeploymentInvalid(parameter = :Δt_base, reason = :unanchored, paths = [""])),
+                         "deployment needs the base tick: the root component is/are unanchored")
+        @test startswith(message(TrimCommitEvents(events = [("", :snap)])),
+                         "boundary zero fired the root component.snap at the commit")
+        @test startswith(message(StopRequestInvalid(path = "", site = :run!, candidates = ["a"])),
+                         "`run!`'s `ignore_stop_requests` names the root component, which publishes no stop request")
+        @test occursin("and this model's are the root component (§13.5)",
+                       message(StopRequestInvalid(path = "a", site = :run!, candidates = [""])))
+
+        # An unknown child is of the level searched, or of the component a
+        # declaration body holds.
+        unknown_child(; kw...) = message(PathResolution(; path = "a", entry = "`resolve` on `Group`",
+                                                        spelling = "z", reason = :unknown_child,
+                                                        segment = "z", kw...))
+        @test unknown_child() == "`resolve` on `Group`: `z` names no child `z` of `a` — it has no children"
+        @test unknown_child(from_body = true, candidates = ["b"]) ==
+              "`resolve` on `Group`: `z` names no child `z` of the component in hand — its children are b"
 
         # A fail-fast site's single diagnostic renders on one line, no count.
         d = UnconnectedInput(path = "a", face = :v, declared = Float64)

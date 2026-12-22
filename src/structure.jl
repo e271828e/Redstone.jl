@@ -782,9 +782,8 @@ function resolve_authored(entry::String, base::String, @nospecialize(level), pat
         # one is inert (§8.5, `ClassUnreadable.holds_components`).
         row = _level_index(structure, here_path)
         if row === nothing
-            push!(diags, PathResolution(entry = entry, spelling = String(path),
-                                       reason = :unknown_child, owner = _at_path(here_path),
-                                       segment = segments[i]))
+            push!(diags, PathResolution(path = here_path, entry = entry, spelling = String(path),
+                                       reason = :unknown_child, segment = segments[i]))
             return nothing
         end
         kids = structure.levels[row].children
@@ -793,9 +792,8 @@ function resolve_authored(entry::String, base::String, @nospecialize(level), pat
             (child_index =
                  findfirst(kid -> kid.segment == segments[i] * "/" * segments[i + 1], kids))
         if child_index === nothing
-            push!(diags, PathResolution(entry = entry, spelling = String(path),
-                                       reason = :unknown_child, owner = _at_path(here_path),
-                                       segment = segments[i],
+            push!(diags, PathResolution(path = here_path, entry = entry, spelling = String(path),
+                                       reason = :unknown_child, segment = segments[i],
                                        candidates = String[kid.segment for kid in kids]))
             return nothing
         end

@@ -217,18 +217,19 @@ end
 where `path` names the child alone, or `nothing` with the refusal in `diags`.
 """
 function resolve_terminal(entry::String, base::String, @nospecialize(assembly), path::AbstractString,
-                          diags::Vector{Diagnostic}; owner::String = _at_path(base))
+                          diags::Vector{Diagnostic}; from_body::Bool = false)
     segments = String.(split(path, '/'))
     if isempty(last(segments))
-        push!(diags, PathResolution(entry = entry, spelling = String(path),
-                                   reason = :not_a_terminal, owner = owner))
+        push!(diags, PathResolution(path = from_body ? COMPONENT_PATH[] : base, entry = entry,
+                                   spelling = String(path), reason = :not_a_terminal,
+                                   from_body = from_body))
         return nothing
     end
     # A container element's key segment is part of its child segment, so a
     # two-segment path naming the element is the child alone, not a face.
     alone = length(segments) == 1 ||
             any(kid -> kid.segment == path, _walked_children(base, assembly))
-    resolved = _one_level(entry, base, assembly, path, segments, alone ? 0 : 1, diags; owner)
+    resolved = _one_level(entry, base, assembly, path, segments, alone ? 0 : 1, diags; from_body)
     resolved === nothing && return nothing
     kid, segment = resolved
     kid, _join(base, segment), alone ? nothing : Symbol(segments[end])
@@ -243,23 +244,23 @@ end
 """
 function _one_level(entry::String, base::String, @nospecialize(assembly), path::AbstractString,
                     segments::Vector{String}, tail::Int, diags::Vector{Diagnostic};
-                    owner::String = _at_path(base))
+                    from_body::Bool = false)
     kids = _walked_children(base, assembly)
     child_index = findfirst(kid -> kid.segment == segments[1], kids)
     child_index === nothing && length(segments) > 1 + tail &&
         (child_index = findfirst(kid -> kid.segment == segments[1] * "/" * segments[2], kids))
+    level_path = from_body ? COMPONENT_PATH[] : base
     if child_index === nothing
-        push!(diags, PathResolution(entry = entry, spelling = String(path),
-                                   reason = :unknown_child, owner = owner,
-                                   segment = segments[1],
+        push!(diags, PathResolution(path = level_path, entry = entry, spelling = String(path),
+                                   reason = :unknown_child, from_body = from_body, segment = segments[1],
                                    candidates = String[kid.segment for kid in kids]))
         return nothing
     end
     (; segment, instance) = kids[child_index]
     if count(==('/'), segment) + 1 + tail != length(segments)
-        push!(diags, PathResolution(entry = entry, spelling = String(path),
-                                   reason = :reaches_past, owner = owner,
-                                   segment = segment, level = _join(base, segment), tail = tail))
+        push!(diags, PathResolution(path = level_path, entry = entry, spelling = String(path),
+                                   reason = :reaches_past, from_body = from_body, segment = segment,
+                                   level = _join(base, segment), tail = tail))
         return nothing
     end
     instance, segment
@@ -290,11 +291,11 @@ that names no child, are refused as `PathResolution` too.
 function resolve(@nospecialize(assembly), path::AbstractString)
     who = "`resolve` on `$(nameof(typeof(assembly)))`"
     isempty(path) &&
-        throw(DiagnosticError(PathResolution(entry = who, spelling = "", reason = :empty_path,
-                                        owner = "the component in hand")))
+        throw(DiagnosticError(PathResolution(path = COMPONENT_PATH[], entry = who, spelling = "",
+                                             reason = :empty_path, from_body = true)))
     diags = Diagnostic[]
     resolved = _one_level(who, "", assembly, path, String.(split(path, '/')), 0, diags;
-                          owner = "the component in hand")
+                          from_body = true)
     resolved === nothing && throw(DiagnosticError(only(diags)))
     first(resolved)
 end
@@ -307,8 +308,7 @@ child alone, or a `DiagnosticError`.
 function resolve_terminal(@nospecialize(assembly), path::AbstractString)
     diags = Diagnostic[]
     resolved = resolve_terminal("`resolve_terminal` on `$(nameof(typeof(assembly)))`",
-                                "", assembly, path, diags;
-                                owner = "the component in hand")
+                                "", assembly, path, diags; from_body = true)
     resolved === nothing && throw(DiagnosticError(only(diags)))
     comp, _, name = resolved
     comp, name === nothing ? "" : String(name)

@@ -130,13 +130,13 @@ function table_read_refusals()
             d = diagnostic(err)
             @test d isa PathResolution && d.reason === :unknown_child
             @test d.spelling == "counterr" && d.segment == "counterr"
-            @test d.owner == "the root component" && d.candidates == ["counter", "moded"]
+            @test d.path == "" && d.candidates == ["counter", "moded"]
         end
         # `state` refuses the path under its own name.
         @test diagnostic(failure(() -> state(sim, "counterr"))).entry == "`state`"
         # A deep typo stops at the longest known prefix and lists its children.
         err = try state(sim, "counter/n"); nothing catch e; e end
-        @test diagnostic(err).owner == "`counter`" && diagnostic(err).candidates == String[]
+        @test diagnostic(err).path == "counter" && diagnostic(err).candidates == String[]
         # An unknown name on a known component lists the signals the table holds there.
         for read in (() -> signal(sim, "counter", :m), () -> signal(snapshot, "counter", :m))
             d = diagnostic(failure(read))
@@ -189,11 +189,11 @@ function table_portless_reads()
                      () -> modes(sim, "inner/zz"), () -> signal(snapshot, "inner/zz", :y))
             d = diagnostic(try read(); nothing catch e; e end)
             @test d isa PathResolution && d.reason === :unknown_child && d.segment == "zz"
-            @test d.owner == "`inner`" && d.candidates == ["k", "g"]
+            @test d.path == "inner" && d.candidates == ["k", "g"]
         end
         # A sibling of a portless component lists it among the root's children.
         d = diagnostic(try signal(snapshot, "sinkk", :y); nothing catch e; e end)
-        @test d isa PathResolution && d.owner == "the root component" &&
+        @test d isa PathResolution && d.path == "" &&
               d.candidates == ["inner", "sink"]
     end
 end

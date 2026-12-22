@@ -54,6 +54,7 @@ path(d::Diagnostic) = hasfield(typeof(d), :path) ? d.path : ""
 # --- the shared renderings ----------------------------------------------------
 
 _at_path(path::AbstractString) = isempty(path) ? "the root component" : "`$path`"
+_pathlist(paths) = isempty(paths) ? "none" : join((_at_path(p) for p in paths), ", ")
 _namelist(list) = isempty(list) ? "none" : join(("`$n`" for n in list), ", ")
 _faceset(list) = isempty(list) ? "empty" : "{$(join(list, ", "))}"
 _plainlist(list) = join(list, ", ")
@@ -467,16 +468,16 @@ message(d::RootInputTypeConflict) =
 # Design: §6.1, §13.3.
 """A path that resolves to nothing, or reaches past the one level its client admits."""
 Base.@kwdef struct PathResolution <: Diagnostic
+    path::String                             # the level whose children were searched
     entry::String                            # the condition or wiring entry
     spelling::String                         # the path as written
     reason::Symbol   # :not_a_terminal|:unknown_child|:reaches_past|:empty_path
-    owner::String = ""                       # the component the path was resolved against
+    from_body::Bool = false                  # a declaration body resolved it, on the component it holds
     segment::String = ""                     # the offending segment
     level::String = ""                       # the level it stopped at
     candidates::Vector{String} = String[]    # the sibling child names
     tail::Int = 0                            # 1 for a wiring endpoint, 0 for a bare child path
 end
-path(d::PathResolution) = d.spelling
 function message(d::PathResolution)
     d.reason === :not_a_terminal &&
         return "$(d.entry): `$(d.spelling)` is not an endpoint — a terminal path names a " *
@@ -485,7 +486,8 @@ function message(d::PathResolution)
         return "$(d.entry): the empty path names no child — a path here names an immediate " *
                "child of the component in hand (§13.3)"
     d.reason === :unknown_child &&
-        return "$(d.entry): `$(d.spelling)` names no child `$(d.segment)` of $(d.owner)" *
+        return "$(d.entry): `$(d.spelling)` names no child `$(d.segment)` of " *
+               (d.from_body ? "the component in hand" : _at_path(d.path)) *
                (isempty(d.candidates) ? " — it has no children" :
                 " — its children are $(_plainlist(d.candidates))")
     "$(d.entry): `$(d.spelling)` reaches past `$(d.level)` — " *
@@ -508,7 +510,7 @@ Base.@kwdef struct StoreWithoutUpdate <: Diagnostic
     store::Symbol                            # :x_init | :s_init
 end
 message(d::StoreWithoutUpdate) =
-    "`$(d.path)` declares `$(d.store)` but defines neither `x_deriv` nor " *
+    "$(_at_path(d.path)) declares `$(d.store)` but defines neither `x_deriv` nor " *
     "`s_update` — a store needs its update (§8.2)"
 
 # Design: §8.2, D-215.
@@ -521,9 +523,9 @@ Base.@kwdef struct EventHalfMissing <: Diagnostic
 end
 message(d::EventHalfMissing) =
     d.reason === :not_an_event ?
-    "`$(d.path)`: `state_events` entry `$(d.event)` is a `$(d.found)` — an entry is " *
+    "$(_at_path(d.path)): `state_events` entry `$(d.event)` is a `$(d.found)` — an entry is " *
     "`StateEvent(guard, handler)`, with no detection keyword (§8.2)" :
-    "`$(d.path)`: event `$(d.event)`'s $(d.reason) has no method for `$(d.found)` — an " *
+    "$(_at_path(d.path)): event `$(d.event)`'s $(d.reason) has no method for `$(d.found)` — an " *
     "event needs both halves (§8.2)"
 
 # Design: §8.1, D-246.
@@ -1144,7 +1146,7 @@ Base.@kwdef struct UndeclaredReturnField <: Diagnostic
     candidates::Vector{Symbol} = Symbol[]    # `y_types`' keys
 end
 message(d::UndeclaredReturnField) =
-    "`$(d.path)`: $(d.stage) returns `$(d.name)`, which `y_types` does not declare — " *
+    "$(_at_path(d.path)): $(d.stage) returns `$(d.name)`, which `y_types` does not declare — " *
     "declare it, or drop it from the return; the declared ports are $(_namelist(d.candidates))"
 
 # Design: §5.2, §9.3.
@@ -1204,30 +1206,30 @@ _pin(d::ConformanceFailure) =
 
 function message(d::ConformanceFailure)
     d.reason === :return_type &&
-        return "`$(d.path)`: $(_conformance_what(d)) $(_conformance_expect(d.shape)), got $(d.observed)" *
+        return "$(_at_path(d.path)): $(_conformance_what(d)) $(_conformance_expect(d.shape)), got $(d.observed)" *
                _conformance_section(d.shape)
     if d.reason === :field_set
         d.shape === :mode &&
-            return "`$(d.path)`: $(_conformance_what(d)) writes mode `$(d.field)`, and `m_init` declares " *
+            return "$(_at_path(d.path)): $(_conformance_what(d)) writes mode `$(d.field)`, and `m_init` declares " *
                    "$(_symtuple(d.declared_fields)) — `m` is a names-subset write (§5.2)"
         d.shape === :x_init &&
-            return "`$(d.path)`: $(_conformance_what(d)) returns fields $(_symtuple(d.observed_fields)), " *
+            return "$(_at_path(d.path)): $(_conformance_what(d)) returns fields $(_symtuple(d.observed_fields)), " *
                    "state has $(_symtuple(d.declared_fields)) — derivative completeness is " *
                    "structural (§7.1)"
-        return "`$(d.path)`: $(_conformance_what(d)) returns fields $(_symtuple(d.observed_fields)), " *
+        return "$(_at_path(d.path)): $(_conformance_what(d)) returns fields $(_symtuple(d.observed_fields)), " *
                "state has $(_symtuple(d.declared_fields)) — a state write-back is complete " *
                "against the field set (§9.3, §9.5)"
     end
     d.shape === :ports &&
-        return "`$(d.path)`: $(_conformance_what(d)) returns `$(d.field)`::$(d.observed), " *
+        return "$(_at_path(d.path)): $(_conformance_what(d)) returns `$(d.field)`::$(d.observed), " *
                "declared $(d.declared)" * _pin(d)
     d.shape === :mode &&
-        return "`$(d.path)`: $(_conformance_what(d)) mode `$(d.field)` is $(d.observed), declared " *
+        return "$(_at_path(d.path)): $(_conformance_what(d)) mode `$(d.field)` is $(d.observed), declared " *
                "$(d.declared) (§5.2)"
     d.shape === :x_init &&
-        return "`$(d.path)`: derivative field `$(d.field)` is $(d.observed), state field " *
+        return "$(_at_path(d.path)): derivative field `$(d.field)` is $(d.observed), state field " *
                "is $(d.declared)" * _pin(d)
-    "`$(d.path)`: $(_conformance_what(d)) field `$(d.field)` is $(d.observed), state field is " *
+    "$(_at_path(d.path)): $(_conformance_what(d)) field `$(d.field)` is $(d.observed), state field is " *
     "$(d.declared)" * _pin(d)
 end
 
@@ -1239,7 +1241,7 @@ Base.@kwdef struct GuardForm <: Diagnostic
     observed::Any
 end
 message(d::GuardForm) =
-    "`$(d.path)`: event `$(d.event)`'s guard returns $(d.observed) — a guard is " *
+    "$(_at_path(d.path)): event `$(d.event)`'s guard returns $(d.observed) — a guard is " *
     "`Bool`-valued (non-localized) or returns the continuous sign value (localized) " *
     "(§2.3, §10.4)"
 
@@ -1296,7 +1298,7 @@ Base.@kwdef struct HandlerReturnKey <: Diagnostic
     stores::Vector{Symbol} = Symbol[]        # `{x, m}` narrowed to what exists
 end
 message(d::HandlerReturnKey) =
-    "`$(d.path)`: event `$(d.event)`'s handler returns `$(d.key)` — a handler's keys name " *
+    "$(_at_path(d.path)): event `$(d.event)`'s handler returns `$(d.key)` — a handler's keys name " *
     "the stores it writes, and this component's are " *
     (isempty(d.stores) ? "none" : _namelist(d.stores)) * " (§5.2)"
 
@@ -1420,9 +1422,9 @@ Base.@kwdef struct StopRequestInvalid <: Diagnostic
 end
 
 message(d::StopRequestInvalid) =
-    "`$(d.site)`'s `ignore_stop_requests` names `$(d.path)`, which publishes no stop " *
+    "`$(d.site)`'s `ignore_stop_requests` names $(_at_path(d.path)), which publishes no stop " *
     "request — the list takes `:all` or the component paths of requesters, and this " *
-    "model's are $(_namelist(d.candidates)) (§13.5)"
+    "model's are $(_pathlist(d.candidates)) (§13.5)"
 
 # --- the grid attribution (§9.2, D-187, D-466) --------------------------------
 # Defined here since `DeploymentInvalid`'s payload names them and this file is
@@ -1569,7 +1571,7 @@ function message(d::DeploymentInvalid)
         return "deployment needs the frame period: `Simulation(…; Δt_frame = 1//100)` — a " *
                "domain rate is not a framework default (§9.2)"
     d.reason === :unanchored &&
-        return "deployment needs the base tick: `$(join(d.paths, "`, `"))` is/are unanchored, " *
+        return "deployment needs the base tick: $(_pathlist(d.paths)) is/are unanchored, " *
                "with period `Dₐ·Δt_base`, and a domain rate is not a framework default. " *
                "Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds " *
                "them with `Absolute` (§9.2)" * _grid_block(d.grid)
@@ -1837,11 +1839,11 @@ message(d::EntryTypeMismatch) =
     "`$(d.face)` is declared $(d.declared), and the value is $(repr(d.value))::" *
     "$(typeof(d.value))$(_staging_remedy(d.declared, d.value)); the entry is discarded (§11.4)"
 message(d::ChatteringBudget) =
-    "`$(d.path)`.$(d.event) exhausted its localization budget $(d.budget) at t = $(d.t) " *
+    "$(_at_path(d.path)).$(d.event) exhausted its localization budget $(d.budget) at t = $(d.t) " *
     "after $(d.count) localizations — further crossings this frame fire at boundary " *
     "resolution (§10.4)"
 message(d::FiringBudget) =
-    "`$(d.path)`.$(d.event) exhausted its firing budget $(d.budget) at t = $(d.t) after " *
+    "$(_at_path(d.path)).$(d.event) exhausted its firing budget $(d.budget) at t = $(d.t) after " *
     "$(d.count) firings — its further edges at this boundary are lost (§10.6)"
 message(d::StepFloor) =
     d.reason === :rejected ?
@@ -2428,7 +2430,7 @@ Base.@kwdef struct TrimCommitEvents <: Warning
 end
 message(d::TrimCommitEvents) =
     "boundary zero fired " *
-    join(("`$p`.$n" for (p, n) in d.events), ", ") * " at the commit — a handler that " *
+    join(("$(_at_path(p)).$n" for (p, n) in d.events), ", ") * " at the commit — a handler that " *
     "fires there moves the committed stores off the solved point, and the committed-state " *
     "residuals are where they actually sit (§14.5, §14.8)"
 
@@ -2733,15 +2735,13 @@ _checkpoint_value(d::CheckpointMismatch, value) =
     !startswith(String(d.name), "port.") ? repr(value) :
     value === nothing ? "absent" : "a $(value[1]) cell at offsets $(value[2])"
 
-_checkpoint_paths(paths) = isempty(paths) ? "none" : join((_at_path(p) for p in paths), ", ")
-
 # One arm per case `_walk_deployment!` (`checkpoint.jl`) emits. The message's
 # "nine" counts that walk's parameters.
 _checkpoint_deployment(d::CheckpointMismatch) =
     isempty(d.path) ?
     (d.name === :schedule ?
-     "the checkpoint's schedule covers $(_checkpoint_paths(d.expected)) and " *
-     "this deployment's covers $(_checkpoint_paths(d.found)) — the rows are compared " *
+     "the checkpoint's schedule covers $(_pathlist(d.expected)) and " *
+     "this deployment's covers $(_pathlist(d.found)) — the rows are compared " *
      "by component path, so a differing component list is reported whole: past the first " *
      "difference the rows name different components (§12.7)" :
      d.name === Symbol("scope.key") ?

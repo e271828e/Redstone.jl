@@ -489,7 +489,7 @@ function assembly_paths()
         for bad in (PastReach(SampledLoop()), PastGenericReach(SampledLoop()))
             err = failure(() -> build(bad))
             d = only(filter(x -> x isa PathResolution, diagnostics(err)))
-            @test d.reason === :reaches_past && d.level == "inner"
+            @test d.reason === :reaches_past && d.level == "inner" && path(d) == ""
         end
     end
 end
@@ -1240,6 +1240,9 @@ function assembly_primitives()
         d = carried(@test_throws DiagnosticError{PathResolution} resolve(model, "nope"))
         @test d.reason === :unknown_child &&
               d.candidates == ["plant", "ctl", "sum"]
+        # In a declaration body the path is the component's own.
+        d = carried(@test_throws DiagnosticError{PathResolution} at_component(() -> resolve(model, "nope"), "a/b"))
+        @test d.path == "a/b"
     end
 
     @testset "the §8.8 passthrough pair computes what a hand-wired twin declares" begin
@@ -1426,7 +1429,7 @@ function assembly_primitives()
 
         # A deeper `child_path` meets the one-level rejection like any endpoint.
         d = carried(@test_throws DiagnosticError{PathResolution} input_passthrough(component, "s/a"))
-        @test d.reason === :reaches_past && d.level == "s"
+        @test d.reason === :reaches_past && d.level == "s" && path(d) == ""
     end
 
     @testset "every computed entry meets the build's own checks (§8.8)" begin
@@ -1670,6 +1673,11 @@ function assembly_bare_contracts()
         diags = diagnostics(failure(() -> build(Group((; r = BareRamp(), s = BareScale());
                                                       local_wires = ("r/" => "s/u", "" => "s/u")))))
         @test count(d -> d isa PathResolution && d.reason === :not_a_terminal, diags) == 2
+        # Its path is the level that declares the wire, never the spelling.
+        diags = diagnostics(failure(() -> build(Group((; inner = Group((; r = BareRamp(), s = BareScale());
+                                                                       local_wires = ("r/" => "s/u", "zz/y" => "s/u")))))))
+        @test [(path(d), d.spelling, d.reason) for d in diags if d isa PathResolution] ==
+              [("inner", "r/", :not_a_terminal), ("inner", "zz/y", :unknown_child)]
     end
     @testset "a face name is never empty, an empty contract key included (§8.6, D-437)" begin
         diags = diagnostics(failure(() -> build(Group((; r = BareRamp(), e = EmptyKeyed());

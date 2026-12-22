@@ -488,7 +488,7 @@ function test_readers()
         d = only(diagnostics(failure(() ->
                 _compile_reads(reads(z = get_state("c/hidden", :z)), opaque_build))))
         @test d isa PathResolution && d.reason === :unknown_child
-        @test d.segment == "hidden" && d.owner == "`c`" && d.candidates == String[]
+        @test d.segment == "hidden" && d.path == "c" && d.candidates == String[]
         @test startswith(d.entry, "the read labeled `z`")
 
         # A mount *to* a generic child is legal, and the authored path below it

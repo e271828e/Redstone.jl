@@ -426,7 +426,7 @@ function conditions_service_walk()
         d = only(diagnostics(failure(() -> resolve_condition(at("inner/plnt",
                            set(x = (q = q,))), concrete_build))))
         @test d isa PathResolution && d.reason === :unknown_child && d.segment == "plnt"
-        @test d.owner == "`inner`" && d.candidates == ["plant", "ctl", "sum"]
+        @test d.path == "inner" && d.candidates == ["plant", "ctl", "sum"]
 
         # A `Group` holds its children through one type parameter, so every
         # child of one is generically held, and a two-segment path from a `Group`
@@ -454,7 +454,7 @@ function conditions_service_walk()
         d = only(diagnostics(failure(() -> resolve_condition(at("c/hidden",
                            set(x = (z = 1.0,))), opaque_build))))
         @test d isa PathResolution && d.reason === :unknown_child
-        @test d.segment == "hidden" && d.owner == "`c`" && d.candidates == String[]
+        @test d.segment == "hidden" && d.path == "c" && d.candidates == String[]
     end
 end
 
