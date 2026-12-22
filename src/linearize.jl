@@ -410,7 +410,7 @@ function _seeded_tap(::Val{:u}, entry::CellRead, read::MountedRead, build::Build
     walked_type = _walked_type(T, root_type)
     pinning = Tuple{String,Symbol,Any}[
         (consumer.path, Symbol(tier_word(consumer.tier)),
-         _unmarked(_keyed(invoke_declaration(u_types, structure.components[index_of(structure, consumer.path)].instance),
+         _unmarked(_keyed(structure.components[index_of(structure, consumer.path)].declared.ins,
                           default_name(u_types))[consumer.port]))
         for consumer in pinning_consumers(structure, T)[k]]
     addr = act.layout.addr[("", face)]

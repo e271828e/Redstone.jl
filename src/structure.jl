@@ -110,8 +110,12 @@ end
 Structure() = Structure(ComponentEntry[], Anchor[], RateScope[], Symbol[], Type[], LevelEntry[],
                         Dict{String,Int}(), Dict{String,Int}(), Dict{Hop,Hop}())
 
+"""The index of the primitive at `path`, `nothing` where no primitive stands there."""
+_component_index(structure::Structure, path::AbstractString) =
+    get(structure.component_index, path, nothing)
+
 function index_of(structure::Structure, path::String)
-    ci = get(structure.component_index, path, nothing)
+    ci = _component_index(structure, path)
     ci === nothing && throw(InternalInvariant("no component at path `$path`"))
     ci
 end

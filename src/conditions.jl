@@ -413,10 +413,10 @@ function resolve_condition(node::ConditionNode, build::Build, ::Type{T} = Float6
         ci = _component(structure, entry, diags)
         ci === nothing && continue
         comp_entry = structure.components[ci]
-        comp, tier, decl = comp_entry.instance, comp_entry.tier, decls[ci]
-        declared = entry.store === :x ? decl.x : entry.store === :s ? decl.s : m_init(comp)
+        decl = decls[ci]
+        declared = entry.store === :x ? decl.x : entry.store === :s ? decl.s : comp_entry.declared.m
         if declared === nothing
-            push!(diags, _no_store(entry, tier))
+            push!(diags, _no_store(entry, comp_entry.tier))
             continue
         end
         # A bare payload found no bare store at flattening (D-438).
@@ -426,7 +426,7 @@ function resolve_condition(node::ConditionNode, build::Build, ::Type{T} = Float6
              continue)
         fields = _keyed(declared, _store_letter(entry.store))
         haskey(fields, entry.field) ||
-            (push!(diags, _undeclared(entry, comp, tier, fields, T)); continue)
+            (push!(diags, _undeclared(entry, comp_entry, fields, T)); continue)
         # The `s` and `m` stores hold one type at every activation (§9.4).
         leaf_type = typeof(fields[entry.field])
         declared_type = entry.store === :x ?
@@ -477,10 +477,10 @@ The field a bare payload at `path` names, the declaration's letter where it is
 bare and `nothing` where it is named or absent or `path` is an assembly.
 """
 function _bare_field(structure::Structure, decls::Vector{Decls}, path::String, store::Symbol)
-    ci = findfirst(comp_entry -> comp_entry.path == path, structure.components)
+    ci = _component_index(structure, path)
     ci === nothing && return nothing
     declared = store === :x ? decls[ci].x : store === :s ? decls[ci].s :
-               store === :m ? m_init(structure.components[ci].instance) : decls[ci].ins
+               store === :m ? structure.components[ci].declared.m : decls[ci].ins
     _supplied_head(declared, _store_letter(store))
 end
 
@@ -491,7 +491,7 @@ _store_letter(store::Symbol) = default_name(store === :x ? x_init : store === :s
 # Design: §14.3.
 """The declared value of component `ci`'s store `:s` or `:m`, as a merge base."""
 _declared_stores(build::Build, act::Activation) =
-    (store, ci) -> store === :s ? act.decls[ci].s : m_init(build.structure.components[ci].instance)
+    (store, ci) -> store === :s ? act.decls[ci].s : build.structure.components[ci].declared.m
 
 # Design: §14.2.
 resolve_condition(other, ::Build, ::Type = Float64; kw...) = _node_misuse(other, ())
@@ -540,7 +540,7 @@ The index of the component `entry` addresses, or `nothing` with a violation
 collected into `diags`.
 """
 function _component(structure::Structure, entry::CEntry, diags::Vector{Diagnostic})
-    ci = findfirst(comp_entry -> comp_entry.path == entry.path, structure.components)
+    ci = _component_index(structure, entry.path)
     ci === nothing || return ci
     push!(diags, _condition_violation(entry, :assembly_path))
     nothing
@@ -572,17 +572,16 @@ _no_store(entry::CEntry, tier::Tier) =
     _condition_violation(entry, :no_store; tier = Symbol(tier_word(tier)))
 
 # Design: §14.1.
-function _undeclared(entry::CEntry, comp, tier::Tier, declared::NamedTuple,
+function _undeclared(entry::CEntry, comp_entry::ComponentEntry, fields::NamedTuple,
                      ::Type{T}) where {T}
-    role = haskey(declared_at(y_types, comp, tier), entry.field) ? :output_port :
-           haskey(declared_at(u_types, comp, tier), entry.field) ? :input_port :
-           (_declares_workspace(comp) &&
-            haskey(_declared_workspace(comp, tier, T), entry.field)) ? :workspace : nothing
-    _condition_violation(entry, :undeclared_field; candidates = collect(keys(declared)), role = role)
+    (; instance, declared, tier) = comp_entry
+    role = haskey(_keyed(declared.outs, default_name(y_types)), entry.field) ? :output_port :
+           haskey(_keyed(declared.ins, default_name(u_types)), entry.field) ? :input_port :
+           declares(declared, ws_init) &&
+           haskey(ws_init(instance, tier === CONTINUOUS ? T : Float64), entry.field) ? :workspace :
+           nothing
+    _condition_violation(entry, :undeclared_field; candidates = collect(keys(fields)), role = role)
 end
-
-_declared_workspace(comp, tier::Tier, ::Type{T}) where {T} =
-    ws_init(comp, tier === CONTINUOUS ? T : Float64)
 
 # Design: §9.4, §14.3, D-263.
 function _unconvertible(entry::CEntry, v, ::Type{P}, ::Type{T}) where {P,T}

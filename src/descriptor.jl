@@ -237,7 +237,8 @@ function _primitive_node(identity::NamedTuple, entry::ComponentEntry)
           (class = "primitive", tier = tier_word(entry.tier), timing = _timing(entry.timing),
            rates = [_rate_link(link) for link in entry.rates]),
           _type_identity(typeof(instance)),
-          (inputs = _primitive_faces(u_types, instance), outputs = _primitive_faces(y_types, instance),
+          (inputs = _primitive_faces(u_types, entry.declared.ins),
+           outputs = _primitive_faces(y_types, entry.declared.outs),
            parameters = _parameters(instance)))
 end
 
@@ -266,13 +267,11 @@ _endpoint((path, port)::Tuple{String,Symbol}) = (path = path, port = String(port
 # --- faces and the kind marker --------------------------------------------------
 
 # Design: §8.2, §13.9, D-437.
-function _primitive_faces(fn, @nospecialize(instance))
-    _declares(fn, instance) || return NamedTuple[]
-    decl = invoke_declaration(fn, instance)
+function _primitive_faces(fn, @nospecialize(written))
     NamedTuple[fn === u_types ?
                    merge(_primitive_face(name, _unmarked(P)), (no_feedthrough = _withholds(P),)) :
                    _primitive_face(name, P)
-               for (name, P) in pairs(_keyed(decl, default_name(fn)))]
+               for (name, P) in pairs(_keyed(written, default_name(fn)))]
 end
 
 function _primitive_face(name::Symbol, @nospecialize(declared::Type))

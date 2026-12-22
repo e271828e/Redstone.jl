@@ -677,10 +677,10 @@ The store a state, derivative or mode selector reads, its component `ci`, its
 declared value at `act` and its letter, or `nothing` where the path has none.
 """
 function _addressed_store(selector::ReadSelector, build::Build, act::Activation)
-    ci = findfirst(component -> component.path == selector.path, build.structure.components)
+    ci = _component_index(build.structure, selector.path)
     ci === nothing && return nothing
     entry, decl = build.structure.components[ci], act.decls[ci]
-    selector.kind === :mode && return (; ci, declared = m_init(entry.instance), letter = default_name(m_init))
+    selector.kind === :mode && return (; ci, declared = entry.declared.m, letter = default_name(m_init))
     entry.tier === CONTINUOUS && return (; ci, declared = decl.x, letter = default_name(x_init))
     selector.kind === :deriv ? nothing : (; ci, declared = decl.s, letter = default_name(s_init))
 end
@@ -696,7 +696,7 @@ function _rebase_signal(authored::ReadSelector, label::Union{Nothing,Symbol}, mo
                         path::String, head::Union{Nothing,Symbol}, steps::Vector{AccessStep},
                         build::Build, diags::Vector{Diagnostic})
     structure, decls = build.structure, activation(build, Float64).decls
-    ci = findfirst(component -> component.path == path, structure.components)
+    ci = _component_index(structure, path)
     inputs = _input_faces_at(structure, decls, path)
     outputs = ci === nothing ? _exported_faces(structure, path) : _ports(build.outputs.components[ci])
     # `signal` reads an output, or an input where the name is an input's alone.
@@ -737,7 +737,7 @@ end
 
 function _input_faces_at(structure::Structure, decls::Vector{Decls}, path::String)
     isempty(path) && return structure.root_inputs
-    ci = findfirst(entry -> entry.path == path, structure.components)
+    ci = _component_index(structure, path)
     ci === nothing || return Symbol[keys(keyed_ins(decls[ci]))...]
     row = _level_index(structure, path)
     row === nothing ? Symbol[] : _boundary_inputs(structure.levels[row])

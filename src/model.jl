@@ -1159,7 +1159,7 @@ function _component_index(model::Model, call::Symbol, path::AbstractString)
     diags = Diagnostic[]
     resolve_authored("`$call`", "", first(structure.levels).instance, path, structure, diags)
     isempty(diags) || throw(DiagnosticError(only(diags)))
-    findfirst(entry -> entry.path == path, structure.components)
+    _component_index(structure, path)
 end
 
 # Design: §13.4, D-441, D-527.

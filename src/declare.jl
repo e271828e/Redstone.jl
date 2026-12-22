@@ -862,8 +862,6 @@ end
 """`contract_at` of `fn` in the keyed form, a bare contract as its one entry under `u` or `y`."""
 declared_at(fn, declared::Declared, tier::Tier, ::Type{S} = Float64) where {S} =
     _keyed(contract_at(fn === u_types ? declared.ins : declared.outs, tier, S), default_name(fn))
-declared_at(fn, @nospecialize(comp), tier::Tier, ::Type{S} = Float64) where {S} =
-    _keyed(contract_at(invoke_declaration(fn, comp), tier, S), default_name(fn))
 
 # Design: §7.1, §7.3, §8.2, D-437, D-438.
 default_name(::typeof(x_init)) = :x  # COV_EXCL_LINE
@@ -1011,8 +1009,7 @@ _passes_frame(err) =
 
 # Design: §13.2, D-248.
 # A read may stay bare where the build already invoked the same declaration
-# through here and it returned, as `conditions.jl` and `readers.jl`'s `get_mode`
-# resolution read `m_init` and `ws_init`.
+# through here and it returned, as `conditions.jl` reads `ws_init`.
 """
 `fn(comp, args...)`, a throw out of it framed as a `UserCodeFraming` whose path
 `at_component` fills.
