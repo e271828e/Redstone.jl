@@ -407,7 +407,7 @@ approach(solution; noise_psd = sensor_noise_psd) =
               qξ = map(e -> 1 / e^2, (h = 100.0, V = 25.0)), r = map(e -> 1 / e^2, (δe = 0.2, δt = 0.3)))
 
 The three gains of a `DiscreteLQRTracker` with integral action on every
-command, `(K_fbk, K_fwd, K_int)` as `SMatrix`es, from a linearization's `A`,
+command, `(K_fbk, K_fwd, K_int)`, from a linearization's `A`,
 `B`, `C` and `D`, by `lqr_tracker.md` sections 2 and 3. The state is augmented
 with the integrals of the command errors, and `lqr` solves the continuous
 Riccati equation for the augmented pair under the diagonal weights `qx` on the
@@ -435,8 +435,7 @@ function lqr_gains(linearization; qx = map(e -> 1 / e^2, (V = 5.0, γ = 0.1, θ 
     K_x, K_ξ = K[:, 1:n_x], K[:, n_x+1:end]
     M = inv([A B; C D])
     M_12, M_22 = M[1:n_x, n_x+1:end], M[n_x+1:end, n_x+1:end]
-    (K_fbk = SMatrix{size(K_x)...}(K_x), K_fwd = SMatrix{size(M_22)...}(M_22 + K_x * M_12),
-     K_int = SMatrix{size(K_ξ)...}(K_ξ))
+    (K_fbk = K_x, K_fwd = M_22 + K_x * M_12, K_int = K_ξ)
 end
 
 # The weights of a keyword of `lqr_gains`, a `NamedTuple` by label, as a vector in

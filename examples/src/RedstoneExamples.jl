@@ -15,7 +15,7 @@ import Redstone: AbstractComponent, StateEvent, x_init, m_init, s_init, u_types,
     get_input, get_output, taps, Absolute, Relative, Group, input_passthrough
 import Redstone.Library: AsPort, StopRequest, GaussianWhiteNoise, Fn, Pack, Unpack, Switch, Select, UnitDelay,
     RateLimiter, FirstOrderLag, PID, DiscretePID, DiscreteLQRTracker
-using StaticArrays: SMatrix, SVector
+using StaticArrays: SVector
 using LinearAlgebra: Diagonal
 using ControlSystemsBase: lqr, Continuous
 

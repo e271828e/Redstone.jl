@@ -61,12 +61,10 @@ accept, such as 5 m/s of airspeed or 0.2 rad of elevator. The values are the
 Each weight carries the name of the label it weighs, and the function orders
 the weights by the linearization's labels, so a tap set in another order
 weighs the same states. `lqr` comes from
-[ControlSystemsBase](https://github.com/JuliaControl/ControlSystems.jl) and
-`SMatrix` from [StaticArrays](https://github.com/JuliaArrays/StaticArrays.jl).
+[ControlSystemsBase](https://github.com/JuliaControl/ControlSystems.jl).
 
 ```@example tracker
 using ControlSystemsBase: lqr, Continuous
-using StaticArrays: SMatrix
 using LinearAlgebra: Diagonal
 
 function lqr_gains(linearization; qx = map(e -> 1 / e^2, (V = 5.0, γ = 0.1, θ = 0.1, q = 0.5, h = 20.0)),
@@ -80,8 +78,7 @@ function lqr_gains(linearization; qx = map(e -> 1 / e^2, (V = 5.0, γ = 0.1, θ 
     K_x, K_ξ = K[:, 1:n_x], K[:, n_x+1:end]
     M = inv([A B; C D])
     M_12, M_22 = M[1:n_x, n_x+1:end], M[n_x+1:end, n_x+1:end]
-    (K_fbk = SMatrix{size(K_x)...}(K_x), K_fwd = SMatrix{size(M_22)...}(M_22 + K_x * M_12),
-     K_int = SMatrix{size(K_ξ)...}(K_ξ))
+    (K_fbk = K_x, K_fwd = M_22 + K_x * M_12, K_int = K_ξ)
 end
 
 # The weights of a keyword of `lqr_gains`, a `NamedTuple` by label, as a vector in
