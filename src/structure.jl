@@ -289,6 +289,9 @@ function _unfed_chain(feeds::Dict{Hop,Hop}, consumer::Hop)
     handed = Hop[]
     while haskey(feeds, consumer)
         producer = feeds[consumer]
+        # A producer below it feeds an output of its name, which the collision's
+        # refusal reports, and not the input.
+        startswith(first(producer), first(consumer) * "/") && break
         # A producer that is not the consumer's own assembly is a sibling, whose
         # wire is recorded only where it is fed (see `resolve_endpoint`).
         (isempty(first(producer)) || !startswith(first(consumer), first(producer) * "/")) &&

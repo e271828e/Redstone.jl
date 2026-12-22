@@ -1015,6 +1015,14 @@ function assembly_obligations()
         @test d isa UnconnectedInput && d.path == "m/i/a" && d.face === :e
         @test d.handed == [("m/i", :f), ("m", :g)]
 
+        # A nested assembly's output of the same name as the input does not feed it.
+        inner = Group((; a = Gain(1.0), b = ModedSource()); input_wires = ("f" => "a/e",),
+                      output_wires = ("b/out" => "f",))
+        err = failure(() -> build(Group((; i = inner, c = Gain(1.0)); local_wires = ("i/f" => "c/e",))))
+        @test kinds(err) == [FaceNameCollision, UnconnectedInput]
+        d = only(filter(x -> x isa UnconnectedInput, diagnostics(err)))
+        @test d.path == "i/a" && d.handed == [("i", :f)]
+
         # The parent's own typo against a child face is still its own refusal, and
         # the candidates are the child's face list.
         good = Group((; a = Gain(1.0)); input_wires = ("f" => "a/e",), output_wires = ("a/out" => "y",))
