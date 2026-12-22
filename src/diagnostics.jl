@@ -1392,22 +1392,14 @@ end
 # Deployment, periphery and services (§9.1, §11, §12, §13.5, §14)
 # ==============================================================================
 
-# Design: §12.6.
-"""An advance entry called before boundary zero has completed."""
-Base.@kwdef struct MissingInit <: Diagnostic
-    op::Symbol                               # the entry point called
-    status::Symbol                           # the simulation's status
-end
-message(d::MissingInit) =
-    "`$(d.op)` before `init!`: no run has opened and this simulation is " *
-    "`$(d.status)` — `init!` is mandatory (§12.6)"
-
 # Design: §11.3, §12.6, D-232, D-522.
 # Each is an immutable tuple and every site fills the payload through `collect`,
 # so no two refusals share one mutable list.
 const ADVANCE_LEGAL = (:initialized,)
 const READER_LEGAL = (:built, :initialized, :stopped, :errored)
 const STOPPED_SIM_LEGAL = (:built, :initialized, :stopped)
+const REST_LEGAL = (:initialized, :stopped)
+const RECORDED_LEGAL = (:initialized, :stopped, :errored)
 const ROSTER_LEGAL = (:built, :stopped)
 
 # Design: §11.3, §14.
@@ -1447,11 +1439,11 @@ message(d::ServiceLifecycle) =
     "fixed until the next door. Close it with `stop!(sim)` then `step!(sim)`, which advances " *
     "no frame, change the roster, and open the next run with `init!`, or with `restore!` of " *
     "a checkpoint taken first (§11.3, §12.6)" :
-    d.legal == [:consistent] ?
+    d.status === :built ?
+    "`$(d.op)` before `init!`: the simulation is `built`, with no run open — open one with " *
+    "`init!`, or with `restore!` of a checkpoint (§12.6)" :
     "`$(d.op)` on a model that is not consistent — it takes a model whose stores hold a " *
-    "settled boundary, which `init!` or `restore!` establishes and a throw undoes (§12.6, §14)" :
-    "`$(d.op)` is legal in $(_namelist(d.legal)), and this simulation is `$(d.status)` " *
-    "(§12.6, §14)"
+    "settled boundary, which `init!` or `restore!` establishes and a throw undoes (§12.6, §14)"
 
 # Design: §13.5.
 """An `ignore_stop_requests` path that names no stop requester."""

@@ -517,7 +517,7 @@ function diagnostics_kind_set()
             UserCodeFraming(path = "a/b", fn = "convert", store = :x, field = :p,
                             inner = Rational{Int}, cause = ErrorException("boom")),
             # Deployment, periphery and services
-            MissingInit(op = :run!, status = :built),
+            ServiceLifecycle(op = :run!, status = :built, legal = [:initialized]),
             ServiceLifecycle(op = :attach!, status = :running, legal = [:built, :stopped]),
             ServiceLifecycle(op = :attach!, status = :initialized, legal = [:built, :stopped]),
             ServiceLifecycle(op = :checkpoint, status = :errored, legal = [:initialized, :stopped]),
@@ -1998,6 +1998,13 @@ function diagnostics_kind_set()
                                          "(§11.3, §12.5, §12.6)")
         @test !occursin("latest", mid_run(:state)) && !occursin("latest", mid_run(:modes)) &&
               !occursin("latest", mid_run(:series))
+
+        # On a built simulation every refusal names the calls that open a run (§12.6).
+        for (op, legal) in ((:run!, [:initialized]), (:checkpoint, [:initialized, :stopped]),
+                            (:trace, [:initialized, :stopped, :errored]))
+            rendered = message(ServiceLifecycle(op = op, status = :built, legal = legal))
+            @test startswith(rendered, "`$op` before `init!`") && occursin("`restore!`", rendered)
+        end
 
         # A roster change in an open run names the pair that closes it (§11.3, D-522).
         rendered = message(ServiceLifecycle(op = :detach!, status = :initialized, legal = [:built, :stopped]))

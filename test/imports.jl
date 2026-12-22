@@ -27,7 +27,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     GuardForm,
     HandlerReturnKey, Heun, HeunStepper, IllegalPortType, IllegalStateLeaf, IllegalStoreField, IllegalWireEntry, InternalInvariant,
     KINDS, KindCounts, NO_COUNTS, LEGAL_BUNDLE, LevelEntry, LevenbergMarquardt, Linearization,
-    LoopError, LoopHooks, MalformedDatum, Marker, MissingInit,
+    LoopError, LoopHooks, MalformedDatum, Marker,
     MissingProbeValue, Model, ModelRequestedStop, ModelState,
     NO_STOP, NoFeedthrough, NoHooks, NonfiniteState, NotAttached, OutOfClaimEntry, Outputs, PRIMITIVE, Pacer, PacerStatus,
     PathResolution,

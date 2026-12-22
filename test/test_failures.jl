@@ -338,15 +338,15 @@ function failures_runtime()
         @test lifecycle(sim) === :built
         @test termination(sim) === nothing && !closed(sim.run)
         d =
-            carried(@test_throws DiagnosticError{MissingInit} step!(sim; t_end = 5.0))
+            carried(@test_throws DiagnosticError{ServiceLifecycle} step!(sim; t_end = 5.0))
         @test d.op === :step! && d.status === :built
         d =
-            carried(@test_throws DiagnosticError{MissingInit} run!(sim; t_end = 5.0))
+            carried(@test_throws DiagnosticError{ServiceLifecycle} run!(sim; t_end = 5.0))
         @test d.op === :run! && d.status === :built
 
         # No trace: the header is the checkpoint taken after boundary zero
         # publishes, so the throw left none, and `trace` refuses as at `built`.
-        d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
         @test d.op === :trace && d.status === :built
 
         # The reproduction is `init!` under the same condition (D-274): the same

@@ -662,7 +662,7 @@ function test_log()
         sim = Simulation(feedback_model(); Δt_frame = 1//100)
         authored = set(u = (ref = 0.0,))
         init!(sim, authored; log_signals = reads(a = get_output("sum", :e)))
-        helpers = (Redstone._check_recording, Redstone._reserve_log)
+        helpers = (Redstone._recording, Redstone._reserve_log)
         counts = specialization_counts(helpers)
         init!(sim, authored; log_signals = reads(b = get_output("sum", :e)))      # a new label
         init!(sim, authored; log_signals = reads(c = get_output("plant", :y)))    # another cell

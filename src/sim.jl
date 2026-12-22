@@ -509,65 +509,43 @@ function _stop_hit(sim::Simulation, ignored::Vector{String})
     nothing
 end
 
-# Design: §12.6, D-219.
-function _assert_advanceable(sim::Simulation, op::Symbol)
-    lifecycle_state = lifecycle(sim)
-    lifecycle_state === :initialized && return nothing
-    lifecycle_state === :built && throw(DiagnosticError(
-        MissingInit(op = op, status = lifecycle_state)))
-    lifecycle_state === :running && throw(DiagnosticError(
-        ServiceLifecycle(op = op, status = :running, legal = collect(ADVANCE_LEGAL))))
-    lifecycle_state === :stopped && throw(DiagnosticError(
-        ServiceLifecycle(op = op, status = :stopped, legal = collect(ADVANCE_LEGAL))))
-    throw(DiagnosticError(ServiceLifecycle(op = op, status = :errored, legal = collect(ADVANCE_LEGAL))))
-end
-
-# Design: §11.3, §12.6, §13.6, D-232, D-317.
-"""Throw `ServiceLifecycle` while `sim` is `:running`."""
-assert_stopped(sim::Simulation, op::Symbol) =
-    lifecycle(sim) === :running ?
-    throw(DiagnosticError(ServiceLifecycle(op = op, status = :running,
-                                           legal = collect(READER_LEGAL)))) : nothing
-
-# Design: §11.3, §12.6, D-232, D-522.
-"""Throw `ServiceLifecycle` unless `sim` is `:built` or `:stopped`, where no run is open."""
-function assert_configurable(sim::Simulation, op::Symbol)
-    lifecycle_state = lifecycle(sim)
-    lifecycle_state in ROSTER_LEGAL || throw(DiagnosticError(ServiceLifecycle(
-        op = op, status = lifecycle_state, legal = collect(ROSTER_LEGAL))))
+# Design: §11.3, §12.6, §13.6, D-219, D-232, D-317, D-522.
+"""Throw `ServiceLifecycle` unless `sim`'s state is in `legal`, one of diagnostics.jl's lists."""
+function _assert_lifecycle(sim::Simulation, op::Symbol, legal::Tuple{Vararg{Symbol}})
+    state_label = lifecycle(sim)
+    state_label in legal || throw(DiagnosticError(
+        ServiceLifecycle(op = op, status = state_label, legal = collect(legal))))
     nothing
 end
 
 # Forwarded to the model (model.jl, D-317).
 phase_bodies(sim::Simulation) = phase_bodies(sim.model)
 
-# Design: §11.4, §11.8, §12.6, D-255, D-274.
-# The log, the trace, the feed and the record need no clearing, since each door
-# has installed a fresh `Run` before this call. A stage in flight is waited out,
-# so every cell is left empty.
-function _reset_periphery!(sim::Simulation)
-    _reset_accounts!(sim, sim.data_plane.roster)
-    for entry in sim.data_plane.roster
-        _empty_cell!(_handle(entry).writer.cell)
-    end
-    _empty_cell!(sim.data_plane.harness.cell)
-    @atomic sim.control.stop_issuer = nothing
-    nothing
-end
-
 _empty_cell!(@nospecialize(cell::StagingCell)) =
     (_wait_pending!(cell) && _leave!(cell, CELL_EMPTY); nothing)
 
-# Design: §9.1, §11.2, D-229, D-261.
-# Each door calls it after its lifecycle gate and before its first write. Neither
-# it nor `_reserve_log` compiles for a read set's type, so a new selection costs little.
+# Design: §9.1, §11.2, D-229, D-261, D-530.
+"""A door's recording keywords, checked, with the cells a `log_signals` read set keeps."""
+struct Recording{R<:NamedTuple}
+    trace::Bool
+    log_signals::Bool
+    log_status::Bool
+    ranges::R                  # as `RunLog`'s
+    labels::Vector{Symbol}
+    log_every::Int
+    log_max::Int               # `typemax(Int)` for `Inf`
+end
+
+# Design: §9.1, §11.2, D-229, D-261, D-529.
+# Each door calls it after its lifecycle gate and before its first write. It does
+# not compile for a read set's type, so a new selection costs little.
 """
-Throw one `DiagnosticError` of every recording keyword or `restore` out of range and every
-unresolved read of a `log_signals` read set, else return the kept ranges and the set's labels.
+The `Recording` of the keywords `call` was given, or one thrown `DiagnosticError` of every
+keyword or `restore` out of range and every unresolved read of a `log_signals` read set.
 """
-Base.@nospecializeinfer function _check_recording(sim::Simulation, call::Symbol, trace_switch,
-                                                  @nospecialize(log_signals), log_status,
-                                                  log_every, log_max, restore = true)
+Base.@nospecializeinfer function _recording(sim::Simulation, call::Symbol, trace_switch,
+                                            @nospecialize(log_signals), log_status,
+                                            log_every, log_max, restore = true)
     diags = Diagnostic[]
     _arg(argument, v) = push!(diags, ArgumentInvalid(call = call, reason = :range,
                                                      argument = argument, value = v))
@@ -590,7 +568,8 @@ Base.@nospecializeinfer function _check_recording(sim::Simulation, call::Symbol,
         _arg(:log_max, log_max)
     restore isa Bool || _arg(:restore, restore)
     isempty(diags) || throw(DiagnosticError(diags))
-    (ranges, labels)
+    Recording(trace_switch, log_signals !== false, log_status, ranges, labels, Int(log_every),
+              log_max === Inf ? typemax(Int) : Int(log_max))
 end
 
 # Design: §11.2.
@@ -635,52 +614,45 @@ function _merged(ranges::Vector{UnitRange{Int}})
 end
 
 # Its own frame, so no root keeps a refused log through `_reserve_log`'s collection.
-@noinline function _mapped_log(table::SignalTable, log_parameters...)
-    run_log = RunLog(log_parameters..., table)
+@noinline function _mapped_log(table::SignalTable, recording::Recording, names::Vector{String})
+    run_log = RunLog(recording.log_signals, recording.log_status, recording.ranges,
+                     recording.labels, names, recording.log_every, recording.log_max, table)
     (run_log.signals || run_log.status) && _add_page!(run_log, table)
     run_log
 end
 
 # Design: §9.8, §11.2, D-137, D-530.
-# After the checks and before the first write, so a refusal leaves the old run
-# installed with its log (see `_open_run!`).
 """
 Reserve the log of the run a door opens, or throw `ArgumentInvalid` with the
 reason `:reservation` when the system refuses it.
 """
-Base.@nospecializeinfer function _reserve_log(sim::Simulation, call::Symbol, recording,
-                                              @nospecialize(log_signals), log_status::Bool,
-                                              log_every, log_max)
-    ranges, labels = recording
+function _reserve_log(sim::Simulation, call::Symbol, recording::Recording)
     writer_names = String[[_who(entry) for entry in sim.data_plane.roster]; "harness"; "loop"]
-    bound = log_max === Inf ? typemax(Int) : Int(log_max)
     try
-        _mapped_log(sim.model.exec.table, log_signals !== false, log_status, ranges, labels,
-                    writer_names, Int(log_every), bound)
+        _mapped_log(sim.model.exec.table, recording, writer_names)
     catch err
         err isa SystemError || err isa OverflowError || err isa OutOfMemoryError || rethrow()
         err isa OverflowError || GC.gc()         # frees what the refused log had mapped
-        throw(DiagnosticError(ArgumentInvalid(call = call, reason = :reservation,
-                                              argument = :log_max, value = log_max)))
+        throw(DiagnosticError(ArgumentInvalid(
+            call = call, reason = :reservation, argument = :log_max,
+            value = recording.log_max == typemax(Int) ? Inf : recording.log_max)))
     end
 end
 
 # Design: §9.8, §11.5, §12.6, D-543.
-# After `_reserve_log`, so a log the system refuses leaves no page mapped for
-# its collection to miss. A refused page maps nothing.
 """
-Reserve the trace of the run a door opens, `nothing` under `trace = false`, or throw
-`ArgumentInvalid` with the reason `:reservation` when the system refuses its first page.
+Reserve the trace of the run a door opens over `schemas`, `nothing` under `trace = false`,
+or throw `ArgumentInvalid` with the reason `:reservation` when the system refuses its first page.
 """
-function _reserve_trace(sim::Simulation, call::Symbol,
-                        inherited::Vector{Pair{String,Vector{Symbol}}}, trace_switch::Bool)
-    trace_switch || return nothing
+function _reserve_trace(sim::Simulation, call::Symbol, recording::Recording,
+                        schemas::Vector{Pair{String,Vector{Symbol}}})
+    recording.trace || return nothing
     try
-        RunTrace(sim.model.exec.act.layout, vcat(inherited, _writer_schemas(sim.data_plane)))
+        RunTrace(sim.model.exec.act.layout, schemas)
     catch err
         err isa SystemError || err isa OutOfMemoryError || rethrow()
         throw(DiagnosticError(ArgumentInvalid(call = call, reason = :reservation,
-                                              argument = :trace, value = trace_switch)))
+                                              argument = :trace, value = true)))
     end
 end
 
@@ -707,26 +679,45 @@ function _report_log_memory!(plane::DataPlane, run_log::RunLog, total::Integer)
     nothing
 end
 
-# Design: §11.2, §11.5, §12.6, §12.7, D-255, D-260, D-261, D-274, D-317, D-524,
-# D-527, D-540, D-543, D-544.
-# The trace's length starts at `frame`, so its records carry the trajectory's
-# own frame ordinals. A door calls it first among its writes, so a throw past it
-# leaves an unopened run. Only the collector unmaps the replaced log.
+"""The writer schemas of a run that replays no recording."""
+const NO_SCHEMAS = Pair{String,Vector{Symbol}}[]
+
+# Design: §9.8, §11.2, §11.4, §11.5, §11.8, §12.6, §12.7, D-255, D-260, D-261, D-274,
+# D-317, D-429, D-524, D-527, D-530, D-540, D-543, D-544.
+# A refused reservation leaves the old run installed with its log, and the trace's
+# comes second, so a refused log leaves no page mapped for its collection to miss.
+# `settle` is unspecialized, so the doors share one compile.
 """
-Install the run a door opens, with `run_log` its log, `run_trace` its trace, `header` its
-checkpoint or `nothing` where the door takes it later and `inherited` a recording's schemas.
+Open a run for the door `op`, past the door's own refusals. Reserve its log and trace,
+install it, empty every staging cell, and call `settle` with the run's hooks to write the
+model and publish the first boundary. The run starts at `frame` and `boundary`, with
+`inherited` a recording's schemas and `feed` the recording attached.
 """
-function _open_run!(sim::Simulation, run_log::RunLog, run_trace::Union{Nothing,RunTrace},
-                    header, inherited, feed, frame::Int, boundary::Int)
-    run_trace === nothing || (run_trace.header = header; run_trace.frames = frame)
+function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::Recording,
+                frame::Int, boundary::Int, inherited = NO_SCHEMAS, feed = nothing)
+    plane, table = sim.data_plane, sim.model.exec.table
+    run_log = _reserve_log(sim, op, recording)
+    run_trace = _reserve_trace(sim, op, recording, vcat(inherited, _writer_schemas(plane)))
+    # the trace's length starts at `frame`, so its records carry the trajectory's ordinals
+    run_trace === nothing || (run_trace.frames = frame)
+    # the first write, so a throw past it leaves an unopened run
     sim.run = Run(run_log, run_trace, feed, nothing, frame, boundary, false)
-    _fill_pool!(sim.data_plane, sim.model.exec.table, sim.model.deployment.build,
-                length(sim.data_plane.roster) + 2)
+    _fill_pool!(plane, table, sim.model.deployment.build, length(plane.roster) + 2)
     _collect_dropped_logs(Sys.total_memory())
-    _take!(sim.data_plane.loop_diag)              # a replaced log's advisory, which no frame drained
-    _report_log_memory!(sim.data_plane, run_log, Sys.total_memory())
-    _compile_drains!(sim.data_plane, sim.model.exec.table, run_trace, length(inherited))
-    feed === nothing || _precompile_feed(feed, sim.data_plane, run_trace)
+    _take!(plane.loop_diag)              # a replaced log's advisory, which no frame drained
+    _report_log_memory!(plane, run_log, Sys.total_memory())
+    _compile_drains!(plane, table, run_trace, length(inherited))
+    feed === nothing || _precompile_feed(feed, plane, run_trace)
+    _reset_accounts!(sim, plane.roster)
+    for entry in plane.roster
+        _empty_cell!(_handle(entry).writer.cell)
+    end
+    _empty_cell!(plane.harness.cell)
+    @atomic sim.control.stop_issuer = nothing
+    settle(LoopHooks(sim, plane.roster, nothing, NONE_IGNORED))
+    # taken after the settling, so a throw inside it leaves no header
+    run_trace === nothing || (run_trace.header = _checkpoint(sim))
+    @atomic :release sim.run.opened = true   # the last write
     nothing
 end
 
@@ -837,27 +828,12 @@ simulation `built`. The last run's log is gone by then, and [`series`](@ref) and
 """
 function init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
                @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
-    lifecycle_state = lifecycle(sim)
-    lifecycle_state === :running && throw(DiagnosticError(
-        ServiceLifecycle(op = :init!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
-    lifecycle_state === :errored && throw(DiagnosticError(
-        ServiceLifecycle(op = :init!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
-    recording = _check_recording(sim, :init!, trace, log_signals, log_status, log_every, log_max)
+    _assert_lifecycle(sim, :init!, STOPPED_SIM_LEGAL)
+    recording = _recording(sim, :init!, trace, log_signals, log_status, log_every, log_max)
     _check_origin(sim.model, :init!, t0)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64)   # both refusals precede every write
     assert_total(plan, sim.model.deployment.build.structure, :init!)
-    run_log = _reserve_log(sim, :init!, recording, log_signals, log_status, log_every, log_max)
-    run_trace = _reserve_trace(sim, :init!, Pair{String,Vector{Symbol}}[], trace)
-    _open_run!(sim, run_log, run_trace, nothing, Pair{String,Vector{Symbol}}[], nothing, 0, 0)
-    _reset_periphery!(sim)
-    init!(sim.model, plan; t0, hooks = LoopHooks(sim, sim.data_plane.roster, nothing, NONE_IGNORED))
-    # taken after boundary zero, so a throw inside it leaves no header
-    # (§11.5, D-274)
-    trc = sim.run.trace
-    trc === nothing ||
-        (trc.header = Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary))
-    @atomic :release sim.run.opened = true   # the door's last write (D-527)
-    nothing
+    _open!(hooks -> init!(sim.model, plan; t0, hooks), sim, :init!, recording, 0, 0)
 end
 
 # Design: §12.4, §12.6, §13.4, D-273, D-274, D-319, D-429.
@@ -883,19 +859,11 @@ inside the frame. A frame cut by a throw, an
 `errored`.
 """
 function checkpoint(sim::Simulation)
-    _assert_at_rest(sim, :checkpoint)
-    Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary)
+    # the lifecycle alone: the model's gate refuses a clock inside a frame
+    _assert_lifecycle(sim, :checkpoint, REST_LEGAL)
+    _checkpoint(sim)
 end
-
-# Design: §12.6, §13.4, D-274, D-429.
-# The lifecycle alone. A `t*` stop leaves the clock inside a frame, and only
-# the model's gate refuses that, so each caller reaches it before any write.
-function _assert_at_rest(sim::Simulation, op::Symbol)
-    lifecycle_state = lifecycle(sim)
-    lifecycle_state in (:initialized, :stopped) || throw(DiagnosticError(ServiceLifecycle(
-        op = op, status = lifecycle_state, legal = [:initialized, :stopped])))
-    nothing
-end
+_checkpoint(sim::Simulation) = Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary)
 
 # Design: §12.6, D-223, D-261, D-273, D-429, D-527.
 """
@@ -948,40 +916,14 @@ after the refusals, an interrupt included, also leaves the simulation `built`.
 """
 function overlay!(sim::Simulation, condition = set(); trace = true, @nospecialize(log_signals = true),
                   log_status = true, log_every = 1, log_max = 65536)
-    _assert_at_rest(sim, :overlay!)
+    _assert_lifecycle(sim, :overlay!, REST_LEGAL)
     _assert_at_rest(sim.model, :overlay!)   # the clock, before any write; the plan method repeats it
-    recording = _check_recording(sim, :overlay!, trace, log_signals, log_status, log_every, log_max)
+    recording = _recording(sim, :overlay!, trace, log_signals, log_status, log_every, log_max)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64;
                              base = _held_stores(sim.model.exec))   # the refusals precede every write
-    run_log = _reserve_log(sim, :overlay!, recording, log_signals, log_status, log_every, log_max)
-    run_trace = _reserve_trace(sim, :overlay!, Pair{String,Vector{Symbol}}[], trace)
-    _open_run!(sim, run_log, run_trace, nothing, Pair{String,Vector{Symbol}}[], nothing,
-               sim.run.frame, sim.run.boundary)
-    _reset_periphery!(sim)
-    sim.run.boundary -= 1   # the settling re-publishes the stopped run's last ordinal
-    overlay!(sim.model, plan; hooks = LoopHooks(sim, sim.data_plane.roster, nothing, NONE_IGNORED))
-    # taken after the settling, so a throw inside it leaves no header
-    # (§11.5, D-429)
-    trc = sim.run.trace
-    trc === nothing ||
-        (trc.header = Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary))
-    @atomic :release sim.run.opened = true   # the door's last write (D-527)
-    nothing
-end
-
-# Design: §12.3, §12.6, §12.7, D-230, D-274, D-317, D-527.
-# A checkpoint is taken after its boundary's publication, so its ordinal is one
-# past that boundary's, and the step back re-publishes under the same ordinal.
-"""Open a run from `cp` and copy its state back, publishing one snapshot."""
-function _enter_checkpoint!(sim::Simulation, run_log::RunLog, run_trace::Union{Nothing,RunTrace},
-                            cp::Checkpoint, inherited, feed)
-    _open_run!(sim, run_log, run_trace, run_trace === nothing ? nothing : _detach(cp), inherited,
-               feed, cp.frame, cp.boundary)
-    _reset_periphery!(sim)
-    sim.run.boundary -= 1
-    _restore_state!(sim.model, cp.state; hooks = LoopHooks(sim, sim.data_plane.roster, nothing, NONE_IGNORED))
-    @atomic :release sim.run.opened = true   # the door's last write (D-527)
-    nothing
+    # the settling re-publishes the run's last ordinal
+    _open!(hooks -> overlay!(sim.model, plan; hooks), sim, :overlay!, recording,
+           sim.run.frame, sim.run.boundary - 1)
 end
 
 # Design: §9.2, §12.3, §12.6, D-230, D-261, D-274, D-318, D-319.
@@ -1033,47 +975,29 @@ A throw inside the copy or the publication arrives as a `StepError` with host
 `built`. Any other throw after the refusals, an interrupt included, also leaves
 the simulation `built`.
 """
-function restore!(sim::Simulation, cp::Checkpoint; trace = true, @nospecialize(log_signals = true),
-                  log_status = true, log_every = 1, log_max = 65536)
-    lifecycle_state = lifecycle(sim)
-    lifecycle_state === :running && throw(DiagnosticError(
-        ServiceLifecycle(op = :restore!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
-    lifecycle_state === :errored && throw(DiagnosticError(
-        ServiceLifecycle(op = :restore!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
-    recording = _check_recording(sim, :restore!, trace, log_signals, log_status, log_every, log_max)
-    diags = Diagnostic[]
-    _check_checkpoint!(diags, sim.model, cp.state)
-    _check_grid!(diags, cp.state)
-    isempty(diags) || throw(DiagnosticError(diags))
-    run_log = _reserve_log(sim, :restore!, recording, log_signals, log_status, log_every, log_max)
-    run_trace = _reserve_trace(sim, :restore!, Pair{String,Vector{Symbol}}[], trace)
-    _enter_checkpoint!(sim, run_log, run_trace, cp, Pair{String,Vector{Symbol}}[], nothing)
-    nothing
-end
-
-function restore!(sim::Simulation, model_state::ModelState{Float64}; trace = true,
+function restore!(sim::Simulation, source::Union{Checkpoint,ModelState}; trace = true,
                   @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
-    lifecycle_state = lifecycle(sim)
-    lifecycle_state === :running && throw(DiagnosticError(
-        ServiceLifecycle(op = :restore!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
-    lifecycle_state === :errored && throw(DiagnosticError(
-        ServiceLifecycle(op = :restore!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
-    recording = _check_recording(sim, :restore!, trace, log_signals, log_status, log_every, log_max)
+    model_state = source isa Checkpoint ? source.state : source
+    model_state isa ModelState{Float64} || throw(DiagnosticError(CheckpointMismatch(
+        what = :scalar, expected = typeof(model_state.t), found = Float64)))
+    _assert_lifecycle(sim, :restore!, STOPPED_SIM_LEGAL)
+    recording = _recording(sim, :restore!, trace, log_signals, log_status, log_every, log_max)
     diags = Diagnostic[]
     _check_checkpoint!(diags, sim.model, model_state)
     k = _check_grid!(diags, model_state)   # the frame the state's clock sits inside
     isempty(diags) || throw(DiagnosticError(diags))
-    run_log = _reserve_log(sim, :restore!, recording, log_signals, log_status, log_every, log_max)
-    run_trace = _reserve_trace(sim, :restore!, Pair{String,Vector{Symbol}}[], trace)
-    # a fresh trajectory at frame `k`, its restored boundary under ordinal 0
-    _enter_checkpoint!(sim, run_log, run_trace, Checkpoint(model_state, k, 1),
-                       Pair{String,Vector{Symbol}}[], nothing)
-    nothing
+    # a model's state starts a trajectory at frame `k`, its restored boundary under ordinal 0
+    _enter_checkpoint!(sim, :restore!, recording,
+                       source isa Checkpoint ? source : Checkpoint(model_state, k, 1))
 end
 
-# Design: D-319.
-restore!(::Simulation, ::ModelState{T}; kw...) where {T} =
-    throw(DiagnosticError(CheckpointMismatch(what = :scalar, expected = T, found = Float64)))
+# Design: §12.3, §12.6, §12.7, D-230, D-274, D-317.
+# A checkpoint is taken after its boundary's publication, so its ordinal is one
+# past that boundary's, and the step back re-publishes under the same ordinal.
+"""Open a run from `cp`, under `feed` where a recording is attached."""
+_enter_checkpoint!(sim::Simulation, op::Symbol, recording::Recording, cp::Checkpoint, feed...) =
+    _open!(hooks -> _restore_state!(sim.model, cp.state; hooks), sim, op, recording,
+           cp.frame, cp.boundary - 1, feed...)
 
 # Design: §14.8, D-319.
 """
@@ -1105,11 +1029,7 @@ committed state it leaves the commit in place.
 Base.@nospecializeinfer function trim!(sim::Simulation, problem::TrimProblem;
                                        @nospecialize(baseline = set()), t0 = 0,
                                        @nospecialize(backend = LevenbergMarquardt()))
-    lifecycle_state = lifecycle(sim)
-    lifecycle_state === :running && throw(DiagnosticError(ServiceLifecycle(
-        op = :trim!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
-    lifecycle_state === :errored && throw(DiagnosticError(ServiceLifecycle(
-        op = :trim!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
+    _assert_lifecycle(sim, :trim!, STOPPED_SIM_LEGAL)
     origin = _check_origin(sim.model, :trim!, t0)
     _trim!(sim.model, problem, baseline, origin, backend,
            condition -> init!(sim, condition; t0 = origin))
@@ -1145,11 +1065,7 @@ function linearize(sim::Simulation, tap_set::Taps; about = nothing, t0 = nothing
     _check_about_time(about, t0)
     # The gate runs before any resolution and names `linearize` for both forms,
     # which leaves `checkpoint` only the mid-frame refusal (§14).
-    lifecycle_state = lifecycle(sim)
-    legal = about === nothing ? [:initialized, :stopped] : collect(STOPPED_SIM_LEGAL)
-    lifecycle_state in legal ||
-        throw(DiagnosticError(ServiceLifecycle(op = :linearize, status = lifecycle_state,
-                                               legal = legal)))
+    _assert_lifecycle(sim, :linearize, about === nothing ? REST_LEGAL : STOPPED_SIM_LEGAL)
     operating_point = about === nothing ? checkpoint(sim).state : nothing
     _linearize(sim.model, tap_set, operating_point, about, t0)
 end
@@ -1248,11 +1164,10 @@ replay. A live run that ignored some requests replays under the same
 `ignore_stop_requests`.
 
 `replay!` is refused as `ServiceLifecycle` while `running`, and once `errored`,
-as `init!` is. Under `restore = false` it needs an `initialized` simulation, and
-is refused as `MissingInit` when `built` and as `ServiceLifecycle` otherwise. A
-keyword out of range, or both `to_boundary` and `to_time`, is refused as
-`ArgumentInvalid`, and an ignored path that names no requester as
-`StopRequestInvalid`.
+as `init!` is. Under `restore = false` it is refused the same way unless the
+simulation is `initialized`. A keyword out of range, or both `to_boundary` and
+`to_time`, is refused as `ArgumentInvalid`, and an ignored path that names no
+requester as `StopRequestInvalid`.
 
 A header that does not match this simulation is refused as `CheckpointMismatch`
 or `ReplaySchemaMismatch` before any record is read. The records' own
@@ -1280,17 +1195,10 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
                  trace = true, @nospecialize(log_signals = true), log_status = true, log_every = 1,
                  log_max = 65536, restore = true)
     control = sim.control
-    if restore !== false     # a non-`Bool` is refused with the keywords below
-        lifecycle_state = lifecycle(sim)
-        lifecycle_state === :running && throw(DiagnosticError(
-            ServiceLifecycle(op = :replay!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
-        lifecycle_state === :errored && throw(DiagnosticError(
-            ServiceLifecycle(op = :replay!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
-    else
-        _assert_advanceable(sim, :replay!)   # the feed joins a trajectory in progress (§12.7)
-    end
-    recording = _check_recording(sim, :replay!, trace, log_signals, log_status, log_every, log_max,
-                                 restore)
+    # under `restore = false` the feed joins a trajectory in progress (§12.7); a
+    # non-`Bool` is refused with the keywords below
+    _assert_lifecycle(sim, :replay!, restore === false ? ADVANCE_LEGAL : STOPPED_SIM_LEGAL)
+    recording = _recording(sim, :replay!, trace, log_signals, log_status, log_every, log_max, restore)
     p, margin_seconds = _pace_value(pace, :replay!), _margin_value(margin, :replay!)
     to_boundary === nothing || to_time === nothing ||
         throw(DiagnosticError(ArgumentInvalid(call = :replay!, reason = :both_given)))
@@ -1317,13 +1225,11 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
                             value = to_time)))
     end
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
-    cp = restore ? trc.header : Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary)
-    run_log = _reserve_log(sim, :replay!, recording, log_signals, log_status, log_every, log_max)
-    run_trace = _reserve_trace(sim, :replay!, trc.schemas, trace)
+    cp = restore ? trc.header : _checkpoint(sim)
     # placed before the door's first write, so no run holds the feed unplaced (D-527)
     feed.next = something(findfirst(record -> record.frame > cp.frame, feed.records),
                           length(feed.records) + 1)
-    _enter_checkpoint!(sim, run_log, run_trace, cp, trc.schemas, feed)
+    _enter_checkpoint!(sim, :replay!, recording, cp, trc.schemas, feed)
     upto = to_boundary === nothing ? trc.frames : Int(to_boundary)
     @atomic control.pace = p
     @atomic control.margin = margin_seconds
@@ -1351,12 +1257,11 @@ The input mode returns to `:live` on its own only at the recording's end.
 last ten seconds again.
 
 `live!` is legal only on an `initialized` simulation in the `:replay` mode. It
-is refused as `MissingInit` when `built`, and as `ServiceLifecycle` while
-`running`, `stopped` or `errored`. A simulation already `:live` is refused as
-`ArgumentInvalid`, since it has no recording to drop.
+is refused as `ServiceLifecycle` in any other lifecycle state. A simulation
+already `:live` is refused as `ArgumentInvalid`, since it has no recording to drop.
 """
 function live!(sim::Simulation)
-    _assert_advanceable(sim, :live!)
+    _assert_lifecycle(sim, :live!, ADVANCE_LEGAL)
     run = sim.run
     run.feed === nothing && throw(DiagnosticError(
         ArgumentInvalid(call = :live!, reason = :not_replaying)))
@@ -1427,10 +1332,9 @@ bit-identical to an unpaced one. A frame that overruns leaves
 With fewer threads than rostered devices plus one, the loop reports
 `ThreadBudget` into its cell.
 
-`run!` needs an `initialized` simulation. It is refused as `MissingInit` when
-`built`, since [`init!`](@ref) or another call that opens a run must come first,
-and as `ServiceLifecycle` when `running`, `stopped` or `errored`. A keyword out
-of range is refused as `ArgumentInvalid`, and an ignored path that names no
+`run!` needs an `initialized` simulation, which [`init!`](@ref) or another call
+that opens a run leaves. In any other state it is refused as `ServiceLifecycle`.
+A keyword out of range is refused as `ArgumentInvalid`, and an ignored path that names no
 requester as `StopRequestInvalid`.
 
 # Keywords
@@ -1445,7 +1349,7 @@ requester as `StopRequestInvalid`.
 """
 function run!(sim::Simulation; pace = Inf, margin = 0.003, t_end = Inf,
               ignore_stop_requests = ())
-    _assert_advanceable(sim, :run!)
+    _assert_lifecycle(sim, :run!, ADVANCE_LEGAL)
     p, margin_seconds = _pace_value(pace, :run!), _margin_value(margin, :run!)
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :run!)
     # A `:replay` run is bounded by the recording, so the warning would be false
@@ -1965,8 +1869,8 @@ mode `:live`.
 `step!` advances one frame when neither `frames` nor `t_plus` is given. The two
 are mutually exclusive.
 
-`step!` needs an `initialized` simulation, as `run!` does. It is refused as
-`MissingInit` when `built`, and as `ServiceLifecycle` otherwise. Both `frames`
+`step!` needs an `initialized` simulation, as `run!` does, and is refused as
+`ServiceLifecycle` otherwise. Both `frames`
 and `t_plus`, or either out of range, is refused as `ArgumentInvalid`, and an
 ignored path that names no requester as `StopRequestInvalid`.
 
@@ -1983,7 +1887,7 @@ ignored path that names no requester as `StopRequestInvalid`.
 function step!(sim::Simulation; frames = nothing, t_plus = nothing,
                t_end = Inf, ignore_stop_requests = ())
     control = sim.control
-    _assert_advanceable(sim, :step!)
+    _assert_lifecycle(sim, :step!, ADVANCE_LEGAL)
     # own keywords first, then the policy, then the write: `replay!`'s order too
     frames === nothing || t_plus === nothing ||
         throw(DiagnosticError(ArgumentInvalid(call = :step!, reason = :both_given)))
@@ -2255,7 +2159,7 @@ does not resolve as `ReadResolution`.
 function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBinding;
                  should_abort::Bool = false)
     plane = sim.data_plane
-    assert_configurable(sim, :attach!)
+    _assert_lifecycle(sim, :attach!, ROSTER_LEGAL)
     check_binding(new_binding)
     check_device(dev, new_binding)
     for entry in plane.roster                          # identity, before claims (§11.3)
@@ -2321,7 +2225,7 @@ once `errored`, as `attach!` is. A device not on the roster is refused as
 """
 function detach!(sim::Simulation, dev::AbstractDevice)
     plane = sim.data_plane
-    assert_configurable(sim, :detach!)
+    _assert_lifecycle(sim, :detach!, ROSTER_LEGAL)
     slot = findfirst(e -> e.dev === dev, plane.roster)
     slot === nothing && throw(DiagnosticError(NotAttached(
         device = _typename(dev), roster = [_who(e) for e in plane.roster])))
@@ -2695,7 +2599,7 @@ function series(sim::Simulation, read_set::Reads)
         label in _SERIES_FIELDS && throw(DiagnosticError(ReadSetMisuse(
             observed = ReadSelector, reason = :reserved_label, label = label)))
     end
-    assert_stopped(sim, :series)
+    _assert_lifecycle(sim, :series, READER_LEGAL)
     run_log = sim.run.log
     run_log.signals || throw(DiagnosticError(ArgumentInvalid(call = :series, reason = :disabled)))
     reader = _compile_reads(read_set, sim.model.deployment.build, Float64; source = :table)
@@ -2784,7 +2688,7 @@ is, and as `ArgumentInvalid` with the reason `:disabled` under the opening
 call's `log_status = false`.
 """
 function status_series(sim::Simulation)
-    assert_stopped(sim, :status_series)
+    _assert_lifecycle(sim, :status_series, READER_LEGAL)
     run_log = sim.run.log
     run_log.status ||
         throw(DiagnosticError(ArgumentInvalid(call = :status_series, reason = :disabled)))
@@ -2812,18 +2716,15 @@ The run keeps its trace in a compact form of its own. Each call builds a new
 `Trace` from it and allocates every record anew, so its cost follows the run's
 length.
 
-`trace` is refused as `ServiceLifecycle` while `running`, as [`series`](@ref)
-is, and as `MissingInit` while the simulation is `built`. A simulation is
+`trace` is refused as `ServiceLifecycle` while the simulation is `running`, as
+[`series`](@ref) is, and while it is `built`. A simulation is
 `built` before [`init!`](@ref) or another call that opens a run, and after an
 `init!` whose [boundary zero](@ref g-boundary-zero) threw. Under the opening
 call's `trace = false` it is refused as `ArgumentInvalid`.
 """
 function trace(sim::Simulation)
-    assert_stopped(sim, :trace)
-    lifecycle_state = lifecycle(sim)
+    _assert_lifecycle(sim, :trace, RECORDED_LEGAL)
     trc = sim.run.trace
-    lifecycle_state === :built &&
-        throw(DiagnosticError(MissingInit(op = :trace, status = lifecycle_state)))
     trc === nothing &&        # §11.5's kill switch, which rides on the run's trace (D-260)
         throw(DiagnosticError(ArgumentInvalid(call = :trace, reason = :disabled)))
     Trace(_detach(trc.header), copy(trc.schemas),
@@ -2834,7 +2735,10 @@ end
 
 # Design: §7.3, §11.3, §14.4, Appendix B, D-317, D-440, D-488.
 signal(sim::Simulation, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
-    (assert_stopped(sim, :signal); signal(sim.model, path, leaf))
-state(sim::Simulation, path::AbstractString) = (assert_stopped(sim, :state); state(sim.model, path))
-gather(sim::Simulation, @nospecialize(read)) = (assert_stopped(sim, :gather); gather(sim.model, read))
-modes(sim::Simulation, path::AbstractString) = (assert_stopped(sim, :modes); modes(sim.model, path))
+    (_assert_lifecycle(sim, :signal, READER_LEGAL); signal(sim.model, path, leaf))
+state(sim::Simulation, path::AbstractString) =
+    (_assert_lifecycle(sim, :state, READER_LEGAL); state(sim.model, path))
+gather(sim::Simulation, @nospecialize(read)) =
+    (_assert_lifecycle(sim, :gather, READER_LEGAL); gather(sim.model, read))
+modes(sim::Simulation, path::AbstractString) =
+    (_assert_lifecycle(sim, :modes, READER_LEGAL); modes(sim.model, path))

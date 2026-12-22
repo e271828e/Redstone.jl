@@ -207,9 +207,9 @@ function test_lifecycle()
         sim = Simulation(feedback_model(); Δt_frame = 1//50)
         @test lifecycle(sim) === :built
         @test termination(sim) === nothing && !closed(sim.run)
-        d = carried(@test_throws DiagnosticError{MissingInit} run!(sim; t_end = 1.0))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} run!(sim; t_end = 1.0))
         @test d.op === :run! && d.status === :built
-        d = carried(@test_throws DiagnosticError{MissingInit} step!(sim; t_end = 1.0))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} step!(sim; t_end = 1.0))
         @test d.op === :step!
 
         init!(sim, set(u = (ref = 0.0,)))
@@ -240,7 +240,7 @@ function test_lifecycle()
         @test mode(sim) === :live && placeholder.feed === nothing && !closed(placeholder)
         @test isempty(series(sim, reads()).t) && termination(sim) === nothing
         @test placeholder.trace === nothing
-        d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
         @test d.op === :trace && d.status === :built
 
         # `init!` allocates a fresh run rather than clearing this one (§12.6), and
@@ -968,12 +968,12 @@ function test_lifecycle()
         # leaves, so no advance runs on the half-transitioned stores.
         @test failure(() -> init!(sim, set(u = (in = true,)))) isa StepError
         @test lifecycle(sim) === :built
-        d = carried(@test_throws DiagnosticError{MissingInit} step!(sim; t_end = 5.0))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} step!(sim; t_end = 5.0))
         @test d.op === :step! && d.status === :built
         @test termination(sim) === nothing
         @test latest(sim).t == 0.2                       # the last published snapshot stands
         # the header is taken after boundary zero publishes, so the throw left none
-        d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
         @test d.op === :trace && d.status === :built
 
         init!(sim, set(u = (in = false,)))     # `built` is re-initializable
@@ -1024,7 +1024,7 @@ function test_lifecycle()
         @test err.host === :overlay && err.boundary == 2 && err.t == 0.2
         @test err.cursor.path == "c" && err.cursor.phase === :round
         @test lifecycle(sim) === :built && termination(sim) === nothing
-        d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
         @test d.op === :trace && d.status === :built
         @test carried(@test_throws DiagnosticError{ServiceLifecycle} overlay!(sim, set())).status === :built
         init!(sim, set(u = (in = false,)))         # `built` is re-initializable
@@ -1048,9 +1048,9 @@ function test_lifecycle()
             rig.at_checkpoint[] = Returns(nothing)
             @test err isa ErrorException && sim.model.consistent
             @test lifecycle(sim) === :built && !(@atomic sim.run.opened)
-            d = carried(@test_throws DiagnosticError{MissingInit} step!(sim))
+            d = carried(@test_throws DiagnosticError{ServiceLifecycle} step!(sim))
             @test d.op === :step! && d.status === :built
-            d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+            d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
             @test d.op === :trace && d.status === :built
             init!(sim, point)                      # the next door replaces the unopened run
             @test step!(sim) == 1 && lifecycle(sim) === :initialized && trace(sim).frames == 1

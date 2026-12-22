@@ -139,7 +139,7 @@ function trace_recording()
         # Before the first `init!` there is no header, so there is no recording, and
         # the refusal is the one an advance entry gives (§12.6).
         sim = Simulation(three_root_inputs(); Δt_frame = 1//10)
-        d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
         @test d.op === :trace && d.status === :built
 
         init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
@@ -166,7 +166,7 @@ function trace_recording()
         wait(task)
         @test err isa DiagnosticError{ServiceLifecycle}
         @test diagnostic(err).op === :trace && diagnostic(err).status === :running
-        @test diagnostic(err).legal == [:built, :initialized, :stopped, :errored]
+        @test diagnostic(err).legal == [:initialized, :stopped, :errored]     # a built one has no trace
         @test lifecycle(sim) === :stopped
         @test last(trace(sim).batches).entries == Pair{Int,Any}[1 => 1.0]
     end
@@ -1125,7 +1125,7 @@ function trace_replay_loop()
         # `live!` is not a door into `initialized`: it moves the mode of a simulation
         # that already has a trajectory, so `built` refuses as an advance entry does.
         raw = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        d = carried(@test_throws DiagnosticError{MissingInit} live!(raw))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} live!(raw))
         @test d.op === :live! && d.status === :built
 
         # Both terminal states refuse under the ordinary lifecycle gate.
@@ -1443,7 +1443,7 @@ function trace_discarded_harness()
 
         # …and it joins a trajectory in progress, so only `initialized` admits it.
         raw = Simulation(replay_model(9.0); Δt_frame = 1//10, Δt_base = 1//10)
-        d = carried(@test_throws DiagnosticError{MissingInit} replay!(raw, trc; restore = false))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} replay!(raw, trc; restore = false))
         @test d.op === :replay! && d.status === :built
     end
 
@@ -1604,7 +1604,9 @@ function trace_checkpoints()
         @test same_table(header.state.table, cp.state.table)
         @test (header.state.t, header.frame, header.boundary, header.state.t₀) ==
               (cp.state.t, cp.frame, cp.boundary, cp.state.t₀)
-        @test header.state.deployment == cp.state.deployment && header.state.layout === cp.state.layout
+        @test header.state.deployment == cp.state.deployment
+        @test all(name -> getfield(header.state.layout, name) == getfield(cp.state.layout, name),
+                  fieldnames(typeof(cp.state.layout)))
         # its records are keyed by the trajectory's own frames
         @test trace(twin).frames == cp.frame && isempty(trace(twin).batches)
 
