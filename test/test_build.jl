@@ -2603,8 +2603,8 @@ const DECLARATION_LAYER = (
     leaf_declarations, declarations_found, foreign_declarations,
     has_stage, _declares, _declares_workspace, declared_at, bundle_names,
     event_bundle_names, children, _children, _walked_children, _contract,
-    resolve_terminal, resolve_source, _workspace, _check_handler,
-    resolve_dest, _check_transparent, _container_fields, _elements, _element_keys,
+    resolve_terminal, resolve_endpoint, _workspace, _check_handler,
+    _wire!, _check_transparent, _container_fields, _elements, _element_keys,
     _is_container, terminal_producer, face_routes, membership, LevelEntry, Child,
     local_wires, input_wires, output_wires)
 

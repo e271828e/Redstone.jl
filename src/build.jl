@@ -732,7 +732,7 @@ the root-input types, `nothing` where every consumer's entry is abstract.
 """
 function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
     # By index, since a closure must not capture the instance (see `_walk!`).
-    conns = [[face => draft.feeds[(draft.paths[ci], face)]
+    conns = [[face => terminal_producer(draft, (draft.paths[ci], face))
               for face in keys(_contract(u_types, draft.instances[ci]))]
              for ci in eachindex(draft.paths)]
     contracts_at(fn, scalar) = [at_component(() -> declared_at(fn, draft.instances[ci],

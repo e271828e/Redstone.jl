@@ -527,7 +527,7 @@ function test_descriptor()
         @test function_of(single(Undeclared())) == only(diagnostics(err)).stage
         marks_of(model) = only(descriptor(failure(() -> build(model))).failure.diagnostics).marks
         @test marks_of(DoubleFed(SampledLoop(), ModedSource(), ModedSource())) ==
-              (ports = [(path = "loop/sum", port = "a")], wires = [])
+              (ports = [(path = "loop", port = "ref")], wires = [])
         @test marks_of(Group((; src = NomSource(), c = FrozenEntry()); local_wires = ("src/val" => "c/u",))) ==
               (ports = [(path = "c", port = "u")],
                wires = [(from = (path = "src", port = "val"), to = (path = "c", port = "u"))])

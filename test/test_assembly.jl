@@ -924,8 +924,16 @@ function assembly_obligations()
         err = failure(() -> build(DoubleFed(SampledLoop(), ModedSource(), ModedSource())))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa TwoProducers && d.path == "loop/sum" && d.port === :a
+        @test d isa TwoProducers && d.path == "loop" && d.port === :ref
         @test d.incumbent_producer == "`src/out`" && d.producer == "`src2/out`"
+
+        # The face the two wires share is named, once, however many inputs it
+        # fans out to.
+        fan = Group((; a = Gain(1.0), b = Gain(1.0)); input_wires = ("in" => ("a/e", "b/e"),))
+        err = failure(() -> build(Group((; s = ModedSource(), t = ModedSource(), fan);
+                                        local_wires = ("s/out" => "fan/in", "t/out" => "fan/in"))))
+        d = only(diagnostics(err))
+        @test d isa TwoProducers && d.path == "fan" && d.port === :in
 
         # The same rule one level down: the sub-assembly's own wire against its
         # `input_wires` entry onto the same port, refused where both are declared,
