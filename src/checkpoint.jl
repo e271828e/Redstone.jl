@@ -69,7 +69,7 @@ A [checkpoint](@ref g-checkpoint) holds these fields.
 
 - `state`: the model's state, a `Float64` [`ModelState`](@ref).
 - `frame`: the run's frame index.
-- `boundary`: the run's boundary ordinal.
+- `boundary`: the ordinal the run's next boundary takes.
 """
 struct Checkpoint
     state::ModelState{Float64}       # the model's state

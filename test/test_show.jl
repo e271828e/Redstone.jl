@@ -755,7 +755,7 @@ function test_show()
         step!(sim)
         stage!(sim, "in" => 2.0)
         run!(sim; t_end = 1.3)
-        @test compact(checkpoint(sim)) == plain(checkpoint(sim)) == "Checkpoint(frame 3 at t = 1.3, boundary 4)"
+        @test compact(checkpoint(sim)) == plain(checkpoint(sim)) == "Checkpoint(frame 3 at t = 1.3)"
         @test compact(trace(sim)) == "Trace(3 frames from t = 1.0, 1 batch)"
         @test compact(termination(sim)) == "TerminationRecord(EndTimeReached at t = 1.3)"
         @test occursin("\n  termination: EndTimeReached at t = 1.3\n", plain(sim))
