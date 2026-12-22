@@ -117,8 +117,9 @@ inside it.
 
 The outer group also gives each sensor its rate. A [`Relative`](@ref) entry of
 `sample_times` is a multiplier. `Relative(4)` runs a child at every fourth
-tick of the grid its parent ticks on. The children of a sensor have no entry,
-so they tick with the sensor.
+tick of the grid its parent ticks on. The three sensors are named as in the
+constant, so `map(Relative, sensor_multipliers)` writes their entries. The
+children of a sensor have no entry, so they tick with the sensor.
 
 ```@example autopilot
 import Redstone: Group, Relative
@@ -145,8 +146,7 @@ function sensing(; noise_psd = sensor_noise_psd)
           input_wires = ("q" => "imu/q", "θ" => "ins/θ", "γ" => "ins/γ", "h" => "air_data/h", "V" => "air_data/V"),
           output_wires = ("imu/q_meas" => "q_meas", "ins/θ_meas" => "θ_meas", "ins/γ_meas" => "γ_meas",
                           "air_data/h_meas" => "h_meas", "air_data/V_meas" => "V_meas"),
-          sample_times = (imu = Relative(sensor_multipliers.imu), ins = Relative(sensor_multipliers.ins),
-                          air_data = Relative(sensor_multipliers.air_data)))
+          sample_times = map(Relative, sensor_multipliers))
 end
 ```
 

@@ -223,8 +223,7 @@ function sensing(; noise_psd = sensor_noise_psd)
           input_wires = ("q" => "imu/q", "θ" => "ins/θ", "γ" => "ins/γ", "h" => "air_data/h", "V" => "air_data/V"),
           output_wires = ("imu/q_meas" => "q_meas", "ins/θ_meas" => "θ_meas", "ins/γ_meas" => "γ_meas",
                           "air_data/h_meas" => "h_meas", "air_data/V_meas" => "V_meas"),
-          sample_times = (imu = Relative(sensor_multipliers.imu), ins = Relative(sensor_multipliers.ins),
-                          air_data = Relative(sensor_multipliers.air_data)))
+          sample_times = map(Relative, sensor_multipliers))
 end
 
 """
