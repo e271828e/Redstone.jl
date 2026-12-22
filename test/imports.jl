@@ -63,7 +63,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     condition, declarations, declared_at, descriptor,
     detach!, diagnostic, diagnostics, drain!, evaluate!, face_routes, feedthrough_faces, flatten!, flatten_tree,
     foreign_declarations, frame!, frame_top!, gather, gather_cell, gather_reads, get_deriv, get_input,
-    get_mode, get_output, get_state, has_stage, incumbent_status, index_of, init!, integrate!,
+    get_mode, get_output, get_state, has_stage, incumbent_status, index_of, init!, integrate_step!,
     initial_blocks, invoke_declaration, invoke_probed,
     input_wires, input_faces, input_passthrough, linearize,
     is_bare, is_greedy, is_input, is_output, keyed_ins, keyed_outs, kinds,

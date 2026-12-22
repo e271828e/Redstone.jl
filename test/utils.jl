@@ -41,6 +41,10 @@ poke!(sim, face, v) =
     (scatter_cell!(sim.model.exec.table, sim.model.exec.act.layout.addr[("", Symbol(face))], v);
      nothing)
 
+# One accepted step of length `h` from the clock, outside any frame. The frame a
+# nonfinite report would name is the first.
+integrate!(model, h) = (integrate_step!(model, h, model.exec.clock.t + h, 1); nothing)
+
 # The harness writer.
 harness(sim) = Redstone._harness_writer(sim.data_plane)
 

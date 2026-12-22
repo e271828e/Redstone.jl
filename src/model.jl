@@ -776,9 +776,6 @@ end
 
 # --- the stepper seam, framework side (§10.2, D-452) ----------------------------
 
-@inline integrate!(model::Model, h) =
-    (integrate_step!(model, h, model.exec.clock.t + h, nothing); nothing)
-
 # Design: §10.2, §10.3, §13.4, D-157, D-447, D-452, D-460.
 # A rejected attempt leaves its stages in the table, so the next one sweeps.
 # The attempt after the budget's last takes the floor's length, which
@@ -787,7 +784,7 @@ end
 Step from the clock, offered `h` first and never past `t_limit`, and return the
 accepted length, `k` the frame a nonfinite report names.
 """
-@inline function integrate_step!(model::Model, h, t_limit, k::Union{Nothing,Int})
+@inline function integrate_step!(model::Model, h, t_limit, k::Int)
     exec = model.exec
     cursor, clock = exec.cursor, exec.clock
     t = clock.t
@@ -877,7 +874,7 @@ end
 end
 
 # Design: §13.4, D-157.
-@inline function _check_finite!(model::Model, x::Vector, k::Union{Nothing,Int})
+@inline function _check_finite!(model::Model, x::Vector, k::Int)
     @inbounds for i in eachindex(x)
         isfinite(x[i]) || _nonfinite(model, x, i, k)   # the throw is the cold path
     end
@@ -887,7 +884,7 @@ end
 # Design: D-317.
 # Thrown as a fail-fast `DiagnosticError`, which `_species` unwraps into the
 # `StepError`'s `cause`.
-@noinline function _nonfinite(model::Model, x::Vector, flat_index::Int, k::Union{Nothing,Int})
+@noinline function _nonfinite(model::Model, x::Vector, flat_index::Int, k::Int)
     exec = model.exec
     xblocks = exec.act.layout.xblocks
     owner = findfirst(b -> flat_index in b, xblocks)::Int
@@ -900,12 +897,8 @@ end
         leaf = x_leaf_names[flat_index - first(xblocks[owner]) + 1],
         value = x[flat_index],
         t = _seconds(exec.clock.t),
-        # the frame-entry index: the frame loop names its frame, since a step may
-        # end inside it (D-445), and a bare `integrate!` rounds the clock onto the
-        # frame top it ends at
-        boundary = (k === nothing ?
-                    round(Int, (_seconds(exec.clock.t) - _origin_clock(exec.clock.t₀)) /
-                               Float64(model.deployment.Δt_frame)) : k) - 1)))
+        # the frame-entry index, passed down since a step may end inside its frame (D-445)
+        boundary = k - 1)))
 end
 
 # Design: §9.2, §11.8, D-250.
