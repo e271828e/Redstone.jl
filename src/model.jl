@@ -572,7 +572,7 @@ end
 
 # Design: §14.1, D-429.
 """The value component `ci`'s store `:s` or `:m` holds at rest, as a merge base."""
-_held_stores(exec::Executor) = (store, ci) -> _stores(exec, store)[ci][]
+_held_stores(exec::Executor) = (store, ci) -> _store_refs(exec, store)[ci][]
 
 # Design: D-318.
 apply!(model::Model, plan::ConditionPlan) =

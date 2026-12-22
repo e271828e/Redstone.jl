@@ -523,12 +523,12 @@ end
 _read(entry::BufferRead, exec::Executor) =
     reconstruct(entry.type, entry.deriv ? exec.ẋbuf : exec.xbuf, entry.offset)
 function _read(entry::StoreRead, exec::Executor)
-    stored = _stores(exec, entry.store)[entry.ci][]
+    stored = _store_refs(exec, entry.store)[entry.ci][]
     _walk_steps(is_bare(stored) ? stored : getfield(stored, entry.field), entry.chain)
 end
 @inline _read(entry::CellRead, table::SignalTable) = gather_cell(table, entry.addr)
 _read(entry::CellRead, exec::Executor) = _read(entry, exec.table)
-_stores(exec::Executor, store::Symbol) = store === :s ? exec.sstores : exec.mstores
+_store_refs(exec::Executor, store::Symbol) = store === :s ? exec.sstores : exec.mstores
 
 # Design: §14.4.
 # The entries bake one activation's offsets and types, so `T` must match the
