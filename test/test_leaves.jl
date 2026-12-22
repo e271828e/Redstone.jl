@@ -529,12 +529,12 @@ function leaves_wire_relation()
         @test _accepts_wire(OffsetField{Marker}, OffsetField{Float64}, Marker)
         @test !_accepts_wire(OffsetField{Float64}, OffsetField{Marker}, Marker)
 
-        # A declaration at the marker prints as its author wrote it, which is what
-        # a `WalkingFaceAtFrozenEntry` message shows; the payload keeps the type.
+        # A `WalkingFaceAtFrozenEntry` message spells a declaration at the marker as
+        # its author wrote it, and the payload keeps the type.
         # (a parametric type's printed form carries its own module, so the
         # containment rather than equality — code_rules.md's caveat.)
-        @test string(Marker) == "T"
-        @test occursin("SVector{3, T}", string(SVector{3,Marker}))
+        @test Redstone._scalar_spelling(Marker) == "T"
+        @test occursin("SVector{3, T}", Redstone._scalar_spelling(SVector{3,Marker}))
     end
 end
 

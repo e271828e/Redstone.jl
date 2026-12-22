@@ -106,14 +106,15 @@ print(shims() - before)
 # A fresh process's command. An instrumented one ignores the image's native code.
 fresh_julia() = `$(filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)) --project=$(Base.active_project())`
 
-# The Redstone methods a fresh process running `script` compiles.
-function compiled_in_fresh_process(script)
+# The methods a fresh process running `script` compiles, its exit hooks included.
+function traced_in_fresh_process(script)
     mktempdir() do dir
         trace_file = joinpath(dir, "trace.jl")
         run(`$(fresh_julia()) --trace-compile=$trace_file -e $script`)
-        filter(contains("Redstone"), readlines(trace_file))
+        readlines(trace_file)
     end
 end
+compiled_in_fresh_process(script) = filter(contains("Redstone"), traced_in_fresh_process(script))
 
 function test_precompile()
     @testset "declaring components costs a cold process none of the package image (§9.7, D-289)" begin
@@ -130,5 +131,15 @@ function test_precompile()
 
     @testset "the image holds the shim of a device's one-pair stage, so a first one compiles no specialization of it (§9.7, §11.4, D-289)" begin
         @test read(`$(fresh_julia()) -e $DEVICE_STAGE_ON_WORKLOAD_MODEL`, String) == "0"
+    end
+
+    # A SIGTERM that lands in a compile runs the exit hooks on the compiling
+    # thread, so a hook that has to compile waits for that compile forever.
+    @testset "loading the package leaves none of Julia's exit hooks to compile, so a process stopped as it compiles exits (§9.7)" begin
+        # What follows `loaded` in the trace is compiled at exit.
+        trace = traced_in_fresh_process("using Redstone; loaded() = getpid(); loaded()")
+        compiled = trace[findlast(contains("loaded"), trace)+1:end]
+        foreach(statement -> println(first(statement, 200)), compiled)
+        @test isempty(compiled)
     end
 end

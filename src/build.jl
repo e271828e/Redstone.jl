@@ -674,7 +674,6 @@ end
 # It never enters arithmetic.
 """The scalar that tells a contract's walking leaf, typed `Marker`, from a pinned one."""
 struct Marker <: Real end
-Base.show(io::IO, ::Type{Marker}) = print(io, "T")   # a declaration at the marker prints as written
 
 # Design: §6.1, §13.1, D-236, D-261, D-289, D-315.
 """

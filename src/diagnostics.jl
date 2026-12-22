@@ -420,20 +420,25 @@ end
 # walks where one sits among its parameters.
 _entry_walks(P) = P === Marker || P isa DataType && any(_entry_walks, P.parameters) ||
                   P isa Core.TypeofVararg && isdefined(P, :T) && _entry_walks(P.T)
+# Spelled here and not by a `Base.show` on the type, which would invalidate the
+# compiled code of whatever prints a type, Julia's exit hooks among it.
+"""The spelling of a type held at the marker, with `T` where the scalar walks."""
+_scalar_spelling(@nospecialize(P)) = replace(string(P), r"(?<![\w.])(Redstone\.)?Marker(?!\w)" => "T")
 # Design: D-236, D-266, D-506.
 function message(d::WalkingFaceAtFrozenEntry)
+    declared, observed = _scalar_spelling(d.declared), _scalar_spelling(d.observed)
     d.leaf === nothing && _entry_walks(d.declared) &&
-        return _at_port(d.path, d.face) * " is declared $(d.declared), which walks with the " *
+        return _at_port(d.path, d.face) * " is declared $declared, which walks with the " *
                "activation, but " *
                (isempty(d.producer_path) ?
-                "root input `$(d.producer_port)` takes $(d.observed) from its concrete consumers," :
-                "$(_at_port(d.producer_path, d.producer_port)) declares $(d.observed) there,") *
+                "root input `$(d.producer_port)` takes $observed from its concrete consumers," :
+                "$(_at_port(d.producer_path, d.producer_port)) declares $observed there,") *
                " a type that does not follow the scalar — mark the entry `Pinned`, or declare " *
                "it so that this type satisfies it at every activation (§6.1, §8.2, D-506)"
     _at_port(d.path, d.face) *
     (d.leaf === nothing || isempty(d.leaf) ? "" : " at leaf `$(d.leaf)`") *
-    " is declared $(d.declared), frozen, but $(_at_port(d.producer_path, d.producer_port)) " *
-    "declares $(d.observed) there, which walks with the activation — remove the entry's " *
+    " is declared $declared, frozen, but $(_at_port(d.producer_path, d.producer_port)) " *
+    "declares $observed there, which walks with the activation — remove the entry's " *
     "`Pinned` if the consumer promotes or can supply its own derivative by a local rule; " *
     "feed it from a non-walking source, such as `Freeze`, if the freeze is genuine " *
     "(§6.1, §8.2, §14.10)"
