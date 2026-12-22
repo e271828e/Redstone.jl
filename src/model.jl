@@ -203,7 +203,7 @@ function _lifted(nominal::Model{Float64})
     seeded = _scratch(nominal, ServiceDual)
     exec, source = seeded.exec, nominal.exec
     copyto!(exec.xbuf, source.xbuf)
-    _copy_stores!(exec, source)
+    _write_stores!(exec, _held_values(source))
     for face in build.structure.root_inputs
         _copy_cell!(exec, source, ("", face))
     end
@@ -216,15 +216,6 @@ end
 _copy_cell!(exec::Executor, source::Executor, key::Tuple{String,Symbol}) =
     scatter_cell!(exec.table, exec.act.layout.addr[key],
                   gather_cell(source.table, source.act.layout.addr[key]))
-
-# A store's type is the same at every activation (build.jl's `declarations`,
-# `_mstores`).
-function _copy_stores!(exec::Executor, source::Executor)
-    for (stores, source_stores) in ((exec.sstores, source.sstores), (exec.mstores, source.mstores)),
-        ci in eachindex(stores)
-        stores[ci] === nothing || (stores[ci][] = source_stores[ci][])
-    end
-end
 
 # Design: §9.4, §14.3, D-213.
 # A discrete producer's cells are pinned `Float64` at every activation, so this
@@ -250,7 +241,7 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     nominal = _scratch(model, Float64)
     nominal_exec = nominal.exec
     nominal_exec.xbuf .= _drop_partials.(exec.xbuf)
-    _copy_stores!(nominal_exec, exec)
+    _write_stores!(nominal_exec, _held_values(exec))
     for face in build.structure.root_inputs
         addr = nominal_exec.act.layout.addr[("", face)]
         value = gather_cell(exec.table, exec.act.layout.addr[("", face)])
@@ -1243,10 +1234,9 @@ function checkpoint(model::Model{T}) where {T}
     _assert_at_rest(model, :checkpoint)
     exec = model.exec
     clock = exec.clock
-    s = Any[st === nothing ? nothing : st[] for st in exec.sstores]
-    m = Any[st === nothing ? nothing : st[] for st in exec.mstores]
-    ModelState{T}(copy(exec.xbuf), s, m, capture_table(exec.table), copy(exec.events.prior),
-                  checkpoint_stepper(model.stepper), clock.t, clock.t₀, model.deployment)
+    ModelState{T}(copy(exec.xbuf), _held_values(exec)..., capture_table(exec.table),
+                  copy(exec.events.prior), checkpoint_stepper(model.stepper), clock.t, clock.t₀,
+                  model.deployment)
 end
 
 # Design: §12.6, §14, D-319, D-526, D-527.

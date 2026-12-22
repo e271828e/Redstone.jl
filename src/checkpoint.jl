@@ -77,6 +77,20 @@ struct Checkpoint
     boundary::Int
 end
 
+"""The values in `exec`'s discrete and mode stores, `nothing` where a component has none."""
+_held_values(exec::Executor) =
+    map(stores -> Any[store === nothing ? nothing : store[] for store in stores],
+        (exec.sstores, exec.mstores))
+
+# A store's type is the same at every activation (build.jl's `declarations`,
+# `_mstores`), so the values may come from an executor at another.
+"""Write the values `s` and `m`, as `_held_values` gives them, into `exec`'s stores."""
+function _write_stores!(exec::Executor, (s, m))
+    for (stores, stored) in ((exec.sstores, s), (exec.mstores, m)), ci in eachindex(stores)
+        stores[ci] === nothing || (stores[ci][] = stored[ci])
+    end
+end
+
 # Design: D-317, D-534.
 # The `Model`'s method restores the stepper, since a scratch has none.
 """
@@ -85,10 +99,7 @@ counters to the caller.
 """
 function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T}
     copyto!(exec.xbuf, model_state.x)
-    for (stores, stored) in ((exec.sstores, model_state.s), (exec.mstores, model_state.m)),
-        ci in eachindex(stored)
-        stored[ci] === nothing || (stores[ci][] = stored[ci])
-    end
+    _write_stores!(exec, (model_state.s, model_state.m))
     capture_table!(exec.table, model_state.table)
     copyto!(exec.events.prior, model_state.prior)
     # `last` equals the priors at rest, so both come from `prior`
