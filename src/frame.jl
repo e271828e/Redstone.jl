@@ -107,7 +107,7 @@ function _frame_steps!(model::Model, k::Int, hooks::FrameHooks)
             end
             clock.t = exec.has_localized ? _localize!(model, t, h, t_end, localizations) : t_end
             clock.t == t_end ? (i += 1) : (localizations += 1)
-            run_boundary!(model, is_due && clock.t == t_to ? due : nothing)
+            boundary!(model, is_due && clock.t == t_to ? due : OFF_TICK)
             # Every settled boundary may end the frame (§13.5, D-261, D-317).
             settled!(hooks) && return true
             model.fresh = true

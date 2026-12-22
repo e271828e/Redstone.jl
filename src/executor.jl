@@ -415,27 +415,26 @@ struct Gated{E}
     Φ::Int
 end
 
-# Design: §14.5, D-205.
-# A marker, not an index, so the frame loop's `Int` method carries no test for
-# it. The `s_update` updates never take it, and stay gated by `Φ₀` at index 0.
-"""Boundary zero's wide gate, the marker a boundary walk takes in place of a tick index."""
-struct Establish end
-const ESTABLISH = Establish()
+# Design: §10.5, D-147, D-185.
+# Negative, as no base-tick index is. A boundary at it takes the interior walk,
+# so no gate meets it.
+"""The tick of a boundary where nothing is due."""
+const OFF_TICK = -1
 
-# The walks leave the tick untyped, since it is an `Int` or `ESTABLISH`, and
-# only `run_at!` dispatches on it.
-@inline run_at!(entry, table, xbuf, ẋbuf, cursor, tick) = run_entry!(entry, table, xbuf, ẋbuf, cursor)
+# Design: §14.5, D-205.
+# The `s_update` updates never take it, and stay gated by `Φ₀` at index 0.
+"""Boundary zero's tick, which every gate admits."""
+const ESTABLISH = -2
+
+@inline run_at!(entry, table, xbuf, ẋbuf, cursor, tick::Int) = run_entry!(entry, table, xbuf, ẋbuf, cursor)
 
 @inline function run_at!(entry::Gated, table, xbuf, ẋbuf, cursor, tick::Int)
     # Relies on the canonical residue 0 ≤ Φ₀ < D₀. `%` truncates, so a negative
     # difference before the first tick never gives 0 (§6.3, §10.5).
-    (tick - entry.Φ) % entry.D == 0 && run_entry!(entry.entry, table, xbuf, ẋbuf, cursor)
+    (tick == ESTABLISH || (tick - entry.Φ) % entry.D == 0) &&
+        run_entry!(entry.entry, table, xbuf, ẋbuf, cursor)
     nothing
 end
-
-# Design: §14.5, D-205.
-@inline run_at!(entry::Gated, table, xbuf, ẋbuf, cursor, ::Establish) =
-    (run_entry!(entry.entry, table, xbuf, ẋbuf, cursor); nothing)
 
 # --- the walk -----------------------------------------------------------------
 
@@ -453,7 +452,7 @@ end
 
 @noinline (chunk::Chunk)() =
     _walk(chunk.entries, chunk.table, chunk.xbuf, chunk.ẋbuf, chunk.cursor)
-@noinline (chunk::Chunk)(tick) =
+@noinline (chunk::Chunk)(tick::Int) =
     _walk_at(chunk.entries, chunk.table, chunk.xbuf, chunk.ẋbuf, chunk.cursor, tick)
 
 @generated _walk(entries::Tuple, table, xbuf, ẋbuf, cursor) =
@@ -473,10 +472,10 @@ struct PhaseBody{I<:Tuple,B<:Tuple}
 end
 
 @inline (body::PhaseBody)() = _walk_chunks(body.interior)
-@inline (body::PhaseBody)(tick) = _walk_chunks(body.boundary, tick)
+@inline (body::PhaseBody)(tick::Int) = _walk_chunks(body.boundary, tick)
 # Equal tuple types mean equal entry lists only because `chunked_body`, the one
 # constructor, wraps every discrete entry in `Gated`.
-@inline (body::PhaseBody{I,I})(tick) where {I<:Tuple} = _walk_chunks(body.interior)
+@inline (body::PhaseBody{I,I})(tick::Int) where {I<:Tuple} = _walk_chunks(body.interior)
 
 @generated _walk_chunks(chunks::Tuple) = _unrolled(i -> :(chunks[$i]()), fieldcount(chunks))
 @generated _walk_chunks(chunks::Tuple, tick) = _unrolled(i -> :(chunks[$i](tick)), fieldcount(chunks))

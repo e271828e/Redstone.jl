@@ -689,43 +689,36 @@ end
 # Design: §5.3, §6.3, §10.2, §10.5, §10.6, §11.8, §14.5, D-185, D-205, D-317,
 # D-429, D-445, D-452.
 """
-Run the boundary routine over `due`, a base-tick index, `nothing` where nothing
+Run the boundary routine at `tick`, a base-tick index, `OFF_TICK` where nothing
 is due, or `ESTABLISH` at boundary zero.
 """
-@inline function run_boundary!(model::Model, due)
-    _phase!(model.exec.cursor, :project)
-    _projects!(model.exec.events, model.exec.xbuf, model.exec.cursor)
-    fired = event_phase!(model, due)
-    run_ticks!(model, due)
-    (fired || due !== nothing) && discontinuity!(model.stepper)
+function boundary!(model::Model, tick::Int)
+    exec = model.exec
+    _phase!(exec.cursor, :project)
+    _projects!(exec.events, exec.xbuf, exec.cursor)
+    fired = event_phase!(model, tick)
+    if tick != OFF_TICK
+        _phase!(exec.cursor, :ticks)
+        exec.bodies.ticks(tick == ESTABLISH ? 0 : tick)
+    end
+    (fired || tick != OFF_TICK) && discontinuity!(model.stepper)
     nothing
 end
 
-@inline run_ticks!(::Model, ::Nothing) = nothing
-@inline run_ticks!(model::Model, tick::Int) =
-    (_phase!(model.exec.cursor, :ticks); model.exec.bodies.ticks(tick); nothing)
-@inline run_ticks!(model::Model, ::Establish) =
-    (_phase!(model.exec.cursor, :ticks); model.exec.bodies.ticks(0); nothing)
-
-# Design: §5.3, §10.6.
-@inline boundary!(model::Model, tick::Int) = run_boundary!(model, tick)
-
 # Design: §10.5, D-185.
-@inline offtick_boundary!(model::Model) = run_boundary!(model, nothing)
+offtick_boundary!(model::Model) = boundary!(model, OFF_TICK)
 
 # Design: §6.3, §9.4, §13.4, §14.5, §14.6, D-205, D-223, D-274, D-317, D-481.
 # Never called bare. `init!` hosts it, after its nominal half has established
 # the frozen cells, which no entry here writes.
-@inline boundary_zero!(model::Model) = run_boundary!(model, ESTABLISH)
+boundary_zero!(model::Model) = boundary!(model, ESTABLISH)
 
 # Design: §10.6, §14.5, D-205.
-@inline _round!(exec::Executor, tick::Int) =
-    (exec.bodies.sweep_1(tick); exec.bodies.sweep_2(tick); nothing)
-@inline _round!(exec::Executor, ::Nothing) =
-    (exec.bodies.sweep_1(); exec.bodies.sweep_2(); nothing)
-@inline _round!(exec::Executor, tick::Establish) =
-    (exec.bodies.sweep_1(tick); exec.bodies.sweep_2(tick); nothing)
-@inline _round!(model::Model, tick) = _round!(model.exec, tick)
+@inline function _round!(model::Model, tick::Int)
+    (; sweep_1, sweep_2) = model.exec.bodies
+    tick == OFF_TICK ? (sweep_1(); sweep_2()) : (sweep_1(tick); sweep_2(tick))
+    nothing
+end
 
 # Design: §14.5, §14.8, D-205, D-213, D-481.
 @inline _establishment_round!(model::Model) =
@@ -734,7 +727,7 @@ end
 # Design: §10.6, D-191, D-452.
 # The first round runs even with no events, since it is the boundary sweep.
 """Run the event phase to quiescence and return whether any handler fired."""
-function event_phase!(model::Model, tick)
+function event_phase!(model::Model, tick::Int)
     events, cursor = model.exec.events, model.exec.cursor
     _phase!(cursor, :round, 1)       # §13.4: the boundary sweep is round 1, and the guard
     _round!(model, tick)            # walk and the fire walk of a round carry its index
