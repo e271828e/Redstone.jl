@@ -163,6 +163,14 @@ function test_library_discontinuities()
         end
     end
 
+    @testset "an infinite input reaches an infinite threshold (§10.4, D-179)" begin
+        for threshold in (Inf, -Inf), localized in (true, false)
+            sim = Simulation(Comparator(; threshold, localized); Δt_frame = 1//10)
+            init!(sim, set(u = (u = threshold,)))
+            @test signal(sim, "", :y) === true
+        end
+    end
+
     @testset "a comparator feeding a switch lands the jump on its own event, localized or at the boundary (§2.3, §10.4, §13.7, D-179)" begin
         h = 1//10
         localized_sim = Simulation(comparator_switch_model(true); Δt_frame = h)

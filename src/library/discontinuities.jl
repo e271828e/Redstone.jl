@@ -6,7 +6,9 @@ abstract type AbstractHysteresis{V} <: AbstractComponent end
 x_init(::AbstractHysteresis) = nothing
 m_init(c::AbstractHysteresis) = Int8.(zero(c.lower))    # 0 off, 1 on
 u_types(::AbstractHysteresis{V}) where {V} = V
-switch_on_guard(c, (; m, u), i) = m[i] == 0 ? u[i] - c.upper[i] : -one(u[i])
+# Equal infinities, whose difference is `NaN`, are on the threshold.
+switch_on_guard(c, (; m, u), i) =
+    m[i] != 0 ? -one(u[i]) : u[i] == c.upper[i] ? zero(u[i]) : u[i] - c.upper[i]
 # The fall is strict, `prevfloat(lower) - u ≥ 0` being `u < lower`. At
 # `lower == upper` both non-strict predicates hold on the threshold, and each
 # switch would re-enable the other until the firing budget runs out.
