@@ -26,16 +26,16 @@ item changes what the spec says, the spec edit is part of the item.
   own dense output and a step controller it shares with `BS3`. It builds on
   the bullet above. Not started. The rulings so far are
   `design/increments/20261222_dp5/notes_dp5.md`.
-- **The lateness campaign on macOS** (§10.7, §12.2, §12.3). It is what
-  publication's garbage leaves, item 3 under "Open after both" in
-  `design/increments/roadmap_publication_garbage.md`. It reads the loop's
-  lateness again on the current code. Not started. It answers three
-  questions, and a cure that follows from one becomes an item of its own:
-  - whether waking the devices loses the frames in Redstone that it lost in a
-    standalone loop on a busy machine;
-  - whether the stall beside a hot stager appears without the stager;
-  - whether a scheduled collection shortens the pauses beside an allocating
-    device (D-542), the first of the three to drop.
+- **Where a paced run's loop runs** (§12.2, §12.6). Beside 6 busy processes
+  a loop called through `Threads.@spawn` started 14% of its frames late, and
+  one called from the root task 0.4%. Julia gives the root task a thread of
+  its own pool, and `Threads.@spawn` puts the loop among the device tasks. On
+  a quiet machine no clear difference was seen. The example of §12.6 spawns a
+  paced run that way, and the user guide owes the same pattern. Not started.
+  First `Threads.@spawn :interactive` is measured, with one interactive thread
+  and with two. The ruling follows, on what §12.2 says and what the example
+  shows. The figures are section 6 of
+  `design/reports/20261222_lateness_campaign/report.md`.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

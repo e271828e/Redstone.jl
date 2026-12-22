@@ -66,14 +66,13 @@ against the tip, and a second matrix followed it the same day. The record is
   frames started more than 200 µs late. Steps 4 and 5 cured it (D-543,
   D-545).
 - D-542's rejection of a young collection in the pacer's wait rests on the
-  tree before steps 1 and 2. The report's section 5.5 says what a schedule
-  could still do on the tip, which nobody measured.
+  tree before steps 1 and 2. The campaign of 2026-12-22 measured a schedule on
+  the current one, and the rejection stands (item 3 below).
 
 ## Open after both
 
-The user ruled the order on 2026-12-22. Items 1 and 2 landed that day. Item 3
-is a bullet of `../pending.md`. The probes of that day are in
-`../reports/20261222_publication_open_entries/`.
+The user ruled the order on 2026-12-22, and all three items closed that day. The
+probes behind the order are in `../reports/20261222_publication_open_entries/`.
 
 ### 1. The loop's remaining allocations, landed
 
@@ -102,57 +101,27 @@ publication, while the spec said that it never waits on anyone.
   `../reports/20261222_wake_lock/`. The 25 ms once recorded here was read on a
   design whose takes of a snapshot held the lock too.
 
-### 3. The campaign on macOS
+### 3. The campaign on macOS, closed
 
-It runs after items 1 and 2, on the final code, and reads their lateness
-again. Each sub-item is a question it answers. A cure that follows from one is
-an item of its own.
+It ran on 2026-12-22 on the code after items 1 and 2:
+`../reports/20261222_lateness_campaign/report.md`. The user closed its three
+questions on the figures, and none changes the framework.
 
-- **Waking the devices.** Found on 2026-12-17, and no ruling. On a busy
-  machine the loop loses more frames when it wakes its devices than when
-  they look for themselves. A standalone loop at 1 kHz with two waiting
-  devices and one polling ran three times at each load, on 10 cores under
-  macOS. The figures are frames with a stall over 100 µs, of 10 000.
-
-  | how a device learns of a boundary | idle | 6 busy processes | 20 busy processes |
-  |---|---|---|---|
-  | lock and `notify`, as today | 0 to 1 | 834 to 1095 | 1905 to 2736 |
-  | the same, the loop never waiting for the lock | 0 to 3 | 657 to 1087 | 1958 to 3446 |
-  | a count the devices read on a 1 ms sleep | 0 to 40 | 78 to 143 | 1678 to 2442 |
-
-  With 6 busy processes the lock's wait had 1 to 4 of them and `notify` 26
-  to 50. The rest fell in the loop's own code. The cause was not found. A
-  check every 1 ms delays a rate-matched output by as much. The probe is
-  `20261217_pooled_snapshots/probes/wake_stalls.jl`, its output beside it.
-  - The campaign measures the three ways with Redstone itself. The condition
-    that Linux is measured too before anything changes stands, and the user
-    has no Linux machine. Whether it stays is ruled on the macOS figures.
-- **A stall beside a device that stages in a hot loop.** Found on
-  2026-12-21, in step 5's paced rows. A device that staged about 6.5 million
-  times a second beside a loop at 1 kHz brought one stall of about 1 ms in 4
-  runs of 8 with the probe's counting drain, and one frame 219 µs late in 5
-  runs without it. A drain that spins on busy and the cell under Julia's
-  lock held none in 8 runs each. The user ruled that it does not hold the
-  step. The figures and the ruling are in
-  `20261221_staging_garbage/notes_staging_garbage.md`, "The paced rows" and
-  "Rulings at the landing".
-  - The review ran ten repeats of each, interleaved, the same day. A frame
-    started more than 200 µs late in 4 runs on the cell without the counter,
-    two of them over 1 ms, and in 2 runs on the spinning drain, both over
-    1 ms. So the stall is neither the counter's alone nor the try's, and the
-    user ruled that it does not hold the push. The rows are in section 4 of
-    `20261221_staging_garbage/reports/report_cold_review.md`.
-  - Not separated: a hot stager from the machine that day, and what lengthens
-    the one frame. The campaign runs the missing row, the loop without the
-    stager. The entry closes if that row stalls too.
-- **A scheduled collection on the tip.** The last of the three, and the one
-  to drop first. D-542 rejects a young collection in the pacer's wait on
-  measurements of the tree before steps 1 and 2. On the tip a device's
-  collections already start at the head of the wait, so a schedule has no
-  pause to move. It could still shorten the pauses by collecting more often,
-  and the tip's pauses beside an allocating device are longer than the
-  base's, for a cause not found. Neither was measured
-  (`../reports/20261219_lateness_quiet/report.md`, sections 5.2 and 5.5).
+- **Waking the devices: today's wake stays.** It costs nothing on a quiet
+  machine. Beside 6 busy processes it cost 190 late frames in 50 000 where
+  devices that poll cost none, but on a 1 ms sleep a device sees half of the
+  boundaries. Beside 20 no way helped. Nothing changes, so the condition that
+  Linux is measured first has nothing left to hold.
+- **The stall beside a hot stager: closed.** It came in 1 run of 10 with the
+  stager and in none of 10 without. The condition set here, that the row without
+  the stager stalls too, was not met. The user closed it all the same, since the
+  stall was macOS moving the loop to a slow core for a few frames, and stalls of
+  up to 0.9 ms came in other rows with no stager.
+- **A scheduled collection: D-542 stands.** At 80% load it had 99 late frames in
+  200 000 against 79 without it.
+- **Found beside them:** a paced run called through `Threads.@spawn` loses far
+  more frames beside busy processes than one called from the root task. It is a
+  bullet of `../pending.md`.
 
 ### Not scheduled
 
