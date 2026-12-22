@@ -121,10 +121,10 @@ does not.
 
 The verdict also says "committed". A trim that converges initializes the
 simulation at its solution, as [`init!`](@ref) would with the solved
-condition. It then reads the residuals again on the simulation, and the
-report's `committed` column holds them. Here they repeat the solver's. The
-simulation is therefore ready to run, and from an equilibrium a run should go
-nowhere.
+condition. It then reads the residuals again on the simulation, and the report
+prints a `committed` column where they differ from the solver's. Here they
+repeat them, so it prints none. The simulation is therefore ready to run, and
+from an equilibrium a run should go nowhere.
 
 ```@example trim
 import Redstone: run!, series, get_output

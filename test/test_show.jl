@@ -790,12 +790,12 @@ function test_show()
         @test endswith(plain(series(stamped, reads(armed = get_output("s", :armed)))), "\n  armed   Bool")
     end
 
-    @testset "TrimReport: the verdict, the backend's status, the decisions with their bounds, the residuals and the commit (§14.8, D-476)" begin
+    @testset "TrimReport: the verdict, the solver's status, the decisions with their bounds, the residuals and the commit (§14.8, D-476)" begin
         stalled = TrimReport(false, (θ = 0.3, δ = -0.25), (a = 0.125, b = -2.5e-10), (a = 1e-9, b = 1e-9),
                              nothing, nothing, :stalled, 85, 42, [(:θ, :upper)], Tuple{String,Symbol}[])
         @test plain(stalled) ==
               join(["TrimReport: not converged, nothing committed",
-                    "  backend: status stalled, 42 iterations, 85 evaluations",
+                    "  solver: status stalled, 42 iterations, 85 evaluations",
                     "  decision  value",
                     "  θ          0.3   at the upper bound",
                     "  δ         -0.25",
@@ -808,7 +808,7 @@ function test_show()
                                [(:δ, :lower)], [("c", :touchdown)])
         @test plain(committed) ==
               join(["TrimReport: converged, committed",
-                    "  backend: status converged, 4 iterations, 5 evaluations",
+                    "  solver: status converged, 4 iterations, 5 evaluations",
                     "  decision  value",
                     "  θ          0.3",
                     "  δ         -0.25  at the lower bound",
@@ -821,7 +821,12 @@ function test_show()
         @test compact(committed) == "TrimReport(converged, committed, 4 iterations)"
         bypassed = TrimReport(true, (;), (;), (;), (;), (;), :bypassed, 1, 0,
                               Tuple{Symbol,Symbol}[], Tuple{String,Symbol}[])
-        @test plain(bypassed) == "TrimReport: converged, committed\n  backend: status bypassed, no iterations, 1 evaluation"
+        @test plain(bypassed) == "TrimReport: converged, committed\n  solver: status bypassed, no iterations, 1 evaluation"
+        # The committed column stands only where the commit moved a residual.
+        unmoved = TrimReport(true, (θ = 0.3,), (a = 0.0, b = -2.5e-10), (a = 1e-9, b = 1e-9), (a = 0.0, b = -2.5e-10),
+                             (;), :converged, 5, 4, Tuple{Symbol,Symbol}[], Tuple{String,Symbol}[])
+        @test endswith(plain(unmoved), join(["  residual  value     tolerance", "  a          0.0      1.0e-9",
+                                             "  b         -2.5e-10  1.0e-9"], "\n"))
         # A check that is no float stands with its last digit at the point.
         mixed = TrimReport(true, (θ = 0.3,), (a = 0.0,), (a = 1e-9,), (a = 0.0,), (armed = true, count = 12, level = 1234.5),
                            :converged, 5, 4, Tuple{Symbol,Symbol}[], Tuple{String,Symbol}[])
@@ -829,7 +834,7 @@ function test_show()
         # A real solve prints through the same method.
         sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
         @test startswith(plain(trim!(sim, u_problem(); baseline = pend_base(), t0 = 0.25)),
-                         "TrimReport: converged, committed\n  backend: status converged, ")
+                         "TrimReport: converged, committed\n  solver: status converged, ")
     end
 
     @testset "Linearization: the operating point per list, then each matrix under its labels, on the decimal point (§14.10, D-475, D-476)" begin

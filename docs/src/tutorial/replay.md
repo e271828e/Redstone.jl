@@ -79,8 +79,7 @@ took effect. Nothing more is needed to fly the run again, since the model
 computes the rest. The [log](@ref g-log) is the other kind of record. It holds
 what the model produced, and a replay produces it again.
 
-[`trace`](@ref) returns a run's trace. A trace prints at great length, so the
-block reads four of its fields.
+[`trace`](@ref) returns a run's trace. The block reads four of its fields.
 
 ```@example replay
 import Redstone: trace

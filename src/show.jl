@@ -583,11 +583,12 @@ function _lines(report::TrimReport)
     residual_columns = [_name_column("residual", keys(report.residuals)),
                         _number_column("value", report.residuals),
                         _number_column("tolerance", report.tolerances[keys(report.residuals)])]
-    committed === nothing ||
+    # In the common case the commit moves nothing, and the two columns are one.
+    committed === nothing || committed == report.residuals ||
         push!(residual_columns, _number_column("committed", committed[keys(report.residuals)]))
     checks = report.committed_checks
     vcat(["TrimReport: " * _verdict_label(report),
-          "  backend: status $(report.status), " * _count(report.n_iterations, "iteration") * ", " *
+          "  solver: status $(report.status), " * _count(report.n_iterations, "iteration") * ", " *
           _count(report.n_evaluations, "evaluation")],
          isempty(report.solution) ? String[] :
          _column_table("  ", [_name_column("decision", keys(report.solution)),
