@@ -13039,8 +13039,9 @@ ignore list is read ([D-413][d-413]); an ignore list that is a bare string, or a
 symbol other than `:all`, is `ArgumentInvalid` too.
 
 Each advance builds a [`StopPolicy`](#g-stop-policy) (the immutable value of `t_end` plus the
-ignored requester paths), and passes it to the loop with an ignore mask, one
-`Bool` per requester, as a second argument ([D-316][d-316]). A `t*` hit reaches the loop
+ignored requester paths), and **the loop reads the ignored paths as the policy
+holds them** ([D-547][d-547]). It looks a requester up among them only when that
+requester's flag reads `STOP_REQUESTED`. A `t*` hit reaches the loop
 as the return value of the `Model`'s `frame!`, a `Bool` saying whether the frame
 was abandoned, never as a field of the policy or of the [execution cursor](#g-execution-cursor) (the
 field recording where execution stands) ([D-261][d-261], [D-317][d-317]). The loop then reads the
@@ -19584,6 +19585,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-544]: log.md#d-544--compile-every-writers-drain-at-the-door
 [d-545]: log.md#d-545--hold-a-staged-batch-in-its-cell-under-a-word-the-loop-only-tries
 [d-546]: log.md#d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
+[d-547]: log.md#d-547--read-the-ignored-stop-requests-off-the-policys-paths-with-no-mask
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
