@@ -71,85 +71,67 @@ against the tip, and a second matrix followed it the same day. The record is
 
 ## Open after both
 
+The user ruled the order on 2026-12-22. Items 1 to 3 are the first three
+bullets of `../pending.md`. The probes of that day are in
+`../reports/20261222_publication_open_entries/`.
+
+### 1. The loop's remaining allocations
+
+A read of zero allocated bytes pins each of the three. None needs a paced run.
+
 - **The unbounded log's index list.** Found on 2026-12-20, beside the
-  trace's step. Under `log_max = Inf` `_reserve!` returns before it maps the
-  index lists, since no page exists yet. `order` then stays a plain vector,
-  and `_place!` grows it by `push!` at each retained boundary. After 4000
-  frames it held 4000 entries and its buffer had moved. Under a bound of
-  1000 it stayed the door's mapped list. The probe is
+  trace's step. Under `log_max = Inf` `order` is a plain vector, and `_place!`
+  grows it by `push!` at each retained boundary. After 4000 frames it held
+  4000 entries and its buffer had moved. The probe is
   `20261220_trace_storage/probes/order_inf.jl`, its output beside it.
-  - Not measured: the stall when the buffer grows, which may copy the whole
-    list inside the loop. After an hour at 1 kHz with every boundary
-    retained the list is 29 MB.
-  - A candidate cure is the index kept in each page's mapped storage.
-  - It is low priority. `log_max = Inf` is the explicit opt-out, and a
-    finite bound maps both lists at the door.
-  - The comment on `_claim_slot!` called a page the one allocation the log
-    makes in the loop. It is corrected.
-- **Device-side garbage.** What remains once B and C land. The framework's
-  share was staging's rebuild of every batch and the boxing of a device's
-  gather. The boxing ended with D-537, and a device that waits and gathers
-  allocates nothing (`20261217_pooled_snapshots/notes_pooled_snapshots.md`,
-  section 4). Staging was step 5. The larger share is a device's
-  own work, which a guide note for device authors addresses, and for a
-  bridge an encoding in another process.
-  - **`pending` allocates on every read.** Found on 2026-12-21, beside
-    staging's step, and the user ruled it no budget there. The type of the
-    value it returns is known only at run time, so the read boxes it. A
-    device that staged in a hot loop and read four slots a pass brought 150
-    collections in 200 000 unpaced frames, where the same device without
-    the reads brought none. A GUI that peeks every widget at each render is
-    the case that would pay. What one read allocates, before the step and
-    after it, is measured for the step's record,
-    `20261221_staging_garbage/notes_staging_garbage.md`. The user ruled
-    on 2026-12-21 that `pending` is removed before the release, under "Exact
-    types at staging" in `../pending.md`.
-- **A scheduled collection on the tip.** D-542 rejects a young collection in
-  the pacer's wait on measurements of the tree before steps 1 and 2. On the
-  tip a device's collections already start at the head of the wait, so a
-  schedule has no pause to move. It could still shorten the pauses by
-  collecting more often, and the tip's pauses beside an allocating device are
-  longer than the base's, for a cause not found. Neither was measured
-  (`../reports/20261219_lateness_quiet/report.md`, sections 5.2 and 5.5).
-- **Diagnostic records.** A report copies its writer's ring, so a
-  diagnostic reported every frame allocates a record a frame, as a run held
-  at the step floor does through `StepFloor`. Neither prototype changes it.
-  The finding is in item 3 of `roadmap_test_suite.md`.
-- **Replay boxes the frame number.** Found on 2026-12-21, beside staging's
-  step. `_replay_drain!` calls `_discard_staged!` through abstractly typed
-  values, so a frame number past 511 is boxed. That is 16 B for each writer
-  at each replayed frame, so a replay makes garbage at every frame from the
-  512th on. Its pauses in a paced replay were not measured. The finding is
-  in `20261221_staging_garbage/notes_staging_garbage.md`, "Found beside the
-  increment".
-- **`step!(sim)` allocates 336 B at each call**, through its keywords.
-  Found on 2026-12-21, in the same place. `run!`'s loop does not pay it. A
-  script that paces itself, one `step!` a frame, pays it at every frame.
-  Where in the call the bytes come from was not looked for.
-- **A stall beside a device that stages in a hot loop.** Found on
-  2026-12-21, in step 5's paced rows. A device that staged about 6.5 million
-  times a second beside a loop at 1 kHz brought one stall of about 1 ms in 4
-  runs of 8 with the probe's counting drain, and one frame 219 µs late in 5
-  runs without it. A drain that spins on busy and the cell under Julia's
-  lock held none in 8 runs each. The rows do not separate the counting
-  drain, which does not ship, from the cell. The user ruled that it does not
-  hold the step and that the step's cold review runs the deciding probe. The
-  figures and the ruling are in
-  `20261221_staging_garbage/notes_staging_garbage.md`, "The paced rows" and
-  "Rulings at the landing".
-  - The review ran ten repeats of each, interleaved, the same day. A frame
-    started more than 200 µs late in 4 runs on the cell without the counter,
-    two of them over 1 ms, and in 2 runs on the spinning drain, both over
-    1 ms. So the stall is neither the counter's alone nor the try's, and the
-    user ruled that it does not hold the push. The rows are in section 4 of
-    `20261221_staging_garbage/reports/report_cold_review.md`.
-  - Not separated: a hot stager from the machine that day, since no row ran
-    without the stager, and what lengthens the one frame. The spinning drain
-    read 0 of 8 for the prototypers and 2 of 10 for the review.
-- **Linux.** Nothing was measured there. The baseline and the combined tree
-  are measured again on a Linux host before the release notes claim a
-  figure.
-- **A process split of the loop** stays a paper idea, beside D-400.
+  - A plain vector grown to 3.6 million entries, an hour at 1 kHz, stalled up
+    to 2.7 to 13 ms in one `push!`, in three rough repeats
+    (`step_and_growth.out`).
+  - The candidate cure is to keep no list under `Inf`. Nothing is thinned
+    there, and `free` never holds more than the one slot the next boundary
+    takes back. The list then reads `2:(live + 1)`, as it did in 16 runs at
+    four values of `log_every` (`order_consecutive.out`). It replaces the
+    earlier candidate, the index kept in each page's mapped storage.
+- **`step!(sim)` allocates at each call.** Found on 2026-12-21, beside
+  staging's step, at 336 B. `run!`'s loop does not pay it. A script that
+  paces itself, one `step!` a frame, pays it at every frame.
+  - On a small model with no stop requester it reads 160 B, with `frames`
+    given or not. They are five empty vectors of 32 B, four in the two methods
+    of `_ignored_requests` and the call's roster (`step_sites.out`).
+  - The 336 B was not reproduced. A model with stop requesters may explain
+    it, which was not checked.
+- **Replay boxes the frame number.** Found on 2026-12-21, in the same place.
+  `_replay_drain!` calls `_discard_staged!` through abstractly typed values,
+  so a frame number past 511 is boxed. That is 16 B for each writer at each
+  replayed frame. Its pauses in a paced replay were not measured. The finding
+  is in `20261221_staging_garbage/notes_staging_garbage.md`, "Found beside the
+  increment". A candidate cure passes the `Run`, already on the heap, in place
+  of the number.
+
+### 2. The loop's waits on `control.wake`
+
+Found on 2026-12-17. The loop takes this lock at every publication, and §12.3
+says that waiters never block the publication and that the loop never waits on
+anyone. A device that holds the lock for an instant does delay it.
+
+- **`_status!` takes the lock once a device at every publication**, to read
+  `run_tasks`. In `src/` that list is written, read and emptied by the loop's
+  task alone, read on 2026-12-22, so the lock there can go.
+- **`publish!` takes it to count and notify.** A contended `lock` yields, and
+  the loop's thread may then run another task. In
+  `20261217_pooled_snapshots/probes/duel.jl` the lock's column waited 25 ms
+  beside twelve tasks that compute 10 ms at a time. A retry of `trylock`
+  around `GC.safepoint()` does not yield, and waited 1.1 ms. It is safe while
+  no holder yields with the lock held.
+  - In that probe the takes of a snapshot held the lock too, which they no
+    longer do (D-540). The gain on the tip is not measured.
+
+### 3. The campaign on macOS
+
+It runs after items 1 and 2, on the final code, and reads their lateness
+again. Each sub-item is a question it answers. A cure that follows from one is
+an item of its own.
+
 - **Waking the devices.** Found on 2026-12-17, and no ruling. On a busy
   machine the loop loses more frames when it wakes its devices than when
   they look for themselves. A standalone loop at 1 kHz with two waiting
@@ -164,19 +146,49 @@ against the tip, and a second matrix followed it the same day. The record is
 
   With 6 busy processes the lock's wait had 1 to 4 of them and `notify` 26
   to 50. The rest fell in the loop's own code. The cause was not found. A
-  check every 1 ms delays a rate-matched output by as much. It is measured
-  with Redstone itself, and on Linux, before anything changes. The probe is
+  check every 1 ms delays a rate-matched output by as much. The probe is
   `20261217_pooled_snapshots/probes/wake_stalls.jl`, its output beside it.
-- **The loop's own waits on `control.wake`.** Found on 2026-12-17, and no
-  ruling. Under the slots this lock remains, at every publication.
-  - A contended `lock` yields, and the loop's thread may then run another
-    task. In `duel.jl` the lock's column waited 25 ms beside twelve tasks
-    that compute 10 ms at a time. A retry of `trylock` around
-    `GC.safepoint()` does not yield, and waited 1.1 ms. It is safe while no
-    holder yields with the lock held.
-  - `_status` takes the lock once a device at every publication, to read
-    `run_tasks`. That list looks written, read and emptied by the loop's
-    task alone. This is not confirmed.
-  - §12.3 says that waiters never block the publication and that the loop
-    never waits on anyone. A device that holds the lock for an instant does
-    delay it.
+  - The campaign measures the three ways with Redstone itself. The condition
+    that Linux is measured too before anything changes stands, and the user
+    has no Linux machine. Whether it stays is ruled on the macOS figures.
+- **A stall beside a device that stages in a hot loop.** Found on
+  2026-12-21, in step 5's paced rows. A device that staged about 6.5 million
+  times a second beside a loop at 1 kHz brought one stall of about 1 ms in 4
+  runs of 8 with the probe's counting drain, and one frame 219 µs late in 5
+  runs without it. A drain that spins on busy and the cell under Julia's
+  lock held none in 8 runs each. The user ruled that it does not hold the
+  step. The figures and the ruling are in
+  `20261221_staging_garbage/notes_staging_garbage.md`, "The paced rows" and
+  "Rulings at the landing".
+  - The review ran ten repeats of each, interleaved, the same day. A frame
+    started more than 200 µs late in 4 runs on the cell without the counter,
+    two of them over 1 ms, and in 2 runs on the spinning drain, both over
+    1 ms. So the stall is neither the counter's alone nor the try's, and the
+    user ruled that it does not hold the push. The rows are in section 4 of
+    `20261221_staging_garbage/reports/report_cold_review.md`.
+  - Not separated: a hot stager from the machine that day, and what lengthens
+    the one frame. The campaign runs the missing row, the loop without the
+    stager. The entry closes if that row stalls too.
+- **A scheduled collection on the tip.** The last of the three, and the one
+  to drop first. D-542 rejects a young collection in the pacer's wait on
+  measurements of the tree before steps 1 and 2. On the tip a device's
+  collections already start at the head of the wait, so a schedule has no
+  pause to move. It could still shorten the pauses by collecting more often,
+  and the tip's pauses beside an allocating device are longer than the
+  base's, for a cause not found. Neither was measured
+  (`../reports/20261219_lateness_quiet/report.md`, sections 5.2 and 5.5).
+
+### Not scheduled
+
+- **Diagnostic records** and **the figures on Linux** are bullets of
+  `../pending.md`, under "Unordered".
+- **Device-side garbage** is closed. The framework's share ended with D-537
+  and D-545, and `pending`, which allocated on every read, is withdrawn
+  (D-546). What a device allocates in its own work is its author's, and the
+  user guide's bullet in `../pending.md` owes the note.
+- **A process split of the loop** stays a paper idea, beside D-400. A
+  collection stops every thread of its process, so a split would keep a
+  device's garbage, its stretches without a safepoint and its crashes away
+  from the loop. The cheaper step moves the one offending device out behind a
+  thin device that copies the snapshot's bits. The split is worth reopening
+  if a real run shows that the thin device still breaks deadlines.

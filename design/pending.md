@@ -12,16 +12,25 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Publication's garbage** (§9.8, §11.4, §11.5, D-029, D-176, D-202, D-528,
-  D-530, D-540). A paced hardware-in-the-loop run needs that no collection
-  pause breaks a frame deadline. The plan, where each step's rulings live
-  and what stays open are
-  `design/increments/roadmap_publication_garbage.md`. The trace's kept
-  records were cured on 2026-12-21 (D-543), and staging's garbage, the
-  other source on the input path, the same day (D-545), pushed through
-  `7b144e23`. Its record is
-  `design/increments/20261221_staging_garbage/notes_staging_garbage.md`.
-  Left: the roadmap's "Open after both".
+- **The loop's remaining allocations** (§9.8, §11.2, §12.6, §12.7, D-528).
+  The unbounded log's index list, the empty vectors of `step!` and the frame
+  number a replay boxes. This and the next two bullets are what publication's
+  garbage leaves, whose five steps are pushed. The findings and the candidate
+  cures are items 1 to 3 under "Open after both" in
+  `design/increments/roadmap_publication_garbage.md`. Not started.
+- **The loop's waits on `control.wake`** (§12.3, D-028, D-540). The loop
+  takes the lock once a device at each publication to read a list that only
+  its own task touches, and once more to notify, where a contended lock
+  yields its thread. Item 2 there. Not started.
+- **The lateness campaign on macOS** (§10.7, §12.2, §12.3). It runs on the
+  code the two bullets above leave, and reads their lateness again. Item 3
+  there. Not started. It answers three questions, and a cure that follows
+  from one becomes an item of its own:
+  - whether waking the devices loses the frames in Redstone that it lost in a
+    standalone loop on a busy machine;
+  - whether the stall beside a hot stager appears without the stager;
+  - whether a scheduled collection shortens the pauses beside an allocating
+    device (D-542), the first of the three to drop.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -129,6 +138,18 @@ Items with no order among them. Nothing prevents any of them before the
 first release, but each is low priority, additive, and lands without
 breaking user code, and each may benefit from user feedback first.
 
+- **Diagnostic records allocate** (§11.8, D-317). A report copies its
+  writer's ring, so a diagnostic reported at every frame allocates a record a
+  frame, as a run held at the step floor does through `StepFloor`. The log
+  also keeps the records of each boundary that has any on the heap, in
+  `RunLog`'s `noisy`, the pattern that lengthened the trace's pauses (D-543).
+  Only a run already degraded pays it, and a cure touches §11.8's design, so
+  its cost in a paced run is measured first. The finding on `StepFloor` is in
+  item 3 of `design/increments/roadmap_test_suite.md`.
+- **The lateness figures on Linux** (§9.8, §10.7). Nothing was measured
+  there, and the user has no Linux machine. The release notes claim no figure
+  for Linux until a quiet host runs the tree of
+  `design/reports/20261211_publication_garbage/report.md` against the tip.
 - **The NLopt fallback** (§14.8, H 4.5): `NLoptBackend(:LN_BOBYQA)` as a
   package extension, the squared and normalized objective at `stopval = 1`,
   and the nominal-activation loop it would run on.
