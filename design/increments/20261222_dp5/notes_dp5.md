@@ -246,18 +246,20 @@ addition: the prototype reports what the run adds to the precompile time.
 - The log: a new entry, and annotations on D-018 and D-461.
 - `DP5`'s docstring says who the method is for and what it costs here.
 
-## A coarse frame, and what the guide owes
+## The frame, and what the guide owes
 
-An offline run wants long steps, and no step crosses a frame top. A user
-may set the frame as long as the run. These are the spec's facts on what
-that costs.
+An offline run wants long steps, and no step crosses a frame top. The
+discussion first took the frame as long as the run, then settled on a
+coarse fraction of it (R8). These are the spec's facts behind both.
 
 - The log writes every published boundary, and every accepted step ends
   in one (§11.2, D-528). A long frame loses no output.
 - Localization brackets a crossing between a step's two ends, not a
   frame's. Two of its constants scale with the frame. A crossing is
   located to `localization_tol·Δt_frame`, and `localization_budget` allows
-  8 localizations a frame (§10.4).
+  8 localizations a frame (§10.4). On a step shorter than that width
+  `_crossing` (`src/frame.jl`) runs no trial, and the crossing folds into
+  the step's end with no warning.
 - A run ends at the first frame top at or after its end time, and the
   last frame is never shortened (§2.4). The longest useful frame is the
   run's length.
@@ -272,16 +274,76 @@ that costs.
   user who wants output every Δ sets `Δt_frame = Δ`, which caps the steps
   at Δ.
 
+**R8. The frame is the period of supervision, and an offline run takes a
+coarse fraction of the run as its frame**, not the whole run. The frame is
+chosen so that a healthy model has a handful of events in it. An orbit
+study takes one orbit a frame, for example.
+
+- Supervision is what stays tied to the frame: inputs drain, stops and
+  pauses take effect, checkpoints are possible, warnings fold, and
+  chattering is bounded.
+- Under such a frame the cap on the steps rarely binds, the default
+  budget of 8 keeps its meaning, and an interrupt takes effect within a
+  frame.
+- A user may still run one frame. The budget then counts the run's
+  localizations in total, so that user raises it.
+
+**R9. The localization tolerance stays a fraction of the frame, and the
+budget a count per frame.** D-446 stands, and nothing in the spec or the
+log changes. A frame chosen as R8 says measures the model's own time
+scale for events. A millionth of it is then a sensible resolution with no
+number of seconds to choose, which is D-133's reason for a relative
+tolerance. An orbit a frame locates to about 5 ms on a 90-minute orbit,
+far below the steps.
+
+Rejected, for the tolerance:
+
+- *Relative to the last integration step*, a fixed width in θ. D-446
+  rejected it. A sliver would pay every trial, where today it pays none,
+  which also keeps a chattering frame cheap. The resolution would not be
+  known from the deployment. Every fixed-step multi-rate run with events
+  would move.
+- *Relative to the step bound*, `h_max` when set and the frame otherwise.
+  It stays a quantity the deployment fixes and never vanishes on a
+  sliver. It helps only a deployment that sets `h_max`, and it moves
+  every deployment that sets one and has events.
+- *Absolute, in seconds.* The rule is already a fixed width in seconds
+  for a deployment, so D-446's reasoning would survive. The trouble is
+  the default. Derived from the frame, it leaves a keyword with two
+  meanings. With none, every model with a localized event takes one more
+  keyword. A fixed one is silently coarse for a model at microsecond
+  frames. Under R8 the gain is small, for amending D-133 and D-446 and
+  changing the unit of a recorded constant.
+
+Rejected, for the budget:
+
+- *A count per step.* D-446 rejected it. Under a proposing method it is
+  also empty, since a `t*` ends its step.
+- *A count of consecutive localized steps, reset by a quiet step.* It
+  condemns a healthy model that switches faster than its natural step,
+  such as a relay, whose count never resets.
+- *A window in seconds.* It is a new keyword with no universal default. A
+  sliding window carries state across frame tops, so the checkpoint grows
+  a field. A tiled one is a second frame in all but name.
+- *Spacing against the tolerance.* Crossings closer than the tolerance
+  mark a pile-up, and the rule needs no keyword. It does not bound a
+  paced frame's work, so the count per frame would stay beside it.
+
+What stays exposed: a user who runs one frame gets coarse events without
+a warning. The guide says so, beside its advice on the frame.
+
 The user guide owes a section on offline studies under an adaptive
 method. It says:
 
-- the frame: the run's length or a coarse fraction of it, and what waits
-  for frame tops;
+- the frame: a coarse fraction of the run, chosen so that a healthy model
+  has a handful of events in it, and what waits for frame tops;
+- a run of one frame: its events are located to a millionth of the run,
+  with no warning where a step is shorter than that, and its budget
+  counts the whole run's localizations;
 - the first steps: they ramp from the floor, and why, in two sentences
   (the floor start's item);
 - `h_min`: it sets the ramp's length and caps the run's reach;
 - `h_max`: set it when the model has events;
-- the two localization constants, which scale with the frame;
 - reading the log: it is uneven, so weight by time, and do not
   difference across slivers;
 - repeated runs: a restore keeps the proposal, where `init!` pays the
