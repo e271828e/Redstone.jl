@@ -808,12 +808,12 @@ end
 # argument's annotation.
 has_stage(fn, @nospecialize(comp)) = !isempty(methods(fn, Tuple{typeof(comp),Any}))
 
-# `hasmethod` also matches a framework fallback, so the matched method's own
-# signature answers: a fallback carries `Any` in the component position.
+# A framework fallback matches too, so the matched method's own signature
+# answers: a fallback carries `Any` in the component position.
 """Whether `fn` is declared for `comp`'s type, with the argument types `extra` after it."""
 _declares(fn, @nospecialize(comp), extra...) =
-    hasmethod(fn, Tuple{typeof(comp),extra...}) &&
-    Base.unwrap_unionall(which(fn, Tuple{typeof(comp),extra...}).sig).parameters[2] !== Any
+    any(method -> Base.unwrap_unionall(method.sig).parameters[2] !== Any,
+        methods(fn, Tuple{typeof(comp),extra...}))
 
 _declares_workspace(@nospecialize(comp)) = _declares(ws_init, comp, Type{Float64})
 

@@ -115,10 +115,12 @@ Base.@nospecializeinfer function _refused_position(@nospecialize(P), enclosing::
     found = nothing
     for i in 1:_n_parts(P)
         found = _refused_position(_part_type(P, i), enclosing)
-        found === nothing && continue
-        cause, position, refused = found
-        found = (cause, _joined(_part_step(P, i), position), refused)
-        break
+        if found !== nothing
+            cause, position, refused = found
+            found = (cause, _joined(_part_step(P, i), position), refused)
+            break
+        end
+        P <: SArray && break                     # its elements share one type
     end
     pop!(enclosing)
     found
@@ -142,6 +144,7 @@ function misnamed_position(@nospecialize(P::Type))
         end
         found = misnamed_position(_part_type(P, i))
         found === nothing || return (_joined(_part_step(P, i), first(found)), last(found))
+        P <: SArray && break                     # (see `_refused_position`)
     end
     nothing
 end
