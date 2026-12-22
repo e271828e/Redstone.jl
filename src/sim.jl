@@ -1252,7 +1252,7 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
     upto = to_boundary === nothing ? trc.frames : Int(to_boundary)
     @atomic control.pace = p
     @atomic control.margin = margin_seconds
-    _run_body!(sim, policy, upto, _t_end_frame(sim, policy.t_end))
+    _run_body!(sim, policy, upto, Pacer())
     nothing
 end
 
@@ -1382,11 +1382,12 @@ function run!(sim::Simulation; pace = Inf, margin = 0.003, t_end = Inf,
     requesters = sim.model.exec.act.layout.requesters
     mode(sim) === :live && isinf(policy.t_end) && all(r -> r.path in policy.ignored, requesters) &&
         report_cell!(_loop_writer(sim.data_plane).diag, UnboundedRun(policy.t_end, copy(policy.ignored)))
+    @atomic sim.control.stop_issuer = nothing
     @atomic sim.control.pace = p
     @atomic sim.control.margin = margin_seconds
     # unbounded, since a live run ends only by a §13.5 source; `_run_body!`
     # caps a replaying one by the recording (D-218)
-    _run_body!(sim, policy, typemax(Int), _t_end_frame(sim, policy.t_end))
+    _run_body!(sim, policy, typemax(Int), Pacer())
     nothing
 end
 
@@ -1409,130 +1410,66 @@ function _settle_mode!(sim::Simulation)
 end
 
 # Design: §10.7, §11.1, §11.3, §12.2, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6,
-# D-101, D-201, D-203, D-218, D-261, D-268, D-269, D-310, D-316, D-317.
+# D-101, D-201, D-203, D-218, D-261, D-268, D-269, D-310, D-316, D-317, D-527.
+# The body is masked, and interrupts land only inside the two `try`s that unmask,
+# the loop's here and `_tail!`'s. Leaving either masks again (see `_advance!`),
+# so nothing between them can be cut.
+#
 # No roster change lands from the door that opens a run to the run's end (see
 # `attach!`), so the loop and the tail read `plane.roster` and `plane.writers`
-# as the door found them.
+# as the door found them, and take no roster lock.
 """
-Run from the freeze to the terminal store, rethrowing a loop failure when the
-roster is empty and logging it otherwise.
+Advance from the freeze to the terminal store, `step!` with no `pacer` and so no
+devices. A loop failure is rethrown when no device runs and logged otherwise.
 """
-function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, t_end_frame::Int)
+function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, pacer::Union{Nothing,Pacer})
     plane, control = sim.data_plane, sim.control
-    upto = _replay_bound(sim, upto)
-    roster = RosterEntry[]                    # the run's roster, filled at the freeze below
-    source, cause = nothing, nothing          # `cause`: the loop's throw, stored first
-    logged_cause = nothing                    # the cause, its backtrace if taken, when not rethrown
-    # the interrupt arm below reads these four
-    live, tasks = RosterEntry[], nothing
-    returned, tail_ran = false, false
-    pacer = Pacer()                           # this call's schedule and counters (D-269)
+    upto, t_end_frame = _replay_bound(sim, upto), _t_end_frame(sim, policy.t_end)
+    stepped = pacer === nothing
+    roster = stepped ? () : copy(plane.roster)      # read once (§11.3)
+    live, tasks = stepped ? () : RosterEntry[], nothing   # to release, with tasks once spawned
+    source, cause = nothing, nothing          # what ended the run: a stop, or the loop's throw
+    logged_cause = nothing                    # `cause` and its backtrace, when not rethrown
+    Base.sigatomic_begin()
+    @atomic :release control.running = true   # the freeze
     try
-        # The freeze is the `try`'s first statement, so an interrupt past it
-        # meets the masked bookkeeping and never leaves the lifecycle `running`
-        # (§12.4).
-        @atomic :release control.running = true
-        @atomic control.stop_issuer = nothing # ahead of any safepoint: the arm reads the word
-        append!(roster, plane.roster)         # read once (§11.3)
-        report_thread_budget!(plane, Threads.nthreads())
-        _init_devices!(sim, roster, live)
-        @atomic control.stopped = false
-        # Masked, so a deferred interrupt raises with every task spawned and
-        # registered, and the tail can join them (§12.4).
-        Base.sigatomic_begin()
-        tasks = _spawn!(live)
-        _register_tasks!(live, tasks)
         Base.sigatomic_end()
-        try
-            source = _advance!(sim, policy.ignored, upto, t_end_frame, pacer)
-            returned = true
-        catch err
-            # stored before the `finally`, whose wait an interrupt can cut
-            err isa InterruptException || (cause = err)
-            rethrow()
-        finally
-            _finish!(sim)                     # tail (1)–(2), even off a loop-side throw
-            tail_ran = true
-            _tail!(sim, live, tasks)          # tail (3)–(5)
+        if !stepped
+            report_thread_budget!(plane, Threads.nthreads())
+            _init_devices!(sim, roster, live)
+            @atomic control.stopped = false
+            # Masked, so a deferred interrupt raises with every task spawned and
+            # registered, and the tail can join them (§12.4).
+            Base.sigatomic_begin()
+            tasks = _spawn!(live)
+            _register_tasks!(live, tasks)
+            Base.sigatomic_end()
         end
+        source = _advance!(sim, policy.ignored, upto, t_end_frame, pacer)
     catch err
-        loop_failure = nothing                # the loop's throw and its backtrace, from the arm below
-        if err isa InterruptException
-            # An interrupt outside the unmask points is a stop, never a
-            # `LoopError` (§12.4, D-268). A tail not yet run runs here unmasked,
-            # so a later interrupt still collapses its joins.
-            while true                        # an interrupt arriving within the head
-                try                           # raises at its unmask: the head reruns
-                    Base.sigatomic_begin()
-                    returned || (source = ControlRequestedStop(something((@atomic control.stop_issuer), :interrupt)))
-                    returned || _request_stop!(control, :interrupt)
-                    Base.sigatomic_end()
-                    break
-                catch err                     # rebinds the outer `err`; nothing below reads it
-                    err isa InterruptException || rethrow()
-                end
-            end
-            if !tail_ran
-                # `_tail!`'s own collapse covers only its lines, so a retry
-                # resumes where an interrupt cut the steps, `_finish!` being
-                # idempotent (§12.4).
-                direct_releases = 0           # entries of `live` the direct release shut down
-                joins_settled = false         # `_tail!` returned: every join done or reported
-                while true
-                    try
-                        _finish!(sim)
-                        if tasks === nothing  # nothing was spawned: release each entry here
-                            for i in direct_releases+1:length(live)
-                                _shutdown!(live[i])
-                                direct_releases = i
-                            end
-                        elseif !joins_settled
-                            _tail!(sim, live, tasks)
-                            joins_settled = true
-                        end
-                        break
-                    catch err                 # rebinds the outer `err`; nothing below reads it
-                        err isa InterruptException || rethrow()
-                    end
-                end
-            end
+        if err isa InterruptException         # a stop, never a `LoopError` (§12.4, D-268)
+            source = _interrupt_source(sim, policy.ignored)
         else
-            # an interrupt after this store propagates raw out of `run!`, the run
-            # landed `errored` with its record written, the disposition skipped
-            cause = err                       # first: the backtrace allocates, a safepoint
-            loop_failure = (err, catch_backtrace())
-        end
-        if cause !== nothing
-            # §13.4's disposition, by the roster (D-268): unattended, CI fails honestly
-            isempty(roster) && rethrow(cause)
-            # bare where an interrupt cut the inner `finally` and no backtrace was taken
-            logged_cause = loop_failure === nothing ? cause : loop_failure
+            cause = err
+            isempty(roster) && rethrow()      # §13.4's disposition, by the roster (D-268)
+            logged_cause = (err, catch_backtrace())
         end
     finally
-        # The bookkeeping lands whatever arrives: masked, a raise deferred to
-        # its end propagating raw, the simulation already terminal (§12.4, D-268).
-        Base.sigatomic_begin()
-        @atomic control.stopped = true
-        _discard_late_staging!(sim)           # §12.7: a replay's staging past its last top
-        residue = _sweep_tail!(sim)           # the run's last take (§11.8)
-        foreach(writer -> writer.task = nothing, plane.writers)
-        if cause !== nothing
-            # assembled after the sweep, whose residue the record holds (D-203)
-            error_source = LoopError(cause)
-            sim.run.termination = _record(sim, policy, error_source, residue)
-        else
-            _settle_mode!(sim)                # §12.7's flip, at the halt (D-218)
+        # a `step!` whose frames ran out leaves the run open, with nothing to release or sweep
+        ends = !stepped || source !== nothing || cause !== nothing
+        try
+            ends && _tail!(sim, live, tasks)
+        finally                               # whatever the tail throws, the run ends
+            _discard_late_staging!(sim)       # §12.7: a replay's staging past its last top
+            residue = ends ? _sweep_tail!(sim) : nothing   # the run's last take (§11.8)
+            foreach(writer -> writer.task = nothing, plane.writers)
+            cause === nothing ? _settle_mode!(sim) : (source = LoopError(cause))
             # with no source the budget ran out, and the run reads `initialized`
-            if source !== nothing && lifecycle(sim) === :running
-                sim.run.termination = _record(sim, policy, source, residue)
-            end
+            source === nothing || (sim.run.termination = _record(sim, policy, source, residue))
+            @atomic :release control.running = false   # once, after the record and the model's flag
+            ends && _present_residue(residue)   # last, so a throwing logging backend cuts nothing else
         end
-        @atomic :release control.running = false   # once, after the record and the model's flag
-        # Last, so a throw out of the logging backend cuts only the
-        # presentation, and masked, so a deferred interrupt raises after the
-        # warnings (§12.4).
-        _present_residue(residue)
-        Base.sigatomic_end()
+        Base.sigatomic_end()                  # an interrupt since the unmasked stretch raises here, raw
     end
     logged_cause === nothing ||
         @error "the run ended on a loop error; the cause is retained on termination(sim) (§13.5, §13.6)" *
@@ -1557,7 +1494,7 @@ _register_tasks!(entries::Vector{RosterEntry}, tasks::Vector{Task}) =
 
 # Design: §11.1, §11.6, §12.4, D-268.
 # Each entry joins `live` before its `init!` and leaves it once released, so an
-# escaping interrupt leaves in `live` exactly the entries `run!`'s arm releases.
+# escaping interrupt leaves in `live` exactly the entries `_tail!` releases.
 """Run each entry's `init!` in roster order, and fill `live` with the entries to spawn."""
 function _init_devices!(sim::Simulation, roster, live)
     for entry in roster
@@ -1595,50 +1532,43 @@ function _finish!(sim::Simulation)
 end
 
 # Design: §12.4, D-198, D-203, D-268.
-# An interrupt abandons the remaining joins at once, reports each unfinished
-# task as the deadline does, and propagates nothing.
+# Entered masked, and masked again whenever its `try` is left (see `_advance!`).
+# The first interrupt to land drops the `unblock!`s left and the joins' time,
+# and the loop resumes past the entries settled.
 """
-Tail steps (3) to (5), `unblock!` per entry and then the joins under one
-`join_timeout` deadline, each task past it reported as `DeviceJoinTimeout`.
+Wake every waiter, then `unblock!` each entry and join its task, or `shutdown!` it here
+where `tasks` is `nothing`.
 """
-function _tail!(sim::Simulation, entries::Vector{RosterEntry}, tasks::Vector{Task})
-    settled = 0                                 # entries the join has joined or reported
-    try
-        for entry in entries
-            try
-                invokelatest(unblock!, entry.dev)
-            catch err
-                err isa InterruptException && rethrow()
-                @warn "unblock! of $(_who(entry)) threw; its task can now exit only " *
-                      "through the join timeout (§12.4)" exception = (err, catch_backtrace())
+function _tail!(sim::Simulation, entries, tasks::Union{Nothing,Vector{Task}})
+    try Base.sigatomic_end() catch end          # an interrupt pending here asked for this stop alone
+    settled, interrupted = 0, false             # entries joined, reported or shut down
+    while true
+        try
+            _finish!(sim)                       # ahead of the unmask, so no interrupt leaves `wake` locked
+            Base.sigatomic_end()
+            tasks === nothing || interrupted || foreach(_unblock!, entries)
+            deadline = interrupted ? 0.0 : time() + sim.control.join_timeout
+            for i in settled+1:length(entries)
+                released = tasks === nothing ? (_shutdown!(entries[i]); true) : _join(tasks[i], deadline)
+                Base.sigatomic_begin()          # reported and settled as one, so none is named twice
+                released || _report_join_timeout!(sim, entries[i])
+                settled = i
+                Base.sigatomic_end()
             end
-        end
-        deadline = time() + sim.control.join_timeout
-        for (i, (entry, task)) in enumerate(zip(entries, tasks))
-            remaining = deadline - time()
-            joined = istaskdone(task) ||
-                (remaining > 0 &&
-                 timedwait(() -> istaskdone(task), remaining; pollint = min(0.01, remaining)) === :ok)
-            joined || _report_join_timeout!(sim, entry)
-            settled = i
-        end
-    catch err
-        err isa InterruptException || rethrow()
-        # (5)'s abandonment, taken at once. A further interrupt cuts one report
-        # short and the loop resumes past the entries settled, so none leaves.
-        while true
-            try
-                for i in settled+1:length(tasks)
-                    istaskdone(tasks[i]) || _report_join_timeout!(sim, entries[i])
-                    settled = i
-                end
-                break
-            catch err                           # rebinds the outer `err`; nothing below reads it
-                err isa InterruptException || rethrow()
-            end
+            return nothing
+        catch err
+            err isa InterruptException || rethrow()
+            interrupted = true
         end
     end
-    nothing
+end
+
+"""Whether `task` is done by `deadline`, a `time()`, waiting for it until then."""
+function _join(task::Task, deadline::Float64)
+    remaining = deadline - time()
+    istaskdone(task) ||
+        (remaining > 0 &&
+         timedwait(() -> istaskdone(task), remaining; pollint = min(0.01, remaining)) === :ok)
 end
 
 # Design: D-203.
@@ -1741,89 +1671,69 @@ const YIELD_INTERVAL_NS = 10_000_000
 # lands at the next frame top.
 #
 # §12.4's mask (D-268): delivery is deferred from the drain through the
-# frame's last publication, the frame's `try` inside the mask, so an operator
-# interrupt never lands mid-boundary. The unmask points are the mask's end,
-# after the frame counted and its requests were read, and the unmasked frame top,
-# the pause block, the yield and the pacer's wait among them; one `try` per
-# iteration holds both, entered unmasked. Caught there, the interrupt yields
-# to a request the publication found holding (§13.5's order) and otherwise sets
-# the `:interrupt` stop. A frame that throws arrives as the `StepError` the
-# model's catch built, still masked, then unmasks: its throw is the
-# disposition, a pending interrupt is consumed, and the run ends `errored`
-# (§12.4, §13.4). A bare interrupt reaching the arm is therefore a raise at an
-# unmask point, or a forced one outside the frame's `try`, and ends the run as
-# a stop. On Julia 1.13 every `try` exit, normal or not,
-# restores the sigatomic count its entry saw, so the mask's two ends sit
-# outside the frame's `try`. The count is per task. A spawned task starts at
-# 0, and a masked lock wait leaks nothing to the thread's next task. A mask is
-# verified by reading the count after every exit path, with no enclosing `try`.
+# frame's last publication, so an operator interrupt never lands mid-boundary.
+# The unmask points are the mask's end, after the frame counted and its
+# requests were read, and the unmasked frame top, the pause block, the yield
+# and the pacer's wait among them. An interrupt landing at one leaves the loop
+# for `_run_body!`'s arm, which makes it a stop (`_interrupt_source`). A frame
+# that throws arrives there as the `StepError` the model's catch built, and
+# that throw is the disposition (§12.4, §13.4).
+# On Julia 1.13 every `try` exit, normal or not, restores the sigatomic count
+# its entry saw, and an exit to an unmasked count raises what is pending, in
+# place of the throw it carries. So the frame's throw must meet no `try`
+# entered unmasked: `_run_body!` enters its own masked, unmasks inside, and is
+# masked again in its arm, where the pending interrupt cannot displace the
+# failure and is consumed by `_tail!`. The count is per task. A spawned task
+# starts at 0, and a masked lock wait leaks nothing to the thread's next task.
+# A mask is verified by reading the count after every exit path, with no
+# enclosing `try`.
 function _advance!(sim::Simulation, ignored::Vector{String}, upto::Int,
                    t_end_frame::Int, pacer::Union{Nothing,Pacer})
     plane, control, clock, run = sim.data_plane, sim.control, sim.model.exec.clock, sim.run
     Δt_frame = Float64(sim.model.deployment.Δt_frame)
     hooks = LoopHooks(sim, pacer, ignored)   # one per advance (D-317)
     rostered = !isempty(plane.roster)
-    advanced = 0
+    continued = false                         # whether a frame of this advance has run
     last_yield = time_ns()
     requester = _stop_hit(sim, ignored)
-    requester === nothing || return ModelRequestedStop(requester)
     pacer === nothing || anchor!(pacer, _seconds(clock.t), @atomic control.pace)   # the run's first
-    while true
-        failure = nothing                     # the failed frame's throw, once caught
-        try
-            parked = wait_resume!(control)    # the pause block: an unmask point (§12.4)
-            pacer === nothing || !parked || isinf(pacer.pace) ||   # un-pause re-anchors (§10.7)
-                reanchor!(pacer, _seconds(clock.t), @atomic control.pace)
-            issuer = @atomic control.stop_issuer
-            issuer === nothing || return ControlRequestedStop(issuer)
-            run.frame < t_end_frame || return EndTimeReached()
-            run.frame < upto || return nothing
-            if rostered || time_ns() - last_yield ≥ YIELD_INTERVAL_NS
-                yield()
-                last_yield = time_ns()
-            end
-            pacer === nothing ||              # the pacer's wait: an unmask point (§12.4)
-                wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t), Δt_frame)
-            Base.sigatomic_begin()                 # §12.4: masked across the boundary sequence
-            try
-                # A batch taken at frame `k`'s top is recorded at `k` (§11.5,
-                # D-317). A frame after the advance's first continues the last
-                # one, with nothing written in between (D-447).
-                hit = run_frame!(sim.model, run.frame + 1, hooks, advanced > 0)
-                # the snapshot the hook sampled is the latest, so the read repeats
-                # it (§13.5, D-317)
-                requester = hit ? _stop_hit(sim, ignored) : nothing
-                # a frame counts once it has published a boundary — which a `t*`
-                # stop hit has done, its remainder abandoned
-                advanced += 1
-            catch err
-                # The frame's throw is the disposition (§12.4, §13.4). It
-                # crosses the unmask in `failure`, so a pending raise landing in
-                # the arm below throws it, and the run ends errored.
-                failure = err
-                Base.sigatomic_end()
-                rethrow(failure)                   # the model's backtrace kept
-            end
-            Base.sigatomic_end()                   # the mask's end: a deferred raise lands here
-        catch err
-            err isa InterruptException || rethrow()
-            # a frame that failed with the interrupt pending ends errored under
-            # its own `StepError`, the interrupt consumed (§12.4, §13.4, D-268)
-            failure === nothing || throw(failure)
-            # `requester` is this frame's where the raise came at the mask's end,
-            # and `nothing` at the frame top, a holding request having returned
-            return _interrupt_source(control, requester)
+    while requester === nothing
+        parked = wait_resume!(control)        # the pause block: an unmask point (§12.4)
+        pacer === nothing || !parked || isinf(pacer.pace) ||   # un-pause re-anchors (§10.7)
+            reanchor!(pacer, _seconds(clock.t), @atomic control.pace)
+        issuer = @atomic control.stop_issuer
+        issuer === nothing || return ControlRequestedStop(issuer)
+        run.frame < t_end_frame || return EndTimeReached()
+        run.frame < upto || return nothing
+        if rostered || time_ns() - last_yield ≥ YIELD_INTERVAL_NS
+            yield()
+            last_yield = time_ns()
         end
-        requester === nothing || return ModelRequestedStop(requester)
+        pacer === nothing ||                  # the pacer's wait: an unmask point (§12.4)
+            wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t), Δt_frame)
+        Base.sigatomic_begin()                # §12.4: masked across the boundary sequence
+        # A batch taken at frame `k`'s top is recorded at `k` (§11.5, D-317). A
+        # frame after the advance's first continues the last one, with nothing
+        # written in between (D-447).
+        hit = run_frame!(sim.model, run.frame + 1, hooks, continued)
+        continued = true
+        # the snapshot the hook sampled is the latest, so the read repeats it (§13.5, D-317)
+        hit && (requester = _stop_hit(sim, ignored))
+        Base.sigatomic_end()                  # the mask's end: a deferred raise lands here
     end
+    ModelRequestedStop(requester)
 end
 
-# Design: §12.4, D-268.
-"""The source an interrupt caught in the frame loop records, a holding `requester` first."""
-function _interrupt_source(control::Control, requester::Union{Nothing,Requester})
+# Design: §12.4, §13.5, D-268.
+"""
+The source an interrupted advance records, a request holding in the latest snapshot
+first and else the stop word, set to `:interrupt` unless an issuer holds it.
+"""
+function _interrupt_source(sim::Simulation, ignored::Vector{String})
+    requester = _stop_hit(sim, ignored)
     requester === nothing || return ModelRequestedStop(requester)
-    _request_stop!(control, :interrupt)
-    ControlRequestedStop(something(@atomic control.stop_issuer))
+    _request_stop!(sim.control, :interrupt)
+    ControlRequestedStop(something(@atomic sim.control.stop_issuer))
 end
 
 # Design: §11.4, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6, D-218, D-255, D-268,
@@ -1884,7 +1794,6 @@ ignored path that names no requester as `StopRequestInvalid`.
 """
 function step!(sim::Simulation; frames = nothing, t_plus = nothing,
                t_end = Inf, ignore_stop_requests = ())
-    control = sim.control
     _assert_lifecycle(sim, :step!, ADVANCE_LEGAL)
     # own keywords first, then the policy, then the write: `replay!`'s order too
     frames === nothing || t_plus === nothing ||
@@ -1912,52 +1821,9 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
             _refuse_step(:t_plus, t_plus)
     end
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :step!)
-    t_end_frame = _t_end_frame(sim, policy.t_end)
-    source, advanced, cause = nothing, 0, nothing
-    returned = false
-    try
-        # the freeze holds within the call; first in the `try`, as in `_run_body!`
-        @atomic :release control.running = true
-        upto = _replay_bound(sim, sim.run.frame + frame_count)
-        first_frame = sim.run.frame
-        source = _advance!(sim, policy.ignored, upto, t_end_frame, nothing)
-        advanced = sim.run.frame - first_frame
-        returned = true
-    catch err
-        if err isa InterruptException
-            # A stop, as in `_run_body!` (§12.4, D-268). A second interrupt in
-            # the stop request leaves `source` unset and the call `initialized`
-            # with the word set, so the next `step!` ends at once.
-            if !returned
-                _request_stop!(control, :interrupt)
-                source = ControlRequestedStop(something(@atomic control.stop_issuer))
-            end
-        else
-            cause = err                       # stored first; the record is assembled
-            rethrow()                         # below, after the sweep (D-203)
-        end
-    finally
-        Base.sigatomic_begin()                # masked bookkeeping, as `run!`'s (§12.4, D-268)
-        _discard_late_staging!(sim)           # §12.7: ahead of the flip, as in `_run_body!`
-        residue = nothing                     # an open run sweeps nothing
-        if cause !== nothing                  # §13.6, the stepped entry: same tail,
-            _finish!(sim)                     # deviceless — waits woken, accounts swept
-            residue = _sweep_tail!(sim)
-            # the model's catch already marked it not consistent, which reads `errored` (D-527)
-            sim.run.termination = _record(sim, policy, LoopError(cause), residue)
-        else
-            _settle_mode!(sim)                # §12.7's flip, at the halt (D-218)
-            if source !== nothing             # a §13.5 source fired inside the call:
-                _finish!(sim)                 # the deviceless §12.4 tail, then terminal
-                residue = _sweep_tail!(sim)
-                sim.run.termination = _record(sim, policy, source, residue)
-            end                               # otherwise the run stays open: `initialized`
-        end
-        @atomic :release control.running = false   # once, after the record and the model's flag
-        residue === nothing || _present_residue(residue)   # last, as in `_run_body!` (§12.4)
-        Base.sigatomic_end()
-    end
-    advanced
+    first_frame = sim.run.frame
+    _run_body!(sim, policy, first_frame + frame_count, nothing)
+    sim.run.frame - first_frame
 end
 
 # The two print the value plain, where `_out_of_range` prints its `repr`.

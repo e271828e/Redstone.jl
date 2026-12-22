@@ -541,6 +541,19 @@ function _shutdown!(entry::RosterEntry)
     nothing
 end
 
+# Design: §12.4(3).
+"""Run the device's `unblock!`, logging a throw and passing an interrupt on."""
+function _unblock!(entry::RosterEntry)
+    try
+        invokelatest(unblock!, entry.dev)
+    catch err
+        err isa InterruptException && rethrow()
+        @warn "unblock! of $(_who(entry)) threw; its task can now exit only " *
+              "through the join timeout (§12.4)" exception = (err, catch_backtrace())
+    end
+    nothing
+end
+
 """Whether `dev` has an `unblock!` method of its own."""
 _unblocks(dev::AbstractDevice) =
     which(unblock!, Tuple{typeof(dev)}) !== which(unblock!, Tuple{AbstractDevice})

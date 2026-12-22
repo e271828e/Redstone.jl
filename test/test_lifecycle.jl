@@ -824,6 +824,15 @@ function test_lifecycle()
         @test d.call === :step! && d.reason === :both_given
     end
 
+    @testset "a step! that leaves the run open allocates nothing (§9.8, §12.6)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = 4)
+        step!(sim; frames = 1000)                # the log's pool filled
+        step!(sim)
+        @test allocated_bytes(step!, sim) == 0
+        @test lifecycle(sim) === :initialized
+    end
+
     @testset "a stop request inside step! truncates it through the deviceless tail (§12.6, §13.5)" begin
         sim = Simulation(monitored(); Δt_frame = 1//10)
         init!(sim)

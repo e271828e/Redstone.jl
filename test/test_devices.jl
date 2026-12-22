@@ -68,15 +68,19 @@ Stubborn() = Stubborn(Channel{Int}(1), Symbol[])
 shutdown!(dev::Stubborn) = (push!(dev.log, :shutdown); nothing)
 loop(dev::Stubborn, handle) = (take!(dev.release); push!(dev.log, :woke); nothing)
 
-# A logging backend that raises from the run's-end residue. It stands in for a
-# forced interrupt landing in the residue's presentation, which no test can
-# place there (§12.4).
-struct RaisingBackend <: Base.CoreLogging.AbstractLogger end
+# A logging backend that throws `err` at a warning holding `text`. By default it
+# raises from the run's-end residue, in place of a forced interrupt landing in
+# the residue's presentation, which no test can place there (§12.4).
+struct RaisingBackend <: Base.CoreLogging.AbstractLogger
+    text::String
+    err::Exception
+end
+RaisingBackend() = RaisingBackend("past the final snapshot", InterruptException())
 Base.CoreLogging.min_enabled_level(::RaisingBackend) = Base.CoreLogging.Debug
 Base.CoreLogging.shouldlog(::RaisingBackend, args...) = true
 Base.CoreLogging.catch_exceptions(::RaisingBackend) = false
-Base.CoreLogging.handle_message(::RaisingBackend, level, text, args...; kw...) =
-    occursin("past the final snapshot", string(text)) && throw(InterruptException())
+Base.CoreLogging.handle_message(backend::RaisingBackend, level, text, args...; kw...) =
+    occursin(backend.text, string(text)) && throw(backend.err)
 
 # The obligation met: a blocking wait made interruptible by unblock! (§12.4(3)).
 # `entered` says the body is past its `running` check, so its `take!` will
@@ -164,15 +168,17 @@ shutdown!(dev::HookedInit) = (dev.shutdowns += 1; nothing)
 loop(dev::HookedInit, handle) = nothing
 
 # A body ignoring the predicate, blocked until the test releases it, whose
-# unblock! hangs on a condition the test holds: the tail parks the calling task
-# there, where the operator's second interrupt finds it (§12.4, D-268).
+# first unblock! hangs on a condition the test holds: the tail parks the calling
+# task there, where the operator's second interrupt finds it (§12.4, D-268). A
+# later one returns, so a tail that repeats it fails the test rather than hangs.
 mutable struct Wedged <: AbstractDevice
     release::Channel{Int}
     hook::Threads.Condition
+    hold::Bool
     task::Union{Nothing,Task}
     log::Vector{Symbol}
 end
-Wedged() = Wedged(Channel{Int}(1), Threads.Condition(), nothing, Symbol[])
+Wedged() = Wedged(Channel{Int}(1), Threads.Condition(), true, nothing, Symbol[])
 shutdown!(dev::Wedged) = (push!(dev.log, :shutdown); nothing)
 function loop(dev::Wedged, handle)
     dev.task = current_task()
@@ -180,7 +186,42 @@ function loop(dev::Wedged, handle)
     push!(dev.log, :released)
     nothing
 end
-unblock!(dev::Wedged) = (lock(dev.hook); try wait(dev.hook) finally unlock(dev.hook) end; nothing)
+function unblock!(dev::Wedged)
+    lock(dev.hook)
+    try
+        dev.hold && (dev.hold = false; wait(dev.hook))
+    finally
+        unlock(dev.hook)
+    end
+    nothing
+end
+
+# A device whose `shutdown!` parks on a hook while `hold` is set, its calls
+# counted, for an interrupt landing in a release on the calling task (§11.6, D-268).
+mutable struct HookedShutdown <: AbstractDevice
+    hook::Threads.Condition
+    hold::Bool
+    shutdowns::Int
+end
+HookedShutdown(hold) = HookedShutdown(Threads.Condition(), hold, 0)
+function shutdown!(dev::HookedShutdown)
+    dev.shutdowns += 1
+    lock(dev.hook)
+    try
+        dev.hold && wait(dev.hook)
+    finally
+        unlock(dev.hook)
+    end
+    nothing
+end
+loop(dev::HookedShutdown, handle) = nothing
+
+# Hooks that throw on the way out, `unblock!` on the calling task and
+# `shutdown!` on the device's own (§13.6).
+struct ThrowingHooks <: AbstractDevice end
+unblock!(::ThrowingHooks) = error("the socket was closed already")
+shutdown!(::ThrowingHooks) = error("the port was closed already")
+loop(::ThrowingHooks, handle) = nothing
 
 # `Exploder`'s throw held at a gate: from `t = 0.2` on, past the build's probe
 # and boundary zero, the evaluation marks `armed`, waits for the observer's
@@ -217,6 +258,11 @@ stop_once_entered(sim, dev) = Threads.@spawn begin
     stop!(sim)
     entered
 end
+
+# Run `sim` with its logs dropped, and return what `run!` threw, or `nothing`. An
+# interrupt it lets out would pass through every testset and end the file.
+quiet_run!(sim; kw...) =
+    last(Test.collect_test_logs(() -> try run!(sim; kw...); nothing catch err err end))
 
 # Issue a stop against a paused run and wait for the run to leave `:running`
 # (§12.1). A stop that fails to wake the pause is followed by a `resume!`, so
@@ -1040,6 +1086,48 @@ function test_devices()
         @test termination(sim).source === ControlRequestedStop(:interrupt)
     end
 
+    @testset "an interrupt that cuts a release on the calling task repeats that release and no other (§11.6, §12.4, D-268)" begin
+        # Two interrupts escape the init bracket as above, so the tail releases
+        # both devices listed before it. A third cuts the second's `shutdown!`,
+        # and a fourth the stop request that follows the cut.
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        released, cut, opening = HookedShutdown(false), HookedShutdown(true), HookedInit()
+        foreach(dev -> attach!(sim, dev, Enumerated()), (released, cut, opening))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        caller = current_task()
+        wake = sim.control.wake
+        observer = Threads.@spawn begin
+            sent = 0
+            send(waited_on) = interrupt_parked(caller, waited_on) && (sent += 1; true)
+            for dev in (opening, cut)
+                timedwait(() -> parked_in(caller, dev.hook), 10.0) === :ok || break
+                lock(wake)
+                try
+                    dev.hold = false             # the repeated `shutdown!` returns
+                    send(dev.hook) && send(wake.lock.cond_wait) || break
+                finally
+                    unlock(wake)
+                end
+            end
+            if sent < 4                          # a regression fails below rather than hangs
+                stop!(sim)
+                for dev in (opening, cut)
+                    dev.hold = false
+                    lock(dev.hook)
+                    try notify(dev.hook) finally unlock(dev.hook) end
+                end
+            end
+            sent
+        end
+        @test quiet_run!(sim; t_end = 0.5) === nothing
+        @test fetch(observer) == 4
+        @test released.shutdowns == 1            # settled before the cut
+        @test cut.shutdowns == 2
+        @test opening.shutdowns == 1             # the bracket's own
+        @test lifecycle(sim) === :stopped
+        @test termination(sim).source === ControlRequestedStop(:interrupt)
+    end
+
     @testset "a body ignoring the predicate is abandoned under join_timeout, by name (§12.4(5))" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 0.2)
         dev = Stubborn()
@@ -1241,6 +1329,98 @@ function test_devices()
         put!(dev.release, 1)
         wait(dev.task)
         @test dev.log == [:released, :shutdown]
+    end
+
+    @testset "a second interrupt in the tail still names every device, and each once (§12.4, D-394)" begin
+        # The first interrupt cuts the first device's `unblock!`. The tail resumes at
+        # its head, on `wake`, which the observer holds, and the second lands there.
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
+        devs = (Wedged(), Stubborn())
+        foreach(dev -> attach!(sim, dev, Enumerated()), devs)
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        caller = current_task()
+        wake = sim.control.wake
+        observer = Threads.@spawn begin
+            timedwait(() -> parked_in(caller, devs[1].hook), 10.0) === :ok || return false
+            lock(wake)
+            try
+                interrupt_parked(caller, devs[1].hook) && interrupt_parked(caller, wake.lock.cond_wait)
+            finally
+                unlock(wake)
+            end
+        end
+        t0 = time()
+        @test quiet_run!(sim; t_end = 0.3) === nothing
+        @test fetch(observer)
+        @test time() - t0 < 15.0                 # neither join took the 30 s cap
+        @test lifecycle(sim) === :stopped && termination(sim).source === EndTimeReached()
+        loop_residue = only(r for r in termination(sim).residue if r.who == "loop")
+        @test [d.who for d in loop_residue.recent if d isa DeviceJoinTimeout] ==
+              ["device 1 (Wedged)", "device 2 (Stubborn)"]
+        foreach(dev -> put!(dev.release, 1), devs)   # abandonment is not a kill
+        @test timedwait(() -> all(dev -> last(dev.log, 1) == [:shutdown], devs), 10.0) === :ok
+    end
+
+    @testset "an interrupt pending as the tail starts costs the devices neither their unblock! nor their join (§12.4, D-268)" begin
+        # A real SIGINT, held by the failing frame's mask through the loop's end.
+        sigint_raising() do
+            sim = Simulation(single(SelfInterrupter(0.22; throws = true)); Δt_frame = 1//10,
+                             join_timeout = 30.0)
+            dev = Blocked()
+            attach!(sim, dev, NoClaim())
+            init!(sim)
+            @test quiet_run!(sim; t_end = 5.0) === nothing
+            @test !isopen(dev.ch)                # unblocked
+            @test dev.log == [:shutdown]         # joined
+            @test lifecycle(sim) === :errored
+            @test termination(sim).source isa LoopError &&
+                  termination(sim).source.exception isa StepError{Exploded}
+            @test !any(d isa DeviceJoinTimeout for r in termination(sim).residue for d in r.recent)
+            @test !sigint_pending()              # consumed, the run having ended
+        end
+    end
+
+    @testset "a throwing hook is logged by name, and the tail goes on to the devices after it (§13.6)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
+        dev = Blocked()
+        attach!(sim, ThrowingHooks(), Enumerated(); should_abort = true)
+        attach!(sim, dev, Enumerated())
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        @test_logs (:warn, r"unblock! of device 1 \(ThrowingHooks\) threw") #=
+            =# (:warn, r"shutdown! of device 1 \(ThrowingHooks\) threw") match_mode=:any #=
+            =# run!(sim; t_end = 1.0e6)
+        @test !isopen(dev.ch) && dev.log == [:shutdown]
+        # the wrapper went on past the throw to its abort check
+        @test lifecycle(sim) === :stopped
+        @test termination(sim).source === ControlRequestedStop("device 1 (ThrowingHooks)")
+        @test !any(d isa DeviceJoinTimeout for r in termination(sim).residue for d in r.recent)
+
+        # The warning itself throws, out of the tail: the run still ends on record.
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        backend = RaisingBackend("unblock! of", ErrorException("the log is full"))
+        @test_throws ErrorException Base.CoreLogging.with_logger(() -> run!(sim; t_end = 1.0e6), backend)
+        @test lifecycle(sim) === :stopped
+        @test termination(sim).source === ControlRequestedStop("device 1 (ThrowingHooks)")
+    end
+
+    @testset "a device's stop! ends a paused step! through the tail, its task never spawned (§12.1, §12.6)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        probe = TailProbe()
+        handle = attach!(sim, probe, Enumerated())
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        step!(sim)
+        pause!(sim)
+        caller = current_task()
+        observer = Threads.@spawn begin
+            parked = timedwait(() -> parked_in(caller, sim.control.wake), 10.0) === :ok
+            parked && stop_while_paused(sim, () -> stop!(handle))
+        end
+        @test step!(sim; frames = 5) == 0
+        @test fetch(observer)
+        @test lifecycle(sim) === :stopped && sim.run.frame == 1
+        @test termination(sim).source === ControlRequestedStop("device 1 (TailProbe)")
+        @test !paused(sim)                       # the tail cleared the flag
+        @test isempty(probe.log)                 # neither initialized nor released
     end
 
     @testset "unblock! makes the blocking call return: a clean exit, no timeout (§12.4(3))" begin
