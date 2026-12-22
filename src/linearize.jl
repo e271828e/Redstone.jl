@@ -244,19 +244,27 @@ function linearize(model::Model{Float64}, tap_set::Taps; about = nothing, t0 = n
     _linearize(model, tap_set, operating_point, about, t0)
 end
 
-linearize(::Model, other; kw...) = refuse(ArgumentInvalid(call = :linearize, argument = :taps,
-                                                          reason = :not_a_tap_set,
-                                                          value = string(typeof(other))))
+linearize(::Model, other; kw...) =
+    refuse(ArgumentInvalid(call = :linearize, argument = :taps, reason = :not_a_tap_set,
+        value = string(typeof(other)), text =
+        "`linearize` takes a tap set and was given $(typeof(other)) — the three lists are " *
+        "one value: taps(x = (…), u = (…), y = (…)) (§14.10, D-272)"))
 
 # Design: D-319.
-linearize(::Model{T}, ::Taps; kw...) where {T} = refuse(ArgumentInvalid(
-    call = :linearize, reason = :non_nominal, value = "Model{$T}"))
+linearize(::Model{T}, ::Taps; kw...) where {T} =
+    refuse(ArgumentInvalid(call = :linearize, reason = :non_nominal, value = "Model{$T}", text =
+        "`linearize` needs a nominal `Model{Float64}` and this one is Model{$T} — the " *
+        "operating point is a nominal world's, and the seeded activation the pass runs on " *
+        "is the service's own scratch, instantiated per invocation (§14.10, §9.4)"))
 
 # Design: Appendix B, D-272.
 """Throw the refusal of a `t0` without `about`, which both `linearize` methods make first."""
 _check_about_time(about, t0) =
-    about === nothing && t0 !== nothing && refuse(ArgumentInvalid(
-        call = :linearize, argument = :t0, reason = :t0_without_about))
+    about === nothing && t0 !== nothing &&
+    refuse(ArgumentInvalid(call = :linearize, argument = :t0, reason = :t0_without_about, text =
+        "`linearize` was given `t0` without `about` — the default operating point is " *
+        "`checkpoint(sim)`, which carries its own clock, and `t0` places an " *
+        "explicit `about` (§14.10)"))
 
 # Design: §7.1, §14.10, D-319, D-507, D-509.
 """The query at `operating_point`, the default form's state or `nothing` under `about`."""

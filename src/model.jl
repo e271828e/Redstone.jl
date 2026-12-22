@@ -97,12 +97,15 @@ _embeds_float64(::Type) = false  # COV_EXCL_LINE
 # Design: Appendix C, D-256, D-534.
 function Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) where {T}
     _embeds_float64(T) || refuse(ArgumentInvalid(call = :Model, reason = :scalar, argument = :T,
-                                                 value = T))
-    diags = Diagnostic[]
+        value = T, text =
+        "`Model` at scalar `$T` — a model admits `Float64`, the nominal " *
+        "scalar, or a `ForwardDiff.Dual` over it, into which `Float64` embeds exactly; any " *
+        "other scalar would round every pinned value at the wire it crosses " *
+        "(§9.2, §9.5, D-320)"))
     chunk_size isa Integer && chunk_size ≥ 1 ||
-        push!(diags, ArgumentInvalid(call = :Model, reason = :range,
-                                     argument = :chunk_size, value = chunk_size))
-    refuse_any(diags)
+        refuse(Diagnostic[_out_of_range(:Model, :chunk_size, chunk_size,
+            "`chunk_size` must be an integer ≥ 1 — the executor's unroll width, which " *
+            "never moves the trajectory — got", "§9.7")])
     _materialize(deployment, T, Int(chunk_size), deployment.algorithm)
 end
 
@@ -350,8 +353,17 @@ settled!(::NoHooks) = false  # COV_EXCL_LINE
 # compiles the check away on the loop's path.
 """Throw `ArgumentInvalid` if `model` is claimed and the hooks are not its simulation's."""
 _claimed_gate(model::Model, ::FrameHooks, call::Symbol) =
-    (@atomic :acquire model.claimed) && refuse(ArgumentInvalid(
-        call = call, reason = :claimed, argument = :model))
+    (@atomic :acquire model.claimed) && refuse(_claimed(call))
+
+@noinline _claimed(call::Symbol) =
+    ArgumentInvalid(call = call, reason = :claimed, argument = :model, text =
+        call === :Simulation ?
+        "`Simulation` was given a model that already belongs to a simulation, and a " *
+        "model is never shared — build another `Model` from the same deployment " *
+        "(§9.2, D-318)" :
+        "`$call` was called on a model that belongs to a simulation, and its " *
+        "doors are the simulation's — call " *      # the frame's door being the advances
+        (call === :frame! ? "`step!` or `run!`" : "`$call`") * " on the simulation (§9.2, D-318)")
 
 # Design: §9.4, §13.4, §14.3, §14.5, §14.6, D-223, D-317, D-441, D-481, D-527.
 """
@@ -435,9 +447,14 @@ refuses it or the run from it could take no frame.
 function _check_origin(model::Model, call::Symbol, t0)
     origin = _origin(call, t0, model.deployment)
     _last_frame(model.deployment, _origin_clock(origin)) ≥ 1 ||
-        refuse(ArgumentInvalid(call = call, reason = :range, argument = :t0, value = t0))
+        refuse(_no_origin(call, t0))
     origin
 end
+
+_no_origin(call::Symbol, @nospecialize(t0)) = _out_of_range(call, :t0, t0,
+    "`t0` must be an exact time — an integer, a rational or a finite float at its exact " *
+    "value — from which a run may take at least its first frame, on clock integers that " *
+    "carry the run — the grid's origin — got", "§10.5, §14.5")
 
 # Design: D-457.
 """`t0` at its exact value as a `Rational{Int}`, or `nothing` where it has none."""
@@ -460,8 +477,7 @@ function _origin(call::Symbol, t0, deployment::Deployment)
         exact === nothing || _clock_integers(exact, deployment)
         exact
     end
-    origin === nothing && refuse(ArgumentInvalid(call = call, reason = :range, argument = :t0,
-                                                 value = t0))
+    origin === nothing && refuse(_no_origin(call, t0))
     origin
 end
 
@@ -1273,8 +1289,7 @@ function _check_grid!(diags::Vector{Diagnostic}, model_state::ModelState)
     # A hand-built state may carry an origin no door accepted (D-457).
     integers = _exact_or_nothing(() -> _clock_integers(t₀, deployment))
     if integers === nothing
-        push!(diags, ArgumentInvalid(call = :restore!, reason = :range, argument = :t0,
-                                     value = t₀))
+        push!(diags, _no_origin(:restore!, t₀))
         return 0
     end
     k = _frames_to(deployment, t, t₀)

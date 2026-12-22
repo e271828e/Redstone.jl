@@ -448,7 +448,9 @@ end
 function _declared_quantity(to_exact, call::Symbol, value)
     quantity = _exact_or_nothing(() -> to_exact(value))
     quantity !== nothing && isfinite(quantity) && return quantity
-    refuse(ArgumentInvalid(call = call, reason = :range, value = value))
+    refuse(ArgumentInvalid(call = call, reason = :range, value = value, text = "`$call` holds " *
+        (call === :Relative ? "its counts in `Int`, and $(repr(value)) is past it" :
+         "an exact `Rational{Int}`, and $(repr(value)) is past `Int` or not finite") * " (§8.7)"))
 end
 
 # Design: §6.3, §8.7, §9.1, D-459, D-478.
@@ -486,9 +488,13 @@ struct Relative
     Φ::Int
     Relative(D::Integer, Φ::Integer = 0) =
         new(_declared_quantity(Int, :Relative, D), _declared_quantity(Int, :Relative, Φ))
-    Relative(D::Real, Φ::Real = 0) =
-        refuse(ArgumentInvalid(call = :Relative, reason = :not_a_count,
-                               value = D isa Integer ? Φ : D))
+    function Relative(D::Real, Φ::Real = 0)
+        value = D isa Integer ? Φ : D
+        refuse(ArgumentInvalid(call = :Relative, reason = :not_a_count, value = value, text =
+            "`Relative` counts ticks of the enclosing scope, so `Dₛ` and `Φₛ` are integers — " *
+            "got $(repr(value)). A child that ticks faster than its scope, or at a " *
+            "period in seconds, takes `Absolute`, as in `Absolute(1//100)` (§8.7)"))
+    end
 end
 
 # Design: §6.3, §8.7, §9.1, §9.2, D-186, D-469, D-478, D-479.
@@ -528,8 +534,12 @@ struct Absolute
             _declared_quantity(Rational{Int}, :Absolute, τ))
     function Absolute(Δt::Real, τ::Real = 0)
         exact = Δt isa Union{Integer,Rational{<:Integer}}
-        refuse(ArgumentInvalid(call = :Absolute, reason = :inexact, argument = exact ? :τ : :Δt,
-                               value = exact ? τ : Δt))
+        argument, value, spelled = exact ?
+            (:τ, τ, "an offset is an exact Rational in seconds — write `Absolute(1//50, 1//500)`") :
+            (:Δt, Δt, "a period is an exact Rational in seconds — write `Absolute(1//50)` for 50 Hz")
+        refuse(ArgumentInvalid(call = :Absolute, reason = :inexact, argument = argument,
+            value = value,
+            text = "$spelled, not $(repr(value)): grid derivation is GCD arithmetic (§8.7)"))
     end
 end
 

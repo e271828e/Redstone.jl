@@ -58,9 +58,7 @@ function run_frame!(model::Model, k::Int, hooks::FrameHooks, continued::Bool)
     _claimed_gate(model, hooks, :frame!)
     _assert_consistent(model, :frame!)
     last_frame = _last_frame(model)
-    k ≤ last_frame ||
-        refuse(ArgumentInvalid(call = :frame!, reason = :range, argument = :k, value = k,
-                               related = last_frame))
+    k ≤ last_frame || _refuse_frame(k, last_frame)
     _hosted(model, k - 1, :loop) do model
         _phase!(model.exec.cursor, :drain)
         wrote = frame_top!(hooks)
@@ -69,6 +67,14 @@ function run_frame!(model::Model, k::Int, hooks::FrameHooks, continued::Bool)
         _frame_steps!(model, k, hooks)
     end
 end
+
+@noinline _refuse_frame(k::Int, last_frame::Int) =
+    refuse(ArgumentInvalid(call = :frame!, reason = :range, argument = :k, value = k,
+        related = last_frame, text =
+        "frame $k is past frame $last_frame, the last a run of this " *
+        "deployment from this origin may take: past it the frame's positions, counted " *
+        "in Δt_unit, would leave `Int`, or two of its boundaries " *
+        "could take clocks out of order (§10.5)"))
 
 # Design: §10.4, §10.5, D-445, D-446, D-449, D-452, D-455, D-456, D-460.
 # A fixed step ends at its count's clock, never accumulated, and integrates by

@@ -385,8 +385,9 @@ before it reports the other findings.
         elseif face_position === nothing && !any(r -> first(r) === face, layout.root_inputs)
             root_faces = Symbol[f for (f, _) in layout.root_inputs]
             push!(findings, ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
-                                            argument = face, value = value,
-                                            vocabulary = root_faces))
+                argument = face, value = value, related = root_faces, text =
+                "`stage!` writes root inputs, and `$face` is no root input face — the root's " *
+                "inputs are $(_namelist(root_faces)); nothing of the call is staged (§11.4)"))
             continue
         end
         # A harness face off the surface is a root input still, and its value is
@@ -395,8 +396,11 @@ before it reports the other findings.
                                                writer.types[face_position]
         if fieldtype(typeof(write), 2) !== declared    # `_typed_position`'s comparison
             push!(findings, writer.is_device ? EntryTypeMismatch(face, value, declared) :
-                            ArgumentInvalid(call = :stage!, reason = :type_mismatch,
-                                            argument = face, value = value, related = declared))
+                ArgumentInvalid(call = :stage!, reason = :type_mismatch, argument = face,
+                    value = value, related = declared, text =
+                    "`stage!` writes root input `$face`, declared $declared, and the value is " *
+                    "$(repr(value))::$(typeof(value))$(_staging_remedy(declared, value)); " *
+                    "nothing of the call is staged (§11.4)"))
             continue
         end
         if face_position === nothing    # a root input off the surface: a rostered device claims it

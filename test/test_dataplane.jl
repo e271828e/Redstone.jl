@@ -76,7 +76,7 @@ function dataplane_exchange()
         refused = diagnostics(refusal.value)
         @test [(d.call, d.reason, d.argument) for d in refused] ==
               [(:stage!, :unknown_root_input, :flaps), (:stage!, :type_mismatch, :a)]
-        @test refused[1].value == 1.0 && refused[1].vocabulary == [:a, :b]
+        @test refused[1].value == 1.0 && refused[1].related == [:a, :b]
         @test refused[2].value == "high" && refused[2].related === Float64
         @test staged_batch(harness(sim)) === nothing
         @test isempty((@atomic harness(sim).diag.batch).ring)

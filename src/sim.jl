@@ -242,16 +242,18 @@ mutable struct Simulation{M<:Model{Float64},ST<:SignalTable}
         # (§9.2, D-318).
         diags = Diagnostic[]
         join_timeout isa Real && join_timeout > 0 ||
-            push!(diags, ArgumentInvalid(call = :Simulation, reason = :range,
-                                         argument = :join_timeout, value = join_timeout))
+            push!(diags, _out_of_range(:Simulation, :join_timeout, join_timeout,
+                "`join_timeout` must be a positive real — the shutdown tail's join cap in " *
+                "seconds of wall clock, got", "§12.4"))
         (@atomic :acquire model.consistent) &&
             push!(diags, ArgumentInvalid(call = :Simulation, reason = :consistent,
-                                         argument = :model))
-        (@atomic :acquire model.claimed) &&
-            push!(diags, ArgumentInvalid(call = :Simulation, reason = :claimed, argument = :model))
+                argument = :model, text =
+                "`Simulation` was given a consistent model, whose settled state the first " *
+                "door would overwrite unseen — take the state in with `restore!(sim, " *
+                "checkpoint(model))`, or call `Simulation(deployment)` (§9.2, D-527)"))
+        (@atomic :acquire model.claimed) && push!(diags, _claimed(:Simulation))
         refuse_any(diags)
-        (@atomicreplace model.claimed false => true).success ||
-            refuse(ArgumentInvalid(call = :Simulation, reason = :claimed, argument = :model))
+        (@atomicreplace model.claimed false => true).success || refuse(_claimed(:Simulation))
         table = model.exec.table
         run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
                   nothing, nothing, nothing, 0, 0, false)
@@ -331,15 +333,21 @@ warnings(sim::Simulation) = warnings(sim.model)
 """`t_end` as a `Float64`, or a thrown `ArgumentInvalid` that names `call`."""
 _t_bound(sim::Simulation, t_end, call::Symbol) =
     (t_end isa Real && t_end ≥ 0 && _frames_fit(sim.model, t_end)) ? Float64(t_end) :
-    refuse(ArgumentInvalid(call = call, reason = :range, argument = :t_end, value = t_end))
+    refuse(_out_of_range(call, :t_end, t_end,
+        "`t_end` must be a real ≥ 0 whose frame top from `t₀` the run may take — the run's " *
+        "clock bound, taken to the nearest frame top, Inf the unbounded default — got", "§13.5"))
 
 # Design: §12.1, D-269.
 """`p` as a `Float64`, or a thrown `ArgumentInvalid` that names `call`."""
 _pace_value(p, call::Symbol) = (p isa Real && p > 0) ? Float64(p) :
-    refuse(ArgumentInvalid(call = call, reason = :range, argument = :pace, value = p))
+    refuse(_out_of_range(call, :pace, p,
+        "`pace` must be a positive real — simulated seconds per wall-clock second, " *
+        "Inf the pacer-off default — got", "§10.7, §12.1"))
 """`value` as a `Float64`, or a thrown `ArgumentInvalid` that names `call`."""
 _margin_value(value, call::Symbol) = (value isa Real && value ≥ 0) ? Float64(value) :
-    refuse(ArgumentInvalid(call = call, reason = :range, argument = :margin, value = value))
+    refuse(_out_of_range(call, :margin, value,
+        "`margin` must be a real ≥ 0 — the wait's spin share in seconds, 0 pure " *
+        "sleep and Inf pure spin — got", "§10.7, §12.1"))
 
 _t_end_frame(sim::Simulation, t_end::Float64) = _frames_to(sim.model, t_end)
 
@@ -378,8 +386,9 @@ const NONE_IGNORED = String[]
 """The collecting method's paths, or a thrown `DiagnosticError` of every refusal."""
 function _ignored_requests(layout::Layout, ignore_stop_requests; site::Symbol)
     ignore_stop_requests === :all || !(ignore_stop_requests isa Union{Symbol,AbstractString}) ||
-        refuse(ArgumentInvalid(call = site, reason = :range, argument = :ignore_stop_requests,
-                               value = ignore_stop_requests))
+        refuse(_out_of_range(site, :ignore_stop_requests, ignore_stop_requests,
+            "`ignore_stop_requests` must be `:all` or an iterable of requester paths — " *
+            "a bare string or another symbol is neither — got", "§13.5"))
     ignore_stop_requests === () && return NONE_IGNORED
     diags = Diagnostic[]
     r = _ignored_requests(layout, ignore_stop_requests, diags; site)
@@ -539,9 +548,12 @@ Base.@nospecializeinfer function _recording(sim::Simulation, call::Symbol, trace
                                             @nospecialize(log_signals), log_status,
                                             log_every, log_max, restore = true)
     diags = Diagnostic[]
-    _arg(argument, v) = push!(diags, ArgumentInvalid(call = call, reason = :range,
-                                                     argument = argument, value = v))
-    trace_switch isa Bool || _arg(:trace, trace_switch)
+    invalid(argument, value, head) =
+        push!(diags, _out_of_range(call, argument, value, "`$argument` must be $head, got", "§11.2"))
+    # The two whose texts end otherwise: one cites no section, one another.
+    trace_switch isa Bool || push!(diags, ArgumentInvalid(call = call, reason = :range,
+        argument = :trace, value = trace_switch, text =
+        "`trace` must be true or false — §11.5's trace kill switch, got $(repr(trace_switch))"))
     blocks = sim.model.exec.table.blocks
     ranges, labels = _whole_ranges(blocks), Symbol[]
     if log_signals isa Reads
@@ -552,13 +564,18 @@ Base.@nospecializeinfer function _recording(sim::Simulation, call::Symbol, trace
             (ranges = _selected_ranges(sim.model.exec.act.layout, blocks, reader.entries))
         labels = log_signals.labels
     else
-        log_signals isa Bool || _arg(:log_signals, log_signals)
+        log_signals isa Bool || invalid(:log_signals, log_signals,
+            "true, false or a read set from `reads` — the cells the log keeps")
     end
-    log_status isa Bool || _arg(:log_status, log_status)
-    log_every isa Integer && 1 ≤ log_every ≤ typemax(Int) || _arg(:log_every, log_every)
+    log_status isa Bool || invalid(:log_status, log_status,
+        "true or false — whether the log keeps the framework status")
+    log_every isa Integer && 1 ≤ log_every ≤ typemax(Int) ||
+        invalid(:log_every, log_every, "an integer ≥ 1 within `Int`")
     (log_max isa Integer && 1 ≤ log_max ≤ typemax(Int)) || log_max === Inf ||
-        _arg(:log_max, log_max)
-    restore isa Bool || _arg(:restore, restore)
+        invalid(:log_max, log_max, "an integer ≥ 1 within `Int`, or Inf as the explicit opt-out")
+    restore isa Bool || push!(diags, _out_of_range(call, :restore, restore,
+        "`restore` must be true or false — whether `replay!` restores the trace's " *
+        "header or feeds the simulation as it stands, got", "§12.7"))
     refuse_any(diags)
     Recording(trace_switch, log_signals !== false, log_status, ranges, labels, Int(log_every),
               log_max === Inf ? typemax(Int) : Int(log_max))
@@ -625,10 +642,20 @@ function _reserve_log(sim::Simulation, call::Symbol, recording::Recording)
     catch err
         err isa SystemError || err isa OverflowError || err isa OutOfMemoryError || rethrow()
         err isa OverflowError || GC.gc()         # frees what the refused log had mapped
-        refuse(ArgumentInvalid(call = call, reason = :reservation, argument = :log_max,
-                               value = recording.log_max == typemax(Int) ? Inf : recording.log_max))
+        _refuse_reservation(call, :log_max,
+                            recording.log_max == typemax(Int) ? Inf : recording.log_max)
     end
 end
+
+@noinline _refuse_reservation(call::Symbol, argument::Symbol, @nospecialize(value)) =
+    refuse(ArgumentInvalid(call = call, reason = :reservation, argument = argument,
+        value = value, text =
+        "`$call` could not reserve its log's storage at `log_max = $(repr(value))`: " *
+        "the system refused the mapping or its size overflows `Int` — pass a smaller " *
+        "`log_max` or a read set to `log_signals`, or switch a part off with " *
+        "`log_signals = false` or `log_status = false`. The previous " *
+        "run is intact, and its log, still held until a door succeeds, counts where " *
+        "the system adds reservations together (§11.2, §9.8)"))
 
 # Design: §9.8, §11.5, §12.6, D-543.
 """
@@ -642,8 +669,7 @@ function _reserve_trace(sim::Simulation, call::Symbol, recording::Recording,
         RunTrace(sim.model.exec.act.layout, vcat(inherited, _writer_schemas(sim.data_plane)), length(inherited))
     catch err
         err isa SystemError || err isa OutOfMemoryError || rethrow()
-        refuse(ArgumentInvalid(call = call, reason = :reservation, argument = :trace,
-                               value = true))
+        _refuse_reservation(call, :trace, true)
     end
 end
 
@@ -1185,15 +1211,17 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
     recording = _recording(sim, :replay!, trace, log_signals, log_status, log_every, log_max, restore)
     p, margin_seconds = _pace_value(pace, :replay!), _margin_value(margin, :replay!)
     to_boundary === nothing || to_time === nothing ||
-        refuse(ArgumentInvalid(call = :replay!, reason = :both_given))
+        refuse(ArgumentInvalid(call = :replay!, reason = :both_given, text =
+            "replay! takes `to_boundary` or `to_time`, not both — the boundary index and " *
+            "the time are two spellings of one halt (§12.7, D-219)"))
     # The entry pass precedes the halt's range checks, so a halt beside a
     # simulation off the recording's clock is refused for the clock.
     feed = _compile_feed(sim, trc, restore)
     first_frame = restore ? trc.header.frame : sim.run.frame
     to_boundary === nothing || (to_boundary isa Integer && to_boundary ≥ first_frame &&
-        to_boundary ≤ trc.frames) || refuse(ArgumentInvalid(call = :replay!, reason = :range,
-                                                            argument = :to_boundary,
-                                                            value = to_boundary))
+        to_boundary ≤ trc.frames) || refuse(_out_of_range(:replay!, :to_boundary, to_boundary,
+            "to_boundary must be a whole grid boundary the recording covers — from the frame " *
+            "the feed starts at through its own length — got", "§12.7, §13.4"))
     if to_time !== nothing
         # Floored on the header's `t₀` and `Δt_frame`, unlike `t_end`, which
         # reaches or exceeds (§12.4, D-219). A plain floor without `_frame_at`'s
@@ -1201,11 +1229,9 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
         t₀, recorded = trc.header.state.t₀, trc.header.state.deployment
         to_time isa Real && isfinite(to_time) && to_time ≥ _origin_clock(t₀) &&
             _frames_fit(recorded, to_time, t₀) ||
-            refuse(ArgumentInvalid(call = :replay!, reason = :range, argument = :to_time,
-                                   value = to_time))
+            _refuse_to_time(to_time)
         to_boundary = _frame_at(recorded, Float64(to_time), t₀)
-        first_frame ≤ to_boundary ≤ trc.frames || refuse(ArgumentInvalid(
-            call = :replay!, reason = :range, argument = :to_time, value = to_time))
+        first_frame ≤ to_boundary ≤ trc.frames || _refuse_to_time(to_time)
     end
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
     cp = restore ? trc.header : _checkpoint(sim)
@@ -1219,6 +1245,10 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
     _run_body!(sim, policy, upto, _t_end_frame(sim, policy.t_end))
     nothing
 end
+
+_refuse_to_time(to_time) = refuse(_out_of_range(:replay!, :to_time, to_time,
+    "to_time must be a finite real at or after the recording's `t₀`, naming a time the " *
+    "recording covers — got", "§12.7, D-219"))
 
 # Design: §12.6, §12.7, D-218, D-219, D-260.
 """
@@ -1246,7 +1276,10 @@ already `:live` is refused as `ArgumentInvalid`, since it has no recording to dr
 function live!(sim::Simulation)
     _assert_lifecycle(sim, :live!, ADVANCE_LEGAL)
     run = sim.run
-    run.feed === nothing && refuse(ArgumentInvalid(call = :live!, reason = :not_replaying))
+    run.feed === nothing && refuse(ArgumentInvalid(call = :live!, reason = :not_replaying, text =
+        "live! on a simulation whose input mode is already `:live` — there is no " *
+        "recording to drop, and a silent no-op would let a caller believe one was " *
+        "attached (§12.7, D-219)"))
     run.feed = nothing
     nothing
 end
@@ -1844,15 +1877,16 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
     _assert_lifecycle(sim, :step!, ADVANCE_LEGAL)
     # own keywords first, then the policy, then the write: `replay!`'s order too
     frames === nothing || t_plus === nothing ||
-        refuse(ArgumentInvalid(call = :step!, reason = :both_given))
+        refuse(ArgumentInvalid(call = :step!, reason = :both_given, text =
+            "step! takes `frames` or `t_plus`, not both — the count and the duration are " *
+            "two spellings of one advance (§12.6)"))
     if t_plus === nothing
         # bounded by the last frame the run may take, so the sum below never
         # wraps (§12.6, D-445, D-450)
         frame_count = frames === nothing ? 1 : frames
         frame_count isa Integer &&
             1 ≤ frame_count ≤ _last_frame(sim.model) - sim.run.frame ||
-            refuse(ArgumentInvalid(call = :step!, reason = :range, argument = :frames,
-                                   value = frame_count))
+            _refuse_step(:frames, frame_count)
         frame_count = Int(frame_count)
     else
         # Checked as the frame index it lands on before the conversion, then as
@@ -1861,12 +1895,10 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
         t = sim.model.exec.clock.t                  # the frame top the duration counts from
         t_plus isa Real && isfinite(t_plus) && t_plus > 0 &&
             _frames_fit(sim.model, t + t_plus) ||
-            refuse(ArgumentInvalid(call = :step!, reason = :range, argument = :t_plus,
-                                   value = t_plus))
+            _refuse_step(:t_plus, t_plus)
         frame_count = max(1, _frames_to(sim.model.deployment, t + Float64(t_plus), t))
         frame_count ≤ _last_frame(sim.model) - sim.run.frame ||
-            refuse(ArgumentInvalid(call = :step!, reason = :range, argument = :t_plus,
-                                   value = t_plus))
+            _refuse_step(:t_plus, t_plus)
     end
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :step!)
     t_end_frame = _t_end_frame(sim, policy.t_end)
@@ -1916,6 +1948,15 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
     end
     advanced
 end
+
+# The two print the value plain, where `_out_of_range` prints its `repr`.
+@noinline _refuse_step(argument::Symbol, @nospecialize(value)) =
+    refuse(ArgumentInvalid(call = :step!, reason = :range, argument = argument, value = value, text =
+        (argument === :frames ?
+         "frames must be an integer ≥ 1 that keeps the frame index within the last frame " *
+         "the run may take, got " :
+         "t_plus must be a finite real > 0 whose end frame the run may take — the duration " *
+         "spelling — got ") * "$value (§12.6)"))
 
 # Design: §12.1, §12.4, §12.4(2), D-203, D-522.
 """
@@ -2433,11 +2474,16 @@ Base.hash(x::Series, seed::UInt) = hash(x.columns, hash(x.boundary, hash(x.frame
 function (log_series::Series)(t::Real)
     stamps, instant = log_series.t, Float64(t)
     span = isempty(stamps) ? nothing : (first(stamps), last(stamps))
-    span !== nothing && first(span) ≤ instant ≤ last(span) || refuse(ArgumentInvalid(
-        call = :Series, reason = :range, argument = :t, value = t, related = span))
+    span !== nothing && first(span) ≤ instant ≤ last(span) || _refuse_instant(t, span)
     row = searchsortedlast(stamps, instant)
     map(column -> column[row], log_series.columns)
 end
+
+@noinline _refuse_instant(@nospecialize(t), span) =
+    refuse(ArgumentInvalid(call = :Series, reason = :range, argument = :t, value = t,
+        related = span, text = "a series was called at t = $(repr(t)), and " *
+        (span === nothing ? "it holds no boundary" :
+         "its boundaries run from t = $(first(span)) to $(last(span))") * " (§11.2)"))
 
 # Design: §11.2, §11.3, §14.4, D-406, D-407, D-474.
 # The labels never reach a compiled body, so a new label set costs no
@@ -2478,7 +2524,10 @@ function series(sim::Simulation, read_set::Reads)
     end
     _assert_lifecycle(sim, :series, READER_LEGAL)
     run_log = sim.run.log
-    run_log.signals || refuse(ArgumentInvalid(call = :series, reason = :disabled))
+    run_log.signals || refuse(ArgumentInvalid(call = :series, reason = :disabled, text =
+        "the run was opened with `log_signals = false`, so its log keeps no signal — " *
+        "pass `true` or a read set to the call that opens the run, or replay its " *
+        "trace under one (§11.2)"))
     reader = _compile_reads(read_set, sim.model.deployment.build, Float64; source = :table)
     entries = _logged_entries(run_log, read_set, reader.entries)
     slots = _retained_slots(run_log)
@@ -2567,8 +2616,10 @@ call's `log_status = false`.
 function status_series(sim::Simulation)
     _assert_lifecycle(sim, :status_series, READER_LEGAL)
     run_log = sim.run.log
-    run_log.status ||
-        refuse(ArgumentInvalid(call = :status_series, reason = :disabled))
+    run_log.status || refuse(ArgumentInvalid(call = :status_series, reason = :disabled, text =
+        "the run was opened with `log_status = false`, so its log keeps no framework " *
+        "status — the latest status is `latest(sim).status`, and a replay under " *
+        "`log_status = true` recovers the rest (§11.2, §11.8)"))
     slots = _retained_slots(run_log)
     stamps = LogStamp[_stamp_at(run_log, slot) for slot in slots]
     StatusSeries([stamp.t for stamp in stamps], [stamp.frame for stamp in stamps],
@@ -2603,7 +2654,10 @@ function trace(sim::Simulation)
     _assert_lifecycle(sim, :trace, RECORDED_LEGAL)
     trc = sim.run.trace
     trc === nothing &&        # §11.5's kill switch, which rides on the run's trace (D-260)
-        refuse(ArgumentInvalid(call = :trace, reason = :disabled))
+        refuse(ArgumentInvalid(call = :trace, reason = :disabled, text =
+            "this simulation was initialized with `trace = false`, so there is no " *
+            "recording to hand back — the switch is §11.5's plain kill switch for the " *
+            "memory-constrained marathon session, the door's keyword (D-029, D-261)"))
     Trace(_detach(trc.header), copy(trc.schemas),
           _decoded_batches(trc, sim.model.exec.act.layout), trc.frames)
 end

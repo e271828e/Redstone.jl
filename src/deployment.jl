@@ -345,8 +345,9 @@ struct BS3 <: AbstractAlgorithm
         diags = Diagnostic[]
         for (argument, value) in ((:reltol, reltol), (:abstol, abstol))
             value > 0 && isfinite(value) ||
-                push!(diags, ArgumentInvalid(call = :BS3, reason = :range, argument = argument,
-                                             value = value))
+                push!(diags, _out_of_range(:BS3, argument, value,
+                    "`$argument` must be a positive finite real, a tolerance of `BS3` — got",
+                    "§10.2, D-461"))
         end
         refuse_any(diags)
         new(Float64(reltol), Float64(abstol))

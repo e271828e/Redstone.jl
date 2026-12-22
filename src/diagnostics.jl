@@ -47,9 +47,10 @@ the kind's `path` field, or the root's where it has none.
 """
 path(d::Diagnostic) = hasfield(typeof(d), :path) ? d.path : ""
 
-# `message(d)::String` has no default, so a kind added without one fails at its
-# first rendering, not with a stub. It carries no kind name, since `showerror`
-# and `logline` lead each line with it.
+# A kind whose every reason has one site carries its text, written there. A
+# kind whose arms serve several sites defines a method. The text carries no kind
+# name, since `showerror` and `logline` lead each line with it.
+message(d::Diagnostic) = d.text
 
 # --- the shared renderings ----------------------------------------------------
 
@@ -2474,197 +2475,22 @@ An argument outside its constraint — `DeploymentInvalid`'s twin off the
 deployment surface.
 """
 Base.@kwdef struct ArgumentInvalid <: Diagnostic
-    call::Symbol                             # :Model|:Simulation|:init!|:overlay!|:frame!|:apply!|:restore!|:run!|:step!|:stage!|:replay!|:live!|:pace!|:margin!|:trim!|:linearize|:trace|:Series|:TableBinding|:Absolute|:Relative|:BS3
+    call::Symbol                             # the function or the type called
     reason::Symbol
     argument::Union{Nothing,Symbol} = nothing
     value::Any = nothing
-    entry::Union{Nothing,Symbol} = nothing   # the `TableBinding` entry at fault
-    vocabulary::Vector{Symbol} = Symbol[]    # the legal entry keys
-    related::Any = nothing                   # the bound a `:range` value passes: `frame!`'s last frame; `stage!`'s declared type
+    related::Any = nothing                   # what the value is measured against: a bound, a type, the legal names
+    text::String
 end
 
-function message(d::ArgumentInvalid)
-    d.reason === :inexact &&
-        return d.argument === :Δt ?
-               "a period is an exact Rational in seconds — write `Absolute(1//50)` for 50 Hz, " *
-               "not $(repr(d.value)): grid derivation is GCD arithmetic (§8.7)" :
-               "an offset is an exact Rational in seconds — write `Absolute(1//50, 1//500)`, " *
-               "not $(repr(d.value)): grid derivation is GCD arithmetic (§8.7)"
-    # `Relative`'s two refusals, a fraction and a count past `Int` (D-459).
-    d.reason === :not_a_count &&
-        return "`Relative` counts ticks of the enclosing scope, so `Dₛ` and `Φₛ` are integers — " *
-               "got $(repr(d.value)). A child that ticks faster than its scope, or at a " *
-               "period in seconds, takes `Absolute`, as in `Absolute(1//100)` (§8.7)"
-    d.reason === :range && d.call === :Relative &&
-        return "`Relative` holds its counts in `Int`, and $(repr(d.value)) is past it (§8.7)"
-    # A declaration door's value that `Rational{Int}` cannot hold finitely (D-459).
-    d.reason === :range && d.call === :Absolute &&
-        return "`Absolute` holds an exact `Rational{Int}`, and $(repr(d.value)) " *
-               "is past `Int` or not finite (§8.7)"
-    # The harness writer's two refusals (§11.4, D-492).
-    d.reason === :unknown_root_input &&
-        return "`stage!` writes root inputs, and `$(d.argument)` is no root input face — the " *
-               "root's inputs are $(_namelist(d.vocabulary)); nothing of the call is staged (§11.4)"
-    d.reason === :type_mismatch &&
-        return "`stage!` writes root input `$(d.argument)`, declared $(d.related), and the " *
-               "value is $(repr(d.value))::$(typeof(d.value))$(_staging_remedy(d.related, d.value)); " *
-               "nothing of the call is staged (§11.4)"
-    d.reason === :both_given &&
-        return d.call === :replay! ?
-               "replay! takes `to_boundary` or `to_time`, not both — the boundary index and " *
-               "the time are two spellings of one halt (§12.7, D-219)" :
-               "step! takes `frames` or `t_plus`, not both — the count and the duration are " *
-               "two spellings of one advance (§12.6)"
-    d.reason === :not_replaying &&
-        return "live! on a simulation whose input mode is already `:live` — there is no " *
-               "recording to drop, and a silent no-op would let a caller believe one was " *
-               "attached (§12.7, D-219)"
-    # A service on a `Model` at another scalar (D-319).
-    d.reason === :non_nominal &&
-        return "`$(d.call)` needs a nominal `Model{Float64}` and this one is " *
-               "$(d.value) — " *
-               (d.call === :trim! ?
-                "trim commits through the nominal world, and the seeded activation it " *
-                "iterates on is the service's own scratch, instantiated per invocation " *
-                "(§14.8, §9.4)" :
-                "the operating point is a nominal world's, and the seeded activation the " *
-                "pass runs on is the service's own scratch, instantiated per invocation " *
-                "(§14.10, §9.4)")
-    d.reason === :not_a_tap_set &&
-        return "`linearize` takes a tap set and was given $(d.value) — the three lists are " *
-               "one value: taps(x = (…), u = (…), y = (…)) (§14.10, D-272)"
-    d.reason === :t0_without_about &&
-        return "`linearize` was given `t0` without `about` — the default operating point is " *
-               "`checkpoint(sim)`, which carries its own clock, and `t0` places an " *
-               "explicit `about` (§14.10)"
-    d.reason === :not_a_problem &&
-        return "`trim!` takes a `TrimProblem` and was given $(d.value) — the problem is " *
-               "one value with a closed field set: TrimProblem(; guess, lower, upper, " *
-               "condition, reads, residuals, tolerances, checks = …, " *
-               "check_tolerances = …) (§14.7)"
-    d.reason === :disabled && d.call === :series &&
-        return "the run was opened with `log_signals = false`, so its log keeps no signal — " *
-               "pass `true` or a read set to the call that opens the run, or replay its " *
-               "trace under one (§11.2)"
-    d.reason === :disabled && d.call === :status_series &&
-        return "the run was opened with `log_status = false`, so its log keeps no framework " *
-               "status — the latest status is `latest(sim).status`, and a replay under " *
-               "`log_status = true` recovers the rest (§11.2, §11.8)"
-    d.reason === :disabled &&
-        return "this simulation was initialized with `trace = false`, so there is no " *
-               "recording to hand back — the switch is §11.5's plain kill switch for the " *
-               "memory-constrained marathon session, the door's keyword (D-029, D-261)"
-    d.reason === :reservation &&
-        return "`$(d.call)` could not reserve its log's storage at `log_max = $(repr(d.value))`: " *
-               "the system refused the mapping or its size overflows `Int` — pass a smaller " *
-               "`log_max` or a read set to `log_signals`, or switch a part off with " *
-               "`log_signals = false` or `log_status = false`. The previous " *
-               "run is intact, and its log, still held until a door succeeds, counts where " *
-               "the system adds reservations together (§11.2, §9.8)"
-    d.reason === :entry_shape &&
-        return "TableBinding: entry `$(d.entry)` must be a NamedTuple — " *
-               "(face = ..., deadzone = ..., expo = ...) (§11.6)"
-    d.reason === :no_face &&
-        return "TableBinding: entry `$(d.entry)` names no `face` — the face is what the " *
-               "channel writes (§11.6)"
-    d.reason === :face_name &&
-        return "TableBinding: entry `$(d.entry)`'s face must be a face name, got " *
-               "$(repr(d.value)) (§11.6)"
-    d.reason === :vocabulary &&
-        return "TableBinding: entry `$(d.entry)` carries `$(d.argument)` — the entry " *
-               "vocabulary is $(_namelist(d.vocabulary)) (§11.6)"
-    d.reason === :deadzone &&
-        return "TableBinding: entry `$(d.entry)`'s deadzone must lie in [0, 1), got " *
-               "$(d.value) (§11.6)"
-    d.reason === :expo &&
-        return "TableBinding: entry `$(d.entry)`'s expo must lie in [0, 1], got " *
-               "$(d.value) (§11.6)"
-    d.reason === :consistent &&
-        return "`Simulation` was given a consistent model, whose settled state the first " *
-               "door would overwrite unseen — take the state in with `restore!(sim, " *
-               "checkpoint(model))`, or call `Simulation(deployment)` (§9.2, D-527)"
-    d.reason === :claimed && d.call === :Simulation &&
-        return "`Simulation` was given a model that already belongs to a simulation, and a " *
-               "model is never shared — build another `Model` from the same deployment " *
-               "(§9.2, D-318)"
-    if d.reason === :claimed       # a model door's direct call, the frame's door being the advances
-        door = d.call === :frame! ? "`step!` or `run!`" : "`$(d.call)`"
-        return "`$(d.call)` was called on a model that belongs to a simulation, and its " *
-               "doors are the simulation's — call $door on the simulation (§9.2, D-318)"
-    end
-    d.call === :Model && d.reason === :scalar &&
-        return "`Model` at scalar `$(d.value)` — a model admits `Float64`, the nominal " *
-               "scalar, or a `ForwardDiff.Dual` over it, into which `Float64` embeds exactly; any " *
-               "other scalar would round every pinned value at the wire it crosses " *
-               "(§9.2, §9.5, D-320)"
-    # `frame!`'s index past the last frame a run may take (§10.5, D-445, D-450).
-    d.call === :frame! && d.argument === :k &&
-        return "frame $(d.value) is past frame $(d.related), the last a run of this " *
-               "deployment from this origin may take: past it the frame's positions, counted " *
-               "in Δt_unit, would leave `Int`, or two of its boundaries " *
-               "could take clocks out of order (§10.5)"
-    d.call === :Series &&
-        return "a series was called at t = $(repr(d.value)), and " *
-               (d.related === nothing ? "it holds no boundary" :
-                "its boundaries run from t = $(first(d.related)) to $(last(d.related))") * " (§11.2)"
-    # The `join_timeout`, recording keywords and `t_end` (D-255, D-256, D-261).
-    d.argument === :join_timeout &&
-        return "`join_timeout` must be a positive real — the shutdown tail's join cap in " *
-               "seconds of wall clock, got $(repr(d.value)) (§12.4)"
-    # The `Model`'s own keyword (Appendix C).
-    d.argument === :chunk_size &&
-        return "`chunk_size` must be an integer ≥ 1 — the executor's unroll width, which " *
-               "never moves the trajectory — got $(repr(d.value)) (§9.7)"
-    d.argument === :t0 &&
-        return "`t0` must be an exact time — an integer, a rational or a finite " *
-               "float at its exact value — from which a run may take at least its first " *
-               "frame, on clock integers that carry the run — the grid's origin — got " *
-               "$(repr(d.value)) (§10.5, §14.5)"
-    d.argument === :trace &&
-        return "`trace` must be true or false — §11.5's trace kill switch, got $(repr(d.value))"
-    d.argument === :log_signals &&
-        return "`log_signals` must be true, false or a read set from `reads` — the cells the " *
-               "log keeps, got $(repr(d.value)) (§11.2)"
-    d.argument === :log_status &&
-        return "`log_status` must be true or false — whether the log keeps the framework " *
-               "status, got $(repr(d.value)) (§11.2)"
-    d.argument === :log_every &&
-        return "`log_every` must be an integer ≥ 1 within `Int`, got $(repr(d.value)) (§11.2)"
-    d.argument === :log_max &&
-        return "`log_max` must be an integer ≥ 1 within `Int`, or Inf as the explicit opt-out, got " *
-               "$(repr(d.value)) (§11.2)"
-    d.argument === :pace &&
-        return "`pace` must be a positive real — simulated seconds per wall-clock second, " *
-               "Inf the pacer-off default — got $(repr(d.value)) (§10.7, §12.1)"
-    d.argument === :margin &&
-        return "`margin` must be a real ≥ 0 — the wait's spin share in seconds, 0 pure " *
-               "sleep and Inf pure spin — got $(repr(d.value)) (§10.7, §12.1)"
-    d.argument === :restore &&
-        return "`restore` must be true or false — whether `replay!` restores the trace's " *
-               "header or feeds the simulation as it stands, got $(repr(d.value)) (§12.7)"
-    d.argument === :t_end &&
-        return "`t_end` must be a real ≥ 0 whose frame top from `t₀` the run may take — " *
-               "the run's clock bound, taken to the nearest frame top, Inf the unbounded " *
-               "default — got $(repr(d.value)) (§13.5)"
-    d.call === :BS3 &&
-        return "`$(d.argument)` must be a positive finite real, a tolerance of `BS3` — got " *
-               "$(repr(d.value)) (§10.2, D-461)"
-    d.argument === :ignore_stop_requests &&
-        return "`ignore_stop_requests` must be `:all` or an iterable of requester paths — " *
-               "a bare string or another symbol is neither — got $(repr(d.value)) (§13.5)"
-    d.argument === :frames ?
-        "frames must be an integer ≥ 1 that keeps the frame index within the last frame " *
-        "the run may take, got " *
-        "$(d.value) (§12.6)" :
-        d.argument === :to_boundary ?
-        "to_boundary must be a whole grid boundary the recording covers — from the frame " *
-        "the feed starts at through its own length — got $(repr(d.value)) (§12.7, §13.4)" :
-        d.argument === :to_time ?
-        "to_time must be a finite real at or after the recording's `t₀`, naming a time the " *
-        "recording covers — got $(repr(d.value)) (§12.7, D-219)" :
-        "t_plus must be a finite real > 0 whose end frame the run may take — the duration " *
-        "spelling — got $(d.value) (§12.6)"
-end
+"""
+An `ArgumentInvalid` `:range` for `value`, which `head`, from the argument's name
+to "got", says is none of the values it takes.
+"""
+@noinline _out_of_range(call::Symbol, argument::Symbol, @nospecialize(value), head::String,
+                        citation::String) =
+    ArgumentInvalid(call = call, reason = :range, argument = argument, value = value,
+                    text = "$head $(repr(value)) ($citation)")
 
 # Design: §11.2, §14.4, §14.10, D-215, D-272, D-278, D-474.
 """

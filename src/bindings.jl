@@ -42,34 +42,38 @@ const _TABLE_ENTRY_VOCABULARY = Symbol[:face, :deadzone, :expo]
 
 function TableBinding(; entries...)
     table = NamedTuple(entries)
+    _check_table(table)
+    TableBinding(table)
+end
+
+function _check_table(@nospecialize(table::NamedTuple))
     diags = Diagnostic[]
     for (channel, entry) in pairs(table)
+        invalid(reason, fault; kw...) = push!(diags, ArgumentInvalid(; call = :TableBinding,
+            reason, argument = channel, text = "TableBinding: entry `$channel`$fault (§11.6)", kw...))
         if !(entry isa NamedTuple)
-            push!(diags, ArgumentInvalid(
-                call = :TableBinding, reason = :entry_shape, entry = channel))
+            invalid(:entry_shape, " must be a NamedTuple — (face = ..., deadzone = ..., expo = ...)")
             continue
         end
         if !haskey(entry, :face)
-            push!(diags, ArgumentInvalid(
-                call = :TableBinding, reason = :no_face, entry = channel))
+            invalid(:no_face, " names no `face` — the face is what the channel writes")
         elseif !(entry.face isa Union{AbstractString,Symbol})
-            push!(diags, ArgumentInvalid(call = :TableBinding, reason = :face_name,
-                                          entry = channel, value = entry.face))
+            invalid(:face_name, "'s face must be a face name, got $(repr(entry.face))";
+                    value = entry.face)
         end
         for key in keys(entry)
-            key in _TABLE_ENTRY_VOCABULARY || push!(diags, ArgumentInvalid(
-                call = :TableBinding, reason = :vocabulary, entry = channel, argument = key,
-                vocabulary = _TABLE_ENTRY_VOCABULARY))
+            key in _TABLE_ENTRY_VOCABULARY ||
+                invalid(:vocabulary, " carries `$key` — the entry vocabulary is " *
+                        _namelist(_TABLE_ENTRY_VOCABULARY); value = key,
+                        related = _TABLE_ENTRY_VOCABULARY)
         end
-        deadzone = get(entry, :deadzone, nothing)
-        deadzone === nothing || 0 <= deadzone < 1 || push!(diags, ArgumentInvalid(
-            call = :TableBinding, reason = :deadzone, entry = channel, value = deadzone))
-        expo = get(entry, :expo, nothing)
-        expo === nothing || 0 <= expo <= 1 || push!(diags, ArgumentInvalid(
-            call = :TableBinding, reason = :expo, entry = channel, value = expo))
+        deadzone, expo = get(entry, :deadzone, nothing), get(entry, :expo, nothing)
+        deadzone === nothing || 0 <= deadzone < 1 ||
+            invalid(:deadzone, "'s deadzone must lie in [0, 1), got $deadzone"; value = deadzone)
+        expo === nothing || 0 <= expo <= 1 ||
+            invalid(:expo, "'s expo must lie in [0, 1], got $expo"; value = expo)
     end
     refuse_any(diags)
-    TableBinding(table)
 end
 
 is_input(::TableBinding) = true  # COV_EXCL_LINE

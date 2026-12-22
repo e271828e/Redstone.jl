@@ -306,6 +306,69 @@ end
 
 using InteractiveUtils: subtypes    # the coverage check below
 
+# The diagnostics a call throws, under either policy, and the text of the one
+# it throws alone.
+function refusals(f)
+    diags = failure(f).carried
+    diags isa Diagnostic ? Diagnostic[diags] : diags
+end
+refusal(f) = message(only(refusals(f)))
+
+# A simulation of two root inputs `a` and `b`, with a run open.
+function opened(; kw...)
+    sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+    init!(sim, set(u = (a = 0.0, b = 0.0)); kw...)
+    sim
+end
+
+# One call per refusal of `ArgumentInvalid`, each at its door.
+function argument_refusals()
+    root = build(two_root_inputs())
+    deployment = Deployment(root; Δt_frame = 1//10)
+    initial = set(u = (a = 0.0, b = 0.0))
+    sim = opened()
+    consistent = Model(deployment)
+    init!(consistent, initial)
+    recorded = opened()
+    run!(recorded; t_end = 0.3)
+    recording = trace(recorded)
+    fresh() = Simulation(deployment)
+    pendulum = Model(fed(Pendulum(), :u); Δt_frame = 1//10)
+    dual = Model(fed(Pendulum(), :u), D8; Δt_frame = 1//10)
+    none = reads()
+    [() -> Simulation(deployment; join_timeout = 0), () -> Simulation(consistent),
+     () -> Simulation(sim.model), () -> init!(sim.model, initial), () -> frame!(sim.model, 1),
+     () -> apply!(sim.model, resolve_condition(initial, root)),
+     () -> restore!(sim.model, checkpoint(consistent)), () -> frame!(consistent, typemax(Int)),
+     () -> Model(deployment, Float32), () -> Model(deployment; chunk_size = 0),
+     () -> init!(consistent, initial; t0 = NaN),
+     () -> trim!(pendulum, u_problem(); baseline = pend_base(), t0 = NaN),
+     () -> init!(fresh(), initial; trace = 1), () -> init!(fresh(), initial; log_signals = 1),
+     () -> init!(fresh(), initial; log_status = 1), () -> init!(fresh(), initial; log_every = 0),
+     () -> init!(fresh(), initial; log_max = 1.5), () -> init!(fresh(), initial; log_max = 2^54),
+     () -> run!(opened(); pace = 0), () -> run!(opened(); margin = -1),
+     () -> run!(opened(); t_end = -1.0), () -> run!(opened(); ignore_stop_requests = :foo),
+     () -> Absolute(0.02), () -> Absolute(1//50, 0.5), () -> Absolute(big(1)//big(2)^70),
+     () -> Relative(big(2)^70), () -> Relative(0.5), () -> BS3(; abstol = Inf),
+     () -> step!(opened(); frames = 1, t_plus = 0.1), () -> step!(opened(); frames = 0),
+     () -> step!(opened(); t_plus = -1.0),
+     () -> replay!(fresh(), recording; to_boundary = 1, to_time = 0.1),
+     () -> replay!(fresh(), recording; to_boundary = 9),
+     () -> replay!(fresh(), recording; to_time = 9.0),
+     () -> replay!(fresh(), recording; restore = nothing), () -> live!(opened()),
+     () -> trim!(dual, u_problem()), () -> trim!(pendulum, (guess = (u = 0.0,),)),
+     () -> linearize(dual, lin_taps()), () -> linearize(pendulum, (x = (;),)),
+     () -> linearize(consistent, lin_taps(); t0 = 1.0),
+     () -> trace(opened(; trace = false)), () -> series(opened(; log_signals = false), none),
+     () -> status_series(opened(; log_status = false)),
+     () -> series(recorded, none)(2.0), () -> series(fresh(), none)(2.0),
+     () -> TableBinding(a = 1), () -> TableBinding(a = (; deadzone = 0.1)),
+     () -> TableBinding(a = (; face = 1)), () -> TableBinding(a = (face = "a", gain = 1)),
+     () -> TableBinding(a = (face = "a", deadzone = 1.5)),
+     () -> TableBinding(a = (face = "a", expo = 2.0)),
+     () -> stage!(opened(), "flaps" => 1.0), () -> stage!(opened(), "a" => "high")]
+end
+
 function diagnostics_kind_set()
     @testset "diagnostic kinds (§13.2, Appendix C, D-214, D-215)" begin
         # The attribution the three grid refusals and the advisory print from
@@ -699,62 +762,6 @@ function diagnostics_kind_set()
             TrimCommitEvents(events = [("a/b", :snap)]),
             TrimCommitResiduals(residuals = [(:r, 1.0, 0.5)]),
             TrimCommitChecks(checks = [(:EAS, 0.3, 0.1)]),
-            ArgumentInvalid(call = :Simulation, reason = :range, argument = :join_timeout, value = 0),
-            ArgumentInvalid(call = :Simulation, reason = :consistent, argument = :model),
-            ArgumentInvalid(call = :Simulation, reason = :claimed, argument = :model),
-            ArgumentInvalid(call = :init!, reason = :claimed, argument = :model),
-            ArgumentInvalid(call = :frame!, reason = :claimed, argument = :model),
-            ArgumentInvalid(call = :frame!, reason = :range, argument = :k, value = 922,
-                            related = 921),
-            ArgumentInvalid(call = :apply!, reason = :claimed, argument = :model),
-            ArgumentInvalid(call = :restore!, reason = :claimed, argument = :model),
-            ArgumentInvalid(call = :Model, reason = :scalar, argument = :T, value = Float32),
-            ArgumentInvalid(call = :Model, reason = :range, argument = :chunk_size, value = 0),
-            ArgumentInvalid(call = :init!, reason = :range, argument = :t0, value = NaN),
-            ArgumentInvalid(call = :trim!, reason = :range, argument = :t0, value = NaN),
-            ArgumentInvalid(call = :init!, reason = :range, argument = :trace, value = 1),
-            ArgumentInvalid(call = :init!, reason = :range, argument = :log, value = 1),
-            ArgumentInvalid(call = :init!, reason = :range, argument = :log_every, value = 0),
-            ArgumentInvalid(call = :init!, reason = :range, argument = :log_max, value = 1.5),
-            ArgumentInvalid(call = :Simulation, reason = :range, argument = :t_end, value = -1.0),
-            ArgumentInvalid(call = :run!, reason = :range, argument = :t_end, value = -1.0),
-            ArgumentInvalid(call = :run!, reason = :range, argument = :ignore_stop_requests,
-                            value = :foo),
-            ArgumentInvalid(call = :Absolute, reason = :inexact, argument = :Δt, value = 0.02),
-            ArgumentInvalid(call = :Absolute, reason = :inexact, argument = :τ, value = 0.5),
-            ArgumentInvalid(call = :Absolute, reason = :range, value = big(1)//big(2)^70),
-            ArgumentInvalid(call = :Relative, reason = :range, value = big(2)^70),
-            ArgumentInvalid(call = :Relative, reason = :not_a_count, value = 0.5),
-            ArgumentInvalid(call = :BS3, reason = :range, argument = :abstol, value = Inf),
-            ArgumentInvalid(call = :step!, reason = :both_given),
-            ArgumentInvalid(call = :step!, reason = :range, argument = :frames, value = 0),
-            ArgumentInvalid(call = :step!, reason = :range, argument = :t_plus, value = -1.0),
-            ArgumentInvalid(call = :replay!, reason = :both_given),
-            ArgumentInvalid(call = :replay!, reason = :range, argument = :to_boundary, value = 9),
-            ArgumentInvalid(call = :replay!, reason = :range, argument = :to_time, value = 9.0),
-            ArgumentInvalid(call = :replay!, reason = :range, argument = :restore, value = nothing),
-            ArgumentInvalid(call = :live!, reason = :not_replaying),
-            ArgumentInvalid(call = :trim!, reason = :non_nominal, value = "Model{Dual}"),
-            ArgumentInvalid(call = :trim!, argument = :problem, reason = :not_a_problem,
-                            value = "NamedTuple"),
-            ArgumentInvalid(call = :linearize, reason = :non_nominal, value = "Model{Dual}"),
-            ArgumentInvalid(call = :linearize, argument = :taps, reason = :not_a_tap_set,
-                            value = "NamedTuple"),
-            ArgumentInvalid(call = :linearize, argument = :t0, reason = :t0_without_about),
-            ArgumentInvalid(call = :trace, reason = :disabled),
-            ArgumentInvalid(call = :Series, reason = :range, argument = :t, value = 2.0, related = (0.0, 1.0)),
-            ArgumentInvalid(call = :Series, reason = :range, argument = :t, value = 2.0),
-            ArgumentInvalid(call = :TableBinding, reason = :entry_shape, entry = :a),
-            ArgumentInvalid(call = :TableBinding, reason = :no_face, entry = :a),
-            ArgumentInvalid(call = :TableBinding, reason = :face_name, entry = :a, value = 1),
-            ArgumentInvalid(call = :TableBinding, reason = :vocabulary, entry = :a,
-                            argument = :gain, vocabulary = [:face, :deadzone, :expo]),
-            ArgumentInvalid(call = :TableBinding, reason = :deadzone, entry = :a, value = 1.5),
-            ArgumentInvalid(call = :TableBinding, reason = :expo, entry = :a, value = 2.0),
-            ArgumentInvalid(call = :stage!, reason = :unknown_root_input, argument = :flaps,
-                            value = 1.0, vocabulary = [:a, :b]),
-            ArgumentInvalid(call = :stage!, reason = :type_mismatch, argument = :a,
-                            value = "high", related = Float64),
             ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r),
             ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set),
             ReadSetMisuse(observed = Float64, reason = :not_a_tap_list, label = :x),
@@ -813,6 +820,10 @@ function diagnostics_kind_set()
             DeviceJoinTimeout("device 1 (Pad)", 5.0, 1.0, 10),
             ReplayDiscardedStaging([:a, :b], 3),
         ]
+        # The kinds whose text is written at the check are refused there.
+        for refused in argument_refusals()
+            append!(occurrences, refusals(refused))
+        end
 
         # Appendix C's severity column, as the list it is: every other kind is an
         # error, so a kind added on the wrong side of the line fails here.
@@ -941,40 +952,42 @@ function diagnostics_kind_set()
                          "the steps of one frame of Δt_frame = 1//1 in an `Int`")
         # A frame past the run's last is named against that last frame, for either
         # cause (§10.5, D-445, D-450).
-        @test startswith(message(ArgumentInvalid(call = :frame!, reason = :range, argument = :k,
-                                                 value = 922, related = 921)),
-                         "frame 922 is past frame 921, the last a run of this deployment " *
+        standalone = Model(two_root_inputs(); Δt_frame = 1//10)
+        init!(standalone, set(u = (a = 0.0, b = 0.0)))
+        last_frame = _last_frame(standalone.deployment, 0.0)
+        @test startswith(refusal(() -> frame!(standalone, last_frame + 1)),
+                         "frame $(last_frame + 1) is past frame $last_frame, the last a run of this deployment " *
                          "from this origin may take: past it the frame's positions, counted " *
                          "in Δt_unit")
         # A value a time door cannot hold names the door and the value (§8.7).
-        @test message(ArgumentInvalid(call = :Absolute, reason = :inexact, argument = :Δt,
-                                      value = 50.0)) ==
+        @test refusal(() -> Absolute(50.0)) ==
               "a period is an exact Rational in seconds — write `Absolute(1//50)` for 50 Hz, " *
               "not 50.0: grid derivation is GCD arithmetic (§8.7)"
-        @test message(ArgumentInvalid(call = :Absolute, reason = :inexact, argument = :τ,
-                                      value = 0.001)) ==
+        @test refusal(() -> Absolute(1//50, 0.001)) ==
               "an offset is an exact Rational in seconds — write `Absolute(1//50, 1//500)`, " *
               "not 0.001: grid derivation is GCD arithmetic (§8.7)"
-        @test message(ArgumentInvalid(call = :Absolute, reason = :range, value = 1//0)) ==
+        @test refusal(() -> Absolute(1//0)) ==
               "`Absolute` holds an exact `Rational{Int}`, and 1//0 is past `Int` or not finite (§8.7)"
-        @test message(ArgumentInvalid(call = :Relative, reason = :range, value = big(2)^70)) ==
+        @test refusal(() -> Relative(big(2)^70)) ==
               "`Relative` holds its counts in `Int`, and 1180591620717411303424 is past it (§8.7)"
-        @test message(ArgumentInvalid(call = :Relative, reason = :not_a_count, value = 1//2)) ==
+        @test refusal(() -> Relative(1//2)) ==
               "`Relative` counts ticks of the enclosing scope, so `Dₛ` and `Φₛ` are integers — " *
               "got 1//2. A child that ticks faster than its scope, or at a period in seconds, " *
               "takes `Absolute`, as in `Absolute(1//100)` (§8.7)"
         # The harness writer's two refusals name the face, then the root's inputs or
         # the type and the value, and say that the call staged nothing (§11.4).
-        @test message(ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
-                                      argument = :flaps, value = 1.0, vocabulary = [:a, :b])) ==
+        @test refusal(() -> stage!(opened(), "flaps" => 1.0)) ==
               "`stage!` writes root inputs, and `flaps` is no root input face — the root's " *
               "inputs are `a`, `b`; nothing of the call is staged (§11.4)"
         # A staging mismatch names the cast to write where it cannot throw, or says
         # that the pair hides a value of the declared type, on both kinds alike.
-        mismatch(value, declared) = message(ArgumentInvalid(call = :stage!, reason = :type_mismatch,
-                                                            argument = :a, value = value, related = declared))
+        function mismatch(value, declared, write = "in" => value)
+            sim = Simulation(fed(Probed{declared}(), "q"); Δt_frame = 1//10)
+            init!(sim, set(u = (in = zero(declared),)))
+            refusal(() -> stage!(sim, write))
+        end
         @test mismatch(4, Float64) ==
-              "`stage!` writes root input `a`, declared Float64, and the value is 4::Int64 — an " *
+              "`stage!` writes root input `in`, declared Float64, and the value is 4::Int64 — an " *
               "integer where a real is declared, and `stage!` never converts: write the cast, " *
               "`Float64(4)`; nothing of the call is staged (§11.4)"
         @test occursin("1.5f0::Float32 — `stage!` never converts: write the cast, `Float64(1.5f0)`; ",
@@ -991,8 +1004,8 @@ function diagnostics_kind_set()
         @test endswith(mismatch("high", Float64),
                        "\"high\"::String — `stage!` never converts: write a value of the declared " *
                        "type; nothing of the call is staged (§11.4)")
-        @test mismatch(4.0, Float64) ==
-              "`stage!` writes root input `a`, declared Float64, and the value is 4.0::Float64 in a " *
+        @test mismatch(4.0, Float64, Pair{String,Any}("in", 4.0)) ==
+              "`stage!` writes root input `in`, declared Float64, and the value is 4.0::Float64 in a " *
               "pair whose own type hides the value's, as a `Pair{String,Any}` does — build the " *
               "pair from the value itself, `face => value`; nothing of the call is staged (§11.4)"
         @test endswith(message(EntryTypeMismatch(:a, 4.0, Float64)),
@@ -1497,8 +1510,8 @@ function diagnostics_kind_set()
         @test occursin("9.000 GiB", rendered) && occursin("16.000 GiB", rendered) &&
               occursin("`log_max`", rendered) && occursin("`log_signals = false`", rendered) &&
               occursin("`log_status = false`", rendered)
-        rendered = message(ArgumentInvalid(call = :init!, reason = :reservation,
-                                           argument = :log_max, value = 2^40))
+        unopened = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        rendered = refusal(() -> init!(unopened, set(u = (a = 0.0, b = 0.0)); log_max = 2^54))
         @test occursin("`log_max`", rendered) && occursin("`log_signals = false`", rendered) &&
               occursin("`log_status = false`", rendered)
 
@@ -1990,28 +2003,22 @@ function diagnostics_kind_set()
                                               found = 8))
         @test startswith(rendered, "replay: this simulation stands at frame 8, outside 0:7, " *
                                    "the frames a `restore = false` feed can start from")
-        rendered = message(ArgumentInvalid(call = :replay!, reason = :range, argument = :restore,
-                                           value = nothing))
+        rendered = refusal(() -> replay!(unopened, trace(opened()); restore = nothing))
         @test startswith(rendered, "`restore` must be true or false")
         @test occursin("got nothing", rendered)
         # A refused scalar is named, then the two the door admits.
-        rendered = message(ArgumentInvalid(call = :Model, reason = :scalar, argument = :T,
-                                           value = Float32))
+        rendered = refusal(() -> Model(standalone.deployment, Float32))
         @test startswith(rendered, "`Model` at scalar `Float32` — a model admits `Float64`")
-        rendered = message(ArgumentInvalid(call = :Model, reason = :range, argument = :chunk_size,
-                                           value = -1))
+        rendered = refusal(() -> Model(standalone.deployment; chunk_size = -1))
         @test startswith(rendered, "`chunk_size` must be an integer ≥ 1")
         @test occursin("got -1", rendered)
-        rendered = message(ArgumentInvalid(call = :init!, reason = :range, argument = :t0,
-                                           value = NaN))
+        rendered = refusal(() -> init!(standalone, set(u = (a = 0.0, b = 0.0)); t0 = NaN))
         @test startswith(rendered, "`t0` must be an exact time")
         @test occursin("got NaN", rendered)
-        rendered = message(ArgumentInvalid(call = :run!, reason = :range,
-                                           argument = :ignore_stop_requests, value = "nope"))
+        rendered = refusal(() -> run!(opened(); ignore_stop_requests = "nope"))
         @test startswith(rendered, "`ignore_stop_requests` must be `:all` or an iterable")
         @test occursin("got \"nope\"", rendered)
-        rendered = message(ArgumentInvalid(call = :BS3, reason = :range, argument = :reltol,
-                                           value = -1.0))
+        rendered = refusal(() -> BS3(; reltol = -1.0))
         @test startswith(rendered, "`reltol` must be a positive finite real")
         @test occursin("got -1.0", rendered)
         # A `t*` stop's refusal names the clock, the top it fell short of, the
@@ -2036,7 +2043,7 @@ function diagnostics_kind_set()
                                        "whose stores hold a settled boundary, which `init!` or " *
                                        "`restore!` establishes")
         end
-        rendered = message(ArgumentInvalid(call = :Simulation, reason = :consistent, argument = :model))
+        rendered = refusal(() -> Simulation(standalone))
         @test startswith(rendered, "`Simulation` was given a consistent model, whose settled " *
                                    "state the first door would overwrite unseen")
         # A read through a running simulation points to the snapshot where one serves it.

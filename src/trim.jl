@@ -481,13 +481,20 @@ Base.@nospecializeinfer function trim!(model::Model{Float64}, problem::TrimProbl
            condition -> init!(model, condition; t0 = origin))
 end
 
-trim!(::Model, other; kw...) = refuse(ArgumentInvalid(call = :trim!, argument = :problem,
-                                                      reason = :not_a_problem,
-                                                      value = string(typeof(other))))
+trim!(::Model, other; kw...) =
+    refuse(ArgumentInvalid(call = :trim!, argument = :problem, reason = :not_a_problem,
+        value = string(typeof(other)), text =
+        "`trim!` takes a `TrimProblem` and was given $(typeof(other)) — the problem is " *
+        "one value with a closed field set: TrimProblem(; guess, lower, upper, " *
+        "condition, reads, residuals, tolerances, checks = …, " *
+        "check_tolerances = …) (§14.7)"))
 
 # Design: D-319.
-trim!(::Model{T}, ::TrimProblem; kw...) where {T} = refuse(ArgumentInvalid(
-    call = :trim!, reason = :non_nominal, value = "Model{$T}"))
+trim!(::Model{T}, ::TrimProblem; kw...) where {T} =
+    refuse(ArgumentInvalid(call = :trim!, reason = :non_nominal, value = "Model{$T}", text =
+        "`trim!` needs a nominal `Model{Float64}` and this one is Model{$T} — trim commits " *
+        "through the nominal world, and the seeded activation it iterates on is the " *
+        "service's own scratch, instantiated per invocation (§14.8, §9.4)"))
 
 # Design: §13.4, §14.4, §14.7, §14.8, D-213, D-319.
 """

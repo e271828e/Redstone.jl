@@ -205,7 +205,7 @@ function test_roster()
                                                                           "b" => 5.0)
         refused = only(diagnostics(refusal.value))
         @test refused.reason === :unknown_root_input && refused.argument === :bb &&
-              refused.vocabulary == [:a, :b]
+              refused.related == [:a, :b]
         @test isempty((@atomic harness(sim).diag.batch).ring)
         @test staged_batch(harness(sim)) === nothing
     end
