@@ -23,7 +23,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     DuplicateConditionLeaf, EMPTY_DIAG, EmptyFaceSelection, EmptyGreedyClaim, LogMemory, EmptyStore,
     EndTimeReached, EntryTypeMismatch, EventHalfMissing, Events, Entry,
     Executor, FaceDirectionConflict, FaceNameCollision, IllegalName,
-    FiringBudget, FN_NONE, FN_Y_STATE, Fragment, FrameHooks, FrameworkStatus, Gated, GridEntry, GridReport, Group,
+    FiringBudget, FN_NONE, FN_Y_STATE, Fragment, FrameHooks, FrameworkStatus, Gated, Group,
     GuardForm,
     HandlerReturnKey, Heun, IllegalPortType, IllegalStateLeaf, IllegalStoreField, IllegalWireEntry, InternalInvariant,
     KINDS, KindCounts, NO_COUNTS, LEGAL_BUNDLE, LevelEntry, LevenbergMarquardt, Linearization,

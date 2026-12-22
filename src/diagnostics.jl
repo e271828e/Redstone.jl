@@ -1473,7 +1473,9 @@ struct GridReport
     primes::Vector{@NamedTuple{prime::Int, power::Int, suppliers::Vector{Int}}}  # indices into pool
 end
 
-# Design: §9.1.
+# Design: §9.1, Appendix C, D-256, D-261.
+# Deployment parameters alone. The other keywords validate under
+# `ArgumentInvalid`.
 """A deployment parameter outside its constraint, or a grid that does not close."""
 Base.@kwdef struct DeploymentInvalid <: Diagnostic
     parameter::Symbol
@@ -1484,28 +1486,8 @@ Base.@kwdef struct DeploymentInvalid <: Diagnostic
     scope::String = ""                       # the anchor's declaring scope path, on the two anchor arms
     key::Union{Nothing,Symbol} = nothing     # the anchor's declaring key, on the two anchor arms
     grid::Union{Nothing,GridReport} = nothing   # the attribution, on the three grid refusals
+    text::String
 end
-
-# Design: Appendix C, D-256, D-261.
-# Deployment parameters alone. The other keywords validate under
-# `ArgumentInvalid`.
-_deployment_constraint(parameter::Symbol) =
-    parameter === :algorithm           ? "must be an algorithm — `RK4()`, `Heun()` or `BS3()`" :
-    parameter === :firing_budget       ? "must be an integer ≥ 1" :
-    parameter === :attempt_budget      ? "must be an integer ≥ 1" :
-    parameter === :localization_tol    ? "must be a positive and finite real" :
-    parameter === :localization_budget ? "must be an integer ≥ 1" :
-    (parameter === :h_max || parameter === :h_min || parameter === :Δt_frame ||
-     parameter === :Δt_base) ?
-                                   "must be positive and finite in `Rational{Int}`" :
-                                   "is outside its constraint"
-_deployment_section(parameter::Symbol) =
-    parameter === :algorithm           ? " (§10.2)" :
-    (parameter === :h_min || parameter === :attempt_budget) ? " (§10.2)" :
-    parameter === :h_max               ? " (§10.5)" :
-    parameter === :firing_budget       ? " (§10.6)" :
-    (parameter === :localization_tol || parameter === :localization_budget) ? " (§10.4)" :
-    (parameter === :Δt_frame || parameter === :Δt_base) ? " (§9.2)" : ""
 
 const _SUPERSCRIPTS = collect("⁰¹²³⁴⁵⁶⁷⁸⁹")
 _superscript(power::Int) = power == 1 ? "" : join(_SUPERSCRIPTS[c - '0' + 1] for c in string(power))
@@ -1516,8 +1498,8 @@ _grid_label(entry::GridEntry) = "$(entry.key) $(entry.kind)"
 # The block opens with a newline, to append to a grid refusal's first line;
 # `show(::Structure)` drops the empty first piece and sets the rows under
 # `grid:`.
-function _grid_block(grid::Union{Nothing,GridReport})
-    (grid === nothing || grid.admissible === nothing) && return ""
+function _grid_block(grid::GridReport)
+    grid.admissible === nothing && return ""
     labels = [_anchor_label(e.scope, e.key) for e in grid.pool]
     kind_values = ["$(e.kind) $(e.value)" for e in grid.pool]
     factors = ["×$(e.factor)" for e in grid.pool]
@@ -1543,57 +1525,6 @@ function _grid_block(grid::Union{Nothing,GridReport})
                     join((_grid_label(grid.pool[j]) for j in attribution.suppliers), ", "))
     end
     "\n" * join(rows, "\n")
-end
-
-function message(d::DeploymentInvalid)
-    # A floor above half the bound: `h_max` resolved in hand (D-460, D-463).
-    d.reason === :range && d.related !== nothing && d.parameter === :h_min &&
-        return "the step floor h_min = $(d.value) is above half the step bound h_max = " *
-               "$(d.related), resolved against the frame — a step at the floor can be " *
-               "up to just under 2·h_min long, past the bound (§9.2, §10.2)"
-    # A `:range` with a related value is the lattices' refusal.
-    d.reason === :range && d.related !== nothing && d.parameter === :h_max &&
-        return "the step bound h_max = $(d.value) is too fine to count the steps of one " *
-               "frame of Δt_frame = $(d.related) in an `Int` — coarsen `h_max` (§9.2, §10.5)"
-    # Under a derived base tick the unit's refusal names the frame (D-486).
-    d.reason === :range && d.related !== nothing && d.parameter === :Δt_frame &&
-        return "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_frame = $(d.value) and the " *
-               "Δt_base = $(d.related) the anchors derive, is too fine to index one frame, " *
-               "or to count a component's period, in an `Int` — choose a `Δt_frame` that " *
-               "shares a coarser divisor with it (§9.2, §10.5)"
-    d.reason === :range && d.related !== nothing &&
-        return "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = $(d.value) " *
-               "and Δt_frame = $(d.related), is too fine to index one frame, or to count " *
-               "a component's period, in an `Int` — " *
-               "coarsen `Δt_base` or `Δt_frame` (§9.2, §10.5)"
-    d.reason === :inexact &&
-        return "`$(d.parameter)` must be exact — an integer or a Rational " *
-               "(`$(d.parameter) = 1//100`): " *
-               (d.parameter in (:h_max, :h_min) ? "a span's step count is exact arithmetic" :
-                                         "grid derivation is GCD arithmetic") *
-               ", ill-defined over floats (§9.2, §10.5)"
-    d.reason === :not_a_quantity &&
-        return "`$(d.parameter)` must be an integer or a Rational, got $(d.value)"
-    # A proposing method needs a floor (D-460).
-    d.reason === :missing && d.parameter === :h_min &&
-        return "an adaptive algorithm needs the step floor: `Simulation(…; h_min = 1//10^6)` " *
-               "— a domain rate is not a framework default (§9.2, §10.2)"
-    d.reason === :missing &&
-        return "deployment needs the frame period: `Simulation(…; Δt_frame = 1//100)` — a " *
-               "domain rate is not a framework default (§9.2)"
-    d.reason === :unanchored &&
-        return "deployment needs the base tick: $(_pathlist(d.paths)) is/are unanchored, " *
-               "with period `Dₐ·Δt_base`, and a domain rate is not a framework default. " *
-               "Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds " *
-               "them with `Absolute` (§9.2)" * _grid_block(d.grid)
-    d.reason === :anchor_period &&
-        return "$(_anchor_label(d.scope, d.key)): period $(d.value) is not an integer " *
-               "multiple of Δt_base = $(d.related) (§9.1)" * _grid_block(d.grid)
-    d.reason === :anchor_offset &&
-        return "$(_anchor_label(d.scope, d.key)): offset $(d.value) does not land on the " *
-               "base grid at Δt_base = $(d.related) (§9.1)" * _grid_block(d.grid)
-    "`$(d.parameter)` $(_deployment_constraint(d.parameter)), got $(d.value)" *
-    _deployment_section(d.parameter)
 end
 
 # Design: §11.3.

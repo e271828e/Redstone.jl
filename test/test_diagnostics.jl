@@ -369,17 +369,30 @@ function argument_refusals()
      () -> stage!(opened(), "flaps" => 1.0), () -> stage!(opened(), "a" => "high")]
 end
 
+# A deployment of a continuous model, or of `root`.
+deployed(root = two_root_inputs(); Δt_frame = 1//10, kw...) = Deployment(root; Δt_frame, kw...)
+# Three siblings, two of them anchored on a grid of two periods and one offset
+# that share no factor of 7 (§9.2, D-187).
+anchored() = Group((; a = TickCounter(), b = TickCounter(), c = TickCounter());
+                   sample_times = (; a = Absolute(1//50), b = Absolute(1//30, 1//700)))
+
+# One call per refusal of `DeploymentInvalid`.
+deployment_refusals() =
+    [() -> deployed(; firing_budget = 0), () -> deployed(; attempt_budget = 0),
+     () -> deployed(; localization_tol = 0), () -> deployed(; localization_budget = 0),
+     () -> deployed(; algorithm = Int), () -> deployed(; Δt_frame = 0.01),
+     () -> deployed(; Δt_base = "x"), () -> Deployment(two_root_inputs()),
+     () -> deployed(; h_max = -1//100), () -> deployed(; h_max = 0.001),
+     () -> deployed(; Δt_base = 0), () -> deployed(; h_min = 0),
+     () -> deployed(; algorithm = BS3()), () -> deployed(; h_min = 1//10),
+     () -> deployed(; h_max = 1//2^62, Δt_frame = 4),
+     () -> deployed(TickCounter(); Δt_base = 1//(10^10 + 1), Δt_frame = 1//10^10),
+     () -> deployed(Group((; a = TickCounter()); sample_times = (; a = Absolute(1//2^40)));
+                    Δt_frame = 1//3^25),
+     () -> deployed(anchored()), () -> deployed(anchored(); Δt_base = 1//100)]
+
 function diagnostics_kind_set()
     @testset "diagnostic kinds (§13.2, Appendix C, D-214, D-215)" begin
-        # The attribution the three grid refusals and the advisory print from
-        # (§9.2, D-187): two drivers, the offset among them carrying the nearest
-        # offsets the rest of the pool supports.
-        grid = GridReport([GridEntry(:period, 1//30, "a", :b, 10, Rational{Int}[]),
-                           GridEntry(:offset, 1//7, "a", :b, 3, Rational{Int}[7//50, 3//20])],
-                          1//300,
-                          [(prime = 2, power = 2, suppliers = [1]),
-                           (prime = 3, power = 1, suppliers = [1]),
-                           (prime = 5, power = 2, suppliers = [2])])
         occurrences = Diagnostic[
             # the structure step
             UnknownPort(entry = "local_wires at `a`, entry `x => y`", endpoint = :destination,
@@ -592,24 +605,6 @@ function diagnostics_kind_set()
             ServiceLifecycle(op = :checkpoint, status = :inconsistent, legal = [:consistent]),
             ServiceLifecycle(op = :frame!, status = :inconsistent, legal = [:consistent]),
             StopRequestInvalid(path = "a", site = :step!, candidates = ["a/stop", "b"]),
-            DeploymentInvalid(parameter = :firing_budget, reason = :range, value = 0),
-            DeploymentInvalid(parameter = :Δt_frame, reason = :inexact, value = 0.01),
-            DeploymentInvalid(parameter = :Δt_base, reason = :not_a_quantity, value = Int),
-            DeploymentInvalid(parameter = :Δt_frame, reason = :missing),
-            DeploymentInvalid(parameter = :h_max, reason = :range, value = -1//100),
-            DeploymentInvalid(parameter = :h_max, reason = :inexact, value = 0.001),
-            DeploymentInvalid(parameter = :algorithm, reason = :range, value = Int),
-            DeploymentInvalid(parameter = :Δt_base, reason = :unanchored, paths = ["a/b"],
-                              grid = grid),
-            DeploymentInvalid(parameter = :Δt_base, reason = :range, value = 0//1),
-            DeploymentInvalid(parameter = :Δt_base, reason = :range, value = 1//(10^10 + 1),
-                              related = 1//10^10),
-            DeploymentInvalid(parameter = :h_max, reason = :range, value = 1//2^60,
-                              related = 1//1),
-            DeploymentInvalid(parameter = :Δt_base, reason = :anchor_period, value = 1//30,
-                              related = 1//100, scope = "a", key = :b, grid = grid),
-            DeploymentInvalid(parameter = :Δt_base, reason = :anchor_offset, value = 1//7,
-                              related = 1//100, scope = "a", key = :b, grid = grid),
             AttachUnknownFace(device = "Pad", binding = "Enumerated", face = :q,
                               candidates = [:a, :b]),
             AlreadyAttached(device = "Pad", incumbent = "device 1 (Pad)", binding = "Enumerated"),
@@ -821,7 +816,7 @@ function diagnostics_kind_set()
             ReplayDiscardedStaging([:a, :b], 3),
         ]
         # The kinds whose text is written at the check are refused there.
-        for refused in argument_refusals()
+        for refused in [argument_refusals(); deployment_refusals()]
             append!(occurrences, refusals(refused))
         end
 
@@ -846,18 +841,18 @@ function diagnostics_kind_set()
         # own, then the pool table with the driving offset's repair on its row's
         # tail, then the prime attribution with each supplier labelled by the
         # anchor's key and the entry's kind.
-        rendered = message(only(d for d in occurrences
-                                if d isa DeploymentInvalid && d.reason === :anchor_offset))
-        @test startswith(rendered, "`sample_times` at `a`, key `b`: offset 1//7")
-        @test occursin("\n  admissible: gcd(pool)/Q, coarsest 1//300\n  pool:\n", rendered)
-        @test occursin("offset 1//7   ×3   declaring 7//50 or 3//20 keeps 1//100", rendered)
-        @test occursin("\n  primes: 300 = 2²·3·5²\n", rendered)
-        @test occursin("\n    2²  b period\n    3   b period\n    5²  b offset", rendered)
+        rendered = message(only(d for d in refusals(() -> deployed(anchored(); Δt_base = 1//100))
+                                if d.reason === :anchor_offset))
+        @test startswith(rendered, "`sample_times` at the root component, key `b`: offset 1//700 does " *
+                                   "not land on the base grid at Δt_base = 1//100 (§9.1)\n")
+        @test occursin("\n  admissible: gcd(pool)/Q, coarsest 1//2100\n  pool:\n", rendered)
+        @test occursin("offset 1//700  ×14  declaring 0//1 or 1//150 keeps 1//150\n", rendered)
+        @test occursin("\n  primes: 2100 = 2²·3·5²·7\n", rendered)
+        @test occursin("\n    2²  b offset\n    3   b period\n    5²  a period, b offset", rendered)
         # The required base tick keeps its first line and appends the same block.
-        rendered = message(only(d for d in occurrences
-                                if d isa DeploymentInvalid && d.reason === :unanchored))
+        rendered = refusal(() -> deployed(anchored()))
         @test endswith(first(split(rendered, '\n')), "with `Absolute` (§9.2)")
-        @test occursin("\n    5²  b offset", rendered)
+        @test occursin("\n    5²  a period, b offset", rendered)
         # A label `series` reserves names itself and the four fields (D-474).
         rendered = message(only(d for d in occurrences
                                 if d isa ReadSetMisuse && d.reason === :reserved_label))
@@ -914,42 +909,41 @@ function diagnostics_kind_set()
 
         # `Δt_base` and the bound each have a range of their own, and the bound's
         # exactness is its step count's (§9.2, §10.5, D-445, D-449).
-        @test message(DeploymentInvalid(parameter = :Δt_base, reason = :range, value = 0//1)) ==
+        @test refusal(() -> deployed(; Δt_base = 0)) ==
               "`Δt_base` must be positive and finite in `Rational{Int}`, got 0//1 (§9.2)"
-        @test message(DeploymentInvalid(parameter = :h_max, reason = :range, value = 0//1)) ==
+        @test refusal(() -> deployed(; h_max = 0)) ==
               "`h_max` must be positive and finite in `Rational{Int}`, got 0//1 (§10.5)"
-        @test message(DeploymentInvalid(parameter = :h_max, reason = :inexact, value = 0.001)) ==
+        @test refusal(() -> deployed(; h_max = 0.001)) ==
               "`h_max` must be exact — an integer or a Rational (`h_max = 1//100`): " *
               "a span's step count is exact arithmetic, ill-defined over floats " *
               "(§9.2, §10.5)"
         # A unit too fine to index one frame, or to count a period, names `Δt_base`
         # and the frame (§10.5, D-445, D-459).
-        @test startswith(message(DeploymentInvalid(parameter = :Δt_base, reason = :range,
-                                                   value = 1//(10^10 + 1), related = 1//10^10)),
+        @test startswith(refusal(() -> deployed(TickCounter(); Δt_base = 1//(10^10 + 1),
+                                                Δt_frame = 1//10^10)),
                          "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = " *
                          "1//10000000001 and Δt_frame = 1//10000000000, is too fine to index " *
                          "one frame, or to count a component's period, in an `Int`")
         # Under a derived base tick the same refusal names the frame, and the
         # repair is the frame's (§9.2, D-486).
-        @test message(DeploymentInvalid(parameter = :Δt_frame, reason = :range,
-                                        value = 1//3^25, related = 1//2^40)) ==
+        fine = Group((; a = TickCounter()); sample_times = (; a = Absolute(1//2^40)))
+        @test refusal(() -> deployed(fine; Δt_frame = 1//3^25)) ==
               "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_frame = 1//847288609443 and the " *
               "Δt_base = 1//1099511627776 the anchors derive, is too fine to index one " *
               "frame, or to count a component's period, in an `Int` — choose a " *
               "`Δt_frame` that shares a coarser divisor with it (§9.2, §10.5)"
         # An unanchored component's period is a multiple of the base tick, so the
         # deployment states it, or the author anchors the scope (§9.2, D-478, D-484).
-        @test message(DeploymentInvalid(parameter = :Δt_base, reason = :unanchored,
-                                        paths = ["a/b", "c"])) ==
+        unanchored = Group((; a = Group((; b = TickCounter())), c = TickCounter()))
+        @test refusal(() -> deployed(unanchored)) ==
               "deployment needs the base tick: `a/b`, `c` is/are unanchored, with period " *
               "`Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, " *
               "`Simulation(…; Δt_base = …)`, or anchor the scope that holds them with " *
               "`Absolute` (§9.2)"
         # A bound too fine to count one frame's steps names itself and the frame (D-449).
-        @test startswith(message(DeploymentInvalid(parameter = :h_max, reason = :range,
-                                                   value = 1//2^60, related = 1//1)),
-                         "the step bound h_max = 1//1152921504606846976 is too fine to count " *
-                         "the steps of one frame of Δt_frame = 1//1 in an `Int`")
+        @test startswith(refusal(() -> deployed(; h_max = 1//2^62, Δt_frame = 4)),
+                         "the step bound h_max = 1//4611686018427387904 is too fine to count " *
+                         "the steps of one frame of Δt_frame = 4//1 in an `Int`")
         # A frame past the run's last is named against that last frame, for either
         # cause (§10.5, D-445, D-450).
         standalone = Model(two_root_inputs(); Δt_frame = 1//10)
@@ -1014,8 +1008,7 @@ function diagnostics_kind_set()
               "`a` is declared Float64, and the value is 4::Int64 — an integer where a real is " *
               "declared, and `stage!` never converts: write the cast, `Float64(4)`; the entry is " *
               "discarded (§11.4)"
-        @test message(DeploymentInvalid(parameter = :Δt_frame, reason = :range,
-                                        value = big(2)^70)) ==
+        @test refusal(() -> deployed(; Δt_frame = big(2)^70)) ==
               "`Δt_frame` must be positive and finite in `Rational{Int}`, got " *
               "1180591620717411303424 (§9.2)"
         # A composed divisor past `Int` names the entry that composed it (§9.1).
@@ -1042,24 +1035,17 @@ function diagnostics_kind_set()
               "Absolute(1099511627776//1, 1//8388609) in an `Int` (§9.2)"
         # A cofactor the trial division left at or above its cap's square may be
         # composite, and prints as unfactored, never as a prime (§9.2, D-187).
-        unfactored = GridReport([GridEntry(:period, 1//(3 * (2^61 - 1)), "", :a, 1, Rational{Int}[])],
-                                1//(3 * (2^61 - 1)),
-                                [(prime = 3, power = 1, suppliers = [1]),
-                                 (prime = 2^61 - 1, power = 1, suppliers = [1])])
-        rendered = message(DeploymentInvalid(parameter = :Δt_base, reason = :anchor_period,
-                                             value = 1//(3 * (2^61 - 1)), related = 1//1,
-                                             scope = "", key = :a, grid = unfactored))
+        unfactored = Group((; a = TickCounter()); sample_times = (; a = Absolute(1//(3 * (2^61 - 1)))))
+        rendered = refusal(() -> deployed(unfactored; Δt_base = 1))
         @test occursin("\n  primes: 6917529027641081853 = 3·2305843009213693951 unfactored\n", rendered)
         @test occursin("\n    2305843009213693951 unfactored  a period", rendered)
         # A driving offset whose neighbours `Rational{Int}` cannot hold keeps its
         # row and its factor, with no repair to declare (§9.2, D-459).
-        neighbourless = build(Group((; a = TickCounter(), c = TickCounter());
-                                    sample_times = (; a = Absolute(2^20, 2^21 // 3),
-                                                    c = Absolute(2^20 // (2^45 + 3)))))
-        rendered = message(DeploymentInvalid(
-            parameter = :Δt_base, reason = :anchor_offset, value = 2^21 // 3, related = 1//1,
-            scope = "", key = :a,
-            grid = _grid_report(neighbourless.structure.anchors)))
+        neighbourless = Group((; a = TickCounter(), c = TickCounter());
+                              sample_times = (; a = Absolute(2^20, 2^21 // 3),
+                                              c = Absolute(2^20 // (2^45 + 3))))
+        rendered = message(only(d for d in refusals(() -> deployed(neighbourless; Δt_base = 1))
+                                if d.reason === :anchor_offset))
         @test occursin(r"offset 2097152//3 +×3\n", rendered) && !occursin("declaring", rendered)
         # A header mismatch counts the parameters the walk names (§12.7).
         @test occursin("the nine trajectory-determining deployment parameters",
@@ -1077,10 +1063,9 @@ function diagnostics_kind_set()
                          "the step from t = 0.1 was accepted at the floor, 0.01 s against " *
                          "h_min = 0.01 s, though its error test failed in attempt 1")
         # The floor's two refusals at the deployment (D-460, D-463).
-        @test startswith(message(DeploymentInvalid(parameter = :h_min, reason = :missing)),
+        @test startswith(refusal(() -> deployed(; algorithm = BS3())),
                          "an adaptive algorithm needs the step floor")
-        @test startswith(message(DeploymentInvalid(parameter = :h_min, reason = :range,
-                                                   value = 1//200, related = 1//400)),
+        @test startswith(refusal(() -> deployed(; h_max = 1//400, h_min = 1//200)),
                          "the step floor h_min = 1//200 is above half the step bound " *
                          "h_max = 1//400, resolved against the frame — a step at the floor " *
                          "can be up to just under 2·h_min long")
@@ -1392,7 +1377,7 @@ function diagnostics_kind_set()
                   ChatteringBudget("", :snap, 1.0, 8, 9), FiringBudget("", :snap, 1.0, 4, 5))
             @test startswith(message(d), "the root component")
         end
-        @test startswith(message(DeploymentInvalid(parameter = :Δt_base, reason = :unanchored, paths = [""])),
+        @test startswith(refusal(() -> deployed(TickCounter())),
                          "deployment needs the base tick: the root component is/are unanchored")
         @test startswith(message(TrimCommitEvents(events = [("", :snap)])),
                          "boundary zero fired the root component.snap at the commit")
