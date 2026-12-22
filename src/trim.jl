@@ -1,12 +1,13 @@
 # The trim service: the problem, the backend seam, the in-house
 # Levenberg–Marquardt and the report. The scratch models come from model.jl's
-# `_scratch`, `_establish_frozen!` and `_hosted`, which linearize.jl shares,
-# and the compiled reader from readers.jl. The simulation's method is sim.jl's.
+# `_established` and `_lifted`, which linearize.jl shares, and the reads from
+# readers.jl. The simulation's method is sim.jl's.
 # Design: §9.2, §14.4, §14.7, §14.8, D-066, D-213, D-319.
 
 # --- the problem (§14.7) --------------------------------------------------------
 
 # Design: §9.5, §14.4, §14.7, §14.8, §14.9, D-262.
+# The fields are untyped, so the service compiles once for every problem.
 """
     TrimProblem(; guess, lower, upper, condition, reads, residuals, tolerances,
                 checks, check_tolerances = (;)) -> TrimProblem
@@ -52,16 +53,16 @@ the state has moved, as a residual can, and a name added later is ignored.
 - `check_tolerances`: a `NamedTuple` of `Float64` with the checks' names, each
   finite and positive.
 """
-struct TrimProblem{G,L,U,C,R,F,T,K,V}
-    guess::G
-    lower::L
-    upper::U
-    condition::C
-    reads::R
-    residuals::F
-    tolerances::T
-    checks::K
-    check_tolerances::V
+struct TrimProblem
+    guess::Any
+    lower::Any
+    upper::Any
+    condition::Any
+    reads::Any
+    residuals::Any
+    tolerances::Any
+    checks::Any
+    check_tolerances::Any
 end
 
 # Named rather than a lambda, so the default problem's type prints as a name.
@@ -239,8 +240,9 @@ _within(r, tol) = all(i -> abs(r[i]) ≤ tol[i], eachindex(r))
 # of a point the box test accepts. A fold, since `norm(r ./ tol)` allocates.
 _scaled_norm(r, tol) = sqrt(sum(i -> (r[i] / tol[i])^2, eachindex(r)))
 
-function solve(backend::LevenbergMarquardt, eval!, d0::Vector{Float64},
-               lower::Vector{Float64}, upper::Vector{Float64}, tol::Vector{Float64})
+Base.@nospecializeinfer function solve(backend::LevenbergMarquardt, @nospecialize(eval!),
+                                       d0::Vector{Float64}, lower::Vector{Float64},
+                                       upper::Vector{Float64}, tol::Vector{Float64})
     n_decisions, n_residuals = length(d0), length(tol)
     d, r, J = copy(d0), zeros(n_residuals), zeros(n_residuals, n_decisions)
     d_trial, r_trial, J_trial = similar(d), similar(r), similar(J)
@@ -327,7 +329,7 @@ end
 # A zero residual tolerance sends `_scaled_norm` to `Inf` or `NaN`, rejecting
 # every step, and a negative one fails `_within` at every point.
 """Check that `tolerances`, the field `name`, holds finite positive `Float64`s."""
-function _check_tolerances!(diags::Vector{Diagnostic}, name::Symbol, tolerances)
+function _check_tolerances!(diags::Vector{Diagnostic}, name::Symbol, @nospecialize(tolerances))
     if !(tolerances isa NamedTuple)
         push!(diags, _trim_violation(name, :not_a_namedtuple; observed = typeof(tolerances)))
         return nothing
@@ -343,7 +345,8 @@ function _check_tolerances!(diags::Vector{Diagnostic}, name::Symbol, tolerances)
     nothing
 end
 
-function _check_floats!(diags::Vector{Diagnostic}, name::Symbol, field_value::NamedTuple)
+function _check_floats!(diags::Vector{Diagnostic}, name::Symbol,
+                        @nospecialize(field_value::NamedTuple))
     bad = Pair{Symbol,Any}[k => typeof(field_value[k]) for k in keys(field_value)
                            if !(field_value[k] isa Float64)]
     isempty(bad) || push!(diags, _trim_violation(name, :field_types; bad = bad))
@@ -351,20 +354,20 @@ function _check_floats!(diags::Vector{Diagnostic}, name::Symbol, field_value::Na
 end
 
 # Design: §14.4, §14.8.
-"""Collect the read set's violations, and return its reader or `nothing`."""
+"""Collect the read set's violations, and return its resolved entries."""
 function _check_reads!(diags::Vector{Diagnostic}, problem::TrimProblem, build::Build)
     if !(problem.reads isa Reads)
         push!(diags, _trim_violation(:reads, :not_a_read_set; observed = typeof(problem.reads)))
-        return nothing
+        return Any[]
     end
-    (reader, read_violations) = _resolve_reads(problem.reads, build, Float64)
-    append!(diags, read_violations)
-    reader
+    entries, refusals = _resolve_reads(problem.reads, build, Float64, :executor)
+    append!(diags, refusals)
+    entries
 end
 
 # Design: §14.7.
 """Return the violations of `returned`, the return of the problem's field `name`."""
-function _check_equations(name::Symbol, returned, tolerances::NamedTuple)
+function _check_equations(name::Symbol, @nospecialize(returned), @nospecialize(tolerances::NamedTuple))
     diags = Diagnostic[]
     if !(returned isa NamedTuple)
         push!(diags, _trim_violation(name, :not_a_namedtuple; observed = typeof(returned)))
@@ -468,13 +471,13 @@ is. It names no evaluation and leaves the model as it was.
 - `backend`: the solver, any value with a [`solve`](@ref) method, by default
   [`LevenbergMarquardt`](@ref).
 """
-function trim!(model::Model{Float64}, problem::TrimProblem; baseline,
-               t0 = 0, backend = LevenbergMarquardt())
+Base.@nospecializeinfer function trim!(model::Model{Float64}, problem::TrimProblem;
+                                       @nospecialize(baseline), t0 = 0,
+                                       @nospecialize(backend = LevenbergMarquardt()))
     _claimed_gate(model, NoHooks(), :trim!)   # the claim is said first: the call commits (D-318)
     origin = _check_origin(model, :trim!, t0)
-    solved = _solve_problem(model, problem; baseline, t0 = origin, backend)
-    _verdict!(model, problem, baseline, solved,
-              condition -> init!(model, condition; t0 = origin))
+    _trim!(model, problem, baseline, origin, backend,
+           condition -> init!(model, condition; t0 = origin))
 end
 
 trim!(::Model, other; kw...) = throw(DiagnosticError(
@@ -485,100 +488,102 @@ trim!(::Model, other; kw...) = throw(DiagnosticError(
 trim!(::Model{T}, ::TrimProblem; kw...) where {T} = throw(DiagnosticError(
     ArgumentInvalid(call = :trim!, reason = :non_nominal, value = "Model{$T}")))
 
-# Design: §14.7, §14.8, D-319.
-# Its two returns, the bypassed and the solved, build the same fields.
-"""Run the solve on scratch models alone and return the named tuple `_verdict!` reads."""
-function _solve_problem(model::Model{Float64}, problem::TrimProblem; baseline, t0::Rational{Int},
-                        backend)
-    build = model.deployment.build
+# Design: §13.4, §14.4, §14.7, §14.8, D-213, D-319.
+"""
+Solve `problem` on scratch models at the exact origin `t0`, and commit a
+converged solve through `commit!`, the caller's `init!`.
+"""
+Base.@nospecializeinfer function _trim!(@nospecialize(model::Model{Float64}), problem::TrimProblem,
+                                        @nospecialize(baseline), t0::Rational{Int},
+                                        @nospecialize(backend), @nospecialize(commit!))
     diags = Diagnostic[]
     _check_decisions!(diags, problem)
     _check_tolerances!(diags, :tolerances, problem.tolerances)
     _check_tolerances!(diags, :check_tolerances, problem.check_tolerances)
-    reader = _check_reads!(diags, problem, build)
+    entries = _check_reads!(diags, problem, model.deployment.build)
     _report_trim!(diags)
 
-    guess, tolerances = problem.guess, problem.tolerances
-    decision_names, residual_names = keys(guess), keys(tolerances)
-    N = length(decision_names)
-    tol = Float64[tolerances[k] for k in residual_names]
-
-    # --- the nominal half (D-213) ------------------------------------------------
-    nominal = _scratch(model, Float64)
-    nominal_exec = nominal.exec
-    _set_origin!(nominal_exec.clock, t0, model.deployment.lattice.unit)   # the search's time is the commit's (§14.8)
-    _establish_condition!(nominal_exec, override(baseline, problem.condition(guess)), build, :trim!)
-    # The guess evaluation, the nominal scratch's first (§13.4).
+    # The guess evaluation, the nominal scratch's first (§13.4). The search's time
+    # is the commit's (§14.8).
+    nominal = _established(model, override(baseline, problem.condition(problem.guess)), t0,
+                           :trim!, :trim)
     _hosted(nominal, 0, :trim) do nominal
-        _establishment_round!(nominal)
         _phase!(nominal.exec.cursor, :evaluation, 1)
         nominal.exec.bodies.rhs()
     end
-    gathered = gather_reads(reader, nominal_exec)
-    r0 = problem.residuals(gathered, guess)
-    c0 = problem.checks(gathered, guess)
-    append!(diags, _check_equations(:residuals, r0, tolerances))
-    append!(diags, _check_equations(:checks, c0, problem.check_tolerances))
+    gathered = gather_entries(problem.reads, entries, nominal.exec)
+    residuals = problem.residuals(gathered, problem.guess)
+    append!(diags, _check_equations(:residuals, residuals, problem.tolerances))
+    append!(diags, _check_equations(:checks, problem.checks(gathered, problem.guess),
+                                    problem.check_tolerances))
     _report_trim!(diags)
 
-    if N == 0
-        r = Float64[NamedTuple{residual_names}(r0)[k] for k in residual_names]
-        return (; solution = guess, r, tol, status = :bypassed, n_evaluations = 1,
-                n_iterations = 0, saturated = Tuple{Symbol,Symbol}[], reader, nominal)
-    end
+    solved = isempty(problem.guess) ?
+        (d = Float64[], r = _packed(residuals, problem.tolerances), status = :bypassed,
+         n_evaluations = 1, n_iterations = 0, saturated = Tuple{Symbol,Symbol}[]) :
+        _search(nominal, problem, baseline, backend)
+    _verdict!(model, nominal, problem, baseline, entries, solved, commit!)
+end
 
-    # --- the seeded half ---------------------------------------------------------
-    T = ServiceDual
-    act = activation(build, T)                # the cached activation (§9.4)
-    seeded = _scratch(model, T)
-    seeded_exec = seeded.exec
-    _set_origin!(seeded_exec.clock, t0, model.deployment.lattice.unit)
-    _establish_frozen!(seeded_exec, act, nominal_exec, model.deployment.build)
-    _phase!(seeded_exec.cursor, :evaluation)   # `evaluate!` counts the seeded evaluations from 1
-    seeded_reader = _compile_reads(problem.reads, build, T)
+# Design: §9.4, §14.7, §14.8, D-070, D-213.
+"""
+Run the backend over seeded evaluations from the guess, and return the point it
+reaches, the residuals there and the backend's own counts.
+"""
+Base.@nospecializeinfer function _search(@nospecialize(nominal::Model{Float64}), problem::TrimProblem,
+                                         @nospecialize(baseline), @nospecialize(backend))
+    build = nominal.deployment.build
+    seeded = _lifted(nominal)
+    exec = seeded.exec
+    entries, _ = _resolve_reads(problem.reads, build, ServiceDual, :executor)
+    decision_names = Symbol[keys(problem.guess)...]
+    _phase!(exec.cursor, :evaluation)   # `evaluate!` counts the seeded evaluations from 1
 
     # The return is checked again at the first seeded evaluation: a residual
     # function may answer another key set at `Dual`.
     checked = Ref(false)
     function eval!(r::Vector{Float64}, J, d::Vector{Float64})
-        for group in _seed_groups(N, J !== nothing)
-            decisions = NamedTuple{decision_names}(Tuple(_seed(d[k], k, group) for k in 1:N))
+        for group in _seed_groups(length(d), J !== nothing)
+            decisions = _labeled_values(decision_names,
+                                        ServiceDual[_seed(d[k], k, group) for k in eachindex(d)])
             # Over the defaults each time, so a leaf a branch leaves out keeps no
             # earlier iterate's value, as at the commit.
-            _establish_condition!(seeded_exec, override(baseline, problem.condition(decisions)),
-                                  build, :trim!)
+            _establish_condition!(exec, override(baseline, problem.condition(decisions)), build,
+                                  :trim!)
             _hosted(evaluate!, seeded, 0, :trim)
-            residuals = problem.residuals(gather_reads(seeded_reader, seeded_exec), decisions)
+            residuals = problem.residuals(gather_entries(problem.reads, entries, exec), decisions)
             if !checked[]
                 checked[] = true
-                _report_trim!(_check_equations(:residuals, residuals, tolerances))
+                _report_trim!(_check_equations(:residuals, residuals, problem.tolerances))
             end
-            for (i, name) in enumerate(residual_names)
+            for (i, name) in enumerate(keys(problem.tolerances))
                 r[i] = _readback!(J, i, getfield(residuals, name), group)
             end
         end
         nothing
     end
 
-    lower = Float64[problem.lower[k] for k in decision_names]
-    upper = Float64[problem.upper[k] for k in decision_names]
+    lower, upper = _packed(problem.lower, problem.guess), _packed(problem.upper, problem.guess)
+    tol = _packed(problem.tolerances, problem.tolerances)
     # Clamp the guess once: a backend return that never steps would hand back an
     # out-of-box guess, committed as converged with `saturated` empty.
-    d0 = clamp.(Float64[guess[k] for k in decision_names], lower, upper)
-    out = solve(backend, eval!, d0, lower, upper, tol)
-
-    r = zeros(Float64, length(tol))
-    eval!(r, nothing, out.d)
-    (; solution = NamedTuple{decision_names}(Tuple(out.d)), r, tol, status = out.status,
-       n_evaluations = out.n_evaluations, n_iterations = out.n_iterations,
-       saturated = _saturated(decision_names, out.d, lower, upper), reader, nominal)
+    d0 = clamp.(_packed(problem.guess, problem.guess), lower, upper)
+    (; d, status, n_evaluations, n_iterations) = solve(backend, eval!, d0, lower, upper, tol)
+    r = zeros(length(tol))
+    eval!(r, nothing, d)
+    (; d, r, status, n_evaluations, n_iterations, saturated = _saturated(decision_names, d, lower, upper))
 end
 
 # --- the pieces the service is built out of --------------------------------------
 
+# Design: §9.5, §14.8.
+"""The fields of `named` as `Float64`s, in the order of `like`'s names."""
+_packed(@nospecialize(named::NamedTuple), @nospecialize(like::NamedTuple)) =
+    Float64[getfield(named, name) for name in keys(like)]
+
 # Design: §14.8.
 # Exact `==`, since the projection assigns the bound itself.
-function _saturated(decision_names::Tuple, d::Vector{Float64}, lower::Vector{Float64},
+function _saturated(decision_names::Vector{Symbol}, d::Vector{Float64}, lower::Vector{Float64},
                     upper::Vector{Float64})
     out = Tuple{Symbol,Symbol}[]
     for i in eachindex(d)
@@ -589,51 +594,48 @@ function _saturated(decision_names::Tuple, d::Vector{Float64}, lower::Vector{Flo
 end
 
 # Design: §13.4, §14.4, §14.8, D-262, D-319, D-482.
-"""
-Return the `TrimReport`, committing a converged solve through `commit!`, which
-takes the condition into the caller's `init!`, the model's or the simulation's.
-"""
-function _verdict!(model::Model, problem::TrimProblem, baseline, solved::NamedTuple, commit!)
-    (; solution, r, tol, status, n_evaluations, n_iterations, saturated, reader, nominal) = solved
-    residual_names = keys(problem.tolerances)
-    residuals = NamedTuple{residual_names}(Tuple(r))
-    converged = _within(r, tol)
-    converged || return TrimReport(false, solution, residuals, problem.tolerances, nothing,
-                                   nothing, status, n_evaluations, n_iterations, saturated,
-                                   Tuple{String,Symbol}[])
+"""Return the `TrimReport` of `solved`, `_search`'s return, committing a converged solve."""
+Base.@nospecializeinfer function _verdict!(@nospecialize(model::Model{Float64}),
+                                           @nospecialize(nominal::Model{Float64}),
+                                           problem::TrimProblem, @nospecialize(baseline),
+                                           entries::Vector{Any}, solved::NamedTuple,
+                                           @nospecialize(commit!))
+    (; d, r, status, n_evaluations, n_iterations, saturated) = solved
+    residual_names, check_names = keys(problem.tolerances), keys(problem.check_tolerances)
+    solution = _labeled_values(keys(problem.guess), d)
+    converged = _within(r, _packed(problem.tolerances, problem.tolerances))
+    committed = committed_checks = nothing
+    fired = Tuple{String,Symbol}[]
+    if converged
+        commit!(override(baseline, problem.condition(solution)))
 
-    commit!(override(baseline, problem.condition(solution)))
+        # Read right after the commit, since the counts reset at the next boundary
+        # (§10.6, §14.5).
+        events = model.exec.events
+        append!(fired, events.names[events.count .> 0])
+        isempty(fired) || @warn logline(TrimCommitEvents(events = fired))
 
-    # Read right after the commit, since the counts reset at the next boundary
-    # (§10.6, §14.5).
-    events = model.exec.events
-    fired = Tuple{String,Symbol}[events.names[i] for i in eachindex(events.count)
-                                 if events.count[i] > 0]
-    isempty(fired) || @warn logline(TrimCommitEvents(events = fired))
+        # On the nominal scratch, not the model, so `trim!` writes the model through
+        # the commit alone. The restore overwrites every cell the setup wrote, and
+        # `evaluate!` advances the ordinal, making this the second evaluation.
+        _restore_state!(nominal.exec, checkpoint(model))
+        _phase!(nominal.exec.cursor, :evaluation, 1)
+        _hosted(evaluate!, nominal, 0, :trim)
+        gathered = gather_entries(problem.reads, entries, nominal.exec)
+        committed = NamedTuple{residual_names}(problem.residuals(gathered, solution))
+        outside = _out_of_tolerance(committed, problem.tolerances)
+        isempty(outside) || @warn logline(TrimCommitResiduals(residuals = outside))
 
-    # On the nominal scratch, not the model, so `trim!` writes the model through
-    # the commit alone. The restore overwrites every cell the setup wrote, and
-    # `evaluate!` advances the ordinal, making this the second evaluation.
-    _restore_state!(nominal.exec, checkpoint(model))
-    _phase!(nominal.exec.cursor, :evaluation, 1)
-    _hosted(evaluate!, nominal, 0, :trim)
-    gathered = gather_reads(reader, nominal.exec)
-    committed = NamedTuple{residual_names}(problem.residuals(gathered, solution))
-    out_of_tolerance = Tuple{Symbol,Float64,Float64}[
-        (k, Float64(committed[k]), tol[i]) for (i, k) in enumerate(residual_names)
-        if !(abs(committed[k]) ≤ tol[i])]
-    isempty(out_of_tolerance) ||
-        @warn logline(TrimCommitResiduals(residuals = out_of_tolerance))
-
-    check_tolerances = problem.check_tolerances
-    check_names = keys(check_tolerances)
-    committed_checks = NamedTuple{check_names}(problem.checks(gathered, solution))
-    checks_out_of_tolerance = Tuple{Symbol,Float64,Float64}[
-        (k, Float64(committed_checks[k]), check_tolerances[k]) for k in check_names
-        if !(abs(committed_checks[k]) ≤ check_tolerances[k])]
-    isempty(checks_out_of_tolerance) ||
-        @warn logline(TrimCommitChecks(checks = checks_out_of_tolerance))
-
-    TrimReport(true, solution, residuals, problem.tolerances, committed, committed_checks,
-               status, n_evaluations, n_iterations, saturated, fired)
+        committed_checks = NamedTuple{check_names}(problem.checks(gathered, solution))
+        outside = _out_of_tolerance(committed_checks, problem.check_tolerances)
+        isempty(outside) || @warn logline(TrimCommitChecks(checks = outside))
+    end
+    TrimReport(converged, solution, _labeled_values(residual_names, r), problem.tolerances, committed,
+               committed_checks, status, n_evaluations, n_iterations, saturated, fired)
 end
+
+_out_of_tolerance(@nospecialize(equations::NamedTuple), @nospecialize(tolerances::NamedTuple)) =
+    Tuple{Symbol,Float64,Float64}[
+        (name, Float64(getfield(equations, name)), getfield(tolerances, name))
+        for name in keys(tolerances)
+        if !(abs(getfield(equations, name)) ≤ getfield(tolerances, name))]

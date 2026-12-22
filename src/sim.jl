@@ -583,11 +583,10 @@ Base.@nospecializeinfer function _check_recording(sim::Simulation, call::Symbol,
     blocks = sim.model.exec.table.blocks
     ranges, labels = _whole_ranges(blocks), Symbol[]
     if log_signals isa Reads
-        reader, refusals = _resolve_reads(log_signals, sim.model.deployment.build, Float64;
-                                          source = :table)
+        entries, refusals = _resolve_reads(log_signals, sim.model.deployment.build, Float64, :table)
         append!(diags, refusals)
-        reader === nothing ||
-            (ranges = _selected_ranges(sim.model.exec.act.layout, blocks, reader.entries))
+        isempty(refusals) &&
+            (ranges = _selected_ranges(sim.model.exec.act.layout, blocks, entries))
         labels = collect(Symbol, keys(log_signals.selectors))
     else
         log_signals isa Bool || _arg(:log_signals, log_signals)
@@ -609,7 +608,7 @@ _whole_ranges(blocks::NamedTuple{K}) where {K} =
 # Design: §11.2, §14.4.
 # A read names a leaf. The log keeps the whole cell the leaf lies in.
 """Per leaf eltype, the sorted disjoint ranges of the cells a selection's `entries` read."""
-function _selected_ranges(layout::Layout, blocks::NamedTuple{K}, @nospecialize(entries::Tuple)) where {K}
+function _selected_ranges(layout::Layout, blocks::NamedTuple{K}, entries::Vector{Any}) where {K}
     cell_at = Dict{Tuple{Symbol,Int},Any}()   # (eltype key, leaf position) => the cell holding it
     for addr in values(layout.addr)
         P = typeof(addr).parameters[1]
@@ -962,7 +961,7 @@ function overlay!(sim::Simulation, condition = set(); trace = true, @nospecializ
     _assert_at_rest(sim.model, :overlay!)   # the clock, before any write; the plan method repeats it
     recording = _check_recording(sim, :overlay!, trace, log_signals, log_status, log_every, log_max)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64;
-                             bases = _store_values(sim.model.exec))   # the refusals precede every write
+                             base = _held_stores(sim.model.exec))   # the refusals precede every write
     run_log = _reserve_log(sim, :overlay!, recording, log_signals, log_status, log_every, log_max)
     run_trace = _reserve_trace(sim, :overlay!, Pair{String,Vector{Symbol}}[], trace)
     _open_run!(sim, run_log, run_trace, nothing, Pair{String,Vector{Symbol}}[], nothing,
@@ -1112,17 +1111,17 @@ and the simulation `initialized`. No report is returned for any of the three. A
 throw from the problem's own functions propagates as it is, and at the
 committed state it leaves the commit in place.
 """
-function trim!(sim::Simulation, problem::TrimProblem; baseline,
-               t0 = 0, backend = LevenbergMarquardt())
+Base.@nospecializeinfer function trim!(sim::Simulation, problem::TrimProblem;
+                                       @nospecialize(baseline), t0 = 0,
+                                       @nospecialize(backend = LevenbergMarquardt()))
     lifecycle_state = lifecycle(sim)
     lifecycle_state === :running && throw(DiagnosticError(ServiceLifecycle(
         op = :trim!, status = :running, legal = collect(STOPPED_SIM_LEGAL))))
     lifecycle_state === :errored && throw(DiagnosticError(ServiceLifecycle(
         op = :trim!, status = :errored, legal = collect(STOPPED_SIM_LEGAL))))
     origin = _check_origin(sim.model, :trim!, t0)
-    solved = _solve_problem(sim.model, problem; baseline, t0 = origin, backend)
-    _verdict!(sim.model, problem, baseline, solved,
-              condition -> init!(sim, condition; t0 = origin))
+    _trim!(sim.model, problem, baseline, origin, backend,
+           condition -> init!(sim, condition; t0 = origin))
 end
 
 trim!(sim::Simulation, other; kw...) = trim!(sim.model, other; kw...)

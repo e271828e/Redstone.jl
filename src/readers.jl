@@ -463,8 +463,8 @@ function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
             in_hand = eltype(in_hand)
         else
             k = step isa Symbol ? Base.fieldindex(in_hand, step) : only(step)
-            for field_type in fieldtypes(in_hand)[1:k-1]
-                append!(before, leaf_types(field_type))
+            for i in 1:k-1
+                append!(before, leaf_types(fieldtype(in_hand, i)))
             end
             in_hand = fieldtype(in_hand, k)
         end
@@ -618,9 +618,9 @@ Compile `read_set` against `build` for a reader over `source`, `:executor` or
 """
 function _compile_reads(@nospecialize(read_set::Reads), build::Build, ::Type{T} = Float64;
                         source::Symbol = :executor) where {T}
-    reader, diags = _resolve_reads(read_set, build, T; source)
+    entries, diags = _resolve_reads(read_set, build, T, source)
     isempty(diags) || throw(DiagnosticError(diags))
-    reader
+    Reader{T,keys(read_set.selectors)}(Tuple(entries))
 end
 
 # Design: §14.2.
@@ -628,15 +628,9 @@ _compile_reads(other, ::Build, ::Type = Float64) = throw(DiagnosticError(
     ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set)))
 
 # Design: §14.8, §14.9, D-277.
-"""
-Return the compiled reader and the collected refusals, the reader `nothing`
-when any read was refused.
-"""
-function _resolve_reads(@nospecialize(read_set::Reads), build::Build, ::Type{T};
-                        source::Symbol = :executor) where {T}
-    entries, diags = _resolve_entries(_labeled(read_set.selectors), read_set.prefixes, build, T, source)
-    (isempty(diags) ? Reader{T,keys(read_set.selectors)}(Tuple(entries)) : nothing, diags)
-end
+"""Return the entries of `read_set` that resolved and the collected refusals."""
+_resolve_reads(@nospecialize(read_set::Reads), build::Build, ::Type{T}, source::Symbol) where {T} =
+    _resolve_entries(_labeled(read_set.selectors), read_set.prefixes, build, T, source)
 
 # Design: D-407.
 # Iterating the `NamedTuple`'s `pairs` would compile once per label set.
@@ -717,7 +711,7 @@ Walk a selector's path from the mount level and parse its leaf, returning the
 joined path, the head and the steps, or `nothing` with the refusal collected.
 """
 function _walked_address(authored::ReadSelector, label::Union{Nothing,Symbol}, mount::String,
-                         level, build::Build, diags::Vector{Diagnostic})
+                         @nospecialize(level), build::Build, diags::Vector{Diagnostic})
     description = (label === nothing ? "the read " : "the read labeled `$label`, ") * _spell(authored) *
                   (isempty(mount) ? "" : ", mounted at `$mount`")
     resolve_authored(description, mount, level, authored.path, build.structure, diags) === nothing &&
@@ -732,7 +726,7 @@ end
 # A headless address takes its head here, since every later step reads a name.
 """The read rebased to the root, or `nothing` with the refusal collected."""
 function _rebase(authored::StoreSelector, label::Union{Nothing,Symbol},
-                 mount::String, level, build::Build, diags::Vector{Diagnostic})
+                 mount::String, @nospecialize(level), build::Build, diags::Vector{Diagnostic})
     walked = _walked_address(authored, label, mount, level, build, diags)
     walked === nothing && return nothing
     path, head, steps = walked
@@ -782,7 +776,7 @@ end
 
 # Design: §14.4, §14.9, D-277, D-437, D-516, D-517.
 function _rebase(authored::Union{GetInput,GetOutput}, label::Union{Nothing,Symbol},
-                 mount::String, level, build::Build, diags::Vector{Diagnostic})
+                 mount::String, @nospecialize(level), build::Build, diags::Vector{Diagnostic})
     walked = _walked_address(authored, label, mount, level, build, diags)
     walked === nothing && return nothing
     path, head, steps = walked
@@ -978,6 +972,8 @@ end
 # compiles nothing.
 _home_value(@nospecialize(entry::StateRead), exec::Executor) =
     reconstruct(first(typeof(entry).parameters), exec.xbuf, entry.offset)
+_home_value(@nospecialize(entry::DerivRead), exec::Executor) =
+    reconstruct(first(typeof(entry).parameters), exec.ẋbuf, entry.offset)
 function _home_value(@nospecialize(entry::StoreRead), exec::Executor)
     K, S, F, C = typeof(entry).parameters
     stored = _stores(exec, K)[entry.ci][]
@@ -994,29 +990,25 @@ function _walk_data(@nospecialize(value), chain::Tuple)
 end
 
 # Design: D-488.
-"""
-Read the labeled selectors on `holder`, an executor or a snapshot's table, and
-return their values in authored order, empty on any refusal, and the refusals.
-"""
-Base.@nospecializeinfer function gather_labeled(@nospecialize(labeled), prefixes::Tuple{Vararg{String}},
-                                                build::Build, ::Type{T}, source::Symbol, holder) where {T}
-    entries, diags = _resolve_entries(labeled, prefixes, build, T, source)
-    isempty(diags) || return (Any[], diags)
-    (Any[_home_value(entry, holder) for entry in entries], diags)
+# A lone selector's one refusal is thrown alone.
+function gather_selector(selector::ReadSelector, build::Build, ::Type{T}, source::Symbol, holder) where {T}
+    entries, diags = _resolve_entries(((nothing, selector),), (), build, T, source)
+    isempty(diags) || throw(DiagnosticError(only(diags)))
+    _home_value(only(entries), holder)
+end
+function gather_read_set(@nospecialize(read_set::Reads), build::Build, ::Type{T}, source::Symbol,
+                         holder) where {T}
+    entries, diags = _resolve_reads(read_set, build, T, source)
+    isempty(diags) || throw(DiagnosticError(diags))
+    gather_entries(read_set, entries, holder)
 end
 
-# Design: D-488.
-function gather_selector(selector::ReadSelector, build::Build, ::Type{T}, source::Symbol, holder) where {T}
-    read_values, diags = gather_labeled(((nothing, selector),), (), build, T, source, holder)
-    isempty(diags) || throw(DiagnosticError(only(diags)))
-    only(read_values)
-end
-Base.@nospecializeinfer function gather_read_set(@nospecialize(read_set::Reads), build::Build, ::Type{T},
-                                                 source::Symbol, holder) where {T}
-    read_values, diags = gather_labeled(_labeled(read_set.selectors), read_set.prefixes, build, T, source, holder)
-    isempty(diags) || throw(DiagnosticError(diags))
-    NamedTuple{keys(read_set.selectors)}(Tuple(read_values))
-end
+"""Read `entries`, resolved from `read_set`, on `holder`, an executor or a snapshot's table."""
+gather_entries(@nospecialize(read_set::Reads), entries::Vector{Any}, holder) =
+    _labeled_values(keys(read_set.selectors), Any[_home_value(entry, holder) for entry in entries])
+
+"""The `NamedTuple` of `labels` over the vector `gathered`."""
+_labeled_values(labels, gathered::Vector) = NamedTuple{Tuple(labels)}(Tuple(gathered))
 
 # Design: D-407.
 _not_a_read_set(@nospecialize(other)) = throw(DiagnosticError(

@@ -328,18 +328,23 @@ _leaf_values(value) = Iterators.flatten(map(_leaf_values,
 
 # --- embed-accept (D-238, D-518) ----------------------------------------------
 
+# Unspecialized, it compiles once for every type.
 """
 Is `V` a lawful arrival at a cell declared `P` at activation `T`, that is, does lifting
 `V`'s `Float64` positions to `T` wherever `P` has `T` give `P` itself?
 """
-function _accepts(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T}
+Base.@nospecializeinfer function _accepts(@nospecialize(P::Type), @nospecialize(V::Type),
+                                          @nospecialize(T::Type))
     P === V && return true
     V === Float64 && P === T && return true          # the one embedding
     (P isa DataType && V isa DataType && P.name === V.name &&
      length(P.parameters) == length(V.parameters)) || return false
-    all(declared isa Type && observed isa Type ? _accepts(declared, observed, T) :
-                                                 declared === observed
-        for (declared, observed) in zip(P.parameters, V.parameters))
+    for i in 1:length(P.parameters)
+        declared, observed = P.parameters[i], V.parameters[i]
+        (declared isa Type && observed isa Type ? _accepts(declared, observed, T) :
+                                                  declared === observed) || return false
+    end
+    true
 end
 
 # Design: §8.2, D-263.

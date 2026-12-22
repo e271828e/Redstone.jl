@@ -1013,6 +1013,23 @@ function test_trim()
         @test all(id -> report.solution[id] ≈ PEND_G_L * sin(θs[id]), ids)
     end
 
+    @testset "a problem of other names and another baseline compiles none of the service again (§9.7, D-289)" begin
+        # Each problem has names, functions and a condition no other test's has.
+        problem(decision, equation) = TrimProblem(
+            guess = (; decision => 0.0), lower = (; decision => -Inf), upper = (; decision => Inf),
+            condition = d -> combine(at("c", set(x = (θ = 0.5, ω = 0.0))), set(u = (in = d[decision],))),
+            reads = reads(; equation => get_deriv("c", :ω)),
+            residuals = (r, d) -> (; equation => r[equation]), tolerances = (; equation => 1e-9))
+        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        layer = (_trim!, _search, _verdict!, _established, _lifted, _establish_condition!,
+                 resolve_condition, _flat, _resolve_entries)
+        @test trim!(sim, problem(:first_torque, :first_balance); baseline = pend_base()).converged
+        counts = specialization_counts(layer)
+        @test trim!(sim, problem(:other_torque, :other_balance);
+                    baseline = override(combine(pend_base()), at("c", set(x = (ω = 1.0,))))).converged
+        @test specialization_counts(layer) == counts
+    end
+
     @testset "a build that lists `ServiceDual` holds the activation of both services (§9.7, D-272)" begin
         materialized = build(fed(Pendulum(), :u); activations = (Float64, ServiceDual))
         before = Set(keys(materialized.activations))

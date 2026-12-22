@@ -5,6 +5,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, propose,
     reset_stepper!, restore_stepper!, start_point, end_point, dense!, proposes, BS3, BS3Stepper,
     StepFloor, _at_floor, _seed, _shaped,
+    _established, _establish_condition!, _flat, _lifted, _resolve_entries, _search, _trim!, _verdict!,
     AbstractDevice, AlgebraicCycle, AlreadyAttached, Anchor, ArgumentInvalid,
     AbstractAtRoot, AttachUnknownFace, BUILD_WARNINGS, BindingContractMismatch,
     Build, BundleFieldError,

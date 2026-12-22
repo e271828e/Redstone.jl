@@ -177,17 +177,64 @@ end
 _scratch(model::Model, ::Type{T}) where {T} =
     _materialize(model.deployment, T, model.exec.chunk_size, nothing)
 
+# Design: §13.4, §14.6, §14.8, §14.10, D-213, D-319.
+"""
+A nominal scratch at `condition` and `origin` with its establishing round run,
+`op` the call its refusals name and `host` the host of its throws.
+"""
+function _established(model::Model, @nospecialize(condition), origin::Rational{Int}, op::Symbol,
+                      host::Symbol)
+    nominal = _scratch(model, Float64)
+    _set_origin!(nominal.exec.clock, origin, model.deployment.lattice.unit)
+    _establish_condition!(nominal.exec, condition, model.deployment.build, op)
+    _hosted(_establishment_round!, nominal, 0, host)
+    nominal
+end
+
+# Design: §9.4, §14.8, §14.10, D-213.
+# A cell's write lifts its value leaf by leaf, so no constructor runs and nothing
+# can refuse.
+"""
+A scratch at `ServiceDual` holding `nominal`'s state, root inputs, frozen cells
+and clock, every partial zero.
+"""
+function _lifted(nominal::Model{Float64})
+    build = nominal.deployment.build
+    seeded = _scratch(nominal, ServiceDual)
+    exec, source = seeded.exec, nominal.exec
+    copyto!(exec.xbuf, source.xbuf)
+    _copy_stores!(exec, source)
+    for face in build.structure.root_inputs
+        _copy_cell!(exec, source, ("", face))
+    end
+    _establish_frozen!(exec, source, build)
+    _set_origin!(exec.clock, source.clock.t₀, nominal.deployment.lattice.unit)
+    exec.clock.t = source.clock.t
+    seeded
+end
+
+_copy_cell!(exec::Executor, source::Executor, key::Tuple{String,Symbol}) =
+    scatter_cell!(exec.table, exec.act.layout.addr[key],
+                  gather_cell(source.table, source.act.layout.addr[key]))
+
+# A store's type is the same at every activation (build.jl's `declarations`,
+# `_mstores`).
+function _copy_stores!(exec::Executor, source::Executor)
+    for (stores, source_stores) in ((exec.sstores, source.sstores), (exec.mstores, source.mstores)),
+        ci in eachindex(stores)
+        stores[ci] === nothing || (stores[ci][] = source_stores[ci][])
+    end
+end
+
 # Design: §9.4, §14.3, D-213.
 # A discrete producer's cells are pinned `Float64` at every activation, so this
 # copies values. A continuous consumer embeds the zero partials as it reads.
-function _establish_frozen!(seeded_exec::Executor, act::Activation{T},
-                            nominal_exec::Executor, build::Build) where {T}
+function _establish_frozen!(seeded_exec::Executor{T}, nominal_exec::Executor, build::Build) where {T}
     for (ci, entry) in enumerate(build.structure.components)
         _frozen(entry.tier, T) || continue
         path = entry.path
         for name in _ports(build.outputs.components[ci])
-            scatter_cell!(seeded_exec.table, act.layout.addr[(path, name)],
-                     gather_cell(nominal_exec.table, nominal_exec.act.layout.addr[(path, name)]))
+            _copy_cell!(seeded_exec, nominal_exec, (path, name))
         end
     end
     nothing
@@ -203,10 +250,7 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     nominal = _scratch(model, Float64)
     nominal_exec = nominal.exec
     nominal_exec.xbuf .= _drop_partials.(exec.xbuf)
-    for ci in eachindex(exec.sstores)
-        exec.sstores[ci] === nothing || (nominal_exec.sstores[ci][] = exec.sstores[ci][])
-        exec.mstores[ci] === nothing || (nominal_exec.mstores[ci][] = exec.mstores[ci][])
-    end
+    _copy_stores!(nominal_exec, exec)
     for face in build.structure.root_inputs
         addr = nominal_exec.act.layout.addr[("", face)]
         value = gather_cell(exec.table, exec.act.layout.addr[("", face)])
@@ -219,7 +263,7 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
         _projects!(nominal.exec.events, nominal.exec.xbuf, nominal.exec.cursor)
         _establishment_round!(nominal)
     end
-    _establish_frozen!(exec, exec.act, nominal_exec, build)
+    _establish_frozen!(exec, nominal_exec, build)
 end
 
 _drop_partials(::Type{P}, value) where {P} =
@@ -502,12 +546,12 @@ function overlay!(model::Model{T}, condition = set(); kw...) where {T}
     _claimed_gate(model, get(kw, :hooks, NoHooks()), :overlay!)
     _assert_at_rest(model, :overlay!)   # the stores are the merge base, so the gate precedes the resolve
     plan = resolve_condition(condition, model.deployment.build, T;
-                             bases = _store_values(model.exec))
+                             base = _held_stores(model.exec))
     overlay!(model, plan; kw...)
 end
 
 # A plan carries the merge base it was resolved with, so one resolved with the
-# default `bases` merges a partial store entry onto the declared default.
+# default `base` merges a partial store entry onto the declared default.
 function overlay!(model::Model, plan::ConditionPlan; hooks::FrameHooks = NoHooks())
     _claimed_gate(model, hooks, :overlay!)
     k = _assert_at_rest(model, :overlay!)
@@ -521,11 +565,8 @@ function overlay!(model::Model, plan::ConditionPlan; hooks::FrameHooks = NoHooks
 end
 
 # Design: §14.1, D-429.
-# The entries keep `_store_bases`' order.
-"""The merge bases read off a model at rest, `nothing` where a component has no store."""
-_store_values(exec::Executor) =
-    [(store, ci, st === nothing ? nothing : st[])
-     for ci in eachindex(exec.sstores) for (store, st) in ((:s, exec.sstores[ci]), (:m, exec.mstores[ci]))]
+"""The value component `ci`'s store `:s` or `:m` holds at rest, as a merge base."""
+_held_stores(exec::Executor) = (store, ci) -> _stores(exec, store)[ci][]
 
 # Design: D-318.
 apply!(model::Model, plan::ConditionPlan) =

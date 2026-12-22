@@ -102,7 +102,10 @@ counters to the caller.
 """
 function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T}
     copyto!(exec.xbuf, model_state.x)
-    _restore_stores!(exec, model_state)
+    for (stores, stored) in ((exec.sstores, model_state.s), (exec.mstores, model_state.m)),
+        ci in eachindex(stored)
+        stored[ci] === nothing || (stores[ci][] = stored[ci])
+    end
     capture_table!(exec.table, model_state.table)
     copyto!(exec.events.prior, model_state.prior)
     # `last` equals the priors at rest, so both come from `prior`
@@ -111,18 +114,6 @@ function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T
     # the state's origin on its own lattice, which its door checked (D-457)
     _set_origin!(clock, model_state.t₀, model_state.deployment.lattice.unit)
     clock.t = model_state.t
-    nothing
-end
-
-# A store's type is the same at every activation (build.jl's `declarations`,
-# `_mstores`), so `linearize`'s seeded scratch takes this write as it is.
-function _restore_stores!(exec::Executor, model_state::ModelState)
-    for ci in eachindex(model_state.s)
-        model_state.s[ci] === nothing || (exec.sstores[ci][] = model_state.s[ci])
-    end
-    for ci in eachindex(model_state.m)
-        model_state.m[ci] === nothing || (exec.mstores[ci][] = model_state.m[ci])
-    end
     nothing
 end
 

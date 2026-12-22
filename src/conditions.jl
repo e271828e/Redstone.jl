@@ -287,7 +287,7 @@ _step(origin::String, label::String) = isempty(origin) ? label : origin * " → 
 
 # A payload is walked by index, since iterating its `pairs` compiles once per
 # set of names.
-function _flat(node::Fragment, path::String, level, origin::String, structure::Structure,
+function _flat(node::Fragment, path::String, @nospecialize(level), origin::String, structure::Structure,
                decls::Vector{Decls}, diags::Vector{Diagnostic})
     out = CEntry[]
     for (store, name) in ((:x, :x), (:s, :s), (:m, :m), (:input, :u))
@@ -316,7 +316,7 @@ function _flat(node::Fragment, path::String, level, origin::String, structure::S
     out
 end
 
-function _flat(node::Scoped, path::String, level, origin::String, structure::Structure,
+function _flat(node::Scoped, path::String, @nospecialize(level), origin::String, structure::Structure,
                decls::Vector{Decls}, diags::Vector{Diagnostic})
     scoped_origin = _step(origin, "at(\"$(node.prefix)\")")
     child = resolve_authored(scoped_origin, path, level, node.prefix, structure, diags)
@@ -324,13 +324,13 @@ function _flat(node::Scoped, path::String, level, origin::String, structure::Str
     _flat(node.node, _join(path, node.prefix), child, scoped_origin, structure, decls, diags)
 end
 
-_flat(node::Combined, path::String, level, origin::String, structure::Structure,
+_flat(node::Combined, path::String, @nospecialize(level), origin::String, structure::Structure,
       decls::Vector{Decls}, diags::Vector{Diagnostic}) =
     reduce(vcat, (_flat(child, path, level, _step(origin, "combine[$i]"), structure, decls, diags)
                   for (i, child) in enumerate(node.nodes)); init = CEntry[])
 
 # Design: §14.6.
-function _flat(node::Override, path::String, level, origin::String, structure::Structure,
+function _flat(node::Override, path::String, @nospecialize(level), origin::String, structure::Structure,
                decls::Vector{Decls}, diags::Vector{Diagnostic})
     layered = CEntry[]
     for (i, layer) in enumerate(node.layers)
@@ -380,11 +380,11 @@ end
 
 # Design: §13.1, §14.3, D-063, D-429.
 """
-Resolve `node` into a `ConditionPlan`, merging partial stores onto `bases` or,
-where `nothing`, the declared defaults; or throw one `DiagnosticError`.
+Resolve `node` into a `ConditionPlan`, merging each partial store onto
+`base(store, ci)`, by default the declared one; or throw one `DiagnosticError`.
 """
 function resolve_condition(node::ConditionNode, build::Build, ::Type{T} = Float64;
-                           bases = nothing) where {T}
+                           base = _declared_stores(build, activation(build, T))) where {T}
     structure = build.structure
     act = activation(build, T)
     nominal = activation(build, Float64)   # the declared types, which a constant converts to
@@ -442,10 +442,9 @@ function resolve_condition(node::ConditionNode, build::Build, ::Type{T} = Float6
 
     # each partial store merged onto its base now (§14.1, §14.3, D-429)
     stores = Tuple{Symbol,Int,Any}[]
-    for (store, ci, base) in (bases === nothing ? _store_bases(build, act) : bases)
-        overlay = get(overlays, (store, ci), nothing)
-        overlay === nothing && continue
-        push!(stores, (store, ci, convert(typeof(base), _store_overlay(base, (; overlay...)))))
+    for ((store, ci), overlay) in overlays
+        stored = base(store, ci)
+        push!(stores, (store, ci, convert(typeof(stored), _store_overlay(stored, (; overlay...)))))
     end
     ConditionPlan{T}(xs, stores, inputs, faces)
 end
@@ -455,7 +454,8 @@ end
 The step for a `V` at activation `T`, `nothing` where the write lifts it as
 written, the leaf's type `P` if it carries a `Dual`, else its declared `D`.
 """
-_conversion_target(::Type{P}, ::Type{D}, ::Type{V}, ::Type{T}) where {P,D,V,T} =
+Base.@nospecializeinfer _conversion_target(@nospecialize(P::Type), @nospecialize(D::Type),
+                                           @nospecialize(V::Type), @nospecialize(T::Type)) =
     _accepts(P, V, T) ? nothing : _carries(V, ForwardDiff.Dual) ? P : D
 
 # Design: D-509.
@@ -489,13 +489,12 @@ _store_letter(store::Symbol) = default_name(store === :x ? x_init : store === :s
                                             store === :m ? m_init : u_types)
 
 # Design: §14.3.
-"""The merge bases as `(store, ci, defaults)` triples, per component `:s` then `:m`."""
-_store_bases(build::Build, act::Activation) =
-    [(store, ci, store === :s ? act.decls[ci].s : m_init(comp_entry.instance))
-     for (ci, comp_entry) in enumerate(build.structure.components) for store in (:s, :m)]
+"""The declared value of component `ci`'s store `:s` or `:m`, as a merge base."""
+_declared_stores(build::Build, act::Activation) =
+    (store, ci) -> store === :s ? act.decls[ci].s : m_init(build.structure.components[ci].instance)
 
 # Design: §14.2.
-resolve_condition(other, ::Build, ::Type = Float64; bases = nothing) = _node_misuse(other, ())
+resolve_condition(other, ::Build, ::Type = Float64; kw...) = _node_misuse(other, ())
 
 # Design: §14.1, §14.3.
 _store_overlay(defaults::NamedTuple, overlay::NamedTuple) = merge(defaults, overlay)

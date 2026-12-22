@@ -1,7 +1,7 @@
 # The linearization service: the tap set, the seeded passes over it and the
 # value they return. A resolved tap is a compiled read entry from readers.jl.
-# The two-half scratch world is trim.jl's, on model.jl's `_scratch`,
-# `_establish_frozen!` and `_hosted`. The simulation's method is sim.jl's.
+# The two scratch models come from model.jl's `_established` and `_lifted`, as
+# trim.jl's do. The simulation's method is sim.jl's.
 # Design: §14.10, D-213, D-272, D-319.
 
 # --- the tap set (§14.10) ------------------------------------------------------
@@ -260,49 +260,20 @@ _check_about_time(about, t0) =
 # Design: §7.1, §14.10, D-319, D-507, D-509.
 """The query at `operating_point`, the default form's state or `nothing` under `about`."""
 function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about, t0)
-    build = model.deployment.build
-    T = ServiceDual
-    (x_entries, u_entries, y_entries) = _resolve_taps(tap_set, build, T)
-
-    # --- the nominal half (D-213) ------------------------------------------------
-    nominal = _scratch(model, Float64)
-    nominal_exec = nominal.exec
+    (x_entries, u_entries, y_entries) = _resolve_taps(tap_set, model.deployment.build, ServiceDual)
     if about === nothing
-        _restore_state!(nominal_exec, operating_point)   # the held cells are the frozen tier's (D-274)
+        nominal = _scratch(model, Float64)
+        _restore_state!(nominal.exec, operating_point)   # the held cells are the frozen tier's (D-274)
         # the boundary the operating point stands at, which the passes' throws name (§13.4)
         entry_boundary = _frames_to(operating_point.deployment, operating_point.t, operating_point.t₀)
     else
         origin = _origin(:linearize, something(t0, 0), model.deployment)
-        _set_origin!(nominal_exec.clock, origin, model.deployment.lattice.unit)
-        _establish_condition!(nominal_exec, about, build, :linearize)
+        nominal = _established(model, about, origin, :linearize, :linearize)
         entry_boundary = 0
-        # the establishing round, a stretch hosted on the nominal scratch (§13.4)
-        _hosted(nominal, entry_boundary, :linearize) do nominal
-            _establishment_round!(nominal)
-        end
     end
-
-    # --- the seeded half ---------------------------------------------------------
-    act = activation(build, T)
-    seeded = _scratch(model, T)
+    seeded = _lifted(nominal)
     seeded_exec = seeded.exec
-    if about === nothing
-        copyto!(seeded_exec.xbuf, operating_point.x)   # zero partials throughout
-        _restore_stores!(seeded_exec, operating_point)
-        # The seeded cell's write lifts the declared value leaf by leaf, so no
-        # constructor runs and nothing can refuse.
-        for face in build.structure.root_inputs
-            value = gather_cell(nominal_exec.table, nominal_exec.act.layout.addr[("", face)])
-            scatter_cell!(seeded_exec.table, act.layout.addr[("", face)], value)
-        end
-        _set_clock!(seeded_exec, operating_point.t, operating_point.t₀, model.deployment)
-    else
-        _set_origin!(seeded_exec.clock, origin, model.deployment.lattice.unit)
-        _establish_condition!(seeded_exec, about, build, :linearize)
-    end
-    _establish_frozen!(seeded_exec, act, nominal_exec, build)
 
-    # --- the passes --------------------------------------------------------------
     # One Jacobian of `[ẋ; y]` by `[x; u]`, whose blocks are `A` to `D`.
     sites, entries = Any[first.(x_entries); u_entries], Any[last.(x_entries); y_entries]
     site_values = Float64[_site_value(seeded_exec, site) for site in sites]
@@ -326,14 +297,6 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
 end
 
 # --- the pieces the service is built out of --------------------------------------
-
-# Design: §12.6, D-457.
-function _set_clock!(exec::Executor{T}, t::Float64, t₀::Rational{Int},
-                     deployment::Deployment) where {T}
-    _set_origin!(exec.clock, t₀, deployment.lattice.unit)
-    exec.clock.t = T(t)
-    nothing
-end
 
 # Design: §14.10, D-272.
 _tap_kind(::Val{:x}) = GetState

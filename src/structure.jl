@@ -941,7 +941,7 @@ _routes_behind(structure::Structure, hop::Tuple{String,Symbol}) =
 The component `path` names from `level`, the component at `base`, or `nothing`
 with the refusal collected in `diags` against `entry`.
 """
-function resolve_authored(entry::String, base::String, level, path::AbstractString,
+function resolve_authored(entry::String, base::String, @nospecialize(level), path::AbstractString,
                           structure::Structure, diags::Vector{Diagnostic})
     isempty(path) && return level
     segments = String.(split(path, '/'))
