@@ -203,13 +203,13 @@ function test_trim()
         # The evaluation runs on the nominal scratch, its second after the
         # guess derivative, so the model stays consistent at the commit.
         model = Model(single(FlipLag()); Δt_frame = 1//10)
-        err = failure(() -> trim!(model, root_problem(1.0); baseline = set(), t0 = 1//4))
+        err = failure(() -> trim!(model, root_problem(1.0); t0 = 1//4))
         @test err isa StepError{DomainError}
         @test err.host === :trim && err.boundary == 0 && err.t == 0.25
         @test err.cursor == CursorFrame("c", :x_deriv, :evaluation, 2)
         @test model.consistent && state(model, "c") === (v = -1.0,)   # committed, then cut
         sim = Simulation(single(FlipLag()); Δt_frame = 1//10)
-        @test failure(() -> trim!(sim, root_problem(1.0); baseline = set())) isa StepError{DomainError}
+        @test failure(() -> trim!(sim, root_problem(1.0))) isa StepError{DomainError}
         @test lifecycle(sim) === :initialized && state(sim, "c") === (v = -1.0,)
     end
 
@@ -237,12 +237,12 @@ function test_trim()
                                                                (rate = r.v̇,))
         model = Model(single(Kick()); Δt_frame = 1//10)
         err = @test_logs (:warn, r"^TrimCommitEvents") failure(() ->
-            trim!(model, kick_problem; baseline = set()))
+            trim!(model, kick_problem))
         @test err isa ErrorException
         @test model.consistent && state(model, "c") === (v = 5.0,)
         sim = Simulation(single(Kick()); Δt_frame = 1//10)
         @test (@test_logs (:warn, r"^TrimCommitEvents") failure(() ->
-            trim!(sim, kick_problem; baseline = set()))) isa ErrorException
+            trim!(sim, kick_problem))) isa ErrorException
         @test lifecycle(sim) === :initialized && state(sim, "c") === (v = 5.0,)
     end
 
@@ -432,22 +432,22 @@ function test_trim()
                                 residuals = (r, d) -> (b = r.q̇,), tolerances = (b = 1e-9,))
         # Each form commits with no `TrimCommitResiduals`.
         model = Model(fed(TimedDecay()); Δt_frame = 1//10)
-        report = @test_logs trim!(model, problem(); baseline = set(), t0 = 2.0)
+        report = @test_logs trim!(model, problem(); t0 = 2.0)
         @test report.converged && isapprox(report.solution.u, 2.0; atol = 1e-9)
         @test abs(report.committed_residuals.b) ≤ 1e-9
         @test model.exec.clock.t₀ == 2.0
         sim = Simulation(fed(TimedDecay()); Δt_frame = 1//10)
-        report = @test_logs trim!(sim, problem(); baseline = set(), t0 = 2.0)
+        report = @test_logs trim!(sim, problem(); t0 = 2.0)
         @test report.converged && isapprox(report.solution.u, 2.0; atol = 1e-9)
         @test abs(report.committed_residuals.b) ≤ 1e-9
         # The default stays at 0, where `u = 0` holds.
-        @test trim!(Model(fed(TimedDecay()); Δt_frame = 1//10), problem(); baseline = set()).solution.u ≈ 0.0 atol = 1e-9
+        @test trim!(Model(fed(TimedDecay()); Δt_frame = 1//10), problem()).solution.u ≈ 0.0 atol = 1e-9
         # A decimal origin is committed as the rational given, in both forms.
         model = Model(fed(TimedDecay()); Δt_frame = 1//10)
-        trim!(model, problem(); baseline = set(), t0 = 2//5)
+        trim!(model, problem(); t0 = 2//5)
         @test model.exec.clock.t₀ === 2//5 && model.exec.clock.t === 0.4
         sim = Simulation(fed(TimedDecay()); Δt_frame = 1//10)
-        trim!(sim, problem(); baseline = set(), t0 = 2//5)
+        trim!(sim, problem(); t0 = 2//5)
         @test sim.model.exec.clock.t₀ === 2//5 && sim.model.exec.clock.t === 0.4
         # From an origin whose parts pass `2^53`, both halves search at the
         # commit's clock, the float nearest the origin, never `Float64(t₀)`
@@ -462,7 +462,7 @@ function test_trim()
                                                      (b = r.q̇,)),
                               tolerances = (b = 1e-9,))
         model = Model(fed(TimedDecay()); Δt_frame = 1//10)
-        trim!(model, clocked; baseline = set(), t0 = t₀)
+        trim!(model, clocked; t0 = t₀)
         @test model.exec.clock.t === 1.330442639634298 != Float64(t₀)
         @test first(seen) == (true, -1.330442639634298)
         @test first(value for (nominal, value) in seen if !nominal) == -1.330442639634298
@@ -773,8 +773,7 @@ function test_trim()
         d = carried(@test_throws DiagnosticError{UninitializedInputs} trim!(sim, TrimProblem(
             guess = (θ = 0.1,), lower = (θ = -1.0,), upper = (θ = 1.0,),
             condition = d -> at("c", set(x = (θ = d.θ, ω = 0.0))),
-            reads = torque_reads(), residuals = torque_only, tolerances = (torque = 1e-9,));
-            baseline = set()))
+            reads = torque_reads(), residuals = torque_only, tolerances = (torque = 1e-9,))))
         @test d.faces == [:in] && d.op === :trim!
         @test world(sim) == before && lifecycle(sim) === :built
     end
@@ -961,7 +960,7 @@ function test_trim()
             residuals = (r, d) -> (push!(evaluated, map(ForwardDiff.value, r)); (torque = r.ω̇,)),
             tolerances = (torque = 1e-9,))
         sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
-        report = trim!(sim, problem; baseline = set())
+        report = trim!(sim, problem)
         @test report.converged && report.solution.u ≈ PEND_G_L * sin(0.5)
         @test evaluated[1].ω === 2.0 && evaluated[end].ω === 0.0
         # The last two are the search's own last evaluation and the committed one.
@@ -975,8 +974,7 @@ function test_trim()
         d = carried(@test_throws DiagnosticError{UninitializedInputs} trim!(sim, TrimProblem(
             guess = (θ = 0.1,), lower = (θ = -1.0,), upper = (θ = 1.0,),
             condition = d -> d.θ == 0.1 ? decide_θ(d) : decide_θ_alone(d),
-            reads = torque_reads(), residuals = torque_only, tolerances = (torque = 1e-9,));
-            baseline = set()))
+            reads = torque_reads(), residuals = torque_only, tolerances = (torque = 1e-9,))))
         @test d.faces == [:in] && d.op === :trim!
         @test world(sim) == before && lifecycle(sim) === :built
     end
@@ -1006,9 +1004,9 @@ function test_trim()
             residuals = (r, d) -> r, tolerances = decisions(1e-9))
         probe = JacobianProbe(Float64[], Float64[])
         sim = Simulation(world; Δt_frame = 1//10)
-        trim!(sim, problem; baseline = set(), backend = probe)
+        trim!(sim, problem; backend = probe)
         @test reshape(probe.J, 10, 10) == [Float64(i == j) for i in 1:10, j in 1:10]
-        report = trim!(sim, problem; baseline = set())
+        report = trim!(sim, problem)
         @test report.converged
         @test all(id -> report.solution[id] ≈ PEND_G_L * sin(θs[id]), ids)
     end

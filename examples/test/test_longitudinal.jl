@@ -275,7 +275,7 @@ end
 
     @testset "chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)" begin
         resting = Simulation(Longitudinal(); Δt_frame = 1//100)
-        unbased = trim!(resting, level_flight(); baseline = set())
+        unbased = trim!(resting, level_flight())
         @test unbased.n_iterations == 4
         @test all(name -> isapprox(unbased.solution[name], solution[name]; atol = 1e-12), keys(solution))
         # The probe's largest departures over 120 s: 1.07e-9 m/s and 1.67e-8 m.
@@ -283,7 +283,7 @@ end
         @test maximum(abs, logged_signal(resting, "", :V) .- 50.0) < 1e-8
         @test maximum(abs, logged_signal(resting, "", :h) .- 1000.0) < 1e-7
         slow_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
-        slow = trim!(slow_sim, level_flight(V = 20.0); baseline = set())
+        slow = trim!(slow_sim, level_flight(V = 20.0))
         @test slow.status == :stalled
         @test slow.saturated == [(:θ, :upper)]
         @test lifecycle(slow_sim) == :built

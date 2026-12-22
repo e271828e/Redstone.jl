@@ -86,17 +86,16 @@ altitude changes no force, and the trim is the same at any altitude.
 
 ## The solve
 
-[`trim!`](@ref) solves the problem on a simulation. It asks for a
+[`trim!`](@ref) solves the problem on a simulation. It also takes a
 [baseline](@ref g-baseline), a condition that the problem's own is laid over
 and that sets whatever the problem leaves alone. This problem leaves nothing
-alone, so its baseline is the empty condition, [`set`](@ref) with no
-arguments.
+alone, so it needs none.
 
 ```@example trim
 import Redstone: Simulation, trim!
 
 sim = Simulation(Longitudinal(); Δt_frame = 1//100)
-report = trim!(sim, level_flight(); baseline = set())
+report = trim!(sim, level_flight())
 ```
 
 `trim!` returns a [`TrimReport`](@ref). Its first line is the verdict. Each
@@ -154,7 +153,7 @@ It needs 0.44 rad, and the problem bounds the pitch angle at 0.3 rad.
 
 ```@example trim
 slow_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
-slow = trim!(slow_sim, level_flight(V = 20.0); baseline = set())
+slow = trim!(slow_sim, level_flight(V = 20.0))
 ```
 
 `trim!` throws nothing here. A trim that fails is a report like any other, and
@@ -175,7 +174,7 @@ trims to the same point.
 import RedstoneExamples
 
 shipped_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
-shipped = trim!(shipped_sim, RedstoneExamples.level_flight(); baseline = set())
+shipped = trim!(shipped_sim, RedstoneExamples.level_flight())
 shipped.solution == report.solution
 ```
 

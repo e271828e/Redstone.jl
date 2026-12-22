@@ -17,10 +17,10 @@ on its glide. The chapter ends with the run stopped by the model itself at
 The chapter starts from the trim and from the shipped model of chapter 6.
 
 ```@example approach
-import Redstone: Simulation, trim!, set
+import Redstone: Simulation, trim!
 import RedstoneExamples: Longitudinal, level_flight, piloted, hand_flown, sensor_noise_psd
 
-solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight(); baseline = set()).solution
+solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight()).solution
 ```
 
 ## The ground

@@ -23,7 +23,7 @@ import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps
 
 sim = Simulation(Longitudinal(); Δt_frame = 1//100)
-solution = trim!(sim, level_flight(); baseline = set()).solution
+solution = trim!(sim, level_flight()).solution
 ```
 
 ## The loop as a group

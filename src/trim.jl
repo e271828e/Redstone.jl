@@ -387,7 +387,7 @@ end
 # Design: §9.4, §13.4, §14.3, §14.5, §14.6, §14.7, §14.8, D-205, D-213, D-318,
 # D-319, D-482, D-509.
 """
-    trim!(model::Model{Float64}, problem::TrimProblem; baseline, t0 = 0,
+    trim!(model::Model{Float64}, problem::TrimProblem; baseline = set(), t0 = 0,
           backend = LevenbergMarquardt()) -> TrimReport
 
 Solve a trim problem on the model, and commit the solution through `init!`.
@@ -461,8 +461,9 @@ is. It names no evaluation and leaves the model as it was.
 
 # Keywords
 
-- `baseline`: the required baseline the problem's condition is layered over, at
-  setup and at the commit.
+- `baseline`: the condition the problem's own is layered over, at every
+  evaluation and at the commit. The default sets nothing, for a problem that
+  gives every root input a value.
 - `t0`: the start time of the committing boundary zero, held exact: a
   `Rational{Int}` or an integer, or a float at its exact value.
   Refused as `ArgumentInvalid` before the search if not finite, if
@@ -472,7 +473,7 @@ is. It names no evaluation and leaves the model as it was.
   [`LevenbergMarquardt`](@ref).
 """
 Base.@nospecializeinfer function trim!(model::Model{Float64}, problem::TrimProblem;
-                                       @nospecialize(baseline), t0 = 0,
+                                       @nospecialize(baseline = set()), t0 = 0,
                                        @nospecialize(backend = LevenbergMarquardt()))
     _claimed_gate(model, NoHooks(), :trim!)   # the claim is said first: the call commits (D-318)
     origin = _check_origin(model, :trim!, t0)

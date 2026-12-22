@@ -22,7 +22,7 @@ import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, level_flight, cruise, sensing, actuators, feedback_wires,
                          sensor_multipliers, sensor_noise_psd
 
-solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight(); baseline = set()).solution
+solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight()).solution
 ```
 
 While the pilot flies, the cascade keeps running and its commands go nowhere.

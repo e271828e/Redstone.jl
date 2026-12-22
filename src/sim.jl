@@ -1087,7 +1087,7 @@ restore!(::Simulation, ::ModelState{T}; kw...) where {T} =
 
 # Design: §14.8, D-319.
 """
-    trim!(sim::Simulation, problem::TrimProblem; baseline, t0 = 0,
+    trim!(sim::Simulation, problem::TrimProblem; baseline = set(), t0 = 0,
           backend = LevenbergMarquardt()) -> TrimReport
 
 Solve a trim problem on the simulation's model, and commit the solution through
@@ -1113,7 +1113,7 @@ throw from the problem's own functions propagates as it is, and at the
 committed state it leaves the commit in place.
 """
 Base.@nospecializeinfer function trim!(sim::Simulation, problem::TrimProblem;
-                                       @nospecialize(baseline), t0 = 0,
+                                       @nospecialize(baseline = set()), t0 = 0,
                                        @nospecialize(backend = LevenbergMarquardt()))
     lifecycle_state = lifecycle(sim)
     lifecycle_state === :running && throw(DiagnosticError(ServiceLifecycle(

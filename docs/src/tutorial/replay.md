@@ -16,10 +16,10 @@ at 726.65 s.
 The chapter starts from the trim and from the shipped model of chapter 7.
 
 ```@example replay
-import Redstone: Simulation, trim!, set
+import Redstone: Simulation, trim!
 import RedstoneExamples: Longitudinal, level_flight, approach, hand_flown
 
-solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight(); baseline = set()).solution
+solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight()).solution
 ```
 
 ## The flight

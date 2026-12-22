@@ -21,7 +21,7 @@ numbers of the trim.
 import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, level_flight
 
-solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight(); baseline = set()).solution
+solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight()).solution
 ```
 
 ## The cascade

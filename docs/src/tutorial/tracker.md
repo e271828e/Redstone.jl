@@ -26,7 +26,7 @@ import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps, sensing,
                          sensor_multipliers, sensor_noise_psd, cruise
 
 aircraft = Simulation(Longitudinal(); Δt_frame = 1//100)
-solution = trim!(aircraft, level_flight(); baseline = set()).solution
+solution = trim!(aircraft, level_flight()).solution
 linearization = linearize(aircraft, longitudinal_taps())
 ```
 
