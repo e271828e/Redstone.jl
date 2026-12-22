@@ -203,9 +203,9 @@ struct StepError{C <: Union{Diagnostic, Exception}} <: Exception
     cursor::CursorFrame
     t::Float64       # `_seconds(clock.t)` at the catch: the boundary time in a boundary
                      # phase, the stage or trial time mid-integration
-    boundary::Int    # the pointer: under :loop the frame-entry boundary index,
-                     # replay!(…; to_boundary = boundary); under any other host the
-                     # boundary the stretch's model stands at
+    boundary::Int    # the pointer: under :loop the frame-entry boundary index; under
+                     # any other host the boundary the stretch's model stands at
+    t_entry::Float64 # under :loop, the time of `boundary`, where step!(…; t_to = t_entry) halts
     host::Symbol     # the catch that took the throw: :boundary_zero under init!,
                      # :overlay under overlay!, :restore under a restore,
                      # :trim and :linearize inside a service's evaluation,
@@ -262,9 +262,10 @@ function _host_lines(carrier::StepError)
         "an interrupt cut the linearization, so nothing reproduces it; " *
         "linearize(sim2, tap_set; about, t0) at the same operating point runs it again") :
     ("$phase of the frame from boundary $boundary",
-     "replay!(sim2, trc; to_boundary = $boundary) then step!(sim2) reproduces it",
+     "replay!(sim2, trc); step!(sim2; t_to = $(carrier.t_entry)); step!(sim2) reproduces it",
      "an interrupt cut the frame, so nothing reproduces it; " *
-     "replay!(sim2, trc; to_boundary = $boundary) resumes from the boundary it started at")
+     "replay!(sim2, trc); step!(sim2; t_to = $(carrier.t_entry)) resumes from the boundary it " *
+     "started at")
 end
 
 # Design: §13.2.
@@ -1437,7 +1438,7 @@ message(d::ServiceLifecycle) =
 """An `ignore_stop_requests` path that names no stop requester."""
 Base.@kwdef struct StopRequestInvalid <: Diagnostic
     path::String                             # the path as given
-    site::Symbol                             # :run! | :replay! | :step!, the advance (D-316)
+    site::Symbol                             # :run! | :step!, the advance (D-316)
     candidates::Vector{String}               # the roster's requester paths, in roster order
 end
 
@@ -1704,8 +1705,8 @@ end
 # Design: §12.2, D-027.
 """
 Thread-budget tightness: fewer threads than the roster plus one, the loop's own
-task. Raised once per run into the loop's cell, at `run!` or `replay!`, against
-the frozen roster. A warning and a sizing rule, never a hard error.
+task. Raised once per run into the loop's cell, at `run!`, against the frozen
+roster. A warning and a sizing rule, never a hard error.
 """
 struct ThreadBudget <: Warning
     threads::Int        # `Threads.nthreads()` at the run's top
@@ -1837,8 +1838,8 @@ message(d::DeviceJoinTimeout) =
 message(d::ReplayDiscardedStaging) =
     "$(_faceset(d.faces)) was staged for frame $(d.frame) and discarded — the trace feeds " *
     "the drain under replay, and mixing live writes into one would destroy the property " *
-    "replay exists to provide; a session that wants live input is a continuation, `run!` " *
-    "after `replay!` (§12.7)"
+    "replay exists to provide; a session that wants live input is a continuation, after " *
+    "the recording's end or `live!` (§12.7)"
 
 # Design: §11.6.
 """A binding whose traits and whose methods disagree, in either direction."""
@@ -2479,12 +2480,12 @@ message(d::CheckpointMismatch) =
     "through (§12.7)" :
     d.what === :clock ?
     (d.name === :t₀ ?
-     "replay: the recording's origin is t₀ = $(d.expected) and this simulation's is " *
-     "$(d.found) — `restore = false` feeds the simulation as it stands, and a record " *
-     "applies at its frame on the one grid both share (§12.7)" :
-     "replay: this simulation stands at frame $(d.found), outside $(d.expected), the " *
-     "frames a `restore = false` feed can start from — the records apply from the frame " *
-     "after the simulation's own, and the recording has none past its last (§12.7)") :
+     "replay: the recording's origin is t₀ = $(d.expected) and that of the checkpoint given " *
+     "as `from` is $(d.found) — a record applies at its frame on the one grid both share " *
+     "(§12.7)" :
+     "replay: the checkpoint given as `from` stands at frame $(d.found), outside " *
+     "$(d.expected), the frames the recording covers — the records apply from the frame " *
+     "after it (§12.7)") :
     d.what === :frame ?
     "replay: $(d.name)'s record is stamped frame $(d.found), which is outside the " *
     "recording's own $(d.expected) — a batch replays at the frame ordinal it was drained " *

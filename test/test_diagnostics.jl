@@ -331,7 +331,6 @@ function argument_refusals()
     init!(consistent, initial)
     recorded = opened()
     run!(recorded; t_end = 0.3)
-    recording = trace(recorded)
     fresh() = Simulation(deployment)
     pendulum = Model(fed(Pendulum(), :u); Δt_frame = 1//10)
     dual = Model(fed(Pendulum(), :u), D8; Δt_frame = 1//10)
@@ -352,10 +351,7 @@ function argument_refusals()
      () -> Relative(big(2)^70), () -> Relative(0.5), () -> BS3(; abstol = Inf),
      () -> step!(opened(); frames = 1, t_plus = 0.1), () -> step!(opened(); frames = 0),
      () -> step!(opened(); t_plus = -1.0), () -> step!(opened(); t_to = -1.0),
-     () -> replay!(fresh(), recording; to_boundary = 1, to_time = 0.1),
-     () -> replay!(fresh(), recording; to_boundary = 9),
-     () -> replay!(fresh(), recording; to_time = 9.0),
-     () -> replay!(fresh(), recording; restore = nothing), () -> live!(opened()),
+     () -> live!(opened()),
      () -> trim!(dual, u_problem()), () -> trim!(pendulum, (guess = (u = 0.0,),)),
      () -> linearize(dual, lin_taps()), () -> linearize(pendulum, (x = (;),)),
      () -> linearize(consistent, lin_taps(); t0 = 1.0),
@@ -1985,20 +1981,16 @@ function diagnostics_kind_set()
         @test startswith(rendered, "the event list, `(path, name)` in the priors' order, was " *
                                    "[(\"a\", :low)] when the checkpoint was taken and is " *
                                    "[(\"a\", :high), (\"a\", :low)] here")
-        # `restore = false` feeds on the recording's clock: its origin, and a frame
-        # short of its last.
+        # A replay's `from` stands on the recording's clock, its origin and its frames.
         rendered = message(CheckpointMismatch(what = :clock, name = :t₀, expected = 0.0,
                                               found = 0.05))
-        @test startswith(rendered, "replay: the recording's origin is t₀ = 0.0 and this " *
-                                   "simulation's is 0.05")
+        @test startswith(rendered, "replay: the recording's origin is t₀ = 0.0 and that of the " *
+                                   "checkpoint given as `from` is 0.05")
         @test occursin("the one grid both share", rendered)
-        rendered = message(CheckpointMismatch(what = :clock, name = :frame, expected = 0:7,
-                                              found = 8))
-        @test startswith(rendered, "replay: this simulation stands at frame 8, outside 0:7, " *
-                                   "the frames a `restore = false` feed can start from")
-        rendered = refusal(() -> replay!(unopened, trace(opened()); restore = nothing))
-        @test startswith(rendered, "`restore` must be true or false")
-        @test occursin("got nothing", rendered)
+        rendered = message(CheckpointMismatch(what = :clock, name = :frame, expected = 0:8,
+                                              found = 9))
+        @test startswith(rendered, "replay: the checkpoint given as `from` stands at frame 9, " *
+                                   "outside 0:8, the frames the recording covers")
         # A refused scalar is named, then the two the door admits.
         rendered = refusal(() -> Model(standalone.deployment, Float32))
         @test startswith(rendered, "`Model` at scalar `Float32` — a model admits `Float64`")

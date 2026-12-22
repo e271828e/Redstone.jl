@@ -501,6 +501,7 @@ function test_seam_protocol()
         replayed = seam_sim(algorithm)
         init!(replayed, set(u = (ref = 0.7,)))
         replay!(replayed, trace(original))
+        run!(replayed)
         @test replayed.model.stepper.lengths == stepper.lengths
         replayed_cells, original_cells = logged_cells(replayed), logged_cells(original)
         @test same_snapshots(retained_part(replayed_cells, 2:length(replayed_cells.t)),

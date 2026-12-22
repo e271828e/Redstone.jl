@@ -24,7 +24,7 @@ capabilities, not the simulation.
 - Stage: [`stage!`](@ref) writes [root inputs](@ref g-root-input) inside the
   device's [claim](@ref g-claim). [`report!`](@ref) reports a
   [malformed datum](@ref g-bad-datum).
-- Control: [`running`](@ref) says whether `run!` or `replay!` goes on, and
+- Control: [`running`](@ref) says whether `run!` goes on, and
   [`stop!`](@ref) requests a stop.
 
 The handle also carries the attachment's binding, read back with
@@ -75,10 +75,10 @@ before the device's task starts.
 and [`unblock!`](@ref). The default does nothing, so a device that holds no
 resources defines no method.
 
-[`run!`](@ref) and [`replay!`](@ref) call it once per attached device, in
-attachment order, before any device's [`loop`](@ref) starts. It acquires what
-the run needs, such as a socket or a file. It need not clean up after a throw,
-since `shutdown!` does that.
+[`run!`](@ref) calls it once per attached device, in attachment order, before
+any device's [`loop`](@ref) starts. It acquires what the run needs, such as a
+socket or a file. It need not clean up after a throw, since `shutdown!` does
+that.
 
 A throw inside `init!` is reported as `DeviceCrash` into the device's
 [diagnostic cell](@ref g-diagnostic-cell). `shutdown!` runs on the partially
@@ -144,10 +144,10 @@ unblock!(::AbstractDevice) = nothing
 Run the [device](@ref g-device)'s own body on its task for one run, the one
 function every device must define.
 
-A device type defines `loop(dev::MyDevice, handle)`. Each `run!` or `replay!`
-calls it once, on a task of its own, after every device's [`init!`](@ref) has
-finished, except for a device whose `init!` threw. The call passes the
-[`DeviceHandle`](@ref) that [`attach!`](@ref) returned.
+A device type defines `loop(dev::MyDevice, handle)`. Each `run!` calls it once, on
+a task of its own, after every device's [`init!`](@ref) has finished, except for
+a device whose `init!` threw. The call passes the [`DeviceHandle`](@ref) that
+[`attach!`](@ref) returned.
 
 The body reads, waits and stages through the handle. It loops while
 [`running`](@ref) returns `true`, checking it between blocking calls. The
@@ -192,8 +192,8 @@ loop(dev::AbstractDevice, handle) =
 """
     running(handle::DeviceHandle) -> Bool
 
-Return `true` from after every [device](@ref g-device)'s `init!` until `run!` or
-`replay!` stops, and `false` otherwise.
+Return `true` from after every [device](@ref g-device)'s `init!` until `run!`
+stops, and `false` otherwise.
 
 A device's [`loop`](@ref) checks `running(handle)` between its blocking calls,
 and returns once it reads `false`. It turns `false` only after the run's final
@@ -512,12 +512,12 @@ end
     orphaned(record::WriterStatus) -> Bool
 
 Return `true` when the record's [device](@ref g-device) has no live task inside
-`run!` or `replay!`.
+`run!`.
 
 A device is orphaned when its loop returned or crashed, or its [`init!`](@ref)
 threw. A later record's `DeviceCrash` count tells a crash from a return, since
-the count lands at the next [frame top](@ref g-frame). Outside `run!` and
-`replay!` a device has no task and is not orphaned. The records of the
+the count lands at the next [frame top](@ref g-frame). Outside `run!` a
+device has no task and is not orphaned. The records of the
 [harness writer](@ref g-harness-writer) and of the loop are never orphaned.
 """
 orphaned(record::WriterStatus) = record.task_state === :done

@@ -317,7 +317,8 @@ function trace_storage()
         recording = trace(source)
         target = Simulation(four_root_inputs(); Δt_frame = 1//10)
         init!(target, four_zero())
-        replay!(target, recording; to_boundary = 2)
+        replay!(target, recording)
+        step!(target; frames = 2)
         hooks = LoopHooks(target, nothing, String[])
         frame_top!(hooks)
         @test allocated_bytes(frame_top!, hooks) == 0
@@ -334,11 +335,13 @@ function trace_storage()
         target = Simulation(four_root_inputs(); Δt_frame = 1//10)
         attach!(target, Pad("a"), Enumerated("a"))
         init!(target, four_zero())
-        replay!(target, recording; to_boundary = 1100)
+        replay!(target, recording)
+        step!(target; frames = 1100)
         hooks = LoopHooks(target, nothing, String[])
         frame_top!(hooks)
         @test allocated_bytes(frame_top!, hooks) == 0
-        replay!(target, recording; to_boundary = 1100)
+        replay!(target, recording)
+        step!(target; frames = 1100)
         step!(target)
         @test allocated_bytes(step!, target) == 0          # its late discard too
         @test mode(target) === :replay && target.run.frame == 1102
@@ -572,6 +575,7 @@ function trace_entry_pass()
         # stamped at or before it is behind the feed and never comes round either.
         replayed = replay_target()
         replay!(replayed, trc)
+        run!(replayed)
         opened = Simulation(three_root_inputs(); Δt_frame = 1//10)
         restore!(opened, checkpoint(replayed))
         late = trace(opened)
@@ -610,6 +614,7 @@ function trace_entry_pass()
         session = Simulation(three_root_inputs(); Δt_frame = 1//10)
         attach!(session, Pad("d"), Enumerated("a"))
         replay!(session, trc)
+        run!(session)
         stage!(session, "b" => 2.0)
         step!(session)
         continued = trace(session)
@@ -629,15 +634,17 @@ function trace_entry_pass()
         foreach(record -> apply_record!(feed, record), feed.records)
         @test cells() == (2.0, 9.0, 3.0)
 
-        # `restore = false` inherits the recording's schemas too, so the trace it
-        # leaves replays under any roster.
+        # A replay from the simulation's own state inherits the recording's schemas
+        # too, so the trace it leaves replays under any roster.
         joined = Simulation(three_root_inputs(); Δt_frame = 1//10)
         attach!(joined, Pad("d"), Enumerated("a"))
         init!(joined, set(u = (a = 0.0, b = 0.0, c = 0.0)))
-        replay!(joined, trc; restore = false)
+        replay!(joined, trc; from = checkpoint(joined))
+        run!(joined)
         @test trace(joined).schemas == continued.schemas && trace(joined).batches == trc.batches
         twin = replay_target()
         replay!(twin, trace(joined))
+        run!(twin)
         @test signal(twin, "", :b) === 1.0 && signal(twin, "", :c) === 3.0
     end
 end
@@ -724,14 +731,34 @@ function trace_replay_loop()
                            TraceBatch(2, 1, Pair{Int,Any}[2 => level .+ 2.0])], 2)
         counts = specialization_counts((Redstone._write_input!,))
         replay!(sim, recording)
+        run!(sim)
         @test signal(sim, "", :b) === level .+ 1.0 && signal(sim, "", :a) === level .+ 2.0
         @test specialization_counts((Redstone._write_input!,)) == counts
+    end
+
+    @testset "`replay!` opens the run and advances nothing (§12.6, §12.7, D-218)" begin
+        (_, trc) = recorded_run()
+        opened = built_twin()
+        @test replay!(opened, trc) === nothing
+        @test lifecycle(opened) === :initialized && mode(opened) === :replay
+        @test opened.run.frame == trc.header.frame && latest(opened).t == trc.header.state.t
+        @test length(series(opened, reads()).t) == 1 && isempty(trace(opened).batches)
+
+        # A recording of no frame is attached all the same, so the run after it
+        # halts at once and never goes live unasked.
+        empty_recording = trace(replay_twin())
+        @test empty_recording.frames == 0
+        replay!(opened, empty_recording)
+        @test mode(opened) === :replay
+        run!(opened)
+        @test opened.run.frame == 0 && lifecycle(opened) === :initialized && mode(opened) === :live
     end
 
     @testset "a replay reproduces the recorded trajectory bitwise (§12.7, D-101)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
         replay!(sim2, trc)
+        run!(sim2)
 
         # §12.7: the replay ends `initialized`, never `stopped` — boundary-consistent
         # and ready to advance, which is what makes inspect/step/continue real.
@@ -776,17 +803,20 @@ function trace_replay_loop()
         raw = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
         @test lifecycle(raw) === :built
         replay!(raw, trc)
+        run!(raw)
         @test lifecycle(raw) === :initialized
         @test same_trajectory(logged_cells(raw), logged_cells(sim))
     end
 
-    @testset "replay! paces, bit-identical to the unpaced replay (§12.7, §10.7)" begin
+    @testset "a replay paces, bit-identical to the unpaced replay (§12.7, §10.7)" begin
         (sim, trc) = recorded_run()
         unpaced = replay_twin()
         replay!(unpaced, trc)
+        run!(unpaced)
         paced = replay_twin()
         start = time_ns()
-        replay!(paced, trc; pace = 10)                 # 10 ms budgets at h = 0.1
+        replay!(paced, trc)
+        run!(paced; pace = 10)                 # 10 ms budgets at h = 0.1
         elapsed = (time_ns() - start) / 1.0e9
         @test elapsed ≥ (trc.frames - 1) * 0.1 / 10     # the first frame has no wait (D-269)
         @test pace(paced) == 10 && latest(paced).status.pacer.pace == 10
@@ -808,6 +838,7 @@ function trace_replay_loop()
         # device's writes, and the schemas resolve them against this build's faces.
         sim2 = replay_twin()
         replay!(sim2, trc)
+        run!(sim2)
         @test lifecycle(sim2) === :initialized
         @test same_trajectory(logged_cells(sim2), logged_cells(sim))
         @test state(sim2, "acc") === state(sim, "acc")
@@ -817,7 +848,8 @@ function trace_replay_loop()
     @testset "partial replay halts at a frame top, and the next frame reproduces (§12.7, §13.4)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
-        replay!(sim2, trc; to_boundary = 5)
+        replay!(sim2, trc)
+        step!(sim2; frames = 5)
         @test lifecycle(sim2) === :initialized      # the replay pointer: ready to advance
         @test sim2.run.frame == 5     # the halt is at `k` itself (§12.7, §13.4)
         @test trace(sim2).frames == 5
@@ -837,14 +869,15 @@ function trace_replay_loop()
         @test mode(sim2) === :replay                # two frames of the recording left
     end
 
-    @testset "`to_time` addresses the same halt by time (§12.7, D-219)" begin
+    @testset "`t_to` addresses the same halt by time (§12.7, D-219)" begin
         (sim, trc) = recorded_run()
         cells = logged_cells(sim)
         prefix(frame) = retained_part(cells, cells.frame .≤ frame)
 
         # On grid: the time of boundary 5 halts *at* 5, never at the one below it.
         on = replay_twin()
-        replay!(on, trc; to_time = 0.5)
+        replay!(on, trc)
+        step!(on; t_to = 0.5)
         @test lifecycle(on) === :initialized && on.run.frame == 5
         @test mode(on) === :replay                  # short of the end, so still attached
         @test same_trajectory(logged_cells(on), prefix(5))
@@ -854,31 +887,35 @@ function trace_replay_loop()
         # would halt at 2. The guard is `step!`'s `t_plus` slack, in the other
         # direction.
         fuzz = replay_twin()
-        replay!(fuzz, trc; to_time = 0.3)
+        replay!(fuzz, trc)
+        step!(fuzz; t_to = 0.3)
         @test fuzz.run.frame == 3
 
         # Between two frame tops the halt floors onto the earlier one — D-219's
         # deliberate opposite of `t_end`'s reach-or-exceed rule, because the point
         # of halting is to stand *before* the anomaly.
         between = replay_twin()
-        replay!(between, trc; to_time = 0.55)
+        replay!(between, trc)
+        step!(between; t_to = 0.55)
         @test between.run.frame == 5
         @test same_trajectory(logged_cells(between), prefix(5))
 
         # `t₀` itself is the empty halt: boundary zero and no frame.
         zero = replay_twin()
-        replay!(zero, trc; to_time = trc.header.state.t₀)
+        replay!(zero, trc)
+        step!(zero; t_to = trc.header.state.t₀)
         @test zero.run.frame == 0 && lifecycle(zero) === :initialized
         @test trace(zero).frames == 0
 
-        # An origin far from zero: at `t₀ = -0.3`, `to_time = 0.0` is boundary 3.
+        # An origin far from zero: at `t₀ = -0.3`, `t_to = 0.0` is boundary 3.
         # `0.3 / 0.1` falls short of 3 by more than an ulp of zero, so the floor's
         # slack measures the origin's magnitude, not the time's.
         shifted = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(shifted, set(u = (ref = 1.0, rate = 0.0)); t0 = -0.3)
         step!(shifted; frames = 5)
         near_zero = replay_twin()
-        replay!(near_zero, trace(shifted); to_time = 0.0)
+        replay!(near_zero, trace(shifted))
+        step!(near_zero; t_to = 0.0)
         @test near_zero.run.frame == 3
 
         # From the exact origin `3//10`, boundary zero's clock `0.3` lies an ulp's
@@ -888,10 +925,12 @@ function trace_replay_loop()
         step!(exact; frames = 3)
         @test first(series(exact, reads()).t) === 0.3 < 3//10
         at_origin = replay_twin()
-        replay!(at_origin, trace(exact); to_time = 0.3)
+        replay!(at_origin, trace(exact))
+        step!(at_origin; t_to = 0.3)
         @test at_origin.run.frame == 0
         at_two = replay_twin()
-        replay!(at_two, trace(exact); to_time = 0.5)
+        replay!(at_two, trace(exact))
+        step!(at_two; t_to = 0.5)
         @test at_two.run.frame == 2
 
         # A rational origin whose parts pass `2^53`: `Float64` of it divides the
@@ -903,53 +942,36 @@ function trace_replay_loop()
         step!(wide; frames = 3)
         @test first(series(wide, reads()).t) === prevfloat(Float64(wide_origin))
         at_wide_origin = replay_twin()
-        replay!(at_wide_origin, trace(wide); to_time = first(series(wide, reads()).t))
+        replay!(at_wide_origin, trace(wide))
+        step!(at_wide_origin; t_to = first(series(wide, reads()).t))
         @test at_wide_origin.run.frame == 0
         at_wide_three = replay_twin()
-        replay!(at_wide_three, trace(wide); to_time = last(series(wide, reads()).t))
+        replay!(at_wide_three, trace(wide))
+        step!(at_wide_three; t_to = last(series(wide, reads()).t))
         @test at_wide_three.run.frame == 3
     end
 
-    @testset "`to_time`'s refusals precede every write (§12.7, D-219)" begin
+    @testset "a halt out of range is refused, and one past the recording halts at its end (§12.7, D-218, D-219)" begin
         (_, trc) = recorded_run()
-
-        # The two spellings are of one halt, so both together is a refusal, not a
-        # precedence rule the reader would have to know.
         target = replay_twin()
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} replay!(target, trc; to_boundary = 5, to_time = 0.5))
-        @test d.call === :replay! && d.reason === :both_given
-        @test lifecycle(target) === :initialized && target.run.frame == 0 && mode(target) === :live
-
-        # Before `t₀`, past the recording's own reach, and the two non-finites: each
-        # names the argument and the value, and each precedes every write.
-        for bad in (-0.1, 0.9, NaN, Inf)
-            target = replay_twin()
-            d = carried(@test_throws DiagnosticError{ArgumentInvalid} replay!(target, trc; to_time = bad))
-            @test d.call === :replay! && d.reason === :range
-            @test d.argument === :to_time && d.value === bad
-            @test lifecycle(target) === :initialized && mode(target) === :live
+        replay!(target, trc)
+        # Before `t₀` and the two non-finites: each names the argument and the
+        # value, and the recording stays attached.
+        for bad in (-0.1, NaN, Inf)
+            d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(target; t_to = bad))
+            @test d.call === :step! && d.reason === :range
+            @test d.argument === :t_to && d.value === bad
+            @test lifecycle(target) === :initialized && target.run.frame == 0 && mode(target) === :replay
         end
-
-        # …including on a target that has never been through `init!`: a rejected
-        # replay leaves it `built`, the door untaken.
-        raw = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        @test failure(() -> replay!(raw, trc; to_time = 99.0)) isa DiagnosticError
-        @test lifecycle(raw) === :built
-
-        # A target bound at a different `h`: the conversion runs on the recording's
-        # own grid, so a covered time is never refused as out of range — the
-        # mismatch falls through to the entry pass, which names it honestly.
-        coarse = Simulation(replay_model(); Δt_frame = 1//20, Δt_base = 1//20)
-        init!(coarse, set(u = (ref = 0.0, rate = 0.0)))
-        err = failure(() -> replay!(coarse, trc; to_time = 0.5))
-        @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
-        @test any(d.what === :deployment && d.name === :Δt_frame for d in diagnostics(err))
+        @test step!(target; t_to = 0.9) == trc.frames == 8
+        @test lifecycle(target) === :initialized && mode(target) === :live
     end
 
     @testset "the recording bounds a replaying advance, and the end flips the mode (§12.7, D-218)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
-        replay!(sim2, trc; to_boundary = 5)
+        replay!(sim2, trc)
+        step!(sim2; frames = 5)
         @test mode(sim2) === :replay
 
         # A `run!` whose `t_end` lies far past the recording does not run past it:
@@ -981,7 +1003,8 @@ function trace_replay_loop()
     @testset "a `step!` past the recording's end advances only to it (§12.7, D-218)" begin
         (_, trc) = recorded_run()
         sim2 = replay_twin()
-        replay!(sim2, trc; to_boundary = 5)
+        replay!(sim2, trc)
+        step!(sim2; frames = 5)
         # The return value is the truncation, as under a §13.5 stop: three frames of
         # recording left, ten asked for.
         @test step!(sim2; frames = 10) == 3
@@ -994,7 +1017,8 @@ function trace_replay_loop()
     @testset "`init!` after a partial replay returns the mode to `:live` (§12.6, D-218)" begin
         (_, trc) = recorded_run()
         sim2 = replay_twin()
-        replay!(sim2, trc; to_boundary = 5)
+        replay!(sim2, trc)
+        step!(sim2; frames = 5)
         @test mode(sim2) === :replay
 
         # `init!` opens a fresh trajectory, and the mode returns with it: the
@@ -1011,6 +1035,7 @@ function trace_replay_loop()
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
         replay!(sim2, trc)
+        run!(sim2)
         @test mode(sim2) === :live                  # a full replay exhausts the records
         stage!(sim2, "rate" => 4.0)                 # so this batch is applied, not discarded
         run!(sim2; t_end = 1.4)                     # `run!` after `replay!`
@@ -1033,7 +1058,8 @@ function trace_replay_loop()
     @testset "`live!` takes a replayed halt live, and the session records itself (§12.7, D-219)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
-        replay!(sim2, trc; to_time = 0.5)
+        replay!(sim2, trc)
+        step!(sim2; t_to = 0.5)
         @test mode(sim2) === :replay && sim2.run.frame == 5
 
         # The door moves the mode and nothing else: the trajectory stands at the
@@ -1084,6 +1110,7 @@ function trace_replay_loop()
         # D-218's automatic flip already did the work.
         done = replay_twin()
         replay!(done, trc)
+        run!(done)
         @test mode(done) === :live
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} live!(done))
         @test d.call === :live! && d.reason === :not_replaying
@@ -1112,16 +1139,15 @@ function trace_replay_loop()
         # asserted there, for those two entries, and not here.)
     end
 
-    @testset "the replay door checks the thread budget too (§12.2, §11.3)" begin
-        # `replay!` shares the run body, so it checks once against the frozen
-        # roster as `run!` does. One claimless probe per thread makes the run
-        # tight on every layout.
+    @testset "a replaying run checks the thread budget too (§12.2, §11.3)" begin
+        # One claimless probe per thread makes the run tight on every layout.
         (_, trc) = recorded_run()
         sim2 = built_twin()
         for _ in 1:Threads.nthreads()
             attach!(sim2, TailProbe(), NoClaim())
         end
         replay!(sim2, trc)
+        run!(sim2)
         @test lifecycle(sim2) === :initialized
         records = [writer_status(status, "loop") for status in status_series(sim2).status[2:end]]
         @test all(record.totals.thread_budget == 1 for record in records)
@@ -1150,7 +1176,8 @@ function trace_discarded_staging()
         dev = Nudge("rate", 99.0)                   # a value that would move the trajectory
         attach!(sim2, dev, Enumerated("rate"))
         logs, _ = Test.collect_test_logs() do
-            replay!(sim2, trc)                      # devices are readers: they init and spawn
+            replay!(sim2, trc)
+            run!(sim2)                      # devices are readers: they init and spawn
         end
         @test lifecycle(sim2) === :initialized
 
@@ -1189,6 +1216,7 @@ function trace_discarded_late_staging()
         handle = attach!(sim2, ExitNudge("rate", 99.0), Enumerated("rate"))
         logs, _ = Test.collect_test_logs() do
             replay!(sim2, trc)
+            run!(sim2)
         end
         @test lifecycle(sim2) === :initialized && mode(sim2) === :live
         @test same_trajectory(logged_cells(sim2), logged_cells(sim))
@@ -1228,7 +1256,8 @@ function trace_discarded_stepped_staging()
 
         sim2 = Simulation(late_stage_model(); Δt_frame = 1//10)
         init!(sim2, set(u = (in = 0.0,)))
-        replay!(sim2, trc; to_boundary = trc.frames - 1)
+        replay!(sim2, trc)
+        step!(sim2; frames = trc.frames - 1)
         LATE_STAGE_TARGET[] = sim2                  # armed for the recording's last frame
         @test step!(sim2; frames = 2) == 1          # the recording bounds the advance
         @test LATE_STAGE_TARGET[] === nothing && mode(sim2) === :live
@@ -1280,7 +1309,8 @@ function trace_discarded_inflight_staging()
 
         sim2 = Simulation(release_model(); Δt_frame = 1//10)
         init!(sim2, set(u = (in = 0.0,)))
-        replay!(sim2, trc; to_boundary = 1)
+        replay!(sim2, trc)
+        step!(sim2; frames = 1)
         stage!(sim2, "in" => 9.0)
         writer = harness(sim2)
         hold_word!(writer)                          # a stage in flight at frame 2's top
@@ -1303,7 +1333,8 @@ function trace_discarded_inflight_staging()
 
         sim2 = Simulation(tail_release_model(); Δt_frame = 1//10)
         init!(sim2, set(u = (in = 0.0,)))
-        replay!(sim2, trc; to_boundary = 1)
+        replay!(sim2, trc)
+        step!(sim2; frames = 1)
         stage!(sim2, "in" => 9.0)
         writer = harness(sim2)
         hold_word!(writer)                          # a stage in flight through frame 2
@@ -1352,6 +1383,7 @@ function trace_discarded_harness()
                                resume!(sim2))
         logs, _ = Test.collect_test_logs() do
             replay!(sim2, trc)
+            run!(sim2)
         end
         wait(gate)
         @test lifecycle(sim2) === :initialized
@@ -1385,7 +1417,8 @@ function trace_discarded_harness()
                      init!(candidate, set(u = (ref = 1.0, rate = 0.0)));
                      candidate)
         first_run = what_if()
-        replay!(first_run, trc; restore = false)
+        replay!(first_run, trc; from = checkpoint(first_run))
+        run!(first_run)
         @test lifecycle(first_run) === :initialized && mode(first_run) === :live
         @test first_run.run.frame == trc.frames
         @test state(first_run, "plant").q != state(sim, "plant").q
@@ -1394,7 +1427,8 @@ function trace_discarded_harness()
 
         # Deterministic: the same what-if twice is the same trajectory.
         second_run = what_if()
-        replay!(second_run, trc; restore = false)
+        replay!(second_run, trc; from = checkpoint(second_run))
+        run!(second_run)
         @test same_trajectory(logged_cells(second_run), logged_cells(first_run))
         @test series(second_run, reads()).boundary == series(first_run, reads()).boundary
 
@@ -1402,35 +1436,26 @@ function trace_discarded_harness()
         # what-if (§12.7).
         coarse = Simulation(replay_model(9.0); Δt_frame = 1//20, Δt_base = 1//20)
         init!(coarse, set(u = (ref = 1.0, rate = 0.0)))
-        err = failure(() -> replay!(coarse, trc; restore = false))
+        err = failure(() -> replay!(coarse, trc; from = checkpoint(coarse)))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
         @test any(d.what === :deployment && d.name === :Δt_frame for d in diagnostics(err))
         @test coarse.run.frame == 0 && lifecycle(coarse) === :initialized
 
-        # …and it joins a trajectory in progress, so only `initialized` admits it.
+        # …and a simulation with no state yet has none to start from.
         raw = Simulation(replay_model(9.0); Δt_frame = 1//10, Δt_base = 1//10)
-        d = carried(@test_throws DiagnosticError{ServiceLifecycle} replay!(raw, trc; restore = false))
-        @test d.op === :replay! && d.status === :built
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} replay!(raw, trc; from = checkpoint(raw)))
+        @test d.op === :checkpoint && d.status === :built
     end
 
     @testset "the lifecycle and range refusals of `replay!` (§12.7, §12.6)" begin
         (_, trc) = recorded_run()
-        # `to_boundary` is a pointer into the recording: past its end there is
-        # nothing to replay, and the refusal names the argument and its value.
-        for bad in (9, -1, 2.5)
-            d = carried(@test_throws DiagnosticError{ArgumentInvalid} replay!(replay_twin(), trc; to_boundary = bad))
-            @test d.call === :replay! && d.reason === :range
-            @test d.argument === :to_boundary && d.value == bad
-        end
-        @test lifecycle(replay_twin()) === :initialized      # a rejected replay wrote nothing
-
-        # `restore` is a door keyword like the recording four, collected with them.
+        # The recording keywords are the door's own, collected under its name.
         target = replay_twin()
-        err = failure(() -> replay!(target, trc; restore = nothing, log_every = 0))
+        err = failure(() -> replay!(target, trc; trace = nothing, log_every = 0))
         @test err isa DiagnosticError && all(d isa ArgumentInvalid && d.call === :replay! &&
                                              d.reason === :range for d in diagnostics(err))
         @test [(d.argument, d.value) for d in diagnostics(err)] ==
-              [(:log_every, 0), (:restore, nothing)]
+              [(:trace, nothing), (:log_every, 0)]
         @test lifecycle(target) === :initialized && target.run.frame == 0 &&
               mode(target) === :live
 
@@ -1442,7 +1467,7 @@ function trace_discarded_harness()
         own = trace(crashed)
         stage!(crashed, "in" => true)
         @test_throws StepError run!(crashed; t_end = 5.0)        # §13.4's wrap, the cause one level down
-        d = carried(@test_throws DiagnosticError{ServiceLifecycle} replay!(crashed, own; t_end = 5.0))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} replay!(crashed, own))
         @test d.op === :replay! && d.status === :errored
         @test d.legal == [:built, :initialized, :stopped]   # §12.6's stopped-sim row
         # (`replay!` from `:running` is the same gate one line above it, and reaching
@@ -1453,7 +1478,8 @@ function trace_discarded_harness()
     @testset "a replay runs under the kill switch, and records nothing (§11.5, §12.7)" begin
         (sim, trc) = recorded_run()
         off = replay_twin(; trace = false)
-        replay!(off, trc; trace = false)       # the replay's own run takes the switch (D-261); the feed
+        replay!(off, trc; trace = false)
+        run!(off)       # the replay's own run takes the switch (D-261); the feed
         @test lifecycle(off) === :initialized   # is compiled from the `Trace` in hand, never the target's
         @test same_trajectory(logged_cells(off), logged_cells(sim))
         @test off.run.trace === nothing        # the switch rides on the run (D-260)
@@ -1596,6 +1622,7 @@ function trace_checkpoints()
         @test lifecycle(twin) === :stopped
         third = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
         replay!(third, trace(twin))
+        run!(third)
         @test same_trajectory(logged_cells(third), logged_cells(twin))
         @test series(third, reads()).boundary == series(twin, reads()).boundary
 
@@ -1613,6 +1640,7 @@ function trace_checkpoints()
         twin = Simulation(mixed_bare_model(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(twin, set(u = (u = 0.0, p = 0.0)))
         replay!(twin, trace(sim))
+        run!(twin)
         @test same_trajectory(logged_cells(twin), logged_cells(sim))
         @test (state(twin, "stores/acc"), state(twin, "stores/latch"), state(twin, "stores/tick")) ===
               (state(sim, "stores/acc"), state(sim, "stores/latch"), state(sim, "stores/tick"))
@@ -1740,17 +1768,18 @@ function trace_checkpoints()
         @test d.argument === :log_every && d.value == 0
     end
 
-    @testset "a seek: `restore!` then the feed from the next frame (§12.7, D-274)" begin
+    @testset "a seek: the feed `from` a checkpoint the recording passed through (§12.7, D-274)" begin
         (sim, trc) = long_recorded_run()
         # the checkpoint at 0.5, from a second run of the recording halted there
         halted = replay_twin()
-        replay!(halted, trc; to_boundary = 5)
+        replay!(halted, trc)
+        step!(halted; frames = 5)
         cp = checkpoint(halted)
         @test cp.frame == 5
 
         seeker = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        restore!(seeker, cp)
-        replay!(seeker, trc; restore = false)
+        replay!(seeker, trc; from = cp)
+        run!(seeker)
         @test lifecycle(seeker) === :initialized && mode(seeker) === :live
         @test seeker.run.frame == trc.frames
         # bitwise the original from 0.5, ordinals included
@@ -1764,45 +1793,60 @@ function trace_checkpoints()
         @test trace(seeker).batches == [b for b in trc.batches if b.frame > 5]
     end
 
-    @testset "a halt before the feed's first frame is refused (§12.7, D-274)" begin
+    @testset "a halt before the frame a replay opened at is refused (§12.7, D-274)" begin
         (_, trc) = long_recorded_run()
         halted = replay_twin()
-        replay!(halted, trc; to_boundary = 5)
+        replay!(halted, trc)
+        step!(halted; frames = 5)
         cp = checkpoint(halted)
-        opened = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        opened = built_twin()
         restore!(opened, cp)
         step!(opened; frames = 3)
         late = trace(opened)
         @test late.header.frame == 5 && late.frames == 8
 
-        # The trace opens at frame 5, so a halt short of it names a frame the
-        # replay never stands at, by either spelling, refused before any write.
-        for (argument, bad) in ((:to_boundary, 0), (:to_boundary, 4), (:to_time, 0.2),
-                                (:to_time, 0.45))
-            target = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
-            d = carried(@test_throws DiagnosticError{ArgumentInvalid} replay!(target, late; argument => bad))
-            @test d.call === :replay! && d.reason === :range
-            @test d.argument === argument && d.value === bad
-            @test lifecycle(target) === :built
+        # The trace opens at frame 5, so an instant short of it names a frame the
+        # replay never stands at, and the frame itself halts at once.
+        target = built_twin()
+        replay!(target, late)
+        for bad in (0.2, 0.45)
+            d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(target; t_to = bad))
+            @test d.argument === :t_to && d.value === bad
         end
-        # …and the frame itself halts at once, where the restore left it.
-        for halt in ((to_boundary = 5,), (to_time = 0.5,))
-            target = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
-            replay!(target, late; halt...)
-            @test lifecycle(target) === :initialized && target.run.frame == 5
-            @test mode(target) === :replay
-        end
+        @test step!(target; t_to = 0.5) == 0
+        @test lifecycle(target) === :initialized && target.run.frame == 5
+        @test mode(target) === :replay
+    end
 
-        # Under `restore = false` the feed starts from the simulation's own frame.
-        ahead = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        restore!(ahead, cp)
-        step!(ahead)
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} replay!(ahead, trc; restore = false, to_boundary = 5))
-        @test d.argument === :to_boundary && d.value == 5
-        @test lifecycle(ahead) === :initialized && ahead.run.frame == 6 &&
-              mode(ahead) === :live
-        replay!(ahead, trc; restore = false, to_boundary = 6)
-        @test ahead.run.frame == 6 && mode(ahead) === :replay
+    @testset "a paced replay with a device that `t_end` stopped goes on from its own checkpoint (§12.6, §12.7, D-274)" begin
+        (sim, trc) = recorded_run()
+        stopped = built_twin()
+        probe = TailProbe()
+        attach!(stopped, probe, NoClaim())
+        replay!(stopped, trc)
+        run!(stopped; pace = 10, t_end = 0.5)
+        @test lifecycle(stopped) === :stopped && mode(stopped) === :replay
+        @test stopped.run.frame == 5
+        first_part = logged_cells(stopped)
+
+        # The rest of the recording, in a second run.
+        replay!(stopped, trc; from = checkpoint(stopped))
+        run!(stopped; pace = 10)
+        @test lifecycle(stopped) === :initialized && mode(stopped) === :live
+        @test probe.log == [:init, :shutdown, :init, :shutdown]
+        cells, second_part = logged_cells(sim), logged_cells(stopped)
+        @test same_trajectory(first_part, retained_part(cells, cells.frame .≤ 5))
+        @test same_trajectory(second_part, retained_part(cells, cells.boundary .≥ last(first_part.boundary)))
+
+        # Or live from the stop, the rest of the recording dropped.
+        replay!(stopped, trc)
+        run!(stopped; t_end = 0.5)
+        restore!(stopped, checkpoint(stopped))
+        stage!(stopped, "rate" => 9.0)
+        run!(stopped; t_end = 0.8)
+        @test signal(stopped, "", :rate) == 9.0
+        # The second run's trace opens at the stop.
+        @test trace(stopped).header.frame == 5 && only(trace(stopped).batches).frame == 6
     end
 
     @testset "the fingerprint covers what the restore copies by position (§12.6, §12.7, D-274)" begin
@@ -2008,81 +2052,79 @@ function trace_checkpoints()
         assert_unwritten(sim, before)
     end
 
-    @testset "`restore = false` feeds on the recording's clock (§12.7, D-274)" begin
+    @testset "`from` stands on the recording's clock (§12.7, D-274)" begin
         (_, trc) = recorded_run()        # t₀ = 0, eight frames
 
         # Another origin: the records' frames would name other times.
         shifted = replay_twin(; t0 = 0.05)
         before, old_run = checkpoint(shifted), shifted.run
-        d = only(diagnostics(failure(() -> replay!(shifted, trc; restore = false))))
+        d = only(diagnostics(failure(() -> replay!(shifted, trc; from = before))))
         @test d isa CheckpointMismatch && d.what === :clock && d.name === :t₀
         @test d.expected === 0//1 && d.found === Rational(0.05)   # exact (D-457)
         assert_unwritten(shifted, before)
         @test shifted.run === old_run
         # Two origins that round to one float are two clocks: a recording from
-        # the float `0.3` refuses a simulation at `3//10`.
+        # the float `0.3` refuses a state from `3//10`.
         float_origin = replay_twin(; t0 = 0.3)
         step!(float_origin; frames = 2)
         exact_origin = replay_twin(; t0 = 3//10)
         d = only(diagnostics(failure(() -> replay!(exact_origin, trace(float_origin);
-                                                   restore = false))))
+                                                   from = checkpoint(exact_origin)))))
         @test d isa CheckpointMismatch && d.what === :clock && d.name === :t₀
         @test d.expected === Rational(0.3) && d.found === 3//10
 
-        # The simulation's frame runs from the header's to one short of the
-        # recording's last: before the header the feed would run frames the
-        # recording never covered, and at the last nothing is left to feed. A
-        # refusal keeps the run and its log. The trace below opens at frame 5
-        # and ends at 8.
+        # The state's frame lies from the header's to the recording's last. Outside
+        # them the feed would run frames the recording never covered. A refusal
+        # keeps the run and its log. The trace below opens at frame 5 and ends at 8.
         (_, long_trc) = long_recorded_run()
         halted = replay_twin()
-        replay!(halted, long_trc; to_boundary = 5)
-        opened = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        replay!(halted, long_trc)
+        step!(halted; frames = 5)
+        opened = built_twin()
         restore!(opened, checkpoint(halted))
         step!(opened; frames = 3)
         late = trace(opened)
         @test late.header.frame == 5 && late.frames == 8
-        for frame in (4, 8, 9)
+        for frame in (4, 9)
             outside = replay_twin()
-            replay!(outside, long_trc; to_boundary = frame)
+            replay!(outside, long_trc)
+            step!(outside; frames = frame)
             before, old_run, old_log = checkpoint(outside), outside.run, logged_cells(outside)
-            d = only(diagnostics(failure(() -> replay!(outside, late; restore = false))))
+            d = only(diagnostics(failure(() -> replay!(outside, late; from = before))))
             @test d isa CheckpointMismatch && d.what === :clock && d.name === :frame
-            @test d.expected == 5:7 && d.found == frame
+            @test d.expected == 5:8 && d.found == frame
             assert_unwritten(outside, before)
             @test outside.run === old_run && same_snapshots(logged_cells(outside), old_log)
         end
-        for frame in (5, 7)
+        for frame in (5, 7, 8)
             inside = replay_twin()
-            replay!(inside, long_trc; to_boundary = frame)
-            replay!(inside, late; restore = false)
+            replay!(inside, long_trc)
+            step!(inside; frames = frame)
+            replay!(inside, late; from = checkpoint(inside))
+            run!(inside)
             @test inside.run.frame == 8 && mode(inside) === :live
             @test trace(inside).header.frame == frame
         end
 
-        # The clock's refusal precedes the halt's, which reads the clock: a halt
-        # beside a simulation off the recording's clock is refused for the clock.
-        shifted = replay_twin(; t0 = 1.0)
-        d = only(diagnostics(failure(() -> replay!(shifted, trc; restore = false,
-                                                   to_time = 1.5))))
-        @test d isa CheckpointMismatch && d.what === :clock && d.name === :t₀
-        past = replay_twin()
-        replay!(past, long_trc; to_boundary = 9)
-        d = only(diagnostics(failure(() -> replay!(past, trc; restore = false,
-                                                   to_boundary = 8))))
-        @test d isa CheckpointMismatch && d.what === :clock && d.name === :frame
-        @test d.expected == 0:7 && d.found == 9
-
-        # Both refusals collect in one pass, with the fingerprint's.
+        # Every refusal collects in one pass, the fingerprint's and the clock's.
         both = Simulation(replay_model(); Δt_frame = 1//20, Δt_base = 1//20)
         init!(both, set(u = (ref = 1.0, rate = 0.0)); t0 = 0.05)
         step!(both; frames = 9)
         before = checkpoint(both)
-        err = failure(() -> replay!(both, trc; restore = false))
+        err = failure(() -> replay!(both, trc; from = before))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
         @test [d.name for d in diagnostics(err) if d.what === :clock] == [:t₀, :frame]
         @test any(d.what === :deployment && d.name === :Δt_frame for d in diagnostics(err))
         assert_unwritten(both, before)
+
+        # `from` meets `restore!`'s own checks too, its deployment and its grid.
+        d = only(d for d in diagnostics(failure(() -> replay!(replay_twin(), trc; from = before)))
+                 if d isa CheckpointMismatch && d.name === :Δt_frame)
+        @test d.expected === 1//20 && d.found === 1//10
+        state = checkpoint(halted).state
+        off_grid = Checkpoint(ModelState(state.x, state.s, state.m, state.table, state.prior,
+                                         state.stepper, 0.525, state.t₀, state.deployment), 5, 6)
+        @test only(diagnostics(failure(() -> replay!(replay_twin(), trc; from = off_grid)))) isa CheckpointMidFrame
     end
 end
 
@@ -2128,6 +2170,7 @@ function trace_overlay()
         # record of the overlay: the header carries the settled state.
         twin = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
         replay!(twin, trace(sim))
+        run!(twin)
         @test same_trajectory(logged_cells(twin), logged_cells(sim))
         @test series(twin, reads()).boundary == series(sim, reads()).boundary
 

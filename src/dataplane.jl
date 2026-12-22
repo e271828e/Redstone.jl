@@ -124,9 +124,9 @@ holds these fields.
 A rostered device's `who` is its roster label, such as `"device 1 (Pad)"`. The
 harness writer's is `"harness"`, and the loop's is `"loop"`.
 
-`task_state` is `:none` outside `run!` and `replay!`. Inside them it is
-`:running` while the task lives, and `:done` once it has ended or when the
-device has no live task of its own. The harness writer and the loop have no task
+`task_state` is `:none` outside `run!`. Inside one it is `:running` while the
+task lives, and `:done` once it has ended or when the device has no live task of
+its own. The harness writer and the loop have no task
 of their own, so their records hold `nothing` in `heartbeat` and `task_state`.
 """
 struct WriterStatus

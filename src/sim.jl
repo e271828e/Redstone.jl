@@ -305,11 +305,10 @@ and refused as `DeploymentInvalid` there, and `chunk_size` is [`Model`](@ref)'s.
 never changes the trajectory.
 
 The [stop policy](@ref g-stop-policy) and the recording are not configured here.
-`t_end` and `ignore_stop_requests` are keywords of each advance, [`run!`](@ref),
-[`replay!`](@ref) and [`step!`](@ref). `trace`, `log_signals`, `log_status`,
-`log_every` and `log_max`
-are keywords of the calls that open a run, [`init!`](@ref), [`overlay!`](@ref),
-[`restore!`](@ref) and [`replay!`](@ref).
+`t_end` and `ignore_stop_requests` are keywords of each advance, [`run!`](@ref)
+and [`step!`](@ref). `trace`, `log_signals`, `log_status`, `log_every` and
+`log_max` are keywords of the calls that open a run, [`init!`](@ref),
+[`overlay!`](@ref), [`restore!`](@ref) and [`replay!`](@ref).
 
 # Keywords
 
@@ -425,7 +424,7 @@ Any task may read the state. The five states are these.
   advance. [`init!`](@ref) establishes it, and a completed [`step!`](@ref)
   returns to it. A run is open, and its [roster](@ref g-roster) is fixed until
   it ends.
-- `:running`: [`run!`](@ref), [`replay!`](@ref) or `step!` holds the loop.
+- `:running`: [`run!`](@ref) or `step!` holds the loop.
 - `:stopped`: the run has ended, and its
   [termination record](@ref g-termination-record) is written.
 - `:errored`: a failure inside the loop left the model's state inconsistent.
@@ -467,11 +466,10 @@ past its last [frame](@ref g-frame), and the mode returns to `:live` when an
 advance halts there.
 
 Every call that opens a run sets the mode. [`init!`](@ref), [`overlay!`](@ref)
-and [`restore!`](@ref) set `:live`, and `replay!` sets `:replay`, under
-`restore = false` too. [`live!`](@ref) changes it alone, and only while the
-simulation may advance. In a terminal state the mode does not matter, since
-nothing advances. Only a `stopped` simulation advances again, once a call opens
-a new run.
+and [`restore!`](@ref) set `:live`, and `replay!` sets `:replay`.
+[`live!`](@ref) changes it alone, and only while the simulation may advance. In
+a terminal state the mode does not matter, since nothing advances. Only a
+`stopped` simulation advances again, once a call opens a new run.
 """
 mode(sim::Simulation) = sim.run.feed === nothing ? :live : :replay
 
@@ -542,11 +540,11 @@ end
 # not compile for a read set's type, so a new selection costs little.
 """
 The `Recording` of the keywords `call` was given, or one thrown `DiagnosticError` of every
-keyword or `restore` out of range and every unresolved read of a `log_signals` read set.
+keyword out of range and every unresolved read of a `log_signals` read set.
 """
 Base.@nospecializeinfer function _recording(sim::Simulation, call::Symbol, trace_switch,
                                             @nospecialize(log_signals), log_status,
-                                            log_every, log_max, restore = true)
+                                            log_every, log_max)
     diags = Diagnostic[]
     invalid(argument, value, head) =
         push!(diags, _out_of_range(call, argument, value, "`$argument` must be $head, got", "§11.2"))
@@ -573,9 +571,6 @@ Base.@nospecializeinfer function _recording(sim::Simulation, call::Symbol, trace
         invalid(:log_every, log_every, "an integer ≥ 1 within `Int`")
     (log_max isa Integer && 1 ≤ log_max ≤ typemax(Int)) || log_max === Inf ||
         invalid(:log_max, log_max, "an integer ≥ 1 within `Int`, or Inf as the explicit opt-out")
-    restore isa Bool || push!(diags, _out_of_range(call, :restore, restore,
-        "`restore` must be true or false — whether `replay!` restores the trace's " *
-        "header or feeds the simulation as it stands, got", "§12.7"))
     refuse_any(diags)
     Recording(trace_switch, log_signals !== false, log_status, ranges, labels, Int(log_every),
               log_max === Inf ? typemax(Int) : Int(log_max))
@@ -1092,174 +1087,112 @@ end
 
 linearize(sim::Simulation, other; kw...) = linearize(sim.model, other; kw...)
 
-# Design: §12.7, Appendix C, D-101, D-217, D-317, D-319.
-# The header's refusals throw before any record is read, since a record
-# resolved through a schema the model contradicts reports noise.
+# Design: §12.7, Appendix C, D-101, D-217, D-274, D-317, D-319.
+# The refusals of the two checkpoints throw before any record is read, since a
+# record resolved through a schema the model contradicts reports noise.
 """
-Compile `trc` into a `ReplayFeed` against this layout, or throw a
-`DiagnosticError` of its refusals.
+Compile `trc` into a `ReplayFeed` against this layout, placed past the frame of `from`, or throw
+a `DiagnosticError` of its refusals.
 """
-function _compile_feed(sim::Simulation, trc::Trace, restore::Bool = true)
+function _compile_feed(sim::Simulation, trc::Trace, from::Checkpoint = trc.header)
     faces = Symbol[f for (f, _) in sim.model.exec.act.layout.root_inputs]
     diags = Diagnostic[]
     _check_checkpoint!(diags, sim.model, trc.header.state)
-    if !restore
-        clock = sim.model.exec.clock
-        trc.header.state.t₀ == clock.t₀ || push!(diags, CheckpointMismatch(
-            what = :clock, name = :t₀, expected = trc.header.state.t₀, found = clock.t₀))
-        feedable = trc.header.frame:(trc.frames - 1)  # the frames the simulation may stand at
-        sim.run.frame in feedable || push!(diags, CheckpointMismatch(
-            what = :clock, name = :frame, expected = feedable, found = sim.run.frame))
+    if from !== trc.header
+        _check_checkpoint!(diags, sim.model, from.state)
+        _check_grid!(diags, from.state)
     end
+    from.state.t₀ == trc.header.state.t₀ || push!(diags, CheckpointMismatch(
+        what = :clock, name = :t₀, expected = trc.header.state.t₀, found = from.state.t₀))
+    recorded = trc.header.frame:trc.frames
+    from.frame in recorded || push!(diags, CheckpointMismatch(
+        what = :clock, name = :frame, expected = recorded, found = from.frame))
     _check_schemas!(diags, faces, trc.schemas)
     refuse_any(diags)
     writers = Writer[Writer(sim.model.exec, tag, schema) for (tag, schema) in trc.schemas]
     records = _compile_records!(diags, writers, trc)
     refuse_any(diags)
-    ReplayFeed(writers, records, 1, trc.frames)
+    ReplayFeed(writers, records, 1 + count(record -> record.frame ≤ from.frame, records), trc.frames)
 end
 
-# Design: §10.4, §11.1, §11.5, §12.1, §12.4, §12.6, §12.7, §13.4, §13.5, D-218,
-# D-219, D-260, D-261, D-268, D-269, D-274, D-451, D-527.
+# Design: §11.5, §12.6, §12.7, D-101, D-217, D-218, D-260, D-261, D-274, D-527.
 """
-    replay!(sim::Simulation, trc::Trace; to_boundary = nothing, to_time = nothing,
-            pace = Inf, margin = 0.003, t_end = Inf, ignore_stop_requests = (),
+    replay!(sim::Simulation, trc::Trace; from::Checkpoint = trc.header,
             trace = true, log_signals = true, log_status = true, log_every = 1,
-            log_max = 65536,
-            restore = true) -> Nothing
+            log_max = 65536) -> Nothing
 
-Re-drive a recorded session through the ordinary loop, with the recording
-supplying every [frame](@ref g-frame)'s inputs.
+Open a run that takes its inputs from a recording.
 
-[Replay](@ref g-replay) differs from [`run!`](@ref) in two places only. It
-starts from the [trace's header](@ref g-trace-header) as [`restore!`](@ref)
-does. No [boundary zero](@ref g-boundary-zero) runs, so nothing is applied
-twice. At each frame top, it applies the recording's [batches](@ref g-batch) for
-that frame verbatim. It drops whatever a live writer stages into its
-[staging cell](@ref g-staging-cell) during the replay, with a
-`ReplayDiscardedStaging` warning at the frame top. A batch staged after the
-last frame top is dropped at the halt, with the same warning. A batch staged
-before the call is dropped silently, as under `restore!`. The replayed trajectory is
-bit-identical to the recorded one. A paced replay is bit-identical to an unpaced
-one.
+`replay!` advances nothing. It restores the
+[trace's header](@ref g-trace-header) as [`restore!`](@ref) does, with no
+[boundary zero](@ref g-boundary-zero), and attaches the recording. The
+simulation is then `initialized`, in the `:replay`
+[input mode](@ref g-input-mode). [`run!`](@ref) replays to the recording's end,
+and [`step!`](@ref) replays part of it.
 
-The replay halts at the recording's end, or earlier at `to_boundary` or
-`to_time`, always at a frame top. A replay that halts there ends `initialized`,
-never `stopped`, so it can be inspected, stepped with [`step!`](@ref) or
-continued with `run!`. A termination source that fires first ends it `stopped`,
-like any run. A failure inside the loop ends it `errored`, rethrown when no
-[device](@ref g-device) is [rostered](@ref g-roster) and logged when one is, as
-under `run!`.
+```julia
+replay!(sim2, trc)
+run!(sim2)                    # the whole recording
 
-The recording stays attached after the call, in the `:replay`
-[input mode](@ref g-input-mode). A later `step!` or `run!` goes on consuming the
-records from the halt, and no advance runs past the recording's last frame. The
-mode returns to `:live`, the recording detaching with it, when an advance halts
-at that last frame. [`live!`](@ref) detaches it earlier.
+replay!(sim2, trc)
+step!(sim2; t_to = 100.0)     # its first 100 s
+live!(sim2)                   # drop the rest
+run!(sim2; t_end = 130.0)     # and go on live
+```
 
-Replay records a new [trace](@ref g-trace) that inherits the old header. Its
-replayed prefix is bit-identical to the recording, and a live continuation
-appends to it. Under `trace = false` nothing is re-recorded. Rostered devices
-initialize, run and read [snapshots](@ref g-snapshot) as in any run, but their
-writes are dropped.
+A [replay](@ref g-replay) runs the ordinary loop. At each
+[frame top](@ref g-frame) the loop applies the recording's
+[batches](@ref g-batch) for that frame verbatim, and the trajectory is
+bit-identical to the recorded one. [Devices](@ref g-device) run under `run!` and
+read [snapshots](@ref g-snapshot) as in any run. What a live writer stages is
+discarded with a `ReplayDiscardedStaging` warning, at the next frame top or as
+the advance ends. A batch staged before `replay!` is dropped silently, as under
+`restore!`.
 
-`restore = false` attaches the recording to the simulation's state as it stands,
-and restores nothing. It still opens a new run, with a new [log](@ref g-log) and
-trace, and drops staged batches. The simulation must be `initialized`, at the
-recording's `t₀`, and at a frame from the header's up to one short of the
-recording's last. The records apply from the frame after its own. The new
-trace's header is then this simulation's own [checkpoint](@ref g-checkpoint),
-the state the replay starts from.
+The recording bounds every advance while it stays attached. The advance that
+reaches its last frame halts there, `initialized`, and the mode returns to
+`:live`. [`live!`](@ref) detaches the recording earlier. An advance that a
+termination source ends leaves the simulation `stopped`, as in any run. A live
+run that ignored some [stop requests](@ref g-stop-request) replays under the
+same `ignore_stop_requests`, passed to `run!` or `step!`.
 
-This form replays a modified model initialized under the authored
-[condition](@ref g-condition), or seeks. To seek, `restore!` a checkpoint the
-recording passed through, then replay from the next frame.
+`from` starts the replay from another [checkpoint](@ref g-checkpoint) than the
+header, at the recording's `t₀` and at a frame the recording covers. The records
+apply from the frame after its own.
 
-An event [boundary](@ref g-boundary) [localized](@ref g-localized) inside a
-frame is reproduced, but a replay cannot halt there. A `to_time` between two
-frame tops halts at the earlier one. `to_time` and `to_boundary` are mutually
-exclusive.
+- `from = cp`, a checkpoint the recording passed through, seeks to it.
+- `from = checkpoint(sim)` replays onto the simulation's state as it stands. A
+  model with changed parameters, initialized under the recording's
+  [condition](@ref g-condition), then replays the recorded inputs, and a replay
+  that `t_end` stopped goes on.
 
-When neither `t_end` nor `ignore_stop_requests` binds, the recording bounds the
-replay. A live run that ignored some requests replays under the same
-`ignore_stop_requests`.
+The new run has a [log](@ref g-log) and a [trace](@ref g-trace) of its own. The
+trace's header is the checkpoint the replay started from. The replayed batches
+are recorded again, and a live continuation's follow them. Under `trace = false`
+nothing is recorded.
 
 `replay!` is refused as `ServiceLifecycle` while `running`, and once `errored`,
-as `init!` is. Under `restore = false` it is refused the same way unless the
-simulation is `initialized`. A keyword out of range, or both `to_boundary` and
-`to_time`, is refused as `ArgumentInvalid`, and an ignored path that names no
-requester as `StopRequestInvalid`.
-
-A header that does not match this simulation is refused as `CheckpointMismatch`
-or `ReplaySchemaMismatch` before any record is read. The records' own
-mismatches, such as `ReplayUnknownFace`, are then collected into one throw.
-Every refusal comes before any write.
+as `init!` is. A recording keyword out of range is refused as
+`ArgumentInvalid`. A header or a `from` that does not match this simulation is
+refused as `CheckpointMismatch`, and so is a `from` off the recording's clock. A
+`from` whose clock is off its own grid is refused as `CheckpointMidFrame`, and a
+writer's [face](@ref g-face) the model lacks as `ReplaySchemaMismatch`. The
+records' own mismatches, such as `ReplayUnknownFace`, are then collected into
+one throw. Every refusal comes before any write.
 
 # Keywords
 
-- `to_boundary`: halt at the top of frame `k`, a frame index and not a
-  snapshot's boundary ordinal, a whole number from the frame the replay starts
-  at up to the recording's last.
-- `to_time`: the same halt by time, at the last frame top at or before it,
-  `k = ⌊(to_time − t₀)/h⌋` against the header's `t₀`.
-- `pace`, `margin`: as for [`run!`](@ref).
-- `t_end`, `ignore_stop_requests`: this replay's
-  [stop policy](@ref g-stop-policy), as for `run!`, with the same defaults.
+- `from`: the [`Checkpoint`](@ref) the replay starts from.
 - `trace`, `log_signals`, `log_status`, `log_every`, `log_max`: as for
-  [`init!`](@ref), with the same
-  defaults.
-- `restore`: `false` to attach the recording without restoring its header.
+  [`init!`](@ref), with the same defaults.
 """
-function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
-                 to_time = nothing, pace = Inf, margin = 0.003, t_end = Inf,
-                 ignore_stop_requests = (),
-                 trace = true, @nospecialize(log_signals = true), log_status = true, log_every = 1,
-                 log_max = 65536, restore = true)
-    control = sim.control
-    # under `restore = false` the feed joins a trajectory in progress (§12.7); a
-    # non-`Bool` is refused with the keywords below
-    _assert_lifecycle(sim, :replay!, restore === false ? ADVANCE_LEGAL : STOPPED_SIM_LEGAL)
-    recording = _recording(sim, :replay!, trace, log_signals, log_status, log_every, log_max, restore)
-    p, margin_seconds = _pace_value(pace, :replay!), _margin_value(margin, :replay!)
-    to_boundary === nothing || to_time === nothing ||
-        refuse(ArgumentInvalid(call = :replay!, reason = :both_given, text =
-            "replay! takes `to_boundary` or `to_time`, not both — the boundary index and " *
-            "the time are two spellings of one halt (§12.7, D-219)"))
-    # The entry pass precedes the halt's range checks, so a halt beside a
-    # simulation off the recording's clock is refused for the clock.
-    feed = _compile_feed(sim, trc, restore)
-    first_frame = restore ? trc.header.frame : sim.run.frame
-    to_boundary === nothing || (to_boundary isa Integer && to_boundary ≥ first_frame &&
-        to_boundary ≤ trc.frames) || refuse(_out_of_range(:replay!, :to_boundary, to_boundary,
-            "to_boundary must be a whole grid boundary the recording covers — from the frame " *
-            "the feed starts at through its own length — got", "§12.7, §13.4"))
-    if to_time !== nothing
-        # Floored on the header's `t₀` and `Δt_frame`, unlike `t_end`, which
-        # reaches or exceeds (§12.4, D-219). A plain floor without `_frame_at`'s
-        # slack halts one boundary short.
-        t₀, recorded = trc.header.state.t₀, trc.header.state.deployment
-        to_time isa Real && isfinite(to_time) && to_time ≥ _origin_clock(t₀) &&
-            _frames_fit(recorded, to_time, t₀) ||
-            _refuse_to_time(to_time)
-        to_boundary = _frame_at(recorded, Float64(to_time), t₀)
-        first_frame ≤ to_boundary ≤ trc.frames || _refuse_to_time(to_time)
-    end
-    policy = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
-    cp = restore ? trc.header : _checkpoint(sim)
-    # placed before the door's first write, so no run holds the feed unplaced (D-527)
-    feed.next = something(findfirst(record -> record.frame > cp.frame, feed.records),
-                          length(feed.records) + 1)
-    _enter_checkpoint!(sim, :replay!, recording, cp, trc.schemas, feed)
-    upto = to_boundary === nothing ? trc.frames : Int(to_boundary)
-    @atomic control.pace = p
-    @atomic control.margin = margin_seconds
-    _run_body!(sim, policy, upto, Pacer())
-    nothing
+function replay!(sim::Simulation, trc::Trace; from::Checkpoint = trc.header, trace = true,
+                 @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
+    _assert_lifecycle(sim, :replay!, STOPPED_SIM_LEGAL)
+    recording = _recording(sim, :replay!, trace, log_signals, log_status, log_every, log_max)
+    feed = _compile_feed(sim, trc, from)
+    _enter_checkpoint!(sim, :replay!, recording, from, trc.schemas, feed)
 end
-
-_refuse_to_time(to_time) = refuse(_out_of_range(:replay!, :to_time, to_time,
-    "to_time must be a finite real at or after the recording's `t₀`, naming a time the " *
-    "recording covers — got", "§12.7, D-219"))
 
 # Design: §12.6, §12.7, D-218, D-219, D-260.
 """
@@ -1277,8 +1210,9 @@ session leaves one seamless recording of itself.
 
 The input mode returns to `:live` on its own only at the recording's end.
 `live!` abandons the rest instead. For example, interrupt a session at
-`t = 110`, `replay!(sim2, trc; to_time = 100.0)`, inspect, `live!`, and fly the
-last ten seconds again.
+`t = 110`, open it with `replay!(sim2, trc)`, advance with
+`step!(sim2; t_to = 100.0)`, inspect, `live!`, and fly the last ten seconds
+again.
 
 `live!` is legal only on an `initialized` simulation in the `:replay` mode. It
 is refused as `ServiceLifecycle` in any other lifecycle state. A simulation
@@ -1888,8 +1822,8 @@ in any lifecycle state.
 loop reads it at each frame top and waits there, the frame in flight completed
 and published, until [`resume!`](@ref) or a stop. A `pause!` before
 [`run!`](@ref) starts the run paused at its first frame top, and [`step!`](@ref)
-waits the same way. `run!`, `replay!` or a stopping `step!` clears the flag as
-it shuts down. A call that opens a run keeps the flag, so `pause!` then `init!`
+waits the same way. `run!` or a stopping `step!` clears the flag as it shuts
+down. A call that opens a run keeps the flag, so `pause!` then `init!`
 then `run!` starts paused.
 """
 pause!(sim::Simulation) = (@atomic sim.control.paused = true; nothing)
@@ -1939,8 +1873,8 @@ is refused as `ArgumentInvalid`.
 
 The loop reads the pace at each [frame top](@ref g-frame) and applies it
 forward, so a change made during a frame's wait takes effect at the next frame
-top. [`run!`](@ref) and [`replay!`](@ref) write their own `pace` keyword as they
-start, and [`step!`](@ref) never waits, whatever the pace.
+top. [`run!`](@ref) writes its own `pace` keyword as it starts, and
+[`step!`](@ref) never waits, whatever the pace.
 """
 pace!(sim::Simulation, p) = (@atomic sim.control.pace = _pace_value(p, :pace!); nothing)
 
@@ -1998,7 +1932,7 @@ Add a [device](@ref g-device) to the [roster](@ref g-roster) under a
 The roster is fixed from the call that opens a run until the run ends. `attach!`
 is therefore legal only while the simulation is `built` or `stopped`. It
 registers the device and spawns nothing. The device's task starts with the next
-[`run!`](@ref) or [`replay!`](@ref).
+[`run!`](@ref).
 
 To attach in the middle of a session, take a [`checkpoint`](@ref), close the run
 with [`stop!`](@ref) and [`step!`](@ref), attach, and continue with

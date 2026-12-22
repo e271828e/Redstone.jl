@@ -356,6 +356,7 @@ function table_bits_only()
         twin = Simulation(grid_model(grid); Δt_frame = 1//10, Δt_base = 1//10)
         init!(twin)
         replay!(twin, trc)
+        run!(twin)
         @test signal(twin, "left", :h) == signal(sim, "left", :h)
     end
 

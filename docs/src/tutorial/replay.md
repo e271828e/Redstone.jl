@@ -97,16 +97,17 @@ the 6667 of the descent. All of them came from one writer, the one behind
 ## The replay
 
 [`replay!`](@ref) takes a trace and a fresh simulation of the same model under
-the same deployment. It restores the opening state and runs the ordinary loop,
-with each frame's inputs taken from the trace. The sensors' noise repeats as
-well. Each noise is computed from its seed and its count of ticks, and the
+the same deployment. It opens a run at the recorded state, with the trace
+attached. `run!` then runs the ordinary loop, and each frame takes its inputs
+from the trace. The sensors' noise repeats as well. Each noise is computed from its seed and its count of ticks, and the
 count is part of the state.
 
 ```@example replay
-import Redstone: replay!
+import Redstone: replay!, run!
 
 replayed = Simulation(approach(solution); Δt_frame = 1//400, Δt_base = 1//200)
 replay!(replayed, recording)
+run!(replayed)
 replayed
 ```
 

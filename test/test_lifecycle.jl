@@ -198,8 +198,6 @@ function _test_lifecycle_1()
         # `replay!` refuses ahead of its restore, so the simulation keeps its own frame.
         rep = Simulation(recorded.model.deployment)
         init!(rep, point); step!(rep); stage!(rep, "ref" => 1.0)
-        refused(rep, :t_end, () -> replay!(rep, trc; t_end = 1e300))
-        refused(rep, :to_time, () -> replay!(rep, trc; to_time = 1e300))
         refused(rep, :log_max, () -> replay!(rep, trc; log_max = big30))
         @test latest(rep).frame == 1
         # The largest count the run may take is legal, and the bound ends it.
@@ -496,40 +494,30 @@ function _test_lifecycle_1()
         @test termination(lifted).t == Float64(4 * lifted.model.deployment.Δt_frame)
         unbound = Simulation(feedback_model(); Δt_frame = 1//50)
         init!(unbound, set(u = (ref = 0.0,)))
-        # The bound is validated identically at the three binding sites: the same
+        # The bound is validated identically at the two binding sites: the same
         # payload — argument, reason and offending value — with the naming call the
         # one field that differs (§13.5, D-255, D-249).
         run_diagnostic = carried(@test_throws DiagnosticError{ArgumentInvalid} run!(unbound; t_end = -1.0))
-        replay_diagnostic = carried(@test_throws DiagnosticError{ArgumentInvalid} replay!(unbound, trace(unbound); t_end = -1.0))
         step_diagnostic = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(unbound; t_end = -1.0))
-        @test run_diagnostic.argument == replay_diagnostic.argument ==
-              step_diagnostic.argument == :t_end
-        @test run_diagnostic.reason == replay_diagnostic.reason ==
-              step_diagnostic.reason == :range
-        @test run_diagnostic.value == replay_diagnostic.value ==
-              step_diagnostic.value == -1.0
-        @test run_diagnostic.call === :run! && replay_diagnostic.call === :replay! &&
-              step_diagnostic.call === :step!
+        @test run_diagnostic.argument == step_diagnostic.argument == :t_end
+        @test run_diagnostic.reason == step_diagnostic.reason == :range
+        @test run_diagnostic.value == step_diagnostic.value == -1.0
+        @test run_diagnostic.call === :run! && step_diagnostic.call === :step!
     end
 
-    @testset "ignore_stop_requests names requester paths, validated at all three sites (§13.5, D-316)" begin
+    @testset "ignore_stop_requests names requester paths, validated at both sites (§13.5, D-316)" begin
         sim = Simulation(two_ramps(0.15, 0.35); Δt_frame = 1//10)
         init!(sim)
-        trc = trace(sim)                            # the header alone: `replay!` binds as `run!` does
         given = ("a/stop", "nope")                  # one requester, one path naming none
         run_err = failure(() -> run!(sim; t_end = 1.0, ignore_stop_requests = given))
-        replay_err = failure(() -> replay!(sim, trc; ignore_stop_requests = given))
         step_err = failure(() -> step!(sim; ignore_stop_requests = given))
-        run_diagnostic, replay_diagnostic, step_diagnostic =
-            only(diagnostics(run_err)), only(diagnostics(replay_err)), only(diagnostics(step_err))
+        run_diagnostic, step_diagnostic = only(diagnostics(run_err)), only(diagnostics(step_err))
         @test run_err isa DiagnosticError && run_diagnostic isa StopRequestInvalid
-        # identical at all three sites: the path, and the roster's paths in roster order
-        @test run_diagnostic.path == replay_diagnostic.path == step_diagnostic.path == "nope"
-        @test run_diagnostic.candidates == replay_diagnostic.candidates ==
-              step_diagnostic.candidates == ["a/stop", "b/stop"]
+        # identical at both sites: the path, and the roster's paths in roster order
+        @test run_diagnostic.path == step_diagnostic.path == "nope"
+        @test run_diagnostic.candidates == step_diagnostic.candidates == ["a/stop", "b/stop"]
         # The binding site is the one payload field that differs (§13.5, D-249).
-        @test run_diagnostic.site === :run! && replay_diagnostic.site === :replay! &&
-              step_diagnostic.site === :step!
+        @test run_diagnostic.site === :run! && step_diagnostic.site === :step!
         # Collected over the given paths: an assembly's path names no requester.
         err = failure(() -> run!(sim; t_end = 1.0, ignore_stop_requests = ("nope", "a", "b/stop")))
         @test [d.path for d in diagnostics(err)] == ["nope", "a"]
@@ -949,7 +937,7 @@ function _test_lifecycle_2()
         @test lifecycle(stepped) === :errored
     end
 
-    @testset "replay! reads §13.4's disposition off the roster as run! does (§13.4, §12.7, D-268)" begin
+    @testset "a replayed failure takes §13.4's disposition off the roster (§13.4, §12.7, D-268)" begin
         # The recording: frame 1's drain applies the armed batch, and the frame throws.
         recorded = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
         init!(recorded, set(u = (in = false,)))
@@ -961,6 +949,7 @@ function _test_lifecycle_2()
         attach!(sim, TailProbe(), NoClaim())
         logs, _ = Test.collect_test_logs() do
             replay!(sim, recording)
+            run!(sim)
         end
         @test lifecycle(sim) === :errored
         source = termination(sim).source
@@ -968,7 +957,8 @@ function _test_lifecycle_2()
         @test count(l -> l.level == Base.CoreLogging.Error, logs) == 1
         # Unattended: the deviceless reproduction still reaches the caller.
         unattended = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
-        @test_throws StepError{Exploded} replay!(unattended, recording)
+        replay!(unattended, recording)
+        @test_throws StepError{Exploded} run!(unattended)
         @test lifecycle(unattended) === :errored
     end
 
@@ -1115,8 +1105,7 @@ function _test_lifecycle_2()
         cp = checkpoint(sim)
         rig.at_restore[] = () -> (seen[] = (sim.run, lifecycle(sim), @atomic(sim.run.opened),
                                              staged_batch(harness(sim))))
-        for door in (() -> restore!(sim, cp), () -> replay!(sim, recording; restore = false,
-                                                              to_boundary = 3))
+        for door in (() -> restore!(sim, cp), () -> replay!(sim, recording; from = checkpoint(sim)))
             old = sim.run
             stage!(sim, "ref" => 9.0)
             door()
@@ -1128,7 +1117,7 @@ function _test_lifecycle_2()
         # `replay!` placed the feed at frame 4's record before the copy, so the
         # next frame applies the recording.
         rig.at_restore[] = () -> (seen[] = sim.run.feed.records[sim.run.feed.next].frame)
-        replay!(sim, recording; restore = false, to_boundary = 3)
+        replay!(sim, recording; from = checkpoint(sim))
         rig.at_restore[] = Returns(nothing)
         @test seen[] == 4 && mode(sim) === :replay
         step!(sim)

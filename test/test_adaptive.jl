@@ -137,6 +137,7 @@ function test_adaptive()
         # Its recording, whose header is the checkpoint, replays bit for bit.
         replayed = adaptive_sim()
         replay!(replayed, trace(resumed))
+        run!(replayed)
         @test same_snapshots(logged_cells(replayed), logged_cells(resumed))
         @test state(replayed, "plant").q === state(original, "plant").q
     end

@@ -333,6 +333,7 @@ function test_lattices()
         init!(twin, set(u = (in = 0.0,)))
         before = length(twin.model.stepper.fresh)
         replay!(twin, trace(sim))
+        run!(twin)
         @test twin.model.stepper.fresh[(before + 1):end] == flags
         @test state(twin, "c") == state(sim, "c")
     end
@@ -492,12 +493,6 @@ function test_lattices()
         # The instant spelling, counted from the origin.
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim; t_to = t0 + 0.2))
         @test d.call === :step! && d.argument === :t_to
-        # Replay's time spelling of the halt, against the recording's origin.
-        twin = Simulation(deployment)
-        init!(twin, set(u = (in = 0.0,)); t0)
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} replay!(twin, trace(sim);
-                                                                          to_time = t0 + 0.2))
-        @test d.call === :replay! && d.argument === :to_time
         # An unbounded run ends on `frame!`'s refusal at frame 10, as at the end
         # of the `Int` range.
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} run!(sim))

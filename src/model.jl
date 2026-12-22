@@ -676,11 +676,10 @@ _frames_fit(deployment::Deployment, t::Real, t₀::Real) =
                 _last_frame(deployment, _origin_clock(t₀)))
 _frames_to(deployment::Deployment, t::Real, t₀::Real) =
     _frames_to(t, _origin_clock(t₀), Float64(deployment.Δt_frame))
-_frame_at(deployment::Deployment, t::Real, t₀::Real) =
-    _frame_at(t, _origin_clock(t₀), Float64(deployment.Δt_frame))
 _frames_fit(model::Model, t::Real) = _frames_fit(model.deployment, t, model.exec.clock.t₀)
 _frames_to(model::Model, t::Real) = _frames_to(model.deployment, t, model.exec.clock.t₀)
-_frame_at(model::Model, t::Real) = _frame_at(model.deployment, t, model.exec.clock.t₀)
+_frame_at(model::Model, t::Real) =
+    _frame_at(t, _origin_clock(model.exec.clock.t₀), Float64(model.deployment.Δt_frame))
 
 # --- evaluation ---------------------------------------------------------------
 
@@ -1178,7 +1177,8 @@ function _wrap_step(model::Model, entry_boundary::Int, host::Symbol, err)
     StepError(CursorFrame(cursor.comp == 0 ? nothing :
                               model.deployment.build.structure.components[cursor.comp].path,
                           _fn_name(cursor.fn), cursor.phase, cursor.index, cursor.attempt),
-              _seconds(model.exec.clock.t), entry_boundary, host, _species(model, err))
+              _seconds(model.exec.clock.t), entry_boundary, _seconds(_grid_time(model, entry_boundary)),
+              host, _species(model, err))
 end
 
 # Design: §9.5, §13.4, D-221.

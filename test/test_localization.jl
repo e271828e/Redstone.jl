@@ -250,8 +250,8 @@ function test_localization()
         step!(relaxed; frames = 2)                     # the recording runs past the replay's end
         replayed_sim = Simulation(single(Relaxer(1.0, 0.05, 0.001)); Δt_frame = 1//10)
         init!(replayed_sim)
-        @test_logs (:warn, r"ChatteringBudget from loop") #=
-            =# replay!(replayed_sim, trace(relaxed); t_end = 0.3)
+        replay!(replayed_sim, trace(relaxed))
+        @test_logs (:warn, r"ChatteringBudget from loop") run!(replayed_sim; t_end = 0.3)
         @test mode(replayed_sim) === :replay           # every drain was the replay's
         @test writer_status(latest(replayed_sim), "loop").totals.chattering ==
               original_status.totals.chattering

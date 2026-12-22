@@ -713,6 +713,7 @@ end
         @test recording.schemas == ["harness" => [:h_ref, :V_ref, :δe_pilot, :δt_pilot, :engage]]
         replayed = Simulation(approach(solution); loop_deployment...)
         replay!(replayed, trace(flight))
+        run!(replayed)
         @test termination(replayed).t == termination(flight).t
         @test termination(replayed).source.reason == "touchdown"
         @test logged_times(replayed) == logged_times(flight)

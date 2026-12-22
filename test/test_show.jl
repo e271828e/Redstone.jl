@@ -677,7 +677,8 @@ function test_show()
                                          [quiet_record("loop"), quiet_record("device 1")])
         @test compact(with_residue) == "TerminationRecord(EndTimeReached at t = 0.5, 2 residue records)"
         replayed = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
-        replay!(replayed, trace(ended); to_boundary = 2)
+        replay!(replayed, trace(ended))
+        step!(replayed; frames = 2)
         @test compact(replayed) == "Simulation(initialized, frame 2 at t = 0.2)"
         @test startswith(plain(replayed), "Simulation: initialized, frame 2 at t = 0.2\n  input mode: replay\n")
         ramp = HookedRamp()

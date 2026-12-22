@@ -126,6 +126,7 @@ function dataplane_exchange()
               [[1 => down], [1 => up, 3 => (z = 3.0 + 0.0im, gear = down)]]
         twin = geared()
         replay!(twin, trc; log_signals = reads(gear = get_input("", :gear)))
+        run!(twin)
         @test series(twin, reads(gear = get_input("", :gear))).gear == logged.gear
         d = only(diagnostics(failure(() -> series(twin, reads(inner = get_input("", "knob.gear"))))))
         @test d isa ReadResolution && d.reason === :not_logged

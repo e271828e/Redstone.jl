@@ -902,13 +902,10 @@ function _test_devices_2()
         init!(sim, set(u = (in = false,)))
         @test lifecycle(sim) === :initialized && knob_round(sim) == (2.0, 0.01)
         step!(sim; frames = 2)
-        trc = trace(sim)
         refusals = Any[(:pace, p) for p in (0, -1, NaN, "1")]
         push!(refusals, (:margin, -1))
-        target = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
         for (argument, value) in refusals
             calls = ((:run!, () -> run!(sim; t_end = 0.2, argument => value)),
-                     (:replay!, () -> replay!(target, trc; argument => value)),
                      argument === :pace ? (:pace!, () -> pace!(sim, value)) :
                                           (:margin!, () -> margin!(sim, value)))
             for (call, attempt) in calls
@@ -918,7 +915,7 @@ function _test_devices_2()
             end
         end
         @test (pace(sim), margin(sim)) == (2.0, 0.01)    # every refusal precedes the write
-        @test lifecycle(sim) === :initialized && lifecycle(target) === :built
+        @test lifecycle(sim) === :initialized
         @test pace!(sim, Inf) === nothing && margin!(sim, Inf) === nothing   # Inf admitted by both
         step!(sim; frames = 1, t_end = 0.1)
         @test lifecycle(sim) === :stopped && knob_round(sim) == (2.0, 0.01)

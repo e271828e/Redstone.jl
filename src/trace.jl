@@ -214,7 +214,7 @@ end
 
 # Design: §12.7, D-447.
 # `==` cannot strand the cursor, since the records are sorted by frame,
-# `replay!` starts the cursor past the frame the feed starts from, and the
+# `_compile_feed` starts the cursor past the frame the feed starts from, and the
 # loop visits each later frame once.
 """Apply the records of `frame`, and return whether there was one."""
 function _apply_records!(feed::ReplayFeed, trc::Union{Nothing,RunTrace}, frame::Int)
