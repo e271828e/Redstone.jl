@@ -440,6 +440,12 @@ function test_library_controllers()
         @test_throws ArgumentError PID(Kp = 1.0, v = 0.0)
         @test_throws ArgumentError PID(Kp = SVector(1.0, 2.0), Tt = SVector(1.0, Inf), v = AsPort())
         @test build(PID(Kp = 1.0, Tt = AsPort(), v = AsPort())) isa Build
+        # `v` alone may be `nothing`.
+        for component_type in (PID, DiscretePID), name in keys(PID(Kp = 1.0).fixed)
+            name === :v && continue
+            err = failure(() -> component_type(; merge((Kp = 1.0,), (; name => nothing))...))
+            @test err isa ArgumentError && occursin("`$name`", err.msg)
+        end
         @test build(PID(Kp = 1.0, saturation = AsPort(), engaged = AsPort())) isa Build
         @test u_types(PID(Kp = AsPort(), Ki = 0.5)) == (r = Float64, y = Float64, Kp = Float64)
         @test keys(u_types(PID(Kp = 1.0, Ki = AsPort(), u_min = AsPort(), Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()))) ==

@@ -80,6 +80,10 @@ end
 
 """The parameters `given` as values, checked, each broadcast to its type in `types`."""
 function fixed_parameters(given::NamedTuple{names}, types; zero_legal::Bool) where {names}
+    for name in names
+        given[name] === nothing && name !== :v &&
+            throw(ArgumentError("`$name` needs a value or `AsPort()`, and only `v` may be `nothing`"))
+    end
     (; Tt, v, u_min, u_max) = given
     haskey(given, :τd) && check_time_constant(:τd, given.τd; zero_legal)
     check_time_constant(:Tt, Tt; zero_legal)
