@@ -313,8 +313,8 @@ function test_stepper()
     @testset "gate 4: the second backend holds the §9.8 invariant" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//1000, algorithm = Heun())
         init!(sim, set(u = (ref = 0.0,)))
-        integrate!(sim, 1e-3)
-        @test allocated_bytes(integrate!, sim, 1e-3) == 0
+        integrate!(sim.model, 1e-3)
+        @test allocated_bytes(integrate!, sim.model, 1e-3) == 0
         # The localizing frame allocates exactly its two boundaries' publications,
         # the t* one's and the frame top's — the framework-side carve-out (§9.8,
         # §11.2) — as under RK4 (gate 3).

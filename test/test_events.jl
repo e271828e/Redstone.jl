@@ -461,16 +461,16 @@ function test_events()
         # measured path even when nothing ever fires.
         sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 0.0,)))
-        boundary!(sim, 1); offtick_boundary!(sim)
-        @test allocated_bytes(boundary!, sim, 1) == 0
-        @test allocated_bytes(offtick_boundary!, sim) == 0
-        integrate!(sim, 0.1)
-        @test allocated_bytes(integrate!, sim, 0.1) == 0
+        boundary!(sim.model, 1); offtick_boundary!(sim.model)
+        @test allocated_bytes(boundary!, sim.model, 1) == 0
+        @test allocated_bytes(offtick_boundary!, sim.model) == 0
+        integrate!(sim.model, 0.1)
+        @test allocated_bytes(integrate!, sim.model, 0.1) == 0
 
         rotor_sim = Simulation(single(Rotor()); Δt_frame = 1//100)  # projection on the measured path
         init!(rotor_sim)
-        boundary!(rotor_sim, 1)
-        @test allocated_bytes(boundary!, rotor_sim, 1) == 0
+        boundary!(rotor_sim.model, 1)
+        @test allocated_bytes(boundary!, rotor_sim.model, 1) == 0
     end
 
     @testset "a handler's mode flip reaches its cell through the next sweep (§5.3, D-154)" begin

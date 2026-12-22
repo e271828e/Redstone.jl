@@ -62,7 +62,7 @@ function discrete_one_rate()
         run!(sim; t_end = 0.1)
         u₀, y₀ = signal(sim, "ctl", :u), signal(sim, "plant", :y)
         @test u₀ != 0.0
-        integrate!(sim, 0.02)
+        integrate!(sim.model, 0.02)
         @test signal(sim, "ctl", :u) == u₀   # untouched: never gathered, never written
         @test signal(sim, "plant", :y) != y₀
     end
@@ -1155,10 +1155,10 @@ function discrete_deployment()
         end
         sim2 = Simulation(SampledLoop(; ctl_rate = Relative(2)); Δt_frame = 1//200, Δt_base = 1//100)
         init!(sim2, set(u = (ref = 0.0,)))
-        integrate!(sim2, 0.005); offtick_boundary!(sim2); boundary!(sim2, 3)
-        @test allocated_bytes(integrate!, sim2, 0.005) == 0
-        @test allocated_bytes(offtick_boundary!, sim2) == 0
-        @test allocated_bytes(boundary!, sim2, 3) == 0
+        integrate!(sim2.model, 0.005); offtick_boundary!(sim2.model); boundary!(sim2.model, 3)
+        @test allocated_bytes(integrate!, sim2.model, 0.005) == 0
+        @test allocated_bytes(offtick_boundary!, sim2.model) == 0
+        @test allocated_bytes(boundary!, sim2.model, 3) == 0
     end
 
     @testset "an overlaid store is the next tick's state, its held cell kept until then (§12.6, §14.5, D-273, D-429)" begin

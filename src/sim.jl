@@ -538,16 +538,8 @@ function assert_configurable(sim::Simulation, op::Symbol)
     nothing
 end
 
-# The model's doors on the simulation, each forwarded to its model (model.jl, D-317).
+# Forwarded to the model (model.jl, D-317).
 phase_bodies(sim::Simulation) = phase_bodies(sim.model)
-# `apply!` takes the model's ungated `_apply_plan!`, since the simulation
-# holds the claim that the model's gate checks (D-318).
-apply!(sim::Simulation, plan::ConditionPlan) = _apply_plan!(sim.model, plan)
-@inline evaluate!(sim::Simulation) = evaluate!(sim.model)
-@inline boundary!(sim::Simulation, tick::Int) = boundary!(sim.model, tick)
-@inline offtick_boundary!(sim::Simulation) = offtick_boundary!(sim.model)
-@inline boundary_zero!(sim::Simulation) = boundary_zero!(sim.model)
-@inline integrate!(sim::Simulation, h) = integrate!(sim.model, h)
 
 # Design: §11.4, §11.8, §12.6, D-255, D-274.
 # The log, the trace, the feed and the record need no clearing, since each door

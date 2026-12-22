@@ -181,7 +181,7 @@ end
 # initial condition (§9.8).
 function quiet_boundaries_allocate_nothing(sim, initial)
     init!(sim, initial)
-    boundary!(sim, 1); offtick_boundary!(sim)
-    @test allocated_bytes(boundary!, sim, 1) == 0
-    @test allocated_bytes(offtick_boundary!, sim) == 0
+    boundary!(sim.model, 1); offtick_boundary!(sim.model)
+    @test allocated_bytes(boundary!, sim.model, 1) == 0
+    @test allocated_bytes(offtick_boundary!, sim.model) == 0
 end

@@ -62,8 +62,8 @@ function table_mixed_cell()
         init!(sim)
         out = signal(sim, "c", :out)
         @test out isa TaggedValue{Float64} && out.n === 1
-        integrate!(sim, 1e-2)
-        @test allocated_bytes(integrate!, sim, 1e-2) == 0
+        integrate!(sim.model, 1e-2)
+        @test allocated_bytes(integrate!, sim.model, 1e-2) == 0
 
         # The pinned leaf inside a declared struct (D-263): homogeneous at nominal
         # (K = 1), mixed off it — same declaration, and at `Dual` the `T` half
