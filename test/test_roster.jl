@@ -26,6 +26,14 @@ claims(::Drifted) = ("a",)
 struct Unwritten <: AbstractBinding end              # output side only: absent here
 is_output(::Unwritten) = true
 
+# Its `claims` says that it runs, and waits to be released.
+struct GatedClaims <: AbstractBinding
+    entered::Channel{Nothing}
+    release::Channel{Nothing}
+end
+is_input(::GatedClaims) = true
+claims(b::GatedClaims) = (put!(b.entered, nothing); take!(b.release); ("u",))
+
 # Empties the roster from its loop body and reports one datum, then stops the
 # run once a frame top has drained the report. The write reaches past §11.3's
 # gate, which refuses `detach!` while running; `shutdown!` is logged.
@@ -353,6 +361,25 @@ function test_roster()
         attach!(sim, dev, Enumerated("u"))
         @test sim.data_plane.roster[end].id == 3              # the probe took 2: ids are never reused
         detach!(sim, dev)
+    end
+
+    @testset "a run that opens while `claims` waits refuses the attachment and keeps its writers (§11.3, D-522)" begin
+        binding = GatedClaims(Channel{Nothing}(1), Channel{Nothing}(1))
+        sim = Simulation(chain3(); Δt_frame = 1//100)
+        attached = Threads.@spawn failure(() -> attach!(sim, Pad("d"), binding))
+        take!(binding.entered)                 # past the first gate, at `built`
+        init!(sim, set(u = (u = 0.0,)))
+        put!(binding.release, nothing)
+        err = fetch(attached)
+        @test err isa DiagnosticError{ServiceLifecycle} && diagnostic(err).op === :attach! &&
+              diagnostic(err).status === :initialized
+        @test isempty(sim.data_plane.roster) && sim.data_plane.next_id == 1
+        run!(sim; t_end = 0.05)
+        @test lifecycle(sim) === :stopped
+        # The binding's channel holds a release already, and the roster is open again.
+        put!(binding.release, nothing)
+        attach!(sim, Pad("d"), binding)
+        @test only(sim.data_plane.roster).id == 1
     end
 
     @testset "stop! then step! closes an open run, and restore! carries the session over a roster change (§11.3, §12.1, D-522)" begin

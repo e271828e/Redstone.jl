@@ -710,7 +710,8 @@ const NO_SCHEMAS = Pair{String,Vector{Symbol}}[]
 # D-317, D-429, D-524, D-527, D-530, D-540, D-543, D-544.
 # A refused reservation leaves the old run installed with its log, and the trace's
 # comes second, so a refused log leaves no page mapped for its collection to miss.
-# `settle` is unspecialized, so the doors share one compile.
+# `settle` is unspecialized, so the doors share one compile. The roster's lock
+# holds off a roster change until the run reads as open (see `attach!`).
 """
 Install the run the door `op` opens at `frame` and `boundary`, then call `settle` with its hooks
 to write the model and publish, `inherited` and `feed` an attached recording's schemas and records.
@@ -718,22 +719,24 @@ to write the model and publish, `inherited` and `feed` an attached recording's s
 function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::Recording,
                 frame::Int, boundary::Int, inherited = NO_SCHEMAS, feed = nothing)
     plane, table = sim.data_plane, sim.model.exec.table
-    run_log = _reserve_log(sim, op, recording)
-    run_trace = _reserve_trace(sim, op, recording, inherited)
-    # the trace's length starts at `frame`, so its records carry the trajectory's ordinals
-    run_trace === nothing || (run_trace.frames = frame)
-    # the first write, so a throw past it leaves an unopened run
-    sim.run = Run(run_log, run_trace, feed, nothing, frame, boundary, false)
-    _fill_pool!(plane, table, sim.model.deployment.build)
-    _collect_dropped_logs(Sys.total_memory())
-    _take!(_loop_writer(plane).diag)     # a replaced log's advisory, which no frame drained
-    _report_log_memory!(plane, run_log, Sys.total_memory())
-    foreach(_reset!, plane.writers)
-    @atomic sim.control.stop_issuer = nothing
-    settle(LoopHooks(sim, nothing, NONE_IGNORED))
-    # taken after the settling, so a throw inside it leaves no header
-    run_trace === nothing || (run_trace.header = _checkpoint(sim))
-    @atomic :release sim.run.opened = true   # the last write
+    @lock plane.claimedby.lock begin
+        run_log = _reserve_log(sim, op, recording)
+        run_trace = _reserve_trace(sim, op, recording, inherited)
+        # the trace's length starts at `frame`, so its records carry the trajectory's ordinals
+        run_trace === nothing || (run_trace.frames = frame)
+        # the first write, so a throw past it leaves an unopened run
+        sim.run = Run(run_log, run_trace, feed, nothing, frame, boundary, false)
+        _fill_pool!(plane, table, sim.model.deployment.build)
+        _collect_dropped_logs(Sys.total_memory())
+        _take!(_loop_writer(plane).diag)     # a replaced log's advisory, which no frame drained
+        _report_log_memory!(plane, run_log, Sys.total_memory())
+        foreach(_reset!, plane.writers)
+        @atomic sim.control.stop_issuer = nothing
+        settle(LoopHooks(sim, nothing, NONE_IGNORED))
+        # taken after the settling, so a throw inside it leaves no header
+        run_trace === nothing || (run_trace.header = _checkpoint(sim))
+        @atomic :release sim.run.opened = true   # the last write
+    end
     nothing
 end
 
@@ -1407,8 +1410,9 @@ end
 
 # Design: §10.7, §11.1, §11.3, §12.2, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6,
 # D-101, D-201, D-203, D-218, D-261, D-268, D-269, D-310, D-316, D-317.
-# The run reads its own copy of the roster, never `plane.roster`, which only
-# the doors publish with.
+# No roster change lands from the door that opens a run to the run's end (see
+# `attach!`), so the loop and the tail read `plane.roster` and `plane.writers`
+# as the door found them.
 """
 Run from the freeze to the terminal store, rethrowing a loop failure when the
 roster is empty and logging it otherwise.
@@ -2180,8 +2184,7 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
     gatherer = is_output(new_binding) ?
         _compile_binding_reads(reads(new_binding), typeof(new_binding),
                                sim.model.deployment.build) : nothing
-    device_id = plane.next_id                             # assigned on admission alone: a
-    plane.next_id += 1                             # rejected attach consumes no id
+    device_id = plane.next_id
     writer = Writer(sim.model.exec, "device $device_id ($(_typename(dev)))", claim; is_device = true)
     hazard = HazardSlot{typeof(sim.model.exec.table)}(nothing)   # scanned for the simulation's life
     handle = DeviceHandle(new_binding, writer, plane.claimedby, sim.control, plane.published, hazard,
@@ -2189,8 +2192,13 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
                           gatherer, sim.model.deployment.build.structure,
                           sim.model.exec.act.layout, sim.control.counter, false)
     entry = RosterEntry(dev, device_id, should_abort, handle)
-    reclaim!(plane, sim.model.exec, RosterEntry[plane.roster; entry])
-    push!(plane.hazards, hazard)
+    # Gated again, since a run may have opened while `claims` or `reads` ran.
+    @lock plane.claimedby.lock begin
+        _assert_lifecycle(sim, :attach!, ROSTER_LEGAL)
+        reclaim!(plane, sim.model.exec, RosterEntry[plane.roster; entry])
+        push!(plane.hazards, hazard)
+        plane.next_id += 1                 # a rejected attach consumes no id
+    end
     if is_greedy(new_binding) && isempty(claim)
         # The entry's own cell holds the warning, which every status from the
         # first drain carries, and the logged line is presentation (§11.3,
@@ -2223,13 +2231,15 @@ once `errored`, as `attach!` is. A device not on the roster is refused as
 """
 function detach!(sim::Simulation, dev::AbstractDevice)
     plane = sim.data_plane
-    _assert_lifecycle(sim, :detach!, ROSTER_LEGAL)
-    slot = findfirst(e -> e.dev === dev, plane.roster)
-    slot === nothing && refuse(NotAttached(device = _typename(dev),
-                                           roster = [_who(e) for e in plane.roster]))
-    handle = plane.roster[slot].handle
-    reclaim!(plane, sim.model.exec, deleteat!(copy(plane.roster), slot))
-    @atomic :release handle.detached = true   # D-244
+    @lock plane.claimedby.lock begin          # as `attach!` holds it
+        _assert_lifecycle(sim, :detach!, ROSTER_LEGAL)
+        slot = findfirst(e -> e.dev === dev, plane.roster)
+        slot === nothing && refuse(NotAttached(device = _typename(dev),
+                                               roster = [_who(e) for e in plane.roster]))
+        handle = plane.roster[slot].handle
+        reclaim!(plane, sim.model.exec, deleteat!(copy(plane.roster), slot))
+        @atomic :release handle.detached = true   # D-244
+    end
     nothing
 end
 
