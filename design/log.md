@@ -27059,6 +27059,14 @@ The same paragraph of [§9.8][s9-8] named arena allocation, in the style of the 
 Bumper.jl, as a tool for scoped temporaries. Nothing in the framework uses one,
 and a component's scratch is its workspace ([§8.2][s8-2]). The sentence is removed.
 
+Annotation (2026-12-22): the schedule is now measured on the tree after
+[D-528][d-528] and [D-540][d-540], and the position stands. Beside a device that allocates, at
+four fifths load, a young collection asked for every 1 MB had 99 frames of
+200 000 start more than 200 µs late, against 79 without it, over ten runs of
+each. The median pause fell from 246 to 198 µs, and the pause in all rose from
+20 to 43 ms a run. The figures are section 5 of
+`design/reports/20261222_lateness_campaign/report.md`.
+
 **Rejected.**
 - *A young collection in the pacer's wait, once enough is allocated and the wait
   covers 1.25 times the recent pauses:* it changes no contract and costs only
