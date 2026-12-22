@@ -780,7 +780,7 @@ function test_readers()
             add!(selector, leaf) = (push!(selectors, Symbol(:r, length(selectors) + 1) => selector);
                                     push!(expected, leaf))
             for (ci, entry) in enumerate(build_.structure.components)
-                for (port, P) in pairs(keyed_outs(decls[ci]))
+                for (port, P) in pairs(decls[ci].outs)
                     value = signal(sim, entry.path, port)
                     for (name, leaf) in zip(leaf_names(P), _leaf_values(value))
                         add!(get_output(entry.path, address(port, name)), leaf)

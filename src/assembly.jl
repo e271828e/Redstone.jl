@@ -51,6 +51,7 @@ struct Child
     segment::String             # "trim", "loops/l1", or "l1" under a transparent container
     field::Symbol
     instance::AbstractComponent
+    Child(segment::String, field::Symbol, @nospecialize(instance)) = new(segment, field, instance)
 end
 
 # Design: §8.5, D-211.
@@ -363,18 +364,13 @@ function _walked_faces(@nospecialize(comp), side::Int, contract, wires, face_of)
     memo = WALK_FACES[]
     memo !== nothing && haskey(memo, comp) && return copy(memo[comp][side])
     classify("", comp) === PRIMITIVE &&
-        return _contract_faces(invoke_declaration(contract, comp), default_name(contract))
-    entries = invoke_declaration(wires, comp)
+        return String.(keys(_contract(contract, comp)))
     # The walk's shape check, which a miss has not met (D-477).
-    shape_diags = _check_wire_shape("", nameof(wires), entries, Diagnostic[])
+    shape_diags = Diagnostic[]
+    entries = _wire_entries("", wires, comp, shape_diags)
     refuse_any(shape_diags)
     String[String(face_of(pair)) for pair in entries]
 end
-
-# Design: D-437.
-"""The face names of the contract `written`, a bare one's its default `letter`."""
-_contract_faces(@nospecialize(written), letter::Symbol) =
-    String[String(face) for face in keys(_keyed(written, letter))]
 
 # --- §8.8's passthrough helpers (D-209) ---------------------------------------
 
@@ -538,13 +534,6 @@ end
 
 # --- tier classification (§8.2, §8.5, D-195, D-220, D-263) --------------------
 
-# Design: §8.2, D-438.
-"""
-The `name => value` pairs of store value `contents`, a bare value's one pair
-under `letter`, none for `nothing`.
-"""
-store_fields(@nospecialize(contents), letter::Symbol) = pairs(_keyed(contents, letter))
-
 """Each store of `declared`, its declaration's name, its letter and its contents."""
 _stores(declared::Declared) =
     Tuple{Symbol,Symbol,Any}[(:x_init, :x, declared.x), (:s_init, :s, declared.s),
@@ -563,7 +552,7 @@ end
 """Collect into `diags` each store field of a type or a name its store does not take."""
 function check_stores(path::String, declared::Declared, diags::Vector{Diagnostic})
     for (store, letter, contents) in _stores(declared),
-        (name, value) in store_fields(contents, letter)
+        (name, value) in pairs(_keyed(contents, letter))
         P = typeof(value)
         refused = store === :x_init ? _state_leaf_refusal(value) : refused_position(P)
         if refused !== nothing && store === :x_init
@@ -600,14 +589,11 @@ end
 
 # Design: §8.2, §8.6, D-046, D-437.
 function check_contract_names(path::String, declared::Declared, diags::Vector{Diagnostic})
-    for (declaration, written) in Tuple{Symbol,Any}[(:u_types, declared.ins),
-                                                    (:y_types, declared.outs)]
-        written isa NamedTuple || continue
-        for name in keys(written)
-            is_identifier(name) ||
-                push!(diags, IllegalName(path = path, site = :contract, name = String(name),
-                                         declaration = declaration))
-        end
+    for (declaration, contract) in ((:u_types, declared.ins), (:y_types, declared.outs)),
+        name in keys(contract)
+        is_identifier(name) ||
+            push!(diags, IllegalName(path = path, site = :contract, name = String(name),
+                                     declaration = declaration))
     end
 end
 
@@ -663,12 +649,9 @@ function classify_tier(path::String, @nospecialize(comp), declared::Declared,
                                            found = Symbol(tier_word(vote_tier)),
                                            announced = Symbol(tier_word(tier))))
     end
-    for (name, site, letter, contract) in
-        Tuple{Symbol,Symbol,Symbol,Any}[(:u_types, :face, :u, declared.ins),
-                                        (:y_types, :port, :y, declared.outs)]
-        # `_keyed` reads `nothing` as no entry, a store's spelling; on a contract
-        # it is one bare value, refused below (§8.2).
-        entries = contract === nothing ? NamedTuple{(letter,)}((nothing,)) : _keyed(contract, letter)
+    for (name, site, letter, contract) in ((:u_types, :face, :u, declared.ins),
+                                           (:y_types, :port, :y, declared.outs))
+        entries = contract.bare && isempty(contract) ? Keyed(nothing, letter) : contract
         for (entry_name, written) in pairs(entries)
             if site === :port && _withholds(written)
                 push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
@@ -760,12 +743,12 @@ to a named assembly's. The rate declaration's field-name sugar, keying on the
 field rather than on a path segment, keeps working as
 `(children = Relative(2),)` for the uniform case.
 """
-struct Group{C <: NamedTuple, W, I, O, R <: NamedTuple} <: AbstractComponent
-    children::C
-    local_wires::W
-    input_wires::I
-    output_wires::O
-    sample_times::R
+struct Group <: AbstractComponent
+    children::NamedTuple
+    local_wires::Any
+    input_wires::Any
+    output_wires::Any
+    sample_times::NamedTuple
 end
 
 # Design: §8.5, D-303, D-473.
@@ -855,15 +838,11 @@ Group(g::Group; children = g.children, local_wires = g.local_wires,
 _entries(wires::Pair) = (wires,)
 _entries(wires) = wires
 
-# Design: §8.5, §8.8, §9.7, D-289, D-473.
-# `g` is unspecialized, here and in the three wire declarations, so each
-# compiles once for every `Group`. `getfield` avoids a `getproperty` compiled
-# per group type.
-_declared(fn::Function, @nospecialize(g)) = _entries(fn(g))
-_declared(wires, @nospecialize(g)) = wires
+# Design: §8.5, §8.8, D-473.
+_declared(@nospecialize(wires), g) = wires isa Function ? _entries(wires(g)) : wires
 
-local_wires(@nospecialize(g::Group)) = _declared(getfield(g, :local_wires), g)
-input_wires(@nospecialize(g::Group)) = _declared(getfield(g, :input_wires), g)
-output_wires(@nospecialize(g::Group)) = _declared(getfield(g, :output_wires), g)
+local_wires(g::Group) = _declared(g.local_wires, g)
+input_wires(g::Group) = _declared(g.input_wires, g)
+output_wires(g::Group) = _declared(g.output_wires, g)
 sample_times(g::Group) = g.sample_times
 transparent_container(::Group) = :children  # COV_EXCL_LINE

@@ -260,11 +260,11 @@ _endpoint((path, port)::Tuple{String,Symbol}) = (path = path, port = String(port
 # --- faces and the kind marker --------------------------------------------------
 
 # Design: §8.2, §13.9, D-437.
-function _primitive_faces(fn, @nospecialize(written))
+function _primitive_faces(fn, contract::Keyed)
     NamedTuple[fn === u_types ?
                    merge(_primitive_face(name, _unmarked(P)), (no_feedthrough = _withholds(P),)) :
                    _primitive_face(name, P)
-               for (name, P) in pairs(_keyed(written, default_name(fn)))]
+               for (name, P) in pairs(contract)]
 end
 
 function _primitive_face(name::Symbol, @nospecialize(declared::Type))

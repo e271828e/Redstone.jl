@@ -421,23 +421,22 @@ function resolve_condition(node::ConditionNode, build::Build, ::Type{T} = Float6
         ci === nothing && continue
         comp_entry = structure.components[ci]
         decl = decls[ci]
-        declared = entry.store === :x ? decl.x : entry.store === :s ? decl.s : comp_entry.declared.m
-        if declared === nothing
+        fields = _store_fields(entry.store, decl, comp_entry)
+        if isempty(fields)
             push!(diags, _no_store(entry, comp_entry.tier))
             continue
         end
         # A bare payload found no bare store at flattening (D-438).
         entry.field === nothing &&
             (push!(diags, _condition_violation(entry, :store_shape;
-                                               candidates = collect(keys(declared))));
+                                               candidates = copy(fields.names)));
              continue)
-        fields = _keyed(declared, _store_letter(entry.store))
         haskey(fields, entry.field) ||
             (push!(diags, _undeclared(entry, comp_entry, fields, T)); continue)
         # The `s` and `m` stores hold one type at every activation (§9.4).
         leaf_type = typeof(fields[entry.field])
         declared_type = entry.store === :x ?
-            typeof(_keyed(nominal.decls[ci].x, _store_letter(:x))[entry.field]) : leaf_type
+            typeof(_store_fields(:x, nominal.decls[ci], comp_entry)[entry.field]) : leaf_type
         target = _conversion_target(leaf_type, declared_type, typeof(entry.value), T)
         (ok, v) = _converted(target, entry, T)
         ok || (push!(diags, _unconvertible(entry, entry.value, target, T)); continue)
@@ -450,8 +449,11 @@ function resolve_condition(node::ConditionNode, build::Build, ::Type{T} = Float6
     # each partial store merged onto its base now (§14.1, §14.3, D-429)
     stores = Tuple{Symbol,Int,Any}[]
     for ((store, ci), overlay) in overlays
-        stored = base(store, ci)
-        push!(stores, (store, ci, convert(typeof(stored), _store_overlay(stored, (; overlay...)))))
+        stored = _keyed(base(store, ci), store)
+        for (field, v) in overlay
+            stored.values[findfirst(==(field), stored.names)] = v
+        end
+        push!(stores, (store, ci, spelled_value(stored)))
     end
     ConditionPlan{T}(xs, stores, inputs, faces)
 end
@@ -485,15 +487,15 @@ bare and `nothing` where it is named or absent or `path` is an assembly.
 """
 function _bare_field(structure::Structure, decls::Vector{Decls}, path::String, store::Symbol)
     ci = _component_index(structure, path)
-    ci === nothing && return nothing
-    declared = store === :x ? decls[ci].x : store === :s ? decls[ci].s :
-               store === :m ? structure.components[ci].declared.m : decls[ci].ins
-    _supplied_head(declared, _store_letter(store))
+    ci === nothing ? nothing :
+        _supplied_head(store === :input ? decls[ci].ins :
+                                          _store_fields(store, decls[ci], structure.components[ci]))
 end
 
-# Design: D-437, D-438.
-_store_letter(store::Symbol) = default_name(store === :x ? x_init : store === :s ? s_init :
-                                            store === :m ? m_init : u_types)
+# Design: D-438.
+"""The fields the component of `entry` declares in its store `:x`, `:s` or `:m`."""
+_store_fields(store::Symbol, decl::Decls, entry::ComponentEntry) =
+    _keyed(store === :x ? decl.x : store === :s ? decl.s : entry.declared.m, store)
 
 # Design: §14.3.
 """The declared value of component `ci`'s store `:s` or `:m`, as a merge base."""
@@ -502,10 +504,6 @@ _declared_stores(build::Build, act::Activation) =
 
 # Design: §14.2.
 resolve_condition(other, ::Build, ::Type = Float64; kw...) = _node_misuse(other, ())
-
-# Design: §14.1, §14.3.
-_store_overlay(defaults::NamedTuple, overlay::NamedTuple) = merge(defaults, overlay)
-_store_overlay(defaults, overlay::NamedTuple) = only(overlay)
 
 # Design: §13.2, D-507, D-509.
 # `convert`'s result is asserted, since Base does not hold `convert` to its type
@@ -579,16 +577,15 @@ _no_store(entry::CEntry, tier::Tier) =
     _condition_violation(entry, :no_store; tier = Symbol(tier_word(tier)))
 
 # Design: §14.1.
-function _undeclared(entry::CEntry, comp_entry::ComponentEntry, fields::NamedTuple,
-                     ::Type{T}) where {T}
+function _undeclared(entry::CEntry, comp_entry::ComponentEntry, fields::Keyed, ::Type{T}) where {T}
     (; instance, declared, tier) = comp_entry
-    role = haskey(_keyed(declared.outs, default_name(y_types)), entry.field) ? :output_port :
-           haskey(_keyed(declared.ins, default_name(u_types)), entry.field) ? :input_port :
+    role = haskey(declared.outs, entry.field) ? :output_port :
+           haskey(declared.ins, entry.field) ? :input_port :
            declares(declared, ws_init) &&
            haskey(invoke_declaration(ws_init, instance, tier === CONTINUOUS ? T : Float64), entry.field) ?
                :workspace :
            nothing
-    _condition_violation(entry, :undeclared_field; candidates = collect(keys(fields)), role = role)
+    _condition_violation(entry, :undeclared_field; candidates = copy(fields.names), role = role)
 end
 
 # Design: §9.4, §14.3, D-263.

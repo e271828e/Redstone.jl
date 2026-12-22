@@ -271,8 +271,7 @@ function build_port_classes()
         motor_build = build(fed(Motor(1.0), "M_load"))
         ci = index_of(motor_build.structure, "c")
         @test Tuple(motor_build.outputs.components[ci].stage1) === (:ω, :running)
-        @test keys(activation(motor_build, Float64).products[ci]) ===
-              (:ω, :running, :M_shaft)
+        @test keys(activation(motor_build, Float64).products[ci]) == [:ω, :running, :M_shaft]
         # The hand-down carries the stage-1 return, so `y_x` is now in stage 2's
         # bundle.
         @test bundle_names(y_feedthrough, Declared(Motor(1.0)), CONTINUOUS,
@@ -1919,7 +1918,7 @@ function build_label_ports()
         model = Group((; rd = GearReader()); input_wires = ("gear" => "rd/gear", "x" => "rd/x"))
         gear_root_build = build(model)
         @test activation(gear_root_build, Float64).products[
-                  index_of(gear_root_build.structure, "rd")].code == 1
+                  index_of(gear_root_build.structure, "rd")][:code] == 1
         # Probe values are probe-scoped: the run's value is the one the fragment
         # authored, and an enum converts through the condition apply as itself.
         sim = Simulation(gear_root_build; Δt_frame = 1//10)
@@ -1931,10 +1930,10 @@ function build_label_ports()
     @testset "an enum mode is returned from stage 1 (§11.2)" begin
         gear_mode_build = build(single(GearMode()))
         ci = index_of(gear_mode_build.structure, "c")
-        stage1 = Tuple(gear_mode_build.outputs.components[ci].stage1)
-        @test activation(gear_mode_build, Float64).products[ci][stage1] ===
-              (gear = up, y = 0.0)
-        @test keys(activation(gear_mode_build, D8).products[ci][stage1]) === (:gear, :y)
+        @test gear_mode_build.outputs.components[ci].stage1 == [:gear, :y]
+        nominal, dual = (activation(gear_mode_build, T).products[ci] for T in (Float64, D8))
+        @test (nominal[:gear], nominal[:y]) === (up, 0.0)
+        @test haskey(dual, :gear) && haskey(dual, :y)
         dual_model = Model(gear_mode_build, D8; Δt_frame = 1//10)
         @test signal(dual_model, "c", :gear) === up
     end
@@ -2268,11 +2267,11 @@ function build_bare_contracts()
             act = activation(built, T)
             @test haskey(act.layout.addr, ("plant/loop/flow", :y))
             @test act.layout.addr[("plant", :total)] === act.layout.addr[("plant/summer", :y)]
-            # The declared shape is kept, the keyed form read off it (D-437).
+            # The declared shape is kept beside the names (D-437).
             spin = act.decls[index_of(structure, "plant/spin")]
-            @test spin.outs === SVector{2,T} && is_bare(spin.outs) && is_bare(spin.ins)
-            @test keyed_outs(spin) == (y = SVector{2,T},) && keyed_ins(spin) == (u = T,)
-            @test keys(act.products[index_of(structure, "plant/loop/flow")]) == (:y,)
+            @test spin.outs.bare && spin.ins.bare
+            @test collect(pairs(spin.outs)) == [(:y, SVector{2,T})] && collect(pairs(spin.ins)) == [(:u, T)]
+            @test keys(act.products[index_of(structure, "plant/loop/flow")]) == [:y]
         end
         # The run: `ẋ = -2x` from 1, the summer counting `u` per tick.
         sim = Simulation(built; Δt_frame = 1//100, Δt_base = 1//100)
@@ -2298,10 +2297,9 @@ function build_bare_contracts()
         # `Negator` declares `(y = Float64,)` and returns a `NamedTuple`; keyed
         # alike, the two shapes differ in the declared value alone.
         named, bare = build(fed(Negator())), build(BareRamp())
-        @test keyed_outs(only(activation(named, Float64).decls)) ==
-              keyed_outs(only(activation(bare, Float64).decls))
-        @test !is_bare(only(activation(named, Float64).decls).outs)
-        @test is_bare(only(activation(bare, Float64).decls).outs)
+        named_outs, bare_outs = (only(activation(b, Float64).decls).outs for b in (named, bare))
+        @test collect(pairs(named_outs)) == collect(pairs(bare_outs))
+        @test !named_outs.bare && bare_outs.bare
     end
     @testset "a loop through bare ports is named on the default faces (§13.8, D-437)" begin
         d = only(diagnostics(failure(() -> build(Group((; a = BareScale(), b = BareScale());
@@ -2462,7 +2460,7 @@ function build_embed_accept()
         # lifts to the activation scalar as a zero-partial.
         gear_state_build = build(Group((; c = GearStateSource())))
         v = activation(gear_state_build, D8).products[
-                index_of(gear_state_build.structure, "c")].gs
+                index_of(gear_state_build.structure, "c")][:gs]
         @test v isa GearState{D8} && v.gear === down && ForwardDiff.value(v.h) == 1.0
     end
 
@@ -2599,21 +2597,21 @@ end
 const DECLARATION_LAYER = (
     build, flatten_tree, _walk!, _enter_level!, at_component,
     invoke_declaration, invoke_probed, declarations, classify, classify_tier,
-    check_store_form, check_stores, _check_root_faces, _check_wire_shape,
+    check_store_form, check_stores, _check_root_faces, _wire_entries,
     Declared, defined_names, foreign_declarations,
-    has_stage, _declares, _declares_workspace, declared_at, bundle_names,
-    _children, _walked_children, _walked_faces, _contract_faces,
+    has_stage, _declares, _declares_workspace, contract_at, bundle_names,
+    _children, _walked_children, _walked_faces, _contract,
     resolve_terminal, resolve_endpoint, _workspace, _check_handler,
     _wire!, _check_transparent, _container_fields, _elements, _element_keys,
     _is_container, terminal_producer, face_routes, membership, LevelEntry, Child,
     local_wires, input_wires, output_wires)
 
 # The layer's functions that take no scalar: the list less those that take one
-# in an argument, a `::Type{T}` parameter (`declarations`, `declared_at`,
+# in an argument, a `::Type{T}` parameter (`declarations`, `contract_at`,
 # `_workspace`) or a closure or vararg that carries it (`at_component`,
 # `invoke_declaration`). Those compile once per activation scalar by design.
 const SCALAR_FREE_LAYER = Tuple(fn for fn in DECLARATION_LAYER
-                                if fn ∉ (declarations, declared_at, _workspace,
+                                if fn ∉ (declarations, contract_at, _workspace,
                                          at_component, invoke_declaration))
 
 specialization_counts(fns = DECLARATION_LAYER) =
@@ -2643,25 +2641,23 @@ function build_specializations()
     end
 
     @testset "nor does a new root type (§9.7, D-289)" begin
-        # A `Group`'s type spells its children, so two widths over one known type
-        # are two root types. The output face takes each build through endpoint
-        # resolution at the root.
-        build_opaque(Group((; a = FreshSawtoothA(1.0), b = FreshSawtoothA(2.0));
-                           output_wires = "a/q" => "q"))
+        # Two widths over one known type are two root types. The output face takes
+        # each build through endpoint resolution at the root.
+        build_opaque(FreshBank((; a = FreshSawtoothA(1.0), b = FreshSawtoothA(2.0)),
+                               (), ("a/q" => "q",)))
         counts = specialization_counts()
-        build_opaque(Group((; a = FreshSawtoothA(1.0), b = FreshSawtoothA(2.0),
-                              c = FreshSawtoothA(3.0));
-                           output_wires = "a/q" => "q"))
+        build_opaque(FreshBank((; a = FreshSawtoothA(1.0), b = FreshSawtoothA(2.0),
+                                  c = FreshSawtoothA(3.0)), (), ("a/q" => "q", "b/q" => "p")))
         @test specialization_counts() == counts
     end
 
     @testset "nor does a root that fans an input (§9.7, D-289)" begin
         # The fan resolves each endpoint against the root.
-        build_opaque(Group((; a = SampledLoop(), b = SampledLoop());
-                           input_wires = "ref" => ("a/ref", "b/ref")))
+        build_opaque(FreshBank((; a = SampledLoop(), b = SampledLoop()),
+                               ("ref" => ("a/ref", "b/ref"),), ()))
         counts = specialization_counts()
-        build_opaque(Group((; a = SampledLoop(), b = SampledLoop(), c = SampledLoop());
-                           input_wires = "ref" => ("a/ref", "b/ref", "c/ref")))
+        build_opaque(FreshBank((; a = SampledLoop(), b = SampledLoop(), c = SampledLoop()),
+                               ("ref" => ("a/ref", "b/ref", "c/ref"),), ()))
         @test specialization_counts() == counts
     end
 
@@ -2679,7 +2675,9 @@ function build_specializations()
         # The first width compiles what the functions compile once. The frame
         # after the build runs the gathers and scatters the build does not.
         # `_atom` is off the list, since walks compiled per type infer it too.
-        layer = (Redstone._bundle_values, Redstone._bundle_side,
+        layer = (Redstone.Keyed, Redstone._keyed, Redstone.spelled_value, Redstone._new, Redstone._bundle,
+                 Redstone._probed_products, Redstone._embed, retype, _walked_type, leaf_types, leaf_names,
+                 _leaf_values, refused_position, Redstone.misnamed_position, _accepts_wire,
                  _reconstruct_expr, Redstone._rebuild_expr, _flatten_expr, Redstone._buffer_leaves,
                  _block_leaves, Redstone._mismatches, Redstone._field_names, Redstone._side_type)
         function first_frame(N)

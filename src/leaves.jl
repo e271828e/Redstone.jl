@@ -4,6 +4,10 @@
 # follow.
 # Design: §4.1, §4.3, §7.1, §7.2, D-162, D-238, D-507, D-518.
 
+# Every walk over a type or a value takes it with `@nospecialize` and goes by
+# index, so one compiled body serves all types. `where {P}` or a closure over `P`
+# compiles per type (code_rules.md, "Source").
+
 # Design: §4.3, D-518.
 # Every walk below assumes placement has refused a type that is not isbits.
 _atom(@nospecialize(P::Type)) = P <: Real || P <: Enum
@@ -13,18 +17,21 @@ _atom(@nospecialize(P::Type)) = P <: Real || P <: Enum
 
 The number of leaves a value of type `P` occupies, one per real or enum, at layout only.
 """
-nleaves(::Type{<:Real}) = 1  # COV_EXCL_LINE
-nleaves(::Type{<:Enum}) = 1  # COV_EXCL_LINE
-nleaves(::Type{P}) where {P} = sum(nleaves, fieldtypes(P); init = 0)
+nleaves(@nospecialize(P::Type)) = length(leaf_types(P))
 
-leaf_types(::Type{P}) where {P<:Real} = Type[P]
-leaf_types(::Type{P}) where {P<:Enum} = Type[P]
-leaf_types(::Type{P}) where {P} =
-    reduce(vcat, (leaf_types(FT) for FT in fieldtypes(P)); init = Type[])
+leaf_types(@nospecialize(P::Type)) = _leaf_types!(Type[], P)
+
+function _leaf_types!(out::Vector{Type}, @nospecialize(P::Type))
+    _atom(P) && return push!(out, P)
+    for i in 1:fieldcount(P)
+        _leaf_types!(out, fieldtype(P, i))
+    end
+    out
+end
 
 # Layout's cursors and the signal table's generated blocks both index by this
 # order, one per entry.
-leaf_eltypes(::Type{P}) where {P} = unique(cell_types(P))
+leaf_eltypes(@nospecialize(P::Type)) = unique(cell_types(P))
 
 # Design: §9.7, D-162.
 # A user's enum would give the table a block, and so a type, of its own. A
@@ -38,37 +45,36 @@ _cell_type(::Type{<:Enum{I}}) where {I} = I
 # Cold path: it allocates a string per leaf, so the nonfinite sweep calls it
 # once, at throw time.
 """The dotted name of each leaf of `P` in flat order, as `"pose.x"` or `"m[1,2]"`."""
-leaf_names(::Type{P}) where {P} = _leaf_names!(String[], P, "")
+leaf_names(@nospecialize(P::Type)) = _leaf_names!(String[], P, "")
 
-function _leaf_names!(out, ::Type{P}, prefix) where {P}
-    _atom(P) && return (push!(out, prefix); out)
-    for (step, field_type) in _named_parts(P)
-        _leaf_names!(out, field_type, _joined(prefix, step))
+function _leaf_names!(out::Vector{String}, @nospecialize(P::Type), prefix::String)
+    _atom(P) && return push!(out, prefix)
+    for i in 1:_n_parts(P)
+        _leaf_names!(out, _part_type(P, i), _joined(prefix, _part_step(P, i)))
     end
     out
 end
 
 # Design: §14.4, D-507.
-# The walk opens an `SArray` by index here and by its one tuple field in the
-# builders. The leaves agree, since the tuple holds the elements in index order.
-"""Each part the walk descends into, as a pair of its step's spelling and its type."""
-_named_parts(::Type{P}) where {P} =
-    P <: SArray ?
-        ((string("[", join(Tuple(i), ","), "]"), eltype(P)) for i in CartesianIndices(size(P))) :
-    P <: Tuple ?
-        ((string("[", i, "]"), field_type) for (i, field_type) in enumerate(fieldtypes(P))) :
-        ((string(name), field_type) for (name, field_type) in zip(fieldnames(P), fieldtypes(P)))
+# The walks that spell an address open an `SArray` by index, the builders by its
+# one tuple field. The leaves agree, since the tuple holds the elements in index
+# order.
+_n_parts(@nospecialize(P::Type)) = P <: SArray ? length(P) : fieldcount(P)
+_part_type(@nospecialize(P::Type), i::Int) = P <: SArray ? eltype(P) : fieldtype(P, i)
+_part_step(@nospecialize(P::Type), i::Int) =
+    P <: SArray ? string("[", join(Tuple(CartesianIndices(size(P))[i]), ","), "]") :
+    P <: Tuple ? "[$i]" : string(fieldname(P, i))
 
-_joined(prefix, step) = isempty(prefix) || startswith(step, "[") ? string(prefix, step) :
-                        string(prefix, ".", step)
+_joined(prefix::String, step::String) =
+    isempty(prefix) || isempty(step) || startswith(step, "[") ? prefix * step : string(prefix, ".", step)
 
 # Design: §4.3, D-507.
-_unstored_primitive(::Type{P}) where {P} = isprimitivetype(P) && !(P <: Real) && !(P <: Enum)
+_unstored_primitive(@nospecialize(P::Type)) = isprimitivetype(P) && !(P <: Real) && !(P <: Enum)
 
 # Design: Appendix C, D-518.
 # The tests run in Appendix C's order. `:recursive` needs the walk's path, so
 # `_refused_position` tests it last.
-function _refusal_cause(::Type{P}) where {P}
+function _refusal_cause(@nospecialize(P::Type))
     P <: Function && return :function
     P === Symbol && return :symbol
     P <: Real && isconcretetype(P) && !isbitstype(P) && return :big_real
@@ -83,10 +89,10 @@ end
 The cause, dotted position and type of the first type in `P` no port admits, or
 `nothing`.
 """
-refused_position(::Type{P}) where {P} = _refused_position(P, "", Any[])
+refused_position(@nospecialize(P::Type)) = _refused_position(P, Any[])
 
 # Design: D-078, D-519.
-_entry_refusal(site::Symbol, ::Type{P}) where {P} =
+_entry_refusal(site::Symbol, @nospecialize(P::Type)) =
     site === :face && !isconcretetype(P) ? (P <: Function ? (:function, "", P) : nothing) :
     refused_position(P)
 
@@ -98,20 +104,24 @@ const MAX_NAME_OCCURRENCES = 32
 # Specialized on the type or the path, a type that grows as it recurs hangs
 # inference. `enclosing` holds the walk's ancestors alone, so a type that
 # repeats or a name past the cap is refused where it recurs.
-Base.@nospecializeinfer function _refused_position(@nospecialize(P), prefix, enclosing::Vector{Any})
+Base.@nospecializeinfer function _refused_position(@nospecialize(P), enclosing::Vector{Any})
     cause = _refusal_cause(P)
-    cause === nothing || return (cause, prefix, P)
+    cause === nothing || return (cause, "", P)
     (any(T -> T === P, enclosing) ||
      count(T -> Base.typename(T) === Base.typename(P), enclosing) >= MAX_NAME_OCCURRENCES) &&
-        return (:recursive, prefix, P)
+        return (:recursive, "", P)
     _atom(P) && return nothing
     push!(enclosing, P)
-    for (step, field_type) in _named_parts(P)
-        found = _refused_position(field_type, _joined(prefix, step), enclosing)
-        found === nothing || (pop!(enclosing); return found)
+    found = nothing
+    for i in 1:_n_parts(P)
+        found = _refused_position(_part_type(P, i), enclosing)
+        found === nothing && continue
+        cause, position, refused = found
+        found = (cause, _joined(_part_step(P, i), position), refused)
+        break
     end
     pop!(enclosing)
-    nothing
+    found
 end
 
 # Design: §14.4, D-511.
@@ -123,25 +133,20 @@ is_identifier(name) = Base.isidentifier(name)
 The dotted position and the name of the first field the walk over `P` opens
 whose name is no identifier, or `nothing`.
 """
-misnamed_position(::Type{P}) where {P} = _misnamed_position(P, "")
-
-function _misnamed_position(::Type{P}, prefix) where {P}
+function misnamed_position(@nospecialize(P::Type))
     _atom(P) && return nothing
-    by_name = !(P <: SArray || P <: Tuple)
-    for (step, field_type) in _named_parts(P)
-        position = _joined(prefix, step)
-        by_name && !is_identifier(step) && return (position, step)
-        found = _misnamed_position(field_type, position)
-        found === nothing || return found
+    for i in 1:_n_parts(P)
+        if !(P <: SArray || P <: Tuple) && !is_identifier(fieldname(P, i))
+            step = _part_step(P, i)
+            return (step, step)
+        end
+        found = misnamed_position(_part_type(P, i))
+        found === nothing || return (_joined(_part_step(P, i), first(found)), last(found))
     end
     nothing
 end
 
 # --- expression builders (compile time) --------------------------------------
-# The generators call these at every new type, so they and `_atom` take the type
-# with `@nospecialize` and walk its fields by index. `where {P}` would compile
-# each again per type (code_rules.md, "Source").
-
 # A walk calls `leaf` on the type each leaf is stored under, in order, once, so
 # `leaf` counts them.
 """The expression rebuilding a `P` from the places `leaf` names."""
@@ -214,7 +219,7 @@ end
 struct Pinned{P} end
 struct NoFeedthrough{P} end
 
-_is_marker(::Type{P}) where {P} = P isa DataType && P.name === Base.typename(Pinned)
+_is_marker(@nospecialize(P)) = P isa DataType && P.name === Base.typename(Pinned)
 _withholds(@nospecialize(P)) = P isa DataType && P.name === Base.typename(NoFeedthrough)
 
 _unmarked(@nospecialize(P)) = _withholds(P) ? P.parameters[1] : P
@@ -228,7 +233,7 @@ end
 
 # Design: D-263, D-265.
 # Read on the declaration as written, so a top `Pinned{Q}` is checked on `Q`.
-_holds_marker(::Type{P}) where {P} =
+_holds_marker(@nospecialize(P::Type)) =
     P isa DataType && any(p isa Type && (_is_marker(p) || _withholds(p) || _holds_marker(p))
                           for p in P.parameters)
 
@@ -261,16 +266,20 @@ _cell_type(::Type{StopFlag}) = StopFlag
 `P` with every `Float64` position replaced by `T`, throwing a `TypeError` where a
 bound among `P`'s parameters refuses `T`.
 """
-retype(::Type{T}, ::Type{Float64}) where {T} = T
-function retype(::Type{T}, ::Type{P}) where {T,P}
+function retype(@nospecialize(T::Type), @nospecialize(P::Type))
+    P === Float64 && return T
     P === T && return P
     P isa DataType && !isempty(P.parameters) && !ismutabletype(P) || return P
-    P.name.wrapper{(_retype_parameter(T, p) for p in P.parameters)...}
+    parameters = Any[]
+    for p in P.parameters
+        push!(parameters, _retype_parameter(T, p))
+    end
+    P.name.wrapper{parameters...}
 end
 
 # Design: §8.2.
 """`retype(T, P)`, or `nothing` where a bound among `P`'s parameters refuses `T`."""
-function _walked_type(::Type{T}, ::Type{P}) where {T,P}
+function _walked_type(@nospecialize(T::Type), @nospecialize(P::Type))
     try
         retype(T, P)
     catch err
@@ -279,30 +288,55 @@ function _walked_type(::Type{T}, ::Type{P}) where {T,P}
     end
 end
 
-_retype_parameter(::Type{T}, p::Type) where {T} = retype(T, p)
-_retype_parameter(::Type{T}, p::Core.TypeofVararg) where {T} =
+_retype_parameter(@nospecialize(T::Type), @nospecialize(p)) =
+    p isa Type ? retype(T, p) :
+    !(p isa Core.TypeofVararg) ? p :
     isdefined(p, :N) ? Vararg{retype(T, p.T), p.N} : Vararg{retype(T, p.T)}
-_retype_parameter(::Type{T}, p) where {T} = p
 
 # Design: §8.2, D-263, D-265.
-retype_entry(::Type{T}, ::Type{NoFeedthrough{P}}) where {T,P} = retype_entry(T, P)
-retype_entry(::Type{T}, ::Type{Pinned{P}}) where {T,P} = P
-retype_entry(::Type{T}, ::Type{P}) where {T,P} = retype(T, P)
 # A value where a type goes passes as written: the structure walk refuses it
 # as `:not_a_type`, and the barrier throws before anything reads it as a type.
-retype_entry(::Type, @nospecialize(entry)) = entry
-
-function retype_value(::Type{T}, value) where {T}
-    retyped = retype(T, typeof(value))
-    reconstruct(retyped, Any[l isa Float64 ? T(l) : l for l in _leaf_values(value)], 0)
+function retype_entry(@nospecialize(T::Type), @nospecialize(entry))
+    entry = _unmarked(entry)
+    entry isa Type ? _is_marker(entry) ? entry.parameters[1] : retype(T, entry) : entry
 end
 
-_leaf_values(value::Real) = (value,)
-_leaf_values(value::Enum) = (value,)
-_leaf_values(value::NamedTuple) = Iterators.flatten(map(_leaf_values, values(value)))
-_leaf_values(value::Tuple) = Iterators.flatten(map(_leaf_values, value))
-_leaf_values(value) = Iterators.flatten(map(_leaf_values,
-    ntuple(i -> getfield(value, i), fieldcount(typeof(value)))))
+retype_value(@nospecialize(T::Type), @nospecialize(value)) = _embed(retype(T, typeof(value)), value, T)
+
+"""The leaves of `value`, in walk order."""
+_leaf_values(@nospecialize(value)) = _leaf_values!(Any[], value)
+
+function _leaf_values!(out::Vector{Any}, @nospecialize(value))
+    value isa Union{Real,Enum} && return push!(out, value)
+    for i in 1:nfields(value)
+        _leaf_values!(out, getfield(value, i))
+    end
+    out
+end
+
+# Design: §7.1, D-507.
+# The `P` whose fields are `parts`, by the expression an inner constructor's
+# `new(parts...)` lowers to. One compiled body serves every `P`, and it calls
+# none of `P`'s constructors, so it runs no user code.
+@eval _new(@nospecialize(P::Type), parts::Vector{Any}) =
+    $(Expr(:splatnew, :P, :(tuple(parts...))))
+
+# Design: §7.1, §9.3, D-507.
+# The probe hands downstream this value, not the stage's literal, or its product
+# types diverge from the runtime gather's.
+"""
+The value a cell of type `P` holds for an accepted `v`, each leaf of another type
+than its position's passed through `lift`, the activation scalar as a rule.
+"""
+function _embed(@nospecialize(P::Type), @nospecialize(v), @nospecialize(lift))
+    typeof(v) === P && return v
+    _atom(P) && return lift(v)
+    parts = Any[]
+    for i in 1:nfields(v)
+        push!(parts, _embed(fieldtype(P, i), getfield(v, i), lift))
+    end
+    _new(P, parts)
+end
 
 # --- embed-accept (D-238, D-518) ----------------------------------------------
 
@@ -364,11 +398,13 @@ end
 """The field a failure names for a bare declaration, by the failure's `shape`."""
 const BARE_FIELD = (ports = :y, state = :x, x_init = :x, s_init = :s, mode = :m)
 
-# By index, since a loop over `fieldnames` compiles per length.
+# By index, since a loop over `fieldnames` compiles per length. `fieldname` costs
+# six times the read off the tuple.
 function _field_names(@nospecialize(P::Type))
+    field_names = fieldnames(P)
     names = Symbol[]
-    for i in 1:fieldcount(P)
-        push!(names, fieldname(P, i))
+    for i in 1:nfields(field_names)
+        push!(names, getfield(field_names, i))
     end
     names
 end
@@ -380,7 +416,7 @@ end
     refuse(first(_mismatches(path, String(what), event, shape, declared, observed, T)))
 
 # Design: §8.2, D-263.
-_pin_hint(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
+_pin_hint(@nospecialize(P::Type), @nospecialize(V::Type), @nospecialize(T::Type)) =
     T === Float64 || P === T ? "" :
     " — if this leaf participates in differentiation, remove its `Pinned`"
 
@@ -389,7 +425,7 @@ _pin_hint(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
 Is a producer declaring `V` a lawful feed for an entry `P`, both retyped at
 activation `T`?
 """
-function _accepts_wire(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T}
+function _accepts_wire(@nospecialize(P::Type), @nospecialize(V::Type), @nospecialize(T::Type))
     isconcretetype(P) && return _accepts(P, V, T)
     # The two candidates below are exact where `P`'s parameters are all `T` or
     # all pinned. The mixed case is D-236's limit.

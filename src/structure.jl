@@ -157,22 +157,25 @@ function resolve_endpoint(structure::Structure, entry::String, base::String,
     nothing
 end
 
-_endpoints(inner::AbstractString) = (inner,)
-_endpoints(inner::Tuple) = inner
+_endpoints(@nospecialize(inner)) = inner isa Tuple ? _elements(inner) : Any[inner]
 
 # --- the sample-time fold (§6.3, §8.7, §9.1, D-478) ---------------------------
 
 # Design: §6.3, §8.7, §9.1, §13.1.
-"""Collect into `diags` every constraint a scope's `sample_times` breaks."""
-function _check_sample_times(path::String, rate_decl, kids::Vector{Child},
+"""
+The entries of a scope's `sample_times`, none where it is no `NamedTuple`,
+collecting into `diags` every constraint they break.
+"""
+function _check_sample_times(path::String, @nospecialize(rate_decl), kids::Vector{Child},
                              diags::Vector{Diagnostic})
     record_violation(reason; kw...) =
         push!(diags, RatesViolation(; path = path, reason = reason, kw...))
     if !(rate_decl isa NamedTuple)
         record_violation(:declaration_shape)       # nothing further is iterable
-        return nothing
+        return Keyed()
     end
-    for (key, rate) in pairs(rate_decl)
+    rates = Keyed(rate_decl)
+    for (key, rate) in pairs(rates)
         if !(rate isa Relative || rate isa Absolute)
             record_violation(:value_vocabulary; key = key, value = rate)
             continue                               # neither residue arm applies
@@ -190,20 +193,14 @@ function _check_sample_times(path::String, rate_decl, kids::Vector{Child},
             record_violation(:unknown_child; key = key,
                              candidates = String[kid.segment for kid in kids])
     end
-    nothing
+    rates
 end
 
 # Design: §8.7, D-211.
-"""The `(key, entry)` of `rate_decl` that schedules the child at `segment`, or `nothing`."""
-function _rate_entry(rate_decl, segment::String, field::Symbol)
-    rate_decl isa NamedTuple || return nothing         # the shape refusal is already collected
-    for (k, v) in pairs(rate_decl)
-        String(k) == segment && return (k, v)
-    end
-    for (k, v) in pairs(rate_decl)
-        String(k) == String(field) && return (k, v)
-    end
-    nothing
+"""The key of `rates` that schedules the child at `segment`, or `nothing`."""
+function _rate_key(rates::Keyed, segment::String, field::Symbol)
+    key = Symbol(segment)
+    haskey(rates, key) ? key : haskey(rates, field) ? field : nothing
 end
 
 _extend(chain::Vector{RateLink}, link::Union{Nothing,RateLink}) =
@@ -214,11 +211,11 @@ _extend(chain::Vector{RateLink}, link::Union{Nothing,RateLink}) =
 The child's timing and the link its key declared, or the enclosing timing and
 `nothing` for an unlisted child.
 """
-function _child_scope(structure::Structure, path::String, rate_decl, kid::Child, scope::Timing,
+function _child_scope(structure::Structure, path::String, rates::Keyed, kid::Child, scope::Timing,
                       diags::Vector{Diagnostic})
-    hit = _rate_entry(rate_decl, kid.segment, kid.field)
-    hit === nothing && return scope, nothing
-    (key, rate) = hit
+    key = _rate_key(rates, kid.segment, kid.field)
+    key === nothing && return scope, nothing
+    rate = rates[key]
     # The fold runs on past a value the sample-times check refused (§13.1).
     (rate isa Relative || rate isa Absolute) || return scope, nothing
     link = RateLink((scope = path, key = key, entry = rate))
@@ -265,7 +262,7 @@ Base.@nospecializeinfer function flatten_tree(@nospecialize(root), diags::Vector
     for entry in structure.components
         # A primitive root's inputs are the root inputs, which no wire feeds.
         isempty(entry.path) && continue
-        for (face, declared) in pairs(declared_at(u_types, entry.declared, CONTINUOUS))
+        for (face, declared) in pairs(contract_at(entry.declared.ins, CONTINUOUS))
             handed = _unfed_chain(structure.feeds, (entry.path, face))
             handed === nothing ||
                 push!(diags, UnconnectedInput(path = entry.path, face = face,
@@ -330,12 +327,12 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
                   ComponentEntry(path, comp, declared, something(tier, CONTINUOUS),
                                  _extend(chain, link), scope))
             structure.component_index[path] = length(structure.components)
-            WALK_FACES[][comp] = (_contract_faces(declared.ins, :u), _contract_faces(declared.outs, :y))
+            WALK_FACES[][comp] = (String.(keys(declared.ins)), String.(keys(declared.outs)))
             # A root's `u_types` keys are its root inputs (§8.6, §11.3, D-208).
             if isempty(path)
                 _check_root_faces(declared, diags)
                 # A bare `u_types` is the root input `u` (D-437).
-                append!(structure.root_inputs, keys(_keyed(declared.ins, :u)))
+                append!(structure.root_inputs, keys(declared.ins))
                 _enter_level!(structure, path, comp, Child[])   # it has a row, though no level
             end
             tier
@@ -348,11 +345,11 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
                   RateScope((path = path, key = link.key, rates = below, timing = scope)))
         rate_decl = invoke_declaration(sample_times, comp)
         kids = _children(path, comp)
+        rates = _check_sample_times(path, rate_decl, kids, diags)
         # The one place a level is entered, ahead of its children: pre-order.
         level_wires = _enter_level!(structure, path, comp, kids)
-        _check_sample_times(path, rate_decl, kids, diags)
         for kid in kids
-            kid_scope, kid_link = _child_scope(structure, path, rate_decl, kid, scope, diags)
+            kid_scope, kid_link = _child_scope(structure, path, rates, kid, scope, diags)
             tier = _walk!(structure, _join(path, kid.segment), kid.instance, kid_scope, below,
                           kid_link, diags)
             # A key on a continuous child is refused (§8.7).
@@ -364,15 +361,12 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
         # Read after the children are walked, since a computed entry classifies
         # its child and a shadowed child meets its check first (§8.8, D-246).
         # Each is read once, so a warning in one fires once (Appendix C).
-        input_entries = invoke_declaration(input_wires, comp)
-        output_entries = invoke_declaration(output_wires, comp)
-        local_entries = invoke_declaration(local_wires, comp)
-        # A malformed declaration leaves the faces undefined, so the three are
-        # checked as one unit and thrown together (§13.1, D-431, D-477).
         shape_diags = Diagnostic[]
-        _check_wire_shape(path, :local_wires, local_entries, shape_diags)
-        _check_wire_shape(path, :input_wires, input_entries, shape_diags)
-        _check_wire_shape(path, :output_wires, output_entries, shape_diags)
+        local_entries = _wire_entries(path, local_wires, comp, shape_diags)
+        input_entries = _wire_entries(path, input_wires, comp, shape_diags)
+        output_entries = _wire_entries(path, output_wires, comp, shape_diags)
+        # A malformed declaration leaves the faces undefined, so the three throw as
+        # one unit (§13.1, D-431, D-477).
         refuse_any(shape_diags)
         # The evaluated face lists, read later through `WALK_FACES`.
         WALK_FACES[][comp] = (String[String(f) for (f, _) in input_entries],
@@ -381,8 +375,9 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
 
         # A refused endpoint is recorded, and its wire leaves the consumer unfed.
         wired = Dict{Hop,Tuple{String,Hop}}()    # consumer => its entry and producer
-        for (source, destination) in local_entries
-            entry = _entry("local_wires", path, source => destination)
+        for wire in local_entries
+            (source, destination) = wire
+            entry = _entry("local_wires", path, wire)
             producer = resolve_endpoint(structure, entry, path, comp, source, :producer, diags)
             producer === nothing && continue
             consumer = resolve_endpoint(structure, entry, path, comp, destination, :consumer,
@@ -390,8 +385,9 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
             consumer === nothing ||
                 _wire!(structure, level_wires, wired, producer, consumer, entry, diags)
         end
-        for (face, inner) in input_entries
-            entry = _entry("input_wires", path, face => inner)
+        for wire in input_entries
+            (face, inner) = wire
+            entry = _entry("input_wires", path, wire)
             endpoints = _endpoints(inner)
             isempty(endpoints) &&                 # an entry declared empty (D-210)
                 push!(diags, UnknownPort(entry = entry, endpoint = :connection,
@@ -405,8 +401,9 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
                            diags)
             end
         end
-        for (source, face) in output_entries
-            entry = _entry("output_wires", path, source => face)
+        for wire in output_entries
+            (source, face) = wire
+            entry = _entry("output_wires", path, wire)
             producer = resolve_endpoint(structure, entry, path, comp, source, :producer, diags)
             producer === nothing && continue
             # A face declared twice is refused by its name alone, above.
@@ -425,7 +422,7 @@ function _enter_level!(structure::Structure, path::String, @nospecialize(comp),
     last(structure.levels).wires
 end
 
-_entry(method::String, path::String, pair::Pair) =
+_entry(method::String, path::String, pair::Pair{Any,Any}) =
     "$method at $(_at_path(path)), entry `$(repr(first(pair))) => $(repr(last(pair)))`"
 
 # Design: §6.1, D-207.
@@ -453,14 +450,14 @@ function _wire!(structure::Structure, level_wires::Vector{Pair{Hop,Hop}},
 end
 
 # Design: §8.6, §9.7, D-289, D-477.
-# A tuple is read as a vector (see `_elements`), so a new model compiles nothing
-# here.
+# One type of vector, whatever the author wrote, so a new model compiles nothing
+# that reads it.
 """
-Collect into `diags` each way `entries` is no collection of pairs of faces and
-endpoints, and return `diags`.
+The entries `comp` declares by `wires`, collecting into `diags` each way they are
+no collection of pairs of faces and endpoints.
 """
-function _check_wire_shape(path::String, declaration::Symbol, @nospecialize(entries),
-                           diags::Vector{Diagnostic})
+function _wire_entries(path::String, wires, @nospecialize(comp), diags::Vector{Diagnostic})
+    declaration, entries, wired = nameof(wires), invoke_declaration(wires, comp), Pair{Any,Any}[]
     flag(reason, @nospecialize(value)) =
         push!(diags, IllegalWireEntry(path = path, declaration = declaration, reason = reason,
                                       spelling = _spelled(value)))
@@ -472,11 +469,11 @@ function _check_wire_shape(path::String, declaration::Symbol, @nospecialize(entr
     else
         for entry in (entries isa Tuple ? _elements(entries) : entries)
             entry isa Pair ?
-                _well_formed(declaration, entry) || flag(:malformed, entry) :
+                _well_formed(declaration, entry) ? push!(wired, entry) : flag(:malformed, entry) :
                 flag(:not_a_pair, entry)
         end
     end
-    diags
+    wired
 end
 
 """Whether each side of `entry` is the face, or the path to one, that `declaration` reads there."""
@@ -496,7 +493,8 @@ end
 
 # Design: §8.6, D-511.
 """Collect into `diags` each face name that is no identifier or that is declared twice."""
-function _check_face_names(path::String, input_entries, output_entries, diags::Vector{Diagnostic})
+function _check_face_names(path::String, input_entries::Vector{Pair{Any,Any}},
+                           output_entries::Vector{Pair{Any,Any}}, diags::Vector{Diagnostic})
     input_names = String[String(face) for (face, _) in input_entries]
     output_names = String[String(face) for (_, face) in output_entries]
     for (declaration, declared_names) in ((:input_wires, input_names), (:output_wires, output_names)),
@@ -515,7 +513,7 @@ end
 # Design: §8.2, §8.6, D-210, D-437.
 """Collect into `diags` the keys a primitive root's `u_types` and `y_types` share."""
 function _check_root_faces(declared::Declared, diags::Vector{Diagnostic})
-    duplicates = intersect(_contract_faces(declared.ins, :u), _contract_faces(declared.outs, :y))
+    duplicates = String.(intersect(keys(declared.ins), keys(declared.outs)))
     isempty(duplicates) ||
         push!(diags, FaceNameCollision(path = "", faces = duplicates, site = :root))
     nothing

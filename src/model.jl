@@ -248,7 +248,7 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     for face in build.structure.root_inputs
         addr = nominal_exec.act.layout.addr[("", face)]
         value = gather_cell(exec.table, exec.act.layout.addr[("", face)])
-        scatter_cell!(nominal_exec.table, addr, _drop_partials(_port_type(addr), value))
+        scatter_cell!(nominal_exec.table, addr, _embed(_port_type(addr), value, _drop_partials))
     end
     _set_origin!(nominal_exec.clock, origin, model.deployment.lattice.unit)
     _hosted(nominal, 0, :boundary_zero) do nominal
@@ -260,8 +260,6 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     _establish_frozen!(exec, nominal_exec, build)
 end
 
-_drop_partials(::Type{P}, value) where {P} =
-    reconstruct(P, Any[_drop_partials(leaf) for leaf in _leaf_values(value)], 0)
 _drop_partials(leaf::ForwardDiff.Dual) = _drop_partials(ForwardDiff.value(leaf))
 _drop_partials(leaf) = leaf
 
@@ -906,7 +904,8 @@ end
     cursor = exec.cursor                      # the phase and the attempt stay the integrate's, but
     cursor.comp = owner; cursor.fn = FN_NONE  # the sweep is the framework's own act between the
     cursor.index = 0                          # stages and the commit — no stage, so no ordinal
-    x_leaf_names = leaf_names(typeof(_keyed(exec.act.decls[owner].x, default_name(x_init))))
+    declared = exec.act.decls[owner].x
+    x_leaf_names = _leaf_names!(String[], typeof(declared), declared isa NamedTuple ? "" : "x")
     refuse(NonfiniteState(
         path = model.deployment.build.structure.components[owner].path,
         leaf = x_leaf_names[flat_index - first(xblocks[owner]) + 1],

@@ -347,8 +347,7 @@ end
 
 function _check_floats!(diags::Vector{Diagnostic}, name::Symbol,
                         @nospecialize(field_value::NamedTuple))
-    bad = Pair{Symbol,Any}[k => typeof(field_value[k]) for k in keys(field_value)
-                           if !(field_value[k] isa Float64)]
+    bad = Pair{Symbol,Any}[k => typeof(v) for (k, v) in pairs(Keyed(field_value)) if !(v isa Float64)]
     isempty(bad) || push!(diags, _trim_violation(name, :field_types; bad = bad))
     nothing
 end
@@ -372,11 +371,10 @@ function _check_equations(name::Symbol, @nospecialize(returned), @nospecialize(t
     if !(returned isa NamedTuple)
         push!(diags, _trim_violation(name, :not_a_namedtuple; observed = typeof(returned)))
     else
-        Set(keys(returned)) == Set(keys(tolerances)) ||
-            push!(diags, _trim_violation(name, :key_set; names = collect(keys(returned)),
-                                         expected = collect(keys(tolerances))))
-        bad = Pair{Symbol,Any}[k => typeof(returned[k]) for k in keys(returned)
-                               if !(returned[k] isa Real)]
+        equations, expected = Keyed(returned), _field_names(typeof(tolerances))
+        issetequal(keys(equations), expected) ||
+            push!(diags, _trim_violation(name, :key_set; names = keys(equations), expected))
+        bad = Pair{Symbol,Any}[k => typeof(v) for (k, v) in pairs(equations) if !(v isa Real)]
         isempty(bad) || push!(diags, _trim_violation(name, :field_types; bad = bad))
     end
     diags
@@ -644,6 +642,5 @@ end
 
 _out_of_tolerance(@nospecialize(equations::NamedTuple), @nospecialize(tolerances::NamedTuple)) =
     Tuple{Symbol,Float64,Float64}[
-        (name, Float64(getfield(equations, name)), getfield(tolerances, name))
-        for name in keys(tolerances)
-        if !(abs(getfield(equations, name)) ≤ getfield(tolerances, name))]
+        (name, Float64(getfield(equations, name)), tolerance)
+        for (name, tolerance) in pairs(Keyed(tolerances)) if !(abs(getfield(equations, name)) ≤ tolerance)]

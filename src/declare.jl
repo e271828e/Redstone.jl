@@ -829,8 +829,50 @@ function defined_names(family::Vector{Function}, @nospecialize(comp))
     found
 end
 
+# Design: §8.2, D-289, D-437, D-438.
+# Vectors, so one compiled body serves every set of names. `bare` is kept, since
+# a named declaration may spell the default name itself.
+"""
+A contract, a store or a stage's products by name, in order, a bare one's one
+value under its default name.
+"""
+struct Keyed
+    names::Vector{Symbol}
+    values::Vector{Any}
+    bare::Bool
+end
+
+Keyed() = Keyed(Symbol[], Any[], false)
+Keyed(@nospecialize(named::NamedTuple)) = Keyed(_field_names(typeof(named)), _elements(named), false)
+Keyed(@nospecialize(value), letter::Symbol) = Keyed([letter], Any[value], true)
+"""The store or contract `written` by name, a bare one's under `letter`, and none for `nothing`."""
+_keyed(@nospecialize(written), letter::Symbol) =
+    written isa NamedTuple ? Keyed(written) : written === nothing ? Keyed() : Keyed(written, letter)
+
+Base.keys(keyed::Keyed) = keyed.names
+Base.pairs(keyed::Keyed) = zip(keyed.names, keyed.values)
+Base.isempty(keyed::Keyed) = isempty(keyed.names)
+Base.haskey(keyed::Keyed, name::Symbol) = name in keyed.names
+Base.getindex(keyed::Keyed, name::Symbol) = keyed.values[findfirst(==(name), keyed.names)::Int]
+
+"""The value `keyed` spells, its one value where it is bare and a `NamedTuple` otherwise."""
+spelled_value(keyed::Keyed) =
+    keyed.bare ? only(keyed.values) : _named_tuple(keyed.names, keyed.values)
+_named_tuple(names, values::Vector{Any}) =
+    _new(NamedTuple{(names...,),Tuple{Any[typeof(value) for value in values]...}}, values)
+
+# Design: §8.2, D-437.
+"""
+The contract `fn` declares for `comp`. One of `nothing` is bare and has no entry
+to wire to, which `classify_tier` refuses.
+"""
+function _contract(fn, @nospecialize(comp))
+    written = invoke_declaration(fn, comp)
+    written === nothing ? Keyed(Symbol[], Any[], true) : _keyed(written, default_name(fn))
+end
+
 # Design: §8.2, §9.3, D-195, D-437, D-438.
-# The fields are `Any`, and the constructor takes the component unspecialized,
+# The stores are `Any`, and the constructor takes the component unspecialized,
 # so a new component type compiles nothing here (D-289).
 """A primitive's declarations but `ws_init`, each read once and held as its author wrote it."""
 struct Declared
@@ -838,13 +880,13 @@ struct Declared
     x::Any                 # a store's initial value, `nothing` where there is none
     s::Any
     m::Any
-    events::Any
-    ins::Any               # `u_types`, its marks included
-    outs::Any              # `y_types`, likewise
+    events::Keyed
+    ins::Keyed             # `u_types`, its marks included
+    outs::Keyed            # `y_types`, likewise
     Declared(names::Vector{Symbol}, @nospecialize(comp)) =
         new(names, invoke_declaration(x_init, comp), invoke_declaration(s_init, comp),
-            invoke_declaration(m_init, comp), invoke_declaration(state_events, comp),
-            invoke_declaration(u_types, comp), invoke_declaration(y_types, comp))
+            invoke_declaration(m_init, comp), Keyed(invoke_declaration(state_events, comp)),
+            _contract(u_types, comp), _contract(y_types, comp))
 end
 Declared(@nospecialize(comp)) = Declared(defined_names(LEAF_FAMILY, comp), comp)
 
@@ -859,35 +901,17 @@ tier_word(tier::Tier) = tier === CONTINUOUS ? "continuous" : "discrete"
 
 # Design: §8.2, D-263, D-265, D-437.
 """
-The contract `written` declares in its declared shape, `NoFeedthrough` stripped,
-and walked at `S` on the continuous tier.
+The declared `contract` with `NoFeedthrough` stripped, and walked at `S` on the
+continuous tier.
 """
-function contract_at(@nospecialize(written), tier::Tier, ::Type{S} = Float64) where {S}
-    entry_at(P) = tier === CONTINUOUS ? retype_entry(S, P) : _unmarked(P)
-    written isa NamedTuple ? map(entry_at, written) : entry_at(written)
-end
-
-# Design: D-437.
-"""`contract_at` of `fn` in the keyed form, a bare contract as its one entry under `u` or `y`."""
-declared_at(fn, declared::Declared, tier::Tier, ::Type{S} = Float64) where {S} =
-    _keyed(contract_at(fn === u_types ? declared.ins : declared.outs, tier, S), default_name(fn))
+contract_at(contract::Keyed, tier::Tier, @nospecialize(S::Type) = Float64) =
+    Keyed(contract.names,
+          Any[tier === CONTINUOUS ? retype_entry(S, P) : _unmarked(P) for P in contract.values],
+          contract.bare)
 
 # Design: §7.1, §7.3, §8.2, D-437, D-438.
-default_name(::typeof(x_init)) = :x  # COV_EXCL_LINE
-default_name(::typeof(s_init)) = :s  # COV_EXCL_LINE
-default_name(::typeof(m_init)) = :m  # COV_EXCL_LINE
 default_name(::typeof(u_types)) = :u  # COV_EXCL_LINE
 default_name(::typeof(y_types)) = :y  # COV_EXCL_LINE
-
-# Design: §8.2.
-_keyed(@nospecialize(declared::NamedTuple), ::Symbol) = declared
-_keyed(::Nothing, ::Symbol) = NamedTuple()
-_keyed(@nospecialize(declared), letter::Symbol) = NamedTuple{(letter,)}((declared,))
-
-# Design: D-437, D-438.
-# Read off the declared value, never the keyed form, whose one name a named
-# declaration may also spell.
-is_bare(@nospecialize(declared)) = !(declared isa Union{Nothing,NamedTuple})
 
 # Design: D-195, D-220.
 update_of(tier::Tier) = tier === CONTINUOUS ? x_deriv : s_update
@@ -898,19 +922,19 @@ update_of(tier::Tier) = tier === CONTINUOUS ? x_deriv : s_update
 # An event reads what its component's update law reads, so its bundle is that
 # law's (§5.2).
 """The bundle's field names for `fn`, a stage or an update law, given the stage-1 ports."""
-function bundle_names(fn, declared::Declared, tier::Tier, stage1_ports::Tuple)
+function bundle_names(fn, declared::Declared, tier::Tier, @nospecialize(stage1_ports::Tuple))
     is_update = fn === update_of(tier)
     bundle_fields = Symbol[]
     tier === CONTINUOUS && declared.x !== nothing && push!(bundle_fields, :x)
     tier === CONTINUOUS && declared.m !== nothing && push!(bundle_fields, :m)
     tier === DISCRETE && declared.s !== nothing && push!(bundle_fields, :s)
     received = fn === y_feedthrough ? feedthrough_faces(declared) :
-               is_update ? keys(_keyed(declared.ins, :u)) : ()
+               is_update ? declared.ins.names : Symbol[]
     isempty(received) || push!(bundle_fields, :u)
     if fn === y_feedthrough
         !isempty(stage1_ports) && push!(bundle_fields, tier === CONTINUOUS ? :y_x : :y_s)
     elseif is_update
-        !isempty(_keyed(declared.outs, :y)) && push!(bundle_fields, :y)
+        !isempty(declared.outs) && push!(bundle_fields, :y)
     end
     declares(declared, ws_init) && push!(bundle_fields, :ws)
     push!(bundle_fields, :t)
@@ -921,10 +945,10 @@ end
 # Design: §5.2, §8.2.
 """The input faces `y_feedthrough`'s bundle withholds, in declaration order."""
 withheld_faces(declared::Declared) =
-    Symbol[face for (face, P) in pairs(_keyed(declared.ins, :u)) if _withholds(P)]
+    Symbol[face for (face, P) in pairs(declared.ins) if _withholds(P)]
 """The input faces `y_feedthrough` receives, in declaration order."""
 feedthrough_faces(declared::Declared) =
-    Symbol[face for (face, P) in pairs(_keyed(declared.ins, :u)) if !_withholds(P)]
+    Symbol[face for (face, P) in pairs(declared.ins) if !_withholds(P)]
 
 # Design: §5.2, Appendix B.
 """The largest bundle each family may carry at each tier."""
@@ -1025,7 +1049,7 @@ _passes_frame(err) =
 `fn(comp, args...)`, a throw out of it framed as a `UserCodeFraming` at the path
 `at_component` bound.
 """
-function invoke_declaration(fn, @nospecialize(comp), args...)
+function invoke_declaration(fn, @nospecialize(comp), @nospecialize(args...))
     try
         invokelatest(fn, comp, args...)
     catch err

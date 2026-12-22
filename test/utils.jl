@@ -83,7 +83,7 @@ function every_cell(sim)
     build = sim.model.deployment.build
     labeled = Pair{Symbol,Any}[]
     for (entry, decl) in zip(build.structure.components, activation(build, Float64).decls),
-        port_name in keys(keyed_outs(decl))
+        port_name in keys(decl.outs)
         push!(labeled, Symbol("out ", entry.path, "/", port_name) => get_output(entry.path, port_name))
     end
     for face in build.structure.root_inputs

@@ -1264,6 +1264,18 @@ local_wires(::FannedLoops) = ()
 input_wires(fanned::FannedLoops) =
     ("ref" => Tuple("loops/$key/ref" for key in keys(fanned.loops)),)
 
+# An assembly whose type spells its children and its wires, as a `Group`'s does
+# not. Its declarations are unspecialized, since the test counts theirs too.
+struct FreshBank{U <: NamedTuple, I, O} <: AbstractComponent
+    units::U
+    input_entries::I
+    output_entries::O
+end
+transparent_container(::FreshBank) = :units
+local_wires(@nospecialize(b::FreshBank)) = ()
+input_wires(@nospecialize(b::FreshBank)) = getfield(b, :input_entries)
+output_wires(@nospecialize(b::FreshBank)) = getfield(b, :output_entries)
+
 """
     FreshSawtoothA(rate), FreshSawtoothB(rate)
 

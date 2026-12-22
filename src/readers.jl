@@ -322,9 +322,8 @@ function parse_steps(leaf::String, start::Int)
 end
 
 # Design: D-437, D-438.
-# Bare by `is_bare`, never by a count of names
-# (code_rules.md, "Declarations and shapes").
-_supplied_head(declared, letter::Symbol) = is_bare(declared) ? letter : nothing
+"""The name a headless address of `declared` supplies, or `nothing` where it is named."""
+_supplied_head(declared::Keyed) = declared.bare ? only(declared.names) : nothing
 
 # Design: §14.4, D-276, D-507, D-510.
 # Its index steps cut `SArray` as the descriptor's `vector` row does (see `_kind_marker`).
@@ -524,7 +523,7 @@ _read(entry::BufferRead, exec::Executor) =
     reconstruct(entry.type, entry.deriv ? exec.ẋbuf : exec.xbuf, entry.offset)
 function _read(entry::StoreRead, exec::Executor)
     stored = _store_refs(exec, entry.store)[entry.ci][]
-    _walk_steps(is_bare(stored) ? stored : getfield(stored, entry.field), entry.chain)
+    _walk_steps(stored isa NamedTuple ? getfield(stored, entry.field) : stored, entry.chain)
 end
 @inline _read(entry::CellRead, table::SignalTable) = gather_cell(table, entry.addr)
 _read(entry::CellRead, exec::Executor) = _read(entry, exec.table)
@@ -550,7 +549,7 @@ _gather_entries(reader::Reader, holder) =
     _labeled_values(reader.labels, Any[_read(entry, holder) for entry in reader.entries])
 
 """The `NamedTuple` of `labels` over the vector `gathered`."""
-_labeled_values(labels, gathered::Vector) = NamedTuple{Tuple(labels)}(Tuple(gathered))
+_labeled_values(labels, gathered::Vector) = _named_tuple(labels, Any[gathered...])
 
 # --- resolution (§14.4, §13.1) --------------------------------------------------
 
@@ -666,11 +665,11 @@ function _rebase(authored::ReadSelector, label::Union{Nothing,Symbol}, mount::St
     selector = ReadSelector(authored.kind, path, authored.leaf)
     store = head === nothing ? _addressed_store(selector, build, activation(build, Float64)) : nothing
     if store !== nothing        # else named, or refused by the resolver
-        head = _supplied_head(store.declared, store.letter)
+        head = _supplied_head(store.fields)
         head === nothing &&
             return (push!(diags, _reader_violation(label, authored, mount, :store_shape;
                                                    declares = _store_family(authored),
-                                                   candidates = _store_names(store)));
+                                                   candidates = copy(store.fields.names)));
                     nothing)
     end
     MountedRead(label, authored, mount, selector, nothing, head, steps)
@@ -678,22 +677,17 @@ end
 
 # Design: §7.1, §7.3, §14.4, D-276, D-438, D-490.
 """
-The store a state, derivative or mode selector reads, its component `ci`, its
-declared value at `act` and its letter, or `nothing` where the path has none.
+The store a state, derivative or mode selector reads, its letter, its component
+`ci` and its fields at `act`, or `nothing` where the path has none.
 """
 function _addressed_store(selector::ReadSelector, build::Build, act::Activation)
     ci = _component_index(build.structure, selector.path)
     ci === nothing && return nothing
     entry, decl = build.structure.components[ci], act.decls[ci]
-    selector.kind === :mode && return (; ci, declared = entry.declared.m, letter = default_name(m_init))
-    entry.tier === CONTINUOUS && return (; ci, declared = decl.x, letter = default_name(x_init))
-    selector.kind === :deriv ? nothing : (; ci, declared = decl.s, letter = default_name(s_init))
+    letter = selector.kind === :mode ? :m : entry.tier === CONTINUOUS ? :x : :s
+    letter === :s && selector.kind === :deriv ? nothing :
+        (; ci, letter, fields = _store_fields(letter, decl, entry))
 end
-
-# Design: D-253, D-438.
-# A diagnostic holds the list, so it must be a fresh vector.
-"""The names a store declares, its letter where it is bare and none for `nothing`."""
-_store_names(store) = Symbol[keys(_keyed(store.declared, store.letter))...]
 
 # Design: §14.4, §14.9, D-277, D-437, D-516, D-517.
 """`_rebase` for an input or an output, whose name resolves to the cell it is read in."""
@@ -712,8 +706,7 @@ function _rebase_signal(authored::ReadSelector, label::Union{Nothing,Symbol}, mo
                                                (reads_input ? :input_port : :output_port)
     if head === nothing
         contract = ci === nothing ? nothing : reads_input ? decls[ci].ins : decls[ci].outs
-        head = contract === nothing ? nothing :
-               _supplied_head(contract, default_name(reads_input ? u_types : y_types))
+        head = contract === nothing ? nothing : _supplied_head(contract)
         head === nothing &&
             return (push!(diags, _reader_violation(
                         label, authored, mount, :port_shape;
@@ -743,7 +736,7 @@ end
 function _input_faces_at(structure::Structure, decls::Vector{Decls}, path::String)
     isempty(path) && return structure.root_inputs
     ci = _component_index(structure, path)
-    ci === nothing || return Symbol[keys(keyed_ins(decls[ci]))...]
+    ci === nothing || return copy(decls[ci].ins.names)
     row = _level_index(structure, path)
     row === nothing ? Symbol[] : _boundary_inputs(structure.levels[row])
 end
@@ -809,11 +802,10 @@ function _resolve_address(read::MountedRead, build::Build, act::Activation, diag
         push!(diags, _reader_violation(read, at_component ? :discrete_deriv : :assembly_path))
         return nothing
     end
-    fields = _keyed(store.declared, store.letter)
-    haskey(fields, read.head) ||
+    haskey(store.fields, read.head) ||
         return (push!(diags, _reader_violation(read, :undeclared; declares = _store_family(selector),
-                                               candidates = _store_names(store))); nothing)
-    chain = _leaf_chain(read, typeof(fields[read.head]), diags)
+                                               candidates = copy(store.fields.names))); nothing)
+    chain = _leaf_chain(read, typeof(store.fields[read.head]), diags)
     chain === nothing && return nothing
     store.letter === :x || return StoreRead(store.letter, store.ci, read.head, chain)
     sub_type, offset = _state_location(act.decls[store.ci], act.layout, store.ci, (read.head, chain...))
@@ -826,8 +818,9 @@ end
 The type and the `xbuf` offset of the sub-value `chain` reaches in component
 `ci`'s state.
 """
-_state_location(decl::Decls, layout::Layout, ci::Int, chain::Tuple) =
-    _location(first(layout.xblocks[ci]) - 1, typeof(_keyed(decl.x, default_name(x_init))), chain)
+_state_location(decl::Decls, layout::Layout, ci::Int, @nospecialize(chain::Tuple)) =
+    _location(first(layout.xblocks[ci]) - 1, typeof(decl.x),
+              decl.x isa NamedTuple ? chain : chain[2:end])     # a bare state's head is its letter
 
 # --- reads evaluated by hand (§14.4, D-488) -----------------------------------
 
