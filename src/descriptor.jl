@@ -248,8 +248,8 @@ function _assembly_node(identity::NamedTuple, level::LevelEntry)
     merge(identity,
           (class = "assembly",),
           _type_identity(typeof(instance)),
-          (inputs = [(name = String(face),) for face in _boundary_inputs(level)],
-           outputs = [(name = String(face),) for face in _boundary_outputs(level)],
+          (inputs = [(name = String(face),) for face in level.inputs],
+           outputs = [(name = String(face),) for face in level.outputs],
            wires = [(from = _endpoint(producer), to = _endpoint(consumer))
                     for (producer, consumer) in level.wires],
            parameters = _parameters(instance)))

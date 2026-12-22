@@ -354,7 +354,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     refuse_any(diags)
     # Assembly output faces alone: a primitive's input face enters nothing, since
     # a primitive below the root may share a key between its contracts (D-210).
-    for level in structure.levels, face in _boundary_outputs(level)
+    for level in structure.levels, face in level.outputs
         addr[(level.path, face)] = addr[terminal_producer(structure, (level.path, face))]
     end
     sizes = sort!([L => n for (L, n) in offsets]; by = p -> string(first(p)))

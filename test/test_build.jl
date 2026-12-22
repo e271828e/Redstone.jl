@@ -2600,7 +2600,7 @@ const DECLARATION_LAYER = (
     check_store_form, check_stores, _check_root_faces, _wire_entries,
     Declared, defined_names, foreign_declarations,
     has_stage, _declares, _declares_workspace, contract_at, bundle_names,
-    _children, _walked_children, _walked_faces, _contract,
+    _children, _walked_faces, _contract,
     resolve_terminal, resolve_endpoint, _workspace, _check_handler,
     _wire!, _check_transparent, _container_fields, _elements, _element_keys,
     _is_container, terminal_producer, face_routes, membership, LevelEntry, Child,

@@ -105,9 +105,9 @@ function _lines(structure::Structure)
     block = _grid_block(_grid_report(structure.anchors))
     isempty(block) || append!(lines, ["  grid:"; _indented(split(block, '\n')[2:end])])
     root_level = first(structure.levels)
-    append!(lines, _route_lines("input routes:", structure, _boundary_inputs(root_level),
+    append!(lines, _route_lines("input routes:", structure, root_level.inputs,
                                 _pin_marks(structure)))
-    append!(lines, _route_lines("output routes:", structure, _boundary_outputs(root_level)))
+    append!(lines, _route_lines("output routes:", structure, root_level.outputs))
     lines
 end
 

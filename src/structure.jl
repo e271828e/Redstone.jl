@@ -54,11 +54,13 @@ end
 # Design: §9.1, D-315.
 # `wires` holds the `local_wires` pairs, then the `input_wires` ones, then the
 # `output_wires` ones, and an input entry fanning out is one pair per target.
-"""One assembly of the structure, its children and the one-level wires it declares."""
+"""One assembly of the structure, its children, its faces and the one-level wires it declares."""
 struct LevelEntry
     path::String                # "" for the root
     instance::AbstractComponent
     children::Vector{Child}
+    inputs::Vector{Symbol}
+    outputs::Vector{Symbol}
     wires::Vector{Pair{Hop,Hop}}   # producer => consumer
 end
 
@@ -88,9 +90,9 @@ A `Structure` holds these fields.
 - `root_inputs`: the [root inputs](@ref g-root-input), in order.
 - `root_types`: the types the wire check fixed for the root inputs, in order.
 - `levels`: one entry per assembly, in pre-order with the root first, holding
-  its children and the wires it declares.
+  its children, its input and output faces and the wires it declares.
 
-A primitive root's `levels` entry has no children and no wires.
+A primitive root's `levels` entry has no children, no faces and no wires.
 
 Its other fields index these rows, the components and the assemblies by path and
 the wires by the [face](@ref g-face) each one feeds.
@@ -124,25 +126,24 @@ end
 
 # Design: §13.1, D-229, D-437.
 """
-The hop the endpoint `path` spells on its `wanted` side, `:producer` or
-`:consumer`, or `nothing` with the refusal collected in `diags`.
+The hop the endpoint `path` spells at `level` on its `wanted` side, `:producer`
+or `:consumer`, or `nothing` with the refusal collected in `diags`.
 """
-function resolve_endpoint(structure::Structure, entry::String, base::String,
-                          @nospecialize(assembly), path::AbstractString, wanted::Symbol,
-                          diags::Vector{Diagnostic})
-    resolved = resolve_terminal(entry, base, assembly, path, diags)
+function resolve_endpoint(structure::Structure, entry::String, level::LevelEntry,
+                          path::AbstractString, wanted::Symbol, diags::Vector{Diagnostic})
+    resolved = resolve_terminal(entry, level.path, level.children, path, diags)
     resolved === nothing && return nothing
-    comp, comp_path, name = resolved
-    faces, other_faces = wanted === :producer ? (output_faces, input_faces) :
-                                                (input_faces, output_faces)
-    if name !== nothing && String(name) in faces(comp)
+    _, comp_path, name = resolved
+    inputs, outputs = _faces_at(structure, comp_path)
+    faces, other_faces = wanted === :producer ? (outputs, inputs) : (inputs, outputs)
+    if name !== nothing && name in faces
         # Children are walked before wires, so an output face of theirs that
         # nothing feeds was refused there, once.
         refused = wanted === :producer && haskey(structure.level_index, comp_path) &&
                   !haskey(structure.feeds, (comp_path, name))
         return refused ? nothing : (comp_path, name)
     end
-    if name !== nothing && String(name) in other_faces(comp)
+    if name !== nothing && name in other_faces
         push!(diags, FaceDirectionConflict(entry = entry, path = comp_path,
                                           spelling = String(path),
                                           found = wanted === :producer ? :input : :output,
@@ -152,9 +153,17 @@ function resolve_endpoint(structure::Structure, entry::String, base::String,
     push!(diags, UnknownPort(entry = entry,
                             endpoint = wanted === :producer ? :source : :destination,
                             path = comp_path, spelling = String(path), port = name,
-                            candidates = Symbol.(name === nothing ? faces(comp) :
-                                                 vcat(input_faces(comp), output_faces(comp)))))
+                            candidates = name === nothing ? copy(faces) : vcat(inputs, outputs)))
     nothing
+end
+
+"""The input and output faces of the walked component or assembly at `path`."""
+function _faces_at(structure::Structure, path::String)
+    ci = _component_index(structure, path)
+    ci === nothing || return keys(structure.components[ci].declared.ins),
+                             keys(structure.components[ci].declared.outs)
+    level = structure.levels[structure.level_index[path]]
+    level.inputs, level.outputs
 end
 
 _endpoints(@nospecialize(inner)) = inner isa Tuple ? _elements(inner) : Any[inner]
@@ -253,9 +262,8 @@ violations into `diags` and throwing only the fail-fast ones.
 Base.@nospecializeinfer function flatten_tree(@nospecialize(root), diags::Vector{Diagnostic})
     structure = Structure()
     # The root scope is anchor 0, with no link above it and none of its own. The
-    # memos are bound around the walk alone, since the loop below reads none.
-    with(WALK_FACES => IdDict{Any,Tuple{Vector{String},Vector{String}}}(),
-         WALK_CHILDREN => IdDict{Any,Vector{Child}}()) do
+    # memo is bound around the walk alone, since the loop below does not read it.
+    with(WALK_FACES => IdDict{Any,Tuple{Vector{String},Vector{String}}}()) do
         _walk!(structure, "", root, Timing((0, 1, 0)), RateLink[], nothing, diags)
     end
 
@@ -347,7 +355,7 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
         kids = _children(path, comp)
         rates = _check_sample_times(path, rate_decl, kids, diags)
         # The one place a level is entered, ahead of its children: pre-order.
-        level_wires = _enter_level!(structure, path, comp, kids)
+        level = _enter_level!(structure, path, comp, kids)
         for kid in kids
             kid_scope, kid_link = _child_scope(structure, path, rates, kid, scope, diags)
             tier = _walk!(structure, _join(path, kid.segment), kid.instance, kid_scope, below,
@@ -369,21 +377,21 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
         # one unit (§13.1, D-431, D-477).
         refuse_any(shape_diags)
         # The evaluated face lists, read later through `WALK_FACES`.
-        WALK_FACES[][comp] = (String[String(f) for (f, _) in input_entries],
-                              String[String(f) for (_, f) in output_entries])
-        _check_face_names(path, input_entries, output_entries, diags)
+        append!(level.inputs, Symbol[Symbol(face) for (face, _) in input_entries])
+        append!(level.outputs, Symbol[Symbol(face) for (_, face) in output_entries])
+        WALK_FACES[][comp] = (String.(level.inputs), String.(level.outputs))
+        _check_face_names(level, diags)
 
         # A refused endpoint is recorded, and its wire leaves the consumer unfed.
         wired = Dict{Hop,Tuple{String,Hop}}()    # consumer => its entry and producer
         for wire in local_entries
             (source, destination) = wire
             entry = _entry("local_wires", path, wire)
-            producer = resolve_endpoint(structure, entry, path, comp, source, :producer, diags)
+            producer = resolve_endpoint(structure, entry, level, source, :producer, diags)
             producer === nothing && continue
-            consumer = resolve_endpoint(structure, entry, path, comp, destination, :consumer,
-                                        diags)
+            consumer = resolve_endpoint(structure, entry, level, destination, :consumer, diags)
             consumer === nothing ||
-                _wire!(structure, level_wires, wired, producer, consumer, entry, diags)
+                _wire!(structure, level.wires, wired, producer, consumer, entry, diags)
         end
         for wire in input_entries
             (face, inner) = wire
@@ -394,32 +402,31 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
                                         path = path, port = Symbol(face)))
             isempty(path) && push!(structure.root_inputs, Symbol(face))
             for endpoint in endpoints
-                consumer = resolve_endpoint(structure, entry, path, comp, endpoint, :consumer,
-                                            diags)
+                consumer = resolve_endpoint(structure, entry, level, endpoint, :consumer, diags)
                 consumer === nothing ||
-                    _wire!(structure, level_wires, wired, (path, Symbol(face)), consumer, entry,
+                    _wire!(structure, level.wires, wired, (path, Symbol(face)), consumer, entry,
                            diags)
             end
         end
         for wire in output_entries
             (source, face) = wire
             entry = _entry("output_wires", path, wire)
-            producer = resolve_endpoint(structure, entry, path, comp, source, :producer, diags)
+            producer = resolve_endpoint(structure, entry, level, source, :producer, diags)
             producer === nothing && continue
             # A face declared twice is refused by its name alone, above.
-            push!(level_wires, producer => (path, Symbol(face)))
+            push!(level.wires, producer => (path, Symbol(face)))
             structure.feeds[(path, Symbol(face))] = producer
         end
     end
     nothing
 end
 
-"""Enter the level row of `comp` at `path`, and return its wires, yet to be declared."""
+"""Enter the level row of `comp` at `path`, and return it, its faces and wires yet to be declared."""
 function _enter_level!(structure::Structure, path::String, @nospecialize(comp),
                        kids::Vector{Child})
-    push!(structure.levels, LevelEntry(path, comp, kids, Pair{Hop,Hop}[]))
+    push!(structure.levels, LevelEntry(path, comp, kids, Symbol[], Symbol[], Pair{Hop,Hop}[]))
     structure.level_index[path] = length(structure.levels)
-    last(structure.levels).wires
+    last(structure.levels)
 end
 
 _entry(method::String, path::String, pair::Pair{Any,Any}) =
@@ -493,20 +500,18 @@ end
 
 # Design: §8.6, D-511.
 """Collect into `diags` each face name that is no identifier or that is declared twice."""
-function _check_face_names(path::String, input_entries::Vector{Pair{Any,Any}},
-                           output_entries::Vector{Pair{Any,Any}}, diags::Vector{Diagnostic})
-    input_names = String[String(face) for (face, _) in input_entries]
-    output_names = String[String(face) for (_, face) in output_entries]
-    for (declaration, declared_names) in ((:input_wires, input_names), (:output_wires, output_names)),
-        n in declared_names
-        is_identifier(n) ||
-            push!(diags, IllegalName(path = path, site = :face, name = n, declaration = declaration))
+function _check_face_names(level::LevelEntry, diags::Vector{Diagnostic})
+    for (declaration, faces) in ((:input_wires, level.inputs), (:output_wires, level.outputs)),
+        face in faces
+        is_identifier(face) ||
+            push!(diags, IllegalName(path = level.path, site = :face, name = String(face),
+                                     declaration = declaration))
     end
-    names = vcat(input_names, output_names)
-    allunique(names) ||
-        push!(diags, FaceNameCollision(path = path, site = :assembly,
-                                      faces = unique(n for n in names
-                                                     if count(==(n), names) > 1)))
+    faces = vcat(level.inputs, level.outputs)
+    allunique(faces) ||
+        push!(diags, FaceNameCollision(path = level.path, site = :assembly,
+                                      faces = String[String(face) for face in unique(faces)
+                                                     if count(==(face), faces) > 1]))
     nothing
 end
 
@@ -720,11 +725,6 @@ end
 
 """The index of the level row at `path`, `nothing` at a primitive's path but the root's."""
 _level_index(structure::Structure, path::String) = get(structure.level_index, path, nothing)
-
-_boundary_inputs(level::LevelEntry) =
-    unique(Symbol[last(producer) for (producer, _) in level.wires if first(producer) == level.path])
-_boundary_outputs(level::LevelEntry) =
-    Symbol[last(consumer) for (_, consumer) in level.wires if first(consumer) == level.path]
 
 # Design: §9.2, D-315.
 """

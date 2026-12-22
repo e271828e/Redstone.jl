@@ -1,7 +1,7 @@
 # Hierarchy (§8.5, §8.6, §6.1): the assembly as a declaration. Class by
 # declaration shape, children and containers, paths, §13.3's build primitives,
 # §8.8's passthrough helpers, the tier and store checks a primitive's
-# declarations meet (§8.2), the walk's memos those primitives read, and last
+# declarations meet (§8.2), the walk's memo those primitives read, and last
 # `Group`, an assembly written in those declarations alone. The structure step
 # that walks the tree into a `Structure` is `structure.jl`.
 
@@ -216,7 +216,7 @@ end
 `(child, its absolute path, face name)` for terminal `path`, the name `nothing`
 where `path` names the child alone, or `nothing` with the refusal in `diags`.
 """
-function resolve_terminal(entry::String, base::String, @nospecialize(assembly), path::AbstractString,
+function resolve_terminal(entry::String, base::String, kids::Vector{Child}, path::AbstractString,
                           diags::Vector{Diagnostic}; from_body::Bool = false)
     segments = String.(split(path, '/'))
     if isempty(last(segments))
@@ -228,8 +228,8 @@ function resolve_terminal(entry::String, base::String, @nospecialize(assembly), 
     # A container element's key segment is part of its child segment, so a
     # two-segment path naming the element is the child alone, not a face.
     alone = length(segments) == 1 ||
-            any(kid -> kid.segment == path, _walked_children(base, assembly))
-    resolved = _one_level(entry, base, assembly, path, segments, alone ? 0 : 1, diags; from_body)
+            any(kid -> kid.segment == path, kids)
+    resolved = _one_level(entry, base, kids, path, segments, alone ? 0 : 1, diags; from_body)
     resolved === nothing && return nothing
     kid, segment = resolved
     kid, _join(base, segment), alone ? nothing : Symbol(segments[end])
@@ -242,10 +242,9 @@ end
 `(child, segment)` for the child `path` names when `tail` segments follow it, or
 `nothing` with the refusal in `diags`.
 """
-function _one_level(entry::String, base::String, @nospecialize(assembly), path::AbstractString,
+function _one_level(entry::String, base::String, kids::Vector{Child}, path::AbstractString,
                     segments::Vector{String}, tail::Int, diags::Vector{Diagnostic};
                     from_body::Bool = false)
-    kids = _walked_children(base, assembly)
     child_index = findfirst(kid -> kid.segment == segments[1], kids)
     child_index === nothing && length(segments) > 1 + tail &&
         (child_index = findfirst(kid -> kid.segment == segments[1] * "/" * segments[2], kids))
@@ -294,8 +293,8 @@ function resolve(@nospecialize(assembly), path::AbstractString)
         refuse(PathResolution(path = COMPONENT_PATH[], entry = who, spelling = "",
                               reason = :empty_path, from_body = true))
     diags = Diagnostic[]
-    resolved = _one_level(who, "", assembly, path, String.(split(path, '/')), 0, diags;
-                          from_body = true)
+    resolved = _one_level(who, "", _children("", assembly), path, String.(split(path, '/')), 0,
+                          diags; from_body = true)
     resolved === nothing && refuse(only(diags))
     first(resolved)
 end
@@ -308,7 +307,7 @@ child alone, or a `DiagnosticError`.
 function resolve_terminal(@nospecialize(assembly), path::AbstractString)
     diags = Diagnostic[]
     resolved = resolve_terminal("`resolve_terminal` on `$(nameof(typeof(assembly)))`",
-                                "", assembly, path, diags; from_body = true)
+                                "", _children("", assembly), path, diags; from_body = true)
     resolved === nothing && refuse(only(diags))
     comp, _, name = resolved
     comp, name === nothing ? "" : String(name)
@@ -689,7 +688,7 @@ function classify_tier(path::String, @nospecialize(comp), declared::Declared,
     length(diags) == recorded ? tier : nothing
 end
 
-# --- the walk's memos (§9.7, §13.3, Appendix C) -------------------------------
+# --- the walk's memo (§13.3, Appendix C) --------------------------------------
 
 # Design: §8.8, §13.3, Appendix C.
 """
@@ -697,24 +696,6 @@ The input and output faces of each component the running walk finished, keyed by
 instance, `nothing` outside a walk.
 """
 const WALK_FACES = ScopedValue{Union{Nothing,IdDict{Any,Tuple{Vector{String},Vector{String}}}}}(nothing)
-
-# Design: §9.7.
-# The key omits the path, which only the derivation's diagnostics read.
-"""
-The child lists the running walk derived, keyed by instance, `nothing` outside a
-walk.
-"""
-const WALK_CHILDREN = ScopedValue{Union{Nothing,IdDict{Any,Vector{Child}}}}(nothing)
-
-# A hit is the cached vector itself, shared and uncopied, so a caller only
-# searches it. Not `get!`, whose closure would capture `assembly` (see `_walk!`).
-function _walked_children(base::String, @nospecialize(assembly))
-    memo = WALK_CHILDREN[]
-    memo === nothing && return _children(base, assembly)
-    hit = get(memo, assembly, nothing)
-    hit === nothing || return hit
-    memo[assembly] = _children(base, assembly)
-end
 
 # --- the anonymous assembly (§8.5, §13.7, D-211, D-472) -----------------------
 

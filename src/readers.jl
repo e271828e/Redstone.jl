@@ -730,7 +730,7 @@ end
 
 function _exported_faces(structure::Structure, path::String)
     row = _level_index(structure, path)
-    row === nothing ? Symbol[] : _boundary_outputs(structure.levels[row])
+    row === nothing ? Symbol[] : copy(structure.levels[row].outputs)
 end
 
 function _input_faces_at(structure::Structure, decls::Vector{Decls}, path::String)
@@ -738,7 +738,7 @@ function _input_faces_at(structure::Structure, decls::Vector{Decls}, path::Strin
     ci = _component_index(structure, path)
     ci === nothing || return copy(decls[ci].ins.names)
     row = _level_index(structure, path)
-    row === nothing ? Symbol[] : _boundary_inputs(structure.levels[row])
+    row === nothing ? Symbol[] : copy(structure.levels[row].inputs)
 end
 
 # Design: §9.2, D-207, D-277, D-315.

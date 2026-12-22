@@ -1548,9 +1548,9 @@ function assembly_child_lists()
         @test derivations[1] == derivations[2]
     end
 
-    @testset "value-equal assemblies share a cached child list and keep their own paths (§9.7)" begin
-        # The list names no path, so each loop's output route still runs through
-        # its own children.
+    @testset "value-equal assemblies keep their own paths (§9.7, §13.3)" begin
+        # The walk's memo holds the two loops' faces under one key, and each
+        # loop's output route still runs through its own children.
         structure = build(twin_loops()).structure
         for loop_path in ("a", "b")
             @test face_routes(structure, (loop_path, :y)) == [[(loop_path * "/plant", :y)]]
