@@ -134,8 +134,9 @@ method is refused at attach as `BindingContractMismatch`. A face that names no
 root input is refused as `AttachUnknownFace`, and a face another device already
 claims as `ClaimConflict`.
 """
-claims(b::AbstractBinding) = refuse(BindingContractMismatch(binding = _typename(b),
-                                                            reason = :claims_missing))
+claims(b::AbstractBinding) = _refuse_binding(typeof(b), :claims_missing,
+    " declares `is_input` and defines no `claims` enumeration — the enumeration is the " *
+    "interface (§11.6)")
 
 # Design: §11.6, §14.4.
 """
@@ -160,8 +161,15 @@ selector that does not resolve as `ReadResolution`.
 The keyword method, `reads(; selectors...)`, builds the read set a service such
 as [`series`](@ref) takes.
 """
-reads(b::AbstractBinding) = refuse(BindingContractMismatch(binding = _typename(b),
-                                                           reason = :reads_missing))
+reads(b::AbstractBinding) = _refuse_binding(typeof(b), :reads_missing,
+    " declares `is_output` and defines no `reads` enumeration — the enumeration is the " *
+    "interface (§11.6)")
+
+"""Throw the refusal whose text is the binding type's name, then `fault`."""
+@noinline _refuse_binding(@nospecialize(binding_type::Type), reason::Symbol, fault::String,
+                          @nospecialize(observed) = nothing) =
+    refuse(BindingContractMismatch(binding = _typename(binding_type), reason = reason,
+                                   observed = observed, text = _typename(binding_type) * fault))
 
 # Design: §11.6.
 """Throw `BindingContractMismatch` where a binding's traits disagree with its methods."""
@@ -170,16 +178,21 @@ function check_binding(b::AbstractBinding)
     input_side, output_side, greedy = is_input(b), is_output(b), is_greedy(b)
     claims_drifted = which(claims, Tuple{binding_type}) !== which(claims, Tuple{AbstractBinding})
     reads_drifted = which(reads, Tuple{binding_type}) !== which(reads, Tuple{AbstractBinding})
-    greedy && !input_side && refuse(BindingContractMismatch(binding = _typename(binding_type),
-                                                            reason = :greedy_without_input))
-    input_side || output_side || refuse(BindingContractMismatch(
-        binding = _typename(binding_type), reason = :neither_side))
-    input_side && greedy && claims_drifted && refuse(BindingContractMismatch(
-        binding = _typename(binding_type), reason = :greedy_with_claims))
-    input_side || !claims_drifted || refuse(BindingContractMismatch(
-        binding = _typename(binding_type), reason = :claims_without_input))
-    output_side || !reads_drifted || refuse(BindingContractMismatch(
-        binding = _typename(binding_type), reason = :reads_without_output))
+    greedy && !input_side && _refuse_binding(binding_type, :greedy_without_input,
+        " declares `is_greedy` without `is_input` — greediness is a claim source within " *
+        "the input side, and a source without its side is meaningless (§11.6)")
+    input_side || output_side || _refuse_binding(binding_type, :neither_side,
+        " declares neither `is_input` nor `is_output` — a binding that touches nothing " *
+        "is a configuration mistake, not a degenerate (§11.6)")
+    input_side && greedy && claims_drifted && _refuse_binding(binding_type, :greedy_with_claims,
+        " declares `is_greedy` and defines its own `claims` — the two claim sources are " *
+        "alternatives, not layers (§11.6)")
+    input_side || !claims_drifted || _refuse_binding(binding_type, :claims_without_input,
+        " defines `claims` while `is_input` reads false — a method written and never " *
+        "reached is exactly the drift this check catches (§11.6)")
+    output_side || !reads_drifted || _refuse_binding(binding_type, :reads_without_output,
+        " defines `reads` while `is_output` reads false — a method written and never " *
+        "reached is exactly the drift this check catches (§11.6)")
     nothing
 end
 
@@ -193,9 +206,16 @@ function check_device(dev::AbstractDevice, b::AbstractBinding)
     handle_type = DeviceHandle{typeof(b)}
     which(loop, Tuple{device_type,handle_type}) ===
         which(loop, Tuple{AbstractDevice,handle_type}) &&
-        refuse(DeviceContractMismatch(device = _typename(device_type), reason = :no_loop))
+        _refuse_device(_typename(device_type), :no_loop,
+            " defines no `loop` method for its handle — the task body is the " *
+            "authoring contract's one mandatory function, and a `loop` may narrow its " *
+            "handle on the binding's type alone (§11.6, D-538)")
     nothing
 end
+
+"""Throw the refusal whose text is `device`, its type or its roster id, then `fault`."""
+@noinline _refuse_device(device::String, reason::Symbol, fault::String) =
+    refuse(DeviceContractMismatch(device = device, reason = reason, text = device * fault))
 
 # Design: §11.3, §11.6, §12.4, D-261.
 # `id` is monotonic per `Simulation` and never reused. The binding and the writer

@@ -130,13 +130,14 @@ end
 # Design: §11.2, §11.6, §14.4.
 """Compile one attachment's `reads`, throwing at a contract violation."""
 function _compile_binding_reads(selectors, binding_type::Type, build::Build)
-    selectors isa NamedTuple || refuse(BindingContractMismatch(
-        binding = _typename(binding_type), reason = :reads_not_namedtuple,
-        observed = typeof(selectors)))
+    selectors isa NamedTuple || _refuse_binding(binding_type, :reads_not_namedtuple,
+        "'s `reads` must return a NamedTuple of labeled selectors — " *
+        "(; label = get_output(...), ...) — got $(typeof(selectors)) (§11.6, §14.4)",
+        typeof(selectors))
     for selector in values(selectors)
-        selector isa ReadSelector || refuse(BindingContractMismatch(
-            binding = _typename(binding_type), reason = :reads_not_selectors,
-            observed = typeof(selector)))
+        selector isa ReadSelector || _refuse_binding(binding_type, :reads_not_selectors,
+            "'s `reads` entries must be read selectors — get_input or get_output " *
+            "(§14.4) — got $(typeof(selector))", typeof(selector))
     end
     BindingReader(_compile_reads(_reads(selectors), build, Float64; source = :table))
 end

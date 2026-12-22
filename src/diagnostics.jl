@@ -1839,35 +1839,7 @@ Base.@kwdef struct BindingContractMismatch <: Diagnostic
                      # :greedy_with_claims|:claims_without_input|:reads_without_output|
                      # :reads_not_namedtuple|:reads_not_selectors
     observed::Any = nothing                  # what `reads` returned, where that is the fact
-end
-function message(d::BindingContractMismatch)
-    d.reason === :claims_missing &&
-        return "$(d.binding) declares `is_input` and defines no `claims` enumeration — " *
-               "the enumeration is the interface (§11.6)"
-    d.reason === :reads_missing &&
-        return "$(d.binding) declares `is_output` and defines no `reads` enumeration — " *
-               "the enumeration is the interface (§11.6)"
-    d.reason === :greedy_without_input &&
-        return "$(d.binding) declares `is_greedy` without `is_input` — greediness is a " *
-               "claim source within the input side, and a source without its side is " *
-               "meaningless (§11.6)"
-    d.reason === :neither_side &&
-        return "$(d.binding) declares neither `is_input` nor `is_output` — a binding that " *
-               "touches nothing is a configuration mistake, not a degenerate (§11.6)"
-    d.reason === :greedy_with_claims &&
-        return "$(d.binding) declares `is_greedy` and defines its own `claims` — the two " *
-               "claim sources are alternatives, not layers (§11.6)"
-    d.reason === :claims_without_input &&
-        return "$(d.binding) defines `claims` while `is_input` reads false — a method " *
-               "written and never reached is exactly the drift this check catches (§11.6)"
-    d.reason === :reads_without_output &&
-        return "$(d.binding) defines `reads` while `is_output` reads false — a method " *
-               "written and never reached is exactly the drift this check catches (§11.6)"
-    d.reason === :reads_not_namedtuple &&
-        return "$(d.binding)'s `reads` must return a NamedTuple of labeled selectors — " *
-               "(; label = get_output(...), ...) — got $(d.observed) (§11.6, §14.4)"
-    "$(d.binding)'s `reads` entries must be read selectors — get_input or get_output " *
-    "(§14.4) — got $(d.observed)"
+    text::String
 end
 
 # Design: §11.6, D-244, D-538.
@@ -1878,17 +1850,7 @@ against a binding with no output side, or a write through a detached handle.
 Base.@kwdef struct DeviceContractMismatch <: Diagnostic
     device::String                           # the device type, or the roster id where that is what the site holds
     reason::Symbol                           # :no_loop | :no_output_side | :detached
-end
-function message(d::DeviceContractMismatch)
-    d.reason === :no_loop &&
-        return "$(d.device) defines no `loop` method for its handle — the task body is the " *
-               "authoring contract's one mandatory function, and a `loop` may narrow its " *
-               "handle on the binding's type alone (§11.6, D-538)"
-    d.reason === :detached &&
-        return "$(d.device) was detached — its handle's `stage!` and `report!` have no " *
-               "roster entry to reach, and rebinding is spelled `attach!` (§11.6, D-244)"
-    "$(d.device)'s binding declares no output side — `gather` serves the compiled " *
-    "`reads` enumeration (§11.6)"
+    text::String
 end
 
 # Design: §14.4, D-406, D-488.

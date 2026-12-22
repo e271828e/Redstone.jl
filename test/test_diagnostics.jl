@@ -391,6 +391,24 @@ deployment_refusals() =
                     Δt_frame = 1//3^25),
      () -> deployed(anchored()), () -> deployed(anchored(); Δt_base = 1//100)]
 
+# A handle whose device left the roster.
+function detached()
+    sim, dev = opened(), Pad("p")
+    stop!(sim); step!(sim)
+    handle = attach!(sim, dev, Enumerated("a"))
+    detach!(sim, dev)
+    handle
+end
+
+# One call per refusal of a binding's and of a device's contract.
+rostered(b, dev = Pad("p")) = attach!(Simulation(two_root_inputs(); Δt_frame = 1//10), dev, b)
+contract_refusals() =
+    [[() -> rostered(b) for b in (NoSides(), NoEnum(), GreedyPlus(), Sourceless(), Drifted(),
+                                  Unwritten(), ReadsUndeclared(), BadReadsShape(), BadReadsEntry())];
+     () -> rostered(Enumerated(), Loopless());
+     () -> gather(rostered(Enumerated("a")), latest(opened()));
+     () -> stage!(detached(), "a" => 1.0)]
+
 function diagnostics_kind_set()
     @testset "diagnostic kinds (§13.2, Appendix C, D-214, D-215)" begin
         occurrences = Diagnostic[
@@ -610,19 +628,6 @@ function diagnostics_kind_set()
             AlreadyAttached(device = "Pad", incumbent = "device 1 (Pad)", binding = "Enumerated"),
             ClaimConflict(face = :a, device = "Pad", incumbent = "device 1 (Pad)"),
             EmptyGreedyClaim(device = "device 2 (Pad)", binding = "GreedyPlus"),
-            BindingContractMismatch(binding = "NoEnum", reason = :claims_missing),
-            BindingContractMismatch(binding = "NoEnum", reason = :reads_missing),
-            BindingContractMismatch(binding = "NoEnum", reason = :greedy_without_input),
-            BindingContractMismatch(binding = "NoEnum", reason = :neither_side),
-            BindingContractMismatch(binding = "NoEnum", reason = :greedy_with_claims),
-            BindingContractMismatch(binding = "NoEnum", reason = :claims_without_input),
-            BindingContractMismatch(binding = "NoEnum", reason = :reads_without_output),
-            BindingContractMismatch(binding = "NoEnum", reason = :reads_not_namedtuple,
-                                    observed = Int),
-            BindingContractMismatch(binding = "NoEnum", reason = :reads_not_selectors,
-                                    observed = "1"),
-            DeviceContractMismatch(device = "Loopless", reason = :no_loop),
-            DeviceContractMismatch(device = "device 1 (Pad)", reason = :no_output_side),
             ConditionResolution(path = "a", field = :u, reason = :assembly_path, origin = "set"),
             ConditionResolution(field = :q, reason = :unexported_face, candidates = [:a],
                                 origin = "set"),
@@ -816,7 +821,7 @@ function diagnostics_kind_set()
             ReplayDiscardedStaging([:a, :b], 3),
         ]
         # The kinds whose text is written at the check are refused there.
-        for refused in [argument_refusals(); deployment_refusals()]
+        for refused in [argument_refusals(); deployment_refusals(); contract_refusals()]
             append!(occurrences, refusals(refused))
         end
 
@@ -1204,9 +1209,9 @@ function diagnostics_kind_set()
                                          shape = :mode, field = :m, observed = Float64,
                                          declared = Int, event = :fire)) ==
               "`c`: event `fire`'s handler mode `m` is Float64, declared Int64 (§5.2)"
-        @test startswith(message(DeviceContractMismatch(device = "device 1 (Pad)", reason = :detached)),
+        @test startswith(refusal(() -> stage!(detached(), "a" => 1.0)),
                          "device 1 (Pad) was detached — ")
-        @test message(DeviceContractMismatch(device = "Loopless", reason = :no_loop)) ==
+        @test refusal(() -> rostered(Enumerated(), Loopless())) ==
               "Loopless defines no `loop` method for its handle — the task body is the " *
               "authoring contract's one mandatory function, and a `loop` may narrow its " *
               "handle on the binding's type alone (§11.6, D-538)"
@@ -1750,8 +1755,7 @@ function diagnostics_kind_set()
         @test occursin("which takes `get_output` alone",
                        message(TapResolution(label = :r, selector = "get_input(\"\", :u)", reason = :tap_kind,
                                              tap = :u, path = "", list = :y)))
-        @test endswith(message(BindingContractMismatch(binding = "B", reason = :reads_not_selectors,
-                                                       observed = Float64)),
+        @test endswith(refusal(() -> rostered(BadReadsEntry())),
                        "must be read selectors — get_input or get_output (§14.4) — got Float64")
 
         # The forgotten import (§8.1, D-246) states its fix as the line to paste,
@@ -2062,13 +2066,12 @@ function diagnostics_kind_set()
               occursin("`init!`", rendered) && occursin("`restore!`", rendered)
 
         # Every report names the trait at fault (§11.6).
-        for (reason, traits) in ((:claims_missing, ("is_input",)), (:reads_missing, ("is_output",)),
-                                 (:neither_side, ("is_input", "is_output")),
-                                 (:greedy_without_input, ("is_greedy", "is_input")),
-                                 (:greedy_with_claims, ("is_greedy",)),
-                                 (:claims_without_input, ("is_input",)),
-                                 (:reads_without_output, ("is_output",)))
-            rendered = message(BindingContractMismatch(binding = "NoEnum", reason = reason))
+        for (b, traits) in ((NoEnum(), ("is_input",)), (Unwritten(), ("is_output",)),
+                            (NoSides(), ("is_input", "is_output")),
+                            (Sourceless(), ("is_greedy", "is_input")),
+                            (GreedyPlus(), ("is_greedy",)), (Drifted(), ("is_input",)),
+                            (ReadsUndeclared(), ("is_output",)))
+            rendered = refusal(() -> rostered(b))
             @test all(trait -> occursin("`$trait`", rendered), traits)
         end
 

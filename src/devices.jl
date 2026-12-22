@@ -58,8 +58,9 @@ end
 
 # Design: D-244.
 _assert_attached(handle::DeviceHandle) =
-    (@atomic :acquire handle.detached) && refuse(DeviceContractMismatch(
-        device = handle.writer.who, reason = :detached))
+    (@atomic :acquire handle.detached) && _refuse_device(handle.writer.who, :detached,
+        " was detached — its handle's `stage!` and `report!` have no " *
+        "roster entry to reach, and rebinding is spelled `attach!` (§11.6, D-244)")
 
 # --- the authoring contract (§11.6) --------------------------------------------
 
@@ -325,8 +326,9 @@ On a handle whose binding declares no output side, the call is refused as
 """
 function gather(handle::DeviceHandle, snapshot::Snapshot)
     _beat!(handle.writer.diag)
-    handle.gatherer === nothing && refuse(DeviceContractMismatch(
-        device = handle.writer.who, reason = :no_output_side))
+    handle.gatherer === nothing && _refuse_device(handle.writer.who, :no_output_side,
+        "'s binding declares no output side — `gather` serves the compiled " *
+        "`reads` enumeration (§11.6)")
     gather_reads(handle.gatherer, snapshot)
 end
 
