@@ -946,8 +946,8 @@ Return a [signal](@ref g-signal)'s current value in the model's
 input there, as in `signal(sim, "plant", "pose.q[2]")`. A bare `Symbol` is the
 short form of a plain name. At a [primitive](@ref g-primitive)'s path the
 outputs are its [ports](@ref g-port). An [assembly](@ref g-assembly)'s own path
-addresses its output faces, which resolve to the [cells](@ref g-cell) they
-derive from. The empty path addresses the [root inputs](@ref g-root-input) and
+addresses its output and input faces, which resolve to the
+[cells](@ref g-cell) they derive from. The empty path addresses the [root inputs](@ref g-root-input) and
 the outputs the root exports, or a primitive root's own ports. Leave the name
 out to read a [bare](@ref g-bare-contract) port, the port `y`, as in
 `signal(sim, "integrator")`. The name of an input reads the cell that feeds it,
@@ -1101,10 +1101,9 @@ here what it means in a trim problem or a [binding](@ref g-binding), so
 A selector takes a [leaf address](@ref g-leaf-address), and `gather` evaluates
 it now. [`signal`](@ref) reads one signal by such an address, and
 [`state`](@ref) and [`modes`](@ref) each return a component's whole store.
-`gather` serves several
-values in one call, a read set or a tap set already in hand such as a trim
-problem's, a read only a selector names such as an inner assembly's input
-face, and reads under a shared prefix, which a mount states once.
+`gather` serves several values in one call, a read set or a tap set already in
+hand such as a trim problem's, and reads under a shared prefix, which a mount
+states once.
 
 The value follows whether the model is consistent. Before the first [`init!`](@ref) the
 [stores](@ref g-store) hold their declared initial values and the

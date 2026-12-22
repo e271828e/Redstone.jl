@@ -466,7 +466,7 @@ the handle's next one. A snapshot from `latest(sim)` or from `copy(snapshot)` is
 never written again, and a reader on any task may hold it for as long as it
 likes.
 
-Read a root input or an output off a snapshot with `signal(snapshot, path, name)`,
+Read a root input or an output off a snapshot with `signal(snapshot, path, leaf)`,
 a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
 [selector](@ref g-selector), a [read set](@ref g-read-set) or a
 [tap set](@ref g-taps) on it with [`gather`](@ref).
@@ -541,8 +541,8 @@ included. Address a signal exactly as in the live table, by its
 that starts with the name of an output or an input there. The name of an input
 reads the cell that feeds it, a root input or the feeding component's port.
 Leave the name out to read a [bare](@ref g-bare-contract) port, the port `y`. An
-[assembly](@ref g-assembly)'s own path addresses its output faces. The empty
-path addresses the root inputs and the outputs the root exports, or a
+[assembly](@ref g-assembly)'s own path addresses its output and input faces. The
+empty path addresses the root inputs and the outputs the root exports, or a
 [primitive](@ref g-primitive) root's own ports. For several values in one call,
 see [`gather`](@ref).
 

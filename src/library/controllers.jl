@@ -117,10 +117,10 @@ The two controllers are [`PID`](@ref) on the continuous [tier](@ref g-tier) and
 [`DiscretePID`](@ref) on the discrete one. `AbstractPID` is an
 [`AbstractAntiWindupController`](@ref).
 
-`V` is the type of the parameters and the signals, `Float64` or an `SArray` of
-`Float64`. `Fixed` is the `NamedTuple` type of the parameters given as values,
-in the order `saturation`, `engaged`, `v`, `Kp`, `Ki`, `Kd`, `τd`, `Tt`,
-`u_min`, `u_max`, `b`, `c`.
+`V` is the type of the signals and of every parameter but `saturation` and
+`engaged`, `Float64` or an `SArray` of `Float64`. `Fixed` is the `NamedTuple`
+type of the parameters given as values, in the order `saturation`, `engaged`,
+`v`, `Kp`, `Ki`, `Kd`, `τd`, `Tt`, `u_min`, `u_max`, `b`, `c`.
 """
 abstract type AbstractPID{V, Fixed} <: AbstractAntiWindupController{Fixed} end
 
@@ -618,9 +618,9 @@ correction's exact step:
 
     u_int⁺ = u_int + Δt ε + β (ref - u_raw),    β = 1 - exp(-Δt / Tt)
 
-`saturation`, `engaged` and `v`, each a value or an input, fill the slots `ε` and
-`ref` over the integrator input `e = K_int (z_ref - z)`. They fill them channel by channel, by the table of
-[`AbstractAntiWindupController`](@ref).
+`saturation`, `engaged` and `v`, each a value or an input, fill the slots `ε`
+and `ref` over the integrator input `e = K_int (z_ref - z)`. They fill them
+channel by channel, by the table of [`AbstractAntiWindupController`](@ref).
 
 A channel not engaged freezes without `v` and follows it otherwise. If
 `saturation` or `engaged` is an input, the reference falls back to `u` in each

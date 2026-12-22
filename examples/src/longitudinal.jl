@@ -246,8 +246,8 @@ controller back-calculates against its own limits.
 `pid_anti_windup.md` section 11, so that the cascade not in command follows the
 command in force: each outer controller tracks the measured variable of the loop
 inside it, and the two innermost track the inputs `δe_track` and `δt_track`,
-which the cascade then also takes. Every `Tt` is 0.02 s. The gains and the limits are
-`longitudinal_aircraft.md` section 4.
+which the cascade then also takes. Every `Tt` is 0.02 s. The gains and the
+limits are `longitudinal_aircraft.md` section 4.
 """
 function cascade(; standby = false)
     follow = standby ? (engaged = AsPort(), v = AsPort()) : (;)
@@ -498,8 +498,8 @@ of its inputs, and the unpack the input labels as the names of its outputs, so
 the vectors follow the linearization's own order and each wire names the label
 it carries. A linearization with its taps in another order therefore gives the
 same controller. One whose labels are other names is refused as an
-`ArgumentError`, by `lqr_gains`.
-The tracker runs at the IMU's multiplier and tracks while not engaged, with `Tt = 0.02` s and the limits of the cascade's
+`ArgumentError`, by `lqr_gains`. The tracker runs at the IMU's multiplier and
+tracks while not engaged, with `Tt = 0.02` s and the limits of the cascade's
 innermost loops, ±0.5 rad on the elevator and 0 to 1 on the throttle, taken by
 label as well.
 """

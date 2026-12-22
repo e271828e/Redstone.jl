@@ -38,7 +38,8 @@ three labeled [selector](@ref g-selector) lists.
 A tap set is what [`linearize`](@ref) takes. Each list is a `NamedTuple` of
 selectors, and its labels become the axes of the returned matrices. A selector
 function returns such a list for several names, as in
-`x = get_state("plant", (:V, :h))`. Each list takes only what its bullet names. Every tap names one scalar leaf.
+`x = get_state("plant", (:V, :h))`. Each list takes only what its bullet names.
+Every tap names one scalar leaf.
 
 `taps` checks only that each list is a `NamedTuple` of selectors, and refuses
 anything else as `ReadSetMisuse`. `linearize` checks membership and the rest
@@ -220,7 +221,8 @@ tap that is not one scalar, a root input that cannot be seeded, and a second tap
 on one seeded site.
 
 A `t0` without `about`, a `t0` that is not an exact time as [`init!`](@ref)
-takes one, a second argument that is not a tap set, and a model at a scalar type other than `Float64` are refused as `ArgumentInvalid`.
+takes one, a second argument that is not a tap set, and a model at a scalar type
+other than `Float64` are refused as `ArgumentInvalid`.
 
 A throw of model code inside an evaluation, an `InterruptException` included,
 arrives as a `StepError` with host `:linearize`, naming the

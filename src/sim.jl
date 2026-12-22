@@ -1327,10 +1327,10 @@ with no [termination record](@ref g-termination-record), and the mode turns
 
 A failure inside a frame leaves the simulation `errored` instead, the cause
 kept on the record. A fault in the loop outside a frame leaves it `stopped`,
-the cause kept on the record alike. With no device rostered, `run!` then rethrows the failure.
-With one or more, it logs the failure and returns. Ctrl-C is a stop. The loop
-holds it until the frame in flight has published, or catches it at a frame top
-or during a pause, and it ends the run `stopped` with
+the cause kept on the record alike. With no device rostered, `run!` then
+rethrows the failure. With one or more, it logs the failure and returns. Ctrl-C
+is a stop. The loop holds it until the frame in flight has published, or catches
+it at a frame top or during a pause, and it ends the run `stopped` with
 `ControlRequestedStop(:interrupt)`. Only the throw Julia forces after repeated
 Ctrl-C can cut a frame, and that frame is a failure like any other.
 
@@ -1356,8 +1356,8 @@ With fewer threads than rostered devices plus one, the loop reports
 
 `run!` needs an `initialized` simulation, which [`init!`](@ref) or another call
 that opens a run leaves. In any other state it is refused as `ServiceLifecycle`.
-A keyword out of range is refused as `ArgumentInvalid`, and an ignored path that names no
-requester as `StopRequestInvalid`.
+A keyword out of range is refused as `ArgumentInvalid`, and an ignored path that
+names no requester as `StopRequestInvalid`.
 
 # Keywords
 

@@ -133,9 +133,9 @@ A report holds these fields.
 - `committed_checks`: the checks at the committed state, read from the same
   [sweep](@ref g-sweep), `(;)` when the problem declares no checks and `nothing`
   when nothing was committed.
-- `status`: the backend's own, recorded verbatim and deciding nothing, or
-  `:bypassed` for a problem with no decisions, which makes no backend call.
-- `n_evaluations`, `n_iterations`: the backend's own, recorded verbatim and
+- `status`: the solver's own, recorded verbatim and deciding nothing, or
+  `:bypassed` for a problem with no decisions, which calls no solver.
+- `n_evaluations`, `n_iterations`: the solver's own, recorded verbatim and
   deciding nothing, `1` and `0` for a problem with no decisions.
 - `saturated`: the decisions sitting at a bound at the returned point, as
   `(name, :lower)` or `(name, :upper)`.
@@ -439,9 +439,10 @@ seeded one.
 
 The baseline and the problem's condition must give every
 [root input](@ref g-root-input) a value at each decision, and one left without a
-value is refused as `UninitializedInputs`. A model a [`Simulation`](@ref) has claimed is refused
-as `ArgumentInvalid`, before any check. So is a second argument that is not a
-`TrimProblem`, and a model at a scalar type other than `Float64`.
+value is refused as `UninitializedInputs`. A model a [`Simulation`](@ref) has
+claimed is refused as `ArgumentInvalid`, before any check. So is a second
+argument that is not a `TrimProblem`, and a model at a scalar type other than
+`Float64`.
 
 A throw of model code inside an evaluation of the search, an
 `InterruptException` included, arrives as a `StepError` with host `:trim` and
