@@ -1709,12 +1709,12 @@ end
 
 # Design: §9.8, §11.2.
 """
-A large log: the storage a door reserved for its run's log, under a finite
-`log_max`, passes half the machine's memory. Raised once per run into the
-loop's cell. A warning, never a hard error.
+A large log: the storage a door reserved for its run's log, the whole of it or
+the first page under `log_max = Inf`, passes half the machine's memory. Raised
+once per run into the loop's cell. A warning, never a hard error.
 """
 struct LogMemory <: Warning
-    reserved::Int       # bytes the door reserved, `log_max + 2` boundaries at most
+    reserved::Int       # bytes the door reserved, a first page alone under `log_max = Inf`
     total::Int          # `Sys.total_memory()`, in bytes
 end
 
