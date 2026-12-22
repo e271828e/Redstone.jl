@@ -93,7 +93,8 @@ function trace_recording()
         # the table is the published one, every cell, and the prior the guard's
         # boundary-zero sample
         @test same_table(header.state.table, latest(sim).table)
-        @test all(x !== y
+        # an empty block may be shared, since nothing writes it
+        @test all(x !== y || isempty(x)
                   for (x, y) in zip(values(header.state.table.blocks), values(latest(sim).table.blocks)))
         @test header.state.prior == [true]
         # the clock in full: frame 0, one publication behind it
@@ -760,8 +761,9 @@ function trace_replay_loop()
         @test recording.header.state.s == trc.header.state.s && recording.header.state.m == trc.header.state.m
         @test recording.header.state.prior !== trc.header.state.prior &&
               recording.header.state.prior == trc.header.state.prior
-        @test all(x !== y for (x, y) in zip(values(recording.header.state.table.blocks),
-                                            values(trc.header.state.table.blocks)))
+        @test all(x !== y || isempty(x)
+                  for (x, y) in zip(values(recording.header.state.table.blocks),
+                                    values(trc.header.state.table.blocks)))
         @test same_table(recording.header.state.table, trc.header.state.table)
         @test table_inputs(sim2, recording.header) == table_inputs(sim, trc.header)
         # …and the replay's snapshots carry the recording's ordinals, the first

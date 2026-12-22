@@ -123,10 +123,10 @@ _unrolled_tuple(element, n::Int) =
     Expr(:block, Expr(:meta, :inline), Expr(:tuple, map(element, 1:n)...))
 
 # Design: §9.8.
-"""One boundary's capture, the table with a fresh copy of every block."""
+"""One boundary's capture, the table with a fresh copy of every block that holds a cell."""
 capture_table(table::SignalTable{NT}) where {NT} = SignalTable(NT(_captured_blocks(table.blocks)))
 @generated _captured_blocks(blocks::NamedTuple) =
-    _unrolled_tuple(i -> :(copy(getfield(blocks, $i))), fieldcount(blocks))
+    _unrolled_tuple(i -> :(isempty(blocks[$i]) ? blocks[$i] : copy(blocks[$i])), fieldcount(blocks))
 
 # Design: §9.8, §11.2.
 """Copy every block of `source` into `table`'s own, and return `table`."""
