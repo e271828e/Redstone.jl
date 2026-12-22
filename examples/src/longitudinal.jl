@@ -235,39 +235,37 @@ elevator, pitch attitude through pitch rate, altitude through pitch attitude
 and airspeed through the throttle, each at the rate of the sensor that feeds
 it: the pitch-rate loop at the IMU's, the attitude loop at the INS's, and the
 altitude and airspeed loops at the air data system's, by
-`sensor_multipliers`. It takes the references `h_ref` and `V_ref`, the
-measurements `h_meas`, `θ_meas`, `q_meas` and `V_meas` and the flag `engaged`,
-and publishes `δe` and `δt`.
+`sensor_multipliers`. It takes the references `h_ref` and `V_ref` and the
+measurements `h_meas`, `θ_meas`, `q_meas` and `V_meas`, and publishes `δe` and
+`δt`.
 
-Each controller holds on the `saturated` code of the controller inside it, and
-the two innermost read a constant zero code. While `engaged` holds and its
-path is free, a controller back-calculates against its own limits.
+Each controller gates its integral on the `saturated` code of the controller
+inside it, which the two innermost do not have. While its path is free, a
+controller back-calculates against its own limits.
 
-`standby = true` adds the tracking reference of `pid_anti_windup.md` section
-11, so that the cascade not in command follows the command in force: each
-outer controller tracks the measured variable of the loop inside it, and the
-two innermost track the inputs `δe_track` and `δt_track`, which the cascade
-then also takes. Every `Tt` is 0.02 s. The gains and the limits are
+`standby = true` adds the flag `engaged` and the tracking reference of
+`pid_anti_windup.md` section 11, so that the cascade not in command follows the
+command in force: each outer controller tracks the measured variable of the loop
+inside it, and the two innermost track the inputs `δe_track` and `δt_track`,
+which the cascade then also takes. Every `Tt` is 0.02 s. The gains and the limits are
 `longitudinal_aircraft.md` section 4.
 """
 function cascade(; standby = false)
-    pid(; gains...) = DiscretePID(; gains..., Tt = 0.02, hold = true, tracking = standby)
-    # with standby, the outer controllers also read the inner measurements, and two faces join
+    follow = standby ? (engaged = AsPort(), v = AsPort()) : (;)
+    pid(; gains...) = DiscretePID(; gains..., Tt = 0.02, follow...)
+    # with standby, the outer controllers also read the inner measurements, and three faces join
     θ_readers, q_readers = standby ? (("θ_ctl/y", "h_ctl/v"), ("q_ctl/y", "θ_ctl/v")) : ("θ_ctl/y", "q_ctl/y")
-    tracking_wires = standby ? ("δe_track" => "q_ctl/v", "δt_track" => "V_ctl/v") : ()
-    Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26),
-             θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5),
+    standby_wires = standby ? ("δe_track" => "q_ctl/v", "δt_track" => "V_ctl/v",
+                               "engaged" => ("h_ctl/engaged", "θ_ctl/engaged", "q_ctl/engaged", "V_ctl/engaged")) : ()
+    Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26, saturation = AsPort()),
+             θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5, saturation = AsPort()),
              q_ctl = pid(Kp = -0.2, Ki = -0.4, u_min = -0.5, u_max = 0.5),
-             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0),
-             free = Constant(Int8(0)));
+             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0));
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => θ_readers, "q_meas" => q_readers,
-                         "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y",
-                         "engaged" => ("h_ctl/engaged", "θ_ctl/engaged", "q_ctl/engaged", "V_ctl/engaged"),
-                         tracking_wires...),
-          # outermost first, each controller's hold on the one inside it
+                         "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y", standby_wires...),
+          # outermost first, each controller's gate on the one inside it
           local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r",
-                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation",
-                         "free/y" => "q_ctl/saturation", "free/y" => "V_ctl/saturation"),
+                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation"),
           output_wires = ("q_ctl/u" => "δe", "V_ctl/u" => "δt"),
           sample_times = (h_ctl = Relative(sensor_multipliers.air_data), θ_ctl = Relative(sensor_multipliers.ins),
                           q_ctl = Relative(sensor_multipliers.imu), V_ctl = Relative(sensor_multipliers.air_data)))
@@ -307,16 +305,15 @@ feedback_wires() = ("plant/q" => "sensing/q", "plant/θ" => "sensing/θ", "plant
 Chapter 5's loop: the aircraft under the cascade, with the actuators and the
 sensing, a `Group` of groups (§8.5) under the root inputs `h_ref` and
 `V_ref`. `solution` is the trim triple `(θ, δe, δt)` of `level_flight()`. The
-cascade is always engaged here, through a `Constant`, and has no standby. The
+cascade is always engaged here and has no standby. The
 root declares no rates: `sensing` and `cascade` tick on its grid, whose tick is
 the deployment's `Δt_base`. `cruise(solution)` is its initial condition.
 """
 autopilot(solution; noise_psd = sensor_noise_psd) =
     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(),
-             actuators = actuators(solution), engaged = Constant(true));
+             actuators = actuators(solution));
           input_wires = ("h_ref" => "cascade/h_ref", "V_ref" => "cascade/V_ref"),
-          local_wires = (feedback_wires()..., "engaged/y" => "cascade/engaged",
-                         "cascade/δe" => "actuators/δe_cmd", "cascade/δt" => "actuators/δt_cmd"))
+          local_wires = (feedback_wires()..., "cascade/δe" => "actuators/δe_cmd", "cascade/δt" => "actuators/δt_cmd"))
 
 """
     cruise(solution)
@@ -504,8 +501,7 @@ the vectors follow the linearization's own order and each wire names the label
 it carries. A linearization with its taps in another order therefore gives the
 same controller. One whose labels are other names is refused as an
 `ArgumentError`, by `lqr_gains`.
-The tracker runs at the IMU's multiplier, holds on a constant zero code and
-tracks while not engaged, with `Tt = 0.02` s and the limits of the cascade's
+The tracker runs at the IMU's multiplier and tracks while not engaged, with `Tt = 0.02` s and the limits of the cascade's
 innermost loops, ±0.5 rad on the elevator and 0 to 1 on the throttle, taken by
 label as well.
 """
@@ -514,17 +510,17 @@ function tracker(linearization)
     u_min, u_max = (δe = -0.5, δt = 0.0), (δe = 0.5, δt = 1.0)
     law = DiscreteLQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀, Tt = 0.02,
                              u_min = SVector(values(u_min[u_labels])), u_max = SVector(values(u_max[u_labels])),
-                             hold = true, tracking = true)
+                             engaged = AsPort(), v = AsPort())
     Group((; lqr = law, x_pack = Pack{Float64, x_labels}(), z_pack = Pack{Float64, y_labels}(),
              z_ref_pack = Pack{Float64, y_labels}(), track_pack = Pack{Float64, u_labels}(),
-             u_unpack = Unpack{Float64, u_labels}(), free = Constant(SVector{2, Int8}(0, 0)),
+             u_unpack = Unpack{Float64, u_labels}(),
              engaged_pair = Fn{Bool, SVector{2, Bool}}(engaged -> SVector(engaged, engaged)));
           input_wires = ("V_meas" => ("x_pack/V", "z_pack/V"), "γ_meas" => "x_pack/γ", "θ_meas" => "x_pack/θ",
                          "q_meas" => "x_pack/q", "h_meas" => ("x_pack/h", "z_pack/h"),
                          "h_ref" => "z_ref_pack/h", "V_ref" => "z_ref_pack/V",
                          "δe_track" => "track_pack/δe", "δt_track" => "track_pack/δt", "engaged" => "engaged_pair/u"),
           local_wires = ("x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z", "z_ref_pack/y" => "lqr/z_ref",
-                         "track_pack/y" => "lqr/v", "free/y" => "lqr/saturation", "engaged_pair/y" => "lqr/engaged",
+                         "track_pack/y" => "lqr/v", "engaged_pair/y" => "lqr/engaged",
                          "lqr/u" => "u_unpack/u"),
           output_wires = ("u_unpack/δe" => "δe", "u_unpack/δt" => "δt"),
           sample_times = (lqr = Relative(sensor_multipliers.imu),))

@@ -160,38 +160,32 @@ leave the group are the elevator's and the throttle's.
 
 The limits bring a hazard. While an inner loop sits on its limit, the loop
 outside it sees an error it cannot remove, and its integral term keeps
-growing. `hold = true` gives each controller two more inputs against that.
-`saturation` takes a code from the loop inside it, which says that the inner
-command is on a limit and on which side. The controller then ignores an error
-that would push further against that limit. Each controller publishes its own
-code as `saturated`. The pitch-rate and airspeed loops have no loop inside
-them, and they read a constant zero from the library's
-[`Constant`](@ref Redstone.Library.Constant). `engaged` says whether the
-controller is in command. A controller on its own limit pulls its integral
-term back with the time constant `Tt`.
-
-One signal may feed several inputs. A face lists its readers in a tuple, as
-`engaged` does, and an output takes one wire per reader, as `free/y` does.
+growing. Against that, a controller takes a code from the loop inside it, which
+says that the inner command is on a limit and on which side. The controller then
+ignores an error that would push further against that limit. Its keyword
+`saturation` is that code, zero by default for a path with no limit. Given as
+[`AsPort()`](@ref Redstone.Library.AsPort), the keyword becomes an input instead,
+as any of the controller's parameters may. Each controller publishes its own code
+as `saturated`. The pitch-rate and airspeed loops have no loop inside them and
+keep the default. A controller on its own limit pulls its integral term back with
+the time constant `Tt`.
 
 Each controller takes its sensor's multiplier from the constant. Every entry
 is written out, the pitch-rate loop's too, although its multiplier is 1.
 
 ```@example autopilot
-import Redstone.Library: DiscretePID, Constant
+import Redstone.Library: DiscretePID, AsPort
 
 function cascade()
-    pid(; gains...) = DiscretePID(; gains..., Tt = 0.02, hold = true)
-    Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26),
-             θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5),
+    pid(; gains...) = DiscretePID(; gains..., Tt = 0.02)
+    Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26, saturation = AsPort()),
+             θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5, saturation = AsPort()),
              q_ctl = pid(Kp = -0.2, Ki = -0.4, u_min = -0.5, u_max = 0.5),
-             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0),
-             free = Constant(Int8(0)));
+             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0));
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => "θ_ctl/y", "q_meas" => "q_ctl/y",
-                         "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y",
-                         "engaged" => ("h_ctl/engaged", "θ_ctl/engaged", "q_ctl/engaged", "V_ctl/engaged")),
+                         "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y"),
           local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r",
-                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation",
-                         "free/y" => "q_ctl/saturation", "free/y" => "V_ctl/saturation"),
+                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation"),
           output_wires = ("q_ctl/u" => "δe", "V_ctl/u" => "δt"),
           sample_times = (h_ctl = Relative(sensor_multipliers.air_data), θ_ctl = Relative(sensor_multipliers.ins),
                           q_ctl = Relative(sensor_multipliers.imu), V_ctl = Relative(sensor_multipliers.air_data)))
@@ -226,8 +220,7 @@ The root holds the aircraft beside the three groups, and its wires follow a
 signal once around the loop. The aircraft's outputs go to the sensing, the
 measurements to the cascade, the commands to the actuators, and the actuators'
 outputs back to the aircraft. The [root inputs](@ref g-root-input) are now the
-two references. In this chapter the cascade is always in command, so a
-`Constant(true)` feeds its `engaged` face.
+two references.
 
 The root declares no `sample_times`. The sensing and the cascade therefore
 tick on the root's own grid, and a sensor and its controller tick together.
@@ -237,15 +230,14 @@ switch the noise off.
 ```@example autopilot
 autopilot(solution; noise_psd = sensor_noise_psd) =
     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(),
-             actuators = actuators(solution), engaged = Constant(true));
+             actuators = actuators(solution));
           input_wires = ("h_ref" => "cascade/h_ref", "V_ref" => "cascade/V_ref"),
           local_wires = ("plant/q" => "sensing/q", "plant/θ" => "sensing/θ", "plant/γ" => "sensing/γ",
                          "plant/h" => "sensing/h", "plant/V" => "sensing/V",
                          "sensing/q_meas" => "cascade/q_meas", "sensing/θ_meas" => "cascade/θ_meas",
                          "sensing/h_meas" => "cascade/h_meas", "sensing/V_meas" => "cascade/V_meas",
                          "cascade/δe" => "actuators/δe_cmd", "cascade/δt" => "actuators/δt_cmd",
-                         "actuators/δe" => "plant/δe", "actuators/δt" => "plant/δt",
-                         "engaged/y" => "cascade/engaged"))
+                         "actuators/δe" => "plant/δe", "actuators/δt" => "plant/δt"))
 ```
 
 ## The base tick

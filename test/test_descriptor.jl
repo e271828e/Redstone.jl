@@ -734,7 +734,8 @@ function test_descriptor()
         pid_root = Group((; c = Redstone.Library.DiscretePID(; Kp = 0.01, Ki = 0.001)); input_wires = ("r" => "c/r", "y" => "c/y"))
         pid = node_at(descriptor(build(pid_root)).build, "c")
         @test pid.parameters ==
-              [(name = "fixed.Kp", value = "0.01"), (name = "fixed.Ki", value = "0.001"), (name = "fixed.Kd", value = "0.0"),
+              [(name = "fixed.saturation", value = "0"), (name = "fixed.engaged", value = "true"), (name = "fixed.v", value = "nothing"),
+               (name = "fixed.Kp", value = "0.01"), (name = "fixed.Ki", value = "0.001"), (name = "fixed.Kd", value = "0.0"),
                (name = "fixed.τd", value = "0.1"), (name = "fixed.Tt", value = "Inf"), (name = "fixed.u_min", value = "-Inf"),
                (name = "fixed.u_max", value = "Inf"), (name = "fixed.b", value = "1.0"), (name = "fixed.c", value = "0.0")]
         # a nested `NamedTuple` opens in turn; a tuple and a struct stay one entry

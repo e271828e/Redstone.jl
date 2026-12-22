@@ -215,10 +215,9 @@ vector crosses its boundary.
 The tracker runs at the IMU's multiplier, 200 Hz at the base
 [tick](@ref g-tick) the tutorial passes. As the cascade does since [chapter 6](engage.md), it follows
 the command in force while it is not engaged, with `Tt = 0.02` s. Its limits
-are those of the cascade's two loops that command the controls. `hold` and
-`tracking` work per control, so their ports are vectors too. The constant holds two
-saturation codes, both zero, and an [`Fn`](@ref Redstone.Library.Fn) turns the
-one `engaged` flag into a pair.
+are those of the cascade's two loops that command the controls. `engaged` and `v`
+work per control, so their ports are vectors too. An
+[`Fn`](@ref Redstone.Library.Fn) turns the one `engaged` flag into a pair.
 
 As in the design loop, each pack takes the labels of its vector, and so does
 the unpack. The two limits are written by label and ordered the same way. A
@@ -226,7 +225,7 @@ tap set in another order therefore gives the same controller.
 
 ```@example tracker
 import Redstone: Relative
-import Redstone.Library: DiscreteLQRTracker, Constant, Fn
+import Redstone.Library: DiscreteLQRTracker, AsPort, Fn
 using StaticArrays: SVector
 
 function tracker(linearization)
@@ -234,17 +233,17 @@ function tracker(linearization)
     u_min, u_max = (δe = -0.5, δt = 0.0), (δe = 0.5, δt = 1.0)
     law = DiscreteLQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀, Tt = 0.02,
                              u_min = SVector(values(u_min[u_labels])), u_max = SVector(values(u_max[u_labels])),
-                             hold = true, tracking = true)
+                             engaged = AsPort(), v = AsPort())
     Group((; lqr = law, x_pack = Pack{Float64, x_labels}(), z_pack = Pack{Float64, y_labels}(),
              z_ref_pack = Pack{Float64, y_labels}(), track_pack = Pack{Float64, u_labels}(),
-             u_unpack = Unpack{Float64, u_labels}(), free = Constant(SVector{2, Int8}(0, 0)),
+             u_unpack = Unpack{Float64, u_labels}(),
              engaged_pair = Fn{Bool, SVector{2, Bool}}(engaged -> SVector(engaged, engaged)));
           input_wires = ("V_meas" => ("x_pack/V", "z_pack/V"), "γ_meas" => "x_pack/γ", "θ_meas" => "x_pack/θ",
                          "q_meas" => "x_pack/q", "h_meas" => ("x_pack/h", "z_pack/h"),
                          "h_ref" => "z_ref_pack/h", "V_ref" => "z_ref_pack/V",
                          "δe_track" => "track_pack/δe", "δt_track" => "track_pack/δt", "engaged" => "engaged_pair/u"),
           local_wires = ("x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z", "z_ref_pack/y" => "lqr/z_ref",
-                         "track_pack/y" => "lqr/v", "free/y" => "lqr/saturation", "engaged_pair/y" => "lqr/engaged",
+                         "track_pack/y" => "lqr/v", "engaged_pair/y" => "lqr/engaged",
                          "lqr/u" => "u_unpack/u"),
           output_wires = ("u_unpack/δe" => "δe", "u_unpack/δt" => "δt"),
           sample_times = (lqr = Relative(sensor_multipliers.imu),))
