@@ -1103,6 +1103,13 @@ initial_blocks(sizes::Vector{Pair{DataType,Int}}) =
     NamedTuple{tuple((_cell_key(L) for (L, _) in sizes)...)}(
         tuple((L <: Enum ? fill(first(instances(L)), n) : zeros(L, n) for (L, n) in sizes)...))
 
+# Design: §10.6, §12.7.
+"""The `(path, event)` of every event in the global order, which the priors are indexed by."""
+_event_names(build::Build) =
+    Tuple{String,Symbol}[(entry.path, name)
+                         for (entry, row) in zip(build.structure.components, build.events.components)
+                         for name in keys(row.policies)]
+
 # Design: §9.2, §12.7, D-261, D-534.
 # `schedule` is untyped because `deployment.jl` is included after this file.
 function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16) where {T}
@@ -1210,9 +1217,8 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     # Events compile at the nominal activation only (§9.4, D-052). The global
     # index runs in component order, then declaration order (§10.6). Each
     # entry's policy feeds the frame loop's trigger mask (§10.4).
-    event_entries, event_owner = Any[], Int[]
-    event_names = Tuple{String,Symbol}[]
-    event_localized = Bool[]
+    event_entries, event_owner, event_localized = Any[], Int[], Bool[]
+    event_names = T === Float64 ? _event_names(build) : Tuple{String,Symbol}[]
     if T === Float64
         for (ci, entry) in enumerate(components)
             comp, path = entry.instance, entry.path
@@ -1231,7 +1237,6 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
                     in_group(ci, decl), entry_addrs(decl, path, _ports(outputs.components[ci])),
                     x_offs[ci], clock, mstores[ci], workspaces[ci], path, name, ci))
                 push!(event_owner, ci)
-                push!(event_names, (path, name))
                 push!(event_localized, policies[name] === :localized)
             end
         end

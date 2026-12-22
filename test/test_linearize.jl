@@ -372,9 +372,7 @@ function test_linearize()
               after.state.prior == before.state.prior && same_table(after.state.table, before.state.table)
         @test (after.state.t, after.frame, after.boundary, after.state.t₀) ==
               (before.state.t, before.frame, before.boundary, before.state.t₀)
-        @test after.state.deployment === before.state.deployment &&
-              all(getfield(after.state.layout, f) == getfield(before.state.layout, f)
-                  for f in fieldnames(typeof(before.state.layout)))
+        @test after.state.deployment === before.state.deployment
         @test latest(sim) === snapshot && lifecycle(sim) === :stopped
     end
 
@@ -403,9 +401,7 @@ function test_linearize()
         @test after.x == before.x && after.s == before.s && after.m == before.m &&
               after.prior == before.prior && same_table(after.table, before.table)
         @test (after.t, after.t₀) == (before.t, before.t₀)
-        @test after.deployment === before.deployment &&
-              all(getfield(after.layout, f) == getfield(before.layout, f)
-                  for f in fieldnames(typeof(before.layout)))
+        @test after.deployment === before.deployment
 
         # The query is a read, so a model a simulation has claimed still answers.
         claimed = Model(lin_pend(); Δt_frame = 1//10)

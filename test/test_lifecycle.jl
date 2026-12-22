@@ -144,7 +144,7 @@ function test_lifecycle()
         taken = checkpoint(wide)
         forged = ModelState{Float64}(taken.x, taken.s, taken.m, taken.table, taken.prior,
                                      taken.stepper, Float64(1//typemax(Int)), 1//typemax(Int),
-                                     taken.deployment, taken.layout)
+                                     taken.deployment)
         target = Model(feedback_model(); Δt_frame = 100_000)
         d = only(diagnostics(failure(() -> restore!(target, forged))))
         @test d isa ArgumentInvalid && d.call === :restore! && d.reason === :range &&

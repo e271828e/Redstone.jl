@@ -1207,23 +1207,6 @@ function _species(model::Model, err::FieldError)
                      field = err.field, legal = received, reason = :no_feedthrough)
 end
 
-# The take and the check both build the fingerprint here, since two spellings
-# of it would let a restore pass silently.
-function _fingerprint(model::Model)
-    exec = model.exec
-    layout = exec.act.layout
-    Fingerprint(copy(layout.sizes),
-                Symbol[f for (f, _) in layout.root_inputs],
-                String[entry.path for entry in model.deployment.build.structure.components],
-                Any[decl.x === nothing ? nothing : typeof(decl.x) for decl in exec.act.decls],
-                Any[st === nothing ? nothing : typeof(st[]) for st in exec.sstores],
-                Any[st === nothing ? nothing : typeof(st[]) for st in exec.mstores],
-                sort!(Pair{Tuple{String,Symbol},Tuple{Any,Tuple}}[
-                          key => (_port_type(addr), addr.offsets) for (key, addr) in layout.addr];
-                      by = first),
-                copy(exec.events.names))   # the priors' own index, empty off the nominal activation
-end
-
 # Design: §12.6, D-231, D-273, D-274, D-319, D-429, D-452.
 """
     checkpoint(model::Model{T}) -> ModelState{T}
@@ -1253,8 +1236,7 @@ function checkpoint(model::Model{T}) where {T}
     s = Any[st === nothing ? nothing : st[] for st in exec.sstores]
     m = Any[st === nothing ? nothing : st[] for st in exec.mstores]
     ModelState{T}(copy(exec.xbuf), s, m, capture_table(exec.table), copy(exec.events.prior),
-                  checkpoint_stepper(model.stepper), clock.t, clock.t₀, model.deployment,
-                  _fingerprint(model))
+                  checkpoint_stepper(model.stepper), clock.t, clock.t₀, model.deployment)
 end
 
 # Design: §12.6, §14, D-319, D-526, D-527.
@@ -1282,45 +1264,11 @@ function _assert_at_rest(model::Model, op::Symbol)
 end
 
 # Design: §12.6, §12.7, D-254.
-"""Collect into `diags` each fingerprint or deployment mismatch of `model_state`."""
+"""Collect into `diags` each layout or deployment mismatch of `model_state`."""
 function _check_checkpoint!(diags::Vector{Diagnostic}, model::Model, model_state::ModelState)
-    target = _fingerprint(model)
-    recorded = model_state.layout
-    recorded.sizes == target.sizes ||
-        push!(diags, CheckpointMismatch(what = :layout, name = :sizes,
-                                        expected = recorded.sizes, found = target.sizes))
-    recorded.paths == target.paths ||
-        push!(diags, CheckpointMismatch(what = :layout, name = :paths,
-                                        expected = recorded.paths, found = target.paths))
-    recorded.root_faces == target.root_faces ||
-        push!(diags, CheckpointMismatch(what = :root_input,
-                                        expected = recorded.root_faces,
-                                        found = target.root_faces))
-    # the per-component types compare by index, which names the same component
-    # only where the path lists agree
-    if recorded.paths == target.paths
-        for (i, path) in enumerate(target.paths)
-            # the `x` type fixes the block's width and what each position holds
-            recorded.xtypes[i] === target.xtypes[i] ||
-                push!(diags, CheckpointMismatch(what = :layout, path = path, name = :x,
-                                                expected = recorded.xtypes[i],
-                                                found = target.xtypes[i]))
-            recorded.stypes[i] === target.stypes[i] ||
-                push!(diags, CheckpointMismatch(what = :layout, path = path, name = :s,
-                                                expected = recorded.stypes[i],
-                                                found = target.stypes[i]))
-            recorded.mtypes[i] === target.mtypes[i] ||
-                push!(diags, CheckpointMismatch(what = :layout, path = path, name = :m,
-                                                expected = recorded.mtypes[i],
-                                                found = target.mtypes[i]))
-        end
-        recorded.addrs == target.addrs || _check_addresses!(diags, recorded.addrs, target.addrs)
-        recorded.events == target.events ||
-            push!(diags, CheckpointMismatch(what = :layout, name = :events,
-                                            expected = recorded.events, found = target.events))
-    end
-    model_state.deployment == model.deployment ||
-        _walk_deployment!(diags, model_state.deployment, model.deployment)
+    recorded, target = model_state.deployment, model.deployment
+    recorded.build === target.build || _check_layout!(diags, model.exec, target.build, model_state)
+    recorded == target || _walk_deployment!(diags, recorded, target)
     nothing
 end
 

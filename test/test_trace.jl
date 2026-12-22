@@ -105,10 +105,9 @@ function trace_recording()
         # nothing.
         @test table_inputs(sim, header) == Pair{Symbol,Any}[:sig => 1.0, :e => 2.0]
 
-        # The fingerprint, the `Deployment` itself and the structural layout
-        # (§11.5, D-255): a restore compares both, and restores the clock.
-        @test header.state.deployment == sim.model.deployment
-        @test header.state.layout.paths == ["t", "d"] && header.state.layout.root_faces == [:sig, :e]
+        # The `Deployment` itself, and through it the build (§11.5, D-255): a
+        # restore compares both, and restores the clock.
+        @test header.state.deployment === sim.model.deployment
 
         # `trace(sim)` hands the header out detached: a write to the copy never
         # reaches the run's own.
@@ -1570,8 +1569,6 @@ function trace_checkpoints()
         @test (header.state.t, header.frame, header.boundary, header.state.t₀) ==
               (cp.state.t, cp.frame, cp.boundary, cp.state.t₀)
         @test header.state.deployment == cp.state.deployment
-        @test all(name -> getfield(header.state.layout, name) == getfield(cp.state.layout, name),
-                  fieldnames(typeof(cp.state.layout)))
         # its records are keyed by the trajectory's own frames
         @test trace(twin).frames == cp.frame && isempty(trace(twin).batches)
 
@@ -1876,7 +1873,6 @@ function trace_checkpoints()
         low_high = ramp((:low, :high))
         cp = checkpoint(low_high)
         @test cp.state.prior == [true, false]
-        @test cp.state.layout.events == [("c", :low), ("c", :high)]
 
         # A guard more, a guard fewer, the same guards in the other order: each
         # refused before any write, never a stale prior, a `BoundsError` or a
@@ -1887,14 +1883,14 @@ function trace_checkpoints()
             before = checkpoint(target)
             d = only(diagnostics(failure(() -> restore!(target, cp))))
             @test d isa CheckpointMismatch && d.what === :layout && d.name === :events
-            @test d.path == "" && d.expected == cp.state.layout.events && d.found == found
+            @test d.path == "" && d.expected == [("c", :low), ("c", :high)] && d.found == found
             assert_unwritten(target, before)
         end
         target = ramp((:low, :high))
         low_only = checkpoint(ramp((:low,)))
         before = checkpoint(target)
         d = only(diagnostics(failure(() -> restore!(target, low_only))))
-        @test d.name === :events && d.expected == [("c", :low)] && d.found == cp.state.layout.events
+        @test d.name === :events && d.expected == [("c", :low)] && d.found == [("c", :low), ("c", :high)]
         assert_unwritten(target, before)
         # …at replay's entry pass too
         target = ramp((:high, :low))
@@ -1908,7 +1904,7 @@ function trace_checkpoints()
         dual = Model(single(GuardedRamp{(:low, :high)}()), D8; Δt_frame = 1//10)
         init!(dual); frames!(dual, 5)
         dual_state = checkpoint(dual)
-        @test isempty(dual_state.layout.events) && isempty(dual_state.prior)
+        @test isempty(dual_state.prior)
         # The restore is a model door: a twin never initialized leaves it
         # consistent.
         twin = Model(single(GuardedRamp{(:low, :high)}()), D8; Δt_frame = 1//10)
@@ -1974,7 +1970,7 @@ function trace_checkpoints()
         for (t, k) in ((0.25, 3), (0.34, 4), (-0.1, 0))
             off_grid = ModelState(model_state.x, model_state.s, model_state.m,
                                   model_state.table, model_state.prior, model_state.stepper, t,
-                                  model_state.t₀, model_state.deployment, model_state.layout)
+                                  model_state.t₀, model_state.deployment)
             d = only(diagnostics(failure(() -> restore!(sim, off_grid))))
             @test d isa CheckpointMidFrame && d.frame == k && d.t === t &&
                   d.t_frame === Float64(k // 10)
@@ -1996,7 +1992,7 @@ function trace_checkpoints()
         fine_state = checkpoint(fine)
         off_both = ModelState(fine_state.x, fine_state.s, fine_state.m, fine_state.table,
                               fine_state.prior, fine_state.stepper, 0.025, fine_state.t₀,
-                              fine_state.deployment, fine_state.layout)
+                              fine_state.deployment)
         err = failure(() -> restore!(sim, off_both))
         @test err isa DiagnosticError && any(d isa CheckpointMismatch for d in diagnostics(err)) &&
               any(d isa CheckpointMidFrame for d in diagnostics(err))
