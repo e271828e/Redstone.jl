@@ -1,0 +1,12 @@
+threads 10
+1 kHz, 2 waiters                       lock pubs    5000 held      0 (0.000%) | wait us p50    0.00 p99      0.00 max       0.0 >100us    0 | overruns     0 peak debt ms 0.000
+1 kHz, 2 waiters                       spin pubs    5000 held      0 (0.000%) | wait us p50    0.00 p99      0.00 max       0.0 >100us    0 | overruns     0 peak debt ms 0.000
+1 kHz, 4 steps a frame, 2 waiters      lock pubs   20000 held      0 (0.000%) | wait us p50    0.00 p99      0.00 max       0.0 >100us    0 | overruns     0 peak debt ms 0.000
+1 kHz, 4 steps a frame, 2 waiters      spin pubs   20000 held      0 (0.000%) | wait us p50    0.00 p99      0.00 max       0.0 >100us    0 | overruns     0 peak debt ms 0.000
+1 kHz, 4 steps, 4 waiters working      lock pubs   20000 held    220 (1.100%) | wait us p50    0.04 p99     28.71 max      68.9 >100us    0 | overruns     0 peak debt ms 0.000
+1 kHz, 4 steps, 4 waiters working      spin pubs   20000 held    185 (0.925%) | wait us p50    0.04 p99      0.25 max       0.4 >100us    0 | overruns     0 peak debt ms 0.000
+the same beside 12 tasks of 10 ms      lock pubs   80000 held     28 (0.035%) | wait us p50    0.58 p99    889.38 max     889.4 >100us    2 | overruns  1695 peak debt ms 57.373
+the same beside 12 tasks of 10 ms      spin pubs   80000 held     25 (0.031%) | wait us p50    0.42 p99   1740.62 max    1740.6 >100us    4 | overruns  1097 peak debt ms 34.601
+unpaced, 4 steps, 2 waiters            lock pubs  400000 held  27071 (6.768%) | wait us p50    0.17 p99    107.50 max     299.0 >100us 1470 | overruns     0 peak debt ms 0.000
+unpaced, 4 steps, 2 waiters            spin pubs  400000 held  24242 (6.061%) | wait us p50    0.17 p99      0.50 max     194.3 >100us    1 | overruns     0 peak debt ms 0.000
+probe exit 0

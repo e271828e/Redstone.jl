@@ -8432,12 +8432,13 @@ Two rules bind the implementation.
   hazard slots guard the reused snapshots ([§11.2][s11-2], [D-540][d-540]).
 - **No user code, no unbounded work, ever, inside a framework critical section**
   ([D-022][d-022]). Arbitrary code under a shared lock makes the loop wait on that
-  code. The one section a device shares with the loop is a staging cell's busy
+  code. A device shares two sections with the loop. One is a staging cell's busy
   span. It holds a copy of one batch and no call into Julia code, and the loop
-  only tries it
-  ([§11.4][s11-4]). Here mappings run on device tasks ([§11.4][s11-4]), rendering runs against
-  snapshots, and the loop's frame contains framework and model code only. A
-  stalled device produces stale snapshots and late staging. It cannot stall the
+  only tries it ([§11.4][s11-4]). The other is the lock that wakes the waiting
+  devices. It covers a few instructions of framework code, and the loop may
+  wait for it ([§12.3][s12-3]). Here mappings run on device tasks
+  ([§11.4][s11-4]), rendering runs against snapshots, and the loop's frame
+  contains framework and model code only. A stalled device produces stale snapshots and late staging. It cannot stall the
   loop. Two exposures are residual and pre-existing, GC pauses and OS
   scheduling, and the pacer's debt absorption ([§10.7][s10-7]) is the mitigation for
   both.
@@ -8571,7 +8572,9 @@ again. The build's activation cache still gains an entry for each new
 scalar type, under the guard around its insertion ([§9.4][s9-4]). A read by
 hand on a snapshot takes that guard briefly, and the loop never takes it.
 Lock-free reading thus means that a reader never waits on the loop and the
-loop never waits on a reader. Publication stays wait-free.
+loop never waits on a reader. The loop's half of the exchange is wait-free.
+Waking the waiting devices is a separate step, which takes a lock for an
+instant ([§12.3][s12-3]).
 
 The framework status is a concrete frozen value, not a window onto live
 bookkeeping ([D-136][d-136]). [§11.8][s11-8] lists what it carries. The binding rule forces that
@@ -8766,7 +8769,7 @@ The amortized form drops exactly one old boundary per retained append, the same
 steady trickle a rolling window would produce. Each retained append does the
 same small work on the index, so no boundary pays for a whole generation. That
 work is microseconds, on the framework side of the scope ([§9.8][s9-8]).
-Publication stays wait-free and readers never block.
+The thinning makes neither the loop nor a reader wait.
 
 Two compositions are worth stating once. The monotonicity of `totals`, the
 status's cumulative per-writer counters, across the status log ([§11.8][s11-8]) is
@@ -9229,7 +9232,7 @@ writer) works the same way, and several tasks may stage into it concurrently
 ([D-200][d-200]).
 
 **Only the loop inside a frame tries the word, and every other taker waits**
-([D-545][d-545]). The loop never waits on a device ([§12.3][s12-3]). A try that
+([D-545][d-545]). The loop never waits on a stager. A try that
 finds the word busy gives up for that frame, as the drain below describes. A
 stager and a [door](#g-door) (an entry point that builds a run) wait out a busy
 word, each for one copy at most. A waiter yields to other tasks while it waits. A door has
@@ -10849,9 +10852,17 @@ how the counter differs from the other two indices, in that order.
 ([§10.1][s10-1], [§10.4][s10-4], [D-445][d-445]). Consecutive wakes are therefore
 not necessarily `Δt_frame` apart.
 
-The loop's publication is `lock; counter += 1; notify; unlock`, nanoseconds
-of framework-only code. Waiters never block it. One parked in `wait` has
-released the lock as part of parking.
+The loop's publication ends with `lock; counter += 1; notify; unlock`,
+nanoseconds of framework-only code. A parked device never blocks it, since
+`wait` releases the lock as part of parking.
+
+**The loop waits for the lock when it finds it held, and that wait yields its
+thread** ([D-548][d-548]). A device holds the lock for an instant as it enters the wait
+and as it wakes. `stop!` and `resume!` hold it for as long. The loop's wait is
+therefore a few instructions long, with two exceptions. The system may suspend
+the holder's thread, and another task may take the loop's thread at the yield.
+In the second case the loop resumes when that task lets go, as it does after
+the yield at a frame top ([§12.2][s12-2]).
 
 The order of the two publications is normative. **The release-store of [`latest`](#g-latest),
 the atomic reference readers acquire-load ([§11.2][s11-2]), happens before the counter
@@ -10891,8 +10902,8 @@ skips boundaries and always receives the current world. This mirrors the inbound
 side. Inbound [coalescing](#g-coalescing) (the merge that leaves one pending
 batch per device) keeps the newest level per face, and the wait delivers the
 newest snapshot, the same zero-order hold (ZOH) decision. No backpressure exists
-in either direction, and the loop never waits on anyone. Per-consumer
-every-boundary queues are rejected ([D-028][d-028]).
+in either direction, and the loop never waits for a device to finish its
+work. Per-consumer every-boundary queues are rejected ([D-028][d-028]).
 
 A `Base.Event` latch is the wrong primitive here ([D-028][d-028]). Condition
 variables carry no facts, only "look again". The facts that matter, the
@@ -19586,6 +19597,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-545]: log.md#d-545--hold-a-staged-batch-in-its-cell-under-a-word-the-loop-only-tries
 [d-546]: log.md#d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
 [d-547]: log.md#d-547--read-the-ignored-stop-requests-off-the-policys-paths-with-no-mask
+[d-548]: log.md#d-548--take-the-wake-lock-at-publication-with-julias-own-lock-which-may-yield
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

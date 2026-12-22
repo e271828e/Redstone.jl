@@ -26,16 +26,11 @@ item changes what the spec says, the spec edit is part of the item.
   own dense output and a step controller it shares with `BS3`. It builds on
   the bullet above. Not started. The rulings so far are
   `design/increments/20261222_dp5/notes_dp5.md`.
-- **The loop's waits on `control.wake`** (§12.3, D-028, D-540). The loop
-  takes the lock once a device at each publication to read a list that only
-  its own task touches, and once more to notify, where a contended lock
-  yields its thread. This and the next bullet are what publication's garbage
-  leaves. They are items 2 and 3 under "Open after both" in
-  `design/increments/roadmap_publication_garbage.md`. Not started.
-- **The lateness campaign on macOS** (§10.7, §12.2, §12.3). It runs on the
-  code the bullet above leaves, and reads its lateness again. Item 3
-  there. Not started. It answers three questions, and a cure that follows
-  from one becomes an item of its own:
+- **The lateness campaign on macOS** (§10.7, §12.2, §12.3). It is what
+  publication's garbage leaves, item 3 under "Open after both" in
+  `design/increments/roadmap_publication_garbage.md`. It reads the loop's
+  lateness again on the current code. Not started. It answers three
+  questions, and a cure that follows from one becomes an item of its own:
   - whether waking the devices loses the frames in Redstone that it lost in a
     standalone loop on a busy machine;
   - whether the stall beside a hot stager appears without the stager;

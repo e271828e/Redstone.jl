@@ -71,8 +71,8 @@ against the tip, and a second matrix followed it the same day. The record is
 
 ## Open after both
 
-The user ruled the order on 2026-12-22. Item 1 landed that day. Items 2 and 3
-are the first two bullets of `../pending.md`. The probes of that day are in
+The user ruled the order on 2026-12-22. Items 1 and 2 landed that day. Item 3
+is a bullet of `../pending.md`. The probes of that day are in
 `../reports/20261222_publication_open_entries/`.
 
 ### 1. The loop's remaining allocations, landed
@@ -90,23 +90,17 @@ Three loose fixes landed on 2026-12-22, each pinned by a test.
 - **A replayed frame allocates nothing.** Two discards boxed a frame number
   past 511, 16 B for each writer, at each frame top and at each advance's end.
 
-### 2. The loop's waits on `control.wake`
+### 2. The loop's waits on `control.wake`, landed
 
-Found on 2026-12-17. The loop takes this lock at every publication, and §12.3
-says that waiters never block the publication and that the loop never waits on
-anyone. A device that holds the lock for an instant does delay it.
+Found on 2026-12-17. The loop took this lock at two sites in every
+publication, while the spec said that it never waits on anyone.
 
-- **`_status!` takes the lock once a device at every publication**, to read
-  `run_tasks`. In `src/` that list is written, read and emptied by the loop's
-  task alone, read on 2026-12-22, so the lock there can go.
-- **`publish!` takes it to count and notify.** A contended `lock` yields, and
-  the loop's thread may then run another task. In
-  `20261217_pooled_snapshots/probes/duel.jl` the lock's column waited 25 ms
-  beside twelve tasks that compute 10 ms at a time. A retry of `trylock`
-  around `GC.safepoint()` does not yield, and waited 1.1 ms. It is safe while
-  no holder yields with the lock held.
-  - In that probe the takes of a snapshot held the lock too, which they no
-    longer do (D-540). The gain on the tip is not measured.
+- **The task registry is read without the lock.** Only the loop's task touches
+  it, so the lock protected nothing. It cost one acquisition a device.
+- **The count and the notify keep Julia's `lock`** (D-548), and the spec now
+  says that the loop may wait there. The counts behind the ruling are in
+  `../reports/20261222_wake_lock/`. The 25 ms once recorded here was read on a
+  design whose takes of a snapshot held the lock too.
 
 ### 3. The campaign on macOS
 
