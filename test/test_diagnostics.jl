@@ -502,7 +502,7 @@ function diagnostics_kind_set()
                                activation = Float64),
             ConformanceFailure(path = "a/b", what = "s_update", reason = :field_type, shape = :s_init,
                                field = :s, observed = Float64, declared = Int),
-            ConformanceFailure(path = "a/b", what = "handler `m`", event = :e, reason = :field_type,
+            ConformanceFailure(path = "a/b", what = "handler", event = :e, reason = :field_type,
                                shape = :mode, field = :m, observed = Int, declared = Bool),
             GuardForm(path = "a/b", event = :snap, observed = Int),
             BundleFieldError(path = "a/b", family = "y_state", tier = :continuous,
@@ -1199,7 +1199,12 @@ function diagnostics_kind_set()
               "literal where a real was declared: return `zero(…)` of a value at the activation, not `0`"
         @test message(ConformanceFailure(path = "c", what = "handler", reason = :return_type,
                                          shape = :mode, observed = Int, event = :fire)) ==
-              "`c`: event `fire`'s handler must be a NamedTuple, got Int64 (§5.2)"
+              "`c`: event `fire`'s handler must return `m` as a NamedTuple, got Int64 (§5.2)"
+        # A bare mode store's one field is its letter, named once.
+        @test message(ConformanceFailure(path = "c", what = "handler", reason = :field_type,
+                                         shape = :mode, field = :m, observed = Float64,
+                                         declared = Int, event = :fire)) ==
+              "`c`: event `fire`'s handler mode `m` is Float64, declared Int64 (§5.2)"
         @test startswith(message(DeviceContractMismatch(device = "device 1 (Pad)", reason = :detached)),
                          "device 1 (Pad) was detached — ")
         @test message(DeviceContractMismatch(device = "Loopless", reason = :no_loop)) ==

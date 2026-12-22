@@ -2381,7 +2381,7 @@ function build_store_form()
         diags = diagnostics(failure(() -> build(single(BareWrongModes()))))
         @test Set((d.what, d.shape, d.field, d.observed, d.declared) for d in diags) ==
               Set([("handler `x`", :state, :x, @NamedTuple{q::Float64}, Float64),
-                   ("handler `m`", :mode, :m, Int, Bool)])
+                   ("handler", :mode, :m, Int, Bool)])
     end
     @testset "`(;)` is no store spelling, refused before the stores are read (§8.2, §9.1)" begin
         # One throw for the model, each store named. `TupleModes`' `gear_count`

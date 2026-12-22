@@ -347,6 +347,60 @@ Base.@nospecializeinfer function _accepts(@nospecialize(P::Type), @nospecialize(
     true
 end
 
+# Design: §9.3, §9.5, D-151, D-235, D-249, D-437, D-438.
+# The probe calls it on the types of its values and the generated writers on
+# their own, so both refuse alike. The activation never lifts a discrete state
+# or a mode, so `T` is `Float64` there, where `_accepts` is equality.
+"""
+Every `ConformanceFailure` of a value of type `observed` where `declared` is due
+at activation `T`, by the law `shape` names.
+"""
+Base.@nospecializeinfer function _mismatches(path::String, what::String,
+                                             event::Union{Nothing,Symbol}, shape::Symbol,
+                                             @nospecialize(declared::Type),
+                                             @nospecialize(observed::Type), @nospecialize(T::Type))
+    diags = Diagnostic[]
+    refuse(reason; payload...) =
+        push!(diags, ConformanceFailure(; path, what, event, shape, reason, payload...))
+    activation = shape === :s_init || shape === :mode ? nothing : T
+    if !(declared <: NamedTuple)
+        declared === observed || _accepts(declared, observed, T) ||
+            refuse(:field_type; field = getfield(BARE_FIELD, shape), observed, declared, activation)
+        return diags
+    end
+    observed <: NamedTuple || (refuse(:return_type; observed); return diags)
+    declared_fields, observed_fields = _field_names(declared), _field_names(observed)
+    if shape !== :mode && !issetequal(declared_fields, observed_fields)
+        refuse(:field_set; observed_fields, declared_fields)
+        return diags
+    end
+    for field in (shape === :mode ? observed_fields : declared_fields)
+        field in declared_fields || (refuse(:field_set; field, declared_fields); continue)
+        P, V = fieldtype(declared, field), fieldtype(observed, field)
+        P === V || _accepts(P, V, T) ||
+            refuse(:field_type; field, observed = V, declared = P, activation)
+    end
+    diags
+end
+
+"""The field a failure names for a bare declaration, by the failure's `shape`."""
+const BARE_FIELD = (ports = :y, state = :x, x_init = :x, s_init = :s, mode = :m)
+
+# By index, since a loop over `fieldnames` compiles per length.
+function _field_names(@nospecialize(P::Type))
+    names = Symbol[]
+    for i in 1:fieldcount(P)
+        push!(names, fieldname(P, i))
+    end
+    names
+end
+
+"""Throw the first of the `_mismatches` a generated writer found in its types."""
+@noinline _refuse_write(path::String, what::Symbol, event::Union{Nothing,Symbol}, shape::Symbol,
+                        @nospecialize(declared::Type), @nospecialize(observed::Type),
+                        @nospecialize(T::Type)) =
+    throw(DiagnosticError(first(_mismatches(path, String(what), event, shape, declared, observed, T))))
+
 # Design: §8.2, D-263.
 _pin_hint(::Type{P}, ::Type{V}, ::Type{T}) where {P,V,T} =
     T === Float64 || P === T ? "" :
@@ -376,61 +430,31 @@ end
     end
 end
 
-# Design: §9.5, D-235, D-249.
+# Design: §9.5, D-235, D-249, D-438.
 # Fields pair by name, never by position, since the key sets match only as sets.
 """
 Write the state `value` into `buffer` from `offset + 1` on, or throw a
 `ConformanceFailure` of `shape`, `:x_init` for a derivative, `:state` otherwise.
 """
-@generated function flatten_state!(buffer::AbstractVector, offset::Int, value::NamedTuple{Vs},
-                                   ::Type{XT}, ::Type{T}, path::String, what::Symbol,
-                                   shape::Symbol,
-                                   event::Union{Nothing,Symbol}) where {Vs,XT<:NamedTuple,T}
-    state_fields = fieldnames(XT)
-    Set(Vs) == Set(state_fields) ||
-        return :(throw(DiagnosticError(ConformanceFailure(
-            path = path, what = String(what), event = event, reason = :field_set, shape = shape,
-            observed_fields = $(collect(Vs)),
-            declared_fields = $(collect(state_fields))))))
+@generated function flatten_state!(buffer::AbstractVector, offset::Int, value, ::Type{XT},
+                                   ::Type{T}, path::String, what::Symbol, shape::Symbol,
+                                   event::Union{Nothing,Symbol}) where {XT,T}
+    # `:state` and `:x_init` are one law.
+    isempty(_mismatches("", "", nothing, :state, XT, value, T)) ||
+        return :(_refuse_write(path, what, event, shape, XT, typeof(value), T))
     statements, base = Expr[], 0
-    for field in state_fields
-        declared, observed = fieldtype(XT, field), fieldtype(value, field)
-        _accepts(declared, observed, T) ||
-            return :(throw(DiagnosticError(ConformanceFailure(
-                path = path, what = String(what), event = event, reason = :field_type,
-                shape = shape,
-                field = $(QuoteNode(field)), observed = $observed, declared = $declared,
-                activation = $T))))
-        block, base = _flatten_expr(declared, :(getfield(value, $(QuoteNode(field)))), base)
-        push!(statements, block)
+    if XT <: NamedTuple
+        for field in fieldnames(XT)
+            block, base = _flatten_expr(fieldtype(XT, field),
+                                        :(getfield(value, $(QuoteNode(field)))), base)
+            push!(statements, block)
+        end
+    else
+        push!(statements, first(_flatten_expr(XT, :value, 0)))
     end
     quote
         $(Expr(:meta, :inline))
         $(statements...)
-        nothing
-    end
-end
-
-# Design: D-438.
-@generated function flatten_state!(buffer::AbstractVector, offset::Int, value::V,
-                                   ::Type{XT}, ::Type{T}, path::String, what::Symbol,
-                                   shape::Symbol,
-                                   event::Union{Nothing,Symbol}) where {V,XT,T}
-    XT <: NamedTuple &&
-        return :(throw(DiagnosticError(ConformanceFailure(
-            path = path, what = String(what), event = event, reason = :return_type,
-            shape = shape, observed = $V))))
-    # `default_name` is declare.jl's, defined after this generator, so the
-    # throw calls it rather than the generator.
-    _accepts(XT, V, T) ||
-        return :(throw(DiagnosticError(ConformanceFailure(
-            path = path, what = String(what), event = event, reason = :field_type,
-            shape = shape, field = default_name(x_init), observed = $V, declared = $XT,
-            activation = $T))))
-    block, _ = _flatten_expr(XT, :value, 0)
-    quote
-        $(Expr(:meta, :inline))
-        $block
         nothing
     end
 end

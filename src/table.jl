@@ -75,43 +75,35 @@ end
 # compiled in 40 s (`design/reports/20261106_update_entry_escape_analysis/`).
 @noinline gather_input_barrier(addrs, table) = gather_input(addrs, table)
 
-# Design: §9.5, D-235.
+"""The type a side's addresses declare, one port's or the `NamedTuple` of its ports'."""
+function _side_type(@nospecialize(addrs::Type))
+    addrs <: CellAddr && return addrs.parameters[1]
+    port_types = Any[]
+    for i in 1:fieldcount(addrs)
+        push!(port_types, fieldtype(addrs, i).parameters[1])
+    end
+    NamedTuple{fieldnames(addrs),Tuple{port_types...}}
+end
+
+# Design: §9.5, D-235, D-437.
 """Write `y` to its cells, or throw a `ConformanceFailure` where it does not conform."""
-@generated function scatter_group!(table, addrs::NamedTuple{Ns}, y::NamedTuple{Ys},
-                                   ::Type{T}, path::String, what::Symbol) where {Ns,Ys,T}
-    Set(Ys) == Set(Ns) ||
-        return :(throw(DiagnosticError(ConformanceFailure(
-            path = path, what = String(what), reason = :field_set, shape = :ports,
-            observed_fields = $(collect(Ys)), declared_fields = $(collect(Ns))))))
+@generated function scatter_group!(table, addrs, y, ::Type{T}, path::String,
+                                   what::Symbol) where {T}
+    declared = _side_type(addrs)
+    isempty(_mismatches("", "", nothing, :ports, declared, y, T)) ||
+        return :(_refuse_write(path, what, nothing, :ports, $declared, typeof(y), T))
     statements = Expr[]
-    for (i, port_name) in enumerate(Ns)
-        declared = fieldtype(addrs, i).parameters[1]  # the cell's type, CellAddr{P,K}
-        observed = fieldtype(y, port_name)
-        _accepts(declared, observed, T) ||
-            return :(throw(DiagnosticError(ConformanceFailure(
-                path = path, what = String(what), reason = :field_type, shape = :ports,
-                field = $(QuoteNode(port_name)), observed = $observed,
-                declared = $declared, activation = $T))))
-        push!(statements, :(scatter_cell!(table, addrs[$i], getfield(y, $(QuoteNode(port_name))))))
+    if addrs <: CellAddr
+        push!(statements, :(scatter_cell!(table, addrs, y)))
+    else
+        for (i, port_name) in enumerate(fieldnames(addrs))
+            push!(statements,
+                  :(scatter_cell!(table, addrs[$i], getfield(y, $(QuoteNode(port_name))))))
+        end
     end
     quote
         $(Expr(:meta, :inline))
         $(statements...)
-        nothing
-    end
-end
-
-# Design: D-437.
-@generated function scatter_group!(table, addr::CellAddr{P,K}, y, ::Type{T}, path::String,
-                                   what::Symbol) where {P,K,T}
-    _accepts(P, y, T) ||
-        return :(throw(DiagnosticError(ConformanceFailure(
-            path = path, what = String(what), reason = :field_type, shape = :ports,
-            field = $(QuoteNode(default_name(y_types))), observed = $y, declared = $P,
-            activation = $T))))
-    quote
-        $(Expr(:meta, :inline))
-        scatter_cell!(table, addr, y)
         nothing
     end
 end

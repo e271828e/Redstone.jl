@@ -1222,7 +1222,7 @@ _conformance_expect(shape::Symbol) =
     shape === :x_init     ? "must return a NamedTuple shaped like `x_init`" :
     shape === :s_init     ? "must return a NamedTuple shaped like `s_init`" :
     shape === :stores     ? "must return a NamedTuple of the stores it writes" :
-    shape === :mode       ? "must be a NamedTuple" :
+    shape === :mode       ? "must return `m` as a NamedTuple" :
                         "must return a NamedTuple"
 _conformance_section(shape::Symbol) = (shape === :stores || shape === :mode) ? " (§5.2)" : ""
 

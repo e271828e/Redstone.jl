@@ -993,12 +993,11 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
             bundle_fields = bundle_names(update, comp, tier, tuple(keys(stage1[ci])...))
             bundle = _bundle_values(bundle_fields, decl, in_values(ci, decl), stage1[ci],
                                     products[ci], workspaces[ci], mstores[ci], T)
-            append!(diags, tier === CONTINUOUS ?
-                _check_derivative(path,
-                    invoke_probed(x_deriv, :x_deriv, path, comp, tier, bundle),
-                    decl.x, T) :
-                _check_update(path,
-                    invoke_probed(s_update, :s_update, path, comp, tier, bundle), decl.s))
+            law = nameof(update)
+            returned = invoke_probed(update, law, path, comp, tier, bundle)
+            append!(diags, _mismatches(path, String(law), nothing,
+                                       tier === CONTINUOUS ? :x_init : :s_init,
+                                       typeof(state_decls(decl, tier)), typeof(returned), T))
         end
     end
     isempty(diags) || throw(DiagnosticError(diags))
@@ -1010,46 +1009,12 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
         has_stage(x_projection, comp) || continue
         path, decl = entry.path, decls[ci]
         append!(diags, at_component(path) do
-            _check_state_write(path, "x_projection",
-                               invoke_declaration(x_projection, entry.instance, decl.x), decl.x, T)
+            projected = invoke_declaration(x_projection, entry.instance, decl.x)
+            _mismatches(path, "x_projection", nothing, :state, typeof(decl.x), typeof(projected), T)
         end)
     end
     isempty(diags) || throw(DiagnosticError(diags))
     products
-end
-
-# Design: §9.3, §13.1, D-438.
-# The shape checks return early: a later one means nothing once an earlier one
-# fails.
-"""Check the state write-back `x⁺` against `x` at `T`, returning its violations."""
-function _check_state_write(path, what, x⁺, x, ::Type{T}; event = nothing) where {T}
-    # The declared shape picks the law: a bare state is one arrival at its type.
-    is_bare(x) &&
-        return _accepts(typeof(x), typeof(x⁺), T) ? Diagnostic[] :
-               Diagnostic[ConformanceFailure(path = path, what = what, event = event,
-                                             reason = :field_type, shape = :state,
-                                             field = default_name(x_init),
-                                             observed = typeof(x⁺), declared = typeof(x),
-                                             activation = T)]
-    x⁺ isa NamedTuple ||
-        return Diagnostic[ConformanceFailure(path = path, what = what, event = event,
-                                             reason = :return_type, shape = :state,
-                                             observed = typeof(x⁺))]
-    Set(keys(x⁺)) == Set(keys(x)) ||
-        return Diagnostic[ConformanceFailure(path = path, what = what, event = event,
-                                             reason = :field_set, shape = :state,
-                                             observed_fields = collect(keys(x⁺)),
-                                             declared_fields = collect(keys(x)))]
-    diags = Diagnostic[]
-    for field in keys(x)
-        _accepts(typeof(x[field]), typeof(x⁺[field]), T) ||
-            push!(diags, ConformanceFailure(path = path, what = what, event = event,
-                                           reason = :field_type,
-                                           shape = :state, field = field,
-                                           observed = typeof(x⁺[field]),
-                                           declared = typeof(x[field]), activation = T))
-    end
-    diags
 end
 
 # Design: §5.2, §9.1, §9.3, §9.4, §10.4, D-052, D-179, D-253.
@@ -1115,38 +1080,10 @@ function _check_handler(path, name, returned, decl::Decls, @nospecialize(comp))
     # Only for a declared store, or the key check's omission is reported twice
     # in different words.
     haskey(returned, :x) && :x in stores &&
-        append!(diags, _check_state_write(path, "$what `x`", returned.x, decl.x, Float64;
-                                          event = name))
-    if haskey(returned, :m) && :m in stores
-        if is_bare(m₀)
-            # A bare mode store is written whole, at its own type exactly (D-438).
-            typeof(returned.m) === typeof(m₀) ||
-                push!(diags, ConformanceFailure(path = path, what = "$what `m`", event = name,
-                                               reason = :field_type, shape = :mode,
-                                               field = default_name(m_init),
-                                               observed = typeof(returned.m),
-                                               declared = typeof(m₀)))
-        elseif !(returned.m isa NamedTuple)
-            push!(diags, ConformanceFailure(path = path, what = "$what `m`", event = name,
-                                           reason = :return_type, shape = :mode,
-                                           observed = typeof(returned.m)))
-        else
-            for field in keys(returned.m)
-                if !haskey(m₀, field)
-                    push!(diags, ConformanceFailure(path = path, what = what, event = name,
-                                                   reason = :field_set, shape = :mode,
-                                                   field = field,
-                                                   declared_fields = collect(keys(m₀))))
-                elseif typeof(returned.m[field]) !== typeof(m₀[field])
-                    push!(diags, ConformanceFailure(path = path, what = what, event = name,
-                                                   reason = :field_type, shape = :mode,
-                                                   field = field,
-                                                   observed = typeof(returned.m[field]),
-                                                   declared = typeof(m₀[field])))
-                end
-            end
-        end
-    end
+        append!(diags, _mismatches(path, "$what `x`", name, :state, typeof(decl.x),
+                                   typeof(returned.x), Float64))
+    haskey(returned, :m) && :m in stores &&
+        append!(diags, _mismatches(path, what, name, :mode, typeof(m₀), typeof(returned.m), Float64))
     isempty(diags) || throw(DiagnosticError(diags))
     nothing
 end
@@ -1389,72 +1326,4 @@ function _probe_input(structure::Structure, layout::Layout, products, ci, face, 
         throw(InternalInvariant("probe input $(_at_port(path, face)): $(typeof(value)) at an entry " *
                                 "declaring $entry_type, which the structure step admitted"))
     value
-end
-
-# Design: §7.1.
-"""Check `ẋ` against the shape of `x` at `T`, returning its violations."""
-function _check_derivative(path, ẋ, x, ::Type{T}) where {T}
-    # A bare state's failure names the field by the letter (D-438).
-    is_bare(x) &&
-        return _accepts(typeof(x), typeof(ẋ), T) ? Diagnostic[] :
-               Diagnostic[ConformanceFailure(path = path, what = "x_deriv",
-                                             reason = :field_type, shape = :x_init,
-                                             field = default_name(x_init),
-                                             observed = typeof(ẋ), declared = typeof(x),
-                                             activation = T)]
-    ẋ isa NamedTuple ||
-        return Diagnostic[ConformanceFailure(path = path, what = "x_deriv",
-                                             reason = :return_type,
-                                             shape = :x_init, observed = typeof(ẋ))]
-    Set(keys(ẋ)) == Set(keys(x)) ||
-        return Diagnostic[ConformanceFailure(path = path, what = "x_deriv",
-                                             reason = :field_set,
-                                             shape = :x_init,
-                                             observed_fields = collect(keys(ẋ)),
-                                             declared_fields = collect(keys(x)))]
-    diags = Diagnostic[]
-    for field in keys(x)
-        _accepts(typeof(x[field]), typeof(ẋ[field]), T) ||
-            push!(diags, ConformanceFailure(path = path, what = "x_deriv",
-                                           reason = :field_type,
-                                           shape = :x_init, field = field,
-                                           observed = typeof(ẋ[field]),
-                                           declared = typeof(x[field]),
-                                           activation = T))
-    end
-    diags
-end
-
-# Design: §7.3, §9.5, D-151.
-# Types match exactly, with no walk and no embedding, which keeps the store
-# assignment type-stable.
-"""Check the successor `s⁺` against the store `s`, returning its violations."""
-function _check_update(path, s⁺, s)
-    # A bare store's failure names the field by the letter (D-438).
-    is_bare(s) &&
-        return typeof(s⁺) === typeof(s) ? Diagnostic[] :
-               Diagnostic[ConformanceFailure(path = path, what = "s_update",
-                                             reason = :field_type, shape = :s_init,
-                                             field = default_name(s_init),
-                                             observed = typeof(s⁺), declared = typeof(s))]
-    s⁺ isa NamedTuple ||
-        return Diagnostic[ConformanceFailure(path = path, what = "s_update",
-                                             reason = :return_type,
-                                             shape = :s_init, observed = typeof(s⁺))]
-    Set(keys(s⁺)) == Set(keys(s)) ||
-        return Diagnostic[ConformanceFailure(path = path, what = "s_update",
-                                             reason = :field_set,
-                                             shape = :s_init,
-                                             observed_fields = collect(keys(s⁺)),
-                                             declared_fields = collect(keys(s)))]
-    diags = Diagnostic[]
-    for field in keys(s)
-        typeof(s⁺[field]) === typeof(s[field]) ||
-            push!(diags, ConformanceFailure(path = path, what = "s_update",
-                                           reason = :field_type,
-                                           shape = :s_init, field = field,
-                                           observed = typeof(s⁺[field]),
-                                           declared = typeof(s[field])))
-    end
-    diags
 end

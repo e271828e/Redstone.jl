@@ -148,6 +148,11 @@ x_init(::LateMissingPort) = nothing
 y_types(::LateMissingPort) = (a = Float64, b = Float64)
 y_state(::LateMissingPort, (; t)) = t < 0.05 ? (a = 1.0, b = 2.0) : (a = 1.0,)
 
+struct LateScalarPort <: AbstractComponent end
+x_init(::LateScalarPort) = nothing
+y_types(::LateScalarPort) = (q = Float64,)
+y_state(::LateScalarPort, (; t)) = t < 0.05 ? (q = 1.0,) : 1.0
+
 # The names are the pairing: the same return in another order, at both seams.
 struct ScrambledPorts <: AbstractComponent end
 x_init(::ScrambledPorts) = nothing
@@ -1062,6 +1067,16 @@ function failures_conformance()
         @test err.cause.reason === :field_set && err.cause.shape === :ports
         @test err.cause.observed_fields == [:a]
         @test Set(err.cause.declared_fields) == Set([:a, :b])
+    end
+
+    @testset "a late branch's value under a named contract is a return-type failure (§9.5, D-437)" begin
+        sim = Simulation(single(LateScalarPort()); Δt_frame = 1//100)
+        init!(sim)
+        err = failure(() -> run!(sim; t_end = 0.2))
+        @test err isa StepError{ConformanceFailure}
+        @test err.cause.path == "c" && err.cause.what == "y_state"
+        @test err.cause.reason === :return_type && err.cause.shape === :ports
+        @test err.cause.observed === Float64 && err.cause.field === nothing
     end
 
     @testset "the names are the pairing, at the port write and the state write (§9.5)" begin

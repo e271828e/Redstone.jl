@@ -361,26 +361,8 @@ does not hold the store's fields at their types exactly.
 @inline _store_successor!(sstore::Base.RefValue{S}, s⁺::S, path, what) where {S} =
     (sstore[] = s⁺; nothing)
 @generated function _store_successor!(sstore::Base.RefValue{S}, s⁺, path, what) where {S}
-    S <: NamedTuple ||
-        return :(throw(DiagnosticError(ConformanceFailure(
-            path = path, what = String(what), reason = :field_type, shape = :s_init,
-            field = $(QuoteNode(default_name(s_init))), observed = $s⁺, declared = $S))))
-    s⁺ <: NamedTuple ||
-        return :(throw(DiagnosticError(ConformanceFailure(
-            path = path, what = String(what), reason = :return_type, shape = :s_init,
-            observed = $s⁺))))
-    Set(fieldnames(s⁺)) == Set(fieldnames(S)) ||
-        return :(throw(DiagnosticError(ConformanceFailure(
-            path = path, what = String(what), reason = :field_set, shape = :s_init,
-            observed_fields = $(collect(fieldnames(s⁺))),
-            declared_fields = $(collect(fieldnames(S)))))))
-    for field in fieldnames(S)
-        fieldtype(s⁺, field) === fieldtype(S, field) ||
-            return :(throw(DiagnosticError(ConformanceFailure(
-                path = path, what = String(what), reason = :field_type, shape = :s_init,
-                field = $(QuoteNode(field)), observed = $(fieldtype(s⁺, field)),
-                declared = $(fieldtype(S, field))))))
-    end
+    isempty(_mismatches("", "", nothing, :s_init, S, s⁺, Float64)) ||
+        return :(_refuse_write(path, what, nothing, :s_init, S, typeof(s⁺), Float64))
     :(sstore[] = NamedTuple{$(fieldnames(S))}(s⁺); nothing)
 end
 
@@ -391,30 +373,9 @@ do not fit the store's declared shape.
 """
 @generated function _merge_modes!(mstore::Base.RefValue{M}, m, path::String, what::Symbol,
                                   event::Union{Nothing,Symbol}) where {M}
-    M <: NamedTuple ||
-        return m === M ? :(mstore[] = m; nothing) :
-               :(throw(DiagnosticError(ConformanceFailure(
-                   path = path, what = String(what), event = event, reason = :field_type,
-                   shape = :mode, field = $(QuoteNode(default_name(m_init))), observed = $m,
-                   declared = $M))))
-    m <: NamedTuple ||
-        return :(throw(DiagnosticError(ConformanceFailure(
-            path = path, what = String(what), event = event, reason = :return_type,
-            shape = :mode, observed = $m))))
-    for mode_field in fieldnames(m)
-        hasfield(M, mode_field) ||
-            return :(throw(DiagnosticError(ConformanceFailure(
-                path = path, what = String(what), event = event, reason = :field_set,
-                shape = :mode,
-                field = $(QuoteNode(mode_field)), declared_fields = $(collect(fieldnames(M)))))))
-        fieldtype(M, mode_field) === fieldtype(m, mode_field) ||
-            return :(throw(DiagnosticError(ConformanceFailure(
-                path = path, what = String(what), event = event, reason = :field_type,
-                shape = :mode,
-                field = $(QuoteNode(mode_field)), observed = $(fieldtype(m, mode_field)),
-                declared = $(fieldtype(M, mode_field))))))
-    end
-    :(mstore[] = merge(mstore[], m); nothing)
+    isempty(_mismatches("", "", nothing, :mode, M, m, Float64)) ||
+        return :(_refuse_write(path, what, event, :mode, M, typeof(m), Float64))
+    M <: NamedTuple ? :(mstore[] = merge(mstore[], m); nothing) : :(mstore[] = m; nothing)
 end
 
 @inline function _fire_project!(entry::EventEntry{G,H,P,Comp,XT}, xbuf, cursor) where {G,H,P,Comp,XT}
