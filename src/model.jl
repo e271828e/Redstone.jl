@@ -72,8 +72,10 @@ such as [`init!`](@ref), [`frame!`](@ref), [`restore!`](@ref),
 
 # Keywords
 
-- `chunk_size`: the executor's unroll width, an integer of at least 1, which
-  never changes the trajectory.
+- `chunk_size`: the most calls of [component](@ref g-component) functions that
+  compile into one body, an integer of at least 1. It never changes the
+  trajectory. A larger one runs a model of many cheap components faster, and may
+  compile for longer at the first run.
 
 See also [`Deployment`](@ref), [`Simulation`](@ref), [`init!`](@ref),
 [`frame!`](@ref).

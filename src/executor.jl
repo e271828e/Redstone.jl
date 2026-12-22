@@ -242,14 +242,22 @@ _chunks(entries::Vector, buffers::Buffers, chunk_size::Int) =
     Chunk[Chunk(tuple(entries[lo:min(lo + chunk_size - 1, length(entries))]...), buffers)
           for lo in 1:chunk_size:length(entries)]
 
+# Julia finds a dynamic call's method in 9 ns at a call site that meets one type
+# and in up to 70 ns at one that meets several. So each chunk of a walk has its
+# own site, and each walk its own copy of them, inlined.
+const CALL_SITES = 32
+@generated _run_chunks(chunks::Vector{Chunk}, first::Int) =
+    _unrolled(i -> :(first + $i > length(chunks) && return nothing;
+                     _run_chunk(chunks[first + $i])::Nothing), CALL_SITES)
+
 # Design: §9.7, D-289.
 # No type above a chunk names a model's entries, so the loop compiles once for
 # all models. A chunk's dynamic call would box an `Int`, so the tick travels in
-# the cursor. One call site shared by all walks, for want of `@inline`, cost 29 %.
+# the cursor.
 """Run every entry of `chunks` in order."""
 @inline function _walk(chunks::Vector{Chunk})
-    for chunk in chunks
-        _run_chunk(chunk)::Nothing
+    for first in 0:CALL_SITES:length(chunks)-1
+        _run_chunks(chunks, first)
     end
 end
 @noinline _run_chunk(chunk::Chunk) = _run_entries(chunk.entries, chunk.buffers)
