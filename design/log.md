@@ -19666,6 +19666,37 @@ tolerance. The budget bounds chattering per unit of exposure, and the frame
 is that unit. The remainder targets the step's end because that end is the
 next boundary, and no step crosses one.
 
+Annotation (2026-12-22): two further scales for the tolerance were weighed
+and rejected, with an offline run in view whose frame is far longer than
+its steps. *The step bound*, `h_max` when set and the frame otherwise, is
+fixed by the deployment and never vanishes on a short piece. It helps only
+a deployment that sets `h_max`, and it moves every deployment that sets one
+and has localized events. *An absolute tolerance in seconds* states the
+width this entry already fixes for a deployment, but no default suits every
+model. A default derived from the frame gives the keyword two meanings.
+With no default, every model with a localized event takes one more keyword.
+A fixed default is silently coarse for a model at microsecond frames. The
+frame stays the scale. A frame chosen so that a healthy model has a handful
+of events in it measures the model's own time scale for events, so a
+fraction of it needs no number of seconds, which is [D-133][d-133]'s reason for a
+relative tolerance. A run of one long frame still locates its events
+coarsely, and runs no trial on a step shorter than the width. That case is
+left to the user guide. The record is
+`design/increments/20261222_dp5/notes_dp5.md`.
+
+Annotation (2026-12-22): three further readings of the budget were weighed
+and rejected for the same run. *A count of consecutive localized steps,
+reset by a quiet step,* condemns a healthy model that switches faster than
+its natural step, such as a relay, whose count never resets. *A window in
+seconds* is a keyword with no universal default. It either carries state
+across frame tops into the checkpoint, or tiles the frame into a second
+one. *Spacing against the tolerance* reads crossings closer than the
+tolerance as chattering. It does not bound a paced frame's work, so the
+count per frame would stay beside it. A budget per step, rejected below, is
+also empty under a proposing method, since a `t*` ends its step ([D-460][d-460]).
+The frame is the period at which a run is supervised, and the budget
+belongs to it.
+
 **Rejected.**
 - *Tolerance relative to the step `h`:* under an adaptive backend it would
   follow the controller's proposal, so the event time would depend on the
