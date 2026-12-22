@@ -187,7 +187,7 @@ end
 function _sample_guards!(model::Model)
     exec = model.exec
     exec.bodies.sweep_1(); exec.bodies.sweep_2()
-    _guards!(exec.events, exec.table, exec.xbuf, exec.cursor)
+    _walk(exec.events.guards)
     nothing
 end
 

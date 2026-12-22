@@ -1070,16 +1070,17 @@ end
 
 # Design: §9.2, §9.7, §12.6, D-256, D-534.
 """One executor, the compiled schedule over its own buffers at one scalar."""
-struct Executor{T,S,B,CL,EV}
+struct Executor{T,S}
     act::Activation{T}     # the layout and probe products it was materialized from
     table::S               # the signal table: cells and root inputs
     xbuf::Vector{T}        # continuous state, the flat buffer (§7.1)
     ẋbuf::Vector{T}        # its derivative, the flat `ẋ` buffer (§7.1)
     sstores::Vector{Any}   # discrete state stores, by component index
     mstores::Vector{Any}   # mode stores, by component index
-    clock::CL
-    bodies::B              # the phase bodies, closed over the buffers above
-    events::EV             # the compiled event set, likewise (nominal only)
+    clock::Clock{T}
+    # the four phase bodies, closed over the buffers above
+    bodies::@NamedTuple{sweep_1::PhaseBody, sweep_2::PhaseBody, rhs::PhaseBody, ticks::PhaseBody}
+    events::EventSet       # the compiled event set, likewise (nominal only)
     cursor::ExecutionCursor          # §13.4: where execution is, written per dispatch
     chunk_size::Int        # the unroll width it was compiled at, retained so a service
                            # can compile one of its own exactly as this was
@@ -1131,7 +1132,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     establish_defaults!(xbuf, sstores, mstores, components, decls)
     ẋbuf = zeros(T, n_x)
     clock = Clock{T}()               # the origin is the model's to set (D-457)
-    cursor = ExecutionCursor()     # handed to every walk, which passes it to each dispatch (§13.4)
+    cursor = ExecutionCursor()
 
     addr_group(path, names) =
         NamedTuple{tuple(names...)}(tuple((layout.addr[(path, n)] for n in names)...))
@@ -1156,115 +1157,87 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
         scatter_cell!(table, layout.addr[("", face)], v)
     end
 
-    frozen(ci) = _frozen(components[ci].tier, T)
-    gate(ci) = components[ci].tier === DISCRETE ? (D_c[ci], Φ_c[ci]) : nothing
+    # Events compile at the nominal activation only (§9.4, D-052).
+    event_names = T === Float64 ? _event_names(build) : Tuple{String,Symbol}[]
+    n_events = length(event_names)
+    buffers = Buffers(table, xbuf, ẋbuf, clock, cursor, fill(false, n_events), zeros(n_events),
+                      fill(false, n_events))
+
+    compiled(FN, fn, ci, bundle_fields, inputs, y, out) =
+        Entry{FN,typeof(decls[ci].x),bundle_fields}(
+            fn, components[ci].instance, inputs, y, out, x_offs[ci], sstores[ci], mstores[ci],
+            workspaces[ci], Δt_c[ci], components[ci].path, ci)
+    gated(ci, entry) =
+        components[ci].tier === DISCRETE ? Gated(entry, D_c[ci], Φ_c[ci]) : entry
 
     stage1_entries, stage2_entries, rhs_entries, tick_entries = Any[], Any[], Any[], Any[]
-    stage1_gates, stage2_gates, rhs_gates, tick_gates = Any[], Any[], Any[], Any[]
+    guard_entries, handler_entries, projection_entries = Any[], Any[], Any[]
+    event_owner, event_localized = Int[], Bool[]
 
     for (ci, entry) in enumerate(components)
-        comp, path = entry.instance, entry.path
-        (declares(entry.declared, y_state) && !frozen(ci)) || continue
-        decl = decls[ci]
-        bundle_fields = bundle_names(y_state, entry.declared, entry.tier, ())
-        push!(stage1_entries, StageEntry{typeof(decl.x),bundle_fields}(
-            y_state, comp, NamedTuple(), NamedTuple(),
-            entry_addrs(decl, path, outputs.components[ci].stage1),
-            x_offs[ci], clock, sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci],
-            path, ci))
-        push!(stage1_gates, gate(ci))
+        path, decl, tier = entry.path, decls[ci], entry.tier
+        _frozen(tier, T) && continue
+        stage1_names = outputs.components[ci].stage1
+        if declares(entry.declared, y_state)
+            push!(stage1_entries, gated(ci, compiled(
+                FN_Y_STATE, y_state, ci, bundle_names(y_state, entry.declared, tier, ()), NamedTuple(),
+                NamedTuple(), entry_addrs(decl, path, stage1_names))))
+        end
+        input_addrs = in_group(ci, decl)
+        output_addrs = entry_addrs(decl, path, _ports(outputs.components[ci]))
+        # The update law, one block per tier.
+        if state_decls(decl, tier) !== nothing
+            update = update_of(tier)
+            (update_fn, entries) = tier === CONTINUOUS ? (FN_X_DERIV, rhs_entries) :
+                                                         (FN_S_UPDATE, tick_entries)
+            push!(entries, gated(ci, compiled(
+                update_fn, update, ci,
+                bundle_names(update, entry.declared, tier, tuple(stage1_names...)),
+                input_addrs, output_addrs, nothing)))
+        end
+        # Projection runs at every activation (§5.3).
+        projection = nothing
+        if tier === CONTINUOUS && declares(entry.declared, x_projection)
+            projection = compiled(FN_X_PROJECTION, x_projection, ci, (:x,), NamedTuple(),
+                                  NamedTuple(), nothing)
+            push!(projection_entries, projection)
+        end
+        # The names, the policies and the bundle are the product's; the guard and
+        # the handler are functions, which no product carries.
+        (; policies, bundle) = build.events.components[ci]
+        (T === Float64 && !isempty(policies)) || continue
+        declared_events = entry.declared.events
+        for name in keys(policies)
+            push!(event_owner, ci)
+            index = length(event_owner)
+            push!(guard_entries, compiled(FN_GUARD, declared_events[name].guard, ci, bundle,
+                                          input_addrs, output_addrs, index))
+            push!(handler_entries, compiled(FN_HANDLER, declared_events[name].handler, ci, bundle,
+                                            input_addrs, output_addrs,
+                                            HandlerOut(index, name, projection)))
+            push!(event_localized, policies[name] === :localized)
+        end
     end
 
     for ci in outputs.order
         entry = components[ci]
-        comp, path, decl = entry.instance, entry.path, decls[ci]
-        (declares(entry.declared, y_feedthrough) && !frozen(ci)) || continue
-        stage1_names = outputs.components[ci].stage1
-        bundle_fields = bundle_names(y_feedthrough, entry.declared, entry.tier,
-                                     tuple(stage1_names...))
+        path, decl, tier = entry.path, decls[ci], entry.tier
+        (declares(entry.declared, y_feedthrough) && !_frozen(tier, T)) || continue
+        (; stage1, stage2) = outputs.components[ci]
+        bundle_fields = bundle_names(y_feedthrough, entry.declared, tier, tuple(stage1...))
         # The stage gathers its unmarked faces alone (§5.2, §8.2).
         received = feedthrough_faces(entry.declared)
-        push!(stage2_entries, StageEntry{typeof(decl.x),bundle_fields}(
-            y_feedthrough, comp, :u in bundle_fields ? in_group(ci, decl, received) : NamedTuple(),
-            entry_addrs(decl, path, stage1_names),
-            entry_addrs(decl, path, outputs.components[ci].stage2), x_offs[ci], clock,
-            sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci], path, ci))
-        push!(stage2_gates, gate(ci))
+        push!(stage2_entries, gated(ci, compiled(
+            FN_Y_FEEDTHROUGH, y_feedthrough, ci, bundle_fields,
+            :u in bundle_fields ? in_group(ci, decl, received) : NamedTuple(),
+            entry_addrs(decl, path, stage1), entry_addrs(decl, path, stage2))))
     end
 
-    # The update law, one block per tier.
-    for (ci, entry) in enumerate(components)
-        comp, path, decl, tier = entry.instance, entry.path, decls[ci], entry.tier
-        (state_decls(decl, tier) === nothing || frozen(ci)) && continue
-        update = update_of(tier)
-        bundle_fields = bundle_names(update, entry.declared, tier,
-                                     tuple(outputs.components[ci].stage1...))
-        output_addrs, input_addrs =
-            entry_addrs(decl, path, _ports(outputs.components[ci])), in_group(ci, decl)
-        if tier === CONTINUOUS
-            push!(rhs_entries, RHSEntry{typeof(decl.x),bundle_fields}(
-                comp, input_addrs, output_addrs, x_offs[ci], clock, mstores[ci], workspaces[ci],
-                path, ci))
-            push!(rhs_gates, nothing)
-        else
-            push!(tick_entries, UpdateEntry{bundle_fields}(
-                comp, input_addrs, output_addrs, clock, sstores[ci], workspaces[ci], Δt_c[ci],
-                path, ci))
-            push!(tick_gates, gate(ci))
-        end
-    end
-
-    # Events compile at the nominal activation only (§9.4, D-052). The global
-    # index runs in component order, then declaration order (§10.6). Each
-    # entry's policy feeds the frame loop's trigger mask (§10.4).
-    event_entries, event_owner, event_localized = Any[], Int[], Bool[]
-    event_names = T === Float64 ? _event_names(build) : Tuple{String,Symbol}[]
-    if T === Float64
-        for (ci, entry) in enumerate(components)
-            comp, path = entry.instance, entry.path
-            row = build.events.components[ci]
-            policies, bundle_fields = row.policies, row.bundle
-            isempty(policies) && continue
-            decl = decls[ci]
-            # The names, the policies and the bundle are the product's; the guard
-            # and handler are functions, which no product carries.
-            declared_events = entry.declared.events
-            projection = declares(entry.declared, x_projection) ? x_projection : nothing
-            for name in keys(policies)
-                push!(event_entries, EventEntry{typeof(decl.x),bundle_fields}(
-                    declared_events[name].guard, declared_events[name].handler, projection, comp,
-                    length(event_entries) + 1,
-                    in_group(ci, decl), entry_addrs(decl, path, _ports(outputs.components[ci])),
-                    x_offs[ci], clock, mstores[ci], workspaces[ci], path, name, ci))
-                push!(event_owner, ci)
-                push!(event_localized, policies[name] === :localized)
-            end
-        end
-    end
-
-    # Projection runs at every activation (§5.3).
-    projection_entries = Any[ProjectEntry{typeof(decls[ci].x)}(entry.instance, x_offs[ci], clock,
-                                                               entry.path, ci)
-                             for (ci, entry) in enumerate(components)
-                             if entry.tier === CONTINUOUS &&
-                                declares(entry.declared, x_projection)]
-
-    body(entries, gates) = chunked_body(entries, gates, table, xbuf, ẋbuf, cursor; chunk_size)
-    # The per-event and per-projection callables, keyed by the roster (§9.7).
-    event_bodies = Dict{Tuple{String,Symbol},NamedTuple}(
-        event_names[i] => _event_bodies(event_entries[i], table, xbuf, cursor)
-        for i in eachindex(event_entries))
-    projection_bodies = Dict{String,Function}(
-        projection_entry.path => _project_body(projection_entry, xbuf, cursor)
-        for projection_entry in projection_entries)
-    bodies = (sweep_1 = body(stage1_entries, stage1_gates),
-              sweep_2 = body(stage2_entries, stage2_gates),
-              rhs = body(rhs_entries, rhs_gates),
-              ticks = body(tick_entries, tick_gates),
-              events = event_bodies, projections = projection_bodies)
-
-    event_set = EventSet(event_entries, projection_entries, event_owner, event_names,
-                         event_localized, length(components); chunk_size)
+    bodies = map(entries -> PhaseBody(entries, buffers, chunk_size),
+                 (sweep_1 = stage1_entries, sweep_2 = stage2_entries, rhs = rhs_entries,
+                  ticks = tick_entries))
+    event_set = EventSet(guard_entries, handler_entries, projection_entries, event_owner,
+                         event_names, event_localized, length(components), buffers, chunk_size)
     Executor(act, table, xbuf, ẋbuf, sstores, mstores, clock, bodies, event_set, cursor,
              chunk_size, any(event_localized))
 end

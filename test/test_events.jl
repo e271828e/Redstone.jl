@@ -445,7 +445,7 @@ function test_events()
 
     @testset "events compile out at a non-nominal activation (§9.4, D-052)" begin
         dual_model = Model(fed(Trigger(0.5), "sig"), D8; Δt_frame = 1//10)
-        @test isempty(dual_model.exec.events.entries)
+        @test isempty(dual_model.exec.events.guards) && isempty(dual_model.exec.events.handlers)
         init!(dual_model, set(u = (in = D8(1.0),)))
         frames!(dual_model, 3)                      # `run!` to 0.3
         @test modes(dual_model, "c").count == 0     # the guard never ran

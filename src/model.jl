@@ -260,7 +260,7 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     _hosted(nominal, 0, :boundary_zero) do nominal
         # the phases boundary zero's own projection and round stand at (§13.4)
         _phase!(nominal.exec.cursor, :project)
-        _projects!(nominal.exec.events, nominal.exec.xbuf, nominal.exec.cursor)
+        _walk(nominal.exec.events.projections)
         _establishment_round!(nominal)
     end
     _establish_frozen!(exec, nominal_exec, build)
@@ -593,7 +593,17 @@ holds the [guard](@ref g-guard) and the handler of each event, keyed by
 The set is fixed. A model with no discrete components still gets `ticks`, which
 does nothing, so code over the bodies needs no branch per model.
 """
-phase_bodies(model::Model) = model.exec.bodies
+function phase_bodies(model::Model)
+    (; bodies, events) = model.exec
+    entries(chunks) = [(entry, chunk.buffers) for chunk in chunks for entry in chunk.entries]
+    event_bodies = Dict{Tuple{String,Symbol},NamedTuple}(
+        name => (guard = _entry_body(guard..., identity), handler = _entry_body(handler...))
+        for (name, guard, handler) in zip(events.names, entries(events.guards),
+                                          entries(events.handlers)))
+    projection_bodies = Dict{String,Function}(
+        entry.path => _entry_body(entry, buffers) for (entry, buffers) in entries(events.projections))
+    (; bodies..., events = event_bodies, projections = projection_bodies)
+end
 
 # --- the grid (§10.4, §10.5, D-445) ---------------------------------------------
 
@@ -695,7 +705,7 @@ is due, or `ESTABLISH` at boundary zero.
 function boundary!(model::Model, tick::Int)
     exec = model.exec
     _phase!(exec.cursor, :project)
-    _projects!(exec.events, exec.xbuf, exec.cursor)
+    _walk(exec.events.projections)
     fired = event_phase!(model, tick)
     if tick != OFF_TICK
         _phase!(exec.cursor, :ticks)
@@ -739,7 +749,7 @@ function event_phase!(model::Model, tick::Int)
     fill!(events.warned, false)
     budget = model.deployment.firing_budget
     while true
-        _guards!(events, model.exec.table, model.exec.xbuf, model.exec.cursor)
+        _walk(events.guards)
         fill!(events.comp_fired, false)
         any_fired = false
         for i in 1:n_events
@@ -765,7 +775,7 @@ function event_phase!(model::Model, tick::Int)
         end
         any_fired || break
         fired = true
-        _fire!(events, model.exec.table, model.exec.xbuf, model.exec.cursor)
+        _walk(events.handlers)
         cursor.index += 1
         _round!(model, tick)
     end

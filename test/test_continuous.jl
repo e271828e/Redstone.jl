@@ -27,7 +27,9 @@ function continuous_skeleton()
         @test exec isa Executor{Float64}
         @test sim.model isa Model{Float64}
         @test exec.act === activation(sim.model.deployment.build, Float64)  # the activation it was compiled from
-        @test phase_bodies(sim) === exec.bodies           # the loop's bodies, not a re-derivation
+        for name in keys(exec.bodies)                     # the loop's bodies, not a re-derivation
+            @test phase_bodies(sim)[name] === exec.bodies[name]
+        end
 
         # The evaluation entry points are the executor's; the `Simulation` forms
         # delegate to the one executor it owns, buffers and all.

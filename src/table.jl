@@ -212,6 +212,3 @@ const MAX_EXACT_INTEGER = Int128(2)^53
 end
 @inline _instant(clock::Clock, position::Int, i::Int = 0, units::Int = 0, steps::Int = 1) =
     _instant(clock.origin, clock.unit, clock.scale, position, i, units, steps)
-
-# Design: §9.4.
-activation_scalar(::Clock{T}) where {T} = T
