@@ -328,7 +328,7 @@ function trace_storage()
         target = Simulation(four_root_inputs(); Δt_frame = 1//10)
         init!(target, four_zero())
         replay!(target, recording; to_boundary = 2)
-        hooks = LoopHooks(target, target.data_plane.roster, nothing, Bool[])
+        hooks = LoopHooks(target, target.data_plane.roster, nothing, String[])
         frame_top!(hooks)
         @test allocated_bytes(frame_top!, hooks) == 0
         @test trace(target).batches == recording.batches[1:4]

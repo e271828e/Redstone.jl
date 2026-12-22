@@ -695,6 +695,11 @@ function test_lifecycle()
         @test step!(sim; frames = 10, t_end = 0.3) == 3
         @test termination(sim).source === EndTimeReached()
         @test termination(sim).policy.t_end == 0.3 && isempty(termination(sim).policy.ignored)
+        # A record's paths are its own, so a write there reaches no later run.
+        push!(termination(sim).policy.ignored, "stop")
+        init!(sim)
+        run!(sim; t_end = 0.1)
+        @test isempty(termination(sim).policy.ignored)
     end
 
     @testset "an unbounded run raises the advisory into the loop's cell (§13.5, §11.8)" begin

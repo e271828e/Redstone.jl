@@ -306,7 +306,7 @@ function test_localization()
         quiet_sim = Simulation(quiet_model; Δt_frame = 1//10)
         init!(quiet_sim)
         run!(quiet_sim; t_end = 0.2)
-        no_mask = Bool[]                    # the advance's argument (D-260, D-261)
+        none_ignored = String[]             # the advance's argument (D-260, D-547)
         # The model's frame allocates nothing; the loop's hooks add the frame
         # top's publication, the carve-out (§9.8, §11.2, D-317). The no-hooks
         # frame runs on a standalone model, the simulation's being claimed (D-318).
@@ -314,7 +314,7 @@ function test_localization()
         init!(quiet_standalone)
         frames!(quiet_standalone, 2)
         @test allocated_bytes(frame!, quiet_standalone, 3) == 0
-        quiet_hooks = LoopHooks(quiet_sim, quiet_sim.data_plane.roster, nothing, no_mask)
+        quiet_hooks = LoopHooks(quiet_sim, quiet_sim.data_plane.roster, nothing, none_ignored)
         quiet_bytes = allocated_bytes(publish!, quiet_sim, quiet_sim.data_plane.roster)
         @test allocated_bytes(frame!, quiet_sim.model, 3, quiet_hooks) == quiet_bytes
 
@@ -327,7 +327,7 @@ function test_localization()
         localizing_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10)
         init!(localizing_sim; log_signals = false, log_status = false)
         publish_bytes = allocated_bytes(publish!, localizing_sim, localizing_sim.data_plane.roster)
-        hooks = LoopHooks(localizing_sim, localizing_sim.data_plane.roster, nothing, no_mask)
+        hooks = LoopHooks(localizing_sim, localizing_sim.data_plane.roster, nothing, none_ignored)
         init!(localizing_sim; log_signals = false, log_status = false); frame!(localizing_sim.model, 1, hooks)   # warm the localizing frame
         init!(localizing_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, localizing_sim.model, 1, hooks) == 2 * publish_bytes
@@ -433,5 +433,24 @@ function test_localization()
         advance_watched(1000)
         @test advance_watched(2000) - advance_watched(1000) == 1000 * watched_bytes
         @test latest(watched).frame == 1000                  # the last advance ran whole
+    end
+
+    @testset "a one-frame step! allocates nothing, a device rostered or not, a stop requester or not (§9.8, §12.6, D-547)" begin
+        quiet() = Simulation(Group((; src = Sawtooth(0.1), s = Stamper(100.0));
+                                   local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//1000)
+        rostered = quiet()
+        attach!(rostered, Pad("a"), Enumerated())
+        watched = Simulation(Group((; src = Sawtooth(0.1), mon = Overload(100.0),
+                                      stop = StopRequest(reason = "never"));
+                                   local_wires = ("src/q" => "mon/sig", "mon/tripped" => "stop/u"));
+                             Δt_frame = 1//1000)
+        for sim in (quiet(), rostered, watched)
+            init!(sim)
+            for _ in 1:1000                                  # past 511, where an `Int` boxes
+                step!(sim)
+            end
+            @test allocated_bytes(step!, sim) == 0
+            @test allocated_bytes(step!, sim; frames = 1) == 0
+        end
     end
 end

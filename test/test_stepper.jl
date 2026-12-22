@@ -321,8 +321,8 @@ function test_stepper()
         bouncer_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10, algorithm = Heun())
         init!(bouncer_sim; log_signals = false, log_status = false)
         publish_bytes = allocated_bytes(publish!, bouncer_sim, bouncer_sim.data_plane.roster)
-        no_mask = Bool[]                    # the advance's argument (D-260, D-261)
-        hooks = LoopHooks(bouncer_sim, bouncer_sim.data_plane.roster, nothing, no_mask)
+        none_ignored = String[]             # the advance's argument (D-260, D-547)
+        hooks = LoopHooks(bouncer_sim, bouncer_sim.data_plane.roster, nothing, none_ignored)
         init!(bouncer_sim; log_signals = false, log_status = false); frame!(bouncer_sim.model, 1, hooks)   # warm the localizing frame
         init!(bouncer_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, bouncer_sim.model, 1, hooks) == 2 * publish_bytes
@@ -331,8 +331,7 @@ function test_stepper()
         requested_sim = Simulation(requested_bouncer(); Δt_frame = 1//10, algorithm = Heun())
         init!(requested_sim; log_signals = false, log_status = false)
         requested_bytes = allocated_bytes(publish!, requested_sim, requested_sim.data_plane.roster)
-        honoured_mask = Bool[false]
-        requested_hooks = LoopHooks(requested_sim, requested_sim.data_plane.roster, nothing, honoured_mask)
+        requested_hooks = LoopHooks(requested_sim, requested_sim.data_plane.roster, nothing, none_ignored)
         init!(requested_sim; log_signals = false, log_status = false); frame!(requested_sim.model, 1, requested_hooks)
         init!(requested_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, requested_sim.model, 1, requested_hooks) == 2 * requested_bytes

@@ -43,7 +43,7 @@ publishes. The model reaches the simulation through two hooks:
 ```julia
 # sim.jl, _advance!
 hit = run_frame!(sim.model, run.frame + 1, hooks, advanced > 0)
-requester = hit ? _stop_hit(sim, ignore_mask) : nothing
+requester = hit ? _stop_hit(sim, ignored) : nothing
 
 # frame.jl, inside run_frame! and _frame_steps!
 _phase!(cursor, :drain)
@@ -61,8 +61,8 @@ abandon = settled!(hooks)             # publish!, then _stop_hit
 
 `hooks` is the advance's `LoopHooks`, built once per advance. It carries
 `roster`, the run's copy of the frozen roster ([§11.3][s11-3]). It
-carries `ignore_mask`, the advance's stop policy compiled into a mask of
-ignored requesters ([§13.5][s13-5]). It also carries `pacer`, the run's pacer
+carries `ignored`, the paths of the requesters the advance ignores
+([§13.5][s13-5]). It also carries `pacer`, the run's pacer
 ([§10.7][s10-7]), which `step!` leaves `nothing`. The model reaches the simulation
 only through the two hooks. `frame_top!` advances the run's frame index and
 runs `drain!`, and `settled!` runs `publish!` and then `_stop_hit`.

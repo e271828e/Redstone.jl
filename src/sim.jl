@@ -348,8 +348,8 @@ _t_end_frame(sim::Simulation, t_end::Float64) = _frames_to(sim.model, t_end)
 
 # Design: §12.7, §13.5, D-249, D-316.
 """
-`(ignored, mask)`, the named paths once each in order and per requester whether
-it is ignored, with every unknown path recorded in `diags`.
+The ignored requesters' paths, each once and in order, with every unknown path
+recorded in `diags`.
 """
 function _ignored_requests(layout::Layout, ignore_stop_requests, diags::Vector{Diagnostic};
                            site::Symbol)
@@ -368,32 +368,36 @@ function _ignored_requests(layout::Layout, ignore_stop_requests, diags::Vector{D
             requester_path in ignored || push!(ignored, requester_path)
         end
     end
-    (ignored, Bool[requester.path in ignored for requester in layout.requesters])
+    ignored
 end
+
+"""The paths an advance ignores when it ignores none, one object never written."""
+const NONE_IGNORED = String[]
 
 # Design: §13.1, D-229.
 # A symbol other than `:all` iterates nothing and a string iterates its
-# characters, so the shape is refused before the path pass.
-"""The collecting method's pair, or a thrown `DiagnosticError` of every refusal."""
+# characters, so the shape is refused before the path pass. The default skips
+# the pass, whose vectors a script that steps one frame at a time pays each frame.
+"""The collecting method's paths, or a thrown `DiagnosticError` of every refusal."""
 function _ignored_requests(layout::Layout, ignore_stop_requests; site::Symbol)
     ignore_stop_requests === :all || !(ignore_stop_requests isa Union{Symbol,AbstractString}) ||
         throw(DiagnosticError(ArgumentInvalid(call = site, reason = :range,
                                               argument = :ignore_stop_requests,
                                               value = ignore_stop_requests)))
+    ignore_stop_requests === () && return NONE_IGNORED
     diags = Diagnostic[]
     r = _ignored_requests(layout, ignore_stop_requests, diags; site)
     isempty(diags) || throw(DiagnosticError(diags))
     r
 end
 
-# Design: §13.5, D-255, D-260, D-261, D-316.
+# Design: §13.5, D-255, D-260, D-261, D-316, D-547.
 # The bound throws before the paths are read, so a call with a bad bound and a
 # bad path is refused for the bound.
-"""The advance's `StopPolicy` and its ignore mask, or a thrown `DiagnosticError`."""
+"""The advance's `StopPolicy`, or a thrown `DiagnosticError`."""
 function _bind_policy(sim::Simulation, t_end, ignore_stop_requests, site::Symbol)
     bound = _t_bound(sim, t_end, site)
-    (ignored, ignore_mask) = _ignored_requests(sim.model.exec.act.layout, ignore_stop_requests; site)
-    (StopPolicy(bound, ignored), ignore_mask)
+    StopPolicy(bound, _ignored_requests(sim.model.exec.act.layout, ignore_stop_requests; site))
 end
 
 # Design: §11.3, §12.6, §13.4, §13.6, Appendix B, D-223, D-317, D-527, D-541.
@@ -483,22 +487,24 @@ an earlier run is never returned.
 termination(sim::Simulation) = sim.run.termination
 
 # Design: §13.5, D-203, D-233, D-255, D-260.
+# The copy keeps `NONE_IGNORED` out of the user's hands.
 """The run's `TerminationRecord`, at the latest snapshot's `t`."""
 _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
         residue::Vector{ResidueRecord}) =
-    TerminationRecord(_published(sim).t, policy, source, residue)
+    TerminationRecord(_published(sim).t, StopPolicy(policy.t_end, copy(policy.ignored)), source,
+                      residue)
 
-# Design: §13.5, D-261, D-316.
-# `ignore_mask` is index-aligned with the requester roster, and so with the
-# `StopFlag` block.
+# Design: §13.5, D-261, D-316, D-547.
+# The requester roster is index-aligned with the `StopFlag` block, which a model
+# without requesters does not have.
 """The first honoured requester holding in the latest snapshot, or `nothing`."""
-function _stop_hit(sim::Simulation, ignore_mask::Vector{Bool})
-    all(ignore_mask) && return nothing          # none honoured, the empty roster included
+function _stop_hit(sim::Simulation, ignored::Vector{String})
+    requesters = sim.model.exec.act.layout.requesters
+    isempty(requesters) && return nothing
     snapshot = _published(sim)
     flags = getfield(snapshot.table.blocks, STOP_FLAG_KEY)
-    for i in eachindex(ignore_mask)
-        !ignore_mask[i] && flags[i] === STOP_REQUESTED &&
-            return sim.model.exec.act.layout.requesters[i]
+    for (i, requester) in enumerate(requesters)
+        flags[i] === STOP_REQUESTED && !(requester.path in ignored) && return requester
     end
     nothing
 end
@@ -854,7 +860,7 @@ function init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
     run_trace = _reserve_trace(sim, :init!, Pair{String,Vector{Symbol}}[], trace)
     _open_run!(sim, run_log, run_trace, nothing, Pair{String,Vector{Symbol}}[], nothing, 0, 0)
     _reset_periphery!(sim)
-    init!(sim.model, plan; t0, hooks = LoopHooks(sim, sim.data_plane.roster, nothing, Bool[]))
+    init!(sim.model, plan; t0, hooks = LoopHooks(sim, sim.data_plane.roster, nothing, NONE_IGNORED))
     # taken after boundary zero, so a throw inside it leaves no header
     # (§11.5, D-274)
     trc = sim.run.trace
@@ -963,7 +969,7 @@ function overlay!(sim::Simulation, condition = set(); trace = true, @nospecializ
                sim.run.frame, sim.run.boundary)
     _reset_periphery!(sim)
     sim.run.boundary -= 1   # the settling re-publishes the stopped run's last ordinal
-    overlay!(sim.model, plan; hooks = LoopHooks(sim, sim.data_plane.roster, nothing, Bool[]))
+    overlay!(sim.model, plan; hooks = LoopHooks(sim, sim.data_plane.roster, nothing, NONE_IGNORED))
     # taken after the settling, so a throw inside it leaves no header
     # (§11.5, D-429)
     trc = sim.run.trace
@@ -983,7 +989,7 @@ function _enter_checkpoint!(sim::Simulation, run_log::RunLog, run_trace::Union{N
                feed, cp.frame, cp.boundary)
     _reset_periphery!(sim)
     sim.run.boundary -= 1
-    _restore_state!(sim.model, cp.state; hooks = LoopHooks(sim, sim.data_plane.roster, nothing, Bool[]))
+    _restore_state!(sim.model, cp.state; hooks = LoopHooks(sim, sim.data_plane.roster, nothing, NONE_IGNORED))
     @atomic :release sim.run.opened = true   # the door's last write (D-527)
     nothing
 end
@@ -1321,7 +1327,7 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
             ArgumentInvalid(call = :replay!, reason = :range, argument = :to_time,
                             value = to_time)))
     end
-    (policy, ignore_mask) = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
+    policy = _bind_policy(sim, t_end, ignore_stop_requests, :replay!)
     cp = restore ? trc.header : Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary)
     run_log = _reserve_log(sim, :replay!, recording, log_signals, log_status, log_every, log_max)
     run_trace = _reserve_trace(sim, :replay!, trc.schemas, trace)
@@ -1332,7 +1338,7 @@ function replay!(sim::Simulation, trc::Trace; to_boundary = nothing,
     upto = to_boundary === nothing ? trc.frames : Int(to_boundary)
     @atomic control.pace = p
     @atomic control.margin = margin_seconds
-    _run_body!(sim, policy, ignore_mask, upto, _t_end_frame(sim, policy.t_end))
+    _run_body!(sim, policy, upto, _t_end_frame(sim, policy.t_end))
     nothing
 end
 
@@ -1452,16 +1458,17 @@ function run!(sim::Simulation; pace = Inf, margin = 0.003, t_end = Inf,
               ignore_stop_requests = ())
     _assert_advanceable(sim, :run!)
     p, margin_seconds = _pace_value(pace, :run!), _margin_value(margin, :run!)
-    (policy, ignore_mask) = _bind_policy(sim, t_end, ignore_stop_requests, :run!)
+    policy = _bind_policy(sim, t_end, ignore_stop_requests, :run!)
     # A `:replay` run is bounded by the recording, so the warning would be false
     # there (D-218).
-    mode(sim) === :live && isinf(policy.t_end) && all(ignore_mask) &&
+    requesters = sim.model.exec.act.layout.requesters
+    mode(sim) === :live && isinf(policy.t_end) && all(r -> r.path in policy.ignored, requesters) &&
         report_cell!(sim.data_plane.loop_diag, UnboundedRun(policy.t_end, copy(policy.ignored)))
     @atomic sim.control.pace = p
     @atomic sim.control.margin = margin_seconds
     # unbounded, since a live run ends only by a §13.5 source; `_run_body!`
     # caps a replaying one by the recording (D-218)
-    _run_body!(sim, policy, ignore_mask, typemax(Int), _t_end_frame(sim, policy.t_end))
+    _run_body!(sim, policy, typemax(Int), _t_end_frame(sim, policy.t_end))
     nothing
 end
 
@@ -1491,8 +1498,7 @@ end
 Run from the freeze to the terminal store, rethrowing a loop failure when the
 roster is empty and logging it otherwise.
 """
-function _run_body!(sim::Simulation, policy::StopPolicy, ignore_mask::Vector{Bool},
-                    upto::Int, t_end_frame::Int)
+function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, t_end_frame::Int)
     plane, control = sim.data_plane, sim.control
     upto = _replay_bound(sim, upto)
     roster = RosterEntry[]                    # the run's roster, filled at the freeze below
@@ -1519,7 +1525,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, ignore_mask::Vector{Boo
         _register_tasks!(plane, live, tasks)
         Base.sigatomic_end()
         try
-            source = _advance!(sim, ignore_mask, upto, t_end_frame, roster, pacer)[1]
+            source = _advance!(sim, policy.ignored, upto, t_end_frame, roster, pacer)
             returned = true
         catch err
             # stored before the `finally`, whose wait an interrupt can cut
@@ -1782,13 +1788,13 @@ function _present_residue(residue::Vector{ResidueRecord})
 end
 
 # Design: §11.2, §11.4, §13.5, D-317.
-# A door passes an empty mask, since nothing reads `settled!`'s return there.
+# A door ignores nothing, since nothing reads `settled!`'s return there.
 """The simulation's `FrameHooks`, one per advance and one per door."""
 struct LoopHooks{S<:Simulation} <: FrameHooks
     sim::S
-    roster::Vector{RosterEntry}     # the run's copy (§11.3)
+    roster::Vector{RosterEntry}     # the run's (§11.3)
     pacer::Union{Nothing,Pacer}     # the run's, `nothing` under `step!` and every door (§10.7)
-    ignore_mask::Vector{Bool}       # the advance's policy against the requesters (D-316)
+    ignored::Vector{String}         # the requester paths the advance ignores (D-547)
 end
 
 # Design: D-318.
@@ -1808,7 +1814,7 @@ end
 # one again off the snapshot.
 settled!(hooks::LoopHooks) =
     (publish!(hooks.sim, hooks.roster, hooks.pacer);
-     _stop_hit(hooks.sim, hooks.ignore_mask) !== nothing)
+     _stop_hit(hooks.sim, hooks.ignored) !== nothing)
 
 # Design: §12.2, D-535.
 # Not zero, a yield at every frame: one on the thread that runs Julia's event
@@ -1818,7 +1824,7 @@ const YIELD_INTERVAL_NS = 10_000_000
 
 # The frame loop, shared by both advance entries (§12.6: a stepped frame is
 # bit-identical to a run frame because this is the same code) — returns
-# `(source, frames advanced)`, the §13.5 source `nothing` exactly when the
+# the §13.5 source, `nothing` exactly when the
 # frame budget `upto` ran out, finite under `step!` and in `:replay`. The
 # consultation order is normative (D-203; the recorded source of a boundary
 # where two sources hold is the first in it): the stop word at frame top
@@ -1829,9 +1835,8 @@ const YIELD_INTERVAL_NS = 10_000_000
 # §13.5), then after each frame's own publications, where a hit arrives as
 # `frame!`'s `true` with the frame's remainder already abandoned, and the
 # requester is read again off the snapshot the hook just published (D-261,
-# D-317: never a field of the policy or the cursor). `ignore_mask` is the
-# policy compiled against the requester roster, bound beside it and carried to
-# the sampling read in the hooks (D-316).
+# D-317: never a field of the policy or the cursor). `ignored` is the
+# policy's own paths, carried to the sampling read in the hooks (D-547).
 # The frame top opens with the pause block, ahead of the stop word: the loop
 # parks there while paused, and a stop wakes it onto the word's read, so a
 # stop issued while paused ends the run with no further frame (§12.1, D-268).
@@ -1863,15 +1868,15 @@ const YIELD_INTERVAL_NS = 10_000_000
 # outside the frame's `try`. The count is per task. A spawned task starts at
 # 0, and a masked lock wait leaks nothing to the thread's next task. A mask is
 # verified by reading the count after every exit path, with no enclosing `try`.
-function _advance!(sim::Simulation, ignore_mask::Vector{Bool}, upto::Int,
+function _advance!(sim::Simulation, ignored::Vector{String}, upto::Int,
                    t_end_frame::Int, roster::Vector{RosterEntry}, pacer::Union{Nothing,Pacer})
     plane, control, clock, run = sim.data_plane, sim.control, sim.model.exec.clock, sim.run
     Δt_frame = Float64(sim.model.deployment.Δt_frame)
-    hooks = LoopHooks(sim, roster, pacer, ignore_mask)   # one per advance (D-317)
+    hooks = LoopHooks(sim, roster, pacer, ignored)   # one per advance (D-317)
     advanced = 0
     last_yield = time_ns()
-    requester = _stop_hit(sim, ignore_mask)
-    requester === nothing || return (ModelRequestedStop(requester), advanced)
+    requester = _stop_hit(sim, ignored)
+    requester === nothing || return ModelRequestedStop(requester)
     pacer === nothing || anchor!(pacer, _seconds(clock.t), @atomic control.pace)   # the run's first
     while true
         failure = nothing                     # the failed frame's throw, once caught
@@ -1880,9 +1885,9 @@ function _advance!(sim::Simulation, ignore_mask::Vector{Bool}, upto::Int,
             pacer === nothing || !parked || isinf(pacer.pace) ||   # un-pause re-anchors (§10.7)
                 reanchor!(pacer, _seconds(clock.t), @atomic control.pace)
             issuer = @atomic control.stop_issuer
-            issuer === nothing || return (ControlRequestedStop(issuer), advanced)
-            run.frame < t_end_frame || return (EndTimeReached(), advanced)
-            run.frame < upto || return (nothing, advanced)
+            issuer === nothing || return ControlRequestedStop(issuer)
+            run.frame < t_end_frame || return EndTimeReached()
+            run.frame < upto || return nothing
             if !isempty(roster) || time_ns() - last_yield ≥ YIELD_INTERVAL_NS
                 yield()
                 last_yield = time_ns()
@@ -1897,7 +1902,7 @@ function _advance!(sim::Simulation, ignore_mask::Vector{Bool}, upto::Int,
                 hit = run_frame!(sim.model, run.frame + 1, hooks, advanced > 0)
                 # the snapshot the hook sampled is the latest, so the read repeats
                 # it (§13.5, D-317)
-                requester = hit ? _stop_hit(sim, ignore_mask) : nothing
+                requester = hit ? _stop_hit(sim, ignored) : nothing
                 # a frame counts once it has published a boundary — which a `t*`
                 # stop hit has done, its remainder abandoned
                 advanced += 1
@@ -1917,9 +1922,9 @@ function _advance!(sim::Simulation, ignore_mask::Vector{Bool}, upto::Int,
             failure === nothing || throw(failure)
             # `requester` is this frame's where the raise came at the mask's end,
             # and `nothing` at the frame top, a holding request having returned
-            return (_interrupt_source(control, requester), advanced)
+            return _interrupt_source(control, requester)
         end
-        requester === nothing || return (ModelRequestedStop(requester), advanced)
+        requester === nothing || return ModelRequestedStop(requester)
     end
 end
 
@@ -2017,17 +2022,18 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
             throw(DiagnosticError(ArgumentInvalid(call = :step!, reason = :range,
                                                   argument = :t_plus, value = t_plus)))
     end
-    (policy, ignore_mask) = _bind_policy(sim, t_end, ignore_stop_requests, :step!)
+    policy = _bind_policy(sim, t_end, ignore_stop_requests, :step!)
     t_end_frame = _t_end_frame(sim, policy.t_end)
-    roster = RosterEntry[]                    # the call's roster, filled at the freeze below
+    roster = sim.data_plane.roster            # fixed until the next door, so not copied (D-522)
     source, advanced, cause = nothing, 0, nothing
     returned = false
     try
         # the freeze holds within the call; first in the `try`, as in `_run_body!`
         @atomic :release control.running = true
-        append!(roster, sim.data_plane.roster)     # read once (§11.3)
         upto = _replay_bound(sim, sim.run.frame + frame_count)
-        (source, advanced) = _advance!(sim, ignore_mask, upto, t_end_frame, roster, nothing)
+        first_frame = sim.run.frame
+        source = _advance!(sim, policy.ignored, upto, t_end_frame, roster, nothing)
+        advanced = sim.run.frame - first_frame
         returned = true
     catch err
         if err isa InterruptException
