@@ -133,15 +133,14 @@ A [checkpoint](@ref g-checkpoint) is the whole state of a simulation at the
 top of a frame, every state, store and mode of the tree, with the run's
 counters. [`restore!`](@ref) puts it back into a simulation of the same model
 under the same deployment and opens a run from it, as `init!` opens one from a
-condition. A checkpoint also prints at length, so the block reads two of its
-fields.
+condition. It prints where it stands.
 
 ```@example replay
-(t = descent_top.state.t, frame = descent_top.frame)
+descent_top
 ```
 
-The checkpoint stands at 60 s, the top of frame 24 000. Restore it into a
-fresh simulation and descend at 2 m/s.
+This one is at 60 s, the top of frame 24 000. Restore it into a fresh
+simulation and descend at 2 m/s.
 
 ```@example replay
 import Redstone: restore!

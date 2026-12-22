@@ -40,6 +40,12 @@ _warning_lines(warning_list::Vector{Diagnostic}) =
     vcat(["warnings:"],
          (_indented(split(logline(warning), '\n')) for warning in warning_list)...)
 
+# --- Group ------------------------------------------------------------------------
+
+# The children by name alone, since a tree of any size prints on one line and a
+# malformed wire list still prints.
+Base.show(io::IO, group::Group) = print(io, "Group(", _names_label(keys(group.children)), ")")
+
 # --- Structure --------------------------------------------------------------------
 
 _structure_counts(structure::Structure) =
@@ -426,6 +432,30 @@ _lines(status::FrameworkStatus) =
          _indented(mapreduce(_writer_lines, vcat, status.writers; init = String[])),
          ["  " * _pacer_line(status.pacer)])
 
+# --- Model, ModelState, Checkpoint, Trace, TerminationRecord ----------------------
+
+_model_state(model::Model) =
+    (@atomic model.consistent) ? "consistent at t = $(_seconds(model.exec.clock.t))" : "not consistent"
+
+Base.show(io::IO, model::Model{T}) where {T} =
+    print(io, "Model(", _count(length(model.deployment.build.structure.components), "component"),
+          " at ", T, ", ", _model_state(model), ")")
+
+_lines(model::Model{T}) where {T} =
+    ["Model: " * _model_state(model),
+     "  scalar: $T",
+     "  build: " * sprint(show, model.deployment.build),
+     "  deployment: " * sprint(show, model.deployment)]
+
+Base.show(io::IO, model_state::ModelState) = print(io, "ModelState(t = $(_seconds(model_state.t)))")
+
+Base.show(io::IO, cp::Checkpoint) =
+    print(io, "Checkpoint(frame $(cp.frame) at t = $(cp.state.t), boundary $(cp.boundary))")
+
+Base.show(io::IO, trc::Trace) =
+    print(io, "Trace(", _count(trc.frames, "frame"), " from t = $(trc.header.state.t), ",
+          _count(length(trc.batches), "batch", "batches"), ")")
+
 # --- Simulation, Series, StatusSeries, TrimReport, Linearization (§11.2, §14.10, D-476)
 
 _value_label(value) = sprint(show, value; context = :compact => true)
@@ -457,10 +487,13 @@ _source_detail(source::ModelRequestedStop) =
 _source_detail(source::ControlRequestedStop) = ", by $(source.issuer)"
 _source_detail(source::LoopError) = ", $(nameof(typeof(source.exception)))"
 
-function _termination_line(record::TerminationRecord)
-    line = "termination: $(nameof(typeof(record.source))) at t = $(record.t)" * _source_detail(record.source)
-    isempty(record.residue) ? line : line * ", " * _count(length(record.residue), "residue record")
+function _termination_label(record::TerminationRecord)
+    label = "$(nameof(typeof(record.source))) at t = $(record.t)" * _source_detail(record.source)
+    isempty(record.residue) ? label : label * ", " * _count(length(record.residue), "residue record")
 end
+
+Base.show(io::IO, record::TerminationRecord) =
+    print(io, "TerminationRecord(", _termination_label(record), ")")
 
 # Design: §11.2, §12.6.
 # A running loop owns the log, so the caller skips the line then. A run can start
@@ -497,7 +530,7 @@ function _lines(sim::Simulation)
     vcat(["Simulation: " * _simulation_state(sim, state_label),
           "  input mode: $(mode(sim))",
           "  deployment: " * sprint(show, sim.model.deployment)],
-         record === nothing ? String[] : ["  " * _termination_line(record)],
+         record === nothing ? String[] : ["  termination: " * _termination_label(record)],
          state_label === :running ? String[] : ["  " * _log_line(sim)],
          ["  " * _devices_line(sim)],
          _status_lines(sim, state_label),
@@ -610,7 +643,7 @@ end
 # --- the REPL forms ---------------------------------------------------------------
 
 for Artifact in (Structure, Outputs, Events, Schedule, Build, Deployment, FrameworkStatus,
-                 Simulation, Series, StatusSeries, TrimReport, Linearization)
+                 Model, Simulation, Series, StatusSeries, TrimReport, Linearization)
     @eval Base.show(io::IO, ::MIME"text/plain", artifact::$Artifact) =
         join(io, _lines(artifact), "\n")
 end
