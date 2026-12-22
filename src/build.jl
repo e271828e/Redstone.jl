@@ -981,9 +981,7 @@ end
 function _check_handler(entry::ComponentEntry, name::Symbol, returned)
     path, (; x, m) = entry.path, entry.declared
     what = "handler"        # the event rides beside it, and the renderer composes the two
-    returned isa NamedTuple ||
-        refuse(ConformanceFailure(path = path, what = what, event = name, reason = :return_type,
-                                  shape = :stores, observed = typeof(returned)))
+    returned isa NamedTuple || _refuse_handler_return(path, name, typeof(returned))
     stores = Symbol[]
     x === nothing || push!(stores, :x)
     m === nothing || push!(stores, :m)

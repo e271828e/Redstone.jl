@@ -169,15 +169,20 @@ end
     σ isa Bool || (buffers.σ[entry.out] = σ)
     nothing
 end
-@inline function _commit!(entry::Entry{FN_HANDLER,XT}, returned::NamedTuple,
-                         buffers::Buffers{T}) where {XT,T}
+@inline function _commit!(entry::Entry{FN_HANDLER,XT}, returned, buffers::Buffers{T}) where {XT,T}
     (; event, projection) = entry.out
+    returned isa NamedTuple || _refuse_handler_return(entry.path, event, typeof(returned))
     haskey(returned, :x) && flatten_state!(buffers.xbuf, entry.x_off, returned.x, XT, T,
                                            entry.path, :handler, :state, event)
     haskey(returned, :m) && _merge_modes!(entry.mstore, returned.m, entry.path, :handler, event)
     projection === nothing || _dispatch!(projection, buffers)
     nothing
 end
+
+# Design: §9.3, §9.5.
+@noinline _refuse_handler_return(path::String, event::Symbol, observed::Type) =
+    refuse(ConformanceFailure(; path, what = "handler", event, reason = :return_type,
+                              shape = :stores, observed))
 
 # Design: §9.5, D-151, D-235.
 """

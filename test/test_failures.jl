@@ -205,6 +205,16 @@ late_mode_guard(::LateModeScalar, (; m, t)) = t - 0.05 * (m.k + 1)
 late_mode_scalar_handler(::LateModeScalar, (; m)) = m.k == 0 ? (m = (k = m.k + 1,),) : (m = 5,)
 state_events(::LateModeScalar) = (fire = StateEvent(late_mode_guard, late_mode_scalar_handler),)
 
+# A handler that returns no `NamedTuple` on the second firing.
+struct LateHandlerReturn <: AbstractComponent end
+m_init(::LateHandlerReturn) = (k = 0,)
+x_init(::LateHandlerReturn) = nothing
+y_types(::LateHandlerReturn) = (k = Int,)
+y_state(::LateHandlerReturn, (; m)) = (k = m.k,)
+late_mode_guard(::LateHandlerReturn, (; m, t)) = t - 0.05 * (m.k + 1)
+late_return_handler(::LateHandlerReturn, (; m)) = m.k == 0 ? (m = (k = m.k + 1,),) : nothing
+state_events(::LateHandlerReturn) = (fire = StateEvent(late_mode_guard, late_return_handler),)
+
 function failures_runtime()
     @testset "the cursor names the last phase and no component after a quiet frame (§13.4, D-502)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//50)
@@ -1043,16 +1053,6 @@ function failures_conformance()
         @test err.cause.observed === Float64 && err.cause.field === nothing
     end
 
-    @testset "the names are the pairing, at the port write and the state write (§9.5)" begin
-        sim = Simulation(single(ScrambledPorts()); Δt_frame = 1//100)
-        init!(sim)
-        run!(sim; t_end = 0.05)
-        @test signal(sim, "c", :a) == 1.0
-        @test signal(sim, "c", :b) == 2.0
-
-        rate_sim = Simulation(single(ScrambledRate()); Δt_frame = 1//100)
-        init!(rate_sim)
-        run!(rate_sim; t_end = 0.1)
     @testset "a bare port's `NamedTuple` is one value, refused with its fields reordered (§9.5, D-437)" begin
         sim = Simulation(single(ReorderedBarePort()); Δt_frame = 1//100)
         init!(sim)
@@ -1064,6 +1064,16 @@ function failures_conformance()
         @test err.cause.declared === @NamedTuple{a::Float64, b::Float64}
     end
 
+    @testset "the names are the pairing, at the port write and the state write (§9.5)" begin
+        sim = Simulation(single(ScrambledPorts()); Δt_frame = 1//100)
+        init!(sim)
+        run!(sim; t_end = 0.05)
+        @test signal(sim, "c", :a) == 1.0
+        @test signal(sim, "c", :b) == 2.0
+
+        rate_sim = Simulation(single(ScrambledRate()); Δt_frame = 1//100)
+        init!(rate_sim)
+        run!(rate_sim; t_end = 0.1)
         @test signal(rate_sim, "c", :pa) ≈ 1.1    # ȧ = 1, over 0.1 s
         @test signal(rate_sim, "c", :pb) == 2.0   # ḃ = 0, untouched
     end
@@ -1136,6 +1146,18 @@ function failures_conformance()
         @test err.cause.what == "handler" && err.cause.shape === :mode
         @test err.cause.event === :fire
         @test err.cause.reason === :return_type && err.cause.observed === Int
+        @test err.cursor.fn === :handler
+        @test lifecycle(sim) === :errored
+    end
+
+    @testset "a handler that returns no NamedTuple on the second firing is refused (§5.2, §9.5)" begin
+        sim = Simulation(single(LateHandlerReturn()); Δt_frame = 1//100)
+        init!(sim)
+        err = failure(() -> run!(sim; t_end = 0.2))
+        @test err isa StepError{ConformanceFailure}
+        @test err.cause.path == "c" && err.cause.what == "handler" && err.cause.shape === :stores
+        @test err.cause.event === :fire
+        @test err.cause.reason === :return_type && err.cause.observed === Nothing
         @test err.cursor.fn === :handler
         @test lifecycle(sim) === :errored
     end
