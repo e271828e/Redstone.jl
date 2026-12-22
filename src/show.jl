@@ -464,7 +464,7 @@ end
 
 # Design: §11.2, §12.6.
 # A running loop owns the log, so the caller skips the line then. A run can start
-# after that check, so the line reads no index list, which the run may grow.
+# after that check, so the line reads no index list, which the run may be writing.
 # Written is a high-water mark, since a slot thinning frees stays committed.
 function _log_line(sim::Simulation)
     run_log = sim.run.log

@@ -204,6 +204,48 @@ function test_log()
         init!(sim, authored; log_signals = false, log_status = false)
         unlogged_bytes = allocated_bytes(run!, sim; t_end = 10.0)
         @test logged_bytes == unlogged_bytes
+        init!(sim, authored; log_max = Inf)                  # within its first page
+        @test allocated_bytes(run!, sim; t_end = 10.0) == unlogged_bytes
+        @test length(sim.run.log.pages) == 1
+    end
+
+    @testset "an unbounded log keeps every boundary on the stride, with its status, in order, across pages and past a restore (§11.2, §11.8)" begin
+        # Pages of three slots, so a run crosses many. The oracle is
+        # `retained`'s, whose bound is never met.
+        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        init!(sim, set(u = (in = 0.0,)))
+        base, table = latest(sim), sim.model.exec.table
+        writers = ["harness", "loop"]
+        ok = true
+        for log_every in (1, 2, 3, 7), first_boundary in (0, 5)
+            whole = Redstone.RunLog(true, true, Redstone._whole_ranges(table.blocks), Symbol[],
+                                    writers, log_every, typemax(Int), table)
+            run_log = typeof(whole)((name === :per_page ? 3 : getfield(whole, name)
+                                     for name in fieldnames(typeof(whole)))...)
+            Redstone._reserve!(run_log, table)
+            sketch = SketchLog(log_every, typemax(Int))
+            for k in 0:40
+                b = first_boundary + k
+                Redstone.log!(run_log, Snapshot(Float64(b), b, b, b, base.table, base.build,
+                                                status_at(b, writers)))
+                sketch!(sketch, k)
+                boundaries = first_boundary .+ retained(sketch)
+                slots = Redstone._retained_slots(run_log)
+                ok &= [Redstone._stamp_at(run_log, slot).boundary for slot in slots] == boundaries &&
+                      all(same_status(Redstone._status_at(run_log, slot), status_at(boundary, writers))
+                          for (slot, boundary) in zip(slots, boundaries))
+            end
+            ok &= length(run_log.pages) == cld(run_log.n_slots, 3) > 2
+        end
+        @test ok
+        # Through the doors: a restored run counts its stride from its own first boundary.
+        init!(sim, set(u = (in = 0.0,)); log_every = 3, log_max = Inf)
+        step!(sim; frames = 4)
+        @test series(sim, reads()).frame == [0, 3, 4]
+        cp = checkpoint(sim)
+        restore!(sim, cp; log_every = 3, log_max = Inf)
+        step!(sim; frames = 7)
+        @test series(sim, reads()).frame == [4, 7, 10, 11]
     end
 
     @testset "log_every thins retention, never publication (§11.2)" begin

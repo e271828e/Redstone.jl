@@ -881,7 +881,7 @@ mutable struct RunLog{C<:NamedTuple,R<:NamedTuple}
     first_boundary::Int
     last::Int
     last_alone::Bool                    # `last` is held by no retention
-    order::Vector{Int}                  # mapped and `log_max` long under a finite bound
+    order::Vector{Int}                  # mapped, `log_max` long; empty under `Inf` (see `_place!`)
     n_order::Int                        # the entries of `order` in use
     next::Vector{Int}
     live::Int                           # retained middles, the count `log_max` bounds
@@ -997,13 +997,12 @@ function log!(run_log::RunLog, snapshot::Snapshot)
 end
 
 # Design: §11.2.
-# An unbounded log adds a page when its slots run out. Its `order` grows on
-# the heap too, at each retained append (see `_place!`).
+# An unbounded log adds a page when its slots run out. The count rises after it,
+# so a refused page skips no slot (see `_place!`).
 function _claim_slot!(run_log::RunLog, table::SignalTable)
     isempty(run_log.free) || return pop!(run_log.free)
+    run_log.n_slots == length(run_log.pages) * run_log.per_page && _add_page!(run_log, table)
     run_log.n_slots += 1
-    run_log.n_slots > length(run_log.pages) * run_log.per_page && _add_page!(run_log, table)
-    run_log.n_slots
 end
 
 # Design: §11.2, D-137.
@@ -1024,13 +1023,16 @@ function _make_room!(run_log::RunLog, ordinal::Int)
     true
 end
 
-# Design: §11.2, D-137.
+# Design: §9.8, §11.2, D-137.
+# An unbounded log keeps no list. It thins nothing and frees only a lone
+# `last`, whose slot the next boundary takes back, so its middle is always the
+# slots `2:live+1`.
 function _place!(run_log::RunLog, slot::Int)
     run_log.live += 1
+    run_log.log_max == typemax(Int) && return nothing
     if run_log.cursor == 0
         run_log.n_order += 1
-        run_log.n_order > length(run_log.order) ? push!(run_log.order, slot) :
-                                                   (run_log.order[run_log.n_order] = slot)
+        run_log.order[run_log.n_order] = slot
         return nothing
     end
     k = (run_log.cursor + 1) ÷ 2
@@ -1052,7 +1054,9 @@ function _retained_slots(run_log::RunLog)
     slots = Int[]
     run_log.first == 0 && return slots
     push!(slots, run_log.first)
-    if run_log.cursor == 0
+    if run_log.log_max == typemax(Int)
+        append!(slots, 2:run_log.live+1)         # see `_place!`
+    elseif run_log.cursor == 0
         append!(slots, view(run_log.order, 1:run_log.n_order))
     else
         k = (run_log.cursor - 1) ÷ 2
