@@ -76,8 +76,8 @@ function trace_recording()
 
         # The quiet frame stays free: the trace's drain count is one field write,
         # and nothing is recorded where nothing was drained (§11.1, D-260).
-        drain!(sim, sim.data_plane.roster)
-        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
+        drain!(sim)
+        @test allocated_bytes(drain!, sim) == 0
     end
 
     @testset "the header is the post-sequence checkpoint (§11.5, §12.6, D-274)" begin
@@ -291,18 +291,18 @@ function trace_storage()
     @testset "a drain that records allocates nothing: a dense writer, one face of 300, and a replayed record (§9.8, §11.5, D-543)" begin
         sim = Simulation(four_root_inputs(); Δt_frame = 1//10)
         init!(sim, four_zero())
-        stage_four!(sim, 1); drain!(sim, sim.data_plane.roster)    # warm the writer's write
+        stage_four!(sim, 1); drain!(sim)    # warm the writer's write
         stage_four!(sim, 2)
-        @test allocated_bytes(drain!, sim, sim.data_plane.roster) == 0
+        @test allocated_bytes(drain!, sim) == 0
         @test last(trace(sim).batches) == TraceBatch(2, 1, Pair{Int,Any}[1 => 2.5, 2 => -2.0,
                                                                          3 => 2 / 3, 4 => 0.25])
 
         # 300 root faces, of `test_dataplane.jl`'s wide surface
         wide = Simulation(wide_root_inputs(150); Δt_frame = 1//10)
         init!(wide, wide_zero(150))
-        stage!(wide, "a7" => 1.0); drain!(wide, wide.data_plane.roster)
+        stage!(wide, "a7" => 1.0); drain!(wide)
         stage!(wide, "b120" => -2.0)
-        @test allocated_bytes(drain!, wide, wide.data_plane.roster) == 0
+        @test allocated_bytes(drain!, wide) == 0
         faces = last(only(trace(wide).schemas))
         @test last(trace(wide).batches) ==
               TraceBatch(2, 1, Pair{Int,Any}[findfirst(==(:b120), faces) => -2.0])
@@ -318,7 +318,7 @@ function trace_storage()
         target = Simulation(four_root_inputs(); Δt_frame = 1//10)
         init!(target, four_zero())
         replay!(target, recording; to_boundary = 2)
-        hooks = LoopHooks(target, target.data_plane.roster, nothing, String[])
+        hooks = LoopHooks(target, nothing, String[])
         frame_top!(hooks)
         @test allocated_bytes(frame_top!, hooks) == 0
         @test trace(target).batches == recording.batches[1:4]
@@ -335,7 +335,7 @@ function trace_storage()
         attach!(target, Pad("a"), Enumerated("a"))
         init!(target, four_zero())
         replay!(target, recording; to_boundary = 1100)
-        hooks = LoopHooks(target, target.data_plane.roster, nothing, String[])
+        hooks = LoopHooks(target, nothing, String[])
         frame_top!(hooks)
         @test allocated_bytes(frame_top!, hooks) == 0
         replay!(target, recording; to_boundary = 1100)
@@ -1281,7 +1281,7 @@ function trace_discarded_inflight_staging()
         init!(sim2, set(u = (in = 0.0,)))
         replay!(sim2, trc; to_boundary = 1)
         stage!(sim2, "in" => 9.0)
-        writer = sim2.data_plane.harness
+        writer = harness(sim2)
         hold_word!(writer)                          # a stage in flight at frame 2's top
         HELD_WRITER[] = writer                      # that lands inside frame 2
         @test step!(sim2; frames = 2) == 2
@@ -1289,7 +1289,7 @@ function trace_discarded_inflight_staging()
         seen = [d for status in status_series(sim2).status
                   for d in writer_status(status, "harness").recent if d isa ReplayDiscardedStaging]
         @test only(seen).faces == [:in] && only(seen).frame == 3
-        @test staged_batch(sim2.data_plane.harness) === nothing
+        @test staged_batch(harness(sim2)) === nothing
         @test signal(sim2, "", :in) === 1.0         # the recording's level, never 9.0
     end
 
@@ -1304,11 +1304,11 @@ function trace_discarded_inflight_staging()
         init!(sim2, set(u = (in = 0.0,)))
         replay!(sim2, trc; to_boundary = 1)
         stage!(sim2, "in" => 9.0)
-        writer = sim2.data_plane.harness
+        writer = harness(sim2)
         hold_word!(writer)                          # a stage in flight through frame 2
         HELD_WRITER[] = writer                      # that lands in the tail's wait
         @test step!(sim2; frames = 1) == 1
-        @test staged_batch(sim2.data_plane.harness) === nothing
+        @test staged_batch(harness(sim2)) === nothing
         step!(sim2)                                 # whose top reports the tail's discard
         seen = [d for status in status_series(sim2).status
                   for d in writer_status(status, "harness").recent if d isa ReplayDiscardedStaging]

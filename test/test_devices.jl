@@ -348,7 +348,7 @@ function test_devices()
         # old count and reads the newer snapshot.
         before = latest(sim)
         lock(control.wake)
-        publisher = Threads.@spawn publish!(sim, Redstone.RosterEntry[])
+        publisher = Threads.@spawn publish!(sim)
         local received
         stored = false
         try
@@ -364,7 +364,7 @@ function test_devices()
         waiter = Threads.@spawn wait_next_snapshot(handle)
         settled = timedwait(() -> istaskdone(waiter) || parked_in(waiter, control.wake), 10.0) === :ok
         @test settled && !istaskdone(waiter)
-        publish!(sim, Redstone.RosterEntry[])
+        publish!(sim)
         woken = timedwait(() -> istaskdone(waiter), 10.0) === :ok
         # The stop's wake, which also frees a waiter the publication missed,
         # returns the latest snapshot though the device has received it.
@@ -379,11 +379,11 @@ function test_devices()
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Collector(), Enumerated())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        statuses, roster = latest(sim).status.writers, sim.data_plane.roster
+        statuses = latest(sim).status.writers
         settled = false
         lock(sim.control.wake)
         try
-            reader = Threads.@spawn Redstone._status!(statuses, sim, roster)
+            reader = Threads.@spawn Redstone._status!(statuses, sim)
             settled = timedwait(() -> istaskdone(reader), 10.0) === :ok
         finally
             unlock(sim.control.wake)
@@ -886,7 +886,7 @@ function test_devices()
         @test crash_accounted(sim, logs, "device 1 (Crasher)")
         # Death is not detach: the claim stands, and the harness cannot take the face.
         stage!(sim, "a" => 9.0)
-        entry = only((@atomic sim.data_plane.harness_diag.batch).ring)
+        entry = only((@atomic harness(sim).diag.batch).ring)
         @test entry isa ClaimedFaceEntry && entry.incumbent == "device 1 (Crasher)"
     end
 
@@ -922,7 +922,7 @@ function test_devices()
         # own inside the run it reads `:done` (§12.2).
         @test stale(status) && status.task_state === :done
         stage!(sim, "a" => 9.0)                  # claims persist: death is not detach
-        @test only((@atomic sim.data_plane.harness_diag.batch).ring) isa ClaimedFaceEntry
+        @test only((@atomic harness(sim).diag.batch).ring) isa ClaimedFaceEntry
         # With should_abort set the stop is already pending at the loop's start:
         # the run advances zero frames and ends through the same tail — no frame
         # top ever folds the report, so only the run's-end sweep can present it.
@@ -940,7 +940,7 @@ function test_devices()
         record = termination(sim2)
         @test record.source === ControlRequestedStop("device 1 (BadInit)")
         writer_residue = only(residue for residue in record.residue
-                              if residue.writer == "device 1 (BadInit)")
+                              if residue.who == "device 1 (BadInit)")
         @test only(writer_residue.recent) isa DeviceCrash
     end
 
@@ -952,12 +952,12 @@ function test_devices()
         run!(sim; t_end = 0.2)
         @test lifecycle(sim) === :stopped
         entry, bystander = sim.data_plane.roster
-        heartbeat = _heartbeat(entry.handle.diag_cell)
+        heartbeat = _heartbeat(entry.handle.writer.diag)
         report!(entry, DeviceCrash(ErrorException("x"), false))
-        crash = only((@atomic entry.handle.diag_cell.batch).ring)
+        crash = only((@atomic entry.handle.writer.diag.batch).ring)
         @test crash isa DeviceCrash && crash.cause isa ErrorException && crash.abort === false
-        @test _heartbeat(entry.handle.diag_cell) == heartbeat   # a beat would claim life
-        @test (@atomic bystander.handle.diag_cell.batch) === EMPTY_DIAG
+        @test _heartbeat(entry.handle.writer.diag) == heartbeat   # a beat would claim life
+        @test (@atomic bystander.handle.writer.diag.batch) === EMPTY_DIAG
         # DeviceCrash is the one kind the framework files by entry.
         @test_throws MethodError report!(entry, MalformedDatum("x"))
     end
@@ -1059,7 +1059,7 @@ function test_devices()
         # Recorded, not just loud (D-203): the termination record's residue holds
         # the structured kind, by name, with the cap and the final boundary.
         writer_residue = only(residue for residue in termination(sim).residue
-                              if residue.writer == "loop")
+                              if residue.who == "loop")
         timeout = only(d for d in writer_residue.recent if d isa DeviceJoinTimeout)
         @test timeout.who == "device 1 (Stubborn)" && timeout.timeout == 0.2
         @test timeout.t == termination(sim).t ≈ 0.3 &&
@@ -1178,7 +1178,7 @@ function test_devices()
         @test record !== nothing && record.source isa EndTimeReached
         @test record !== nothing &&
               any(d -> d isa DeviceJoinTimeout,
-                  only(residue for residue in record.residue if residue.writer == "loop").recent)
+                  only(residue for residue in record.residue if residue.who == "loop").recent)
     end
 
     @testset "a stepped run writes its record ahead of the residue's presentation too (§12.4)" begin
@@ -1232,7 +1232,7 @@ function test_devices()
         # an `unblock!` throw
         @test count(l -> l.level == Base.CoreLogging.Warn, logs) == 1
         writer_residue = only(residue for residue in termination(sim).residue
-                              if residue.writer == "loop")
+                              if residue.who == "loop")
         timeout = only(d for d in writer_residue.recent if d isa DeviceJoinTimeout)
         @test timeout.who == "device 1 (Wedged)" && timeout.timeout == 30.0
         @test :released ∉ dev.log                # abandoned, still blocked, when run! returned

@@ -320,9 +320,9 @@ function test_stepper()
         # §11.2) — as under RK4 (gate 3).
         bouncer_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10, algorithm = Heun())
         init!(bouncer_sim; log_signals = false, log_status = false)
-        publish_bytes = allocated_bytes(publish!, bouncer_sim, bouncer_sim.data_plane.roster)
+        publish_bytes = allocated_bytes(publish!, bouncer_sim)
         none_ignored = String[]             # the advance's argument (D-260, D-547)
-        hooks = LoopHooks(bouncer_sim, bouncer_sim.data_plane.roster, nothing, none_ignored)
+        hooks = LoopHooks(bouncer_sim, nothing, none_ignored)
         init!(bouncer_sim; log_signals = false, log_status = false); frame!(bouncer_sim.model, 1, hooks)   # warm the localizing frame
         init!(bouncer_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, bouncer_sim.model, 1, hooks) == 2 * publish_bytes
@@ -330,8 +330,8 @@ function test_stepper()
         # (§13.5, D-316).
         requested_sim = Simulation(requested_bouncer(); Δt_frame = 1//10, algorithm = Heun())
         init!(requested_sim; log_signals = false, log_status = false)
-        requested_bytes = allocated_bytes(publish!, requested_sim, requested_sim.data_plane.roster)
-        requested_hooks = LoopHooks(requested_sim, requested_sim.data_plane.roster, nothing, none_ignored)
+        requested_bytes = allocated_bytes(publish!, requested_sim)
+        requested_hooks = LoopHooks(requested_sim, nothing, none_ignored)
         init!(requested_sim; log_signals = false, log_status = false); frame!(requested_sim.model, 1, requested_hooks)
         init!(requested_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, requested_sim.model, 1, requested_hooks) == 2 * requested_bytes

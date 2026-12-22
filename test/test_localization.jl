@@ -314,8 +314,8 @@ function test_localization()
         init!(quiet_standalone)
         frames!(quiet_standalone, 2)
         @test allocated_bytes(frame!, quiet_standalone, 3) == 0
-        quiet_hooks = LoopHooks(quiet_sim, quiet_sim.data_plane.roster, nothing, none_ignored)
-        quiet_bytes = allocated_bytes(publish!, quiet_sim, quiet_sim.data_plane.roster)
+        quiet_hooks = LoopHooks(quiet_sim, nothing, none_ignored)
+        quiet_bytes = allocated_bytes(publish!, quiet_sim)
         @test allocated_bytes(frame!, quiet_sim.model, 3, quiet_hooks) == quiet_bytes
 
         # A localizing frame: one crossing, θ = 0 validation, ẋₙ₊₁, the bracketing
@@ -326,8 +326,8 @@ function test_localization()
         # localization machinery's.
         localizing_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10)
         init!(localizing_sim; log_signals = false, log_status = false)
-        publish_bytes = allocated_bytes(publish!, localizing_sim, localizing_sim.data_plane.roster)
-        hooks = LoopHooks(localizing_sim, localizing_sim.data_plane.roster, nothing, none_ignored)
+        publish_bytes = allocated_bytes(publish!, localizing_sim)
+        hooks = LoopHooks(localizing_sim, nothing, none_ignored)
         init!(localizing_sim; log_signals = false, log_status = false); frame!(localizing_sim.model, 1, hooks)   # warm the localizing frame
         init!(localizing_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, localizing_sim.model, 1, hooks) == 2 * publish_bytes
@@ -413,7 +413,7 @@ function test_localization()
                                local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//1000)
         init!(sim; log_signals = false, log_status = false)
         step!(sim; frames = 10)
-        publish_bytes = allocated_bytes(publish!, sim, sim.data_plane.roster)
+        publish_bytes = allocated_bytes(publish!, sim)
         advance(n) = (init!(sim; log_signals = false, log_status = false); allocated_bytes(step!, sim; frames = n))
         advance(1000)
         @test advance(2000) - advance(1000) == 1000 * publish_bytes
@@ -427,7 +427,7 @@ function test_localization()
                              Δt_frame = 1//1000)
         init!(watched; log_signals = false, log_status = false)
         step!(watched; frames = 10)
-        watched_bytes = allocated_bytes(publish!, watched, watched.data_plane.roster)
+        watched_bytes = allocated_bytes(publish!, watched)
         advance_watched(n) = (init!(watched; log_signals = false, log_status = false);
                               allocated_bytes(step!, watched; frames = n))
         advance_watched(1000)

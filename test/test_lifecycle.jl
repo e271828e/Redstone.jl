@@ -91,7 +91,7 @@ function test_lifecycle()
             @test d.call === :init! && d.reason === :range && d.argument === :t0
             @test latest(sim) === before && lifecycle(sim) === :initialized
             @test sim.run === run_before
-            @test staged_batch(sim.data_plane.harness) !== nothing
+            @test staged_batch(harness(sim)) !== nothing
             @test sim.model.exec.clock.t₀ == 3.0 && sim.model.exec.xbuf == x_before
 
             # A fresh simulation stays unopened, its trace unreadable as before.
@@ -164,12 +164,12 @@ function test_lifecycle()
         # staged batch stand.
         function refused(sim, argument, f)
             before, run_before = latest(sim), sim.run
-            staged = staged_batch(sim.data_plane.harness)
+            staged = staged_batch(harness(sim))
             ds = carried_diagnostics(failure(f))
             @test length(ds) == 1 && ds[1] isa ArgumentInvalid && ds[1].reason === :range
             @test ds[1].argument === argument
             @test latest(sim) === before && sim.run === run_before && lifecycle(sim) === :initialized
-            @test staged_batch(sim.data_plane.harness) === staged
+            @test staged_batch(harness(sim)) === staged
         end
         sim = fresh()
         for t_end in (1e300, big"1e400")   # the second converts to `Inf`: checked as given
@@ -758,14 +758,14 @@ function test_lifecycle()
         # the machine's count: one device and the loop need two threads.
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), Enumerated())
-        report_thread_budget!(sim.data_plane, sim.data_plane.roster, 1)
-        @test only(_take!(sim.data_plane.loop_diag).ring) == ThreadBudget(1, 1)
-        report_thread_budget!(sim.data_plane, sim.data_plane.roster, 2)
-        @test _take!(sim.data_plane.loop_diag) === EMPTY_DIAG
+        report_thread_budget!(sim.data_plane, 1)
+        @test only(_take!(last(sim.data_plane.writers).diag).ring) == ThreadBudget(1, 1)
+        report_thread_budget!(sim.data_plane, 2)
+        @test _take!(last(sim.data_plane.writers).diag) === EMPTY_DIAG
         # A deviceless run occupies the loop's task alone, which any thread hosts.
         bare = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        report_thread_budget!(bare.data_plane, bare.data_plane.roster, 1)
-        @test _take!(bare.data_plane.loop_diag) === EMPTY_DIAG
+        report_thread_budget!(bare.data_plane, 1)
+        @test _take!(last(bare.data_plane.writers).diag) === EMPTY_DIAG
     end
 
     @testset "a run checks once, at its top, and the delta rides the first frame's snapshot (§12.2, §11.8)" begin
@@ -1076,7 +1076,7 @@ function test_lifecycle()
         step!(sim; frames = 3)
         cp = checkpoint(sim)
         rig.at_restore[] = () -> (seen[] = (sim.run, lifecycle(sim), @atomic(sim.run.opened),
-                                             staged_batch(sim.data_plane.harness)))
+                                             staged_batch(harness(sim))))
         for door in (() -> restore!(sim, cp), () -> replay!(sim, recording; restore = false,
                                                               to_boundary = 3))
             old = sim.run

@@ -199,14 +199,13 @@ function check_device(dev::AbstractDevice, b::AbstractBinding)
 end
 
 # Design: §11.3, §11.6, §12.4, D-261.
-# `id` is monotonic per `Simulation` and never reused. The binding, the writer
-# and the diagnostic cell are the handle's, read through it.
+# `id` is monotonic per `Simulation` and never reused. The binding and the writer
+# are the handle's, read through it.
 """One attached device, as the roster holds it."""
 struct RosterEntry
     dev::AbstractDevice
     id::Int
     should_abort::Bool              # the per-attachment failure policy (§11.6, §12.4)
-    account::WriterAccount          # the loop's private account behind the cell (§11.8)
     handle::Any                     # the DeviceHandle; `Any` for include order only
 end
 
@@ -214,22 +213,15 @@ end
 # behind it is a runtime lookup. It allocates nothing.
 _handle(entry::RosterEntry) = entry.handle::DeviceHandle
 
-# Design: §11.8.
-# A fresh string per publication would allocate on the quiet frame.
-_who(entry::RosterEntry) = _handle(entry).who
+_who(entry::RosterEntry) = _handle(entry).writer.who
 
 # Design: §11.2, §11.3, §11.5, §11.8, §12.2, §12.4, D-193, D-200, D-256, D-260,
 # D-261, D-537, D-540.
-# `run_tasks` has no lock, since only the loop's task touches it.
 # The table and the trace stay off the plane (code_rules.md).
-"""The data plane's mutable holder of the roster, the writers and their diagnostic cells."""
+"""The data plane's mutable holder of the roster, the writers and the publication."""
 mutable struct DataPlane{ST<:SignalTable}
-    roster::Vector{RosterEntry}     # attachment order (§11.3): the drain applies in it
-    harness::Writer                 # the derived-surface writer, recompiled at roster changes
-    harness_diag::DiagCell          # the harness writer's diagnostic cell (§11.8)
-    harness_account::WriterAccount  # and the account behind it
-    loop_diag::DiagCell             # the loop's own diagnostic cell (§11.8)
-    loop_account::WriterAccount     # and the account behind it
+    roster::Vector{RosterEntry}     # attachment order (§11.3)
+    writers::Vector{Writer}         # the devices' in attachment order, the harness writer, the loop's
     published::Published{ST}        # §11.2's `@atomic latest` holder
     const pool::Vector{Snapshot{ST}}        # the snapshots the loop publishes into, never shrunk
     next_pooled::Int                        # the pooled snapshot the next publication writes; 0 before a door
@@ -237,19 +229,20 @@ mutable struct DataPlane{ST<:SignalTable}
     const hazards::Vector{HazardSlot{ST}}   # every slot the loop scans; grown by attach! alone
     const inspection::ReentrantLock         # `latest(sim)`'s, which the loop never takes
     inspected::Union{Nothing,Snapshot{ST}}  # the copy `latest(sim)` last returned
-    run_tasks::Dict{Int,Task}       # the run's device tasks, by device id (§12.2, D-193)
     claimedby::ClaimIndex           # face → incumbent: the exclusivity index, with the roster's lock
     next_id::Int
 end
 
 function DataPlane{ST}(exec::Executor) where {ST}
-    harness = Writer(exec, Symbol[f for (f, _) in exec.act.layout.root_inputs])
+    writers = [Writer(exec, "harness", Symbol[f for (f, _) in exec.act.layout.root_inputs]),
+               Writer(exec, "loop", Symbol[])]
     sim_hazard = HazardSlot{ST}(nothing)
-    DataPlane{ST}(RosterEntry[], harness, DiagCell(EMPTY_DIAG),
-                  WriterAccount(), DiagCell(EMPTY_DIAG), WriterAccount(), Published{ST}(nothing),
-                  Snapshot{ST}[], 0, sim_hazard, [sim_hazard], ReentrantLock(), nothing,
-                  Dict{Int,Task}(), ClaimIndex(), 1)
+    DataPlane{ST}(RosterEntry[], writers, Published{ST}(nothing), Snapshot{ST}[], 0, sim_hazard,
+                  [sim_hazard], ReentrantLock(), nothing, ClaimIndex(), 1)
 end
+
+_harness_writer(plane::DataPlane) = plane.writers[end-1]
+_loop_writer(plane::DataPlane) = plane.writers[end]
 
 # Design: §11.2, D-540.
 # The loop's half of `_hold!`'s order: the store of `latest`, then the scan.
@@ -276,9 +269,10 @@ end
 # hazard slot may name it while a reader copies it.
 """
 Grow the pool to one snapshot per rostered device and three more, each with a
-status of `n_writers` records, and point `plane.next_pooled` at a free one.
+status record per writer, and point `plane.next_pooled` at a free one.
 """
-function _fill_pool!(plane::DataPlane{ST}, table::ST, build::Build, n_writers::Int) where {ST}
+function _fill_pool!(plane::DataPlane{ST}, table::ST, build::Build) where {ST}
+    n_writers = length(plane.writers)
     for (i, snapshot) in enumerate(plane.pool)
         length(snapshot.status.writers) == n_writers ||
             (plane.pool[i] = _blank_snapshot(table, build, n_writers))
@@ -324,13 +318,15 @@ dropping the batch pending in the old writer's cell.
 function reclaim!(plane::DataPlane, exec::Executor, roster::Vector{RosterEntry})
     incumbents = Dict{Symbol,String}(face => _who(entry) for entry in roster
                                      for face in _handle(entry).writer.faces)
-    harness = Writer(exec, Symbol[f for (f, _) in exec.act.layout.root_inputs
-                                    if !haskey(incumbents, f)])
+    surface = Symbol[f for (f, _) in exec.act.layout.root_inputs if !haskey(incumbents, f)]
+    # its diagnostic cell stays, with what it reported while stopped
+    harness = Writer(exec, "harness", surface, _harness_writer(plane).diag)
+    writers = Writer[[_handle(entry).writer for entry in roster]; harness; _loop_writer(plane)]
     index = plane.claimedby
     @lock index.lock begin
         plane.roster = roster
         index.incumbents = incumbents
-        plane.harness = harness
+        plane.writers = writers
     end
     nothing
 end
@@ -338,12 +334,8 @@ end
 # Design: §11.3, §11.4, §11.8.
 # The tags are the published writer names, so a trace and a status agree.
 """
-Each writer's `tag => faces` schema in the drain's order, the rostered devices
-in attachment order and then the harness.
+Each writer's `tag => faces` schema in the drain's order, the loop's left out, since it
+stages nothing.
 """
-function _writer_schemas(plane)
-    schemas = Pair{String,Vector{Symbol}}[_who(e) => copy(_handle(e).writer.faces)
-                                          for e in plane.roster]
-    push!(schemas, "harness" => copy(plane.harness.faces))
-    schemas
-end
+_writer_schemas(plane::DataPlane) =
+    Pair{String,Vector{Symbol}}[writer.who => copy(writer.faces) for writer in plane.writers[1:end-1]]

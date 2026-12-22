@@ -124,10 +124,10 @@ function diagnostics_channel()
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)); log_signals = false, log_status = false)
-        publish!(sim, sim.data_plane.roster)                        # warm
+        publish!(sim)                        # warm
         # The status is written into the pooled snapshot's own vector, one
         # record per writer, whatever the roster holds.
-        @test allocated_bytes(publish!, sim, sim.data_plane.roster) == 0
+        @test allocated_bytes(publish!, sim) == 0
         @test length(latest(sim).status.writers) == 3
     end
 
@@ -231,7 +231,7 @@ function diagnostics_channel()
         @test count(m -> startswith(m, "3 more suppressed occurrence(s) from $writer"),
                     messages) == 1
         # The record holds what the backend presented (D-203).
-        residue = only(r for r in termination(sim).residue if r.writer == writer)
+        residue = only(r for r in termination(sim).residue if r.who == writer)
         @test length(residue.recent) == DIAG_RING
         @test residue.suppressed.malformed == 3 && sum(residue.suppressed) == 3
     end
@@ -289,13 +289,13 @@ function diagnostics_channel()
         # A never-heartbeated cell reads its initial 0.0 — stale against any wall
         # clock, which is what marks a failed init!'s device with no machinery
         # (§12.4): dead is "no recent timestamp", recorded nowhere else.
-        @test _heartbeat(handle.diag_cell) == 0.0
+        @test _heartbeat(handle.writer.diag) == 0.0
         before = time()
         running(handle)                       # any loop-pass primitive beats —
-        heartbeat = _heartbeat(handle.diag_cell)   # (false here: no run has started)
+        heartbeat = _heartbeat(handle.writer.diag)   # (false here: no run has started)
         @test heartbeat ≥ before
         stage!(handle, "a" => 1.0)             # and so does each of the others
-        @test _heartbeat(handle.diag_cell) ≥ heartbeat
+        @test _heartbeat(handle.writer.diag) ≥ heartbeat
     end
 end
 

@@ -674,7 +674,7 @@ function test_show()
         @test occursin("\n  termination: EndTimeReached at t = 0.5\n  log: 6 boundaries, " * log_bytes(ended, 6) * "\n", plain(ended))
         record = termination(ended)
         with_residue = TerminationRecord(record.t, record.policy, record.source,
-                                         [ResidueRecord("loop", [], NO_COUNTS), ResidueRecord("device 1", [], NO_COUNTS)])
+                                         [quiet_record("loop"), quiet_record("device 1")])
         @test compact(with_residue) == "TerminationRecord(EndTimeReached at t = 0.5, 2 residue records)"
         replayed = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         replay!(replayed, trace(ended); to_boundary = 2)

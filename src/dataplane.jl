@@ -1,9 +1,8 @@
-# The data plane (§10.7, §11, §11.1, §11.2, §11.8, §13.2). It holds the staging
-# cells, the diagnostic channel and the framework status, and
-# snapshot publication with the log. The cells' owners live in roster.jl, the
-# device tasks in devices.jl, the trace in trace.jl, the pacer in control.jl and
-# the kinds in diagnostics.jl. `stage!`, `drain!`, `publish!` and `latest` live
-# in sim.jl.
+# The data plane (§10.7, §11, §11.1, §11.2, §11.8, §13.2). It holds the writers with
+# their staging cells and accounts, the diagnostic channel and the framework status,
+# and snapshot publication with the log. The roster lives in roster.jl, the device
+# tasks in devices.jl, the trace in trace.jl, the pacer in control.jl and the kinds
+# in diagnostics.jl. `stage!`, `drain!`, `publish!` and `latest` live in sim.jl.
 
 const CELL_EMPTY = 0x00
 const CELL_PENDING = 0x01
@@ -93,39 +92,6 @@ _heartbeat(cell::DiagCell) = @atomic :acquire cell.heartbeat
 """The shared empty delta, one object for every quiet writer's `recent`."""
 const EMPTY_RECENT = DiagValue[]
 
-# Design: §11.8.
-# The first publication after a drain takes `recent` and `suppressed`, so a
-# reader at any cadence sees each occurrence once.
-"""The loop's private account of one writer, its pending delta and its totals."""
-mutable struct WriterAccount
-    recent::Vector{DiagValue}
-    suppressed::KindCounts
-    totals::KindCounts
-end
-WriterAccount() = WriterAccount(EMPTY_RECENT, NO_COUNTS, NO_COUNTS)
-
-function _reset!(account::WriterAccount)
-    account.recent = EMPTY_RECENT
-    account.suppressed = NO_COUNTS
-    account.totals = NO_COUNTS
-    nothing
-end
-
-# Design: §11.8.
-function _fold!(account::WriterAccount, cell::DiagCell)
-    batch = _take!(cell)
-    batch === EMPTY_DIAG && return nothing
-    counts = batch.suppressed
-    for occurrence in batch.ring
-        counts = _bump(counts, typeof(occurrence))
-    end
-    account.recent = account.recent === EMPTY_RECENT ? copy(batch.ring) :
-                                                       append!(account.recent, batch.ring)
-    account.suppressed = map(+, account.suppressed, batch.suppressed)
-    account.totals = map(+, account.totals, counts)
-    nothing
-end
-
 # Design: §11.8, §12.2, Appendix B, D-193.
 """
     WriterStatus
@@ -148,9 +114,8 @@ holds these fields.
   two, carried by this snapshot alone.
 - `suppressed`: the counts by [kind](@ref g-kind) of the diagnostics dropped
   past those 16.
-- `totals`: the counts by kind since the account was last reset, by a call that
-  opens a run or by `run!` or `replay!` starting, and which never decrease
-  between those.
+- `totals`: the counts by kind since the run opened, which never decrease within
+  it.
 - `heartbeat`: a rostered device's [heartbeat](@ref g-heartbeat), in seconds as
   `time()` gives them.
 - `task_state`: the state of a rostered device's task, `:none`, `:running` or
@@ -171,14 +136,6 @@ struct WriterStatus
     totals::KindCounts
     heartbeat::Union{Nothing,Float64}
     task_state::Union{Nothing,Symbol}
-end
-
-# Design: §11.8, D-203, D-317.
-"""One writer's share of the tail residue, its final ring and the counts it refused."""
-struct ResidueRecord
-    writer::String
-    recent::Vector{DiagValue}
-    suppressed::KindCounts
 end
 
 # Design: §10.7, D-269.
@@ -269,43 +226,91 @@ struct Batch
 end
 Batch(types::Vector{Any}) = Batch(Any[Base.RefValue{P}() for P in types], fill(false, length(types)))
 
-# Design: §11.1, §11.3, §11.4, D-545.
-# While the word is busy its holder alone touches `pending`, and only the loop's task
-# touches `taken`. An empty word leaves no mark in `pending` (see `_take_batch!`).
+# Design: §11.1, §11.3, §11.4, §11.8, §12.2, D-193, D-545.
+# While the word is busy its holder alone touches `pending`, which an empty word leaves
+# with no mark (see `_take_batch!`). What follows it is the loop's task's alone.
 """
-One write surface compiled at a stopped-sim point, its schema and its staging cell, a
-word of three states over the batch stagers fill, beside the batch the loop took last.
+A rostered device, the harness writer or the loop, as a writer. It holds its write surface,
+its staging cell and diagnostic cell, and what the loop took from the two.
 """
 mutable struct Writer
+    const who::String              # the name every status, trace and message gives it
+    const is_device::Bool          # it has a heartbeat, and a task inside a run
+    const diag::DiagCell
     const faces::Vector{Symbol}    # position → face name: the schema
     const types::Vector{Any}       # position → the root input's declared type
     const sizes::Vector{Int}       # position → that type's bytes
     const ports::Vector{Any}       # position → the root input's `InputPort`
     @atomic word::UInt8            # CELL_EMPTY, CELL_PENDING or CELL_BUSY
-    pending::Batch
-    taken::Batch
+    pending::Batch                 # the batch stagers fill
+    taken::Batch                   # the batch the loop took last
+    recent::Vector{DiagValue}      # the delta the next publication takes, and its counts
+    suppressed::KindCounts
+    totals::KindCounts
+    task::Union{Nothing,Task}      # the device's, inside a run
 end
 
 # Design: §11.4, D-544.
 # A frame reaches `_write_input!` by a dynamic call, so each type's compile is paid here.
-function Writer(exec::Executor, faces::Vector{Symbol})
+"""`who`'s writer over `faces`, a surface of `exec`'s root inputs, reporting into `diag`."""
+function Writer(exec::Executor, who::String, faces::Vector{Symbol},
+                diag::DiagCell = DiagCell(EMPTY_DIAG); is_device::Bool = false)
     layout = exec.act.layout
     types = _face_types(layout, faces)
     ports = Any[_input_port(layout.addr[("", f)], exec.table) for f in faces]
     for (port_type, P) in unique(zip(map(typeof, ports), types))
         precompile(_write_input!, (port_type, Base.RefValue{P}))
     end
-    Writer(faces, types, Int[sizeof(P) for P in types], ports, CELL_EMPTY, Batch(types), Batch(types))
+    Writer(who, is_device, diag, faces, types, Int[sizeof(P) for P in types], ports, CELL_EMPTY,
+           Batch(types), Batch(types), EMPTY_RECENT, NO_COUNTS, NO_COUNTS, nothing)
+end
+
+# Design: §11.4, §11.8, §12.6.
+# The diagnostic cell is not touched, since what a writer reports while stopped waits
+# for the first frame top's drain.
+"""Clear `writer`'s account and empty its staging cell, for a door."""
+function _reset!(writer::Writer)
+    writer.recent, writer.suppressed, writer.totals = EMPTY_RECENT, NO_COUNTS, NO_COUNTS
+    _take_batch!(writer, true)
+    nothing
+end
+
+# Design: §11.8.
+"""Fold what `cell` holds into `writer`'s account."""
+function _fold!(writer::Writer, cell::DiagCell = writer.diag)
+    batch = _take!(cell)
+    batch === EMPTY_DIAG && return nothing
+    counts = batch.suppressed
+    for occurrence in batch.ring
+        counts = _bump(counts, typeof(occurrence))
+    end
+    writer.recent = writer.recent === EMPTY_RECENT ? copy(batch.ring) :
+                                                     append!(writer.recent, batch.ring)
+    writer.suppressed = map(+, writer.suppressed, batch.suppressed)
+    writer.totals = map(+, writer.totals, counts)
+    nothing
+end
+
+# Design: §11.8, §12.2.
+# The status takes the pending vector and the account re-arms the shared empty,
+# so the taken vector is never written again.
+"""`writer`'s status record, its delta taken, a device with no task reading `taskless`."""
+function _writer_status!(writer::Writer, taskless::Symbol)
+    task = writer.task
+    status = WriterStatus(writer.who, writer.recent, writer.suppressed, writer.totals,
+                          writer.is_device ? _heartbeat(writer.diag) : nothing,
+                          !writer.is_device ? nothing : task === nothing ? taskless : _task_state(task))
+    writer.recent, writer.suppressed = EMPTY_RECENT, NO_COUNTS
+    status
 end
 
 # Design: §11.1, §11.4, D-545.
-# Only the loop inside a frame tries; every other taker waits, yielding as it spins.
-# A busy span here or in `_merge_batch!` holds no call into Julia code, no allocation,
+# A busy span, here and in `_merge_batch!`, holds no call into Julia code, allocation,
 # yield or safepoint, so an ordinary interrupt cannot land in it. A forced one can, and
-# leaves the word busy for good.
+# leaves the word busy for good. Only the loop inside a frame passes `waits = false`.
 """
-Swap the pending batch into `writer.taken` and leave the cell empty, or return `false` with
-nothing pending. A stage in flight is waited out under `waits`, and else counts as nothing.
+Swap the pending batch into `writer.taken`, or return `false` with nothing pending. A stage
+in flight is waited out under `waits`, and else counts as nothing.
 """
 function _take_batch!(writer::Writer, waits::Bool)
     fill!(writer.taken.touched, false)
@@ -335,13 +340,11 @@ face_incumbent(index::ClaimIndex, face::Symbol) =
 
 # Design: §11.4, §11.6, §12.7, D-104, D-202, D-546.
 """Stage `writes` into `writer`'s cell, or record or throw what a finding requires."""
-function stage_writes!(writer::Writer, writes::Tuple{Vararg{Pair}},
-                       claimed_by::ClaimIndex, diag_cell::DiagCell,
-                       device::Union{Nothing,String}, layout)
+function stage_writes!(writer::Writer, writes::Tuple{Vararg{Pair}}, claimed_by::ClaimIndex, layout)
     isempty(writes) && return nothing
     positions = _typed_positions(writer.faces, writer.types, writes)
     all(>(0), positions) ? _merge_batch!(writer, positions, writes) :
-                           _stage_findings!(writer, writes, claimed_by, diag_cell, device, layout)
+                           _stage_findings!(writer, writes, claimed_by, layout)
     nothing
 end
 
@@ -361,23 +364,21 @@ function _typed_position(faces::Vector{Symbol}, types::Vector{Any}, key, value_t
 end
 
 # Design: §11.3, §11.4, §11.8, Appendix C, D-044, D-492, D-494, D-498, D-546.
-# `device` is `nothing` for the harness writer, which alone reads `layout`. Its
-# caller holds the roster's lock, so a root input off its surface has an
-# incumbent in the index.
+# The harness writer alone reads `layout`. Its caller holds the roster's lock, so a
+# root input off its surface has an incumbent in the index.
 """
 Stage each standing entry of `writes`, throwing every `ArgumentInvalid` together
-before it reports the other findings into `diag_cell`.
+before it reports the other findings.
 """
 @noinline function _stage_findings!(writer::Writer, @nospecialize(writes::Tuple),
-                                    claimed_by::ClaimIndex, diag_cell::DiagCell,
-                                    device::Union{Nothing,String}, layout)
+                                    claimed_by::ClaimIndex, layout)
     positions, standing = Int[], Pair[]
     findings = Diagnostic[]
     for write in writes
         (key, value) = write
         face = Symbol(key)
         face_position = findfirst(==(face), writer.faces)
-        if face_position === nothing && device !== nothing
+        if face_position === nothing && writer.is_device
             push!(findings, OutOfClaimEntry(face, value, writer.faces,
                                             face_incumbent(claimed_by, face)))
             continue
@@ -393,7 +394,7 @@ before it reports the other findings into `diag_cell`.
         declared = face_position === nothing ? _port_type(layout.addr[("", face)]) :
                                                writer.types[face_position]
         if fieldtype(typeof(write), 2) !== declared    # `_typed_position`'s comparison
-            push!(findings, device !== nothing ? EntryTypeMismatch(face, value, declared) :
+            push!(findings, writer.is_device ? EntryTypeMismatch(face, value, declared) :
                             ArgumentInvalid(call = :stage!, reason = :type_mismatch,
                                             argument = face, value = value, related = declared))
             continue
@@ -407,7 +408,7 @@ before it reports the other findings into `diag_cell`.
     end
     any(d -> d isa ArgumentInvalid, findings) &&
         throw(DiagnosticError(Diagnostic[d for d in findings if d isa ArgumentInvalid]))
-    foreach(d -> report_cell!(diag_cell, d), findings)
+    foreach(d -> report_cell!(writer.diag, d), findings)
     isempty(standing) || _merge_batch!(writer, Tuple(positions), Tuple(standing))
     nothing
 end

@@ -212,6 +212,20 @@ function _apply_record!(feed::ReplayFeed, record::TraceBatch, trc::Union{Nothing
     _record_and_apply!(writer, trc, record.writer)
 end
 
+# Design: §12.7, D-447.
+# `==` cannot strand the cursor, since the records are sorted by frame,
+# `replay!` starts the cursor past the frame the feed starts from, and the
+# loop visits each later frame once.
+"""Apply the records of `frame`, and return whether there was one."""
+function _apply_records!(feed::ReplayFeed, trc::Union{Nothing,RunTrace}, frame::Int)
+    first_record = feed.next
+    while feed.next ≤ length(feed.records) && feed.records[feed.next].frame == frame
+        _apply_record!(feed, feed.records[feed.next], trc)
+        feed.next += 1
+    end
+    feed.next > first_record
+end
+
 # --- replay's entry pass, validation then normalization (§12.7) ---
 
 # `sim` is untyped for include order alone. Its scalar gate is `_compile_feed`

@@ -617,7 +617,7 @@ function failures_runtime()
         sim = Simulation(fed(Interrupter(), "arm"); Δt_frame = 1//10)
         init!(sim, set(u = (in = false,)))
         step!(sim; frames = 2)
-        sim.data_plane.harness.ports[1] = BrokenPort()
+        harness(sim).ports[1] = BrokenPort()
         stage!(sim, "in" => true)
         err = failure(() -> step!(sim))
         @test err isa StepError{ErrorException} && err.host === :loop && err.boundary == 2

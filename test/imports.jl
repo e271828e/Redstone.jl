@@ -34,7 +34,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     Pinned, ProbeDual, ProbeTag, ProducedByTwoStages, RK4, RK4Stepper,
     RatesViolation, ReadResolution,
     ReadSetMisuse, Reader, Reads, Relative, ReplayDiscardedStaging, ReplayFeed,
-    ReplaySchemaMismatch, ReplayUnknownFace, Requester, ResidueRecord,
+    ReplaySchemaMismatch, ReplayUnknownFace, Requester,
     RootInputTypeConflict, Run, STATUS_MAXLOG, STOP_REQUESTED, Schedule, ScheduleEntry, ScopeEntry, Scoped, Series, StatusSeries,
     ServiceDual, ServiceLifecycle, SignalTable, Simulation, Snapshot,
     StageEntry, StateEvent, StatelessWithoutOutputs, StepError,

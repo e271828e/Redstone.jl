@@ -136,14 +136,15 @@ these fields.
 - `source`: the typed source that ended the run, such as
   [`EndTimeReached`](@ref) or [`ModelRequestedStop`](@ref) with its
   fields.
-- `residue`: the diagnostics the writers reported after the final snapshot,
-  collected as the run ended, logged and never published.
+- `residue`: a [`WriterStatus`](@ref) for each writer that reported a diagnostic
+  after the final snapshot, collected as the run ended, logged and never
+  published.
 """
 struct TerminationRecord
     t::Float64
     policy::StopPolicy
     source::TerminationSource
-    residue::Vector{ResidueRecord}
+    residue::Vector{WriterStatus}
 end
 
 # Design: §11.5, §12.6, Appendix B, D-218, D-255, D-260, D-261, D-317, D-527,
@@ -490,7 +491,7 @@ termination(sim::Simulation) = sim.run.termination
 # The copy keeps `NONE_IGNORED` out of the user's hands.
 """The run's `TerminationRecord`, at the latest snapshot's `t`."""
 _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
-        residue::Vector{ResidueRecord}) =
+        residue::Vector{WriterStatus}) =
     TerminationRecord(_published(sim).t, StopPolicy(policy.t_end, copy(policy.ignored)), source,
                       residue)
 
@@ -624,9 +625,9 @@ Reserve the log of the run a door opens, or throw `ArgumentInvalid` with the
 reason `:reservation` when the system refuses it.
 """
 function _reserve_log(sim::Simulation, call::Symbol, recording::Recording)
-    writer_names = String[[_who(entry) for entry in sim.data_plane.roster]; "harness"; "loop"]
     try
-        _mapped_log(sim.model.exec.table, recording, writer_names)
+        _mapped_log(sim.model.exec.table, recording,
+                    String[writer.who for writer in sim.data_plane.writers])
     catch err
         err isa SystemError || err isa OverflowError || err isa OutOfMemoryError || rethrow()
         err isa OverflowError || GC.gc()         # frees what the refused log had mapped
@@ -672,7 +673,7 @@ end
 # `total` is an argument so a test can drive the check below the machine's memory.
 function _report_log_memory!(plane::DataPlane, run_log::RunLog, total::Integer)
     reserved = _reservation_bytes(run_log)
-    reserved > total ÷ 2 && report_cell!(plane.loop_diag, LogMemory(reserved, Int(total)))
+    reserved > total ÷ 2 && report_cell!(_loop_writer(plane).diag, LogMemory(reserved, Int(total)))
     nothing
 end
 
@@ -685,10 +686,8 @@ const NO_SCHEMAS = Pair{String,Vector{Symbol}}[]
 # comes second, so a refused log leaves no page mapped for its collection to miss.
 # `settle` is unspecialized, so the doors share one compile.
 """
-Open a run for the door `op`, past the door's own refusals. Reserve its log and trace,
-install it, empty every staging cell, and call `settle` with the run's hooks to write the
-model and publish the first boundary. The run starts at `frame` and `boundary`, with
-`inherited` a recording's schemas and `feed` the recording attached.
+Install the run the door `op` opens at `frame` and `boundary`, then call `settle` with its hooks
+to write the model and publish, `inherited` and `feed` an attached recording's schemas and records.
 """
 function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::Recording,
                 frame::Int, boundary::Int, inherited = NO_SCHEMAS, feed = nothing)
@@ -699,17 +698,13 @@ function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::R
     run_trace === nothing || (run_trace.frames = frame)
     # the first write, so a throw past it leaves an unopened run
     sim.run = Run(run_log, run_trace, feed, nothing, frame, boundary, false)
-    _fill_pool!(plane, table, sim.model.deployment.build, length(plane.roster) + 2)
+    _fill_pool!(plane, table, sim.model.deployment.build)
     _collect_dropped_logs(Sys.total_memory())
-    _take!(plane.loop_diag)              # a replaced log's advisory, which no frame drained
+    _take!(_loop_writer(plane).diag)     # a replaced log's advisory, which no frame drained
     _report_log_memory!(plane, run_log, Sys.total_memory())
-    _reset_accounts!(sim, plane.roster)
-    for entry in plane.roster
-        _take_batch!(_handle(entry).writer, true)
-    end
-    _take_batch!(plane.harness, true)
+    foreach(_reset!, plane.writers)
     @atomic sim.control.stop_issuer = nothing
-    settle(LoopHooks(sim, plane.roster, nothing, NONE_IGNORED))
+    settle(LoopHooks(sim, nothing, NONE_IGNORED))
     # taken after the settling, so a throw inside it leaves no header
     run_trace === nothing || (run_trace.header = _checkpoint(sim))
     @atomic :release sim.run.opened = true   # the last write
@@ -1088,7 +1083,7 @@ function _compile_feed(sim::Simulation, trc::Trace, restore::Bool = true)
     end
     _check_schemas!(diags, faces, trc.schemas)
     isempty(diags) || throw(DiagnosticError(diags))
-    writers = Writer[Writer(sim.model.exec, schema) for (_, schema) in trc.schemas]
+    writers = Writer[Writer(sim.model.exec, tag, schema) for (tag, schema) in trc.schemas]
     records = _compile_records!(diags, writers, trc, faces)
     isempty(diags) || throw(DiagnosticError(diags))
     ReplayFeed(writers, records, 1, trc.frames)
@@ -1352,7 +1347,7 @@ function run!(sim::Simulation; pace = Inf, margin = 0.003, t_end = Inf,
     # there (D-218).
     requesters = sim.model.exec.act.layout.requesters
     mode(sim) === :live && isinf(policy.t_end) && all(r -> r.path in policy.ignored, requesters) &&
-        report_cell!(sim.data_plane.loop_diag, UnboundedRun(policy.t_end, copy(policy.ignored)))
+        report_cell!(_loop_writer(sim.data_plane).diag, UnboundedRun(policy.t_end, copy(policy.ignored)))
     @atomic sim.control.pace = p
     @atomic sim.control.margin = margin_seconds
     # unbounded, since a live run ends only by a §13.5 source; `_run_body!`
@@ -1404,17 +1399,17 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, t_end_frame:
         @atomic :release control.running = true
         @atomic control.stop_issuer = nothing # ahead of any safepoint: the arm reads the word
         append!(roster, plane.roster)         # read once (§11.3)
-        report_thread_budget!(plane, roster, Threads.nthreads())
+        report_thread_budget!(plane, Threads.nthreads())
         _init_devices!(sim, roster, live)
         @atomic control.stopped = false
         # Masked, so a deferred interrupt raises with every task spawned and
         # registered, and the tail can join them (§12.4).
         Base.sigatomic_begin()
         tasks = _spawn!(live)
-        _register_tasks!(plane, live, tasks)
+        _register_tasks!(live, tasks)
         Base.sigatomic_end()
         try
-            source = _advance!(sim, policy.ignored, upto, t_end_frame, roster, pacer)
+            source = _advance!(sim, policy.ignored, upto, t_end_frame, pacer)
             returned = true
         catch err
             # stored before the `finally`, whose wait an interrupt can cut
@@ -1483,9 +1478,9 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, t_end_frame:
         # its end propagating raw, the simulation already terminal (§12.4, D-268).
         Base.sigatomic_begin()
         @atomic control.stopped = true
-        _discard_late_staging!(sim, roster)   # §12.7: a replay's staging past its last top
-        residue = _sweep_tail!(sim, roster)   # the run's last take (§11.8)
-        empty!(plane.run_tasks)
+        _discard_late_staging!(sim)           # §12.7: a replay's staging past its last top
+        residue = _sweep_tail!(sim)           # the run's last take (§11.8)
+        foreach(writer -> writer.task = nothing, plane.writers)
         if cause !== nothing
             # assembled after the sweep, whose residue the record holds (D-203)
             error_source = LoopError(cause)
@@ -1510,30 +1505,18 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, t_end_frame:
     nothing
 end
 
-# Design: §11.4, §11.8.
-# The diagnostic cells are not touched, since what a writer reports while
-# stopped waits for the first frame top's drain.
-function _reset_accounts!(sim::Simulation, roster::Vector{RosterEntry})
-    for entry in roster
-        _reset!(entry.account)
-    end
-    _reset!(sim.data_plane.harness_account)
-    _reset!(sim.data_plane.loop_account)
-    nothing
-end
-
 # Design: §12.2.
 # `threads` is an argument so a test can drive the check below the machine's
 # count.
-function report_thread_budget!(plane::DataPlane, roster::Vector{RosterEntry}, threads::Int)
-    device_tasks = length(roster)
+function report_thread_budget!(plane::DataPlane, threads::Int)
+    device_tasks = length(plane.roster)
     threads < device_tasks + 1 &&
-        report_cell!(plane.loop_diag, ThreadBudget(threads, device_tasks))
+        report_cell!(_loop_writer(plane).diag, ThreadBudget(threads, device_tasks))
     nothing
 end
 
-_register_tasks!(plane::DataPlane, entries::Vector{RosterEntry}, tasks::Vector{Task}) =
-    (for (entry, task) in zip(entries, tasks); plane.run_tasks[entry.id] = task; end; nothing)
+_register_tasks!(entries::Vector{RosterEntry}, tasks::Vector{Task}) =
+    (for (entry, task) in zip(entries, tasks); _handle(entry).writer.task = task; end; nothing)
 
 # --- §12.4's run bracket: the init bracket, the tail and the sweep -----------
 
@@ -1626,50 +1609,34 @@ end
 # Design: D-203.
 function _report_join_timeout!(sim::Simulation, entry::RosterEntry)
     snapshot = _published(sim)                  # after init!, never nothing (§14.5)
-    report_cell!(sim.data_plane.loop_diag,
+    report_cell!(_loop_writer(sim.data_plane).diag,
                  DeviceJoinTimeout(_who(entry), sim.control.join_timeout,
                                    _seconds(snapshot.t), snapshot.boundary))
 end
 
 # Design: §11.8, D-201, D-203.
 """
-Fold every writer's cell into its account a last time, and return as
-`ResidueRecord`s what landed past the final frame top.
+Fold every writer's cell into its account a last time, and return the status record of each
+writer with something past the final frame top.
 """
-function _sweep_tail!(sim::Simulation, roster)
-    plane = sim.data_plane
-    residue = ResidueRecord[]
-    for entry in roster
-        _fold!(entry.account, _handle(entry).diag_cell)
-        _residue!(residue, _who(entry), entry.account)
-    end
-    _fold!(plane.harness_account, plane.harness_diag)
-    _residue!(residue, "harness", plane.harness_account)
-    _fold!(plane.loop_account, plane.loop_diag)
-    _fold!(plane.loop_account, sim.model.frame_diag)   # the frame's own cell (§11.8, D-317)
-    _residue!(residue, "loop", plane.loop_account)
-    residue
-end
-
-# The account re-arms the shared empty (see `_writer_status`).
-function _residue!(residue::Vector{ResidueRecord}, who::String, account::WriterAccount)
-    isempty(account.recent) && sum(account.suppressed) == 0 && return nothing
-    push!(residue, ResidueRecord(who, account.recent, account.suppressed))
-    account.recent = EMPTY_RECENT
-    account.suppressed = NO_COUNTS
-    nothing
+function _sweep_tail!(sim::Simulation)
+    writers = sim.data_plane.writers
+    foreach(_fold!, writers)
+    _fold!(last(writers), sim.model.frame_diag)   # the frame's own cell (§11.8, D-317)
+    WriterStatus[_writer_status!(writer, :none) for writer in writers
+                 if !isempty(writer.recent) || writer.suppressed !== NO_COUNTS]
 end
 
 # Design: §12.4, D-201, D-203.
-function _present_residue(residue::Vector{ResidueRecord})
+function _present_residue(residue::Vector{WriterStatus})
     for record in residue
         for occurrence in record.recent
-            @warn "$(nameof(typeof(occurrence))) from $(record.writer), past the final " *
+            @warn "$(nameof(typeof(occurrence))) from $(record.who), past the final " *
                   "snapshot's account: $(message(occurrence))"
         end
         suppressed_count = sum(record.suppressed)
         suppressed_count > 0 &&
-            @warn "$suppressed_count more suppressed occurrence(s) from $(record.writer) past " *
+            @warn "$suppressed_count more suppressed occurrence(s) from $(record.who) past " *
                   "the final snapshot's account (§11.8)"
     end
     nothing
@@ -1680,7 +1647,6 @@ end
 """The simulation's `FrameHooks`, one per advance and one per door."""
 struct LoopHooks{S<:Simulation} <: FrameHooks
     sim::S
-    roster::Vector{RosterEntry}     # the run's (§11.3)
     pacer::Union{Nothing,Pacer}     # the run's, `nothing` under `step!` and every door (§10.7)
     ignored::Vector{String}         # the requester paths the advance ignores (D-547)
 end
@@ -1694,14 +1660,14 @@ _claimed_gate(::Model, ::LoopHooks, ::Symbol) = nothing
 # the table, is the stepper's discontinuity.
 function frame_top!(hooks::LoopHooks)
     hooks.sim.run.frame += 1
-    drain!(hooks.sim, hooks.roster)
+    drain!(hooks.sim)
 end
 
 # Design: §11.2, §11.4, §13.4, §13.5, D-317.
 # The model learns only whether an honoured request holds. The loop reads which
 # one again off the snapshot.
 settled!(hooks::LoopHooks) =
-    (publish!(hooks.sim, hooks.roster, hooks.pacer);
+    (publish!(hooks.sim, hooks.pacer);
      _stop_hit(hooks.sim, hooks.ignored) !== nothing)
 
 # Design: §12.2, D-535.
@@ -1757,10 +1723,11 @@ const YIELD_INTERVAL_NS = 10_000_000
 # 0, and a masked lock wait leaks nothing to the thread's next task. A mask is
 # verified by reading the count after every exit path, with no enclosing `try`.
 function _advance!(sim::Simulation, ignored::Vector{String}, upto::Int,
-                   t_end_frame::Int, roster::Vector{RosterEntry}, pacer::Union{Nothing,Pacer})
+                   t_end_frame::Int, pacer::Union{Nothing,Pacer})
     plane, control, clock, run = sim.data_plane, sim.control, sim.model.exec.clock, sim.run
     Δt_frame = Float64(sim.model.deployment.Δt_frame)
-    hooks = LoopHooks(sim, roster, pacer, ignored)   # one per advance (D-317)
+    hooks = LoopHooks(sim, pacer, ignored)   # one per advance (D-317)
+    rostered = !isempty(plane.roster)
     advanced = 0
     last_yield = time_ns()
     requester = _stop_hit(sim, ignored)
@@ -1776,12 +1743,12 @@ function _advance!(sim::Simulation, ignored::Vector{String}, upto::Int,
             issuer === nothing || return ControlRequestedStop(issuer)
             run.frame < t_end_frame || return EndTimeReached()
             run.frame < upto || return nothing
-            if !isempty(roster) || time_ns() - last_yield ≥ YIELD_INTERVAL_NS
+            if rostered || time_ns() - last_yield ≥ YIELD_INTERVAL_NS
                 yield()
                 last_yield = time_ns()
             end
             pacer === nothing ||              # the pacer's wait: an unmask point (§12.4)
-                wait_deadline!(control, pacer, plane.loop_diag, _seconds(clock.t), Δt_frame)
+                wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t), Δt_frame)
             Base.sigatomic_begin()                 # §12.4: masked across the boundary sequence
             try
                 # A batch taken at frame `k`'s top is recorded at `k` (§11.5,
@@ -1912,7 +1879,6 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
     end
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :step!)
     t_end_frame = _t_end_frame(sim, policy.t_end)
-    roster = sim.data_plane.roster            # fixed until the next door, so not copied (D-522)
     source, advanced, cause = nothing, 0, nothing
     returned = false
     try
@@ -1920,7 +1886,7 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
         @atomic :release control.running = true
         upto = _replay_bound(sim, sim.run.frame + frame_count)
         first_frame = sim.run.frame
-        source = _advance!(sim, policy.ignored, upto, t_end_frame, roster, nothing)
+        source = _advance!(sim, policy.ignored, upto, t_end_frame, nothing)
         advanced = sim.run.frame - first_frame
         returned = true
     catch err
@@ -1938,18 +1904,18 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing,
         end
     finally
         Base.sigatomic_begin()                # masked bookkeeping, as `run!`'s (§12.4, D-268)
-        _discard_late_staging!(sim, roster)   # §12.7: ahead of the flip, as in `_run_body!`
+        _discard_late_staging!(sim)           # §12.7: ahead of the flip, as in `_run_body!`
         residue = nothing                     # an open run sweeps nothing
         if cause !== nothing                  # §13.6, the stepped entry: same tail,
             _finish!(sim)                     # deviceless — waits woken, accounts swept
-            residue = _sweep_tail!(sim, roster)
+            residue = _sweep_tail!(sim)
             # the model's catch already marked it not consistent, which reads `errored` (D-527)
             sim.run.termination = _record(sim, policy, LoopError(cause), residue)
         else
             _settle_mode!(sim)                # §12.7's flip, at the halt (D-218)
             if source !== nothing             # a §13.5 source fired inside the call:
                 _finish!(sim)                 # the deviceless §12.4 tail, then terminal
-                residue = _sweep_tail!(sim, roster)
+                residue = _sweep_tail!(sim)
                 sim.run.termination = _record(sim, policy, source, residue)
             end                               # otherwise the run stays open: `initialized`
         end
@@ -2177,24 +2143,21 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
                                sim.model.deployment.build) : nothing
     device_id = plane.next_id                             # assigned on admission alone: a
     plane.next_id += 1                             # rejected attach consumes no id
-    writer = Writer(sim.model.exec, claim)
-    diag_cell = DiagCell(EMPTY_DIAG)                    # the device's diagnostic cell (§11.8)
+    writer = Writer(sim.model.exec, "device $device_id ($(_typename(dev)))", claim; is_device = true)
     hazard = HazardSlot{typeof(sim.model.exec.table)}(nothing)   # scanned for the simulation's life
-    handle = DeviceHandle("device $device_id ($(_typename(dev)))", new_binding, writer,
-                          plane.claimedby, sim.control, plane.published, hazard,
+    handle = DeviceHandle(new_binding, writer, plane.claimedby, sim.control, plane.published, hazard,
                           _blank_snapshot(sim.model.exec.table, sim.model.deployment.build, 0),
-                          diag_cell, gatherer, sim.model.deployment.build.structure,
+                          gatherer, sim.model.deployment.build.structure,
                           sim.model.exec.act.layout, sim.control.counter, false)
-    entry = RosterEntry(dev, device_id, should_abort, WriterAccount(), handle)
+    entry = RosterEntry(dev, device_id, should_abort, handle)
     reclaim!(plane, sim.model.exec, RosterEntry[plane.roster; entry])
     push!(plane.hazards, hazard)
     if is_greedy(new_binding) && isempty(claim)
         # The entry's own cell holds the warning, which every status from the
         # first drain carries, and the logged line is presentation (§11.3,
         # §11.8, D-250).
-        empty_claim = EmptyGreedyClaim(device = "device $device_id ($(_typename(dev)))",
-                                       binding = _typename(new_binding))
-        report_cell!(diag_cell, empty_claim)
+        empty_claim = EmptyGreedyClaim(device = writer.who, binding = _typename(new_binding))
+        report_cell!(writer.diag, empty_claim)
         @warn logline(empty_claim)
     end
     handle
@@ -2282,78 +2245,44 @@ function stage!(sim::Simulation, writes::Vararg{Pair,N}) where {N}
     plane = sim.data_plane
     # The roster's lock from the read of the writer to the merge (D-498): a
     # roster change on another task recompiles the writer and replaces its cell.
-    @lock plane.claimedby.lock stage_writes!(plane.harness, writes, plane.claimedby,
-                                             plane.harness_diag, nothing,
+    @lock plane.claimedby.lock stage_writes!(_harness_writer(plane), writes, plane.claimedby,
                                              sim.model.exec.act.layout)
     nothing
 end
 
 # Design: §10.3, §10.4, §11.3, §11.4, §11.5, §11.8, §12.6, §12.7, D-176, D-260,
 # D-274, D-317, D-447.
-# Cells drain in attachment order, then the harness writer's, so the record
-# reads the same way every time.
+# Cells drain in the writers' order, so the record reads the same way every time. Under
+# a feed every cell is still tried, so nothing accumulates behind the replay.
 """
-Apply each staged batch at the frame top, or the recording's under a feed, and
-return whether a batch reached the table.
+Apply each staged batch at the frame top, or discard it and apply the recording's
+under a feed, and return whether a batch reached the table.
 """
-function drain!(sim::Simulation, roster::Vector{RosterEntry})
-    plane = sim.data_plane
+function drain!(sim::Simulation)
+    writers, run = sim.data_plane.writers, sim.run
+    trc, feed = run.trace, run.feed
     # counted ahead of every record, since the count is the ordinal each takes (§11.5, D-260)
-    trc = sim.run.trace
     trc === nothing || (trc.frames += 1)
-    feed = sim.run.feed
-    feed === nothing || return _replay_drain!(sim, roster, feed)
     wrote = false
-    inherited = trc === nothing ? 0 : trc.inherited     # the indices follow `_writer_schemas`' order
-    for (i, entry) in enumerate(roster)
-        writer = _handle(entry).writer
-        _take_batch!(writer, false) && (wrote = true; _record_and_apply!(writer, trc, inherited + i))
-        _fold!(entry.account, _handle(entry).diag_cell)
+    for (i, writer) in enumerate(writers)
+        if feed !== nothing
+            _discard_staged!(writer, run.frame, false)
+        elseif _take_batch!(writer, false)
+            # the indices follow `_writer_schemas`' order
+            _record_and_apply!(writer, trc, trc === nothing ? 0 : trc.inherited + i)
+            wrote = true
+        end
+        _fold!(writer)
     end
-    _take_batch!(plane.harness, false) &&
-        (wrote = true; _record_and_apply!(plane.harness, trc, inherited + length(roster) + 1))
-    _fold!(plane.harness_account, plane.harness_diag)
-    _fold!(sim.data_plane.loop_account, sim.data_plane.loop_diag)
-    _fold!(sim.data_plane.loop_account, sim.model.frame_diag)   # the frame's own cell (§11.8, D-317)
-    wrote
-end
-
-# Design: §11.4, §11.8, §12.7, D-260, D-274, D-317.
-# Every cell is still tried, in the same order, and the late discard waits out
-# a stage in flight, so nothing accumulates behind the replay and a
-# continuation starts clean.
-"""
-Drop every staged batch no stage holds, apply and re-record the recording's
-batches for this frame, and return whether one applied.
-"""
-function _replay_drain!(sim::Simulation, roster::Vector{RosterEntry}, feed::ReplayFeed)
-    plane, run = sim.data_plane, sim.run
-    frame = run.frame                  # under the switch no trace holds it
-    for entry in roster
-        handle = _handle(entry)
-        _discard_staged!(handle.writer, handle.diag_cell, frame, false)
-        _fold!(entry.account, handle.diag_cell)
-    end
-    _discard_staged!(plane.harness, plane.harness_diag, frame, false)
-    _fold!(plane.harness_account, plane.harness_diag)
-    _fold!(sim.data_plane.loop_account, sim.data_plane.loop_diag)
-    _fold!(sim.data_plane.loop_account, sim.model.frame_diag)   # the frame's own cell (§11.8, D-317)
-    first_record = feed.next
-    # `==` cannot strand the cursor, since the records are sorted by frame,
-    # `replay!` starts the cursor past the frame the feed starts from, and the
-    # loop visits each later frame once.
-    while feed.next ≤ length(feed.records) && feed.records[feed.next].frame == frame
-        _apply_record!(feed, feed.records[feed.next], run.trace)
-        feed.next += 1
-    end
-    feed.next > first_record         # a record reached the table (D-447)
+    _fold!(last(writers), sim.model.frame_diag)   # the frame's own cell (§11.8, D-317)
+    feed === nothing ? wrote : _apply_records!(feed, trc, run.frame)
 end
 
 # Design: §11.4, §12.7.
-"""Take `writer`'s pending batch as `_take_batch!` does and drop it, reporting its faces on `cell`."""
-function _discard_staged!(writer::Writer, cell::DiagCell, frame::Int, waits::Bool)
+"""Take `writer`'s pending batch as `_take_batch!` does and drop it, reporting its faces."""
+function _discard_staged!(writer::Writer, frame::Int, waits::Bool)
     _take_batch!(writer, waits) &&
-        report_cell!(cell, ReplayDiscardedStaging(writer.faces[writer.taken.touched], frame))
+        report_cell!(writer.diag, ReplayDiscardedStaging(writer.faces[writer.taken.touched], frame))
     nothing
 end
 
@@ -2364,29 +2293,23 @@ end
 Drop the batches staged past a replaying advance's last frame top, a stage in flight waited
 out, and report them for the frame after it.
 """
-function _discard_late_staging!(sim::Simulation, roster::Vector{RosterEntry})
+function _discard_late_staging!(sim::Simulation)
     run = sim.run
     run.feed === nothing && return nothing
-    for entry in roster
-        handle = _handle(entry)
-        _discard_staged!(handle.writer, handle.diag_cell, run.frame + 1, true)
-    end
-    _discard_staged!(sim.data_plane.harness, sim.data_plane.harness_diag, run.frame + 1, true)
-    nothing
+    foreach(writer -> _discard_staged!(writer, run.frame + 1, true), sim.data_plane.writers)
 end
 
 # Design: §9.8, §10.3, §11.2, §11.8, §12.3, D-193, D-230, D-317, D-540.
 # The counter increments under its lock after the store of `latest`, so a waiter
 # that sees the new count finds at least this boundary there.
 """Publish the settled boundary into a pooled snapshot, enter it in the log and wake the waiters."""
-function publish!(sim::Simulation, roster::Vector{RosterEntry},
-                  pacer::Union{Nothing,Pacer} = nothing)
+function publish!(sim::Simulation, pacer::Union{Nothing,Pacer} = nothing)
     plane, control, run = sim.data_plane, sim.control, sim.run
     snapshot = plane.pool[plane.next_pooled]
     snapshot.t, snapshot.frame, snapshot.boundary = sim.model.exec.clock.t, run.frame, run.boundary
     snapshot.counter = control.counter + 1  # the loop is the counter's only writer, so no lock
     capture_table!(snapshot.table, sim.model.exec.table)
-    snapshot.status = FrameworkStatus(_status!(snapshot.status.writers, sim, roster),
+    snapshot.status = FrameworkStatus(_status!(snapshot.status.writers, sim),
                                       PacerStatus(pacer))
     run.boundary += 1
     _install!(plane, snapshot)
@@ -2401,32 +2324,16 @@ function publish!(sim::Simulation, roster::Vector{RosterEntry},
     nothing
 end
 
-# Design: §11.8.
-# The status takes the pending vector and the account re-arms the shared empty,
-# so the taken vector is never written again.
-function _writer_status(who::String, account::WriterAccount, heartbeat, task_state)
-    status = WriterStatus(who, account.recent, account.suppressed, account.totals, heartbeat,
-                          task_state)
-    account.recent = EMPTY_RECENT
-    account.suppressed = NO_COUNTS
-    status
-end
-
 # Design: §10.7, §11.2, §11.8, §12.2, D-540.
 # The sticky status, not the lifecycle, tells a device with no task inside a
 # run from one outside it, since `step!` holds `:running` with no task.
 # `statuses` keeps the length the door gave it (see `_fill_pool!`).
 """Write `statuses`, a pooled snapshot's own, one record per writer in the drain's order, and return it."""
-function _status!(statuses::Vector{WriterStatus}, sim::Simulation, roster::Vector{RosterEntry})
-    plane, control = sim.data_plane, sim.control
-    no_task_state = (@atomic control.stopped) ? :none : :done
-    for (i, entry) in enumerate(roster)
-        task = get(plane.run_tasks, entry.id, nothing)
-        statuses[i] = _writer_status(_who(entry), entry.account, _heartbeat(_handle(entry).diag_cell),
-                                     task === nothing ? no_task_state : _task_state(task))
+function _status!(statuses::Vector{WriterStatus}, sim::Simulation)
+    taskless = (@atomic sim.control.stopped) ? :none : :done
+    for (i, writer) in enumerate(sim.data_plane.writers)
+        statuses[i] = _writer_status!(writer, taskless)
     end
-    statuses[end-1] = _writer_status("harness", plane.harness_account, nothing, nothing)
-    statuses[end] = _writer_status("loop", sim.data_plane.loop_account, nothing, nothing)
     statuses
 end
 
