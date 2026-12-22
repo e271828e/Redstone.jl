@@ -158,11 +158,7 @@ get_mode
 get_input
 get_output
 taps
-GetState
-GetDeriv
-GetMode
-GetInput
-GetOutput
+ReadSelector
 Taps
 Reads
 ```

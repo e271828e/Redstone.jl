@@ -354,15 +354,15 @@ function _check_floats!(diags::Vector{Diagnostic}, name::Symbol,
 end
 
 # Design: §14.4, §14.8.
-"""Collect the read set's violations, and return its resolved entries."""
+"""Collect the read set's violations, and return its reader."""
 function _check_reads!(diags::Vector{Diagnostic}, problem::TrimProblem, build::Build)
     if !(problem.reads isa Reads)
         push!(diags, _trim_violation(:reads, :not_a_read_set; observed = typeof(problem.reads)))
-        return Any[]
+        return Reader{Float64}(Symbol[], Any[])
     end
-    entries, refusals = _resolve_reads(problem.reads, build, Float64, :executor)
+    reader, refusals = _resolve_reads(problem.reads, build, Float64)
     append!(diags, refusals)
-    entries
+    reader
 end
 
 # Design: §14.7.
@@ -500,7 +500,7 @@ Base.@nospecializeinfer function _trim!(@nospecialize(model::Model{Float64}), pr
     _check_decisions!(diags, problem)
     _check_tolerances!(diags, :tolerances, problem.tolerances)
     _check_tolerances!(diags, :check_tolerances, problem.check_tolerances)
-    entries = _check_reads!(diags, problem, model.deployment.build)
+    reader = _check_reads!(diags, problem, model.deployment.build)
     _report_trim!(diags)
 
     # The guess evaluation, the nominal scratch's first (§13.4). The search's time
@@ -511,7 +511,7 @@ Base.@nospecializeinfer function _trim!(@nospecialize(model::Model{Float64}), pr
         _phase!(nominal.exec.cursor, :evaluation, 1)
         nominal.exec.bodies.rhs()
     end
-    gathered = gather_entries(problem.reads, entries, nominal.exec)
+    gathered = gather_reads(reader, nominal.exec)
     residuals = problem.residuals(gathered, problem.guess)
     append!(diags, _check_equations(:residuals, residuals, problem.tolerances))
     append!(diags, _check_equations(:checks, problem.checks(gathered, problem.guess),
@@ -522,7 +522,7 @@ Base.@nospecializeinfer function _trim!(@nospecialize(model::Model{Float64}), pr
         (d = Float64[], r = _packed(residuals, problem.tolerances), status = :bypassed,
          n_evaluations = 1, n_iterations = 0, saturated = Tuple{Symbol,Symbol}[]) :
         _search(nominal, problem, baseline, backend)
-    _verdict!(model, nominal, problem, baseline, entries, solved, commit!)
+    _verdict!(model, nominal, problem, baseline, reader, solved, commit!)
 end
 
 # Design: §9.4, §14.7, §14.8, D-070, D-213.
@@ -535,7 +535,7 @@ Base.@nospecializeinfer function _search(@nospecialize(nominal::Model{Float64}),
     build = nominal.deployment.build
     seeded = _lifted(nominal)
     exec = seeded.exec
-    entries, _ = _resolve_reads(problem.reads, build, ServiceDual, :executor)
+    reader = _compile_reads(problem.reads, build, ServiceDual)
     decision_names = Symbol[keys(problem.guess)...]
     _phase!(exec.cursor, :evaluation)   # `evaluate!` counts the seeded evaluations from 1
 
@@ -551,7 +551,7 @@ Base.@nospecializeinfer function _search(@nospecialize(nominal::Model{Float64}),
             _establish_condition!(exec, override(baseline, problem.condition(decisions)), build,
                                   :trim!)
             _hosted(evaluate!, seeded, 0, :trim)
-            residuals = problem.residuals(gather_entries(problem.reads, entries, exec), decisions)
+            residuals = problem.residuals(gather_reads(reader, exec), decisions)
             if !checked[]
                 checked[] = true
                 _report_trim!(_check_equations(:residuals, residuals, problem.tolerances))
@@ -598,7 +598,7 @@ end
 Base.@nospecializeinfer function _verdict!(@nospecialize(model::Model{Float64}),
                                            @nospecialize(nominal::Model{Float64}),
                                            problem::TrimProblem, @nospecialize(baseline),
-                                           entries::Vector{Any}, solved::NamedTuple,
+                                           reader::Reader, solved::NamedTuple,
                                            @nospecialize(commit!))
     (; d, r, status, n_evaluations, n_iterations, saturated) = solved
     residual_names, check_names = keys(problem.tolerances), keys(problem.check_tolerances)
@@ -621,7 +621,7 @@ Base.@nospecializeinfer function _verdict!(@nospecialize(model::Model{Float64}),
         _restore_state!(nominal.exec, checkpoint(model))
         _phase!(nominal.exec.cursor, :evaluation, 1)
         _hosted(evaluate!, nominal, 0, :trim)
-        gathered = gather_entries(problem.reads, entries, nominal.exec)
+        gathered = gather_reads(reader, nominal.exec)
         committed = NamedTuple{residual_names}(problem.residuals(gathered, solution))
         outside = _out_of_tolerance(committed, problem.tolerances)
         isempty(outside) || @warn logline(TrimCommitResiduals(residuals = outside))

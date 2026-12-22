@@ -124,7 +124,7 @@ end
 # --- the output side's contract check (§11.2, §11.6, §14.4, D-406, D-517) ---
 
 # Design: §11.2, §11.6, §14.4.
-"""Compile one attachment's `reads` into a `Reader`, throwing at a contract violation."""
+"""Compile one attachment's `reads`, throwing at a contract violation."""
 function _compile_binding_reads(selectors, binding_type::Type, build::Build)
     selectors isa NamedTuple || throw(DiagnosticError(
         BindingContractMismatch(binding = _typename(binding_type),
@@ -136,7 +136,7 @@ function _compile_binding_reads(selectors, binding_type::Type, build::Build)
                                      reason = :reads_not_selectors,
                                      observed = typeof(selector))))
     end
-    _compile_reads(Reads((), selectors), build, Float64; source = :table)
+    BindingReader(_compile_reads(_reads(selectors), build, Float64; source = :table))
 end
 
 # Design: §11.6.

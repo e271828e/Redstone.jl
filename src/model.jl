@@ -1148,7 +1148,7 @@ simulation, as in `gather(latest(sim), selector)`. A [device](@ref g-device)'s
 """
 gather(model::Model{T}, selector::ReadSelector) where {T} =
     gather_selector(selector, model.deployment.build, T, :model, model.exec)
-gather(model::Model{T}, @nospecialize(read_set::Reads)) where {T} =
+gather(model::Model{T}, read_set::Reads) where {T} =
     gather_read_set(read_set, model.deployment.build, T, :model, model.exec)
 gather(::Model, @nospecialize(other)) = _not_a_read_set(other)
 

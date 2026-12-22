@@ -754,7 +754,7 @@ function diagnostics_kind_set()
             ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set),
             ReadSetMisuse(observed = Float64, reason = :not_a_tap_list, label = :x),
             ReadSetMisuse(observed = String, reason = :empty_prefix),
-            ReadSetMisuse(observed = GetDeriv, reason = :reserved_label, label = :t),
+            ReadSetMisuse(observed = ReadSelector, reason = :reserved_label, label = :t),
             NotAttached(device = "Pad", roster = ["device 1 (Pad)"]),
             CheckpointMismatch(what = :scalar, expected = Float64, found = D8),
             CheckpointMismatch(what = :layout, name = :paths, expected = ["a"],

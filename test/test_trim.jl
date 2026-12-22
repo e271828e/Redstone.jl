@@ -611,7 +611,7 @@ function test_trim()
         d = only(d for d in diagnostics(err) if d.field === :tolerances)
         @test d.reason === :field_types && d.bad == Pair{Symbol,Any}[:torque => Int64]
         d = only(d for d in diagnostics(err) if d.field === :reads)
-        @test d.reason === :not_a_read_set && d.observed === NamedTuple{(:ω̇,),Tuple{GetDeriv}}
+        @test d.reason === :not_a_read_set && d.observed === NamedTuple{(:ω̇,),Tuple{ReadSelector}}
         @test world(sim) == before
 
         # An inverted box admits no point at all, and the collecting pass says so
@@ -1022,7 +1022,7 @@ function test_trim()
             residuals = (r, d) -> (; equation => r[equation]), tolerances = (; equation => 1e-9))
         sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
         layer = (_trim!, _search, _verdict!, _established, _lifted, _establish_condition!,
-                 resolve_condition, _flat, _resolve_entries)
+                 resolve_condition, _flat, _resolve_reads)
         @test trim!(sim, problem(:first_torque, :first_balance); baseline = pend_base()).converged
         counts = specialization_counts(layer)
         @test trim!(sim, problem(:other_torque, :other_balance);

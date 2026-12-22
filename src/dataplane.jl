@@ -702,15 +702,27 @@ use [`signal`](@ref).
 """
 gather(snapshot::Snapshot, selector::ReadSelector) =
     gather_selector(selector, snapshot.build, Float64, :table, snapshot.table)
-gather(snapshot::Snapshot, @nospecialize(read_set::Reads)) =
+gather(snapshot::Snapshot, read_set::Reads) =
     gather_read_set(read_set, snapshot.build, Float64, :table, snapshot.table)
 gather(::Snapshot, @nospecialize(other)) = _not_a_read_set(other)
 
 # Design: §11.2, §14.4.
-# Here rather than in readers.jl for include order alone.
-"""The labeled `NamedTuple` a binding's compiled `reader` gathers from `snapshot`."""
-@inline gather_reads(reader::Reader{Float64,L}, snapshot::Snapshot) where {L} =
+"""
+A binding's reader, its labels `L` and its entries typed, so that a device's
+loop gathers without allocating.
+"""
+struct BindingReader{L,E<:Tuple{Vararg{CellRead}}}
+    entries::E
+end
+BindingReader{L}(entries::E) where {L,E<:Tuple} = BindingReader{L,E}(entries)
+BindingReader(reader::Reader{Float64}) = BindingReader{Tuple(reader.labels)}(Tuple(reader.entries))
+
+# Never a `map`, which allocates past 32 labels (code_rules.md, "Source").
+"""The labeled `NamedTuple` a binding's `reader` gathers from `snapshot`."""
+@inline gather_reads(reader::BindingReader{L}, snapshot::Snapshot) where {L} =
     NamedTuple{L}(_read_entries(reader.entries, snapshot.table))
+@generated _read_entries(entries::Tuple, table::SignalTable) =
+    _unrolled_tuple(i -> :(_read(entries[$i], table)), fieldcount(entries))
 
 # Design: §11.2, D-537.
 # Its own object, apart from the plane's non-atomic fields, so the wait-free

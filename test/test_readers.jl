@@ -246,34 +246,23 @@ function test_readers()
         @test gather(tuple_sim, tuple_reads) === (n = 1, x = 2.5, inner = (2.5, true))
     end
 
-    @testset "the reader is the gather twin: allocation-free over an executor (§14.4, §9.8)" begin
-        sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
-        init!(sim, readable_condition())
-        evaluate!(sim.model.exec)
-        reader, exec = _compile_reads(readable_reads(), sim.model.deployment.build), sim.model.exec
-        gather_reads(reader, exec)
-        @test allocated_bytes(gather_reads, reader, exec) == 0
-        @test @inferred(gather_reads(reader, exec)) isa NamedTuple
-        @test gather_reads(_compile_reads(reads(), sim.model.deployment.build), exec) === (;)   # the empty set reads nothing
-
-        # A two-step address is unrolled at compile time, so it allocates nothing.
-        pose_sim = Simulation(pose_model(); Δt_frame = 1//10)
-        init!(pose_sim)
-        pose_reader, pose_exec = _compile_reads(pose_reads(), pose_sim.model.deployment.build), pose_sim.model.exec
-        gather_reads(pose_reader, pose_exec)
-        @test allocated_bytes(gather_reads, pose_reader, pose_exec) == 0
-        @test @inferred(gather_reads(pose_reader, pose_exec)) isa NamedTuple
-
-        # 64 reads, past the 32 elements where `map` over a tuple allocates and
-        # loses its element types.
+    @testset "a read set of any width reads by its labels, the empty one nothing (§14.4)" begin
         bank_sim = Simulation(sawtooth_bank(); Δt_frame = 1//10)
         init!(bank_sim)
-        bank_reader = _compile_reads(reads(; (Symbol(:q, i) => get_state("s$i", :q) for i in 1:64)...),
-                                     bank_sim.model.deployment.build)
-        bank_exec = bank_sim.model.exec
-        gather_reads(bank_reader, bank_exec)
-        @test allocated_bytes(gather_reads, bank_reader, bank_exec) == 0
-        @test isconcretetype(only(Base.return_types(gather_reads, (typeof(bank_reader), typeof(bank_exec)))))
+        bank = gather(bank_sim, reads(; (Symbol(:q, i) => get_state("s$i", :q) for i in 1:64)...))
+        @test collect(bank) == bank_sim.model.exec.xbuf && keys(bank)[64] === :q64
+        @test gather(bank_sim, reads()) === (;)
+    end
+
+    @testset "a read set of other labels and addresses compiles nothing but its result (§14.4, D-488)" begin
+        sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
+        init!(sim, readable_condition())
+        layer = (_resolve_reads, _resolve_read, _rebase, _resolve_address, _gather_entries)
+        gather(sim, reads(first_label = get_state("plant", "q[1]"), next_label = get_output("", :y)))
+        counts = specialization_counts(layer)
+        @test gather(sim, reads(other_label = get_state("plant", "q[2]"), last_label = get_input("", :u))) ===
+              (other_label = -0.2, last_label = 1.5)
+        @test specialization_counts(layer) == counts
     end
 
     @testset "every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276)" begin
@@ -293,7 +282,7 @@ function test_readers()
                 resolved = resolve_leaf(typeof(value), last(parsed))
                 @test resolved isa Tuple
                 chain = first(resolved)
-                @test gather_cell(table, _location(addr, chain)) === _walk_data(whole, chain)
+                @test gather_cell(table, _location(addr, chain)) === _walk_steps(whole, chain)
             end
         end
         # A sub-value has an address of its own: per eltype, the cell's offset
@@ -301,7 +290,7 @@ function test_readers()
         value = mixed_leaves(0.5)
         table, addr = located_table(value)
         for chain in ((:t,), (:t, (3,)), (:t, (3,), :z), (:b,), ())
-            @test gather_cell(table, _location(addr, chain)) === _walk_data(value, chain)
+            @test gather_cell(table, _location(addr, chain)) === _walk_steps(value, chain)
         end
         @test _location(addr, (:t, (3,))) === CellAddr{NamedTuple{(:g, :z),Tuple{Detent,Float64}},2}((3, 5))
         @test _location(CellAddr{Tuple{Float64,Tuple{}},1}((4,)), ((2,),)) === CellAddr{Tuple{},0}(())
@@ -344,8 +333,8 @@ function test_readers()
         @test entries[2] === CellRead(CellAddr{Tuple{Bool,Float64},2}((cell.offsets[3], cell.offsets[2] + 1)))
         plant_reads = _compile_reads(reads(q = get_state("plant", :q), q2 = get_state("plant", "q[2]")),
                                      build(readable())).entries
-        @test plant_reads[1] isa StateRead{SVector{2,Float64}}
-        @test plant_reads[2] === StateRead{Float64}(plant_reads[1].offset + 1)
+        @test plant_reads[1].type === SVector{2,Float64} && !plant_reads[1].deriv
+        @test plant_reads[2] === BufferRead(Float64, plant_reads[1].offset + 1, false)
         # Read by hand at a leaf, a cell no reader takes whole is never gathered
         # whole: the gather compiled is the leaf's. The leaf's gather is compiled
         # ahead, so the leaf reads compile nothing, on a second run too.
@@ -516,9 +505,9 @@ function test_readers()
         # string and wraps nothing, since a read set is no condition node.
         root_set = reads(q = get_state("p", :q))
         mounted_set = at("a", at("b", root_set))
-        @test root_set.prefixes == () && mounted_set.prefixes == ("a", "b")
+        @test root_set.prefixes == [] && mounted_set.prefixes == ["a", "b"]
         @test mounted_set isa Reads && mounted_set.selectors === root_set.selectors
-        @test mounted_set.selectors.q.path == "p"
+        @test only(mounted_set.selectors).path == "p"
         # An empty prefix names no child, and `at` refuses it (D-278).
         for refused in (() -> at("", root_set), () -> at("a", at("", root_set)))
             d = diagnostic(failure(refused))
@@ -1244,7 +1233,8 @@ function test_gather_by_hand()
         # A snapshot refuses the `x` list's store selectors, collected as that read set's.
         err = failure(() -> gather(latest(sim), tap_set))
         @test [(d.label, d.reason) for d in diagnostics(err)] == [(:q1, :store_selector), (:q2, :store_selector)]
-        @test gather(latest(sim), taps(u = tap_set.u.selectors, y = tap_set.y.selectors)) ==
+        @test gather(latest(sim), taps(u = (u = get_input("", :u),),
+                                       y = (y = get_output("plant", :y), face = get_output("", :y)))) ==
               (x = (;), u = (u = 1.5,), y = (y = 0.3, face = 0.3))
         # The first list with a refusal throws its own.
         err = failure(() -> gather(sim, taps(x = (a = get_state("plant", :zz),), y = (b = get_output("plant", :zz),))))
@@ -1289,10 +1279,6 @@ function test_gather_by_hand()
         bare_reads = reads(m = get_mode("latch"), m_named = get_mode("latch", :m))
         @test gather(bare, bare_reads) == gather_reads(_compile_reads(bare_reads, bare.deployment.build), bare.exec) ==
               (m = true, m_named = true)
-        # The compiled read of an `m` store allocates nothing.
-        reader = _compile_reads(bare_reads, bare.deployment.build)
-        gather_reads(reader, bare.exec)
-        @test allocated_bytes(gather_reads, reader, bare.exec) == 0
         # The refusals, collected: a headless address against named modes, an
         # unknown mode, a component with no modes and a discrete one, an
         # assembly's path, a step into an enum and a named head on a bare `m`.

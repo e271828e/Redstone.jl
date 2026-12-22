@@ -814,7 +814,7 @@ function test_log()
         for label in (:t, :frame, :boundary, :columns)
             read_set = reads(; NamedTuple{(:q, label)}((get_output("c", :q), get_output("c", :power)))...)
             d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, read_set))
-            @test d.reason === :reserved_label && d.label === label && d.observed === GetOutput
+            @test d.reason === :reserved_label && d.label === label && d.observed === ReadSelector
         end
         d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, at("c", reads(frame = get_output("", :q)))))
         @test d.reason === :reserved_label && d.label === :frame

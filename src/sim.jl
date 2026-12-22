@@ -583,11 +583,12 @@ Base.@nospecializeinfer function _check_recording(sim::Simulation, call::Symbol,
     blocks = sim.model.exec.table.blocks
     ranges, labels = _whole_ranges(blocks), Symbol[]
     if log_signals isa Reads
-        entries, refusals = _resolve_reads(log_signals, sim.model.deployment.build, Float64, :table)
+        reader, refusals = _resolve_reads(log_signals, sim.model.deployment.build, Float64;
+                                          source = :table)
         append!(diags, refusals)
         isempty(refusals) &&
-            (ranges = _selected_ranges(sim.model.exec.act.layout, blocks, entries))
-        labels = collect(Symbol, keys(log_signals.selectors))
+            (ranges = _selected_ranges(sim.model.exec.act.layout, blocks, reader.entries))
+        labels = log_signals.labels
     else
         log_signals isa Bool || _arg(:log_signals, log_signals)
     end
@@ -2672,12 +2673,12 @@ the series' own fields. A selector or mount whose path names no
 [component](@ref g-component) is refused as `PathResolution`, and any other
 selector that does not resolve as `ReadResolution`.
 """
-function series(sim::Simulation, @nospecialize(read_set::Reads))
+function series(sim::Simulation, read_set::Reads)
     # a label the series' fields already take could not read as a property
     # (D-474); refused before the lifecycle, as the bare NamedTuple is
-    for label in keys(read_set.selectors)
+    for label in read_set.labels
         label in _SERIES_FIELDS && throw(DiagnosticError(ReadSetMisuse(
-            observed = typeof(read_set.selectors[label]), reason = :reserved_label, label = label)))
+            observed = ReadSelector, reason = :reserved_label, label = label)))
     end
     assert_stopped(sim, :series)
     run_log = sim.run.log
@@ -2688,7 +2689,7 @@ function series(sim::Simulation, @nospecialize(read_set::Reads))
     stamps = LogStamp[_stamp_at(run_log, slot) for slot in slots]
     columns = Any[_column(run_log, slots, entry) for entry in entries]
     Series([stamp.t for stamp in stamps], [stamp.frame for stamp in stamps],
-           [stamp.boundary for stamp in stamps], NamedTuple{keys(read_set.selectors)}(Tuple(columns)))
+           [stamp.boundary for stamp in stamps], _labeled_values(read_set.labels, columns))
 end
 
 # Design: §11.2, §14.4.
@@ -2696,14 +2697,14 @@ end
 The entries at their addresses in the log's table, or a `DiagnosticError` of one
 `ReadResolution` `:not_logged` per read whose cell the log does not keep.
 """
-function _logged_entries(run_log::RunLog, @nospecialize(read_set::Reads), @nospecialize(entries::Tuple))
+function _logged_entries(run_log::RunLog, read_set::Reads, entries::Vector{Any})
     diags = Diagnostic[]
     logged_entries = Any[]
     mount = foldl(_join, read_set.prefixes; init = "")
-    for (label, entry) in zip(keys(read_set.selectors), entries)
+    for (label, selector, entry) in zip(read_set.labels, read_set.selectors, entries)
         addr = _logged_addr(entry.addr, run_log.ranges)
         if addr === nothing
-            push!(diags, ReadResolution(label = label, selector = _spell(read_set.selectors[label]),
+            push!(diags, ReadResolution(label = label, selector = _spell(selector),
                                         mount = mount, reason = :not_logged,
                                         candidates = run_log.labels))
         else

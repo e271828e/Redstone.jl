@@ -1,126 +1,47 @@
-# The read-selector family, the declared read set and the compiled reader
-# (§11.2, §13.1, §14.4, §14.7, D-276). The reader gathers one read set over an
-# executor, or over a snapshot's table through dataplane.jl's `gather_reads`.
-# It sits before the data plane, which takes these selectors as its vocabulary.
+# The read selectors, the declared read set and the resolved reader (§11.2,
+# §13.1, §14.4, §14.7, D-276), all plain data. A device binding's typed reader is
+# dataplane.jl's. The file sits before the data plane, which takes these
+# selectors as its vocabulary.
 
 # --- the selector family (§14.4), closed --------------------------------------
 
-# Design: §4.2, §5.2, §8.3, §11.2, §14.4, Appendix B, D-276, D-406, D-517.
+# Design: §4.2, §5.2, §8.3, §11.2, §14.4, §14.9, Appendix B, D-276, D-277, D-406,
+# D-490, D-516, D-517.
 """
-    GetState
+    ReadSelector
 
 The [selector](@ref g-selector) that reads one leaf of a
-[component](@ref g-component)'s state.
+[component](@ref g-component)'s state, state derivative, modes, inputs or
+outputs.
 
-[`get_state`](@ref) returns it, and [`reads`](@ref) labels it in a
-[read set](@ref g-read-set). A selector holds its address as authored. A reader
-parses the address and checks each step against the declared type when it
-resolves the selector.
+[`get_state`](@ref), [`get_deriv`](@ref), [`get_mode`](@ref),
+[`get_input`](@ref) and [`get_output`](@ref) return it, and [`reads`](@ref)
+labels it in a [read set](@ref g-read-set). It holds what it reads and its
+address as authored. A reader parses the address and checks each step against
+the declared type when it resolves the selector.
 
-`GetState` reads the live [stores](@ref g-store), so a service that evaluates
-the model resolves it. A reader over published [snapshots](@ref g-snapshot)
-refuses it as `ReadResolution`. [`GetDeriv`](@ref) and [`GetMode`](@ref) are
-the other selectors that read the live stores.
+A state, a derivative and a mode are read from the live [stores](@ref g-store),
+so a service that evaluates the model resolves them, and a reader over published
+[snapshots](@ref g-snapshot) refuses them as `ReadResolution`. An input and an
+output resolve against the [signal table](@ref g-signal-table) or a snapshot
+alike. Read at the empty path they are [integration reads](@ref
+g-inspection-read), and at any other path
+[inspection reads](@ref g-inspection-read).
 """
-struct GetState
+struct ReadSelector
+    kind::Symbol                 # :state | :deriv | :mode | :input | :output
     path::String
     leaf::Union{Symbol,String}
 end
 
-# Design: §14.4, Appendix B, D-276, D-406.
-"""
-    GetDeriv
-
-The [selector](@ref g-selector) that reads one leaf of a
-[continuous component](@ref g-continuous-component)'s state derivative.
-
-[`get_deriv`](@ref) returns it, and [`reads`](@ref) labels it in a
-[read set](@ref g-read-set). A selector holds its address as authored. A reader
-parses and checks the address when it resolves the selector.
-
-`GetDeriv` reads the live [stores](@ref g-store), like [`GetState`](@ref). A
-reader over published [snapshots](@ref g-snapshot) refuses it as
-`ReadResolution`.
-"""
-struct GetDeriv
-    path::String
-    leaf::Union{Symbol,String}
-end
-
-# Design: §14.4, Appendix B, D-276, D-406, D-490.
-"""
-    GetMode
-
-The [selector](@ref g-selector) that reads one leaf of a
-[component](@ref g-component)'s modes.
-
-[`get_mode`](@ref) returns it, and [`reads`](@ref) labels it in a
-[read set](@ref g-read-set). A selector holds its address as authored. A reader
-parses and checks the address when it resolves the selector.
-
-`GetMode` reads the live [stores](@ref g-store), like [`GetState`](@ref). A
-reader over published [snapshots](@ref g-snapshot) refuses it as
-`ReadResolution`.
-"""
-struct GetMode
-    path::String
-    leaf::Union{Symbol,String}
-end
-
-# Design: §11.2, §14.4, §14.9, Appendix B, D-276, D-277, D-517.
-"""
-    GetOutput
-
-The [selector](@ref g-selector) that reads one leaf of an output of a
-[primitive](@ref g-primitive) or an [assembly](@ref g-assembly).
-
-[`get_output`](@ref) returns it, and [`reads`](@ref) labels it in a
-[read set](@ref g-read-set). A selector holds its address as authored. A reader
-parses and checks the address when it resolves the selector.
-
-`GetOutput` resolves against the [signal table](@ref g-signal-table) or a
-published [snapshot](@ref g-snapshot) alike. With the empty path it is an
-[integration read](@ref g-inspection-read), and with any other path an
-[inspection read](@ref g-inspection-read). For an input, see
-[`GetInput`](@ref).
-"""
-struct GetOutput
-    path::String
-    leaf::Union{Symbol,String}
-end
-
-# Design: §14.4, §14.9, Appendix B, D-276, D-516, D-517.
-"""
-    GetInput
-
-The [selector](@ref g-selector) that reads one leaf of an input from the cell
-that feeds it.
-
-The input is a [primitive](@ref g-primitive)'s port or an
-[assembly](@ref g-assembly)'s face. [`get_input`](@ref) returns the selector,
-and [`reads`](@ref) labels it in a [read set](@ref g-read-set). A selector holds
-its address as authored. A reader parses and checks the address when it
-resolves the selector.
-
-`GetInput` resolves against the [signal table](@ref g-signal-table) or a
-published [snapshot](@ref g-snapshot) alike. With the empty path it is an
-[integration read](@ref g-inspection-read), and with any other path an
-[inspection read](@ref g-inspection-read).
-"""
-struct GetInput
-    path::String
-    leaf::Union{Symbol,String}
-end
-
-const ReadSelector = Union{GetState,GetDeriv,GetMode,GetInput,GetOutput}
-const StoreSelector = Union{GetState,GetDeriv,GetMode}
+_reads_store(selector::ReadSelector) = selector.kind in (:state, :deriv, :mode)
 
 _authored_leaf(leaf::Symbol) = leaf
 _authored_leaf(leaf::AbstractString) = String(leaf)
 
 # Design: §14.4, D-276, D-406.
 """
-    get_state(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> GetState
+    get_state(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> ReadSelector
 
 Return a [selector](@ref g-selector) that reads one leaf of a
 [component](@ref g-component)'s state.
@@ -166,11 +87,11 @@ See also [`get_deriv`](@ref), [`get_mode`](@ref), [`get_input`](@ref),
 [`get_output`](@ref).
 """
 get_state(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
-    GetState(String(path), _authored_leaf(leaf))
+    ReadSelector(:state, String(path), _authored_leaf(leaf))
 
 # Design: §14.4, D-276, D-406.
 """
-    get_deriv(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> GetDeriv
+    get_deriv(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> ReadSelector
 
 Return a [selector](@ref g-selector) that reads one leaf of a
 [continuous component](@ref g-continuous-component)'s state derivative.
@@ -191,11 +112,11 @@ take.
 See also [`get_input`](@ref), [`get_output`](@ref).
 """
 get_deriv(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
-    GetDeriv(String(path), _authored_leaf(leaf))
+    ReadSelector(:deriv, String(path), _authored_leaf(leaf))
 
 # Design: §7.3, §14.4, §14.7, §14.10, D-276, D-406, D-438, D-490.
 """
-    get_mode(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> GetMode
+    get_mode(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> ReadSelector
 
 Return a [selector](@ref g-selector) that reads one leaf of a
 [component](@ref g-component)'s modes.
@@ -224,11 +145,11 @@ when the read set is resolved.
 See also [`modes`](@ref), [`get_state`](@ref).
 """
 get_mode(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
-    GetMode(String(path), _authored_leaf(leaf))
+    ReadSelector(:mode, String(path), _authored_leaf(leaf))
 
 # Design: §11.2, §14.4, §14.9, D-276, D-277, D-437, D-517.
 """
-    get_output(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> GetOutput
+    get_output(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> ReadSelector
 
 Return a [selector](@ref g-selector) that reads one leaf of an output of a
 [primitive](@ref g-primitive) or an [assembly](@ref g-assembly).
@@ -259,11 +180,11 @@ refused with the [`get_input`](@ref) that reads it.
 See also [`get_input`](@ref), [`get_state`](@ref).
 """
 get_output(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
-    GetOutput(String(path), _authored_leaf(leaf))
+    ReadSelector(:output, String(path), _authored_leaf(leaf))
 
 # Design: §14.4, §14.9, §14.10, D-276, D-277, D-437, D-516, D-517.
 """
-    get_input(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> GetInput
+    get_input(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> ReadSelector
 
 Return a [selector](@ref g-selector) that reads one leaf of an input from the
 cell that feeds it.
@@ -303,22 +224,18 @@ refused as `TapResolution`, since a seed goes into a root input alone.
 See also [`get_output`](@ref), [`taps`](@ref).
 """
 get_input(path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
-    GetInput(String(path), _authored_leaf(leaf))
+    ReadSelector(:input, String(path), _authored_leaf(leaf))
 
 """The call that builds `selector`, spelled as its author wrote it."""
-_spell(selector::GetState) = "get_state(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
-_spell(selector::GetDeriv) = "get_deriv(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
-_spell(selector::GetMode) = "get_mode(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
-_spell_leaf(leaf) = isempty(String(leaf)) ? "" : ", $(repr(leaf))"
-_spell(selector::GetInput) = "get_input(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
-_spell(selector::GetOutput) = "get_output(\"$(selector.path)\"$(_spell_leaf(selector.leaf)))"
+_spell(selector::ReadSelector) =
+    "get_$(selector.kind)(\"$(selector.path)\"" *
+    (isempty(String(selector.leaf)) ? ")" : ", $(repr(selector.leaf)))")
 
 _leaf_string(selector) = String(selector.leaf)
 
 # --- the leaf address (§14.4, D-276) --------------------------------------------
 
-# A step is a `Symbol` or an `Int` tuple so a resolved chain is a legal type
-# parameter.
+# A step is a field's name or an index.
 const AccessStep = Union{Symbol,Tuple{Vararg{Int}}}
 
 # Design: §14.4, D-276.
@@ -473,23 +390,19 @@ function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
 end
 
 # Design: §14.4.
-"""Run the resolved chain `C` on `value`, unrolled so the read has no loop or branch."""
-@generated function walk_steps(value, ::Val{C}) where {C}
-    expr = :value
-    for step in C
-        expr = step isa Symbol ? :(getfield($expr, $(QuoteNode(step)))) :
-                                 :(getindex($expr, $(step...)))
+"""The sub-value a resolved chain lands on in `value`."""
+function _walk_steps(@nospecialize(value), chain::Tuple)
+    for step in chain
+        value = step isa Symbol ? getfield(value, step) : value[step...]
     end
-    quote
-        $(Expr(:meta, :inline))
-        $expr
-    end
+    value
 end
 
 # --- the declared read set (§14.7) ---------------------------------------------
 
 # Design: §5.2, §8.3, §14.2, §14.4, §14.7, §14.9, Appendix B, D-277.
-# `prefixes` is the mount chain, outermost first and empty at the root.
+# `prefixes` is the mount chain, outermost first and empty at the root. A label
+# and its selector share a position.
 """
     Reads
 
@@ -500,8 +413,8 @@ The [read set](@ref g-read-set) that holds labeled
 [`reads`](@ref) returns it, [`at`](@ref) mounts it below a prefix, and
 [`series`](@ref) takes it, as does a [`TrimProblem`](@ref)'s `reads` keyword,
 and [`taps`](@ref) builds one from each list it is given. A read set holds the
-labeled selectors as a `NamedTuple` in the order written. It also holds the
-mount chain `at` builds.
+labels and the selectors in the order written. It also holds the mount chain
+`at` builds.
 
 Every selector comes from a closed family of five, one address space for every
 reader of the model. The five are [`get_state`](@ref), [`get_deriv`](@ref),
@@ -513,9 +426,10 @@ remedy is always for the component to export it.
 A bare `NamedTuple` of selectors is refused as `ReadSetMisuse` by `series`, as
 `TrimProblemInvalid` by `trim!`, and as `ConditionNodeMisuse` by `at`.
 """
-struct Reads{NT<:NamedTuple}
-    prefixes::Tuple{Vararg{String}}
-    selectors::NT
+struct Reads
+    prefixes::Vector{String}
+    labels::Vector{Symbol}
+    selectors::Vector{ReadSelector}
 end
 
 # Design: §9.5, §14.7.
@@ -542,135 +456,125 @@ of `reads`.
 """
 reads(; selectors...) = _reads(NamedTuple(selectors))
 
-function _reads(selectors::NamedTuple)
-    for (label, selector) in pairs(selectors)
+function _reads(@nospecialize(selectors::NamedTuple))
+    labels = Symbol[keys(selectors)...]
+    for label in labels
+        selector = getfield(selectors, label)
         selector isa ReadSelector || throw(DiagnosticError(ReadSetMisuse(
             observed = typeof(selector), reason = :not_a_selector, label = label,
-            in_hand = Symbol[nameof(typeof(v)) for v in values(selectors)
-                             if v isa ReadSelector])))
+            in_hand = Symbol[Symbol(:get_, v.kind) for v in values(selectors) if v isa ReadSelector])))
     end
-    Reads((), selectors)
+    Reads(String[], labels, ReadSelector[values(selectors)...])
 end
 
-# --- the compiled reader (§14.4) ------------------------------------------------
+# --- the resolved reader (§14.4) ------------------------------------------------
 
-# An entry carries its leaf type in its type, so the gather is a tuple walk the
-# compiler unrolls and infers.
-struct StateRead{P}
+"""A read of a `type` at `offset` of the flat state buffer, or of its derivative's."""
+struct BufferRead
+    type::Any
     offset::Int
-end
-
-struct DerivRead{P}
-    offset::Int
+    deriv::Bool
 end
 
 """
-A read of component `ci`'s store `K`, `:s` or `:m`, of type `S`, its field `F`
-or the whole store where bare, walked by the chain `C`.
+A read of component `ci`'s store `:s` or `:m`, its field `field` or the whole
+store where bare, walked by `chain`.
 """
-struct StoreRead{K,S,F,C}
+struct StoreRead
+    store::Symbol
     ci::Int
+    field::Symbol
+    chain::Tuple
 end
 
+# Typed on its address, since a device's gather and a series' column loop over it.
 struct CellRead{A}
     addr::A
 end
 
-@inline _read(entry::StateRead{P}, exec::Executor) where {P} = reconstruct(P, exec.xbuf, entry.offset)
-@inline _read(entry::DerivRead{P}, exec::Executor) where {P} = reconstruct(P, exec.ẋbuf, entry.offset)
-# The stores sit in a `Vector{Any}`. Assert the type on the `Ref`, never after
-# `[]`, which boxes (code_rules.md).
-@inline _read(entry::StoreRead{K,S,F,C}, exec::Executor) where {K,S<:NamedTuple,F,C} =
-    walk_steps(getfield((_stores(exec, K)[entry.ci]::Base.RefValue{S})[], F), Val(C))
-# A bare store, its field `F` the letter, is read whole before the chain (D-438).
-@inline _read(entry::StoreRead{K,S,F,C}, exec::Executor) where {K,S,F,C} =
-    walk_steps((_stores(exec, K)[entry.ci]::Base.RefValue{S})[], Val(C))
-@inline _stores(exec::Executor, K::Symbol) = K === :s ? exec.sstores : exec.mstores
+_read(entry::BufferRead, exec::Executor) =
+    reconstruct(entry.type, entry.deriv ? exec.ẋbuf : exec.xbuf, entry.offset)
+function _read(entry::StoreRead, exec::Executor)
+    stored = _stores(exec, entry.store)[entry.ci][]
+    _walk_steps(is_bare(stored) ? stored : getfield(stored, entry.field), entry.chain)
+end
 @inline _read(entry::CellRead, table::SignalTable) = gather_cell(table, entry.addr)
-@inline _read(entry::CellRead, exec::Executor) = _read(entry, exec.table)
+_read(entry::CellRead, exec::Executor) = _read(entry, exec.table)
+_stores(exec::Executor, store::Symbol) = store === :s ? exec.sstores : exec.mstores
 
 # Design: §14.4.
-# The entries bake one activation's offsets and store types, so `T` must match
-# the executor's. A mismatch is refused, never read from another cell's slot.
-"""A compiled read set for the activation `T`, its labels `L` and its typed entries."""
-struct Reader{T,L,E<:Tuple}
-    entries::E
+# The entries bake one activation's offsets and types, so `T` must match the
+# executor's. A mismatch is refused, never read from another cell's slot.
+"""A read set resolved at the activation `T`, a label and its entry at one position."""
+struct Reader{T}
+    labels::Vector{Symbol}
+    entries::Vector{Any}
 end
 
-Reader{T,L}(entries::E) where {T,L,E<:Tuple} = Reader{T,L,E}(entries)
-
-@inline gather_reads(reader::Reader{T,L}, exec::Executor{T}) where {T,L} =
-    NamedTuple{L}(_read_entries(reader.entries, exec))
-
+# Design: D-488.
+# Every entry is walked as data, so a new read set compiles nothing.
+"""The labeled values `reader` reads on `holder`, an executor or a nominal table."""
+gather_reads(reader::Reader{T}, exec::Executor{T}) where {T} = _gather_entries(reader, exec)
+gather_reads(reader::Reader{Float64}, table::SignalTable) = _gather_entries(reader, table)
 gather_reads(::Reader{T}, ::Executor{S}) where {T,S} = _activation_mismatch("reader", T, S)
 
-# A read set can pass 32 labels, where a `map` allocates (code_rules.md).
-# `source` is an executor or, from dataplane.jl's `gather_reads`, a table.
-@generated _read_entries(entries::Tuple, source) =
-    _unrolled_tuple(i -> :(_read(entries[$i], source)), fieldcount(entries))
+_gather_entries(reader::Reader, holder) =
+    _labeled_values(reader.labels, Any[_read(entry, holder) for entry in reader.entries])
+
+"""The `NamedTuple` of `labels` over the vector `gathered`."""
+_labeled_values(labels, gathered::Vector) = NamedTuple{Tuple(labels)}(Tuple(gathered))
 
 # --- resolution (§14.4, §13.1) --------------------------------------------------
 
-# Design: §11.2, §13.1, §13.2, §14.4, §14.8, §14.10, Appendix C, D-406, D-407.
+# Design: §11.2, §13.1, §13.2, §14.4, §14.8, §14.10, Appendix C, D-406, D-407,
+# D-488.
 """
-Compile `read_set` against `build` for a reader over `source`, `:executor` or
-`:table`, and throw every refusal in one `DiagnosticError`.
+Resolve `read_set` against `build` for a reader over `source`, `:executor`,
+`:table` or `:model`, and throw every refusal in one `DiagnosticError`.
 """
-function _compile_reads(@nospecialize(read_set::Reads), build::Build, ::Type{T} = Float64;
+function _compile_reads(read_set::Reads, build::Build, ::Type{T} = Float64;
                         source::Symbol = :executor) where {T}
-    entries, diags = _resolve_reads(read_set, build, T, source)
+    reader, diags = _resolve_reads(read_set, build, T; source)
     isempty(diags) || throw(DiagnosticError(diags))
-    Reader{T,keys(read_set.selectors)}(Tuple(entries))
+    reader
 end
 
-# Design: §14.2.
-_compile_reads(other, ::Build, ::Type = Float64) = throw(DiagnosticError(
-    ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set)))
-
-# Design: §14.8, §14.9, D-277.
-"""Return the entries of `read_set` that resolved and the collected refusals."""
-_resolve_reads(@nospecialize(read_set::Reads), build::Build, ::Type{T}, source::Symbol) where {T} =
-    _resolve_entries(_labeled(read_set.selectors), read_set.prefixes, build, T, source)
-
 # Design: D-407.
-# Iterating the `NamedTuple`'s `pairs` would compile once per label set.
-"""The `(label, selector)` pairs of `selectors`, in a plain vector."""
-_labeled(@nospecialize(selectors::NamedTuple)) =
-    Any[(label, getfield(selectors, label)) for label in keys(selectors)]
+_compile_reads(@nospecialize(other), ::Build, ::Type = Float64; source = :executor) =
+    throw(DiagnosticError(ReadSetMisuse(observed = typeof(other), reason = :not_a_read_set)))
 
-# Design: §13.1, D-488.
+# Design: §13.1, §14.8, §14.9, D-277, D-488.
 # Each read is resolved before the next is rebased, so the refusals keep the
 # authored order.
-"""
-Resolve the `(label, selector)` pairs in `labeled` for `source`, `:executor`,
-`:table` or `:model`, and return the entries and the collected refusals.
-"""
-Base.@nospecializeinfer function _resolve_entries(@nospecialize(labeled), prefixes::Tuple{Vararg{String}}, build::Build,
-                          ::Type{T}, source::Symbol) where {T}
-    act = activation(build, T)
+"""Return the reader of the reads that resolved and the collected refusals."""
+function _resolve_reads(read_set::Reads, build::Build, ::Type{T}; source::Symbol = :executor) where {T}
     diags = Diagnostic[]
-    entries = Any[]
-    mount_point = _mount(prefixes, build, diags)
-    mount_point === nothing && return (entries, diags)
-    for (label, authored) in labeled
-        read = _rebase(authored, label, mount_point..., build, diags)
-        read === nothing && continue
-        # A table source holds no stores (§11.2, §14.4).
-        if source === :table && read.selector isa StoreSelector
-            push!(diags, _reader_violation(read, :store_selector;
-                                           declares = _store_family(read.selector)))
-            continue
-        end
-        entry = _resolve_selector(read.selector, read, build, act, diags)
-        entry === nothing && continue
-        # Checked after resolving, so a wrong address keeps its reason (D-488).
-        if source === :model && read.selector isa GetDeriv
-            push!(diags, _reader_violation(read, :deriv_at_rest))
-            continue
-        end
-        push!(entries, entry)
+    reader = Reader{T}(read_set.labels, Any[])
+    mount_point = _mount(read_set.prefixes, build, diags)
+    mount_point === nothing && return (reader, diags)
+    for (label, authored) in zip(read_set.labels, read_set.selectors)
+        entry = _resolve_read(authored, label, mount_point..., build, activation(build, T), source, diags)
+        entry === nothing || push!(reader.entries, entry)
     end
-    (entries, diags)
+    (reader, diags)
+end
+
+# Design: §11.2, §14.4, D-488.
+"""The entry of one selector under its mount, or `nothing` with its refusal in `diags`."""
+function _resolve_read(authored::ReadSelector, label::Union{Nothing,Symbol}, mount::String,
+                       @nospecialize(level), build::Build, act::Activation, source::Symbol,
+                       diags::Vector{Diagnostic})
+    read = _rebase(authored, label, mount, level, build, diags)
+    read === nothing && return nothing
+    # A table source holds no stores (§11.2, §14.4).
+    source === :table && _reads_store(authored) &&
+        return (push!(diags, _reader_violation(read, :store_selector;
+                                               declares = _store_family(authored))); nothing)
+    entry = _resolve_address(read, build, act, diags)
+    # Checked after resolving, so a wrong address keeps its reason (D-488).
+    entry !== nothing && source === :model && authored.kind === :deriv &&
+        return (push!(diags, _reader_violation(read, :deriv_at_rest)); nothing)
+    entry
 end
 
 # --- the mount step (§14.3, §14.9, D-277) -------------------------------------
@@ -692,7 +596,7 @@ end
 Walk the mount chain from the root and return the joined mount path and the
 level it reaches, or `nothing` with the chain's one refusal collected.
 """
-function _mount(prefixes::Tuple{Vararg{String}}, build::Build, diags::Vector{Diagnostic})
+function _mount(prefixes::Vector{String}, build::Build, diags::Vector{Diagnostic})
     mount, level, description = "", first(build.structure.levels).instance, ""
     for (i, prefix) in enumerate(prefixes)
         description = (i == 1 ? "the read set" : description * " →") * " at(\"$prefix\")"
@@ -725,66 +629,54 @@ end
 # Design: D-438.
 # A headless address takes its head here, since every later step reads a name.
 """The read rebased to the root, or `nothing` with the refusal collected."""
-function _rebase(authored::StoreSelector, label::Union{Nothing,Symbol},
-                 mount::String, @nospecialize(level), build::Build, diags::Vector{Diagnostic})
+function _rebase(authored::ReadSelector, label::Union{Nothing,Symbol}, mount::String,
+                 @nospecialize(level), build::Build, diags::Vector{Diagnostic})
     walked = _walked_address(authored, label, mount, level, build, diags)
     walked === nothing && return nothing
+    _reads_store(authored) || return _rebase_signal(authored, label, mount, walked..., build, diags)
     path, head, steps = walked
-    selector = typeof(authored)(path, authored.leaf)
-    shape = head === nothing ? _read_shape(selector, build) : nothing
-    if shape !== nothing
-        declared, letter, reason, declares, candidates = shape
-        head = _supplied_head(declared, letter)
+    selector = ReadSelector(authored.kind, path, authored.leaf)
+    store = head === nothing ? _addressed_store(selector, build, activation(build, Float64)) : nothing
+    if store !== nothing        # else named, or refused by the resolver
+        head = _supplied_head(store.declared, store.letter)
         head === nothing &&
-            return (push!(diags, _reader_violation(label, authored, mount, reason;
-                                                   declares = declares, candidates = candidates));
+            return (push!(diags, _reader_violation(label, authored, mount, :store_shape;
+                                                   declares = _store_family(authored),
+                                                   candidates = _store_names(store)));
                     nothing)
     end
     MountedRead(label, authored, mount, selector, nothing, head, steps)
 end
 
-# Design: D-438.
+# Design: §7.1, §7.3, §14.4, D-276, D-438, D-490.
 """
-The store a headless selector reads, its letter, the refusal's reason and
-family and the names in hand, or `nothing` where the resolver refuses first.
+The store a state, derivative or mode selector reads, its component `ci`, its
+declared value at `act` and its letter, or `nothing` where the path has none.
 """
-function _read_shape(selector::GetState, build::Build)
+function _addressed_store(selector::ReadSelector, build::Build, act::Activation)
     ci = findfirst(component -> component.path == selector.path, build.structure.components)
     ci === nothing && return nothing
-    tier = build.structure.components[ci].tier
-    declared = state_decls(activation(build, Float64).decls[ci], tier)
-    letter = tier === CONTINUOUS ? default_name(x_init) : default_name(s_init)
-    (declared, letter, :store_shape, :state_field, _store_names(declared, letter))
+    entry, decl = build.structure.components[ci], act.decls[ci]
+    selector.kind === :mode && return (; ci, declared = m_init(entry.instance), letter = default_name(m_init))
+    entry.tier === CONTINUOUS && return (; ci, declared = decl.x, letter = default_name(x_init))
+    selector.kind === :deriv ? nothing : (; ci, declared = decl.s, letter = default_name(s_init))
 end
 
-function _read_shape(selector::GetDeriv, build::Build)
-    ci = findfirst(component -> component.path == selector.path, build.structure.components)
-    (ci === nothing || build.structure.components[ci].tier !== CONTINUOUS) && return nothing
-    declared = activation(build, Float64).decls[ci].x
-    letter = default_name(x_init)
-    (declared, letter, :store_shape, :state_field, _store_names(declared, letter))
-end
-
-# Design: D-438, D-490.
-function _read_shape(selector::GetMode, build::Build)
-    ci = findfirst(component -> component.path == selector.path, build.structure.components)
-    ci === nothing && return nothing
-    declared = m_init(build.structure.components[ci].instance)
-    letter = default_name(m_init)
-    (declared, letter, :store_shape, :mode_field, _store_names(declared, letter))
-end
+# Design: D-253, D-438.
+# A diagnostic holds the list, so it must be a fresh vector.
+"""The names a store declares, its letter where it is bare and none for `nothing`."""
+_store_names(store) = Symbol[keys(_keyed(store.declared, store.letter))...]
 
 # Design: §14.4, §14.9, D-277, D-437, D-516, D-517.
-function _rebase(authored::Union{GetInput,GetOutput}, label::Union{Nothing,Symbol},
-                 mount::String, @nospecialize(level), build::Build, diags::Vector{Diagnostic})
-    walked = _walked_address(authored, label, mount, level, build, diags)
-    walked === nothing && return nothing
-    path, head, steps = walked
+"""`_rebase` for an input or an output, whose name resolves to the cell it is read in."""
+function _rebase_signal(authored::ReadSelector, label::Union{Nothing,Symbol}, mount::String,
+                        path::String, head::Union{Nothing,Symbol}, steps::Vector{AccessStep},
+                        build::Build, diags::Vector{Diagnostic})
     structure, decls = build.structure, activation(build, Float64).decls
     ci = findfirst(component -> component.path == path, structure.components)
     inputs = _input_faces_at(structure, decls, path)
     outputs = ci === nothing ? _exported_faces(structure, path) : _ports(build.outputs.components[ci])
-    reads_input = authored isa GetInput
+    reads_input = authored.kind === :input
     names, other_names = reads_input ? (inputs, outputs) : (outputs, inputs)
     side = ci === nothing ? (reads_input ? :input_face : :output_face) :
                             (reads_input ? :input_port : :output_port)
@@ -806,7 +698,7 @@ function _rebase(authored::Union{GetInput,GetOutput}, label::Union{Nothing,Symbo
     end
     producer = !reads_input && ci !== nothing ? (path, head) : terminal_producer(structure, (path, head))
     # A root input stays a `get_input`, since linearization's `u` list seeds it.
-    selector = reads_input && isempty(first(producer)) ? GetInput(producer...) : GetOutput(producer...)
+    selector = ReadSelector(reads_input && isempty(first(producer)) ? :input : :output, producer...)
     MountedRead(label, authored, mount, selector, head, last(producer), steps)
 end
 
@@ -836,15 +728,6 @@ _face_producer(structure::Structure, decls::Vector{Decls}, path::String, face::S
 
 # --- the resolvers (§14.4) ------------------------------------------------------
 
-# Design: §13.3, D-277.
-"""The index of the component `read` names, or `nothing` with `:assembly_path` collected."""
-function _read_component(read::MountedRead, structure::Structure, diags::Vector{Diagnostic})
-    ci = findfirst(component -> component.path == read.selector.path, structure.components)
-    ci === nothing || return ci
-    push!(diags, _reader_violation(read, :assembly_path))
-    nothing
-end
-
 # Design: D-277.
 """The `ReadResolution` that refuses a read, spelled as its author wrote it."""
 _reader_violation(read::MountedRead, reason::Symbol; kw...) =
@@ -865,8 +748,7 @@ _leaf_violation(read::MountedRead, refusal::LeafRefusal) =
     _reader_violation(read, refusal.reason; step = refusal.step,
                       declared = refusal.declared, candidates = refusal.candidates)
 
-_store_family(::Union{GetState,GetDeriv}) = :state_field
-_store_family(::GetMode) = :mode_field
+_store_family(selector::ReadSelector) = selector.kind === :mode ? :mode_field : :state_field
 
 # Design: §14.4.
 """The chain `read`'s steps reach under `P`, or `nothing` with the refusal collected."""
@@ -877,52 +759,36 @@ function _leaf_chain(read::MountedRead, ::Type{P}, diags::Vector{Diagnostic}) wh
     nothing
 end
 
-# Design: D-438.
-"""The names a store declares, its letter where it is bare and none for `nothing`."""
-_store_names(declared, letter::Symbol) = Symbol[keys(_keyed(declared, letter))...]
-
-
-"""The declared type of the store's field `head`, or `nothing` where it has none."""
-function _store_field_type(declared, head::Symbol, letter::Symbol)
-    fields = _keyed(declared, letter)
-    haskey(fields, head) ? typeof(fields[head]) : nothing
-end
-
-# Design: D-253.
-# The payload holds `declared`, so it must be a fresh vector.
-_undeclared_violation(read::MountedRead, declares::Symbol, declared::Vector{Symbol}) =
-    _reader_violation(read, :undeclared; declares = declares, candidates = declared)
-
-"""
-Look up `read`'s head in the store `declared` and resolve its steps, returning
-the field's type and the chain, or `nothing` with the refusal collected.
-"""
-function _store_leaf(read::MountedRead, declared, letter::Symbol, declares::Symbol,
-                     diags::Vector{Diagnostic})
-    field_type = _store_field_type(declared, read.head, letter)
-    field_type === nothing &&
-        return (push!(diags, _undeclared_violation(read, declares, _store_names(declared, letter)));
-                nothing)
-    chain = _leaf_chain(read, field_type, diags)
-    chain === nothing ? nothing : (field_type, chain)
-end
-
-# Design: §7.1, §14.4, D-276.
-function _resolve_selector(selector::GetState, read::MountedRead, build::Build,
-                           act::Activation, diags::Vector{Diagnostic})
-    ci = _read_component(read, build.structure, diags)
-    ci === nothing && return nothing
-    decl, tier = act.decls[ci], build.structure.components[ci].tier
-    letter = tier === CONTINUOUS ? default_name(x_init) : default_name(s_init)
-    resolved = _store_leaf(read, state_decls(decl, tier), letter, :state_field, diags)
-    resolved === nothing && return nothing
-    tier === CONTINUOUS || return StoreRead{:s,typeof(decl.s),read.head,last(resolved)}(ci)
-    sub_type, offset = _state_location(decl, act.layout, ci, (read.head, last(resolved)...))
-    StateRead{sub_type}(offset)
+# Design: §7.1, §7.3, §13.3, §14.4, D-276, D-277, D-438, D-490.
+# A signal's name was resolved to a cell by `_rebase_signal`, so the head names
+# one.
+"""The entry of a rebased read at `act`, or `nothing` with its refusal in `diags`."""
+function _resolve_address(read::MountedRead, build::Build, act::Activation, diags::Vector{Diagnostic})
+    selector = read.selector
+    if !_reads_store(selector)
+        addr = act.layout.addr[(selector.path, read.head)]
+        chain = _leaf_chain(read, _port_type(addr), diags)
+        return chain === nothing ? nothing : CellRead(_location(addr, chain))
+    end
+    store = _addressed_store(selector, build, act)
+    if store === nothing
+        at_component = any(component -> component.path == selector.path, build.structure.components)
+        push!(diags, _reader_violation(read, at_component ? :discrete_deriv : :assembly_path))
+        return nothing
+    end
+    fields = _keyed(store.declared, store.letter)
+    haskey(fields, read.head) ||
+        return (push!(diags, _reader_violation(read, :undeclared; declares = _store_family(selector),
+                                               candidates = _store_names(store))); nothing)
+    chain = _leaf_chain(read, typeof(fields[read.head]), diags)
+    chain === nothing && return nothing
+    store.letter === :x || return StoreRead(store.letter, store.ci, read.head, chain)
+    sub_type, offset = _state_location(act.decls[store.ci], act.layout, store.ci, (read.head, chain...))
+    BufferRead(sub_type, offset, selector.kind === :deriv)
 end
 
 # Design: §7.1, D-438.
-# `DerivRead` reads `ẋbuf` at this offset, since `ẋ` has `x`'s shape.
+# `ẋbuf` is read at this offset too, since `ẋ` has `x`'s shape.
 """
 The type and the `xbuf` offset of the sub-value `chain` reaches in component
 `ci`'s state.
@@ -930,85 +796,19 @@ The type and the `xbuf` offset of the sub-value `chain` reaches in component
 _state_location(decl::Decls, layout::Layout, ci::Int, chain::Tuple) =
     _location(first(layout.xblocks[ci]) - 1, typeof(_keyed(decl.x, default_name(x_init))), chain)
 
-# Design: §7.3, D-490.
-# The `m` store's type is `m_init`'s on every activation.
-function _resolve_selector(selector::GetMode, read::MountedRead, build::Build,
-                           act::Activation, diags::Vector{Diagnostic})
-    ci = _read_component(read, build.structure, diags)
-    ci === nothing && return nothing
-    declared = m_init(build.structure.components[ci].instance)
-    resolved = _store_leaf(read, declared, default_name(m_init), :mode_field, diags)
-    resolved === nothing && return nothing
-    StoreRead{:m,typeof(declared),read.head,last(resolved)}(ci)
-end
-
-function _resolve_selector(selector::GetDeriv, read::MountedRead, build::Build,
-                           act::Activation, diags::Vector{Diagnostic})
-    ci = _read_component(read, build.structure, diags)
-    ci === nothing && return nothing
-    decl, tier = act.decls[ci], build.structure.components[ci].tier
-    if tier !== CONTINUOUS
-        push!(diags, _reader_violation(read, :discrete_deriv))
-        return nothing
-    end
-    resolved = _store_leaf(read, decl.x, default_name(x_init), :state_field, diags)
-    resolved === nothing && return nothing
-    sub_type, offset = _state_location(decl, act.layout, ci, (read.head, last(resolved)...))
-    DerivRead{sub_type}(offset)
-end
-
-# `_rebase` resolved the name to a cell, so the head names one.
-function _resolve_selector(selector::Union{GetInput,GetOutput}, read::MountedRead, build::Build,
-                           act::Activation, diags::Vector{Diagnostic})
-    addr = act.layout.addr[(selector.path, read.head)]
-    chain = _leaf_chain(read, _port_type(addr), diags)
-    chain === nothing && return nothing
-    CellRead(_location(addr, chain))
-end
-
 # --- reads evaluated by hand (§14.4, D-488) -----------------------------------
 
-# These build no `Reader` and walk a store's chain as data, so a new address
-# compiles nothing.
-_home_value(@nospecialize(entry::StateRead), exec::Executor) =
-    reconstruct(first(typeof(entry).parameters), exec.xbuf, entry.offset)
-_home_value(@nospecialize(entry::DerivRead), exec::Executor) =
-    reconstruct(first(typeof(entry).parameters), exec.ẋbuf, entry.offset)
-function _home_value(@nospecialize(entry::StoreRead), exec::Executor)
-    K, S, F, C = typeof(entry).parameters
-    stored = _stores(exec, K)[entry.ci][]
-    _walk_data(S <: NamedTuple ? getfield(stored, F) : stored, C)
-end
-_home_value(@nospecialize(entry::CellRead), exec::Executor) = gather_cell(exec.table, entry.addr)
-_home_value(@nospecialize(entry::CellRead), table::SignalTable) = gather_cell(table, entry.addr)
-
-function _walk_data(@nospecialize(value), chain::Tuple)
-    for step in chain
-        value = step isa Symbol ? getfield(value, step) : value[step...]
-    end
-    value
-end
-
 # Design: D-488.
-# A lone selector's one refusal is thrown alone.
+"""Read one selector on `holder`, an executor or a table, its one refusal thrown alone."""
 function gather_selector(selector::ReadSelector, build::Build, ::Type{T}, source::Symbol, holder) where {T}
-    entries, diags = _resolve_entries(((nothing, selector),), (), build, T, source)
-    isempty(diags) || throw(DiagnosticError(only(diags)))
-    _home_value(only(entries), holder)
+    diags = Diagnostic[]
+    entry = _resolve_read(selector, nothing, "", first(build.structure.levels).instance, build,
+                          activation(build, T), source, diags)
+    entry === nothing && throw(DiagnosticError(only(diags)))
+    _read(entry, holder)
 end
-function gather_read_set(@nospecialize(read_set::Reads), build::Build, ::Type{T}, source::Symbol,
-                         holder) where {T}
-    entries, diags = _resolve_reads(read_set, build, T, source)
-    isempty(diags) || throw(DiagnosticError(diags))
-    gather_entries(read_set, entries, holder)
-end
-
-"""Read `entries`, resolved from `read_set`, on `holder`, an executor or a snapshot's table."""
-gather_entries(@nospecialize(read_set::Reads), entries::Vector{Any}, holder) =
-    _labeled_values(keys(read_set.selectors), Any[_home_value(entry, holder) for entry in entries])
-
-"""The `NamedTuple` of `labels` over the vector `gathered`."""
-_labeled_values(labels, gathered::Vector) = NamedTuple{Tuple(labels)}(Tuple(gathered))
+gather_read_set(read_set::Reads, build::Build, ::Type{T}, source::Symbol, holder) where {T} =
+    gather_reads(_compile_reads(read_set, build, T; source), holder)
 
 # Design: D-407.
 _not_a_read_set(@nospecialize(other)) = throw(DiagnosticError(

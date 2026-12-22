@@ -207,7 +207,7 @@ at(prefix::AbstractString, node::ConditionNode) =
 at(prefix::AbstractString, read_set::Reads) =
     isempty(prefix) ? throw(DiagnosticError(ReadSetMisuse(
         observed = typeof(prefix), reason = :empty_prefix))) :
-    Reads((String(prefix), read_set.prefixes...), read_set.selectors)
+    Reads(String[prefix; read_set.prefixes], read_set.labels, read_set.selectors)
 at(::AbstractString, other) = _node_misuse(other, ())
 
 # Design: §14.2, D-065, D-204.

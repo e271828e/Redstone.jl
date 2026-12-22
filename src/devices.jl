@@ -41,7 +41,7 @@ exists and its reads stay legal. Its two write calls, `stage!` and `report!`,
 are refused as `DeviceContractMismatch` instead of landing where nothing reads
 them.
 """
-mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,Reader},ST<:SignalTable}
+mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,BindingReader},ST<:SignalTable}
     const who::String
     const b::B
     const writer::Writer

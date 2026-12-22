@@ -22,10 +22,10 @@ mounts it below a prefix. A tap set holds these fields, each a [`Reads`](@ref).
 
 Their labels become the axes of the matrices `linearize` returns.
 """
-struct Taps{X<:Reads,U<:Reads,Y<:Reads}
-    x::X
-    u::U
-    y::Y
+struct Taps
+    x::Reads
+    u::Reads
+    y::Reads
 end
 
 # Design: §14.10, D-272.
@@ -293,21 +293,18 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
     outputs = length(x_entries)+1:length(entries)
     Linearization(readings[states], site_values[states], site_values[inputs], readings[outputs],
                   J[states, states], J[states, inputs], J[outputs, states], J[outputs, inputs],
-                  keys(tap_set.x.selectors), keys(tap_set.u.selectors), keys(tap_set.y.selectors))
+                  Tuple(tap_set.x.labels), Tuple(tap_set.u.labels), Tuple(tap_set.y.labels))
 end
 
 # --- the pieces the service is built out of --------------------------------------
 
-# Design: §14.10, D-272.
-_tap_kind(::Val{:x}) = GetState
-_tap_kind(::Val{:u}) = GetInput
-_tap_kind(::Val{:y}) = GetOutput
+# Design: §14.10, D-272, D-490.
+"""The kind of selector each tap list takes."""
+const _TAP_KINDS = (x = :state, u = :input, y = :output)
 
-# Design: §14.10, D-490.
-_tap(::Union{GetState,GetDeriv}) = :x  # COV_EXCL_LINE
-_tap(::GetOutput) = :y  # COV_EXCL_LINE
-_tap(::GetInput) = :u  # COV_EXCL_LINE
-_tap(::GetMode) = nothing  # COV_EXCL_LINE
+"""The tap list `selector` belongs in, or `nothing` for a mode."""
+_tap(selector::ReadSelector) =
+    selector.kind === :deriv ? :x : findfirst(==(selector.kind), _TAP_KINDS)
 
 """The `TapResolution` of the tap set's own refusal of `read`."""
 _tap_violation(read::MountedRead, reason::Symbol; kw...) =
@@ -326,30 +323,30 @@ _tap_violation(label::Symbol, authored, mount::String, reason::Symbol; kw...) =
 # types. The kind check reads the selector as authored, before the rebase.
 """
 Return the seeded `x`, `u` and `y` entries, an `x` entry as its `xbuf` slot and
-`DerivRead`, or throw every violation in one `DiagnosticError`.
+the read of its derivative, or throw every violation in one `DiagnosticError`.
 """
 function _resolve_taps(tap_set::Taps, build::Build, ::Type{T}) where {T}
     nominal_act, act = activation(build, Float64), activation(build, T)
     diags = Diagnostic[]
     seeded_by = Dict{Any,Symbol}()       # seed site => the label that seeds it
-    failed_prefixes = Set{Tuple{Vararg{String}}}()
+    failed_prefixes = Set{Vector{String}}()
     entries = map((:x, :u, :y)) do list
         resolved = Any[]
         read_set = getfield(tap_set, list)
         read_set.prefixes in failed_prefixes && return resolved
         mount_point = _mount(read_set.prefixes, build, diags)
         mount_point === nothing && (push!(failed_prefixes, read_set.prefixes); return resolved)
-        for (label, authored) in pairs(read_set.selectors)
-            if !(authored isa _tap_kind(Val(list)))
+        for (label, authored) in zip(read_set.labels, read_set.selectors)
+            if authored.kind !== _TAP_KINDS[list]
                 push!(diags, _tap_violation(label, authored, first(mount_point), :tap_kind;
                                             list = list))
                 continue
             end
             read = _rebase(authored, label, mount_point..., build, diags)
             read === nothing && continue
-            nominal_entry = _resolve_selector(read.selector, read, build, nominal_act, diags)
+            nominal_entry = _resolve_address(read, build, nominal_act, diags)
             nominal_entry === nothing && continue
-            entry = _seeded_tap(Val(list), nominal_entry, read.selector, read, build, act, diags)
+            entry = _seeded_tap(Val(list), nominal_entry, read, build, act, diags)
             entry === nothing && continue
             site = _site_key(Val(list), entry)
             if site !== nothing && haskey(seeded_by, site)
@@ -368,7 +365,7 @@ end
 
 # Design: D-272.
 """The site an entry seeds, one per leaf whatever its spelling, or `nothing` for `y`."""
-_site_key(::Val{:x}, entry::Tuple{Int,DerivRead}) = first(entry)
+_site_key(::Val{:x}, entry::Tuple{Int,BufferRead}) = first(entry)
 _site_key(::Val{:u}, entry::CellRead) = entry.addr
 _site_key(::Val{:y}, ::CellRead) = nothing
 
@@ -384,23 +381,28 @@ end
 
 # Design: D-197.
 """The tap's entry at the seeded activation, or `nothing` with its violation in `diags`."""
-_seeded_tap(::Val{:x}, ::StoreRead, ::GetState, read::MountedRead, ::Build, ::Activation,
+_seeded_tap(::Val{:x}, ::StoreRead, read::MountedRead, ::Build, ::Activation,
             diags::Vector{Diagnostic}) =
     (push!(diags, _tap_violation(read, :discrete_state)); nothing)
 
 # Design: §9.2.
 # The offset is `T`-independent, so the seeded entry is the nominal one retyped.
-function _seeded_tap(::Val{:x}, entry::StateRead{P}, ::GetState, read::MountedRead,
-                     ::Build, ::Activation{T}, diags::Vector{Diagnostic}) where {P,T}
-    _check_seedable(read, P, diags) || return nothing
-    (entry.offset + 1, DerivRead{retype(T, P)}(entry.offset))
+function _seeded_tap(::Val{:x}, entry::BufferRead, read::MountedRead, ::Build, ::Activation{T},
+                     diags::Vector{Diagnostic}) where {T}
+    _check_seedable(read, entry.type, diags) || return nothing
+    (entry.offset + 1, BufferRead(retype(T, entry.type), entry.offset, true))
 end
 
-# Design: §8.2, D-168, D-263, D-277, D-468.
-function _seeded_tap(::Val{:u}, entry::CellRead, ::GetInput, read::MountedRead,
-                     build::Build, act::Activation{T}, diags::Vector{Diagnostic}) where {T}
+# Design: §8.2, D-168, D-263, D-277, D-468, D-516.
+function _seeded_tap(::Val{:u}, entry::CellRead, read::MountedRead, build::Build,
+                     act::Activation{T}, diags::Vector{Diagnostic}) where {T}
     structure = build.structure
     face = read.head
+    # A fed input arrives rebased to its producer's output, and a seed goes into a
+    # root input alone.
+    read.selector.kind === :input ||
+        return (push!(diags, _tap_violation(read, :internally_wired;
+                                            producer = (read.selector.path, face))); nothing)
     _check_seedable(read, _port_type(entry.addr), diags) || return nothing
     k = findfirst(==(face), structure.root_inputs)
     root_type = structure.root_types[k]
@@ -429,15 +431,6 @@ function _seeded_tap(::Val{:u}, entry::CellRead, ::GetInput, read::MountedRead,
     nothing
 end
 
-# Design: D-516.
-# Reached from a `get_input` the kind check admitted: a fed input arrives
-# rebased to its producer's `get_output`, and a seed goes into a root input
-# alone.
-_seeded_tap(::Val{:u}, ::CellRead, selector::GetOutput, read::MountedRead, ::Build,
-            ::Activation, diags::Vector{Diagnostic}) =
-    (push!(diags, _tap_violation(read, :internally_wired; producer = (selector.path, read.head)));
-     nothing)
-
 # Design: §14.10, D-510.
 """
 The first part along `chain` that `S` keeps as `P` declares it, as its nearest
@@ -454,13 +447,13 @@ function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
     (declared = landed(P, holder), step = join(_step_string(step) for step in chain[holder+1:k]))
 end
 
-function _seeded_tap(::Val{:y}, entry::CellRead, selector::GetOutput, read::MountedRead,
-                     ::Build, act::Activation, diags::Vector{Diagnostic})
+function _seeded_tap(::Val{:y}, entry::CellRead, read::MountedRead, ::Build, act::Activation,
+                     diags::Vector{Diagnostic})
     leaf_type = _port_type(entry.addr)
     leaf_type <: Real ||
         return (push!(diags, _tap_violation(read, :vector_tap; declared = leaf_type));
                 nothing)
-    CellRead(_location(act.layout.addr[(selector.path, read.head)], Tuple(read.steps)))
+    CellRead(_location(act.layout.addr[(read.selector.path, read.head)], Tuple(read.steps)))
 end
 
 _site_value(exec::Executor, site::Int) = ForwardDiff.value(exec.xbuf[site])
