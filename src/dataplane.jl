@@ -71,62 +71,26 @@ _held_batch(cell::StagingCell{B}) where {B} =
 # --- the diagnostic channel (§11.8, §13.2, Appendix C) -------------------------
 
 # Design: §11.8, Appendix C.
-# `KindCounts` keeps a field per member in this order and `_kind` a method per
-# member, both written by hand.
-"""The closed set of kinds the diagnostic channel carries."""
-const KINDS = (MalformedDatum, OutOfClaimEntry, ClaimedFaceEntry, EntryTypeMismatch,
-               ChatteringBudget, FiringBudget, StepFloor, DebtReanchor, UnboundedRun, ThreadBudget,
-               DeviceCrash, DeviceJoinTimeout, ReplayDiscardedStaging, EmptyGreedyClaim, LogMemory)
+"""The closed set of kinds the diagnostic channel carries, each under its count's name."""
+const KINDS = (malformed = MalformedDatum, out_of_claim = OutOfClaimEntry,
+               claimed_face = ClaimedFaceEntry, type_mismatch = EntryTypeMismatch,
+               chattering = ChatteringBudget, firing = FiringBudget, step_floor = StepFloor,
+               reanchor = DebtReanchor, unbounded = UnboundedRun, thread_budget = ThreadBudget,
+               crash = DeviceCrash, join_timeout = DeviceJoinTimeout,
+               replay_discarded = ReplayDiscardedStaging, empty_greedy = EmptyGreedyClaim,
+               log_memory = LogMemory)
 
 """The closed set as a union, what a ring holds and `report_cell!` admits."""
-const DiagValue = Union{KINDS...}
+const DiagValue = Union{values(KINDS)...}
+
+"""The per-kind counts of nothing reported."""
+const NO_COUNTS = map(Returns(0), KINDS)
 
 # Design: §11.8.
-# A fixed-shape isbits record, never a `Dict`, with a field per kind in
-# `KINDS`'s order.
-"""The per-kind counts, of a batch's suppressed diagnostics or of a loop's totals."""
-struct KindCounts
-    malformed::Int
-    out_of_claim::Int
-    claimed_face::Int
-    type_mismatch::Int
-    chattering::Int
-    firing::Int
-    step_floor::Int
-    reanchor::Int
-    unbounded::Int
-    thread_budget::Int
-    crash::Int
-    join_timeout::Int
-    replay_discarded::Int
-    empty_greedy::Int
-    log_memory::Int
-end
-KindCounts() = KindCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+"""The per-kind counts, of a batch's suppressed diagnostics or of a loop's totals, as bits."""
+const KindCounts = typeof(NO_COUNTS)
 
-# Defined on the type, so a renderer names a kind no retained value carries.
-_kind(::Type{MalformedDatum})   = :malformed  # COV_EXCL_LINE
-_kind(::Type{OutOfClaimEntry})  = :out_of_claim  # COV_EXCL_LINE
-_kind(::Type{ClaimedFaceEntry}) = :claimed_face  # COV_EXCL_LINE
-_kind(::Type{EntryTypeMismatch}) = :type_mismatch  # COV_EXCL_LINE
-_kind(::Type{ChatteringBudget}) = :chattering  # COV_EXCL_LINE
-_kind(::Type{FiringBudget})     = :firing  # COV_EXCL_LINE
-_kind(::Type{StepFloor})        = :step_floor  # COV_EXCL_LINE
-_kind(::Type{DebtReanchor})     = :reanchor  # COV_EXCL_LINE
-_kind(::Type{UnboundedRun})     = :unbounded  # COV_EXCL_LINE
-_kind(::Type{ThreadBudget})     = :thread_budget  # COV_EXCL_LINE
-_kind(::Type{DeviceCrash})      = :crash  # COV_EXCL_LINE
-_kind(::Type{DeviceJoinTimeout}) = :join_timeout  # COV_EXCL_LINE
-_kind(::Type{ReplayDiscardedStaging}) = :replay_discarded  # COV_EXCL_LINE
-_kind(::Type{EmptyGreedyClaim}) = :empty_greedy  # COV_EXCL_LINE
-_kind(::Type{LogMemory})        = :log_memory  # COV_EXCL_LINE
-_kind(d::DiagValue) = _kind(typeof(d))
-
-_bump(counts::KindCounts, kind::Symbol) =
-    KindCounts((getfield(counts, f) + (f === kind) for f in fieldnames(KindCounts))...)
-Base.:+(a::KindCounts, b::KindCounts) =
-    KindCounts((getfield(a, f) + getfield(b, f) for f in fieldnames(KindCounts))...)
-_total(counts::KindCounts) = sum(f -> getfield(counts, f), fieldnames(KindCounts))
+_bump(counts::KindCounts, kind::Type) = map((counted, n) -> n + (counted === kind), KINDS, counts)
 
 # Design: §11.8.
 """The ring's capacity, which is the channel's rate limit."""
@@ -146,7 +110,7 @@ end
 
 # Design: §11.8.
 """The shared empty batch the drain swaps in, and a quiet frame gets back."""
-const EMPTY_DIAG = DiagBatch(DiagValue[], KindCounts())
+const EMPTY_DIAG = DiagBatch(DiagValue[], NO_COUNTS)
 
 # Design: §11.8, §12.2, §12.4, D-138, D-317.
 # No lock, since `report_cell!` appends by CAS for every writer. The heartbeat
@@ -167,7 +131,7 @@ function report_cell!(cell::DiagCell, occurrence::DiagValue)
         current = @atomic cell.batch
         next = length(current.ring) < DIAG_RING ?
             DiagBatch(push!(copy(current.ring), occurrence), current.suppressed) :
-            DiagBatch(current.ring, _bump(current.suppressed, _kind(occurrence)))
+            DiagBatch(current.ring, _bump(current.suppressed, typeof(occurrence)))
         (; success) = @atomicreplace cell.batch current => next
         success && return nothing
     end
@@ -197,12 +161,12 @@ mutable struct WriterAccount
     suppressed::KindCounts
     totals::KindCounts
 end
-WriterAccount() = WriterAccount(EMPTY_RECENT, KindCounts(), KindCounts())
+WriterAccount() = WriterAccount(EMPTY_RECENT, NO_COUNTS, NO_COUNTS)
 
 function _reset!(account::WriterAccount)
     account.recent = EMPTY_RECENT
-    account.suppressed = KindCounts()
-    account.totals = KindCounts()
+    account.suppressed = NO_COUNTS
+    account.totals = NO_COUNTS
     nothing
 end
 
@@ -212,12 +176,12 @@ function _fold!(account::WriterAccount, cell::DiagCell)
     batch === EMPTY_DIAG && return nothing
     counts = batch.suppressed
     for occurrence in batch.ring
-        counts = _bump(counts, _kind(occurrence))
+        counts = _bump(counts, typeof(occurrence))
     end
     account.recent = account.recent === EMPTY_RECENT ? copy(batch.ring) :
                                                        append!(account.recent, batch.ring)
-    account.suppressed = account.suppressed + batch.suppressed
-    account.totals = account.totals + counts
+    account.suppressed = map(+, account.suppressed, batch.suppressed)
+    account.totals = map(+, account.totals, counts)
     nothing
 end
 
@@ -1017,7 +981,7 @@ function _write_status!(run_log::RunLog, log_page::LogPage, slot::Int, column::I
         log_page.writers[i, column] = WriterRow(record.totals,
                                                 something(record.heartbeat, NaN),
                                                 _task_code(record.task_state))
-        noisy |= !isempty(record.recent) || record.suppressed !== KindCounts()
+        noisy |= !isempty(record.recent) || record.suppressed !== NO_COUNTS
     end
     if noisy
         run_log.noisy[slot] = [(record.recent, record.suppressed) for record in status.writers]
@@ -1036,7 +1000,7 @@ function _status_at(run_log::RunLog, slot::Int)
     writers = Vector{WriterStatus}(undef, length(run_log.names))
     for (i, who) in enumerate(run_log.names)
         record = log_page.writers[i, column]
-        recent, suppressed = noisy === nothing ? (EMPTY_RECENT, KindCounts()) : noisy[i]
+        recent, suppressed = noisy === nothing ? (EMPTY_RECENT, NO_COUNTS) : noisy[i]
         writers[i] = WriterStatus(who, recent, suppressed, record.totals,
                                   isnan(record.heartbeat) ? nothing : record.heartbeat,
                                   _decoded_task_state(record.task_state))

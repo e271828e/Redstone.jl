@@ -383,7 +383,7 @@ _pace_label(p::Float64) = isinf(p) ? "unpaced" : "pace = $p"
 
 _status_counts(status::FrameworkStatus) =
     join((_count(length(status.writers), "writer"),
-          _count(sum(record -> _total(record.totals), status.writers; init = 0), "occurrence"),
+          _count(sum(record -> sum(record.totals), status.writers; init = 0), "occurrence"),
           _pace_label(status.pacer.pace)), ", ")
 
 Base.show(io::IO, status::FrameworkStatus) =
@@ -392,12 +392,11 @@ Base.show(io::IO, status::FrameworkStatus) =
 # The cap keeps no state across snapshots. The occurrences before this boundary
 # are the total less its retained and suppressed ones, so a reader of every
 # snapshot sees each of the first `STATUS_MAXLOG` once.
-function _kind_lines(record::WriterStatus, kind_type::Type)
-    field = _kind(kind_type)
-    total = getfield(record.totals, field)
+function _kind_lines(record::WriterStatus, name::Symbol, kind_type::Type)
+    total = record.totals[name]
     total == 0 && return String[]
     retained = [occurrence for occurrence in record.recent if occurrence isa kind_type]
-    suppressed_count = getfield(record.suppressed, field)
+    suppressed_count = record.suppressed[name]
     earlier = total - length(retained) - suppressed_count
     lines = ["$(nameof(kind_type)): $(_count(total, "occurrence"))"]
     for (i, occurrence) in enumerate(retained)
@@ -413,11 +412,11 @@ function _writer_lines(record::WriterStatus)
     facts = String[]
     record.task_state === nothing || push!(facts, string(record.task_state))
     record.heartbeat === nothing || push!(facts, "heartbeat $(record.heartbeat)")
-    _total(record.totals) == 0 && push!(facts, "no occurrences")
+    sum(record.totals) == 0 && push!(facts, "no occurrences")
     heading = isempty(facts) ? record.who * ":" : record.who * ": " * join(facts, ", ")
     vcat([heading],
-         _indented(mapreduce(kind_type -> _kind_lines(record, kind_type), vcat, KINDS;
-                             init = String[])))
+         _indented(mapreduce(((name, kind_type),) -> _kind_lines(record, name, kind_type), vcat,
+                             pairs(KINDS); init = String[])))
 end
 
 _pacer_line(pacer::PacerStatus) =

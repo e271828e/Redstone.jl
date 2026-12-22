@@ -1761,10 +1761,10 @@ end
 
 # The account re-arms the shared empty (see `_writer_status`).
 function _residue!(residue::Vector{ResidueRecord}, who::String, account::WriterAccount)
-    isempty(account.recent) && _total(account.suppressed) == 0 && return nothing
+    isempty(account.recent) && sum(account.suppressed) == 0 && return nothing
     push!(residue, ResidueRecord(who, account.recent, account.suppressed))
     account.recent = EMPTY_RECENT
-    account.suppressed = KindCounts()
+    account.suppressed = NO_COUNTS
     nothing
 end
 
@@ -1775,7 +1775,7 @@ function _present_residue(residue::Vector{ResidueRecord})
             @warn "$(nameof(typeof(occurrence))) from $(record.writer), past the final " *
                   "snapshot's account: $(message(occurrence))"
         end
-        suppressed_count = _total(record.suppressed)
+        suppressed_count = sum(record.suppressed)
         suppressed_count > 0 &&
             @warn "$suppressed_count more suppressed occurrence(s) from $(record.writer) past " *
                   "the final snapshot's account (§11.8)"
@@ -2533,7 +2533,7 @@ function _writer_status(who::String, account::WriterAccount, heartbeat, task_sta
     status = WriterStatus(who, account.recent, account.suppressed, account.totals, heartbeat,
                           task_state)
     account.recent = EMPTY_RECENT
-    account.suppressed = KindCounts()
+    account.suppressed = NO_COUNTS
     status
 end
 

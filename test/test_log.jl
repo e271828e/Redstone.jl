@@ -56,9 +56,9 @@ retained(sketch::SketchLog) =
 # The framework status of boundary `b`, each field a function of it: noisy
 # every third boundary, a heartbeat on the even ones, the task states in turn.
 function status_at(b::Int, writers::Vector{String})
-    counted(n) = KindCounts(n, ntuple(_ -> 0, fieldcount(KindCounts) - 1)...)
+    counted(n) = merge(NO_COUNTS, (malformed = n,))
     record(i, who) = WriterStatus(who, b % 3 == 0 ? Redstone.DiagValue[ThreadBudget(b, i)] : Redstone.DiagValue[],
-                                  b % 3 == 0 ? counted(b + i) : KindCounts(), counted(b),
+                                  b % 3 == 0 ? counted(b + i) : NO_COUNTS, counted(b),
                                   isodd(b) ? nothing : Float64(b),
                                   (nothing, :none, :running, :done)[mod(b + i, 4) + 1])
     FrameworkStatus([record(i, who) for (i, who) in enumerate(writers)],

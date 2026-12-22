@@ -83,7 +83,7 @@ function dataplane_exchange()
         stage!(sim, "b" => 4.0)
         run!(sim; t_end = 0.1)
         @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 4.0
-        @test _total(writer_status(latest(sim), "harness").totals) == 0
+        @test sum(writer_status(latest(sim), "harness").totals) == 0
     end
 
     @testset "a container root input stages whole and reads back by face and by leaf (§9.3, §11.4)" begin

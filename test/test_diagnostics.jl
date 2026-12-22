@@ -140,7 +140,7 @@ function diagnostics_channel()
         # and no run task to be alive: device tasks are run-scoped observables.
         status = latest(sim).status
         @test [w.who for w in status.writers] == ["device 1 (Pad)", "harness", "loop"]
-        @test all(w.totals == KindCounts() && isempty(w.recent) for w in status.writers)
+        @test all(w.totals == NO_COUNTS && isempty(w.recent) for w in status.writers)
         @test writer_status(latest(sim), "device 1 (Pad)").task_state === :none
         # The harness's and the loop's records have no task and no heartbeat to
         # judge: never stale, `nothing` for both fields.
@@ -233,21 +233,21 @@ function diagnostics_channel()
         # The record holds what the backend presented (D-203).
         residue = only(r for r in termination(sim).residue if r.writer == writer)
         @test length(residue.recent) == DIAG_RING
-        @test residue.suppressed.malformed == 3 && _total(residue.suppressed) == 3
+        @test residue.suppressed.malformed == 3 && sum(residue.suppressed) == 3
     end
 
     @testset "the cell is kind-generic: mixed rings, per-kind suppression (§11.8, §13.2)" begin
         # The closed set rides one union; the counter record is fixed-shape isbits,
-        # a type rather than a lookup (§11.8), and + is the fold between records.
+        # a type rather than a lookup (§11.8).
         @test isbitstype(KindCounts)
-        left = _bump(_bump(KindCounts(), :malformed), :crash)
-        right = _bump(KindCounts(), :malformed)
-        @test (left + right).malformed == 2 && (left + right).crash == 1
-        @test _total(left + right) == 3
-        @test _bump(KindCounts(), :reanchor).reanchor == 1   # the pacer's kind has its field (§10.7)
-        @test _bump(KindCounts(), :thread_budget).thread_budget == 1   # and the budget's (§12.2)
-        # `KINDS` is the set's one home: the counter record keeps its order.
-        @test fieldnames(KindCounts) == map(_kind, KINDS)
+        counts = _bump(_bump(_bump(NO_COUNTS, MalformedDatum), DeviceCrash), MalformedDatum)
+        @test counts.malformed == 2 && counts.crash == 1 && sum(counts) == 3
+        # each kind bumps the count under its own name, and no other
+        @test all(_bump(NO_COUNTS, kind) == merge(NO_COUNTS, NamedTuple{(name,)}((1,)))
+                  for (name, kind) in pairs(KINDS))
+        crashed(counts) = _bump(counts, DeviceCrash)       # a type as an argument would box
+        crashed(counts)
+        @test allocated_bytes(crashed, counts) == 0
 
         # A raw cell takes any kind of the set; the ring preserves arrival order
         # across kinds, earliest-in-frame retained.
@@ -263,7 +263,7 @@ function diagnostics_channel()
         batch = _take!(cell)
         @test length(batch.ring) == 8
         @test batch.ring[1] isa MalformedDatum && batch.ring[8] isa DeviceJoinTimeout
-        @test batch.suppressed == KindCounts()
+        @test batch.suppressed == NO_COUNTS
 
         # Past the bound, suppression counts by kind: the record answers "how many
         # of what", not one blurred integer.
@@ -277,7 +277,7 @@ function diagnostics_channel()
         @test length(batch.ring) == DIAG_RING
         @test all(d isa MalformedDatum for d in batch.ring)
         @test batch.suppressed.malformed == 1 && batch.suppressed.crash == 2
-        @test _total(batch.suppressed) == 3
+        @test sum(batch.suppressed) == 3
         # The take re-arms the sentinel: the next report allocates afresh on the
         # writer's side, and the drained batch is frozen.
         @test _take!(cell) === EMPTY_DIAG

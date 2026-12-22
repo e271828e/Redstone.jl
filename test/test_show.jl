@@ -28,8 +28,7 @@ end
 
 # The framework status built by hand (§11.8), no run needed: a counter record
 # holding `number` `MalformedDatum`s and nothing else.
-malformed_counts(number::Int) =
-    KindCounts((f === :malformed ? number : 0 for f in fieldnames(KindCounts))...)
+malformed_counts(number::Int) = merge(NO_COUNTS, (malformed = number,))
 
 # A device's record with `total` occurrences in all, the last ones this
 # boundary's: `retained` in the ring, then `suppressed` refused past it. The
@@ -42,7 +41,7 @@ function malformed_record(total::Int, retained::Int, suppressed::Int)
 end
 
 # A writer with no task and no occurrences: the harness's and the loop's shape.
-quiet_record(who::String) = WriterStatus(who, MalformedDatum[], KindCounts(), KindCounts(),
+quiet_record(who::String) = WriterStatus(who, MalformedDatum[], NO_COUNTS, NO_COUNTS,
                                          nothing, nothing)
 
 hand_status(device_record::WriterStatus; pacer = PacerStatus(nothing)) =
@@ -675,7 +674,7 @@ function test_show()
         @test occursin("\n  termination: EndTimeReached at t = 0.5\n  log: 6 boundaries, " * log_bytes(ended, 6) * "\n", plain(ended))
         record = termination(ended)
         with_residue = TerminationRecord(record.t, record.policy, record.source,
-                                         [ResidueRecord("loop", [], KindCounts()), ResidueRecord("device 1", [], KindCounts())])
+                                         [ResidueRecord("loop", [], NO_COUNTS), ResidueRecord("device 1", [], NO_COUNTS)])
         @test compact(with_residue) == "TerminationRecord(EndTimeReached at t = 0.5, 2 residue records)"
         replayed = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         replay!(replayed, trace(ended); to_boundary = 2)

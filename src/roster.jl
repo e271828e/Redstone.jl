@@ -306,7 +306,7 @@ end
 """A snapshot holding no publication, its status `n_writers` blank records."""
 _blank_snapshot(table::SignalTable, build::Build, n_writers::Int) =
     Snapshot(NaN, 0, 0, 0, capture_table(table), build,
-             FrameworkStatus(fill(WriterStatus("", EMPTY_RECENT, KindCounts(), KindCounts(), nothing, nothing),
+             FrameworkStatus(fill(WriterStatus("", EMPTY_RECENT, NO_COUNTS, NO_COUNTS, nothing, nothing),
                                   n_writers),
                              PacerStatus(nothing)))
 
