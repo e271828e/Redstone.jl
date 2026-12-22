@@ -1503,6 +1503,11 @@ function diagnostics_kind_set()
         rendered = refusal(() -> init!(unopened, set(u = (a = 0.0, b = 0.0)); log_max = 2^54))
         @test occursin("`log_max`", rendered) && occursin("`log_signals = false`", rendered) &&
               occursin("`log_status = false`", rendered)
+        # The trace's first page is refused by its own name. No test makes the system
+        # refuse a page that small, so this one calls the refusal.
+        rendered = refusal(() -> Redstone._refuse_trace(:init!))
+        @test occursin("`init!` could not reserve its trace's first page", rendered) &&
+              occursin("`trace = false`", rendered) && !occursin("log's storage", rendered)
 
         # The dead stage names the return it got and the stage it got it from.
         rendered = message(DeadStage(path = "a/b", stage = "y_state"))

@@ -642,15 +642,14 @@ function _reserve_log(sim::Simulation, call::Symbol, recording::Recording)
     catch err
         err isa SystemError || err isa OverflowError || err isa OutOfMemoryError || rethrow()
         err isa OverflowError || GC.gc()         # frees what the refused log had mapped
-        _refuse_reservation(call, :log_max,
-                            recording.log_max == typemax(Int) ? Inf : recording.log_max)
+        _refuse_log(call, recording.log_max == typemax(Int) ? Inf : recording.log_max)
     end
 end
 
-@noinline _refuse_reservation(call::Symbol, argument::Symbol, @nospecialize(value)) =
-    refuse(ArgumentInvalid(call = call, reason = :reservation, argument = argument,
-        value = value, text =
-        "`$call` could not reserve its log's storage at `log_max = $(repr(value))`: " *
+@noinline _refuse_log(call::Symbol, @nospecialize(log_max)) =
+    refuse(ArgumentInvalid(call = call, reason = :reservation, argument = :log_max,
+        value = log_max, text =
+        "`$call` could not reserve its log's storage at `log_max = $(repr(log_max))`: " *
         "the system refused the mapping or its size overflows `Int` — pass a smaller " *
         "`log_max` or a read set to `log_signals`, or switch a part off with " *
         "`log_signals = false` or `log_status = false`. The previous " *
@@ -669,9 +668,17 @@ function _reserve_trace(sim::Simulation, call::Symbol, recording::Recording,
         RunTrace(sim.model.exec.act.layout, vcat(inherited, _writer_schemas(sim.data_plane)), length(inherited))
     catch err
         err isa SystemError || err isa OutOfMemoryError || rethrow()
-        _refuse_reservation(call, :trace, true)
+        _refuse_trace(call)
     end
 end
+
+@noinline _refuse_trace(call::Symbol) =
+    refuse(ArgumentInvalid(call = call, reason = :reservation, argument = :trace, value = true, text =
+        "`$call` could not reserve its trace's first page: the system refused the mapping — " *
+        "switch the trace off with `trace = false`, or leave it room with a smaller `log_max`, " *
+        "whose storage `$call` reserves first. The previous run is intact, and its log and its " *
+        "trace, still held until a door succeeds, count where the system adds reservations " *
+        "together (§11.5, §9.8)"))
 
 # Design: §9.8, §11.2.
 # The collector does not count mapped memory, so only a collection finds a log
