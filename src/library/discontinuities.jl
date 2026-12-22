@@ -1,6 +1,22 @@
 # The library's discontinuities (§13.7, §10.4, §10.6, D-313): the relay and the
 # comparator.
 
+"""A two-state mode switched on at `upper` and off strictly below `lower`, per channel of `V`."""
+abstract type AbstractHysteresis{V} <: AbstractComponent end
+x_init(::AbstractHysteresis) = nothing
+m_init(c::AbstractHysteresis) = Int8.(zero(c.lower))    # 0 off, 1 on
+u_types(::AbstractHysteresis{V}) where {V} = V
+switch_on_guard(c, (; m, u), i) = m[i] == 0 ? u[i] - c.upper[i] : -one(u[i])
+# The fall is strict, `prevfloat(lower) - u ≥ 0` being `u < lower`. At
+# `lower == upper` both non-strict predicates hold on the threshold, and each
+# switch would re-enable the other until the firing budget runs out.
+switch_off_guard(c, (; m, u), i) = m[i] == 1 ? prevfloat(c.lower[i]) - u[i] : -one(u[i])
+switch_on_handler(_, (; m), i) = (m = set_channel(m, 1, i),)
+switch_off_handler(_, (; m), i) = (m = set_channel(m, 0, i),)
+hysteresis_events(::Type{V}, localized) where {V} =
+    channel_events(V, (switch_on = (guard_form(switch_on_guard, localized), switch_on_handler),
+                       switch_off = (guard_form(switch_off_guard, localized), switch_off_handler)))
+
 # Design: §5.3, §10.4, §10.6, D-312, D-437, D-438.
 """
     Relay(; lower, upper, off = zero(lower), on = one.(lower)) -> Relay
@@ -46,7 +62,7 @@ A `lower` above `upper` is refused as an `ArgumentError`.
 - `off`: the value `y` publishes while off.
 - `on`: the value `y` publishes while on.
 """
-struct Relay{V <: Union{Float64, SArray{<:Tuple, Float64}}} <: AbstractComponent
+struct Relay{V <: Union{Float64, SArray{<:Tuple, Float64}}} <: AbstractHysteresis{V}
     lower::V      # switch off when `u` falls below it
     upper::V      # switch on when `u` rises to it
     off::V        # `y` while off
@@ -57,32 +73,9 @@ function Relay(; lower, upper, off = zero(lower), on = one.(lower))
     lower, upper, off, on = broadcast_keywords((; lower, upper, off, on))
     Relay{typeof(lower)}(lower, upper, off, on)
 end
-x_init(::Relay) = nothing
-m_init(c::Relay) = Int8.(zero(c.lower))    # the state: 0 off, 1 on
-u_types(::Relay{V}) where {V} = V
 y_types(::Relay{V}) where {V} = Pinned{V}
 y_state(c::Relay, (; m)) = ifelse.(m .== 1, c.on, c.off)
-switch_on_guard(c::Relay, (; m, u)) = m == 0 ? u - c.upper : -one(u)
-# The fall is strict (see `switch_off_guard` under `Comparator`).
-switch_off_guard(c::Relay, (; m, u)) = m == 1 ? prevfloat(c.lower) - u : -one(u)    # `u < lower`, as the comparator's
-switch_on_handler(::Relay, _) = (m = Int8(1),)
-switch_off_handler(::Relay, _) = (m = Int8(0),)
-state_events(::Relay{V}) where {V <: Real} =
-    (switch_on = StateEvent(switch_on_guard, switch_on_handler),
-     switch_off = StateEvent(switch_off_guard, switch_off_handler))
-function state_events(::Relay{V}) where {V <: StaticArray}
-    N = length(V)
-    switch_on = ntuple(N) do i
-        StateEvent((c, (; m, u)) -> m[i] == 0 ? u[i] - c.upper[i] : -one(u[i]),
-                   (c, (; m)) -> (m = Base.setindex(m, Int8(1), i),))
-    end
-    switch_off = ntuple(N) do i
-        StateEvent((c, (; m, u)) -> m[i] == 1 ? prevfloat(c.lower[i]) - u[i] : -one(u[i]),
-                   (c, (; m)) -> (m = Base.setindex(m, Int8(0), i),))
-    end
-    names = (ntuple(i -> Symbol(:switch_on_, i), N)..., ntuple(i -> Symbol(:switch_off_, i), N)...)
-    NamedTuple{names}((switch_on..., switch_off...))
-end
+state_events(::Relay{V}) where {V} = hysteresis_events(V, true)
 
 # Design: §2.3, §3.1, §10.4, §10.6, D-179, D-312, D-437, D-438.
 """
@@ -140,7 +133,7 @@ with a vector and integer values qualify.
 
 See also [`Relay`](@ref), [`Switch`](@ref).
 """
-struct Comparator{V <: Union{Float64, SArray{<:Tuple, Float64}}, L} <: AbstractComponent
+struct Comparator{V <: Union{Float64, SArray{<:Tuple, Float64}}, L} <: AbstractHysteresis{V}
     lower::V      # turn `false` when `u` falls below it
     upper::V      # turn `true` when `u` rises to it
 end
@@ -154,35 +147,6 @@ function Comparator(; threshold = nothing, lower = nothing, upper = nothing, loc
     all(lower .<= upper) || throw(ArgumentError("the comparator's `lower` must not exceed its `upper`"))
     Comparator{typeof(lower), localized}(lower, upper)
 end
-x_init(::Comparator) = nothing
-m_init(c::Comparator) = Int8.(zero(c.lower))    # the state: 0 below, 1 above
-u_types(::Comparator{V}) where {V} = V
 y_types(::Comparator{V}) where {V} = Pinned{channel_type(V, Bool)}
 y_state(::Comparator, (; m)) = m .== 1
-# The fall is strict, `prevfloat(lower) - u ≥ 0` being `u < lower`. At
-# `lower == upper` both non-strict predicates hold on the threshold, and each
-# switch would re-enable the other until the firing budget runs out.
-switch_on_guard(c::Comparator{V, true}, (; m, u)) where {V} = m == 0 ? u - c.upper : -one(u)
-switch_off_guard(c::Comparator{V, true}, (; m, u)) where {V} = m == 1 ? prevfloat(c.lower) - u : -one(u)
-switch_on_guard(c::Comparator{V, false}, (; m, u)) where {V} = m == 0 && u >= c.upper
-switch_off_guard(c::Comparator{V, false}, (; m, u)) where {V} = m == 1 && u < c.lower
-switch_on_handler(::Comparator, _) = (m = Int8(1),)
-switch_off_handler(::Comparator, _) = (m = Int8(0),)
-state_events(::Comparator{V}) where {V <: Real} =
-    (switch_on = StateEvent(switch_on_guard, switch_on_handler),
-     switch_off = StateEvent(switch_off_guard, switch_off_handler))
-function state_events(::Comparator{V, L}) where {V <: StaticArray, L}
-    N = length(V)
-    switch_on = ntuple(N) do i
-        guard = L ? ((c, (; m, u)) -> m[i] == 0 ? u[i] - c.upper[i] : -one(u[i])) :
-                    ((c, (; m, u)) -> m[i] == 0 && u[i] >= c.upper[i])
-        StateEvent(guard, (c, (; m)) -> (m = Base.setindex(m, Int8(1), i),))
-    end
-    switch_off = ntuple(N) do i
-        guard = L ? ((c, (; m, u)) -> m[i] == 1 ? prevfloat(c.lower[i]) - u[i] : -one(u[i])) :
-                    ((c, (; m, u)) -> m[i] == 1 && u[i] < c.lower[i])
-        StateEvent(guard, (c, (; m)) -> (m = Base.setindex(m, Int8(0), i),))
-    end
-    names = (ntuple(i -> Symbol(:switch_on_, i), N)..., ntuple(i -> Symbol(:switch_off_, i), N)...)
-    NamedTuple{names}((switch_on..., switch_off...))
-end
+state_events(::Comparator{V, L}) where {V, L} = hysteresis_events(V, L)
