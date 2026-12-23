@@ -6,6 +6,25 @@
 
 const BLOCKS = (:sweep_1, :sweep_2, :rhs, :ticks)   # the four blocks, both arities
 
+# Samples the process's compile time at every derivative, into `COMPILE_NS`.
+const COMPILE_NS = UInt64[]
+struct CompileSampler <: AbstractComponent end
+x_init(::CompileSampler) = (q = 0.0,)
+y_types(::CompileSampler) = (q = Float64,)
+y_state(::CompileSampler, (; x)) = (q = x.q,)
+x_deriv(::CompileSampler, _) = (push!(COMPILE_NS, Base.cumulative_compile_time_ns()[1]); (q = 1.0,))
+
+# Its one event fires at t = 0.35, plain for `Bool` and localized for `Float64`.
+struct LateTrip{G} <: AbstractComponent end
+x_init(::LateTrip) = (q = -0.35,)
+m_init(::LateTrip) = (n = 0,)
+y_types(::LateTrip) = (n = Int,)
+y_state(::LateTrip, (; m)) = (n = m.n,)
+x_deriv(::LateTrip, _) = (q = 1.0,)
+late_trip(_, (; x, m)) = (x = (q = x.q - 10.0,), m = (n = m.n + 1,))
+state_events(::LateTrip{Bool}) = (trip = StateEvent((_, (; x)) -> x.q >= 0.0, late_trip),)
+state_events(::LateTrip{Float64}) = (trip = StateEvent((_, (; x)) -> x.q, late_trip),)
+
 function test_executor()
     @testset "the allocation read keeps the call's result (§9.8)" begin
         cell(x) = Ref(x)                                # allocates its result and nothing else
@@ -260,6 +279,21 @@ function test_executor()
                 @test allocated_bytes(body) == 0
                 @test allocated_bytes(body, 0) == 0
             end
+        end
+    end
+
+    @testset "a door compiles every chunk the loop calls, so no frame of the first run compiles, a first event's included (§9.7, D-544)" begin
+        for G in (Bool, Float64)
+            sim = Simulation(Group((; late = LateTrip{G}(), sampler = CompileSampler())); Δt_frame = 1//10)
+            Base.cumulative_compile_timing(true)
+            init!(sim)
+            counts = specialization_counts((_run_chunk,))
+            empty!(COMPILE_NS)
+            run!(sim; t_end = 1.0)
+            Base.cumulative_compile_timing(false)
+            @test modes(sim, "late").n == 1
+            @test specialization_counts((_run_chunk,)) == counts      # the first frame's derivatives
+            @test first(COMPILE_NS) == last(COMPILE_NS)               # every frame after it
         end
     end
 end

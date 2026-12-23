@@ -719,6 +719,7 @@ to write the model and publish, `inherited` and `feed` an attached recording's s
 function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::Recording,
                 frame::Int, boundary::Int, inherited = NO_SCHEMAS, feed = nothing)
     plane, table = sim.data_plane, sim.model.exec.table
+    _compile_chunks!(sim.model.exec)
     @lock plane.claimedby.lock begin
         run_log = _reserve_log(sim, op, recording)
         run_trace = _reserve_trace(sim, op, recording, inherited)

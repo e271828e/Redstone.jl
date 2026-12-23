@@ -52,7 +52,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     resolve_leaf,
     _children, _container_fields, _contract, _walked_faces, _element_keys, _elements, _is_container,
     _declares, _declares_workspace, _holds_marker, _leaf_values, _cell_key, _compile_feed, _compile_reads, _gates, _heartbeat,
-    _frame_at, _frames_fit, _frames_to, _grid_report, _last_frame, _nearest, _prime_powers, _rounded_quotient, _block_leaves, _flatten_expr, _reconstruct_expr, _ports,
+    _frame_at, _frames_fit, _frames_to, _grid_report, _last_frame, _nearest, _prime_powers, _rounded_quotient, _run_chunk, _block_leaves, _flatten_expr, _reconstruct_expr, _ports,
     report_cell!, report_thread_budget!, _restore_state!, _saturated, _take!,
     _typename, _value_spelling, _walk!, _walk,
     _wall_now, _warn!, _workspace, activation, anchor!, apply!, at, at_component, attach!,

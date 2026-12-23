@@ -264,6 +264,19 @@ end
 @generated _run_entries(entries::Tuple, buffers) =
     _unrolled(i -> :(run_entry!(entries[$i], buffers)), fieldcount(entries))
 
+# Design: §9.7, D-544.
+# The walk reaches a chunk by a dynamic call, so one left uncompiled compiles
+# inside the first frame that walks it. A handler's is the first that fires.
+"""Compile the call of every chunk of `exec`, for a door."""
+function _compile_chunks!(exec)
+    (; guards, handlers, projections) = exec.events
+    bodies = Iterators.flatten((body.interior, body.boundary) for body in exec.bodies)
+    for chunks in Iterators.flatten((bodies, (guards, handlers, projections))), chunk in chunks
+        precompile(_run_chunk, (typeof(chunk),))
+    end
+    nothing
+end
+
 # Design: §9.7, §10.5, §14.5, D-147, D-185, D-205.
 """
 A phase body, whose call `body()` walks the continuous entries and whose call
