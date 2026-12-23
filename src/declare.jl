@@ -621,8 +621,9 @@ the [guards](@ref g-guard) are decided again after each firing.
 
 Events are continuous-only, like [`m_init`](@ref), because the event system is
 continuous-side only. The build refuses a non-empty `state_events` on a discrete
-primitive as `DeclarationOnWrongTier`, and an entry that is not a `StateEvent`
-as `EventHalfMissing`.
+primitive as `DeclarationOnWrongTier`. It refuses an entry that is not a
+`StateEvent`, and a value that is neither a `NamedTuple` nor `()`, as
+`EventHalfMissing`.
 """
 state_events(::Any) = (;)
 
@@ -871,6 +872,17 @@ function _contract(fn, @nospecialize(comp))
     written === nothing ? Keyed(Symbol[], Any[], true) : _keyed(written, default_name(fn))
 end
 
+# Design: §8.2, D-215.
+"""
+The events `comp` declares, by name, none for `()`. Any other value that is no
+`NamedTuple` is bare, which `_check_event_declarations` refuses.
+"""
+function _declared_events(@nospecialize(comp))
+    written = invoke_declaration(state_events, comp)
+    written === () ? Keyed() :
+    written isa NamedTuple ? Keyed(written) : Keyed(written, :state_events)
+end
+
 # Design: §8.2, §9.3, D-195, D-437, D-438.
 # The stores are `Any`, and the constructor takes the component unspecialized,
 # so a new component type compiles nothing here (D-289).
@@ -885,7 +897,7 @@ struct Declared
     outs::Keyed            # `y_types`, likewise
     Declared(names::Vector{Symbol}, @nospecialize(comp)) =
         new(names, invoke_declaration(x_init, comp), invoke_declaration(s_init, comp),
-            invoke_declaration(m_init, comp), Keyed(invoke_declaration(state_events, comp)),
+            invoke_declaration(m_init, comp), _declared_events(comp),
             _contract(u_types, comp), _contract(y_types, comp))
 end
 Declared(@nospecialize(comp)) = Declared(defined_names(LEAF_FAMILY, comp), comp)

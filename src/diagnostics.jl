@@ -535,14 +535,20 @@ message(d::StoreWithoutUpdate) =
     "`s_update` — a store needs its update (§8.2)"
 
 # Design: §8.2, D-215.
-"""An event declared with one half, or a `state_events` entry that is not a `StateEvent`."""
+"""
+An event declared with one half, a `state_events` entry that is not a
+`StateEvent`, or a `state_events` that is no `NamedTuple` of them.
+"""
 Base.@kwdef struct EventHalfMissing <: Diagnostic
     path::String
-    event::Symbol
-    reason::Symbol                           # :guard | :handler | :not_an_event
-    found::String                            # the component type's name, or the entry type's
+    event::Union{Nothing,Symbol} = nothing   # `nothing` under :not_a_namedtuple
+    reason::Symbol                           # :guard | :handler | :not_an_event | :not_a_namedtuple
+    found::String                            # the component type's name, the entry type's or the return's
 end
 message(d::EventHalfMissing) =
+    d.reason === :not_a_namedtuple ?
+    "$(_at_path(d.path)): `state_events` returned a `$(d.found)` — it returns a NamedTuple of " *
+    "name => `StateEvent(guard, handler)`, and `(;)` for none (§8.2)" :
     d.reason === :not_an_event ?
     "$(_at_path(d.path)): `state_events` entry `$(d.event)` is a `$(d.found)` — an entry is " *
     "`StateEvent(guard, handler)`, with no detection keyword (§8.2)" :

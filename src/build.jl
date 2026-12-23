@@ -648,10 +648,17 @@ Base.@nospecializeinfer function build(@nospecialize(root::AbstractComponent);
 end
 
 # Design: §8.2, §13.1.
-"""Check that every event has a guard and a handler method, collecting into `diags`."""
+"""
+Check that every `state_events` names its events, each with a guard and a handler
+method, collecting into `diags`.
+"""
 function _check_event_declarations(structure::Structure, diags::Vector{Diagnostic})
     for entry in structure.components, (name, event) in pairs(entry.declared.events)
-        if !(event isa StateEvent)
+        if entry.declared.events.bare              # its one entry is the whole return
+            push!(diags, EventHalfMissing(path = entry.path, reason = :not_a_namedtuple,
+                                         found = _typename(event)))
+            continue
+        elseif !(event isa StateEvent)
             push!(diags, EventHalfMissing(path = entry.path, event = name, reason = :not_an_event,
                                          found = _typename(event)))
             continue                               # neither half exists to look up

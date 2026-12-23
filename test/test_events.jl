@@ -17,6 +17,15 @@ y_types(::NotAnEvent) = (o = Float64,)
 y_state(::NotAnEvent, (; m)) = (o = 1.0,)
 state_events(::NotAnEvent) = (go = 5,)
 
+struct ShapedEvents{D} <: AbstractComponent      # `state_events` returns `declared` as it is
+    declared::D
+end
+x_init(::ShapedEvents) = 0.0
+x_deriv(::ShapedEvents, (; x)) = one(x)
+shaped_guard(::ShapedEvents, (; x)) = x > 0.15
+shaped_handler(::ShapedEvents, (; x)) = (x = 0.0,)
+state_events(c::ShapedEvents) = c.declared
+
 struct BadGuardForm <: AbstractComponent end
 m_init(::BadGuardForm) = (s = IDLE,)
 x_init(::BadGuardForm) = nothing
@@ -156,6 +165,15 @@ function test_events()
         d = only(diagnostics(failure(() -> build(single(NotAnEvent())))))
         @test d isa EventHalfMissing && d.event === :go && d.reason === :not_an_event &&
               d.found == "Int64"
+        event = StateEvent(shaped_guard, shaped_handler)
+        for declared in (nothing, 5, event, (event,))   # a return that names no event
+            d = only(diagnostics(failure(() -> build(single(ShapedEvents(declared))))))
+            @test d isa EventHalfMissing && d.path == "c" && d.event === nothing &&
+                  d.reason === :not_a_namedtuple && d.found == _typename(declared)
+        end
+        for (declared, names) in (((), ()), ((;), ()), ((go = event,), (:go,)))   # `()` declares none
+            @test keys(only(build(single(ShapedEvents(declared))).events.components).policies) == names
+        end
 
         d = carried(@test_throws DiagnosticError{GuardForm} build(single(BadGuardForm())))
         @test d.event === :go && d.observed === String
