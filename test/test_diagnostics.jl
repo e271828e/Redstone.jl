@@ -1009,6 +1009,11 @@ function diagnostics_kind_set()
               "`a` is declared Float64, and the value is 4::Int64 — an integer where a real is " *
               "declared, and `stage!` never converts: write the cast, `Float64(4)`; the entry is " *
               "discarded (§11.4)"
+        # A crash's cause reads as `showerror` prints it, never as its constructor call.
+        @test message(DeviceCrash(ErrorException("lost link"), false)) ==
+              "the device task failed, and the simulation continues without it (§12.4)\n  cause: lost link"
+        @test message(DeviceCrash(ErrorException("lost link"), true)) ==
+              "the device task failed and `should_abort` was set (§12.4)\n  cause: lost link"
         @test refusal(() -> deployed(; Δt_frame = big(2)^70)) ==
               "`Δt_frame` must be positive and finite in `Rational{Int}`, got " *
               "1180591620717411303424 (§9.2)"

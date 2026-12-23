@@ -1835,9 +1835,9 @@ message(d::LogMemory) =
     "`log_max` or a read set to `log_signals`, or switch a part off with `log_signals = false` " *
     "or `log_status = false` (§11.2, §9.8)"
 message(d::DeviceCrash) =
-    "the device task failed with $(d.cause)" *
+    "the device task failed" *
     (d.abort ? " and `should_abort` was set" : ", and the simulation continues without it") *
-    " (§12.4)"
+    " (§12.4)\n  cause: " * sprint(showerror, d.cause)
 message(d::DeviceJoinTimeout) =
     "$(d.who) did not join within $(d.timeout)s at t = $(d.t) (boundary $(d.boundary)) — " *
     "abandoned by name rather than hanging the shutdown tail (§12.4)"
