@@ -389,8 +389,7 @@ evaluated at dual numbers freezes its discrete tier ([§7.2][s7-2],
 [§9.4][s9-4]). It still takes the steps the model at `Float64` takes.
 
 An adaptive method asks for each step's length from its own error estimate
-([D-461][d-461]). A run's first step has no error to go by, so the method
-estimates its length from the derivative at the start ([§10.2][s10-2], [D-549][d-549]). The run takes the distance to the next mandatory instant in
+([D-461][d-461]). The run takes the distance to the next mandatory instant in
 the fewest equal steps no longer than that length and `h_max`. The
 [floor](#g-floor) `h_min` wins over the length asked for. No step is shorter
 than the floor unless less than the floor remains to that instant
@@ -7059,7 +7058,7 @@ calls between them, then how a step is shaped and taken. The next part states
 the notice the `Model` sends at a discontinuity.
 
 ```julia
-propose!(stepper, model, h_limit)   # the length the backend asks for next, or nothing
+propose(stepper)                    # the length the backend asks for next, or nothing
 attempt!(stepper, model, h)         # one try at a step of length h → accepted
 discontinuity!(stepper)             # the next step starts at a discontinuity
 start_point(stepper)                # (xₙ, ẋₙ), where the last attempt started
@@ -7071,7 +7070,7 @@ reset_stepper!(stepper)             # the carried state as bound, at init!
 
 **The `Model` shapes every step's length, and the backend only proposes
 one** ([D-452][d-452]). Before each step, and after each rejected attempt,
-the `Model` asks `propose!` for a proposal. A
+the `Model` asks `propose` for a proposal. A
 fixed-step method proposes nothing, and the `Model` takes the span in equal
 steps no longer than `h_max` ([§10.5][s10-5], [D-449][d-449]). **A proposal
 is clamped into `[h_min, h_max]`, and the distance to the next mandatory
@@ -7086,7 +7085,7 @@ reaches the span's end ends on that [mandatory instant](#g-mandatory-instant)
 stops short ends at its start's clock plus its length, an instant on no
 lattice. **Under a proposing method a [`t*`](#g-t) boundary ends its step,
 and the next step is shaped from it** ([§10.4][s10-4], [D-460][d-460]). The
-`Model` asks `propose!` there as before any step, after the handler's notice.
+`Model` asks `propose` there as before any step, after the handler's notice.
 **The remainder of a step after a `t*` boundary is offered whole, up to the
 step's end, with no proposal asked** ([§10.4][s10-4], [D-452][d-452]). That
 remainder is a fixed-step method's, so its trajectories keep their steps.
@@ -7096,14 +7095,6 @@ since no user can fix it. A proposal below `h_min`, zero and negative ones
 among them, is clamped up to the [floor](#g-floor) (the shortest step the shaping rule allows),
 and the doors refuse a run whose clock cannot resolve the floor
 ([§10.5][s10-5]). So no shaped length fails to advance the clock.
-
-**A proposal may evaluate the model** ([D-549][d-549]). A method that has no error to
-go by, as at a run's start, can then ask for a length the model itself
-suggests. `h_limit` is the longest step the `Model` would take, the lesser of
-`h_max` and the distance to the next mandatory instant. A backend that
-evaluates puts the state buffer and the clock back. Its evaluations leave
-their values in the signal table, so the next attempt's first evaluation runs
-the sweep ([§10.3][s10-3]).
 
 The backend takes each step in [attempts](#g-attempt) (tries at the step, each
 of which it accepts or rejects). **An attempt writes the step's end into a trial
@@ -7144,8 +7135,8 @@ runtime diagnostics) ([§11.8][s11-8], [Appendix C][sC]). The `Model` checks
 accepted trials only, so a nonfinite trial accepted at the floor throws
 `NonfiniteState` ([§13.4][s13-4]).
 
-**None of `propose!`, the checkpoint pair and `reset_stepper!` has a
-default** ([D-452][d-452]). A backend that forgot `propose!` would change the
+**None of `propose`, the checkpoint pair and `reset_stepper!` has a
+default** ([D-452][d-452]). A backend that forgot `propose` would change the
 stepping rule. One that forgot the pair would lose its state at a restore,
 and one that forgot the reset would carry a run's state into the next, each
 without an error. So every backend states all three. A fixed-step one
@@ -7226,34 +7217,17 @@ history, after `reset_stepper!` or a notice, proposes from its own error
 alone, the integral gain. A rejected step proposes a shorter one. **A
 nonfinite error estimate is a rejection at the strongest shrink**
 ([D-461][d-461]), so the proposal never becomes `NaN` and an overshoot into a
-singular region recovers. Every
+singular region recovers. The first proposal after `reset_stepper!` is
+unbounded, so the first attempt takes what `h_max` and the span allow.
+**A rejection of that first attempt proposes at most the starting bound**
+([D-461][d-461]), the step over which the first stage changes the state by
+`0.8·reltol^(1/3)` of its scale `max(|xᵢ|, abstol/reltol)`. A vanishing
+derivative gives no bound, so the rule needs no default rate. The first
+attempt still runs whole, and its stages reach as far as its length. Every
 attempt pays all four stages, and the next step evaluates its first stage
 again. `abstol` is in the state's units and has no universal
 value, so a state whose meaningful scale is far below `1e-6` integrates with
 no error control under the default.
-
-**The first proposal after `reset_stepper!` is estimated from two evaluations
-of the model** ([D-549][d-549]). The first gives the derivative at the start. The
-second gives it at a probe, the end of an Euler step of length `h₀`. The rule
-is Hairer's, but for the probe's length.
-
-```julia
-r  = maxᵢ |ẋ₀ᵢ| / max(|x₀ᵢ|, abstol/reltol)
-h₀ = min(0.01/r, h_limit)                       # `h_limit` where r = 0
-d₁ = maxᵢ |ẋ₀ᵢ| / (abstol + reltol·|x₀ᵢ|)
-d₂ = maxᵢ |ẋ₁ᵢ − ẋ₀ᵢ| / h₀ / (abstol + reltol·|x₀ᵢ|)     # ẋ₁ at x₀ + h₀·ẋ₀, t + h₀
-h  = min(100·h₀, (0.01/max(d₁, d₂))^(1/3))
-```
-
-**The state's own rate sizes the probe** ([D-549][d-549]). The probe moves no component
-by more than 1% of its scale `max(|xᵢ|, abstol/reltol)`, so the rule needs no
-default length and never reads the floor. The estimate reads the values alone,
-as the error does. A derivative that is not finite proposes zero, which the
-`Model` lifts to the floor. A model at rest shows no rate at either
-evaluation, so its first attempt takes what `h_max` and the span allow. The
-estimate sees nothing of an input that changes later in that span. The bound
-`h_max` is the guard there, as it is for a step grown long over a quiet
-stretch.
 
 **The `algorithm` keyword selects the backend by an instance**, `RK4()`,
 `Heun()` or `BS3(…)`, on the [`Deployment`](#g-deployment) (the scalar-free artifact the
@@ -7319,8 +7293,7 @@ solvers, linearization and trim already seed `x` and run the composite.
 ([D-447][d-447]). The table is fresh when it is the quiescent table of the
 boundary the step starts from. That holds after every boundary inside a
 frame, since nothing writes the table between such a boundary and the next
-step but a proposal that evaluates the model, which leaves it stale ([§10.2][s10-2],
-[D-549][d-549]). [Root inputs](#g-root-input) (source cells written from outside the
+step. [Root inputs](#g-root-input) (source cells written from outside the
 model) change only at frame tops ([§2.2][s2-2]). **A `settled!` hook writes
 nothing into the model** ([D-447][d-447]). It reads the boundary it settles
 and writes neither a [store](#g-store) (a framework-owned home of `x`, `s`
@@ -12701,9 +12674,7 @@ projection, event round *r*, or the ticks. A service's evaluation outside any
 boundary stands at a phase of its own, evaluation *n*, where *n* counts the
 evaluations on the stretch's model ([D-482][d-482]). **A restore stands at a phase of
 its own too** ([D-533][d-533]), since it runs no component and enters no other
-phase. **So does a step's proposal, which the `Model` enters before it asks the
-backend** ([D-549][d-549]). A throw while a run's first step is estimated names the
-evaluation, and no attempt has begun. **Inside integration the cursor also
+phase. **Inside integration the cursor also
 records the [attempt](#g-attempt) (one try at a step, which the backend accepts or
 rejects), by its ordinal in the step** ([§10.2][s10-2], [D-452][d-452]). A
 rendered frame names the attempt past the first, so a step its backend accepted
@@ -17702,7 +17673,7 @@ activation):
 - **`StepError`** ([§13.4][s13-4]). Error · runtime · fail-fast. The runtime
   carrier, an `Exception` and not a kind of the set, listed for its payload.
   Cursor frame (the component by its path, the function, and
-  the boundary phase: the frame-top drain, a step's proposal, an integration stage, the arrival
+  the boundary phase: the frame-top drain, an integration stage, the arrival
   sweep, the θ = 0 validation, a localization trial, projection, an event
   round, the ticks, a service's evaluation or a restore, with the stage, trial,
   round or evaluation ordinal), the clock at the failure, frame-entry boundary index (the replay pointer,
@@ -19627,7 +19598,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-546]: log.md#d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
 [d-547]: log.md#d-547--read-the-ignored-stop-requests-off-the-policys-paths-with-no-mask
 [d-548]: log.md#d-548--take-the-wake-lock-at-publication-with-julias-own-lock-which-may-yield
-[d-549]: log.md#d-549--estimate-an-adaptive-runs-first-step-from-two-evaluations-inside-the-proposal
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

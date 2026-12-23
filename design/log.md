@@ -546,7 +546,6 @@ were derived.
 | [D-546][d-546] | Stage exact types alone, at no allocation on either writer, and withdraw the peek | ratified |
 | [D-547][d-547] | Read the ignored stop requests off the policy's paths, with no mask | ratified |
 | [D-548][d-548] | Take the wake lock at publication with Julia's own `lock`, which may yield | ratified |
-| [D-549][d-549] | Estimate an adaptive run's first step from two evaluations, inside the proposal | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -20110,10 +20109,6 @@ Annotation (2026-12-16): amended by [D-534][d-534]. `startpoint` is `start_point
 `end_point` joins it as the seam's eighth call, returning the trial buffer,
 which is the stepper's. `dense!` takes no `xₙ₊₁`.
 
-Annotation (2026-12-23): superseded in part by [D-549][d-549]. `propose` is
-`propose!(stepper, model, h_limit)`, and it may evaluate the model. The rest
-stands.
-
 **Rejected.**
 - *The attempt writing the state buffer, the `Model` putting the start back
   on rejection:* it saves one copy per accepted step, but the check would
@@ -20844,12 +20839,6 @@ stages differently ([§13.4][s13-4]).
 Annotation (2026-12-16): [D-534][d-534] adds `end_point`, the seam's eighth call,
 which hands over the step's end and no derivative. The fourth stage as the
 arrival derivative stays rejected for the saving it brings.
-
-Annotation (2026-12-23): superseded in part by [D-549][d-549]. The first step is
-estimated from two evaluations, so the first attempt is no longer unbounded
-and the starting bound falls. An infinite proposal is still the starting state.
-The fallback rate that rejected the estimate below falls too, since the state's
-rate sizes the probe. The rest stands.
 
 **Rejected.**
 - *Dormand–Prince 5(4) first:* its order is what a piecewise-smooth
@@ -27616,90 +27605,6 @@ behind.
   a yield, but Julia advises against general use of that lock, and it is not
   reentrant.
 
-### D-549 — Estimate an adaptive run's first step from two evaluations, inside the proposal
-
-**Status.** ratified
-
-**Position.** A run that `init!` opens takes its first step at a length the
-backend estimates from the model, before the first attempt. The bundled
-rulings:
-
-- `propose` becomes `propose!(stepper, model, h_limit)` and may evaluate the
-  model. `h_limit` is the lesser of `h_max` and the distance to the next
-  mandatory instant. A backend that evaluates puts the state buffer and the
-  clock back. Its evaluations leave the table stale, so the next attempt's
-  first stage sweeps.
-- The estimate is Hairer's rule under the maximum norm, from the derivative at
-  the start and at a probe. The first step is at most 100 times the probe's
-  length.
-- The state's own rate sizes the probe. It moves no component by more than 1%
-  of `max(|xᵢ|, abstol/reltol)`, and its length is at most `h_limit`.
-- A derivative that is not finite proposes zero, which the `Model` lifts to the
-  floor.
-- An infinite proposal still marks a run's start, so the checkpoint pair keeps
-  its type and its starting value. The estimate is finite.
-- The `Model` enters a cursor phase of its own before it asks for any proposal,
-  so a throw in the estimate names it and no attempt.
-
-Amends [D-452][d-452] and [D-461][d-461].
-
-**Spec.** [§2.4][s2-4], [§10.2][s10-2], [§10.3][s10-3], [§13.4][s13-4], [Appendix C][sC]
-
-**Rationale.** [D-461][d-461] left the first attempt unbounded, and its stages reached as
-far as its length. Under a coarse frame they evaluate the model far from any
-state the run visits. Model code in Julia throws where it leaves its domain,
-and a throw is no rejection, so it ends the run. The starting bound acts on the
-retry alone.
-
-[D-461][d-461] rejected the estimate for two reasons. `propose` could not evaluate, and
-the rule's fallback for a vanishing rate, `1e-6` s, is a length the framework
-would have to default. The first was the seam's shape, and two evaluations a
-run do not strain it. A stage already evaluates the model off the trajectory,
-and the probe is nearer the start than the stages of an unbounded attempt. The
-second goes once the state's rate sizes the probe. A zero rate then leaves the
-probe at the start's state, where any length is safe.
-
-Measured under `BS3` (`design/increments/20261223_starting_estimate/`), no start
-under the estimate was rejected but one, once, on a mode at 50 per second held
-`1e-10` off its rest under a 1000 s frame. A tank whose outflow takes a square
-root throws under the unbounded start at a 100 s frame, both draining and at
-rest under a sine inflow, and runs under the estimate. The tutorial's flight
-keeps its 418 steps. The autopilot's 1 s frame takes 207 steps where it took
-200. The estimate costs two evaluations a run, half an attempt.
-
-It promises a sensible first length and no more. A tank at rest whose inflow
-steps at 30 s throws under every start weighed, the floor included, since the
-steps grow over the quiet stretch before it. `h_max` guards against that at any
-point of a run.
-
-The `Model` enters the phase, since no backend writes the cursor. A backend
-that forgot to would show nothing but a wrong frame in a failure's message.
-
-**Rejected.**
-- *The floor as the first step:* it needs no evaluation and no change to the
-  seam. It pays a ramp of boundaries at every start, and it makes a safety
-  floor set the first step too.
-- *One evaluation, the starting bound applied before the first attempt:* a
-  start from rest gives no bound. The tank under a sine inflow throws, and the
-  fast mode's first attempts are rejected four and five times.
-- *Hairer's own fallback, or the floor in its place:* the first is a default in
-  seconds. The second starts a model at rest at 100 times the floor, which
-  couples the two again.
-- *No cap at 100 probe lengths:* the cap keeps the first Euler move within a
-  component's own scale. Without it Kepler's first step is about twice as long,
-  for one step fewer in the run.
-- *A third verdict of `attempt!`, declined after its first stage:* it changes
-  the attempt loop and its count, and it gives one evaluation alone.
-- *The estimate in the `Model`:* it needs the method's order and tolerances,
-  and a flag for the start that the checkpoint would carry.
-- *The estimate inside `init!`:* the first drain can change the inputs after
-  it, and the table at boundary zero would hold the probe's values.
-- *The phase entered by the backend, where it evaluates:* every backend with an
-  estimate would restate it.
-- *The integration phase for the estimate:* a failure would name a stage of an
-  attempt that has not begun.
-- *A keyword for the first step:* no user has asked for one.
-
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -28222,7 +28127,6 @@ that forgot to would show nothing but a wrong frame in a failure's message.
 [d-546]: #d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
 [d-547]: #d-547--read-the-ignored-stop-requests-off-the-policys-paths-with-no-mask
 [d-548]: #d-548--take-the-wake-lock-at-publication-with-julias-own-lock-which-may-yield
-[d-549]: #d-549--estimate-an-adaptive-runs-first-step-from-two-evaluations-inside-the-proposal
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
