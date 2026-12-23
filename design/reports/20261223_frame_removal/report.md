@@ -34,8 +34,8 @@ Each point carries one of five states.
 - **The second and third can move to the step end.** Each move needs a
   ruling or a measurement, and most were not discussed yet (section 8).
 - **The fourth has no home at a step end.** It was the hard part. The
-  standing proposal measures the tolerance and the budget's window against
-  the step in which a crossing is detected (section 5).
+  standing proposal reads the tolerance and the budget against one window,
+  the step in which a crossing is first detected (section 5).
 - **Nothing moves to the base tick** (section 3).
 - **Two new pieces carry what the frame's lattice gave.** A `t_end` that cuts
   the step crossing it, and an optional keyword for mandatory instants
@@ -181,12 +181,14 @@ can follow it with no further change to its keywords.
   step ends, as today. No interpolation is added and the trigger keeps its
   shape. A fixed-step method bounds the interval in advance. Under an
   adaptive method it grows with the step, and an optional `h_max` bounds it.
-- **The tolerance is a fraction of the detection interval.** The default
-  stays `1e-6`.
-- **The budget is a total count per detection interval.**
-  `localization_budget` keeps its name, its default of 8 and its meaning,
-  with "frame" read as "detection interval". Past it a crossing fires at its
-  step's end, as today.
+- **Both event quantities read one window.** The window is the step in which
+  a crossing is first detected, as defined below. It takes the frame's place
+  in D-446.
+- **The tolerance is a fraction of the window's length.** The default stays
+  `1e-6`.
+- **The budget is a total count per window.** `localization_budget` keeps
+  its name, its default of 8 and its meaning, with "frame" read as "window".
+  Past it a crossing fires at its step's end, as today.
 
 ### The window
 
@@ -197,11 +199,11 @@ without bound. Under a fixed-step method the step survives the `t*`. Its
 remainder runs to the scheduled end and is checked again, so the count means
 something there.
 
-The count is therefore kept against the step as integrated, before a `t*`
-cut it. In `_localized_step!` the model integrates and accepts a whole step
-from `t_seg`, of length `h′`. It reads the guards at the arrival. Only then
-does it find the `t*` inside. The window is that interval, and it outlives
-the `t*`.
+The window is therefore the step as integrated, before a `t*` cut it. In
+`_localized_step!` the model integrates and accepts a whole step from
+`t_seg`, of length `h′`. It reads the guards at the arrival. Only then does
+it find the `t*` inside. The window is that interval, and it outlives the
+`t*`.
 
 ```
 t_seg            t*                 t_seg + h′
@@ -210,23 +212,35 @@ t_seg            t*                 t_seg + h′
                  |-------------------|      fixed-step: the remainder to the same end
 ```
 
-Each `t*` before the window's end counts into it, whichever step it falls
-in. The counter exists today, and its reset moves from the frame's start to
-this test:
+Each `t*` before the window's end is counted into it and located to a
+fraction of its length, whichever step it falls in. The counter exists
+today. Its reset moves from the frame's start to this test, and the
+tolerance reads the window where it read the frame (`src/frame.jl:273`):
 
 ```julia
-# at a validated trigger in a step from t_seg, accepted at length h′
+# at a trigger in a step from t_seg, accepted at length h′
 if t_seg ≥ window_end                    # no window is open
-    window_end = t_seg + h′; localizations = 0
+    window_end = t_seg + h′; window_length = h′; localizations = 0
     fill!(events.loc_warned, false)
 end
 localizations ≥ localization_budget && return degrade()
+tol = localization_tol * window_length / h_bracket    # was Δt_frame
 ```
 
 ### What it gives
 
-- It is today's rule with one word changed. D-446's budget is amended and
-  not replaced.
+- It is D-446 with one word changed. That entry holds that the tolerance and
+  the budget "stay frame quantities". Both become window quantities, and the
+  budget is amended and not replaced.
+- It keeps the virtue D-446 names, that "a crossing is located to the same
+  resolution in every step of the frame". It holds for every step of the
+  window.
+- The two methods behave alike. A fixed-step remainder is scaled and counted
+  by the step it completes. An adaptive step taken after a `t*` is scaled
+  and counted by the window it falls in.
+- Chattering stays cheap. Under it an adaptive method shrinks its steps, and
+  a step shorter than the tolerance's width pays no trial. The DP5 notes
+  kept the frame partly for that.
 - It keeps the burst. Three wheels that touch down within a microsecond are
   all localized. So is a healthy second crossing 30 s into a 600 s step.
 - A deployment whose step is its frame keeps its counter's resets, and its
@@ -234,9 +248,16 @@ localizations ≥ localization_budget && return degrade()
 - `h_max` and `h_min` carry no event duty. A fixed-step method never needs
   `h_min`.
 - Localization still multiplies a run's cost by a constant.
-- The state is one clock and one count. A fixed-step checkpoint needs
-  neither, since a rest there falls on a scheduled step end, where a new
-  window opens.
+- The state is a clock, a length and a count. A fixed-step checkpoint needs
+  none of them, since a rest there falls on a scheduled step end, where a
+  new window opens.
+
+### The behaviour to accept
+
+A crossing can be located more coarsely than its own step allows. Take a
+600 s step that opens a window, then a `t*`, then steps of 1 s. A crossing in
+one of those is located to 0.6 ms, where its own step would give 1 µs. It is
+the virtue of one resolution per window, seen from the other side.
 
 ### What it leaves as today
 
@@ -246,24 +267,27 @@ elsewhere then fires at its step's end. Today's budget behaves the same.
 
 ### Definitions to pin down
 
-- **Which length is the step.** The accepted step, after any rejection
-  shortened it, and never the remainder after a `t*`. A remainder shorter
-  than the tolerance's width then pays no trial.
+- **One window for both.** The tolerance and the count read the open window.
+  A window is always open when a crossing is localized, since the first
+  trigger opens it. A split was weighed, with the tolerance on the step in
+  hand, and set aside. It saved no state, since the window is kept for the
+  count, and it made chattering pay its trials on every short step.
+- **The window's length.** The accepted step that opened it, after any
+  rejection shortened it. A remainder or a later step inside the window
+  never changes it.
 - **Exact where known.** A fixed-step method knows the step as `l / N`. The
   float distance between two clocks differs from it by ulps, which can move
   where the root-finding stops.
-- **One kind of interval, two readings.** The tolerance reads the step in
-  which this crossing is detected. The count reads the step that opened the
-  window. Under a fixed-step method they are one step, since a remainder
-  belongs to the step it completes. Under an adaptive method a step taken
-  after a `t*` is a new detection interval for the tolerance, while the
-  window is still the earlier step's. The tolerance then needs no state.
-- **Which step opens a window.** The one in which a crossing is localized
-  while no window is open.
+- **Which step opens a window.** The step of the first trigger while no
+  window is open. It opens before the root-finding, so that the scale is
+  known. A trigger that proves epoch-caused or degenerate leaves it open
+  with a count of zero. That is harmless, since no `t*` cut the step, and
+  the next trigger past its end opens a new one.
 - **A crossing past the window's end.** Under an adaptive method a step can
   start inside the window and reach beyond it. The test above decides by the
-  step's start, so such a crossing counts into the old window. Deciding by
-  the crossing's time is fairer, and costs one trial at the window's end.
+  step's start, so such a crossing is counted and scaled by the old window.
+  Deciding by the crossing's time is fairer. It costs one trial at the
+  window's end, and a crossing past it opens a window on the step in hand.
 - **What counts.** Each settled `t*` boundary, as today. A crossing that
   degenerates to its step's end counts nothing, and neither does an
   epoch-caused edge.
@@ -272,8 +296,9 @@ elsewhere then fires at its step's end. Today's budget behaves the same.
   per short window, which the ring absorbs. The limit could instead follow
   the condition, as section 6 has it for `StepFloor`.
 - **The checkpoint.** Under an adaptive method a rest can fall inside a
-  window, so it carries the window's end and the count. Under a fixed-step
-  method it carries neither while a `t*` stays refused as a rest.
+  window, so it carries the window's end, its length and the count. Under a
+  fixed-step method it carries none of them while a `t*` stays refused as a
+  rest.
 
 ### Left for later: a count per event
 
@@ -302,20 +327,21 @@ it names. The change can follow on its own.
 
 A keyword in seconds would have the guards sampled inside a step through
 dense output, in equal pieces of the step. The detection interval then
-shrinks from the step to a piece, and the tolerance and the budget's window
-follow with no change. It answers a smooth model with rare, thin events,
-such as a ground-station pass on a quiet orbit. Its costs were listed and
-not measured: one interior sweep a sample, the derivative at the arrival at
-every sampled step, and a trigger that compares consecutive samples.
-Non-localized events gain nothing from it.
+shrinks from the step to a piece. The window becomes the piece in which a
+crossing is first detected, and both quantities follow with no change. It
+answers a smooth model with rare, thin events, such as a ground-station pass
+on a quiet orbit. Its costs were listed and not measured: one interior sweep
+a sample, the derivative at the arrival at every sampled step, and a trigger
+that compares consecutive samples. Non-localized events gain nothing from
+it.
 
 ### The unit of each event quantity
 
 A quantity that states a fact about the model is absolute and has no
 default. A quantity that tunes or guards the numerics is relative and has
 one. The sampling interval is of the first kind. The tolerance is of the
-second, a fraction of the detection interval, and the budget is a count
-against the same interval. In seconds the tolerance has no default that
+second, a fraction of the window, and the budget is a count against the
+same window. In seconds the tolerance has no default that
 suits both a converter and an orbit, and `Step` would put a required keyword
 on most deployments.
 
@@ -402,9 +428,11 @@ These come from the second table of the discussion. None was taken up.
 
 ## 10. What a ruling would touch
 
-- **The log.** D-443 and D-445 on the frame's place and the drain. D-446 on
-  the tolerance's scale, with its rejection of a tolerance relative to the
-  step, and on the budget's window. The budget's count and keyword stand.
+- **The log.** D-443 and D-445 on the frame's place and the drain. D-446,
+  whose two frame quantities become window quantities. Of its rejections,
+  the tolerance that follows the controller is accepted, and the one that
+  vanishes on a short remainder still holds. The budget's count and keyword
+  stand.
   D-133 on the whole final frame. D-274 and D-128 on rests and pointers.
 - **The DP5 notes.** R8 and R9 of
   `design/increments/20261222_dp5/notes_dp5.md` rest on the frame as the
