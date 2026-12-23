@@ -12,12 +12,13 @@ and section 7 lists what each would need.
 `harness/` holds the scripts and `results/` the raw figures. `ledger.md` is
 the campaign's working record. Its hashes predate the last rebase.
 
-**Correction, later on 2026-12-23.** `../20261223_realtime_check/report.md`
-found two costs that this report misses. The loop compiles inside the frames of a
-paced run, and `signal` on a device's task makes garbage that delays frames. It
-also found a compiler crash under Julia's default flags, which the suite totals
-below cannot show, since the gate runs with `--check-bounds=yes`. The main line
-should not be merged before those are settled.
+**Correction, later on 2026-12-23.** This report missed two costs, found by
+`../20261223_realtime_check/report.md`. The loop compiled inside the frames of a
+paced run, and `signal` on a device's task made garbage that delayed frames. Both
+are fixed in `a105a758` and `765187e8`. The suite totals below were taken under
+`--check-bounds=yes`, which hid a compiler crash set off by an oversized test
+function. `545f0a99` cures it, and the suite now passes under default flags too, at
+14 260 assertions. The counts of commits and lines below stop at `141cd280`.
 
 ## 1. Result
 

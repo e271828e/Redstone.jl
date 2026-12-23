@@ -4,10 +4,10 @@ The user asked whether the campaign of `../20261223_streamlining/report.md`
 relaxed the no-allocation policy only where a paced run cannot feel it, and
 asked for the lateness campaign again on its tip.
 
-**It did not. As it stands, `streamline` is worse than the original for paced
-runs, in two ways.** The loop compiles inside frames, and a device that reads
-`signal` makes garbage whose collections make frames late. Both have a remedy,
-measured here and not applied. The loop's own allocation did not change.
+**It did not.** At `141cd280` the streamlined core was worse than the original
+for paced runs, in two ways. The loop compiled inside frames, and a device that
+read `signal` made garbage whose collections made frames late. Both are fixed
+since, in `a105a758` and `765187e8`. The loop's own allocation never changed.
 
 Pinned: `base` is `4d330e95`, `new` is `141cd280`, and `fix` is `new` with
 `remedy.patch`. Julia 1.13.5, `-t auto`, on the Apple M4 of
@@ -95,7 +95,8 @@ chunk, and none had covered `signal` on a snapshot.
 
 ## 4. The remedies
 
-`remedy.patch`, about 35 lines. Neither is on the branch.
+`remedy.patch`, about 35 lines, committed as `a105a758` and `765187e8`. The `fix`
+columns above were measured on the patch before it was committed.
 
 - **Compile every chunk's call as a run opens**, 14 lines, as D-544 does for the
   drains. No frame compiled in any scenario above. The time to a first run stays
@@ -105,18 +106,32 @@ chunk, and none had covered `signal` on a snapshot.
 - **Look a whole port up directly in `signal`.** 80 to 96 B a call, less than on
   `base`. Leaf steps still take the resolver.
 
-Each has a test that fails on `new`. The suite passes on `fix` under the gate's
-flags, 14 254 of 14 254.
+Each has a test that fails on `new`. With both in, the suite passes at 14 260
+assertions, under the gate's flags and under Julia's defaults.
 
 ## 5. A crash of Julia's compiler
 
-Found on the way, and not caused by the remedies. On `new`, the test files
-`linearize` and `trim` run in one process under Julia's default flags crash in
-LLVM, 5 runs of 5. `base` ran clean 3 times of 3. The gate cannot see it, since
-`--check-bounds=yes` changes the generated code. Every suite total in the
-streamlining report was taken under that flag. The cause is being looked for.
+Found on the way, and no fault of the package. On `new` the test files
+`linearize` and `trim`, run in one process under Julia's default flags, crashed in
+LLVM 5 times of 5, and on `base` 0 of 3.
 
-## 6. Recommendation
+- **The cause** is llvm-project issue 138208, fixed in May 2025. In a function of
+  more than 10 000 basic blocks, LLVM can read a register before it is written.
+  Julia 1.13.5 ships LLVM 20.1.8 without the fix. 1.14.0-rc1 uses LLVM 23.
+- **The trigger** was the test function `test_trim`, one function of 1 034 lines.
+  It had 9 647 blocks on `base` and 10 334 on `new`. `test_devices` and
+  `test_lifecycle` were past the limit on `base` too.
+- **Users.** The largest function in models of up to 100 component types had 219
+  blocks, and the largest in the package 3 741. A user who writes one function or
+  one top-level test set past the limit is exposed, with or without Redstone.
+- **The remedy** splits the three test functions, in `545f0a99`. The two files then ran
+  clean in one process, twice of twice.
+- **Still exposed:** the examples' test file, one test set of 28 213 blocks. It
+  passes. `test_log` stands at 8 737.
+- **The gate cannot see this**, since `--check-bounds=yes` changes the code that is
+  compiled, and it never compiles the code that users run. A second run at
+  default flags takes about five minutes. That is for the user to rule.
 
-Do not merge `streamline` before both remedies are on it and the crash is
-understood. Then run blocks B to F.
+## 6. Left
+
+Blocks B to F of the campaign, 143 min, on the fixed tree.
