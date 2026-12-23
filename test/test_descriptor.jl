@@ -63,6 +63,10 @@ aliases_model() =
           local_wires = ("k/y" => "sum/in1", "k/y" => "sum/in2", "k/y" => "pack/in1",
                          "k/y" => "pack/in2", "k/y" => "diff/in1", "k/y" => "diff/in2"))
 
+# A parametric union under a `const` of the fixtures' module, which the alias
+# search meets for every fixture type and passes over.
+const LevelOrPair{T} = Union{T, Tuple{T, T}}
+
 # Two continuous entries a `Dual` tells apart from a stand-in scalar (D-468):
 # `AbstractFloat` admits no `Dual` and pins its root input by declaration, and
 # `Union{Float64, Dual}` admits one and pins nothing, where a scalar that is no
@@ -688,6 +692,8 @@ function test_descriptor()
         @test !haskey(node_at(body, "diff"), :alias)    # a `Junction` over a user function
         @test !haskey(node_at(body, "k"), :alias)
         @test !haskey(node_at(body, ""), :alias)
+        # a fixture type, whose module binds a parametric union to a `const`
+        @test !haskey(node_at(descriptor(build(abstract_entries())).build, "f"), :alias)
         @test keys(node_at(body, "sum"))[end-5:end-3] == (:type, :alias, :signature)
         # `descriptor` never writes `name`; a writer outside the core may
         @test !haskey(value, :name)

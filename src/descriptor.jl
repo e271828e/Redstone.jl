@@ -339,8 +339,9 @@ function _alias(@nospecialize(component_type::Type))
     matches = Pair{Symbol,Type}[]
     for name in names(type_module; all = true)
         bound = _constant(type_module, name)
-        bound isa DataType || bound isa UnionAll || continue
-        Base.unwrap_unionall(bound).name === base.name && bound !== base.name.wrapper &&
+        bound isa Type || continue
+        bound_body = Base.unwrap_unionall(bound)   # a `Union` under a parametric union's `const`
+        bound_body isa DataType && bound_body.name === base.name && bound !== base.name.wrapper &&
             component_type <: bound && push!(matches, name => bound)
     end
     isempty(matches) && return nothing
