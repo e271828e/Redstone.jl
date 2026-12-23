@@ -253,7 +253,8 @@ above all.
 
 The ports of section 9 add D-069, D-070, D-215 and D-289 to the entries to check. In
 the spec, the API inventory gives `λ₀ = 1e-3`, now `1e-16`, and the entry of
-`EventHalfMissing` lacks the reason `:not_a_namedtuple`. The companion
+`EventHalfMissing` lacks the reason `:not_a_namedtuple`. §14.7
+and D-069 say all-`Float64`, where a trim problem now takes integers too. The companion
 `longitudinal_aircraft.md` says four iterations, now three.
 
 **The work order.** The floor start is still a small deletion, now in the one
@@ -283,8 +284,8 @@ script fails on the original too.
 The user approved these on 2026-12-23, after a comparison with `streamline-fable` at
 `1e829c3a`. The comparison also found regressions of this campaign that the sections
 above miss. A first Heun run after an RK4 run took 1.8 s against 0.5 on the original.
-`state_events(::C) = ()` failed with a bare `MethodError`. Equal read sets and tap
-sets no longer compared equal.
+`state_events(::C) = ()` failed with a bare `MethodError`. Equal read sets, tap sets
+and trim problems no longer compared equal.
 
 | commit | what it does |
 |---|---|
@@ -293,8 +294,10 @@ sets no longer compared equal.
 | `17761b20` | An empty tuple from `state_events` is no events again. Any other return that is no `NamedTuple` is refused by the component's name. |
 | `047204e1` | Read sets and tap sets compare by value again. |
 | `5f694ee5`, `32b4b43b`, `423176b7`, `c3e09dc1` | Six small faults, all in the original too: a descriptor error on some type aliases, a log mapped too small for reals of odd size, a device crash printed without its message, a `Bool` taken as a count, an unchecked `TableBinding`, and negative or `NaN` parameters of three sources. |
+| `160688a3` | Trim problems compare by value again. |
+| `af68aae6` | A trim problem takes integers. They become `Float64` as it is built, so the solver and the user's functions compile for `Float64` alone. A warm trim takes as long as before, and building a problem 1.5 µs against 0.6. |
 
-At `c3e09dc1` the suite passes at 14 315 assertions, under the gate's flags and under
+At `af68aae6` the suite passes at 14 320 assertions, under the gate's flags and under
 Julia's defaults. The examples (344), the docs with doctests and the trajectories
 (7 941 digests, 0 differ) pass too.
 
@@ -304,7 +307,3 @@ Julia's defaults. The examples (344), the docs with doctests and the trajectorie
 **Changed behaviour.** Trim solutions move at about the ninth decimal, and so does a
 run started from one. The trajectory comparison starts from a stored point, so it does
 not show this. A decision that moves no residual takes no step.
-
-**Left open.** Two equal `TrimProblem`s still compare unequal, and they compared equal
-on the original. An integer guess, bound or tolerance in a trim problem stays refused,
-as §14.7 and D-069 say.
