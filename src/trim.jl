@@ -190,17 +190,23 @@ function solve end
 # Design: §10.2, §14.8.
 """
     LevenbergMarquardt(; maxiter::Integer = 100,
-                       λ₀::Real = 1e-3) -> LevenbergMarquardt
+                       λ₀::Real = 1e-16) -> LevenbergMarquardt
 
 The default trim backend, a dense Levenberg–Marquardt solver that stops on the
 problem's own tolerances.
 
-Each iteration solves `(JᵀJ + λ·D) δ = −Jᵀr` for a step, where `D` is
-`diag(JᵀJ)` floored at `1e-12`, and projects the step onto the bounds. The
-solver accepts a step when it lowers the normalized residual norm `‖r ./ tol‖`.
-`λ` then shrinks tenfold, and a rejected step grows it by 10. The descent test
-and the stopping rule both measure the residuals in their tolerances' units, the
-test [`trim!`](@ref) applies to the result.
+The solver divides each residual and its row of the Jacobian by the residual's
+tolerance. Each iteration solves `(JᵀJ + λ·D) δ = −Jᵀr` for a step on those,
+where `D` is `diag(JᵀJ)`, and projects the step onto the bounds. A decision that
+moves no residual takes no step. The solver accepts a step when it lowers the
+norm `‖r‖`, and `λ` then shrinks tenfold. After a rejected step `λ` grows by
+tens until some decision's step changes by a tenth, and the solver tries that
+one. The step, the descent test and the stopping rule all measure the residuals
+in their tolerances' units, the test [`trim!`](@ref) applies to the result.
+
+The default `λ₀` leaves the first step undamped. A larger one damps the
+residuals of wide tolerance out of the step first, and the solver then crawls
+along the solutions of the others.
 
 The solver stops with status `:converged` when every residual is within its
 tolerance, `all(abs.(r) .≤ tol)`. It stops with `:maxiter` after `maxiter`
@@ -223,15 +229,18 @@ struct LevenbergMarquardt
     λ₀::Float64
 end
 
-function LevenbergMarquardt(; maxiter::Integer = 100, λ₀::Real = 1e-3)
+function LevenbergMarquardt(; maxiter::Integer = 100, λ₀::Real = 1e-16)
     λ₀ > 0 || throw(ArgumentError("`λ₀` must be positive, not $λ₀"))
     LevenbergMarquardt(Int(maxiter), Float64(λ₀))
 end
 
-# The damping bracket. Below `LM_λMIN` damping is lost to rounding, and above
-# `LM_λMAX` the step is noise, so a rejection there is a stall.
-const LM_λMIN = 1e-12
+# The damping bracket. At `LM_λMIN` a step is undamped but where the Jacobian is
+# singular to rounding, and above `LM_λMAX` the step is noise, so a rejection
+# there is a stall.
+const LM_λMIN = 1e-16
 const LM_λMAX = 1e12
+# The least change of a rejected step, relative to it, worth an evaluation.
+const LM_LEAST_CHANGE = 0.1
 
 _within(r, tol) = all(i -> abs(r[i]) ≤ tol[i], eachindex(r))
 
@@ -246,34 +255,59 @@ Base.@nospecializeinfer function solve(backend::LevenbergMarquardt, @nospecializ
     n_decisions, n_residuals = length(d0), length(tol)
     d, r, J = copy(d0), zeros(n_residuals), zeros(n_residuals, n_decisions)
     d_trial, r_trial, J_trial = similar(d), similar(r), similar(J)
+    d_rejected = similar(d)
+    # The stacked system and its right side, filled by index: a `vcat` is a call
+    # that a package extending it invalidates, the solver with it.
+    system = zeros(n_residuals + n_decisions, n_decisions)
+    rhs = zeros(n_residuals + n_decisions)
     eval!(r, J, d)
     n_evaluations, λ = 1, backend.λ₀
 
     for iteration in 1:backend.maxiter
         _within(r, tol) &&
             return (; d, status = :converged, n_evaluations, n_iterations = iteration - 1)
-        # A zero column, a saturated actuator's, takes the floor and keeps the
-        # system definite (§14.7).
-        JᵀJ, Jᵀr = J' * J, J' * r
-        damping = Diagonal(max.(diag(JᵀJ), LM_λMIN))
+        # In the units the descent test measures, or a residual of large raw scale
+        # and tolerance steers the step where that test rejects it.
+        r_scaled, J_scaled = r ./ tol, J ./ tol
+        # Unit columns make `D` the identity. A zero one, a saturated actuator's,
+        # stays zero and takes no step (§14.7).
+        column_norms = Float64[norm(column) for column in eachcol(J_scaled)]
+        replace!(column_norms, 0.0 => 1.0)
+        J_scaled ./= column_norms'
         current_norm = _scaled_norm(r, tol)
         accepted = false
+        d_rejected .= d
         while true
-            # Past one decision `\` throws on a non-finite matrix, a stall like
-            # a non-finite step.
-            system = JᵀJ + λ * damping
+            # The least-squares form, since forming `JᵀJ` would lose the residuals
+            # of wide tolerance to rounding.
+            fill!(system, 0.0)
+            for j in 1:n_decisions
+                for i in 1:n_residuals
+                    system[i, j] = J_scaled[i, j]
+                end
+                system[n_residuals + j, j] = sqrt(λ)
+            end
+            # LAPACK throws on a non-finite matrix, a stall like a non-finite step.
             all(isfinite, system) || break
-            δ = system \ (-Jᵀr)
+            fill!(rhs, 0.0)
+            for i in 1:n_residuals
+                rhs[i] = -r_scaled[i]
+            end
+            δ = (qr(system) \ rhs) ./ column_norms
             all(isfinite, δ) || break
             @. d_trial = clamp(d + δ, lower, upper)
             maximum(abs, d_trial .- d) ≤ eps(maximum(abs, d) + 1.0) && break
-            eval!(r_trial, J_trial, d_trial)
-            n_evaluations += 1
-            if _scaled_norm(r_trial, tol) < current_norm
-                d .= d_trial; r .= r_trial; J .= J_trial
-                λ = max(λ / 10, LM_λMIN)
-                accepted = true
-                break
+            if any(i -> abs(d_trial[i] - d_rejected[i]) > LM_LEAST_CHANGE * abs(d_rejected[i] - d[i]),
+                   eachindex(d))
+                eval!(r_trial, J_trial, d_trial)
+                n_evaluations += 1
+                if _scaled_norm(r_trial, tol) < current_norm
+                    d .= d_trial; r .= r_trial; J .= J_trial
+                    λ = max(λ / 10, LM_λMIN)
+                    accepted = true
+                    break
+                end
+                d_rejected .= d_trial
             end
             λ *= 10
             λ > LM_λMAX && break

@@ -126,17 +126,12 @@ end
 maximum(abs, A_fd - A)
 ```
 
-The two agree to 2e-10, which is the error of the differences. The entry read
+The two agree to 1e-10, which is the error of the differences. The entry read
 off the equations shows whose error it is.
 
 ```@example linearize
 (A[:h, :γ], A_fd[:h, :γ])
 ```
-
-One entry of `A` looks like noise and is not. In row `q` and column `V` the
-matrix holds 1.0e-14. With no pitch rate the pitching acceleration is
-proportional to ``V^2``, so that entry is ``2 \dot q_0 / V``, twice the
-trim's residual of 2.6e-13 over 50.
 
 ## Two oscillations
 

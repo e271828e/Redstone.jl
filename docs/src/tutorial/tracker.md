@@ -155,7 +155,7 @@ closed = linearize(loop, taps(x = (; get_state("plant", (:V, :γ, :θ, :q, :h)).
                               u = get_input("", (:h_ref, :V_ref)), y = get_output("plant", (:h, :V))))
 ```
 
-The `ẋ₀` column is zero to 5e-12, so the loop rests where the design put it.
+The `ẋ₀` column is zero to 1e-15, so the loop rests where the design put it.
 The design's closed loop is `A_aug - B_aug * K`, with `K` the feedback and
 integral gains side by side. Set its eigenvalues beside the linearized
 loop's.
@@ -197,7 +197,7 @@ references is the last two rows of ``-A^{-1} B``.
 -(closed.A \ closed.B)[6:7, :]
 ```
 
-The block is zero to 3e-18.
+The block is zero to 2e-17.
 
 ## The tracker
 

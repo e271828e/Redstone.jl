@@ -134,7 +134,7 @@ loop_taps = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_s
 closed = labeled(linearize(loop, loop_taps))
 ```
 
-The `ẋ₀` column confirms that the loop is at rest. Its largest entry is 5e-12,
+The `ẋ₀` column confirms that the loop is at rest. Its largest entry is 1e-15,
 a residual of the trim.
 
 The matrices show the controller. Row `q` of `A` holds −24.5 in the `u_int`

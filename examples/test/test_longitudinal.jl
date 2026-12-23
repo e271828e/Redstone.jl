@@ -197,9 +197,9 @@ end
         end
     end
 
-    @testset "level flight trims in four iterations to the pinned point (§14.7, §14.8)" begin
+    @testset "level flight trims in three iterations to the pinned point (§14.7, §14.8)" begin
         @test report.status == :converged
-        @test report.n_iterations == 4
+        @test report.n_iterations == 3
         @test solution.θ ≈ 0.019930198715528237 atol = 1e-6
         @test solution.δe ≈ 0.025058167737049112 atol = 1e-6
         @test solution.δt ≈ 0.37233719527321874 atol = 1e-6
@@ -266,9 +266,8 @@ end
     @testset "chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)" begin
         resting = Simulation(Longitudinal(); Δt_frame = 1//100)
         unbased = trim!(resting, level_flight())
-        @test unbased.n_iterations == 4
+        @test unbased.n_iterations == 3
         @test all(name -> isapprox(unbased.solution[name], solution[name]; atol = 1e-12), keys(solution))
-        # The probe's largest departures over 120 s: 1.07e-9 m/s and 1.67e-8 m.
         run!(resting; t_end = 120.0)
         @test maximum(abs, logged_signal(resting, "", :V) .- 50.0) < 1e-8
         @test maximum(abs, logged_signal(resting, "", :h) .- 1000.0) < 1e-7

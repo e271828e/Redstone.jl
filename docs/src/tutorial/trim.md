@@ -99,7 +99,7 @@ report = trim!(sim, level_flight())
 ```
 
 `trim!` returns a [`TrimReport`](@ref). Its first line is the verdict. Each
-residual sits within its tolerance, and four iterations were enough, since the
+residual sits within its tolerance, and three iterations were enough, since the
 solver works with the exact Jacobian of the residuals and no finite
 difference. The report's `solution` holds the decisions at full precision.
 
@@ -135,7 +135,7 @@ flight = series(sim, reads(V = get_output("", :V), h = get_output("", :h)))
 (V = extrema(flight.V), h = extrema(flight.h))
 ```
 
-Over two minutes the airspeed moves by 1e-9 m/s and the altitude by 2e-8 m.
+Over two minutes the airspeed and the altitude move by rounding error at most.
 The flight of chapter 1, started 5 m/s away from this point, swung by 9 m/s.
 
 ## A trim with no solution

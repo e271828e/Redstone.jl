@@ -320,8 +320,7 @@ rest = series(resting, reads(get_output("plant", (:h, :V, :θ))))
 (h = maximum(abs, rest.h .- 1000), V = maximum(abs, rest.V .- 50), θ = maximum(abs, rest.θ .- solution.θ))
 ```
 
-The altitude drifts by 2e-10 m, the airspeed by 4e-11 m/s and the pitch angle
-by 4e-12 rad.
+The altitude, the airspeed and the pitch angle drift by rounding error at most.
 
 ## The altitude step
 

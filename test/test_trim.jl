@@ -376,6 +376,71 @@ function _test_trim_1()
         @test result.n_evaluations > result.n_iterations + 1
     end
 
+    @testset "a step descends in the residuals' own tolerances, however unlike their scales (§14.8)" begin
+        # `coarse` alone vanishes at 1 and `fine` at 0. In tolerance units `coarse`
+        # accepts all of [0, 2], so the box is met near 0, while a step taken on the
+        # raw residuals points at 1 under any damping.
+        unlike_eval!(r, J, d) = (r .= (1e3 * (d[1] - 1), d[1]); J .= [1e3; 1.0;;]; nothing)
+        result = solve(LevenbergMarquardt(), unlike_eval!, [0.5], [-Inf], [Inf], [1e3, 1e-3])
+        @test result.status === :converged && result.n_evaluations ≤ 5
+        @test abs(result.d[1]) ≤ 1e-3
+    end
+
+    @testset "coupled residuals converge whatever scale each is written in, its tolerance scaled along (§14.8)" begin
+        # A pair in newtons and radians has this shape. A step on the raw residuals
+        # follows the large one alone, and the descent test refuses it.
+        for (scales, tol) in (([1.0, 1.0], [1e-6, 1e-6]), ([1e4, 1e-2], [1e-2, 1e-8]), ([1e6, 1.0], [1.0, 1e-6]))
+            function coupled_eval!(r, J, d)
+                r .= scales .* (d[1] + d[2]^2 - 1.5, d[1] * d[2] - 0.4)
+                J .= scales .* [1.0 2d[2]; d[2] d[1]]
+                nothing
+            end
+            result = solve(LevenbergMarquardt(), coupled_eval!, [1.0, 0.5], [-5.0, -5.0], [5.0, 5.0], tol)
+            @test result.status === :converged && result.n_evaluations ≤ 20
+            @test abs(result.d[1] + result.d[2]^2 - 1.5) ≤ 1e-6 && abs(result.d[1] * result.d[2] - 0.4) ≤ 1e-6
+        end
+    end
+
+    @testset "residuals of one scale converge under tolerances far apart, in either order (§14.8)" begin
+        # A step damped in tolerance units leaves the wide residual out and then
+        # crawls along the tight one's curved zero set until `maxiter`.
+        function curved_eval!(r, J, d)
+            r .= (d[2] - 0.1d[1]^2 - 0.3d[1] - 0.2, d[1] + 0.3d[1] * d[2] + 0.2d[2]^2 - 1)
+            J .= [-0.2d[1]-0.3 1.0; 1+0.3d[2] 0.3d[1]+0.4d[2]]
+            nothing
+        end
+        box = ([-10.0, -10.0], [10.0, 10.0])
+        root = solve(LevenbergMarquardt(), curved_eval!, [0.0, 0.0], box..., [1e-12, 1e-12]).d
+        for tol in ([1e-9, 1e-9], [1e-9, 1e-4], [1e-4, 1e-9], [1e-9, 1e-2], [1e-2, 1e-9])
+            result = solve(LevenbergMarquardt(), curved_eval!, [0.0, 0.0], box..., tol)
+            @test result.status === :converged && result.n_evaluations ≤ 10
+            @test result.d ≈ root atol = 2 * maximum(tol)
+        end
+    end
+
+    @testset "a Jacobian singular at the guess solves, and one that is zero stalls there (§14.8)" begin
+        # The second row is zero at the origin. The roots are (1, 2) and (3, 0).
+        function singular_eval!(r, J, d)
+            r .= (d[1] + d[2] - 3, d[1]^2 + 2d[2]^2 - 9)
+            J .= [1.0 1.0; 2d[1] 4d[2]]
+            nothing
+        end
+        for tol in ([1e-9, 1e-9], [1e-9, 1e-4], [1e-4, 1e-9])
+            result = solve(LevenbergMarquardt(), singular_eval!, [0.0, 0.0], [-Inf, -Inf], [Inf, Inf], tol)
+            @test result.status === :converged && result.n_evaluations ≤ 20
+            @test minimum(root -> maximum(abs, result.d - root), ([1.0, 2.0], [3.0, 0.0])) ≤ 1e-3
+        end
+        square_eval!(r, J, d) = (r[1] = d[1]^2 - 1; J[1, 1] = 2d[1]; nothing)
+        flat = solve(LevenbergMarquardt(), square_eval!, [0.0], [-Inf], [Inf], [1e-9])
+        @test flat.status === :stalled && flat.d == [0.0] && flat.n_evaluations == 1
+    end
+
+    @testset "a decision whose effect is far under the tolerance still solves in a step (§14.8)" begin
+        weak_eval!(r, J, d) = (r[1] = 1e-3 * (d[1] - 1e12); J[1, 1] = 1e-3; nothing)
+        result = solve(LevenbergMarquardt(), weak_eval!, [0.0], [-Inf], [Inf], [1e7])
+        @test result.status === :converged && result.n_evaluations ≤ 3
+    end
+
     @testset "a descent no damping can find stalls at the damping's cap (§14.8)" begin
         # At the kink of `|d| + 1` the Jacobian reads 1, and every step raises the
         # residual, however short. The cap ends it with the guess kept: the steps
@@ -384,7 +449,9 @@ function _test_trim_1()
         result = solve(LevenbergMarquardt(), kink_eval!, [0.0], [-Inf], [Inf], [1e-9])
         @test result.status === :stalled && result.n_iterations == 1
         @test result.d == [0.0]
-        @test result.n_evaluations == 1 + 16     # λ from 1e-3 up to 1e12, by decades
+        # The guess, the undamped step, then `λ` by decades from 1 up to the cap. A
+        # smaller one changes the step by less than a tenth and costs no evaluation.
+        @test result.n_evaluations == 14
     end
 
     @testset "a starting damping that is not positive is refused at construction (§14.8)" begin
@@ -508,7 +575,7 @@ function _test_trim_1()
     @testset "the iteration budget ends the descent as `:maxiter`, unless the last step met the box (§14.8)" begin
         # One damped step leaves `λ₀/(1 + λ₀)` of the linear residual `d - 2`.
         linear_eval!(r, J, d) = (r[1] = d[1] - 2; J[1, 1] = 1.0; nothing)
-        budget = LevenbergMarquardt(maxiter = 1)
+        budget = LevenbergMarquardt(maxiter = 1, λ₀ = 1e-3)
         short = solve(budget, linear_eval!, [0.0], [-Inf], [Inf], [1e-9])
         @test short.status === :maxiter && short.n_iterations == 1 && short.n_evaluations == 2
         @test short.d[1] ≈ 2 / (1 + 1e-3) atol = 1e-12
