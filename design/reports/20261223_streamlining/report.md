@@ -251,6 +251,11 @@ D-450, D-527 and D-548 to the entries to check, since each names a keyword that 
 gone. In the spec they add the rest of §12.7, "What-if replay and `restore = false`"
 above all.
 
+The ports of section 9 add D-069, D-070, D-215 and D-289 to the entries to check. In
+the spec, the API inventory gives `λ₀ = 1e-3`, now `1e-16`, and the entry of
+`EventHalfMissing` lacks the reason `:not_a_namedtuple`. The companion
+`longitudinal_aircraft.md` says four iterations, now three.
+
 **The work order.** The floor start is still a small deletion, now in the one
 `RKStepper`: the starting bound, its fraction and its flag. This campaign left
 it out, since it changes every `BS3` trajectory. Dormand–Prince 5(4) becomes a
@@ -272,3 +277,34 @@ script fails on the original too.
 - Each commit alone. Every group's end had a full suite and most commits a
   named set, but some had neither.
 - The inspector's whole browser suite.
+
+## 9. Ports from the other campaign
+
+The user approved these on 2026-12-23, after a comparison with `streamline-fable` at
+`1e829c3a`. The comparison also found regressions of this campaign that the sections
+above miss. A first Heun run after an RK4 run took 1.8 s against 0.5 on the original.
+`state_events(::C) = ()` failed with a bare `MethodError`. Equal read sets and tap
+sets no longer compared equal.
+
+| commit | what it does |
+|---|---|
+| `38f5f9d3` | The precompile workload covers a first session, Heun included. |
+| `717b4637` | The trim solver steps on residuals in their tolerances' units, undamped at the start and in least-squares form. A trim whose residuals differ widely in scale converges, where the original stalled too. |
+| `17761b20` | An empty tuple from `state_events` is no events again. Any other return that is no `NamedTuple` is refused by the component's name. |
+| `047204e1` | Read sets and tap sets compare by value again. |
+| `5f694ee5`, `32b4b43b`, `423176b7`, `c3e09dc1` | Six small faults, all in the original too: a descriptor error on some type aliases, a log mapped too small for reals of odd size, a device crash printed without its message, a `Bool` taken as a count, an unchecked `TableBinding`, and negative or `NaN` parameters of three sources. |
+
+At `c3e09dc1` the suite passes at 14 315 assertions, under the gate's flags and under
+Julia's defaults. The examples (344), the docs with doctests and the trajectories
+(7 941 digests, 0 differ) pass too.
+
+**Cost.** From one or two rough runs, the package's native image grows from 44 to
+54 MB and its precompilation from 15 to 18.5 s. `using` stays level.
+
+**Changed behaviour.** Trim solutions move at about the ninth decimal, and so does a
+run started from one. The trajectory comparison starts from a stored point, so it does
+not show this. A decision that moves no residual takes no step.
+
+**Left open.** Two equal `TrimProblem`s still compare unequal, and they compared equal
+on the original. An integer guess, bound or tolerance in a trim problem stays refused,
+as §14.7 and D-069 say.
