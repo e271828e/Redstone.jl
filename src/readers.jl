@@ -449,6 +449,13 @@ struct Reads
     selectors::Vector{ReadSelector}
 end
 
+# Design: §14.7, §14.9.
+# Field-wise, since the default `==` is egal and compares the vectors by identity.
+Base.:(==)(a::Reads, b::Reads) =
+    a.prefixes == b.prefixes && a.labels == b.labels && a.selectors == b.selectors
+Base.hash(read_set::Reads, seed::UInt) =
+    hash(read_set.selectors, hash(read_set.labels, hash(read_set.prefixes, seed)))
+
 # Design: §9.5, §14.7.
 """
     reads(; selectors...) -> Reads

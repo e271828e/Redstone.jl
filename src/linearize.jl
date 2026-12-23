@@ -28,6 +28,11 @@ struct Taps
     y::Reads
 end
 
+# Design: §14.10.
+# Field-wise, as a read set's (readers.jl).
+Base.:(==)(a::Taps, b::Taps) = a.x == b.x && a.u == b.u && a.y == b.y
+Base.hash(tap_set::Taps, seed::UInt) = hash(tap_set.y, hash(tap_set.u, hash(tap_set.x, seed)))
+
 # Design: §14.10, D-272.
 """
     taps(; x = (;), u = (;), y = (;)) -> Taps

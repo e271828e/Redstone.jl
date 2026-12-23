@@ -574,6 +574,20 @@ function test_readers()
                            parsed_sim.model.exec).b === parsed.b
     end
 
+    @testset "two read sets are equal when their mounts, labels and selectors are (§14.7, §14.9)" begin
+        both() = reads(q = get_state("p", :q), y = get_output("p", "y[1]"))
+        @test both() == both() && hash(both()) == hash(both())
+        @test at("a", both()) == at("a", both()) && hash(at("a", both())) == hash(at("a", both()))
+        for other in (reads(q = get_state("p", :q)),
+                      reads(y = get_output("p", "y[1]"), q = get_state("p", :q)),
+                      reads(r = get_state("p", :q), y = get_output("p", "y[1]")),
+                      reads(q = get_deriv("p", :q), y = get_output("p", "y[1]")), at("a", both()))
+            @test other != both()
+        end
+        @test at("a", both()) != at("b", both())
+        @test length(unique([both(), both(), at("a", both())])) == 2
+    end
+
     @testset "a mounted input face reads the cell its export chain lands on, a root input or the feeding port (§14.9, D-277, D-516)" begin
         sim = Simulation(sibling_fed(q₀ = SVector(0.4, -0.2)); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (u = 1.0,)))

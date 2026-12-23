@@ -866,6 +866,14 @@ function test_linearize()
         @test_throws MethodError get_input("", :qin, 1)
     end
 
+    @testset "two tap sets are equal when their three lists are (§14.10)" begin
+        @test lin_taps() == lin_taps() && hash(lin_taps()) == hash(lin_taps())
+        @test at("rig", lin_taps()) == at("rig", lin_taps()) != lin_taps()
+        θ = (θ = get_state("c", :θ),)
+        @test taps(x = θ) != taps(u = θ) && taps(x = θ) != taps(x = θ, y = θ)
+        @test length(unique([lin_taps(), lin_taps(), taps()])) == 2
+    end
+
     @testset "a mounted tap set linearizes what the flat world does (§14.10, D-277)" begin
         flat = linearize(Simulation(lin_pend(); Δt_frame = 1//10), lin_taps(); about = lin_point())
         mounted = linearize(Simulation(rig_lin_pend(); Δt_frame = 1//10), at("rig", lin_taps());
