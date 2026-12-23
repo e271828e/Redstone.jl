@@ -32,8 +32,13 @@ function. `545f0a99` cures it, and the suite now passes under default flags too,
 | trajectories, every port at every logged boundary | | 7 941 digests, 0 differ |
 
 The trajectories cover RK4, Heun and BS3 on the synthetic models, the event
-models and the aircraft. 52 more digests exist only in the original. They
-belong to constants that the examples no longer need.
+models and five closed-loop flights of the aircraft. 52 more digests exist only
+in the original. They belong to constants that the examples no longer need.
+
+**Which aircraft.** In the timings, *aircraft* is the examples' `flight_modes`, the
+full closed loop with sensors, the autopilot cascade, the LQR tracker, mode selection
+and actuators. It has 33 components before and 31 after. The figures for trim and
+linearization use the *bare plant* instead, the single component `Longitudinal`.
 
 **Time to a first run**, from `build` to the end of a first `run!`, in seconds.
 Best of three interleaved runs on a quiet machine with the display asleep.
@@ -44,10 +49,10 @@ Best of three interleaved runs on a quiet machine with the display asleep.
 | aircraft | 4.45 | 0.42 | 1.79 | 0.03 |
 | repeated, 128 components of 2 types | 3.15 | 0.65 | 0.68 | 0.03 |
 | distinct, 64 components of 64 types | 6.03 | 2.09 | 2.20 | 0.98 |
-| aircraft, simulation, trim and linearization | 3.33 | 0.19 | | |
+| bare plant, simulation, trim and linearization | 3.33 | 0.19 | | |
 
 **Warm costs.** A build takes 0.11 to 0.22 of its time, a `Simulation` 0.25 to
-0.30, and peak memory falls by 12 to 15 %. A warm `trim!` of the aircraft takes
+0.30, and peak memory falls by 12 to 15 %. A warm `trim!` of the bare plant takes
 1.05 times as long and a warm `linearize` 0.58. Precompilation, the image's
 size, the time of `using` and the loop's allocation are level.
 
@@ -84,8 +89,9 @@ size, the time of `using` and the loop's allocation are level.
    a 300-face device opens its first run in 0.5 s against 1.5.
 3. **Trim's inner loop allocates**, since each evaluation resolves its
    condition again. At 10 decisions a warm trim read 1.02 ms against 0.72.
-4. **`signal` takes about 3 µs**, against 0.1 to 0.7, since it goes through the
-   one resolver and reads leaf steps.
+4. **`signal` on a simulation or a model takes about 3 µs**, against 0.1 to 0.7,
+   since it goes through the one resolver and reads leaf steps. On a snapshot, a
+   whole port takes a direct path since `765187e8`, and a leaf step the resolver.
 5. **Two interrupts almost back to back** kill or hang the process in 1 to 2 %
    of trials, against 0.2 to 1 % before. The crashes seen are inside Julia at
    its safepoints. The hangs are unexplained. One interrupt never did it.
@@ -142,6 +148,8 @@ group, a model, a checkpoint, a trace and a termination record.
 - `TwoProducers` names the wired face once, not each input behind it.
 - A component's store diagnostics come store by store.
 - A `Group`'s type prints as `Group`, in the descriptor's `signature` too.
+- A refusal's text is built when its check fails, so a user value whose `show`
+  throws replaces the refusal with its own error.
 - A logging backend that throws during shutdown propagates its own error.
 - An `attach!` that lands while a run opens or runs is refused. It could enter.
 
@@ -195,7 +203,7 @@ These are the faults the suite had missed, all fixed in commits 58 to 75:
 - a bare `NamedTuple` port stored a reordered return swapped;
 - the arrival derivative was evaluated before the trigger was validated, so a
   sound run could fail;
-- the loop slowed up to 3.8 times past about 64 distinct component types;
+- the loop slowed past about 64 distinct component types, by about 3.6 times at 300;
 - an `attach!` racing a run from another task ended it with a `BoundsError`.
 
 The staging protocol, the log's ring, replay, trim and linearization came
