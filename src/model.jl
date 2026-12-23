@@ -104,9 +104,9 @@ function Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) whe
         "scalar, or a `ForwardDiff.Dual` over it, into which `Float64` embeds exactly; any " *
         "other scalar would round every pinned value at the wire it crosses " *
         "(§9.2, §9.5, D-320)"))
-    chunk_size isa Integer && chunk_size ≥ 1 ||
+    _is_count(chunk_size) ||
         refuse(Diagnostic[_out_of_range(:Model, :chunk_size, chunk_size,
-            "`chunk_size` must be an integer ≥ 1 — the executor's unroll width, which " *
+            "`chunk_size` must be an integer ≥ 1 within `Int` — the executor's unroll width, which " *
             "never moves the trajectory — got", "§9.7")])
     _materialize(deployment, T, Int(chunk_size), deployment.algorithm)
 end

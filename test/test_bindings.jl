@@ -87,6 +87,10 @@ function test_bindings()
         d = only(diagnostics(err))
         @test err isa DiagnosticError && d isa ArgumentInvalid &&
               d.reason === :expo && d.argument === :stick && d.value == 1.5
+        # A table in hand meets the same checks as the keywords.
+        d = only(diagnostics(failure(() -> TableBinding((stick = 3,)))))
+        @test d isa ArgumentInvalid && d.reason === :entry_shape && d.argument === :stick
+        @test TableBinding((stick = (face = "a",),)) === TableBinding(stick = (face = "a",))
     end
 
     @testset "the input side is declared and the claim is the table's face set (§11.6)" begin

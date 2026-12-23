@@ -195,6 +195,10 @@ function _test_lifecycle_1()
         refused(sim, :log_max, () -> init!(sim, point; log_max = big30))
         refused(sim, :log_every, () -> overlay!(sim; log_every = big30))
         refused(sim, :log_max, () -> restore!(sim, checkpoint(sim); log_max = big30))
+        # a `Bool` is no count
+        refused(sim, :frames, () -> step!(sim; frames = true))
+        refused(sim, :log_every, () -> init!(sim, point; log_every = true))
+        refused(sim, :log_max, () -> init!(sim, point; log_max = true))
         # `replay!` refuses ahead of its restore, so the simulation keeps its own frame.
         rep = Simulation(recorded.model.deployment)
         init!(rep, point); step!(rep); stage!(rep, "ref" => 1.0)

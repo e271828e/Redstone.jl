@@ -2381,6 +2381,10 @@ Base.@kwdef struct ArgumentInvalid <: Diagnostic
     text::String
 end
 
+"""Whether `value` is an integer count in `1:high`, a `Bool` being none."""
+_is_count(value, high::Int = typemax(Int)) =
+    value isa Integer && !(value isa Bool) && 1 ≤ value ≤ high
+
 """
 An `ArgumentInvalid` `:range` for `value`, which `head`, from the argument's name
 to "got", says is none of the values it takes.

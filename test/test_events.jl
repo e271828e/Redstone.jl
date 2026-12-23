@@ -427,8 +427,10 @@ function test_events()
         d = only(writer_status(latest(sim2), "loop").recent)
         @test d isa FiringBudget && d.budget == 2 &&
               d.count == 2
-        d = only(diagnostics(failure(() -> Simulation(chatty(); Δt_frame = 1//10, firing_budget = 0))))
-        @test d isa DeploymentInvalid && d.parameter === :firing_budget
+        for bad in (0, true, big(2)^70)
+            d = only(diagnostics(failure(() -> Simulation(chatty(); Δt_frame = 1//10, firing_budget = bad))))
+            @test d isa DeploymentInvalid && d.parameter === :firing_budget && d.value === bad
+        end
     end
 
     @testset "projection runs at every boundary, between write and decode (§5.3)" begin

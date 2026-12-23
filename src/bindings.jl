@@ -36,15 +36,11 @@ throw reports every such entry, and a non-numeric value raises a `MethodError`.
 """
 struct TableBinding{T<:NamedTuple} <: AbstractBinding
     table::T
+    TableBinding(table::T) where {T<:NamedTuple} = (_check_table(table); new{T}(table))
 end
+TableBinding(; entries...) = TableBinding(NamedTuple(entries))
 
 const _TABLE_ENTRY_VOCABULARY = Symbol[:face, :deadzone, :expo]
-
-function TableBinding(; entries...)
-    table = NamedTuple(entries)
-    _check_table(table)
-    TableBinding(table)
-end
 
 function _check_table(@nospecialize(table::NamedTuple))
     diags = Diagnostic[]

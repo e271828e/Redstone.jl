@@ -518,18 +518,18 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
     algorithm isa AbstractAlgorithm ||
         push!(diags, _parameter_range(:algorithm, algorithm,
             "must be an algorithm — `RK4()`, `Heun()` or `BS3()`", "§10.2"))
-    firing_budget isa Integer && firing_budget ≥ 1 ||
+    _is_count(firing_budget) ||
         push!(diags, _parameter_range(:firing_budget, firing_budget,
-            "must be an integer ≥ 1", "§10.6"))
+            "must be an integer ≥ 1 within `Int`", "§10.6"))
     localization_tol isa Real && localization_tol > 0 && isfinite(localization_tol) ||
         push!(diags, _parameter_range(:localization_tol, localization_tol,
             "must be a positive and finite real", "§10.4"))
-    localization_budget isa Integer && localization_budget ≥ 1 ||
+    _is_count(localization_budget) ||
         push!(diags, _parameter_range(:localization_budget, localization_budget,
-            "must be an integer ≥ 1", "§10.4"))
-    attempt_budget isa Integer && attempt_budget ≥ 1 ||
+            "must be an integer ≥ 1 within `Int`", "§10.4"))
+    _is_count(attempt_budget) ||
         push!(diags, _parameter_range(:attempt_budget, attempt_budget,
-            "must be an integer ≥ 1", "§10.2"))
+            "must be an integer ≥ 1 within `Int`", "§10.2"))
     # The token's trait says whether the method needs a floor (D-460).
     proposing = algorithm isa AbstractAlgorithm && proposes(algorithm)
     bound = bind_schedule(build, Δt_frame, Δt_base, h_max, h_min, proposing, diags)

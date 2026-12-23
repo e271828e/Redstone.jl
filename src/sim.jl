@@ -567,9 +567,9 @@ Base.@nospecializeinfer function _recording(sim::Simulation, call::Symbol, trace
     end
     log_status isa Bool || invalid(:log_status, log_status,
         "true or false — whether the log keeps the framework status")
-    log_every isa Integer && 1 ≤ log_every ≤ typemax(Int) ||
+    _is_count(log_every) ||
         invalid(:log_every, log_every, "an integer ≥ 1 within `Int`")
-    (log_max isa Integer && 1 ≤ log_max ≤ typemax(Int)) || log_max === Inf ||
+    _is_count(log_max) || log_max === Inf ||
         invalid(:log_max, log_max, "an integer ≥ 1 within `Int`, or Inf as the explicit opt-out")
     refuse_any(diags)
     Recording(trace_switch, log_signals !== false, log_status, ranges, labels, Int(log_every),
@@ -1753,8 +1753,7 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing, t_to = nothi
         # bounded by the last frame the run may take, so the sum below never
         # wraps (§12.6, D-445, D-450)
         frame_count = frames === nothing ? 1 : frames
-        frame_count isa Integer &&
-            1 ≤ frame_count ≤ _last_frame(sim.model) - first_frame ||
+        _is_count(frame_count, _last_frame(sim.model) - first_frame) ||
             _refuse_step(:frames, frame_count)
         upto = first_frame + Int(frame_count)
     else

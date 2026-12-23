@@ -306,8 +306,10 @@ function test_localization()
         @test d isa DeploymentInvalid && d.parameter === :localization_tol
         d = only(diagnostics(failure(() -> Simulation(model; Δt_frame = 1//10, localization_tol = Inf))))
         @test d isa DeploymentInvalid && d.parameter === :localization_tol && d.reason === :range && d.value === Inf
-        d = only(diagnostics(failure(() -> Simulation(model; Δt_frame = 1//10, localization_budget = 0))))
-        @test d isa DeploymentInvalid && d.parameter === :localization_budget
+        for bad in (0, true, big(2)^70)
+            d = only(diagnostics(failure(() -> Simulation(model; Δt_frame = 1//10, localization_budget = bad))))
+            @test d isa DeploymentInvalid && d.parameter === :localization_budget && d.value === bad
+        end
     end
 
     @testset "localization compiles out at a non-nominal activation (§9.4, D-052)" begin

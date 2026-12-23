@@ -488,7 +488,7 @@ function test_adaptive()
                          h_min = 1 // (2^62 + 1), algorithm = BS3()).h_min === 1 // (2^62 + 1)
         d = only(refused(algorithm = BS3(), h_max = odd_bound, h_min = 2 // (2^62 + 1)))
         @test d.parameter === :h_min && d.reason === :range && d.related === odd_bound
-        for bad in (0, 1.5, "2")
+        for bad in (0, 1.5, "2", true, big(2)^70)
             d = only(refused(algorithm = BS3(), h_min = 1//10^6, attempt_budget = bad))
             @test d.parameter === :attempt_budget && d.reason === :range
         end

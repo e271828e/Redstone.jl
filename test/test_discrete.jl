@@ -550,7 +550,7 @@ function discrete_deployment()
         # Its keyword `chunk_size` is an integer ≥ 1, refused otherwise and
         # collected (Appendix C). A negative width would leave the executor's
         # walk with no chunks, since `1:-1:n` is empty.
-        for bad in (0, -1, 2.5, "16")
+        for bad in (0, -1, 2.5, "16", true, big(2)^70)
             err = failure(() -> Model(deployment; chunk_size = bad))
             d = only(diagnostics(err))
             @test err isa DiagnosticError && d isa ArgumentInvalid && d.call === :Model &&

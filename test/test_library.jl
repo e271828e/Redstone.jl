@@ -196,6 +196,13 @@ function test_library()
         @test_throws ArgumentError StateSpace(A = zeros(0, 0), B = zeros(0, 1), C = zeros(1, 0), D = [2.0;;])
         @test_throws ArgumentError GaussianWhiteNoise(seed = 1)
         @test_throws ArgumentError GaussianWhiteNoise(seed = 1, σ = 1.0, psd = 1.0)
+        for scale in (-1.0, NaN, SVector(1.0, -1.0))
+            @test_throws ArgumentError GaussianWhiteNoise(seed = 1, σ = scale)
+            @test_throws ArgumentError GaussianWhiteNoise(seed = 1, psd = scale)
+        end
+        @test GaussianWhiteNoise(seed = 1, σ = 0).σ === 0.0
+        @test_throws ArgumentError Step(t_step = NaN)
+        @test_throws ArgumentError Sequence(times = (NaN,), values = (0, 1))
     end
 
     @testset "a keyword is made `Float64`, and an array keyword an `SArray`, on either tier (§7.1, §13.7, D-320)" begin
