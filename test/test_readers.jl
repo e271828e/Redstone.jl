@@ -639,6 +639,21 @@ function test_readers()
               c.mount == "trig" && c.candidates == [:on]
     end
 
+    @testset "`signal` reads a whole port off a snapshot free of the resolver's garbage, and reads what the resolver reads (§9.8, §11.2)" begin
+        sim = Simulation(Group((; p = VectorPlant(), fb = StateFeedback(2.0), tank = Integrator(; x0 = 0.5));
+                               local_wires = ("fb/u" => "p/u",), input_wires = ("qin" => "fb/q", "rate" => "tank/u"),
+                               output_wires = ("p/q" => "q",)); Δt_frame = 1//10)
+        init!(sim, combine(at("p", set(x = (q = SVector(0.1, 0.2),))), set(u = (qin = SVector(0.5, 0.0), rate = 1.0))))
+        snapshot = latest(sim)
+        # An output by a `Symbol` and by a string, a component's input, a root input, an
+        # assembly's output, a bare port named and not.
+        for (path, name) in (("p", :q), ("p", "power"), ("fb", :q), ("", :qin), ("", :q), ("tank", :y), ("tank", ""))
+            @test signal(snapshot, path, name) === gather(snapshot, ReadSelector(:signal, path, name))
+            @test allocated_bytes(signal, snapshot, path, name) ≤ 128     # the resolver's read takes over 2 kB
+        end
+        @test signal(snapshot, "p", "q[2]") === 0.2                       # a leaf step takes the resolver
+    end
+
     @testset "the source rule: a snapshot-bound reader may not name a store selector (§14.4)" begin
         sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(q = get_state("plant", :q))))))

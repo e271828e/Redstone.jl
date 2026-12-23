@@ -557,8 +557,23 @@ A snapshot carries no state, only ports. For a signal's live value, see
 `signal(sim, path, leaf)` and `signal(model, path, leaf)`, and for snapshots
 themselves, [`latest`](@ref).
 """
-signal(snapshot::Snapshot, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
-    gather(snapshot, ReadSelector(:signal, String(path), _authored_leaf(leaf)))
+function signal(snapshot::Snapshot, path::AbstractString, leaf::Union{Symbol,AbstractString} = "")
+    addr = _port_addr(snapshot.build, String(path), Symbol(leaf))
+    addr === nothing ? gather(snapshot, ReadSelector(:signal, String(path), _authored_leaf(leaf))) :
+                       gather_cell(snapshot.table, addr)
+end
+
+# Design: §9.8, §11.2.
+# The resolver makes about 3 kB of garbage a call, whose collections would pause
+# a paced loop once a device reads a signal at every boundary.
+"""The address of the whole port `name` at `path`, an output before an input, or `nothing`."""
+function _port_addr(build::Build, path::String, name::Symbol)
+    (; decls, layout) = activation(build, Float64)
+    ci = _component_index(build.structure, path)
+    name === Symbol("") && ci !== nothing && decls[ci].outs.bare && (name = only(decls[ci].outs.names))
+    addr = get(layout.addr, (path, name), nothing)
+    addr === nothing ? get(layout.addr, terminal_producer(build.structure, (path, name)), nothing) : addr
+end
 
 # Design: §11.2, §14.4, §14.10, D-406, D-488, D-490, D-540.
 # The `Taps` method lives in linearize.jl, where `Taps` is defined.
