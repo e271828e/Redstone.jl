@@ -1,0 +1,15 @@
+DATA final warmup 125.5 0.112
+DATA final d1 126.0 0.006
+DATA final d4 149.8 0.02
+DATA final d16 214.2 0.072
+DATA final d32 416.7 0.079
+DATA final d64 742.7 0.161
+DATA final d80 912.2 0.083
+DATA final d128 1406.0 0.247
+DATA final d200 2276.4 0.353
+DATA final d300 3363.9 0.501
+DATA final ev1 193.8 0.152
+DATA final ev8 287.3 0.035
+DATA final ev20 770.3 0.034
+DATA final ev40 1668.0 0.003
+DATA final ev100 8579.0 0.007

@@ -1,0 +1,15 @@
+DATA orig warmup 71.6 0.696
+DATA orig d1 68.5 0.227
+DATA orig d4 81.9 0.25
+DATA orig d16 146.0 0.401
+DATA orig d32 244.1 0.452
+DATA orig d64 601.6 0.659
+DATA orig d80 713.2 0.475
+DATA orig d128 1350.5 0.919
+DATA orig d200 2285.1 1.288
+DATA orig d300 3103.6 1.753
+DATA orig ev1 102.3 0.665
+DATA orig ev8 218.4 0.291
+DATA orig ev20 521.5 0.295
+DATA orig ev40 1094.7 0.31
+DATA orig ev100 5687.2 0.493
