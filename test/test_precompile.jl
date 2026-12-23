@@ -5,7 +5,7 @@
 # lacks or one the declarations invalidated. `test_build.jl`'s
 # specialization counts hold the other half, that a new type needs no new code.
 
-const DECLARE_THEN_WORKLOAD = """
+const DECLARATIONS = """
 using Redstone, StaticArrays
 import Redstone: AbstractComponent, AbstractDevice, StateEvent, StopFlag, NO_STOP, x_init,
     s_init, m_init, ws_init, u_types, y_types, y_state, y_feedthrough, x_deriv, s_update,
@@ -61,9 +61,47 @@ unblock!(::Panel) = nothing
 
 struct Polynomial{T} end
 Base.:*(p::P, ::T) where {T, P <: Polynomial{T}} = p
-
-Redstone.workload()
 """
+
+const DECLARE_THEN_WORKLOAD = DECLARATIONS * "Redstone.workload()"
+
+# A first session on a model of the declared components, from its build to its displays.
+const DECLARE_THEN_SESSION = DECLARATIONS * """
+import Redstone: Absolute, Group, Simulation, at, checkpoint, combine, get_output, init!, latest,
+    modes, override, overlay!, reads, replay!, restore!, run!, series, set, signal, stage!, state, step!, trace
+
+displayed(artifact) = sprint(show, MIME"text/plain"(), artifact)
+model = Group((regulator = Regulator(), body = Group((oscillator = Oscillator(), crossings = Crossings());
+            input_wires = ("force" => "oscillator/u",), local_wires = ("oscillator/y" => "crossings/u",),
+            output_wires = ("oscillator/y" => "position",)));
+    input_wires = ("reference" => "regulator/r",),
+    local_wires = ("regulator/u" => "body/force", "body/position" => "regulator/y"),
+    sample_times = (regulator = Absolute(1//50),))
+sim = Simulation(model; Δt_frame = 1//100)
+displayed(sim.model.deployment.build)
+condition = combine(set(u = (reference = 0.0,)), at("body/oscillator", set(x = SVector(0.0, 0.1))))
+init!(sim, override(condition, set(u = (reference = 1.0,))))
+step!(sim; t_plus = 1)
+stage!(sim, "reference" => 0.5)
+run!(sim; t_end = 3.0)
+displayed(sim)
+signal(sim, "body/crossings", :count), state(sim, "body/oscillator"), modes(sim, "body/crossings"), latest(sim)
+displayed(series(sim, reads(position = get_output("body/oscillator"), count = get_output("body/crossings", :count))))
+replay!(sim, trace(sim))
+run!(sim)
+overlay!(sim, at("regulator", set(s = 0.1)))
+restore!(sim, checkpoint(sim))
+"""
+
+# The functions of Redstone a new model may still compile, one line per cause.
+const COMPILED_PER_MODEL = Set([
+    "x_deriv", "y_state", "y_feedthrough", "s_update",             # its own stages
+    "invoke_probed", "_check_handler",                             # the probe of its guards and handlers
+    "_run_chunk",                                                  # the chunks of its entries
+    "flatten!",                                                    # the shape of a state
+    "Group", "set", "combine", "override", "reads", "Series",      # the labels and shapes it writes
+    "Simulation",                                                  # the entry of a keyword call
+])
 
 # A first harness stage on the workload's model. The trace names only a
 # compile's root, never a static callee such as the shim `stage_writes!`.
@@ -116,11 +154,27 @@ function traced_in_fresh_process(script)
 end
 compiled_in_fresh_process(script) = filter(contains("Redstone"), traced_in_fresh_process(script))
 
+# The name of the Redstone function a traced `precompile(Tuple{…})` compiles, a
+# keyword call's or a closure's owner included, or `nothing` for another package's.
+function redstone_callee(statement)
+    arguments = Meta.parse(statement).args[2].args
+    head = string(arguments[2])
+    head == "typeof(Core.kwcall)" && (head = string(arguments[4]))
+    named = match(r"^(?:typeof\(|Type\{\(*)?Redstone\.(?:var\"#+)?([\w!]+)", head)
+    named === nothing ? nothing : String(named[1])
+end
+
 function test_precompile()
     @testset "declaring components costs a cold process none of the package image (§9.7, D-289)" begin
         compiled = compiled_in_fresh_process(DECLARE_THEN_WORKLOAD)
         foreach(statement -> println(first(statement, 200)), first(compiled, 20))
         @test length(compiled) == 0
+    end
+
+    @testset "a session on a new model compiles its stages, its chunks and its shapes alone (§9.7, D-289)" begin
+        callees = filter(!isnothing, redstone_callee.(compiled_in_fresh_process(DECLARE_THEN_SESSION)))
+        @test "_run_chunk" in callees
+        @test isempty(setdiff(callees, COMPILED_PER_MODEL))
     end
 
     @testset "the image holds the workload's harness stage, so a first one on its model compiles none (§9.7, §11.4, D-289)" begin

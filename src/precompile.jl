@@ -1,7 +1,8 @@
-# The precompile workload (§9.7, D-289), a closed loop of library components
-# under a `Group` that `@compile_workload` runs while the package precompiles.
-# `test/test_precompile.jl` runs `workload` in a fresh process and bounds what
-# it still compiles.
+# The precompile workload (§9.7, D-289), what a first session calls, run by
+# `@compile_workload` on three models of library components while the package
+# precompiles. A method unspecialized on the model needs one model to be in the
+# image. `test/test_precompile.jl` runs `workload` in a fresh process and bounds
+# what it still compiles.
 
 # COV_EXCL_START
 
@@ -20,9 +21,13 @@ workload_loop() = Group((
     output_wires = ("plant/y" => "y",),
     sample_times = (controller = Absolute(1//50),))
 
-function workload()
+"""What the REPL prints for `artifact`."""
+_displayed(@nospecialize(artifact)) = sprint(show, MIME"text/plain"(), artifact)
+
+# A flat loop under each stepper, its log read back, and a one-decision trim.
+function loop_workload()
     loop_build = build(workload_loop())
-    sprint(show, MIME"text/plain"(), loop_build)
+    _displayed(loop_build)
     sim = Simulation(loop_build; Δt_frame = 1//1000)
     init!(sim, set(u = (disturbance = 0.0,)))
     stage!(sim, "disturbance" => 0.1)
@@ -32,9 +37,12 @@ function workload()
     state(sim, "plant")
     series(sim, reads(y = get_output("plant")))
     restore!(sim, checkpoint(sim))
-    adaptive = Simulation(loop_build; Δt_frame = 1//1000, h_min = 1//10^6, algorithm = BS3())
-    init!(adaptive, set(u = (disturbance = 0.0,)))
-    run!(adaptive; t_end = 0.1)
+    for keywords in ((h_min = 1//10^6, algorithm = BS3()), (algorithm = Heun(),))
+        other = Simulation(loop_build; Δt_frame = 1//1000, keywords...)
+        init!(other, set(u = (disturbance = 0.0,)))
+        step!(other)
+        run!(other; t_end = 0.1)
+    end
     # The other common grid keywords, and one node of each kind in the condition.
     trim_sim = Simulation(loop_build; Δt_frame = 1//1000, Δt_base = 1//1000)
     init!(trim_sim, override(combine(set(u = (disturbance = 0.0,)), at("actuator", set(x = 0.0))),
@@ -50,6 +58,122 @@ function workload()
         u = (d = get_input("", :disturbance),), y = (y = get_output("plant"),)))
     nothing
 end
+
+# Groups in a group under relative rates, a fanned input wire, computed wires,
+# two root inputs, and events that fire within the run.
+workload_cascade() = Group((
+        command = Library.Step(t_step = 0.05, after = 1.0),
+        cascade = Group((
+                outer = Library.DiscretePID(Kp = 1.0, Ki = 0.5, Tt = 0.02, u_min = -1.0, u_max = 1.0,
+                                            saturation = Library.AsPort(), engaged = Library.AsPort()),
+                inner = Library.DiscretePID(Kp = 2.0, Ki = 1.0, Tt = 0.02, u_min = -1.0, u_max = 1.0,
+                                            saturation = Library.AsPort(), engaged = Library.AsPort()),
+                free = Library.Constant(Int8(0)));
+            input_wires = ("command" => "outer/r", "measured" => ("outer/y", "inner/y"),
+                           "engaged" => ("outer/engaged", "inner/engaged")),
+            local_wires = ("outer/u" => "inner/r", "inner/saturated" => "outer/saturation",
+                           "free/y" => "inner/saturation"),
+            output_wires = ("inner/u" => "u",),
+            sample_times = (outer = Relative(4), inner = Relative(1))),
+        sensing = Group((noise = Library.GaussianWhiteNoise(seed = 3, psd = 1e-8),
+                         sum = Library.SumJunction{Float64, (:truth, :noise)}());
+            input_wires = ("truth" => "sum/truth",), local_wires = ("noise/y" => "sum/noise",),
+            output_wires = ("sum/y" => "measured",), sample_times = (noise = Relative(2),)),
+        actuator = Group((selected = Library.Switch{Float64}(), limiter = Library.RateLimiter(rising = 1.0));
+            input_wires = ("auto" => "selected/in1", "manual" => "selected/in2", "engaged" => "selected/select"),
+            local_wires = ("selected/y" => "limiter/u",), output_wires = ("limiter/y" => "u",),
+            sample_times = (limiter = Relative(1),)),
+        latch = Library.UnitDelay(false),
+        plant = Library.FirstOrderLag(τ = 0.5),
+        relay = Library.Relay(lower = 0.2, upper = 0.4),
+        comparator = Library.Comparator(threshold = 0.3),
+        count = Library.Constant(1));
+    input_wires = _ -> ("manual" => "actuator/manual", "engage" => "latch/u"),
+    local_wires = ("command/y" => "cascade/command", "plant/y" => "sensing/truth",
+                   "sensing/measured" => "cascade/measured", "cascade/u" => "actuator/auto",
+                   "latch/y" => "cascade/engaged", "latch/y" => "actuator/engaged",
+                   "actuator/u" => "plant/u", "plant/y" => "relay/u", "plant/y" => "comparator/u"),
+    output_wires = ("plant/y" => "position",),
+    sample_times = (latch = Relative(4),))
+
+# Writes on every snapshot until the run ends.
+struct WorkloadKnob <: AbstractDevice end
+function loop(::WorkloadKnob, handle)
+    while running(handle)
+        snapshot = wait_next_snapshot(handle)
+        snapshot === nothing || stage!(handle, "manual" => 0.1)
+    end
+end
+
+# The recorded session: conditions composed, every reader of a run, a replay,
+# an overlay and a run with a device.
+function recording_workload()
+    deployment = Deployment(workload_cascade(); Δt_frame = 1//200, Δt_base = 1//200)
+    _displayed(deployment)
+    sim = Simulation(deployment)
+    _displayed(sim)
+    condition = combine(set(u = (manual = 0.0, engage = false)),
+                        at("plant", set(x = 0.1)),
+                        at("cascade/inner", set(s = (u_int = 0.1,))))
+    init!(sim, override(condition, set(u = (engage = true,))))
+    step!(sim; t_plus = 1//20)
+    step!(sim; t_plus = 1)
+    step!(sim; frames = 2)
+    stage!(sim, "engage" => false, "manual" => 0.1)
+    run!(sim; t_end = 2)
+    _displayed(sim)
+    signal(sim, "cascade/inner", :u)
+    signal(sim, "count")
+    modes(sim, "relay")
+    gather(sim, get_state("plant"))
+    signal(latest(sim), "cascade/inner", :u)
+    _displayed(series(sim, reads(position = get_output("plant"), engage = get_input("", :engage),
+                                count = get_output("count"))))
+    _displayed(status_series(sim))
+    replay!(sim, trace(sim))
+    run!(sim)
+    overlay!(sim, at("cascade/inner", set(s = (u_int = 0.0,))))
+    stop!(sim)
+    step!(sim)
+    sprint(show, termination(sim))
+    attach!(sim, WorkloadKnob(), TableBinding(manual = (face = "manual",)))
+    init!(sim, condition)
+    run!(sim; t_end = 0.1)
+    nothing
+end
+
+# A continuous primitive as the root, its ports and its states named, trimmed
+# over three decisions, and what a failed build prints.
+function primitive_workload()
+    sim = Simulation(Library.PID(Kp = 2.0, Ki = 1.0); Δt_frame = 1//100)
+    init!(sim, set(u = (r = 0.0, y = 0.0)))
+    report = trim!(sim, TrimProblem(
+        guess = (r = 0.1, y = 0.1, u_int = 0.0), lower = (r = -1.0, y = -1.0, u_int = -1.0),
+        upper = (r = 1.0, y = 1.0, u_int = 1.0),
+        condition = d -> set(x = (u_int = d.u_int, yf = 0.0), u = (r = d.r, y = d.y)),
+        reads = reads(u̇ = get_deriv("", :u_int), ẏ = get_deriv("", :yf), u = get_output("", :u)),
+        residuals = (values, d) -> (u̇ = values.u̇, ẏ = values.ẏ, u = values.u - 0.5),
+        tolerances = (u̇ = 1e-9, ẏ = 1e-9, u = 1e-9)))
+    _displayed(report)
+    _displayed(linearize(sim, taps(
+        x = (u_int = get_state("", :u_int), yf = get_state("", :yf)),
+        u = (r = get_input("", :r), y = get_input("", :y)), y = (u = get_output("", :u),))))
+    # what a stage of the user's own does at the seeded scalar
+    dual = ServiceDual(0.5)
+    foreach(fn -> fn(dual), (-, inv, abs, sqrt, exp, log, sin, cos, tan, atan))
+    foreach(fn -> (fn(dual, dual), fn(dual, 2.0), fn(2.0, dual)), (+, -, *, /, <, max, min, atan))
+    (dual^2, dual^3, dual^0.5, clamp(dual, 0.0, 1.0))
+    failure = try
+        build(Group((lag = Library.FirstOrderLag(τ = 1.0),)))
+    catch err
+        err
+    end
+    sprint(showerror, failure)
+    _displayed(only(failure.carried))
+    nothing
+end
+
+workload() = (loop_workload(); recording_workload(); primitive_workload())
 
 @setup_workload begin
     @compile_workload begin
