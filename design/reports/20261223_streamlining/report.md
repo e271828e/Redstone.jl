@@ -6,8 +6,9 @@ on each change. Nothing is merged or pushed. No spec or log text has changed,
 and section 7 lists what each would need.
 
 - `streamline`: the main line, 77 commits on `ba843625` plus this report.
-- `streamline-replay-final`: two more commits, an API choice (section 4).
-- `streamline-wires`: one commit on an older base, an API choice (section 4).
+- `streamline-replay-final`: two more commits, an API choice (section 4), now merged
+  into `streamline`.
+- `streamline-wires`: one commit on an older base, an API choice (section 4), rejected.
 
 `harness/` holds the scripts and `results/` the raw figures. `ledger.md` is
 the campaign's working record. Its hashes predate the last rebase.
@@ -157,6 +158,14 @@ The total rose by 397. These properties are no longer asserted:
 
 ## 4. Two API choices, on their own branches
 
+**Ruled by the user on 2026-12-23.** `step!(sim; t_to)` and the `replay!` that only
+opens a run are accepted. The single `wires` list is rejected. The two accepted
+commits, `1fa5561a` and `eb1dd191`, sit on `streamline` on top of both fixes of the
+paced run. There the suite passes at 14 227 assertions, under the gate's flags and
+under Julia's defaults. The examples (344), the docs with doctests and the
+trajectories (7 941 digests, 0 differ) pass too. The text below is the case as it
+was put.
+
 **`streamline-replay-final`**, two commits. The suite passes, 14 206.
 
 1. `step!(sim; t_to = 100.0)` advances to an instant and keeps the run open
@@ -228,6 +237,11 @@ companions `pid_anti_windup.md`, `lqr_tracker.md`, `longitudinal_aircraft.md`,
 **So the design pass comes before the site is rebuilt.** `code_rules.md` names
 helpers that are gone (lines 51 to 56, 97 and 107) and owes an exception to
 D-261 for the staging ports. `comment_check.jl` needs `(Diagnostic|Warning)`.
+
+The two accepted API commits add D-101, D-127, D-128, D-217, D-218, D-219, D-404,
+D-450, D-527 and D-548 to the entries to check, since each names a keyword that is
+gone. In the spec they add the rest of §12.7, "What-if replay and `restore = false`"
+above all.
 
 **The work order.** The floor start is still a small deletion, now in the one
 `RKStepper`: the starting bound, its fraction and its flag. This campaign left
