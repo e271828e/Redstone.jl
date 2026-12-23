@@ -276,6 +276,30 @@ wide_root_inputs(n) = Group(NamedTuple(Symbol(:s, i) => Sum(sa = 1.0, sb = 1.0) 
 wide_zero(n) = set(u = NamedTuple(Symbol(p, i) => 0.0
                                  for p in ("a", "b") for i in 1:n))
 
+# A real of three bytes, which an array strides by four.
+primitive type Int24 <: Signed 24 end
+Int24(x::Int) = Core.Intrinsics.trunc_int(Int24, x)
+Base.Int(x::Int24) = Core.Intrinsics.sext_int(Int, x)
+Base.convert(::Type{Int24}, x::Int) = Int24(x)
+struct OddLeaves <: AbstractComponent end
+x_init(::OddLeaves) = nothing
+u_types(::OddLeaves) = (q = Int24, w = SVector{4,Int24})
+y_types(::OddLeaves) = Int
+y_feedthrough(::OddLeaves, (; u)) = Int(u.q)
+
+function dataplane_odd_leaves()
+    @testset "a log maps what its arrays span, where a leaf's size is not its stride (§9.8, §11.2)" begin
+        sim = Simulation(OddLeaves(); Δt_frame = 1//10)
+        point = set(u = (q = Int24(1), w = SVector{4,Int24}(1, 2, 3, 4)))
+        rise = mapped_rise(() -> init!(sim, point; trace = false, log_max = 64))
+        page = only(sim.run.log.pages)
+        spanned = sizeof(page.stamps) + sum(sizeof, page.cells) + sizeof(page.pacer) + sizeof(page.writers)
+        @test rise == spanned == Redstone._reservation_bytes(sim.run.log)
+        step!(sim)
+        @test signal(sim, "", :w) === SVector{4,Int24}(1, 2, 3, 4)
+    end
+end
+
 function dataplane_wide_surface()
     @testset "a wide surface stages, merges and drains like a narrow one (§11.4, D-202)" begin
         sim = Simulation(wide_root_inputs(17); Δt_frame = 1//10)   # 34 root faces
@@ -777,6 +801,7 @@ end
 function test_dataplane()
     dataplane_exchange()
     dataplane_wide_surface()
+    dataplane_odd_leaves()
     dataplane_pool()
     dataplane_cell()
 end

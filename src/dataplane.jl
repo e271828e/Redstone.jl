@@ -734,7 +734,8 @@ _keep_logs_mapped() = (LOG_EXITING[] = true; nothing)
 function _reserved(::Type{A}, dims::Tuple) where {A<:Array}
     n_elements = *(dims...)   # never `prod`, which a package's `mapreduce` method would invalidate
     n_elements == 0 && return A(undef, dims)
-    _mapped(A, dims, n_elements * sizeof(eltype(A)))   # a log's size bounded by `RunLog`'s checks
+    # `elsize`, since an array's stride passes `sizeof` for a real of 3, 5, 6 or 7 bytes
+    _mapped(A, dims, n_elements * Base.elsize(A))   # a log's size bounded by `RunLog`'s checks
 end
 
 # The mark follows the count down, so a log freed elsewhere never delays a door's collection.
@@ -809,7 +810,7 @@ function _slot_bytes(signals::Bool, status::Bool, ranges::NamedTuple, blocks::Na
     bytes = sizeof(LogStamp)
     if signals
         for (kept, block) in zip(values(ranges), values(blocks))
-            bytes += sizeof(eltype(block)) * sum(length, kept; init = 0)
+            bytes += Base.elsize(typeof(block)) * sum(length, kept; init = 0)
         end
     end
     status ? bytes + sizeof(PacerStatus) + n_writers * sizeof(WriterRow) : bytes
