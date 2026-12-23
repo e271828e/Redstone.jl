@@ -9,9 +9,10 @@ go, and what would be left without a home. It records a discussion of
 Nothing here is ruled, and nothing in `src/`, the spec or the log changes.
 The report is open. Section 11 says where the discussion resumes.
 
-The tree was read at `4d330e95`. The tip moved to `67464f3a` during the
-discussion, with D-549. Section 7 says what that changes here. `src/` and
-`test/` did not move, so the line numbers cited hold at both.
+The tree was read at `4d330e95`. At `f098380d` everything cited here stands
+as it stood there, and `src/` and `test/` did not move, so the line numbers
+hold. A ruling on the first step of an adaptive run came and went in
+between. Section 7 says what it showed.
 
 Each point carries one of five states.
 
@@ -277,15 +278,21 @@ Under an adaptive method the guide advises an `h_max` for a model with
 events of either policy. Detection is at step ends, and a thin event can
 fall whole inside a long step.
 
-**The caveat, from D-549.** The discussion took the floor start as what lets
-an adaptive run go without `h_max`. D-549 replaced it on 2026-12-23. The
-first step is now estimated, and the estimate reads `h_limit`, the lesser of
-`h_max` and the distance to the next mandatory instant. A model at rest
-takes `h_limit` whole (§10.2). Today a frame top always makes it finite.
-Without the frame, an adaptive deployment with no `h_max`, nothing due and
-no instant from the keyword has no finite `h_limit`. This is open. Taking the
-distance to `t_end` would let a policy move the first step, against the rule
-of section 4.
+**The caveat.** An optional `h_max` under an adaptive method depends on the
+floor start, the first bullet of `pending.md`. Today the first attempt after
+`init!` takes all that `h_max` and the span allow (`src/deployment.jl:321`),
+and a frame top always ends that span. Under the floor start a run begins at
+`h_min` and grows, and "the first attempt then needs no `h_max`".
+
+**An estimated first step would need a limit.** On 2026-12-23 another
+session ruled that the first step be estimated from two evaluations, at
+`67464f3a`, and withdrew the ruling at `f098380d`, ahead of this change. Its
+estimate read a limit, the lesser of `h_max` and the distance to the next
+mandatory instant, and a model at rest took that limit whole. Without the
+frame, an adaptive deployment with no `h_max`, nothing due and no instant
+from the keyword has no finite limit. If the estimate returns, it must find
+one. The distance to `t_end` would let a policy move the first step, against
+the rule of section 4.
 
 ## 8. Open points not yet discussed
 
@@ -332,8 +339,7 @@ These come from the second table of the discussion. None was taken up.
 
 - **The log.** D-443 and D-445 on the frame's place and the drain. D-446 on
   both counts, with its rejection of a tolerance relative to the step. D-133
-  on the whole final frame. D-274 and D-128 on rests and pointers. D-549 on
-  `h_limit`.
+  on the whole final frame. D-274 and D-128 on rests and pointers.
 - **The DP5 notes.** R8 and R9 of
   `design/increments/20261222_dp5/notes_dp5.md` rest on the frame as the
   period of supervision.
@@ -349,7 +355,8 @@ These come from the second table of the discussion. None was taken up.
 ## 11. Where to resume
 
 1. Rule on section 5, starting with its definitions.
-2. Settle `h_limit` without the frame (section 7).
+2. Settle the first step of an adaptive run without the frame, by the floor
+   start or by an estimate with a limit of its own (section 7).
 3. Take the points of section 8 in order. The drain comes first, since the
    trace, replay and the rests follow from it.
 4. Settle the keyword's form, name and fixed-step spelling (section 4).
