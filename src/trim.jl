@@ -28,8 +28,9 @@ other decisions, as one that branches on them does.
 The checks take their reads from `reads`. A check outside its tolerance warns
 `TrimCommitChecks`.
 
-Constructing a problem validates nothing, since most of what it needs is only
-checkable against a build. `trim!` refuses a malformed field as
+Constructing a problem converts the integers among its numbers to `Float64` and
+validates nothing, since most of what it needs is only checkable against a
+build. `trim!` refuses a malformed field as
 `TrimProblemInvalid`. A condition that does not resolve is refused as
 `ConditionResolution`, `PathResolution`, `DuplicateConditionLeaf` or
 `ConditionNodeMisuse`, and a `condition` or `residuals` that is not callable
@@ -77,8 +78,21 @@ _no_checks(_, _) = (;)
 
 TrimProblem(; guess, lower, upper, condition, reads, residuals, tolerances,
             checks = _no_checks, check_tolerances = (;)) =
-    TrimProblem(guess, lower, upper, condition, reads, residuals, tolerances, checks,
-                check_tolerances)
+    TrimProblem(_integers_to_floats(guess), _integers_to_floats(lower), _integers_to_floats(upper),
+                condition, reads, residuals, _integers_to_floats(tolerances), checks,
+                _integers_to_floats(check_tolerances))
+
+# Design: §14.7.
+# Converted here and not where it is read, so the user's functions and the solver
+# compile for `Float64` alone.
+"""`field_value` with its integers as `Float64`s, a `Bool` being none, for `trim!` to check."""
+function _integers_to_floats(@nospecialize(field_value))
+    field_value isa NamedTuple || return field_value
+    written = Keyed(field_value)
+    is_integer(value) = value isa Integer && !(value isa Bool)
+    any(is_integer, written.values) || return field_value
+    _named_tuple(written.names, Any[is_integer(value) ? Float64(value) : value for value in written.values])
+end
 
 # Design: §14.9, D-277, D-278.
 """

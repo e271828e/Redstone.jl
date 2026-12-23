@@ -648,15 +648,31 @@ function _test_trim_1()
         @test posed() != posed(torque = 1e-6)
     end
 
+    @testset "an integer among a problem's numbers is its `Float64`, and the condition never sees it (§14.7)" begin
+        types = Set{DataType}()
+        watched(d) = (push!(types, typeof(d.u)); decide_u(d))
+        posed(number) = TrimProblem(
+            guess = (u = number(0),), lower = (u = number(-50),), upper = (u = number(50),),
+            condition = watched, reads = torque_reads(), residuals = torque_only,
+            tolerances = (torque = number(1),), checks = torque_only,
+            check_tolerances = (torque = number(2),))
+        @test posed(Int) == posed(Float64)
+        solved(number) = trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), posed(number);
+                               baseline = pend_base())
+        report = solved(Int)
+        @test report.converged && report.solution === solved(Float64).solution
+        @test types == Set([Float64, ServiceDual])
+    end
+
     @testset "a malformed problem is a collected `TrimProblemInvalid` (§14.7, §13.1)" begin
         sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
         before = world(sim)
 
-        # A bounds key-set mismatch, an `Int` guess field and an unresolvable
+        # A bounds key-set mismatch, a `Bool` guess field and an unresolvable
         # selector, in one throw — the read set's own violation kept verbatim, and
         # carrying no kind of its own: the *problem* is what is malformed (§14.8).
         err = failure(() -> trim!(sim, TrimProblem(
-            guess = (u = 0,), lower = (v = -Inf,), upper = (u = Inf,),
+            guess = (u = false,), lower = (v = -Inf,), upper = (u = Inf,),
             condition = decide_u, reads = reads(ω̇ = get_deriv("c", :ω),
                                                 nope = get_state("nope", :q)),
             residuals = torque_only, tolerances = (torque = 1e-9,)); baseline = pend_base()))
@@ -664,7 +680,7 @@ function _test_trim_1()
         d = only(d for d in diagnostics(err) if d isa TrimProblemInvalid && d.reason === :key_set)
         @test d.field === :lower && d.names == [:v] && d.expected == [:u]
         d = only(d for d in diagnostics(err) if d.reason === :field_types)
-        @test d.field === :guess && d.bad == Pair{Symbol,Any}[:u => Int64]
+        @test d.field === :guess && d.bad == Pair{Symbol,Any}[:u => Bool]
         # The read set's path refusal is the walk's, spliced in beside the problem's
         # fields with the read it came from as its entry (§13.3).
         d = only(d for d in diagnostics(err) if d isa PathResolution)
@@ -684,14 +700,14 @@ function _test_trim_1()
         @test d.reason === :key_set && d.names == [:wrong, :extra] && d.expected == [:torque]
         @test world(sim) == before
 
-        # A tolerance that is not a `Float64`, and a read set spelled bare.
+        # A tolerance that is neither a `Float64` nor an integer, and a read set spelled bare.
         err = failure(() -> trim!(sim, TrimProblem(
             guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,),
             condition = decide_u, reads = (ω̇ = get_deriv("c", :ω),),
-            residuals = torque_only, tolerances = (torque = 1,)); baseline = pend_base()))
+            residuals = torque_only, tolerances = (torque = 1.0f0,)); baseline = pend_base()))
         @test all(d -> d isa TrimProblemInvalid, diagnostics(err))
         d = only(d for d in diagnostics(err) if d.field === :tolerances)
-        @test d.reason === :field_types && d.bad == Pair{Symbol,Any}[:torque => Int64]
+        @test d.reason === :field_types && d.bad == Pair{Symbol,Any}[:torque => Float32]
         d = only(d for d in diagnostics(err) if d.field === :reads)
         @test d.reason === :not_a_read_set && d.observed === NamedTuple{(:ω̇,),Tuple{ReadSelector}}
         @test world(sim) == before
@@ -738,17 +754,17 @@ function _test_trim_1()
         @test world(sim) == before && lifecycle(sim) === :built
 
         # A check tolerance is validated as a residual tolerance is, collected at
-        # setup before any evaluation: an `Int` and a zero in one throw.
+        # setup before any evaluation: a `Float32` and a zero in one throw.
         err = failure(() -> trim!(sim, TrimProblem(
             guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,),
             condition = decide_u, reads = both_reads(), residuals = torque_only,
             tolerances = (torque = 1e-9,), checks = (r, d) -> (θ = r.θ, ω̇ = r.ω̇),
-            check_tolerances = (θ = 1, ω̇ = 0.0)); baseline = pend_base()))
+            check_tolerances = (θ = 1.0f0, ω̇ = 0.0)); baseline = pend_base()))
         @test err isa DiagnosticError && length(diagnostics(err)) == 2
         @test all(d -> d isa TrimProblemInvalid && d.field === :check_tolerances,
                   diagnostics(err))
         d = only(d for d in diagnostics(err) if d.reason === :field_types)
-        @test d.bad == Pair{Symbol,Any}[:θ => Int64]
+        @test d.bad == Pair{Symbol,Any}[:θ => Float32]
         d = only(d for d in diagnostics(err) if d.reason === :nonpositive_tolerance)
         @test d.key === :ω̇ && d.value === 0.0
         @test world(sim) == before

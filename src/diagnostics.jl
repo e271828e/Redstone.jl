@@ -2287,10 +2287,10 @@ _trim_shape(field::Symbol) =
         "NamedTuples"
 _trim_floats(field::Symbol) =
     field === :tolerances ?
-        "a tolerance is a `Float64` in its residual's own physical units" :
+        "a tolerance is a `Float64` or an integer in its residual's own physical units" :
     field === :check_tolerances ?
-        "a check tolerance is a `Float64` in its check's own physical units" :
-        "decisions and bounds are `Float64`"
+        "a check tolerance is a `Float64` or an integer in its check's own physical units" :
+        "decisions and bounds are `Float64`s or integers"
 _trim_verb(field::Symbol) = field in (:residuals, :checks) ? "returned" : "is"
 _trim_bad(d) = join(("`$k`::$v" for (k, v) in d.bad), ", ")
 
