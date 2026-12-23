@@ -167,7 +167,14 @@ root_problem(guess; residuals = (r, d) -> (rate = r.v̇,),
                 tolerances = (rate = 1e-9,))
 root_base(u) = set(u = (in = u,))
 
+# Two functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
+# (llvm/llvm-project#138208).
 function test_trim()
+    _test_trim_1()
+    _test_trim_2()
+end
+
+function _test_trim_1()
     @testset "a throw of model code in each evaluation of the search is a `StepError` under host `:trim` (§13.4, §14.8)" begin
         cases = ((RootLag(), 0.0, -20.0, DomainError, CursorFrame("c", :y_state, :round, 1)),
                  (RootLag(), 0.0, -1.0, DomainError, CursorFrame("c", :x_deriv, :evaluation, 1)),
@@ -777,7 +784,9 @@ function test_trim()
         @test d.faces == [:in] && d.op === :trim!
         @test world(sim) == before && lifecycle(sim) === :built
     end
+end
 
+function _test_trim_2()
     @testset "the scratch world's frozen cells are established, not probe-seeded (D-213)" begin
         # The torque reaching the pendulum is a discrete producer's held output, and
         # that producer's `s` is the baseline's. At the seeded activation the

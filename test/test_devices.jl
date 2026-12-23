@@ -343,7 +343,14 @@ fanned_gains() = Group((; a = Gain(1.0), b = Gain(1.0)); input_wires = ("in" => 
 orphan_record(sim, view) =
     (record = incumbent_status(view, latest(sim)); orphaned(record) ? record : nothing)
 
+# Two functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
+# (llvm/llvm-project#138208).
 function test_devices()
+    _test_devices_1()
+    _test_devices_2()
+end
+
+function _test_devices_1()
     @testset "a device stages through its handle from its own task, and departure consults should_abort (§11.6, §12.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = OneShot(0.7)
@@ -885,7 +892,9 @@ function test_devices()
         @test pace(sim) == 1.0e-3
         @test all(status.pacer === PacerStatus(nothing) for status in status_series(sim).status)
     end
+end
 
+function _test_devices_2()
     @testset "the pacing keywords and verbs validate, and every lifecycle state admits the verbs (§12.1, D-269)" begin
         sim = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
         @test (pace(sim), margin(sim)) == (Inf, 0.003)   # the control plane's defaults

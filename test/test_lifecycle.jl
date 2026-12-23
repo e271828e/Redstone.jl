@@ -68,7 +68,14 @@ checkpoint_stepper(stepper::RiggedStepper) =
 restore_stepper!(stepper::RiggedStepper, carried) =
     (stepper.rig.at_restore[](); restore_stepper!(stepper.inner, carried))
 
+# Two functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
+# (llvm/llvm-project#138208).
 function test_lifecycle()
+    _test_lifecycle_1()
+    _test_lifecycle_2()
+end
+
+function _test_lifecycle_1()
     @testset "an origin that is not finite, not exact, or past the frame range is refused before any write (§10.5, §14.5, Appendix C, D-450, D-457)" begin
         point = set(u = (ref = 0.0,))
         # `1e-4` and `big"0.1"` are floats whose exact values `Rational{Int}`
@@ -603,7 +610,9 @@ function test_lifecycle()
         run!(sim; t_end = 1.0)                           # every request honoured: the default
         @test termination(sim).source isa ModelRequestedStop
     end
+end
 
+function _test_lifecycle_2()
     @testset "the override is per requester, or all (§13.5, D-316)" begin
         # `a` holds from boundary 2, `b` from boundary 4.
         sim = Simulation(two_ramps(0.15, 0.35); Δt_frame = 1//10)
