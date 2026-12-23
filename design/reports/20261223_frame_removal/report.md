@@ -34,8 +34,8 @@ Each point carries one of five states.
 - **The second and third can move to the step end.** Each move needs a
   ruling or a measurement, and most were not discussed yet (section 8).
 - **The fourth has no home at a step end.** It was the hard part. The
-  standing proposal measures the tolerance and a spacing against the step
-  in which a crossing is detected (section 5).
+  standing proposal measures the tolerance and the budget's window against
+  the step in which a crossing is detected (section 5).
 - **Nothing moves to the base tick** (section 3).
 - **Two new pieces carry what the frame's lattice gave.** A `t_end` that cuts
   the step crossing it, and an optional keyword for mandatory instants
@@ -183,78 +183,141 @@ can follow it with no further change to its keywords.
   adaptive method it grows with the step, and an optional `h_max` bounds it.
 - **The tolerance is a fraction of the detection interval.** The default
   stays `1e-6`.
-- **A spacing replaces the budget.** A crossing of an event is not localized
-  within a fraction of the detection interval of that event's last `t*`. It
-  fires at its step's end, as an exhausted budget has it fire today. The
-  default weighed was an eighth. `localization_budget` retires.
+- **The budget is a total count per detection interval.**
+  `localization_budget` keeps its name, its default of 8 and its meaning,
+  with "frame" read as "detection interval". Past it a crossing fires at its
+  step's end, as today.
 
-The check, with `τ` an event's last `t*` and `t_free` the end of its
-exclusion:
+### The window
+
+A count per step as taken is empty under a proposing method. A `t*` ends its
+step there (D-460), so a step holds one localization at most, and the count
+resets as often as the thing it counts. A chattering model then localizes
+without bound. Under a fixed-step method the step survives the `t*`. Its
+remainder runs to the scheduled end and is checked again, so the count means
+something there.
+
+The count is therefore kept against the step as integrated, before a `t*`
+cut it. In `_localized_step!` the model integrates and accepts a whole step
+from `t_seg`, of length `h′`. It reads the guards at the arrival. Only then
+does it find the `t*` inside. The window is that interval, and it outlives
+the `t*`.
+
+```
+t_seg            t*                 t_seg + h′
+  |--------------•···················|      the window, the step as integrated
+                 |------------->            adaptive: a new step from t*, of any length
+                 |-------------------|      fixed-step: the remainder to the same end
+```
+
+Each `t*` before the window's end counts into it, whichever step it falls
+in. The counter exists today, and its reset moves from the frame's start to
+this test:
 
 ```julia
-if t_end ≤ t_free                 # the whole step is too close: no trial
-    return degrade()
-elseif t_seg < t_free             # the exclusion ends inside the step
-    trial!(t_free)                # one trial, which becomes the bracket's left end
-    σ(t_free) ≥ 0 && return degrade()
-    lo = t_free
+# at a validated trigger in a step from t_seg, accepted at length h′
+if t_seg ≥ window_end                    # no window is open
+    window_end = t_seg + h′; localizations = 0
+    fill!(events.loc_warned, false)
 end
-root_find(lo, t_end)
+localizations ≥ localization_budget && return degrade()
 ```
 
 ### What it gives
 
-- No window and no count. The limit follows the condition.
+- It is today's rule with one word changed. D-446's budget is amended and
+  not replaced.
+- It keeps the burst. Three wheels that touch down within a microsecond are
+  all localized. So is a healthy second crossing 30 s into a 600 s step.
+- A deployment whose step is its frame keeps its counter's resets, and its
+  tolerance given the second definition below.
 - `h_max` and `h_min` carry no event duty. A fixed-step method never needs
   `h_min`.
 - Localization still multiplies a run's cost by a constant.
-- The report limit comes with it. One `ChatteringBudget` at an event's first
-  refusal, and the next after that event localizes.
-- A deployment whose step is its frame keeps its tolerance, given the second
-  definition below.
+- The state is one clock and one count. A fixed-step checkpoint needs
+  neither, since a rest there falls on a scheduled step end, where a new
+  window opens.
 
-### The behaviour to accept
+### What it leaves as today
 
-The spacing allows no burst, and under an adaptive method it scales with the
-step. At a 600 s step and an eighth, an event localized at `τ` is refused
-until `τ + 75 s`. A healthy second crossing 30 s later fires at its step's
-end, up to 600 s late, with a warning. Today's budget localizes both. This
-agrees with the first bullet above. A guard that rises twice inside one step
-is seen once at most. The mitigation is an `h_max` or a smaller fraction.
+A chattering event starves the others. The count is a total, so one event
+that chatters without pause exhausts every window, and a healthy event
+elsewhere then fires at its step's end. Today's budget behaves the same.
 
 ### Definitions to pin down
 
-- **Which length is the step.** The accepted step, never the remainder after
-  a `t*`. A remainder shorter than the width then pays no trial.
+- **Which length is the step.** The accepted step, after any rejection
+  shortened it, and never the remainder after a `t*`. A remainder shorter
+  than the tolerance's width then pays no trial.
 - **Exact where known.** A fixed-step method knows the step as `l / N`. The
   float distance between two clocks differs from it by ulps, which can move
   where the root-finding stops.
-- **Which step the spacing reads.** The one in which the new crossing is
-  detected.
-- **A shared `t*`.** Several events can fire at one, and the rule must say
-  which take it as their last.
-- **The diagnostic.** `ChatteringBudget` carries a budget and a count today.
-- **The checkpoint.** It gains one clock per localized event.
+- **One kind of interval, two readings.** The tolerance reads the step in
+  which this crossing is detected. The count reads the step that opened the
+  window. Under a fixed-step method they are one step, since a remainder
+  belongs to the step it completes. Under an adaptive method a step taken
+  after a `t*` is a new detection interval for the tolerance, while the
+  window is still the earlier step's. The tolerance then needs no state.
+- **Which step opens a window.** The one in which a crossing is localized
+  while no window is open.
+- **A crossing past the window's end.** Under an adaptive method a step can
+  start inside the window and reach beyond it. The test above decides by the
+  step's start, so such a crossing counts into the old window. Deciding by
+  the crossing's time is fairer, and costs one trial at the window's end.
+- **What counts.** Each settled `t*` boundary, as today. A crossing that
+  degenerates to its step's end counts nothing, and neither does an
+  epoch-caused edge.
+- **The report limit.** It resets with the window, as it resets with the
+  frame today. Under chattering at the floor that is one report per event
+  per short window, which the ring absorbs. The limit could instead follow
+  the condition, as section 6 has it for `StepFloor`.
+- **The checkpoint.** Under an adaptive method a rest can fall inside a
+  window, so it carries the window's end and the count. Under a fixed-step
+  method it carries neither while a `t*` stays refused as a rest.
+
+### Left for later: a count per event
+
+A counter per event cures the starvation. It has four drawbacks.
+
+- **The work bound stops being a constant.** A localization costs about
+  twenty trial sweeps of the whole model, a full boundary and a remainder
+  step. A total allows 8 an interval. A count per event allows 8 times the
+  number of localized events, so the worst case grows with the model twice.
+  This matters most to a paced run.
+- **A shared `t*` needs an owner.** The code takes the earliest crossing
+  among the triggered events (`src/frame.jl:222`), and others can fire at
+  that boundary. The rule must say whose counters move.
+- **The trigger set becomes mixed.** Today exhaustion is all or nothing
+  (`src/frame.jl:178`). Per event, an exhausted event leaves the
+  root-finding set and a healthy one is localized alone. The exhausted event
+  may have crossed first, and it then fires late.
+- **The default and the keyword change meaning.** §10.4 justifies 8 as a
+  total, and per event that figure is generous.
+
+The state is no drawback, since the events hold a vector per quantity
+already. The diagnostic improves, since its count then belongs to the event
+it names. The change can follow on its own.
 
 ### Left for later: a sampling interval
 
 A keyword in seconds would have the guards sampled inside a step through
 dense output, in equal pieces of the step. The detection interval then
-shrinks from the step to a piece, and the tolerance and the spacing follow
-with no change. It answers a smooth model with rare, thin events, such as a
-ground-station pass on a quiet orbit. Its costs were listed and not
-measured: one interior sweep a sample, the derivative at the arrival at every
-sampled step, and a trigger that compares consecutive samples. Non-localized
-events gain nothing from it.
+shrinks from the step to a piece, and the tolerance and the budget's window
+follow with no change. It answers a smooth model with rare, thin events,
+such as a ground-station pass on a quiet orbit. Its costs were listed and
+not measured: one interior sweep a sample, the derivative at the arrival at
+every sampled step, and a trigger that compares consecutive samples.
+Non-localized events gain nothing from it.
 
 ### The unit of each event quantity
 
 A quantity that states a fact about the model is absolute and has no
-default. A quantity that tunes or guards the numerics is a fraction and has
-one. The sampling interval is of the first kind. The tolerance and the
-spacing are of the second. In seconds neither has a default that suits both
-a converter and an orbit, and `Step` would put two required keywords on most
-deployments.
+default. A quantity that tunes or guards the numerics is relative and has
+one. The sampling interval is of the first kind. The tolerance is of the
+second, a fraction of the detection interval, and the budget is a count
+against the same interval. In seconds the tolerance has no default that
+suits both a converter and an orbit, and `Step` would put a required keyword
+on most deployments.
 
 ## 6. The `StepFloor` limit (noted for later)
 
@@ -329,7 +392,9 @@ These come from the second table of the discussion. None was taken up.
 | `t_end` as a mandatory instant under shaping | In a continuous-only model the last span is the whole run, so a policy shapes every step. Chunking and replay follow. |
 | Giving up the shaping rule everywhere | It removes the coupling with `t_end`. It also puts a short step before every due instant, and D-460, D-450 and D-463 lean on the rule. |
 | The event window tiled on `h_max` | Workable, and it keeps today's numbers where the step is the frame. It makes `h_max` required with localized events and loads it with three duties. |
-| Spacing against `h_min` | A fixed-step method has no `h_min`. The form per event survives in section 5, against the step. |
+| A budget per step as taken | Empty under a proposing method, where a `t*` ends its step (D-460). The window of section 5 repairs it. |
+| A spacing per event, a fraction of the detection interval | The standing proposal for a while. It isolates a chattering event and needs no count. It allows no burst. At a 600 s step and an eighth, a healthy second crossing 30 s after the first fires up to 600 s late. It needs a clock per event, and `localization_budget` retires. |
+| Spacing against `h_min` | A fixed-step method has no `h_min`. |
 | A token bucket | It keeps the burst and the budget keyword, and needs a ring of clocks. |
 | The tolerance in seconds | No default suits every model, and a wrong one drops localization with no warning. |
 | The tolerance relative to `h_max` | Preferred for a while. The standing proposal takes the step, which frees `h_max`. |
@@ -338,8 +403,9 @@ These come from the second table of the discussion. None was taken up.
 ## 10. What a ruling would touch
 
 - **The log.** D-443 and D-445 on the frame's place and the drain. D-446 on
-  both counts, with its rejection of a tolerance relative to the step. D-133
-  on the whole final frame. D-274 and D-128 on rests and pointers.
+  the tolerance's scale, with its rejection of a tolerance relative to the
+  step, and on the budget's window. The budget's count and keyword stand.
+  D-133 on the whole final frame. D-274 and D-128 on rests and pointers.
 - **The DP5 notes.** R8 and R9 of
   `design/increments/20261222_dp5/notes_dp5.md` rest on the frame as the
   period of supervision.
@@ -349,8 +415,9 @@ These come from the second table of the discussion. None was taken up.
 - **The inspector.** The descriptor's change is a major bump, which obliges a
   pin bump there.
 - **Existing runs.** A deployment that sets only `Δt_frame`, with every due
-  instant on a frame top, keeps its steps and its tolerance. One whose due
-  instants split frames, or that sets `h_max` below the frame, moves.
+  instant on a frame top, keeps its steps, its tolerance and its budget. One
+  whose due instants split frames, or that sets `h_max` below the frame,
+  moves.
 
 ## 11. Where to resume
 
