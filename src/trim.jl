@@ -65,6 +65,13 @@ struct TrimProblem
     check_tolerances::Any
 end
 
+# Design: §14.7.
+# Field-wise, since the default `==` is egal and compares the read set's vectors by identity.
+Base.:(==)(a::TrimProblem, b::TrimProblem) =
+    all(name -> getfield(a, name) == getfield(b, name), fieldnames(TrimProblem))
+Base.hash(problem::TrimProblem, seed::UInt) =
+    foldl((h, name) -> hash(getfield(problem, name), h), fieldnames(TrimProblem); init = seed)
+
 # Named rather than a lambda, so the default problem's type prints as a name.
 _no_checks(_, _) = (;)
 

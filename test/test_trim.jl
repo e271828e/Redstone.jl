@@ -640,6 +640,14 @@ function _test_trim_1()
         @test lifecycle(forced) === :built
     end
 
+    @testset "equal problems compare and hash equal, their read sets built apart (§14.7)" begin
+        posed(; torque = 1e-9) = TrimProblem(
+            guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,), condition = decide_u,
+            reads = torque_reads(), residuals = torque_only, tolerances = (torque = torque,))
+        @test posed() == posed() && hash(posed()) == hash(posed())
+        @test posed() != posed(torque = 1e-6)
+    end
+
     @testset "a malformed problem is a collected `TrimProblemInvalid` (§14.7, §13.1)" begin
         sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
         before = world(sim)
