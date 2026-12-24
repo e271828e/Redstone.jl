@@ -165,10 +165,11 @@ breaking user code, and each may benefit from user feedback first.
     whose positions the replay pointers name (§13.4);
   - what a loaded trace is in memory, and whether replay reads it packed.
     `trace(sim)` decodes the run's bytes into heap records of about six
-    times their size, and `replay!` builds a record and a closure for every
+    times their size, and `replay!` builds a converted record for every
     batch (§11.5, D-543). It also builds a whole `Writer` for each recorded
-    schema, in `_replay_writer` (`src/trace.jl`), whose staging cell nothing
-    uses, so the question includes what a replayed writer is;
+    schema, in `_compile_feed` (`src/sim.jl`). A replayed record is loaded into
+    that writer's taken batch, but nothing stages into its pending one, so the
+    question includes what a replayed writer is;
   - whether the trace header holds the build-free half of the `Deployment`,
     a D-254 question. It now holds the whole, and through it the `Build`
     with the component instances, which the deployment's `==` excludes, so
@@ -189,7 +190,7 @@ breaking user code, and each may benefit from user feedback first.
   (JuliaLang/julia#64025), whichever comes first. The build tests for an
   `InterruptException` too, outside §12.4 and outside both reports, and
   the item covers those sites: `_passes_frame` and the guard of
-  `_inputs_spelling` in `src/declare.jl` (§13.2). It also covers two bare
+  `_value_spelling` in `src/declare.jl` (§13.2). It also covers two bare
   `catch` blocks that take an interrupt for a failed conversion or lookup, in
   the compilation of a replayed record (`src/trace.jl`) and in `_constant`
   (`src/descriptor.jl`).
