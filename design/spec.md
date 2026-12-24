@@ -96,8 +96,8 @@
   - [14. Stopped-sim services](#14-stopped-sim-services)
     - [14.1 Conditions are path-addressed overlays on the declared defaults](#141-conditions-are-path-addressed-overlays-on-the-declared-defaults)
     - [14.2 Fragment composition: locality without schema](#142-fragment-composition-locality-without-schema)
-    - [14.3 Resolution: flatten, validate, compile once](#143-resolution-flatten-validate-compile-once)
-    - [14.4 Two ways to apply a resolved condition](#144-two-ways-to-apply-a-resolved-condition)
+    - [14.3 Resolution: flatten, validate, convert](#143-resolution-flatten-validate-convert)
+    - [14.4 Applying a resolved condition, and the read selectors](#144-applying-a-resolved-condition-and-the-read-selectors)
     - [14.5 Boundary zero: an ordinary boundary with authored incoming transitions](#145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions)
     - [14.6 Root-input totality: the missing-value error and the `override` combinator](#146-root-input-totality-the-missing-value-error-and-the-override-combinator)
     - [14.7 The trim problem: NamedTuple decisions, declared reads, named residuals](#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals)
@@ -10955,7 +10955,7 @@ publications made ([D-230][d-230]). `last_seen` leads the counter by one at
 most, while a publication the device has received is not yet counted. An
 error's pointer for [replay](#g-replay) (the ordinary loop
 re-driven from the trace) is a third index, the frame-entry boundary index of
-[§13.4][s13-4], a frame count that names no `t*` boundary ([D-128][d-128]).
+[§13.4][s13-4], a frame count that names no `t*` boundary ([D-561][d-561]).
 
 A front end paced by its own display may skip the wait and read `latest` at
 each render.
@@ -12339,7 +12339,8 @@ matched. A kind *is* a Julia type.
 
 **Severity is a property of the kind, not of the occurrence** ([D-214][d-214]). It is `error`
 or `warning`, and it says whether an occurrence ever throws. It is read as
-`severity(d)` and never stored per occurrence. The severity field of [Appendix C][sC] is
+`severity(d)` and never stored per occurrence. A warning's kind is a subtype of
+`Warning`, and `severity(d)` follows from that. The severity field of [Appendix C][sC] is
 derived from it. Where an occurrence surfaces (build, service or runtime) and
 how it is reported (collected, fail-fast, logged or rate-limited) are the *raised*
 and *policy* fields of [Appendix C][sC]. Those two fields describe the occurrence, not
@@ -12398,6 +12399,14 @@ Two rendering rules are doctrine, not style ([D-058][d-058]).
   reads "`eng/throtle` names no `throtle` on `eng` — its faces are throttle,
   starter, fuel_available, M_load, M_shaft, P, ω".
 
+A message is composed from the kind and its payload. **A kind that many checks
+raise carries its message as a `text`, written at the check that fails** ([D-563][d-563]).
+There are six, `ArgumentInvalid`, `BindingContractMismatch`,
+`DeviceContractMismatch`, `ReadSetMisuse`, `ConditionNodeMisuse` and
+`DeploymentInvalid`. The text is built when the check fails, not when the error is
+shown. So a user's value whose own `show` throws replaces the refusal with its own
+error. The rest of the payload stays the test's.
+
 A user-code exception is wrapped in a framing diagnostic, `UserCodeFraming`, with
 the original exception as `cause`. The framing carries the component path, the
 function that threw, and the probe context, which is the [bundle](#g-bundle)'s field names
@@ -12412,7 +12421,7 @@ too, and so is the `zero` the framework's own method calls on a number. That
 frame carries the face and the type under the root's path. Where a
 component's own code calls `probe_value`, the frame carries that component's
 path and no face ([§9.3][s9-3], [D-501][d-501]). A conversion that a condition's
-entry runs is framed as well, at resolution and in the specialized `apply!`.
+entry runs is framed as well, at resolution.
 That frame carries the leaf the value entered and the type converted to
 ([§14.3][s14-3], [D-509][d-509]). Three exceptions pass through the framing
 unwrapped, because none of them is user code failing. They are a `DiagnosticError`
@@ -12531,7 +12540,7 @@ The committed runtime warnings, in one place, are these.
   re-driven from a recorded trace) ([§12.7][s12-7]). It reports a live batch found staged
   while the [trace](#g-trace) (the primary record of a session) feeds the drain.
 - `ThreadBudget`, thread-budget tightness ([§12.2][s12-2], [D-401][d-401]). It
-  is raised once per run, at `run!` or `replay!`, against the frozen roster.
+  is raised once per run, at `run!`, against the frozen roster.
 - `LogMemory`, a large log ([§11.2][s11-2], [D-531][d-531]). A door's
   reservation for a log under a finite `log_max` passes half the machine's
   memory. It is raised once per run, at the door, into the loop's cell.
@@ -12632,8 +12641,7 @@ who wants a read to outlive the build binds a face ([§14.2][s14-2],
 [§14.4][s14-4]). Both are authoring guidance, and neither is checked.
 
 Which treatment a client resolves under is internal framework fact, never
-user-facing API ([D-130][d-130]). The two ways of applying one plan
-([§14.4][s14-4]) use the same arrangement and have the same status.
+user-facing API ([D-130][d-130]).
 
 Inside the framework only wiring resolution calls `resolve_terminal`. Condition
 addressing ([§14.3][s14-3]) and the readers ([§14.4][s14-4], [D-406][d-406]) split their own paths through
@@ -12741,12 +12749,13 @@ end
 
 The catch site wraps the original exception in `StepError`, the runtime
 counterpart of the `DiagnosticError` [carrier](#g-carrier-exception) (the single exception diagnostics
-travel in when thrown). A `StepError` carries five things. They are the cursor
+travel in when thrown). A `StepError` carries six things. They are the cursor
 frame (the cursor's copy at the catch), the time, the frame-entry boundary
-index, the host of the catch, and the original exception as `cause`. The time is
+index, that boundary's time, the host of the catch, and the original exception as
+`cause`. The time is
 the clock at the failure, a boundary time in a boundary phase, the stage or
-trial time inside integration. **The frame-entry boundary index is the [replay](#g-replay)
-pointer** ([D-128][d-128]). Replay is the ordinary loop re-driven from a recorded [trace](#g-trace).
+trial time inside integration. **The frame-entry boundary index and its time are the
+[replay](#g-replay) pointer** ([D-561][d-561]). Replay is the ordinary loop re-driven from a recorded [trace](#g-trace).
 The trace is the primary record of a session. The pointer names the frame-top
 boundary at which the failing frame began. That frame top is a later frame top or
 boundary zero, and it is always a legal replay halt ([§12.7][s12-7]). The host names the
@@ -12795,12 +12804,13 @@ lifecycle moves as for any throw ([D-441][d-441]).
 # the runtime carrier: its parameter the cause's type — a diagnostic's kind
 # for a species, the exception model code threw otherwise
 struct StepError{C <: Union{Diagnostic, Exception}} <: Exception
-    cursor         # the cursor frame: the cursor's copy at the catch
-    t::Float64     # the clock at the failure
-    boundary::Int  # the frame-entry boundary index: the replay pointer
-    host::Symbol   # :boundary_zero under init!, :overlay under overlay!,
-                   # :restore under restore!, :trim under trim!,
-                   # :linearize under linearize, :loop inside a frame
+    cursor            # the cursor frame: the cursor's copy at the catch
+    t::Float64        # the clock at the failure
+    boundary::Int     # the frame-entry boundary index
+    t_entry::Float64  # that boundary's time, where a replay halts
+    host::Symbol      # :boundary_zero under init!, :overlay under overlay!,
+                      # :restore under restore!, :trim under trim!,
+                      # :linearize under linearize, :loop inside a frame
     cause::C
 end
 ```
@@ -12825,8 +12835,8 @@ from the pointer or runs the cut sequence again.
 The `Simulation` ends in a terminal status, `stopped` or `errored`, with the exception
 retrievable ([D-059][d-059]). A synchronous [unattended run](#g-unattended-run) (a run with empty staging and
 no snapshot readers) rethrows after the shutdown [tail](#g-tail) completes, so CI fails
-honestly. An interactive session logs the rendered error. **`run!` and `replay!`
-discriminate the two by the [roster](#g-roster)** (the list of attached device entries)
+honestly. An interactive session logs the rendered error. **`run!`
+discriminates the two by the [roster](#g-roster)** (the list of attached device entries)
 ([D-268][d-268]). With no [device](#g-device) (any attached participant in the periphery) rostered the
 run is unattended and rethrows. With one or more it logs the rendered error
 through the logging backend and returns, with `termination(sim)` retaining the
@@ -12839,15 +12849,18 @@ construction ([§12.6][s12-6], [D-389][d-389]) and always rethrows.
 Reproducibility holds by construction. Staged inputs are drained and recorded to
 the trace at the frame top, *before* the boundary executes. So the failing
 boundary's inputs are already in the trace when it fails. The error names the
-frame-entry boundary `k` to replay to. `replay!(sim2, trc; to_boundary = k)` halts
-exactly at that frame top ([D-128][d-128]). It halts in `:replay`, the [input mode](#g-input-mode) that
+time `t_entry` to replay to. On a fresh simulation `replay!` opens the recording,
+and `step!(sim2; t_to = t_entry)` halts
+exactly at that frame top ([D-561][d-561]). It halts in `:replay`, the [input mode](#g-input-mode) that
 keeps the recording attached, so the failing frame's record is still ahead of
-the simulation ([§12.7][s12-7], [D-218][d-218]). `step!` then applies that record and re-executes
-the failing frame under instrumentation, [localized](#g-localized) boundaries included.
+the simulation ([§12.7][s12-7], [D-218][d-218]). One more `step!` then applies that record and re-executes
+the failing frame under instrumentation, [localized](#g-localized) boundaries included. The
+rendered error spells the three calls.
 
 ```julia
-replay!(sim2, trc; to_boundary = k)   # halt at the frame top; still :replay
-step!(sim2; frames = 1)               # re-execute the failing frame, instrumented
+replay!(sim2, trc)               # open a run on the recording
+step!(sim2; t_to = err.t_entry)  # halt at the frame top; still :replay
+step!(sim2)                      # re-execute the failing frame, instrumented
 ```
 
 #### Boundary zero
@@ -13054,8 +13067,8 @@ never a port value. A bare `StopFlag` port's requester carries the port name
 #### The policy per advance
 
 [§12.6][s12-6] declares the stop policy per advance, with `t_end` and
-`ignore_stop_requests` as keywords of `run!`, `replay!` and `step!`, and gives
-the value's lifetime. Each of the three calls takes `Inf` and `()` as the
+`ignore_stop_requests` as keywords of `run!` and `step!`, and gives
+the value's lifetime. Each of the two calls takes `Inf` and `()` as the
 defaults ([D-255][d-255]). The defaults belong to the calls that take the policy. With no
 constructor defaults the [trace header](#g-trace-header) (the trace's fixed preamble) has no policy
 to record ([§11.5][s11-5]). The [termination record](#g-termination-record) (the stopped-sim value naming how the
@@ -13289,7 +13302,7 @@ errored simulation is terminal, not resumable, and the reproduction tool is
 [trace](#g-trace) [replay](#g-replay) (the ordinary loop re-driven from a recorded trace), not
 resurrection ([§12.6][s12-6], [D-059][d-059], [D-387][d-387]). A trace is a session's record of its drained
 inputs. The [stopped-sim](#g-stopped-sim) services enforce the non-resumability by refusing an
-errored simulation outright (`ServiceLifecycle`, [§14][s14], [D-108][d-108]). Operations on the
+errored simulation outright (`ServiceLifecycle`, [§14][s14], [D-560][d-560]). Operations on the
 [roster](#g-roster) (the list of attached device entries) refuse it with them ([§11.3][s11-3], [D-232][d-232]).
 Inspection is reading, but `attach!` configures a run that cannot follow. The
 published record (snapshot chain, log, trace) ends at the last consistent
@@ -13327,7 +13340,7 @@ the output `out` of its crash monitor `monitor` prints as
 rather than hand-listed, "what does this face actually reach" is a question the
 artifact must answer, not the reader. `show(::Structure)` derives each face's
 routing chain from the declared wires and prints the root's routes ([D-257][d-257],
-[D-315][d-315]). Each line joins the hops with `→` and ends at the terminal. An input
+[D-555][d-555]). Each line joins the hops with `→` and ends at the terminal. An input
 face that fans out prints one line per consumer. The wiring diagnostics name
 endpoints in the same slash form.
 
@@ -14037,7 +14050,7 @@ which together cover the trim service in full, and [§14.10][s14-10] linearizati
 
 #### Lifecycle preconditions
 
-**Every service requires a non-running simulation** ([D-108][d-108]). While the simulation is
+**Every service requires a non-running simulation** ([D-560][d-560]). While the simulation is
 `running`, the loop owns the [stores](#g-store) (the framework-owned homes of components'
 `x`, `s` and `m` state). It owns them between [drains](#g-drain) (the frame-top swap that
 publishes staged device writes into the root inputs), and a service reading or
@@ -14048,29 +14061,30 @@ pause, pace and the stop word), so a prohibition that holds mid-run holds while
 paused ([§11.3][s11-3], [§12.1][s12-1]).
 
 **Within the stopped-sim states, legality follows each service's inputs**
-([D-108][d-108]).
+([D-560][d-560]).
 
 | service | `built` | `initialized` | `stopped` | its inputs |
 |---|---|---|---|---|
 | `checkpoint` | error | legal | legal | a frame-top rest; refused after a `t*` stop and after an abandoned frame |
 | `init!` | legal | legal | legal | authored conditions |
 | `overlay!` | error | legal | legal | a condition over a frame-top rest; refused after a `t*` stop and after an abandoned frame ([§12.6][s12-6]) |
-| `restore!` | legal | legal | legal | a checkpoint whose [fingerprint](#g-fingerprint) (the structural layout it carries) and deployment match the simulation's and whose `t` sits on its grid ([§12.6][s12-6]) |
+| `restore!`, `replay!` | legal | legal | legal | a checkpoint whose deployment and whose build's [fingerprint](#g-fingerprint) (its structural layout) match the simulation's and whose `t` sits on its grid ([§12.6][s12-6]), and for `replay!` a trace that covers it ([§12.7][s12-7]) |
 | `trim!` | legal | legal | legal | authored conditions; the scratch world is `override(baseline, condition(guess))` ([§14.8][s14-8]), never the sim's stores |
 | `linearize`, operating point defaulted to `checkpoint(sim)` | error | legal | legal | inherits `checkpoint`'s precondition, its refusals included |
 | `linearize`, explicit `about` ([§14.10][s14-10]) | legal | legal | legal | inherits `init!`'s legality, legal wherever `init!` is |
 
-No service accepts an `errored` simulation ([§12.6][s12-6], [D-108][d-108]).
+No service accepts an `errored` simulation ([§12.6][s12-6], [D-560][d-560]).
 Post-mortem inspection of an errored sim's stores, log and
 [trace](#g-trace) (the primary record of a session) stays available as a
 diagnostic read ([D-232][d-232]). It may not become a checkpoint
-([D-108][d-108], [D-274][d-274]).
+([D-560][d-560], [D-274][d-274]).
 
-A violation is `ServiceLifecycle` ([Appendix C][sC], [D-108][d-108]). Its
+A violation is `ServiceLifecycle` ([Appendix C][sC], [D-560][d-560]). Its
 payload is the operation, the current status and the legal statuses ([D-415][d-415]). It
-is the same kind `attach!`/`detach!` raise while a run is open ([§11.3][s11-3]), so there
+is the same kind `attach!`/`detach!` raise while a run is open ([§11.3][s11-3]), and the
+advances and the recordings raise it where no run is open ([§12.6][s12-6]). So there
 is one error form for "this operation is illegal in the current lifecycle
-state." `MissingInit` is distinct, and names a missing prior step. The
+state." At `built` its message names `init!`. The
 `checkpoint` and `overlay!` rows' two refusals, after a `t*` stop and after an
 abandoned frame, are `CheckpointMidFrame` ([§12.6][s12-6], [Appendix C][sC]).
 
@@ -14238,23 +14252,20 @@ inner nodes, and [`override`](#g-override), the ordered, asymmetric layering com
 a fourth node type ([§14.6][s14-6]). No path arithmetic happens at composition.
 
 ```julia
-struct Fragment{X,S,M,L}  x::X; s::S; m::M; u::L  end      #set(; x, s, m, u): self-vocabulary payloads; no paths
-struct Scoped{N}  prefix::String; node::N  end             #at(prefix, node): stores, never applies
-struct Combined{T<:Tuple}  nodes::T  end                   #combine(ns...): collects; order = diagnostics only
+struct Fragment x; s; m; u end                            # set(; x, s, m, u): self-vocabulary payloads; no paths
+struct Scoped prefix::String; node::ConditionNode end     # at(prefix, node): stores, never applies
+struct Combined nodes::Vector{ConditionNode} end          # combine(ns...): collects; order = diagnostics only
 ```
 
-Every node is isbits except the prefix strings, and a prefix is a reference to
-the author's own literal. So, with literal prefixes, rebuilding the tree per
-trim iteration allocates nothing. There is no path arithmetic and no copy of the
-payloads. Composition checks three things, each by type or length alone, and
-none allocates. No `set` payload is `nothing`, each combinator operand is a
+**A node holds its payloads and its children untyped** ([D-550][d-550]), so a condition of a
+new shape compiles nothing of the framework's. There is no path arithmetic.
+Composition checks three things, each by type or length alone. No `set` payload is
+`nothing`, each combinator operand is a
 node, and each `at` prefix is nonempty. A `set` payload of `nothing`
 is `ConditionNodeMisuse` with reason `:set_payload` ([Appendix C][sC], [D-437][d-437]).
-A bare payload's shape is checked at resolution ([§14.3][s14-3]). Writing each
-trial state of a trim allocates nothing. That property holds of
-the construction with literal prefixes and of the specialized `apply!` that
-writes the tree ([§14.4][s14-4]) alike. An evaluation's cost is therefore the sweep it
-feeds.
+A bare payload's shape is checked at resolution ([§14.3][s14-3]). Building the tree
+allocates a few small objects, which a stopped-sim service may do at every
+evaluation ([§9.8][s9-8]).
 
 **`at` refuses an empty prefix when it is called** ([D-278][d-278]). An empty prefix names no
 child, and a node meant for the level where it is authored stays unwrapped. The
@@ -14312,17 +14323,17 @@ explicit, *ordered* layering spelling, `override`, belongs with the use case tha
 [root-input totality](#g-root-input-totality) (the requirement that an application establishing a complete
 world cover every root input) produces ([§14.6][s14-6]).
 
-### 14.3 Resolution: flatten, validate, compile once
+### 14.3 Resolution: flatten, validate, convert
 
 Resolution turns a composed [condition](#g-condition) (the path-addressed sparse overlay that
-sets a build's state) into plans the services can apply. It takes the root node
+sets a build's state) into the plan a service applies. It takes the root node
 plus a [`Build`](#g-build) (the artifact `build(world)` produces). This section covers, in
 order, flattening, the collecting checks, the two lookup families, the plan, the
 entry's rule with its three steps, and overlay partiality.
 
 **Flattening is the only place path strings are ever concatenated** ([D-065][d-065]). It is a
 trivial recursion with a path accumulator, and it also records each condition
-entry's tree position, its `getfield`/`getindex` step tuple.
+entry's origin, the chain of nodes it came through, which a refusal names.
 
 The collecting pass then checks each flat condition entry:
 
@@ -14361,12 +14372,12 @@ step's product, the components, wires, faces and tiers), never from an
 activation's typing; the names a declaration evaluates to are the same at
 every activation ([§9.1][s9-1], [D-253][d-253]).
 
-A valid list of condition entries compiles two ways ([§14.4][s14-4]). The
-specialized `apply!`'s plan holds, per leaf, a [lens](#g-lens) (the compiled
-navigation step of a condition entry), a destination and a converter. The
-dynamic walk's plan holds the values themselves, as authored or converted. The lens is the
-position tuple lifted to a type parameter, so navigation of the fixed tree
-type is type-stable.
+**A valid list of condition entries becomes one plan, whose values are already
+converted** ([D-550][d-550]). The plan holds per write a destination and a value. A
+destination is an offset in the flat state buffer, a whole `s` or `m` store, or a
+root input's cell. The plan also lists the root inputs it covers, which the
+totality check reads ([§14.6][s14-6]). Resolution walks its entries as data, so no
+condition compiles a plan of its own.
 
 **A condition's entry converts only a value the store's write cannot
 lift** ([D-509][d-509]). An entry is a value authored for a root input or for a
@@ -14423,11 +14434,10 @@ value becomes the `SVector{4}` state leaf it initializes. The `s` and `m`
 stores hold one type at every activation, so the same holds of their
 fields everywhere.
 
-**The step is baked now, selected per leaf from the value's type in the
-resolved shape** ([D-065][d-065], [D-148][d-148]). Leaf types are shape facts, carried by
-the tree type along with the full nesting and every field name ([§14.4][s14-4]).
-Selection therefore consults no runtime fact and stays a resolution-time
-bake. Both ways of applying a plan take the step from the one resolution.
+**The step is selected per leaf from the authored value's type, at each
+resolution** ([D-509][d-509], [D-550][d-550]). Trim resolves its condition again at each
+evaluation ([§14.4][s14-4]), so a leaf whose type changes from one evaluation to the next
+takes the step its new type calls for.
 **The result of a conversion is asserted to be of the type asked for**
 ([D-509][d-509]), since Base does not hold `convert` to its target and the write
 reads fields by position.
@@ -14440,75 +14450,53 @@ partials would land the decision as a constant. **A throw from inside a conversi
 is framed as `UserCodeFraming`** ([§13.2][s13-2], [D-509][d-509]), naming `convert`, the
 leaf and the type. A conversion is its owner's code, and Base's own
 conversions count. A `1.5` for an `Int` field throws an `InexactError` and
-is framed. The frame is thrown alone at resolution. The specialized
-`apply!` throws it too when a later value is refused, as when a validating
+is framed. The frame is thrown alone, at resolution. A trim meets it at any
+evaluation, as when a validating
 constructor accepts a trim's first iterate and refuses a later one. A
 `Dual` of another differentiation, one whose tag is not the activation's,
 converts to no scalar of the activation. Its conversion throws inside
 ForwardDiff, and the frame's message says so.
 
-The selection is a one-time resolution decision, and it leaves the nominal
+The selection leaves the nominal
 exact-match doctrine for table [cells](#g-cell) ([§9.5][s9-5]) untouched.
 Converters run here, on the write path. They never run on state
 [views](#g-view) ([§7.1][s7-1], [D-148][d-148]).
 
-Overlay partiality for the `s` and `m` stores is baked the same way
-([D-065][d-065]). Each `s` or `m` store's write is one whole value,
-`merge(defaults, overlay)`, with the store's declared defaults resolved at
-compile time under the overlay-base rule ([§14.1][s14-1]). A bare store's
+Overlay partiality for the `s` and `m` stores is settled at resolution too
+([D-065][d-065]). Each `s` or `m` store's write is one whole value, the overlay merged onto
+the store's declared defaults under the overlay-base rule ([§14.1][s14-1]). A bare store's
 write is the overlay value itself ([D-438][d-438]).
 
-### 14.4 Two ways to apply a resolved condition
+### 14.4 Applying a resolved condition, and the read selectors
 
 A resolved [condition](#g-condition) (the path-addressed sparse overlay that
-sets a build's state) is applied two ways, because a one-shot service and an
-iterating one want different things from the same validated list of
-condition entries ([D-066][d-066]). The section gives the two ways, then the
+sets a build's state) is written by one call, for every service. The same address
+space serves the reads. The section gives the application of a plan, then the
 read-selector family, then the reads a user evaluates on a source by hand.
 
 #### Applying a plan
 
-All string work, validation and addressing are functions of the *shape* of the
-condition. Every hot path holds the shape fixed while varying values. Execution
-is therefore resolve-once/execute-many.
+**One `apply!` performs one plan** ([D-550][d-550]). It writes each value to its
+destination, a [store](#g-store) (the framework-owned home of one of a component's
+state letters), a stretch of the state buffer or a root input's cell. The write
+dispatches on the value and may allocate, since the [stopped-sim](#g-stopped-sim) path was never
+under the zero-alloc regime ([§9.8][s9-8]). It needs no codegen for the condition's shape.
+Fifty structurally different scripted conditions cost fifty walks, not fifty
+compiles.
 
-- **Specialized `apply!` serves the service that iterates**, trim's per-evaluation
-  write ([D-066][d-066]). It applies its own plan, whose contents [§14.3][s14-3] gives. It unrolls
-  [stores](#g-store) (the framework-owned homes of components' `x`, `s` and `m` state)
-  through the baked [lenses](#g-lens) and converters. Those are plain in-place
-  writes, with no allocation, no
-  strings and no dispatch. The per-iteration shape check is the mechanism of
-  [§9.5][s9-5] transferred. The tree type is proven by dispatch, and it carries the full
-  nesting, every field name and leaf type. A `===` comparison of each prefix
-  string closes the remainder. `===` on strings compares content, so a prefix
-  computed at run time pairs with the compiled one exactly as a literal does, at
-  the cost of one short comparison per `at` node. Shape drift is a tree of
-  another type, or a prefix that differs at a position. It is
-  `ConditionShapeDrift` ([Appendix C][sC], [D-423][d-423]), reason `:tree_type` or `:prefix`, a
-  structured error rather than silent corruption. The cost is Julia codegen *once
-  per condition shape*, and it grows with the shape's writes ([D-066][d-066]). On Julia
-  1.13 it measures 10 to 50 ms up to 32 writes, 0.09 s at 64 and 0.2 s at 128
-  (`design/reports/20261002_tuple_walks/`). That cost is noise against the model's
-  own first-sweep warmup (seconds). It is paid once per tree type per session,
-  so it spreads over every evaluation of every trim of that shape, an envelope
-  of trims (one trim per point of a grid of flight conditions) included.
-- **The dynamic walk serves the one-shot uses**, `init!`, `linearize`'s operating
-  condition and trim's setup write ([§14.8][s14-8], [D-066][d-066]). It executes the same
-  validated condition entries by runtime dispatch per write, from its own plan
-  ([§14.3][s14-3]). That takes microseconds in total, with allocation permitted, since
-  the [stopped-sim](#g-stopped-sim) path was never under the zero-alloc regime ([§9.8][s9-8]). It needs no
-  per-shape codegen. Fifty structurally different scripted conditions cost fifty
-  walks, not fifty compiles.
+**Trim resolves its condition at each evaluation and writes it over the declared
+defaults** ([D-550][d-550]), as the commit does ([§14.8][s14-8]). A condition may therefore branch on
+a decision, and set one leaf at one iterate and another at the next. A leaf that a
+branch leaves out holds its default, never the value an earlier iterate gave it.
 
-Which of the two a service uses is internal, never user-facing API.
-
-The per-iteration ledger for trim has four terms. They are the user [fragment](#g-fragment)
-math, the primitives' stores, the folded shape check and the [sweep](#g-sweep) (one pass
+The per-evaluation ledger for trim has three terms. They are the user [fragment](#g-fragment)
+math, the resolution with its write, and the [sweep](#g-sweep) (one pass
 through the execution order against the current state). A fragment is the leaf
 node of the condition algebra, built by `set`. The fragment math is the domain
-computations any initialization would perform, plus building the tree, which
-with literal prefixes allocates nothing ([§14.2][s14-2]). The sweep dominates,
-since it is one pass through the whole execution order.
+computations any initialization would perform, plus building the tree. On a warm
+trim of ten decisions the whole search takes about 1 ms (2026-12). A specialized
+write would save a third of that and cost a compile of 10 to 200 ms for each new
+shape of condition.
 
 `apply!` ends at established stores. Making the model *coherent* is the job of
 [boundary zero](#g-boundary-zero) (the initialization boundary, the ordinary [macro-sequence](#g-boundary-sequence) with an
@@ -14516,13 +14504,21 @@ empty integrate), which [§14.5][s14-5] specifies.
 
 #### The read-selector family
 
-The family of read [selectors](#g-selector) (values describing a read the compiled gather will
-perform) is closed ([D-095][d-095]). **Its members are `get_state`, `get_deriv`,
+The family of read [selectors](#g-selector) (values describing a read that a reader performs
+later) is closed ([D-095][d-095]). **Its members are `get_state`, `get_deriv`,
 `get_mode`, `get_input` and `get_output`, and each takes `(path, leaf)`**
 ([D-517][d-517]). They form one address space for every reader that takes a selector.
 **A selector always takes its path, and the empty path names the level the
 read stands at** ([D-487][d-487], [D-517][d-517]). That level is the root, or the level a read set is
 mounted at ([§14.9][s14-9]).
+
+**Given a tuple of names in place of a leaf, a selector function returns one
+selector per name, each labeled by the name it reads** ([D-553][d-553]). `reads` and `taps`
+take the result, so a list of plain names is written once.
+
+```julia
+reads(get_state("", (:V, :γ)))      # reads(V = get_state("", :V), γ = get_state("", :γ))
+```
 
 The first three are the store selectors. Each names a [primitive](#g-primitive)
 by its path and reads what that primitive keeps to itself, a state field, its
@@ -14610,12 +14606,11 @@ location is the place in the signal table or the state buffer of the value the
 address names, which the cell's address and type determine. A read of a port, a
 root input, a continuous state or its derivative gathers the leaves at that
 location alone, so a read of one scalar is one load. A discrete store is held
-whole, and its read runs as field loads and indexing unrolled at compile time
-([D-276][d-276]).
+whole, and its read walks the address's steps into the value.
 
 **The names carry a deliberate `get_` prefix** ([D-095][d-095]). A selector is
-a *deferred read*, a value describing the read the compiled gather will
-perform. The prefix names that action, and it keeps five short common nouns
+a *deferred read*, a value describing a read to be performed.
+The prefix names that action, and it keeps five short common nouns
 out of the namespace user declarations share with domain code.
 
 There is no selector for a value a [component](#g-component) computes without declaring it, and
@@ -14693,7 +14688,7 @@ resolve under the one service walk ([§13.3][s13-3]). Inspection reads admit the
 family, within the source rule. Bindings of an output [device](#g-device) (an attached
 participant in the periphery) and log extraction by `series` take deep paths,
 a level's exported faces and leaf addresses alike ([D-406][d-406], [D-407][d-407], [D-414][d-414]). Snapshot
-inspection ([§11.2][s11-2]) reads a cell by path and name with `signal`, or
+inspection ([§11.2][s11-2]) reads a cell, or a leaf of one, with `signal`, or
 evaluates a selector with `gather` (below). A store selector
 resolves only for a reader that runs over live stores, which are the
 services' ([§14.8][s14-8], [§14.10][s14-10]) and `gather`'s on a `Model` or a
@@ -14716,13 +14711,15 @@ The five selectors and their sources:
 | `get_input(path, leaf)` | a table source |
 | `get_output(path, leaf)` | a table source |
 
-Over this family and the [layout](#g-schema-vs-layout) tables (where each value physically lives),
-**compiled readers are the gather twin** ([D-066][d-066]). Trim's residual reads (`ẋ` and
-output fields) and linearization's Jacobian gather are one primitive run in
-reverse. It is one machinery, in both directions, in the `Build`'s client kit.
+**A selector, a read set and a resolved reader are plain data** ([D-553][d-553]). A
+`ReadSelector` holds its kind, its path and its leaf, and the five functions are
+the way to build one. A reader holds one entry per label, a location in the table
+or in a buffer, or a store with the steps into it. It walks them, so a new set of
+labels compiles nothing. **A device binding's reads alone compile to a typed
+reader** ([D-553][d-553]), because a device may run them at every boundary ([§11.6][s11-6]).
 
-A compiled plan or reader carries the [activation](#g-activation) it was
-compiled at and applies only to a store set of that activation. That
+A plan or a reader carries the [activation](#g-activation) it was
+resolved at and applies only to a store set of that activation. That
 pairing is a framework invariant the services uphold, not a user-facing
 check. Neither plans nor readers are user values.
 
@@ -14784,43 +14781,48 @@ last integrator stage left, or zeros after `init!`, and never the derivative
 of the state in hand. Trim and linearization evaluate before they read, so
 the derivative stays a read of theirs ([§14.7][s14-7], [§14.10][s14-10]).
 
-**A value read returns what one home holds, and it takes no leaf address**
-([D-488][d-488]). `signal(source, path, name)` returns one signal of the
-table, `state(source, path)` a component's whole state from whichever home
-owns it, and `modes(source, path)` its modes whole ([§7.3][s7-3]). Julia's
-own access walks into the value. The block reads the aircraft of the `gather`
+**A value read returns what one home holds** ([D-488][d-488]). `signal(source, path, leaf)`
+returns one signal of the
+table, or one leaf of it, `state(source, path)` a component's whole state from
+whichever home owns it, and `modes(source, path)` its modes whole ([§7.3][s7-3]). Julia's
+own access walks into a value. The block reads the aircraft of the `gather`
 block above, whose child `kinematics` publishes the `pose` port holding `q`.
 
 ```julia
 signal(sim, "vehicle/airflow", :EAS)
-signal(sim, "vehicle/kinematics", :pose).q[2]
+signal(sim, "vehicle/kinematics", "pose.q[2]")
 state(sim, "vehicle/dynamics").ω[2]
 ```
 
-`state` and `modes` return `nothing` at a component with no store of the
+`state` and `modes` take no leaf address, and they return `nothing` at a component
+with no store of the
 kind ([D-440][d-440]). Only `signal` reads a snapshot, which holds no store
 ([§11.2][s11-2]).
 
-**`signal` reads whatever signal the table holds at a path, and it mirrors
-no selector** ([D-488][d-488]). Its name is a `Symbol` or a string, looked
-up exactly. A string is a name and never an address, so
-`signal(sim, "", "pose")` reads the face `pose`, and a string
-with steps such as `"pose.q[2]"` is refused as an unknown name.
+**`signal` reads whatever signal the table holds at a path, by the leaf address
+a selector takes** ([D-553][d-553]), and it goes through the one read resolver.
 At a primitive's path the names are its output ports. At an assembly's path
 they are its output faces, each standing for its producer's cell. At the
 empty path they are the root's, with the root inputs beside them. **Below
 the root, `signal` reads the name of an input at the cell that input's
 export chain lands on** ([D-516][d-516]). The input is a primitive's input
 port or an assembly's input face, and the cell a root input or the
-feeding component's port. A snapshot is read the same way. With the name left out, `signal` reads a
-bare output's face `y` ([D-437][d-437]). The name stays on `signal` because
-it is part of the table's key, one cell per path and name, where a
-component has one state.
+feeding component's port. A name that is both an input and an output of the level
+reads the output. With the name left out, `signal` reads a
+bare output's face `y` ([D-437][d-437]).
+
+**On a snapshot, `signal` reads a whole port at the port's own address, without the
+resolver** ([D-553][d-553]). A resolution makes about 3 kB of garbage, and a device that
+reads a signal at every boundary would bring collections that pause the loop
+([§9.8][s9-8]). Read so, a whole port costs under 100 B. A leaf step takes the resolver, on
+a snapshot as elsewhere. A device that reads many leaves at every boundary declares
+them in its binding.
 
 **A value read refuses a path naming no component as `PathResolution`, and
 `signal` refuses every other miss as a `ReadResolution` with no label**
 ([D-440][d-440], [D-488][d-488]). The other misses are an unknown name,
-under the family `:signal`, and a name left out at a named output contract
+under the family `:signal`, a step the value's type does not have, with the
+reason a selector's step takes, and a name left out at a named output contract
 or at an assembly, as `:port_shape`. An unknown name comes with the names
 the path holds, its inputs' included ([D-516][d-516]).
 
@@ -14843,10 +14845,10 @@ While the model is consistent they hold a settled boundary. Otherwise they hold 
 throw left, and reading them explains a failed `init!` or a failed frame
 ([§13.4][s13-4]).
 
-The two surfaces divide by what they take. A selector takes an address,
-because it describes a read that has no value yet, and `gather` evaluates a
-selector, a read set or a tap set now. A value read returns a value, and
-Julia's own access walks it. The value reads pair with the selectors,
+The two surfaces divide by what they return and when. A selector
+describes a read that has no value yet, and `gather` evaluates a
+selector, a read set or a tap set now. A value read returns a value at once.
+The value reads pair with the selectors,
 `state` with `get_state`, `signal` with `get_input` and
 `get_output`, and `modes` with `get_mode`. Several values in one call, a read set or a
 tap set already in hand, and reads under a shared prefix, which a mount
@@ -15054,17 +15056,22 @@ formulation it encodes and its recorded extensions.
 **The field set is normative and closed** ([D-118][d-118], [D-262][d-262]).
 It is closed because the lift ([§14.9][s14-9]) is field-by-field.
 
-- **`guess`, `lower` and `upper` are same-named all-`Float64` NamedTuples**
+- **`guess`, `lower` and `upper` are same-named NamedTuples of numbers**
   ([D-069][d-069]).
 - `condition` is the function over decisions whose value is a
   [condition](#g-condition) (the path-addressed sparse overlay that sets a
   build's state).
 - `reads` is the declared [read set](#g-read-set) (a `Reads` value of named selectors).
 - `residuals` is the residual function.
-- `tolerances` is an all-`Float64` NamedTuple, same-named as the residual
+- `tolerances` is a NamedTuple of numbers, same-named as the residual
   function's return.
-- `checks` is the check function, and `check_tolerances` an all-`Float64`
-  NamedTuple same-named as its return. Both default to empty.
+- `checks` is the check function, and `check_tolerances` a
+  NamedTuple of numbers same-named as its return. Both default to empty.
+
+**A number is a `Float64` or an integer, which becomes its `Float64` as the
+problem is built** ([D-552][d-552]). The solver and the user's functions therefore meet
+`Float64` alone. A `Bool`, or a real of any other type, is refused at setup. Two
+problems compare by value.
 
 `tolerances` is carried *in the problem* because a relocated problem must carry
 its own convergence test. [`at`](#g-at) (the scoping combinator storing a path
@@ -15114,7 +15121,7 @@ The service packs and unpacks by field order, and that order is the `guess`
 NamedTuple's own. This [seam](#g-seam)
 runs on the rule [§9.5][s9-5] states, "the names are the pairing, order carries no
 semantics" ([D-151][d-151]). `lower` and `upper` are checked at setup for key-set equality
-with `guess` and for `Float64` fields. They are then read out in `guess`'s field
+with `guess` and for the type of their fields. They are then read out in `guess`'s field
 order by name (`lower[k]` for each `k` in `keys(guess)`). A
 permuted bound spelling is therefore a non-event, rather than `α`'s bound silently
 applied to `throttle`. A key-set or field-type mismatch is `TrimProblemInvalid`.
@@ -15127,11 +15134,11 @@ trim's targets and settings, such as the requested equivalent airspeed.
 **`TrimParameters` is a plain user struct** the framework never sees
 ([D-069][d-069], [D-118][d-118]). The assignment is the
 pure `trim_condition(ac, params, d)` [fragment](#g-fragment)-tree function
-([§14.2][s14-2]), applied per iteration by the compiled plan ([§14.4][s14-4]).
+([§14.2][s14-2]), resolved and applied at each evaluation ([§14.4][s14-4]).
 
 #### Reads
 
-**The read side is declared, then compiled** ([D-069][d-069]). **The spelling
+**The read side is declared, then resolved** ([D-069][d-069]). **The spelling
 is `reads(name = get_state(path, leaf) | get_deriv(path, leaf) |
 get_mode(path, leaf) | get_input(path, leaf) | get_output(path, leaf), ...)`**,
 the service read set ([§14.4][s14-4], [D-124][d-124]). Each `leaf` is a
@@ -15155,8 +15162,8 @@ is a signal that the component should export it. A derivative wanted across a
 computed in `y_feedthrough`. That is the one-line binding of the [fused idiom](#g-fused-idiom)
 (compute each law once in a stage, copy from `y`) ([§5.3][s5-3]), made contract. By
 convention, then, `get_deriv` stays inside subtrees the problem's author owns
-([D-414][d-414]). The compiled reader fills a stack-only NamedTuple per evaluation. It is
-the gather twin ([§14.4][s14-4]).
+([D-414][d-414]). The set is resolved once, at setup, and gathered at each evaluation
+([§14.4][s14-4]).
 
 #### Residuals and checks
 
@@ -15282,13 +15289,15 @@ and returns a report.
 #### The backend seam
 
 The signature is
-`trim!(model, problem; baseline, t0 = 0, backend = LevenbergMarquardt())`, where
+`trim!(model, problem; baseline = set(), t0 = 0, backend = LevenbergMarquardt())`, where
 `model` is a [`Model`](#g-model) (a deployment materialized at one scalar type) at `Float64`
 ([D-319][d-319]). A `Model` at another scalar is refused as `ArgumentInvalid` with reason
 `:non_nominal` ([D-319][d-319]). A `Model` that a simulation has claimed is refused before
 any check, as `ArgumentInvalid` with reason `:claimed`, since the call commits
 ([D-318][d-318], [D-319][d-319]). The `baseline` keyword takes a [baseline](#g-baseline) (a full-coverage
-condition, such as an aircraft-shipped function returns). `trim!(sim, problem; …)`
+condition, such as an aircraft-shipped function returns). **It is the empty
+condition by default** ([D-550][d-550]), for a problem whose own condition covers every root
+input. `trim!(sim, problem; …)`
 gates on the simulation's lifecycle and commits through the simulation's `init!`.
 
 **The default backend is an in-house dense Levenberg–Marquardt**
@@ -15338,6 +15347,23 @@ backend's returned point. It is one residual evaluation, noise against the
 solve that produced it. That verdict, and nothing else, gates the commit and
 fills `TrimReport.converged`. The backend's returned `status` is recorded in
 the report as diagnostic data, and it is authoritative over nothing.
+
+#### The default solver's step
+
+**The solver steps on residuals in their tolerances' units** ([D-552][d-552]), the units of
+the verdict above. It divides each residual and each row of the Jacobian by the
+residual's tolerance, and it brings each column of the result to unit length.
+Without that, a residual of large scale and wide tolerance would steer a step that
+the descent test then rejects. **It solves the damped least-squares system itself,
+not its normal equations** ([D-552][d-552]), which would lose the residuals of wide
+tolerance to rounding.
+
+The damping starts at `λ₀ = 1e-16`, so the first step is undamped. A step is
+accepted when it lowers the norm of the scaled residuals, and the damping then
+shrinks tenfold. A rejected step grows it tenfold. The solver stops as `:converged`
+when every residual is within its tolerance, as `:maxiter` after its last
+iteration, and as `:stalled` when no step lowers the norm. A decision that moves no
+residual has a zero column and takes no step.
 
 #### The tolerance translation
 
@@ -15406,13 +15432,14 @@ ordinary [macro-sequence](#g-boundary-sequence) with an empty integrate) ([D-070
 
 Setup applies `override(baseline, condition(guess))`, the problem's
 [condition](#g-condition) at the guess layered over the baseline by
-[override](#g-override), to the scratch set once. That application's full
+[override](#g-override), to a nominal scratch once. That application's full
 coverage is *checked here*, as [§14.6][s14-6] requires ([D-149][d-149]).
 [Sweeps](#g-sweep) therefore see a complete world. Raw instantiation is sound
 exactly because of that check, since every root input is written before any
 read. An incomplete `baseline` is one declaration-ordered
 `UninitializedInputs` at setup rather than a whole solve against undefined
-[cells](#g-cell).
+[cells](#g-cell). Each evaluation of the search checks its own condition the same way,
+since a condition may branch on a decision (below).
 
 The search runs with the clock at `t0`. Setup sets both halves'
 clock and origin to `t0` before the first evaluation (below), as `linearize`'s
@@ -15424,11 +15451,12 @@ activation the discrete [tier](#g-tier) (the discrete side of the hybrid formali
 frozen ([§9.4][s9-4]). Its stages never run there, so nothing at that activation can
 derive a discrete output cell from the authored `s`. Setup therefore instantiates
 the scratch set in two halves. A [nominal](#g-nominal) set (one at the `Float64` activation)
-takes the composite first, by the dynamic walk ([§14.4][s14-4]), and runs one
+takes the composite first ([§14.4][s14-4]), and runs one
 establishment round. That round is boundary zero's sweep with every discrete
 output stage admitted, due or not ([D-205][d-205]), with no [projection](#g-projection) (the per-component
-`x_projection` hook), no [guards](#g-guard) and no `s_update`. The seeded set is then written by
-the specialized `apply!`. Its frozen cells are copied from the nominal set,
+`x_projection` hook), no [guards](#g-guard) and no `s_update`. The seeded set then takes
+the nominal set's state, root inputs and frozen cells, every partial zero. The
+frozen cells are
 `Float64` values that a continuous consumer reads as zero-partial constants
 ([§9.5][s9-5]). Every cell the iterations read is thus derived from the authored world.
 A frozen cell holds what the authored discrete state publishes, which makes
@@ -15440,17 +15468,18 @@ activation, over the continuous chain and `x_deriv` alone. The empty problem
 (below) is the nominal half alone ([D-213][d-213]). Its one evaluation is that
 establishment round, followed by one derivative evaluation for the reads.
 
-The commit (below) applies the same composite over the same `baseline`, so its
-coverage is setup's. Commit's totality check is therefore structurally
+The commit (below) applies the same composite over the same `baseline`, at the
+point the last evaluation of the search checked. Commit's totality check is therefore
 unfailable through the trim path, and it stands as the shared `init!` defense
 ([D-149][d-149]). A converged solve is always committable. `TrimReport` therefore carries
 no committed flag, and the no-throw rule (below) needs no exception.
 
-Iterations rewrite the composite's write-set via the compiled plan. The
-write-set is `override(baseline, condition(d))`, the same tree setup resolved, so
-a store both layers touch merges exactly as it did at setup. An LM evaluation is
-one Dual-seeded sweep yielding `r` from the value parts and `J` from the partials,
-together ([D-069][d-069]). No convergence means no commit. Non-convergence is the
+Each evaluation resolves `override(baseline, condition(d))` and writes it over the
+declared defaults ([§14.4][s14-4], [D-550][d-550]), as the commit does at the solution. So an iterate
+keeps nothing of the one before it. **An evaluation runs at `ServiceDual`, a `Dual`
+of eight partials** ([D-551][d-551]). It is one seeded sweep for up to eight decisions and
+one more for each further eight, yielding `r` from the value parts and `J` from the
+partials, together ([D-069][d-069]). No convergence means no commit. Non-convergence is the
 service's box test failing at the returned point, whatever status the backend
 attached to it ([D-150][d-150]). No commit means the sim is bit-for-bit untouched,
 including "never initialized". A failed solve that warns and assigns its
@@ -15536,11 +15565,12 @@ The list below takes the fields in turn.
   event names. The list is empty when boundary zero ran quiet
   ([§14.5][s14-5], [D-126][d-126]).
 
-**A `TrimReport`'s heading states the verdict alone** ([D-476][d-476]). The backend's
+**A `TrimReport`'s heading states the verdict alone** ([D-476][d-476]). The solver's
 status and counts stand on the next line, since the status decides nothing
 and in the common case repeats the verdict's word. The decisions follow, each
-with any bound it sits at, then the residuals beside their tolerances and the
-committed residuals, the committed checks and the fired events. **Each number
+with any bound it sits at, then the residuals beside their tolerances, the
+committed checks and the fired events. **The committed residuals take a column of
+their own only where they differ from the solved ones** ([D-563][d-563]). **Each number
 prints with six significant digits, and a column of numbers aligns on its
 decimal point** ([D-476][d-476]), as a REPL aligns a matrix. A column's header ends at
 the point where it fits, and starts at the column's edge otherwise.
@@ -15663,8 +15693,8 @@ Two common constructs show what the obligation asks of model code
   `Interpolations.gradient` is the escape hatch for anything exotic, and the
   pattern for wrapping non-Julia black boxes ([§14.10][s14-10], [D-266][d-266]).
 - In-model saturations, such as actuator limits or an engine model's idle
-  clamp, zero Jacobian columns when active. LM damping tolerates the rank
-  deficiency ([D-070][d-070]). The report's `saturated` list names a decision
+  clamp, zero Jacobian columns when active. The solver tolerates the rank
+  deficiency, since such a column takes no step ([D-070][d-070], [D-552][d-552]). The report's `saturated` list names a decision
   only at its own bound, so an in-model saturation shows in the Jacobian's
   zero columns rather than in the report. A trim away from every limit, such
   as the cruise trim of [§14.7][s14-7], leaves them inactive.
@@ -15881,8 +15911,8 @@ rejection's next-move guidance points at the recorded step-map extension below.
 `TapResolution` with reason `:internally_wired`, the producer in hand** ([D-516][d-516]).
 A seed goes into a root input, the one cell nothing computes, and the export
 chain of a fed input lands on a port instead ([§14.9][s14-9]).
-The lists compile to offsets once, and relocate whole via `at(prefix, taps)`
-([D-072][d-072]). That compiled writer/reader pair maps the model's stores to
+The lists resolve to offsets once per call, and relocate whole via `at(prefix, taps)`
+([D-072][d-072]). Those offsets map the model's stores to
 the state-space vectors, and **a model carries no hand-written state-space
 mapping** ([§7.1][s7-1], [D-072][d-072]).
 
@@ -15925,14 +15955,12 @@ refused as `ArgumentInvalid` ([D-457][d-457]).
 
 Each invocation instantiates its own scratch store set, the trim service's
 mechanism verbatim ([§14.8][s14-8]), and establishes the operating point in it (above).
-**It then runs the seeded `Dual` evaluation**, one direction per `x` tap and per `u` tap,
-in groups of `width` directions per pass ([D-072][d-072]). **`width` is a keyword of `linearize`,
-default 8** ([D-272][d-272]). A `width` below 1 is refused as `ArgumentInvalid`.
-The default width's scalar type is named. A build can
-therefore pre-materialize its [activation](#g-activation) (the build's typed products at a given
-scalar type) through `activations` ([§9.4][s9-4]), and a tap set of any size then
-linearizes with no activation at the call ([D-272][d-272]). Julia still compiles each new tap
-set's shape once. Value parts give `ẋ₀` and `y₀`.
+**It then runs the seeded evaluation at `ServiceDual`**, one direction per `x` tap and
+per `u` tap, in groups of eight per pass ([D-072][d-072], [D-551][d-551]). **`ServiceDual` is public,
+and trim runs at it too** ([§14.8][s14-8], [D-551][d-551]). A build that lists it in `activations`
+([§9.4][s9-4]) therefore holds the [activation](#g-activation) (the build's typed products at a given
+scalar type) of both services, and a trim and a tap set of any size then run
+with no activation at the call. Value parts give `ẋ₀` and `y₀`.
 Partials give `A` and `B` against the `x`- and `u`-seeds, and `C` and `D` against the same
 seeds read at `y`. All four come out simultaneously, exact to machine precision.
 `linearization_walkthrough.md` runs the pass on a two-state model, seed by seed.
@@ -15940,7 +15968,7 @@ seeds read at `y`. All four come out simultaneously, exact to machine precision.
 ```
   x-taps ─┐                                         ┌─ value parts → ẋ₀, y₀
           ├─ seed directions → one Dual evaluation ─┤
-  u-taps ─┘          (chunked internally)           └─ partials    → A, B, C, D
+  u-taps ─┘         (eight at a time)               └─ partials    → A, B, C, D
 ```
 
 #### Seeded and frozen leaves
@@ -18483,10 +18511,6 @@ to the type derived from `x_init` and to a continuous [primitive's](#g-primitive
 ([§9.4][s9-4]). `m_init`, `s_init` and the discrete [tier's](#g-tier) contracts pin
 wholesale ([§8.2][s8-2]).
 
-<a id="g-lens"></a>**lens** — the compiled navigation step of a [condition](#g-condition) entry. Its
-tree position tuple is lifted to a type parameter, giving type-stable access
-to the authored value at apply time ([§14.3][s14-3]).
-
 <a id="g-measurement-seam"></a>**measurement seam / phase bodies** —
 `phase_bodies(sim)` returns the compiled bodies of the [nominal](#g-nominal) [activation](#g-activation) bound
 over the simulation's own [buffers](#g-buffer). They are `rhs`, `sweep_1`, `sweep_2` and
@@ -19220,7 +19244,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-063]: log.md#d-063--conditions-are-path-addressed-sparse-overlays-on-init_-defaults
 [d-064]: log.md#d-064--compose-per-component-init-by-pull-via-fragment-functions
 [d-065]: log.md#d-065--fragments-form-a-lazy-inert-tree-resolved-against-the-build
-[d-066]: log.md#d-066--two-ways-to-apply-one-plan-specialized-apply-vs-dynamic-entry-list-walk
 [d-067]: log.md#d-067--boundary-zero-runs-the-macro-sequence-with-an-empty-integrate
 [d-068]: log.md#d-068--enforce-slot-totality-at-the-initcommit-service-boundary
 [d-069]: log.md#d-069--trim-problem-spelling-namedtuples-residual-vector-exact-ad-jacobians
@@ -19255,7 +19278,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-104]: log.md#d-104--coalesce-staged-writes-by-cas-merge-with-per-attachment-positional-shape
 [d-105]: log.md#d-105--split-device-side-bad-datum-handling-into-tolerated-garbage-and-propagated-crashes
 [d-106]: log.md#d-106--freeze-the-device-roster-for-the-duration-of-a-run
-[d-108]: log.md#d-108--gate-stopped-sim-services-by-input-derived-lifecycle-preconditions
 [d-110]: log.md#d-110--give-trim-an-explicit-t0-argument-and-state-its-recording-clear
 [d-111]: log.md#d-111--fold-project-into-the-always-on-conformance-check
 [d-112]: log.md#d-112--add-events-to-the-tier-consistency-markers
@@ -19271,7 +19293,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-125]: log.md#d-125--admit-get_face-to-the-service-reads-set
 [d-126]: log.md#d-126--give-trim-commit-events-a-report-channel
 [d-127]: log.md#d-127--add-a-deployment-block-to-the-trace-header-for-replay-validation
-[d-128]: log.md#d-128--define-to_boundary-as-the-frame-entry-boundary-index
 [d-129]: log.md#d-129--restate-the-two-notation-rule-as-directional-structure-vs-contract
 [d-130]: log.md#d-130--scope-resolves-generic-boundary-duty-by-client-wiringserviceinspection
 [d-132]: log.md#d-132--treat-operator-interrupt-ctrl-c-as-a-control-plane-stop-not-a-failure
@@ -19617,6 +19638,9 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-546]: log.md#d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
 [d-547]: log.md#d-547--read-the-ignored-stop-requests-off-the-policys-paths-with-no-mask
 [d-548]: log.md#d-548--take-the-wake-lock-at-publication-with-julias-own-lock-which-may-yield
+[d-550]: log.md#d-550--apply-every-condition-through-one-resolved-plan-resolved-again-at-each-trim-evaluation
+[d-551]: log.md#d-551--evaluate-trim-and-linearization-at-one-public-scalar-servicedual-of-eight-directions
+[d-552]: log.md#d-552--take-a-trim-problems-integers-as-float64-and-step-its-solver-in-the-tolerances-units
 [d-553]: log.md#d-553--hold-selectors-and-read-sets-as-plain-data-and-read-a-signal-through-their-resolver
 [d-555]: log.md#d-555--resolve-the-wiring-once-by-an-index-of-what-feeds-each-face-and-read-each-declaration-once
 [d-556]: log.md#d-556--compile-every-call-to-one-kind-of-entry-in-chunks-that-no-type-above-them-names
@@ -19667,8 +19691,8 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [s14-1]: #141-conditions-are-path-addressed-overlays-on-the-declared-defaults
 [s14-10]: #1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
 [s14-2]: #142-fragment-composition-locality-without-schema
-[s14-3]: #143-resolution-flatten-validate-compile-once
-[s14-4]: #144-two-ways-to-apply-a-resolved-condition
+[s14-3]: #143-resolution-flatten-validate-convert
+[s14-4]: #144-applying-a-resolved-condition-and-the-read-selectors
 [s14-5]: #145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions
 [s14-6]: #146-root-input-totality-the-missing-value-error-and-the-override-combinator
 [s14-7]: #147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals
