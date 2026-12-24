@@ -165,8 +165,13 @@ one run of block E about 1 440 frames read 2.55 ms late while the loop kept its 
 
 Of the rows above, no other changes, and one run of block D loses 26 late frames. The
 figures above and below are left as first counted. `results/rescored.txt` has every row
-of blocks B to I. Block A kept no dumps, and `rt3.jl` of `../20261222_lateness_campaign/`
-guesses the same way and was not checked. The dumps, 176 MB, are not in the repository.
+of blocks B to I. Block A kept no dumps.
+
+`rt3.jl` of `../20261222_lateness_campaign/` guesses the same way. Rescored, three of its
+rows change, all with the loop on a spawned task beside 6 busy processes, and none of its
+conclusions does: 3 114 to 3 074 late frames in r1, 1 024 to 965 in r2, and 7 050 to
+6 489 in r3. The dumps of both campaigns were deleted afterwards, so neither count can be
+repeated.
 
 - **The cost is 0.6 to 0.8 µs a frame**, read from the median compute of the rows on a
   quiet machine, small components and events included. Beside 6 processes it is 1.3 µs. Under the hot stager `new` is 6 µs faster.
