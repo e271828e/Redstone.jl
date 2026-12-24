@@ -9,10 +9,10 @@ checkout with its uncommitted changes. Without a part it runs all three.
 |---|---|---|
 | `first_run` | seconds from `build` to the end of a first `run!`, each in a fresh process, for four models | 4 min |
 | `frame` | nanoseconds and bytes of a warm frame, for the same models with their log, and for the bare loop over 1 to 300 component types and 1 to 100 event units | 4 min |
-| `lateness` | paced runs at 1 kHz: late frames, the worst delay, time spent compiling, collections and bytes a frame | about 30 min |
+| `lateness` | paced runs at 1 kHz: busy time a frame, late frames, the worst delay, time spent compiling, collections and bytes a frame | about 30 min |
 
 `--smoke` runs each part once, in 20 to 40 seconds, to test the tool. It marks
-nothing.
+nothing and never reuses a result.
 
 The tool runs on a Mac. It supports revisions from `c961b321` on. It copies this
 checkout's `Manifest.toml` into both trees. It refuses to start on battery, or
@@ -22,8 +22,13 @@ while another Julia process runs, an editor's language server included.
 Leave the machine alone during a run. `lateness` turns the display off, waits
 150 s, and turns it on again at its end. Stop a run with Ctrl-C. The same
 command goes on from there and reuses what it has measured. Trees, compiled code
-and results take 240 MB in `~/.cache/redstone-bench/<old>-<new>/`. Delete that
-folder, or a part's file in its `results/`, to measure again.
+and results take 240 MB in `~/.cache/redstone-bench/<old>-<new>-<setup>/`, where
+`<setup>` stands for the scripts, the manifest and the Julia version. A change to
+any of them starts a new folder. Delete the folder, or a part's file in its
+`results/`, to measure again.
+
+A run that fails is left out of the table. The tool then prints how many failed
+and exits with 1. The same command runs them again.
 
 ## The rows of `lateness`
 
@@ -36,17 +41,28 @@ folder, or a part's file in its `results/`, to measure again.
 | `allocating` | a device's garbage, about 22 kB a frame, delays the loop |
 | `waiting` | waking two waiting devices, beside one that polls, delays the loop |
 
-A frame is late when it starts more than 200 µs after its schedule.
+`busy_us` is the time of a frame that the pacer did not spend waiting, compute
+included. The compute leaves about 160 µs of each frame free, so a cost below
+that makes no frame late and shows in `busy_us` alone.
+
+A frame is late when it starts more than 200 µs after its schedule. Its start is
+stamped a quarter into its compute, and the earliest stamp of the run sets the
+schedule, so a core that slows down can read as lateness too.
 `compiled_ms` holds what compiles as the run opens too, so in `unwarmed` read
 `worst_ms`.
 
 ## Reading a table
 
 `old` and `new` are medians over the runs. A spread is the largest run less the
-smallest. The trees take turns to go first. A `*` marks a difference of medians
-larger than both spreads, for better or for worse. It says nothing else. One
-disturbed run widens a spread and can hide a loss, so look at the spreads too,
-and measure again where one stands out.
+smallest. The trees take turns to go first. A `*` marks a figure whose runs do not
+overlap: every run of one tree lies above every run of the other, for better or
+for worse. By chance alone, 2 rows in 924 are marked with six runs a tree. That is
+less than one false mark in ten full comparisons, and a repeat exposes it.
+With fewer than five runs of either tree a row is never marked.
+
+No mark does not mean no loss. It means none that stands clear of the spread. One
+disturbed run can hide a loss, so look at the spreads too, and measure again where
+one stands out.
 
 As an example and not a limit, both trees at `de861889` on an Apple M4 with Julia
 1.13.5, on 2026-12-24 with other work running. No row was marked.

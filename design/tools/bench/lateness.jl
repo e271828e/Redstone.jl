@@ -107,7 +107,8 @@ function main(; devices = (), claim = Claim(()), sink = false, events = false, l
     children = Pair{Symbol,Any}[Symbol(:w, i) => Wide{64}() for i in 1:160]
     push!(children, :compute => Compute())
     sink && push!(children, :sink => Sink())
-    events && push!(children, :plain => Tripper{Bool}(seconds / 4), :localized => Tripper{Float64}(seconds / 2))
+    # The localized event falls 0.3 into a frame, since one at a frame's top cuts no frame.
+    events && push!(children, :plain => Tripper{Bool}(seconds / 4), :localized => Tripper{Float64}(seconds / 2 + 0.3 / HZ))
     root = Group((; children...); input_wires = sink ? Tuple(k => "sink/$k" for k in ("a", "b", "c", "d")) : ())
     sim = Simulation(root; Δt_frame = 1 // HZ)
     foreach(dev -> attach!(sim, dev, claim), devices)
@@ -135,6 +136,9 @@ function main(; devices = (), claim = Claim(()), sink = false, events = false, l
     events && (signal(sim, "plain", :n) > 0 && signal(sim, "localized", :n) > 0 || error("an event did not fire"))
     late = lateness(STARTS, status_series(sim))
     emit(figure, value) = println("DATA ", row, " ", figure, " ", value)
+    # The last frame sets no later start, so the frames before it alone are counted.
+    pacer = latest(sim).status.pacer
+    emit("busy_us", round(1e6 * ((frames - 1) / HZ + pacer.forgiven + pacer.debt - pacer.waited) / (frames - 1); digits = 1))
     emit("late_frames", count(>(200e-6), late))
     emit("worst_ms", round(1e3 * maximum(late); digits = 3))
     emit("compiled_ms", round(compiled / 1e6; digits = 2))

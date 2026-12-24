@@ -5,7 +5,7 @@ Compares the performance of two revisions of Redstone on this machine. README.md
 says what each part measures and how to read the tables. A revision is a git
 revision, or `.` for the working tree with its uncommitted changes.
 """
-import json, os, pathlib, shutil, signal, statistics, subprocess, sys, tempfile, time
+import hashlib, json, os, pathlib, shutil, signal, statistics, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = pathlib.Path(subprocess.check_output(["git", "-C", HERE, "rev-parse", "--show-toplevel"], text=True).strip())
@@ -89,6 +89,8 @@ def export(tree, env, folder):
 def measure(part, plan, work, results, julia, env, smoke):
     jobs, rounds, threads = plan
     path = results / f"{part}.jsonl"
+    if smoke:
+        path.unlink(missing_ok=True)
     done = [json.loads(line) for line in open(path)] if path.exists() else []
     have = {(r["round"], r["tree"], r["job"]) for r in done}
     # The trees take turns to go first, job by job and round by round.
@@ -97,7 +99,7 @@ def measure(part, plan, work, results, julia, env, smoke):
     if have:
         print(f"{part}: {len(have)} runs taken from {path}. Delete it to measure again.")
     dark = part == "lateness" and todo and not smoke
-    t0 = time.time()
+    t0, failed = time.time(), 0
     try:
         if dark:
             print(f"{part}: {len(todo)} runs. The display goes off until they end. Leave the machine alone.", flush=True)
@@ -111,6 +113,7 @@ def measure(part, plan, work, results, julia, env, smoke):
             code, out = run(command, env, 300)
             data = [line.split()[1:] for line in out.splitlines() if line.startswith("DATA ")]
             if code or not data:
+                failed += 1
                 with open(results / "failed.txt", "a") as io:
                     io.write(f"{tree} {' '.join(job)}, exit {code}\n{out}\n")
                 print(f"FAILED: round {r}, {tree}, {' '.join(job)}. See {results / 'failed.txt'}. The same command runs it again.", flush=True)
@@ -124,6 +127,9 @@ def measure(part, plan, work, results, julia, env, smoke):
         if dark:
             subprocess.run(["caffeinate", "-u", "-t", "2"])
     table(part, done, time.time() - t0 if todo else None)
+    if failed:
+        print(f"{failed} RUNS FAILED and are not in the table. See {results / 'failed.txt'}.", flush=True)
+    return failed
 
 
 def spread(values):
@@ -131,9 +137,8 @@ def spread(values):
 
 
 def differs(old, new):
-    """Whether two trees' runs differ by more than the runs of one tree. Fewer than three runs tell nothing."""
-    return min(len(old), len(new)) >= 3 and \
-        abs(statistics.median(new) - statistics.median(old)) > max(spread(old), spread(new))
+    """Whether the two trees' runs do not overlap. Under five runs a tree, chance does that too often."""
+    return min(len(old), len(new)) >= 5 and (max(old) < min(new) or max(new) < min(old))
 
 
 def table(part, records, seconds):
@@ -167,13 +172,22 @@ def main():
         refuse_a_busy_machine()
     if not (REPO / "Manifest.toml").exists():
         sys.exit(f"{REPO} has no Manifest.toml. Resolve the project, or copy the main checkout's.")
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))
+    for stop in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(stop, lambda *_: sys.exit("stopped"))
     subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+
+    # The binary itself, since juliaup's launcher would stand between it and a kill.
+    julia, version = subprocess.check_output(["julia", "--startup-file=no", "-e",
+        "println(joinpath(Sys.BINDIR, \"julia\")); print(VERSION)"], text=True).splitlines()
+    # Results hold for one set of scripts, one manifest and one Julia, so the folder's name carries all three.
+    setup = hashlib.sha256(version.encode())
+    for file in [*sorted(HERE.glob("*.jl")), HERE / "compare.py", REPO / "Manifest.toml"]:
+        setup.update(file.read_bytes())
 
     cache = pathlib.Path(os.environ.get("XDG_CACHE_HOME", pathlib.Path.home() / ".cache")) / "redstone-bench"
     with tempfile.TemporaryDirectory() as scratch:
         resolved = [resolve(rev, pathlib.Path(scratch)) for rev in words[:2]]
-        work = cache / "-".join(name for name, _, _ in resolved)
+        work = cache / "-".join([name for name, _, _ in resolved] + [setup.hexdigest()[:8]])
         for tree, (_, source, env) in zip(TREES, resolved):
             export(source, env, work / tree)
     print(f"old {words[0]}, new {words[1]}, in {work}", flush=True)
@@ -183,15 +197,13 @@ def main():
     env = {k: v for k, v in os.environ.items() if not k.startswith("JULIA_")}
     depot = os.environ.get("JULIA_DEPOT_PATH", str(pathlib.Path.home() / ".julia") + ":")
     env.update(JULIA_DEPOT_PATH=f"{work / 'depot'}:{depot}", JULIA_LOAD_PATH="@", JULIA_PKG_OFFLINE="true")
-    # The binary itself, since juliaup's launcher would stand between it and a kill.
-    julia = subprocess.check_output(["julia", "--startup-file=no", "-e", "print(joinpath(Sys.BINDIR, \"julia\"))"], text=True)
     for tree in TREES:
         code, out = run([julia, "--startup-file=no", f"--project={work / tree / 'examples'}", "-e", "using Redstone, RedstoneExamples"], env, 900)
         if code:
             sys.exit(f"The {tree} tree does not load.\n{out}")
-    for part in PARTS:
-        if part in parts:
-            measure(part, (SMOKE if "--smoke" in flags else PARTS)[part], work, results, julia, env, "--smoke" in flags)
+    failed = sum(measure(part, (SMOKE if "--smoke" in flags else PARTS)[part], work, results, julia, env, "--smoke" in flags)
+                 for part in PARTS if part in parts)
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":
