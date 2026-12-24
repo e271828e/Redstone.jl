@@ -596,7 +596,8 @@ it whole.
 
 The build refuses a guard that returns neither form as `GuardForm`, a missing
 guard or handler method as `EventHalfMissing`, and a handler key that names no
-store of the component as `HandlerReturnKey`.
+store of the component as `HandlerReturnKey`. A later return with such a key
+ends the run with the same diagnostic.
 """
 struct StateEvent{G,H}
     guard::G
