@@ -283,8 +283,8 @@ rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
 - **single letters are reserved** for five uses: loop and comprehension
   indices (`i`, `j`, `k`, and `ci` for the component index); type parameters,
   and a binding that plays one's part
-  (`T = ForwardDiff.Dual{TrimTag,Float64,N}`, a `Dual` width
-  `N`); the spec's symbols and their derivatives — a symbol followed by a
+  (`P = typeof(addr).parameters[1]`, the `P` of a `CellAddr{P,K}`);
+  the spec's symbols and their derivatives — a symbol followed by a
   digit, a plural `s`, or a suffix or word (`x_offs`, `xbuf`, `mstores`,
   `y1`, `σs`, `h_r`, `Δtb`, `n_x`, `t_seg`, `h′`), never a bare letter that
   spells no symbol (`n_ok`); a binding whose whole life fits in one glance
@@ -341,7 +341,7 @@ rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
 - **out of the rules' reach**: a parameter of a public signature keeps the
   spec's spelling (`trace`, `log`, `condition`, `reads`, `sep`, `maxiter`,
   the selectors' `leaf`); a name the code generators emit and read back
-  (`buffer`, `offset`, `offsets`, `statements`, `_bundle_expr`'s `entry`)
+  (`buffer`, `offset`, `offsets`, `statements`, `make_bundle`'s `entry`)
   changes only with its builder; a parameter mirroring a struct field keeps
   the field's spelling;
 - **words join with underscores** (`port_name`, `claimed_by`, `child_path`);
