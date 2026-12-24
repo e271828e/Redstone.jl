@@ -90,7 +90,7 @@ were derived.
 | [D-063][d-063] | Conditions are path-addressed sparse overlays on `init_*` defaults | ratified |
 | [D-064][d-064] | Compose per-component init by pull, via fragment functions | ratified |
 | [D-065][d-065] | Fragments form a lazy inert tree, resolved against the `Build` | ratified |
-| [D-066][d-066] | Two ways to apply one plan: specialized `apply!` vs dynamic entry-list walk | ratified |
+| [D-066][d-066] | Two ways to apply one plan: specialized `apply!` vs dynamic entry-list walk | superseded → [D-550][d-550] |
 | [D-067][d-067] | Boundary zero runs the macro-sequence with an empty integrate | ratified |
 | [D-068][d-068] | Enforce slot totality at the init/commit service boundary | ratified |
 | [D-069][d-069] | Trim problem spelling: NamedTuples, residual vector, exact AD Jacobians | ratified |
@@ -110,7 +110,7 @@ were derived.
 | [D-083][d-083] | Bind output-device reads to snapshot paths, not just faces | ratified |
 | [D-084][d-084] | Drop the unconnected-output warning | ratified |
 | [D-085][d-085] | Unpack `Tuple`/`NamedTuple` fields as container children | ratified |
-| [D-086][d-086] | Compile the executor's schedule into unrolled statically-typed entries | ratified |
+| [D-086][d-086] | Compile the executor's schedule into unrolled statically-typed entries | superseded → [D-556][d-556] |
 | [D-087][d-087] | Freeze the device roster as a build-validated immutable value | ratified |
 | [D-088][d-088] | Define the run lifecycle: built → initialized → running → stopped/errored | ratified |
 | [D-089][d-089] | Route supervisor gains and resets through ordinary ports | ratified |
@@ -132,7 +132,7 @@ were derived.
 | [D-105][d-105] | Split device-side bad-datum handling into tolerated garbage and propagated crashes | ratified |
 | [D-106][d-106] | Freeze the device roster for the duration of a run | ratified |
 | [D-107][d-107] | Match trace record density to batch density, not surface width | ratified |
-| [D-108][d-108] | Gate stopped-sim services by input-derived lifecycle preconditions | ratified |
+| [D-108][d-108] | Gate stopped-sim services by input-derived lifecycle preconditions | superseded → [D-560][d-560] |
 | [D-109][d-109] | Fix device identity, roster admission and calling-task topology at attach | superseded → [D-310][d-310] |
 | [D-110][d-110] | Give `trim!` an explicit `t0` argument and state its recording clear | ratified |
 | [D-111][d-111] | Fold `project` into the always-on conformance check | ratified |
@@ -152,7 +152,7 @@ were derived.
 | [D-125][d-125] | Admit `get_face` to the service `reads` set | ratified |
 | [D-126][d-126] | Give trim-commit events a report channel | ratified |
 | [D-127][d-127] | Add a deployment block to the trace header for replay validation | ratified |
-| [D-128][d-128] | Define `to_boundary` as the frame-entry boundary index | ratified |
+| [D-128][d-128] | Define `to_boundary` as the frame-entry boundary index | superseded → [D-561][d-561] |
 | [D-129][d-129] | Restate the two-notation rule as directional (structure vs contract) | ratified |
 | [D-130][d-130] | Scope `resolve`'s generic-boundary duty by client (wiring/service/inspection) | ratified |
 | [D-131][d-131] | Apply the round-4 consistency sweep (findings 4–11) | ratified |
@@ -226,7 +226,7 @@ were derived.
 | [D-199][d-199] | The `reads` enumeration returns a labeled NamedTuple of selectors | ratified |
 | [D-200][d-200] | The harness writer has its own cell and is diagnostic only | ratified |
 | [D-201][d-201] | The terminal account closes at the final frame top | ratified |
-| [D-202][d-202] | Stage batches as values plus touched-mask, never union tuples | ratified |
+| [D-202][d-202] | Stage batches as values plus touched-mask, never union tuples | superseded → [D-558][d-558] |
 | [D-203][d-203] | The termination record carries typed sources and the tail residue | ratified |
 | [D-204][d-204] | Rename the condition algebra's symmetric combinator to `combine` | ratified |
 | [D-205][d-205] | Boundary zero publishes every discrete output stage, due or not | ratified |
@@ -243,7 +243,7 @@ were derived.
 | [D-216][d-216] | Conform Appendix C to the prototype's diagnostic sites | ratified |
 | [D-217][d-217] | Conform the trace and replay sections to the prototype's record | ratified |
 | [D-218][d-218] | Make the replay/live distinction an explicit input mode | ratified |
-| [D-219][d-219] | Add a time-addressed replay halt and a manual door to live | ratified |
+| [D-219][d-219] | Add a time-addressed replay halt and a manual door to live | superseded → [D-561][d-561] |
 | [D-220][d-220] | Rename the authoring family to words: stage, update, projection, event and workspace declarations | ratified |
 | [D-221][d-221] | Unwrap a single-diagnostic carrier at the runtime catch site into a `StepError` species | ratified |
 | [D-222][d-222] | Replace `BuildError` with the policy-parametric `DiagnosticError` carrier | ratified |
@@ -339,7 +339,7 @@ were derived.
 | [D-312][d-312] | Settle the leaf blocks: `Constant` pins, `UnitDelay` holds its initial value, `Freeze` strips by broadcast | ratified |
 | [D-313][d-313] | Admit a library block by judgement against three guidelines | ratified |
 | [D-314][d-314] | Rename `inner_wires` to `local_wires` | ratified |
-| [D-315][d-315] | Hold the declared wiring on `Structure` and resolve it by function | ratified |
+| [D-315][d-315] | Hold the declared wiring on `Structure` and resolve it by function | superseded → [D-555][d-555] |
 | [D-316][d-316] | Stop requests are structural: a `StopFlag` port ends the run unless the advance ignores it | ratified |
 | [D-317][d-317] | Split the `Model` from the `Simulation`, and run only the nominal one | ratified |
 | [D-318][d-318] | A `Simulation` claims its `Model` | ratified |
@@ -383,7 +383,7 @@ were derived.
 | [D-382][d-382] | Keep binding side traits trivial and the mappings the loop's own | ratified |
 | [D-383][d-383] | Admit the LQR tracker, with a standby axis and a discrete saturation code on the controller blocks | ratified |
 | [D-384][d-384] | Publish the discrete controllers' saturation code as `saturated` | ratified |
-| [D-385][d-385] | Two controller axes, the hold with two inputs and the tracking reference | ratified |
+| [D-385][d-385] | Two controller axes, the hold with two inputs and the tracking reference | superseded → [D-554][d-554] |
 | [D-386][d-386] | Run no framework task as a thread monopolist | ratified |
 | [D-387][d-387] | Reproduce an error by trace replay, never by resuming the simulation | ratified |
 | [D-388][d-388] | `step!`'s contract, and the authored re-run | ratified |
@@ -402,7 +402,7 @@ were derived.
 | [D-401][d-401] | Call the thread budget tight below the roster plus one | ratified |
 | [D-402][d-402] | Treat the raise `unblock!` provokes as shutdown, not a crash | ratified |
 | [D-403][d-403] | Read each device task's `last_seen` off the counter at spawn | ratified |
-| [D-404][d-404] | Attach the feed to the simulation as it stands under `replay!`'s `restore = false` | ratified |
+| [D-404][d-404] | Attach the feed to the simulation as it stands under `replay!`'s `restore = false` | superseded → [D-561][d-561] |
 | [D-405][d-405] | Spell the condition algebra's leaf constructor `set` | ratified |
 | [D-406][d-406] | Resolve a binding's reads through the one read resolver | ratified |
 | [D-407][d-407] | Read the log through the read-selector family, as columns | ratified |
@@ -421,7 +421,7 @@ were derived.
 | [D-420][d-420] | Admit `t0` only beside `about` | ratified |
 | [D-421][d-421] | Translate the tolerances into each backend family's stopping language | ratified |
 | [D-422][d-422] | Refuse an inverted box and a non-positive tolerance as `TrimProblemInvalid` | ratified |
-| [D-423][d-423] | Raise a drifted condition shape as `ConditionShapeDrift` | ratified |
+| [D-423][d-423] | Raise a drifted condition shape as `ConditionShapeDrift` | superseded → [D-550][d-550] |
 | [D-424][d-424] | Limit a seeded tap to one index step and a `Float64` leaf | superseded → [D-510][d-510] |
 | [D-425][d-425] | Admit `init!`, `trim!` and `linearize` under `about` on a `Model` at any status | ratified |
 | [D-426][d-426] | Record the tooling over declared non-participation unbuilt | ratified |
@@ -541,11 +541,25 @@ were derived.
 | [D-541][d-541] | Make the simulation's two polled reads garbage-collector safepoints | ratified |
 | [D-542][d-542] | Schedule no collection and never switch the collector off | ratified |
 | [D-543][d-543] | Keep the run's trace as bytes in mapped pages, and decode it at `trace` | ratified |
-| [D-544][d-544] | Compile every writer's drain at the door | ratified |
+| [D-544][d-544] | Compile every writer's drain at the door | superseded → [D-558][d-558] |
 | [D-545][d-545] | Hold a staged batch in its cell, under a word the loop only tries | ratified |
 | [D-546][d-546] | Stage exact types alone, at no allocation on either writer, and withdraw the peek | ratified |
 | [D-547][d-547] | Read the ignored stop requests off the policy's paths, with no mask | ratified |
 | [D-548][d-548] | Take the wake lock at publication with Julia's own `lock`, which may yield | ratified |
+| [D-550][d-550] | Apply every condition through one resolved plan, resolved again at each trim evaluation | ratified |
+| [D-551][d-551] | Evaluate trim and linearization at one public scalar, `ServiceDual`, of eight directions | ratified |
+| [D-552][d-552] | Take a trim problem's integers as `Float64`, and step its solver in the tolerances' units | ratified |
+| [D-553][d-553] | Hold selectors and read sets as plain data, and read a signal through their resolver | ratified |
+| [D-554][d-554] | Take a controller's `saturation`, `engaged` and `v` as ordinary parameters | ratified |
+| [D-555][d-555] | Resolve the wiring once, by an index of what feeds each face, and read each declaration once | ratified |
+| [D-556][d-556] | Compile every call to one kind of entry, in chunks that no type above them names | ratified |
+| [D-557][d-557] | Restore by comparing two builds, with no fingerprint in the state | ratified |
+| [D-558][d-558] | Stage into typed boxes, in two batches that a writer swaps, with every writer one record | ratified |
+| [D-559][d-559] | Place the log's retained boundaries on a ring of slots, by arithmetic | ratified |
+| [D-560][d-560] | Make a missing `init!` an arm of `ServiceLifecycle` | ratified |
+| [D-561][d-561] | Advance to an instant with `t_to`, and let `replay!` only open a run | ratified |
+| [D-562][d-562] | Hold the roster's lock while a door opens a run | ratified |
+| [D-563][d-563] | Write a refusal's text where its check fails, and print every value of a session compactly | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -2424,7 +2438,7 @@ fragments and problems is authoring guidance, not a framework check ([D-414][d-4
 
 ### D-066 — Two ways to apply one plan: specialized `apply!` vs dynamic entry-list walk
 
-**Status.** ratified
+**Status.** superseded → [D-550][d-550]
 
 **Position.** Two ways to apply one compiled plan: specialized
 `apply!` (`Getter{P}` lenses, unrolled baked stores, zero-alloc; [§9.5][s9-5]-style
@@ -2584,6 +2598,9 @@ candidate. Closed-loop trim was structurally impossible there.
 - *`local_types`-addressable readers:* private intermediates; a cost needing
   one is an export signal.
 
+Annotation (2026-12-24): amended by [D-552][d-552]. An integer among the numbers is taken
+as its `Float64`.
+
 ### D-070 — Trim service: in-house dense LM behind a swappable backend
 
 **Status.** ratified
@@ -2623,6 +2640,9 @@ zero Jacobian columns, not in the report ([§14.8][s14-8]).
 - *Iterating on the nominal activation's singleton buffers:* aliases the sim's
   authoritative stores — warn-but-assign reborn.
 - *Throw-on-non-convergence:* an expected outcome, not broken machinery.
+
+Annotation (2026-12-24): amended by [D-552][d-552]. The solver steps on residuals in
+their tolerances' units, undamped at the start and in least-squares form.
 
 ### D-071 — Mount trim as an implicitly specified condition via `at`
 
@@ -2713,6 +2733,9 @@ needs the labeled form that `labeled` returns ([D-475][d-475]).
 - *Post-linearization trim restoration:* an artifact of probing the live model.
 - *Naive quaternion-component seeding:* off-manifold; the coordinate choice is
   the surface author's.
+
+Annotation (2026-12-24): amended by [D-551][d-551]. The pass runs at `ServiceDual`, eight
+directions at a time, the scalar trim runs at too.
 
 ### D-073 — Companion sketches carry the settled condition-algebra design
 
@@ -3167,7 +3190,7 @@ uniform-`K` sugar.
 
 ### D-086 — Compile the executor's schedule into unrolled statically-typed entries
 
-**Status.** ratified
+**Status.** superseded → [D-556][d-556]
 
 **Position.** The compiled executor ([§9.7][s9-7]): schedule data compiled per
 activation into a concretely-typed entry tuple over statically typed storage,
@@ -3725,6 +3748,10 @@ on the trace, not in its header. `ReplayHeaderMismatch` is
   replays a different initial state after an `init_*` default edit, [D-038][d-038]'s
   trap.
 
+Annotation (2026-12-24): amended by [D-561][d-561]. `replay!` takes no `to_boundary` and
+advances nothing. It restores a checkpoint and attaches the feed, and `run!` and
+`step!` drive the one loop.
+
 ### D-102 — Author-owned device loop inside a framework-owned bracket
 
 **Status.** ratified
@@ -3989,7 +4016,7 @@ sparse-converted at the drain.
 
 ### D-108 — Gate stopped-sim services by input-derived lifecycle preconditions
 
-**Status.** ratified
+**Status.** superseded → [D-560][d-560]
 
 **Position.** Service lifecycle preconditions: every stopped-sim service
 requires a non-running simulation, pause included (the [D-106][d-106] doctrine — the
@@ -4384,6 +4411,9 @@ Annotation (2026-10-20): the field set closes at nine since [D-262][d-262], whic
 - *Deciding the signature per backend:* the seam contract is the author's one
   implementation target.
 
+Annotation (2026-12-24): amended by [D-552][d-552]. `tolerances` takes integers too, as
+the guess and the bounds do.
+
 ### D-119 — Add `Simulation(build::Build; …)` as a second constructor
 
 **Status.** ratified
@@ -4716,9 +4746,14 @@ no longer appear ([§12.7][s12-7], [D-254][d-254], [D-443][d-443], [D-449][d-449
   carrier — the payload discriminator mirrors the store/slot split already
   there.
 
+Annotation (2026-12-24): amended by [D-557][d-557] and [D-561][d-561]. The recording's layout is
+read off its `Deployment`'s build and compared with the target's. `restore =
+false` is `from`, a checkpoint whose origin must equal the header's `t₀`, and
+`to_time` is gone.
+
 ### D-128 — Define `to_boundary` as the frame-entry boundary index
 
-**Status.** ratified
+**Status.** superseded → [D-561][d-561]
 
 **Position.** One user-facing pointer: `to_boundary = k` is defined as running
 through the frame whose execution published boundary `k`, so replay always
@@ -5365,6 +5400,10 @@ bytes of a retained boundary are exact.
 - *A diagnostic kind for reaching the bound:* a policy operating exactly as
   configured is not a warning, and the log's density is visible in the log
   itself.
+
+Annotation (2026-12-24): amended by [D-559][d-559]. No index of the retained boundaries
+is kept. Each one's slot follows from its count, and an odd `log_max` keeps one
+boundary fewer.
 
 ### D-138 — Make device `init!` an explicit, bracketed step of the run-start protocol
 
@@ -6202,6 +6241,10 @@ declared type first, and a value that carries a `Dual` keeps case (i).
   descend into restores the silent zero-Jacobian bug with paperwork on top of
   it.
 
+Annotation (2026-12-24): amended by [D-550][d-550]. No converter is baked into a plan.
+The step is selected from the value's type at each resolution, and trim resolves
+at each evaluation.
+
 ### D-149 — Check slot totality wherever a virgin world is established
 
 **Status.** ratified
@@ -6694,6 +6737,10 @@ bodies plus a pointer chase per gather); snapshot runtime ties (~1130 ns at N =
   inline-field struct:* improves only gate 3's locality term and cannot touch
   gate 2, since type-domain addressing is what forces one compiled body per
   instance.
+
+Annotation (2026-12-24): amended by [D-556][d-556]. Every table holds a block for each
+common element type, empty or not, and an enum's leaves are stored as its
+integer type. The rest stands.
 
 ### D-163 — Ban `==` for separately-compiled float comparisons
 
@@ -8126,6 +8173,9 @@ besides, specified in full by [§11.8][s11-8]" is qualified to admit those handl
   last-staged (the case [§12.2][s12-2]'s loose 2 s threshold exists to tolerate), and it
   grows the cell [§11.8][s11-8] deliberately keeps minimal.
 
+Annotation (2026-12-24): amended by [D-558][d-558]. A device's `Task` sits in its
+writer's record inside a run. The position stands.
+
 ### D-194 — Retire the `w` channel: intermediates are declared ports
 
 **Status.** ratified
@@ -8441,7 +8491,7 @@ retry a compare-and-swap. The diagnostic cell's append stands.
 
 ### D-202 — Stage batches as values plus touched-mask, never union tuples
 
-**Status.** ratified
+**Status.** superseded → [D-558][d-558]
 
 **Position.** The batch a staging cell holds is a pair of positional tuples
 over the claim set: a concretely typed values tuple `Tuple{T₁, …, Tₙ}` and a
@@ -8594,6 +8644,9 @@ there ([§13.5][s13-5], [D-268][d-268]).
 - *Termination sources as [Appendix C][sC] diagnostics:* the record is outcome, not
   warning — three of the four sources are healthy ends, and the interrupt
   sentence in [§13.5][s13-5] already ruled the appendix gains nothing here.
+
+Annotation (2026-12-24): amended by [D-558][d-558]. The tail residue is a vector of
+`WriterStatus`, the status record, whose `who` names the writer.
 
 ### D-204 — Rename the condition algebra's symmetric combinator to `combine`
 
@@ -9108,6 +9161,10 @@ put an unreachable check into the acceptance-test contract.
 - *Leaving the unmapped sites as message-only errors:* the string stand-in
   reintroduced inside the increment retiring it.
 
+Annotation (2026-12-24): amended by [D-555][d-555]. `EventHalfMissing` also refuses a
+`state_events` whose return is no `NamedTuple`, with the reason
+`:not_a_namedtuple`.
+
 ### D-216 — Conform Appendix C to the prototype's diagnostic sites
 
 **Status.** ratified
@@ -9302,9 +9359,13 @@ the trajectory too. Like `init!` it returns the mode to `:live`, and like
   would change input source mid-call, and nothing the caller reads afterwards
   would say where the reproduction stopped reproducing.
 
+Annotation (2026-12-24): amended by [D-561][d-561]. `replay!` attaches the recording and
+advances nothing. `run!` and `step!` consume it, and a halt before its end is
+`step!`'s `t_to`, where `to_boundary` was `replay!`'s.
+
 ### D-219 — Add a time-addressed replay halt and a manual door to live
 
-**Status.** ratified
+**Status.** superseded → [D-561][d-561]
 
 **Position.** Two additions to the replay surface, both serving one workflow:
 replay to a chosen time, inspect the halt, then continue live from it.
@@ -10472,6 +10533,9 @@ extraction by series resolve on the service side; GUI panels are parked
   because the substitution moves no position and the old words would mislead
   every later reader of the log, so the exception was written into rule 2.
 
+Annotation (2026-12-24): amended by [D-550][d-550]. One `apply!` applies one plan, so the
+two names of [§14.4][s14-4]'s two ways go.
+
 ### D-243 — Classify `Symbol` as an opaque port leaf
 
 **Status.** superseded → [D-518][d-518]
@@ -11272,6 +11336,9 @@ placeholder run is an empty log and no trace. [D-317][d-317] supersedes the clau
 keeping the lifecycle on `Control`. `Control` holds a running flag, and
 `lifecycle(sim)` derives the state.
 
+Annotation (2026-12-24): amended by [D-561][d-561]. `replay!` takes no stop policy, since
+it advances nothing. `t_end` and `ignore_stop_requests` are keywords of `run!`
+and `step!`.
 
 ### D-256 — Regroup the `Simulation`'s fields by owner
 
@@ -11598,6 +11665,9 @@ thunks, and a roster change compiles none.
 - *The frame ordinal as the thunk's argument:* a boxed `Int` per drain per
   writer, on the frame path.
 
+Annotation (2026-12-24): amended by [D-558][d-558] and [D-561][d-561]. No drain closes over the
+run's trace and none is compiled at a door. One function drains every writer and
+takes the trace as its argument. `replay!` builds no stop policy.
 
 ### D-261 — Three ownership rules for fields, with the placements they settle
 
@@ -11770,6 +11840,12 @@ Annotation (2026-10-07): `ComponentEntry` drops its resolved inputs, and
 `Structure` gains one `LevelEntry` per assembly, its children and its declared
 wires. Every resolution over the wiring is a function, and the layout is the
 one address home, as the artifact rule above already says ([D-315][d-315]).
+
+Annotation (2026-12-24): amended by [D-555][d-555], [D-557][d-557], [D-558][d-558] and [D-561][d-561]. A
+`ComponentEntry` holds its declarations as evaluated, and `Structure` indexes
+its wires and its paths. A model state holds no fingerprint. No door compiles a
+drain, and a writer holds the table blocks its faces write, an exception to the
+first rule. The recording keywords stay the doors', `replay!`'s among them.
 
 ### D-262 — Post-commit checks on the trim problem
 
@@ -12853,6 +12929,9 @@ Annotation (2026-11-21): the return's shape is [D-475][d-475]'s. `ẋ₀`, `x₀
 `y₀` are plain vectors of `Float64` in the order of the taps, not
 NamedTuples, and `labeled` gives the labeled form.
 
+Annotation (2026-12-24): amended by [D-551][d-551]. `linearize` takes no `width`. The
+scalar is `ServiceDual`, of eight directions, and trim uses it too.
+
 ### D-273 — A condition is an initial condition: `capture` leaves the algebra
 
 **Status.** ratified
@@ -13063,6 +13142,11 @@ back with no discontinuity notice. The derivative buffer stays out.
   whole frames; refusing the mid-frame checkpoint keeps the lattice, and the
   extension waits for a use.
 
+Annotation (2026-12-24): amended by [D-557][d-557] and [D-561][d-561]. A checkpoint holds no
+fingerprint, since its deployment's build has the layout, and a restore compares
+the two builds. The parametric what-if is
+`replay!(sim, trc; from = checkpoint(sim))` after the `init!`.
+
 ### D-275 — Spell the exhaustive activation mode as the `activations` keyword alone
 
 **Status.** ratified
@@ -13239,6 +13323,10 @@ Annotation (2026-10-29): the headless form reaches a bare output through
 `get_output` and `port`, and a primitive root's headless output face through
 `get_face("")`; `get_input` never meets one, a bare `u_types` being refused at
 the root ([D-436][d-436]).
+
+Annotation (2026-12-24): amended by [D-553][d-553]. A resolved read holds its chain of
+steps as data and walks it. A device binding's reads alone compile, and a table
+read there gathers at a resolved location, with no chain.
 
 ### D-277 — Carry a read set's mount chain and rebase every selector to the root
 
@@ -13837,6 +13925,10 @@ ladder.
 - *None recorded for type-opaque construction or the two uncommitted
   options.*
 
+Annotation (2026-12-24): amended by [D-556][d-556]. No tuple spans a block's entries.
+Each chunk is a tuple built from an untyped vector, and the chunks sit in a
+vector whose type names none of them. The other parts stand.
+
 ### D-289 — Compile cost: generated unrolls, chunks by reference, an unspecialized declaration layer
 
 **Status.** ratified
@@ -13951,6 +14043,12 @@ below are its measured instances.
   fixed as such. The technique rests on compiler thresholds that can move
   between Julia versions, so it is recorded in `code_rules.md`'s
   authoring caveats and not ruled.
+
+Annotation (2026-12-24): amended by [D-556][d-556]. The first and third rules hold inside
+a chunk. The chunks of a walk are no tuple but a vector, each reached by one
+dynamic call with the chunk passed by reference. The rejection of a `Group`
+without type parameters is reversed, since [D-414][d-414] removed the refusal it rested
+on.
 
 ### D-290 — Localization's exact detection, left-end discriminator, endpoint and `t*` boundary
 
@@ -14944,7 +15042,7 @@ faces are defined, not a difference the names expose.
 
 ### D-315 — Hold the declared wiring on `Structure` and resolve it by function
 
-**Status.** ratified
+**Status.** superseded → [D-555][d-555]
 
 **Position.** `Structure` holds the declared facts of the structure step and
 no resolved table. Beside the primitives' entries, the anchors, the scopes
@@ -15610,6 +15708,10 @@ not `0.0` ([§14.5][s14-5], [Appendix B][sB]).
 Annotation (2026-12-16): amended by [D-527][d-527]. `checkpoint(model)` is legal on a
 consistent model, and its refusal carries `status = :inconsistent` and
 `legal = [:consistent]`. The restore door writes `consistent` true last.
+
+Annotation (2026-12-24): amended by [D-550][d-550], [D-551][d-551] and [D-557][d-557]. A `ModelState` has
+nine fields, without `layout` and with the stepper's state. `trim!`'s `baseline`
+defaults to `set()`, and `linearize` takes no `width`.
 
 ### D-320 — Admit only a scalar into which `Float64` embeds exactly at the `Model` door
 
@@ -16398,6 +16500,9 @@ are retained boundaries the log copies ([D-528][d-528]).
 
 **Rejected.** None beyond [D-137][d-137]'s list.
 
+Annotation (2026-12-24): amended by [D-559][d-559]. An odd `log_max` keeps one boundary
+fewer. The rulings stand.
+
 ### D-369 — The diagnostic channel's rate limit, drain take, frozen status, presentation and quiet frame
 
 **Status.** ratified
@@ -16871,6 +16976,10 @@ is `NoFeedthrough` since [D-500][d-500], so the code closes no cycle through an 
 controller. The tracker, the hold and the continuous controllers' lack of a
 code stand.
 
+Annotation (2026-12-24): amended by [D-554][d-554]. The three axes are the parameters
+`saturation`, `engaged` and `v`, each a value or a port, and no type parameter
+names them. The tracker stands.
+
 ### D-384 — Publish the discrete controllers' saturation code as `saturated`
 
 **Status.** ratified
@@ -16904,7 +17013,7 @@ stage 2 and no store field stands behind it. The name stands.
 
 ### D-385 — Two controller axes, the hold with two inputs and the tracking reference
 
-**Status.** ratified
+**Status.** superseded → [D-554][d-554]
 
 **Position.** The four controller blocks carry two `Bool` type parameters,
 `Hold` and `Track`, in place of [D-383][d-383]'s three. Four rulings.
@@ -17106,6 +17215,10 @@ applied, its values in the target's declared types. The prefix is bit-identical
 for a recording the loop made, and equal by value for a trace built by hand.
 
 **Rejected.** None beyond [D-101][d-101]'s list.
+
+Annotation (2026-12-24): amended by [D-558][d-558]. The records stay sparse after the
+entry pass, their values converted. Each is loaded into its writer's batch as
+its frame comes, and is then applied as a live one is.
 
 ### D-392 — Never re-check the thread budget per attach
 
@@ -17381,7 +17494,7 @@ one made before it.
 
 ### D-404 — Attach the feed to the simulation as it stands under `replay!`'s `restore = false`
 
-**Status.** ratified
+**Status.** superseded → [D-561][d-561]
 
 **Position.** `replay!(sim, trc; restore = false)` attaches the trace's feed
 to the simulation as it stands and restores nothing.
@@ -18048,7 +18161,7 @@ reasons as [§14.8][s14-8] and the code state them, and decides nothing new.
 
 ### D-423 — Raise a drifted condition shape as `ConditionShapeDrift`
 
-**Status.** ratified
+**Status.** superseded → [D-550][d-550]
 
 **Position.** The specialized `apply!`'s shape check raises a drifted shape as
 `ConditionShapeDrift`, failing fast.
@@ -19275,6 +19388,10 @@ component's path, assemblies and the root included, and the Rationale's "paths t
 layout addresses" reads so. A component with no port takes the `ArgumentError`,
 and `state` and `modes` read `nothing` at an assembly, a component with no store.
 
+Annotation (2026-12-24): amended by [D-553][d-553]. `signal` resolves its path and its
+name through the read resolver, on a snapshot as on a model, so its did-you-mean
+comes from the `Structure`.
+
 ### D-441 — Write `:inconsistent` for any throw inside a frame and `:built` for any throw inside a door
 
 **Status.** ratified
@@ -19936,6 +20053,9 @@ below the floor ([D-460][d-460]).
   other door that sets the origin would have to reset it, to save a few float
   operations per frame.
 
+Annotation (2026-12-24): amended by [D-561][d-561]. The instant that a replay's `to_time`
+gave is `step!`'s `t_to`, refused past the same last frame.
+
 ### D-451 — Discard a replaying advance's late staging at its halt
 
 **Status.** ratified
@@ -19981,6 +20101,9 @@ replay.
   mode ([D-219][d-219]).
 - *Taking them in `run!`'s sweep alone:* `step!` spawns no device task, but a
   harness writer staging from another task meets the same window there.
+
+Annotation (2026-12-24): amended by [D-561][d-561]. `replay!` runs no advance, so the
+exits are those of `run!` and `step!`.
 
 ### D-452 — Split each step between a proposing backend and a shaping Model
 
@@ -21837,6 +21960,9 @@ The refusal belongs to `series` because a read set serves trim too
   already carries the label at fault and a reason.
 - *Refusing the label at `reads`:* trim's read set may label an entry `t`.
 
+Annotation (2026-12-24): amended by [D-553][d-553]. A `Series` is also called at a time,
+and two compare by value. The four reserved names stand.
+
 ### D-475 — Return plain arrays from `linearize`, and label them through a ComponentArrays extension
 
 **Status.** ratified
@@ -21990,6 +22116,10 @@ for a matrix, and it lines up the points whatever the count of decimals.
 Annotation (2026-12-02): [D-497][d-497] adds the latest published status to the
 `Simulation`'s display, on a line between the devices and the warnings.
 
+Annotation (2026-12-24): amended by [D-563][d-563]. A `Group`, a `Model`, a `Checkpoint`,
+a `Trace` and a `TerminationRecord` print compactly too. A `TrimReport`'s second
+line names the solver, and its committed column shows only where it differs.
+
 ### D-477 — Refuse a wire declaration that returns no collection of pairs
 
 **Status.** ratified
@@ -22035,6 +22165,9 @@ malformed declarations reports both ([D-431][d-431]).
   assembly:* its faces would be unknown. The parent's wires to them would
   report as `UnknownPort`, and the inputs of its children as
   `UnconnectedInput`, errors the user did not make.
+
+Annotation (2026-12-24): amended by [D-555][d-555]. An entry that is a pair with a
+malformed side has a reason of its own, `:malformed`.
 
 ### D-478 — Write a tick count as `D` or `Φ`, subscripted by the lattice it counts in
 
@@ -22887,6 +23020,10 @@ under `get_input`, with the other selector at the same address in hand.
   guarded is narrow, since `run!` and `step!` already refuse a simulation at
   `:built`.
 
+Annotation (2026-12-24): amended by [D-553][d-553]. `signal` takes a leaf address and
+goes through the one read resolver, except for a whole port on a snapshot.
+`state` and `modes` keep no leaf address.
+
 ### D-489 — Let a snapshot hold its `Build`
 
 **Status.** ratified
@@ -23510,6 +23647,9 @@ it installs the index and the writer, and it derives both before.
   two roster changes racing each other and leave a roster change beside a
   door uncovered, half of a contract the spec does not make. It would also
   hold the lock over the author's `claims` and the reads' compilation.
+
+Annotation (2026-12-24): amended by [D-562][d-562]. A door holds the lock while it opens
+a run, so a roster change beside a door is inside the contract and is refused.
 
 ### D-499 — Clear the execution cursor's component as each pass over the entries returns
 
@@ -24645,6 +24785,9 @@ The probes are in `increments/20261204_condition_entry/`.
 - *The conversion's frame collected with the condition's violations:* a
   throw in the owner's code is not a violation of the condition.
 
+Annotation (2026-12-24): amended by [D-550][d-550]. One plan is applied one way, and the
+step is decided at each resolution. A conversion's throw is framed there alone.
+
 ### D-510 — Resolve a leaf address to a location, for a read and a seed alike
 
 **Status.** ratified
@@ -25408,6 +25551,9 @@ The cost is the empty string in a read of the level itself, as in
   empty path keeps its meaning under substitution and under a mount as
   well, and it would have no name.
 
+Annotation (2026-12-24): amended by [D-553][d-553]. The selectors' holder types are one,
+`ReadSelector`, and each function also takes a tuple of names.
+
 ### D-518 — Require every leaf of a port value and a store value to be isbits
 
 **Status.** ratified
@@ -25574,6 +25720,11 @@ probes and the full tables are in
 - *Superseded position — "`isbits` is the common case, not the rule"
   ([D-344][d-344]):* the signal requirement was immutability plus frozen references,
   and a port could hold a handle to bulk data.
+
+Annotation (2026-12-24): amended by [D-556][d-556]. An enum's cell lies in its integer
+type's block and starts at zero, which may be no instance. The build's probe
+writes every cell before a stage reads one. A `StopFlag`'s block starts at its
+first instance.
 
 ### D-519 — Test input entries, store fields and recursive types by the port causes
 
@@ -25802,6 +25953,9 @@ demonstrated customer.
   cell and a status record, so it would put a second roster in a run's
   statuses.
 
+Annotation (2026-12-24): amended by [D-562][d-562]. The lock that a door holds enforces
+the freeze against a roster change on another task.
+
 ### D-524 — Fix the trace's schemas at the door
 
 **Status.** ratified
@@ -25843,6 +25997,9 @@ schemas.
 - *One set per trace, with no index on the record:* a replay would have to
   rewrite the recording's positions against its own roster, and the replayed
   prefix would no longer equal the recording.
+
+Annotation (2026-12-24): amended by [D-558][d-558]. No door compiles a drain. The first
+two bullets stand.
 
 ### D-525 — Drop a pending harness batch at a roster change
 
@@ -26030,6 +26187,10 @@ and then the log's advisory ([D-531][d-531]). The rest of the order stands.
   [D-441][d-441]):* a frame's catch wrote `:inconsistent` and a door's `:built`, so the
   host chose the value, and the lifecycle read the run's readiness off the
   model.
+
+Annotation (2026-12-24): amended by [D-558][d-558], [D-561][d-561] and [D-562][d-562]. A door compiles the
+chunks' calls ([D-556][d-556]) and no drain, and it holds the roster's lock from its
+reservations to its last write. `replay!` places the feed as it builds the run.
 
 ### D-528 — Copy each kept boundary into storage the run owns
 
@@ -26370,6 +26531,10 @@ dropped trace as it frees a log.
 - *A bound in bytes:* a byte budget changes the retained density when a model
   gains a cell, where a count gives a coverage in time.
 
+Annotation (2026-12-24): amended by [D-559][d-559]. No index is reordered as the log
+thins. The room for `log_max + 2` boundaries is for an even `log_max`, and an
+odd one takes one fewer.
+
 ### D-531 — Warn of a large log at the door, and refuse a reservation the system refuses
 
 **Status.** ratified
@@ -26499,6 +26664,10 @@ pausing a run from another task is a supported use.
   front end comes to call `run!` or `step!` from several tasks.
 - *A claim by `run!` and `step!` alone:* it leaves out the reads and the calls
   that open a run.
+
+Annotation (2026-12-24): amended by [D-562][d-562]. A roster change that overlaps a door
+is refused or lands before the run opens, never inside it. The rest of the
+overlaps stay outside the contract.
 
 ### D-533 — Give a restore a phase of its own in the execution cursor
 
@@ -26674,6 +26843,10 @@ first would leave a cut `detach!` with a dead handle still on the roster.
   lock:* the lock is held through a compilation, and a cut change stands.
 - *An interrupt mask over the rebuild:* it keeps the compilation under the lock,
   and it rests on a delivery of Ctrl-C that Julia 1.15 changes ([§12.4][s12-4]).
+
+Annotation (2026-12-24): amended by [D-562][d-562]. A roster change still derives
+everything before it takes the lock. It checks the lifecycle again once it holds
+it, and a door that opens a run holds the same lock.
 
 ### D-537 — Carry the signal table's type from the `Model` to the periphery
 
@@ -27240,9 +27413,14 @@ two paths cannot differ in what they record.
   append that a reader survives. No use asks for it, and [D-532][d-532] excludes
   the call.
 
+Annotation (2026-12-24): amended by [D-557][d-557] and [D-558][d-558]. A record is written from
+the typed boxes of the batch the loop took, each value's bytes by its face's
+size. Replay's entry pass compares the builds in place of a fingerprint, and it
+converts each record's values to the target's types.
+
 ### D-544 — Compile every writer's drain at the door
 
-**Status.** ratified
+**Status.** superseded → [D-558][d-558]
 
 **Position.** A door compiles the drain of every writer of the run it opens,
 so no frame of the run compiles one ([§11.4][s11-4], [§12.7][s12-7]).
@@ -27422,6 +27600,10 @@ lock that wakes the devices, [D-548][d-548].
   interrupt could deliver there and does not hold a forced one.
 - *A door that compiles the one-pair shapes:* 195 to 211 ms at a process's
   first door, and every other shape still compiles at its first call.
+
+Annotation (2026-12-24): amended by [D-558][d-558]. A cell holds two batches. The loop's
+busy span exchanges them and copies nothing, and a stager's writes its values in
+place. The word and who waits for it stand.
 
 ### D-546 — Stage exact types alone, at no allocation on either writer, and withdraw the peek
 
@@ -27604,6 +27786,658 @@ behind.
 - *The condition built on Julia's `SpinLock`:* every holder would wait without
   a yield, but Julia advises against general use of that lock, and it is not
   reentrant.
+
+### D-550 — Apply every condition through one resolved plan, resolved again at each trim evaluation
+
+**Status.** ratified
+
+**Position.** `resolve_condition` turns a condition into one plan, a list of
+writes with each value already converted, and one `apply!` performs it for
+every service ([§14.3][s14-3], [§14.4][s14-4]). The bundled rulings:
+
+- The nodes of a condition hold their payloads and children untyped, so a
+  condition of a new shape compiles nothing of the framework's.
+- `trim!` resolves its condition again at each evaluation of the search. It
+  writes the result over the declared defaults, as the commit does. A trim's
+  condition may therefore branch on a decision and name other leaves at
+  another iterate.
+- No shape is compiled, so no shape is checked, and `ConditionShapeDrift`
+  leaves the kind set.
+- `trim!`'s `baseline` is the empty condition by default.
+
+Supersedes [D-066][d-066] and [D-423][d-423]. Amends [D-148][d-148], [D-242][d-242] and [D-509][d-509].
+
+**Spec.** [§14.2][s14-2], [§14.3][s14-3], [§14.4][s14-4], [§14.8][s14-8], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** The specialized form compiled once per shape of condition, and
+trim compiled with it, once per problem. A first trim of 3 decisions took
+3.2 s and now takes 1.4 s. One of 10 took 3.6 s and now takes 1.1 s. A first
+trim under a baseline of a new shape took 0.8 s and now takes 5 ms. The price
+is on the warm side. Each evaluation walks its condition as data and allocates.
+A warm trim of 3 decisions takes 0.29 ms against 0.23, and one of 10 takes
+1.02 ms against 0.72. The first four figures and the last two are the
+campaign's, in `design/reports/20261223_streamlining/ledger.md`.
+
+A leaf that one branch of a condition writes and another leaves out would keep
+the value of an earlier iterate. Writing the defaults first at each evaluation
+excludes that, and makes every iterate's world the one a commit at that point
+would establish.
+
+A problem whose condition writes the whole state and every root input has
+nothing to put in a baseline, and it wrote `baseline = set()` all the same
+(`design/increments/roadmap_api_audit.md`, F3).
+
+**Rejected.**
+- *Superseded position — a specialized `apply!` for the service that iterates,
+  beside a dynamic walk for one-shot use ([D-066][d-066]):* two plans and two walks for
+  one list of writes. It keeps a trim's evaluation free of allocation, which
+  no paced loop asks of a stopped-sim service, and it pays a compile for every
+  shape.
+- *Superseded position — a drifted shape refused as `ConditionShapeDrift`
+  ([D-423][d-423]):* the check protected a plan compiled for one shape. With no such
+  plan a condition that branches is legal.
+
+### D-551 — Evaluate trim and linearization at one public scalar, `ServiceDual`, of eight directions
+
+**Status.** ratified
+
+**Position.** `trim!` and `linearize` evaluate a model at one scalar,
+`ServiceDual`, a `Dual` of eight partials under the services' own tag ([§9.4][s9-4],
+[§14.8][s14-8], [§14.10][s14-10]).
+
+- A trim of more than eight decisions and a linearization of more than eight
+  seeded taps run one evaluation per group of eight.
+- `linearize` takes no `width`.
+- A build that lists `ServiceDual` in `activations` holds the activation of
+  both services.
+
+Amends [D-072][d-072], [D-272][d-272] and [D-319][d-319].
+
+**Spec.** [§9.4][s9-4], [§14.8][s14-8], [§14.10][s14-10], [Appendix B][sB], [Appendix C][sC]
+
+**Rationale.** A scalar's width is part of its type, so two widths are two
+activations and two compiles of the model's own stages. Trim took a width of its
+own from its count of decisions and `linearize` took another, so a session that
+trimmed and then linearized paid twice. With one scalar a first `linearize`
+after a trim takes 0.13 s, against 0.6 s before
+(`design/reports/20261223_streamlining/ledger.md`). [D-272][d-272]'s reason for a fixed
+default stands and now covers trim.
+
+**Rejected.**
+- *Superseded position — `width` as a keyword of `linearize`, default 8
+  ([D-272][d-272]):* any other value names another scalar, whose activation the trim
+  does not share and the build does not hold.
+
+### D-552 — Take a trim problem's integers as `Float64`, and step its solver in the tolerances' units
+
+**Status.** ratified
+
+**Position.** A `TrimProblem` takes integers among its numbers, and the in-house
+solver measures and steps on residuals divided by their tolerances ([§14.7][s14-7],
+[§14.8][s14-8]). The bundled rulings:
+
+- An integer in `guess`, `lower`, `upper`, `tolerances` or `check_tolerances`
+  becomes its `Float64` as the problem is built. A `Bool` is no number here,
+  and like any other type it is refused as `:field_types`.
+- A Levenberg–Marquardt step is computed on the scaled residuals, with each
+  column of the scaled Jacobian brought to unit length. It solves the damped
+  least-squares system itself, never its normal equations.
+- The damping starts at `λ₀ = 1e-16`, which leaves the first step undamped.
+- A decision that moves no residual takes no step.
+
+Amends [D-069][d-069], [D-070][d-070] and [D-118][d-118].
+
+**Spec.** [§14.7][s14-7], [§14.8][s14-8], [Appendix B][sB]
+
+**Rationale.** The descent test already weighed each residual against its
+tolerance, and the step did not. A residual of large scale and wide tolerance
+steered the step to points that the test then rejected, and a trim whose
+residuals differ widely in scale stalled at its guess. It now converges. Forming
+the normal equations would lose the residuals of wide tolerance to rounding,
+which is why the system is solved in its least-squares form.
+
+The integers are converted where the problem is built and not where a number is
+read, so that the solver and the user's functions meet `Float64` alone and
+compile for it once.
+
+The solutions move at about the ninth decimal, and so does a run started from
+one.
+
+**Rejected.**
+- *Superseded position — all-`Float64` numbers ([D-069][d-069], [D-118][d-118]):* a guess of `0`
+  or a bound of `1` was refused for its spelling.
+- *Superseded position — the step on the raw residuals, damped from
+  `λ₀ = 1e-3`:* the stall above.
+
+### D-553 — Hold selectors and read sets as plain data, and read a signal through their resolver
+
+**Status.** ratified
+
+**Position.** The read-selector family, its sets and the value read `signal`
+share one form and one resolver ([§14.4][s14-4]). The bundled rulings:
+
+- A selector is a `ReadSelector`, whose field names its kind. The five
+  functions `get_state`, `get_deriv`, `get_mode`, `get_input` and `get_output`
+  are the way to build one, and their holder types retire.
+- A selector function given a tuple of names returns one selector per name,
+  each labeled by the name it reads. `reads` and `taps` take that list, as in
+  `reads(get_state("", (:V, :γ)))`.
+- `signal(source, path, leaf)` takes a leaf address, as a selector does, so
+  `signal(sim, "plant", "pose.q[2]")` reads one leaf. It is resolved by the one
+  read resolver and keeps the reach [D-516][d-516] gives it.
+- On a snapshot, `signal` reads a whole port by its address and makes almost
+  no garbage. A leaf step goes through the resolver.
+- A device binding's reads alone compile to a typed reader. Every other read
+  walks its entries as data.
+- Two read sets, two tap sets, two trim problems and two `Series` compare by
+  value.
+- A `Series` called at a time returns the row that held then. A time outside
+  its span is refused as `ArgumentInvalid`.
+
+Amends [D-276][d-276], [D-440][d-440], [D-474][d-474], [D-488][d-488] and [D-517][d-517].
+
+**Spec.** [§11.2][s11-2], [§11.6][s11-6], [§14.4][s14-4], [§14.7][s14-7], [§14.10][s14-10], [Appendix B][sB], [Appendix D][sD]
+
+**Rationale.** A read set that carries its selectors in its type compiles again
+for each new set of labels. As plain data it compiles once. The set of a flight
+path names a state's fields one by one, each name written twice, and the tuple
+form writes it once.
+
+[D-488][d-488] withheld a leaf address from `signal` because Julia's own access walks a
+value, and because a face name could hold a dot, so that an address and a name
+could be confused. Since [D-511][d-511] a face name is an identifier, so an address has
+one reading. `signal` then had a lookup of its own beside the resolver that
+every selector uses, and now it has none.
+
+A device's task may read `signal` at every boundary, and the garbage it makes
+pauses the loop. Through the resolver a call made about 2.7 kB, and in a paced
+run of 180 s that brought 266 collections and 16 late frames where there had
+been none. Read by its address a whole port costs 80 to 96 B a call, and the
+late frames are gone (`design/reports/20261223_realtime_check/report.md`).
+`signal` on a simulation or a model takes about 3 µs, against 0.1 to 0.7
+before.
+
+Two logs equal bit for bit gave two `Series` that compared unequal, and a value
+at a time was read through `findfirst` on exact floats
+(`design/increments/roadmap_api_audit.md`, F21 and F22).
+
+**Rejected.**
+- *Superseded position — `signal` takes an exact name and never an address
+  ([D-488][d-488]):* its reason fell with [D-511][d-511], and it kept a second lookup.
+- *Superseded position — one holder type per selector function ([D-517][d-517]):* five
+  types that differ in name alone.
+- *Every `signal` on a snapshot through the resolver:* the garbage above, on a
+  path a paced run takes.
+
+### D-554 — Take a controller's `saturation`, `engaged` and `v` as ordinary parameters
+
+**Status.** ratified
+
+**Position.** The four controllers take their anti-windup conditions and their
+reference as three keywords, `saturation = 0`, `engaged = true` and
+`v = nothing`, each a value or a port by `AsPort()`, as every other parameter
+is ([§13.7][s13-7]). The bundled rulings:
+
+- `saturation` is the `Int8` code of the path downstream. `engaged` is the
+  `Bool` that says the controller is in command. `v` is the value `u_raw`
+  converges to while the controller is not free. Each has the output's shape.
+- The law is one table over the channel's condition. Free, a zero code while
+  engaged, the error passes. Limited, a nonzero code while engaged, the error
+  is gated by sign. Not engaged, which takes precedence over the code, the
+  error is zero.
+- The reference of the correction is the controller's own `u` without a `v`.
+  With one it is `v` in a channel that is limited or not engaged. In a free
+  channel it is `u` where `saturation` or `engaged` is a port, and `v` where
+  neither is.
+- A `v` with an infinite `Tt` given as a value is refused at construction. A
+  `Tt` given as a port passes.
+- Only `v` may be `nothing`. Any other parameter given so is refused.
+- The keywords `hold` and `tracking` and the type parameters `Hold` and `Track`
+  retire.
+
+Supersedes [D-385][d-385]. Amends [D-383][d-383].
+
+**Spec.** [§13.7][s13-7]
+
+**Rationale.** `hold = true` declared the inputs `saturation` and `engaged`
+together. A controller that needed one of them still wired the other, so a loop
+always in command carried a `Constant(true)`, and a tracker carried a constant
+of zeros for a code nobody published
+(`design/increments/roadmap_api_audit.md`, F7). As parameters each is declared
+where it is used and has a value where it is not. The controllers already had
+the spelling, since any parameter is a field or a port by `AsPort()`, so the
+two switches were a second mechanism for the same choice.
+
+The law is [D-385][d-385]'s, unchanged, and so are its reasons for two conditions and
+one reference. The aircraft's trajectories are bit-identical in every mode.
+
+**Rejected.**
+- *Superseded position — two `Bool` axes, `hold` with two inputs and `tracking`
+  with one ([D-385][d-385]):* the wired constants above.
+- [D-385][d-385]'s other rejections stand. They concern the law, the shape of the flag
+  and its name.
+
+### D-555 — Resolve the wiring once, by an index of what feeds each face, and read each declaration once
+
+**Status.** ratified
+
+**Position.** The structure step evaluates each declaration of a component once
+and indexes every wire by the face it feeds, and every later reader takes both
+from the `Structure` ([§9.1][s9-1], [§9.2][s9-2]). The bundled rulings:
+
+- `Structure` holds one row per primitive, one row per assembly with the wires
+  as declared, and three indexes. `feeds` maps each consumer's face to the one
+  producer its wire names, one level at a time. `component_index` and
+  `level_index` map a path to its row.
+- `terminal_producer` follows `feeds` hop by hop to a primitive's port or a root
+  input. `face_routes` reads the assemblies' rows. No fully resolved table is
+  stored.
+- A `ComponentEntry` holds the component's declarations as evaluated, and a
+  `LevelEntry` holds its input and output faces. The nominal evaluation, every
+  activation and every service read them there.
+- `x_init`, `s_init`, `m_init`, `u_types`, `y_types` and `state_events` are
+  evaluated once per build. A method of one defined after the build reaches the
+  model at the next build, and so does a component's first `x_projection`.
+- A wire entry with a side that is neither a face name nor a path is refused as
+  `IllegalWireEntry` with the reason `:malformed`.
+- `TwoProducers` names the wired face once, not each input behind it.
+- A `state_events` that returns an empty tuple declares no events. Any other
+  return that is no `NamedTuple` is `EventHalfMissing` with the reason
+  `:not_a_namedtuple`.
+
+Supersedes [D-315][d-315]. Amends [D-215][d-215], [D-261][d-261] and [D-477][d-477].
+
+**Spec.** [§8.6][s8-6], [§9.1][s9-1], [§9.2][s9-2], [§13.3][s13-3], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** Under [D-315][d-315] each resolution searched the wire rows, and six
+passes per build made it. Each pass also evaluated the declarations again, about
+eleven times for each component. A warm build of ten copies of the aircraft took
+101 ms and takes 39, and its `Simulation` 13.3 ms against 3.1
+(`design/reports/20261223_streamlining/ledger.md`).
+
+The index holds declared wires, one per consumer, since one level alone wires a
+face ([D-207][d-207]). It is filled as the wires are read, so it is no compiled form that
+a second home could contradict, and [D-261][d-261]'s rule on artifacts stands. [D-315][d-315]'s
+own reasons for the rows stand too. The wires grouped by the assembly that
+declares them are the fact a diagram draws.
+
+A malformed side escaped as a `MethodError` that named no assembly.
+
+**Rejected.**
+- *Superseded position — no table at all, each resolution a search over the
+  rows ([D-315][d-315]):* the repeated passes above.
+- [D-315][d-315]'s other rejections stand, among them a stored table of fully resolved
+  routes and a second evaluation of the wiring by a consumer.
+
+### D-556 — Compile every call to one kind of entry, in chunks that no type above them names
+
+**Status.** ratified
+
+**Position.** The executor compiles every call of a component's function to one
+kind of entry and groups the entries in chunks. A chunk's type spells its
+entries, and nothing that holds a chunk does, so the loop itself compiles once
+for all models ([§9.7][s9-7]). The bundled rulings:
+
+- An `Entry` serves a stage, an update law, a guard, a handler and a projection.
+  Its type parameters carry what selects code and its fields carry the data, as
+  [D-162][d-162] has them. A discrete entry sits inside a gate with its `(D₀, Φ₀)`.
+- Inside a chunk the entries are a concretely typed tuple walked by a generated
+  unroll. Dispatch is static there, calls inline and nothing allocates.
+- A phase body and the event set hold their chunks in a vector of no chunk's
+  type. The walk reaches each chunk by one dynamic call, which allocates
+  nothing. Each chunk up to the 32nd of a walk has a call site of its own.
+- A door compiles the call of every chunk before the run opens, so no frame
+  compiles one. The handler of an event that has not fired yet is among them.
+- A signal table holds a block for each of `Float64`, `Bool`, `Int64`, `Int32`,
+  `Int8` and `StopFlag`, empty or not. An enum's leaves are stored as its
+  integer type, except a `StopFlag`'s. Most models thus share one table type.
+- A `Group` has no type parameters. Its children and its declarations are
+  untyped fields.
+- A user's declarations and a device's methods are called through
+  `invokelatest`, so a first method for one of them invalidates no compiled
+  code of the package.
+
+Supersedes [D-086][d-086]. Amends [D-162][d-162], [D-288][d-288], [D-289][d-289] and [D-518][d-518].
+
+**Spec.** [§5.1][s5-1], [§8.5][s8-5], [§9.5][s9-5], [§9.7][s9-7], [§9.8][s9-8], [§11.2][s11-2], [Appendix D][sD]
+
+**Rationale.** The type of the old executor spelled every entry of the model, and
+the loop took that type, so each topology compiled the loop again. With the
+chunks behind a dynamic call the package image holds the loop, and a model
+compiles its own calls alone. From `build` to the end of a first `run!` in a
+fresh process the aircraft takes 0.42 s against 4.45, and after a change of
+topology 0.03 s against 1.79. A model of 64 components of 64 types takes 2.09 s
+against 6.03 (`design/reports/20261223_streamlining/report.md`, section 1).
+
+The dynamic call costs time where a component's body takes a nanosecond or two.
+An RK4 frame of one such component takes 126 ns against 63, and one of 64
+distinct ones 739 against 445. The aircraft's loop takes 1.05 times as long, and
+that of 128 components of 2 types 0.81 times. Julia finds a call's method in
+9 ns at a site that meets one type and in up to 70 ns at one that meets several,
+which slowed the loop past about 64 distinct types, by about 3.6 times at 300,
+until each chunk had its own site.
+
+A chunk that is reached by a dynamic call compiles when it is first reached. The
+first firing of an event was 11 ms late in every run of the lateness campaign,
+and an unwarmed run started 86 ms behind. With the compile at the door no frame
+compiles (`design/reports/20261223_realtime_check/report.md`, sections 1, 2 and
+4).
+
+[D-086][d-086]'s reasons for static types hold inside a chunk, where the conformance test
+folds away and a stage's return stays unboxed. Its other parts stand and [D-288][d-288]
+and [D-289][d-289] state them. [D-289][d-289] kept the type parameters of `Group` because
+dropping them changed which service paths [D-130][d-130] refuses. [D-414][d-414] has since removed
+that refusal.
+
+**Rejected.**
+- *Superseded position — one concretely typed tuple of all the entries, chunked
+  behind static barriers ([D-086][d-086], [D-289][d-289]):* the loop compiles again for each
+  topology.
+- *One call site for all the chunks of a walk:* the slowdown past 64 types
+  above.
+- *The chunks compiled as the loop reaches them:* the late frames above.
+- *A default chunk size of 64:* it brought models of 64 components or more to
+  0.7 to 0.9 of the old loop's time in one busy run. No reason against it is
+  recorded, and the default stays 16.
+
+### D-557 — Restore by comparing two builds, with no fingerprint in the state
+
+**Status.** ratified
+
+**Position.** A restore compares the build a state was taken on with the
+target's, and a `ModelState` stores no fingerprint of its layout ([§12.6][s12-6], [§12.7][s12-7]).
+
+- The state holds its `Deployment`, and through it its `Build`. Where the two
+  builds are one object, nothing is compared.
+- Otherwise the check reads both activations. It compares the component paths,
+  the block sizes, the root inputs' faces, each component's store types, the
+  cells' addresses and the events' names, and it collects every difference as
+  `CheckpointMismatch`.
+- `ModelState` has nine fields, and `layout` is none of them.
+
+Amends [D-261][d-261], [D-274][d-274], [D-319][d-319] and [D-543][d-543].
+
+**Spec.** [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§14][s14], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** What is compared is what a copy by position relies on, as before.
+The fingerprint restated it beside a state that already held the build it was
+read from, one more stored value for each state.
+
+**Rejected.**
+- *Superseded position — a fingerprint of the layout as a field of the state
+  ([D-274][d-274], [D-319][d-319]):* a second record of facts the state's own build holds.
+
+### D-558 — Stage into typed boxes, in two batches that a writer swaps, with every writer one record
+
+**Status.** ratified
+
+**Position.** A writer holds two batches, one that stagers fill and one that the
+loop took last. A batch is one typed box per face of the claim and one mark per
+face. The writers of a simulation are one list of one type ([§11.3][s11-3], [§11.4][s11-4],
+[§11.8][s11-8]). The bundled rulings:
+
+- A box is a `Ref` of its root input's declared type, made once with the writer
+  and reused. An unmarked box holds a value nothing reads.
+- A stager writes its values into the pending batch while it holds the state
+  word busy. The loop tries the word, exchanges the two batches and frees it,
+  then records and applies the batch it took. Its own busy span copies nothing.
+- A replayed record is loaded into its writer's taken batch, and from there one
+  function records and applies it as it does a live one.
+- For each face the writer holds the table blocks that its root input's leaves
+  lie in, beside the cell's address. This is an exception to [D-261][d-261]'s first
+  rule, that a callee takes what it reads as an argument.
+- A writer's construction compiles the write of each type it stages. A device's
+  is made at `attach!`, the harness writer's at the simulation's construction
+  and at every roster change, and a replayed recording's at `replay!`. No door
+  compiles a drain.
+- The devices' writers in attachment order, the harness writer and the loop's
+  form one list, which is the order of the drain and of the published status. A
+  writer holds its staging cell, its diagnostic cell, its account and, inside a
+  run, its task.
+- The tail residue is a vector of `WriterStatus`, the record the snapshot's
+  status holds.
+
+Supersedes [D-202][d-202] and [D-544][d-544]. Amends [D-193][d-193], [D-203][d-203], [D-260][d-260], [D-261][d-261], [D-391][d-391], [D-524][d-524],
+[D-527][d-527], [D-543][d-543] and [D-545][d-545].
+
+**Spec.** [§9.7][s9-7], [§9.8][s9-8], [§11.1][s11-1], [§11.3][s11-3], [§11.4][s11-4], [§11.5][s11-5], [§11.8][s11-8], [§12.7][s12-7], [§13.5][s13-5],
+[Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** The type of the old batch spelled the claim, so each claim width
+compiled a merge and a drain of its own, and a door paid 0.5 to 0.8 s for a
+writer of 300 faces ([D-544][d-544]). With one box per face the code compiles once per
+type of root input. A device of 300 faces opens its first run in 0.5 s against
+1.5. Staging one face takes 19 ns against 52.
+
+A wide drain runs more slowly, since each touched face is a dynamic call. It
+costs about 0.3 µs more a frame at 40 faces and 2 to 3 µs more at 300
+(`design/reports/20261223_streamlining/report.md`, section 2). The blocks ride
+in the writer because a dynamic call boxes the table when it takes it as an
+argument, and that would allocate at every write.
+
+[D-202][d-202]'s reasons for values beside marks stand, since a box is as concrete as a
+tuple's field and the drain dispatches on no pattern of touched faces. The word,
+its three states and who waits are [D-545][d-545]'s, unchanged. So is the budget of a
+clean `stage!`.
+
+The devices' writers, the harness writer and the loop's each had a shape and a
+place of their own, and every pass over them was written three times. The
+residue's record held the same facts as the status record under another name.
+
+**Rejected.**
+- *Superseded position — a tuple of the claim's values and a tuple of marks
+  ([D-202][d-202]):* the compile per width above.
+- *Superseded position — every door compiles every writer's drain ([D-544][d-544]):* a
+  drain is no longer compiled per writer.
+- *The table handed to each write as an argument, by [D-261][d-261]'s rule:* the box
+  above.
+
+### D-559 — Place the log's retained boundaries on a ring of slots, by arithmetic
+
+**Status.** ratified
+
+**Position.** The log computes the slot of each boundary it keeps and holds no
+index of them ([§11.2][s11-2]).
+
+- The `q`-th boundary on `log_every`, counted from the run's first, goes to slot
+  `q mod (log_max + 1)` of a ring of `log_max + 1`. One slot more holds the
+  newest boundary when the stride passes over it.
+- When the ring is full the stride doubles, as [D-137][d-137] has it. A boundary on the
+  new stride is written over one that the stride dropped.
+- An odd `log_max` keeps one boundary fewer than it says.
+
+Amends [D-137][d-137], [D-368][d-368] and [D-530][d-530].
+
+**Spec.** [§11.2][s11-2], [Appendix B][sB]
+
+**Rationale.** The stride is `log_every` times a power of two. With an odd number
+of slots in the ring, no two boundaries on the stride share a slot until the
+ring is full, and the ones a doubled stride dropped are the first written over.
+An even `log_max` gives that odd number, so an odd one is lowered by one. The
+storage a door reserves, `log_max + 2` boundaries, is the ring and the slot
+beside it.
+
+**Rejected.**
+- *Superseded position — the retained boundaries listed in an index that the
+  thinning reorders (the annotation of 2026-12-16 on [D-137][d-137]):* lists to keep in
+  step with the storage, for places that the count gives.
+- *An odd bound kept exactly:* its ring would have an even number of slots, and
+  two boundaries on the stride would share one.
+
+### D-560 — Make a missing `init!` an arm of `ServiceLifecycle`
+
+**Status.** ratified
+
+**Position.** Every operation the lifecycle gates is refused by one check as one
+kind, `ServiceLifecycle`, with the operation, the present status and the legal
+ones ([§12.6][s12-6], [§14][s14], [Appendix C][sC]). The bundled rulings:
+
+- An operation that needs an open run is refused at `built` as
+  `ServiceLifecycle` with the status `:built`. The message names `init!` and
+  `restore!`. `MissingInit` leaves the kind set.
+- Every stopped-sim service requires a simulation that is not running, a paused
+  one included.
+- A service whose input is authored is legal from `built`. They are `init!`,
+  `restore!`, `replay!`, `trim!` and `linearize` with an explicit `about`.
+- A service that reads the committed state is legal at `initialized` and
+  `stopped`. They are `checkpoint`, `overlay!` and `linearize` at its default
+  operating point.
+- An `errored` simulation refuses them all.
+
+Supersedes [D-108][d-108].
+
+**Spec.** [§11.3][s11-3], [§12.6][s12-6], [§12.7][s12-7], [§13.6][s13-6], [§14][s14], [Appendix C][sC]
+
+**Rationale.** [D-108][d-108] kept the two kinds apart for their messages and their tests.
+A `ServiceLifecycle` carries the status, so its message at `:built` says what
+`MissingInit`'s did and a test tells the two by the payload. The two kinds had
+six spellings of one check behind them, and some operations refused at `built`
+without naming `init!`.
+
+The rules on what is legal where are [D-108][d-108]'s, with the names that [D-273][d-273], [D-274][d-274]
+and [D-429][d-429] gave the services since. Its reason stands too, that a condition taken from an
+errored simulation looks healthy.
+
+**Rejected.**
+- *Superseded position — `MissingInit` as a kind of its own ([D-108][d-108]):* one fault
+  under two kinds, told apart by the status.
+- [D-108][d-108]'s other two rejections stand, a read of the state of an `errored`
+  simulation as a condition and a gate that keeps `init!` and `trim!` out of
+  `built`.
+
+### D-561 — Advance to an instant with `t_to`, and let `replay!` only open a run
+
+**Status.** ratified
+
+**Position.** `replay!` opens a run on a recording and advances nothing, and
+`run!` and `step!` advance it as they advance any run. `step!` takes an instant
+to halt at ([§12.6][s12-6], [§12.7][s12-7]). The bundled rulings:
+
+- `step!(sim; t_to)` halts at the last frame top at or before `t_to` and keeps
+  the run open. It is one of three spellings of an advance, beside `frames` and
+  `t_plus`, and a call takes one. A `t_to` that is not finite, before the
+  origin, behind the simulation's frame or past the last frame a run may take is
+  refused before any write.
+- `replay!(sim, trc; from = trc.header)` restores `from`, attaches the
+  recording's batches from the frame after it and publishes one snapshot. It
+  takes the five recording keywords and no other.
+- `from` is a checkpoint on the recording's clock origin, at a frame from the
+  header's to the recording's last. `from = checkpoint(sim)` replays the batches
+  over the simulation as it stands, which is how a modified model runs on a
+  recording's inputs.
+- While a recording is attached, every advance is capped at its last frame. The
+  mode returns to `:live` when a halt lands there.
+- `live!(sim)` drops the rest of a recording and touches nothing else. It is
+  legal at `initialized` in `:replay`, and refused where no recording is
+  attached.
+- A `StepError` from a frame carries the frame-entry boundary index and that
+  boundary's time, `t_entry`. A replay on a fresh simulation,
+  `step!(sim; t_to = t_entry)` and one more `step!` reproduce it, a failure at a
+  `t*` boundary included.
+
+Supersedes [D-128][d-128], [D-219][d-219] and [D-404][d-404]. Amends [D-101][d-101], [D-127][d-127], [D-218][d-218], [D-255][d-255], [D-261][d-261],
+[D-274][d-274], [D-450][d-450], [D-451][d-451] and [D-527][d-527].
+
+**Spec.** [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [§13.5][s13-5], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC]
+
+**Rationale.** No call advanced a live run to an instant and left it open.
+`step!(sim; t_end = 5)` advances one frame
+(`design/increments/roadmap_api_audit.md`, F18), and only a replay could halt at
+a time. `t_to` serves both. It rounds down where `t_plus` and `t_end` round up,
+for [D-219][d-219]'s reason. A halt before an event must stand before it, while a bound
+must be reached.
+
+With that call `replay!` has nothing of its own left to say about an advance. It
+restated the keywords of `run!` and had two forms, so it took twelve keywords.
+It takes six. The checkpoint in `from` says where the replay starts, which
+`restore = false` said by leaving a step out.
+
+The costs are three. To replay a whole recording takes two calls. A caller who
+forgets the second sees no error. And a paced replay with devices can no longer
+stop midway and stay open, since devices run under `run!` alone and a `t_end`
+closes the run.
+
+**Rejected.**
+- *Superseded position — `replay!` as an advance, halted by `to_boundary` or
+  `to_time` ([D-128][d-128], [D-219][d-219]):* a second advance with the first one's keywords.
+- *Superseded position — `restore = false` to replay over the simulation as it
+  stands ([D-404][d-404]):* a checkpoint says the same and is checked as every
+  checkpoint is.
+- *`t_to` rounded up to the frame top that covers it, as `t_plus` and `t_end`
+  are:* the halt could stand past the event it was meant to precede.
+
+### D-562 — Hold the roster's lock while a door opens a run
+
+**Status.** ratified
+
+**Position.** A door holds the roster's lock from its reservations to its last
+write. `attach!` and `detach!` check the lifecycle again once they hold it
+([§11.3][s11-3], [§12.6][s12-6]).
+
+- A roster change on another task that meets an opening run waits for the door
+  and is then refused as `ServiceLifecycle`. None lands in an open run.
+- The loop and the tail read the roster and the writers as the door found them
+  and take no lock.
+- A `stage!` on the simulation from another task waits while a door runs. A
+  component whose code, inside a door, waits for a task that stages on the same
+  simulation deadlocks.
+
+Amends [D-498][d-498], [D-522][d-522], [D-527][d-527], [D-532][d-532] and [D-536][d-536].
+
+**Spec.** [§11.3][s11-3], [§12.6][s12-6]
+
+**Rationale.** The gate of `attach!` ran before the user's `claims` and `reads`,
+and a run could open while those ran. The change then landed in an open run,
+whose loop ended with a `BoundsError`. [D-522][d-522] fixes the roster for the life of a
+run, and the lock is what holds the two calls to it.
+
+**Rejected.**
+- *Superseded position — a roster change beside a door left outside the contract
+  ([D-498][d-498]), with the lock held for the installation alone ([D-536][d-536]):* the
+  `BoundsError` above.
+
+### D-563 — Write a refusal's text where its check fails, and print every value of a session compactly
+
+**Status.** ratified
+
+**Position.** A kind that many checks raise carries its message, written at the
+check that fails. Every value a session prints has a compact form ([§13.2][s13-2],
+[Appendix C][sC]). The bundled rulings:
+
+- `ArgumentInvalid`, `BindingContractMismatch`, `DeviceContractMismatch`,
+  `ReadSetMisuse`, `ConditionNodeMisuse` and `DeploymentInvalid` carry a `text`.
+  Every other kind renders its message from its payload. A test still matches
+  on the kind and the rest of the payload, never on the text.
+- The text is built when the check fails, not when the error is shown. A user's
+  value whose own `show` throws replaces the refusal with its error.
+- A warning's kind is a subtype of `Warning`, and `severity(d)` reads it there.
+- A refusal of the root component names it as the root.
+- `Group`, `Model`, `Checkpoint`, `Trace` and `TerminationRecord` print on one
+  line, and `Model` has a REPL form.
+- A `Series` cut from a thinned log prints how many boundaries it keeps and of
+  how many.
+- A `TrimReport` names the solver where it named the backend, and prints the
+  committed residuals in a column of their own only where they differ.
+
+Amends [D-476][d-476].
+
+**Spec.** [§9.2][s9-2], [§11.2][s11-2], [§13.2][s13-2], [§14.8][s14-8], [Appendix C][sC]
+
+**Rationale.** The message of a kind raised at many checks had to work out which
+check had raised it, from the payload, in one long method away from all of them.
+The check knows. The other kinds have one site or a payload that says it all, so
+they keep their methods.
+
+A `Group` printed its parametric type, about 10 kB for the aircraft, a `Model`
+printed its type on one long line, and a checkpoint, a trace and a termination
+record printed their fields whole. A thinned log showed itself in a count alone.
+A converged trim printed two equal columns
+(`design/increments/roadmap_api_audit.md`, F19, F24, F25, F46, F51 and F52).
+
+**Rejected.**
+- *The text built when the error is shown, by one method per kind:* the method
+  away from its checks above.
+- *A `text` on every kind:* a kind with one site gains nothing by it.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -28127,6 +28961,20 @@ behind.
 [d-546]: #d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
 [d-547]: #d-547--read-the-ignored-stop-requests-off-the-policys-paths-with-no-mask
 [d-548]: #d-548--take-the-wake-lock-at-publication-with-julias-own-lock-which-may-yield
+[d-550]: #d-550--apply-every-condition-through-one-resolved-plan-resolved-again-at-each-trim-evaluation
+[d-551]: #d-551--evaluate-trim-and-linearization-at-one-public-scalar-servicedual-of-eight-directions
+[d-552]: #d-552--take-a-trim-problems-integers-as-float64-and-step-its-solver-in-the-tolerances-units
+[d-553]: #d-553--hold-selectors-and-read-sets-as-plain-data-and-read-a-signal-through-their-resolver
+[d-554]: #d-554--take-a-controllers-saturation-engaged-and-v-as-ordinary-parameters
+[d-555]: #d-555--resolve-the-wiring-once-by-an-index-of-what-feeds-each-face-and-read-each-declaration-once
+[d-556]: #d-556--compile-every-call-to-one-kind-of-entry-in-chunks-that-no-type-above-them-names
+[d-557]: #d-557--restore-by-comparing-two-builds-with-no-fingerprint-in-the-state
+[d-558]: #d-558--stage-into-typed-boxes-in-two-batches-that-a-writer-swaps-with-every-writer-one-record
+[d-559]: #d-559--place-the-logs-retained-boundaries-on-a-ring-of-slots-by-arithmetic
+[d-560]: #d-560--make-a-missing-init-an-arm-of-servicelifecycle
+[d-561]: #d-561--advance-to-an-instant-with-t_to-and-let-replay-only-open-a-run
+[d-562]: #d-562--hold-the-rosters-lock-while-a-door-opens-a-run
+[d-563]: #d-563--write-a-refusals-text-where-its-check-fails-and-print-every-value-of-a-session-compactly
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
