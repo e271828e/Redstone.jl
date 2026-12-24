@@ -48,7 +48,7 @@ function assembly_class()
         # An empty store alone is a leaf declaration, so it makes a primitive
         # (§8.5, D-263): the fallback and a declared `(;)` are one value, and
         # method existence is what tells them apart.
-        @test leaf_declarations(EmptyStoreOnly()) == [:x_init]
+        @test Declared(EmptyStoreOnly()).names == [:x_init]
         @test classify("c", EmptyStoreOnly()) === PRIMITIVE
 
         # A component that declares nothing and defines no stage cannot be
@@ -489,7 +489,7 @@ function assembly_paths()
         for bad in (PastReach(SampledLoop()), PastGenericReach(SampledLoop()))
             err = failure(() -> build(bad))
             d = only(filter(x -> x isa PathResolution, diagnostics(err)))
-            @test d.reason === :reaches_past && d.level == "inner"
+            @test d.reason === :reaches_past && d.level == "inner" && path(d) == ""
         end
     end
 end
@@ -666,6 +666,19 @@ function assembly_wires()
         @test d.declaration === :local_wires && d.reason === :not_a_pair && d.spelling == repr("e")
         d = only(diagnostics(failure(() -> build(Group((; g = Gain(1.0)); output_wires = "g/out")))))
         @test d.declaration === :output_wires && d.reason === :not_a_collection
+
+        # So is a pair with a side that is no path, or no face, each named as
+        # written, a fan-out read endpoint by endpoint.
+        inner(; wires...) = Group((; inner = Group((; a = Gain(1.0), b = Gain(1.0)); wires...)))
+        for (declaration, entry) in ((:local_wires, "a/out" => ("b/e",)), (:local_wires, :a => "a/e"),
+                                     (:input_wires, "x" => ["a/e"]), (:input_wires, "x" => :a),
+                                     (:input_wires, "x" => ("a/e", :b)), (:input_wires, 1 => "a/e"),
+                                     (:input_wires, 1 => ("a/e", "b/e")),
+                                     (:output_wires, "a/out" => ("p", "q")), (:output_wires, :a => "p"))
+            d = only(diagnostics(failure(() -> build(inner(; declaration => (entry,))))))
+            @test d isa IllegalWireEntry && d.path == "inner" && d.declaration === declaration &&
+                  d.reason === :malformed && d.spelling == repr(entry)
+        end
 
         # Outside a build the face primitive refuses the same way.
         d = only(diagnostics(failure(() -> input_faces(MalformedBoundary()))))
@@ -860,7 +873,9 @@ function assembly_rate_chains()
 
         # One row per assembly a key names: `fcs`, at the timing everything under
         # it folds from. `src` and `gnss` are not assemblies, so neither has a row.
-        @test structure.scopes == [(path = "fcs", key = :fcs, timing = (anchor = 0, D = 1, Φ = 0))]
+        @test structure.scopes == [(path = "fcs", key = :fcs,
+                                     rates = [(scope = "", key = :fcs, entry = Relative(1))],
+                                     timing = (anchor = 0, D = 1, Φ = 0))]
     end
 end
 
@@ -911,8 +926,16 @@ function assembly_obligations()
         err = failure(() -> build(DoubleFed(SampledLoop(), ModedSource(), ModedSource())))
         @test err isa DiagnosticError
         d = only(diagnostics(err))
-        @test d isa TwoProducers && d.path == "loop/sum" && d.port === :a
+        @test d isa TwoProducers && d.path == "loop" && d.port === :ref
         @test d.incumbent_producer == "`src/out`" && d.producer == "`src2/out`"
+
+        # The face the two wires share is named, once, however many inputs it
+        # fans out to.
+        fan = Group((; a = Gain(1.0), b = Gain(1.0)); input_wires = ("in" => ("a/e", "b/e"),))
+        err = failure(() -> build(Group((; s = ModedSource(), t = ModedSource(), fan);
+                                        local_wires = ("s/out" => "fan/in", "t/out" => "fan/in"))))
+        d = only(diagnostics(err))
+        @test d isa TwoProducers && d.path == "fan" && d.port === :in
 
         # The same rule one level down: the sub-assembly's own wire against its
         # `input_wires` entry onto the same port, refused where both are declared,
@@ -991,6 +1014,14 @@ function assembly_obligations()
         d = only(diagnostics(failure(() -> build(Group((; m = middle))))))
         @test d isa UnconnectedInput && d.path == "m/i/a" && d.face === :e
         @test d.handed == [("m/i", :f), ("m", :g)]
+
+        # A nested assembly's output of the same name as the input does not feed it.
+        inner = Group((; a = Gain(1.0), b = ModedSource()); input_wires = ("f" => "a/e",),
+                      output_wires = ("b/out" => "f",))
+        err = failure(() -> build(Group((; i = inner, c = Gain(1.0)); local_wires = ("i/f" => "c/e",))))
+        @test kinds(err) == [FaceNameCollision, UnconnectedInput]
+        d = only(filter(x -> x isa UnconnectedInput, diagnostics(err)))
+        @test d.path == "i/a" && d.handed == [("i", :f)]
 
         # The parent's own typo against a child face is still its own refusal, and
         # the candidates are the child's face list.
@@ -1217,6 +1248,9 @@ function assembly_primitives()
         d = carried(@test_throws DiagnosticError{PathResolution} resolve(model, "nope"))
         @test d.reason === :unknown_child &&
               d.candidates == ["plant", "ctl", "sum"]
+        # In a declaration body the path is the component's own.
+        d = carried(@test_throws DiagnosticError{PathResolution} at_component(() -> resolve(model, "nope"), "a/b"))
+        @test d.path == "a/b"
     end
 
     @testset "the §8.8 passthrough pair computes what a hand-wired twin declares" begin
@@ -1403,7 +1437,7 @@ function assembly_primitives()
 
         # A deeper `child_path` meets the one-level rejection like any endpoint.
         d = carried(@test_throws DiagnosticError{PathResolution} input_passthrough(component, "s/a"))
-        @test d.reason === :reaches_past && d.level == "s"
+        @test d.reason === :reaches_past && d.level == "s" && path(d) == ""
     end
 
     @testset "every computed entry meets the build's own checks (§8.8)" begin
@@ -1522,9 +1556,9 @@ function assembly_child_lists()
         @test derivations[1] == derivations[2]
     end
 
-    @testset "value-equal assemblies share a cached child list and keep their own paths (§9.7)" begin
-        # The list names no path, so each loop's output route still runs through
-        # its own children.
+    @testset "value-equal assemblies keep their own paths (§9.7, §13.3)" begin
+        # The walk's memo holds the two loops' faces under one key, and each
+        # loop's output route still runs through its own children.
         structure = build(twin_loops()).structure
         for loop_path in ("a", "b")
             @test face_routes(structure, (loop_path, :y)) == [[(loop_path * "/plant", :y)]]
@@ -1647,6 +1681,11 @@ function assembly_bare_contracts()
         diags = diagnostics(failure(() -> build(Group((; r = BareRamp(), s = BareScale());
                                                       local_wires = ("r/" => "s/u", "" => "s/u")))))
         @test count(d -> d isa PathResolution && d.reason === :not_a_terminal, diags) == 2
+        # Its path is the level that declares the wire, never the spelling.
+        diags = diagnostics(failure(() -> build(Group((; inner = Group((; r = BareRamp(), s = BareScale());
+                                                                       local_wires = ("r/" => "s/u", "zz/y" => "s/u")))))))
+        @test [(path(d), d.spelling, d.reason) for d in diags if d isa PathResolution] ==
+              [("inner", "r/", :not_a_terminal), ("inner", "zz/y", :unknown_child)]
     end
     @testset "a face name is never empty, an empty contract key included (§8.6, D-437)" begin
         diags = diagnostics(failure(() -> build(Group((; r = BareRamp(), e = EmptyKeyed());

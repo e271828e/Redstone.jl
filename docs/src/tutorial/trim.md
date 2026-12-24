@@ -86,21 +86,20 @@ altitude changes no force, and the trim is the same at any altitude.
 
 ## The solve
 
-[`trim!`](@ref) solves the problem on a simulation. It asks for a
+[`trim!`](@ref) solves the problem on a simulation. It also takes a
 [baseline](@ref g-baseline), a condition that the problem's own is laid over
 and that sets whatever the problem leaves alone. This problem leaves nothing
-alone, so its baseline is the empty condition, [`set`](@ref) with no
-arguments.
+alone, so it needs none.
 
 ```@example trim
 import Redstone: Simulation, trim!
 
 sim = Simulation(Longitudinal(); Δt_frame = 1//100)
-report = trim!(sim, level_flight(); baseline = set())
+report = trim!(sim, level_flight())
 ```
 
 `trim!` returns a [`TrimReport`](@ref). Its first line is the verdict. Each
-residual sits within its tolerance, and four iterations were enough, since the
+residual sits within its tolerance, and three iterations were enough, since the
 solver works with the exact Jacobian of the residuals and no finite
 difference. The report's `solution` holds the decisions at full precision.
 
@@ -122,10 +121,10 @@ does not.
 
 The verdict also says "committed". A trim that converges initializes the
 simulation at its solution, as [`init!`](@ref) would with the solved
-condition. It then reads the residuals again on the simulation, and the
-report's `committed` column holds them. Here they repeat the solver's. The
-simulation is therefore ready to run, and from an equilibrium a run should go
-nowhere.
+condition. It then reads the residuals again on the simulation, and the report
+prints a `committed` column where they differ from the solver's. Here they
+repeat them, so it prints none. The simulation is therefore ready to run, and
+from an equilibrium a run should go nowhere.
 
 ```@example trim
 import Redstone: run!, series, get_output
@@ -136,7 +135,7 @@ flight = series(sim, reads(V = get_output("", :V), h = get_output("", :h)))
 (V = extrema(flight.V), h = extrema(flight.h))
 ```
 
-Over two minutes the airspeed moves by 1e-9 m/s and the altitude by 2e-8 m.
+Over two minutes the airspeed and the altitude move by rounding error at most.
 The flight of chapter 1, started 5 m/s away from this point, swung by 9 m/s.
 
 ## A trim with no solution
@@ -154,7 +153,7 @@ It needs 0.44 rad, and the problem bounds the pitch angle at 0.3 rad.
 
 ```@example trim
 slow_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
-slow = trim!(slow_sim, level_flight(V = 20.0); baseline = set())
+slow = trim!(slow_sim, level_flight(V = 20.0))
 ```
 
 `trim!` throws nothing here. A trim that fails is a report like any other, and
@@ -175,7 +174,7 @@ trims to the same point.
 import RedstoneExamples
 
 shipped_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
-shipped = trim!(shipped_sim, RedstoneExamples.level_flight(); baseline = set())
+shipped = trim!(shipped_sim, RedstoneExamples.level_flight())
 shipped.solution == report.solution
 ```
 

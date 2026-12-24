@@ -13,12 +13,12 @@ struct Watched <: AbstractAlgorithm
     inner::BS3
 end
 Watched() = Watched(BS3())
-struct WatchedStepper{T} <: AbstractStepper
-    inner::BS3Stepper{T}
+struct WatchedStepper{S<:RKStepper{BS3}} <: AbstractStepper
+    inner::S
     attempts::Vector{NTuple{6,Any}}
 end
 bind_stepper(algorithm::Watched, ::Type{T}, n_x::Int) where {T} =
-    WatchedStepper{T}(bind_stepper(algorithm.inner, T, n_x), NTuple{6,Any}[])
+    WatchedStepper(bind_stepper(algorithm.inner, T, n_x), NTuple{6,Any}[])
 proposes(::Watched) = true
 propose(stepper::WatchedStepper) = propose(stepper.inner)
 checkpoint_stepper(stepper::WatchedStepper) = checkpoint_stepper(stepper.inner)
@@ -30,10 +30,10 @@ end_point(stepper::WatchedStepper) = end_point(stepper.inner)
 function attempt!(stepper::WatchedStepper, model::Model, h)
     length(stepper.attempts) ≥ 10_000 && error("the watched backend ran past 10 000 attempts")
     inner, t = stepper.inner, ForwardDiff.value(model.exec.clock.t)
-    before = inner.memory
+    before = inner.control.memory
     accepted = attempt!(inner, model, h)
     push!(stepper.attempts, (Float64(ForwardDiff.value(t)), Float64(ForwardDiff.value(h)),
-                             accepted, before, inner.memory, inner.proposal))
+                             accepted, before, inner.control.memory, inner.control.proposal))
     accepted
 end
 
@@ -137,6 +137,7 @@ function test_adaptive()
         # Its recording, whose header is the checkpoint, replays bit for bit.
         replayed = adaptive_sim()
         replay!(replayed, trace(resumed))
+        run!(replayed)
         @test same_snapshots(logged_cells(replayed), logged_cells(resumed))
         @test state(replayed, "plant").q === state(original, "plant").q
     end
@@ -180,8 +181,8 @@ function test_adaptive()
         @test all(errs[i] < 20 * tols[i] for i in eachindex(tols))
     end
 
-    @testset "the attempt loop allocates nothing, rejections included, at Float64 and at LinearizeDual (§9.8, D-461)" begin
-        for T in (Float64, LinearizeDual)
+    @testset "the attempt loop allocates nothing, rejections included, at Float64 and at ServiceDual (§9.8, D-461)" begin
+        for T in (Float64, ServiceDual)
             deployed() = Model(seam_rig(), T; Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20,
                                algorithm = BS3(reltol = 1e-6, abstol = 1e-9))
             # The frame loop over subcycled frames, a due instant inside each.
@@ -232,7 +233,7 @@ function test_adaptive()
         exact = Model(Group((; r = BareRamp())); Δt_frame = 1, h_min = 1//2^20, algorithm = BS3())
         init!(exact)
         @test attempt!(exact.stepper, exact, 0.01)
-        @test exact.stepper.proposal == 10 * 0.01 && exact.stepper.memory == 1e-4
+        @test exact.stepper.control.proposal == 10 * 0.01 && exact.stepper.control.memory == 1e-4
     end
 
     @testset "an attempt's error estimate, its scale max(|xₙ|, |xₙ₊₁|) and its rejection's shrink are the tableau's, in literals (§10.2, D-461)" begin
@@ -254,7 +255,7 @@ function test_adaptive()
             @test !attempt!(stepper, model, h)
             @test end_point(stepper)[1] ≈ x1 rtol = 1e-14
             # The rejection shrinks by the integral gain alone, 0.9 · (3/2)^(-1/3).
-            @test stepper.proposal ≈ h * 0.9 * 1.5^(-1/3) rtol = 1e-9
+            @test stepper.control.proposal ≈ h * 0.9 * 1.5^(-1/3) rtol = 1e-9
         end
     end
 
@@ -326,7 +327,7 @@ function test_adaptive()
         stepper = model.stepper
         restore_stepper!(stepper, (10.0, 0.0))
         @test !attempt!(stepper, model, 10.0)
-        @test end_point(stepper)[1] == Inf && stepper.proposal == 0.2 * 10.0
+        @test end_point(stepper)[1] == Inf && stepper.control.proposal == 0.2 * 10.0
     end
 
     @testset "a rejected first attempt proposes at most the starting bound, from its first stage, and a vanishing derivative or one that is not a number gives none (§10.2, D-461)" begin
@@ -392,9 +393,9 @@ function test_adaptive()
         @test trace(sim).header.state.stepper === (Inf, 0.0)
         step!(sim; frames = 3)
         stepper = sim.model.stepper.inner
-        @test checkpoint(sim).state.stepper === (stepper.proposal, stepper.memory)
-        @test isfinite(stepper.proposal)
-        @test stepper.memory == 0.0          # the counter's tick at 3/8 cleared the history
+        @test checkpoint(sim).state.stepper === (stepper.control.proposal, stepper.control.memory)
+        @test isfinite(stepper.control.proposal)
+        @test stepper.control.memory == 0.0          # the counter's tick at 3/8 cleared the history
         again = adaptive_sim()
         init!(again, set(u = (ref = 0.7,)))
         step!(again; frames = 2)
@@ -487,7 +488,7 @@ function test_adaptive()
                          h_min = 1 // (2^62 + 1), algorithm = BS3()).h_min === 1 // (2^62 + 1)
         d = only(refused(algorithm = BS3(), h_max = odd_bound, h_min = 2 // (2^62 + 1)))
         @test d.parameter === :h_min && d.reason === :range && d.related === odd_bound
-        for bad in (0, 1.5, "2")
+        for bad in (0, 1.5, "2", true, big(2)^70)
             d = only(refused(algorithm = BS3(), h_min = 1//10^6, attempt_budget = bad))
             @test d.parameter === :attempt_budget && d.reason === :range
         end

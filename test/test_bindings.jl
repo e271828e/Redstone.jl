@@ -70,23 +70,27 @@ function test_bindings()
         err = failure(() -> TableBinding(stick = (deadzone = 0.1,)))
         d = only(diagnostics(err))
         @test err isa DiagnosticError && d isa ArgumentInvalid &&
-              d.call === :TableBinding && d.reason === :no_face && d.entry === :stick
+              d.call === :TableBinding && d.reason === :no_face && d.argument === :stick
         err = failure(() -> TableBinding(stick = "elevator"))
         d = only(diagnostics(err))
         @test err isa DiagnosticError && d isa ArgumentInvalid &&
-              d.reason === :entry_shape && d.entry === :stick
+              d.reason === :entry_shape && d.argument === :stick
         err = failure(() -> TableBinding(stick = (face = "a", deadzon = 0.1)))
         d = only(diagnostics(err))     # the typo, by name
         @test err isa DiagnosticError && d isa ArgumentInvalid &&
-              d.reason === :vocabulary && d.entry === :stick && d.argument === :deadzon
+              d.reason === :vocabulary && d.argument === :stick && d.value === :deadzon
         err = failure(() -> TableBinding(stick = (face = "a", deadzone = 1.0)))
         d = only(diagnostics(err))
         @test err isa DiagnosticError && d isa ArgumentInvalid &&
-              d.reason === :deadzone && d.entry === :stick && d.value == 1.0
+              d.reason === :deadzone && d.argument === :stick && d.value == 1.0
         err = failure(() -> TableBinding(stick = (face = "a", expo = 1.5)))
         d = only(diagnostics(err))
         @test err isa DiagnosticError && d isa ArgumentInvalid &&
-              d.reason === :expo && d.entry === :stick && d.value == 1.5
+              d.reason === :expo && d.argument === :stick && d.value == 1.5
+        # A table in hand meets the same checks as the keywords.
+        d = only(diagnostics(failure(() -> TableBinding((stick = 3,)))))
+        @test d isa ArgumentInvalid && d.reason === :entry_shape && d.argument === :stick
+        @test TableBinding((stick = (face = "a",),)) === TableBinding(stick = (face = "a",))
     end
 
     @testset "the input side is declared and the claim is the table's face set (§11.6)" begin

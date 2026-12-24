@@ -16,10 +16,10 @@ at 726.65 s.
 The chapter starts from the trim and from the shipped model of chapter 7.
 
 ```@example replay
-import Redstone: Simulation, trim!, set
+import Redstone: Simulation, trim!
 import RedstoneExamples: Longitudinal, level_flight, approach, hand_flown
 
-solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight(); baseline = set()).solution
+solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight()).solution
 ```
 
 ## The flight
@@ -33,11 +33,11 @@ keyword for its sink rate, which the second approach changes.
 import Redstone: step!, stage!, lifecycle
 
 function fly_by_hand!(sim, solution)
-    step!(sim; t_plus = 5)
+    step!(sim; t_to = 5)
     stage!(sim, "δe_pilot" => solution.δe - 0.02)
-    step!(sim; t_plus = 2)
+    step!(sim; t_to = 7)
     stage!(sim, "δe_pilot" => solution.δe)
-    step!(sim; t_plus = 23)
+    step!(sim; t_to = 30)
     stage!(sim, "engage" => true)
 end
 
@@ -62,7 +62,7 @@ import Redstone: init!, at, checkpoint
 flight = Simulation(approach(solution); Δt_frame = 1//400, Δt_base = 1//200)
 init!(flight, at("vehicle", hand_flown(solution)))
 fly_by_hand!(flight, solution)
-step!(flight; t_plus = 30)
+step!(flight; t_to = 60)
 descent_top = checkpoint(flight)
 descend!(flight)
 flight
@@ -79,8 +79,7 @@ took effect. Nothing more is needed to fly the run again, since the model
 computes the rest. The [log](@ref g-log) is the other kind of record. It holds
 what the model produced, and a replay produces it again.
 
-[`trace`](@ref) returns a run's trace. A trace prints at great length, so the
-block reads four of its fields.
+[`trace`](@ref) returns a run's trace. The block reads four of its fields.
 
 ```@example replay
 import Redstone: trace
@@ -98,31 +97,31 @@ the 6667 of the descent. All of them came from one writer, the one behind
 ## The replay
 
 [`replay!`](@ref) takes a trace and a fresh simulation of the same model under
-the same deployment. It restores the opening state and runs the ordinary loop,
-with each frame's inputs taken from the trace. The sensors' noise repeats as
-well. Each noise is computed from its seed and its count of ticks, and the
+the same deployment. It opens a run at the recorded state, with the trace
+attached. `run!` then runs the ordinary loop, and each frame takes its inputs
+from the trace. The sensors' noise repeats as well. Each noise is computed from its seed and its count of ticks, and the
 count is part of the state.
 
 ```@example replay
-import Redstone: replay!
+import Redstone: replay!, run!
 
 replayed = Simulation(approach(solution); Δt_frame = 1//400, Δt_base = 1//200)
 replay!(replayed, recording)
+run!(replayed)
 replayed
 ```
 
 The replay stopped where the flight stopped, on the same request. Compare the
-two runs with `==`, which asks for exact equality, with no tolerance.
+two runs with `==`, which asks for exact equality, with no tolerance. Two
+series are equal when their times and all their columns are.
 
 ```@example replay
 import Redstone: termination, series, reads, get_output
 
-plant_outputs(sim) = series(sim, reads(h = get_output("vehicle/plant", :h), θ = get_output("vehicle/plant", :θ),
-                                       V = get_output("vehicle/plant", :V), q = get_output("vehicle/plant", :q)))
+plant_outputs(sim) = series(sim, reads(get_output("vehicle/plant", (:h, :θ, :V, :q))))
 original, again = plant_outputs(flight), plant_outputs(replayed)
 
-(stop = termination(replayed).t == termination(flight).t,
- times = again.t == original.t, outputs = again.columns == original.columns)
+(stop = termination(replayed).t == termination(flight).t, series = again == original)
 ```
 
 The instant of the stop, the times of the log and four logged outputs of the
@@ -134,15 +133,14 @@ A [checkpoint](@ref g-checkpoint) is the whole state of a simulation at the
 top of a frame, every state, store and mode of the tree, with the run's
 counters. [`restore!`](@ref) puts it back into a simulation of the same model
 under the same deployment and opens a run from it, as `init!` opens one from a
-condition. A checkpoint also prints at length, so the block reads two of its
-fields.
+condition. It prints where it stands.
 
 ```@example replay
-(t = descent_top.state.t, frame = descent_top.frame)
+descent_top
 ```
 
-The checkpoint stands at 60 s, the top of frame 24 000. Restore it into a
-fresh simulation and descend at 2 m/s.
+This one is at 60 s, the top of frame 24 000. Restore it into a fresh
+simulation and descend at 2 m/s.
 
 ```@example replay
 import Redstone: restore!

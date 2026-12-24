@@ -96,7 +96,8 @@ step in which it was first observed. The jump then lands on the first
 [boundary](@ref g-boundary) at or after `t_step`, never inside a step.
 
 A `t_step` at or before `t₀` fires at [boundary zero](@ref g-boundary-zero), and
-the output publishes `after` from the start.
+the output publishes `after` from the start. A `NaN` one is refused as an
+`ArgumentError`.
 
 # Keywords
 
@@ -111,6 +112,7 @@ struct Step{V <: Union{Float64, SArray{<:Tuple, Float64}}, L} <: AbstractCompone
     t_step::Float64
 end
 function Step(; t_step, before = 0.0, after = 1.0, localized::Bool = true)
+    isnan(t_step) && throw(ArgumentError("`t_step` is `NaN`, a time the step never reaches"))
     before, after = broadcast_keywords((; before, after))
     Step{typeof(before), localized}(before, after, t_step)
 end
@@ -155,8 +157,8 @@ The breakpoints at or before `t₀` are passed at
 [boundary zero](@ref g-boundary-zero), and the output starts at the value that
 follows them.
 
-`times` that do not ascend strictly, or a count of `values` other than `N + 1`,
-are refused as an `ArgumentError`.
+`times` that do not ascend strictly or hold a `NaN`, or a count of `values`
+other than `N + 1`, are refused as an `ArgumentError`.
 
 # Keywords
 
@@ -175,8 +177,8 @@ function Sequence(; times, values, localized::Bool = true)
     N = length(times)
     length(values) == N + 1 ||
         throw(ArgumentError("a sequence over $N breakpoints takes $(N + 1) values, not $(length(values))"))
-    all(k -> times[k] < times[k + 1], 1:N - 1) ||
-        throw(ArgumentError("the sequence's `times` must ascend strictly"))
+    all(k -> times[k] < times[k + 1], 1:N - 1) && !any(isnan, times) ||
+        throw(ArgumentError("the sequence's `times` must ascend strictly, with no `NaN`"))
     shaped = broadcast_keywords(values)
     Sequence{eltype(shaped), localized}(collect(Float64, times), collect(shaped))
 end
@@ -220,7 +222,8 @@ output's, `Float64` or an `SArray` of `Float64`, so a scalar pairs with an
 array. Over an `SArray` the components are independent.
 
 Exactly one of `σ` and `psd` is given. Neither or both is refused as an
-`ArgumentError`. Halve a one-sided density before passing it as `psd`.
+`ArgumentError`, as is a scale that is negative or `NaN` in any component. Halve
+a one-sided density before passing it as `psd`.
 
 # Keywords
 
@@ -239,6 +242,8 @@ end
 function GaussianWhiteNoise(; seed, μ = nothing, σ = nothing, psd = nothing)
     (σ === nothing) == (psd === nothing) &&
         throw(ArgumentError("GaussianWhiteNoise takes exactly one of `σ` and `psd`."))
+    psd === nothing ? check_time_constant(:σ, σ; zero_legal = true) :
+                      check_time_constant(:psd, psd; zero_legal = true)
     scale = psd === nothing ? σ : sqrt.(psd)
     μ, scale = broadcast_keywords((; μ = something(μ, 0.0), scale))
     GaussianWhiteNoise(UInt64(seed), μ, scale, psd !== nothing)

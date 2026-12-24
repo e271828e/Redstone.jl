@@ -6,6 +6,25 @@
 
 const BLOCKS = (:sweep_1, :sweep_2, :rhs, :ticks)   # the four blocks, both arities
 
+# Samples the process's compile time at every derivative, into `COMPILE_NS`.
+const COMPILE_NS = UInt64[]
+struct CompileSampler <: AbstractComponent end
+x_init(::CompileSampler) = (q = 0.0,)
+y_types(::CompileSampler) = (q = Float64,)
+y_state(::CompileSampler, (; x)) = (q = x.q,)
+x_deriv(::CompileSampler, _) = (push!(COMPILE_NS, Base.cumulative_compile_time_ns()[1]); (q = 1.0,))
+
+# Its one event fires at t = 0.35, plain for `Bool` and localized for `Float64`.
+struct LateTrip{G} <: AbstractComponent end
+x_init(::LateTrip) = (q = -0.35,)
+m_init(::LateTrip) = (n = 0,)
+y_types(::LateTrip) = (n = Int,)
+y_state(::LateTrip, (; m)) = (n = m.n,)
+x_deriv(::LateTrip, _) = (q = 1.0,)
+late_trip(_, (; x, m)) = (x = (q = x.q - 10.0,), m = (n = m.n + 1,))
+state_events(::LateTrip{Bool}) = (trip = StateEvent((_, (; x)) -> x.q >= 0.0, late_trip),)
+state_events(::LateTrip{Float64}) = (trip = StateEvent((_, (; x)) -> x.q, late_trip),)
+
 function test_executor()
     @testset "the allocation read keeps the call's result (§9.8)" begin
         cell(x) = Ref(x)                                # allocates its result and nothing else
@@ -28,18 +47,18 @@ function test_executor()
 
         # One stage-1 return over both homes (§5.3): `Motor` returns `ω` from
         # `x` and `running` from `m` in a single `y_state`, so its stage-1
-        # block is one `StageEntry` and the canary holds over it.
+        # block is one entry and the canary holds over it.
         motor_sim = Simulation(fed(Motor(1.0), "M_load"); Δt_frame = 1//100)
         bodies = phase_bodies(motor_sim)
         walk = walked(bodies.sweep_1, :interior)
-        @test count(e -> e isa StageEntry, walk) == 1
+        @test length(walk) == count(e -> e isa Entry{FN_Y_STATE}, walk) == 1
         bodies_allocate_nothing(motor_sim)
     end
 
     @testset "the chunk walk is allocation-free at any width (§9.7)" begin
         # Six independent loops at chunk_size = 1: sweep_2 walks 18 one-entry
         # chunks — a chunk count no other fixture approaches — so the §9.8 canary
-        # covers the outer walk over the chunk tuple itself, not just the entry
+        # covers the outer walk over the chunks itself, not just the entry
         # walks within one chunk.
         six = Group(NamedTuple{ntuple(i -> Symbol(:m, i), 6)}(ntuple(_ -> feedback_model(), 6));
                     input_wires = ("ref" => ntuple(i -> "m$(i)/ref", 6),))
@@ -51,8 +70,8 @@ function test_executor()
         bodies_allocate_nothing(sim)
 
         # Past 32 elements, where a `Base.tail` recursion stops inferring and
-        # allocates at every call. Forty loops at chunk_size = 1 give sweep_2 a
-        # tuple of 120 chunks; at chunk_size = 40 one chunk holds 40 entries.
+        # allocates at every call. Forty loops at chunk_size = 1 give sweep_2
+        # 120 chunks; at chunk_size = 40 one chunk holds 40 entries.
         forty = Group(NamedTuple{ntuple(i -> Symbol(:m, i), 40)}(ntuple(_ -> feedback_model(), 40));
                       input_wires = ("ref" => ntuple(i -> "m$(i)/ref", 40),))
         for chunk_size in (1, 40)
@@ -63,7 +82,7 @@ function test_executor()
             bodies_allocate_nothing(sim)
         end
 
-        # The event set's three walks, at 40 projections and 40 events: forty
+        # The event set's walks, at 40 projections and 40 events: forty
         # one-entry chunks at chunk_size = 1, one chunk of forty at 40.
         rotors = Group(NamedTuple{ntuple(i -> Symbol(:p, i), 40)}(
             ntuple(_ -> Group((; rot = Rotor(), saw = Sawtooth(1.0))), 40)))
@@ -72,25 +91,19 @@ function test_executor()
             init!(sim)
             @test length(phase_bodies(sim).projections) == 40
             @test length(phase_bodies(sim).events) == 40
-            events, table, xbuf = sim.model.exec.events, sim.model.exec.table, sim.model.exec.xbuf
-            @test length(events.entries) == length(events.projects) == 40 ÷ chunk_size
-            cursor = sim.model.exec.cursor
-            _projects!(events, xbuf, cursor); _guards!(events, table, xbuf, cursor)
-            _fire!(events, table, xbuf, cursor)
-            @test allocated_bytes(_projects!, events, xbuf, cursor) == 0
-            @test allocated_bytes(_guards!, events, table, xbuf, cursor) == 0
-            @test allocated_bytes(_fire!, events, table, xbuf, cursor) == 0
+            events = sim.model.exec.events
+            for chunks in (events.projections, events.guards, events.handlers)
+                @test length(chunks) == 40 ÷ chunk_size
+                _walk(chunks)
+                @test allocated_bytes(_walk, chunks) == 0
+            end
+            fill!(events.fire, true)                # …and with every handler run
+            _walk(events.handlers)
+            @test allocated_bytes(_walk, events.handlers) == 0
         end
     end
 
-    @testset "chunks and the event set are held by reference (§9.7)" begin
-        # The executor holds one pointer per chunk, so its inline size grows by
-        # one word per phase-body chunk whatever the chunk holds. It holds the
-        # event set by one pointer too, and the event set holds one pointer per
-        # event chunk.
-        count_chunks(sim) =
-            sum(length(getfield(sim.model.exec.bodies[name], variant))
-                for name in BLOCKS for variant in (:interior, :boundary))
+    @testset "no type above a chunk names the model's entries, so the loop compiles once for models of one table type (§9.7)" begin
         loops(n) = Group(NamedTuple{ntuple(i -> Symbol(:m, i), n)}(ntuple(_ -> feedback_model(), n));
                          input_wires = ("ref" => ntuple(i -> "m$(i)/ref", n),))
         # Each loop runs at its own rate, so a walk that reorders or drops an
@@ -98,15 +111,9 @@ function test_executor()
         rotor_saws(n) = Group(NamedTuple{ntuple(i -> Symbol(:p, i), n)}(
             ntuple(i -> Group((; rot = Rotor(; ω = 1.0 + i / 100),
                                  saw = Sawtooth(1.0 + i / 100))), n)))
-        for model in (loops, rotor_saws)
-            small, big = Simulation(model(6); Δt_frame = 1//100), Simulation(model(40); Δt_frame = 1//100)
-            @test sizeof(big.model.exec) - sizeof(small.model.exec) ==
-                  sizeof(Int) * (count_chunks(big) - count_chunks(small))
-        end
-        events = Simulation(rotor_saws(40); Δt_frame = 1//100).model.exec.events
-        @test ismutable(events)
-        @test sizeof(events.entries) == sizeof(Int) * length(events.entries)
-        @test sizeof(events.projects) == sizeof(Int) * length(events.projects)
+        @test typeof(Simulation(loops(6); Δt_frame = 1//100)) ===
+              typeof(Simulation(loops(40); Δt_frame = 1//100)) ===
+              typeof(Simulation(rotor_saws(40); Δt_frame = 1//100))
 
         # The event-set walks cross chunk borders: forty events and forty
         # projections at chunk size 4 sit in ten chunks each, and the run past
@@ -118,27 +125,21 @@ function test_executor()
             run!(sim; t_end = 3.5)
             sim
         end
-        @test length(runs[1].model.exec.events.entries) == 10
-        @test length(runs[1].model.exec.events.projects) == 10
+        events = runs[1].model.exec.events
+        @test length(events.guards) == length(events.handlers) == length(events.projections) == 10
         @test all(state(runs[1], "p$(i)/saw").q < 1 for i in 1:40)   # every saw wrapped
         @test runs[1].model.exec.xbuf == runs[2].model.exec.xbuf == runs[3].model.exec.xbuf
 
-        # A body with no gated entry walks its interior at a boundary: its two
-        # tuples have one type, and the boundary call writes what the interior does.
+        # A body with no gated entry walks its interior at a boundary, its chunks
+        # held once, and the boundary call writes what the interior does.
         sim = Simulation(feedback_model(); Δt_frame = 1//100)
         init!(sim, set(u = (ref = 0.5,)))
         run!(sim; t_end = 0.1)
         rhs = phase_bodies(sim).rhs
-        @test fieldtype(typeof(rhs), :interior) === fieldtype(typeof(rhs), :boundary)
+        @test rhs.interior === rhs.boundary
         rhs(); ẋ_interior = copy(sim.model.exec.ẋbuf)
         fill!(sim.model.exec.ẋbuf, NaN); rhs(3)
         @test sim.model.exec.ẋbuf == ẋ_interior
-        # It reuses the interior's compiled walk: no boundary walk exists for
-        # this body's entries.
-        entries_types = [typeof(chunk.entries) for chunk in rhs.interior]
-        @test !any(Base.specializations(only(methods(_walk_at)))) do method_instance
-            Base.unwrap_unionall(method_instance.specTypes).parameters[2] in entries_types
-        end
     end
 
     @testset "the event and projection callables ride with the four blocks (§9.7)" begin
@@ -173,11 +174,11 @@ function test_executor()
         event = bodies.events[("saw", :wrap)]
         @test cleared(event.guard) && cleared(event.handler)
         @test cleared(bodies.projections["rot"])
-        events, table, xbuf = sim.model.exec.events, sim.model.exec.table, sim.model.exec.xbuf
+        events = sim.model.exec.events
         fill!(events.fire, true)
-        @test cleared(() -> _projects!(events, xbuf, cursor))
-        @test cleared(() -> _guards!(events, table, xbuf, cursor))
-        @test cleared(() -> _fire!(events, table, xbuf, cursor))
+        for chunks in (events.projections, events.guards, events.handlers)
+            @test cleared(() -> _walk(chunks))
+        end
     end
 
     @testset "the update and handler bundles gather behind a barrier (§9.7)" begin
@@ -200,8 +201,9 @@ function test_executor()
                                local_wires = ("k/y" => "d/u",)); Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim)
         ticks = phase_bodies(sim).ticks
-        @test invokes_barrier(only(ticks.boundary), (Int,))
-        @test !invokes_barrier(only(phase_bodies(sim).sweep_1.boundary), (Int,))
+        chunk_type(body) = (typeof(only(body.boundary)),)
+        @test invokes_barrier(Redstone._run_chunk, chunk_type(ticks))
+        @test !invokes_barrier(Redstone._run_chunk, chunk_type(phase_bodies(sim).sweep_1))
         ticks(1)
         @test allocated_bytes(ticks, 1) == 0
 
@@ -267,7 +269,7 @@ function test_executor()
               d.field === :y && d.observed === Int && d.declared === Float64
         # Over bare contracts at depth, under a `Dual` activation too, the phase
         # bodies allocate nothing, the check folded away.
-        for T in (Float64, LinearizeDual)
+        for T in (Float64, ServiceDual)
             model = Model(bare_ports_world(), T; Δt_frame = 1//100, Δt_base = 1//100)
             init!(model, set(u = (u = 0.5,)))
             bodies = phase_bodies(model)
@@ -277,6 +279,21 @@ function test_executor()
                 @test allocated_bytes(body) == 0
                 @test allocated_bytes(body, 0) == 0
             end
+        end
+    end
+
+    @testset "a door compiles every chunk the loop calls, so no frame of the first run compiles, a first event's included (§9.7, D-544)" begin
+        for G in (Bool, Float64)
+            sim = Simulation(Group((; late = LateTrip{G}(), sampler = CompileSampler())); Δt_frame = 1//10)
+            Base.cumulative_compile_timing(true)
+            init!(sim)
+            counts = specialization_counts((_run_chunk,))
+            empty!(COMPILE_NS)
+            run!(sim; t_end = 1.0)
+            Base.cumulative_compile_timing(false)
+            @test modes(sim, "late").n == 1
+            @test specialization_counts((_run_chunk,)) == counts      # the first frame's derivatives
+            @test first(COMPILE_NS) == last(COMPILE_NS)               # every frame after it
         end
     end
 end

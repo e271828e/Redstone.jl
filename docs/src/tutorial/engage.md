@@ -22,7 +22,7 @@ import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, level_flight, cruise, sensing, actuators, feedback_wires,
                          sensor_multipliers, sensor_noise_psd
 
-solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight(); baseline = set()).solution
+solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight()).solution
 ```
 
 While the pilot flies, the cascade keeps running and its commands go nowhere.
@@ -31,9 +31,10 @@ engage its commands would have nothing to do with the pilot's. The cure is to
 keep the idle cascade on standby, with each controller following the command
 in force.
 
-[`DiscretePID`](@ref Redstone.Library.DiscretePID) has this built in. With
-`tracking = true` it gains an input `v`, the value to follow. While its
-`engaged` input is false its integral term stops integrating the error and
+[`DiscretePID`](@ref Redstone.Library.DiscretePID) has this built in. Its
+keyword `engaged` says whether the controller is in command, and `v` is the
+value to follow. Given as `AsPort()`, each becomes an input. While `engaged` is
+false the controller's integral term stops integrating the error and
 pulls the command toward `v` with the time constant `Tt`. At the engage its
 command is then already the one in force. The
 [anti-windup companion](https://github.com/e271828e/Redstone.jl/blob/master/design/companions/pid_anti_windup.md#11-standby-and-the-discrete-saturation-output)
@@ -41,7 +42,8 @@ states the law.
 
 Each controller needs a value to follow. The pitch-rate and airspeed loops
 command the controls, so they follow the commands in force, which reach the
-cascade through two new [faces](@ref g-face), `δe_track` and `δt_track`. An outer loop
+cascade through two new [faces](@ref g-face), `δe_track` and `δt_track`. A third
+face, `engaged`, takes the flag to all four. An outer loop
 commands the reference of the loop inside it, so it follows that loop's
 measured variable, which is the command that would reproduce the present
 flight. The altitude loop follows the measured pitch angle, and the attitude
@@ -52,26 +54,24 @@ chapter 5's cascade, wire for wire.
 
 ```@example engage
 import Redstone: Group, Relative
-import Redstone.Library: DiscretePID, Constant
+import Redstone.Library: DiscretePID, AsPort
 
 function cascade(; standby = false)
-    pid(; gains...) = DiscretePID(; gains..., Tt = 0.02, hold = true, tracking = standby)
-    # with standby, the outer controllers also read the inner measurements, and two faces join
+    follow = standby ? (engaged = AsPort(), v = AsPort()) : (;)
+    pid(; gains...) = DiscretePID(; gains..., Tt = 0.02, follow...)
+    # with standby, the outer controllers also read the inner measurements, and three faces join
     θ_readers, q_readers = standby ? (("θ_ctl/y", "h_ctl/v"), ("q_ctl/y", "θ_ctl/v")) : ("θ_ctl/y", "q_ctl/y")
-    tracking_wires = standby ? ("δe_track" => "q_ctl/v", "δt_track" => "V_ctl/v") : ()
-    Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26),
-             θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5),
+    standby_wires = standby ? ("δe_track" => "q_ctl/v", "δt_track" => "V_ctl/v",
+                               "engaged" => ("h_ctl/engaged", "θ_ctl/engaged", "q_ctl/engaged", "V_ctl/engaged")) : ()
+    Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26, saturation = AsPort()),
+             θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5, saturation = AsPort()),
              q_ctl = pid(Kp = -0.2, Ki = -0.4, u_min = -0.5, u_max = 0.5),
-             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0),
-             free = Constant(Int8(0)));
+             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0));
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => θ_readers, "q_meas" => q_readers,
-                         "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y",
-                         "engaged" => ("h_ctl/engaged", "θ_ctl/engaged", "q_ctl/engaged", "V_ctl/engaged"),
-                         tracking_wires...),
-          # outermost first, each controller's hold on the one inside it
+                         "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y", standby_wires...),
+          # outermost first, each controller's gate on the one inside it
           local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r",
-                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation",
-                         "free/y" => "q_ctl/saturation", "free/y" => "V_ctl/saturation"),
+                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation"),
           output_wires = ("q_ctl/u" => "δe", "V_ctl/u" => "δt"),
           sample_times = (h_ctl = Relative(sensor_multipliers.air_data), θ_ctl = Relative(sensor_multipliers.ins),
                           q_ctl = Relative(sensor_multipliers.imu), V_ctl = Relative(sensor_multipliers.air_data)))
@@ -101,6 +101,10 @@ as the face `engaged`, for the cascade.
 The group publishes each selected command as `δe` or `δt`, for the actuators
 and for the cascade to follow.
 
+One signal may feed several inputs. A face lists its readers in a tuple, as the
+cascade's `engaged` does, and an output takes one wire per reader, as `latch/y`
+does.
+
 ```@example engage
 import Redstone.Library: Switch, UnitDelay
 
@@ -120,8 +124,8 @@ actuators to the aircraft. The examples package keeps them in one function,
 `feedback_wires`. Four new wires take the cascade's commands to the switches
 and the selected commands to the actuators. Two more are the tracking wires,
 from `δe` and `δt` to the cascade's `δe_track` and `δt_track`. The
-last one takes the latched flag to the cascade, where chapter 5 had a constant
-`true`.
+last one takes the latched flag to the cascade, which in chapter 5 was always in
+command.
 
 The model also publishes the aircraft's altitude as its own output face `h`.
 The flight below reads the altitude there.
@@ -169,10 +173,10 @@ within the instant. The PID computes `u` in `y_feedthrough` too, and its
 import Redstone: u_types
 import Redstone.Library: DiscretePID
 
-u_types(DiscretePID(Kp = 1.0, Tt = 0.02, hold = true, tracking = true))
+u_types(DiscretePID(Kp = 1.0, Tt = 0.02, engaged = AsPort(), v = AsPort()))
 ```
 
-The PID marks three inputs, and the last, `v`, is the tracking input. The
+The PID marks two inputs, and the last, `v`, is the tracking input. The
 mark says that no output of the PID reads `v`. Only the update of the
 integral term reads it, once every output of the instant is computed. So
 `u` does not follow `v`, and the ring is open at the PID. Each tick the PID
@@ -203,7 +207,7 @@ pulls back from 5 s to 7 s, moving the elevator by −0.02 rad, which pitches
 the nose up, and presses `engage` at 30 s. The run goes on to 90 s.
 
 Two functions drive it. [`step!`](@ref) advances the simulation by whole
-frames, here for a duration, and leaves it at the top of a frame with the run
+frames, here to an instant, and leaves it at the top of a frame with the run
 still open. [`stage!`](@ref) writes a root input between two such calls, and
 the write takes effect at the top of the next frame. `run!`
 then flies to the end time and closes the run. The deployment is chapter 5's.
@@ -212,11 +216,11 @@ then flies to the end time and closes the run. The deployment is chapter 5's.
 import Redstone: init!, step!, stage!, run!
 
 function fly_by_hand!(sim, solution)
-    step!(sim; t_plus = 5)
+    step!(sim; t_to = 5)
     stage!(sim, "δe_pilot" => solution.δe - 0.02)
-    step!(sim; t_plus = 2)
+    step!(sim; t_to = 7)
     stage!(sim, "δe_pilot" => solution.δe)
-    step!(sim; t_plus = 23)
+    step!(sim; t_to = 30)
     stage!(sim, "engage" => true)
 end
 

@@ -164,9 +164,9 @@ stamped() = Group((; src = Sawtooth(1.0), s = Stamper(0.315)); local_wires = ("s
 function test_stepper()
     @testset "the method is a deployment binding by instance, RK4() the default (§10.2, D-442, D-449)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//100)
-        @test sim.model.stepper isa RK4Stepper{Float64}
+        @test sim.model.stepper isa RKStepper{RK4,Float64}
         heun_sim = Simulation(feedback_model(); Δt_frame = 1//100, algorithm = Heun())
-        @test heun_sim.model.stepper isa HeunStepper{Float64}
+        @test heun_sim.model.stepper isa RKStepper{Heun,Float64}
         @test sim.model.deployment.algorithm == RK4() && heun_sim.model.deployment.algorithm == Heun()
         @test sim.model.deployment != heun_sim.model.deployment
         # A token carries no step: the bound is the deployment's `h_max` (D-449).
@@ -313,16 +313,16 @@ function test_stepper()
     @testset "gate 4: the second backend holds the §9.8 invariant" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//1000, algorithm = Heun())
         init!(sim, set(u = (ref = 0.0,)))
-        integrate!(sim, 1e-3)
-        @test allocated_bytes(integrate!, sim, 1e-3) == 0
+        integrate!(sim.model, 1e-3)
+        @test allocated_bytes(integrate!, sim.model, 1e-3) == 0
         # The localizing frame allocates exactly its two boundaries' publications,
         # the t* one's and the frame top's — the framework-side carve-out (§9.8,
         # §11.2) — as under RK4 (gate 3).
         bouncer_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10, algorithm = Heun())
         init!(bouncer_sim; log_signals = false, log_status = false)
-        publish_bytes = allocated_bytes(publish!, bouncer_sim, bouncer_sim.data_plane.roster)
+        publish_bytes = allocated_bytes(publish!, bouncer_sim)
         none_ignored = String[]             # the advance's argument (D-260, D-547)
-        hooks = LoopHooks(bouncer_sim, bouncer_sim.data_plane.roster, nothing, none_ignored)
+        hooks = LoopHooks(bouncer_sim, nothing, none_ignored)
         init!(bouncer_sim; log_signals = false, log_status = false); frame!(bouncer_sim.model, 1, hooks)   # warm the localizing frame
         init!(bouncer_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, bouncer_sim.model, 1, hooks) == 2 * publish_bytes
@@ -330,8 +330,8 @@ function test_stepper()
         # (§13.5, D-316).
         requested_sim = Simulation(requested_bouncer(); Δt_frame = 1//10, algorithm = Heun())
         init!(requested_sim; log_signals = false, log_status = false)
-        requested_bytes = allocated_bytes(publish!, requested_sim, requested_sim.data_plane.roster)
-        requested_hooks = LoopHooks(requested_sim, requested_sim.data_plane.roster, nothing, none_ignored)
+        requested_bytes = allocated_bytes(publish!, requested_sim)
+        requested_hooks = LoopHooks(requested_sim, nothing, none_ignored)
         init!(requested_sim; log_signals = false, log_status = false); frame!(requested_sim.model, 1, requested_hooks)
         init!(requested_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, requested_sim.model, 1, requested_hooks) == 2 * requested_bytes
@@ -501,6 +501,7 @@ function test_seam_protocol()
         replayed = seam_sim(algorithm)
         init!(replayed, set(u = (ref = 0.7,)))
         replay!(replayed, trace(original))
+        run!(replayed)
         @test replayed.model.stepper.lengths == stepper.lengths
         replayed_cells, original_cells = logged_cells(replayed), logged_cells(original)
         @test same_snapshots(retained_part(replayed_cells, 2:length(replayed_cells.t)),

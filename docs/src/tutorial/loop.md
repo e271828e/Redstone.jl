@@ -23,7 +23,7 @@ import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps
 
 sim = Simulation(Longitudinal(); Δt_frame = 1//100)
-solution = trim!(sim, level_flight(); baseline = set()).solution
+solution = trim!(sim, level_flight()).solution
 ```
 
 ## The loop as a group
@@ -128,14 +128,13 @@ the one output is the pitch angle.
 import Redstone: linearize, labeled, taps, get_state, get_input, get_output
 import ComponentArrays
 
-loop_taps = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                      q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
+loop_taps = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_state("θ_ctl", :u_int)),
                  u = (θ_ref = get_input("", :θ_ref),),
                  y = (θ = get_output("plant", :θ),))
 closed = labeled(linearize(loop, loop_taps))
 ```
 
-The `ẋ₀` column confirms that the loop is at rest. Its largest entry is 5e-12,
+The `ẋ₀` column confirms that the loop is at rest. Its largest entry is 1e-15,
 a residual of the trim.
 
 The matrices show the controller. Row `q` of `A` holds −24.5 in the `u_int`

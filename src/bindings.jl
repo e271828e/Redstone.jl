@@ -36,40 +36,40 @@ throw reports every such entry, and a non-numeric value raises a `MethodError`.
 """
 struct TableBinding{T<:NamedTuple} <: AbstractBinding
     table::T
+    TableBinding(table::T) where {T<:NamedTuple} = (_check_table(table); new{T}(table))
 end
+TableBinding(; entries...) = TableBinding(NamedTuple(entries))
 
 const _TABLE_ENTRY_VOCABULARY = Symbol[:face, :deadzone, :expo]
 
-function TableBinding(; entries...)
-    table = NamedTuple(entries)
+function _check_table(@nospecialize(table::NamedTuple))
     diags = Diagnostic[]
     for (channel, entry) in pairs(table)
+        invalid(reason, fault; kw...) = push!(diags, ArgumentInvalid(; call = :TableBinding,
+            reason, argument = channel, text = "TableBinding: entry `$channel`$fault (§11.6)", kw...))
         if !(entry isa NamedTuple)
-            push!(diags, ArgumentInvalid(
-                call = :TableBinding, reason = :entry_shape, entry = channel))
+            invalid(:entry_shape, " must be a NamedTuple — (face = ..., deadzone = ..., expo = ...)")
             continue
         end
         if !haskey(entry, :face)
-            push!(diags, ArgumentInvalid(
-                call = :TableBinding, reason = :no_face, entry = channel))
+            invalid(:no_face, " names no `face` — the face is what the channel writes")
         elseif !(entry.face isa Union{AbstractString,Symbol})
-            push!(diags, ArgumentInvalid(call = :TableBinding, reason = :face_name,
-                                          entry = channel, value = entry.face))
+            invalid(:face_name, "'s face must be a face name, got $(repr(entry.face))";
+                    value = entry.face)
         end
         for key in keys(entry)
-            key in _TABLE_ENTRY_VOCABULARY || push!(diags, ArgumentInvalid(
-                call = :TableBinding, reason = :vocabulary, entry = channel, argument = key,
-                vocabulary = _TABLE_ENTRY_VOCABULARY))
+            key in _TABLE_ENTRY_VOCABULARY ||
+                invalid(:vocabulary, " carries `$key` — the entry vocabulary is " *
+                        _namelist(_TABLE_ENTRY_VOCABULARY); value = key,
+                        related = _TABLE_ENTRY_VOCABULARY)
         end
-        deadzone = get(entry, :deadzone, nothing)
-        deadzone === nothing || 0 <= deadzone < 1 || push!(diags, ArgumentInvalid(
-            call = :TableBinding, reason = :deadzone, entry = channel, value = deadzone))
-        expo = get(entry, :expo, nothing)
-        expo === nothing || 0 <= expo <= 1 || push!(diags, ArgumentInvalid(
-            call = :TableBinding, reason = :expo, entry = channel, value = expo))
+        deadzone, expo = get(entry, :deadzone, nothing), get(entry, :expo, nothing)
+        deadzone === nothing || 0 <= deadzone < 1 ||
+            invalid(:deadzone, "'s deadzone must lie in [0, 1), got $deadzone"; value = deadzone)
+        expo === nothing || 0 <= expo <= 1 ||
+            invalid(:expo, "'s expo must lie in [0, 1], got $expo"; value = expo)
     end
-    isempty(diags) || throw(DiagnosticError(diags))
-    TableBinding(table)
+    refuse_any(diags)
 end
 
 is_input(::TableBinding) = true  # COV_EXCL_LINE
@@ -124,19 +124,18 @@ end
 # --- the output side's contract check (§11.2, §11.6, §14.4, D-406, D-517) ---
 
 # Design: §11.2, §11.6, §14.4.
-"""Compile one attachment's `reads` into a `Reader`, throwing at a contract violation."""
+"""Compile one attachment's `reads`, throwing at a contract violation."""
 function _compile_binding_reads(selectors, binding_type::Type, build::Build)
-    selectors isa NamedTuple || throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type),
-                                 reason = :reads_not_namedtuple,
-                                 observed = typeof(selectors))))
+    selectors isa NamedTuple || _refuse_binding(binding_type, :reads_not_namedtuple,
+        "'s `reads` must return a NamedTuple of labeled selectors — " *
+        "(; label = get_output(...), ...) — got $(typeof(selectors)) (§11.6, §14.4)",
+        typeof(selectors))
     for selector in values(selectors)
-        selector isa ReadSelector || throw(DiagnosticError(
-            BindingContractMismatch(binding = _typename(binding_type),
-                                     reason = :reads_not_selectors,
-                                     observed = typeof(selector))))
+        selector isa ReadSelector || _refuse_binding(binding_type, :reads_not_selectors,
+            "'s `reads` entries must be read selectors — get_input or get_output " *
+            "(§14.4) — got $(typeof(selector))", typeof(selector))
     end
-    _compile_reads(Reads((), selectors), build, Float64; source = :table)
+    BindingReader(_compile_reads(_reads(selectors), build, Float64; source = :table))
 end
 
 # Design: §11.6.

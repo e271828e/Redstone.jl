@@ -13,16 +13,32 @@ Return `value` as a `Rational{Int}`, or record its refusal in `diags` and return
 function _exact(name::Symbol, value::Union{Integer,Rational{<:Integer}},
                 diags::Vector{Diagnostic})
     exact = _exact_or_nothing(() -> Rational{Int}(value))
-    exact === nothing &&
-        push!(diags, DeploymentInvalid(parameter = name, reason = :range, value = value))
+    exact === nothing && push!(diags, _not_positive_finite(name, value))
     exact
 end
-_exact(name::Symbol, value::AbstractFloat, diags::Vector{Diagnostic}) =
-    (push!(diags, DeploymentInvalid(parameter = name, reason = :inexact, value = value));
-     nothing)
-_exact(name::Symbol, value, diags::Vector{Diagnostic}) =
-    (push!(diags, DeploymentInvalid(parameter = name, reason = :not_a_quantity,
-                                    value = typeof(value))); nothing)
+function _exact(name::Symbol, value::AbstractFloat, diags::Vector{Diagnostic})
+    push!(diags, DeploymentInvalid(parameter = name, reason = :inexact, value = value, text =
+        "`$name` must be exact — an integer or a Rational (`$name = 1//100`): " *
+        (name in (:h_max, :h_min) ? "a span's step count is exact arithmetic" :
+                                    "grid derivation is GCD arithmetic") *
+        ", ill-defined over floats (§9.2, §10.5)"))
+    nothing
+end
+function _exact(name::Symbol, value, diags::Vector{Diagnostic})
+    push!(diags, DeploymentInvalid(parameter = name, reason = :not_a_quantity,
+        value = typeof(value),
+        text = "`$name` must be an integer or a Rational, got $(typeof(value))"))
+    nothing
+end
+
+_not_positive_finite(parameter::Symbol, value) = _parameter_range(parameter, value,
+    "must be positive and finite in `Rational{Int}`",
+    parameter === :h_min ? "§10.2" : parameter === :h_max ? "§10.5" : "§9.2")
+
+"""A `DeploymentInvalid` `:range` for `value`, `must` saying what `parameter` takes."""
+@noinline _parameter_range(parameter::Symbol, @nospecialize(value), must::String, citation::String) =
+    DeploymentInvalid(parameter = parameter, reason = :range, value = value,
+                      text = "`$parameter` $must, got $value ($citation)")
 
 # --- the typed schedule (§6.3, §8.7, §9.2, D-254) -------------------------------
 
@@ -154,7 +170,7 @@ Return `value` when it is positive and finite, or record a `:range` refusal in
 function _positive_finite(parameter::Symbol, value, diags::Vector{Diagnostic})
     value === nothing && return nothing
     value > 0 && isfinite(value) && return value
-    push!(diags, DeploymentInvalid(parameter = parameter, reason = :range, value = value))
+    push!(diags, _not_positive_finite(parameter, value))
     nothing
 end
 
@@ -168,7 +184,9 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
                        diags::Vector{Diagnostic})
     count_on_entry = length(diags)
     Δt_frame === nothing &&
-        push!(diags, DeploymentInvalid(parameter = :Δt_frame, reason = :missing))
+        push!(diags, DeploymentInvalid(parameter = :Δt_frame, reason = :missing, text =
+            "deployment needs the frame period: `Simulation(…; Δt_frame = 1//100)` — a " *
+            "domain rate is not a framework default (§9.2)"))
     Δt_frame_r = _positive_finite(:Δt_frame,
         Δt_frame === nothing ? nothing : _exact(:Δt_frame, Δt_frame, diags), diags)
     # The step bound, resolved against the frame (D-449).
@@ -180,13 +198,18 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     # `Rational{Int}` with an odd numerator doubles its denominator, which can
     # leave `Int`.
     proposing && h_min === nothing &&
-        push!(diags, DeploymentInvalid(parameter = :h_min, reason = :missing))
+        push!(diags, DeploymentInvalid(parameter = :h_min, reason = :missing, text =
+            "an adaptive algorithm needs the step floor: `Simulation(…; h_min = 1//10^6)` " *
+            "— a domain rate is not a framework default (§9.2, §10.2)"))
     h_min_r = _positive_finite(:h_min,
         h_min === nothing ? nothing : _exact(:h_min, h_min, diags), diags)
     h_min_r === nothing || h_max_r === nothing ||
         Rational{Int128}(h_min_r) ≤ Rational{Int128}(h_max_r) / 2 ||
         push!(diags, DeploymentInvalid(parameter = :h_min, reason = :range, value = h_min_r,
-                                       related = h_max_r))
+            related = h_max_r, text =
+            "the step floor h_min = $h_min_r is above half the step bound h_max = " *
+            "$h_max_r, resolved against the frame — a step at the floor can be " *
+            "up to just under 2·h_min long, past the bound (§9.2, §10.2)"))
 
     structure = build.structure
     anchors = structure.anchors
@@ -202,7 +225,11 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
         _positive_finite(:Δt_base, _exact(:Δt_base, Δt_base, diags), diags)
     elseif !isempty(unanchored)
         push!(diags, DeploymentInvalid(parameter = :Δt_base, reason = :unanchored,
-                                       paths = unanchored, grid = grid))
+            paths = unanchored, grid = grid, text =
+            "deployment needs the base tick: $(_pathlist(unanchored)) is/are unanchored, " *
+            "with period `Dₐ·Δt_base`, and a domain rate is not a framework default. " *
+            "Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds " *
+            "them with `Absolute` (§9.2)" * _grid_block(grid)))
         nothing
     else
         grid.admissible                                   # the coarsest admissible value
@@ -215,14 +242,15 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     D_anchors, Φ_anchors = [1], [0]
     for anchor in anchors
         D, Φ = _anchor_counts(anchor, Δt_r)
-        D === nothing &&
-            push!(diags, DeploymentInvalid(parameter = :Δt_base, reason = :anchor_period,
-                                          value = anchor.Δt, related = Δt_r,
-                                          scope = anchor.scope, key = anchor.key, grid = grid))
-        Φ === nothing &&
-            push!(diags, DeploymentInvalid(parameter = :Δt_base, reason = :anchor_offset,
-                                          value = anchor.τ, related = Δt_r,
-                                          scope = anchor.scope, key = anchor.key, grid = grid))
+        off_grid(reason, value, fault) =
+            push!(diags, DeploymentInvalid(parameter = :Δt_base, reason = reason, value = value,
+                related = Δt_r, scope = anchor.scope, key = anchor.key, grid = grid, text =
+                "$(_anchor_label(anchor.scope, anchor.key)): $fault Δt_base = $Δt_r (§9.1)" *
+                _grid_block(grid)))
+        D === nothing && off_grid(:anchor_period, anchor.Δt,
+                                  "period $(anchor.Δt) is not an integer multiple of")
+        Φ === nothing && off_grid(:anchor_offset, anchor.τ,
+                                  "offset $(anchor.τ) does not land on the base grid at")
         push!(D_anchors, something(D, 1)); push!(Φ_anchors, something(Φ, 0))
     end
     length(diags) == anchors_on_entry || return nothing
@@ -253,14 +281,24 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
         # Under a derived base tick, the refusal names the frame, the one
         # keyword that repairs it (D-465, D-486).
         push!(diags, Δt_base === nothing ?
-                     DeploymentInvalid(parameter = :Δt_frame, reason = :range,
-                                       value = Δt_frame_r, related = Δt_r) :
-                     DeploymentInvalid(parameter = :Δt_base, reason = :range,
-                                       value = Δt_r, related = Δt_frame_r))
+            DeploymentInvalid(parameter = :Δt_frame, reason = :range, value = Δt_frame_r,
+                related = Δt_r, text =
+                "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_frame = $Δt_frame_r and the " *
+                "Δt_base = $Δt_r the anchors derive, is too fine to index one frame, " *
+                "or to count a component's period, in an `Int` — choose a `Δt_frame` that " *
+                "shares a coarser divisor with it (§9.2, §10.5)") :
+            DeploymentInvalid(parameter = :Δt_base, reason = :range, value = Δt_r,
+                related = Δt_frame_r, text =
+                "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = $Δt_r " *
+                "and Δt_frame = $Δt_frame_r, is too fine to index one frame, or to count " *
+                "a component's period, in an `Int` — " *
+                "coarsen `Δt_base` or `Δt_frame` (§9.2, §10.5)"))
         return nothing
     elseif lattice === :h_max
-        push!(diags, DeploymentInvalid(parameter = :h_max, reason = :range,
-                                       value = h_max_r, related = Δt_frame_r))
+        push!(diags, DeploymentInvalid(parameter = :h_max, reason = :range, value = h_max_r,
+            related = Δt_frame_r, text =
+            "the step bound h_max = $h_max_r is too fine to count the steps of one " *
+            "frame of Δt_frame = $Δt_frame_r in an `Int` — coarsen `h_max` (§9.2, §10.5)"))
         return nothing
     end
     (Δt_frame = Δt_frame_r, Δt_base = Δt_r, h_max = h_max_r, h_min = h_min_r,
@@ -345,10 +383,11 @@ struct BS3 <: AbstractAlgorithm
         diags = Diagnostic[]
         for (argument, value) in ((:reltol, reltol), (:abstol, abstol))
             value > 0 && isfinite(value) ||
-                push!(diags, ArgumentInvalid(call = :BS3, reason = :range, argument = argument,
-                                             value = value))
+                push!(diags, _out_of_range(:BS3, argument, value,
+                    "`$argument` must be a positive finite real, a tolerance of `BS3` — got",
+                    "§10.2, D-461"))
         end
-        isempty(diags) || throw(DiagnosticError(diags))
+        refuse_any(diags)
         new(Float64(reltol), Float64(abstol))
     end
 end
@@ -477,20 +516,25 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
     # The event parameters and the algorithm, ahead of the grid (§9.1, D-229).
     diags = Diagnostic[]
     algorithm isa AbstractAlgorithm ||
-        push!(diags, DeploymentInvalid(parameter = :algorithm, reason = :range, value = algorithm))
-    firing_budget isa Integer && firing_budget ≥ 1 ||
-        push!(diags, DeploymentInvalid(parameter = :firing_budget, reason = :range, value = firing_budget))
+        push!(diags, _parameter_range(:algorithm, algorithm,
+            "must be an algorithm — `RK4()`, `Heun()` or `BS3()`", "§10.2"))
+    _is_count(firing_budget) ||
+        push!(diags, _parameter_range(:firing_budget, firing_budget,
+            "must be an integer ≥ 1 within `Int`", "§10.6"))
     localization_tol isa Real && localization_tol > 0 && isfinite(localization_tol) ||
-        push!(diags, DeploymentInvalid(parameter = :localization_tol, reason = :range, value = localization_tol))
-    localization_budget isa Integer && localization_budget ≥ 1 ||
-        push!(diags, DeploymentInvalid(parameter = :localization_budget, reason = :range, value = localization_budget))
-    attempt_budget isa Integer && attempt_budget ≥ 1 ||
-        push!(diags, DeploymentInvalid(parameter = :attempt_budget, reason = :range, value = attempt_budget))
+        push!(diags, _parameter_range(:localization_tol, localization_tol,
+            "must be a positive and finite real", "§10.4"))
+    _is_count(localization_budget) ||
+        push!(diags, _parameter_range(:localization_budget, localization_budget,
+            "must be an integer ≥ 1 within `Int`", "§10.4"))
+    _is_count(attempt_budget) ||
+        push!(diags, _parameter_range(:attempt_budget, attempt_budget,
+            "must be an integer ≥ 1 within `Int`", "§10.2"))
     # The token's trait says whether the method needs a floor (D-460).
     proposing = algorithm isa AbstractAlgorithm && proposes(algorithm)
     bound = bind_schedule(build, Δt_frame, Δt_base, h_max, h_min, proposing, diags)
     # One throw per call (§9.1, D-229).
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     # No diagnostic is a deployment warning, so the list is empty (§9.2, D-250,
     # D-484, D-485).
     Deployment(build, bound.Δt_frame, bound.Δt_base, bound.h_max, bound.h_min,

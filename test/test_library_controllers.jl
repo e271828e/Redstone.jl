@@ -4,10 +4,15 @@
 # built in a model and read off the snapshot. The models are built at top level,
 # like the fixtures they reuse.
 
-# The PID at the gains its direct calls and linearizations use, in one spelling.
-pid_controller(hold, tracking) =
-    PID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0,
-        hold = hold, tracking = tracking)
+# The PID at the gains its direct calls and linearizations use, with the ports
+# given.
+pid_controller(; ports...) =
+    PID(; Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0, ports...)
+
+# The anti-windup keywords of a controller whose inputs are `u`, one port for
+# each that `u` carries.
+anti_windup_ports(u) =
+    (; (name => AsPort() for name in keys(u) if name in (:saturation, :engaged, :v))...)
 
 # `pid_controller`'s gains, and a second set apart from them in every term of
 # the law.
@@ -21,11 +26,8 @@ pid_law(c::DiscretePID, s, u, y) = (y_feedthrough(c, (; s, u, Δt = 0.01)), s_up
 
 # A PID as the root's one child: its ports are root inputs, and `u` and `u_raw`
 # leave the root.
-function pid_root_model(controller::PID{V, Hold, Track}) where {V, Hold, Track}
-    inputs = ["r" => "controller/r", "y" => "controller/y"]
-    Hold && append!(inputs, ["saturation" => "controller/saturation", "engaged" => "controller/engaged"])
-    Track && push!(inputs, "v" => "controller/v")
-    Group((; controller = controller); input_wires = Tuple(inputs),
+function pid_root_model(controller::PID)
+    Group((; controller = controller); input_wires = Tuple(String(name) => "controller/$name" for name in keys(u_types(controller))),
           output_wires = ("controller/u" => "u", "controller/u_raw" => "u_raw"))
 end
 
@@ -34,7 +36,7 @@ end
 # its port through a `Freeze`.
 function scheduled_pid_root(controller::PID{V}; frozen = false) where {V}
     port_names = keys(u_types(controller))
-    scheduled = filter(∉((:r, :y, :saturation, :v)), port_names)
+    scheduled = filter(∉((:r, :y, :saturation, :engaged, :v)), port_names)
     freezes = NamedTuple{map(name -> Symbol(:freeze_, name), scheduled)}(map(_ -> Freeze{V}(), scheduled))
     port_entry(name) = frozen && name in scheduled ? "freeze_$name/u" : "controller/$name"
     Group(merge((; controller), frozen ? freezes : (;));
@@ -48,14 +50,14 @@ end
 function pid_linearization(model, inputs)
     sim = Simulation(model; Δt_frame = 1//100)
     init!(sim, set(u = inputs))
-    real_names = filter(!=(:saturation), keys(inputs))
+    real_names = filter(∉((:saturation, :engaged)), keys(inputs))
     linearize(sim, taps(x = (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf)),
                         u = NamedTuple{real_names}(map(name -> get_input("", name), real_names)), y = (u = get_output("", :u),)))
 end
 
 # A tracking PID whose `v` is a memoryless clamp of its own `u`, the clamp also
 # driving an integrator plant; the continuous PID unless given.
-pid_clamp_loop(controller = PID(Kp = 1.0, Ki = 0.5, Kd = 0.2, Tt = 1.0, tracking = true)) =
+pid_clamp_loop(controller = PID(Kp = 1.0, Ki = 0.5, Kd = 0.2, Tt = 1.0, v = AsPort())) =
     Group((; reference = Step(t_step = 0.5, after = 5.0), controller = controller,
              sat = Fn{Float64}(v -> clamp(v, -1.0, 1.0)), plant = Integrator());
           local_wires = ("reference/y" => "controller/r", "plant/y" => "controller/y",
@@ -108,7 +110,7 @@ vector_pid_loop(component_type = PID; plant = Integrator(x0 = SVector(0.0, 0.0))
 # are zero, and channel 1 is engaged while channel 2 is not.
 vector_standby_loop(component_type = PID; plant = Integrator(x0 = SVector(0.0, 0.0))) = Group((
         reference = Step(t_step = 0.5, before = SVector(0.0, 0.0), after = SVector(5.0, 3.0)),
-        controller = component_type(; map(SVector, pid_gain_sets()...)..., hold = true, tracking = true),
+        controller = component_type(; map(SVector, pid_gain_sets()...)..., saturation = AsPort(), engaged = AsPort(), v = AsPort()),
         free = Constant(SVector{2, Int8}(0, 0)), engaged = Constant(SVector(true, false)), plant = plant);
       local_wires = ("reference/y" => "controller/r", "plant/y" => "controller/y", "plant/y" => "controller/v",
                      "free/y" => "controller/saturation", "engaged/y" => "controller/engaged",
@@ -139,21 +141,23 @@ function pid_servo_loop(controller)
 end
 
 # A cascade: the controller sets a velocity servo's reference and reads the
-# position that integrates the velocity; `hold` wires the inner integrator's
-# saturation into the controller and a constant `true` into its `engaged`,
-# `tracking` the velocity into `v`.
-function pid_cascade(controller; hold = false, tracking = false)
+# position that integrates the velocity. Of the controller's anti-windup ports,
+# `saturation` reads the inner integrator's code, `engaged` a constant `true` and
+# `v` the velocity.
+function pid_cascade(controller)
+    port_names = keys(u_types(controller))
     wires = Pair{String, String}[
         "reference/y" => "controller/r", "position/y" => "controller/y",
         "controller/u" => "error/in1", "velocity/y" => "error/in2",
         "error/y" => "inner/u", "inner/out" => "actuator/u",
         "actuator/y" => "velocity/u", "velocity/y" => "position/u"]
-    hold && push!(wires, "inner/saturation" => "controller/saturation", "engaged/y" => "controller/engaged")
-    tracking && push!(wires, "velocity/y" => "controller/v")
+    :saturation in port_names && push!(wires, "inner/saturation" => "controller/saturation")
+    :engaged in port_names && push!(wires, "engaged/y" => "controller/engaged")
+    :v in port_names && push!(wires, "velocity/y" => "controller/v")
     kids = (reference = Step(t_step = 0.5, after = 5.0), controller = controller,
               error = Junction{Float64, Float64, 2}(-), inner = LimitedIntegrator(lower = -1.2, upper = 1.2),
               actuator = FirstOrderLag(τ = 0.1), velocity = FirstOrderLag(τ = 1.0), position = Integrator())
-    Group(merge(kids, hold ? (engaged = Constant(true),) : (;));
+    Group(merge(kids, :engaged in port_names ? (engaged = Constant(true),) : (;));
           local_wires = Tuple(wires), output_wires = ("position/y" => "y",))
 end
 
@@ -241,16 +245,16 @@ end
 
 # A discrete cascade: the outer PID's `u` is the inner PID's reference, the
 # inner PID drives a discrete integrator plant that both measure, and with
-# `hold` the inner code reaches the outer hold and a constant `true` its
-# `engaged`.
+# `hold` the inner code reaches the outer `saturation`, the outer's `engaged`
+# at its default.
 function discrete_pid_cascade(; hold)
     wires = Pair{String, String}[
         "reference/y" => "outer/r", "outer/u" => "inner/r", "inner/u" => "plant/u",
         "plant/y" => "outer/y", "plant/y" => "inner/y"]
-    hold && push!(wires, "inner/saturated" => "outer/saturation", "engaged/y" => "outer/engaged")
-    kids = (reference = Step(t_step = 0.5, after = 5.0), outer = DiscretePID(Kp = 0.5, Ki = 0.5, Tt = 1.0, hold = hold),
+    hold && push!(wires, "inner/saturated" => "outer/saturation")
+    kids = (reference = Step(t_step = 0.5, after = 5.0), outer = DiscretePID(Kp = 0.5, Ki = 0.5, Tt = 1.0, saturation = hold ? AsPort() : 0),
               inner = DiscretePID(Kp = 2.0, Ki = 1.0, Tt = 1.0, u_min = -1.0, u_max = 1.0), plant = DiscreteIntegrator())
-    Group(merge(kids, hold ? (engaged = Constant(true),) : (;)); local_wires = Tuple(wires))
+    Group(kids; local_wires = Tuple(wires))
 end
 
 # A holding discrete PID, engaged by a constant `true`, driving a discrete
@@ -366,7 +370,7 @@ function tracker_cascade(; delay = true, hold = true)
     delay && push!(wires, "sel/y" => "delay/u")
     append!(wires, hold ? ["inner/saturated" => "code/u", "code/out1" => "a/saturation", "code/out1" => "b/saturation"] :
                           ["free/y" => "a/saturation", "free/y" => "b/saturation"])
-    outer = DiscretePID(Kp = 0.5, Ki = 0.2, Tt = 0.1, hold = true, tracking = true)
+    outer = DiscretePID(Kp = 0.5, Ki = 0.2, Tt = 0.1, saturation = AsPort(), engaged = AsPort(), v = AsPort())
     kids = (ref_a = Step(t_step = 0.5, after = 1.5), ref_b = Constant(0.5), measurement = Unpack{Float64, 2}(),
               a = outer, b = outer, sel = Switch{Float64}(), negate = Fn{Bool}(!),
               level = Constant(0.0), reference = Pack{Float64, 2}(),
@@ -377,67 +381,76 @@ function tracker_cascade(; delay = true, hold = true)
 end
 
 function test_library_controllers()
-    @testset "the discrete controllers' phase bodies, at Float64 and at LinearizeDual, allocate nothing (§9.8)" begin
-        standby_pid = DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 0.1, hold = true, tracking = true)
+    @testset "the discrete controllers' phase bodies, at Float64 and at ServiceDual, allocate nothing (§9.8)" begin
+        standby_pid = DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 0.1, saturation = AsPort(), engaged = AsPort(), v = AsPort())
         for (model, inputs) in
                 (map(model -> (model, (;)),
                      (pid_single_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0)),
                       vector_pid_loop(DiscretePID; plant = DiscreteIntegrator(s0 = SVector(0.0, 0.0))),
                       vector_standby_loop(DiscretePID; plant = DiscreteIntegrator(s0 = SVector(0.0, 0.0))),
-                      pid_cascade(DiscretePID(Kp = 0.5, Ki = 0.1, Tt = 2.0, hold = true, tracking = true); hold = true, tracking = true),
+                      pid_cascade(DiscretePID(Kp = 0.5, Ki = 0.1, Tt = 2.0, saturation = AsPort(), engaged = AsPort(), v = AsPort())),
                       discrete_pid_cascade(hold = true),
                       tracker_loop(DiscreteLQRTracker(; tracker_loop_gains()...))))...,
                  (standby_siblings(standby_pid, standby_pid, DiscreteIntegrator(); delay = true), (mode = false,)),
                  (tracker_cascade(), (mode = false,)))
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set(u = inputs))
         end
     end
 
-    @testset "the loops' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
-        for model in (pid_single_loop(pid_controller(false, false)), vector_pid_loop(), vector_standby_loop(),
+    @testset "the loops' phase bodies, at Float64 and at ServiceDual, and their quiet boundaries allocate nothing (§9.8)" begin
+        for model in (pid_single_loop(pid_controller()), vector_pid_loop(), vector_standby_loop(),
                       scheduled_pid_loop(),
                       pid_single_loop(pid_assembly(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0)),
-                      pid_servo_loop(PID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, tracking = true)),
-                      pid_cascade(PID(Kp = 0.5, Ki = 0.1, Tt = 2.0, hold = true, tracking = true); hold = true, tracking = true),
+                      pid_servo_loop(PID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, v = AsPort())),
+                      pid_cascade(PID(Kp = 0.5, Ki = 0.1, Tt = 2.0, saturation = AsPort(), engaged = AsPort(), v = AsPort())),
                       tracker_loop(LQRTracker(; tracker_loop_gains()...)))
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
 
-    @testset "the PID's ports follow its two axes, the integral law's marked `NoFeedthrough` (§13.7, §8.2, D-313, D-385)" begin
+    @testset "the PID's ports are the parameters given as `AsPort()`, the integral law's marked `NoFeedthrough` (§13.7, §8.2, D-313, D-385)" begin
         @test u_types(PID(Kp = 1.0)) == (r = Float64, y = Float64)
-        @test u_types(PID(Kp = 1.0, hold = true)) ==
+        @test u_types(PID(Kp = 1.0, saturation = AsPort(), engaged = AsPort())) ==
               (r = Float64, y = Float64, saturation = NoFeedthrough{Int8}, engaged = NoFeedthrough{Bool})
-        @test u_types(PID(Kp = 1.0, Tt = 1.0, tracking = true)) == (r = Float64, y = Float64, v = NoFeedthrough{Float64})
-        @test u_types(PID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true)) ==
+        @test u_types(PID(Kp = 1.0, Tt = 1.0, v = AsPort())) == (r = Float64, y = Float64, v = NoFeedthrough{Float64})
+        @test u_types(PID(Kp = 1.0, Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort())) ==
               (r = Float64, y = Float64, saturation = NoFeedthrough{Int8}, engaged = NoFeedthrough{Bool},
                v = NoFeedthrough{Float64})
-        @test u_types(PID(Kp = SVector(1.0, 2.0), hold = true)).engaged === NoFeedthrough{SVector{2, Bool}}
+        @test u_types(PID(Kp = SVector(1.0, 2.0), saturation = AsPort(), engaged = AsPort())).engaged === NoFeedthrough{SVector{2, Bool}}
         @test u_types(PID(Kp = AsPort(), Ki = AsPort(), Tt = AsPort())) ==
               (r = Float64, y = Float64, Kp = Float64, Ki = NoFeedthrough{Float64}, Tt = NoFeedthrough{Float64})
         @test u_types(DiscreteLQRTracker(; merge(tracker_gains(), (K_int = AsPort(),))...)).K_int ===
               NoFeedthrough{SMatrix{2, 2, Float64, 4}}
         @test u_types(LQRTracker(; tracker_gains()...)).z === NoFeedthrough{SVector{2, Float64}}
         @test y_types(PID(Kp = 1.0)) == (u = Float64, u_raw = Float64)
-        @test PID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true) isa PID{Float64, true, true}
-        @test PID(Kp = 1.0, Tt = 1.0, tracking = true) isa PID{Float64, false, true}
-        # Tracking follows `v` at rate `1/Tt`, so a fixed infinite `Tt` is refused;
-        # the hold alone needs no `Tt`.
-        @test_throws ArgumentError PID(Kp = 1.0, tracking = true)
-        @test_throws ArgumentError PID(Kp = SVector(1.0, 2.0), Tt = SVector(1.0, Inf), tracking = true)
-        @test build(PID(Kp = 1.0, Tt = AsPort(), tracking = true)) isa Build
-        @test build(PID(Kp = 1.0, hold = true)) isa Build
+        @test PID(Kp = 1.0, Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()) isa PID{Float64}
+        @test PID(Kp = 1.0, Tt = 1.0, v = AsPort()) isa PID{Float64}
+        @test keys(u_types(PID(Kp = 1.0, saturation = AsPort()))) == (:r, :y, :saturation)
+        @test keys(u_types(PID(Kp = 1.0, engaged = AsPort()))) == (:r, :y, :engaged)
+        # `v` is followed at rate `1/Tt`, so a fixed infinite `Tt` is refused; the
+        # conditions alone need no `Tt`.
+        @test_throws ArgumentError PID(Kp = 1.0, v = AsPort())
+        @test_throws ArgumentError PID(Kp = 1.0, v = 0.0)
+        @test_throws ArgumentError PID(Kp = SVector(1.0, 2.0), Tt = SVector(1.0, Inf), v = AsPort())
+        @test build(PID(Kp = 1.0, Tt = AsPort(), v = AsPort())) isa Build
+        # `v` alone may be `nothing`.
+        for component_type in (PID, DiscretePID), name in keys(PID(Kp = 1.0).fixed)
+            name === :v && continue
+            err = failure(() -> component_type(; merge((Kp = 1.0,), (; name => nothing))...))
+            @test err isa ArgumentError && occursin("`$name`", err.msg)
+        end
+        @test build(PID(Kp = 1.0, saturation = AsPort(), engaged = AsPort())) isa Build
         @test u_types(PID(Kp = AsPort(), Ki = 0.5)) == (r = Float64, y = Float64, Kp = Float64)
-        @test keys(u_types(PID(Kp = 1.0, Ki = AsPort(), u_min = AsPort(), Tt = 1.0, hold = true, tracking = true))) ==
+        @test keys(u_types(PID(Kp = 1.0, Ki = AsPort(), u_min = AsPort(), Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()))) ==
               (:r, :y, :saturation, :engaged, :v, :Ki, :u_min)
-        @test fieldnames(typeof(PID(Kp = AsPort()).fixed)) == (:Ki, :Kd, :τd, :Tt, :u_min, :u_max, :b, :c)
+        @test fieldnames(typeof(PID(Kp = AsPort()).fixed)) == (:saturation, :engaged, :v, :Ki, :Kd, :τd, :Tt, :u_min, :u_max, :b, :c)
         @test u_types(PID(Kp = AsPort(), Ki = SVector(1.0, 2.0))).Kp === SVector{2, Float64}
     end
 
@@ -449,23 +462,29 @@ function test_library_controllers()
         # schedules `Kp` and `u_min`, their values moved into `u`.
         x = (u_int = 0.3, yf = 0.1)
         y = (u = 1.0, u_raw = 2.0)
-        for (hold, tracking, u, u_int_deriv) in
-                ((false, false, (r = 3.0, y = 0.5), 0.25),
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(1), engaged = true), -1.0),    # the gate holds
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(-1), engaged = true), 0.25),
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(0), engaged = true), 0.25),
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(0), engaged = false), -1.0),    # the freeze
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(-1), engaged = false), -1.0),    # the flag before the code
-                 (false, true, (r = 3.0, y = 0.5, v = 0.7), -0.05),
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(1), engaged = true, v = 0.7), -1.3),
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(0), engaged = true, v = 0.7), 0.25),    # the fallback
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(0), engaged = false, v = 0.7), -1.3),    # not engaged follows `v`
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(1), engaged = false, v = 0.7), -1.3),
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(-1), engaged = false, v = 0.7), -1.3)),    # the flag before the code
+        for (u, u_int_deriv) in
+                (((r = 3.0, y = 0.5), 0.25),
+                 ((r = 3.0, y = 0.5, saturation = Int8(1), engaged = true), -1.0),    # the gate holds
+                 ((r = 3.0, y = 0.5, saturation = Int8(-1), engaged = true), 0.25),
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), engaged = true), 0.25),
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), engaged = false), -1.0),    # the freeze
+                 ((r = 3.0, y = 0.5, saturation = Int8(-1), engaged = false), -1.0),    # the flag before the code
+                 ((r = 3.0, y = 0.5, v = 0.7), -0.05),
+                 ((r = 3.0, y = 0.5, saturation = Int8(1), engaged = true, v = 0.7), -1.3),
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), engaged = true, v = 0.7), 0.25),    # the fallback
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), engaged = false, v = 0.7), -1.3),    # not engaged follows `v`
+                 ((r = 3.0, y = 0.5, saturation = Int8(1), engaged = false, v = 0.7), -1.3),
+                 ((r = 3.0, y = 0.5, saturation = Int8(-1), engaged = false, v = 0.7), -1.3),    # the flag before the code
+                 ((r = 3.0, y = 0.5, saturation = Int8(1)), -1.0),    # one condition alone
+                 ((r = 3.0, y = 0.5, engaged = false), -1.0),
+                 ((r = 3.0, y = 0.5, saturation = Int8(1), v = 0.7), -1.3),
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), v = 0.7), 0.25),
+                 ((r = 3.0, y = 0.5, engaged = false, v = 0.7), -1.3),
+                 ((r = 3.0, y = 0.5, engaged = true, v = 0.7), 0.25)),
                 (controller, scheduled_values) in
-                ((pid_controller(hold, tracking), (;)),
+                ((pid_controller(; anti_windup_ports(u)...), (;)),
                  (PID(Kp = AsPort(), Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = AsPort(), u_max = 1.0;
-                      hold, tracking), (Kp = 1.0, u_min = -1.0)))
+                      anti_windup_ports(u)...), (Kp = 1.0, u_min = -1.0)))
             inputs = merge(u, scheduled_values)
             outputs = y_feedthrough(controller, (; x, u = inputs))
             @test outputs.u_raw ≈ 2.0 atol = 1e-12
@@ -494,7 +513,32 @@ function test_library_controllers()
         @test deriv.yf ≈ -26.0 atol = 1e-12
         @test deriv.u_int ≈ -4.25 atol = 1e-12
         @test pid_law(PID(; gains..., b = 1.0, c = 0.0), x, (r = 3.0, y = 0.5), y) ===
-              pid_law(pid_controller(false, false), x, (r = 3.0, y = 0.5), y)
+              pid_law(pid_controller(), x, (r = 3.0, y = 0.5), y)
+    end
+
+    @testset "a condition or a `v` given as a value acts as a port fed that value, under `Dual` too (§13.7, §7.2, D-385)" begin
+        conditions, x, y = (saturation = AsPort(), engaged = AsPort()), (u_int = 0.3, yf = 0.1), (u = 1.0, u_raw = 2.0)
+        for component_type in (PID, DiscretePID), gains in pid_gain_sets(),
+                saturation in Int8.((-1, 0, 1)), engaged in (false, true), v in (nothing, 0.7)
+            follow, fed = v === nothing ? ((;), (;)) : ((v = AsPort(),), (; v))
+            u = (r = 3.0, y = 0.5)
+            expected = pid_law(component_type(; gains..., conditions..., follow...), x, merge(u, (; saturation, engaged), fed), y)
+            @test pid_law(component_type(; gains..., conditions..., v), x, merge(u, (; saturation, engaged)), y) === expected
+            @test pid_law(component_type(; gains..., saturation = AsPort(), engaged, follow...), x,
+                          merge(u, (; saturation), fed), y) === expected
+            @test pid_law(component_type(; gains..., saturation, engaged = AsPort(), follow...), x,
+                          merge(u, (; engaged), fed), y) === expected
+            # With neither a port and no `v`, the values alone set the case.
+            v === nothing && @test pid_law(component_type(; gains..., saturation, engaged), x, u, y) === expected
+        end
+        # Not engaged on a `v` given as a value, `u̇_int = v - u_raw`.
+        for engaged in (false, true)
+            linearization = pid_linearization(pid_root_model(pid_controller(engaged = AsPort(), v = 0.7)), (; r = 0.0, y = 0.0, engaged))
+            @test isapprox(linearization.A, engaged ? [0.0 0.0; 0.0 -10.0] : [-1.0 -2.0; 0.0 -10.0]; atol = 1e-12)
+            @test isapprox(linearization.B, engaged ? [0.5 -0.5; 0.0 10.0] : [-1.0 3.0; 0.0 10.0]; atol = 1e-12)
+        end
+        vector_controller = PID(; map(SVector, pid_gain_sets()...)..., engaged = AsPort(), v = SVector(0.7, -0.3))
+        @test build(pid_root_model(vector_controller); activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "the PID's four spellings linearize by the law and walk under `Dual` (§13.7, §7.2, D-313)" begin
@@ -505,16 +549,16 @@ function test_library_controllers()
                              C = [1.0 2.0], D = [1.0 -3.0 0.0])
         both_matrices = (A = plain_matrices.A, B = [0.5 -0.5 0.0; 0.0 10.0 0.0],
                          C = plain_matrices.C, D = [1.0 -3.0 0.0])
-        for (hold, tracking, inputs, expected) in
-                ((false, false, (r = 0.0, y = 0.0), plain_matrices),
-                 (true, false, (r = 0.0, y = 0.0, saturation = Int8(0), engaged = true), plain_matrices),
-                 (false, true, (r = 0.0, y = 0.0, v = 0.0), tracking_matrices),
-                 (true, true, (r = 0.0, y = 0.0, saturation = Int8(0), engaged = true, v = 0.0), both_matrices))
-            model = pid_root_model(pid_controller(hold, tracking))
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+        for (inputs, expected) in
+                (((r = 0.0, y = 0.0), plain_matrices),
+                 ((r = 0.0, y = 0.0, saturation = Int8(0), engaged = true), plain_matrices),
+                 ((r = 0.0, y = 0.0, v = 0.0), tracking_matrices),
+                 ((r = 0.0, y = 0.0, saturation = Int8(0), engaged = true, v = 0.0), both_matrices))
+            model = pid_root_model(pid_controller(; anti_windup_ports(inputs)...))
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             init!(sim, set(u = inputs))
-            real_inputs = tracking ? (r = get_input("", :r), y = get_input("", :y), v = get_input("", :v)) :
+            real_inputs = haskey(inputs, :v) ? (r = get_input("", :r), y = get_input("", :y), v = get_input("", :v)) :
                                      (r = get_input("", :r), y = get_input("", :y))
             linearization = linearize(sim, taps(x = (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf)),
                                                 u = real_inputs, y = (u = get_output("", :u),)))
@@ -533,7 +577,7 @@ function test_library_controllers()
     end
 
     @testset "a tracking input wired from a clamp of the PID's own output builds, `v` being `NoFeedthrough` (§5.4, §8.2)" begin
-        @test build(pid_clamp_loop(); activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_clamp_loop(); activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "a scheduled parameter is a port: it carries partials, freezes through `Freeze`, and closes a cycle from the own output (§13.7, §5.4, §14.10)" begin
@@ -541,7 +585,7 @@ function test_library_controllers()
         # inside the limits, so `∂u/∂Kp = b r - y` and the correction is zero.
         controller = PID(; first(pid_gain_sets())..., Kp = AsPort())
         operating_point = (r = 1.0, y = 0.25, Kp = 1.0)
-        @test build(scheduled_pid_root(controller); activations = (Float64, LinearizeDual)) isa Build
+        @test build(scheduled_pid_root(controller); activations = (Float64, ServiceDual)) isa Build
         linearization = pid_linearization(scheduled_pid_root(controller), operating_point)
         @test linearization.D[1, 3] ≈ 0.75 atol = 1e-12
         @test all(iszero, linearization.B[:, 3])
@@ -554,10 +598,10 @@ function test_library_controllers()
         @test err isa DiagnosticError
         d = only(diagnostics(err))
         @test d isa AlgebraicCycle
-        @test d.wires == ["controller/u" => "gain/u", "gain/y" => "controller/Kp"]
-        @test build(scheduled_pid_cycle(:Ki); activations = (Float64, LinearizeDual)) isa Build
+        @test d.wires == [("controller", :u) => ("gain", :u), ("gain", :y) => ("controller", :Kp)]
+        @test build(scheduled_pid_cycle(:Ki); activations = (Float64, ServiceDual)) isa Build
         samples = loop_samples(sim -> signal(sim, "", :y), scheduled_pid_loop(), 20)
-        plain_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
+        plain_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller()), 20)
         @test maximum(abs.(samples .- plain_samples)) <= 1e-12
     end
 
@@ -571,20 +615,20 @@ function test_library_controllers()
         x1, x2 = (u_int = 0.3, yf = 0.1), (u_int = -0.1, yf = 1.2)
         y1, y2 = (u = 1.0, u_raw = 2.0), (u = -0.5, u_raw = -0.9)
         x, y = map(SVector, x1, x2), map(SVector, y1, y2)
-        for (hold, tracking, u1) in
-                ((false, false, (r = 3.0, y = 0.5)),
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(1), engaged = true)),
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(-1), engaged = true)),
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(0), engaged = true)),
-                 (false, true, (r = 3.0, y = 0.5, v = 0.7)),
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(1), engaged = true, v = 0.7)),
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(0), engaged = true, v = 0.7)))
-            u2 = merge(u1, (r = 1.0, y = 2.0), tracking ? (v = -0.3,) : (;))
-            u = map(SVector, u1, u2)
+        for u1 in
+                (((r = 3.0, y = 0.5)),
+                 ((r = 3.0, y = 0.5, saturation = Int8(1), engaged = true)),
+                 ((r = 3.0, y = 0.5, saturation = Int8(-1), engaged = true)),
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), engaged = true)),
+                 ((r = 3.0, y = 0.5, v = 0.7)),
+                 ((r = 3.0, y = 0.5, saturation = Int8(1), engaged = true, v = 0.7)),
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), engaged = true, v = 0.7)))
+            u2 = merge(u1, (r = 1.0, y = 2.0), haskey(u1, :v) ? (v = -0.3,) : (;))
+            u, ports = map(SVector, u1, u2), anti_windup_ports(u1)
             for component_type in (PID, DiscretePID)
-                first_law = pid_law(component_type(; first_gains..., hold, tracking), x1, u1, y1)
-                second_law = pid_law(component_type(; second_gains..., hold, tracking), x2, u2, y2)
-                vector_law = pid_law(component_type(; stacked_gains..., hold, tracking), x, u, y)
+                first_law = pid_law(component_type(; first_gains..., ports...), x1, u1, y1)
+                second_law = pid_law(component_type(; second_gains..., ports...), x2, u2, y2)
+                vector_law = pid_law(component_type(; stacked_gains..., ports...), x, u, y)
                 for (first_part, second_part, vector_part) in zip(first_law, second_law, vector_law),
                         name in keys(vector_part)
                     @test vector_part[name] isa SVector{2, typeof(first_part[name])}
@@ -593,9 +637,9 @@ function test_library_controllers()
                 end
             end
         end
-        @test build(vector_pid_loop(); activations = (Float64, LinearizeDual)) isa Build
+        @test build(vector_pid_loop(); activations = (Float64, ServiceDual)) isa Build
         samples = loop_samples(sim -> signal(sim, "", :y), vector_pid_loop(), 20)
-        first_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller(false, false)), 20)
+        first_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(pid_controller()), 20)
         second_samples = loop_samples(sim -> signal(sim, "", :y), pid_single_loop(PID(; second_gains...); level = 3.0), 20)
         @test maximum(abs.(getindex.(samples, 1) .- first_samples)) <= 1e-12
         @test maximum(abs.(getindex.(samples, 2) .- second_samples)) <= 1e-12
@@ -604,7 +648,7 @@ function test_library_controllers()
 
     @testset "the PID's correction against its own limits stops a single loop's windup (§13.7, D-313)" begin
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, u_min = -1.0, u_max = 1.0)
-        @test build(pid_single_loop(PID(; gains..., Tt = 1.0)); activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_single_loop(PID(; gains..., Tt = 1.0)); activations = (Float64, ServiceDual)) isa Build
         uncorrected, corrected =
             (loop_samples(sim -> (y = signal(sim, "", :y), u_int = state(sim, "controller").u_int),
                           pid_single_loop(PID(; gains..., Tt = Tt)), 40) for Tt in (Inf, 1.0))
@@ -618,7 +662,7 @@ function test_library_controllers()
 
     @testset "the PID assembled from library components runs and linearizes as the primitive (§13.7, §5.4, §8.5)" begin
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, u_min = -1.0, u_max = 1.0)
-        @test build(pid_single_loop(pid_assembly(; gains...)); activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_single_loop(pid_assembly(; gains...)); activations = (Float64, ServiceDual)) isa Build
         # One law in another association order. The assembly's integral term is
         # its child `int`, and its `u` a face. At `Tt = 2.0` the division by `Tt`
         # changes the correction.
@@ -637,9 +681,9 @@ function test_library_controllers()
         # Each as the root, its ports as root inputs, at a free operating point.
         plain_matrices = (A = [0.0 0.0; 0.0 -10.0], B = [0.5 -0.5; 0.0 10.0], C = [1.0 2.0], D = [1.0 -3.0])
         for (model, state_taps) in
-                ((pid_root_model(pid_controller(false, false)), (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf))),
+                ((pid_root_model(pid_controller()), (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf))),
                  (pid_assembly(; gains...), (u_int = get_state("int"), yf = get_state("lag"))))
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             init!(sim, set(u = (r = 0.0, y = 0.0)))
             linearization = linearize(sim, taps(x = state_taps, u = (r = get_input("", :r), y = get_input("", :y)),
@@ -654,9 +698,9 @@ function test_library_controllers()
     @testset "the tracking PID follows a stateful servo, whose `v` from state closes no cycle (§13.7, §5.4, D-313)" begin
         # The positive half of the cycle refusal above.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1)
-        @test build(pid_servo_loop(PID(; gains..., tracking = true, Tt = 1.0)); activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_servo_loop(PID(; gains..., v = AsPort(), Tt = 1.0)); activations = (Float64, ServiceDual)) isa Build
         untracked, tracked = (loop_samples(sim -> signal(sim, "", :y), pid_servo_loop(controller), 40)
-                              for controller in (PID(; gains...), PID(; gains..., tracking = true, Tt = 1.0)))
+                              for controller in (PID(; gains...), PID(; gains..., v = AsPort(), Tt = 1.0)))
         @test maximum(untracked) > 8.5    # 8.71
         @test maximum(tracked) < 6.5      # 5.96
         @test untracked[end] ≈ 5.0 atol = 1e-2
@@ -667,14 +711,14 @@ function test_library_controllers()
         # pid_anti_windup.md, section 3: a shorter `Tt` slaves an ungated
         # integrator to the inner loop's transients, and costs a gated one nothing.
         gains = (Kp = 0.5, Ki = 0.1)
-        @test build(pid_cascade(PID(; gains..., Tt = 2.0, hold = true, tracking = true); hold = true, tracking = true);
-                    activations = (Float64, LinearizeDual)) isa Build
+        conditions = (saturation = AsPort(), engaged = AsPort())
+        @test build(pid_cascade(PID(; gains..., Tt = 2.0, conditions..., v = AsPort()));
+                    activations = (Float64, ServiceDual)) isa Build
         plain, held, tracking_long, tracking_short, gated_long, gated_short =
             (loop_samples(sim -> signal(sim, "", :y),
-                          pid_cascade(PID(; gains..., Tt = Tt, hold = hold, tracking = tracking);
-                                      hold = hold, tracking = tracking), 60)
-             for (hold, tracking, Tt) in ((false, false, Inf), (true, false, Inf), (false, true, 2.0),
-                                          (false, true, 0.5), (true, true, 2.0), (true, true, 0.5)))
+                          pid_cascade(PID(; gains..., ports...)), 60)
+             for ports in ((;), conditions, (v = AsPort(), Tt = 2.0), (v = AsPort(), Tt = 0.5),
+                           (; conditions..., v = AsPort(), Tt = 2.0), (; conditions..., v = AsPort(), Tt = 0.5)))
         @test maximum(plain) - maximum(held) > 2.0                              # 8.33 against 6.10
         @test maximum(gated_long) < maximum(held) && maximum(gated_short) < maximum(held)
         @test maximum(tracking_short) - maximum(tracking_long) > 1.0            # 7.27 against 6.13
@@ -696,24 +740,29 @@ function test_library_controllers()
         s = (u_int = 0.3, yf = 0.1)
         y = (u = 1.0, u_raw = 2.0)
         Δt = 0.01
-        for (hold, tracking, u, u_int_next) in
-                ((false, false, (r = 3.0, y = 0.5), 0.30254983374916805),
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(1), engaged = true), 0.29004983374916804),    # the gate holds
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(-1), engaged = true), 0.30254983374916805),
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(0), engaged = true), 0.30254983374916805),
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(0), engaged = false), 0.29004983374916804),    # the freeze
-                 (true, false, (r = 3.0, y = 0.5, saturation = Int8(-1), engaged = false), 0.29004983374916804),    # the flag before the code
-                 (false, true, (r = 3.0, y = 0.5, v = 0.7), 0.2995647838739185),
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(1), engaged = true, v = 0.7), 0.2870647838739185),
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(0), engaged = true, v = 0.7), 0.30254983374916805),    # the fallback
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(0), engaged = false, v = 0.7),
+        for (u, u_int_next) in
+                (((r = 3.0, y = 0.5), 0.30254983374916805),
+                 ((r = 3.0, y = 0.5, saturation = Int8(1), engaged = true), 0.29004983374916804),    # the gate holds
+                 ((r = 3.0, y = 0.5, saturation = Int8(-1), engaged = true), 0.30254983374916805),
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), engaged = true), 0.30254983374916805),
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), engaged = false), 0.29004983374916804),    # the freeze
+                 ((r = 3.0, y = 0.5, saturation = Int8(-1), engaged = false), 0.29004983374916804),    # the flag before the code
+                 ((r = 3.0, y = 0.5, v = 0.7), 0.2995647838739185),
+                 ((r = 3.0, y = 0.5, saturation = Int8(1), engaged = true, v = 0.7), 0.2870647838739185),
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), engaged = true, v = 0.7), 0.30254983374916805),    # the fallback
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), engaged = false, v = 0.7),
                   0.2870647838739185),    # not engaged follows `v`
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(1), engaged = false, v = 0.7), 0.2870647838739185),
-                 (true, true, (r = 3.0, y = 0.5, saturation = Int8(-1), engaged = false, v = 0.7),
-                  0.2870647838739185)),    # the flag before the code
+                 ((r = 3.0, y = 0.5, saturation = Int8(1), engaged = false, v = 0.7), 0.2870647838739185),
+                 ((r = 3.0, y = 0.5, saturation = Int8(-1), engaged = false, v = 0.7),
+                  0.2870647838739185),    # the flag before the code
+                 ((r = 3.0, y = 0.5, saturation = Int8(1)), 0.29004983374916804),    # one condition alone
+                 ((r = 3.0, y = 0.5, engaged = false), 0.29004983374916804),
+                 ((r = 3.0, y = 0.5, saturation = Int8(0), v = 0.7), 0.30254983374916805),
+                 ((r = 3.0, y = 0.5, engaged = false, v = 0.7), 0.2870647838739185),
+                 ((r = 3.0, y = 0.5, engaged = true, v = 0.7), 0.30254983374916805)),
                 (controller, scheduled_values) in
-                ((DiscretePID(; gains..., hold = hold, tracking = tracking), (;)),
-                 (DiscretePID(; gains..., Ki = AsPort(), Tt = AsPort(), hold, tracking), (Ki = 0.5, Tt = 1.0)))
+                ((DiscretePID(; gains..., anti_windup_ports(u)...), (;)),
+                 (DiscretePID(; gains..., Ki = AsPort(), Tt = AsPort(), anti_windup_ports(u)...), (Ki = 0.5, Tt = 1.0)))
             inputs = merge(u, scheduled_values)
             outputs = y_feedthrough(controller, (; s, u = inputs, Δt))
             @test outputs.u_raw ≈ 2.0727272727272723 atol = 1e-12
@@ -747,13 +796,13 @@ function test_library_controllers()
         # At `τd = 0` the D term is the backward difference, `0.1 / Δt`.
         @test y_feedthrough(DiscretePID(Kp = 1.0, Kd = 0.2, τd = 0.0),
                        (; s = (u_int = 0.0, yf = 0.4), u = (r = 0.0, y = 0.5), Δt)).u_raw == -2.5
-        @test u_types(DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true)) ==
+        @test u_types(DiscretePID(Kp = 1.0, Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort())) ==
               (r = Float64, y = Float64, saturation = NoFeedthrough{Int8}, engaged = NoFeedthrough{Bool}, v = NoFeedthrough{Float64})
         @test y_types(DiscretePID(Kp = 1.0)) == (u = Float64, u_raw = Float64, saturated = Int8)
         @test s_init(DiscretePID(Kp = 1.0)) === (u_int = 0.0, yf = 0.0)
-        @test PID(Kp = 1.0) isa Redstone.Library.AbstractPID{Float64, false, false}
-        @test DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true) isa Redstone.Library.AbstractPID{Float64, true, true}
-        @test DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true) isa Redstone.Library.AbstractAntiWindupController{true, true}
+        @test PID(Kp = 1.0) isa Redstone.Library.AbstractPID{Float64}
+        @test DiscretePID(Kp = 1.0, Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()) isa Redstone.Library.AbstractPID{Float64}
+        @test DiscretePID(Kp = 1.0, Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()) isa Redstone.Library.AbstractAntiWindupController
         @test Redstone.has_stage(y_feedthrough, DiscretePID(Kp = 1.0))
         @test !Redstone.has_stage(y_state, DiscretePID(Kp = 1.0))
     end
@@ -763,50 +812,48 @@ function test_library_controllers()
         # and limits: 5.327 at 11.3 on the single loop, 5.931 at 23.6 on the servo,
         # 5.202 at 26.9 on the cascade.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, u_min = -1.0, u_max = 1.0)
-        @test build(pid_single_loop(DiscretePID(; gains..., Tt = 1.0)); activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_single_loop(DiscretePID(; gains..., Tt = 1.0)); activations = (Float64, ServiceDual)) isa Build
         for (model, t_end, peak, settled) in
                 ((pid_single_loop(DiscretePID(; gains..., Tt = 1.0)), 40, 5.329, 11.3),
                  (pid_single_loop(DiscretePID(; gains..., Tt = Inf)), 40, 8.194, 18.7),
                  (pid_single_loop(DiscretePID(; gains..., Tt = 0.0)), 40, 5.229, 11.4),
                  (pid_single_loop(DiscretePID(; gains..., τd = 0.0, Tt = 1.0)), 40, 5.331, 11.2),
                  (pid_single_loop(DiscretePID(; gains..., Tt = 1.0); plant = DiscreteIntegrator()), 40, 5.329, 11.3),
-                 (pid_servo_loop(DiscretePID(; gains..., Tt = 1.0, tracking = true)), 40, 5.935, 23.6),
-                 (pid_cascade(DiscretePID(Kp = 0.5, Ki = 0.1, Tt = 2.0, hold = true, tracking = true);
-                              hold = true, tracking = true), 60, 5.202, 27.0))
+                 (pid_servo_loop(DiscretePID(; gains..., Tt = 1.0, v = AsPort())), 40, 5.935, 23.6),
+                 (pid_cascade(DiscretePID(Kp = 0.5, Ki = 0.1, Tt = 2.0, saturation = AsPort(), engaged = AsPort(), v = AsPort())), 60, 5.202, 27.0))
             samples = loop_samples(sim -> signal(sim, "", :y), model, t_end)
             @test maximum(samples) ≈ peak atol = 0.005
             @test settling_time(samples) == settled
         end
         @test build(pid_single_loop(DiscretePID(; gains..., Tt = 1.0); plant = DiscreteIntegrator())) isa Build
-        @test build(pid_cascade(DiscretePID(Kp = 0.5, Ki = 0.1, Tt = 2.0, hold = true, tracking = true);
-                                hold = true, tracking = true); activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_cascade(DiscretePID(Kp = 0.5, Ki = 0.1, Tt = 2.0, saturation = AsPort(), engaged = AsPort(), v = AsPort())); activations = (Float64, ServiceDual)) isa Build
         # The hold wired from a discrete limited integrator's stage-1 code.
-        @test build(discrete_hold_loop(DiscretePID(; gains..., Tt = 1.0, hold = true))) isa Build
+        @test build(discrete_hold_loop(DiscretePID(; gains..., Tt = 1.0, saturation = AsPort(), engaged = AsPort()))) isa Build
     end
 
     @testset "a tracking input wired from a clamp of the discrete PID's own output builds, `v` being `NoFeedthrough` (§5.4, §8.2)" begin
-        @test build(pid_clamp_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, Tt = 1.0, tracking = true));
-                    activations = (Float64, LinearizeDual)) isa Build
+        @test build(pid_clamp_loop(DiscretePID(Kp = 1.0, Ki = 0.5, Kd = 0.2, Tt = 1.0, v = AsPort()));
+                    activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "a tracking controller not engaged follows the selected command and engages without a bump, and the switch with no delay builds, `v` and `engaged` being `NoFeedthrough` (§13.7, §5.4, §8.2, §13.8, D-385)" begin
         # Each sibling's `u` reaches the switch and the switch's output its `v`,
         # which adds no edge on either tier.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1)
-        discrete_pair = DiscretePID(; gains..., Tt = 0.1, hold = true, tracking = true)
-        continuous_pair = PID(; gains..., Tt = 0.1, hold = true, tracking = true)
+        discrete_pair = DiscretePID(; gains..., Tt = 0.1, saturation = AsPort(), engaged = AsPort(), v = AsPort())
+        continuous_pair = PID(; gains..., Tt = 0.1, saturation = AsPort(), engaged = AsPort(), v = AsPort())
         # With the marks stripped the edges return, and with them the refusal.
         for (pair, plant) in ((discrete_pair, DiscreteIntegrator()), (continuous_pair, Integrator()))
-            @test build(standby_siblings(pair, pair, plant; delay = false); activations = (Float64, LinearizeDual)) isa Build
+            @test build(standby_siblings(pair, pair, plant; delay = false); activations = (Float64, ServiceDual)) isa Build
             stripped = MarksStripped(pair)
             d = only(diagnostics(failure(() -> build(standby_siblings(stripped, stripped, plant; delay = false)))))
             @test d isa AlgebraicCycle
-            @test d.wires == ["a/u" => "sel/in1", "sel/y" => "a/v", "sel/y" => "b/v", "b/u" => "sel/in2"]
+            @test d.wires == [("a", :u) => ("sel", :in1), ("sel", :y) => ("a", :v), ("sel", :y) => ("b", :v), ("b", :u) => ("sel", :in2)]
             @test build(standby_siblings(stripped, stripped, plant; delay = true)) isa Build
         end
         @test build(standby_siblings(continuous_pair, continuous_pair, Integrator(); delay = true)) isa Build
         model = standby_siblings(discrete_pair, discrete_pair, DiscreteIntegrator(); delay = true)
-        @test build(model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(model; activations = (Float64, ServiceDual)) isa Build
         plain = DiscretePID(; gains..., Tt = 0.1)
         @test switchover_bump(model) < 0.01                                                                # 0.0042
         @test switchover_bump(standby_siblings(plain, plain, DiscreteIntegrator(); delay = true)) > 4.0    # 4.76
@@ -819,19 +866,19 @@ function test_library_controllers()
         # of its own, `a`'s `u_int` moves on exactly the frames its `u_raw` passes
         # `u_max`, 50 to 86, and holds before and after.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 0.1)
-        frozen_pair = DiscretePID(; gains..., hold = true)
+        frozen_pair = DiscretePID(; gains..., saturation = AsPort(), engaged = AsPort())
         model = standby_siblings(frozen_pair, frozen_pair, DiscreteIntegrator(); delay = false)
-        @test build(model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(model; activations = (Float64, ServiceDual)) isa Build
         sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
         init!(sim, set(u = (mode = false,)))
         u_int0 = state(sim, "a").u_int
         u_ints = [(step!(sim; frames = 1); state(sim, "a").u_int) for _ in 1:200]
         @test all(u_int -> u_int === u_int0, u_ints)
-        tracking_pair = DiscretePID(; gains..., hold = true, tracking = true)
+        tracking_pair = DiscretePID(; gains..., saturation = AsPort(), engaged = AsPort(), v = AsPort())
         @test switchover_bump(model) -
               switchover_bump(standby_siblings(tracking_pair, tracking_pair, DiscreteIntegrator(); delay = true)) ≈
               2.259898927223488 atol = 1e-9    # 2.264 against 0.0042
-        limited_pair = DiscretePID(; gains..., u_min = -1.0, u_max = 1.0, hold = true)
+        limited_pair = DiscretePID(; gains..., u_min = -1.0, u_max = 1.0, saturation = AsPort(), engaged = AsPort())
         limited_sim = Simulation(standby_siblings(limited_pair, limited_pair, DiscreteIntegrator(); delay = false);
                                  Δt_frame = 1//100, Δt_base = 1//100)
         init!(limited_sim, set(u = (mode = false,)))
@@ -846,7 +893,7 @@ function test_library_controllers()
         # The inner PID publishes the code at the tick `u_raw` first passes
         # `u_max`, and the outer update of that tick reads it. Up to the tick
         # before, the two runs are one.
-        @test build(discrete_pid_cascade(hold = true); activations = (Float64, LinearizeDual)) isa Build
+        @test build(discrete_pid_cascade(hold = true); activations = (Float64, ServiceDual)) isa Build
         free, held = (cascade_frames(discrete_pid_cascade(; hold), 3000) for hold in (false, true))
         first_saturated = findfirst(frame -> frame.u_raw > 1, free)
         @test free[first_saturated - 1].saturated === Int8(0)
@@ -858,23 +905,23 @@ function test_library_controllers()
         @test maximum(frame -> frame.u_int, free) - maximum(frame -> frame.u_int, held) ≈ 1.263572812631148 atol = 1e-9    # 6.26 against 5.00
     end
 
-    @testset "the tracker's ports and parameters follow its sizes and its two axes (§13.7, D-383, D-385)" begin
+    @testset "the tracker's ports and parameters follow its sizes, and any parameter given as `AsPort()` is a port (§13.7, D-383, D-385)" begin
         signals = (x = SVector{2, Float64}, z = NoFeedthrough{SVector{2, Float64}}, z_ref = SVector{2, Float64})
         @test u_types(LQRTracker(; tracker_gains()...)) == signals
-        @test u_types(LQRTracker(; tracker_gains()..., hold = true, tracking = true)) ==
+        @test u_types(LQRTracker(; tracker_gains()..., saturation = AsPort(), engaged = AsPort(), v = AsPort())) ==
               merge(signals, (saturation = NoFeedthrough{SVector{2, Int8}}, engaged = NoFeedthrough{SVector{2, Bool}}, v = NoFeedthrough{SVector{2, Float64}}))
-        @test u_types(DiscreteLQRTracker(; tracker_gains()..., hold = true)) ==
+        @test u_types(DiscreteLQRTracker(; tracker_gains()..., saturation = AsPort(), engaged = AsPort())) ==
               merge(signals, (saturation = NoFeedthrough{SVector{2, Int8}}, engaged = NoFeedthrough{SVector{2, Bool}}))
         @test y_types(LQRTracker(; tracker_gains()...)) == (u = SVector{2, Float64}, u_raw = SVector{2, Float64})
         @test y_types(DiscreteLQRTracker(; tracker_gains()...)) ==
               (u = SVector{2, Float64}, u_raw = SVector{2, Float64}, saturated = SVector{2, Int8})
-        @test LQRTracker(; tracker_gains()...) isa LQRTracker{2, 2, 2, false, false}
-        @test DiscreteLQRTracker(; tracker_gains()..., hold = true) isa
-              Redstone.Library.AbstractLQRTracker{2, 2, 2, true, false}
-        @test LQRTracker(; tracker_gains()..., hold = true, tracking = true) isa Redstone.Library.AbstractAntiWindupController{true, true}
+        @test LQRTracker(; tracker_gains()...) isa LQRTracker{2, 2, 2}
+        @test DiscreteLQRTracker(; tracker_gains()..., saturation = AsPort(), engaged = AsPort()) isa
+              Redstone.Library.AbstractLQRTracker{2, 2, 2}
+        @test LQRTracker(; tracker_gains()..., saturation = AsPort(), engaged = AsPort(), v = AsPort()) isa Redstone.Library.AbstractAntiWindupController
         @test u_types(LQRTracker(; tracker_gains()..., K_fbk = AsPort())).K_fbk === SMatrix{2, 2, Float64, 4}
         @test keys(u_types(LQRTracker(; tracker_gains()..., K_int = AsPort(), u_min = AsPort(),
-                                      hold = true, tracking = true))) ==
+                                      saturation = AsPort(), engaged = AsPort(), v = AsPort()))) ==
               (:x, :z, :z_ref, :saturation, :engaged, :v, :K_int, :u_min)
         # No value carries a size, so the refusal names the explicit spelling,
         # which takes them.
@@ -895,11 +942,11 @@ function test_library_controllers()
         err = failure(() -> LQRTracker(; tracker_gains()..., z_trim = [0.5, 0.6, 0.7]))
         @test err isa ArgumentError && occursin("`z_trim` is 3 where 2", err.msg)
         @test_throws ArgumentError LQRTracker(; tracker_gains()..., u_max = [1.0, 2.0, 3.0])
-        @test_throws ArgumentError LQRTracker(; tracker_gains()..., Tt = Inf, tracking = true)
-        @test_throws ArgumentError DiscreteLQRTracker(; tracker_gains()..., Tt = SVector(1.0, Inf), tracking = true)
-        @test build(LQRTracker(; tracker_gains()..., Tt = AsPort(), tracking = true)) isa Build
+        @test_throws ArgumentError LQRTracker(; tracker_gains()..., Tt = Inf, v = AsPort())
+        @test_throws ArgumentError DiscreteLQRTracker(; tracker_gains()..., Tt = SVector(1.0, Inf), v = AsPort())
+        @test build(LQRTracker(; tracker_gains()..., Tt = AsPort(), v = AsPort())) isa Build
         @test fieldnames(typeof(LQRTracker(; tracker_gains()..., K_int = AsPort()).fixed)) ==
-              (:K_fbk, :K_fwd, :x_trim, :u_trim, :z_trim, :Tt, :u_min, :u_max)
+              (:saturation, :engaged, :v, :K_fbk, :K_fwd, :x_trim, :u_trim, :z_trim, :Tt, :u_min, :u_max)
         @test LQRTracker(; tracker_gains()..., Tt = SVector(1.0, 2.0)).fixed.Tt === SVector(1.0, 2.0)
         @test LQRTracker(; tracker_gains()...).fixed.u_max === SVector(1.0, 1.0)
         @test LQRTracker(K_fbk = [1.0 0; 0 1], K_fwd = [1.0 -1; 2 4]).fixed.K_int === zero(SMatrix{2, 2, Float64, 4})
@@ -922,39 +969,41 @@ function test_library_controllers()
         s = SVector(0.05, -0.05)
         Δt = 0.01
         engaged, not_engaged = SVector(true, true), SVector(false, false)
-        for (hold, tracking, axis_inputs, u_int_deriv, u_int_next) in
-                ((false, false, (;), SVector(0.25, -0.1), SVector(0.0525, -0.05100062395963412)),
-                 (true, false, (saturation = SVector{2, Int8}(1, 0), engaged), SVector(0.0, -0.1),
+        for (axis_inputs, u_int_deriv, u_int_next) in
+                (((;), SVector(0.25, -0.1), SVector(0.0525, -0.05100062395963412)),
+                 ((saturation = SVector{2, Int8}(1, 0), engaged), SVector(0.0, -0.1),
                   SVector(0.05, -0.05100062395963412)),    # the gate holds channel 1
-                 (true, false, (saturation = SVector{2, Int8}(-1, 0), engaged), SVector(0.25, -0.1),
+                 ((saturation = SVector{2, Int8}(-1, 0), engaged), SVector(0.25, -0.1),
                   SVector(0.0525, -0.05100062395963412)),
-                 (true, false, (saturation = SVector{2, Int8}(0, -1), engaged), SVector(0.25, 0.025),
+                 ((saturation = SVector{2, Int8}(0, -1), engaged), SVector(0.25, 0.025),
                   SVector(0.0525, -0.049750623959634116)),    # and channel 2
-                 (true, false, (saturation = SVector{2, Int8}(0, 0), engaged = not_engaged), SVector(0.0, 0.025),
+                 ((saturation = SVector{2, Int8}(0, 0), engaged = not_engaged), SVector(0.0, 0.025),
                   SVector(0.05, -0.049750623959634116)),    # the freeze
-                 (false, true, (; v), SVector(-0.125, 0.1), SVector(0.04875935939451174, -0.049005615636707044)),
-                 (true, true, (saturation = SVector{2, Int8}(1, 0), engaged, v), SVector(-0.375, -0.1),
+                 ((; v), SVector(-0.125, 0.1), SVector(0.04875935939451174, -0.049005615636707044)),
+                 ((saturation = SVector{2, Int8}(1, 0), engaged, v), SVector(-0.375, -0.1),
                   SVector(0.046259359394511736, -0.05100062395963412)),    # the fallback in channel 2
-                 (true, true, (saturation = SVector{2, Int8}(0, 0), engaged, v), SVector(0.25, -0.1),
+                 ((saturation = SVector{2, Int8}(0, 0), engaged, v), SVector(0.25, -0.1),
                   SVector(0.0525, -0.05100062395963412)),
-                 (true, true, (saturation = SVector{2, Int8}(0, 0), engaged = not_engaged, v), SVector(-0.375, 0.225),
+                 ((saturation = SVector{2, Int8}(0, 0), engaged = not_engaged, v), SVector(-0.375, 0.225),
                   SVector(0.046259359394511736, -0.04775561563670704)),    # not engaged follows `v`
-                 (true, true, (saturation = SVector{2, Int8}(1, 0), engaged = not_engaged, v), SVector(-0.375, 0.225),
+                 ((saturation = SVector{2, Int8}(1, 0), engaged = not_engaged, v), SVector(-0.375, 0.225),
                   SVector(0.046259359394511736, -0.04775561563670704)),
-                 (true, true, (saturation = SVector{2, Int8}(-1, 0), engaged = not_engaged, v), SVector(-0.375, 0.225),
+                 ((saturation = SVector{2, Int8}(-1, 0), engaged = not_engaged, v), SVector(-0.375, 0.225),
                   SVector(0.046259359394511736, -0.04775561563670704)),    # the flag before the code
-                 (true, true, (saturation = SVector{2, Int8}(0, 0), engaged = SVector(true, false), v), SVector(0.25, 0.225),
-                  SVector(0.0525, -0.04775561563670704))),    # a flag per channel
+                 ((saturation = SVector{2, Int8}(0, 0), engaged = SVector(true, false), v), SVector(0.25, 0.225),
+                  SVector(0.0525, -0.04775561563670704)),    # a flag per channel
+                 ((engaged = SVector(true, false), v), SVector(0.25, 0.225), SVector(0.0525, -0.04775561563670704)),    # and alone
+                 ((saturation = SVector{2, Int8}(1, 0),), SVector(0.0, -0.1), SVector(0.05, -0.05100062395963412))),
                 (scheduled, scheduled_values) in
                 (((;), (;)),
                  ((K_int = AsPort(), u_min = AsPort()), (K_int = SMatrix{2, 2}(0.5, 0.0, 0.0, 0.25), u_min = SVector(-0.7, -0.7))))
             u = merge(signals, axis_inputs, scheduled_values)
-            controller = LQRTracker(; gains..., scheduled..., hold, tracking)
+            controller = LQRTracker(; gains..., scheduled..., anti_windup_ports(axis_inputs)...)
             outputs = y_feedthrough(controller, (; x, u))
             @test outputs.u_raw ≈ SVector(0.95, -0.75) atol = 1e-12
             @test outputs.u ≈ SVector(0.95, -0.7) atol = 1e-12
             @test x_deriv(controller, (; x, u, y = outputs)) ≈ u_int_deriv atol = 1e-12
-            controller = DiscreteLQRTracker(; gains..., scheduled..., hold, tracking)
+            controller = DiscreteLQRTracker(; gains..., scheduled..., anti_windup_ports(axis_inputs)...)
             outputs = y_feedthrough(controller, (; s, u, Δt))
             @test outputs.u_raw ≈ SVector(0.95, -0.75) atol = 1e-12
             @test outputs.u ≈ SVector(0.95, -0.7) atol = 1e-12
@@ -1003,7 +1052,7 @@ function test_library_controllers()
         @test samples[first_saturated - 1].saturated === SVector{2, Int8}(0, 0)
         @test samples[first_saturated].saturated === SVector{2, Int8}(1, 0)
         for component_type in (LQRTracker, DiscreteLQRTracker)
-            @test build(tracker_loop(component_type(; integral...)); activations = (Float64, LinearizeDual)) isa Build
+            @test build(tracker_loop(component_type(; integral...)); activations = (Float64, ServiceDual)) isa Build
         end
     end
 
@@ -1014,9 +1063,9 @@ function test_library_controllers()
         for component_type in (LQRTracker, DiscreteLQRTracker)
             d = only(diagnostics(failure(() -> build(tracker_cycle(component_type(; gains...), :z_ref)))))
             @test d isa AlgebraicCycle
-            @test d.wires == ["controller/u" => "feedback/in1", "feedback/y" => "controller/z_ref"]
-            @test build(tracker_cycle(component_type(; gains..., tracking = true), :v);
-                        activations = (Float64, LinearizeDual)) isa Build
+            @test d.wires == [("controller", :u) => ("feedback", :in1), ("feedback", :y) => ("controller", :z_ref)]
+            @test build(tracker_cycle(component_type(; gains..., v = AsPort()), :v);
+                        activations = (Float64, ServiceDual)) isa Build
         end
     end
 
@@ -1026,14 +1075,14 @@ function test_library_controllers()
                                    (DiscreteLQRTracker(; tracker_gains()...), :z_ref))
             d = only(diagnostics(failure(() -> build(code_loop(controller, face; delay = false)))))
             @test d isa AlgebraicCycle
-            @test d.wires == ["controller/saturated" => "feedback/u", "feedback/y" => "controller/$face"]
+            @test d.wires == [("controller", :saturated) => ("feedback", :u), ("feedback", :y) => ("controller", face)]
             @test build(code_loop(controller, face; delay = true)) isa Build
         end
     end
 
     @testset "a loop from a controller's own output into any one of its marked faces builds, and with the marks stripped is refused, on both families and tiers (§5.4, §5.5, §8.2)" begin
         # The faces are listed here, not read off the marks, so a dropped mark fails.
-        anti_windup = (hold = true, tracking = true)
+        anti_windup = (saturation = AsPort(), engaged = AsPort(), v = AsPort())
         pid_gains = (Kp = 1.0, Ki = AsPort(), Kd = 0.2, Tt = AsPort(), anti_windup...)
         tracker_scheduled = (tracker_loop_gains()..., K_int = AsPort(), Tt = AsPort(), anti_windup...)
         pid_faces = (:saturation, :engaged, :v, :Ki, :Tt)
@@ -1042,10 +1091,10 @@ function test_library_controllers()
                                     (LQRTracker(; tracker_scheduled...), tracker_faces),
                                     (DiscreteLQRTracker(; tracker_scheduled...), tracker_faces))
             for face in faces
-                @test build(face_loop(controller, face); activations = (Float64, LinearizeDual)) isa Build
+                @test build(face_loop(controller, face); activations = (Float64, ServiceDual)) isa Build
                 d = only(diagnostics(failure(() -> build(face_loop(MarksStripped(controller), face)))))
                 @test d isa AlgebraicCycle
-                @test d.wires == ["controller/u" => "feedback/u", "feedback/y" => "controller/$face"]
+                @test d.wires == [("controller", :u) => ("feedback", :u), ("feedback", :y) => ("controller", face)]
             end
         end
     end
@@ -1056,8 +1105,8 @@ function test_library_controllers()
         # names the switch's inputs alone. With `b` in command, `a`'s integral
         # term converges on the selected command at `Tt = 1` as the plant settles.
         for component_type in (LQRTracker, DiscreteLQRTracker)
-            model = tracker_siblings(component_type(; tracker_loop_gains()..., hold = true, tracking = true))
-            built = build(model; activations = (Float64, LinearizeDual))
+            model = tracker_siblings(component_type(; tracker_loop_gains()..., saturation = AsPort(), engaged = AsPort(), v = AsPort()))
+            built = build(model; activations = (Float64, ServiceDual))
             @test occursin("feedthrough: a/u → sel/in1, b/u → sel/in2\n", sprint(show, MIME"text/plain"(), built) * "\n")
             sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
             init!(sim, set(u = (mode = false,)))
@@ -1072,10 +1121,10 @@ function test_library_controllers()
         # Each sibling's `u` reaches the switch and the switch's output its `v`,
         # which is `NoFeedthrough`, so the model builds with no delay; the
         # tracker's `u` reaches the plant, whose `out` is stage 1.
-        @test build(tracker_cascade(delay = false); activations = (Float64, LinearizeDual)) isa Build
+        @test build(tracker_cascade(delay = false); activations = (Float64, ServiceDual)) isa Build
         model = tracker_cascade()
         @test build(model) isa Build
-        @test build(model; activations = (Float64, LinearizeDual)) isa Build
+        @test build(model; activations = (Float64, ServiceDual)) isa Build
         @test switchover_bump(model) < 0.01    # 0.0057
         # With `a` in command from the start, the trims hold channel 2 at its lower
         # limit until the step at 0.5, which lifts `u_raw[1]` to 1.08 at once.

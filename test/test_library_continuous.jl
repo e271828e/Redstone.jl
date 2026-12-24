@@ -218,7 +218,7 @@ servo_loop(localized) =
           output_wires = ("plant/y" => "out",))
 
 function test_library_continuous()
-    @testset "the reset model's phase bodies, at Float64 and at LinearizeDual, and its quiet boundary allocate nothing (§9.8)" begin
+    @testset "the reset model's phase bodies, at Float64 and at ServiceDual, and its quiet boundary allocate nothing (§9.8)" begin
         vector_limits = (lower = SVector(0, 0), upper = SVector(1, 1), x0 = SVector(0.5, 0.5))
         for localized in (true, false),
             (integrator, input) in ((Integrator(x0 = 0.5, reset = true), 1.0),
@@ -229,22 +229,22 @@ function test_library_continuous()
                                (LimitedIntegrator(; vector_limits..., reset = true, localized = false), SVector(1.0, -1.0)))
             sim = Simulation(pulse_reset_model(localized; integrator = integrator, input = input); Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
 
-    @testset "the lag models' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the lag models' phase bodies, at Float64 and at ServiceDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (lag_model(SVector(1.0, -1.0)), vector_lag_model())
-            @test build(model; activations = (Float64, LinearizeDual)) isa Build
+            @test build(model; activations = (Float64, ServiceDual)) isa Build
             sim = Simulation(model; Δt_frame = 1//100)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
 
-    @testset "the limited integrator models' phase bodies, at Float64 and at LinearizeDual, and their quiet boundaries allocate nothing (§9.8)" begin
+    @testset "the limited integrator models' phase bodies, at Float64 and at ServiceDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (servo_loop(true), servo_loop(false), vector_limited_model(true), vector_limited_model(false),
                       double_limited_model(true), double_limited_model(false), vector_double_limited_model(true),
                       vector_double_limited_model(false), lower_double_limited_model(true),
@@ -252,7 +252,7 @@ function test_library_continuous()
                       vector_lower_double_limited_model(false))
             sim = Simulation(model; Δt_frame = 1//10)
             bodies_allocate_nothing(sim)
-            bodies_allocate_nothing(Model(sim.model.deployment, LinearizeDual))
+            bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
         end
     end
@@ -283,7 +283,7 @@ function test_library_continuous()
               NamedTuple()
         @test m_init(Integrator()) === nothing
         for localized in (true, false)
-            @test build(pulse_reset_model(localized); activations = (Float64, LinearizeDual, ProbeDual)) isa Build
+            @test build(pulse_reset_model(localized); activations = (Float64, ServiceDual, ProbeDual)) isa Build
         end
     end
 
@@ -365,7 +365,7 @@ function test_library_continuous()
         for leaves_localized in (true, false)
             vector_integrator = LimitedIntegrator(lower = SVector(0, 0), upper = SVector(1, 1), x0 = SVector(0.5, 2.0),
                                              reset = true, localized = leaves_localized)
-            @test build(held_reset_model(vector_integrator, SVector(1.0, 1.0)); activations = (Float64, LinearizeDual, ProbeDual)) isa Build
+            @test build(held_reset_model(vector_integrator, SVector(1.0, 1.0)); activations = (Float64, ServiceDual, ProbeDual)) isa Build
             # Component 2 lands on its limit under an outward input, so it stays there.
             vector_sim = Simulation(held_reset_model(vector_integrator, SVector(1.0, 1.0)); Δt_frame = h)
             init!(vector_sim, at("i", set(x = SVector(0.2, 0.2))))
@@ -487,7 +487,7 @@ function test_library_continuous()
         end
         @test y_types(LimitedIntegrator(lower = SVector(-1.0, -1.0), upper = SVector(0.5, 0.8))) ==
               (out = SVector{2, Float64}, saturation = SVector{2, Int8})
-        @test build(vector_limited_model(true); activations = (Float64, LinearizeDual)) isa Build
+        @test build(vector_limited_model(true); activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "the vector limited integrator linearizes each component by its own mode (§7.2, §14.10, D-276, D-313)" begin
@@ -789,8 +789,8 @@ function test_library_continuous()
         end
         @test y_types(LimitedDoubleIntegrator(lower = SVector(-1.0, -1.0), upper = SVector(0.5, 0.8))) ==
               (out = SVector{2, Float64}, velocity = SVector{2, Float64}, saturation = SVector{2, Int8})
-        @test build(double_limited_model(true); activations = (Float64, LinearizeDual)) isa Build
-        @test build(vector_double_limited_model(true); activations = (Float64, LinearizeDual)) isa Build
+        @test build(double_limited_model(true); activations = (Float64, ServiceDual)) isa Build
+        @test build(vector_double_limited_model(true); activations = (Float64, ServiceDual)) isa Build
     end
 
     @testset "the limited double integrator's departures follow `localized`, and its arrivals are localized (§2.3, §10.4, D-179)" begin
@@ -829,7 +829,7 @@ function test_library_continuous()
     end
 
     @testset "the servo loop saturates its controller, leaves the limit and settles on its reference (§13.7)" begin
-        @test build(servo_loop(true); activations = (Float64, LinearizeDual)) isa Build
+        @test build(servo_loop(true); activations = (Float64, ServiceDual)) isa Build
         sim = Simulation(servo_loop(true); Δt_frame = 1//100)
         init!(sim, set())
         # To t = 1, 2, 2.5, 4, 5, 10 and 40: the controller hits its upper limit

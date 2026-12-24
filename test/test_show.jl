@@ -8,11 +8,11 @@
 plain(x) = sprint(show, MIME("text/plain"), x)
 
 # The bytes the log line names, from the size of a slot: `boundaries` slots
-# written, and the default bound's `65536 + 2` slots with its two index lists.
+# written, and the default bound's `65536 + 2` slots.
 function log_bytes(sim, boundaries)
     slot_bytes = sim.run.log.slot_bytes
     "$(Base.format_bytes(boundaries * slot_bytes)) written, " *
-        "$(Base.format_bytes(65538 * slot_bytes + 2 * sizeof(Int) * 65536)) reserved"
+        "$(Base.format_bytes(65538 * slot_bytes)) reserved"
 end
 
 # The one-line form: what a container or `repr` prints.
@@ -28,8 +28,7 @@ end
 
 # The framework status built by hand (§11.8), no run needed: a counter record
 # holding `number` `MalformedDatum`s and nothing else.
-malformed_counts(number::Int) =
-    KindCounts((f === :malformed ? number : 0 for f in fieldnames(KindCounts))...)
+malformed_counts(number::Int) = merge(NO_COUNTS, (malformed = number,))
 
 # A device's record with `total` occurrences in all, the last ones this
 # boundary's: `retained` in the ring, then `suppressed` refused past it. The
@@ -42,7 +41,7 @@ function malformed_record(total::Int, retained::Int, suppressed::Int)
 end
 
 # A writer with no task and no occurrences: the harness's and the loop's shape.
-quiet_record(who::String) = WriterStatus(who, MalformedDatum[], KindCounts(), KindCounts(),
+quiet_record(who::String) = WriterStatus(who, MalformedDatum[], NO_COUNTS, NO_COUNTS,
                                          nothing, nothing)
 
 hand_status(device_record::WriterStatus; pacer = PacerStatus(nothing)) =
@@ -675,10 +674,11 @@ function test_show()
         @test occursin("\n  termination: EndTimeReached at t = 0.5\n  log: 6 boundaries, " * log_bytes(ended, 6) * "\n", plain(ended))
         record = termination(ended)
         with_residue = TerminationRecord(record.t, record.policy, record.source,
-                                         [ResidueRecord("loop", [], KindCounts()), ResidueRecord("device 1", [], KindCounts())])
-        @test _termination_line(with_residue) == "termination: EndTimeReached at t = 0.5, 2 residue records"
+                                         [quiet_record("loop"), quiet_record("device 1")])
+        @test compact(with_residue) == "TerminationRecord(EndTimeReached at t = 0.5, 2 residue records)"
         replayed = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
-        replay!(replayed, trace(ended); to_boundary = 2)
+        replay!(replayed, trace(ended))
+        step!(replayed; frames = 2)
         @test compact(replayed) == "Simulation(initialized, frame 2 at t = 0.2)"
         @test startswith(plain(replayed), "Simulation: initialized, frame 2 at t = 0.2\n  input mode: replay\n")
         ramp = HookedRamp()
@@ -733,6 +733,35 @@ function test_show()
         @test !occursin("status:", plain(warm))
     end
 
+    @testset "a group, a model, a checkpoint, a trace and a termination record print on one line (§9.2, §12.6)" begin
+        tree = fed(Plant(), "u")
+        @test compact(tree) == plain(tree) == "Group(c)"
+        @test compact(Group((;))) == "Group(—)"
+        @test compact(Group((; rig = tree, legs = (Plant(), Plant())))) == "Group(rig, legs)"
+        model = Model(tree; Δt_frame = 1//10)
+        @test compact(model) == "Model(1 component at Float64, not consistent)"
+        init!(model, set(u = (in = 1.0,)))
+        @test compact(model) == "Model(1 component at Float64, consistent at t = 0.0)"
+        @test plain(model) ==
+              join(["Model: consistent at t = 0.0", "  scalar: Float64",
+                    "  build: Build(1 component, activations: Float64)",
+                    "  deployment: " * compact(model.deployment)], "\n")
+        @test compact(checkpoint(model)) == "ModelState(t = 0.0)"
+        # A `Dual`'s clock prints its value.
+        dual = Model(tree, D8; Δt_frame = 1//10)
+        init!(dual, set(u = (in = 1.0,)); t0 = 1//2)
+        @test compact(dual) == "Model(1 component at $(D8), consistent at t = 0.5)"
+        sim = Simulation(tree; Δt_frame = 1//10)
+        init!(sim, set(u = (in = 1.0,)); t0 = 1)
+        step!(sim)
+        stage!(sim, "in" => 2.0)
+        run!(sim; t_end = 1.3)
+        @test compact(checkpoint(sim)) == plain(checkpoint(sim)) == "Checkpoint(frame 3 at t = 1.3)"
+        @test compact(trace(sim)) == "Trace(3 frames from t = 1.0, 1 batch)"
+        @test compact(termination(sim)) == "TerminationRecord(EndTimeReached at t = 1.3)"
+        @test occursin("\n  termination: EndTimeReached at t = 1.3\n", plain(sim))
+    end
+
     @testset "Series: the boundaries' span and each column's element type (§11.2, D-476)" begin
         sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         read_set = reads(y = get_output("c", :y), input = get_input("", :in))
@@ -749,6 +778,11 @@ function test_show()
         @test compact(series(sim, read_set)) == "Series(6 boundaries, t = 0.0 to 0.5; y, input)"
         @test plain(status_series(sim)) == "StatusSeries: 6 boundaries, t = 0.0 to 0.5"
         @test compact(status_series(sim)) == "StatusSeries(6 boundaries, t = 0.0 to 0.5)"
+        # A log that kept some of the boundaries says how many of how many.
+        init!(sim, set(u = (in = 1.0,)); log_every = 2)
+        run!(sim; t_end = 1.0)
+        @test compact(series(sim, reads())) == "Series(6 of 11 boundaries, t = 0.0 to 1.0; —)"
+        @test plain(status_series(sim)) == "StatusSeries: 6 of 11 boundaries, t = 0.0 to 1.0"
         stamped = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
                                    local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
         init!(stamped)
@@ -756,12 +790,12 @@ function test_show()
         @test endswith(plain(series(stamped, reads(armed = get_output("s", :armed)))), "\n  armed   Bool")
     end
 
-    @testset "TrimReport: the verdict, the backend's status, the decisions with their bounds, the residuals and the commit (§14.8, D-476)" begin
+    @testset "TrimReport: the verdict, the solver's status, the decisions with their bounds, the residuals and the commit (§14.8, D-476)" begin
         stalled = TrimReport(false, (θ = 0.3, δ = -0.25), (a = 0.125, b = -2.5e-10), (a = 1e-9, b = 1e-9),
                              nothing, nothing, :stalled, 85, 42, [(:θ, :upper)], Tuple{String,Symbol}[])
         @test plain(stalled) ==
               join(["TrimReport: not converged, nothing committed",
-                    "  backend: status stalled, 42 iterations, 85 evaluations",
+                    "  solver: status stalled, 42 iterations, 85 evaluations",
                     "  decision  value",
                     "  θ          0.3   at the upper bound",
                     "  δ         -0.25",
@@ -774,7 +808,7 @@ function test_show()
                                [(:δ, :lower)], [("c", :touchdown)])
         @test plain(committed) ==
               join(["TrimReport: converged, committed",
-                    "  backend: status converged, 4 iterations, 5 evaluations",
+                    "  solver: status converged, 4 iterations, 5 evaluations",
                     "  decision  value",
                     "  θ          0.3",
                     "  δ         -0.25  at the lower bound",
@@ -787,7 +821,12 @@ function test_show()
         @test compact(committed) == "TrimReport(converged, committed, 4 iterations)"
         bypassed = TrimReport(true, (;), (;), (;), (;), (;), :bypassed, 1, 0,
                               Tuple{Symbol,Symbol}[], Tuple{String,Symbol}[])
-        @test plain(bypassed) == "TrimReport: converged, committed\n  backend: status bypassed, no iterations, 1 evaluation"
+        @test plain(bypassed) == "TrimReport: converged, committed\n  solver: status bypassed, no iterations, 1 evaluation"
+        # The committed column stands only where the commit moved a residual.
+        unmoved = TrimReport(true, (θ = 0.3,), (a = 0.0, b = -2.5e-10), (a = 1e-9, b = 1e-9), (a = 0.0, b = -2.5e-10),
+                             (;), :converged, 5, 4, Tuple{Symbol,Symbol}[], Tuple{String,Symbol}[])
+        @test endswith(plain(unmoved), join(["  residual  value     tolerance", "  a          0.0      1.0e-9",
+                                             "  b         -2.5e-10  1.0e-9"], "\n"))
         # A check that is no float stands with its last digit at the point.
         mixed = TrimReport(true, (θ = 0.3,), (a = 0.0,), (a = 1e-9,), (a = 0.0,), (armed = true, count = 12, level = 1234.5),
                            :converged, 5, 4, Tuple{Symbol,Symbol}[], Tuple{String,Symbol}[])
@@ -795,7 +834,7 @@ function test_show()
         # A real solve prints through the same method.
         sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
         @test startswith(plain(trim!(sim, u_problem(); baseline = pend_base(), t0 = 0.25)),
-                         "TrimReport: converged, committed\n  backend: status converged, ")
+                         "TrimReport: converged, committed\n  solver: status converged, ")
     end
 
     @testset "Linearization: the operating point per list, then each matrix under its labels, on the decimal point (§14.10, D-475, D-476)" begin

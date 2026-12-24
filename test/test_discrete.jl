@@ -62,7 +62,7 @@ function discrete_one_rate()
         run!(sim; t_end = 0.1)
         u₀, y₀ = signal(sim, "ctl", :u), signal(sim, "plant", :y)
         @test u₀ != 0.0
-        integrate!(sim, 0.02)
+        integrate!(sim.model, 0.02)
         @test signal(sim, "ctl", :u) == u₀   # untouched: never gathered, never written
         @test signal(sim, "plant", :y) != y₀
     end
@@ -550,7 +550,7 @@ function discrete_deployment()
         # Its keyword `chunk_size` is an integer ≥ 1, refused otherwise and
         # collected (Appendix C). A negative width would leave the executor's
         # walk with no chunks, since `1:-1:n` is empty.
-        for bad in (0, -1, 2.5, "16")
+        for bad in (0, -1, 2.5, "16", true, big(2)^70)
             err = failure(() -> Model(deployment; chunk_size = bad))
             d = only(diagnostics(err))
             @test err isa DiagnosticError && d isa ArgumentInvalid && d.call === :Model &&
@@ -927,9 +927,7 @@ function discrete_deployment()
         three(Δt) = anchored((; a = Absolute(Δt), b = Absolute(1, 1//4099),
                                c = Absolute(1, 1//4111)))
         root = three(2^40)
-        draft = StructureDraft(root)
-        flatten_tree!(draft, root, Diagnostic[])
-        report = _grid_report(draft.anchors)
+        report = _grid_report(flatten_tree(root, Diagnostic[]).anchors)
         @test report.admissible == 1//16850989 &&
               [e.factor for e in report.pool] == [1, 1, 1, 4099, 4111]
         @test refusals(three(2^40)) == [(true, "", :a, Absolute(2^40))]
@@ -1155,10 +1153,10 @@ function discrete_deployment()
         end
         sim2 = Simulation(SampledLoop(; ctl_rate = Relative(2)); Δt_frame = 1//200, Δt_base = 1//100)
         init!(sim2, set(u = (ref = 0.0,)))
-        integrate!(sim2, 0.005); offtick_boundary!(sim2); boundary!(sim2, 3)
-        @test allocated_bytes(integrate!, sim2, 0.005) == 0
-        @test allocated_bytes(offtick_boundary!, sim2) == 0
-        @test allocated_bytes(boundary!, sim2, 3) == 0
+        integrate!(sim2.model, 0.005); offtick_boundary!(sim2.model); boundary!(sim2.model, 3)
+        @test allocated_bytes(integrate!, sim2.model, 0.005) == 0
+        @test allocated_bytes(offtick_boundary!, sim2.model) == 0
+        @test allocated_bytes(boundary!, sim2.model, 3) == 0
     end
 
     @testset "an overlaid store is the next tick's state, its held cell kept until then (§12.6, §14.5, D-273, D-429)" begin

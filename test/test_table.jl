@@ -14,15 +14,20 @@ x_init(::PinnedLeaf) = nothing
 y_types(::PinnedLeaf) = (a = Float64, frozen = Pinned{Float64})
 y_state(::PinnedLeaf, (; t)) = (a = t, frozen = 2.0)
 
+# The eltypes a model's cells sit under. Every table holds the common eltypes'
+# blocks, empty or not (§9.7).
+filled(model) = Set(key for (key, block) in pairs(model.exec.table.blocks) if !isempty(block))
+filled(sim::Simulation) = filled(sim.model)
+
 function table_pinned_leaf()
     @testset "a pinned leaf lives in its own block (D-162, D-263)" begin
         # Nominally the pin and the activation scalar coincide: one block.
         sim = Simulation(single(PinnedLeaf()); Δt_frame = 1//100)
-        @test keys(sim.model.exec.table.blocks) === (_cell_key(Float64),)
+        @test filled(sim) == Set([_cell_key(Float64)])
         # Off nominal the pin keeps a `Float64` block of its own beside the `Dual`
         # one, rather than being flattened into it as a zero-partial.
         dual_model = Model(single(PinnedLeaf()), D8; Δt_frame = 1//100)
-        @test Set(keys(dual_model.exec.table.blocks)) == Set([_cell_key(D8), _cell_key(Float64)])
+        @test filled(dual_model) == Set([_cell_key(D8), _cell_key(Float64)])
         init!(dual_model)
         @test signal(dual_model, "c", :a) isa D8
         @test signal(dual_model, "c", :frozen) isa Float64
@@ -58,20 +63,20 @@ function table_mixed_cell()
         # The Int leaf beside T: mixed at every activation. The tag must come back
         # as a stored `Int`, not a converted double in the `T` block.
         sim = Simulation(single(MixedCell()); Δt_frame = 1//100)
-        @test Set(keys(sim.model.exec.table.blocks)) == Set([_cell_key(Float64), _cell_key(Int)])
+        @test filled(sim) == Set([_cell_key(Float64), _cell_key(Int)])
         init!(sim)
         out = signal(sim, "c", :out)
         @test out isa TaggedValue{Float64} && out.n === 1
-        integrate!(sim, 1e-2)
-        @test allocated_bytes(integrate!, sim, 1e-2) == 0
+        integrate!(sim.model, 1e-2)
+        @test allocated_bytes(integrate!, sim.model, 1e-2) == 0
 
         # The pinned leaf inside a declared struct (D-263): homogeneous at nominal
         # (K = 1), mixed off it — same declaration, and at `Dual` the `T` half
         # walks while `ref` stays a pinned `Float64` in its own block.
         sim = Simulation(single(PinnedInside()); Δt_frame = 1//100)
-        @test keys(sim.model.exec.table.blocks) === (_cell_key(Float64),)
+        @test filled(sim) == Set([_cell_key(Float64)])
         dual_model = Model(single(PinnedInside()), D8; Δt_frame = 1//100)
-        @test Set(keys(dual_model.exec.table.blocks)) == Set([_cell_key(D8), _cell_key(Float64)])
+        @test filled(dual_model) == Set([_cell_key(D8), _cell_key(Float64)])
         init!(dual_model)
         out = signal(dual_model, "c", :out)
         @test out isa PinnedPair{D8}
@@ -95,7 +100,7 @@ function table_discrete_cells()
         # The field names are the eltypes' fully-qualified spellings
         # (`_cell_key`), which is the one spelling a `@generated` gather and a
         # plain `compile` agree on.
-        @test Set(keys(sim.model.exec.table.blocks)) ==
+        @test filled(sim) ==
               Set([_cell_key(Int), _cell_key(Bool), _cell_key(Float64)])
 
         init!(sim)
@@ -125,13 +130,13 @@ function table_read_refusals()
             d = diagnostic(err)
             @test d isa PathResolution && d.reason === :unknown_child
             @test d.spelling == "counterr" && d.segment == "counterr"
-            @test d.owner == "the root component" && d.candidates == ["counter", "moded"]
+            @test d.path == "" && d.candidates == ["counter", "moded"]
         end
         # `state` refuses the path under its own name.
         @test diagnostic(failure(() -> state(sim, "counterr"))).entry == "`state`"
         # A deep typo stops at the longest known prefix and lists its children.
         err = try state(sim, "counter/n"); nothing catch e; e end
-        @test diagnostic(err).owner == "`counter`" && diagnostic(err).candidates == String[]
+        @test diagnostic(err).path == "counter" && diagnostic(err).candidates == String[]
         # An unknown name on a known component lists the signals the table holds there.
         for read in (() -> signal(sim, "counter", :m), () -> signal(snapshot, "counter", :m))
             d = diagnostic(failure(read))
@@ -178,16 +183,17 @@ function table_portless_reads()
         @test state(sim, "") === nothing && modes(sim, "") === nothing
         @test modes(sim, "sink") === nothing && state(sim, "sink") == (n = 1,)
         @test state(sim, "inner/g") === nothing
-        # A typo below an assembly stops at the assembly, whose children it lists.
+        # A typo below an assembly stops at the assembly, whose children it lists
+        # as declared.
         for read in (() -> signal(sim, "inner/zz", :y), () -> state(sim, "inner/zz"),
                      () -> modes(sim, "inner/zz"), () -> signal(snapshot, "inner/zz", :y))
             d = diagnostic(try read(); nothing catch e; e end)
             @test d isa PathResolution && d.reason === :unknown_child && d.segment == "zz"
-            @test d.owner == "`inner`" && d.candidates == ["g", "k"]
+            @test d.path == "inner" && d.candidates == ["k", "g"]
         end
         # A sibling of a portless component lists it among the root's children.
         d = diagnostic(try signal(snapshot, "sinkk", :y); nothing catch e; e end)
-        @test d isa PathResolution && d.owner == "the root component" &&
+        @test d isa PathResolution && d.path == "" &&
               d.candidates == ["inner", "sink"]
     end
 end
@@ -257,8 +263,14 @@ function table_shared_bodies()
         @test length(walked(counters.model.exec.bodies.ticks)) == 2
         @test length(types(counters.model.exec.bodies.ticks)) == 1
         @test length(types(counters.model.exec.bodies.sweep_1)) == 1
-        # And one table type per model, whatever the eltype count (D-162).
-        @test counters.model.exec.table isa SignalTable
+        # And one table type over the common eltypes, whichever a model uses
+        # (D-162), an enum stored as its integer.
+        geared = Simulation(single(Constant(up)); Δt_frame = 1//100)
+        @test typeof(counters.model.exec.table) === typeof(sim.model.exec.table) ===
+              typeof(geared.model.exec.table)
+        @test filled(geared) == Set([_cell_key(Int32)])
+        # `Gear` has no instance at zero, and its cell holds one before `init!`.
+        @test signal(geared, "c") === up
     end
 end
 
@@ -314,7 +326,7 @@ function table_bits_only()
     @testset "bulk data lives on the instance of each consumer, and the table holds numbers alone (§4.4, §9.7, D-518)" begin
         grid = height_field()
         sim = Simulation(grid_model(grid); Δt_frame = 1//10, Δt_base = 1//10)
-        @test Set(keys(sim.model.exec.table.blocks)) == Set([_cell_key(Float64)])
+        @test filled(sim) == Set([_cell_key(Float64)])
 
         # The build copies no instance: both consumers hold the one grid the
         # function that builds the tree loaded.
@@ -344,6 +356,7 @@ function table_bits_only()
         twin = Simulation(grid_model(grid); Δt_frame = 1//10, Δt_base = 1//10)
         init!(twin)
         replay!(twin, trc)
+        run!(twin)
         @test signal(twin, "left", :h) == signal(sim, "left", :h)
     end
 

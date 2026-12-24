@@ -7,8 +7,8 @@ using PrecompileTools: @setup_workload, @compile_workload
 
 # model.jl to linearize.jl are the model layer (D-317). A file in it names no
 # `Simulation` in a signature, so it comes before sim.jl.
-include("leaves.jl")
 include("diagnostics.jl")
+include("leaves.jl")
 include("declare.jl")
 include("assembly.jl")
 include("structure.jl")

@@ -1,7 +1,7 @@
 # Hierarchy (§8.5, §8.6, §6.1): the assembly as a declaration. Class by
 # declaration shape, children and containers, paths, §13.3's build primitives,
 # §8.8's passthrough helpers, the tier and store checks a primitive's
-# declarations meet (§8.2), the walk's memos those primitives read, and last
+# declarations meet (§8.2), the walk's memo those primitives read, and last
 # `Group`, an assembly written in those declarations alone. The structure step
 # that walks the tree into a `Structure` is `structure.jl`.
 
@@ -9,63 +9,22 @@
 
 @enum Class PRIMITIVE ASSEMBLY
 
-const ASSEMBLY_FAMILY = (:local_wires,)
-const LEAF_FAMILY = (:x_init, :s_init, :m_init, :ws_init, :u_types,
-                     :y_types, :state_events, :y_state, :y_feedthrough,
-                     :x_deriv, :s_update, :x_projection)
-
-"""The `DECLARATION_FAMILY` names outside `LEAF_FAMILY`, each with its function."""
-const _OTHER_FAMILY = ((:local_wires, local_wires),
-                       (:input_wires, input_wires),
-                       (:output_wires, output_wires),
-                       (:sample_times, sample_times),
-                       (:transparent_container, transparent_container),
-                       (:stop_reason, stop_reason))
-
-# Design: §8.2, §8.5.
-"""The leaf declarations `comp` defines, in inventory order."""
-function leaf_declarations(@nospecialize(comp))
-    found = Symbol[]
-    for (name, fn) in ((:x_init, x_init), (:s_init, s_init), (:m_init, m_init))
-        _declares(fn, comp) && push!(found, name)
-    end
-    _declares(ws_init, comp, Type{Float64}) && push!(found, :ws_init)
-    for (name, fn) in ((:u_types, u_types), (:y_types, y_types))
-        _declares(fn, comp) && push!(found, name)
-    end
-    _declares(state_events, comp) && push!(found, :state_events)
-    for (name, fn) in ((:y_state, y_state), (:y_feedthrough, y_feedthrough),
-                       (:x_deriv, x_deriv), (:s_update, s_update),
-                       (:x_projection, x_projection))
-        has_stage(fn, comp) && push!(found, name)
-    end
-    found
-end
-
-# Design: §8.1, §8.5.
-"""The `DECLARATION_FAMILY` names `comp` defines, in family order."""
-function declarations_found(@nospecialize(comp))
-    found = leaf_declarations(comp)
-    for (name, fn) in _OTHER_FAMILY
-        _declares(fn, comp) && push!(found, name)
-    end
-    Symbol[n for n in DECLARATION_FAMILY if n in found]
-end
-
-"""The class of `comp` at `path`, or a `DiagnosticError` naming what makes it unreadable."""
-function classify(path::String, @nospecialize(comp))
-    leaves = leaf_declarations(comp)
+"""
+The class of `comp` at `path`, `leaves` the leaf declarations it defines, or a
+`DiagnosticError` naming what makes it unreadable.
+"""
+function classify(path::String, @nospecialize(comp),
+                  leaves::Vector{Symbol} = defined_names(LEAF_FAMILY, comp))
     if _declares(local_wires, comp)
         isempty(leaves) ||
-            throw(DiagnosticError(ClassMixed(path = path, declarations = leaves)))
+            refuse(ClassMixed(path = path, declarations = leaves))
         return ASSEMBLY
     end
     isempty(leaves) || return PRIMITIVE
-    throw(DiagnosticError(ClassUnreadable(path = path, type = _typename(comp),
-                                     found = declarations_found(comp),
-                                     assembly_family = collect(ASSEMBLY_FAMILY),
-                                     leaf_family = collect(LEAF_FAMILY),
-                                     holds_components = _holds_components(comp))))
+    refuse(ClassUnreadable(path = path, type = _typename(comp),
+                           found = defined_names(DECLARATION_FAMILY, comp),
+                           assembly_family = [:local_wires], leaf_family = nameof.(LEAF_FAMILY),
+                           holds_components = _holds_components(comp)))
 end
 
 """The producer `terminal` spelled for a payload string."""
@@ -86,18 +45,29 @@ end
 
 # --- children (§8.5, D-211) ---------------------------------------------------
 
-"""`segment => instance` for every child of `comp`, in field order."""
-children(path::String, @nospecialize(comp)) = first(_children(path, comp))
+# Design: §8.5, §8.7, D-315.
+"""One child of an assembly, its segment, the field that contributed it and the instance."""
+struct Child
+    segment::String             # "trim", "loops/l1", or "l1" under a transparent container
+    field::Symbol
+    instance::AbstractComponent
+    Child(segment::String, field::Symbol, @nospecialize(instance)) = new(segment, field, instance)
+end
+
+# Design: §8.5, D-211.
+"""How `child` joined its assembly, `:field`, `:container` or `:transparent`."""
+membership(child::Child) =
+    child.segment == String(child.field) ? :field :
+    startswith(child.segment, String(child.field) * "/") ? :container : :transparent
 
 # Design: §6.1, §8.5, §8.7, §13.1.
 """
-`(kids, fields)`, the children of `comp` as `segment => instance` pairs and the
-field each came from, or a `DiagnosticError` of every naming violation.
+Every `Child` of `comp`, in field order, or a `DiagnosticError` of every naming
+violation.
 """
 function _children(path::String, @nospecialize(comp))
     transparent_field = invoke_declaration(transparent_container, comp)
-    kids = Pair{String,Any}[]
-    fields = Symbol[]
+    kids = Child[]
     contributors = String[]                    # per child, who contributed it
     diags = Diagnostic[]
     # Built first, since a shadowed field may follow the transparent one.
@@ -113,8 +83,7 @@ function _children(path::String, @nospecialize(comp))
         value = getfield(comp, name)
         if value isa AbstractComponent
             _named_child!(diags, path, name, name) || continue
-            push!(kids, Pair{String,Any}(string(name), value))
-            push!(fields, name)
+            push!(kids, Child(string(name), name, value))
             push!(contributors, "field `$name`")
         elseif value isa NamedTuple || value isa Tuple
             # Elements and keys as vectors: a generic walk over the tuple itself
@@ -157,16 +126,15 @@ function _children(path::String, @nospecialize(comp))
                     hit = true
                 end
                 hit && continue
-                push!(kids, Pair{String,Any}(bare ? string(key) : string(name, "/", key), element))
-                push!(fields, name)
+                push!(kids, Child(bare ? string(key) : string(name, "/", key), name, element))
                 push!(contributors, contributor)
             end
         end
     end
     _check_transparent(path, comp, transparent_field, diags)
     _check_child_names(path, kids, contributors, diags)
-    isempty(diags) || throw(DiagnosticError(diags))
-    kids, fields
+    refuse_any(diags)
+    kids
 end
 
 # Design: §8.5, §8.7.
@@ -233,8 +201,8 @@ end
 
 function _check_child_names(path::String, kids, contributors, diags::Vector{Diagnostic})
     for i in eachindex(kids), j in 1:(i - 1)
-        first(kids[i]) == first(kids[j]) &&
-            push!(diags, ChildNameCollision(path = path, name = first(kids[i]),
+        kids[i].segment == kids[j].segment &&
+            push!(diags, ChildNameCollision(path = path, name = kids[i].segment,
                                            reason = :two_children,
                                            declarations = [contributors[j], contributors[i]]))
     end
@@ -243,24 +211,36 @@ end
 
 # --- paths (§8.6, §6.1, D-207) ------------------------------------------------
 
+# Design: §13.1.
+# Spelled where a diagnostic takes it, since `repr` compiles per length of a fan.
+"""The wire entry `pair` of `declaration` at `path`, which `String` spells."""
+struct WireEntry
+    declaration::Symbol
+    path::String
+    pair::Pair{Any,Any}
+end
+Base.String((; declaration, path, pair)::WireEntry) =
+    "$declaration at $(_at_path(path)), entry `$(repr(first(pair))) => $(repr(last(pair)))`"
+
 # Design: §6.1, §13.1, §13.3, D-207, D-437.
 """
 `(child, its absolute path, face name)` for terminal `path`, the name `nothing`
 where `path` names the child alone, or `nothing` with the refusal in `diags`.
 """
-function resolve_terminal(entry::String, base::String, @nospecialize(assembly), path::AbstractString,
-                          diags::Vector{Diagnostic}; owner::String = _at_path(base))
+function resolve_terminal(entry::Union{String,WireEntry}, base::String, kids::Vector{Child},
+                          path::AbstractString, diags::Vector{Diagnostic}; from_body::Bool = false)
     segments = String.(split(path, '/'))
     if isempty(last(segments))
-        push!(diags, PathResolution(entry = entry, spelling = String(path),
-                                   reason = :not_a_terminal, owner = owner))
+        push!(diags, PathResolution(path = from_body ? COMPONENT_PATH[] : base,
+                                   entry = String(entry), spelling = String(path),
+                                   reason = :not_a_terminal, from_body = from_body))
         return nothing
     end
     # A container element's key segment is part of its child segment, so a
     # two-segment path naming the element is the child alone, not a face.
     alone = length(segments) == 1 ||
-            any(kid -> first(kid) == path, _walked_children(base, assembly))
-    resolved = _one_level(entry, base, assembly, path, segments, alone ? 0 : 1, diags; owner)
+            any(kid -> kid.segment == path, kids)
+    resolved = _one_level(entry, base, kids, path, segments, alone ? 0 : 1, diags; from_body)
     resolved === nothing && return nothing
     kid, segment = resolved
     kid, _join(base, segment), alone ? nothing : Symbol(segments[end])
@@ -273,28 +253,27 @@ end
 `(child, segment)` for the child `path` names when `tail` segments follow it, or
 `nothing` with the refusal in `diags`.
 """
-function _one_level(entry::String, base::String, @nospecialize(assembly), path::AbstractString,
-                    segments::Vector{String}, tail::Int, diags::Vector{Diagnostic};
-                    owner::String = _at_path(base))
-    kids = _walked_children(base, assembly)
-    child_index = findfirst(kid -> first(kid) == segments[1], kids)
+function _one_level(entry::Union{String,WireEntry}, base::String, kids::Vector{Child},
+                    path::AbstractString, segments::Vector{String}, tail::Int, diags::Vector{Diagnostic};
+                    from_body::Bool = false)
+    child_index = findfirst(kid -> kid.segment == segments[1], kids)
     child_index === nothing && length(segments) > 1 + tail &&
-        (child_index = findfirst(kid -> first(kid) == segments[1] * "/" * segments[2], kids))
+        (child_index = findfirst(kid -> kid.segment == segments[1] * "/" * segments[2], kids))
+    level_path = from_body ? COMPONENT_PATH[] : base
     if child_index === nothing
-        push!(diags, PathResolution(entry = entry, spelling = String(path),
-                                   reason = :unknown_child, owner = owner,
-                                   segment = segments[1],
-                                   candidates = String[first(k) for k in kids]))
+        push!(diags, PathResolution(path = level_path, entry = String(entry), spelling = String(path),
+                                   reason = :unknown_child, from_body = from_body, segment = segments[1],
+                                   candidates = String[kid.segment for kid in kids]))
         return nothing
     end
-    segment, kid = kids[child_index]
+    (; segment, instance) = kids[child_index]
     if count(==('/'), segment) + 1 + tail != length(segments)
-        push!(diags, PathResolution(entry = entry, spelling = String(path),
-                                   reason = :reaches_past, owner = owner,
-                                   segment = segment, level = _join(base, segment), tail = tail))
+        push!(diags, PathResolution(path = level_path, entry = String(entry), spelling = String(path),
+                                   reason = :reaches_past, from_body = from_body, segment = segment,
+                                   level = _join(base, segment), tail = tail))
         return nothing
     end
-    kid, segment
+    instance, segment
 end
 
 # --- §13.3's build primitives -------------------------------------------------
@@ -322,12 +301,12 @@ that names no child, are refused as `PathResolution` too.
 function resolve(@nospecialize(assembly), path::AbstractString)
     who = "`resolve` on `$(nameof(typeof(assembly)))`"
     isempty(path) &&
-        throw(DiagnosticError(PathResolution(entry = who, spelling = "", reason = :empty_path,
-                                        owner = "the component in hand")))
+        refuse(PathResolution(path = COMPONENT_PATH[], entry = who, spelling = "",
+                              reason = :empty_path, from_body = true))
     diags = Diagnostic[]
-    resolved = _one_level(who, "", assembly, path, String.(split(path, '/')), 0, diags;
-                          owner = "the component in hand")
-    resolved === nothing && throw(DiagnosticError(only(diags)))
+    resolved = _one_level(who, "", _children("", assembly), path, String.(split(path, '/')), 0,
+                          diags; from_body = true)
+    resolved === nothing && refuse(only(diags))
     first(resolved)
 end
 
@@ -339,17 +318,11 @@ child alone, or a `DiagnosticError`.
 function resolve_terminal(@nospecialize(assembly), path::AbstractString)
     diags = Diagnostic[]
     resolved = resolve_terminal("`resolve_terminal` on `$(nameof(typeof(assembly)))`",
-                                "", assembly, path, diags;
-                                owner = "the component in hand")
-    resolved === nothing && throw(DiagnosticError(only(diags)))
+                                "", _children("", assembly), path, diags; from_body = true)
+    resolved === nothing && refuse(only(diags))
     comp, _, name = resolved
     comp, name === nothing ? "" : String(name)
 end
-
-# Design: D-263, D-437.
-# Read at `CONTINUOUS` whatever the tier, since the keys do not depend on it.
-"""The contract `fn` declares on `comp`, keyed, a bare one under its default face."""
-_contract(fn, @nospecialize(comp)) = declared_at(fn, comp, CONTINUOUS)
 
 # Design: §13.3, Appendix C.
 """
@@ -369,9 +342,7 @@ The vector returned is a fresh one, the caller's to change.
 See [`output_faces`](@ref) for the output side, and
 [`input_passthrough`](@ref) for the helper built on it.
 """
-input_faces(@nospecialize(comp)) = classify("", comp) === PRIMITIVE ?
-                 String[String(k) for k in keys(_contract(u_types, comp))] :
-                 _walked_faces(comp, 1, input_wires, first)
+input_faces(@nospecialize(comp)) = _walked_faces(comp, 1, u_types, input_wires, first)
 
 # Design: §13.3, Appendix C.
 """
@@ -390,24 +361,24 @@ The vector returned is a fresh one, the caller's to change.
 See [`input_faces`](@ref), the mirror on the input side, and
 [`output_passthrough`](@ref) for the helper built on it.
 """
-output_faces(@nospecialize(comp)) = classify("", comp) === PRIMITIVE ?
-                  String[String(k) for k in keys(_contract(y_types, comp))] :
-                  _walked_faces(comp, 2, output_wires, last)
+output_faces(@nospecialize(comp)) = _walked_faces(comp, 2, y_types, output_wires, last)
 
-# A miss evaluates only `fn`, since the other side's body would raise its
+# A miss evaluates only this side, since the other side's body would raise its
 # warnings for nothing. A hit is copied, since a caller that changes it would
 # change the boundary the walk goes on to compute.
 """
-The face names of `comp` on `side`, 1 for input and 2 for output, from the
-walk's memo or else picked by `face_of` from the entries `fn` declares.
+The faces of `comp` on `side`, 1 for input and 2 for output, from the walk's memo
+or read off `contract`, or by `face_of` off an assembly's `wires`.
 """
-function _walked_faces(@nospecialize(comp), side::Int, fn, face_of)
+function _walked_faces(@nospecialize(comp), side::Int, contract, wires, face_of)
     memo = WALK_FACES[]
     memo !== nothing && haskey(memo, comp) && return copy(memo[comp][side])
-    entries = invoke_declaration(fn, comp)
+    classify("", comp) === PRIMITIVE &&
+        return String.(keys(_contract(contract, comp)))
     # The walk's shape check, which a miss has not met (D-477).
-    shape_diags = _check_wire_shape("", nameof(fn), entries, Diagnostic[])
-    isempty(shape_diags) || throw(DiagnosticError(shape_diags))
+    shape_diags = Diagnostic[]
+    entries = _wire_entries("", wires, comp, shape_diags)
+    refuse_any(shape_diags)
     String[String(face_of(pair)) for pair in entries]
 end
 
@@ -550,14 +521,12 @@ function _passthrough_faces(who::String, child_path::AbstractString,
     isempty(only_faces) || push!(given, :only)
     select === nothing || push!(given, :select)
     length(given) ≤ 1 ||
-        throw(DiagnosticError(UnknownFaceSelection(who = who, path = at,
-                                              reason = :multiple_selectors,
-                                              names = String[String(g) for g in given])))
+        refuse(UnknownFaceSelection(who = who, path = at, reason = :multiple_selectors,
+                                    names = String[String(g) for g in given]))
     unknown = [String(n) for n in (except_faces..., only_faces...) if !(String(n) in names)]
     isempty(unknown) ||
-        throw(DiagnosticError(UnknownFaceSelection(who = who, path = at,
-                                              reason = :unknown_names, names = unknown,
-                                              candidates = names)))
+        refuse(UnknownFaceSelection(who = who, path = at, reason = :unknown_names,
+                                    names = unknown, candidates = names))
     wanted = !isempty(only_faces) ? String[String(n) for n in only_faces] :
              select !== nothing ? filter(select, names) :
                                   setdiff(names, String[String(n) for n in except_faces])
@@ -575,85 +544,66 @@ end
 
 # --- tier classification (§8.2, §8.5, D-195, D-220, D-263) --------------------
 
-# Design: §8.2, D-438.
-"""
-The `name => value` pairs of store value `contents`, a bare value's one pair
-under `letter`, none for `nothing`.
-"""
-store_fields(@nospecialize(contents), letter::Symbol) = pairs(_keyed(contents, letter))
-
-# Design: §7.1, §8.2, D-094.
-function check_state_leaves(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
-    for (name, value) in store_fields(invoke_declaration(x_init, comp), default_name(x_init))
-        leaf_eltype = value isa SArray ? eltype(value) : typeof(value)
-        leaf_eltype === Float64 && continue
-        reason = value isa NamedTuple ? :nested :
-                 leaf_eltype <: Union{Integer,Enum} ? :mode_value :
-                 leaf_eltype <: Real ? :eltype : :wrapper
-        push!(diags, IllegalStateLeaf(path = path, name = name, declared = typeof(value),
-                                      reason = reason))
-    end
-end
+"""Each store of `declared`, its declaration's name, its letter and its contents."""
+_stores(declared::Declared) =
+    Tuple{Symbol,Symbol,Any}[(:x_init, :x, declared.x), (:s_init, :s, declared.s),
+                             (:m_init, :m, declared.m)]
 
 # Design: §8.2.
 # The presence tests read a `(;)` as a store, so they run only where this passes.
-"""Whether `comp` can be read further, with each store spelled `(;)` recorded in `diags`."""
-function check_store_form(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
-    readable = true
-    for (name, fn) in ((:x_init, x_init), (:s_init, s_init), (:m_init, m_init))
-        invoke_declaration(fn, comp) === (;) || continue
-        push!(diags, EmptyStore(path = path, store = name))
-        readable = false
+"""Whether the stores can be read further, with each one spelled `(;)` recorded in `diags`."""
+function check_store_form(path::String, declared::Declared, diags::Vector{Diagnostic})
+    empty_stores = [store for (store, _, contents) in _stores(declared) if contents === (;)]
+    append!(diags, [EmptyStore(path = path, store = store) for store in empty_stores])
+    isempty(empty_stores)
+end
+
+# Design: §7.1, §7.3, §8.2, §14.4, D-094, D-231, D-511, D-518, D-519.
+"""Collect into `diags` each store field of a type or a name its store does not take."""
+function check_stores(path::String, declared::Declared, diags::Vector{Diagnostic})
+    for (store, letter, contents) in _stores(declared),
+        (name, value) in pairs(_keyed(contents, letter))
+        P = typeof(value)
+        refused = store === :x_init ? _state_leaf_refusal(value) : refused_position(P)
+        if refused !== nothing && store === :x_init
+            push!(diags, IllegalStateLeaf(path = path, name = name, declared = P,
+                                          reason = refused))
+        elseif refused !== nothing
+            push!(diags, IllegalStoreField(path = path, store = store, name = name, declared = P,
+                                           reason = refused[1], position = refused[2]))
+        end
+        if !is_identifier(name)
+            push!(diags, IllegalName(path = path, site = :store, name = String(name),
+                                     declaration = store))
+            continue
+        end
+        # A continuous state opens no field, and a refused value is not walked (D-519).
+        (store === :x_init || refused !== nothing) && continue
+        misnamed = misnamed_position(P)
+        misnamed === nothing && continue
+        position, field_name = misnamed
+        push!(diags, IllegalName(path = path, site = :field, name = field_name,
+                                 declaration = store, entry = name, position = position,
+                                 declared = P))
     end
-    readable
+end
+
+"""Why `value` is no leaf of a continuous state, or `nothing` where it is one."""
+function _state_leaf_refusal(@nospecialize(value))
+    leaf_eltype = value isa SArray ? eltype(value) : typeof(value)
+    leaf_eltype === Float64 ? nothing :
+    value isa NamedTuple ? :nested :
+    leaf_eltype <: Union{Integer,Enum} ? :mode_value :
+    leaf_eltype <: Real ? :eltype : :wrapper
 end
 
 # Design: §8.2, §8.6, D-046, D-437.
-function check_contract_names(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
-    for fn in (u_types, y_types)
-        decl = invoke_declaration(fn, comp)
-        decl isa NamedTuple || continue
-        for name in keys(decl)
-            is_identifier(name) ||
-                push!(diags, IllegalName(path = path, site = :contract, name = String(name),
-                                         declaration = nameof(fn)))
-        end
-    end
-end
-
-# Design: §8.2, §14.4.
-# A continuous state opens no field, and a value `check_stores` refuses is not
-# walked, by the same predicate (D-519).
-function check_store_names(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
-    for (store, fn) in ((:x_init, x_init), (:s_init, s_init), (:m_init, m_init))
-        for (name, value) in store_fields(invoke_declaration(fn, comp), default_name(fn))
-            if !is_identifier(name)
-                push!(diags, IllegalName(path = path, site = :store, name = String(name),
-                                         declaration = store))
-                continue
-            end
-            (store === :x_init || refused_position(typeof(value)) !== nothing) && continue
-            misnamed = misnamed_position(typeof(value))
-            misnamed === nothing && continue
-            position, field_name = misnamed
-            push!(diags, IllegalName(path = path, site = :field, name = field_name,
-                                     declaration = store, entry = name, position = position,
-                                     declared = typeof(value)))
-        end
-    end
-end
-
-# Design: §7.3, D-231, D-518, D-519.
-function check_stores(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
-    for (store, fn) in ((:s_init, s_init), (:m_init, m_init))
-        for (name, value) in store_fields(invoke_declaration(fn, comp), default_name(fn))
-            refused = refused_position(typeof(value))
-            refused === nothing && continue
-            cause, position, _ = refused
-            push!(diags, IllegalStoreField(path = path, store = store, name = name,
-                                           declared = typeof(value), reason = cause,
-                                           position = position))
-        end
+function check_contract_names(path::String, declared::Declared, diags::Vector{Diagnostic})
+    for (declaration, contract) in ((:u_types, declared.ins), (:y_types, declared.outs)),
+        name in keys(contract)
+        is_identifier(name) ||
+            push!(diags, IllegalName(path = path, site = :contract, name = String(name),
+                                     declaration = declaration))
     end
 end
 
@@ -661,27 +611,27 @@ end
 # `x_init` and `s_init` are asked for by method existence, never by value, since
 # a declared `nothing` and the fallback are the same value.
 """
-The tier the primitive at `path` announces, or `nothing` with what disagrees
-recorded in `diags`.
+The tier `declared`, the primitive `comp`'s at `path`, announces, or `nothing`
+with what disagrees recorded in `diags`.
 """
-function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnostic})
+function classify_tier(path::String, @nospecialize(comp), declared::Declared,
+                       diags::Vector{Diagnostic})
     votes = Tuple{Symbol,Tier}[]
-    has_stage(x_deriv, comp) && push!(votes, (:x_deriv, CONTINUOUS))
-    has_stage(s_update, comp) && push!(votes, (:s_update, DISCRETE))
-    _declares(x_init, comp) && push!(votes, (:x_init, CONTINUOUS))
-    _declares(s_init, comp) && push!(votes, (:s_init, DISCRETE))
-    invoke_declaration(m_init, comp) !== nothing && push!(votes, (:m_init, CONTINUOUS))
-    !isempty(invoke_declaration(state_events, comp)) && push!(votes, (:state_events, CONTINUOUS))
-    has_stage(x_projection, comp) && push!(votes, (:x_projection, CONTINUOUS))
+    declares(declared, x_deriv) && push!(votes, (:x_deriv, CONTINUOUS))
+    declares(declared, s_update) && push!(votes, (:s_update, DISCRETE))
+    declares(declared, x_init) && push!(votes, (:x_init, CONTINUOUS))
+    declares(declared, s_init) && push!(votes, (:s_init, DISCRETE))
+    declared.m !== nothing && push!(votes, (:m_init, CONTINUOUS))
+    !isempty(declared.events) && push!(votes, (:state_events, CONTINUOUS))
+    declares(declared, x_projection) && push!(votes, (:x_projection, CONTINUOUS))
 
     # The store is mandatory, empty when stateless (§8.2, D-263).
-    if !_declares(x_init, comp) && !_declares(s_init, comp)
+    if !declares(declared, x_init) && !declares(declared, s_init)
         push!(diags, TierUnreadable(path = path, type = _typename(comp),
-                                   declarations = leaf_declarations(comp)))
+                                   declarations = declared.names))
         return nothing
     end
-    state_store = invoke_declaration(x_init, comp) !== nothing ? :x_init :
-                  invoke_declaration(s_init, comp) !== nothing ? :s_init : nothing
+    state_store = declared.x !== nothing ? :x_init : declared.s !== nothing ? :s_init : nothing
     update_vote = findfirst(v -> first(v) === :x_deriv || first(v) === :s_update,
                             votes)
     if state_store !== nothing && update_vote === nothing
@@ -695,10 +645,10 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
                                                votes))
     tier = last(votes[decider])
     recorded = length(diags)
-    state_store === nothing && !_declares(y_types, comp) &&
+    state_store === nothing && !declares(declared, y_types) &&
         push!(diags, StatelessWithoutOutputs(path = path, type = _typename(comp),
-                                            declarations = leaf_declarations(comp)))
-    tier === CONTINUOUS && state_store === nothing && has_stage(x_projection, comp) &&
+                                            declarations = declared.names))
+    tier === CONTINUOUS && state_store === nothing && declares(declared, x_projection) &&
         push!(diags, DeclarationOnWrongTier(path = path, declaration = :x_projection,
                                            reason = :no_manifold))
 
@@ -709,16 +659,11 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
                                            found = Symbol(tier_word(vote_tier)),
                                            announced = Symbol(tier_word(tier))))
     end
-    for (name, fn) in ((:u_types, u_types), (:y_types, y_types))
-        _declares(fn, comp) || continue
-        site = name === :u_types ? :face : :port
-        letter = default_name(fn)
-        declared = invoke_declaration(fn, comp)
-        # `_keyed` reads `nothing` as no entry, a store's spelling; on a contract
-        # it is one bare value, refused below (§8.2).
-        entries = declared === nothing ? NamedTuple{(letter,)}((nothing,)) : _keyed(declared, letter)
+    for (name, site, letter, contract) in ((:u_types, :face, :u, declared.ins),
+                                           (:y_types, :port, :y, declared.outs))
+        entries = contract.bare && isempty(contract) ? Keyed(nothing, letter) : contract
         for (entry_name, written) in pairs(entries)
-            if fn === y_types && _withholds(written)
+            if site === :port && _withholds(written)
                 push!(diags, IllegalPortType(path = path, site = site, name = entry_name,
                                              declared = written, reason = :mark_on_port))
                 continue
@@ -754,32 +699,14 @@ function classify_tier(path::String, @nospecialize(comp), diags::Vector{Diagnost
     length(diags) == recorded ? tier : nothing
 end
 
-# --- the walk's memos (§9.7, §13.3, Appendix C) -------------------------------
+# --- the walk's memo (§13.3, Appendix C) --------------------------------------
 
 # Design: §8.8, §13.3, Appendix C.
 """
-The face lists of each assembly the running walk evaluated, keyed by instance,
-`nothing` outside a walk.
+The input and output faces of each component the running walk finished, keyed by
+instance, `nothing` outside a walk.
 """
 const WALK_FACES = ScopedValue{Union{Nothing,IdDict{Any,Tuple{Vector{String},Vector{String}}}}}(nothing)
-
-# Design: §9.7.
-# The key omits the path, which only the derivation's diagnostics read.
-"""
-The child lists the running walk derived, keyed by instance, `nothing` outside a
-walk.
-"""
-const WALK_CHILDREN = ScopedValue{Union{Nothing,IdDict{Any,Vector{Pair{String,Any}}}}}(nothing)
-
-# A hit is the cached vector itself, shared and uncopied, so a caller only
-# searches it. Not `get!`, whose closure would capture `assembly` (see `_walk!`).
-function _walked_children(base::String, @nospecialize(assembly))
-    memo = WALK_CHILDREN[]
-    memo === nothing && return children(base, assembly)
-    hit = get(memo, assembly, nothing)
-    hit === nothing || return hit
-    memo[assembly] = children(base, assembly)
-end
 
 # --- the anonymous assembly (§8.5, §13.7, D-211, D-472) -----------------------
 
@@ -808,12 +735,12 @@ to a named assembly's. The rate declaration's field-name sugar, keying on the
 field rather than on a path segment, keeps working as
 `(children = Relative(2),)` for the uniform case.
 """
-struct Group{C <: NamedTuple, W, I, O, R <: NamedTuple} <: AbstractComponent
-    children::C
-    local_wires::W
-    input_wires::I
-    output_wires::O
-    sample_times::R
+struct Group <: AbstractComponent
+    children::NamedTuple
+    local_wires::Any
+    input_wires::Any
+    output_wires::Any
+    sample_times::NamedTuple
 end
 
 # Design: §8.5, D-303, D-473.
@@ -903,15 +830,11 @@ Group(g::Group; children = g.children, local_wires = g.local_wires,
 _entries(wires::Pair) = (wires,)
 _entries(wires) = wires
 
-# Design: §8.5, §8.8, §9.7, D-289, D-473.
-# `g` is unspecialized, here and in the three wire declarations, so each
-# compiles once for every `Group`. `getfield` avoids a `getproperty` compiled
-# per group type.
-_declared(fn::Function, @nospecialize(g)) = _entries(fn(g))
-_declared(wires, @nospecialize(g)) = wires
+# Design: §8.5, §8.8, D-473.
+_declared(@nospecialize(wires), g) = wires isa Function ? _entries(wires(g)) : wires
 
-local_wires(@nospecialize(g::Group)) = _declared(getfield(g, :local_wires), g)
-input_wires(@nospecialize(g::Group)) = _declared(getfield(g, :input_wires), g)
-output_wires(@nospecialize(g::Group)) = _declared(getfield(g, :output_wires), g)
+local_wires(g::Group) = _declared(g.local_wires, g)
+input_wires(g::Group) = _declared(g.input_wires, g)
+output_wires(g::Group) = _declared(g.output_wires, g)
 sample_times(g::Group) = g.sample_times
 transparent_container(::Group) = :children  # COV_EXCL_LINE

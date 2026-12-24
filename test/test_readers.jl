@@ -149,8 +149,9 @@ struct MixedLeaves{T}
     on::Bool
     t::Tuple{Int,T,NamedTuple{(:g, :z),Tuple{Detent,T}}}
     b::SVector{2,T}
+    h::Detent
 end
-mixed_leaves(q) = MixedLeaves(7, q, true, (9, 2q, (g = DETENT_B, z = 3q)), SVector(4q, 5q))
+mixed_leaves(q) = MixedLeaves(7, q, true, (9, 2q, (g = DETENT_B, z = 3q)), SVector(4q, 5q), DETENT_A)
 struct TupleSource <: AbstractComponent end
 x_init(::TupleSource) = (q = 0.5,)
 y_types(::TupleSource) = (t = Tuple{Int,Float64,Tuple{Bool,Float64}},
@@ -177,7 +178,7 @@ x_deriv(::LocatedSource, (; x)) = (q = -x.q,)
 function located_table(value)
     P = typeof(value)
     eltypes = leaf_eltypes(P)
-    blocks = Tuple(Vector{L}(undef, 3 + count(==(L), leaf_types(P))) for L in eltypes)
+    blocks = Tuple(Vector{L}(undef, 3 + count(==(L), cell_types(P))) for L in eltypes)
     table = SignalTable(NamedTuple{Tuple(_cell_key(L) for L in eltypes)}(blocks))
     addr = CellAddr{P,length(eltypes)}(ntuple(Returns(3), length(eltypes)))
     scatter_cell!(table, addr, value)
@@ -246,34 +247,39 @@ function test_readers()
         @test gather(tuple_sim, tuple_reads) === (n = 1, x = 2.5, inner = (2.5, true))
     end
 
-    @testset "the reader is the gather twin: allocation-free over an executor (§14.4, §9.8)" begin
-        sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
-        init!(sim, readable_condition())
-        evaluate!(sim.model.exec)
-        reader, exec = _compile_reads(readable_reads(), sim.model.deployment.build), sim.model.exec
-        gather_reads(reader, exec)
-        @test allocated_bytes(gather_reads, reader, exec) == 0
-        @test @inferred(gather_reads(reader, exec)) isa NamedTuple
-        @test gather_reads(_compile_reads(reads(), sim.model.deployment.build), exec) === (;)   # the empty set reads nothing
-
-        # A two-step address is unrolled at compile time, so it allocates nothing.
-        pose_sim = Simulation(pose_model(); Δt_frame = 1//10)
-        init!(pose_sim)
-        pose_reader, pose_exec = _compile_reads(pose_reads(), pose_sim.model.deployment.build), pose_sim.model.exec
-        gather_reads(pose_reader, pose_exec)
-        @test allocated_bytes(gather_reads, pose_reader, pose_exec) == 0
-        @test @inferred(gather_reads(pose_reader, pose_exec)) isa NamedTuple
-
-        # 64 reads, past the 32 elements where `map` over a tuple allocates and
-        # loses its element types.
+    @testset "a read set of any width reads by its labels, the empty one nothing (§14.4)" begin
         bank_sim = Simulation(sawtooth_bank(); Δt_frame = 1//10)
         init!(bank_sim)
-        bank_reader = _compile_reads(reads(; (Symbol(:q, i) => get_state("s$i", :q) for i in 1:64)...),
-                                     bank_sim.model.deployment.build)
-        bank_exec = bank_sim.model.exec
-        gather_reads(bank_reader, bank_exec)
-        @test allocated_bytes(gather_reads, bank_reader, bank_exec) == 0
-        @test isconcretetype(only(Base.return_types(gather_reads, (typeof(bank_reader), typeof(bank_exec)))))
+        bank = gather(bank_sim, reads(; (Symbol(:q, i) => get_state("s$i", :q) for i in 1:64)...))
+        @test collect(bank) == bank_sim.model.exec.xbuf && keys(bank)[64] === :q64
+        @test gather(bank_sim, reads()) === (;)
+    end
+
+    @testset "a tuple of names gives one selector per name, each labeled by it, and a read set or a tap list takes the lot (§14.4, §14.7)" begin
+        @test get_state("plant", (:q,)) === (q = get_state("plant", :q),)
+        @test get_output("c", (:y, :power)) === (y = get_output("c", :y), power = get_output("c", :power))
+        @test get_deriv("c", (:q,)) === (q = get_deriv("c", :q),)
+        @test get_mode("c", (:phase,)) === (phase = get_mode("c", :phase),)
+        @test get_state("c", ()) === (;)
+        sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
+        init!(sim, readable_condition())
+        @test gather(sim, reads(get_input("", (:u, :e)))) === (u = 1.5, e = 0.0) ===
+              gather(sim, reads(; get_input("", (:u, :e))...))
+        tap_set = taps(x = get_state("plant", (:q,)), u = get_input("", (:u, :e)))
+        @test gather(sim, tap_set) === (x = (q = SVector(0.3, -0.2),), u = (u = 1.5, e = 0.0), y = (;))
+        d = diagnostic(failure(() -> reads((a = 1.0,))))
+        @test d isa ReadSetMisuse && d.reason === :not_a_selector && d.label === :a
+    end
+
+    @testset "a read set of other labels and addresses compiles nothing but its result (§14.4, D-488)" begin
+        sim = Simulation(readable(); Δt_frame = 1//10, Δt_base = 1//10)
+        init!(sim, readable_condition())
+        layer = (_resolve_reads, _resolve_read, _rebase, _resolve_address, _gather_entries)
+        gather(sim, reads(first_label = get_state("plant", "q[1]"), next_label = get_output("", :y)))
+        counts = specialization_counts(layer)
+        @test gather(sim, reads(other_label = get_state("plant", "q[2]"), last_label = get_input("", :u))) ===
+              (other_label = -0.2, last_label = 1.5)
+        @test specialization_counts(layer) == counts
     end
 
     @testset "every name `leaf_names` prints resolves as a leaf address, and the read at its location is the leaf the whole cell holds under it (§14.4, §7.1, D-276)" begin
@@ -293,15 +299,15 @@ function test_readers()
                 resolved = resolve_leaf(typeof(value), last(parsed))
                 @test resolved isa Tuple
                 chain = first(resolved)
-                @test gather_cell(table, _location(addr, chain)) === _walk_data(whole, chain)
+                @test gather_cell(table, _location(addr, chain)) === _walk_steps(whole, chain)
             end
         end
         # A sub-value has an address of its own: per eltype, the cell's offset
         # plus the leaves of that eltype before it; the empty one gathers nothing.
         value = mixed_leaves(0.5)
         table, addr = located_table(value)
-        for chain in ((:t,), (:t, (3,)), (:t, (3,), :z), (:b,), ())
-            @test gather_cell(table, _location(addr, chain)) === _walk_data(value, chain)
+        for chain in ((:t,), (:t, (3,)), (:t, (3,), :z), (:b,), (:h,), ())
+            @test gather_cell(table, _location(addr, chain)) === _walk_steps(value, chain)
         end
         @test _location(addr, (:t, (3,))) === CellAddr{NamedTuple{(:g, :z),Tuple{Detent,Float64}},2}((3, 5))
         @test _location(CellAddr{Tuple{Float64,Tuple{}},1}((4,)), ((2,),)) === CellAddr{Tuple{},0}(())
@@ -344,8 +350,8 @@ function test_readers()
         @test entries[2] === CellRead(CellAddr{Tuple{Bool,Float64},2}((cell.offsets[3], cell.offsets[2] + 1)))
         plant_reads = _compile_reads(reads(q = get_state("plant", :q), q2 = get_state("plant", "q[2]")),
                                      build(readable())).entries
-        @test plant_reads[1] isa StateRead{SVector{2,Float64}}
-        @test plant_reads[2] === StateRead{Float64}(plant_reads[1].offset + 1)
+        @test plant_reads[1].type === SVector{2,Float64} && !plant_reads[1].deriv
+        @test plant_reads[2] === BufferRead(Float64, plant_reads[1].offset + 1, false)
         # Read by hand at a leaf, a cell no reader takes whole is never gathered
         # whole: the gather compiled is the leaf's. The leaf's gather is compiled
         # ahead, so the leaf reads compile nothing, on a second run too.
@@ -482,7 +488,7 @@ function test_readers()
         d = only(diagnostics(failure(() ->
                 _compile_reads(reads(z = get_state("c/hidden", :z)), opaque_build))))
         @test d isa PathResolution && d.reason === :unknown_child
-        @test d.segment == "hidden" && d.owner == "`c`" && d.candidates == String[]
+        @test d.segment == "hidden" && d.path == "c" && d.candidates == String[]
         @test startswith(d.entry, "the read labeled `z`")
 
         # A mount *to* a generic child is legal, and the authored path below it
@@ -516,9 +522,9 @@ function test_readers()
         # string and wraps nothing, since a read set is no condition node.
         root_set = reads(q = get_state("p", :q))
         mounted_set = at("a", at("b", root_set))
-        @test root_set.prefixes == () && mounted_set.prefixes == ("a", "b")
+        @test root_set.prefixes == [] && mounted_set.prefixes == ["a", "b"]
         @test mounted_set isa Reads && mounted_set.selectors === root_set.selectors
-        @test mounted_set.selectors.q.path == "p"
+        @test only(mounted_set.selectors).path == "p"
         # An empty prefix names no child, and `at` refuses it (D-278).
         for refused in (() -> at("", root_set), () -> at("a", at("", root_set)))
             d = diagnostic(failure(refused))
@@ -566,6 +572,20 @@ function test_readers()
         @test parsed === (b = 2.5, v = 8.0, pv = -0.25, m = 3.0)
         @test gather_reads(_compile_reads(reads(b = get_input("", "outer_left_brake[2]")), parsed_build),
                            parsed_sim.model.exec).b === parsed.b
+    end
+
+    @testset "two read sets are equal when their mounts, labels and selectors are (§14.7, §14.9)" begin
+        both() = reads(q = get_state("p", :q), y = get_output("p", "y[1]"))
+        @test both() == both() && hash(both()) == hash(both())
+        @test at("a", both()) == at("a", both()) && hash(at("a", both())) == hash(at("a", both()))
+        for other in (reads(q = get_state("p", :q)),
+                      reads(y = get_output("p", "y[1]"), q = get_state("p", :q)),
+                      reads(r = get_state("p", :q), y = get_output("p", "y[1]")),
+                      reads(q = get_deriv("p", :q), y = get_output("p", "y[1]")), at("a", both()))
+            @test other != both()
+        end
+        @test at("a", both()) != at("b", both())
+        @test length(unique([both(), both(), at("a", both())])) == 2
     end
 
     @testset "a mounted input face reads the cell its export chain lands on, a root input or the feeding port (§14.9, D-277, D-516)" begin
@@ -631,6 +651,21 @@ function test_readers()
               b_.mount == "trig" && b_.candidates == [:sig]
         @test c isa ReadResolution && c.reason === :undeclared && c.declares === :output_port &&
               c.mount == "trig" && c.candidates == [:on]
+    end
+
+    @testset "`signal` reads a whole port off a snapshot free of the resolver's garbage, and reads what the resolver reads (§9.8, §11.2)" begin
+        sim = Simulation(Group((; p = VectorPlant(), fb = StateFeedback(2.0), tank = Integrator(; x0 = 0.5));
+                               local_wires = ("fb/u" => "p/u",), input_wires = ("qin" => "fb/q", "rate" => "tank/u"),
+                               output_wires = ("p/q" => "q",)); Δt_frame = 1//10)
+        init!(sim, combine(at("p", set(x = (q = SVector(0.1, 0.2),))), set(u = (qin = SVector(0.5, 0.0), rate = 1.0))))
+        snapshot = latest(sim)
+        # An output by a `Symbol` and by a string, a component's input, a root input, an
+        # assembly's output, a bare port named and not.
+        for (path, name) in (("p", :q), ("p", "power"), ("fb", :q), ("", :qin), ("", :q), ("tank", :y), ("tank", ""))
+            @test signal(snapshot, path, name) === gather(snapshot, ReadSelector(:signal, path, name))
+            @test allocated_bytes(signal, snapshot, path, name) ≤ 128     # the resolver's read takes over 2 kB
+        end
+        @test signal(snapshot, "p", "q[2]") === 0.2                       # a leaf step takes the resolver
     end
 
     @testset "the source rule: a snapshot-bound reader may not name a store selector (§14.4)" begin
@@ -774,7 +809,7 @@ function test_readers()
             add!(selector, leaf) = (push!(selectors, Symbol(:r, length(selectors) + 1) => selector);
                                     push!(expected, leaf))
             for (ci, entry) in enumerate(build_.structure.components)
-                for (port, P) in pairs(keyed_outs(decls[ci]))
+                for (port, P) in pairs(decls[ci].outs)
                     value = signal(sim, entry.path, port)
                     for (name, leaf) in zip(leaf_names(P), _leaf_values(value))
                         add!(get_output(entry.path, address(port, name)), leaf)
@@ -828,8 +863,6 @@ function test_readers()
 
         authored = readable_condition()
         err = failure(() -> apply!(seeded.exec, resolve_condition(authored, nominal.model.deployment.build)))
-        @test err isa InternalInvariant
-        err = failure(() -> apply!(seeded.exec, compile_plan(authored, nominal.model.deployment.build), authored))
         @test err isa InternalInvariant
 
         @test world(seeded) == before                # every refusal left the executor alone
@@ -941,14 +974,15 @@ function test_readers()
             @test err isa DiagnosticError && diagnostic(err) isa PathResolution
             @test diagnostic(err).segment == "zzz" && "plant" in diagnostic(err).candidates
         end
-        # The refusal names the call it came from, on every source.
+        # The refusal names the read it came from, on every source.
         named_sim = Simulation(bare_world(); Δt_frame = 1//100, Δt_base = 1//100)
         init!(named_sim, set(u = (u = 0.5, p = 0.0)))
-        for (call, read) in (("signal", () -> signal(named, "zzz")), ("signal", () -> signal(named_sim, "zzz")),
-                             ("signal", () -> signal(latest(named_sim), "zzz")),
-                             ("modes", () -> modes(named, "zzz")), ("modes", () -> modes(named_sim, "zzz")),
-                             ("state", () -> state(named, "zzz")), ("state", () -> state(named_sim, "zzz")))
-            @test diagnostic(failure(read)).entry == "`$call`"
+        signal_entry = "the read signal(\"zzz\")"
+        for (entry, read) in ((signal_entry, () -> signal(named, "zzz")), (signal_entry, () -> signal(named_sim, "zzz")),
+                              (signal_entry, () -> signal(latest(named_sim), "zzz")),
+                              ("`modes`", () -> modes(named, "zzz")), ("`modes`", () -> modes(named_sim, "zzz")),
+                              ("`state`", () -> state(named, "zzz")), ("`state`", () -> state(named_sim, "zzz")))
+            @test diagnostic(failure(read)).entry == entry
         end
         acc_root = Model(BareAccumulator(); Δt_frame = 1//10)
         @test diagnostic(failure(() -> signal(acc_root, ""))).reason === :port_shape
@@ -1131,7 +1165,7 @@ function test_gather_by_hand()
         @test diagnostic(failure(() -> gather(sim, (a = get_output("plant", :y),)))) isa ReadSetMisuse
         @test diagnostic(failure(() -> gather(latest(sim), (a = get_output("plant", :y),)))) isa ReadSetMisuse
     end
-    @testset "a value read takes no leaf address: `signal` looks its name up whole, `state` reads the whole state (§14.4, D-488, D-511)" begin
+    @testset "`signal` takes a leaf address as a selector does, `state` reads the whole state, and each takes any string as a path (§14.4, D-488, D-511)" begin
         sim = Simulation(parsed_model(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(sim, parsed_condition())
         for source in (sim, sim.model, latest(sim))
@@ -1140,20 +1174,25 @@ function test_gather_by_hand()
             @test signal(source, "", :att_theta) === 0.5 === signal(source, "c", :θ)
             @test signal(source, "c", :pose).m[1, 2] === 3.0
             @test signal(source, "", :left_brake)[2] === 2.5
-            # A name with steps is no name the table holds: no head is parsed.
-            for name in (Symbol("pose.v[2]"), Symbol("pose.m"), Symbol("pose.v"))
-                d = diagnostic(failure(() -> signal(source, "", name)))
-                @test (d.reason, d.declares, d.field, d.label) == (:undeclared, :signal, name, nothing)
-                @test d.candidates == [:att_theta, :left_brake, :pose, :v]
-            end
-            # A string is the name itself, never an address, and the refusal spells it as given.
+            # A leaf step reads what the walked value holds, at an output and at an input.
+            @test signal(source, "", "pose.v[2]") === -0.25 === signal(source, "c", "pose.v[2]")
+            @test signal(source, "", "left_brake[2]") === 2.5
             @test signal(source, "", "v") === SVector(7.0, 8.0, 9.0)
-            @test signal(source, "c", "θ") === 0.5 === signal(source, "c", SubString("xθ", 2))
-            d = diagnostic(failure(() -> signal(source, "", "pose.v[2]")))
-            @test d isa ReadResolution
-            @test (d.reason, d.declares, d.field, d.label) == (:undeclared, :signal, Symbol("pose.v[2]"), nothing)
+            # A `SubString` serves as a path and as an address.
+            (path, address) = split("c/θ", '/')
+            @test signal(source, path, address) === 0.5 === signal(source, path, :θ)
+            # A refusal spells the read as given.
+            d = diagnostic(failure(() -> signal(source, "", "pose.w[2]")))
+            @test d isa ReadResolution && (d.reason, d.step, d.label) == (:no_such_field, ".w", nothing)
+            @test d.selector == "signal(\"\", \"pose.w[2]\")"
+            d = diagnostic(failure(() -> signal(source, "", :nope)))
+            @test (d.reason, d.declares, d.field) == (:undeclared, :signal, :nope)
             @test d.candidates == [:att_theta, :left_brake, :pose, :v]
-            @test d.selector == "signal(\"\", \"pose.v[2]\")"
+        end
+        component_path = first(split("c/θ", '/'))
+        for source in (sim, sim.model)
+            @test state(source, component_path) === state(source, "c")
+            @test modes(source, component_path) === modes(source, "c") === nothing
         end
         model = Model(readable(); Δt_frame = 1//10, Δt_base = 1//10)
         init!(model, readable_condition())
@@ -1246,7 +1285,8 @@ function test_gather_by_hand()
         # A snapshot refuses the `x` list's store selectors, collected as that read set's.
         err = failure(() -> gather(latest(sim), tap_set))
         @test [(d.label, d.reason) for d in diagnostics(err)] == [(:q1, :store_selector), (:q2, :store_selector)]
-        @test gather(latest(sim), taps(u = tap_set.u.selectors, y = tap_set.y.selectors)) ==
+        @test gather(latest(sim), taps(u = (u = get_input("", :u),),
+                                       y = (y = get_output("plant", :y), face = get_output("", :y)))) ==
               (x = (;), u = (u = 1.5,), y = (y = 0.3, face = 0.3))
         # The first list with a refusal throws its own.
         err = failure(() -> gather(sim, taps(x = (a = get_state("plant", :zz),), y = (b = get_output("plant", :zz),))))
@@ -1291,10 +1331,6 @@ function test_gather_by_hand()
         bare_reads = reads(m = get_mode("latch"), m_named = get_mode("latch", :m))
         @test gather(bare, bare_reads) == gather_reads(_compile_reads(bare_reads, bare.deployment.build), bare.exec) ==
               (m = true, m_named = true)
-        # The compiled read of an `m` store allocates nothing.
-        reader = _compile_reads(bare_reads, bare.deployment.build)
-        gather_reads(reader, bare.exec)
-        @test allocated_bytes(gather_reads, reader, bare.exec) == 0
         # The refusals, collected: a headless address against named modes, an
         # unknown mode, a component with no modes and a discrete one, an
         # assembly's path, a step into an enum and a named head on a bare `m`.

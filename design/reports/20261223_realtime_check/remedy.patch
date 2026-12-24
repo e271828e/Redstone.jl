@@ -1,0 +1,61 @@
+--- new/src/dataplane.jl	2026-12-23 01:50:41
++++ fix/src/dataplane.jl	2026-12-23 10:33:52
+@@ -557,9 +557,24 @@
+ `signal(sim, path, leaf)` and `signal(model, path, leaf)`, and for snapshots
+ themselves, [`latest`](@ref).
+ """
+-signal(snapshot::Snapshot, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
+-    gather(snapshot, ReadSelector(:signal, String(path), _authored_leaf(leaf)))
++function signal(snapshot::Snapshot, path::AbstractString, leaf::Union{Symbol,AbstractString} = "")
++    addr = _port_addr(snapshot.build, String(path), Symbol(leaf))
++    addr === nothing ? gather(snapshot, ReadSelector(:signal, String(path), _authored_leaf(leaf))) :
++                       gather_cell(snapshot.table, addr)
++end
+ 
++# Design: §9.8, §11.2.
++# The resolver makes about 3 kB of garbage a call, whose collections would pause
++# a paced loop once a device reads a signal at every boundary.
++"""The address of the whole port `name` at `path`, an output before an input, or `nothing`."""
++function _port_addr(build::Build, path::String, name::Symbol)
++    (; decls, layout) = activation(build, Float64)
++    ci = _component_index(build.structure, path)
++    name === Symbol("") && ci !== nothing && decls[ci].outs.bare && (name = only(decls[ci].outs.names))
++    addr = get(layout.addr, (path, name), nothing)
++    addr === nothing ? get(layout.addr, terminal_producer(build.structure, (path, name)), nothing) : addr
++end
++
+ # Design: §11.2, §14.4, §14.10, D-406, D-488, D-490, D-540.
+ # The `Taps` method lives in linearize.jl, where `Taps` is defined.
+ """
+--- new/src/executor.jl	2026-12-23 01:50:41
++++ fix/src/executor.jl	2026-12-23 10:00:48
+@@ -264,6 +264,19 @@
+ @generated _run_entries(entries::Tuple, buffers) =
+     _unrolled(i -> :(run_entry!(entries[$i], buffers)), fieldcount(entries))
+ 
++# Design: §9.7, D-544.
++# The walk reaches a chunk by a dynamic call, so one left uncompiled compiles
++# inside the first frame that walks it. A handler's is the first that fires.
++"""Compile the call of every chunk of `exec`, for a door."""
++function _compile_chunks!(exec)
++    (; guards, handlers, projections) = exec.events
++    bodies = Iterators.flatten((body.interior, body.boundary) for body in exec.bodies)
++    for chunks in Iterators.flatten((bodies, (guards, handlers, projections))), chunk in chunks
++        precompile(_run_chunk, (typeof(chunk),))
++    end
++    nothing
++end
++
+ # Design: §9.7, §10.5, §14.5, D-147, D-185, D-205.
+ """
+ A phase body, whose call `body()` walks the continuous entries and whose call
+--- new/src/sim.jl	2026-12-23 01:50:41
++++ fix/src/sim.jl	2026-12-23 10:00:48
+@@ -719,6 +719,7 @@
+ function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::Recording,
+                 frame::Int, boundary::Int, inherited = NO_SCHEMAS, feed = nothing)
+     plane, table = sim.data_plane, sim.model.exec.table
++    _compile_chunks!(sim.model.exec)
+     @lock plane.claimedby.lock begin
+         run_log = _reserve_log(sim, op, recording)
+         run_trace = _reserve_trace(sim, op, recording, inherited)

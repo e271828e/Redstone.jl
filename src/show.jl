@@ -40,6 +40,12 @@ _warning_lines(warning_list::Vector{Diagnostic}) =
     vcat(["warnings:"],
          (_indented(split(logline(warning), '\n')) for warning in warning_list)...)
 
+# --- Group ------------------------------------------------------------------------
+
+# The children by name alone, since a tree of any size prints on one line and a
+# malformed wire list still prints.
+Base.show(io::IO, group::Group) = print(io, "Group(", _names_label(keys(group.children)), ")")
+
 # --- Structure --------------------------------------------------------------------
 
 _structure_counts(structure::Structure) =
@@ -99,9 +105,9 @@ function _lines(structure::Structure)
     block = _grid_block(_grid_report(structure.anchors))
     isempty(block) || append!(lines, ["  grid:"; _indented(split(block, '\n')[2:end])])
     root_level = first(structure.levels)
-    append!(lines, _route_lines("input routes:", structure, _boundary_inputs(root_level),
+    append!(lines, _route_lines("input routes:", structure, root_level.inputs,
                                 _pin_marks(structure)))
-    append!(lines, _route_lines("output routes:", structure, _boundary_outputs(root_level)))
+    append!(lines, _route_lines("output routes:", structure, root_level.outputs))
     lines
 end
 
@@ -217,7 +223,7 @@ function _feedthrough(structure::Structure, outputs::Outputs)
     for ci in outputs.order
         isempty(outputs.components[ci].stage2) && continue
         consumer = structure.components[ci]
-        for face in feedthrough_faces(consumer.instance, consumer.tier)
+        for face in feedthrough_faces(consumer.declared)
             (producer, port_name) = terminal_producer(structure, (consumer.path, face))
             isempty(producer) && continue
             port_name in outputs.components[index_of(structure, producer)].stage2 || continue
@@ -377,7 +383,7 @@ _pace_label(p::Float64) = isinf(p) ? "unpaced" : "pace = $p"
 
 _status_counts(status::FrameworkStatus) =
     join((_count(length(status.writers), "writer"),
-          _count(sum(record -> _total(record.totals), status.writers; init = 0), "occurrence"),
+          _count(sum(record -> sum(record.totals), status.writers; init = 0), "occurrence"),
           _pace_label(status.pacer.pace)), ", ")
 
 Base.show(io::IO, status::FrameworkStatus) =
@@ -386,12 +392,11 @@ Base.show(io::IO, status::FrameworkStatus) =
 # The cap keeps no state across snapshots. The occurrences before this boundary
 # are the total less its retained and suppressed ones, so a reader of every
 # snapshot sees each of the first `STATUS_MAXLOG` once.
-function _kind_lines(record::WriterStatus, kind_type::Type)
-    field = _kind(kind_type)
-    total = getfield(record.totals, field)
+function _kind_lines(record::WriterStatus, name::Symbol, kind_type::Type)
+    total = record.totals[name]
     total == 0 && return String[]
     retained = [occurrence for occurrence in record.recent if occurrence isa kind_type]
-    suppressed_count = getfield(record.suppressed, field)
+    suppressed_count = record.suppressed[name]
     earlier = total - length(retained) - suppressed_count
     lines = ["$(nameof(kind_type)): $(_count(total, "occurrence"))"]
     for (i, occurrence) in enumerate(retained)
@@ -407,11 +412,11 @@ function _writer_lines(record::WriterStatus)
     facts = String[]
     record.task_state === nothing || push!(facts, string(record.task_state))
     record.heartbeat === nothing || push!(facts, "heartbeat $(record.heartbeat)")
-    _total(record.totals) == 0 && push!(facts, "no occurrences")
+    sum(record.totals) == 0 && push!(facts, "no occurrences")
     heading = isempty(facts) ? record.who * ":" : record.who * ": " * join(facts, ", ")
     vcat([heading],
-         _indented(mapreduce(kind_type -> _kind_lines(record, kind_type), vcat, KINDS;
-                             init = String[])))
+         _indented(mapreduce(((name, kind_type),) -> _kind_lines(record, name, kind_type), vcat,
+                             pairs(KINDS); init = String[])))
 end
 
 _pacer_line(pacer::PacerStatus) =
@@ -425,6 +430,30 @@ _lines(status::FrameworkStatus) =
     vcat(["FrameworkStatus: " * _status_counts(status)],
          _indented(mapreduce(_writer_lines, vcat, status.writers; init = String[])),
          ["  " * _pacer_line(status.pacer)])
+
+# --- Model, ModelState, Checkpoint, Trace, TerminationRecord ----------------------
+
+_model_state(model::Model) =
+    (@atomic model.consistent) ? "consistent at t = $(_seconds(model.exec.clock.t))" : "not consistent"
+
+Base.show(io::IO, model::Model{T}) where {T} =
+    print(io, "Model(", _count(length(model.deployment.build.structure.components), "component"),
+          " at ", T, ", ", _model_state(model), ")")
+
+_lines(model::Model{T}) where {T} =
+    ["Model: " * _model_state(model),
+     "  scalar: $T",
+     "  build: " * sprint(show, model.deployment.build),
+     "  deployment: " * sprint(show, model.deployment)]
+
+Base.show(io::IO, model_state::ModelState) = print(io, "ModelState(t = $(_seconds(model_state.t)))")
+
+Base.show(io::IO, cp::Checkpoint) =
+    print(io, "Checkpoint(frame $(cp.frame) at t = $(cp.state.t))")
+
+Base.show(io::IO, trc::Trace) =
+    print(io, "Trace(", _count(trc.frames, "frame"), " from t = $(trc.header.state.t), ",
+          _count(length(trc.batches), "batch", "batches"), ")")
 
 # --- Simulation, Series, StatusSeries, TrimReport, Linearization (§11.2, §14.10, D-476)
 
@@ -457,20 +486,22 @@ _source_detail(source::ModelRequestedStop) =
 _source_detail(source::ControlRequestedStop) = ", by $(source.issuer)"
 _source_detail(source::LoopError) = ", $(nameof(typeof(source.exception)))"
 
-function _termination_line(record::TerminationRecord)
-    line = "termination: $(nameof(typeof(record.source))) at t = $(record.t)" * _source_detail(record.source)
-    isempty(record.residue) ? line : line * ", " * _count(length(record.residue), "residue record")
+function _termination_label(record::TerminationRecord)
+    label = "$(nameof(typeof(record.source))) at t = $(record.t)" * _source_detail(record.source)
+    isempty(record.residue) ? label : label * ", " * _count(length(record.residue), "residue record")
 end
+
+Base.show(io::IO, record::TerminationRecord) =
+    print(io, "TerminationRecord(", _termination_label(record), ")")
 
 # Design: §11.2, §12.6.
 # A running loop owns the log, so the caller skips the line then. A run can start
-# after that check, so the line reads no index list, which the run may be writing.
-# Written is a high-water mark, since a slot thinning frees stays committed.
+# after that check, so the line reads the log's counters alone.
 function _log_line(sim::Simulation)
     run_log = sim.run.log
     run_log.signals || run_log.status || return "log: off"
     retained = _retained_count(run_log)
-    reserved, written = _reservation_bytes(run_log), run_log.n_slots * run_log.slot_bytes
+    reserved, written = _reservation_bytes(run_log), retained * run_log.slot_bytes
     "log: " * _count(retained, "boundary", "boundaries") *
         ", $(Base.format_bytes(written)) written, $(Base.format_bytes(reserved)) reserved"
 end
@@ -497,19 +528,24 @@ function _lines(sim::Simulation)
     vcat(["Simulation: " * _simulation_state(sim, state_label),
           "  input mode: $(mode(sim))",
           "  deployment: " * sprint(show, sim.model.deployment)],
-         record === nothing ? String[] : ["  " * _termination_line(record)],
+         record === nothing ? String[] : ["  termination: " * _termination_label(record)],
          state_label === :running ? String[] : ["  " * _log_line(sim)],
          ["  " * _devices_line(sim)],
          _status_lines(sim, state_label),
          _indented(_warning_lines(warnings(sim))))
 end
 
-"""The count of retained boundaries stamped `t`, and the span of `t` they cover."""
-function _series_counts(t::Vector{Float64})
-    count_label = _count(length(t), "boundary", "boundaries")
-    isempty(t) ? count_label : count_label * ", t = $(first(t)) to $(last(t))"
+# The boundaries are numbered as they settle, so the ends of `boundary` tell how
+# many the log thinned out.
+"""The count of retained boundaries, of how many where some are not, and their span of `t`."""
+function _series_counts(log_series::Union{Series,StatusSeries})
+    t, boundary = log_series.t, log_series.boundary
+    isempty(t) && return "no boundaries"
+    settled = last(boundary) - first(boundary) + 1
+    count_label = length(t) == settled ? _count(settled, "boundary", "boundaries") :
+                                         "$(length(t)) of $settled boundaries"
+    count_label * ", t = $(first(t)) to $(last(t))"
 end
-_series_counts(log_series::Series) = _series_counts(log_series.t)
 
 Base.show(io::IO, log_series::Series) =
     print(io, "Series(", _series_counts(log_series), "; ", _names_label(keys(log_series.columns)), ")")
@@ -521,9 +557,9 @@ _lines(log_series::Series) =
                 [[String(label), string(eltype(column))] for (label, column) in pairs(log_series.columns)]))
 
 Base.show(io::IO, statuses::StatusSeries) =
-    print(io, "StatusSeries(", _series_counts(statuses.t), ")")
+    print(io, "StatusSeries(", _series_counts(statuses), ")")
 
-_lines(statuses::StatusSeries) = ["StatusSeries: " * _series_counts(statuses.t)]
+_lines(statuses::StatusSeries) = ["StatusSeries: " * _series_counts(statuses)]
 
 _verdict_label(report::TrimReport) =
     (report.converged ? "converged" : "not converged") * ", " *
@@ -545,11 +581,12 @@ function _lines(report::TrimReport)
     residual_columns = [_name_column("residual", keys(report.residuals)),
                         _number_column("value", report.residuals),
                         _number_column("tolerance", report.tolerances[keys(report.residuals)])]
-    committed === nothing ||
+    # In the common case the commit moves nothing, and the two columns are one.
+    committed === nothing || committed == report.residuals ||
         push!(residual_columns, _number_column("committed", committed[keys(report.residuals)]))
     checks = report.committed_checks
     vcat(["TrimReport: " * _verdict_label(report),
-          "  backend: status $(report.status), " * _count(report.n_iterations, "iteration") * ", " *
+          "  solver: status $(report.status), " * _count(report.n_iterations, "iteration") * ", " *
           _count(report.n_evaluations, "evaluation")],
          isempty(report.solution) ? String[] :
          _column_table("  ", [_name_column("decision", keys(report.solution)),
@@ -605,7 +642,7 @@ end
 # --- the REPL forms ---------------------------------------------------------------
 
 for Artifact in (Structure, Outputs, Events, Schedule, Build, Deployment, FrameworkStatus,
-                 Simulation, Series, StatusSeries, TrimReport, Linearization)
+                 Model, Simulation, Series, StatusSeries, TrimReport, Linearization)
     @eval Base.show(io::IO, ::MIME"text/plain", artifact::$Artifact) =
         join(io, _lines(artifact), "\n")
 end

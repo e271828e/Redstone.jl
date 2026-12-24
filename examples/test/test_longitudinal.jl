@@ -28,11 +28,7 @@ end
 
 # The largest airspeed gap between two flights at the whole seconds of chapter 3's comparison.
 airspeed_gap(flight, reference) =
-    maximum(t -> abs(flight.V[findfirst(==(t), flight.t)] - reference.V[findfirst(==(t), reference.t)]),
-            0.0:1.0:120.0)
-
-# The frame index of time `t` under the frame of 2.5 ms of chapters 5 to 8.
-frame_index(t) = round(Int, t * 400)
+    maximum(t -> abs(flight(t).V - reference(t).V), 0:120)
 
 # Chapter 4's loop at the trim, on either tier, its integral term holding the trim elevator: the
 # continuous PID's state or the discrete one's store. The reference starts `θ_step` above the trim.
@@ -46,8 +42,7 @@ end
 
 # Chapter 4's tap set on the pitch hold: the plant's states but the altitude, the controller's
 # integral term `u_int`, the reference in and the pitch angle out.
-pitch_hold_taps() = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                              q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
+pitch_hold_taps() = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_state("θ_ctl", :u_int)),
                          u = (θ_ref = get_input("", :θ_ref),), y = (θ = get_output("plant", :θ),))
 
 # Chapter 4's hand-built loop: the aircraft's `A` and `b` from elevator to its states `(V, γ, θ, q)`,
@@ -78,13 +73,13 @@ end
 # elevator 0.02 rad over [5, 7) s and, unless `engage` is false, engages the autopilot at 30 s, and
 # the simulation stops at `until`.
 function fly_by_hand!(sim, solution; until = 60.0, engage = true)
-    step!(sim; frames = frame_index(5.0))
+    step!(sim; t_to = 5)
     stage!(sim, "δe_pilot" => solution.δe - 0.02)
-    step!(sim; frames = frame_index(7.0) - frame_index(5.0))
+    step!(sim; t_to = 7)
     stage!(sim, "δe_pilot" => solution.δe)
-    step!(sim; frames = frame_index(30.0) - frame_index(7.0))
+    step!(sim; t_to = 30)
     engage && stage!(sim, "engage" => true)
-    step!(sim; frames = frame_index(until) - frame_index(30.0))
+    step!(sim; t_to = until)
 end
 
 # The approach's reference, staged by the run from 1000 m down at `sink_rate`, one write per tick of
@@ -103,8 +98,7 @@ function descend!(sim; sink_rate = 1.5)
 end
 
 # The plant's four logged outputs a replay or a restore is compared on.
-plant_outputs(sim, path) = series(sim, reads(h = get_output(path, :h), θ = get_output(path, :θ),
-                                             V = get_output(path, :V), q = get_output(path, :q))).columns
+plant_outputs(sim, path) = series(sim, reads(get_output(path, (:h, :θ, :V, :q)))).columns
 
 # The instants at which a logged signal changes value.
 change_times(sim, column) = logged_times(sim)[2:end][diff(column) .!= 0]
@@ -139,11 +133,9 @@ end
 
 # The design loop's tap set: the plant's states and the tracker's two integral terms, the references
 # in and the commands out.
-design_taps() = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                          q = get_state("plant", :q), h = get_state("plant", :h),
+design_taps() = taps(x = (; get_state("plant", (:V, :γ, :θ, :q, :h))...,
                           q_δe = get_state("lqr", "[1]"), q_δt = get_state("lqr", "[2]")),
-                     u = (h_ref = get_input("", :h_ref), V_ref = get_input("", :V_ref)),
-                     y = (h = get_output("plant", :h), V = get_output("plant", :V)))
+                     u = get_input("", (:h_ref, :V_ref)), y = get_output("plant", (:h, :V)))
 
 # Chapter 9's model, or `model` in its place, flown from the trim under `mode` from the outset, the
 # altitude reference stepped `h_step` at 5 s. The latch publishes the mode at its first tick after
@@ -152,7 +144,7 @@ function fly_modes(solution, linearization, mode; noise_psd = sensor_noise_psd, 
                    model = flight_modes(solution, linearization; noise_psd))
     sim = Simulation(model; loop_deployment...)
     init!(sim, override(manual(solution), set(u = (mode = mode,))))
-    step!(sim; frames = frame_index(5.0))
+    step!(sim; t_to = 5)
     stage!(sim, "h_ref" => 1000.0 + h_step)
     run!(sim; t_end)
     sim
@@ -185,10 +177,8 @@ function fly_tour(solution, linearization)
     init!(sim, manual(solution))
     writes = sort([(5.0, "δe_pilot" => solution.δe - 0.02), (7.0, "δe_pilot" => solution.δe),
                    (60.0, "h_ref" => 1050.0), ((t => ("mode" => mode) for (t, mode) in tour_modes)...)]; by = first)
-    frame = 0
     for (t, write) in writes
-        step!(sim; frames = frame_index(t) - frame)
-        frame = frame_index(t)
+        step!(sim; t_to = t)
         stage!(sim, write)
     end
     run!(sim; t_end = 190.0)
@@ -207,9 +197,9 @@ end
         end
     end
 
-    @testset "level flight trims in four iterations to the pinned point (§14.7, §14.8)" begin
+    @testset "level flight trims in three iterations to the pinned point (§14.7, §14.8)" begin
         @test report.status == :converged
-        @test report.n_iterations == 4
+        @test report.n_iterations == 3
         @test solution.θ ≈ 0.019930198715528237 atol = 1e-6
         @test solution.δe ≈ 0.025058167737049112 atol = 1e-6
         @test solution.δt ≈ 0.37233719527321874 atol = 1e-6
@@ -275,15 +265,14 @@ end
 
     @testset "chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)" begin
         resting = Simulation(Longitudinal(); Δt_frame = 1//100)
-        unbased = trim!(resting, level_flight(); baseline = set())
-        @test unbased.n_iterations == 4
+        unbased = trim!(resting, level_flight())
+        @test unbased.n_iterations == 3
         @test all(name -> isapprox(unbased.solution[name], solution[name]; atol = 1e-12), keys(solution))
-        # The probe's largest departures over 120 s: 1.07e-9 m/s and 1.67e-8 m.
         run!(resting; t_end = 120.0)
         @test maximum(abs, logged_signal(resting, "", :V) .- 50.0) < 1e-8
         @test maximum(abs, logged_signal(resting, "", :h) .- 1000.0) < 1e-7
         slow_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
-        slow = trim!(slow_sim, level_flight(V = 20.0); baseline = set())
+        slow = trim!(slow_sim, level_flight(V = 20.0))
         @test slow.status == :stalled
         @test slow.saturated == [(:θ, :upper)]
         @test lifecycle(slow_sim) == :built
@@ -342,8 +331,7 @@ end
     end
 
     @testset "chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)" begin
-        loop_taps = taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                              q = get_state("plant", :q), u_int = get_state("θ_ctl", :u_int)),
+        loop_taps = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_state("θ_ctl", :u_int)),
                          u = (θ_ref = get_input("", :θ_ref),), y = (θ = get_output("plant", :θ),))
         closed = linearize(pitch_hold_at_trim(solution), loop_taps)
         # The probe's eigenvalues: -2.047 ± 8.064im, -1.392, -0.642 and -0.052.
@@ -724,6 +712,7 @@ end
         @test recording.schemas == ["harness" => [:h_ref, :V_ref, :δe_pilot, :δt_pilot, :engage]]
         replayed = Simulation(approach(solution); loop_deployment...)
         replay!(replayed, trace(flight))
+        run!(replayed)
         @test termination(replayed).t == termination(flight).t
         @test termination(replayed).source.reason == "touchdown"
         @test logged_times(replayed) == logged_times(flight)
@@ -762,10 +751,8 @@ end
         @test Matrix(gains.K_fbk) ≈ [0.0098854181 -1.4266125627 -1.9226669001 -0.4326236927 -0.0181086746
                                      0.1004478200 0.1305915226 -0.0335987217 -0.0021386110 0.0150382503] atol = 1e-6
         aircraft, _ = trimmed_aircraft()
-        permuted = linearize(aircraft, taps(x = (h = get_state("", :h), q = get_state("", :q), θ = get_state("", :θ),
-                                                 γ = get_state("", :γ), V = get_state("", :V)),
-                                            u = (δt = get_input("", :δt), δe = get_input("", :δe)),
-                                            y = (V = get_output("", :V), h = get_output("", :h))))
+        permuted = linearize(aircraft, taps(x = get_state("", (:h, :q, :θ, :γ, :V)), u = get_input("", (:δt, :δe)),
+                                            y = get_output("", (:V, :h))))
         moved = lqr_gains(permuted)
         # The probe's largest difference: 3.2e-14.
         @test Matrix(moved.K_fbk) ≈ Matrix(gains.K_fbk)[[2, 1], [5, 4, 3, 2, 1]] atol = 1e-9
@@ -795,10 +782,8 @@ end
         @test !isapprox(followed[1], followed[2]; atol = 1e-3)
         @test all(isapprox.(tracker_commands(permuted, following), followed; atol = 1e-9))
         # Labels of other names are refused by `lqr_gains`, whose default weights name them.
-        renamed = linearize(aircraft, taps(x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
-                                                q = get_state("", :q), alt = get_state("", :h)),
-                                           u = (δe = get_input("", :δe), δt = get_input("", :δt)),
-                                           y = (h = get_output("", :h), V = get_output("", :V))))
+        renamed = linearize(aircraft, taps(x = (; get_state("", (:V, :γ, :θ, :q))..., alt = get_state("", :h)),
+                                           u = get_input("", (:δe, :δt)), y = get_output("", (:h, :V))))
         @test_throws ArgumentError RedstoneExamples.tracker(renamed)
     end
 

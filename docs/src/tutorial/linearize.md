@@ -23,7 +23,7 @@ import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, level_flight
 
 sim = Simulation(Longitudinal(); Δt_frame = 1//100)
-solution = trim!(sim, level_flight(); baseline = set()).solution
+solution = trim!(sim, level_flight()).solution
 ```
 
 ## The tap set
@@ -49,17 +49,19 @@ quantities make up `x`, `u` and `y`, and in what order. That is the
 - `y` lists outputs, each selected with [`get_output`](@ref).
 
 Each selector takes a path and a name, and the path here is the root's `""`.
-The labels name the rows and the columns of the four matrices. A state or an
-input that you leave out stays fixed at the operating point.
+Given several names it returns the whole list, each selector labeled by its
+name, so `get_input("", (:δe, :δt))` is
+`(δe = get_input("", :δe), δt = get_input("", :δt))`. The labels name the rows
+and the columns of the four matrices. A state or an input that you leave out
+stays fixed at the operating point.
 
 ```@example linearize
 import Redstone: taps, get_state, get_input, get_output
 
 longitudinal_taps() = taps(
-    x = (V = get_state("", :V), γ = get_state("", :γ), θ = get_state("", :θ),
-         q = get_state("", :q), h = get_state("", :h)),
-    u = (δe = get_input("", :δe), δt = get_input("", :δt)),
-    y = (h = get_output("", :h), V = get_output("", :V)))
+    x = get_state("", (:V, :γ, :θ, :q, :h)),
+    u = get_input("", (:δe, :δt)),
+    y = get_output("", (:h, :V)))
 ```
 
 [`linearize`](@ref) takes the simulation and the tap set. With nothing else it
@@ -124,17 +126,12 @@ end
 maximum(abs, A_fd - A)
 ```
 
-The two agree to 2e-10, which is the error of the differences. The entry read
+The two agree to 1e-10, which is the error of the differences. The entry read
 off the equations shows whose error it is.
 
 ```@example linearize
 (A[:h, :γ], A_fd[:h, :γ])
 ```
-
-One entry of `A` looks like noise and is not. In row `q` and column `V` the
-matrix holds 1.0e-14. With no pitch rate the pitching acceleration is
-proportional to ``V^2``, so that entry is ``2 \dot q_0 / V``, twice the
-trim's residual of 2.6e-13 over 50.
 
 ## Two oscillations
 
@@ -213,12 +210,11 @@ The series holds more than one boundary per frame. The end of every step is a
 [boundary](@ref g-boundary), an instant at which the simulation publishes, so
 the count of boundaries after the first is the count of steps. To compare a
 flight with the reference, take the largest difference in airspeed over the
-whole seconds, which every flight here publishes.
+whole seconds, which every flight here publishes. A series called at a time
+returns the values that held then, under their labels.
 
 ```@example linearize
-at_second(flight, t) = flight.V[findfirst(==(t), flight.t)]
-gap(flight) = maximum(abs(at_second(flight, t) - at_second(reference, t))
-                      for t in 0.0:1.0:120.0)
+gap(flight) = maximum(abs(flight(t).V - reference(t).V) for t in 0:120)
 steps_and_gap(flight) = (steps = length(flight.t) - 1, gap = gap(flight))
 
 steps_and_gap(bounded)

@@ -134,8 +134,9 @@ method is refused at attach as `BindingContractMismatch`. A face that names no
 root input is refused as `AttachUnknownFace`, and a face another device already
 claims as `ClaimConflict`.
 """
-claims(b::AbstractBinding) = throw(DiagnosticError(
-    BindingContractMismatch(binding = _typename(b), reason = :claims_missing)))
+claims(b::AbstractBinding) = _refuse_binding(typeof(b), :claims_missing,
+    " declares `is_input` and defines no `claims` enumeration — the enumeration is the " *
+    "interface (§11.6)")
 
 # Design: §11.6, §14.4.
 """
@@ -160,8 +161,15 @@ selector that does not resolve as `ReadResolution`.
 The keyword method, `reads(; selectors...)`, builds the read set a service such
 as [`series`](@ref) takes.
 """
-reads(b::AbstractBinding) = throw(DiagnosticError(
-    BindingContractMismatch(binding = _typename(b), reason = :reads_missing)))
+reads(b::AbstractBinding) = _refuse_binding(typeof(b), :reads_missing,
+    " declares `is_output` and defines no `reads` enumeration — the enumeration is the " *
+    "interface (§11.6)")
+
+"""Throw the refusal whose text is the binding type's name, then `fault`."""
+@noinline _refuse_binding(@nospecialize(binding_type::Type), reason::Symbol, fault::String,
+                          @nospecialize(observed) = nothing) =
+    refuse(BindingContractMismatch(binding = _typename(binding_type), reason = reason,
+                                   observed = observed, text = _typename(binding_type) * fault))
 
 # Design: §11.6.
 """Throw `BindingContractMismatch` where a binding's traits disagree with its methods."""
@@ -170,16 +178,21 @@ function check_binding(b::AbstractBinding)
     input_side, output_side, greedy = is_input(b), is_output(b), is_greedy(b)
     claims_drifted = which(claims, Tuple{binding_type}) !== which(claims, Tuple{AbstractBinding})
     reads_drifted = which(reads, Tuple{binding_type}) !== which(reads, Tuple{AbstractBinding})
-    greedy && !input_side && throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type), reason = :greedy_without_input)))
-    input_side || output_side || throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type), reason = :neither_side)))
-    input_side && greedy && claims_drifted && throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type), reason = :greedy_with_claims)))
-    input_side || !claims_drifted || throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type), reason = :claims_without_input)))
-    output_side || !reads_drifted || throw(DiagnosticError(
-        BindingContractMismatch(binding = _typename(binding_type), reason = :reads_without_output)))
+    greedy && !input_side && _refuse_binding(binding_type, :greedy_without_input,
+        " declares `is_greedy` without `is_input` — greediness is a claim source within " *
+        "the input side, and a source without its side is meaningless (§11.6)")
+    input_side || output_side || _refuse_binding(binding_type, :neither_side,
+        " declares neither `is_input` nor `is_output` — a binding that touches nothing " *
+        "is a configuration mistake, not a degenerate (§11.6)")
+    input_side && greedy && claims_drifted && _refuse_binding(binding_type, :greedy_with_claims,
+        " declares `is_greedy` and defines its own `claims` — the two claim sources are " *
+        "alternatives, not layers (§11.6)")
+    input_side || !claims_drifted || _refuse_binding(binding_type, :claims_without_input,
+        " defines `claims` while `is_input` reads false — a method written and never " *
+        "reached is exactly the drift this check catches (§11.6)")
+    output_side || !reads_drifted || _refuse_binding(binding_type, :reads_without_output,
+        " defines `reads` while `is_output` reads false — a method written and never " *
+        "reached is exactly the drift this check catches (§11.6)")
     nothing
 end
 
@@ -193,21 +206,25 @@ function check_device(dev::AbstractDevice, b::AbstractBinding)
     handle_type = DeviceHandle{typeof(b)}
     which(loop, Tuple{device_type,handle_type}) ===
         which(loop, Tuple{AbstractDevice,handle_type}) &&
-        throw(DiagnosticError(DeviceContractMismatch(
-            device = _typename(device_type), reason = :no_loop)))
+        _refuse_device(_typename(device_type), :no_loop,
+            " defines no `loop` method for its handle — the task body is the " *
+            "authoring contract's one mandatory function, and a `loop` may narrow its " *
+            "handle on the binding's type alone (§11.6, D-538)")
     nothing
 end
 
+"""Throw the refusal whose text is `device`, its type or its roster id, then `fault`."""
+@noinline _refuse_device(device::String, reason::Symbol, fault::String) =
+    refuse(DeviceContractMismatch(device = device, reason = reason, text = device * fault))
+
 # Design: §11.3, §11.6, §12.4, D-261.
-# `id` is monotonic per `Simulation` and never reused. The binding, the writer
-# and the diagnostic cell are the handle's, read through it.
+# `id` is monotonic per `Simulation` and never reused. The binding and the writer
+# are the handle's, read through it.
 """One attached device, as the roster holds it."""
 struct RosterEntry
     dev::AbstractDevice
     id::Int
-    drain::Function                 # the compiled (cell, scatter) pair as a callable, see _drain_thunk
     should_abort::Bool              # the per-attachment failure policy (§11.6, §12.4)
-    account::WriterAccount          # the loop's private account behind the cell (§11.8)
     handle::Any                     # the DeviceHandle; `Any` for include order only
 end
 
@@ -215,34 +232,16 @@ end
 # behind it is a runtime lookup. It allocates nothing.
 _handle(entry::RosterEntry) = entry.handle::DeviceHandle
 
-# Design: §11.8.
-# A fresh string per publication would allocate on the quiet frame.
-_who(entry::RosterEntry) = _handle(entry).who
-
-# Design: §11.4, §11.5, D-202, D-260.
-# The dynamic call that builds a thunk captures `table`, `writer` and `trc`
-# concretely, so a drain allocates nothing and its record branch folds. Only
-# `_compile_drains!` compiles one.
-_drain_thunk(table, writer::Writer, trc, writer_index::Int) =
-    () -> _drain!(table, writer, trc, writer_index)
-
-# Design: D-261.
-_no_drain() = throw(InternalInvariant("drain thunk called before a door compiled it"))
+_who(entry::RosterEntry) = _handle(entry).writer.who
 
 # Design: §11.2, §11.3, §11.5, §11.8, §12.2, §12.4, D-193, D-200, D-256, D-260,
 # D-261, D-537, D-540.
-# Mutable and abstractly typed, since the harness writer's type changes at each
-# roster change. `run_tasks` has no lock, since only the loop's task touches it.
-# The table and the trace stay off the plane (code_rules.md).
-"""The data plane's mutable holder of the roster, the writers and their diagnostic cells."""
+# The trace stays off the plane, and so does the table but for the `ports` of
+# its writers, each over the cell a root input holds (code_rules.md).
+"""The data plane's mutable holder of the roster, the writers and the publication."""
 mutable struct DataPlane{ST<:SignalTable}
-    roster::Vector{RosterEntry}     # attachment order (§11.3): the drain applies in it
-    harness::Writer                 # the derived-surface writer, recompiled at roster changes
-    harness_drain::Function         # its drain thunk, compiled at each door
-    harness_diag::DiagCell          # the harness writer's diagnostic cell (§11.8)
-    harness_account::WriterAccount  # and the account behind it
-    loop_diag::DiagCell             # the loop's own diagnostic cell (§11.8)
-    loop_account::WriterAccount     # and the account behind it
+    roster::Vector{RosterEntry}     # attachment order (§11.3)
+    writers::Vector{Writer}         # the devices' in attachment order, the harness writer, the loop's
     published::Published{ST}        # §11.2's `@atomic latest` holder
     const pool::Vector{Snapshot{ST}}        # the snapshots the loop publishes into, never shrunk
     next_pooled::Int                        # the pooled snapshot the next publication writes; 0 before a door
@@ -250,19 +249,20 @@ mutable struct DataPlane{ST<:SignalTable}
     const hazards::Vector{HazardSlot{ST}}   # every slot the loop scans; grown by attach! alone
     const inspection::ReentrantLock         # `latest(sim)`'s, which the loop never takes
     inspected::Union{Nothing,Snapshot{ST}}  # the copy `latest(sim)` last returned
-    run_tasks::Dict{Int,Task}       # the run's device tasks, by device id (§12.2, D-193)
     claimedby::ClaimIndex           # face → incumbent: the exclusivity index, with the roster's lock
     next_id::Int
 end
 
-function DataPlane{ST}(layout::Layout) where {ST}
-    harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs])
+function DataPlane{ST}(exec::Executor) where {ST}
+    writers = [Writer(exec, "harness", Symbol[f for (f, _) in exec.act.layout.root_inputs]),
+               Writer(exec, "loop", Symbol[])]
     sim_hazard = HazardSlot{ST}(nothing)
-    DataPlane{ST}(RosterEntry[], harness, _no_drain, DiagCell(EMPTY_DIAG),
-                  WriterAccount(), DiagCell(EMPTY_DIAG), WriterAccount(), Published{ST}(nothing),
-                  Snapshot{ST}[], 0, sim_hazard, [sim_hazard], ReentrantLock(), nothing,
-                  Dict{Int,Task}(), ClaimIndex(), 1)
+    DataPlane{ST}(RosterEntry[], writers, Published{ST}(nothing), Snapshot{ST}[], 0, sim_hazard,
+                  [sim_hazard], ReentrantLock(), nothing, ClaimIndex(), 1)
 end
+
+_harness_writer(plane::DataPlane) = plane.writers[end-1]
+_loop_writer(plane::DataPlane) = plane.writers[end]
 
 # Design: §11.2, D-540.
 # The loop's half of `_hold!`'s order: the store of `latest`, then the scan.
@@ -270,14 +270,14 @@ end
 function _install!(plane::DataPlane{ST}, snapshot::Snapshot{ST}) where {ST}
     @atomic :sequentially_consistent plane.published.latest = snapshot
     for (i, candidate) in enumerate(plane.pool)
-        candidate === snapshot || _named(plane.hazards, candidate) || return (plane.next_pooled = i; nothing)
+        candidate === snapshot || _is_held(plane.hazards, candidate) || return (plane.next_pooled = i; nothing)
     end
     push!(plane.pool, copy(snapshot))     # a detached handle's take holds one more
     plane.next_pooled = length(plane.pool)
     nothing
 end
 
-function _named(hazards::Vector{HazardSlot{ST}}, snapshot::Snapshot{ST}) where {ST}
+function _is_held(hazards::Vector{HazardSlot{ST}}, snapshot::Snapshot{ST}) where {ST}
     for hazard in hazards
         (@atomic :sequentially_consistent hazard.held) === snapshot && return true
     end
@@ -289,9 +289,10 @@ end
 # hazard slot may name it while a reader copies it.
 """
 Grow the pool to one snapshot per rostered device and three more, each with a
-status of `n_writers` records, and point `plane.next_pooled` at a free one.
+status record per writer, and point `plane.next_pooled` at a free one.
 """
-function _fill_pool!(plane::DataPlane{ST}, table::ST, build::Build, n_writers::Int) where {ST}
+function _fill_pool!(plane::DataPlane{ST}, table::ST, build::Build) where {ST}
+    n_writers = length(plane.writers)
     for (i, snapshot) in enumerate(plane.pool)
         length(snapshot.status.writers) == n_writers ||
             (plane.pool[i] = _blank_snapshot(table, build, n_writers))
@@ -306,7 +307,7 @@ end
 """A snapshot holding no publication, its status `n_writers` blank records."""
 _blank_snapshot(table::SignalTable, build::Build, n_writers::Int) =
     Snapshot(NaN, 0, 0, 0, capture_table(table), build,
-             FrameworkStatus(fill(WriterStatus("", EMPTY_RECENT, KindCounts(), KindCounts(), nothing, nothing),
+             FrameworkStatus(fill(WriterStatus("", EMPTY_RECENT, NO_COUNTS, NO_COUNTS, nothing, nothing),
                                   n_writers),
                              PacerStatus(nothing)))
 
@@ -318,9 +319,8 @@ function _claim(plane::DataPlane, layout::Layout, b::AbstractBinding, device::St
     claim = Symbol[]
     for claimed in claims(b)
         face = Symbol(claimed)
-        face in face_set || throw(DiagnosticError(
-            AttachUnknownFace(device = device, binding = _typename(b), face = face,
-                              candidates = face_set)))
+        face in face_set || refuse(AttachUnknownFace(device = device, binding = _typename(b),
+                                                     face = face, candidates = face_set))
         face in claim || push!(claim, face)
     end
     claim
@@ -334,16 +334,18 @@ end
 Install `roster` with the exclusivity index and the harness writer it implies,
 dropping the batch pending in the old writer's cell.
 """
-function reclaim!(plane::DataPlane, layout::Layout, roster::Vector{RosterEntry})
+function reclaim!(plane::DataPlane, exec::Executor, roster::Vector{RosterEntry})
     incumbents = Dict{Symbol,String}(face => _who(entry) for entry in roster
                                      for face in _handle(entry).writer.faces)
-    harness = Writer(layout, Symbol[f for (f, _) in layout.root_inputs
-                                    if !haskey(incumbents, f)])
+    surface = Symbol[f for (f, _) in exec.act.layout.root_inputs if !haskey(incumbents, f)]
+    # its diagnostic cell stays, with what it reported while stopped
+    harness = Writer(exec, "harness", surface, _harness_writer(plane).diag)
+    writers = Writer[[_handle(entry).writer for entry in roster]; harness; _loop_writer(plane)]
     index = plane.claimedby
     @lock index.lock begin
         plane.roster = roster
         index.incumbents = incumbents
-        plane.harness = harness
+        plane.writers = writers
     end
     nothing
 end
@@ -351,30 +353,8 @@ end
 # Design: §11.3, §11.4, §11.8.
 # The tags are the published writer names, so a trace and a status agree.
 """
-Each writer's `tag => faces` schema in the drain's order, the rostered devices
-in attachment order and then the harness.
+Each writer's `tag => faces` schema in the drain's order, the loop's left out, since it
+stages nothing.
 """
-function _writer_schemas(plane)
-    schemas = Pair{String,Vector{Symbol}}[_who(e) => copy(_handle(e).writer.faces)
-                                          for e in plane.roster]
-    push!(schemas, "harness" => copy(plane.harness.faces))
-    schemas
-end
-
-# Design: §11.4, §11.5, D-255, D-260, D-261, D-524, D-544.
-# The indices follow `_writer_schemas`' order, behind the `inherited_count`
-# schemas of a replayed recording. The loop calls a thunk through an untyped
-# field, so one left uncompiled here compiles inside the run's first frame.
-"""Compile every writer's drain thunk for the run whose trace is `trc`."""
-function _compile_drains!(plane, table, trc, inherited_count::Int)
-    for (i, entry) in enumerate(plane.roster)
-        thunk = _drain_thunk(table, _handle(entry).writer, trc, inherited_count + i)
-        precompile(thunk, ())
-        plane.roster[i] = RosterEntry(entry.dev, entry.id, thunk, entry.should_abort,
-                                      entry.account, entry.handle)
-    end
-    plane.harness_drain =
-        _drain_thunk(table, plane.harness, trc, inherited_count + length(plane.roster) + 1)
-    precompile(plane.harness_drain, ())
-    nothing
-end
+_writer_schemas(plane::DataPlane) =
+    Pair{String,Vector{Symbol}}[writer.who => copy(writer.faces) for writer in plane.writers[1:end-1]]

@@ -13,8 +13,9 @@ struct CellAddr{P,K}
 end
 
 # Design: §9.7, D-162.
-# One concrete table type per model keeps `Chunk`'s table parameter one type,
-# so the chunk-type count, not the model's size, bounds the compile curve.
+# One concrete table type, which most models share (see `COMMON_LEAVES`), keeps
+# `Chunk`'s table parameter one type, so the chunk-type count, not the model's
+# size, bounds the compile curve.
 """The signal table, one homogeneous `Vector` per leaf eltype, keyed by `_cell_key`."""
 struct SignalTable{NT<:NamedTuple}
     blocks::NT
@@ -34,7 +35,7 @@ const STOP_FLAG_KEY = _cell_key(StopFlag)
     eltypes = leaf_eltypes(P)
     binds = [:($(Symbol(:block, k)) = getfield(table.blocks, $(QuoteNode(_cell_key(L)))))
              for (k, L) in enumerate(eltypes)]
-    expr = _mreconstruct_expr(P, eltypes, zeros(Int, K))
+    expr = _reconstruct_expr(_block_leaves(eltypes), P)
     quote
         $(Expr(:meta, :inline))
         offsets = addr.offsets
@@ -47,7 +48,7 @@ end
     eltypes = leaf_eltypes(P)
     binds = [:($(Symbol(:block, k)) = getfield(table.blocks, $(QuoteNode(_cell_key(L)))))
              for (k, L) in enumerate(eltypes)]
-    writes = _mflatten_expr(P, :value, eltypes, zeros(Int, K))
+    writes = _flatten_expr(_block_leaves(eltypes), P, :value)
     quote
         $(Expr(:meta, :inline))
         offsets = addr.offsets
@@ -75,43 +76,36 @@ end
 # compiled in 40 s (`design/reports/20261106_update_entry_escape_analysis/`).
 @noinline gather_input_barrier(addrs, table) = gather_input(addrs, table)
 
-# Design: §9.5, D-235.
+"""The `NamedTuple` type of the ports a side's addresses declare, a bare side's one under `y`."""
+function _side_type(@nospecialize(addrs::Type))
+    addrs <: CellAddr && return _keyed_type(addrs.parameters[1], :y)
+    port_types = Any[]
+    for i in 1:fieldcount(addrs)
+        push!(port_types, fieldtype(addrs, i).parameters[1])
+    end
+    NamedTuple{fieldnames(addrs),Tuple{port_types...}}
+end
+
+# Design: §9.5, D-235, D-437.
 """Write `y` to its cells, or throw a `ConformanceFailure` where it does not conform."""
-@generated function scatter_group!(table, addrs::NamedTuple{Ns}, y::NamedTuple{Ys},
-                                   ::Type{T}, path::String, what::Symbol) where {Ns,Ys,T}
-    Set(Ys) == Set(Ns) ||
-        return :(throw(DiagnosticError(ConformanceFailure(
-            path = path, what = String(what), reason = :field_set, shape = :ports,
-            observed_fields = $(collect(Ys)), declared_fields = $(collect(Ns))))))
+@generated function scatter_group!(table, addrs, y, ::Type{T}, path::String,
+                                   what::Symbol) where {T}
+    # A bare port's own type may be a `NamedTuple`, so its value is keyed here.
+    declared, observed = _side_type(addrs), addrs <: CellAddr ? _keyed_type(y, :y) : y
+    isempty(_mismatches("", "", nothing, :ports, declared, observed, T)) ||
+        return :(_refuse_write(path, what, nothing, :ports, $declared, $observed, T))
     statements = Expr[]
-    for (i, port_name) in enumerate(Ns)
-        declared = fieldtype(addrs, i).parameters[1]  # the cell's type, CellAddr{P,K}
-        observed = fieldtype(y, port_name)
-        _accepts(declared, observed, T) ||
-            return :(throw(DiagnosticError(ConformanceFailure(
-                path = path, what = String(what), reason = :field_type, shape = :ports,
-                field = $(QuoteNode(port_name)), observed = $observed,
-                declared = $declared, activation = $T))))
-        push!(statements, :(scatter_cell!(table, addrs[$i], getfield(y, $(QuoteNode(port_name))))))
+    if addrs <: CellAddr
+        push!(statements, :(scatter_cell!(table, addrs, y)))
+    else
+        for (i, port_name) in enumerate(fieldnames(addrs))
+            push!(statements,
+                  :(scatter_cell!(table, addrs[$i], getfield(y, $(QuoteNode(port_name))))))
+        end
     end
     quote
         $(Expr(:meta, :inline))
         $(statements...)
-        nothing
-    end
-end
-
-# Design: D-437.
-@generated function scatter_group!(table, addr::CellAddr{P,K}, y, ::Type{T}, path::String,
-                                   what::Symbol) where {P,K,T}
-    _accepts(P, y, T) ||
-        return :(throw(DiagnosticError(ConformanceFailure(
-            path = path, what = String(what), reason = :field_type, shape = :ports,
-            field = $(QuoteNode(default_name(y_types))), observed = $y, declared = $P,
-            activation = $T))))
-    quote
-        $(Expr(:meta, :inline))
-        scatter_cell!(table, addr, y)
         nothing
     end
 end
@@ -129,10 +123,10 @@ _unrolled_tuple(element, n::Int) =
     Expr(:block, Expr(:meta, :inline), Expr(:tuple, map(element, 1:n)...))
 
 # Design: §9.8.
-"""One boundary's capture, the table with a fresh copy of every block."""
+"""One boundary's capture, the table with a fresh copy of every block that holds a cell."""
 capture_table(table::SignalTable{NT}) where {NT} = SignalTable(NT(_captured_blocks(table.blocks)))
 @generated _captured_blocks(blocks::NamedTuple) =
-    _unrolled_tuple(i -> :(copy(getfield(blocks, $i))), fieldcount(blocks))
+    _unrolled_tuple(i -> :(isempty(blocks[$i]) ? blocks[$i] : copy(blocks[$i])), fieldcount(blocks))
 
 # Design: §9.8, §11.2.
 """Copy every block of `source` into `table`'s own, and return `table`."""
@@ -220,6 +214,3 @@ const MAX_EXACT_INTEGER = Int128(2)^53
 end
 @inline _instant(clock::Clock, position::Int, i::Int = 0, units::Int = 0, steps::Int = 1) =
     _instant(clock.origin, clock.unit, clock.scale, position, i, units, steps)
-
-# Design: §9.4.
-activation_scalar(::Clock{T}) where {T} = T

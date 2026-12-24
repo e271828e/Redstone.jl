@@ -60,25 +60,28 @@ function test_library()
         @test Backlash(width = 1) isa Backlash{Float64}
         @test Backlash(width = 1, s0 = SVector(0, 0)).width === SVector(1.0, 1.0)
         @test Backlash(width = SVector(1, 2)) isa Backlash{SVector{2, Float64}}
-        @test PID(Kp = 1) isa PID{Float64, false, false}
-        @test DiscretePID(Kp = 1) isa DiscretePID{Float64, false, false}
-        @test PID(Kp = 1, Tt = 1, tracking = true) isa PID{Float64, false, true}
-        @test DiscretePID(Kp = 1, Tt = 1, tracking = true) isa DiscretePID{Float64, false, true}
-        @test PID(Kp = 1, Ki = 1, Kd = 1, τd = 1, Tt = 1, u_min = -1, u_max = 1) isa PID{Float64, false, false}
-        @test PID(Kp = SVector(1, 2)) isa PID{SVector{2, Float64}, false, false}
+        @test PID(Kp = 1) isa PID{Float64}
+        @test DiscretePID(Kp = 1) isa DiscretePID{Float64}
+        @test PID(Kp = 1, Tt = 1, v = AsPort()) isa PID{Float64}
+        @test DiscretePID(Kp = 1, Tt = 1, v = AsPort()) isa DiscretePID{Float64}
+        @test PID(Kp = 1, Ki = 1, Kd = 1, τd = 1, Tt = 1, u_min = -1, u_max = 1) isa PID{Float64}
+        @test PID(Kp = SVector(1, 2)) isa PID{SVector{2, Float64}}
         @test PID(Kp = SVector(1, 2)).fixed.Ki === SVector(0.0, 0.0)
-        @test DiscretePID(Kp = 1, u_max = SVector(1.0, 2.0)) isa DiscretePID{SVector{2, Float64}, false, false}
+        @test DiscretePID(Kp = 1, u_max = SVector(1.0, 2.0)) isa DiscretePID{SVector{2, Float64}}
         @test DiscretePID(Kp = 1, u_max = SVector(1.0, 2.0)).fixed.Kp === SVector(1.0, 1.0)
-        @test u_types(PID(Kp = SVector(1.0, 2.0), hold = true)).saturation === NoFeedthrough{SVector{2, Int8}}
-        @test PID(Kp = 1, Ki = AsPort()) isa PID{Float64, false, false, <:NamedTuple}
+        @test u_types(PID(Kp = SVector(1.0, 2.0), saturation = AsPort(), engaged = AsPort())).saturation === NoFeedthrough{SVector{2, Int8}}
+        @test PID(Kp = 1, Ki = AsPort()) isa PID{Float64, <:NamedTuple}
         @test PID(Kp = AsPort(), Ki = AsPort(), Kd = AsPort(), τd = AsPort(), Tt = AsPort(), u_min = AsPort(),
                   u_max = AsPort(), b = AsPort(), c = AsPort()) isa PID{Float64}
         @test PID(Kp = AsPort(), Ki = AsPort(), Kd = AsPort(), τd = AsPort(), Tt = AsPort(), u_min = AsPort(),
-                  u_max = AsPort(), b = AsPort(), c = AsPort()).fixed === (;)
+                  u_max = AsPort(), b = AsPort(), c = AsPort()).fixed ===
+              (saturation = Int8(0), engaged = true, v = nothing)
         @test u_types(PID(Kp = SVector(1.0, 2.0), Ki = AsPort())).Ki === NoFeedthrough{SVector{2, Float64}}
-        @test LQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]) isa LQRTracker{2, 2, 2, false, false}
-        @test DiscreteLQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]) isa DiscreteLQRTracker{2, 2, 2, false, false}
-        @test all(v -> eltype(v) === Float64, values(LQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]).fixed))
+        @test LQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]) isa LQRTracker{2, 2, 2}
+        @test DiscreteLQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]) isa DiscreteLQRTracker{2, 2, 2}
+        fixed = LQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4]).fixed
+        @test all(name -> eltype(fixed[name]) === Float64, filter(∉((:saturation, :engaged, :v)), keys(fixed)))
+        @test (fixed.saturation, fixed.engaged, fixed.v) === (SVector{2, Int8}(0, 0), SVector(true, true), nothing)
         @test LQRTracker(K_fbk = [1 0; 0 1], K_fwd = [1 -1; 2 4], u_max = 1).fixed.u_max === SVector(1.0, 1.0)
         @test StateSpace(A = [-1;;], B = [1;;], C = [1;;]) isa StateSpace{1, 1, 1, false}
         @test StateSpace(A = [-1;;], B = [1;;], C = [1;;], x0 = 1).x0 === SVector(1.0)
@@ -86,10 +89,14 @@ function test_library()
         @test TransferFunction(num = [1], den = [1, 2]) isa TransferFunction{1, false}
         @test DiscreteStateSpace(A = [1;;], B = [1;;], C = [1;;]) isa DiscreteStateSpace{1, 1, 1, false}
         @test DiscreteTransferFunction(num = (1,), den = (2, -1)) isa DiscreteTransferFunction{1, false}
-        @test DiscretizedStateSpace(A = [-1;;], B = [1;;], C = [1;;]) isa DiscretizedStateSpace{1, 1, 1, false}
-        @test DiscretizedTransferFunction(num = (1,), den = (1, 2)) isa DiscretizedTransferFunction{1, false}
-        @test all(v -> v isa Float64, values(PID(Kp = 1).fixed))
-        @test all(v -> v isa Float64, values(DiscretePID(Kp = 1).fixed))
+        @test Discretized(StateSpace(A = [-1;;], B = [1;;], C = [1;;])) isa Discretized{false}
+        @test Discretized(TransferFunction(num = (1,), den = (1, 2))) isa Discretized{false}
+        for pid in (PID, DiscretePID)
+            @test pid(Kp = 1, Tt = 2, v = 3).fixed ===
+                  (saturation = Int8(0), engaged = true, v = 3.0, Kp = 1.0, Ki = 0.0, Kd = 0.0, τd = 0.1, Tt = 2.0,
+                   u_min = -Inf, u_max = Inf, b = 1.0, c = 0.0)
+            @test pid(Kp = 1, engaged = [true, false]).fixed.saturation === SVector{2, Int8}(0, 0)
+        end
         @test_throws TypeError Step(t_step = 0.25, localized = 1)
         @test_throws TypeError LimitedIntegrator(lower = -1, upper = 1, localized = 1)
         @test_throws TypeError LimitedDoubleIntegrator(lower = -1, upper = 1, localized = 1)
@@ -181,14 +188,21 @@ function test_library()
         @test_throws ArgumentError Comparator(threshold = 0, lower = -1, upper = 1)
         @test_throws ArgumentError Comparator(lower = 1, upper = 0)
         @test_throws ArgumentError Comparator(lower = SVector(0, 0), upper = SVector(-1, 1))
-        @test_throws TypeError PID(Kp = 1, hold = 1)
-        @test_throws TypeError PID(Kp = 1, tracking = 1)
-        @test_throws TypeError PID(Kp = 1, Tt = 1, tracking = 1)
+        @test_throws InexactError PID(Kp = 1, saturation = 0.5)
+        @test_throws InexactError PID(Kp = 1, engaged = 2)
+        @test_throws DimensionMismatch PID(Kp = SVector(1, 2), Tt = 1, v = SVector(1, 2, 3))
         @test_throws ArgumentError StateSpace(A = [-1 0.5; 0 -2], B = [1 0.5], C = [1 2; 0 1])
         @test_throws ArgumentError StateSpace(A = [-1 0.5; 0 -2], B = [1 0.5; 0 1], C = [1 2; 0 1], x0 = [1, 2, 3])
         @test_throws ArgumentError StateSpace(A = zeros(0, 0), B = zeros(0, 1), C = zeros(1, 0), D = [2.0;;])
         @test_throws ArgumentError GaussianWhiteNoise(seed = 1)
         @test_throws ArgumentError GaussianWhiteNoise(seed = 1, σ = 1.0, psd = 1.0)
+        for scale in (-1.0, NaN, SVector(1.0, -1.0))
+            @test_throws ArgumentError GaussianWhiteNoise(seed = 1, σ = scale)
+            @test_throws ArgumentError GaussianWhiteNoise(seed = 1, psd = scale)
+        end
+        @test GaussianWhiteNoise(seed = 1, σ = 0).σ === 0.0
+        @test_throws ArgumentError Step(t_step = NaN)
+        @test_throws ArgumentError Sequence(times = (NaN,), values = (0, 1))
     end
 
     @testset "a keyword is made `Float64`, and an array keyword an `SArray`, on either tier (§7.1, §13.7, D-320)" begin
@@ -245,24 +259,24 @@ function test_library()
                      Relay(lower = SVector(0.2, 0.2), upper = SVector(0.8, 0.8)),
                      Comparator(threshold = 0.0), Comparator(lower = -1.0, upper = 0.0, localized = false),
                      Comparator(threshold = SVector(0.0, 1.0)), Comparator(threshold = SVector(0.0, 1.0), localized = false),
-                     PID(Kp = 1.0), PID(Kp = 1.0, hold = true), PID(Kp = 1.0, Tt = 1.0, tracking = true),
-                     PID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true),
+                     PID(Kp = 1.0), PID(Kp = 1.0, saturation = AsPort(), engaged = AsPort()), PID(Kp = 1.0, Tt = 1.0, v = AsPort()),
+                     PID(Kp = 1.0, Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()),
                      StateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], D = [0.0;;]),
                      StateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], D = [1.0;;]), two_state_system(),
                      lag_form(), lead_lag(), second_order(),
                      DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;]),
                      DiscreteTransferFunction(num = (0.5,), den = (1, -0.5)), scalar_hold(),
-                     DiscretizedStateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], D = [1.0;;]),
-                     DiscretizedTransferFunction(num = (1,), den = (0.5, 1)),
-                     DiscretizedTransferFunction(num = (1, 2), den = (1, 5)),
-                     DiscretePID(Kp = 1.0), DiscretePID(Kp = 1.0, hold = true),
-                     DiscretePID(Kp = 1.0, Tt = 1.0, tracking = true), DiscretePID(Kp = 1.0, Tt = 1.0, hold = true, tracking = true),
-                     DiscretePID(Kp = 1.0, Tt = 0.0, hold = true, tracking = true),
-                     PID(Kp = SVector(1.0, 2.0), Tt = 1.0, hold = true, tracking = true),
-                     DiscretePID(Kp = SVector(1.0, 2.0), Tt = 1.0, hold = true, tracking = true),
+                     Discretized(StateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], D = [1.0;;])),
+                     Discretized(TransferFunction(num = (1,), den = (0.5, 1))),
+                     Discretized(TransferFunction(num = (1, 2), den = (1, 5))),
+                     DiscretePID(Kp = 1.0), DiscretePID(Kp = 1.0, saturation = AsPort(), engaged = AsPort()),
+                     DiscretePID(Kp = 1.0, Tt = 1.0, v = AsPort()), DiscretePID(Kp = 1.0, Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()),
+                     DiscretePID(Kp = 1.0, Tt = 0.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()),
+                     PID(Kp = SVector(1.0, 2.0), Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()),
+                     DiscretePID(Kp = SVector(1.0, 2.0), Tt = 1.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()),
                      PID(Kp = AsPort(), b = 0.5, c = 1.0), DiscretePID(Kp = 1.0, Ki = AsPort(), Tt = AsPort()),
-                     LQRTracker(; tracker_gains()..., hold = true, tracking = true),
-                     DiscreteLQRTracker(; tracker_gains()..., Tt = 0.0, hold = true, tracking = true),
+                     LQRTracker(; tracker_gains()..., saturation = AsPort(), engaged = AsPort(), v = AsPort()),
+                     DiscreteLQRTracker(; tracker_gains()..., Tt = 0.0, saturation = AsPort(), engaged = AsPort(), v = AsPort()),
                      GaussianWhiteNoise(seed = 1, σ = 1.0),
                      GaussianWhiteNoise(seed = 7, μ = SVector(1.0, -1.0), σ = SVector(1.0, 2.0)))
             @test parentmodule(typeof(comp)) === Redstone.Library

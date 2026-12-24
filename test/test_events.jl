@@ -17,6 +17,15 @@ y_types(::NotAnEvent) = (o = Float64,)
 y_state(::NotAnEvent, (; m)) = (o = 1.0,)
 state_events(::NotAnEvent) = (go = 5,)
 
+struct ShapedEvents{D} <: AbstractComponent      # `state_events` returns `declared` as it is
+    declared::D
+end
+x_init(::ShapedEvents) = 0.0
+x_deriv(::ShapedEvents, (; x)) = one(x)
+shaped_guard(::ShapedEvents, (; x)) = x > 0.15
+shaped_handler(::ShapedEvents, (; x)) = (x = 0.0,)
+state_events(c::ShapedEvents) = c.declared
+
 struct BadGuardForm <: AbstractComponent end
 m_init(::BadGuardForm) = (s = IDLE,)
 x_init(::BadGuardForm) = nothing
@@ -156,6 +165,15 @@ function test_events()
         d = only(diagnostics(failure(() -> build(single(NotAnEvent())))))
         @test d isa EventHalfMissing && d.event === :go && d.reason === :not_an_event &&
               d.found == "Int64"
+        event = StateEvent(shaped_guard, shaped_handler)
+        for declared in (nothing, 5, event, (event,))   # a return that names no event
+            d = only(diagnostics(failure(() -> build(single(ShapedEvents(declared))))))
+            @test d isa EventHalfMissing && d.path == "c" && d.event === nothing &&
+                  d.reason === :not_a_namedtuple && d.found == _typename(declared)
+        end
+        for (declared, names) in (((), ()), ((;), ()), ((go = event,), (:go,)))   # `()` declares none
+            @test keys(only(build(single(ShapedEvents(declared))).events.components).policies) == names
+        end
 
         d = carried(@test_throws DiagnosticError{GuardForm} build(single(BadGuardForm())))
         @test d.event === :go && d.observed === String
@@ -173,7 +191,7 @@ function test_events()
 
         # `state_events` is continuous-only, beside `m_init` in the tier-agreement check.
         diags = Diagnostic[]
-        @test classify_tier("c", EventsOnDiscrete(), diags) === nothing
+        @test classify_tier("c", EventsOnDiscrete(), Declared(EventsOnDiscrete()), diags) === nothing
         @test :state_events in [d.declaration for d in diags]
         @test all(d -> d isa DeclarationOnWrongTier, diags)
 
@@ -409,8 +427,10 @@ function test_events()
         d = only(writer_status(latest(sim2), "loop").recent)
         @test d isa FiringBudget && d.budget == 2 &&
               d.count == 2
-        d = only(diagnostics(failure(() -> Simulation(chatty(); Δt_frame = 1//10, firing_budget = 0))))
-        @test d isa DeploymentInvalid && d.parameter === :firing_budget
+        for bad in (0, true, big(2)^70)
+            d = only(diagnostics(failure(() -> Simulation(chatty(); Δt_frame = 1//10, firing_budget = bad))))
+            @test d isa DeploymentInvalid && d.parameter === :firing_budget && d.value === bad
+        end
     end
 
     @testset "projection runs at every boundary, between write and decode (§5.3)" begin
@@ -445,7 +465,7 @@ function test_events()
 
     @testset "events compile out at a non-nominal activation (§9.4, D-052)" begin
         dual_model = Model(fed(Trigger(0.5), "sig"), D8; Δt_frame = 1//10)
-        @test isempty(dual_model.exec.events.entries)
+        @test isempty(dual_model.exec.events.guards) && isempty(dual_model.exec.events.handlers)
         init!(dual_model, set(u = (in = D8(1.0),)))
         frames!(dual_model, 3)                      # `run!` to 0.3
         @test modes(dual_model, "c").count == 0     # the guard never ran
@@ -461,16 +481,16 @@ function test_events()
         # measured path even when nothing ever fires.
         sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
         init!(sim, set(u = (in = 0.0,)))
-        boundary!(sim, 1); offtick_boundary!(sim)
-        @test allocated_bytes(boundary!, sim, 1) == 0
-        @test allocated_bytes(offtick_boundary!, sim) == 0
-        integrate!(sim, 0.1)
-        @test allocated_bytes(integrate!, sim, 0.1) == 0
+        boundary!(sim.model, 1); offtick_boundary!(sim.model)
+        @test allocated_bytes(boundary!, sim.model, 1) == 0
+        @test allocated_bytes(offtick_boundary!, sim.model) == 0
+        integrate!(sim.model, 0.1)
+        @test allocated_bytes(integrate!, sim.model, 0.1) == 0
 
         rotor_sim = Simulation(single(Rotor()); Δt_frame = 1//100)  # projection on the measured path
         init!(rotor_sim)
-        boundary!(rotor_sim, 1)
-        @test allocated_bytes(boundary!, rotor_sim, 1) == 0
+        boundary!(rotor_sim.model, 1)
+        @test allocated_bytes(boundary!, rotor_sim.model, 1) == 0
     end
 
     @testset "a handler's mode flip reaches its cell through the next sweep (§5.3, D-154)" begin
@@ -547,6 +567,6 @@ function test_events()
         step!(sim; t_plus = 1.0)
         @test modes(sim, "c") === true && signal(sim, "c", :latched) === true
         @test state(sim, "c") ≈ SVector(0.5, -1.0) atol = 1e-9
-        @test build(single(BareLatch()); activations = (Float64, LinearizeDual)) isa Build
+        @test build(single(BareLatch()); activations = (Float64, ServiceDual)) isa Build
     end
 end

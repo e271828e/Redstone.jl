@@ -41,13 +41,34 @@ poke!(sim, face, v) =
     (scatter_cell!(sim.model.exec.table, sim.model.exec.act.layout.addr[("", Symbol(face))], v);
      nothing)
 
-# A writer's pending batch, copied under its word as the drain copies it, or
-# `nothing` from an empty cell (§11.4).
+# One accepted step of length `h` from the clock, outside any frame. The frame a
+# nonfinite report would name is the first.
+integrate!(model, h) = (integrate_step!(model, h, model.exec.clock.t + h, 1); nothing)
+
+# The harness writer.
+harness(sim) = Redstone._harness_writer(sim.data_plane)
+
+# Leaves `writer`'s word busy, as a stage in flight does, and returns the state it
+# held. `leave_word!` ends the stage.
+function hold_word!(writer)
+    while true
+        state = @atomic writer.word
+        state != Redstone.CELL_BUSY &&
+            (@atomicreplace writer.word state => Redstone.CELL_BUSY).success && return state
+        yield()
+    end
+end
+leave_word!(writer, state = Redstone.CELL_PENDING) = (@atomic writer.word = state; nothing)
+
+# A writer's pending batch by position, its staged values, `nothing` for a face not
+# staged, and its marks, or `nothing` from an empty cell (§11.4).
 function staged_batch(writer)
-    Redstone._wait_pending!(writer.cell) || return nothing
-    batch = Redstone._held_batch(writer.cell)
-    Redstone._leave!(writer.cell, Redstone.CELL_PENDING)
-    batch
+    state = hold_word!(writer)
+    (; staged, touched) = writer.pending
+    batch = (staged = Tuple(mark ? value[] : nothing for (value, mark) in zip(staged, touched)),
+             mask = Tuple(touched))
+    leave_word!(writer, state)
+    state == Redstone.CELL_EMPTY ? nothing : batch
 end
 
 # Two signal tables block by block: a `SignalTable` defines no `==`, and a
@@ -62,7 +83,7 @@ function every_cell(sim)
     build = sim.model.deployment.build
     labeled = Pair{Symbol,Any}[]
     for (entry, decl) in zip(build.structure.components, activation(build, Float64).decls),
-        port_name in keys(keyed_outs(decl))
+        port_name in keys(decl.outs)
         push!(labeled, Symbol("out ", entry.path, "/", port_name) => get_output(entry.path, port_name))
     end
     for face in build.structure.root_inputs
@@ -165,7 +186,7 @@ allocated_bytes(f::F, args::Vararg{Any,N}; kwargs...) where {F,N} =
 
 # The four blocks' bodies allocate nothing, in both arities (§9.8). A library
 # testset reads its simulation's, then those of the same deployment at
-# `LinearizeDual`, where only the continuous stages run (§9.4).
+# `ServiceDual`, where only the continuous stages run (§9.4).
 bodies_allocate_nothing(sim::Simulation) = bodies_allocate_nothing(sim.model)
 function bodies_allocate_nothing(model::Model)
     bodies = phase_bodies(model)
@@ -181,7 +202,7 @@ end
 # initial condition (§9.8).
 function quiet_boundaries_allocate_nothing(sim, initial)
     init!(sim, initial)
-    boundary!(sim, 1); offtick_boundary!(sim)
-    @test allocated_bytes(boundary!, sim, 1) == 0
-    @test allocated_bytes(offtick_boundary!, sim) == 0
+    boundary!(sim.model, 1); offtick_boundary!(sim.model)
+    @test allocated_bytes(boundary!, sim.model, 1) == 0
+    @test allocated_bytes(offtick_boundary!, sim.model) == 0
 end

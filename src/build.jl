@@ -8,25 +8,17 @@
 struct Decls
     x::Any                 # continuous state, walked to the activation scalar; `nothing` if none
     s::Any                 # discrete state, pinned wholesale (D-195); `nothing` if none
-    ins::Any               # face => type, retyped at the activation scalar (D-263); one type when bare (D-437)
-    outs::Any              # port => type, retyped at the activation scalar (D-263); one type when bare (D-437)
+    ins::Keyed             # face => type, retyped at the activation scalar (D-263)
+    outs::Keyed            # port => type, retyped at the activation scalar (D-263)
 end
-
-# Design: D-437.
-"""A row's input contracts by face name, a bare one's under its default face."""
-keyed_ins(decl::Decls) = _keyed(decl.ins, default_name(u_types))
-"""A row's output contracts by port name, a bare one's under its default face."""
-keyed_outs(decl::Decls) = _keyed(decl.outs, default_name(y_types))
 
 state_decls(decl::Decls, tier::Tier) = tier === CONTINUOUS ? decl.x : decl.s
 
 # Design: D-263.
-function declarations(@nospecialize(comp), tier::Tier, ::Type{T}) where {T}
-    tier === CONTINUOUS ?
-        Decls(retype_value(T, invoke_declaration(x_init, comp)), nothing,
-              contract_at(u_types, comp, tier, T), contract_at(y_types, comp, tier, T)) :
-        Decls(nothing, invoke_declaration(s_init, comp),
-              contract_at(u_types, comp, tier), contract_at(y_types, comp, tier))
+function declarations(declared::Declared, tier::Tier, ::Type{T}) where {T}
+    ins, outs = contract_at(declared.ins, tier, T), contract_at(declared.outs, tier, T)
+    tier === CONTINUOUS ? Decls(retype_value(T, declared.x), nothing, ins, outs) :
+                          Decls(nothing, declared.s, ins, outs)
 end
 
 # --- 2. probing ---------------------------------------------------------------
@@ -37,118 +29,77 @@ Probe `y_state` for every component and return its stage-1 products, empty
 where the component is frozen or has no `y_state`.
 """
 function probe_stage1(structure::Structure, decls::Vector{Decls},
-                      workspaces::Vector, mstores::Vector, ::Type{T}) where {T}
-    # A closure created per component never captures the instance, which would
-    # make it a type, and a compile, per component type. It reads it in the
-    # frame.
+                      workspaces::Vector, ::Type{T}) where {T}
     map(enumerate(structure.components)) do (ci, entry)
-        path, decl = entry.path, decls[ci]
-        at_component(path) do
-            comp = entry.instance
-            _frozen(entry.tier, T) && return NamedTuple()
-            has_stage(y_state, comp) || return NamedTuple()
-            stage = String(nameof(y_state))
-            bundle_fields = bundle_names(y_state, comp, entry.tier, ())
-            returned = invoke_probed(y_state, :y_state, path, comp, entry.tier,
-                                     _bundle_values(bundle_fields, decl, NamedTuple(), NamedTuple(),
-                                                    NamedTuple(), workspaces[ci], mstores[ci], T))
-            # The declared shape picks the law (§9.3, D-437).
-            if !is_bare(decl.outs)
-                returned isa NamedTuple ||
-                    throw(DiagnosticError(ConformanceFailure(path = path, what = stage,
-                                                        reason = :return_type, shape = :ports,
-                                                        observed = typeof(returned))))
-                isempty(returned) && throw(DiagnosticError(DeadStage(path = path, stage = stage)))
-            end
-            y = _keyed_return(decl.outs, returned)
-            _check_ports(path, stage, y, keyed_outs(decl), T)
-            _embed_ports(y, keyed_outs(decl), T)
+        declares(entry.declared, y_state) && !_frozen(entry.tier, T) || return Keyed()
+        at_component(entry.path) do
+            _probed_products(y_state, entry, decls[ci],
+                             _bundle(bundle_names(y_state, entry.declared, entry.tier, ()), entry,
+                                     decls[ci], Keyed(), Keyed(), Keyed(), workspaces[ci], T), T)
         end
     end
+end
+
+# Design: §7.1, §9.3, §13.1, D-437, D-507.
+"""
+The products of `stage` probed on `bundle` for `entry`, as its cells hold them,
+throwing every way they break the contract at once.
+"""
+function _probed_products(stage, entry::ComponentEntry, decl::Decls, @nospecialize(bundle),
+                          ::Type{T}) where {T}
+    path, what, outs = entry.path, String(nameof(stage)), decl.outs
+    returned = invoke_probed(stage, nameof(stage), entry, bundle)
+    # The declared shape picks the law.
+    if !outs.bare
+        returned isa NamedTuple ||
+            refuse(ConformanceFailure(path = path, what = what, reason = :return_type,
+                                      shape = stage === y_state ? :ports : :namedtuple,
+                                      observed = typeof(returned)))
+        isempty(returned) && refuse(DeadStage(path = path, stage = what))
+    end
+    products = outs.bare ? Keyed(returned, default_name(y_types)) : Keyed(returned)
+    diags = Diagnostic[]
+    for (name, value) in pairs(products)
+        if !haskey(outs, name)
+            push!(diags, UndeclaredReturnField(path = path, stage = what, name = name,
+                                              candidates = copy(outs.names)))
+            continue
+        end
+        _accepts(outs[name], typeof(value), T) ||
+            push!(diags, ConformanceFailure(path = path, what = what, reason = :field_type,
+                                           shape = :ports, field = name,
+                                           observed = typeof(value), declared = outs[name],
+                                           activation = T))
+    end
+    refuse_any(diags)
+    Keyed(products.names, Any[_embed(outs[name], value, T) for (name, value) in pairs(products)],
+          outs.bare)
 end
 
 # Design: §5.2, D-437.
 # `Δt = 1.0` is a placeholder, since `Δt` in seconds does not exist until the
 # `Deployment` binds `Δt_base`, and the probe checks types.
-# No keywords, since a keyword call compiles per type of its values, whatever
-# `@nospecialize` says.
-"""The probe bundle, from `u`, `y1` and `y` keyed as the products are."""
-Base.@nospecializeinfer function _bundle_values(bundle_fields, decl::Decls, @nospecialize(u),
-                                                @nospecialize(y1), @nospecialize(y),
-                                                @nospecialize(ws), @nospecialize(m),
-                                                ::Type{T}) where {T}
-    field_values = map(bundle_fields) do field
-        field === :x   ? decl.x :
-        field === :s   ? decl.s :
-        field === :m   ? m[] :
-        field === :u   ? _bundle_side(decl.ins, u) :
-        field === :y_x ? _bundle_side(decl.outs, y1) :
-        field === :y_s ? _bundle_side(decl.outs, y1) :
-        field === :y   ? _bundle_side(decl.outs, y) :
-        field === :ws  ? ws :
-        field === :t   ? zero(T) :
-        field === :Δt  ? 1.0 : throw(InternalInvariant("no probe source for $field"))
+"""The probe bundle of `entry`, from its inputs `u`, its stage-1 products `y1` and all of them `y`."""
+function _bundle(@nospecialize(bundle_fields::Tuple), entry::ComponentEntry, decl::Decls, u::Keyed,
+                 y1::Keyed, y::Keyed, @nospecialize(ws), ::Type{T}) where {T}
+    fields = Symbol[]
+    field_values = Any[]
+    for i in 1:nfields(bundle_fields)
+        field = getfield(bundle_fields, i)::Symbol
+        push!(fields, field)
+        push!(field_values,
+              field === :x  ? decl.x :
+              field === :s  ? decl.s :
+              field === :m  ? entry.declared.m :
+              field === :u  ? spelled_value(u) :
+              field === :y  ? spelled_value(y) :
+              field === :y_x || field === :y_s ? spelled_value(y1) :
+              field === :ws ? ws :
+              field === :t  ? zero(T) :
+              field === :Δt ? 1.0 : throw(InternalInvariant("no probe source for $field")))
     end
-    NamedTuple{bundle_fields}(field_values)
+    spelled_value(Keyed(fields, field_values, false))
 end
-
-# Design: §5.2, D-437.
-_bundle_side(@nospecialize(contract), @nospecialize(side_values::NamedTuple)) =
-    is_bare(contract) ? only(side_values) : side_values
-
-# Design: D-437.
-_keyed_return(@nospecialize(outs), returned) =
-    is_bare(outs) ? NamedTuple{(default_name(y_types),)}((returned,)) : returned
-
-# Design: §13.1.
-"""Check a stage's returned ports `y` against `outs`, throwing every mismatch at once."""
-function _check_ports(path, stage, y::NamedTuple, outs::NamedTuple, ::Type{T}) where {T}
-    diags = Diagnostic[]
-    for (name, value) in pairs(y)
-        if !haskey(outs, name)
-            push!(diags, UndeclaredReturnField(path = path, stage = stage, name = name,
-                                              candidates = collect(keys(outs))))
-            continue
-        end
-        _accepts(outs[name], typeof(value), T) ||
-            push!(diags, ConformanceFailure(path = path, what = stage, reason = :field_type,
-                                           shape = :ports, field = name,
-                                           observed = typeof(value), declared = outs[name],
-                                           activation = T))
-    end
-    isempty(diags) || throw(DiagnosticError(diags))
-    nothing
-end
-
-# Design: §7.1, §9.3, D-507.
-# The probe hands downstream this value, not the stage's literal, or its product
-# types diverge from the runtime gather's. It calls no constructor, so it runs
-# no user code.
-"""
-The value a cell holds for an accepted `v` at port type `P`, each `Float64` leaf
-at a position `P` declares `T` lifted to `T`.
-"""
-_embed(::Type{P}, v, ::Type{T}) where {P,T} =
-    typeof(v) === P ? v :
-    reconstruct(P, Any[lt === T && l isa Float64 ? T(l) : l
-                       for (lt, l) in zip(leaf_types(P), _leaf_values(v))], 0)
-
-_embed_ports(y::NamedTuple, outs::NamedTuple, ::Type{T}) where {T} =
-    NamedTuple{keys(y)}(map(n -> _embed(outs[n], y[n], T), keys(y)))
-
-# --- 2b. the store homes (§7.1, §8.3, D-252) ----------------------------------
-
-# Design: §5.3, §7.1, §7.3.
-"""
-The tier's state homes in merge order, `(x, m)` or `(s,)`, each `nothing` where
-the component has none, given `m` as the probe-scoped `Ref` or `nothing`.
-"""
-_homes(decl::Decls, tier::Tier, m) =
-    tier === CONTINUOUS ? (x = decl.x, m = m === nothing ? nothing : m[]) : (s = decl.s,)
-
-# Design: §8.3, D-438.
-_state_fields(homes::NamedTuple) =
-    Symbol[name for (letter, home) in pairs(homes) for (name, _) in store_fields(home, letter)]
 
 # --- 3. the nominal evaluation's products -------------------------------------
 
@@ -159,54 +110,47 @@ _state_fields(homes::NamedTuple) =
 The `Outputs` and its execution order, throwing one `AlgebraicCycle` per
 strongly connected cluster on a stall.
 """
-function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector)
+function _outputs(structure::Structure, decls::Vector{Decls}, stage1::Vector{Keyed})
     n_components = length(structure.components)
-    ports = [Symbol[keys(keyed_outs(decls[ci]))...] for ci in 1:n_components]
-    stage1_names = [Symbol[keys(stage1[ci])...] for ci in 1:n_components]
-    stage2_names = [filter(∉(stage1_names[ci]), ports[ci]) for ci in 1:n_components]
-    dependencies = [Int[] for _ in 1:n_components]
     # per consumer: (producer, port, face)
     edges = [Tuple{Int,Symbol,Symbol}[] for _ in 1:n_components]
+    successors = [Int[] for _ in 1:n_components]        # producer → consumer, one per edge
     for (ci, entry) in enumerate(structure.components)
-        has_stage(y_feedthrough, entry.instance) || continue
+        declares(entry.declared, y_feedthrough) || continue
         # A face `y_feedthrough` does not receive adds no dependence (§8.2, D-500).
-        for face in feedthrough_faces(entry.instance, entry.tier)
+        for face in feedthrough_faces(entry.declared)
             (producer_path, producer_port) = terminal_producer(structure, (entry.path, face))
             isempty(producer_path) && continue           # a root input: no producer to wait for
             producer_ci = index_of(structure, producer_path)
             # stage-1 position: no dependence
             haskey(stage1[producer_ci], producer_port) && continue
-            push!(dependencies[ci], producer_ci)
             push!(edges[ci], (producer_ci, producer_port, face))
+            push!(successors[producer_ci], ci)
         end
     end
 
-    order = Int[]
-    ready = [ci for ci in 1:n_components if isempty(dependencies[ci])]
-    remaining = Set(1:n_components)
-    while !isempty(ready)
-        ci = popfirst!(ready)
-        push!(order, ci)
-        delete!(remaining, ci)
-        for cj in collect(remaining)
-            if ci in dependencies[cj]
-                dependencies[cj] = filter(!=(ci), dependencies[cj])
-                isempty(dependencies[cj]) && push!(ready, cj)
-            end
-        end
+    # Kahn's queue, which grows as it is read. The consumers a component frees
+    # enter in index order, so repeated units order alike and share chunk types.
+    order = findall(isempty, edges)
+    waiting = length.(edges)
+    for producer_ci in order, ci in successors[producer_ci]
+        waiting[ci] -= 1
+        waiting[ci] == 0 && push!(order, ci)
     end
 
-    isempty(remaining) ||
-        throw(DiagnosticError(_cycle_diagnostics(structure, edges, remaining)))
-    Outputs([ComponentOutputs(entry.path, stage1_names[ci], stage2_names[ci])
+    length(order) == n_components ||
+        refuse(_cycle_diagnostics(structure, edges,
+                                  setdiff(BitSet(1:n_components), order)))
+    Outputs([ComponentOutputs(entry.path, stage1[ci].names,
+                              filter(!in(stage1[ci].names), decls[ci].outs.names))
              for (ci, entry) in enumerate(structure.components)], order)
 end
 
 # Design: §13.8, D-012.
 """One `AlgebraicCycle` per nontrivial strongly connected cluster of `remaining`."""
 function _cycle_diagnostics(structure::Structure, edges::Vector{Vector{Tuple{Int,Symbol,Symbol}}},
-                            remaining::Set{Int})
-    nodes = sort!(collect(remaining))
+                            remaining::BitSet)
+    nodes = collect(remaining)
     successors = [Int[] for _ in structure.components]  # producer → consumer, inside the residue
     for ci in nodes, (producer_ci, _, _) in edges[ci]
         producer_ci in remaining && push!(successors[producer_ci], ci)
@@ -229,8 +173,8 @@ function _cycle_diagnostics(structure::Structure, edges::Vector{Vector{Tuple{Int
         sort!(wires)
         path_at(ci) = structure.components[ci].path
         cycle = AlgebraicCycle(members = String[path_at(ci) for ci in order],
-                               wires = [_named(path_at(order[producer_position]), port_name, "/") =>
-                                        _named(path_at(order[consumer_position]), face_name, "/")
+                               wires = [(path_at(order[producer_position]), port_name) =>
+                                        (path_at(order[consumer_position]), face_name)
                                         for (producer_position, consumer_position,
                                              port_name, face_name) in wires])
         push!(clusters, (minimum(scc), cycle))
@@ -302,39 +246,24 @@ struct Layout
     sizes::Vector{Pair{DataType,Int}}        # leaf eltype => buffer length, name-sorted
     xblocks::Vector{UnitRange{Int}}          # per component: its range in the flat `x` buffer, empty where it owns none
     requesters::Vector{Requester}            # entry `i` owns offset `i - 1` of the `StopFlag` buffer (§13.5, D-316)
-    bare_outputs::Set{String}                # the primitives whose `y_types` is bare, `signal`'s default head (D-437)
-    component_paths::Vector{String}          # every component's path, assemblies and the root included, what a read's path resolves against (D-440)
 end
 
-# Design: Appendix B, D-440, D-489.
-"""
-Throw `PathResolution` unless `path` is one of `paths`, its did-you-mean from
-the longest known prefix and the children it has.
-"""
-function refuse_path(call::Symbol, paths::Vector{String}, path::String)
-    path in paths && return nothing
-    segments = split(path, '/')
-    stop = findlast(i -> join(segments[1:i], '/') in paths, 1:length(segments)-1)
-    owner = stop === nothing ? "" : join(segments[1:stop], '/')
-    segment = String(segments[stop === nothing ? 1 : stop + 1])
-    below(p) = isempty(owner) ? p : (startswith(p, owner * "/") ? p[length(owner)+2:end] : nothing)
-    candidates = unique!(sort!(String[first(split(tail, '/'))
-                                      for tail in filter(!isnothing, map(below, paths)) if !isempty(tail)]))
-    throw(DiagnosticError(PathResolution(entry = "`$call`", spelling = path, reason = :unknown_child,
-                                         owner = _at_path(owner), segment = segment,
-                                         candidates = candidates)))
-end
+# Design: §9.7, D-162, D-289.
+# Every table holds their blocks, empty or not, so most models share one table
+# type and the loop the package image compiled for it.
+"""The leaf eltypes a table has a block for whatever its cells."""
+const COMMON_LEAVES = (Float64, Bool, Int64, Int32, Int8, StopFlag)
 
 # Design: §13.1, §13.9, D-507, D-519.
 """The cell `Layout` at `T`, throwing every placement refusal at once."""
 function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) where {T}
     addr = Dict{Tuple{String,Symbol},Any}()
     root_inputs = Tuple{Symbol,Any}[]
-    offsets = Dict{DataType,Int}()
+    offsets = Dict{DataType,Int}(L => 0 for L in (T, COMMON_LEAVES...))
     # The barrier throws before the alias pass, which would look up an address
     # placement never made.
     diags = Diagnostic[]
-    function place!(path, site::Symbol, name, ::Type{P}) where {P}
+    function place!(path, site::Symbol, name, @nospecialize(P::Type))
         refused = refused_position(P)
         if refused !== nothing
             cause, position, _ = refused
@@ -365,12 +294,12 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
         eltypes = leaf_eltypes(P)
         addr[(path, name)] = CellAddr{P,length(eltypes)}(Tuple(get(offsets, L, 0) for L in eltypes))
         for L in eltypes
-            offsets[L] = get(offsets, L, 0) + count(==(L), leaves)
+            offsets[L::DataType] = get(offsets, L, 0) + count(==(L), cell_types(P))
         end
         true
     end
     for (entry, decl) in zip(structure.components, decls)
-        for (port_name, P) in pairs(keyed_outs(decl))
+        for (port_name, P) in pairs(decl.outs)
             place!(entry.path, :port, port_name, P)
         end
     end
@@ -378,7 +307,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     # scan per root input costs the faces times the root inputs.
     root_consumers = Dict{Symbol,Vector{Any}}(face => Any[] for face in structure.root_inputs)
     for (ci, entry) in enumerate(structure.components),
-        (consumer_face, input_type) in pairs(keyed_ins(decls[ci]))
+        (consumer_face, input_type) in pairs(decls[ci].ins)
         refused = _entry_refusal(:face, input_type)
         if refused !== nothing
             cause, position, _ = refused
@@ -414,19 +343,18 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
                 continue
             elseif err isa DiagnosticError{UserCodeFraming} && err.carried.inner !== nothing
                 framing = err.carried
-                throw(DiagnosticError(UserCodeFraming(fn = framing.fn, face = face,
-                                                      inner = framing.inner,
-                                                      cause = framing.cause)))
+                refuse(UserCodeFraming(fn = framing.fn, face = face, inner = framing.inner,
+                                       cause = framing.cause))
             end
             rethrow()
         end
         # The lift runs no user code, so it takes no frame (see `_embed`).
         push!(root_inputs, (face, _embed(cell_type, value, T)))
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     # Assembly output faces alone: a primitive's input face enters nothing, since
     # a primitive below the root may share a key between its contracts (D-210).
-    for level in structure.levels, face in _boundary_outputs(level)
+    for level in structure.levels, face in level.outputs
         addr[(level.path, face)] = addr[terminal_producer(structure, (level.path, face))]
     end
     sizes = sort!([L => n for (L, n) in offsets]; by = p -> string(first(p)))
@@ -441,7 +369,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     # cell's offset names, never at its place in the walk.
     requesters = Vector{Requester}(undef, get(offsets, StopFlag, 0))
     for (entry, decl) in zip(structure.components, decls)
-        flag_ports = Symbol[port_name for (port_name, P) in pairs(keyed_outs(decl)) if P === StopFlag]
+        flag_ports = Symbol[port_name for (port_name, P) in pairs(decl.outs) if P === StopFlag]
         isempty(flag_ports) && continue
         reason = at_component(() -> invoke_declaration(stop_reason, entry.instance), entry.path)
         for port_name in flag_ports
@@ -451,11 +379,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
     end
     all(i -> isassigned(requesters, i), eachindex(requesters)) ||
         throw(InternalInvariant("a `StopFlag` offset with no requester"))
-    bare_outputs = Set{String}(entry.path for (entry, decl) in zip(structure.components, decls)
-                               if is_bare(decl.outs))
-    component_paths = unique!(String[String[level.path for level in structure.levels];
-                                     String[entry.path for entry in structure.components]])
-    Layout(addr, root_inputs, sizes, xblocks, requesters, bare_outputs, component_paths)
+    Layout(addr, root_inputs, sizes, xblocks, requesters)
 end
 
 # Design: D-168, D-236.
@@ -468,7 +392,10 @@ function _root_input_cell(structure::Structure, consumer_types::Vector{Any}, roo
     P_F = structure.root_types[root_index]
     walked_type = _walked_type(T, P_F)
     walked_type === nothing && return P_F
-    all(input_type -> _accepts_wire(input_type, walked_type, T), consumer_types) ? walked_type : P_F
+    for input_type in consumer_types          # a closure over `walked_type` would compile per type
+        _accepts_wire(input_type, walked_type, T) || return P_F
+    end
+    walked_type
 end
 
 # Design: §8.2, §13.7, §13.9, §14.10, D-168, D-468, D-506.
@@ -479,13 +406,13 @@ function pinning_consumers(structure::Structure, ::Type{T} = ProbeDual) where {T
     pinning = [@NamedTuple{path::String, port::Symbol, tier::Tier}[] for _ in structure.root_inputs]
     walked_types = [_walked_type(T, root_type) for root_type in structure.root_types]
     for entry in structure.components
-        for (face, input_type) in pairs(declared_at(u_types, entry.instance, entry.tier, T))
+        for (face, input_type) in pairs(contract_at(entry.declared.ins, entry.tier, T))
             producer_path, root_face = terminal_producer(structure, (entry.path, face))
             isempty(producer_path) || continue
             k = findfirst(==(root_face), structure.root_inputs)
             # With no walked type, the entry's own walk stands in (D-506).
             candidate = walked_types[k] !== nothing ? walked_types[k] :
-                        _walked_type(T, declared_at(u_types, entry.instance, entry.tier)[face])
+                        _walked_type(T, contract_at(entry.declared.ins, entry.tier)[face])
             pins = candidate === nothing || !_accepts_wire(input_type, candidate, T)
             pins && push!(pinning[k], (path = entry.path, port = face, tier = entry.tier))
         end
@@ -499,7 +426,7 @@ end
 """One activation's declarations, probe products and cell layout at a scalar `T`."""
 struct Activation{T}
     decls::Vector{Decls}
-    products::Vector{NamedTuple}   # complete probe products, per component, a bare port's keyed `y`
+    products::Vector{Keyed}        # complete probe products, per component
     layout::Layout
 end
 
@@ -643,8 +570,8 @@ The framework's public canonical [probe](@ref g-probe) scalar, the concrete
 none.
 
 Its width is one because the check tests that the tree's types follow the
-scalar, not any particular Jacobian. [`linearize`](@ref) sets its own width with
-its `width` keyword.
+scalar, not any particular Jacobian. [`trim!`](@ref) and [`linearize`](@ref)
+evaluate at [`ServiceDual`](@ref), which carries eight.
 """
 const ProbeDual = ForwardDiff.Dual{ProbeTag,Float64,1}
 
@@ -688,16 +615,16 @@ Base.@nospecializeinfer function build(@nospecialize(root::AbstractComponent);
     built = try
         with(BUILD_WARNINGS => raised_warnings) do
             diags = Diagnostic[]
-            draft = StructureDraft(root)
-            flatten_tree!(draft, root, diags)    # structure, tiers, claims, the obligation check
-            _check_trial_binding(draft, diags)   # some deployment binds it (§9.1, D-465)
-            _check_event_declarations(draft, diags)
+            flattened = flatten_tree(root, diags)    # structure, tiers, wires, the obligation check
+            _check_trial_binding(flattened, diags)   # some deployment binds it (§9.1, D-465)
+            _check_event_declarations(flattened, diags)
             # The wire pass needs a clean walk's wiring (§13.1, D-229).
-            isempty(diags) || throw(DiagnosticError(diags))
-            root_types = _check_wires(draft, diags)
+            refuse_any(diags)
+            root_types = _check_wires(flattened, diags)
             # The structure step's barrier (§13.1, D-229).
-            isempty(diags) || throw(DiagnosticError(diags))
-            structure = Structure(draft, root_types)   # the artifact, complete at construction (D-261)
+            refuse_any(diags)
+            append!(flattened.root_types, root_types)
+            structure = flattened                    # complete, so an error past here carries it
             outputs, events, nominal = _nominal(structure)
             built = Build(structure, outputs, events, Dict{DataType,Any}(Float64 => nominal),
                           ReentrantLock(), raised_warnings)
@@ -721,27 +648,28 @@ Base.@nospecializeinfer function build(@nospecialize(root::AbstractComponent);
 end
 
 # Design: §8.2, §13.1.
-"""Check that every event has a guard and a handler method, collecting into `diags`."""
-function _check_event_declarations(draft::StructureDraft, diags::Vector{Diagnostic})
-    # By index, since a closure must not capture the instance (see `_walk!`).
-    for (ci, path) in enumerate(draft.paths)
-        at_component(path) do
-            comp = draft.instances[ci]
-            for (name, event) in pairs(invoke_declaration(state_events, comp))
-                if !(event isa StateEvent)
-                    push!(diags, EventHalfMissing(path = path, event = name,
-                                                 reason = :not_an_event, found = _typename(event)))
-                    continue                       # neither half exists to look up
-                end
-                for (half, fn) in ((:guard, event.guard), (:handler, event.handler))
-                    # Any method on the component's type counts, whatever its
-                    # bundle annotation. One that rejects the bundle fails at the
-                    # event probe, by its half.
-                    isempty(methods(fn, Tuple{typeof(comp),Any})) &&
-                        push!(diags, EventHalfMissing(path = path, event = name, reason = half,
-                                                     found = _typename(comp)))
-                end
-            end
+"""
+Check that every `state_events` names its events, each with a guard and a handler
+method, collecting into `diags`.
+"""
+function _check_event_declarations(structure::Structure, diags::Vector{Diagnostic})
+    for entry in structure.components, (name, event) in pairs(entry.declared.events)
+        if entry.declared.events.bare              # its one entry is the whole return
+            push!(diags, EventHalfMissing(path = entry.path, reason = :not_a_namedtuple,
+                                         found = _typename(event)))
+            continue
+        elseif !(event isa StateEvent)
+            push!(diags, EventHalfMissing(path = entry.path, event = name, reason = :not_an_event,
+                                         found = _typename(event)))
+            continue                               # neither half exists to look up
+        end
+        for (half, fn) in ((:guard, event.guard), (:handler, event.handler))
+            # Any method on the component's type counts, whatever its bundle
+            # annotation. One that rejects the bundle fails at the event probe,
+            # by its half.
+            has_stage(fn, entry.instance) ||
+                push!(diags, EventHalfMissing(path = entry.path, event = name, reason = half,
+                                             found = _typename(entry.instance)))
         end
     end
     nothing
@@ -753,43 +681,39 @@ end
 # It never enters arithmetic.
 """The scalar that tells a contract's walking leaf, typed `Marker`, from a pinned one."""
 struct Marker <: Real end
-Base.show(io::IO, ::Type{Marker}) = print(io, "T")   # a declaration at the marker prints as written
 
 # Design: §6.1, §13.1, D-236, D-261, D-289, D-315.
 """
 Check every resolved wire and root input, collecting into `diags`, and return
 the root-input types, `nothing` where every consumer's entry is abstract.
 """
-function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
-    # By index, since a closure must not capture the instance (see `_walk!`).
-    conns = [[face => draft.feeds[(draft.paths[ci], face)]
-              for face in keys(_contract(u_types, draft.instances[ci]))]
-             for ci in eachindex(draft.paths)]
-    contracts_at(fn, scalar) = [at_component(() -> declared_at(fn, draft.instances[ci],
-                                                               draft.tiers[ci], scalar),
-                                             draft.paths[ci])
-                                for ci in eachindex(draft.paths)]
-    ins_F, outs_F = contracts_at(u_types, Float64), contracts_at(y_types, Float64)
-    ins_M, outs_M = contracts_at(u_types, Marker), contracts_at(y_types, Marker)
-    index_by_path = Dict(path => ci for (ci, path) in enumerate(draft.paths))
+function _check_wires(structure::Structure, diags::Vector{Diagnostic})
+    components = structure.components
+    conns = [[face => terminal_producer(structure, (entry.path, face))
+              for face in keys(entry.declared.ins)]
+             for entry in components]
+    contracts_at(side, scalar) = Keyed[contract_at(getfield(entry.declared, side), entry.tier, scalar)
+                                       for entry in components]
+    ins_F, outs_F = contracts_at(:ins, Float64), contracts_at(:outs, Float64)
+    ins_M, outs_M = contracts_at(:ins, Marker), contracts_at(:outs, Marker)
     for (ci, consumer_conns) in enumerate(conns),
         (face, (producer_path, producer_port)) in consumer_conns
         isempty(producer_path) && continue           # a root input: typed below
-        producer_ci = index_by_path[producer_path]
+        producer_ci = index_of(structure, producer_path)
         P_F, V_F = ins_F[ci][face], outs_F[producer_ci][producer_port]
         if !_accepts_wire(P_F, V_F, Float64)
-            push!(diags, WireTypeMismatch(path = draft.paths[ci], face = face, declared = P_F,
+            push!(diags, WireTypeMismatch(path = components[ci].path, face = face, declared = P_F,
                                           producer_path = producer_path,
                                           producer_port = producer_port, observed = V_F))
             continue        # the walk clause reads a shape the bound clause has vouched for
         end
-        draft.tiers[ci] === CONTINUOUS || continue    # D-263's tier scope
+        components[ci].tier === CONTINUOUS || continue    # D-263's tier scope
         P_M, V_M = ins_M[ci][face], outs_M[producer_ci][producer_port]
         _accepts_wire(P_M, V_M, Marker) && continue
         walking = _walking_leaf(P_M, V_M)
         walking === nothing && continue               # nothing walks: placement refuses the port
         leaf, declared, observed = walking
-        push!(diags, WalkingFaceAtFrozenEntry(path = draft.paths[ci], face = face,
+        push!(diags, WalkingFaceAtFrozenEntry(path = components[ci].path, face = face,
                                               producer_path = producer_path,
                                               producer_port = producer_port,
                                               leaf = leaf, declared = declared,
@@ -797,15 +721,15 @@ function _check_wires(draft::StructureDraft, diags::Vector{Diagnostic})
     end
     root_types = Any[]
     # Each root input's consumers, grouped in one pass over the connections.
-    consumers_by_face = Dict(face => (String[], Symbol[], Any[], Any[]) for face in draft.root_inputs)
+    consumers_by_face = Dict(face => (String[], Symbol[], Any[], Any[]) for face in structure.root_inputs)
     for (ci, consumer_conns) in enumerate(conns), (consumer_face, producer) in consumer_conns
         isempty(first(producer)) || continue
         paths, faces, consumer_types, marker_types = consumers_by_face[last(producer)]
-        push!(paths, draft.paths[ci]); push!(faces, consumer_face)
+        push!(paths, components[ci].path); push!(faces, consumer_face)
         push!(consumer_types, ins_F[ci][consumer_face])
         push!(marker_types, ins_M[ci][consumer_face])
     end
-    for face in draft.root_inputs
+    for face in structure.root_inputs
         paths, faces, consumer_types, marker_types = consumers_by_face[face]
         isempty(paths) && throw(InternalInvariant("root input face `$face` routes to no input"))
         concrete = findall(isconcretetype, consumer_types)
@@ -846,7 +770,7 @@ end
 The offending leaf as `(name, declared, observed)`, its name `nothing` for an
 abstract entry, or `nothing` where placement names the refusal.
 """
-function _walking_leaf(::Type{P}, ::Type{V}) where {P,V}
+function _walking_leaf(@nospecialize(P::Type), @nospecialize(V::Type))
     isconcretetype(P) || return nothing, P, V     # decided on the whole declaration
     # The leaf walk cannot enter a type placement refuses, so placement names it.
     refused_position(P) === nothing && refused_position(V) === nothing || return nothing
@@ -892,42 +816,36 @@ Run the nominal evaluation and return its `Outputs`, its `Events` and the
 """
 function _nominal(structure::Structure)
     decls = _declarations(structure, Float64)
-
-    mstores = _mstores(structure)
     workspaces = _workspaces(structure, Float64)
 
-    stage1 = probe_stage1(structure, decls, workspaces, mstores, Float64)
+    stage1 = probe_stage1(structure, decls, workspaces, Float64)
     outputs = _outputs(structure, decls, stage1)
     layout = cell_layout(structure, decls, Float64)
-    products = probe_stage2(structure, decls, stage1, outputs.order, layout,
-                            workspaces, mstores, nothing, Float64)
+    products = probe_stage2(structure, decls, stage1, outputs.order, layout, workspaces,
+                            nothing, Float64)
     nominal = Activation{Float64}(decls, products, layout)
     outputs, probe_events(structure, nominal), nominal
 end
 
-# Design: §13.2, D-248.
 _declarations(structure::Structure, ::Type{T}) where {T} =
-    [at_component(() -> declarations(entry.instance, entry.tier, T), entry.path)
-     for entry in structure.components]
+    [declarations(entry.declared, entry.tier, T) for entry in structure.components]
 
 # Design: §9.1, §9.4.
 function _activate(structure::Structure, outputs::Outputs, nominal::Activation{Float64},
                    ::Type{T}) where {T}
     decls = _declarations(structure, T)
-    mstores = _mstores(structure)
     workspaces = _workspaces(structure, T)
 
-    stage1 = probe_stage1(structure, decls, workspaces, mstores, T)
+    stage1 = probe_stage1(structure, decls, workspaces, T)
     layout = cell_layout(structure, decls, T)
-    products = probe_stage2(structure, decls, stage1, outputs.order, layout,
-                            workspaces, mstores, nominal, T)
+    products = probe_stage2(structure, decls, stage1, outputs.order, layout, workspaces,
+                            nominal, T)
     Activation{T}(decls, products, layout)
 end
 
-# Design: §9.3, §13.2, D-248.
+# Design: §7.3.
 _mstores(structure::Structure) =
-    Any[at_component(() -> (m = invoke_declaration(m_init, entry.instance);
-                            m === nothing ? nothing : Ref(m)), entry.path)
+    Any[entry.declared.m === nothing ? nothing : Ref(entry.declared.m)
         for entry in structure.components]
 
 # Design: §8.2, D-077.
@@ -935,11 +853,10 @@ _workspaces(structure::Structure, ::Type{T}) where {T} =
     Any[_workspace(entry, T) for entry in structure.components]
 
 _workspace(entry::ComponentEntry, ::Type{T}) where {T} =
-    at_component(entry.path) do
-        comp = entry.instance                      # read here, not captured: see `probe_stage1`
-        _declares_workspace(comp) || return nothing
-        invoke_declaration(ws_init, comp, entry.tier === CONTINUOUS ? T : Float64)
-    end
+    declares(entry.declared, ws_init) ?
+        at_component(() -> invoke_declaration(ws_init, entry.instance,
+                                              entry.tier === CONTINUOUS ? T : Float64), entry.path) :
+        nothing
 
 # Design: §7.2, §9.4, §14.8, D-213, D-274, D-481,
 # `frozen_discrete_walkthrough.md`.
@@ -947,70 +864,57 @@ _frozen(tier::Tier, ::Type{T}) where {T} = tier === DISCRETE && T !== Float64
 
 # Design: §9.1, §9.3, §9.4, D-213, D-253, D-481,
 # `frozen_discrete_walkthrough.md`.
-# The bundles' `Δt = 1.0` is a placeholder (see `_bundle_values`).
+# The bundles' `Δt = 1.0` is a placeholder (see `_bundle`).
 """
 Probe stage 2 in execution order, then the update laws and `x_projection`, and
 return the complete products, a frozen component's taken from `carry`.
 """
 function probe_stage2(structure::Structure, decls::Vector{Decls},
                       stage1, order::Vector{Int}, layout::Layout,
-                      workspaces::Vector, mstores::Vector, carry, ::Type{T}) where {T}
+                      workspaces::Vector, carry, ::Type{T}) where {T}
     # A product is read by name, never sliced for a name list, which the
     # `Outputs` holds.
-    products = NamedTuple[s1 for s1 in stage1]
+    products = copy(stage1)
 
     # A frozen component's product is the nominal activation's (§9.4).
     for (ci, entry) in enumerate(structure.components)
         _frozen(entry.tier, T) && (products[ci] = carry.products[ci])
     end
 
-    in_values(ci, decl, faces = keys(keyed_ins(decl))) = NamedTuple{tuple(faces...)}(tuple(
-        (_probe_input(structure, layout, products, ci, face, keyed_ins(decl)[face], T)
-         for face in faces)...))
-
     for ci in order
         entry = structure.components[ci]
         path, decl = entry.path, decls[ci]
-        (has_stage(y_feedthrough, entry.instance) && !_frozen(entry.tier, T)) || continue
+        (declares(entry.declared, y_feedthrough) && !_frozen(entry.tier, T)) || continue
         at_component(path) do
-            comp, s1 = entry.instance, stage1[ci]      # read here, not captured: see `probe_stage1`
-            stage = String(nameof(y_feedthrough))
-            bundle_fields = bundle_names(y_feedthrough, comp, entry.tier, tuple(keys(s1)...))
+            y1 = stage1[ci]
+            bundle_fields = bundle_names(y_feedthrough, entry.declared, entry.tier, (y1.names...,))
             # The stage receives its unmarked faces alone (§5.2, §8.2).
-            received = in_values(ci, decl, feedthrough_faces(comp, entry.tier))
-            returned = invoke_probed(y_feedthrough, :y_feedthrough, path, comp, entry.tier,
-                                     _bundle_values(bundle_fields, decl, received, s1, NamedTuple(),
-                                                    workspaces[ci], mstores[ci], T))
-            # The declared shape picks the law, as in `probe_stage1` (§9.3, D-437).
-            if !is_bare(decl.outs)
-                returned isa NamedTuple ||
-                    throw(DiagnosticError(ConformanceFailure(path = path, what = stage,
-                                                        reason = :return_type, shape = :namedtuple,
-                                                        observed = typeof(returned))))
-                isempty(returned) && throw(DiagnosticError(DeadStage(path = path, stage = stage)))
-            end
-            y2 = _keyed_return(decl.outs, returned)
-            _check_ports(path, stage, y2, keyed_outs(decl), T)
+            received = _probe_inputs(structure, layout, products, ci, decl, T,
+                                     feedthrough_faces(entry.declared))
+            y2 = _probed_products(y_feedthrough, entry, decl,
+                                  _bundle(bundle_fields, entry, decl, received, y1, Keyed(),
+                                          workspaces[ci], T), T)
             # A port both stages return is written twice (§5.3, §8.3).
-            twice = intersect(keys(s1), keys(y2))
+            twice = intersect(y1.names, y2.names)
             isempty(twice) ||
-                throw(DiagnosticError(ProducedByTwoStages(path = path, ports = collect(twice))))
-            products[ci] = merge(s1, _embed_ports(y2, keyed_outs(decl), T))
+                refuse(ProducedByTwoStages(path = path, ports = twice))
+            products[ci] = Keyed([y1.names; y2.names], [y1.values; y2.values], y2.bare)
         end
     end
 
     # Completeness of the declaration set, for every component (§8.2, §13.1).
     diags = Diagnostic[]
     for (ci, entry) in enumerate(structure.components)
-        missing_ports = setdiff(keys(keyed_outs(decls[ci])), keys(products[ci]))
+        missing_ports = setdiff(decls[ci].outs.names, products[ci].names)
         isempty(missing_ports) ||
             push!(diags, DeclaredNotProduced(path = entry.path,
-                                            ports = collect(missing_ports),
-                                            products = collect(keys(products[ci])),
-                                            state_fields = _state_fields(
-                                                _homes(decls[ci], entry.tier, mstores[ci]))))
+                                            ports = missing_ports,
+                                            products = copy(products[ci].names),
+                                            state_fields = Symbol[
+                                                name for (_, letter, contents) in _stores(entry.declared)
+                                                for name in keys(_keyed(contents, letter))]))
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
 
     # The update laws, against the complete table, a frozen one skipped (§9.4).
     empty!(diags)
@@ -1018,107 +922,60 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
         path, decl, tier = entry.path, decls[ci], entry.tier
         (state_decls(decl, tier) === nothing || _frozen(tier, T)) && continue
         at_component(path) do
-            comp = entry.instance                  # read here, not captured: see `probe_stage1`
             update = update_of(tier)
-            bundle_fields = bundle_names(update, comp, tier, tuple(keys(stage1[ci])...))
-            bundle = _bundle_values(bundle_fields, decl, in_values(ci, decl), stage1[ci],
-                                    products[ci], workspaces[ci], mstores[ci], T)
-            append!(diags, tier === CONTINUOUS ?
-                _check_derivative(path,
-                    invoke_probed(x_deriv, :x_deriv, path, comp, tier, bundle),
-                    decl.x, T) :
-                _check_update(path,
-                    invoke_probed(s_update, :s_update, path, comp, tier, bundle), decl.s))
+            bundle_fields = bundle_names(update, entry.declared, tier, (stage1[ci].names...,))
+            bundle = _bundle(bundle_fields, entry, decl,
+                             _probe_inputs(structure, layout, products, ci, decl, T), stage1[ci],
+                             products[ci], workspaces[ci], T)
+            law = nameof(update)
+            returned = invoke_probed(update, law, entry, bundle)
+            append!(diags, _mismatches(path, String(law), nothing,
+                                       tier === CONTINUOUS ? :x_init : :s_init,
+                                       typeof(state_decls(decl, tier)), typeof(returned), T))
         end
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
 
     # `x_projection`, held complete against `X`'s shape at `T` (§5.3, §9.3).
     empty!(diags)
     for (ci, entry) in enumerate(structure.components)
-        comp = entry.instance
-        has_stage(x_projection, comp) || continue
+        declares(entry.declared, x_projection) || continue
         path, decl = entry.path, decls[ci]
         append!(diags, at_component(path) do
-            _check_state_write(path, "x_projection",
-                               invoke_declaration(x_projection, entry.instance, decl.x), decl.x, T)
+            projected = invoke_declaration(x_projection, entry.instance, decl.x)
+            _mismatches(path, "x_projection", nothing, :state, typeof(decl.x), typeof(projected), T)
         end)
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     products
-end
-
-# Design: §9.3, §13.1, D-438.
-# The shape checks return early: a later one means nothing once an earlier one
-# fails.
-"""Check the state write-back `x⁺` against `x` at `T`, returning its violations."""
-function _check_state_write(path, what, x⁺, x, ::Type{T}; event = nothing) where {T}
-    # The declared shape picks the law: a bare state is one arrival at its type.
-    is_bare(x) &&
-        return _accepts(typeof(x), typeof(x⁺), T) ? Diagnostic[] :
-               Diagnostic[ConformanceFailure(path = path, what = what, event = event,
-                                             reason = :field_type, shape = :state,
-                                             field = default_name(x_init),
-                                             observed = typeof(x⁺), declared = typeof(x),
-                                             activation = T)]
-    x⁺ isa NamedTuple ||
-        return Diagnostic[ConformanceFailure(path = path, what = what, event = event,
-                                             reason = :return_type, shape = :state,
-                                             observed = typeof(x⁺))]
-    Set(keys(x⁺)) == Set(keys(x)) ||
-        return Diagnostic[ConformanceFailure(path = path, what = what, event = event,
-                                             reason = :field_set, shape = :state,
-                                             observed_fields = collect(keys(x⁺)),
-                                             declared_fields = collect(keys(x)))]
-    diags = Diagnostic[]
-    for field in keys(x)
-        _accepts(typeof(x[field]), typeof(x⁺[field]), T) ||
-            push!(diags, ConformanceFailure(path = path, what = what, event = event,
-                                           reason = :field_type,
-                                           shape = :state, field = field,
-                                           observed = typeof(x⁺[field]),
-                                           declared = typeof(x[field]), activation = T))
-    end
-    diags
 end
 
 # Design: §5.2, §9.1, §9.3, §9.4, §10.4, D-052, D-179, D-253.
 """Probe every guard and handler at the nominal activation and return the `Events`."""
 function probe_events(structure::Structure, act::Activation{Float64})
     decls, layout, products = act.decls, act.layout, act.products
-    mstores = _mstores(structure)
     workspaces = _workspaces(structure, Float64)
     rows = ComponentEvents[]
     for (ci, entry) in enumerate(structure.components)
         path, decl = entry.path, decls[ci]
         policies, bundle_fields = at_component(path) do
-            comp = entry.instance                  # read here, not captured: see `probe_stage1`
-            declared_events = invoke_declaration(state_events, comp)
+            declared_events = entry.declared.events
             isempty(declared_events) && return NamedTuple(), ()
-            bundle_fields = event_bundle_names(comp)
-            u = NamedTuple{tuple(keys(keyed_ins(decl))...)}(tuple(
-                (_probe_input(structure, layout, products, ci, face, keyed_ins(decl)[face], Float64)
-                 for face in keys(keyed_ins(decl)))...))
-            bundle = _bundle_values(bundle_fields, decl, u, NamedTuple(), products[ci],
-                                    workspaces[ci], mstores[ci], Float64)
-            # A loop, because a `map` closure would capture the instance (see
-            # `probe_stage1`).
-            declared_names = tuple(keys(declared_events)...)
-            event_policies = Symbol[]
-            for name in declared_names
-                σ = invoke_probed(declared_events[name].guard, :guard, path, comp,
-                                  CONTINUOUS, bundle)
+            bundle_fields = bundle_names(x_deriv, entry.declared, CONTINUOUS, ())
+            bundle = _bundle(bundle_fields, entry, decl,
+                             _probe_inputs(structure, layout, products, ci, decl, Float64), Keyed(),
+                             products[ci], workspaces[ci], Float64)
+            event_policies = Any[]
+            for (name, event) in pairs(declared_events)
+                σ = invoke_probed(event.guard, :guard, entry, bundle)
                 policy = σ isa Bool ? :non_localized :
                          σ isa Float64 ? :localized :
-                         throw(DiagnosticError(GuardForm(path = path, event = name,
-                                                    observed = typeof(σ))))
-                _check_handler(path, name,
-                    invoke_probed(declared_events[name].handler, :handler, path, comp,
-                                 CONTINUOUS, bundle),
-                    decl, comp)
+                         refuse(GuardForm(path = path, event = name, observed = typeof(σ)))
+                _check_handler(entry, name,
+                               invoke_probed(event.handler, :handler, entry, bundle))
                 push!(event_policies, policy)
             end
-            NamedTuple{declared_names}(Tuple(event_policies)), bundle_fields
+            spelled_value(Keyed(declared_events.names, event_policies, false)), bundle_fields
         end
         push!(rows, ComponentEvents(path, policies, bundle_fields))
     end
@@ -1127,57 +984,26 @@ end
 
 # Design: §5.2, §9.3, §13.1.
 """Check a handler's return against the component's stores, throwing every violation."""
-function _check_handler(path, name, returned, decl::Decls, @nospecialize(comp))
+function _check_handler(entry::ComponentEntry, name::Symbol, returned)
+    path, (; x, m) = entry.path, entry.declared
     what = "handler"        # the event rides beside it, and the renderer composes the two
-    returned isa NamedTuple ||
-        throw(DiagnosticError(ConformanceFailure(path = path, what = what, event = name,
-                                            reason = :return_type,
-                                            shape = :stores, observed = typeof(returned))))
-    m₀ = invoke_declaration(m_init, comp)
+    returned isa NamedTuple || _refuse_handler_return(path, name, typeof(returned))
     stores = Symbol[]
-    decl.x === nothing || push!(stores, :x)
-    m₀ === nothing || push!(stores, :m)
+    x === nothing || push!(stores, :x)
+    m === nothing || push!(stores, :m)
     diags = Diagnostic[]
-    for key in keys(returned)
+    for key in _field_names(typeof(returned))
         key in stores ||
             push!(diags, HandlerReturnKey(path = path, event = name, key = key, stores = stores))
     end
     # Only for a declared store, or the key check's omission is reported twice
     # in different words.
     haskey(returned, :x) && :x in stores &&
-        append!(diags, _check_state_write(path, "$what `x`", returned.x, decl.x, Float64;
-                                          event = name))
-    if haskey(returned, :m) && :m in stores
-        if is_bare(m₀)
-            # A bare mode store is written whole, at its own type exactly (D-438).
-            typeof(returned.m) === typeof(m₀) ||
-                push!(diags, ConformanceFailure(path = path, what = "$what `m`", event = name,
-                                               reason = :field_type, shape = :mode,
-                                               field = default_name(m_init),
-                                               observed = typeof(returned.m),
-                                               declared = typeof(m₀)))
-        elseif !(returned.m isa NamedTuple)
-            push!(diags, ConformanceFailure(path = path, what = "$what `m`", event = name,
-                                           reason = :return_type, shape = :mode,
-                                           observed = typeof(returned.m)))
-        else
-            for field in keys(returned.m)
-                if !haskey(m₀, field)
-                    push!(diags, ConformanceFailure(path = path, what = what, event = name,
-                                                   reason = :field_set, shape = :mode,
-                                                   field = field,
-                                                   declared_fields = collect(keys(m₀))))
-                elseif typeof(returned.m[field]) !== typeof(m₀[field])
-                    push!(diags, ConformanceFailure(path = path, what = what, event = name,
-                                                   reason = :field_type, shape = :mode,
-                                                   field = field,
-                                                   observed = typeof(returned.m[field]),
-                                                   declared = typeof(m₀[field])))
-                end
-            end
-        end
-    end
-    isempty(diags) || throw(DiagnosticError(diags))
+        append!(diags, _mismatches(path, "$what `x`", name, :state, typeof(x),
+                                   typeof(returned.x), Float64))
+    haskey(returned, :m) && :m in stores &&
+        append!(diags, _mismatches(path, what, name, :mode, typeof(m), typeof(returned.m), Float64))
+    refuse_any(diags)
     nothing
 end
 
@@ -1199,23 +1025,24 @@ function establish_defaults!(xbuf::Vector{T}, sstores::Vector, mstores::Vector,
             end
         end
         sstores[ci] === nothing || (sstores[ci][] = decl.s)
-        mstores[ci] === nothing || (mstores[ci][] = m_init(entry.instance))
+        mstores[ci] === nothing || (mstores[ci][] = entry.declared.m)
     end
     nothing
 end
 
 # Design: §9.2, §9.7, §12.6, D-256, D-534.
 """One executor, the compiled schedule over its own buffers at one scalar."""
-struct Executor{T,S,B,CL,EV}
+struct Executor{T,S}
     act::Activation{T}     # the layout and probe products it was materialized from
     table::S               # the signal table: cells and root inputs
     xbuf::Vector{T}        # continuous state, the flat buffer (§7.1)
     ẋbuf::Vector{T}        # its derivative, the flat `ẋ` buffer (§7.1)
     sstores::Vector{Any}   # discrete state stores, by component index
     mstores::Vector{Any}   # mode stores, by component index
-    clock::CL
-    bodies::B              # the phase bodies, closed over the buffers above
-    events::EV             # the compiled event set, likewise (nominal only)
+    clock::Clock{T}
+    # the four phase bodies, closed over the buffers above
+    bodies::@NamedTuple{sweep_1::PhaseBody, sweep_2::PhaseBody, rhs::PhaseBody, ticks::PhaseBody}
+    events::EventSet       # the compiled event set, likewise (nominal only)
     cursor::ExecutionCursor          # §13.4: where execution is, written per dispatch
     chunk_size::Int        # the unroll width it was compiled at, retained so a service
                            # can compile one of its own exactly as this was
@@ -1239,6 +1066,13 @@ initial_blocks(sizes::Vector{Pair{DataType,Int}}) =
     NamedTuple{tuple((_cell_key(L) for (L, _) in sizes)...)}(
         tuple((L <: Enum ? fill(first(instances(L)), n) : zeros(L, n) for (L, n) in sizes)...))
 
+# Design: §10.6, §12.7.
+"""The `(path, event)` of every event in the global order, which the priors are indexed by."""
+_event_names(build::Build) =
+    Tuple{String,Symbol}[(entry.path, name)
+                         for (entry, row) in zip(build.structure.components, build.events.components)
+                         for name in keys(row.policies)]
+
 # Design: §9.2, §12.7, D-261, D-534.
 # `schedule` is untyped because `deployment.jl` is included after this file.
 function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16) where {T}
@@ -1260,143 +1094,116 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     establish_defaults!(xbuf, sstores, mstores, components, decls)
     ẋbuf = zeros(T, n_x)
     clock = Clock{T}()               # the origin is the model's to set (D-457)
-    cursor = ExecutionCursor()     # handed to every walk, which passes it to each dispatch (§13.4)
+    cursor = ExecutionCursor()
 
-    addr_group(path, names) =
-        NamedTuple{tuple(names...)}(tuple((layout.addr[(path, n)] for n in names)...))
     # A bare side's one address, or a named side's group (§5.2, D-437).
-    entry_addrs(decl, path, names) =
-        is_bare(decl.outs) && !isempty(names) ? layout.addr[(path, only(names))] :
-                                                addr_group(path, names)
+    entry_addrs(decl, path, names) = spelled_value(
+        Keyed(names, Any[layout.addr[(path, n)] for n in names], decl.outs.bare && !isempty(names)))
     # An input face's address is its terminal producer's, stored nowhere (D-315).
-    input_addr(ci, face) = layout.addr[terminal_producer(structure, (components[ci].path, face))]
-    in_group(ci, decl, faces = keys(keyed_ins(decl))) =
-        is_bare(decl.ins) ? input_addr(ci, default_name(u_types)) :
-        NamedTuple{tuple(faces...)}(tuple((input_addr(ci, face) for face in faces)...))
+    in_group(ci, decl, faces = decl.ins.names) = spelled_value(
+        Keyed(faces, Any[layout.addr[terminal_producer(structure, (components[ci].path, face))]
+                         for face in faces], decl.ins.bare))
 
     # The probe's products seed the table (§9.3, §9.4, D-481).
-    for (ci, entry) in enumerate(components)
-        isempty(act.products[ci]) ||
-            scatter_group!(table, addr_group(entry.path, keys(act.products[ci])),
-                           act.products[ci], T, entry.path, :probe)
+    for (ci, entry) in enumerate(components), (port_name, value) in pairs(act.products[ci])
+        scatter_cell!(table, layout.addr[(entry.path, port_name)], value)
     end
     # Root inputs hold their synthesized values until a writer replaces them.
     for (face, v) in layout.root_inputs
         scatter_cell!(table, layout.addr[("", face)], v)
     end
 
-    frozen(ci) = _frozen(components[ci].tier, T)
-    gate(ci) = components[ci].tier === DISCRETE ? (D_c[ci], Φ_c[ci]) : nothing
+    # Events compile at the nominal activation only (§9.4, D-052).
+    event_names = T === Float64 ? _event_names(build) : Tuple{String,Symbol}[]
+    n_events = length(event_names)
+    buffers = Buffers(table, xbuf, ẋbuf, clock, cursor, fill(false, n_events), zeros(n_events),
+                      fill(false, n_events))
+
+    compiled(FN, @nospecialize(fn), ci, @nospecialize(bundle_fields), @nospecialize(inputs),
+             @nospecialize(y), @nospecialize(out)) =
+        _typed_entry(FN, typeof(decls[ci].x), bundle_fields,
+                     Any[fn, components[ci].instance, inputs, y, out, x_offs[ci], sstores[ci],
+                         mstores[ci], workspaces[ci], Δt_c[ci], components[ci].path, ci])
+    gated(ci, @nospecialize(entry)) = components[ci].tier === DISCRETE ?
+        _new(Gated{typeof(entry)}, Any[entry, D_c[ci], Φ_c[ci]]) : entry
 
     stage1_entries, stage2_entries, rhs_entries, tick_entries = Any[], Any[], Any[], Any[]
-    stage1_gates, stage2_gates, rhs_gates, tick_gates = Any[], Any[], Any[], Any[]
+    guard_entries, handler_entries, projection_entries = Any[], Any[], Any[]
+    event_owner, event_localized = Int[], Bool[]
 
     for (ci, entry) in enumerate(components)
-        comp, path = entry.instance, entry.path
-        (has_stage(y_state, comp) && !frozen(ci)) || continue
-        decl = decls[ci]
-        bundle_fields = bundle_names(y_state, comp, entry.tier, ())
-        push!(stage1_entries, StageEntry{typeof(decl.x),bundle_fields}(
-            y_state, comp, NamedTuple(), NamedTuple(),
-            entry_addrs(decl, path, outputs.components[ci].stage1),
-            x_offs[ci], clock, sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci],
-            path, ci))
-        push!(stage1_gates, gate(ci))
+        path, decl, tier = entry.path, decls[ci], entry.tier
+        _frozen(tier, T) && continue
+        stage1_names = outputs.components[ci].stage1
+        if declares(entry.declared, y_state)
+            push!(stage1_entries, gated(ci, compiled(
+                FN_Y_STATE, y_state, ci, bundle_names(y_state, entry.declared, tier, ()), NamedTuple(),
+                NamedTuple(), entry_addrs(decl, path, stage1_names))))
+        end
+        input_addrs = in_group(ci, decl)
+        output_addrs = entry_addrs(decl, path, _ports(outputs.components[ci]))
+        # The update law, one block per tier.
+        if state_decls(decl, tier) !== nothing
+            update = update_of(tier)
+            (update_fn, entries) = tier === CONTINUOUS ? (FN_X_DERIV, rhs_entries) :
+                                                         (FN_S_UPDATE, tick_entries)
+            push!(entries, gated(ci, compiled(
+                update_fn, update, ci,
+                bundle_names(update, entry.declared, tier, tuple(stage1_names...)),
+                input_addrs, output_addrs, nothing)))
+        end
+        # Projection runs at every activation (§5.3).
+        projection = nothing
+        if tier === CONTINUOUS && declares(entry.declared, x_projection)
+            projection = compiled(FN_X_PROJECTION, x_projection, ci, (:x,), NamedTuple(),
+                                  NamedTuple(), nothing)
+            push!(projection_entries, projection)
+        end
+        # The names, the policies and the bundle are the product's; the guard and
+        # the handler are functions, which no product carries.
+        (; policies, bundle) = build.events.components[ci]
+        (T === Float64 && !isempty(policies)) || continue
+        declared_events = entry.declared.events
+        for name in keys(policies)
+            push!(event_owner, ci)
+            index = length(event_owner)
+            push!(guard_entries, compiled(FN_GUARD, declared_events[name].guard, ci, bundle,
+                                          input_addrs, output_addrs, index))
+            push!(handler_entries, compiled(FN_HANDLER, declared_events[name].handler, ci, bundle,
+                                            input_addrs, output_addrs,
+                                            HandlerOut(index, name, projection)))
+            push!(event_localized, policies[name] === :localized)
+        end
     end
 
     for ci in outputs.order
         entry = components[ci]
-        comp, path, decl = entry.instance, entry.path, decls[ci]
-        (has_stage(y_feedthrough, comp) && !frozen(ci)) || continue
-        stage1_names = outputs.components[ci].stage1
-        bundle_fields = bundle_names(y_feedthrough, comp, entry.tier, tuple(stage1_names...))
+        path, decl, tier = entry.path, decls[ci], entry.tier
+        (declares(entry.declared, y_feedthrough) && !_frozen(tier, T)) || continue
+        (; stage1, stage2) = outputs.components[ci]
+        bundle_fields = bundle_names(y_feedthrough, entry.declared, tier, tuple(stage1...))
         # The stage gathers its unmarked faces alone (§5.2, §8.2).
-        received = feedthrough_faces(comp, entry.tier)
-        push!(stage2_entries, StageEntry{typeof(decl.x),bundle_fields}(
-            y_feedthrough, comp, :u in bundle_fields ? in_group(ci, decl, received) : NamedTuple(),
-            entry_addrs(decl, path, stage1_names),
-            entry_addrs(decl, path, outputs.components[ci].stage2), x_offs[ci], clock,
-            sstores[ci], mstores[ci], workspaces[ci], Δt_c[ci], path, ci))
-        push!(stage2_gates, gate(ci))
+        received = feedthrough_faces(entry.declared)
+        push!(stage2_entries, gated(ci, compiled(
+            FN_Y_FEEDTHROUGH, y_feedthrough, ci, bundle_fields,
+            :u in bundle_fields ? in_group(ci, decl, received) : NamedTuple(),
+            entry_addrs(decl, path, stage1), entry_addrs(decl, path, stage2))))
     end
 
-    # The update law, one block per tier.
-    for (ci, entry) in enumerate(components)
-        comp, path, decl, tier = entry.instance, entry.path, decls[ci], entry.tier
-        (state_decls(decl, tier) === nothing || frozen(ci)) && continue
-        update = update_of(tier)
-        bundle_fields = bundle_names(update, comp, tier, tuple(outputs.components[ci].stage1...))
-        output_addrs, input_addrs =
-            entry_addrs(decl, path, _ports(outputs.components[ci])), in_group(ci, decl)
-        if tier === CONTINUOUS
-            push!(rhs_entries, RHSEntry{typeof(decl.x),bundle_fields}(
-                comp, input_addrs, output_addrs, x_offs[ci], clock, mstores[ci], workspaces[ci],
-                path, ci))
-            push!(rhs_gates, nothing)
-        else
-            push!(tick_entries, UpdateEntry{bundle_fields}(
-                comp, input_addrs, output_addrs, clock, sstores[ci], workspaces[ci], Δt_c[ci],
-                path, ci))
-            push!(tick_gates, gate(ci))
-        end
-    end
-
-    # Events compile at the nominal activation only (§9.4, D-052). The global
-    # index runs in component order, then declaration order (§10.6). Each
-    # entry's policy feeds the frame loop's trigger mask (§10.4).
-    event_entries, event_owner = Any[], Int[]
-    event_names = Tuple{String,Symbol}[]
-    event_localized = Bool[]
-    if T === Float64
-        for (ci, entry) in enumerate(components)
-            comp, path = entry.instance, entry.path
-            row = build.events.components[ci]
-            policies, bundle_fields = row.policies, row.bundle
-            isempty(policies) && continue
-            decl = decls[ci]
-            # The names, the policies and the bundle are the product's; the guard
-            # and handler are functions, which no product carries.
-            declared_events = at_component(() -> invoke_declaration(state_events, comp), path)
-            projection = has_stage(x_projection, comp) ? x_projection : nothing
-            for name in keys(policies)
-                push!(event_entries, EventEntry{typeof(decl.x),bundle_fields}(
-                    declared_events[name].guard, declared_events[name].handler, projection, comp,
-                    length(event_entries) + 1,
-                    in_group(ci, decl), entry_addrs(decl, path, _ports(outputs.components[ci])),
-                    x_offs[ci], clock, mstores[ci], workspaces[ci], path, name, ci))
-                push!(event_owner, ci)
-                push!(event_names, (path, name))
-                push!(event_localized, policies[name] === :localized)
-            end
-        end
-    end
-
-    # Projection runs at every activation (§5.3).
-    projection_entries = Any[ProjectEntry{typeof(decls[ci].x)}(entry.instance, x_offs[ci], clock,
-                                                               entry.path, ci)
-                             for (ci, entry) in enumerate(components)
-                             if entry.tier === CONTINUOUS &&
-                                has_stage(x_projection, entry.instance)]
-
-    body(entries, gates) = chunked_body(entries, gates, table, xbuf, ẋbuf, cursor; chunk_size)
-    # The per-event and per-projection callables, keyed by the roster (§9.7).
-    event_bodies = Dict{Tuple{String,Symbol},NamedTuple}(
-        event_names[i] => _event_bodies(event_entries[i], table, xbuf, cursor)
-        for i in eachindex(event_entries))
-    projection_bodies = Dict{String,Function}(
-        projection_entry.path => _project_body(projection_entry, xbuf, cursor)
-        for projection_entry in projection_entries)
-    bodies = (sweep_1 = body(stage1_entries, stage1_gates),
-              sweep_2 = body(stage2_entries, stage2_gates),
-              rhs = body(rhs_entries, rhs_gates),
-              ticks = body(tick_entries, tick_gates),
-              events = event_bodies, projections = projection_bodies)
-
-    event_set = EventSet(event_entries, projection_entries, event_owner, event_names,
-                         event_localized, length(components); chunk_size)
+    bodies = map(entries -> PhaseBody(entries, buffers, chunk_size),
+                 (sweep_1 = stage1_entries, sweep_2 = stage2_entries, rhs = rhs_entries,
+                  ticks = tick_entries))
+    event_set = EventSet(guard_entries, handler_entries, projection_entries, event_owner,
+                         event_names, event_localized, length(components), buffers, chunk_size)
     Executor(act, table, xbuf, ẋbuf, sstores, mstores, clock, bodies, event_set, cursor,
              chunk_size, any(event_localized))
 end
+
+"""The probed inputs of component `ci` at `faces`, by default all it declares."""
+_probe_inputs(structure::Structure, layout::Layout, products::Vector{Keyed}, ci::Int, decl::Decls,
+              ::Type{T}, faces::Vector{Symbol} = decl.ins.names) where {T} =
+    Keyed(faces, Any[_probe_input(structure, layout, products, ci, face, decl.ins[face], T)
+                     for face in faces], decl.ins.bare)
 
 # Design: D-236, D-263.
 # The value passed on is the producer's, unembedded, since the consumer gathers
@@ -1405,8 +1212,8 @@ end
 The probed value at `face` of component `ci`, the producer's product or the
 synthesized value of the root input it ends at.
 """
-function _probe_input(structure::Structure, layout::Layout, products, ci, face, entry_type,
-                      ::Type{T}) where {T}
+function _probe_input(structure::Structure, layout::Layout, products::Vector{Keyed}, ci::Int,
+                      face::Symbol, @nospecialize(entry_type), ::Type{T}) where {T}
     entry = structure.components[ci]
     path = entry.path
     (producer_path, producer_port) = terminal_producer(structure, (path, face))
@@ -1419,72 +1226,4 @@ function _probe_input(structure::Structure, layout::Layout, products, ci, face, 
         throw(InternalInvariant("probe input $(_at_port(path, face)): $(typeof(value)) at an entry " *
                                 "declaring $entry_type, which the structure step admitted"))
     value
-end
-
-# Design: §7.1.
-"""Check `ẋ` against the shape of `x` at `T`, returning its violations."""
-function _check_derivative(path, ẋ, x, ::Type{T}) where {T}
-    # A bare state's failure names the field by the letter (D-438).
-    is_bare(x) &&
-        return _accepts(typeof(x), typeof(ẋ), T) ? Diagnostic[] :
-               Diagnostic[ConformanceFailure(path = path, what = "x_deriv",
-                                             reason = :field_type, shape = :x_init,
-                                             field = default_name(x_init),
-                                             observed = typeof(ẋ), declared = typeof(x),
-                                             activation = T)]
-    ẋ isa NamedTuple ||
-        return Diagnostic[ConformanceFailure(path = path, what = "x_deriv",
-                                             reason = :return_type,
-                                             shape = :x_init, observed = typeof(ẋ))]
-    Set(keys(ẋ)) == Set(keys(x)) ||
-        return Diagnostic[ConformanceFailure(path = path, what = "x_deriv",
-                                             reason = :field_set,
-                                             shape = :x_init,
-                                             observed_fields = collect(keys(ẋ)),
-                                             declared_fields = collect(keys(x)))]
-    diags = Diagnostic[]
-    for field in keys(x)
-        _accepts(typeof(x[field]), typeof(ẋ[field]), T) ||
-            push!(diags, ConformanceFailure(path = path, what = "x_deriv",
-                                           reason = :field_type,
-                                           shape = :x_init, field = field,
-                                           observed = typeof(ẋ[field]),
-                                           declared = typeof(x[field]),
-                                           activation = T))
-    end
-    diags
-end
-
-# Design: §7.3, §9.5, D-151.
-# Types match exactly, with no walk and no embedding, which keeps the store
-# assignment type-stable.
-"""Check the successor `s⁺` against the store `s`, returning its violations."""
-function _check_update(path, s⁺, s)
-    # A bare store's failure names the field by the letter (D-438).
-    is_bare(s) &&
-        return typeof(s⁺) === typeof(s) ? Diagnostic[] :
-               Diagnostic[ConformanceFailure(path = path, what = "s_update",
-                                             reason = :field_type, shape = :s_init,
-                                             field = default_name(s_init),
-                                             observed = typeof(s⁺), declared = typeof(s))]
-    s⁺ isa NamedTuple ||
-        return Diagnostic[ConformanceFailure(path = path, what = "s_update",
-                                             reason = :return_type,
-                                             shape = :s_init, observed = typeof(s⁺))]
-    Set(keys(s⁺)) == Set(keys(s)) ||
-        return Diagnostic[ConformanceFailure(path = path, what = "s_update",
-                                             reason = :field_set,
-                                             shape = :s_init,
-                                             observed_fields = collect(keys(s⁺)),
-                                             declared_fields = collect(keys(s)))]
-    diags = Diagnostic[]
-    for field in keys(s)
-        typeof(s⁺[field]) === typeof(s[field]) ||
-            push!(diags, ConformanceFailure(path = path, what = "s_update",
-                                           reason = :field_type,
-                                           shape = :s_init, field = field,
-                                           observed = typeof(s⁺[field]),
-                                           declared = typeof(s[field])))
-    end
-    diags
 end

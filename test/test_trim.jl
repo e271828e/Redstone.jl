@@ -8,11 +8,6 @@
 const PEND_G_L = 9.81      # the pendulum's g/l and damping throughout, so the
 const PEND_C = 0.5         # analytic solutions below read as what they are
 
-# Thirty-three decision names, a constant so that inference sees them, as it
-# does in `trim!`. Built inside the testset, they meet a wrong inference of
-# Julia 1.14 that kills the process (JuliaLang/julia#65408).
-const SEEDED_KEYS_33 = Val(ntuple(i -> Symbol(:d, i), 33))
-
 # The smallest model a trim problem can be posed on: one nonlinear continuous
 # component whose torque input is the root's (`fed`, test/utils.jl — root input
 # `in`, child `c`). The baseline covers that one root input, which is what
@@ -53,17 +48,18 @@ decide_both(d) = combine(at("c", set(x = (θ = d.θ, ω = 0.0))),
 both_reads() = reads(ω̇ = get_deriv("c", :ω), θ = get_state("c", :θ))
 both_residuals(r, d) = (torque = r.ω̇, hold = r.θ - 0.3)
 
-# A backend that only measures: it records what one warm call of the evaluation
-# closure allocates and returns the guess unsolved. The closure is the one
-# `trim!` hands every backend through the seam (§14.8).
-struct AllocProbe
-    bytes::Base.RefValue{Int}
+# A backend that records the residuals and the Jacobian at the guess and returns
+# the guess unsolved.
+struct JacobianProbe
+    r::Vector{Float64}
+    J::Vector{Float64}
 end
 
-function solve(probe::AllocProbe, eval!, d0, lower, upper, tol)
+function solve(probe::JacobianProbe, eval!, d0, lower, upper, tol)
     r, J = zeros(length(tol)), zeros(length(tol), length(d0))
     eval!(r, J, d0)
-    probe.bytes[] = allocated_bytes(eval!, r, J, d0)
+    append!(probe.r, r)
+    append!(probe.J, J)
     (; d = d0, status = :probe, n_evaluations = 1, n_iterations = 0)
 end
 
@@ -171,7 +167,14 @@ root_problem(guess; residuals = (r, d) -> (rate = r.v̇,),
                 tolerances = (rate = 1e-9,))
 root_base(u) = set(u = (in = u,))
 
+# Two functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
+# (llvm/llvm-project#138208).
 function test_trim()
+    _test_trim_1()
+    _test_trim_2()
+end
+
+function _test_trim_1()
     @testset "a throw of model code in each evaluation of the search is a `StepError` under host `:trim` (§13.4, §14.8)" begin
         cases = ((RootLag(), 0.0, -20.0, DomainError, CursorFrame("c", :y_state, :round, 1)),
                  (RootLag(), 0.0, -1.0, DomainError, CursorFrame("c", :x_deriv, :evaluation, 1)),
@@ -207,13 +210,13 @@ function test_trim()
         # The evaluation runs on the nominal scratch, its second after the
         # guess derivative, so the model stays consistent at the commit.
         model = Model(single(FlipLag()); Δt_frame = 1//10)
-        err = failure(() -> trim!(model, root_problem(1.0); baseline = set(), t0 = 1//4))
+        err = failure(() -> trim!(model, root_problem(1.0); t0 = 1//4))
         @test err isa StepError{DomainError}
         @test err.host === :trim && err.boundary == 0 && err.t == 0.25
         @test err.cursor == CursorFrame("c", :x_deriv, :evaluation, 2)
         @test model.consistent && state(model, "c") === (v = -1.0,)   # committed, then cut
         sim = Simulation(single(FlipLag()); Δt_frame = 1//10)
-        @test failure(() -> trim!(sim, root_problem(1.0); baseline = set())) isa StepError{DomainError}
+        @test failure(() -> trim!(sim, root_problem(1.0))) isa StepError{DomainError}
         @test lifecycle(sim) === :initialized && state(sim, "c") === (v = -1.0,)
     end
 
@@ -241,12 +244,12 @@ function test_trim()
                                                                (rate = r.v̇,))
         model = Model(single(Kick()); Δt_frame = 1//10)
         err = @test_logs (:warn, r"^TrimCommitEvents") failure(() ->
-            trim!(model, kick_problem; baseline = set()))
+            trim!(model, kick_problem))
         @test err isa ErrorException
         @test model.consistent && state(model, "c") === (v = 5.0,)
         sim = Simulation(single(Kick()); Δt_frame = 1//10)
         @test (@test_logs (:warn, r"^TrimCommitEvents") failure(() ->
-            trim!(sim, kick_problem; baseline = set()))) isa ErrorException
+            trim!(sim, kick_problem))) isa ErrorException
         @test lifecycle(sim) === :initialized && state(sim, "c") === (v = 5.0,)
     end
 
@@ -373,6 +376,71 @@ function test_trim()
         @test result.n_evaluations > result.n_iterations + 1
     end
 
+    @testset "a step descends in the residuals' own tolerances, however unlike their scales (§14.8)" begin
+        # `coarse` alone vanishes at 1 and `fine` at 0. In tolerance units `coarse`
+        # accepts all of [0, 2], so the box is met near 0, while a step taken on the
+        # raw residuals points at 1 under any damping.
+        unlike_eval!(r, J, d) = (r .= (1e3 * (d[1] - 1), d[1]); J .= [1e3; 1.0;;]; nothing)
+        result = solve(LevenbergMarquardt(), unlike_eval!, [0.5], [-Inf], [Inf], [1e3, 1e-3])
+        @test result.status === :converged && result.n_evaluations ≤ 5
+        @test abs(result.d[1]) ≤ 1e-3
+    end
+
+    @testset "coupled residuals converge whatever scale each is written in, its tolerance scaled along (§14.8)" begin
+        # A pair in newtons and radians has this shape. A step on the raw residuals
+        # follows the large one alone, and the descent test refuses it.
+        for (scales, tol) in (([1.0, 1.0], [1e-6, 1e-6]), ([1e4, 1e-2], [1e-2, 1e-8]), ([1e6, 1.0], [1.0, 1e-6]))
+            function coupled_eval!(r, J, d)
+                r .= scales .* (d[1] + d[2]^2 - 1.5, d[1] * d[2] - 0.4)
+                J .= scales .* [1.0 2d[2]; d[2] d[1]]
+                nothing
+            end
+            result = solve(LevenbergMarquardt(), coupled_eval!, [1.0, 0.5], [-5.0, -5.0], [5.0, 5.0], tol)
+            @test result.status === :converged && result.n_evaluations ≤ 20
+            @test abs(result.d[1] + result.d[2]^2 - 1.5) ≤ 1e-6 && abs(result.d[1] * result.d[2] - 0.4) ≤ 1e-6
+        end
+    end
+
+    @testset "residuals of one scale converge under tolerances far apart, in either order (§14.8)" begin
+        # A step damped in tolerance units leaves the wide residual out and then
+        # crawls along the tight one's curved zero set until `maxiter`.
+        function curved_eval!(r, J, d)
+            r .= (d[2] - 0.1d[1]^2 - 0.3d[1] - 0.2, d[1] + 0.3d[1] * d[2] + 0.2d[2]^2 - 1)
+            J .= [-0.2d[1]-0.3 1.0; 1+0.3d[2] 0.3d[1]+0.4d[2]]
+            nothing
+        end
+        box = ([-10.0, -10.0], [10.0, 10.0])
+        root = solve(LevenbergMarquardt(), curved_eval!, [0.0, 0.0], box..., [1e-12, 1e-12]).d
+        for tol in ([1e-9, 1e-9], [1e-9, 1e-4], [1e-4, 1e-9], [1e-9, 1e-2], [1e-2, 1e-9])
+            result = solve(LevenbergMarquardt(), curved_eval!, [0.0, 0.0], box..., tol)
+            @test result.status === :converged && result.n_evaluations ≤ 10
+            @test result.d ≈ root atol = 2 * maximum(tol)
+        end
+    end
+
+    @testset "a Jacobian singular at the guess solves, and one that is zero stalls there (§14.8)" begin
+        # The second row is zero at the origin. The roots are (1, 2) and (3, 0).
+        function singular_eval!(r, J, d)
+            r .= (d[1] + d[2] - 3, d[1]^2 + 2d[2]^2 - 9)
+            J .= [1.0 1.0; 2d[1] 4d[2]]
+            nothing
+        end
+        for tol in ([1e-9, 1e-9], [1e-9, 1e-4], [1e-4, 1e-9])
+            result = solve(LevenbergMarquardt(), singular_eval!, [0.0, 0.0], [-Inf, -Inf], [Inf, Inf], tol)
+            @test result.status === :converged && result.n_evaluations ≤ 20
+            @test minimum(root -> maximum(abs, result.d - root), ([1.0, 2.0], [3.0, 0.0])) ≤ 1e-3
+        end
+        square_eval!(r, J, d) = (r[1] = d[1]^2 - 1; J[1, 1] = 2d[1]; nothing)
+        flat = solve(LevenbergMarquardt(), square_eval!, [0.0], [-Inf], [Inf], [1e-9])
+        @test flat.status === :stalled && flat.d == [0.0] && flat.n_evaluations == 1
+    end
+
+    @testset "a decision whose effect is far under the tolerance still solves in a step (§14.8)" begin
+        weak_eval!(r, J, d) = (r[1] = 1e-3 * (d[1] - 1e12); J[1, 1] = 1e-3; nothing)
+        result = solve(LevenbergMarquardt(), weak_eval!, [0.0], [-Inf], [Inf], [1e7])
+        @test result.status === :converged && result.n_evaluations ≤ 3
+    end
+
     @testset "a descent no damping can find stalls at the damping's cap (§14.8)" begin
         # At the kink of `|d| + 1` the Jacobian reads 1, and every step raises the
         # residual, however short. The cap ends it with the guess kept: the steps
@@ -381,7 +449,9 @@ function test_trim()
         result = solve(LevenbergMarquardt(), kink_eval!, [0.0], [-Inf], [Inf], [1e-9])
         @test result.status === :stalled && result.n_iterations == 1
         @test result.d == [0.0]
-        @test result.n_evaluations == 1 + 16     # λ from 1e-3 up to 1e12, by decades
+        # The guess, the undamped step, then `λ` by decades from 1 up to the cap. A
+        # smaller one changes the step by less than a tenth and costs no evaluation.
+        @test result.n_evaluations == 14
     end
 
     @testset "a starting damping that is not positive is refused at construction (§14.8)" begin
@@ -436,22 +506,22 @@ function test_trim()
                                 residuals = (r, d) -> (b = r.q̇,), tolerances = (b = 1e-9,))
         # Each form commits with no `TrimCommitResiduals`.
         model = Model(fed(TimedDecay()); Δt_frame = 1//10)
-        report = @test_logs trim!(model, problem(); baseline = set(), t0 = 2.0)
+        report = @test_logs trim!(model, problem(); t0 = 2.0)
         @test report.converged && isapprox(report.solution.u, 2.0; atol = 1e-9)
         @test abs(report.committed_residuals.b) ≤ 1e-9
         @test model.exec.clock.t₀ == 2.0
         sim = Simulation(fed(TimedDecay()); Δt_frame = 1//10)
-        report = @test_logs trim!(sim, problem(); baseline = set(), t0 = 2.0)
+        report = @test_logs trim!(sim, problem(); t0 = 2.0)
         @test report.converged && isapprox(report.solution.u, 2.0; atol = 1e-9)
         @test abs(report.committed_residuals.b) ≤ 1e-9
         # The default stays at 0, where `u = 0` holds.
-        @test trim!(Model(fed(TimedDecay()); Δt_frame = 1//10), problem(); baseline = set()).solution.u ≈ 0.0 atol = 1e-9
+        @test trim!(Model(fed(TimedDecay()); Δt_frame = 1//10), problem()).solution.u ≈ 0.0 atol = 1e-9
         # A decimal origin is committed as the rational given, in both forms.
         model = Model(fed(TimedDecay()); Δt_frame = 1//10)
-        trim!(model, problem(); baseline = set(), t0 = 2//5)
+        trim!(model, problem(); t0 = 2//5)
         @test model.exec.clock.t₀ === 2//5 && model.exec.clock.t === 0.4
         sim = Simulation(fed(TimedDecay()); Δt_frame = 1//10)
-        trim!(sim, problem(); baseline = set(), t0 = 2//5)
+        trim!(sim, problem(); t0 = 2//5)
         @test sim.model.exec.clock.t₀ === 2//5 && sim.model.exec.clock.t === 0.4
         # From an origin whose parts pass `2^53`, both halves search at the
         # commit's clock, the float nearest the origin, never `Float64(t₀)`
@@ -466,7 +536,7 @@ function test_trim()
                                                      (b = r.q̇,)),
                               tolerances = (b = 1e-9,))
         model = Model(fed(TimedDecay()); Δt_frame = 1//10)
-        trim!(model, clocked; baseline = set(), t0 = t₀)
+        trim!(model, clocked; t0 = t₀)
         @test model.exec.clock.t === 1.330442639634298 != Float64(t₀)
         @test first(seen) == (true, -1.330442639634298)
         @test first(value for (nominal, value) in seen if !nominal) == -1.330442639634298
@@ -505,7 +575,7 @@ function test_trim()
     @testset "the iteration budget ends the descent as `:maxiter`, unless the last step met the box (§14.8)" begin
         # One damped step leaves `λ₀/(1 + λ₀)` of the linear residual `d - 2`.
         linear_eval!(r, J, d) = (r[1] = d[1] - 2; J[1, 1] = 1.0; nothing)
-        budget = LevenbergMarquardt(maxiter = 1)
+        budget = LevenbergMarquardt(maxiter = 1, λ₀ = 1e-3)
         short = solve(budget, linear_eval!, [0.0], [-Inf], [Inf], [1e-9])
         @test short.status === :maxiter && short.n_iterations == 1 && short.n_evaluations == 2
         @test short.d[1] ≈ 2 / (1 + 1e-3) atol = 1e-12
@@ -570,15 +640,39 @@ function test_trim()
         @test lifecycle(forced) === :built
     end
 
+    @testset "equal problems compare and hash equal, their read sets built apart (§14.7)" begin
+        posed(; torque = 1e-9) = TrimProblem(
+            guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,), condition = decide_u,
+            reads = torque_reads(), residuals = torque_only, tolerances = (torque = torque,))
+        @test posed() == posed() && hash(posed()) == hash(posed())
+        @test posed() != posed(torque = 1e-6)
+    end
+
+    @testset "an integer among a problem's numbers is its `Float64`, and the condition never sees it (§14.7)" begin
+        types = Set{DataType}()
+        watched(d) = (push!(types, typeof(d.u)); decide_u(d))
+        posed(number) = TrimProblem(
+            guess = (u = number(0),), lower = (u = number(-50),), upper = (u = number(50),),
+            condition = watched, reads = torque_reads(), residuals = torque_only,
+            tolerances = (torque = number(1),), checks = torque_only,
+            check_tolerances = (torque = number(2),))
+        @test posed(Int) == posed(Float64)
+        solved(number) = trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), posed(number);
+                               baseline = pend_base())
+        report = solved(Int)
+        @test report.converged && report.solution === solved(Float64).solution
+        @test types == Set([Float64, ServiceDual])
+    end
+
     @testset "a malformed problem is a collected `TrimProblemInvalid` (§14.7, §13.1)" begin
         sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
         before = world(sim)
 
-        # A bounds key-set mismatch, an `Int` guess field and an unresolvable
+        # A bounds key-set mismatch, a `Bool` guess field and an unresolvable
         # selector, in one throw — the read set's own violation kept verbatim, and
         # carrying no kind of its own: the *problem* is what is malformed (§14.8).
         err = failure(() -> trim!(sim, TrimProblem(
-            guess = (u = 0,), lower = (v = -Inf,), upper = (u = Inf,),
+            guess = (u = false,), lower = (v = -Inf,), upper = (u = Inf,),
             condition = decide_u, reads = reads(ω̇ = get_deriv("c", :ω),
                                                 nope = get_state("nope", :q)),
             residuals = torque_only, tolerances = (torque = 1e-9,)); baseline = pend_base()))
@@ -586,7 +680,7 @@ function test_trim()
         d = only(d for d in diagnostics(err) if d isa TrimProblemInvalid && d.reason === :key_set)
         @test d.field === :lower && d.names == [:v] && d.expected == [:u]
         d = only(d for d in diagnostics(err) if d.reason === :field_types)
-        @test d.field === :guess && d.bad == Pair{Symbol,Any}[:u => Int64]
+        @test d.field === :guess && d.bad == Pair{Symbol,Any}[:u => Bool]
         # The read set's path refusal is the walk's, spliced in beside the problem's
         # fields with the read it came from as its entry (§13.3).
         d = only(d for d in diagnostics(err) if d isa PathResolution)
@@ -606,16 +700,16 @@ function test_trim()
         @test d.reason === :key_set && d.names == [:wrong, :extra] && d.expected == [:torque]
         @test world(sim) == before
 
-        # A tolerance that is not a `Float64`, and a read set spelled bare.
+        # A tolerance that is neither a `Float64` nor an integer, and a read set spelled bare.
         err = failure(() -> trim!(sim, TrimProblem(
             guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,),
             condition = decide_u, reads = (ω̇ = get_deriv("c", :ω),),
-            residuals = torque_only, tolerances = (torque = 1,)); baseline = pend_base()))
+            residuals = torque_only, tolerances = (torque = 1.0f0,)); baseline = pend_base()))
         @test all(d -> d isa TrimProblemInvalid, diagnostics(err))
         d = only(d for d in diagnostics(err) if d.field === :tolerances)
-        @test d.reason === :field_types && d.bad == Pair{Symbol,Any}[:torque => Int64]
+        @test d.reason === :field_types && d.bad == Pair{Symbol,Any}[:torque => Float32]
         d = only(d for d in diagnostics(err) if d.field === :reads)
-        @test d.reason === :not_a_read_set && d.observed === NamedTuple{(:ω̇,),Tuple{GetDeriv}}
+        @test d.reason === :not_a_read_set && d.observed === NamedTuple{(:ω̇,),Tuple{ReadSelector}}
         @test world(sim) == before
 
         # An inverted box admits no point at all, and the collecting pass says so
@@ -660,17 +754,17 @@ function test_trim()
         @test world(sim) == before && lifecycle(sim) === :built
 
         # A check tolerance is validated as a residual tolerance is, collected at
-        # setup before any evaluation: an `Int` and a zero in one throw.
+        # setup before any evaluation: a `Float32` and a zero in one throw.
         err = failure(() -> trim!(sim, TrimProblem(
             guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,),
             condition = decide_u, reads = both_reads(), residuals = torque_only,
             tolerances = (torque = 1e-9,), checks = (r, d) -> (θ = r.θ, ω̇ = r.ω̇),
-            check_tolerances = (θ = 1, ω̇ = 0.0)); baseline = pend_base()))
+            check_tolerances = (θ = 1.0f0, ω̇ = 0.0)); baseline = pend_base()))
         @test err isa DiagnosticError && length(diagnostics(err)) == 2
         @test all(d -> d isa TrimProblemInvalid && d.field === :check_tolerances,
                   diagnostics(err))
         d = only(d for d in diagnostics(err) if d.reason === :field_types)
-        @test d.bad == Pair{Symbol,Any}[:θ => Int64]
+        @test d.bad == Pair{Symbol,Any}[:θ => Float32]
         d = only(d for d in diagnostics(err) if d.reason === :nonpositive_tolerance)
         @test d.key === :ω̇ && d.value === 0.0
         @test world(sim) == before
@@ -777,12 +871,13 @@ function test_trim()
         d = carried(@test_throws DiagnosticError{UninitializedInputs} trim!(sim, TrimProblem(
             guess = (θ = 0.1,), lower = (θ = -1.0,), upper = (θ = 1.0,),
             condition = d -> at("c", set(x = (θ = d.θ, ω = 0.0))),
-            reads = torque_reads(), residuals = torque_only, tolerances = (torque = 1e-9,));
-            baseline = set()))
+            reads = torque_reads(), residuals = torque_only, tolerances = (torque = 1e-9,))))
         @test d.faces == [:in] && d.op === :trim!
         @test world(sim) == before && lifecycle(sim) === :built
     end
+end
 
+function _test_trim_2()
     @testset "the scratch world's frozen cells are established, not probe-seeded (D-213)" begin
         # The torque reaching the pendulum is a discrete producer's held output, and
         # that producer's `s` is the baseline's. At the seeded activation the
@@ -952,60 +1047,95 @@ function test_trim()
         @test signal(sim, "", :in) === report.solution.u
     end
 
-    @testset "the per-iteration write and read are free at the seeded activation (§9.8)" begin
-        # The iteration is a raw write → sweep → read cycle (§14.5), and both ends
-        # of it are compiled: the shape-compiled plan and the compiled reader, at
-        # the service's own seeded scalar. The user's residual lambda is theirs, so
-        # the gates are on the two the framework owns.
+    @testset "a condition may branch on the decisions, and the commit is the last evaluation's state (§14.7, §14.8)" begin
+        # Below `u = 1` the condition holds a rate, whose damping moves the root by
+        # `2·PEND_C`. Past it the rate is left out, and stands at its declared zero
+        # rather than at the earlier iterate's value.
+        evaluated = Any[]
+        problem = TrimProblem(
+            guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,),
+            condition = d -> combine(set(u = (in = d.u,)),
+                                     at("c", set(x = d.u < 1 ? (θ = 0.5, ω = 2.0) : (θ = 0.5,)))),
+            reads = reads(θ = get_state("c", :θ), ω = get_state("c", :ω), ω̇ = get_deriv("c", :ω)),
+            residuals = (r, d) -> (push!(evaluated, map(ForwardDiff.value, r)); (torque = r.ω̇,)),
+            tolerances = (torque = 1e-9,))
         sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
-        build = sim.model.deployment.build
-        TD = ForwardDiff.Dual{TrimTag,Float64,1}
-        exec = compile(build, activation(build, TD), sim.model.deployment.schedule;
-                       chunk_size = sim.model.exec.chunk_size)
-        seeded(v) = (θ = ForwardDiff.Dual{TrimTag}(v, 1.0),)
-        plan = compile_plan(override(pend_base(), decide_θ(seeded(0.1))), build, TD)
-        reader = _compile_reads(torque_reads(), build, TD)
-        tree = override(pend_base(), decide_θ(seeded(0.2)))
-
-        apply!(exec, plan, tree)
-        evaluate!(exec)
-        @test gather_reads(reader, exec).ω̇ isa TD
-        @test allocated_bytes(apply!, exec, plan, tree) == 0
-        @test allocated_bytes(gather_reads, reader, exec) == 0
-
-        # And the seeded pass yields value and partials together: one sweep is `r`
-        # and the column of `J` beside it (§14.7).
-        seeded_torque = gather_reads(reader, exec).ω̇
-        @test ForwardDiff.value(seeded_torque) ≈ -PEND_G_L * sin(0.2) + 4.0
-        @test ForwardDiff.partials(seeded_torque, 1) ≈ -PEND_G_L * cos(0.2)
+        report = trim!(sim, problem)
+        @test report.converged && report.solution.u ≈ PEND_G_L * sin(0.5)
+        @test evaluated[1].ω === 2.0 && evaluated[end].ω === 0.0
+        # The last two are the search's own last evaluation and the committed one.
+        @test evaluated[end-1] == evaluated[end] && report.residuals == report.committed_residuals
+        @test state(sim, "c") === (θ = 0.5, ω = 0.0) && signal(sim, "", :in) === report.solution.u
     end
 
-    @testset "one whole evaluation is free, the names carried by type (§14.2, §14.7)" begin
-        # The closure builds two `NamedTuple`s per call: the seeded decisions and
-        # the residuals reordered to the tolerances' order, permuted here so the
-        # reorder does work. With non-allocating user lambdas, the call is free.
-        problem = TrimProblem(guess = (θ = 0.1, u = 0.0), lower = (θ = -π/2, u = -Inf),
-                              upper = (θ = π/2, u = Inf), condition = decide_both,
-                              reads = both_reads(), residuals = both_residuals,
-                              tolerances = (hold = 1e-9, torque = 1e-9))
-        probe = AllocProbe(Ref(-1))
-        trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), problem;
+    @testset "a condition that drops a root input at a later iterate is refused there (§14.6, §14.8)" begin
+        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        before = world(sim)
+        d = carried(@test_throws DiagnosticError{UninitializedInputs} trim!(sim, TrimProblem(
+            guess = (θ = 0.1,), lower = (θ = -1.0,), upper = (θ = 1.0,),
+            condition = d -> d.θ == 0.1 ? decide_θ(d) : decide_θ_alone(d),
+            reads = torque_reads(), residuals = torque_only, tolerances = (torque = 1e-9,))))
+        @test d.faces == [:in] && d.op === :trim!
+        @test world(sim) == before && lifecycle(sim) === :built
+    end
+
+    @testset "a seeded evaluation yields the residual and its derivative together (§14.7)" begin
+        # One evaluation is `r` and the columns of `J` beside it.
+        probe = JacobianProbe(Float64[], Float64[])
+        trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), θ_problem();
               baseline = pend_base(), backend = probe)
-        @test probe.bytes[] == 0
+        @test only(probe.r) ≈ -PEND_G_L * sin(0.1) + 4.0
+        @test only(probe.J) ≈ -PEND_G_L * cos(0.1)
     end
 
-    @testset "the seeded decisions are free past 32 of them (§14.7, §9.8)" begin
-        # Past 32, a splat of the partials into `Dual` dispatches per element.
-        T = ForwardDiff.Dual{TrimTag, Float64, 33}
-        d = collect(range(0.0, 1.0; length = 33))
-        seeded = _seeded(SEEDED_KEYS_33, d, T)
-        @test ForwardDiff.value(seeded.d7) === d[7]
-        @test ForwardDiff.partials(seeded.d7).values === ntuple(j -> Float64(j == 7), 33)
-        # The type is written out inside a function: one passed as an argument
-        # reaches the call as a `DataType`, and the result comes back boxed.
-        seeded_at = d -> _seeded(SEEDED_KEYS_33, d, ForwardDiff.Dual{TrimTag, Float64, 33})
-        seeded_at(d)
-        @test allocated_bytes(seeded_at, d) == 0
+    @testset "past eight decisions one evaluation of the problem takes two passes, and its Jacobian is whole (§14.7, §14.8, D-272)" begin
+        # Ten pendulums, each torque a decision: `ω̇ᵢ = -g_l·sin(θᵢ) + uᵢ`, so the
+        # Jacobian is the identity and the solution the ten static torques.
+        ids = ntuple(i -> Symbol(:c, i), 10)
+        θs = NamedTuple{ids}(ntuple(i -> 0.05i, 10))
+        world = Group(NamedTuple{ids}(ntuple(_ -> Pendulum(), 10));
+                      input_wires = Tuple("in_$id" => "$id/u" for id in ids))
+        decisions(v) = NamedTuple{ids}(ntuple(_ -> v, 10))
+        problem = TrimProblem(
+            guess = decisions(0.0), lower = decisions(-Inf), upper = decisions(Inf),
+            condition = d -> combine((combine(at("$id", set(x = (θ = θs[id], ω = 0.0))),
+                                              set(u = (; Symbol(:in_, id) => d[id]))) for id in ids)...),
+            reads = reads(; (id => get_deriv("$id", :ω) for id in ids)...),
+            residuals = (r, d) -> r, tolerances = decisions(1e-9))
+        probe = JacobianProbe(Float64[], Float64[])
+        sim = Simulation(world; Δt_frame = 1//10)
+        trim!(sim, problem; backend = probe)
+        @test reshape(probe.J, 10, 10) == [Float64(i == j) for i in 1:10, j in 1:10]
+        report = trim!(sim, problem)
+        @test report.converged
+        @test all(id -> report.solution[id] ≈ PEND_G_L * sin(θs[id]), ids)
+    end
+
+    @testset "a problem of other names and another baseline compiles none of the service again (§9.7, D-289)" begin
+        # Each problem has names, functions and a condition no other test's has.
+        problem(decision, equation) = TrimProblem(
+            guess = (; decision => 0.0), lower = (; decision => -Inf), upper = (; decision => Inf),
+            condition = d -> combine(at("c", set(x = (θ = 0.5, ω = 0.0))), set(u = (in = d[decision],))),
+            reads = reads(; equation => get_deriv("c", :ω)),
+            residuals = (r, d) -> (; equation => r[equation]), tolerances = (; equation => 1e-9))
+        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        layer = (_trim!, _search, _verdict!, _established, _lifted, _establish_condition!,
+                 resolve_condition, _flat, _resolve_reads)
+        @test trim!(sim, problem(:first_torque, :first_balance); baseline = pend_base()).converged
+        counts = specialization_counts(layer)
+        @test trim!(sim, problem(:other_torque, :other_balance);
+                    baseline = override(combine(pend_base()), at("c", set(x = (ω = 1.0,))))).converged
+        @test specialization_counts(layer) == counts
+    end
+
+    @testset "a build that lists `ServiceDual` holds the activation of both services (§9.7, D-272)" begin
+        materialized = build(fed(Pendulum(), :u); activations = (Float64, ServiceDual))
+        before = Set(keys(materialized.activations))
+        @test ServiceDual in before
+        sim = Simulation(materialized; Δt_frame = 1//10)
+        @test trim!(sim, u_problem(); baseline = pend_base()).converged
+        linearize(sim, taps(x = (θ = get_state("c", :θ),), u = (u = get_input("", :in),)))
+        @test Set(keys(materialized.activations)) == before    # no activation at either call
     end
 
     @testset "`trim!` is a stopped-sim service on a nominal deployment (§14.8, §12.6)" begin

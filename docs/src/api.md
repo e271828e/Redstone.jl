@@ -47,6 +47,7 @@ Outputs
 Events
 descriptor
 ProbeDual
+ServiceDual
 resolve
 input_faces
 output_faces
@@ -56,16 +57,14 @@ output_passthrough
 
 ## Deployment and the model
 
-A model and a simulation are read two ways. [`signal`](@ref), [`state`](@ref)
-and [`modes`](@ref) each return what one home holds, and Julia's own access
-walks the value, as in `state(sim, "plant").q[2]`. A
-[selector](@ref g-selector) takes an address instead, and [`gather`](@ref)
-evaluates a selector, a [read set](@ref g-read-set) or a
-[tap set](@ref g-taps) now. It takes several values in one call, a read set or
-a tap set already in hand such as a trim problem's, a read only a selector
-names such as an inner assembly's input face, and reads under a shared prefix,
-which a mount states once. While a simulation runs, these reads through it are
-refused, and the snapshot [`latest`](@ref) returns serves `signal` and
+A model and a simulation are read two ways. [`signal`](@ref) reads one signal by
+its address, as in `signal(sim, "plant", "pose.q[2]")`, and [`state`](@ref) and
+[`modes`](@ref) each return a component's whole store. [`gather`](@ref)
+evaluates a [selector](@ref g-selector), a [read set](@ref g-read-set) or a
+[tap set](@ref g-taps) now. It takes several values in one call, a read set or a
+tap set already in hand such as a trim problem's, and reads under a shared
+prefix, which a mount states once. While a simulation runs, these reads through
+it are refused, and the snapshot [`latest`](@ref) returns serves `signal` and
 `gather` instead.
 
 ```@docs
@@ -157,11 +156,7 @@ get_mode
 get_input
 get_output
 taps
-GetState
-GetDeriv
-GetMode
-GetInput
-GetOutput
+ReadSelector
 Taps
 Reads
 ```
@@ -276,8 +271,7 @@ Backlash
 AbstractDiscreteLinearSystem
 DiscreteStateSpace
 DiscreteTransferFunction
-DiscretizedStateSpace
-DiscretizedTransferFunction
+Discretized
 ```
 
 ### Stop-gradient

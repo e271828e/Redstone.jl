@@ -26,7 +26,7 @@ import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps, sensing,
                          sensor_multipliers, sensor_noise_psd, cruise
 
 aircraft = Simulation(Longitudinal(); Δt_frame = 1//100)
-solution = trim!(aircraft, level_flight(); baseline = set()).solution
+solution = trim!(aircraft, level_flight()).solution
 linearization = linearize(aircraft, longitudinal_taps())
 ```
 
@@ -61,12 +61,10 @@ accept, such as 5 m/s of airspeed or 0.2 rad of elevator. The values are the
 Each weight carries the name of the label it weighs, and the function orders
 the weights by the linearization's labels, so a tap set in another order
 weighs the same states. `lqr` comes from
-[ControlSystemsBase](https://github.com/JuliaControl/ControlSystems.jl) and
-`SMatrix` from [StaticArrays](https://github.com/JuliaArrays/StaticArrays.jl).
+[ControlSystemsBase](https://github.com/JuliaControl/ControlSystems.jl).
 
 ```@example tracker
 using ControlSystemsBase: lqr, Continuous
-using StaticArrays: SMatrix
 using LinearAlgebra: Diagonal
 
 function lqr_gains(linearization; qx = map(e -> 1 / e^2, (V = 5.0, γ = 0.1, θ = 0.1, q = 0.5, h = 20.0)),
@@ -80,8 +78,7 @@ function lqr_gains(linearization; qx = map(e -> 1 / e^2, (V = 5.0, γ = 0.1, θ 
     K_x, K_ξ = K[:, 1:n_x], K[:, n_x+1:end]
     M = inv([A B; C D])
     M_12, M_22 = M[1:n_x, n_x+1:end], M[n_x+1:end, n_x+1:end]
-    (K_fbk = SMatrix{size(K_x)...}(K_x), K_fwd = SMatrix{size(M_22)...}(M_22 + K_x * M_12),
-     K_int = SMatrix{size(K_ξ)...}(K_ξ))
+    (K_fbk = K_x, K_fwd = M_22 + K_x * M_12, K_int = K_ξ)
 end
 
 # The weights of a keyword of `lqr_gains`, a `NamedTuple` by label, as a vector in
@@ -153,14 +150,12 @@ and `"[2]"` select its entries. The inputs are the two references.
 ```@example tracker
 loop = Simulation(design_loop(linearization); Δt_frame = 1//100)
 init!(loop, combine(set(u = (h_ref = 1000.0, V_ref = 50.0)), at("plant", set(x = (θ = solution.θ,)))))
-closed = linearize(loop, taps(x = (V = get_state("plant", :V), γ = get_state("plant", :γ), θ = get_state("plant", :θ),
-                                   q = get_state("plant", :q), h = get_state("plant", :h),
+closed = linearize(loop, taps(x = (; get_state("plant", (:V, :γ, :θ, :q, :h))...,
                                    q_δe = get_state("lqr", "[1]"), q_δt = get_state("lqr", "[2]")),
-                              u = (h_ref = get_input("", :h_ref), V_ref = get_input("", :V_ref)),
-                              y = (h = get_output("plant", :h), V = get_output("plant", :V))))
+                              u = get_input("", (:h_ref, :V_ref)), y = get_output("plant", (:h, :V))))
 ```
 
-The `ẋ₀` column is zero to 5e-12, so the loop rests where the design put it.
+The `ẋ₀` column is zero to 1e-15, so the loop rests where the design put it.
 The design's closed loop is `A_aug - B_aug * K`, with `K` the feedback and
 integral gains side by side. Set its eigenvalues beside the linearized
 loop's.
@@ -202,7 +197,7 @@ references is the last two rows of ``-A^{-1} B``.
 -(closed.A \ closed.B)[6:7, :]
 ```
 
-The block is zero to 3e-18.
+The block is zero to 2e-17.
 
 ## The tracker
 
@@ -217,10 +212,9 @@ vector crosses its boundary.
 The tracker runs at the IMU's multiplier, 200 Hz at the base
 [tick](@ref g-tick) the tutorial passes. As the cascade does since [chapter 6](engage.md), it follows
 the command in force while it is not engaged, with `Tt = 0.02` s. Its limits
-are those of the cascade's two loops that command the controls. `hold` and
-`tracking` work per control, so their ports are vectors too. The constant holds two
-saturation codes, both zero, and an [`Fn`](@ref Redstone.Library.Fn) turns the
-one `engaged` flag into a pair.
+are those of the cascade's two loops that command the controls. `engaged` and `v`
+work per control, so their ports are vectors too. An
+[`Fn`](@ref Redstone.Library.Fn) turns the one `engaged` flag into a pair.
 
 As in the design loop, each pack takes the labels of its vector, and so does
 the unpack. The two limits are written by label and ordered the same way. A
@@ -228,7 +222,7 @@ tap set in another order therefore gives the same controller.
 
 ```@example tracker
 import Redstone: Relative
-import Redstone.Library: DiscreteLQRTracker, Constant, Fn
+import Redstone.Library: DiscreteLQRTracker, AsPort, Fn
 using StaticArrays: SVector
 
 function tracker(linearization)
@@ -236,17 +230,17 @@ function tracker(linearization)
     u_min, u_max = (δe = -0.5, δt = 0.0), (δe = 0.5, δt = 1.0)
     law = DiscreteLQRTracker(; lqr_gains(linearization)..., x_trim = x₀, u_trim = u₀, z_trim = y₀, Tt = 0.02,
                              u_min = SVector(values(u_min[u_labels])), u_max = SVector(values(u_max[u_labels])),
-                             hold = true, tracking = true)
+                             engaged = AsPort(), v = AsPort())
     Group((; lqr = law, x_pack = Pack{Float64, x_labels}(), z_pack = Pack{Float64, y_labels}(),
              z_ref_pack = Pack{Float64, y_labels}(), track_pack = Pack{Float64, u_labels}(),
-             u_unpack = Unpack{Float64, u_labels}(), free = Constant(SVector{2, Int8}(0, 0)),
+             u_unpack = Unpack{Float64, u_labels}(),
              engaged_pair = Fn{Bool, SVector{2, Bool}}(engaged -> SVector(engaged, engaged)));
           input_wires = ("V_meas" => ("x_pack/V", "z_pack/V"), "γ_meas" => "x_pack/γ", "θ_meas" => "x_pack/θ",
                          "q_meas" => "x_pack/q", "h_meas" => ("x_pack/h", "z_pack/h"),
                          "h_ref" => "z_ref_pack/h", "V_ref" => "z_ref_pack/V",
                          "δe_track" => "track_pack/δe", "δt_track" => "track_pack/δt", "engaged" => "engaged_pair/u"),
           local_wires = ("x_pack/y" => "lqr/x", "z_pack/y" => "lqr/z", "z_ref_pack/y" => "lqr/z_ref",
-                         "track_pack/y" => "lqr/v", "free/y" => "lqr/saturation", "engaged_pair/y" => "lqr/engaged",
+                         "track_pack/y" => "lqr/v", "engaged_pair/y" => "lqr/engaged",
                          "lqr/u" => "u_unpack/u"),
           output_wires = ("u_unpack/δe" => "δe", "u_unpack/δt" => "δt"),
           sample_times = (lqr = Relative(sensor_multipliers.imu),))
@@ -337,10 +331,10 @@ import Redstone: step!, stage!, run!, override, series, reads
 function climb(model, condition)
     sim = Simulation(model; Δt_frame = 1//400, Δt_base = 1//200)
     init!(sim, condition)
-    step!(sim; t_plus = 5)
+    step!(sim; t_to = 5)
     stage!(sim, "h_ref" => 1050.0)
     run!(sim; t_end = 120)
-    series(sim, reads(h = get_output("plant", :h), V = get_output("plant", :V)))
+    series(sim, reads(get_output("plant", (:h, :V))))
 end
 
 under(mode) = override(manual(solution), set(u = (mode = mode,)))
@@ -403,11 +397,9 @@ function fly_tour!(sim, solution)
     writes = (5 => "δe_pilot" => solution.δe - 0.02, 7 => "δe_pilot" => solution.δe, 30 => "mode" => CASCADE,
               60 => "h_ref" => 1050.0, 65 => "mode" => TRACKER, 120 => "mode" => CASCADE,
               150 => "mode" => TRACKER, 180 => "mode" => MANUAL)
-    t_now = 0
     for (t, write) in writes
-        step!(sim; t_plus = t - t_now)
+        step!(sim; t_to = t)
         stage!(sim, write)
-        t_now = t
     end
     run!(sim; t_end = 190)
 end

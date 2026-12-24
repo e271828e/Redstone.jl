@@ -21,7 +21,7 @@ numbers of the trim.
 import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, level_flight
 
-solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight(); baseline = set()).solution
+solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight()).solution
 ```
 
 ## The cascade
@@ -117,8 +117,9 @@ inside it.
 
 The outer group also gives each sensor its rate. A [`Relative`](@ref) entry of
 `sample_times` is a multiplier. `Relative(4)` runs a child at every fourth
-tick of the grid its parent ticks on. The children of a sensor have no entry,
-so they tick with the sensor.
+tick of the grid its parent ticks on. The three sensors are named as in the
+constant, so `map(Relative, sensor_multipliers)` writes their entries. The
+children of a sensor have no entry, so they tick with the sensor.
 
 ```@example autopilot
 import Redstone: Group, Relative
@@ -145,8 +146,7 @@ function sensing(; noise_psd = sensor_noise_psd)
           input_wires = ("q" => "imu/q", "θ" => "ins/θ", "γ" => "ins/γ", "h" => "air_data/h", "V" => "air_data/V"),
           output_wires = ("imu/q_meas" => "q_meas", "ins/θ_meas" => "θ_meas", "ins/γ_meas" => "γ_meas",
                           "air_data/h_meas" => "h_meas", "air_data/V_meas" => "V_meas"),
-          sample_times = (imu = Relative(sensor_multipliers.imu), ins = Relative(sensor_multipliers.ins),
-                          air_data = Relative(sensor_multipliers.air_data)))
+          sample_times = map(Relative, sensor_multipliers))
 end
 ```
 
@@ -160,38 +160,32 @@ leave the group are the elevator's and the throttle's.
 
 The limits bring a hazard. While an inner loop sits on its limit, the loop
 outside it sees an error it cannot remove, and its integral term keeps
-growing. `hold = true` gives each controller two more inputs against that.
-`saturation` takes a code from the loop inside it, which says that the inner
-command is on a limit and on which side. The controller then ignores an error
-that would push further against that limit. Each controller publishes its own
-code as `saturated`. The pitch-rate and airspeed loops have no loop inside
-them, and they read a constant zero from the library's
-[`Constant`](@ref Redstone.Library.Constant). `engaged` says whether the
-controller is in command. A controller on its own limit pulls its integral
-term back with the time constant `Tt`.
-
-One signal may feed several inputs. A face lists its readers in a tuple, as
-`engaged` does, and an output takes one wire per reader, as `free/y` does.
+growing. Against that, a controller takes a code from the loop inside it, which
+says that the inner command is on a limit and on which side. The controller then
+ignores an error that would push further against that limit. Its keyword
+`saturation` is that code, zero by default for a path with no limit. Given as
+[`AsPort()`](@ref Redstone.Library.AsPort), the keyword becomes an input instead,
+as any of the controller's parameters may. Each controller publishes its own code
+as `saturated`. The pitch-rate and airspeed loops have no loop inside them and
+keep the default. A controller on its own limit pulls its integral term back with
+the time constant `Tt`.
 
 Each controller takes its sensor's multiplier from the constant. Every entry
 is written out, the pitch-rate loop's too, although its multiplier is 1.
 
 ```@example autopilot
-import Redstone.Library: DiscretePID, Constant
+import Redstone.Library: DiscretePID, AsPort
 
 function cascade()
-    pid(; gains...) = DiscretePID(; gains..., Tt = 0.02, hold = true)
-    Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26),
-             θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5),
+    pid(; gains...) = DiscretePID(; gains..., Tt = 0.02)
+    Group((; h_ctl = pid(Kp = 0.01, Ki = 0.001, u_min = -0.26, u_max = 0.26, saturation = AsPort()),
+             θ_ctl = pid(Kp = 2.0, Ki = 0.5, u_min = -0.5, u_max = 0.5, saturation = AsPort()),
              q_ctl = pid(Kp = -0.2, Ki = -0.4, u_min = -0.5, u_max = 0.5),
-             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0),
-             free = Constant(Int8(0)));
+             V_ctl = pid(Kp = 0.2, Ki = 0.05, u_min = 0.0, u_max = 1.0));
           input_wires = ("h_ref" => "h_ctl/r", "h_meas" => "h_ctl/y", "θ_meas" => "θ_ctl/y", "q_meas" => "q_ctl/y",
-                         "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y",
-                         "engaged" => ("h_ctl/engaged", "θ_ctl/engaged", "q_ctl/engaged", "V_ctl/engaged")),
+                         "V_ref" => "V_ctl/r", "V_meas" => "V_ctl/y"),
           local_wires = ("h_ctl/u" => "θ_ctl/r", "θ_ctl/u" => "q_ctl/r",
-                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation",
-                         "free/y" => "q_ctl/saturation", "free/y" => "V_ctl/saturation"),
+                         "θ_ctl/saturated" => "h_ctl/saturation", "q_ctl/saturated" => "θ_ctl/saturation"),
           output_wires = ("q_ctl/u" => "δe", "V_ctl/u" => "δt"),
           sample_times = (h_ctl = Relative(sensor_multipliers.air_data), θ_ctl = Relative(sensor_multipliers.ins),
                           q_ctl = Relative(sensor_multipliers.imu), V_ctl = Relative(sensor_multipliers.air_data)))
@@ -226,8 +220,7 @@ The root holds the aircraft beside the three groups, and its wires follow a
 signal once around the loop. The aircraft's outputs go to the sensing, the
 measurements to the cascade, the commands to the actuators, and the actuators'
 outputs back to the aircraft. The [root inputs](@ref g-root-input) are now the
-two references. In this chapter the cascade is always in command, so a
-`Constant(true)` feeds its `engaged` face.
+two references.
 
 The root declares no `sample_times`. The sensing and the cascade therefore
 tick on the root's own grid, and a sensor and its controller tick together.
@@ -237,15 +230,14 @@ switch the noise off.
 ```@example autopilot
 autopilot(solution; noise_psd = sensor_noise_psd) =
     Group((; plant = Longitudinal(), sensing = sensing(; noise_psd), cascade = cascade(),
-             actuators = actuators(solution), engaged = Constant(true));
+             actuators = actuators(solution));
           input_wires = ("h_ref" => "cascade/h_ref", "V_ref" => "cascade/V_ref"),
           local_wires = ("plant/q" => "sensing/q", "plant/θ" => "sensing/θ", "plant/γ" => "sensing/γ",
                          "plant/h" => "sensing/h", "plant/V" => "sensing/V",
                          "sensing/q_meas" => "cascade/q_meas", "sensing/θ_meas" => "cascade/θ_meas",
                          "sensing/h_meas" => "cascade/h_meas", "sensing/V_meas" => "cascade/V_meas",
                          "cascade/δe" => "actuators/δe_cmd", "cascade/δt" => "actuators/δt_cmd",
-                         "actuators/δe" => "plant/δe", "actuators/δt" => "plant/δt",
-                         "engaged/y" => "cascade/engaged"))
+                         "actuators/δe" => "plant/δe", "actuators/δt" => "plant/δt"))
 ```
 
 ## The base tick
@@ -314,7 +306,8 @@ cruise(solution) = combine(set(u = (h_ref = 1000.0, V_ref = 50.0)),
 ```
 
 If the condition is right, nothing moves. To see that, switch every noise off
-and fly a minute.
+and fly a minute. `reads` takes the selectors of several names at once, as the
+tap set of chapter 3 did.
 
 ```@example autopilot
 import Redstone: init!, run!, series, reads, get_output
@@ -323,12 +316,11 @@ quiet = (q = 0.0, θ = 0.0, γ = 0.0, h = 0.0, V = 0.0)
 resting = Simulation(autopilot(solution; noise_psd = quiet); Δt_frame = 1//400, Δt_base = 1//200)
 init!(resting, cruise(solution))
 run!(resting; t_end = 60.0)
-rest = series(resting, reads(h = get_output("plant", :h), V = get_output("plant", :V), θ = get_output("plant", :θ)))
+rest = series(resting, reads(get_output("plant", (:h, :V, :θ))))
 (h = maximum(abs, rest.h .- 1000), V = maximum(abs, rest.V .- 50), θ = maximum(abs, rest.θ .- solution.θ))
 ```
 
-The altitude drifts by 2e-10 m, the airspeed by 4e-11 m/s and the pitch angle
-by 4e-12 rad.
+The altitude, the airspeed and the pitch angle drift by rounding error at most.
 
 ## The altitude step
 
@@ -344,7 +336,7 @@ import Redstone: override
 sim = Simulation(deployment)
 init!(sim, override(cruise(solution), set(u = (h_ref = 1050.0,))))
 run!(sim; t_end = 120.0)
-climb = series(sim, reads(h = get_output("plant", :h), V = get_output("plant", :V)))
+climb = series(sim, reads(get_output("plant", (:h, :V))))
 ```
 
 ```@example autopilot

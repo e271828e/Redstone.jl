@@ -30,7 +30,7 @@ and control, but the formalism is domain-neutral.
   mistake was made.
 - A standard component library: integrators and limited integrators, lags,
   linear systems in `s` and `z`, relays, delays, noise, and PID and LQR tracking
-  controllers with anti-windup, hold and bumpless engage.
+  controllers with anti-windup and bumpless engage.
 
 A browser-based model inspector is in development as a separate package,
 [RedstoneInspector.jl](https://github.com/e271828e/RedstoneInspector.jl).

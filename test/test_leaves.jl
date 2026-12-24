@@ -147,25 +147,25 @@ function roundtrip(v, off; E = Float64)
     @test all(isnan, buffer[off+n+1:end])
 end
 
-# `_mreconstruct_expr` and `_mflatten_expr` build the bodies of `table.jl`'s
+# `_reconstruct_expr` and `_flatten_expr` over `_block_leaves` build the bodies of `table.jl`'s
 # generated gather and scatter: one block bound per leaf eltype, every index
 # static against `offsets`. Compiling one into a function of exactly the arguments
 # the generator binds runs it with no signal table in the way. Both take a
 # `block2` even at `K = 1`, where the built expression ignores it. Each returns
-# the `bases` vector the builder mutated as it walked, and wraps the compiled
+# the leaves the builder took from each block as it walked, and wraps the compiled
 # method in `invokelatest`, which is what a method defined mid-call costs.
 function mgather(P)
-    bases = zeros(Int, length(leaf_eltypes(P)))
-    e = _mreconstruct_expr(P, leaf_eltypes(P), bases)
+    leaf = _block_leaves(leaf_eltypes(P))
+    e = _reconstruct_expr(leaf, P)
     fn = Core.eval(@__MODULE__, Expr(:->, Expr(:tuple, :block1, :block2, :offsets), e))
-    (a...) -> Base.invokelatest(fn, a...), bases
+    (a...) -> Base.invokelatest(fn, a...), leaf.taken
 end
 
 function mscatter(P)
-    bases = zeros(Int, length(leaf_eltypes(P)))
-    e = _mflatten_expr(P, :v, leaf_eltypes(P), bases)
+    leaf = _block_leaves(leaf_eltypes(P))
+    e = _flatten_expr(leaf, P, :v)
     fn = Core.eval(@__MODULE__, Expr(:->, Expr(:tuple, :block1, :block2, :offsets, :v), e))
-    (a...) -> Base.invokelatest(fn, a...), bases
+    (a...) -> Base.invokelatest(fn, a...), leaf.taken
 end
 
 function leaves_shape()
@@ -342,7 +342,7 @@ function leaves_roundtrip()
         # positional constructor: the third branch of the builder.
         roundtrip((1.0, SVector(2.0, 3.0), (q = 4.0, w = 5.0)), 1)
 
-        # An enum leaf rides whole through the same builders.
+        # An enum leaf rides as its integer through the same builders.
         roundtrip(down, 3; E = Any)
         roundtrip((g = down, x = 2.5), 1; E = Any)
 
@@ -374,9 +374,9 @@ function leaves_mixed()
         value = P(SVector(1.5, 2.5), 7)
 
         # One running base per eltype, each left at that eltype's leaf count.
-        scatter, scatter_bases = mscatter(P)
-        @test scatter_bases == [2, 1]
-        @test scatter_bases == [count(==(L), leaf_types(P)) for L in leaf_eltypes(P)]
+        scatter, scatter_counts = mscatter(P)
+        @test scatter_counts == [2, 1]
+        @test scatter_counts == [count(==(L), cell_types(P)) for L in leaf_eltypes(P)]
 
         # Every leaf lands in its own eltype's block, at that block's own
         # offset. The `Int` is stored as an `Int`, never widened into the
@@ -386,8 +386,8 @@ function leaves_mixed()
         @test block1 == [0.0, 0.0, 0.0, 1.5, 2.5, 0.0]
         @test block2 == [0, 7, 0, 0]
 
-        compiled_gather, gather_bases = mgather(P)
-        @test gather_bases == scatter_bases
+        compiled_gather, gather_counts = mgather(P)
+        @test gather_counts == scatter_counts
         @test compiled_gather(block1, block2, (3, 1)) === value
 
         # The NamedTuple branch of the same builder.
@@ -396,9 +396,9 @@ function leaves_mixed()
         # The tuple branch, over the same two buffers.
         tuple_gather, _ = mgather(Tuple{Float64, Int, Float64})
         @test tuple_gather([9.5, 8.5], [4], (0, 0)) === (9.5, 4, 8.5)
-        # An enum is its own eltype, so it binds its own buffer.
+        # An enum's cell holds its integer, so it binds that type's buffer.
         enum_gather, _ = mgather(@NamedTuple{g::Gear, x::Float64})
-        @test enum_gather([down], [9.5], (0, 0)) === (g = down, x = 9.5)
+        @test enum_gather([Int32(down)], [9.5], (0, 0)) === (g = down, x = 9.5)
 
         # `K = 1` is the homogeneous case, where the builders emit the
         # single-base expressions: what `flatten!` wrote reads back through them.
@@ -406,8 +406,8 @@ function leaves_mixed()
                     SMatrix{2,2}(6.0, 7.0, 8.0, 9.0))
         buffer = zeros(12)
         flatten!(buffer, 2, body)
-        homogeneous_gather, homogeneous_bases = mgather(Body)
-        @test homogeneous_bases == [nleaves(Body)]
+        homogeneous_gather, homogeneous_counts = mgather(Body)
+        @test homogeneous_counts == [nleaves(Body)]
         @test homogeneous_gather(buffer, buffer, (2,)) === body
     end
 end
@@ -529,12 +529,12 @@ function leaves_wire_relation()
         @test _accepts_wire(OffsetField{Marker}, OffsetField{Float64}, Marker)
         @test !_accepts_wire(OffsetField{Float64}, OffsetField{Marker}, Marker)
 
-        # A declaration at the marker prints as its author wrote it, which is what
-        # a `WalkingFaceAtFrozenEntry` message shows; the payload keeps the type.
+        # A `WalkingFaceAtFrozenEntry` message spells a declaration at the marker as
+        # its author wrote it, and the payload keeps the type.
         # (a parametric type's printed form carries its own module, so the
         # containment rather than equality — code_rules.md's caveat.)
-        @test string(Marker) == "T"
-        @test occursin("SVector{3, T}", string(SVector{3,Marker}))
+        @test Redstone._scalar_spelling(Marker) == "T"
+        @test occursin("SVector{3, T}", Redstone._scalar_spelling(SVector{3,Marker}))
     end
 end
 

@@ -124,10 +124,10 @@ function diagnostics_channel()
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)); log_signals = false, log_status = false)
-        publish!(sim, sim.data_plane.roster)                        # warm
+        publish!(sim)                        # warm
         # The status is written into the pooled snapshot's own vector, one
         # record per writer, whatever the roster holds.
-        @test allocated_bytes(publish!, sim, sim.data_plane.roster) == 0
+        @test allocated_bytes(publish!, sim) == 0
         @test length(latest(sim).status.writers) == 3
     end
 
@@ -140,7 +140,7 @@ function diagnostics_channel()
         # and no run task to be alive: device tasks are run-scoped observables.
         status = latest(sim).status
         @test [w.who for w in status.writers] == ["device 1 (Pad)", "harness", "loop"]
-        @test all(w.totals == KindCounts() && isempty(w.recent) for w in status.writers)
+        @test all(w.totals == NO_COUNTS && isempty(w.recent) for w in status.writers)
         @test writer_status(latest(sim), "device 1 (Pad)").task_state === :none
         # The harness's and the loop's records have no task and no heartbeat to
         # judge: never stale, `nothing` for both fields.
@@ -231,23 +231,23 @@ function diagnostics_channel()
         @test count(m -> startswith(m, "3 more suppressed occurrence(s) from $writer"),
                     messages) == 1
         # The record holds what the backend presented (D-203).
-        residue = only(r for r in termination(sim).residue if r.writer == writer)
+        residue = only(r for r in termination(sim).residue if r.who == writer)
         @test length(residue.recent) == DIAG_RING
-        @test residue.suppressed.malformed == 3 && _total(residue.suppressed) == 3
+        @test residue.suppressed.malformed == 3 && sum(residue.suppressed) == 3
     end
 
     @testset "the cell is kind-generic: mixed rings, per-kind suppression (§11.8, §13.2)" begin
         # The closed set rides one union; the counter record is fixed-shape isbits,
-        # a type rather than a lookup (§11.8), and + is the fold between records.
+        # a type rather than a lookup (§11.8).
         @test isbitstype(KindCounts)
-        left = _bump(_bump(KindCounts(), :malformed), :crash)
-        right = _bump(KindCounts(), :malformed)
-        @test (left + right).malformed == 2 && (left + right).crash == 1
-        @test _total(left + right) == 3
-        @test _bump(KindCounts(), :reanchor).reanchor == 1   # the pacer's kind has its field (§10.7)
-        @test _bump(KindCounts(), :thread_budget).thread_budget == 1   # and the budget's (§12.2)
-        # `KINDS` is the set's one home: the counter record keeps its order.
-        @test fieldnames(KindCounts) == map(_kind, KINDS)
+        counts = _bump(_bump(_bump(NO_COUNTS, MalformedDatum), DeviceCrash), MalformedDatum)
+        @test counts.malformed == 2 && counts.crash == 1 && sum(counts) == 3
+        # each kind bumps the count under its own name, and no other
+        @test all(_bump(NO_COUNTS, kind) == merge(NO_COUNTS, NamedTuple{(name,)}((1,)))
+                  for (name, kind) in pairs(KINDS))
+        crashed(counts) = _bump(counts, DeviceCrash)       # a type as an argument would box
+        crashed(counts)
+        @test allocated_bytes(crashed, counts) == 0
 
         # A raw cell takes any kind of the set; the ring preserves arrival order
         # across kinds, earliest-in-frame retained.
@@ -263,7 +263,7 @@ function diagnostics_channel()
         batch = _take!(cell)
         @test length(batch.ring) == 8
         @test batch.ring[1] isa MalformedDatum && batch.ring[8] isa DeviceJoinTimeout
-        @test batch.suppressed == KindCounts()
+        @test batch.suppressed == NO_COUNTS
 
         # Past the bound, suppression counts by kind: the record answers "how many
         # of what", not one blurred integer.
@@ -277,7 +277,7 @@ function diagnostics_channel()
         @test length(batch.ring) == DIAG_RING
         @test all(d isa MalformedDatum for d in batch.ring)
         @test batch.suppressed.malformed == 1 && batch.suppressed.crash == 2
-        @test _total(batch.suppressed) == 3
+        @test sum(batch.suppressed) == 3
         # The take re-arms the sentinel: the next report allocates afresh on the
         # writer's side, and the drained batch is frozen.
         @test _take!(cell) === EMPTY_DIAG
@@ -289,13 +289,13 @@ function diagnostics_channel()
         # A never-heartbeated cell reads its initial 0.0 — stale against any wall
         # clock, which is what marks a failed init!'s device with no machinery
         # (§12.4): dead is "no recent timestamp", recorded nowhere else.
-        @test _heartbeat(handle.diag_cell) == 0.0
+        @test _heartbeat(handle.writer.diag) == 0.0
         before = time()
         running(handle)                       # any loop-pass primitive beats —
-        heartbeat = _heartbeat(handle.diag_cell)   # (false here: no run has started)
+        heartbeat = _heartbeat(handle.writer.diag)   # (false here: no run has started)
         @test heartbeat ≥ before
         stage!(handle, "a" => 1.0)             # and so does each of the others
-        @test _heartbeat(handle.diag_cell) ≥ heartbeat
+        @test _heartbeat(handle.writer.diag) ≥ heartbeat
     end
 end
 
@@ -306,17 +306,115 @@ end
 
 using InteractiveUtils: subtypes    # the coverage check below
 
+# The diagnostics a call throws, under either policy, and the text of the one
+# it throws alone.
+function refusals(f)
+    diags = failure(f).carried
+    diags isa Diagnostic ? Diagnostic[diags] : diags
+end
+refusal(f) = message(only(refusals(f)))
+
+# A simulation of two root inputs `a` and `b`, with a run open.
+function opened(; kw...)
+    sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+    init!(sim, set(u = (a = 0.0, b = 0.0)); kw...)
+    sim
+end
+
+# One call per refusal of `ArgumentInvalid`, each at its door.
+function argument_refusals()
+    root = build(two_root_inputs())
+    deployment = Deployment(root; Δt_frame = 1//10)
+    initial = set(u = (a = 0.0, b = 0.0))
+    sim = opened()
+    consistent = Model(deployment)
+    init!(consistent, initial)
+    recorded = opened()
+    run!(recorded; t_end = 0.3)
+    fresh() = Simulation(deployment)
+    pendulum = Model(fed(Pendulum(), :u); Δt_frame = 1//10)
+    dual = Model(fed(Pendulum(), :u), D8; Δt_frame = 1//10)
+    none = reads()
+    [() -> Simulation(deployment; join_timeout = 0), () -> Simulation(consistent),
+     () -> Simulation(sim.model), () -> init!(sim.model, initial), () -> frame!(sim.model, 1),
+     () -> apply!(sim.model, resolve_condition(initial, root)),
+     () -> restore!(sim.model, checkpoint(consistent)), () -> frame!(consistent, typemax(Int)),
+     () -> Model(deployment, Float32), () -> Model(deployment; chunk_size = 0),
+     () -> init!(consistent, initial; t0 = NaN),
+     () -> trim!(pendulum, u_problem(); baseline = pend_base(), t0 = NaN),
+     () -> init!(fresh(), initial; trace = 1), () -> init!(fresh(), initial; log_signals = 1),
+     () -> init!(fresh(), initial; log_status = 1), () -> init!(fresh(), initial; log_every = 0),
+     () -> init!(fresh(), initial; log_max = 1.5), () -> init!(fresh(), initial; log_max = 2^54),
+     () -> run!(opened(); pace = 0), () -> run!(opened(); margin = -1),
+     () -> run!(opened(); t_end = -1.0), () -> run!(opened(); ignore_stop_requests = :foo),
+     () -> Absolute(0.02), () -> Absolute(1//50, 0.5), () -> Absolute(big(1)//big(2)^70),
+     () -> Relative(big(2)^70), () -> Relative(0.5), () -> BS3(; abstol = Inf),
+     () -> step!(opened(); frames = 1, t_plus = 0.1), () -> step!(opened(); frames = 0),
+     () -> step!(opened(); t_plus = -1.0), () -> step!(opened(); t_to = -1.0),
+     () -> live!(opened()),
+     () -> trim!(dual, u_problem()), () -> trim!(pendulum, (guess = (u = 0.0,),)),
+     () -> linearize(dual, lin_taps()), () -> linearize(pendulum, (x = (;),)),
+     () -> linearize(consistent, lin_taps(); t0 = 1.0),
+     () -> trace(opened(; trace = false)), () -> series(opened(; log_signals = false), none),
+     () -> status_series(opened(; log_status = false)),
+     () -> series(recorded, none)(2.0), () -> series(fresh(), none)(2.0),
+     () -> TableBinding(a = 1), () -> TableBinding(a = (; deadzone = 0.1)),
+     () -> TableBinding(a = (; face = 1)), () -> TableBinding(a = (face = "a", gain = 1)),
+     () -> TableBinding(a = (face = "a", deadzone = 1.5)),
+     () -> TableBinding(a = (face = "a", expo = 2.0)),
+     () -> stage!(opened(), "flaps" => 1.0), () -> stage!(opened(), "a" => "high")]
+end
+
+# A deployment of a continuous model, or of `root`.
+deployed(root = two_root_inputs(); Δt_frame = 1//10, kw...) = Deployment(root; Δt_frame, kw...)
+# Three siblings, two of them anchored on a grid of two periods and one offset
+# that share no factor of 7 (§9.2, D-187).
+anchored() = Group((; a = TickCounter(), b = TickCounter(), c = TickCounter());
+                   sample_times = (; a = Absolute(1//50), b = Absolute(1//30, 1//700)))
+
+# One call per refusal of `DeploymentInvalid`.
+deployment_refusals() =
+    [() -> deployed(; firing_budget = 0), () -> deployed(; attempt_budget = 0),
+     () -> deployed(; localization_tol = 0), () -> deployed(; localization_budget = 0),
+     () -> deployed(; algorithm = Int), () -> deployed(; Δt_frame = 0.01),
+     () -> deployed(; Δt_base = "x"), () -> Deployment(two_root_inputs()),
+     () -> deployed(; h_max = -1//100), () -> deployed(; h_max = 0.001),
+     () -> deployed(; Δt_base = 0), () -> deployed(; h_min = 0),
+     () -> deployed(; algorithm = BS3()), () -> deployed(; h_min = 1//10),
+     () -> deployed(; h_max = 1//2^62, Δt_frame = 4),
+     () -> deployed(TickCounter(); Δt_base = 1//(10^10 + 1), Δt_frame = 1//10^10),
+     () -> deployed(Group((; a = TickCounter()); sample_times = (; a = Absolute(1//2^40)));
+                    Δt_frame = 1//3^25),
+     () -> deployed(anchored()), () -> deployed(anchored(); Δt_base = 1//100)]
+
+# A handle whose device left the roster.
+function detached()
+    sim, dev = opened(), Pad("p")
+    stop!(sim); step!(sim)
+    handle = attach!(sim, dev, Enumerated("a"))
+    detach!(sim, dev)
+    handle
+end
+
+# One call per refusal of a binding's and of a device's contract.
+rostered(b, dev = Pad("p")) = attach!(Simulation(two_root_inputs(); Δt_frame = 1//10), dev, b)
+contract_refusals() =
+    [[() -> rostered(b) for b in (NoSides(), NoEnum(), GreedyPlus(), Sourceless(), Drifted(),
+                                  Unwritten(), ReadsUndeclared(), BadReadsShape(), BadReadsEntry())];
+     () -> rostered(Enumerated(), Loopless());
+     () -> gather(rostered(Enumerated("a")), latest(opened()));
+     () -> stage!(detached(), "a" => 1.0)]
+
+# One call per refusal of a value that is no condition node or no read set.
+misuse_refusals() =
+    [() -> combine(set(), (q = 1.0,)), () -> combine((q = 1.0,), 2), () -> set(u = nothing),
+     () -> set(m = nothing), () -> at("", set()), () -> at("", reads()),
+     () -> reads(q = 2.0), () -> reads(q = 2.0, r = get_output("", :a)),
+     () -> series(opened(), (q = 1.0,)), () -> series(opened(), lin_taps()),
+     () -> taps(x = 2.0), () -> series(opened(), reads(t = get_input("", :a)))]
+
 function diagnostics_kind_set()
     @testset "diagnostic kinds (§13.2, Appendix C, D-214, D-215)" begin
-        # The attribution the three grid refusals and the advisory print from
-        # (§9.2, D-187): two drivers, the offset among them carrying the nearest
-        # offsets the rest of the pool supports.
-        grid = GridReport([GridEntry(:period, 1//30, "a", :b, 10, Rational{Int}[]),
-                           GridEntry(:offset, 1//7, "a", :b, 3, Rational{Int}[7//50, 3//20])],
-                          1//300,
-                          [(prime = 2, power = 2, suppliers = [1]),
-                           (prime = 3, power = 1, suppliers = [1]),
-                           (prime = 5, power = 2, suppliers = [2])])
         occurrences = Diagnostic[
             # the structure step
             UnknownPort(entry = "local_wires at `a`, entry `x => y`", endpoint = :destination,
@@ -336,16 +434,18 @@ function diagnostics_kind_set()
                                      observed = Marker),
             AbstractAtRoot(face = :in, paths = ["a"], declared = Any[AbstractComponent]),
             RootInputTypeConflict(face = :in, paths = ["a", "b"], declared = Any[Float64, Bool]),
-            PathResolution(entry = "`resolve` on `Group`", spelling = "a/b/c",
+            PathResolution(path = "a", entry = "`resolve` on `Group`", spelling = "a/b/c",
                            reason = :not_a_terminal),
-            PathResolution(entry = "`resolve` on `Group`", spelling = "z/y", reason = :unknown_child,
-                           owner = "`a`", segment = "z", candidates = ["b", "c"]),
-            PathResolution(entry = "`resolve` on `Group`", spelling = "a/b/c",
+            PathResolution(path = "a", entry = "`resolve` on `Group`", spelling = "z/y",
+                           reason = :unknown_child, segment = "z", candidates = ["b", "c"]),
+            PathResolution(path = "a", entry = "`resolve` on `Group`", spelling = "a/b/c",
                            reason = :reaches_past, level = "a/b", segment = "b", tail = 1),
-            PathResolution(entry = "`resolve` on `Group`", spelling = "", reason = :empty_path),
+            PathResolution(path = "a", entry = "`resolve` on `Group`", spelling = "",
+                           reason = :empty_path, from_body = true),
             StoreWithoutUpdate(path = "a/b", store = :x_init),
             EventHalfMissing(path = "a/b", event = :snap, reason = :guard, found = "Latch"),
             EventHalfMissing(path = "a/b", event = :snap, reason = :not_an_event, found = "Int64"),
+            EventHalfMissing(path = "a/b", reason = :not_a_namedtuple, found = "Nothing"),
             DeclarationShadowed(path = "a/b", parent_module = "Main.MyModel",
                                 names = [:x_init, :y_types]),
             ClassUnreadable(path = "a", type = "Inert", found = Symbol[],
@@ -383,6 +483,8 @@ function diagnostics_kind_set()
                              spelling = repr("b/y" => "c/u")),
             IllegalWireEntry(path = "a", declaration = :input_wires, reason = :not_a_pair,
                              spelling = repr("b/u")),
+            IllegalWireEntry(path = "a", declaration = :input_wires, reason = :malformed,
+                             spelling = repr("u" => :b)),
             IllegalWireEntry(path = "", declaration = :output_wires, reason = :not_a_collection,
                              spelling = "nothing"),
             FaceDirectionConflict(entry = "local_wires at `a`", path = "a/b",
@@ -470,7 +572,7 @@ function diagnostics_kind_set()
             IllegalStateLeaf(path = "a/b", name = :q, declared = Symbol, reason = :wrapper),
             # the nominal evaluation and activation
             AlgebraicCycle(members = ["a/b", "a/c"],
-                           wires = ["a/b/y" => "a/c/u", "a/c/y" => "a/b/u"]),
+                           wires = [("a/b", :y) => ("a/c", :u), ("a/c", :y) => ("a/b", :u)]),
             ProducedByTwoStages(path = "a/b", ports = [:y, :z]),
             DeclaredNotProduced(path = "a/b", ports = [:y], products = [:z],
                                 state_fields = [:q]),
@@ -500,7 +602,7 @@ function diagnostics_kind_set()
                                activation = Float64),
             ConformanceFailure(path = "a/b", what = "s_update", reason = :field_type, shape = :s_init,
                                field = :s, observed = Float64, declared = Int),
-            ConformanceFailure(path = "a/b", what = "handler `m`", event = :e, reason = :field_type,
+            ConformanceFailure(path = "a/b", what = "handler", event = :e, reason = :field_type,
                                shape = :mode, field = :m, observed = Int, declared = Bool),
             GuardForm(path = "a/b", event = :snap, observed = Int),
             BundleFieldError(path = "a/b", family = "y_state", tier = :continuous,
@@ -517,7 +619,7 @@ function diagnostics_kind_set()
             UserCodeFraming(path = "a/b", fn = "convert", store = :x, field = :p,
                             inner = Rational{Int}, cause = ErrorException("boom")),
             # Deployment, periphery and services
-            MissingInit(op = :run!, status = :built),
+            ServiceLifecycle(op = :run!, status = :built, legal = [:initialized]),
             ServiceLifecycle(op = :attach!, status = :running, legal = [:built, :stopped]),
             ServiceLifecycle(op = :attach!, status = :initialized, legal = [:built, :stopped]),
             ServiceLifecycle(op = :checkpoint, status = :errored, legal = [:initialized, :stopped]),
@@ -526,42 +628,11 @@ function diagnostics_kind_set()
             ServiceLifecycle(op = :checkpoint, status = :inconsistent, legal = [:consistent]),
             ServiceLifecycle(op = :frame!, status = :inconsistent, legal = [:consistent]),
             StopRequestInvalid(path = "a", site = :step!, candidates = ["a/stop", "b"]),
-            DeploymentInvalid(parameter = :firing_budget, reason = :range, value = 0),
-            DeploymentInvalid(parameter = :Δt_frame, reason = :inexact, value = 0.01),
-            DeploymentInvalid(parameter = :Δt_base, reason = :not_a_quantity, value = Int),
-            DeploymentInvalid(parameter = :Δt_frame, reason = :missing),
-            DeploymentInvalid(parameter = :h_max, reason = :range, value = -1//100),
-            DeploymentInvalid(parameter = :h_max, reason = :inexact, value = 0.001),
-            DeploymentInvalid(parameter = :algorithm, reason = :range, value = Int),
-            DeploymentInvalid(parameter = :Δt_base, reason = :unanchored, paths = ["a/b"],
-                              grid = grid),
-            DeploymentInvalid(parameter = :Δt_base, reason = :range, value = 0//1),
-            DeploymentInvalid(parameter = :Δt_base, reason = :range, value = 1//(10^10 + 1),
-                              related = 1//10^10),
-            DeploymentInvalid(parameter = :h_max, reason = :range, value = 1//2^60,
-                              related = 1//1),
-            DeploymentInvalid(parameter = :Δt_base, reason = :anchor_period, value = 1//30,
-                              related = 1//100, scope = "a", key = :b, grid = grid),
-            DeploymentInvalid(parameter = :Δt_base, reason = :anchor_offset, value = 1//7,
-                              related = 1//100, scope = "a", key = :b, grid = grid),
             AttachUnknownFace(device = "Pad", binding = "Enumerated", face = :q,
                               candidates = [:a, :b]),
             AlreadyAttached(device = "Pad", incumbent = "device 1 (Pad)", binding = "Enumerated"),
             ClaimConflict(face = :a, device = "Pad", incumbent = "device 1 (Pad)"),
             EmptyGreedyClaim(device = "device 2 (Pad)", binding = "GreedyPlus"),
-            BindingContractMismatch(binding = "NoEnum", reason = :claims_missing),
-            BindingContractMismatch(binding = "NoEnum", reason = :reads_missing),
-            BindingContractMismatch(binding = "NoEnum", reason = :greedy_without_input),
-            BindingContractMismatch(binding = "NoEnum", reason = :neither_side),
-            BindingContractMismatch(binding = "NoEnum", reason = :greedy_with_claims),
-            BindingContractMismatch(binding = "NoEnum", reason = :claims_without_input),
-            BindingContractMismatch(binding = "NoEnum", reason = :reads_without_output),
-            BindingContractMismatch(binding = "NoEnum", reason = :reads_not_namedtuple,
-                                    observed = Int),
-            BindingContractMismatch(binding = "NoEnum", reason = :reads_not_selectors,
-                                    observed = "1"),
-            DeviceContractMismatch(device = "Loopless", reason = :no_loop),
-            DeviceContractMismatch(device = "device 1 (Pad)", reason = :no_output_side),
             ConditionResolution(path = "a", field = :u, reason = :assembly_path, origin = "set"),
             ConditionResolution(field = :q, reason = :unexported_face, candidates = [:a],
                                 origin = "set"),
@@ -585,10 +656,6 @@ function diagnostics_kind_set()
                                 observed = String, value = "x", origin = "set(u).p"),
             DuplicateConditionLeaf(path = "a/b", store = :x, field = :p,
                                    origins = ["set", "at(\"a\") → set"]),
-            ConditionNodeMisuse(observed = NamedTuple, in_hand = [:Fragment]),
-            ConditionNodeMisuse(observed = Nothing, reason = :set_payload, payload = :u),
-            ConditionNodeMisuse(observed = Nothing, reason = :set_payload, payload = :m),
-            ConditionNodeMisuse(observed = String, reason = :empty_prefix),
             UninitializedInputs(op = :init!, faces = [:a, :b]),
             ReadResolution(label = :r, selector = "get_state(\"a\", :x)", reason = :assembly_path,
                            path = "a"),
@@ -696,70 +763,6 @@ function diagnostics_kind_set()
             TrimCommitEvents(events = [("a/b", :snap)]),
             TrimCommitResiduals(residuals = [(:r, 1.0, 0.5)]),
             TrimCommitChecks(checks = [(:EAS, 0.3, 0.1)]),
-            ConditionShapeDrift(reason = :tree_type, compiled = Int, observed = Float64),
-            ConditionShapeDrift(reason = :prefix, compiled = "a", observed = "b",
-                                position = (:x, (1,))),
-            ArgumentInvalid(call = :Simulation, reason = :range, argument = :join_timeout, value = 0),
-            ArgumentInvalid(call = :Simulation, reason = :consistent, argument = :model),
-            ArgumentInvalid(call = :Simulation, reason = :claimed, argument = :model),
-            ArgumentInvalid(call = :init!, reason = :claimed, argument = :model),
-            ArgumentInvalid(call = :frame!, reason = :claimed, argument = :model),
-            ArgumentInvalid(call = :frame!, reason = :range, argument = :k, value = 922,
-                            related = 921),
-            ArgumentInvalid(call = :apply!, reason = :claimed, argument = :model),
-            ArgumentInvalid(call = :restore!, reason = :claimed, argument = :model),
-            ArgumentInvalid(call = :Model, reason = :scalar, argument = :T, value = Float32),
-            ArgumentInvalid(call = :Model, reason = :range, argument = :chunk_size, value = 0),
-            ArgumentInvalid(call = :init!, reason = :range, argument = :t0, value = NaN),
-            ArgumentInvalid(call = :trim!, reason = :range, argument = :t0, value = NaN),
-            ArgumentInvalid(call = :init!, reason = :range, argument = :trace, value = 1),
-            ArgumentInvalid(call = :init!, reason = :range, argument = :log, value = 1),
-            ArgumentInvalid(call = :init!, reason = :range, argument = :log_every, value = 0),
-            ArgumentInvalid(call = :init!, reason = :range, argument = :log_max, value = 1.5),
-            ArgumentInvalid(call = :Simulation, reason = :range, argument = :t_end, value = -1.0),
-            ArgumentInvalid(call = :run!, reason = :range, argument = :t_end, value = -1.0),
-            ArgumentInvalid(call = :run!, reason = :range, argument = :ignore_stop_requests,
-                            value = :foo),
-            ArgumentInvalid(call = :Absolute, reason = :inexact, argument = :Δt, value = 0.02),
-            ArgumentInvalid(call = :Absolute, reason = :inexact, argument = :τ, value = 0.5),
-            ArgumentInvalid(call = :Absolute, reason = :range, value = big(1)//big(2)^70),
-            ArgumentInvalid(call = :Relative, reason = :range, value = big(2)^70),
-            ArgumentInvalid(call = :Relative, reason = :not_a_count, value = 0.5),
-            ArgumentInvalid(call = :BS3, reason = :range, argument = :abstol, value = Inf),
-            ArgumentInvalid(call = :step!, reason = :both_given),
-            ArgumentInvalid(call = :step!, reason = :range, argument = :frames, value = 0),
-            ArgumentInvalid(call = :step!, reason = :range, argument = :t_plus, value = -1.0),
-            ArgumentInvalid(call = :replay!, reason = :both_given),
-            ArgumentInvalid(call = :replay!, reason = :range, argument = :to_boundary, value = 9),
-            ArgumentInvalid(call = :replay!, reason = :range, argument = :to_time, value = 9.0),
-            ArgumentInvalid(call = :replay!, reason = :range, argument = :restore, value = nothing),
-            ArgumentInvalid(call = :live!, reason = :not_replaying),
-            ArgumentInvalid(call = :trim!, reason = :non_nominal, value = "Model{Dual}"),
-            ArgumentInvalid(call = :trim!, argument = :problem, reason = :not_a_problem,
-                            value = "NamedTuple"),
-            ArgumentInvalid(call = :linearize, reason = :non_nominal, value = "Model{Dual}"),
-            ArgumentInvalid(call = :linearize, argument = :taps, reason = :not_a_tap_set,
-                            value = "NamedTuple"),
-            ArgumentInvalid(call = :linearize, argument = :t0, reason = :t0_without_about),
-            ArgumentInvalid(call = :linearize, argument = :width, reason = :nonpositive_width,
-                            value = 0),
-            ArgumentInvalid(call = :trace, reason = :disabled),
-            ArgumentInvalid(call = :TableBinding, reason = :entry_shape, entry = :a),
-            ArgumentInvalid(call = :TableBinding, reason = :no_face, entry = :a),
-            ArgumentInvalid(call = :TableBinding, reason = :face_name, entry = :a, value = 1),
-            ArgumentInvalid(call = :TableBinding, reason = :vocabulary, entry = :a,
-                            argument = :gain, vocabulary = [:face, :deadzone, :expo]),
-            ArgumentInvalid(call = :TableBinding, reason = :deadzone, entry = :a, value = 1.5),
-            ArgumentInvalid(call = :TableBinding, reason = :expo, entry = :a, value = 2.0),
-            ArgumentInvalid(call = :stage!, reason = :unknown_root_input, argument = :flaps,
-                            value = 1.0, vocabulary = [:a, :b]),
-            ArgumentInvalid(call = :stage!, reason = :type_mismatch, argument = :a,
-                            value = "high", related = Float64),
-            ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r),
-            ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set),
-            ReadSetMisuse(observed = Float64, reason = :not_a_tap_list, label = :x),
-            ReadSetMisuse(observed = String, reason = :empty_prefix),
-            ReadSetMisuse(observed = GetDeriv, reason = :reserved_label, label = :t),
             NotAttached(device = "Pad", roster = ["device 1 (Pad)"]),
             CheckpointMismatch(what = :scalar, expected = Float64, found = D8),
             CheckpointMismatch(what = :layout, name = :paths, expected = ["a"],
@@ -771,18 +774,18 @@ function diagnostics_kind_set()
                                found = @NamedTuple{ω::Float64, θ::Float64}),
             CheckpointMismatch(what = :layout, name = :events, expected = [("a", :low)],
                                found = [("a", :low), ("a", :high)]),
-            CheckpointMismatch(what = :layout, path = "a", name = Symbol("port.q"),
+            CheckpointMismatch(what = :port, path = "a", name = :q,
                                expected = (Float64, (0,)), found = nothing),
             CheckpointMismatch(what = :root_input, expected = [:a], found = [:a, :b]),
             CheckpointMismatch(what = :root_input, name = :a, expected = Float64, found = "x"),
             CheckpointMismatch(what = :deployment, name = :h_max, expected = 0.1, found = 0.05),
-            CheckpointMismatch(what = :deployment, path = "m/fcs", name = :D,
+            CheckpointMismatch(what = :schedule, path = "m/fcs", name = :D,
                                expected = 5, found = 10),
-            CheckpointMismatch(what = :deployment, path = "m/fcs", name = Symbol("scope.anchor"),
+            CheckpointMismatch(what = :scope, path = "m/fcs", name = :anchor,
                                expected = 0, found = 1),
-            CheckpointMismatch(what = :deployment, name = :schedule,
+            CheckpointMismatch(what = :schedule,
                                expected = ["m/fcs"], found = ["m/fcs", "m/act"]),
-            CheckpointMismatch(what = :deployment, name = Symbol("scope.key"),
+            CheckpointMismatch(what = :scope,
                                expected = ["m/fcs:fast"], found = ["m/fcs:slow"]),
             CheckpointMismatch(what = :frame, name = :harness, expected = 1:8, found = 99),
             CheckpointMismatch(what = :clock, name = :t₀, expected = 0.0, found = 0.05),
@@ -791,8 +794,7 @@ function diagnostics_kind_set()
             CheckpointMidFrame(t = -0.1, t_frame = 0.0, frame = 0),
             ReplaySchemaMismatch(writer = "harness", schema = [:a, :z], unknown = [:z],
                                  faces = [:a, :b]),
-            ReplayUnknownFace(face = 7, frame = 1, writer = "harness", faces = [:a, :b]),
-            ReplayUnknownFace(face = :z, frame = 1, writer = "device 1 (Pad)", faces = [:a, :b]),
+            ReplayUnknownFace(position = 7, frame = 1, writer = "harness"),
             # §13.4's runtime species, the one kind a `StepError` carries as its cause
             NonfiniteState(path = "a/b", leaf = "v[2]", value = NaN, t = 0.14, boundary = 6),
             NonfiniteState(path = "a/b", leaf = "x", value = NaN, t = 0.14, boundary = 6),
@@ -814,6 +816,11 @@ function diagnostics_kind_set()
             DeviceJoinTimeout("device 1 (Pad)", 5.0, 1.0, 10),
             ReplayDiscardedStaging([:a, :b], 3),
         ]
+        # The kinds whose text is written at the check are refused there.
+        for refused in [argument_refusals(); deployment_refusals(); contract_refusals();
+                        misuse_refusals()]
+            append!(occurrences, refusals(refused))
+        end
 
         # Appendix C's severity column, as the list it is: every other kind is an
         # error, so a kind added on the wrong side of the line fails here.
@@ -836,31 +843,31 @@ function diagnostics_kind_set()
         # own, then the pool table with the driving offset's repair on its row's
         # tail, then the prime attribution with each supplier labelled by the
         # anchor's key and the entry's kind.
-        rendered = message(only(d for d in occurrences
-                                if d isa DeploymentInvalid && d.reason === :anchor_offset))
-        @test startswith(rendered, "`sample_times` at `a`, key `b`: offset 1//7")
-        @test occursin("\n  admissible: gcd(pool)/Q, coarsest 1//300\n  pool:\n", rendered)
-        @test occursin("offset 1//7   ×3   declaring 7//50 or 3//20 keeps 1//100", rendered)
-        @test occursin("\n  primes: 300 = 2²·3·5²\n", rendered)
-        @test occursin("\n    2²  b period\n    3   b period\n    5²  b offset", rendered)
+        rendered = message(only(d for d in refusals(() -> deployed(anchored(); Δt_base = 1//100))
+                                if d.reason === :anchor_offset))
+        @test startswith(rendered, "`sample_times` at the root component, key `b`: offset 1//700 does " *
+                                   "not land on the base grid at Δt_base = 1//100 (§9.1)\n")
+        @test occursin("\n  admissible: gcd(pool)/Q, coarsest 1//2100\n  pool:\n", rendered)
+        @test occursin("offset 1//700  ×14  declaring 0//1 or 1//150 keeps 1//150\n", rendered)
+        @test occursin("\n  primes: 2100 = 2²·3·5²·7\n", rendered)
+        @test occursin("\n    2²  b offset\n    3   b period\n    5²  a period, b offset", rendered)
         # The required base tick keeps its first line and appends the same block.
-        rendered = message(only(d for d in occurrences
-                                if d isa DeploymentInvalid && d.reason === :unanchored))
+        rendered = refusal(() -> deployed(anchored()))
         @test endswith(first(split(rendered, '\n')), "with `Absolute` (§9.2)")
-        @test occursin("\n    5²  b offset", rendered)
+        @test occursin("\n    5²  a period, b offset", rendered)
         # A label `series` reserves names itself and the four fields (D-474).
-        rendered = message(only(d for d in occurrences
-                                if d isa ReadSetMisuse && d.reason === :reserved_label))
+        rendered = refusal(() -> series(opened(), reads(t = get_input("", :a))))
         @test startswith(rendered, "the read labeled `t` takes the name of a `Series` field")
         @test occursin("`t`, `frame`, `boundary` and `columns`", rendered)
 
         # Every kind of the closed set has an occurrence above: the coverage
-        # check is over `Diagnostic`'s own subtypes, so adding a kind without an
+        # check is over the concrete subtypes of `Diagnostic`, so adding a kind without an
         # occurrence fails here rather than going unrendered. The set is the
         # framework's own — a test-local kind, such as `test_build.jl`'s
         # `SyntheticWarning`, is a fixture and answers to no roster here.
         @test Set(typeof.(occurrences)) ==
-              Set(T for T in subtypes(Diagnostic) if parentmodule(T) === parentmodule(Diagnostic))
+              Set(T for T in [subtypes(Diagnostic); subtypes(Warning)]
+                  if isconcretetype(T) && parentmodule(T) === parentmodule(Diagnostic))
 
     end
 
@@ -903,78 +910,79 @@ function diagnostics_kind_set()
 
         # `Δt_base` and the bound each have a range of their own, and the bound's
         # exactness is its step count's (§9.2, §10.5, D-445, D-449).
-        @test message(DeploymentInvalid(parameter = :Δt_base, reason = :range, value = 0//1)) ==
+        @test refusal(() -> deployed(; Δt_base = 0)) ==
               "`Δt_base` must be positive and finite in `Rational{Int}`, got 0//1 (§9.2)"
-        @test message(DeploymentInvalid(parameter = :h_max, reason = :range, value = 0//1)) ==
+        @test refusal(() -> deployed(; h_max = 0)) ==
               "`h_max` must be positive and finite in `Rational{Int}`, got 0//1 (§10.5)"
-        @test message(DeploymentInvalid(parameter = :h_max, reason = :inexact, value = 0.001)) ==
+        @test refusal(() -> deployed(; h_max = 0.001)) ==
               "`h_max` must be exact — an integer or a Rational (`h_max = 1//100`): " *
               "a span's step count is exact arithmetic, ill-defined over floats " *
               "(§9.2, §10.5)"
         # A unit too fine to index one frame, or to count a period, names `Δt_base`
         # and the frame (§10.5, D-445, D-459).
-        @test startswith(message(DeploymentInvalid(parameter = :Δt_base, reason = :range,
-                                                   value = 1//(10^10 + 1), related = 1//10^10)),
+        @test startswith(refusal(() -> deployed(TickCounter(); Δt_base = 1//(10^10 + 1),
+                                                Δt_frame = 1//10^10)),
                          "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = " *
                          "1//10000000001 and Δt_frame = 1//10000000000, is too fine to index " *
                          "one frame, or to count a component's period, in an `Int`")
         # Under a derived base tick the same refusal names the frame, and the
         # repair is the frame's (§9.2, D-486).
-        @test message(DeploymentInvalid(parameter = :Δt_frame, reason = :range,
-                                        value = 1//3^25, related = 1//2^40)) ==
+        fine = Group((; a = TickCounter()); sample_times = (; a = Absolute(1//2^40)))
+        @test refusal(() -> deployed(fine; Δt_frame = 1//3^25)) ==
               "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_frame = 1//847288609443 and the " *
               "Δt_base = 1//1099511627776 the anchors derive, is too fine to index one " *
               "frame, or to count a component's period, in an `Int` — choose a " *
               "`Δt_frame` that shares a coarser divisor with it (§9.2, §10.5)"
         # An unanchored component's period is a multiple of the base tick, so the
         # deployment states it, or the author anchors the scope (§9.2, D-478, D-484).
-        @test message(DeploymentInvalid(parameter = :Δt_base, reason = :unanchored,
-                                        paths = ["a/b", "c"])) ==
+        unanchored = Group((; a = Group((; b = TickCounter())), c = TickCounter()))
+        @test refusal(() -> deployed(unanchored)) ==
               "deployment needs the base tick: `a/b`, `c` is/are unanchored, with period " *
               "`Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, " *
               "`Simulation(…; Δt_base = …)`, or anchor the scope that holds them with " *
               "`Absolute` (§9.2)"
         # A bound too fine to count one frame's steps names itself and the frame (D-449).
-        @test startswith(message(DeploymentInvalid(parameter = :h_max, reason = :range,
-                                                   value = 1//2^60, related = 1//1)),
-                         "the step bound h_max = 1//1152921504606846976 is too fine to count " *
-                         "the steps of one frame of Δt_frame = 1//1 in an `Int`")
+        @test startswith(refusal(() -> deployed(; h_max = 1//2^62, Δt_frame = 4)),
+                         "the step bound h_max = 1//4611686018427387904 is too fine to count " *
+                         "the steps of one frame of Δt_frame = 4//1 in an `Int`")
         # A frame past the run's last is named against that last frame, for either
         # cause (§10.5, D-445, D-450).
-        @test startswith(message(ArgumentInvalid(call = :frame!, reason = :range, argument = :k,
-                                                 value = 922, related = 921)),
-                         "frame 922 is past frame 921, the last a run of this deployment " *
+        standalone = Model(two_root_inputs(); Δt_frame = 1//10)
+        init!(standalone, set(u = (a = 0.0, b = 0.0)))
+        last_frame = _last_frame(standalone.deployment, 0.0)
+        @test startswith(refusal(() -> frame!(standalone, last_frame + 1)),
+                         "frame $(last_frame + 1) is past frame $last_frame, the last a run of this deployment " *
                          "from this origin may take: past it the frame's positions, counted " *
                          "in Δt_unit")
         # A value a time door cannot hold names the door and the value (§8.7).
-        @test message(ArgumentInvalid(call = :Absolute, reason = :inexact, argument = :Δt,
-                                      value = 50.0)) ==
+        @test refusal(() -> Absolute(50.0)) ==
               "a period is an exact Rational in seconds — write `Absolute(1//50)` for 50 Hz, " *
               "not 50.0: grid derivation is GCD arithmetic (§8.7)"
-        @test message(ArgumentInvalid(call = :Absolute, reason = :inexact, argument = :τ,
-                                      value = 0.001)) ==
+        @test refusal(() -> Absolute(1//50, 0.001)) ==
               "an offset is an exact Rational in seconds — write `Absolute(1//50, 1//500)`, " *
               "not 0.001: grid derivation is GCD arithmetic (§8.7)"
-        @test message(ArgumentInvalid(call = :Absolute, reason = :range, value = 1//0)) ==
+        @test refusal(() -> Absolute(1//0)) ==
               "`Absolute` holds an exact `Rational{Int}`, and 1//0 is past `Int` or not finite (§8.7)"
-        @test message(ArgumentInvalid(call = :Relative, reason = :range, value = big(2)^70)) ==
+        @test refusal(() -> Relative(big(2)^70)) ==
               "`Relative` holds its counts in `Int`, and 1180591620717411303424 is past it (§8.7)"
-        @test message(ArgumentInvalid(call = :Relative, reason = :not_a_count, value = 1//2)) ==
+        @test refusal(() -> Relative(1//2)) ==
               "`Relative` counts ticks of the enclosing scope, so `Dₛ` and `Φₛ` are integers — " *
               "got 1//2. A child that ticks faster than its scope, or at a period in seconds, " *
               "takes `Absolute`, as in `Absolute(1//100)` (§8.7)"
         # The harness writer's two refusals name the face, then the root's inputs or
         # the type and the value, and say that the call staged nothing (§11.4).
-        @test message(ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
-                                      argument = :flaps, value = 1.0, vocabulary = [:a, :b])) ==
+        @test refusal(() -> stage!(opened(), "flaps" => 1.0)) ==
               "`stage!` writes root inputs, and `flaps` is no root input face — the root's " *
               "inputs are `a`, `b`; nothing of the call is staged (§11.4)"
         # A staging mismatch names the cast to write where it cannot throw, or says
         # that the pair hides a value of the declared type, on both kinds alike.
-        mismatch(value, declared) = message(ArgumentInvalid(call = :stage!, reason = :type_mismatch,
-                                                            argument = :a, value = value, related = declared))
+        function mismatch(value, declared, write = "in" => value)
+            sim = Simulation(fed(Probed{declared}(), "q"); Δt_frame = 1//10)
+            init!(sim, set(u = (in = zero(declared),)))
+            refusal(() -> stage!(sim, write))
+        end
         @test mismatch(4, Float64) ==
-              "`stage!` writes root input `a`, declared Float64, and the value is 4::Int64 — an " *
+              "`stage!` writes root input `in`, declared Float64, and the value is 4::Int64 — an " *
               "integer where a real is declared, and `stage!` never converts: write the cast, " *
               "`Float64(4)`; nothing of the call is staged (§11.4)"
         @test occursin("1.5f0::Float32 — `stage!` never converts: write the cast, `Float64(1.5f0)`; ",
@@ -991,8 +999,8 @@ function diagnostics_kind_set()
         @test endswith(mismatch("high", Float64),
                        "\"high\"::String — `stage!` never converts: write a value of the declared " *
                        "type; nothing of the call is staged (§11.4)")
-        @test mismatch(4.0, Float64) ==
-              "`stage!` writes root input `a`, declared Float64, and the value is 4.0::Float64 in a " *
+        @test mismatch(4.0, Float64, Pair{String,Any}("in", 4.0)) ==
+              "`stage!` writes root input `in`, declared Float64, and the value is 4.0::Float64 in a " *
               "pair whose own type hides the value's, as a `Pair{String,Any}` does — build the " *
               "pair from the value itself, `face => value`; nothing of the call is staged (§11.4)"
         @test endswith(message(EntryTypeMismatch(:a, 4.0, Float64)),
@@ -1001,8 +1009,12 @@ function diagnostics_kind_set()
               "`a` is declared Float64, and the value is 4::Int64 — an integer where a real is " *
               "declared, and `stage!` never converts: write the cast, `Float64(4)`; the entry is " *
               "discarded (§11.4)"
-        @test message(DeploymentInvalid(parameter = :Δt_frame, reason = :range,
-                                        value = big(2)^70)) ==
+        # A crash's cause reads as `showerror` prints it, never as its constructor call.
+        @test message(DeviceCrash(ErrorException("lost link"), false)) ==
+              "the device task failed, and the simulation continues without it (§12.4)\n  cause: lost link"
+        @test message(DeviceCrash(ErrorException("lost link"), true)) ==
+              "the device task failed and `should_abort` was set (§12.4)\n  cause: lost link"
+        @test refusal(() -> deployed(; Δt_frame = big(2)^70)) ==
               "`Δt_frame` must be positive and finite in `Rational{Int}`, got " *
               "1180591620717411303424 (§9.2)"
         # A composed divisor past `Int` names the entry that composed it (§9.1).
@@ -1029,24 +1041,17 @@ function diagnostics_kind_set()
               "Absolute(1099511627776//1, 1//8388609) in an `Int` (§9.2)"
         # A cofactor the trial division left at or above its cap's square may be
         # composite, and prints as unfactored, never as a prime (§9.2, D-187).
-        unfactored = GridReport([GridEntry(:period, 1//(3 * (2^61 - 1)), "", :a, 1, Rational{Int}[])],
-                                1//(3 * (2^61 - 1)),
-                                [(prime = 3, power = 1, suppliers = [1]),
-                                 (prime = 2^61 - 1, power = 1, suppliers = [1])])
-        rendered = message(DeploymentInvalid(parameter = :Δt_base, reason = :anchor_period,
-                                             value = 1//(3 * (2^61 - 1)), related = 1//1,
-                                             scope = "", key = :a, grid = unfactored))
+        unfactored = Group((; a = TickCounter()); sample_times = (; a = Absolute(1//(3 * (2^61 - 1)))))
+        rendered = refusal(() -> deployed(unfactored; Δt_base = 1))
         @test occursin("\n  primes: 6917529027641081853 = 3·2305843009213693951 unfactored\n", rendered)
         @test occursin("\n    2305843009213693951 unfactored  a period", rendered)
         # A driving offset whose neighbours `Rational{Int}` cannot hold keeps its
         # row and its factor, with no repair to declare (§9.2, D-459).
-        neighbourless = build(Group((; a = TickCounter(), c = TickCounter());
-                                    sample_times = (; a = Absolute(2^20, 2^21 // 3),
-                                                    c = Absolute(2^20 // (2^45 + 3)))))
-        rendered = message(DeploymentInvalid(
-            parameter = :Δt_base, reason = :anchor_offset, value = 2^21 // 3, related = 1//1,
-            scope = "", key = :a,
-            grid = _grid_report(neighbourless.structure.anchors)))
+        neighbourless = Group((; a = TickCounter(), c = TickCounter());
+                              sample_times = (; a = Absolute(2^20, 2^21 // 3),
+                                              c = Absolute(2^20 // (2^45 + 3))))
+        rendered = message(only(d for d in refusals(() -> deployed(neighbourless; Δt_base = 1))
+                                if d.reason === :anchor_offset))
         @test occursin(r"offset 2097152//3 +×3\n", rendered) && !occursin("declaring", rendered)
         # A header mismatch counts the parameters the walk names (§12.7).
         @test occursin("the nine trajectory-determining deployment parameters",
@@ -1064,10 +1069,9 @@ function diagnostics_kind_set()
                          "the step from t = 0.1 was accepted at the floor, 0.01 s against " *
                          "h_min = 0.01 s, though its error test failed in attempt 1")
         # The floor's two refusals at the deployment (D-460, D-463).
-        @test startswith(message(DeploymentInvalid(parameter = :h_min, reason = :missing)),
+        @test startswith(refusal(() -> deployed(; algorithm = BS3())),
                          "an adaptive algorithm needs the step floor")
-        @test startswith(message(DeploymentInvalid(parameter = :h_min, reason = :range,
-                                                   value = 1//200, related = 1//400)),
+        @test startswith(refusal(() -> deployed(; h_max = 1//400, h_min = 1//200)),
                          "the step floor h_min = 1//200 is above half the step bound " *
                          "h_max = 1//400, resolved against the frame — a step at the floor " *
                          "can be up to just under 2·h_min long")
@@ -1176,6 +1180,14 @@ function diagnostics_kind_set()
                                        spelling = repr("b/u"))) ==
               "`input_wires` of `a` holds the entry `\"b/u\"`, which is not a `Pair` — every " *
               "entry is written `face => \"child/face\"` (§8.6)"
+        @test message(IllegalWireEntry(path = "a", declaration = :local_wires, reason = :malformed,
+                                       spelling = repr("b/y" => ("c/u",)))) ==
+              "`local_wires` of `a` holds the malformed entry `\"b/y\" => (\"c/u\",)` — every " *
+              "entry is written `\"child/face\" => \"child/face\"` (§8.6)"
+        @test message(IllegalWireEntry(path = "a", declaration = :input_wires, reason = :malformed,
+                                       spelling = repr("u" => :b))) ==
+              "`input_wires` of `a` holds the malformed entry `\"u\" => :b` — every entry is " *
+              "written `face => \"child/face\"`, with a tuple of paths to feed several (§8.6)"
         @test message(IllegalWireEntry(path = "", declaration = :output_wires,
                                        reason = :not_a_collection, spelling = "nothing")) ==
               "`output_wires` of the root component returns `nothing`, which is no collection " *
@@ -1192,18 +1204,22 @@ function diagnostics_kind_set()
               "literal where a real was declared: return `zero(…)` of a value at the activation, not `0`"
         @test message(ConformanceFailure(path = "c", what = "handler", reason = :return_type,
                                          shape = :mode, observed = Int, event = :fire)) ==
-              "`c`: event `fire`'s handler must be a NamedTuple, got Int64 (§5.2)"
-        @test startswith(message(DeviceContractMismatch(device = "device 1 (Pad)", reason = :detached)),
+              "`c`: event `fire`'s handler must return `m` as a NamedTuple, got Int64 (§5.2)"
+        # A bare mode store's one field is its letter, named once.
+        @test message(ConformanceFailure(path = "c", what = "handler", reason = :field_type,
+                                         shape = :mode, field = :m, observed = Float64,
+                                         declared = Int, event = :fire)) ==
+              "`c`: event `fire`'s handler mode `m` is Float64, declared Int64 (§5.2)"
+        @test startswith(refusal(() -> stage!(detached(), "a" => 1.0)),
                          "device 1 (Pad) was detached — ")
-        @test message(DeviceContractMismatch(device = "Loopless", reason = :no_loop)) ==
+        @test refusal(() -> rostered(Enumerated(), Loopless())) ==
               "Loopless defines no `loop` method for its handle — the task body is the " *
               "authoring contract's one mandatory function, and a `loop` may narrow its " *
               "handle on the binding's type alone (§11.6, D-538)"
         @test startswith(message(DeclarationOnWrongTier(path = "d", declaration = :u_types,
                                                         reason = :pinned_entry, entry = :u)),
                          "`d`: entry `u` is declared `Pinned` in `u_types`, ")
-        @test occursin("cell of `p`'s port `y`", message(CheckpointMismatch(what = :layout, path = "p",
-                                                                           name = Symbol("port.y"))))
+        @test occursin("cell of `p`'s port `y`", message(CheckpointMismatch(what = :port, path = "p", name = :y)))
         # A headless address against a declaration that is not bare: the store's
         # fields, a named contract's faces, an assembly's faces (D-437, D-438).
         @test message(ReadResolution(label = :a, selector = "get_state(\"p\")", reason = :store_shape,
@@ -1266,7 +1282,7 @@ function diagnostics_kind_set()
                                      declares = :output_port)) ==
               "the read is get_output(\"sink\"), and the address names no output port, and `sink` " *
               "declares no output port (§14.4, D-437)"
-        @test message(ReadSetMisuse(observed = Taps, reason = :tap_set)) ==
+        @test refusal(() -> series(opened(), lin_taps())) ==
               "a tap set is three read sets, not one — `series` takes its `u` or `y` list, as in " *
               "series(sim, tap_set.y), and the log keeps no state for its `x` list (§11.2, §14.10)"
         # At a primitive root the input is a root input, read with the empty path.
@@ -1337,7 +1353,7 @@ function diagnostics_kind_set()
                        message(ReadResolution(label = :a, selector = "get_input(\"\", \"thr[2]\")",
                                               reason = :undeclared, declares = :input_face,
                                               field = Symbol("thr[2]"), candidates = [:thr])))
-        @test message(ConditionNodeMisuse(observed = Nothing, reason = :set_payload, payload = :u)) ==
+        @test refusal(() -> set(u = nothing)) ==
               "`set`'s `u` payload is `nothing`, which sets nothing — omit the keyword, or give " *
               "the value it sets (§14.2)"
 
@@ -1347,6 +1363,44 @@ function diagnostics_kind_set()
             observed = String, value = "x", origin = origin))
         @test occursin("the authored value is \"x\"::String", unconvertible("set(u).p"))
         @test endswith(unconvertible("set(u).p"), "(§14.3) [set(u).p]")
+
+        # A primitive at the root is named as any other kind names it, never by
+        # its empty path.
+        failed(; kw...) = ConformanceFailure(; path = "", what = "x_deriv", kw...)
+        for d in (StoreWithoutUpdate(path = "", store = :x_init),
+                  EventHalfMissing(path = "", event = :snap, reason = :guard, found = "Latch"),
+                  EventHalfMissing(path = "", event = :snap, reason = :not_an_event, found = "Int64"),
+                  EventHalfMissing(path = "", reason = :not_a_namedtuple, found = "Nothing"),
+                  UndeclaredReturnField(path = "", stage = "y_state", name = :q),
+                  failed(reason = :return_type, shape = :x_init, observed = Int),
+                  failed(reason = :field_set, shape = :mode, field = :k),
+                  failed(reason = :field_set, shape = :x_init), failed(reason = :field_set, shape = :s_init),
+                  failed(reason = :field_type, shape = :ports, field = :y, observed = Int, declared = Bool),
+                  failed(reason = :field_type, shape = :mode, field = :m, observed = Int, declared = Bool),
+                  failed(reason = :field_type, shape = :x_init, field = :q, observed = Int, declared = Bool),
+                  failed(reason = :field_type, shape = :s_init, field = :q, observed = Int, declared = Bool),
+                  GuardForm(path = "", event = :snap, observed = Int),
+                  HandlerReturnKey(path = "", event = :snap, key = :s),
+                  ChatteringBudget("", :snap, 1.0, 8, 9), FiringBudget("", :snap, 1.0, 4, 5))
+            @test startswith(message(d), "the root component")
+        end
+        @test startswith(refusal(() -> deployed(TickCounter())),
+                         "deployment needs the base tick: the root component is/are unanchored")
+        @test startswith(message(TrimCommitEvents(events = [("", :snap)])),
+                         "boundary zero fired the root component's `snap` at the commit")
+        @test startswith(message(StopRequestInvalid(path = "", site = :run!, candidates = ["a"])),
+                         "`run!`'s `ignore_stop_requests` names the root component, which publishes no stop request")
+        @test occursin("and this model's are the root component (§13.5)",
+                       message(StopRequestInvalid(path = "a", site = :run!, candidates = [""])))
+
+        # An unknown child is of the level searched, or of the component a
+        # declaration body holds.
+        unknown_child(; kw...) = message(PathResolution(; path = "a", entry = "`resolve` on `Group`",
+                                                        spelling = "z", reason = :unknown_child,
+                                                        segment = "z", kw...))
+        @test unknown_child() == "`resolve` on `Group`: `z` names no child `z` of `a` — it has no children"
+        @test unknown_child(from_body = true, candidates = ["b"]) ==
+              "`resolve` on `Group`: `z` names no child `z` of the component in hand — its children are b"
 
         # A fail-fast site's single diagnostic renders on one line, no count.
         d = UnconnectedInput(path = "a", face = :v, declared = Float64)
@@ -1448,10 +1502,15 @@ function diagnostics_kind_set()
         @test occursin("9.000 GiB", rendered) && occursin("16.000 GiB", rendered) &&
               occursin("`log_max`", rendered) && occursin("`log_signals = false`", rendered) &&
               occursin("`log_status = false`", rendered)
-        rendered = message(ArgumentInvalid(call = :init!, reason = :reservation,
-                                           argument = :log_max, value = 2^40))
+        unopened = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        rendered = refusal(() -> init!(unopened, set(u = (a = 0.0, b = 0.0)); log_max = 2^54))
         @test occursin("`log_max`", rendered) && occursin("`log_signals = false`", rendered) &&
               occursin("`log_status = false`", rendered)
+        # The trace's first page is refused by its own name. No test makes the system
+        # refuse a page that small, so this one calls the refusal.
+        rendered = refusal(() -> Redstone._refuse_trace(:init!))
+        @test occursin("`init!` could not reserve its trace's first page", rendered) &&
+              occursin("`trace = false`", rendered) && !occursin("log's storage", rendered)
 
         # The dead stage names the return it got and the stage it got it from.
         rendered = message(DeadStage(path = "a/b", stage = "y_state"))
@@ -1675,11 +1734,11 @@ function diagnostics_kind_set()
                                    "*store* selector") &&
               occursin("the remedy is to declare the field public", rendered)
         # A value that is no read set is shown a read `gather` takes on every source.
-        @test endswith(message(ReadSetMisuse(observed = NamedTuple, reason = :not_a_read_set)),
+        @test endswith(refusal(() -> series(opened(), (q = 1.0,))),
                        "wrap the labeled selectors in `reads(…)`: reads(name = get_output(\"path\", :port), …) " *
                        "(§14.4, §14.7)")
         # A read set's misuse lists the five selectors (§14.4, D-490).
-        @test endswith(message(ReadSetMisuse(observed = Int, reason = :not_a_selector, label = :r)),
+        @test endswith(refusal(() -> reads(r = 1)),
                        "get_state / get_deriv / get_mode / get_input / get_output (§14.4)")
         # A mode's refusal names the output port as its one way into the log (D-490).
         @test message(ReadResolution(label = :p, selector = "get_mode(\"p\", :phase)",
@@ -1703,8 +1762,7 @@ function diagnostics_kind_set()
         @test occursin("which takes `get_output` alone",
                        message(TapResolution(label = :r, selector = "get_input(\"\", :u)", reason = :tap_kind,
                                              tap = :u, path = "", list = :y)))
-        @test endswith(message(BindingContractMismatch(binding = "B", reason = :reads_not_selectors,
-                                                       observed = Float64)),
+        @test endswith(refusal(() -> rostered(BadReadsEntry())),
                        "must be read selectors — get_input or get_output (§14.4) — got Float64")
 
         # The forgotten import (§8.1, D-246) states its fix as the line to paste,
@@ -1864,9 +1922,9 @@ function diagnostics_kind_set()
         # cluster's wires read as one loop, then every exit, the delay with its
         # tier caveat and the ladder's two remedies, and no verdict.
         @test message(AlgebraicCycle(members = ["plant", "sum", "ctl"],
-                                     wires = ["plant/power" => "sum/b",
-                                              "sum/e" => "ctl/e",
-                                              "ctl/out" => "plant/u"])) ==
+                                     wires = [("plant", :power) => ("sum", :b),
+                                              ("sum", :e) => ("ctl", :e),
+                                              ("ctl", :out) => ("plant", :u)])) ==
               "algebraic loop among `plant`, `sum`, `ctl`: " *
               "plant/power → sum/b, sum/e → ctl/e, ctl/out → plant/u. " *
               "Break it with a state, a `y_state` port, or a `UnitDelay`, which makes the " *
@@ -1906,6 +1964,11 @@ function diagnostics_kind_set()
                                               found = ["a", "b"]))
         @test occursin("when the checkpoint was taken", rendered)
         @test !occursin("boundary zero", rendered)
+        # A row or a scope of the root itself is named as one, not as a parameter.
+        for (what, named) in ((:schedule, "the schedule row for"), (:scope, "the rate scope at"))
+            @test startswith(message(CheckpointMismatch(what = what, name = :D, expected = 1, found = 2)),
+                             "$named the root component was taken with `D` = 1 and this deployment binds 2")
+        end
         # The positional copy's three facts: a component's `x` type, a port's
         # cell, its type and offsets or its absence, and the events in the
         # priors' order.
@@ -1915,7 +1978,7 @@ function diagnostics_kind_set()
         @test startswith(rendered, "the `a`'s `x` type was " *
                                    "@NamedTuple{θ::Float64, ω::Float64} when the checkpoint " *
                                    "was taken and is @NamedTuple{ω::Float64, θ::Float64} here")
-        rendered = message(CheckpointMismatch(what = :layout, path = "a", name = Symbol("port.q"),
+        rendered = message(CheckpointMismatch(what = :port, path = "a", name = :q,
                                               expected = (Float64, (0,)), found = nothing))
         @test startswith(rendered, "the cell of `a`'s port `q` was a Float64 cell at offsets " *
                                    "(0,) when the checkpoint was taken and is absent here")
@@ -1925,39 +1988,29 @@ function diagnostics_kind_set()
         @test startswith(rendered, "the event list, `(path, name)` in the priors' order, was " *
                                    "[(\"a\", :low)] when the checkpoint was taken and is " *
                                    "[(\"a\", :high), (\"a\", :low)] here")
-        # `restore = false` feeds on the recording's clock: its origin, and a frame
-        # short of its last.
+        # A replay's `from` stands on the recording's clock, its origin and its frames.
         rendered = message(CheckpointMismatch(what = :clock, name = :t₀, expected = 0.0,
                                               found = 0.05))
-        @test startswith(rendered, "replay: the recording's origin is t₀ = 0.0 and this " *
-                                   "simulation's is 0.05")
+        @test startswith(rendered, "replay: the recording's origin is t₀ = 0.0 and that of the " *
+                                   "checkpoint given as `from` is 0.05")
         @test occursin("the one grid both share", rendered)
-        rendered = message(CheckpointMismatch(what = :clock, name = :frame, expected = 0:7,
-                                              found = 8))
-        @test startswith(rendered, "replay: this simulation stands at frame 8, outside 0:7, " *
-                                   "the frames a `restore = false` feed can start from")
-        rendered = message(ArgumentInvalid(call = :replay!, reason = :range, argument = :restore,
-                                           value = nothing))
-        @test startswith(rendered, "`restore` must be true or false")
-        @test occursin("got nothing", rendered)
+        rendered = message(CheckpointMismatch(what = :clock, name = :frame, expected = 0:8,
+                                              found = 9))
+        @test startswith(rendered, "replay: the checkpoint given as `from` stands at frame 9, " *
+                                   "outside 0:8, the frames the recording covers")
         # A refused scalar is named, then the two the door admits.
-        rendered = message(ArgumentInvalid(call = :Model, reason = :scalar, argument = :T,
-                                           value = Float32))
+        rendered = refusal(() -> Model(standalone.deployment, Float32))
         @test startswith(rendered, "`Model` at scalar `Float32` — a model admits `Float64`")
-        rendered = message(ArgumentInvalid(call = :Model, reason = :range, argument = :chunk_size,
-                                           value = -1))
+        rendered = refusal(() -> Model(standalone.deployment; chunk_size = -1))
         @test startswith(rendered, "`chunk_size` must be an integer ≥ 1")
         @test occursin("got -1", rendered)
-        rendered = message(ArgumentInvalid(call = :init!, reason = :range, argument = :t0,
-                                           value = NaN))
+        rendered = refusal(() -> init!(standalone, set(u = (a = 0.0, b = 0.0)); t0 = NaN))
         @test startswith(rendered, "`t0` must be an exact time")
         @test occursin("got NaN", rendered)
-        rendered = message(ArgumentInvalid(call = :run!, reason = :range,
-                                           argument = :ignore_stop_requests, value = "nope"))
+        rendered = refusal(() -> run!(opened(); ignore_stop_requests = "nope"))
         @test startswith(rendered, "`ignore_stop_requests` must be `:all` or an iterable")
         @test occursin("got \"nope\"", rendered)
-        rendered = message(ArgumentInvalid(call = :BS3, reason = :range, argument = :reltol,
-                                           value = -1.0))
+        rendered = refusal(() -> BS3(; reltol = -1.0))
         @test startswith(rendered, "`reltol` must be a positive finite real")
         @test occursin("got -1.0", rendered)
         # A `t*` stop's refusal names the clock, the top it fell short of, the
@@ -1982,7 +2035,7 @@ function diagnostics_kind_set()
                                        "whose stores hold a settled boundary, which `init!` or " *
                                        "`restore!` establishes")
         end
-        rendered = message(ArgumentInvalid(call = :Simulation, reason = :consistent, argument = :model))
+        rendered = refusal(() -> Simulation(standalone))
         @test startswith(rendered, "`Simulation` was given a consistent model, whose settled " *
                                    "state the first door would overwrite unseen")
         # A read through a running simulation points to the snapshot where one serves it.
@@ -2002,6 +2055,13 @@ function diagnostics_kind_set()
         @test !occursin("latest", mid_run(:state)) && !occursin("latest", mid_run(:modes)) &&
               !occursin("latest", mid_run(:series))
 
+        # On a built simulation every refusal names the calls that open a run (§12.6).
+        for (op, legal) in ((:run!, [:initialized]), (:checkpoint, [:initialized, :stopped]),
+                            (:trace, [:initialized, :stopped, :errored]))
+            rendered = message(ServiceLifecycle(op = op, status = :built, legal = legal))
+            @test startswith(rendered, "`$op` before `init!`") && occursin("`restore!`", rendered)
+        end
+
         # A roster change in an open run names the pair that closes it (§11.3, D-522).
         rendered = message(ServiceLifecycle(op = :detach!, status = :initialized, legal = [:built, :stopped]))
         @test startswith(rendered, "`detach!` while the simulation is `initialized`") &&
@@ -2009,13 +2069,12 @@ function diagnostics_kind_set()
               occursin("`init!`", rendered) && occursin("`restore!`", rendered)
 
         # Every report names the trait at fault (§11.6).
-        for (reason, traits) in ((:claims_missing, ("is_input",)), (:reads_missing, ("is_output",)),
-                                 (:neither_side, ("is_input", "is_output")),
-                                 (:greedy_without_input, ("is_greedy", "is_input")),
-                                 (:greedy_with_claims, ("is_greedy",)),
-                                 (:claims_without_input, ("is_input",)),
-                                 (:reads_without_output, ("is_output",)))
-            rendered = message(BindingContractMismatch(binding = "NoEnum", reason = reason))
+        for (b, traits) in ((NoEnum(), ("is_input",)), (Unwritten(), ("is_output",)),
+                            (NoSides(), ("is_input", "is_output")),
+                            (Sourceless(), ("is_greedy", "is_input")),
+                            (GreedyPlus(), ("is_greedy",)), (Drifted(), ("is_input",)),
+                            (ReadsUndeclared(), ("is_output",)))
+            rendered = refusal(() -> rostered(b))
             @test all(trait -> occursin("`$trait`", rendered), traits)
         end
 

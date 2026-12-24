@@ -27,12 +27,14 @@ function continuous_skeleton()
         @test exec isa Executor{Float64}
         @test sim.model isa Model{Float64}
         @test exec.act === activation(sim.model.deployment.build, Float64)  # the activation it was compiled from
-        @test phase_bodies(sim) === exec.bodies           # the loop's bodies, not a re-derivation
+        for name in keys(exec.bodies)                     # the loop's bodies, not a re-derivation
+            @test phase_bodies(sim)[name] === exec.bodies[name]
+        end
 
         # The evaluation entry points are the executor's; the `Simulation` forms
         # delegate to the one executor it owns, buffers and all.
         init!(sim, set(u = (ref = 0.5,)))
-        evaluate!(sim)
+        evaluate!(sim.model)
         ẋ = copy(exec.ẋbuf)
         fill!(exec.ẋbuf, 0.0)
         evaluate!(exec)
@@ -43,10 +45,10 @@ function continuous_skeleton()
     @testset "gate 1: stepping does not allocate (§9.8)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//1000)
         init!(sim, set(u = (ref = 0.0,)))
-        integrate!(sim, 1e-3)
-        @test allocated_bytes(integrate!, sim, 1e-3) == 0
-        evaluate!(sim)
-        @test allocated_bytes(evaluate!, sim) == 0
+        integrate!(sim.model, 1e-3)
+        @test allocated_bytes(integrate!, sim.model, 1e-3) == 0
+        evaluate!(sim.model)
+        @test allocated_bytes(evaluate!, sim.model) == 0
     end
 
     @testset "the whole continuous path is generic over the scalar (§7.2)" begin

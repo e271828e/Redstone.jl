@@ -364,8 +364,10 @@ struct Select{V, K <: Enum} <: AbstractComponent
     end
 end
 x_init(::Select) = nothing
-u_types(::Select{V, K}) where {V, K} =
-    NamedTuple{(map(Symbol, instances(K))..., :select)}((ntuple(_ -> V, length(instances(K)))..., K))
+function u_types(::Select{V, K}) where {V, K}
+    port_names = Symbol[Symbol(mode) for mode in instances(K)]
+    NamedTuple{(port_names..., :select)}((fill(V, length(port_names))..., K))
+end
 y_types(::Select{V}) where {V} = V
 y_feedthrough(::Select{V, K}, (; u)) where {V, K} = selected_input(u, u.select, Val(instances(K)))
 

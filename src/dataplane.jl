@@ -1,132 +1,36 @@
-# The data plane (§10.7, §11, §11.1, §11.2, §11.8, §13.2). It holds the staging
-# cells and their drain, the diagnostic channel and the framework status, and
-# snapshot publication with the log. The cells' owners live in roster.jl, the
-# device tasks in devices.jl, the trace in trace.jl, the pacer in control.jl and
-# the kinds in diagnostics.jl. `stage!`, `drain!`, `publish!` and `latest` live
-# in sim.jl.
-
-# Design: §11.1, §11.4.
-# Every taker reaches the word and the batch through the cell's address
-# (`_cell_address`), since `stage!`'s shim holds the cell untyped and a field
-# atomic on an untyped object boxes its result. The word is the first field.
-"""The staging cell, a writer's batch held in place under a word of three states."""
-mutable struct StagingCell{B}
-    @atomic state::UInt8      # CELL_EMPTY, CELL_PENDING or CELL_BUSY
-    batch::B                  # read and written only by the taker that left the word busy
-end
+# The data plane (§10.7, §11, §11.1, §11.2, §11.8, §13.2). It holds the writers with
+# their staging cells and accounts, the diagnostic channel and the framework status,
+# and snapshot publication with the log. The roster lives in roster.jl, the device
+# tasks in devices.jl, the trace in trace.jl, the pacer in control.jl and the kinds
+# in diagnostics.jl. `stage!`, `drain!`, `publish!` and `latest` live in sim.jl.
 
 const CELL_EMPTY = 0x00
 const CELL_PENDING = 0x01
 const CELL_BUSY = 0x02
 
-_cell_address(@nospecialize(cell::StagingCell)) = Ptr{UInt8}(pointer_from_objref(cell))
-
-# Design: §11.4.
-# Only the loop inside a frame tries; every other taker waits, yielding as it spins.
-# A busy span holds no call into Julia code, no allocation, yield or safepoint, so an
-# ordinary interrupt cannot land in it. A forced one can, and leaves the word busy for good.
-"""Take a pending batch, leaving the word busy, or return `false` and take nothing."""
-_try_pending!(@nospecialize(cell::StagingCell)) =
-    GC.@preserve cell unsafe_replace!(_cell_address(cell), CELL_PENDING, CELL_BUSY,
-                                      :acquire, :monotonic).success
-
-"""Wait out busy, then take a pending batch as `_try_pending!` does, or return `false` on an empty cell."""
-function _wait_pending!(@nospecialize(cell::StagingCell))
-    GC.@preserve cell begin
-        word = _cell_address(cell)
-        while true
-            state = unsafe_load(word, :monotonic)
-            state == CELL_EMPTY && return false
-            state == CELL_PENDING &&
-                unsafe_replace!(word, CELL_PENDING, CELL_BUSY, :acquire, :monotonic).success &&
-                return true
-            yield()
-        end
-    end
-end
-
-"""Wait out busy and leave the word busy, returning the state it held."""
-function _wait_busy!(@nospecialize(cell::StagingCell))
-    GC.@preserve cell begin
-        word = _cell_address(cell)
-        while true
-            state = unsafe_load(word, :monotonic)
-            state != CELL_BUSY &&
-                unsafe_replace!(word, state, CELL_BUSY, :acquire, :monotonic).success &&
-                return state
-            yield()
-        end
-    end
-end
-
-"""Leave the word at `state`, publishing what the holder wrote."""
-_leave!(@nospecialize(cell::StagingCell), state::UInt8) =
-    (GC.@preserve cell unsafe_store!(_cell_address(cell), state, :release); nothing)
-
-# Copied by a load ahead of the leave, so the copy never reads a later stage.
-"""The batch of `cell`, which the caller holds busy."""
-_held_batch(cell::StagingCell{B}) where {B} =
-    GC.@preserve cell unsafe_load(Ptr{B}(_cell_address(cell) + fieldoffset(StagingCell{B}, 2)))
-
 # --- the diagnostic channel (§11.8, §13.2, Appendix C) -------------------------
 
 # Design: §11.8, Appendix C.
-# `KindCounts` keeps a field per member in this order and `_kind` a method per
-# member, both written by hand.
-"""The closed set of kinds the diagnostic channel carries."""
-const KINDS = (MalformedDatum, OutOfClaimEntry, ClaimedFaceEntry, EntryTypeMismatch,
-               ChatteringBudget, FiringBudget, StepFloor, DebtReanchor, UnboundedRun, ThreadBudget,
-               DeviceCrash, DeviceJoinTimeout, ReplayDiscardedStaging, EmptyGreedyClaim, LogMemory)
+"""The closed set of kinds the diagnostic channel carries, each under its count's name."""
+const KINDS = (malformed = MalformedDatum, out_of_claim = OutOfClaimEntry,
+               claimed_face = ClaimedFaceEntry, type_mismatch = EntryTypeMismatch,
+               chattering = ChatteringBudget, firing = FiringBudget, step_floor = StepFloor,
+               reanchor = DebtReanchor, unbounded = UnboundedRun, thread_budget = ThreadBudget,
+               crash = DeviceCrash, join_timeout = DeviceJoinTimeout,
+               replay_discarded = ReplayDiscardedStaging, empty_greedy = EmptyGreedyClaim,
+               log_memory = LogMemory)
 
 """The closed set as a union, what a ring holds and `report_cell!` admits."""
-const DiagValue = Union{KINDS...}
+const DiagValue = Union{values(KINDS)...}
+
+"""The per-kind counts of nothing reported."""
+const NO_COUNTS = map(Returns(0), KINDS)
 
 # Design: §11.8.
-# A fixed-shape isbits record, never a `Dict`, with a field per kind in
-# `KINDS`'s order.
-"""The per-kind counts, of a batch's suppressed diagnostics or of a loop's totals."""
-struct KindCounts
-    malformed::Int
-    out_of_claim::Int
-    claimed_face::Int
-    type_mismatch::Int
-    chattering::Int
-    firing::Int
-    step_floor::Int
-    reanchor::Int
-    unbounded::Int
-    thread_budget::Int
-    crash::Int
-    join_timeout::Int
-    replay_discarded::Int
-    empty_greedy::Int
-    log_memory::Int
-end
-KindCounts() = KindCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+"""The per-kind counts, of a batch's suppressed diagnostics or of a loop's totals, as bits."""
+const KindCounts = typeof(NO_COUNTS)
 
-# Defined on the type, so a renderer names a kind no retained value carries.
-_kind(::Type{MalformedDatum})   = :malformed  # COV_EXCL_LINE
-_kind(::Type{OutOfClaimEntry})  = :out_of_claim  # COV_EXCL_LINE
-_kind(::Type{ClaimedFaceEntry}) = :claimed_face  # COV_EXCL_LINE
-_kind(::Type{EntryTypeMismatch}) = :type_mismatch  # COV_EXCL_LINE
-_kind(::Type{ChatteringBudget}) = :chattering  # COV_EXCL_LINE
-_kind(::Type{FiringBudget})     = :firing  # COV_EXCL_LINE
-_kind(::Type{StepFloor})        = :step_floor  # COV_EXCL_LINE
-_kind(::Type{DebtReanchor})     = :reanchor  # COV_EXCL_LINE
-_kind(::Type{UnboundedRun})     = :unbounded  # COV_EXCL_LINE
-_kind(::Type{ThreadBudget})     = :thread_budget  # COV_EXCL_LINE
-_kind(::Type{DeviceCrash})      = :crash  # COV_EXCL_LINE
-_kind(::Type{DeviceJoinTimeout}) = :join_timeout  # COV_EXCL_LINE
-_kind(::Type{ReplayDiscardedStaging}) = :replay_discarded  # COV_EXCL_LINE
-_kind(::Type{EmptyGreedyClaim}) = :empty_greedy  # COV_EXCL_LINE
-_kind(::Type{LogMemory})        = :log_memory  # COV_EXCL_LINE
-_kind(d::DiagValue) = _kind(typeof(d))
-
-_bump(counts::KindCounts, kind::Symbol) =
-    KindCounts((getfield(counts, f) + (f === kind) for f in fieldnames(KindCounts))...)
-Base.:+(a::KindCounts, b::KindCounts) =
-    KindCounts((getfield(a, f) + getfield(b, f) for f in fieldnames(KindCounts))...)
-_total(counts::KindCounts) = sum(f -> getfield(counts, f), fieldnames(KindCounts))
+_bump(counts::KindCounts, kind::Type) = map((counted, n) -> n + (counted === kind), KINDS, counts)
 
 # Design: §11.8.
 """The ring's capacity, which is the channel's rate limit."""
@@ -146,7 +50,7 @@ end
 
 # Design: §11.8.
 """The shared empty batch the drain swaps in, and a quiet frame gets back."""
-const EMPTY_DIAG = DiagBatch(DiagValue[], KindCounts())
+const EMPTY_DIAG = DiagBatch(DiagValue[], NO_COUNTS)
 
 # Design: §11.8, §12.2, §12.4, D-138, D-317.
 # No lock, since `report_cell!` appends by CAS for every writer. The heartbeat
@@ -167,7 +71,7 @@ function report_cell!(cell::DiagCell, occurrence::DiagValue)
         current = @atomic cell.batch
         next = length(current.ring) < DIAG_RING ?
             DiagBatch(push!(copy(current.ring), occurrence), current.suppressed) :
-            DiagBatch(current.ring, _bump(current.suppressed, _kind(occurrence)))
+            DiagBatch(current.ring, _bump(current.suppressed, typeof(occurrence)))
         (; success) = @atomicreplace cell.batch current => next
         success && return nothing
     end
@@ -187,39 +91,6 @@ _heartbeat(cell::DiagCell) = @atomic :acquire cell.heartbeat
 # Design: §11.8.
 """The shared empty delta, one object for every quiet writer's `recent`."""
 const EMPTY_RECENT = DiagValue[]
-
-# Design: §11.8.
-# The first publication after a drain takes `recent` and `suppressed`, so a
-# reader at any cadence sees each occurrence once.
-"""The loop's private account of one writer, its pending delta and its totals."""
-mutable struct WriterAccount
-    recent::Vector{DiagValue}
-    suppressed::KindCounts
-    totals::KindCounts
-end
-WriterAccount() = WriterAccount(EMPTY_RECENT, KindCounts(), KindCounts())
-
-function _reset!(account::WriterAccount)
-    account.recent = EMPTY_RECENT
-    account.suppressed = KindCounts()
-    account.totals = KindCounts()
-    nothing
-end
-
-# Design: §11.8.
-function _fold!(account::WriterAccount, cell::DiagCell)
-    batch = _take!(cell)
-    batch === EMPTY_DIAG && return nothing
-    counts = batch.suppressed
-    for occurrence in batch.ring
-        counts = _bump(counts, _kind(occurrence))
-    end
-    account.recent = account.recent === EMPTY_RECENT ? copy(batch.ring) :
-                                                       append!(account.recent, batch.ring)
-    account.suppressed = account.suppressed + batch.suppressed
-    account.totals = account.totals + counts
-    nothing
-end
 
 # Design: §11.8, §12.2, Appendix B, D-193.
 """
@@ -243,9 +114,8 @@ holds these fields.
   two, carried by this snapshot alone.
 - `suppressed`: the counts by [kind](@ref g-kind) of the diagnostics dropped
   past those 16.
-- `totals`: the counts by kind since the account was last reset, by a call that
-  opens a run or by `run!` or `replay!` starting, and which never decrease
-  between those.
+- `totals`: the counts by kind since the run opened, which never decrease within
+  it.
 - `heartbeat`: a rostered device's [heartbeat](@ref g-heartbeat), in seconds as
   `time()` gives them.
 - `task_state`: the state of a rostered device's task, `:none`, `:running` or
@@ -254,9 +124,9 @@ holds these fields.
 A rostered device's `who` is its roster label, such as `"device 1 (Pad)"`. The
 harness writer's is `"harness"`, and the loop's is `"loop"`.
 
-`task_state` is `:none` outside `run!` and `replay!`. Inside them it is
-`:running` while the task lives, and `:done` once it has ended or when the
-device has no live task of its own. The harness writer and the loop have no task
+`task_state` is `:none` outside `run!`. Inside one it is `:running` while the
+task lives, and `:done` once it has ended or when the device has no live task of
+its own. The harness writer and the loop have no task
 of their own, so their records hold `nothing` in `heartbeat` and `task_state`.
 """
 struct WriterStatus
@@ -266,14 +136,6 @@ struct WriterStatus
     totals::KindCounts
     heartbeat::Union{Nothing,Float64}
     task_state::Union{Nothing,Symbol}
-end
-
-# Design: §11.8, D-203, D-317.
-"""One writer's share of the tail residue, its final ring and the counts it refused."""
-struct ResidueRecord
-    writer::String
-    recent::Vector{DiagValue}
-    suppressed::KindCounts
 end
 
 # Design: §10.7, D-269.
@@ -333,28 +195,6 @@ stale(record::WriterStatus; now::Float64 = time()) =
 # The wrapper catches every non-interrupt throw, so a device task never fails.
 _task_state(task::Task) = istaskdone(task) ? :done : :running
 
-# Design: §11.4, D-202.
-# Never a tuple of `Union{Nothing,Tᵢ}`, whose touched-face patterns would each
-# be a concrete type and make the drain's scatter specialize per pattern.
-"""One writer's staged values and their touched mask, as two positional tuples."""
-struct Batch{V<:Tuple,M<:Tuple}
-    staged::V                  # position → the staged (or placeholder) value
-    mask::M                  # position → touched this time (NTuple{n,Bool})
-end
-
-# Design: §11.3, §11.4, D-202.
-"""
-One write surface compiled at a stopped-sim point, its schema, types, addresses
-and blank batch beside its staging cell.
-"""
-struct Writer{B<:Batch,A<:Tuple}
-    faces::Vector{Symbol}    # position → face name: the schema
-    types::Vector{Any}       # position → the root input's declared type Tᵢ
-    addrs::A                 # position → the root input's cell address
-    blank::B                 # placeholders under an all-clear mask
-    cell::StagingCell{B}
-end
-
 _port_type(::CellAddr{P,K}) where {P,K} = P
 
 # Design: §11.5, D-543.
@@ -364,20 +204,129 @@ _port_type(::CellAddr{P,K}) where {P,K} = P
 _face_types(layout::Layout, faces::Vector{Symbol}) =
     Any[_port_type(layout.addr[("", f)]) for f in faces]
 
-function Writer(layout::Layout, faces::Vector{Symbol})
-    addrs = Tuple(layout.addr[("", f)] for f in faces)
+# Design: §11.4.
+# It holds the blocks, since a dynamic call boxes a `SignalTable` argument, and only
+# those `P` lies in (see `_input_port`), so its type is the same across models.
+"""One root input's cell address beside the blocks it writes."""
+struct InputPort{P,K,ST<:SignalTable}
+    addr::CellAddr{P,K}
+    table::ST
+end
+_input_port(addr::CellAddr{P}, table::SignalTable) where {P} =
+    InputPort(addr, SignalTable(NamedTuple{Tuple(_cell_key(L) for L in leaf_eltypes(P))}(table.blocks)))
+
+_write_input!(port::InputPort{P}, value::Base.RefValue{P}) where {P} =
+    scatter_cell!(port.table, port.addr, value[])
+
+# Design: §11.4, D-202.
+"""One writer's staged values and the marks of the faces staged, by position."""
+struct Batch
+    staged::Vector{Any}        # position → a `Base.RefValue` of the root input's declared type
+    touched::Vector{Bool}
+end
+Batch(types::Vector{Any}) = Batch(Any[Base.RefValue{P}() for P in types], fill(false, length(types)))
+
+# Design: §11.1, §11.3, §11.4, §11.8, §12.2, D-193, D-545.
+# While the word is busy its holder alone touches `pending`, which an empty word leaves
+# with no mark (see `_take_batch!`). What follows it is the loop's task's alone.
+"""
+A rostered device, the harness writer or the loop, as a writer. It holds its write surface,
+its staging cell and diagnostic cell, and what the loop took from the two.
+"""
+mutable struct Writer
+    const who::String              # the name every status, trace and message gives it
+    const is_device::Bool          # it has a heartbeat, and a task inside a run
+    const diag::DiagCell
+    const faces::Vector{Symbol}    # position → face name: the schema
+    const types::Vector{Any}       # position → the root input's declared type
+    const sizes::Vector{Int}       # position → that type's bytes
+    const ports::Vector{Any}       # position → the root input's `InputPort`
+    @atomic word::UInt8            # CELL_EMPTY, CELL_PENDING or CELL_BUSY
+    pending::Batch                 # the batch stagers fill
+    taken::Batch                   # the batch the loop took last
+    recent::Vector{DiagValue}      # the delta the next publication takes, and its counts
+    suppressed::KindCounts
+    totals::KindCounts
+    task::Union{Nothing,Task}      # the device's, inside a run
+end
+
+# Design: §11.4, D-544.
+# A frame reaches `_write_input!` by a dynamic call, so each type's compile is paid here.
+"""`who`'s writer over `faces`, a surface of `exec`'s root inputs, reporting into `diag`."""
+function Writer(exec::Executor, who::String, faces::Vector{Symbol},
+                diag::DiagCell = DiagCell(EMPTY_DIAG); is_device::Bool = false)
+    layout = exec.act.layout
     types = _face_types(layout, faces)
-    probes = Dict(f => v for (f, v) in layout.root_inputs)
-    placeholders = Tuple(convert(types[i], probes[faces[i]]) for i in eachindex(faces))
-    blank = Batch(convert(Tuple{types...}, placeholders), ntuple(_ -> false, length(faces)))
-    Writer{typeof(blank),typeof(addrs)}(faces, types, addrs, blank,
-                                        StagingCell{typeof(blank)}(CELL_EMPTY, blank))
+    ports = Any[_input_port(layout.addr[("", f)], exec.table) for f in faces]
+    for (port_type, P) in unique(zip(map(typeof, ports), types))
+        precompile(_write_input!, (port_type, Base.RefValue{P}))
+    end
+    Writer(who, is_device, diag, faces, types, Int[sizeof(P) for P in types], ports, CELL_EMPTY,
+           Batch(types), Batch(types), EMPTY_RECENT, NO_COUNTS, NO_COUNTS, nothing)
+end
+
+# Design: §11.4, §11.8, §12.6.
+# The diagnostic cell is not touched, since what a writer reports while stopped waits
+# for the first frame top's drain.
+"""Clear `writer`'s account and empty its staging cell, for a door."""
+function _reset!(writer::Writer)
+    writer.recent, writer.suppressed, writer.totals = EMPTY_RECENT, NO_COUNTS, NO_COUNTS
+    _take_batch!(writer, true)
+    nothing
+end
+
+# Design: §11.8.
+"""Fold what `cell` holds into `writer`'s account."""
+function _fold!(writer::Writer, cell::DiagCell = writer.diag)
+    batch = _take!(cell)
+    batch === EMPTY_DIAG && return nothing
+    counts = batch.suppressed
+    for occurrence in batch.ring
+        counts = _bump(counts, typeof(occurrence))
+    end
+    writer.recent = writer.recent === EMPTY_RECENT ? copy(batch.ring) :
+                                                     append!(writer.recent, batch.ring)
+    writer.suppressed = map(+, writer.suppressed, batch.suppressed)
+    writer.totals = map(+, writer.totals, counts)
+    nothing
+end
+
+# Design: §11.8, §12.2.
+# The status takes the pending vector and the account re-arms the shared empty,
+# so the taken vector is never written again.
+"""`writer`'s status record, its delta taken, a device with no task reading `taskless`."""
+function _writer_status!(writer::Writer, taskless::Symbol)
+    task = writer.task
+    status = WriterStatus(writer.who, writer.recent, writer.suppressed, writer.totals,
+                          writer.is_device ? _heartbeat(writer.diag) : nothing,
+                          !writer.is_device ? nothing : task === nothing ? taskless : _task_state(task))
+    writer.recent, writer.suppressed = EMPTY_RECENT, NO_COUNTS
+    status
+end
+
+# Design: §11.1, §11.4, D-545.
+# A busy span, here and in `_merge_batch!`, holds no call into Julia code, allocation,
+# yield or safepoint, so an ordinary interrupt cannot land in it. A forced one can, and
+# leaves the word busy for good. Only the loop inside a frame passes `waits = false`.
+"""
+Swap the pending batch into `writer.taken`, or return `false` with nothing pending. A stage
+in flight is waited out under `waits`, and else counts as nothing.
+"""
+function _take_batch!(writer::Writer, waits::Bool)
+    fill!(writer.taken.touched, false)
+    while !(@atomicreplace :acquire :monotonic writer.word CELL_PENDING => CELL_BUSY).success
+        waits && (@atomic :monotonic writer.word) != CELL_EMPTY || return false
+        yield()
+    end
+    writer.pending, writer.taken = writer.taken, writer.pending
+    @atomic :release writer.word = CELL_EMPTY
+    true
 end
 
 # Design: §11.3, D-498, D-536.
-# `reclaim!` holds it to install this table and the harness writer, and the
-# harness `stage!` from reading the writer to merging (see `reclaim!`). Device
-# staging takes it per lookup, through `face_incumbent`. The loop never does.
+# A roster change and a door that opens a run hold it whole, and the harness
+# `stage!` from reading the writer to merging (see `reclaim!`). Device staging
+# takes it per lookup, through `face_incumbent`. The loop never does.
 """The exclusivity index from face to claiming device, beside the roster's lock."""
 mutable struct ClaimIndex
     const lock::ReentrantLock
@@ -390,16 +339,12 @@ face_incumbent(index::ClaimIndex, face::Symbol) =
     @lock index.lock get(index.incumbents, face, nothing)
 
 # Design: §11.4, §11.6, §12.7, D-104, D-202, D-546.
-# Takes the writer untyped, so the call into it is static whatever the writer's
-# type and specializes on the pairs' types alone.
 """Stage `writes` into `writer`'s cell, or record or throw what a finding requires."""
-function stage_writes!(@nospecialize(writer::Writer), writes::Tuple{Vararg{Pair}},
-                       claimed_by::ClaimIndex, diag_cell::DiagCell,
-                       device::Union{Nothing,String}, layout)
+function stage_writes!(writer::Writer, writes::Tuple{Vararg{Pair}}, claimed_by::ClaimIndex, layout)
     isempty(writes) && return nothing
     positions = _typed_positions(writer.faces, writer.types, writes)
-    all(>(0), positions) ? _merge_cell!(writer.cell, positions, writes) :
-                           _stage_findings!(writer, writes, claimed_by, diag_cell, device, layout)
+    all(>(0), positions) ? _merge_batch!(writer, positions, writes) :
+                           _stage_findings!(writer, writes, claimed_by, layout)
     nothing
 end
 
@@ -412,8 +357,6 @@ end
     Expr(:block, Expr(:meta, :inline), positions)
 end
 
-# This test and the one in `_stage_findings!` are all that keep a value of
-# another type out of the raw store in `_store_values!`.
 """The position of `key`'s face, or 0 off the surface or for a `value_type` not its face's."""
 function _typed_position(faces::Vector{Symbol}, types::Vector{Any}, key, value_type::Type)
     position = something(findfirst(==(Symbol(key)), faces), 0)
@@ -421,31 +364,30 @@ function _typed_position(faces::Vector{Symbol}, types::Vector{Any}, key, value_t
 end
 
 # Design: §11.3, §11.4, §11.8, Appendix C, D-044, D-492, D-494, D-498, D-546.
-# `device` is `nothing` for the harness writer, which alone reads `layout`. Its
-# caller holds the roster's lock, so a root input off its surface has an
-# incumbent in the index.
+# The harness writer alone reads `layout`. Its caller holds the roster's lock, so a
+# root input off its surface has an incumbent in the index.
 """
 Stage each standing entry of `writes`, throwing every `ArgumentInvalid` together
-before it reports the other findings into `diag_cell`.
+before it reports the other findings.
 """
-@noinline function _stage_findings!(@nospecialize(writer::Writer), @nospecialize(writes::Tuple),
-                                    claimed_by::ClaimIndex, diag_cell::DiagCell,
-                                    device::Union{Nothing,String}, layout)
+@noinline function _stage_findings!(writer::Writer, @nospecialize(writes::Tuple),
+                                    claimed_by::ClaimIndex, layout)
     positions, standing = Int[], Pair[]
     findings = Diagnostic[]
     for write in writes
         (key, value) = write
         face = Symbol(key)
         face_position = findfirst(==(face), writer.faces)
-        if face_position === nothing && device !== nothing
+        if face_position === nothing && writer.is_device
             push!(findings, OutOfClaimEntry(face, value, writer.faces,
                                             face_incumbent(claimed_by, face)))
             continue
         elseif face_position === nothing && !any(r -> first(r) === face, layout.root_inputs)
             root_faces = Symbol[f for (f, _) in layout.root_inputs]
             push!(findings, ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
-                                            argument = face, value = value,
-                                            vocabulary = root_faces))
+                argument = face, value = value, related = root_faces, text =
+                "`stage!` writes root inputs, and `$face` is no root input face — the root's " *
+                "inputs are $(_namelist(root_faces)); nothing of the call is staged (§11.4)"))
             continue
         end
         # A harness face off the surface is a root input still, and its value is
@@ -453,9 +395,12 @@ before it reports the other findings into `diag_cell`.
         declared = face_position === nothing ? _port_type(layout.addr[("", face)]) :
                                                writer.types[face_position]
         if fieldtype(typeof(write), 2) !== declared    # `_typed_position`'s comparison
-            push!(findings, device !== nothing ? EntryTypeMismatch(face, value, declared) :
-                            ArgumentInvalid(call = :stage!, reason = :type_mismatch,
-                                            argument = face, value = value, related = declared))
+            push!(findings, writer.is_device ? EntryTypeMismatch(face, value, declared) :
+                ArgumentInvalid(call = :stage!, reason = :type_mismatch, argument = face,
+                    value = value, related = declared, text =
+                    "`stage!` writes root input `$face`, declared $declared, and the value is " *
+                    "$(repr(value))::$(typeof(value))$(_staging_remedy(declared, value)); " *
+                    "nothing of the call is staged (§11.4)"))
             continue
         end
         if face_position === nothing    # a root input off the surface: a rostered device claims it
@@ -466,91 +411,37 @@ before it reports the other findings into `diag_cell`.
         push!(standing, face => value)
     end
     any(d -> d isa ArgumentInvalid, findings) &&
-        throw(DiagnosticError(Diagnostic[d for d in findings if d isa ArgumentInvalid]))
-    foreach(d -> report_cell!(diag_cell, d), findings)
-    isempty(standing) || _merge_cell!(writer.cell, Tuple(positions), Tuple(standing))
+        refuse(Diagnostic[d for d in findings if d isa ArgumentInvalid])
+    foreach(d -> report_cell!(writer.diag, d), findings)
+    isempty(standing) || _merge_batch!(writer, Tuple(positions), Tuple(standing))
     nothing
 end
 
-# Design: §11.4, D-202.
-# Read off the cell's type, so the shim needs no parameter of the writer's.
-"""
-The batch's values tuple type, the byte offsets from the cell's address of that
-tuple and of the mask, and the mask's size in bytes.
-"""
-function _batch_layout(@nospecialize(cell::StagingCell))
-    cell_type = typeof(cell)::DataType
-    batch_type = fieldtype(cell_type, 2)::DataType
-    at = Int(fieldoffset(cell_type, 2))
-    (fieldtype(batch_type, 1)::DataType, at + Int(fieldoffset(batch_type, 1)),
-     at + Int(fieldoffset(batch_type, 2)), UInt(sizeof(fieldtype(batch_type, 2)::DataType)::Int))
-end
-
-# A closure capturing the values type would be a type per batch, built at the call.
-@generated _value_offsets(values_type::DataType, values_at::Int, positions::NTuple{N,Int}) where {N} =
-    _unrolled_tuple(i -> :(values_at + Int(fieldoffset(values_type, positions[$i]))), N)
-
-# Design: §11.1, §11.4, D-104, D-202.
-# Every offset is read before the take, and an empty cell's stale mask of bytes
-# is cleared first.
-"""Write each value of `writes` at its position into `cell`'s batch, the newest winning, and leave it pending."""
-function _merge_cell!(@nospecialize(cell::StagingCell), positions::Tuple{Vararg{Int}},
-                      writes::Tuple)
-    values_type, values_at, mask_at, mask_size = _batch_layout(cell)
-    value_ats = _value_offsets(values_type, values_at, positions)
-    GC.@preserve cell begin
-        address = _cell_address(cell)
-        _wait_busy!(cell) == CELL_EMPTY && Libc.memset(address + mask_at, 0, mask_size)
-        _store_values!(address, value_ats, writes)
-        for position in positions
-            unsafe_store!(address + mask_at + position - 1, 0x01)
-        end
-        _leave!(cell, CELL_PENDING)
+# Design: §11.1, §11.4, D-104, D-202, D-545.
+"""Write each value of `writes` at its position into the pending batch, the newest winning."""
+function _merge_batch!(writer::Writer, positions::Tuple{Vararg{Int}}, writes::Tuple)
+    while true
+        state = @atomic :monotonic writer.word
+        state != CELL_BUSY &&
+            (@atomicreplace :acquire :monotonic writer.word state => CELL_BUSY).success && break
+        yield()
     end
+    _store_values!(writer.pending, positions, writes)
+    @atomic :release writer.word = CELL_PENDING
     nothing
 end
 
-@generated function _store_values!(address::Ptr{UInt8}, value_ats::Tuple, writes::Tuple)
+# Inlined, since a call could be a safepoint (see `_take_batch!`).
+@generated function _store_values!(batch::Batch, positions::Tuple, writes::Tuple)
     statements = Expr(:block, Expr(:meta, :inline))
     for i in 1:fieldcount(writes)
-        push!(statements.args, :(unsafe_store!(Ptr{$(fieldtype(fieldtype(writes, i), 2))}(address + value_ats[$i]),
-                                               writes[$i].second)))
+        P = fieldtype(fieldtype(writes, i), 2)
+        push!(statements.args,
+              :((batch.staged[positions[$i]]::Base.RefValue{$P})[] = writes[$i].second),
+              :(batch.touched[positions[$i]] = true))
     end
     push!(statements.args, :nothing)
     statements
-end
-
-# Design: §11.4, D-202.
-@generated function _apply!(table, addrs::Tuple, batch::Batch)
-    statements = [:(batch.mask[$i] && scatter_cell!(table, addrs[$i], batch.staged[$i]))
-                  for i in 1:fieldcount(fieldtype(batch, :mask))]
-    quote
-        $(statements...)
-        nothing
-    end
-end
-
-# Design: §11.4, §11.5, §12.7, D-543.
-# The record precedes the scatter, so a page refused inside `_record!` throws
-# before the table is touched. A replay thunk calls it too. `trc` is untyped
-# for include order alone.
-"""Record `batch` into the run's trace under `writer_index`, then apply it to `table`."""
-function _record_and_apply!(table, addrs::Tuple, batch::Batch, trc, writer_index::Int)
-    trc === nothing || _record!(trc, writer_index, batch)
-    _apply!(table, addrs, batch)
-    nothing
-end
-
-# Design: §11.4, §11.5, D-260.
-# The trace records here and nowhere earlier, since only the drained batch is
-# the coalesced truth.
-function _drain!(table, writer::Writer, trc, writer_index::Int)
-    cell = writer.cell
-    _try_pending!(cell) || return false   # a stage in flight leaves its batch to the next frame top
-    batch = _held_batch(cell)
-    _leave!(cell, CELL_EMPTY)
-    _record_and_apply!(table, writer.addrs, batch, trc, writer_index)
-    true          # a batch reached the table: the drain's report (§10.3, D-447)
 end
 
 # --- publication (§11.2) -------------------------------------------------------
@@ -575,7 +466,7 @@ the handle's next one. A snapshot from `latest(sim)` or from `copy(snapshot)` is
 never written again, and a reader on any task may hold it for as long as it
 likes.
 
-Read a root input or an output off a snapshot with `signal(snapshot, path, name)`,
+Read a root input or an output off a snapshot with `signal(snapshot, path, leaf)`,
 a method of [`signal`](@ref) addressed exactly as the live table. Evaluate a
 [selector](@ref g-selector), a [read set](@ref g-read-set) or a
 [tap set](@ref g-taps) on it with [`gather`](@ref).
@@ -638,7 +529,7 @@ end
 
 # Design: §11.2, §14.4, D-437, D-440, D-488, D-489, D-511, D-516, D-540.
 """
-    signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
+    signal(snapshot::Snapshot, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> Any
 
 Return a [signal](@ref g-signal)'s value in the [snapshot](@ref g-snapshot)'s
 [signal table](@ref g-signal-table), as published at its
@@ -646,19 +537,14 @@ Return a [signal](@ref g-signal)'s value in the [snapshot](@ref g-snapshot)'s
 
 A snapshot carries the whole signal table, [root inputs](@ref g-root-input)
 included. Address a signal exactly as in the live table, by its
-[component](@ref g-component)'s path and a name the table holds there, a
-`Symbol` or a string, matched whole. Below the root, the name of an input
-[face](@ref g-face) reads the cell that feeds it, a root input or the feeding
-component's port. Leave the name out to read a [bare](@ref g-bare-contract) port,
-the port `y`. An [assembly](@ref g-assembly)'s own path addresses its output
-faces. The empty path addresses the root inputs and the outputs the root
-exports, or a [primitive](@ref g-primitive) root's own ports.
-
-`signal` is a [value read](@ref g-value-read). It returns what one cell holds,
-and Julia's own access walks the value, as in
-`signal(snapshot, "plant", :pose).q[2]`. A [selector](@ref g-selector)
-takes a [leaf address](@ref g-leaf-address) instead, and [`gather`](@ref)
-evaluates one on the snapshot.
+[component](@ref g-component)'s path and a [leaf address](@ref g-leaf-address)
+that starts with the name of an output or an input there. The name of an input
+reads the cell that feeds it, a root input or the feeding component's port.
+Leave the name out to read a [bare](@ref g-bare-contract) port, the port `y`. An
+[assembly](@ref g-assembly)'s own path addresses its output and input faces. The
+empty path addresses the root inputs and the outputs the root exports, or a
+[primitive](@ref g-primitive) root's own ports. For several values in one call,
+see [`gather`](@ref).
 
 The read is safe from any task, a running simulation's included, on a snapshot
 from [`latest`](@ref) on the simulation or from `copy`. A device's own snapshot
@@ -668,11 +554,26 @@ A path naming no component is refused as `PathResolution`, and any other
 miss as `ReadResolution`, as on the live table.
 
 A snapshot carries no state, only ports. For a signal's live value, see
-`signal(sim, path, name)` and `signal(model, path, name)`, and for snapshots
+`signal(sim, path, leaf)` and `signal(model, path, leaf)`, and for snapshots
 themselves, [`latest`](@ref).
 """
-signal(snapshot::Snapshot, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
-    gather_cell(snapshot.table, signal_addr(snapshot.build, activation(snapshot.build, Float64).layout, path, name))
+function signal(snapshot::Snapshot, path::AbstractString, leaf::Union{Symbol,AbstractString} = "")
+    addr = _port_addr(snapshot.build, String(path), Symbol(leaf))
+    addr === nothing ? gather(snapshot, ReadSelector(:signal, String(path), _authored_leaf(leaf))) :
+                       gather_cell(snapshot.table, addr)
+end
+
+# Design: §9.8, §11.2.
+# The resolver makes about 3 kB of garbage a call, whose collections would pause
+# a paced loop once a device reads a signal at every boundary.
+"""The address of the whole port `name` at `path`, an output before an input, or `nothing`."""
+function _port_addr(build::Build, path::String, name::Symbol)
+    (; decls, layout) = activation(build, Float64)
+    ci = _component_index(build.structure, path)
+    name === Symbol("") && ci !== nothing && decls[ci].outs.bare && (name = only(decls[ci].outs.names))
+    addr = get(layout.addr, (path, name), nothing)
+    addr === nothing ? get(layout.addr, terminal_producer(build.structure, (path, name)), nothing) : addr
+end
 
 # Design: §11.2, §14.4, §14.10, D-406, D-488, D-490, D-540.
 # The `Taps` method lives in linearize.jl, where `Taps` is defined.
@@ -702,15 +603,27 @@ use [`signal`](@ref).
 """
 gather(snapshot::Snapshot, selector::ReadSelector) =
     gather_selector(selector, snapshot.build, Float64, :table, snapshot.table)
-gather(snapshot::Snapshot, @nospecialize(read_set::Reads)) =
+gather(snapshot::Snapshot, read_set::Reads) =
     gather_read_set(read_set, snapshot.build, Float64, :table, snapshot.table)
 gather(::Snapshot, @nospecialize(other)) = _not_a_read_set(other)
 
 # Design: §11.2, §14.4.
-# Here rather than in readers.jl for include order alone.
-"""The labeled `NamedTuple` a binding's compiled `reader` gathers from `snapshot`."""
-@inline gather_reads(reader::Reader{Float64,L}, snapshot::Snapshot) where {L} =
+"""
+A binding's reader, its labels `L` and its entries typed, so that a device's
+loop gathers without allocating.
+"""
+struct BindingReader{L,E<:Tuple{Vararg{CellRead}}}
+    entries::E
+end
+BindingReader{L}(entries::E) where {L,E<:Tuple} = BindingReader{L,E}(entries)
+BindingReader(reader::Reader{Float64}) = BindingReader{Tuple(reader.labels)}(Tuple(reader.entries))
+
+# Never a `map`, which allocates past 32 labels (code_rules.md, "Source").
+"""The labeled `NamedTuple` a binding's `reader` gathers from `snapshot`."""
+@inline gather_reads(reader::BindingReader{L}, snapshot::Snapshot) where {L} =
     NamedTuple{L}(_read_entries(reader.entries, snapshot.table))
+@generated _read_entries(entries::Tuple, table::SignalTable) =
+    _unrolled_tuple(i -> :(_read(entries[$i], table)), fieldcount(entries))
 
 # Design: §11.2, D-537.
 # Its own object, apart from the plane's non-atomic fields, so the wait-free
@@ -819,8 +732,10 @@ _keep_logs_mapped() = (LOG_EXITING[] = true; nothing)
 # unmapped memory. The counts fall in a finalizer, which may not lock.
 """A zeroed array of `dims` mapped for a log or a trace."""
 function _reserved(::Type{A}, dims::Tuple) where {A<:Array}
-    prod(dims) == 0 && return A(undef, dims)
-    _mapped(A, dims, prod(dims) * sizeof(eltype(A)))   # a log's size bounded by `RunLog`'s checks
+    n_elements = *(dims...)   # never `prod`, which a package's `mapreduce` method would invalidate
+    n_elements == 0 && return A(undef, dims)
+    # `elsize`, since an array's stride passes `sizeof` for a real of 3, 5, 6 or 7 bytes
+    _mapped(A, dims, n_elements * Base.elsize(A))   # a log's size bounded by `RunLog`'s checks
 end
 
 # The mark follows the count down, so a log freed elsewhere never delays a door's collection.
@@ -856,12 +771,12 @@ else
 end
 
 # Design: §11.2, §11.8, D-137.
-# The thinning moves slot numbers, never rows. The `k`-th retained append of a
-# generation releases `order[2k - 1]`, moves `order[2k]` to `next[k]` and takes
-# `next[log_max ÷ 2 + k]`, and the generation's last swaps the two lists.
+# The `q`-th boundary on `log_every` goes to slot `mod(q, log_max + 1) + 2`. The stride
+# is `log_every` times a power of two and the modulus is odd, so no two retained
+# boundaries share a slot, and a doubled stride writes over the ones it dropped first.
 """
-The run's log in storage it owns: a slot per retained boundary, the newest
-boundary in a slot of its own while no retention holds it.
+The run's log in storage it owns: a ring of slots from the second on for the
+retained boundaries, and the first slot for a newest boundary no retention holds.
 """
 mutable struct RunLog{C<:NamedTuple,R<:NamedTuple}
     const signals::Bool
@@ -869,23 +784,16 @@ mutable struct RunLog{C<:NamedTuple,R<:NamedTuple}
     const ranges::R                     # per leaf eltype, the sorted ranges of the live block it keeps
     const labels::Vector{Symbol}        # a selection's labels, a refusal's candidates
     const names::Vector{String}         # the writers, in drain order, fixed at the door
-    const log_max::Int                  # what bounds `live`, never the endpoints; `typemax(Int)` for `Inf`
+    const log_every::Int
+    const log_max::Int                  # even, the most retained past the first endpoint
     const per_page::Int
     const slot_bytes::Int
     const pages::Vector{LogPage{C}}
     const noisy::Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}   # by slot
     stride::Int                         # log_every · 2^generation
-    n_slots::Int                        # the slots ever claimed
-    const free::Vector{Int}
-    first::Int                          # the first endpoint's slot; 0 before any publication
-    first_boundary::Int
-    last::Int
-    last_alone::Bool                    # `last` is held by no retention
-    order::Vector{Int}                  # mapped, `log_max` long; empty under `Inf` (see `_place!`)
-    n_order::Int                        # the entries of `order` in use
-    next::Vector{Int}
-    live::Int                           # retained middles, the count `log_max` bounds
-    cursor::Int                         # the next odd index to release; 0 when not thinning
+    filled::Int                         # the ring's slots written, a prefix of it
+    first_boundary::Int                 # the first endpoint's ordinal
+    last::Int                           # the newest boundary's slot; 0 before any publication
 end
 
 # Design: §11.2.
@@ -902,13 +810,14 @@ function _slot_bytes(signals::Bool, status::Bool, ranges::NamedTuple, blocks::Na
     bytes = sizeof(LogStamp)
     if signals
         for (kept, block) in zip(values(ranges), values(blocks))
-            bytes += sizeof(eltype(block)) * sum(length, kept; init = 0)
+            bytes += Base.elsize(typeof(block)) * sum(length, kept; init = 0)
         end
     end
     status ? bytes + sizeof(PacerStatus) + n_writers * sizeof(WriterRow) : bytes
 end
 
 # Design: §9.8, §11.2, D-137.
+# `Inf` arrives as `typemax(Int)`, a bound no run meets.
 """
 A run's log over `table`, `ranges` the cells it keeps, with no storage yet, or
 throw the `OverflowError` of a reservation whose size no `Int` holds.
@@ -916,47 +825,25 @@ throw the `OverflowError` of a reservation whose size no `Int` holds.
 function RunLog(signals::Bool, status::Bool, ranges::NamedTuple, labels::Vector{Symbol},
                 names::Vector{String}, log_every::Int, log_max::Int, table::SignalTable)
     slot_bytes = _slot_bytes(signals, status, ranges, table.blocks, length(names))
-    bounded = log_max != typemax(Int)
-    per_page = bounded ? Base.Checked.checked_add(log_max, 2) : max(1, LOG_PAGE_BYTES ÷ slot_bytes)
-    bounded && Base.Checked.checked_add(Base.Checked.checked_mul(per_page, slot_bytes),
-                                        Base.Checked.checked_mul(2 * sizeof(Int), log_max))
+    per_page = log_max == typemax(Int) ? max(1, LOG_PAGE_BYTES ÷ slot_bytes) :
+                                         Base.Checked.checked_add(log_max - isodd(log_max), 2)
+    Base.Checked.checked_mul(per_page, slot_bytes)
     C = typeof(_cell_pages(ranges, table.blocks, 0))
-    RunLog{C,typeof(ranges)}(signals, status, ranges, labels, names, log_max, per_page,
-                             slot_bytes, LogPage{C}[],
+    RunLog{C,typeof(ranges)}(signals, status, ranges, labels, names, log_every,
+                             log_max - isodd(log_max), per_page, slot_bytes, LogPage{C}[],
                              Dict{Int,Vector{Tuple{Vector{DiagValue},KindCounts}}}(),
-                             log_every, 0, sizehint!(Int[], 4), 0, 0, 0, false,
-                             Int[], 0, Int[], 0, 0)
+                             log_every, 0, 0, 0)
 end
 
-# Design: §9.8, §11.2.
-# The collection reads it ahead of the mapping, `show` and the advisory after.
-"""
-The bytes the log reserves: under a finite bound its page and index lists, from
-the door on, and under `Inf` the pages mapped so far.
-"""
-function _reservation_bytes(run_log::RunLog)
-    run_log.signals || run_log.status || return 0
-    page_bytes = run_log.per_page * run_log.slot_bytes
-    run_log.log_max == typemax(Int) ? length(run_log.pages) * page_bytes :
-                                      page_bytes + 2 * sizeof(Int) * run_log.log_max
-end
+"""The bytes of the pages the log has mapped, under a finite bound all it will map."""
+_reservation_bytes(run_log::RunLog) = length(run_log.pages) * run_log.per_page * run_log.slot_bytes
 
 # Design: §9.8, §11.2, D-137.
-# A finite bound is one page of every slot it can hold, reserved here. A
-# refusal leaves what it mapped to the collector.
+# A finite bound is one page of every slot it can hold.
 """
-Map a finite log's index lists and its page, or throw the `SystemError` or
-`OutOfMemoryError` of a reservation the system refuses.
+Map a page of the log, or throw the `SystemError` or `OutOfMemoryError` of a
+mapping the system refuses.
 """
-function _reserve!(run_log::RunLog, table::SignalTable)
-    _reservation_bytes(run_log) == 0 && return nothing
-    run_log.order = _reserved(Vector{Int}, (run_log.log_max,))
-    run_log.next = _reserved(Vector{Int}, (run_log.log_max,))
-    _add_page!(run_log, table)
-    nothing
-end
-
-# Design: §11.2.
 function _add_page!(run_log::RunLog{C}, table::SignalTable) where {C}
     slots = run_log.per_page
     status_slots, n_writers = run_log.status ? (slots, length(run_log.names)) : (0, 0)
@@ -970,108 +857,38 @@ end
 
 @inline _page_column(run_log::RunLog, slot::Int) = divrem(slot - 1, run_log.per_page) .+ 1
 
-# Design: §9.8, §11.2, §12.3, D-230, D-274.
-# Every boundary is written once, into `last`'s slot, which a retained boundary
-# keeps. Under a finite bound nothing here allocates.
+# Design: §9.8, §11.2, §12.3, D-137, D-230, D-274.
+# At the fill point the stride doubles at once and the candidate re-tests against
+# it. Under a finite bound nothing here allocates.
 """Enter one published boundary in the log, on the loop task."""
 function log!(run_log::RunLog, snapshot::Snapshot)
     run_log.signals || run_log.status || return nothing
-    if run_log.first == 0
-        slot = _claim_slot!(run_log, snapshot.table)
-        _write_slot!(run_log, slot, snapshot)
-        run_log.first = run_log.last = slot
-        run_log.first_boundary = snapshot.boundary
-        run_log.last_alone = false
-        return nothing
-    end
-    run_log.last_alone && push!(run_log.free, run_log.last)
+    run_log.last == 0 && (run_log.first_boundary = snapshot.boundary)
     # counted from the first endpoint's ordinal, which a restore places past zero
     ordinal = snapshot.boundary - run_log.first_boundary
-    retained = ordinal % run_log.stride == 0 && _make_room!(run_log, ordinal)
-    slot = _claim_slot!(run_log, snapshot.table)
+    ordinal % run_log.stride == 0 && ordinal ÷ run_log.stride > run_log.log_max &&
+        (run_log.stride *= 2)
+    slot = ordinal % run_log.stride == 0 ?
+        mod(ordinal ÷ run_log.log_every, run_log.log_max + 1) + 2 : 1
+    while slot > length(run_log.pages) * run_log.per_page    # under `Inf` alone
+        _add_page!(run_log, snapshot.table)
+    end
     _write_slot!(run_log, slot, snapshot)
-    retained && _place!(run_log, slot)
+    run_log.filled = max(run_log.filled, slot - 1)
     run_log.last = slot
-    run_log.last_alone = !retained
     nothing
 end
 
 # Design: §11.2.
-# An unbounded log adds a page when its slots run out. The count rises after it,
-# so a refused page skips no slot (see `_place!`).
-function _claim_slot!(run_log::RunLog, table::SignalTable)
-    isempty(run_log.free) || return pop!(run_log.free)
-    run_log.n_slots == length(run_log.pages) * run_log.per_page && _add_page!(run_log, table)
-    run_log.n_slots += 1
-end
-
-# Design: §11.2, D-137.
-# At the fill point the stride doubles at once and the candidate re-tests
-# against it. While thinning, each retained append first releases the slot at
-# the cursor, so the bound holds continuously.
-function _make_room!(run_log::RunLog, ordinal::Int)
-    if run_log.cursor == 0 && run_log.live == run_log.log_max
-        run_log.stride *= 2
-        run_log.cursor = 1
-        ordinal % run_log.stride == 0 || return false
-    end
-    if run_log.cursor > 0
-        slot = run_log.order[run_log.cursor]
-        push!(run_log.free, slot)
-        run_log.live -= 1
-    end
-    true
-end
-
-# Design: §9.8, §11.2, D-137.
-# An unbounded log keeps no list. It thins nothing and frees only a lone
-# `last`, whose slot the next boundary takes back, so its middle is always the
-# slots `2:live+1`.
-function _place!(run_log::RunLog, slot::Int)
-    run_log.live += 1
-    run_log.log_max == typemax(Int) && return nothing
-    if run_log.cursor == 0
-        run_log.n_order += 1
-        run_log.order[run_log.n_order] = slot
-        return nothing
-    end
-    k = (run_log.cursor + 1) ÷ 2
-    2k ≤ run_log.log_max && (run_log.next[k] = run_log.order[2k])
-    run_log.next[run_log.log_max ÷ 2 + k] = slot
-    run_log.cursor += 2
-    if run_log.cursor > run_log.log_max
-        run_log.order, run_log.next = run_log.next, run_log.order
-        run_log.cursor = 0
-    end
-    nothing
-end
-
-# Design: §11.2.
-# While thinning, the middle is the moved survivors, the part of `order` the
-# cursor has not reached, and this generation's appends.
-"""The retained slots, oldest first: the first endpoint, the middle, and `last` where it is alone."""
+"""The retained slots, oldest first: the ring's, and the first slot where it holds the newest."""
 function _retained_slots(run_log::RunLog)
-    slots = Int[]
-    run_log.first == 0 && return slots
-    push!(slots, run_log.first)
-    if run_log.log_max == typemax(Int)
-        append!(slots, 2:run_log.live+1)         # see `_place!`
-    elseif run_log.cursor == 0
-        append!(slots, view(run_log.order, 1:run_log.n_order))
-    else
-        k = (run_log.cursor - 1) ÷ 2
-        half = run_log.log_max ÷ 2
-        append!(slots, view(run_log.next, 1:k))
-        append!(slots, view(run_log.order, 2k+1:run_log.log_max))
-        append!(slots, view(run_log.next, half+1:half+k))
-    end
-    run_log.last_alone && push!(slots, run_log.last)
-    slots
+    slots = collect(2:run_log.filled+1)
+    run_log.last == 1 && push!(slots, 1)
+    sort!(slots; by = slot -> _stamp_at(run_log, slot).boundary)
 end
 
 """The count of the log's retained slots, read off its counters alone (see `_log_line`)."""
-_retained_count(run_log::RunLog) =
-    run_log.first == 0 ? 0 : 1 + run_log.live + run_log.last_alone
+_retained_count(run_log::RunLog) = run_log.filled + (run_log.last == 1)
 
 function _write_slot!(run_log::RunLog, slot::Int, snapshot::Snapshot)
     page, column = _page_column(run_log, slot)
@@ -1108,7 +925,7 @@ function _write_status!(run_log::RunLog, log_page::LogPage, slot::Int, column::I
         log_page.writers[i, column] = WriterRow(record.totals,
                                                 something(record.heartbeat, NaN),
                                                 _task_code(record.task_state))
-        noisy |= !isempty(record.recent) || record.suppressed !== KindCounts()
+        noisy |= !isempty(record.recent) || record.suppressed !== NO_COUNTS
     end
     if noisy
         run_log.noisy[slot] = [(record.recent, record.suppressed) for record in status.writers]
@@ -1127,7 +944,7 @@ function _status_at(run_log::RunLog, slot::Int)
     writers = Vector{WriterStatus}(undef, length(run_log.names))
     for (i, who) in enumerate(run_log.names)
         record = log_page.writers[i, column]
-        recent, suppressed = noisy === nothing ? (EMPTY_RECENT, KindCounts()) : noisy[i]
+        recent, suppressed = noisy === nothing ? (EMPTY_RECENT, NO_COUNTS) : noisy[i]
         writers[i] = WriterStatus(who, recent, suppressed, record.totals,
                                   isnan(record.heartbeat) ? nothing : record.heartbeat,
                                   _decoded_task_state(record.task_state))
@@ -1144,7 +961,7 @@ _stamp_at(run_log::RunLog, slot::Int) =
 function _logged_addr(addr::CellAddr{P,K}, ranges::NamedTuple) where {P,K}
     offsets = Int[]
     for (k, L) in enumerate(leaf_eltypes(P))
-        span = addr.offsets[k] .+ (1:count(==(L), leaf_types(P)))
+        span = addr.offsets[k] .+ (1:count(==(L), cell_types(P)))
         before, found = 0, false
         for range in getfield(ranges, _cell_key(L))
             if first(range) ≤ first(span) && last(span) ≤ last(range)

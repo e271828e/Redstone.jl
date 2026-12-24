@@ -132,14 +132,7 @@ _consumer_wire(d) =
 # Design: §13.8.
 _cycle(d::AlgebraicCycle) =
     (members = d.members,
-     wires = [(from = _terminal_endpoint(p), to = _terminal_endpoint(c)) for (p, c) in d.wires])
-
-# Design: D-437.
-# A face holds no `/`, so the last one splits the path from the port.
-function _terminal_endpoint(terminal::String)
-    i = findlast('/', terminal)
-    (path = terminal[1:prevind(terminal, i)], port = terminal[nextind(terminal, i):end])
-end
+     wires = [(from = _endpoint(p), to = _endpoint(c)) for (p, c) in d.wires])
 
 # --- the structure section ------------------------------------------------------
 
@@ -237,7 +230,8 @@ function _primitive_node(identity::NamedTuple, entry::ComponentEntry)
           (class = "primitive", tier = tier_word(entry.tier), timing = _timing(entry.timing),
            rates = [_rate_link(link) for link in entry.rates]),
           _type_identity(typeof(instance)),
-          (inputs = _primitive_faces(u_types, instance), outputs = _primitive_faces(y_types, instance),
+          (inputs = _primitive_faces(u_types, entry.declared.ins),
+           outputs = _primitive_faces(y_types, entry.declared.outs),
            parameters = _parameters(instance)))
 end
 
@@ -254,8 +248,8 @@ function _assembly_node(identity::NamedTuple, level::LevelEntry)
     merge(identity,
           (class = "assembly",),
           _type_identity(typeof(instance)),
-          (inputs = [(name = String(face),) for face in _boundary_inputs(level)],
-           outputs = [(name = String(face),) for face in _boundary_outputs(level)],
+          (inputs = [(name = String(face),) for face in level.inputs],
+           outputs = [(name = String(face),) for face in level.outputs],
            wires = [(from = _endpoint(producer), to = _endpoint(consumer))
                     for (producer, consumer) in level.wires],
            parameters = _parameters(instance)))
@@ -266,13 +260,11 @@ _endpoint((path, port)::Tuple{String,Symbol}) = (path = path, port = String(port
 # --- faces and the kind marker --------------------------------------------------
 
 # Design: §8.2, §13.9, D-437.
-function _primitive_faces(fn, @nospecialize(instance))
-    _declares(fn, instance) || return NamedTuple[]
-    decl = invoke_declaration(fn, instance)
+function _primitive_faces(fn, contract::Keyed)
     NamedTuple[fn === u_types ?
                    merge(_primitive_face(name, _unmarked(P)), (no_feedthrough = _withholds(P),)) :
                    _primitive_face(name, P)
-               for (name, P) in pairs(_keyed(decl, default_name(fn)))]
+               for (name, P) in pairs(contract)]
 end
 
 function _primitive_face(name::Symbol, @nospecialize(declared::Type))
@@ -347,8 +339,9 @@ function _alias(@nospecialize(component_type::Type))
     matches = Pair{Symbol,Type}[]
     for name in names(type_module; all = true)
         bound = _constant(type_module, name)
-        bound isa DataType || bound isa UnionAll || continue
-        Base.unwrap_unionall(bound).name === base.name && bound !== base.name.wrapper &&
+        bound isa Type || continue
+        bound_body = Base.unwrap_unionall(bound)   # a `Union` under a parametric union's `const`
+        bound_body isa DataType && bound_body.name === base.name && bound !== base.name.wrapper &&
             component_type <: bound && push!(matches, name => bound)
     end
     isempty(matches) && return nothing

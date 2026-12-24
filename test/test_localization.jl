@@ -16,6 +16,19 @@ frame_top!(hooks::RecordingHooks) = (hooks.tops += 1; false)
 settled!(hooks::RecordingHooks) =
     (push!(hooks.boundaries, hooks.model.exec.clock.t); hooks.abandon)
 
+# Resets where `level` falls to its state. Its derivative is undefined past 0.2,
+# which a Heun step from 0 ends beyond with neither stage there.
+struct ShortDomain <: AbstractComponent end
+x_init(::ShortDomain) = (q = 0.0,)
+m_init(::ShortDomain) = (count = 0,)
+u_types(::ShortDomain) = (level = Float64,)
+y_types(::ShortDomain) = (q = Float64,)
+y_state(::ShortDomain, (; x)) = (q = x.q,)
+x_deriv(::ShortDomain, (; x, t)) = x.q > 0.2 ? throw(DomainError(x.q)) : (q = 1.0 + 40t,)
+short_domain_guard(::ShortDomain, (; x, u)) = x.q - u.level
+short_domain_handler(::ShortDomain, (; m)) = (x = (q = 0.0,), m = (count = m.count + 1,))
+state_events(::ShortDomain) = (hit = StateEvent(short_domain_guard, short_domain_handler),)
+
 function test_localization()
     @testset "a localized event fires at t*, within tol of the true crossing (§10.4)" begin
         # Linear trajectory: RK4 and the cubic Hermite are both exact, so the stamp
@@ -81,6 +94,14 @@ function test_localization()
         @test modes(sim, "c").t_fired == Float64(4 * sim.model.deployment.Δt_frame)     # the grid point itself
         @test modes(unfired, "c").count == 0
         @test state(sim, "r") === state(unfired, "r")
+    end
+
+    @testset "a trigger the validation refuses evaluates no arrival derivative (§10.4, D-182)" begin
+        sim = Simulation(fed(ShortDomain(), "level"); Δt_frame = 1//10, algorithm = Heun())
+        init!(sim, set(u = (in = 10.0,)))
+        stage!(sim, "in" => 0.0)
+        step!(sim)
+        @test modes(sim, "c").count == 1 && state(sim, "c").q == 0.0
     end
 
     @testset "t* = tₙ₊₁ exactly degenerates to the grid boundary (§10.4)" begin
@@ -229,8 +250,8 @@ function test_localization()
         step!(relaxed; frames = 2)                     # the recording runs past the replay's end
         replayed_sim = Simulation(single(Relaxer(1.0, 0.05, 0.001)); Δt_frame = 1//10)
         init!(replayed_sim)
-        @test_logs (:warn, r"ChatteringBudget from loop") #=
-            =# replay!(replayed_sim, trace(relaxed); t_end = 0.3)
+        replay!(replayed_sim, trace(relaxed))
+        @test_logs (:warn, r"ChatteringBudget from loop") run!(replayed_sim; t_end = 0.3)
         @test mode(replayed_sim) === :replay           # every drain was the replay's
         @test writer_status(latest(replayed_sim), "loop").totals.chattering ==
               original_status.totals.chattering
@@ -285,8 +306,10 @@ function test_localization()
         @test d isa DeploymentInvalid && d.parameter === :localization_tol
         d = only(diagnostics(failure(() -> Simulation(model; Δt_frame = 1//10, localization_tol = Inf))))
         @test d isa DeploymentInvalid && d.parameter === :localization_tol && d.reason === :range && d.value === Inf
-        d = only(diagnostics(failure(() -> Simulation(model; Δt_frame = 1//10, localization_budget = 0))))
-        @test d isa DeploymentInvalid && d.parameter === :localization_budget
+        for bad in (0, true, big(2)^70)
+            d = only(diagnostics(failure(() -> Simulation(model; Δt_frame = 1//10, localization_budget = bad))))
+            @test d isa DeploymentInvalid && d.parameter === :localization_budget && d.value === bad
+        end
     end
 
     @testset "localization compiles out at a non-nominal activation (§9.4, D-052)" begin
@@ -314,8 +337,8 @@ function test_localization()
         init!(quiet_standalone)
         frames!(quiet_standalone, 2)
         @test allocated_bytes(frame!, quiet_standalone, 3) == 0
-        quiet_hooks = LoopHooks(quiet_sim, quiet_sim.data_plane.roster, nothing, none_ignored)
-        quiet_bytes = allocated_bytes(publish!, quiet_sim, quiet_sim.data_plane.roster)
+        quiet_hooks = LoopHooks(quiet_sim, nothing, none_ignored)
+        quiet_bytes = allocated_bytes(publish!, quiet_sim)
         @test allocated_bytes(frame!, quiet_sim.model, 3, quiet_hooks) == quiet_bytes
 
         # A localizing frame: one crossing, θ = 0 validation, ẋₙ₊₁, the bracketing
@@ -326,8 +349,8 @@ function test_localization()
         # localization machinery's.
         localizing_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10)
         init!(localizing_sim; log_signals = false, log_status = false)
-        publish_bytes = allocated_bytes(publish!, localizing_sim, localizing_sim.data_plane.roster)
-        hooks = LoopHooks(localizing_sim, localizing_sim.data_plane.roster, nothing, none_ignored)
+        publish_bytes = allocated_bytes(publish!, localizing_sim)
+        hooks = LoopHooks(localizing_sim, nothing, none_ignored)
         init!(localizing_sim; log_signals = false, log_status = false); frame!(localizing_sim.model, 1, hooks)   # warm the localizing frame
         init!(localizing_sim; log_signals = false, log_status = false)
         @test allocated_bytes(frame!, localizing_sim.model, 1, hooks) == 2 * publish_bytes
@@ -413,7 +436,7 @@ function test_localization()
                                local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//1000)
         init!(sim; log_signals = false, log_status = false)
         step!(sim; frames = 10)
-        publish_bytes = allocated_bytes(publish!, sim, sim.data_plane.roster)
+        publish_bytes = allocated_bytes(publish!, sim)
         advance(n) = (init!(sim; log_signals = false, log_status = false); allocated_bytes(step!, sim; frames = n))
         advance(1000)
         @test advance(2000) - advance(1000) == 1000 * publish_bytes
@@ -427,7 +450,7 @@ function test_localization()
                              Δt_frame = 1//1000)
         init!(watched; log_signals = false, log_status = false)
         step!(watched; frames = 10)
-        watched_bytes = allocated_bytes(publish!, watched, watched.data_plane.roster)
+        watched_bytes = allocated_bytes(publish!, watched)
         advance_watched(n) = (init!(watched; log_signals = false, log_status = false);
                               allocated_bytes(step!, watched; frames = n))
         advance_watched(1000)

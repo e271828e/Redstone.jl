@@ -70,6 +70,26 @@ function check_time_constant(name, value; zero_legal::Bool = false)
     nothing
 end
 
+# --- the events of a channel (§5.2, §10.4) --------------------------------------
+
+# `x[1]` reads a scalar as its own one channel, and only the write needs both
+# methods.
+set_channel(x::Real, value, _) = oftype(x, value)
+set_channel(x::StaticArray, value, i) = Base.setindex(x, value, i)
+
+"""
+The state events of the `(guard, handler)` pairs `laws`, one per channel of `V`
+passed as each half's last argument, their names ending in it over an array.
+"""
+channel_events(::Type{V}, laws) where {V <: Real} = map(law -> channel_event(law, 1), laws)
+channel_events(::Type{V}, laws) where {V <: StaticArray} =
+    (; (Symbol(name, :_, i) => channel_event(law, i) for (name, law) in pairs(laws) for i in 1:length(V))...)
+channel_event((guard, handler), i) =
+    StateEvent((c, bundle) -> guard(c, bundle, i), (c, bundle) -> handler(c, bundle, i))
+
+"""The sign-form `guard`, or its `Bool` form, which is not localized."""
+guard_form(guard, localized) = localized ? guard : (c, bundle, i) -> guard(c, bundle, i) >= 0
+
 include("library/junctions.jl")
 include("library/sources.jl")
 include("library/continuous.jl")

@@ -111,6 +111,22 @@ x_deriv(c::FirstOrderLag, (; x, u)) = (u - x) ./ c.τ
 first_nonzero(a, b) = a != 0 ? a : b
 first_nonzero(a, b, c) = first_nonzero(a, first_nonzero(b, c))
 
+# `side` is the code of a limit, `1` at `upper` and `-1` at `lower`. A law never
+# reads a reduction over the vector, whose hit guard would hold for good once one
+# component sits on its limit.
+limit(c, side) = side == 1 ? c.upper : c.lower
+# The gate is on strictly inward input. Gated on the mode alone, an input of
+# exactly zero reads `-0.0`, which holds, and frees the mode with `x` on the
+# limit.
+function leave_law(side, localized)
+    guard(_, (; m, u), i) = (v = side * data_input(u)[i]; m[i] == side && v < 0 ? -v : -one(v))
+    handler(_, (; m), i) = (m = set_channel(m, 0, i),)
+    (guard_form(guard, localized), handler)
+end
+limit_events(::Type{V}, hit_law, localized) where {V} =
+    channel_events(V, (hit_upper = hit_law(1), hit_lower = hit_law(-1),
+                       leave_upper = leave_law(1, localized), leave_lower = leave_law(-1, localized)))
+
 # Design: §2.3, §10.4, §10.6, D-179, D-437, D-438,
 # `limited_integrator_variants.md`.
 """
@@ -202,65 +218,21 @@ u_types(::LimitedIntegrator{V, L, R}) where {V, L, R} = reset_ports(V, Val(R))
 y_types(::LimitedIntegrator{V}) where {V} = (out = V, saturation = saturation_type(V))
 y_state(::LimitedIntegrator, (; x, m)) = (out = x, saturation = m)
 x_deriv(::LimitedIntegrator, (; u, m)) = (v = data_input(u); ifelse.(m .== 0, v, zero(v)))
-# Gating the hit guards by the mode would re-saturate the component once a
-# leave handler frees it. They read `u` on the limit, where `x - limit` alone
-# holds at `0` and a return within one step runs past the stop.
-hit_upper_guard(c::LimitedIntegrator, (; x, u)) = first_nonzero(x - c.upper, data_input(u))
-hit_lower_guard(c::LimitedIntegrator, (; x, u)) = first_nonzero(c.lower - x, -data_input(u))
-# The leave guards gate on strictly inward input. Gated on the mode alone, an
-# input of exactly zero reads `-0.0`, which holds, and frees the mode with `x`
-# on the limit.
-leave_upper_guard(::LimitedIntegrator{V, true}, (; m, u)) where {V} =
-    (v = data_input(u); m == 1 && v < 0 ? -v : -one(v))
-leave_lower_guard(::LimitedIntegrator{V, true}, (; m, u)) where {V} =
-    (v = data_input(u); m == -1 && v > 0 ? v : -one(v))
-leave_upper_guard(::LimitedIntegrator{V, false}, (; m, u)) where {V} =
-    m == 1 && data_input(u) < 0
-leave_lower_guard(::LimitedIntegrator{V, false}, (; m, u)) where {V} =
-    m == -1 && data_input(u) > 0
-hit_upper_handler(c::LimitedIntegrator, _) = (x = c.upper, m = Int8(1))
-hit_lower_handler(c::LimitedIntegrator, _) = (x = c.lower, m = Int8(-1))
-leave_handler(::LimitedIntegrator, _) = (m = Int8(0),)
+# Gating the hit guard by the mode would re-saturate the component once a leave
+# handler frees it. It reads `u` on the limit, where `x - limit` alone holds at
+# `0` and a return within one step runs past the stop.
+function integrator_hit_law(side)
+    guard(c, (; x, u), i) = first_nonzero(side * (x[i] - limit(c, side)[i]), side * data_input(u)[i])
+    handler(c, (; x, m), i) = (x = set_channel(x, limit(c, side)[i], i), m = set_channel(m, side, i))
+    (guard, handler)
+end
 # Clamped, with the code it earns: a reset onto a limit whose hit guard already
 # holds would otherwise leave `x` beyond it, free.
 reset_handler(c::LimitedIntegrator, _) =
     (x = clamp.(c.x0, c.lower, c.upper), m = saturation_code.(c.x0, c.lower, c.upper))
-state_events(c::LimitedIntegrator{V, L, false}) where {V, L} = limit_events(c)
-state_events(c::LimitedIntegrator{V, L, true}) where {V, L} =
-    (limit_events(c)..., reset = StateEvent(reset_guard, reset_handler))
-limit_events(::LimitedIntegrator{V}) where {V <: Real} =
-    (hit_upper = StateEvent(hit_upper_guard, hit_upper_handler),
-     hit_lower = StateEvent(hit_lower_guard, hit_lower_handler),
-     leave_upper = StateEvent(leave_upper_guard, leave_handler),
-     leave_lower = StateEvent(leave_lower_guard, leave_handler))
-# Per component, never a reduction over the vector. A reduced hit guard holds
-# for good once one component sits on its limit, so a second arrival makes no
-# edge, and gating it by the mode brings back the re-saturation above.
-function limit_events(::LimitedIntegrator{V, L}) where {V <: StaticArray, L}
-    N = length(V)
-    hit_upper = ntuple(N) do i
-        StateEvent((c, (; x, u)) -> first_nonzero(x[i] - c.upper[i], data_input(u)[i]),
-                   (c, (; x, m)) -> (x = Base.setindex(x, c.upper[i], i),
-                                     m = Base.setindex(m, Int8(1), i)))
-    end
-    hit_lower = ntuple(N) do i
-        StateEvent((c, (; x, u)) -> first_nonzero(c.lower[i] - x[i], -data_input(u)[i]),
-                   (c, (; x, m)) -> (x = Base.setindex(x, c.lower[i], i),
-                                     m = Base.setindex(m, Int8(-1), i)))
-    end
-    leave_upper = ntuple(N) do i
-        guard = L ? ((c, (; m, u)) -> (v = data_input(u)[i]; m[i] == 1 && v < 0 ? -v : -one(v))) :
-                    ((c, (; m, u)) -> m[i] == 1 && data_input(u)[i] < 0)
-        StateEvent(guard, (c, (; m)) -> (m = Base.setindex(m, Int8(0), i),))
-    end
-    leave_lower = ntuple(N) do i
-        guard = L ? ((c, (; m, u)) -> (v = data_input(u)[i]; m[i] == -1 && v > 0 ? v : -one(v))) :
-                    ((c, (; m, u)) -> m[i] == -1 && data_input(u)[i] > 0)
-        StateEvent(guard, (c, (; m)) -> (m = Base.setindex(m, Int8(0), i),))
-    end
-    names = (ntuple(i -> Symbol(:hit_upper_, i), N)..., ntuple(i -> Symbol(:hit_lower_, i), N)...,
-             ntuple(i -> Symbol(:leave_upper_, i), N)..., ntuple(i -> Symbol(:leave_lower_, i), N)...)
-    NamedTuple{names}((hit_upper..., hit_lower..., leave_upper..., leave_lower...))
+function state_events(::LimitedIntegrator{V, L, R}) where {V, L, R}
+    events = limit_events(V, integrator_hit_law, L)
+    R ? (; events..., reset = StateEvent(reset_guard, reset_handler)) : events
 end
 
 # Design: §2.3, §10.4, §10.6, D-179, D-437, D-438,
@@ -355,55 +327,13 @@ function x_deriv(::LimitedDoubleIntegrator, (; x, u, m))
     free = m .== 0
     (q = ifelse.(free, x.v, zero(x.v)), v = ifelse.(free, u, zero(u)))
 end
-# On the limit a hit guard reads `v` before `u`. Reading `u` at rest alone, a
-# slow departure whose `q` rounds back onto the limit holds at `0` with `v`
-# nonzero, and the hit re-fires each step, erasing `v`.
-hit_upper_guard(c::LimitedDoubleIntegrator, (; x, u)) = first_nonzero(x.q - c.upper, x.v, u)
-hit_lower_guard(c::LimitedDoubleIntegrator, (; x, u)) = first_nonzero(c.lower - x.q, -x.v, -u)
-# Strict leave guards and ungated hit guards (see `LimitedIntegrator`).
-leave_upper_guard(::LimitedDoubleIntegrator{V, true}, (; m, u)) where {V} =
-    m == 1 && u < 0 ? -u : -one(u)
-leave_lower_guard(::LimitedDoubleIntegrator{V, true}, (; m, u)) where {V} =
-    m == -1 && u > 0 ? u : -one(u)
-leave_upper_guard(::LimitedDoubleIntegrator{V, false}, (; m, u)) where {V} =
-    m == 1 && u < 0
-leave_lower_guard(::LimitedDoubleIntegrator{V, false}, (; m, u)) where {V} =
-    m == -1 && u > 0
-hit_upper_handler(c::LimitedDoubleIntegrator, _) = (x = (q = c.upper, v = zero(c.upper)), m = Int8(1))
-hit_lower_handler(c::LimitedDoubleIntegrator, _) = (x = (q = c.lower, v = zero(c.lower)), m = Int8(-1))
-leave_handler(::LimitedDoubleIntegrator, _) = (m = Int8(0),)
-state_events(c::LimitedDoubleIntegrator) = limit_events(c)
-limit_events(::LimitedDoubleIntegrator{V}) where {V <: Real} =
-    (hit_upper = StateEvent(hit_upper_guard, hit_upper_handler),
-     hit_lower = StateEvent(hit_lower_guard, hit_lower_handler),
-     leave_upper = StateEvent(leave_upper_guard, leave_handler),
-     leave_lower = StateEvent(leave_lower_guard, leave_handler))
-# Per component (see `limit_events(::LimitedIntegrator)`).
-function limit_events(::LimitedDoubleIntegrator{V, L}) where {V <: StaticArray, L}
-    N = length(V)
-    hit_upper = ntuple(N) do i
-        StateEvent((c, (; x, u)) -> first_nonzero(x.q[i] - c.upper[i], x.v[i], u[i]),
-                   (c, (; x, m)) -> (x = (q = Base.setindex(x.q, c.upper[i], i),
-                                          v = Base.setindex(x.v, zero(eltype(V)), i)),
-                                     m = Base.setindex(m, Int8(1), i)))
-    end
-    hit_lower = ntuple(N) do i
-        StateEvent((c, (; x, u)) -> first_nonzero(c.lower[i] - x.q[i], -x.v[i], -u[i]),
-                   (c, (; x, m)) -> (x = (q = Base.setindex(x.q, c.lower[i], i),
-                                          v = Base.setindex(x.v, zero(eltype(V)), i)),
-                                     m = Base.setindex(m, Int8(-1), i)))
-    end
-    leave_upper = ntuple(N) do i
-        guard = L ? ((c, (; m, u)) -> m[i] == 1 && u[i] < 0 ? -u[i] : -one(u[i])) :
-                    ((c, (; m, u)) -> m[i] == 1 && u[i] < 0)
-        StateEvent(guard, (c, (; m)) -> (m = Base.setindex(m, Int8(0), i),))
-    end
-    leave_lower = ntuple(N) do i
-        guard = L ? ((c, (; m, u)) -> m[i] == -1 && u[i] > 0 ? u[i] : -one(u[i])) :
-                    ((c, (; m, u)) -> m[i] == -1 && u[i] > 0)
-        StateEvent(guard, (c, (; m)) -> (m = Base.setindex(m, Int8(0), i),))
-    end
-    names = (ntuple(i -> Symbol(:hit_upper_, i), N)..., ntuple(i -> Symbol(:hit_lower_, i), N)...,
-             ntuple(i -> Symbol(:leave_upper_, i), N)..., ntuple(i -> Symbol(:leave_lower_, i), N)...)
-    NamedTuple{names}((hit_upper..., hit_lower..., leave_upper..., leave_lower...))
+# Ungated (see `integrator_hit_law`), and `v` read before `u`. By `u` alone, a
+# slow departure whose `q` rounds back onto the limit holds at `0`, and the hit
+# re-fires each step, erasing `v`.
+function double_integrator_hit_law(side)
+    guard(c, (; x, u), i) = first_nonzero(side * (x.q[i] - limit(c, side)[i]), side * x.v[i], side * u[i])
+    handler(c, (; x, m), i) = (x = (q = set_channel(x.q, limit(c, side)[i], i), v = set_channel(x.v, 0, i)),
+                               m = set_channel(m, side, i))
+    (guard, handler)
 end
+state_events(::LimitedDoubleIntegrator{V, L}) where {V, L} = limit_events(V, double_integrator_hit_law, L)

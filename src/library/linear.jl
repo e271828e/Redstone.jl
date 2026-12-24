@@ -1,6 +1,6 @@
 # The library's linear systems (§13.7): the state space and the transfer
-# function, and their four discrete twins, which the inventory lists under the
-# discrete tier.
+# function, their discrete twins and the discretized form of either, which the
+# inventory lists under the discrete tier.
 
 # --- the linear systems (§13.7, §5.3, D-313) ------------------------------------
 
@@ -86,7 +86,7 @@ is a gain.
 - `x0`: the initial state, in the coordinates of `A`, a vector of length `n_x`,
   or a real when `n_x` is one.
 
-See also [`TransferFunction`](@ref), [`DiscretizedStateSpace`](@ref).
+See also [`TransferFunction`](@ref), [`Discretized`](@ref).
 """
 struct StateSpace{NX, NU, NY, FT, LA, LB, LC, LD} <: AbstractLinearSystem{FT}
     A::SMatrix{NX, NX, Float64, LA}
@@ -178,7 +178,17 @@ function transfer_coefficients(num, den, zero_roots, pole_roots, gain)
         "give `num` and `den`, or `zeros`, `poles` and `gain`, not both spellings"))
     by_roots || (num !== nothing && den !== nothing) || throw(ArgumentError(
         "give `num` and `den`, or `zeros`, `poles` and `gain`"))
-    by_roots || return num, den
+    if by_roots
+        num, den = root_coefficients(zero_roots, pole_roots, gain)
+    end
+    length(den) < 2 && throw(ArgumentError(
+        "a transfer function of order zero is a gain, which is written in a stage body, not a library component"))
+    length(num) <= length(den) || throw(ArgumentError(
+        "`num` has $(length(num)) coefficients where `den` has $(length(den)), an improper transfer function"))
+    iszero(first(den)) && throw(ArgumentError("the leading coefficient of `den` is zero"))
+    num, den
+end
+function root_coefficients(zero_roots, pole_roots, gain)
     pole_roots === nothing && throw(ArgumentError("`zeros` or `gain` is given without `poles`"))
     gain === nothing || gain isa Real || throw(ArgumentError("`gain` is $gain where a real number is needed"))
     zero_roots = something(zero_roots, ())
@@ -241,8 +251,7 @@ zero, a pole at the origin, which has no steady state.
 - `u0`: the constant input whose steady state the component starts at, `0.0` for
   rest.
 
-See also [`DiscreteTransferFunction`](@ref),
-[`DiscretizedTransferFunction`](@ref).
+See also [`DiscreteTransferFunction`](@ref), [`Discretized`](@ref).
 """
 struct TransferFunction{N, FT, M, K, LA} <: AbstractLinearSystem{FT}
     num::NTuple{M, Float64}
@@ -255,11 +264,6 @@ TransferFunction(num::NTuple{M, Float64}, den::NTuple{K, Float64},
 function TransferFunction(; num = nothing, den = nothing, zeros = nothing, poles = nothing,
                             gain = nothing, u0 = 0.0)
     num, den = transfer_coefficients(num, den, zeros, poles, gain)
-    length(den) < 2 && throw(ArgumentError(
-        "a transfer function of order zero is a gain, which is written in a stage body, not a library component"))
-    length(num) <= length(den) || throw(ArgumentError(
-        "`num` has $(length(num)) coefficients where `den` has $(length(den)), an improper transfer function"))
-    iszero(first(den)) && throw(ArgumentError("the leading coefficient of `den` is zero"))
     iszero(u0) || !iszero(last(den)) ||
         throw(ArgumentError("`u0` is $u0 where `den` has a pole at the origin, which has no steady state"))
     (; A, B, C, D) = realize(num, den)
@@ -292,7 +296,7 @@ direct term is nonzero and the output comes from stage 2.
 Every discrete linear system has the input `u` and the output `y`.
 
 See also [`DiscreteStateSpace`](@ref), [`DiscreteTransferFunction`](@ref),
-[`DiscretizedStateSpace`](@ref), [`DiscretizedTransferFunction`](@ref).
+[`Discretized`](@ref).
 """
 abstract type AbstractDiscreteLinearSystem{FT} <: AbstractComponent end
 
@@ -341,7 +345,7 @@ holds its last value.
 The matrices presuppose the period they were designed at. That period is the
 one the component's [rate scope](@ref g-rate-scope) gives it, bound at
 deployment after the component is built, so the component cannot check it. A
-system that should follow its period is a [`DiscretizedStateSpace`](@ref).
+system that should follow its period is a [`Discretized`](@ref) one.
 
 # Keywords
 
@@ -417,7 +421,7 @@ component cannot check, as for `DiscreteStateSpace`.
 - `u0`: the constant input whose steady state the component starts at, `0.0` for
   rest.
 
-See also [`DiscretizedTransferFunction`](@ref).
+See also [`Discretized`](@ref).
 """
 struct DiscreteTransferFunction{N, FT, M, K, LA} <: AbstractDiscreteLinearSystem{FT}
     num::NTuple{M, Float64}
@@ -427,11 +431,6 @@ end
 function DiscreteTransferFunction(; num = nothing, den = nothing, zeros = nothing, poles = nothing,
                                     gain = nothing, u0 = 0.0)
     num, den = transfer_coefficients(num, den, zeros, poles, gain)
-    length(den) < 2 && throw(ArgumentError(
-        "a transfer function of order zero is a gain, which is written in a stage body, not a library component"))
-    length(num) <= length(den) || throw(ArgumentError(
-        "`num` has $(length(num)) coefficients where `den` has $(length(den)), an improper transfer function"))
-    iszero(first(den)) && throw(ArgumentError("the leading coefficient of `den` is zero"))
     monic = collect(den) ./ first(den)
     iszero(u0) || abs(sum(monic)) > 1e-12 * sum(abs, monic) ||
         throw(ArgumentError("`u0` is $u0 where `den` has a pole at `z = 1`, which has no steady state"))
@@ -445,102 +444,46 @@ realization(c::DiscreteTransferFunction, _) = c.realization
 
 # Design: §6.3, §8.7, §9.4, D-263, `linear_systems.md`.
 """
-    DiscretizedStateSpace(continuous::StateSpace) -> DiscretizedStateSpace
-    DiscretizedStateSpace(; A::AbstractMatrix, B::AbstractMatrix, C::AbstractMatrix,
-                          D::AbstractMatrix = zeros(size(C, 1), size(B, 2)),
-                          x0 = zeros(size(A, 1))) -> DiscretizedStateSpace
+    Discretized(continuous::AbstractLinearSystem) -> Discretized
 
-A discrete [primitive](@ref g-primitive) that runs a continuous state-space
-system through a zero-order hold at each [tick](@ref g-tick).
+A discrete [primitive](@ref g-primitive) that runs a continuous linear system
+through a zero-order hold at each [tick](@ref g-tick).
 
-The [library component](@ref g-library-component) runs the [`StateSpace`](@ref)
-`continuous`, or the one its keywords build, on the discrete
-[tier](@ref g-tier). At each tick it takes the zero-order hold
+The [library component](@ref g-library-component) runs `continuous`, a
+[`StateSpace`](@ref) or a [`TransferFunction`](@ref), on the discrete
+[tier](@ref g-tier), as in
+`Discretized(TransferFunction(num = (1,), den = (0.5, 1)))`. At each tick it
+takes the zero-order hold
 
     A_d = e^{A Δt}        B_d = (∫₀^Δt e^{Aτ} dτ) B
 
 with `C` and `D` unchanged. The hold is exact for an input held constant over
-each period, so the samples are the continuous system's own.
+each period, so the samples are the continuous system's own. A design that wants
+Tustin's frequency response discretizes externally and uses
+[`DiscreteTransferFunction`](@ref) or [`DiscreteStateSpace`](@ref).
 
 `Δt` is the [component](@ref g-component)'s own period, so the component follows
 the rate its [rate scope](@ref g-rate-scope) gives it. It carries no period of
-its own, where a [`DiscreteStateSpace`](@ref) presupposes one.
+its own, where a `DiscreteStateSpace` presupposes one.
 
-The keywords and their refusals are those of `StateSpace`. The
-[feedthrough](@ref g-feedthrough) class, the [ports](@ref g-port) and `x0` are
-the continuous component's, `x0` in its coordinates.
+The [feedthrough](@ref g-feedthrough) class, the [ports](@ref g-port) and the
+initial state are the continuous system's, the state in its coordinates.
 
 The discrete tier never follows the scalar of an
 [activation](@ref g-activation), so under a `Dual` activation the component
 holds its last value.
 
-# Keywords
-
-- `A`: the `n_x × n_x` state matrix.
-- `B`: the `n_x × n_u` input matrix.
-- `C`: the `n_y × n_x` output matrix.
-- `D`: the `n_y × n_u` direct matrix, zero by default.
-- `x0`: the initial state, in the coordinates of `A`, a vector of length `n_x`,
-  or a real when `n_x` is one.
-
-See also [`DiscretizedTransferFunction`](@ref),
-[`AbstractDiscreteLinearSystem`](@ref).
+See also [`AbstractDiscreteLinearSystem`](@ref).
 """
-struct DiscretizedStateSpace{NX, NU, NY, FT, LA, LB, LC, LD} <: AbstractDiscreteLinearSystem{FT}
-    continuous::StateSpace{NX, NU, NY, FT, LA, LB, LC, LD}
+struct Discretized{FT, S <: AbstractLinearSystem{FT}} <: AbstractDiscreteLinearSystem{FT}
+    continuous::S
 end
-DiscretizedStateSpace(; kwargs...) = DiscretizedStateSpace(StateSpace(; kwargs...))
-held(c::DiscretizedStateSpace) = c.continuous
+held(c::Discretized) = realization(c.continuous)
+realization(c::Discretized, Δt) = zero_order_hold(held(c), Δt)
 # Assembled by `vcat` and `hcat`: the bracket spelling goes through a static
 # `hvcat` that allocates on every call.
-function realization(c::DiscretizedStateSpace{NX, NU}, Δt) where {NX, NU}
-    (; A, B, C, D) = c.continuous
+function zero_order_hold((; A, B, C, D)::StateSpace{NX, NU}, Δt) where {NX, NU}
     augmented = vcat(hcat(A, B), hcat(zeros(SMatrix{NU, NX, Float64}), zeros(SMatrix{NU, NU, Float64})))
     exponential = exp(augmented * Δt)
     (; A = exponential[SOneTo(NX), SOneTo(NX)], B = exponential[SOneTo(NX), SUnitRange(NX + 1, NX + NU)], C, D)
 end
-
-# Design: §6.3, `linear_systems.md`.
-"""
-    DiscretizedTransferFunction(; num, den, u0 = 0.0) -> DiscretizedTransferFunction
-    DiscretizedTransferFunction(; zeros = (), poles, gain = 1.0, u0 = 0.0) -> DiscretizedTransferFunction
-
-A discrete [primitive](@ref g-primitive) that runs a continuous transfer
-function through a zero-order hold at each [tick](@ref g-tick).
-
-The [library component](@ref g-library-component) takes the transfer function in
-`s` of [`TransferFunction`](@ref), with its keywords in either spelling, its
-refusals and its start at rest or at `G(0) u0`. It runs it on the discrete
-[tier](@ref g-tier) through the zero-order hold of
-[`DiscretizedStateSpace`](@ref). The hold is taken at each
-tick. It spans `Δt`, the [component](@ref g-component)'s own period. The degrees
-pick the [feedthrough](@ref g-feedthrough) class of
-[`AbstractDiscreteLinearSystem`](@ref) as for `TransferFunction`.
-
-The hold keeps the feedthrough class and matches the step response at the
-samples. A design that wants Tustin's frequency response discretizes externally
-and uses [`DiscreteTransferFunction`](@ref).
-
-# Keywords
-
-- `num`: the numerator's coefficients, highest power of `s` first, as a tuple or
-  a vector of reals.
-- `den`: the denominator's coefficients, highest power of `s` first, likewise.
-- `zeros`: the zeros in `s`, real or complex, as a tuple or a vector; none by
-  default.
-- `poles`: the poles in `s`, likewise.
-- `gain`: the factor on the numerator, `1.0` by default.
-- `u0`: the constant input whose steady state the component starts at, `0.0` for
-  rest.
-"""
-struct DiscretizedTransferFunction{N, FT, M, K, LA} <: AbstractDiscreteLinearSystem{FT}
-    num::NTuple{M, Float64}
-    den::NTuple{K, Float64}
-    realization::DiscretizedStateSpace{N, 1, 1, FT, LA, N, N, 1}
-end
-function DiscretizedTransferFunction(; kw...)
-    continuous = TransferFunction(; kw...)
-    DiscretizedTransferFunction(continuous.num, continuous.den, DiscretizedStateSpace(continuous.realization))
-end
-held(c::DiscretizedTransferFunction) = held(c.realization)
-realization(c::DiscretizedTransferFunction, Δt) = realization(c.realization, Δt)

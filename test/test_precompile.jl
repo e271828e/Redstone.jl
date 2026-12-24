@@ -1,13 +1,16 @@
 # --- the precompile workload (§9.7) ----------------------------------------------
-# A fresh process declares component types of its own, as a user's file does, then
-# runs the call that built the package image. A Redstone method it still compiles
-# is one the image lacks or one the declarations invalidated. `test_build.jl`'s
+# A fresh process declares component types, a device type and an operator of its
+# own, as a user's file and the packages it loads do, then runs the call that
+# built the package image. A Redstone method it still compiles is one the image
+# lacks or one the declarations invalidated. `test_build.jl`'s
 # specialization counts hold the other half, that a new type needs no new code.
 
-const DECLARE_THEN_WORKLOAD = """
+const DECLARATIONS = """
 using Redstone, StaticArrays
-import Redstone: AbstractComponent, StateEvent, x_init, s_init, m_init, u_types, y_types,
-    y_state, y_feedthrough, x_deriv, s_update, state_events
+import Redstone: AbstractComponent, AbstractDevice, StateEvent, StopFlag, NO_STOP, x_init,
+    s_init, m_init, ws_init, u_types, y_types, y_state, y_feedthrough, x_deriv, s_update,
+    x_projection, state_events, stop_reason, local_wires, input_wires, output_wires,
+    sample_times, init!, loop, shutdown!, unblock!
 
 struct Oscillator <: AbstractComponent end
 x_init(::Oscillator) = SVector(0.0, 0.0)
@@ -32,8 +35,73 @@ y_state(::Crossings, (; m)) = (count = m.count,)
 state_events(::Crossings) =
     (cross = StateEvent((_, (; u)) -> u - 0.02, (_, (; m)) -> (m = (count = m.count + 1,),)),)
 
-Redstone.workload()
+struct Attitude <: AbstractComponent end
+x_init(::Attitude) = SVector(1.0, 0.0)
+ws_init(::Attitude, ::Type{T}) where {T} = zeros(T, 2)
+y_types(::Attitude) = (stop = StopFlag,)
+y_state(::Attitude, _) = (stop = NO_STOP,)
+x_deriv(::Attitude, (; x)) = SVector(-x[2], x[1])
+x_projection(::Attitude, x) = x / sqrt(x[1]^2 + x[2]^2)
+stop_reason(::Attitude) = "never"
+
+struct Loop <: AbstractComponent
+    plant::Oscillator
+    ctl::Regulator
+end
+local_wires(::Loop) = ("ctl/u" => "plant/u", "plant/y" => "ctl/y")
+input_wires(::Loop) = ("r" => "ctl/r",)
+output_wires(::Loop) = ("plant/y" => "y",)
+sample_times(::Loop) = (;)
+
+struct Panel <: AbstractDevice end
+init!(::Panel) = nothing
+loop(::Panel, handle) = nothing
+shutdown!(::Panel) = nothing
+unblock!(::Panel) = nothing
+
+struct Polynomial{T} end
+Base.:*(p::P, ::T) where {T, P <: Polynomial{T}} = p
 """
+
+const DECLARE_THEN_WORKLOAD = DECLARATIONS * "Redstone.workload()"
+
+# A first session on a model of the declared components, from its build to its displays.
+const DECLARE_THEN_SESSION = DECLARATIONS * """
+import Redstone: Absolute, Group, Simulation, at, checkpoint, combine, get_output, init!, latest,
+    modes, override, overlay!, reads, replay!, restore!, run!, series, set, signal, stage!, state, step!, trace
+
+displayed(artifact) = sprint(show, MIME"text/plain"(), artifact)
+model = Group((regulator = Regulator(), body = Group((oscillator = Oscillator(), crossings = Crossings());
+            input_wires = ("force" => "oscillator/u",), local_wires = ("oscillator/y" => "crossings/u",),
+            output_wires = ("oscillator/y" => "position",)));
+    input_wires = ("reference" => "regulator/r",),
+    local_wires = ("regulator/u" => "body/force", "body/position" => "regulator/y"),
+    sample_times = (regulator = Absolute(1//50),))
+sim = Simulation(model; Δt_frame = 1//100)
+displayed(sim.model.deployment.build)
+condition = combine(set(u = (reference = 0.0,)), at("body/oscillator", set(x = SVector(0.0, 0.1))))
+init!(sim, override(condition, set(u = (reference = 1.0,))))
+step!(sim; t_plus = 1)
+stage!(sim, "reference" => 0.5)
+run!(sim; t_end = 3.0)
+displayed(sim)
+signal(sim, "body/crossings", :count), state(sim, "body/oscillator"), modes(sim, "body/crossings"), latest(sim)
+displayed(series(sim, reads(position = get_output("body/oscillator"), count = get_output("body/crossings", :count))))
+replay!(sim, trace(sim))
+run!(sim)
+overlay!(sim, at("regulator", set(s = 0.1)))
+restore!(sim, checkpoint(sim))
+"""
+
+# The functions of Redstone a new model may still compile, one line per cause.
+const COMPILED_PER_MODEL = Set([
+    "x_deriv", "y_state", "y_feedthrough", "s_update",             # its own stages
+    "invoke_probed", "_check_handler",                             # the probe of its guards and handlers
+    "_run_chunk",                                                  # the chunks of its entries
+    "flatten!",                                                    # the shape of a state
+    "Group", "set", "combine", "override", "reads", "Series",      # the labels and shapes it writes
+    "Simulation",                                                  # the entry of a keyword call
+])
 
 # A first harness stage on the workload's model. The trace names only a
 # compile's root, never a static callee such as the shim `stage_writes!`.
@@ -76,13 +144,24 @@ print(shims() - before)
 # A fresh process's command. An instrumented one ignores the image's native code.
 fresh_julia() = `$(filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)) --project=$(Base.active_project())`
 
-# The Redstone methods a fresh process running `script` compiles.
-function compiled_in_fresh_process(script)
+# The methods a fresh process running `script` compiles, its exit hooks included.
+function traced_in_fresh_process(script)
     mktempdir() do dir
         trace_file = joinpath(dir, "trace.jl")
         run(`$(fresh_julia()) --trace-compile=$trace_file -e $script`)
-        filter(contains("Redstone"), readlines(trace_file))
+        readlines(trace_file)
     end
+end
+compiled_in_fresh_process(script) = filter(contains("Redstone"), traced_in_fresh_process(script))
+
+# The name of the Redstone function a traced `precompile(Tuple{…})` compiles, a
+# keyword call's or a closure's owner included, or `nothing` for another package's.
+function redstone_callee(statement)
+    arguments = Meta.parse(statement).args[2].args
+    head = string(arguments[2])
+    head == "typeof(Core.kwcall)" && (head = string(arguments[4]))
+    named = match(r"^(?:typeof\(|Type\{\(*)?Redstone\.(?:var\"#+)?([\w!]+)", head)
+    named === nothing ? nothing : String(named[1])
 end
 
 function test_precompile()
@@ -90,6 +169,12 @@ function test_precompile()
         compiled = compiled_in_fresh_process(DECLARE_THEN_WORKLOAD)
         foreach(statement -> println(first(statement, 200)), first(compiled, 20))
         @test length(compiled) == 0
+    end
+
+    @testset "a session on a new model compiles its stages, its chunks and its shapes alone (§9.7, D-289)" begin
+        callees = filter(!isnothing, redstone_callee.(compiled_in_fresh_process(DECLARE_THEN_SESSION)))
+        @test "_run_chunk" in callees
+        @test isempty(setdiff(callees, COMPILED_PER_MODEL))
     end
 
     @testset "the image holds the workload's harness stage, so a first one on its model compiles none (§9.7, §11.4, D-289)" begin
@@ -100,5 +185,15 @@ function test_precompile()
 
     @testset "the image holds the shim of a device's one-pair stage, so a first one compiles no specialization of it (§9.7, §11.4, D-289)" begin
         @test read(`$(fresh_julia()) -e $DEVICE_STAGE_ON_WORKLOAD_MODEL`, String) == "0"
+    end
+
+    # A SIGTERM that lands in a compile runs the exit hooks on the compiling
+    # thread, so a hook that has to compile waits for that compile forever.
+    @testset "loading the package leaves none of Julia's exit hooks to compile, so a process stopped as it compiles exits (§9.7)" begin
+        # What follows `loaded` in the trace is compiled at exit.
+        trace = traced_in_fresh_process("using Redstone; loaded() = getpid(); loaded()")
+        compiled = trace[findlast(contains("loaded"), trace)+1:end]
+        foreach(statement -> println(first(statement, 200)), compiled)
+        @test isempty(compiled)
     end
 end

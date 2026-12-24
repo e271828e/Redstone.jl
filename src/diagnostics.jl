@@ -18,6 +18,10 @@ are its [payload](@ref g-payload). [`warnings`](@ref) returns a
 """
 abstract type Diagnostic end
 
+# Design: §13.2, D-214.
+"""The kinds of warning severity, logged or accounted and never thrown."""
+abstract type Warning <: Diagnostic end
+
 # Use `nameof`, never the type itself. Interpolating a type qualifies it by its
 # module unless that module is the printing context, and some of these names
 # ride a trace header (§11.5) matched on replay.
@@ -34,22 +38,31 @@ _typespell(type::Type) =
     join((p isa Type ? _typespell(p) : string(p) for p in type.parameters), ", ") * "}"
 
 # Design: §13.2, D-214.
-"""The kind's severity, `:error` or `:warning`. The default is `:error`."""
 severity(::Diagnostic) = :error  # COV_EXCL_LINE
+severity(::Warning) = :warning  # COV_EXCL_LINE
 
-"""The attributed component path in slash form, the sort key within a kind group."""
-path(::Diagnostic) = ""
+"""
+The attributed component path in slash form, the sort key within a kind group:
+the kind's `path` field, or the root's where it has none.
+"""
+path(d::Diagnostic) = hasfield(typeof(d), :path) ? d.path : ""
 
-# `message(d)::String` has no default, so a kind added without one fails at its
-# first rendering, not with a stub. It carries no kind name, since `showerror`
-# and `logline` lead each line with it.
+# A kind whose every reason has one site carries its text, written there. A
+# kind whose arms serve several sites defines a method. The text carries no kind
+# name, since `showerror` and `logline` lead each line with it.
+message(d::Diagnostic) = d.text
 
 # --- the shared renderings ----------------------------------------------------
 
 _at_path(path::AbstractString) = isempty(path) ? "the root component" : "`$path`"
+"""The event `name` of the component at `path`, as the messages name it."""
+_at_event(path::AbstractString, name::Symbol) =
+    isempty(path) ? "the root component's `$name`" : "`$path`.$name"
+_pathlist(paths) = isempty(paths) ? "none" : join((_at_path(p) for p in paths), ", ")
 _namelist(list) = isempty(list) ? "none" : join(("`$n`" for n in list), ", ")
 _faceset(list) = isempty(list) ? "empty" : "{$(join(list, ", "))}"
 _plainlist(list) = join(list, ", ")
+_in_hand(kinds::String, list) = isempty(list) ? "" : ", and the $kinds in hand are $(_plainlist(list))"
 _symtuple(list) = "(" * join((":$n" for n in list), ", ") * (length(list) == 1 ? ",)" : ")")
 
 _named(prefix, name::Symbol, sep::AbstractString = ".") = string(prefix, sep, name)
@@ -79,6 +92,16 @@ DiagnosticError(d::Diagnostic, warning_list::Vector{Diagnostic} = Diagnostic[],
 DiagnosticError(diags::AbstractVector{<:Diagnostic},
                 warning_list::Vector{Diagnostic} = Diagnostic[], structure = nothing) =
     DiagnosticError{Vector{Diagnostic}}(Vector{Diagnostic}(diags), warning_list, structure)
+
+# Out of line and unspecialized, so a throwing call site compiles no carrier.
+"""Throw `d`, the one diagnostic of a fail-fast site."""
+@noinline refuse(@nospecialize(d::Diagnostic)) = throw(DiagnosticError(d))
+
+"""Throw the collection `diags`."""
+@noinline refuse(diags::Vector{Diagnostic}) = throw(DiagnosticError(diags))
+
+"""Throw the collection `diags` unless it is empty."""
+refuse_any(diags::Vector{Diagnostic}) = isempty(diags) ? nothing : refuse(diags)
 
 diagnostic(carrier::DiagnosticError{<:Diagnostic}) = carrier.carried
 
@@ -139,10 +162,7 @@ const BUILD_WARNINGS = ScopedValue{Union{Nothing,Vector{Diagnostic}}}(nothing)
 # Design: §9.1, D-250.
 # The bound case does not log, since `build` logs each warning once at return.
 """Append a warning to the bound build's list, or log it where no build is bound."""
-function _warn!(d::Diagnostic)
-    severity(d) === :warning ||
-        throw(InternalInvariant("`$(nameof(typeof(d)))` is an error-severity kind: it is " *
-                                "collected or thrown, never warned"))
+function _warn!(d::Warning)
     warning_list = BUILD_WARNINGS[]
     warning_list === nothing ? (@warn logline(d)) : push!(warning_list, d)
     nothing
@@ -183,9 +203,9 @@ struct StepError{C <: Union{Diagnostic, Exception}} <: Exception
     cursor::CursorFrame
     t::Float64       # `_seconds(clock.t)` at the catch: the boundary time in a boundary
                      # phase, the stage or trial time mid-integration
-    boundary::Int    # the pointer: under :loop the frame-entry boundary index,
-                     # replay!(…; to_boundary = boundary); under any other host the
-                     # boundary the stretch's model stands at
+    boundary::Int    # the pointer: under :loop the frame-entry boundary index; under
+                     # any other host the boundary the stretch's model stands at
+    t_entry::Float64 # under :loop, the time of `boundary`, where step!(…; t_to = t_entry) halts
     host::Symbol     # the catch that took the throw: :boundary_zero under init!,
                      # :overlay under overlay!, :restore under a restore,
                      # :trim and :linearize inside a service's evaluation,
@@ -242,9 +262,10 @@ function _host_lines(carrier::StepError)
         "an interrupt cut the linearization, so nothing reproduces it; " *
         "linearize(sim2, tap_set; about, t0) at the same operating point runs it again") :
     ("$phase of the frame from boundary $boundary",
-     "replay!(sim2, trc; to_boundary = $boundary) then step!(sim2) reproduces it",
+     "replay!(sim2, trc); step!(sim2; t_to = $(carrier.t_entry)); step!(sim2) reproduces it",
      "an interrupt cut the frame, so nothing reproduces it; " *
-     "replay!(sim2, trc; to_boundary = $boundary) resumes from the boundary it started at")
+     "replay!(sim2, trc); step!(sim2; t_to = $(carrier.t_entry)) resumes from the boundary it " *
+     "started at")
 end
 
 # Design: §13.2.
@@ -283,7 +304,6 @@ Base.@kwdef struct NonfiniteState <: Diagnostic
     boundary::Int    # the frame-entry boundary index of the step's frame, as the carrier's
 end
 
-path(d::NonfiniteState) = d.path
 message(d::NonfiniteState) = string(
     _at_path(d.path), ": state leaf `", d.leaf, "` is ",
     d.value, " at t = ", d.t, ", the end of a step in the frame from boundary ",
@@ -314,7 +334,6 @@ Base.@kwdef struct UnknownPort <: Diagnostic
     port::Union{Nothing,Symbol} = nothing    # the unknown port or face name
     candidates::Vector{Symbol} = Symbol[]    # that end's port list, the did-you-mean
 end
-path(d::UnknownPort) = d.path
 function message(d::UnknownPort)
     d.endpoint === :connection &&
         return "$(d.entry): the entry routes to no internal endpoint — every `input_wires` " *
@@ -342,7 +361,6 @@ Base.@kwdef struct UnconnectedInput <: Diagnostic
     # last is the outermost face nobody wired, and none when nothing handed it up
     handed::Vector{Tuple{String,Symbol}} = Tuple{String,Symbol}[]
 end
-path(d::UnconnectedInput) = d.path
 message(d::UnconnectedInput) =
     "$(_at_port(d.path, d.face)) declared $(d.declared) is fed by nothing" *
     (isempty(d.handed) ? "" :
@@ -361,7 +379,6 @@ Base.@kwdef struct TwoProducers <: Diagnostic
     incumbent_producer::String               # the terminal, or handing face, the first entry feeds it from
     producer::String                         # the terminal, or handing face, the second entry feeds it from
 end
-path(d::TwoProducers) = d.path
 message(d::TwoProducers) =
     "$(_at_port(d.path, d.port)) is fed twice: from $(d.incumbent_producer) by $(d.incumbent), " *
     "and from $(d.producer) by $(d.entry) — every input takes exactly one connection, " *
@@ -380,7 +397,6 @@ Base.@kwdef struct WireTypeMismatch <: Diagnostic
     producer_port::Symbol
     observed::Any                            # the producer face type
 end
-path(d::WireTypeMismatch) = d.path
 message(d::WireTypeMismatch) =
     "$(_at_port(d.path, d.face)) declared $(d.declared), fed from " *
     (isempty(d.producer_path) ? "root input `$(d.producer_port)`" :
@@ -401,25 +417,29 @@ Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
     declared::Any                            # the entry's type there: a pinned leaf type, or the whole abstract entry
     observed::Any                            # the producer's declaration there, at the marker
 end
-path(d::WalkingFaceAtFrozenEntry) = d.path
 # `retype` puts `Marker` at each position that follows the scalar, so an entry
 # walks where one sits among its parameters.
 _entry_walks(P) = P === Marker || P isa DataType && any(_entry_walks, P.parameters) ||
                   P isa Core.TypeofVararg && isdefined(P, :T) && _entry_walks(P.T)
+# Spelled here and not by a `Base.show` on the type, which would invalidate the
+# compiled code of whatever prints a type, Julia's exit hooks among it.
+"""The spelling of a type held at the marker, with `T` where the scalar walks."""
+_scalar_spelling(@nospecialize(P)) = replace(string(P), r"(?<![\w.])(Redstone\.)?Marker(?!\w)" => "T")
 # Design: D-236, D-266, D-506.
 function message(d::WalkingFaceAtFrozenEntry)
+    declared, observed = _scalar_spelling(d.declared), _scalar_spelling(d.observed)
     d.leaf === nothing && _entry_walks(d.declared) &&
-        return _at_port(d.path, d.face) * " is declared $(d.declared), which walks with the " *
+        return _at_port(d.path, d.face) * " is declared $declared, which walks with the " *
                "activation, but " *
                (isempty(d.producer_path) ?
-                "root input `$(d.producer_port)` takes $(d.observed) from its concrete consumers," :
-                "$(_at_port(d.producer_path, d.producer_port)) declares $(d.observed) there,") *
+                "root input `$(d.producer_port)` takes $observed from its concrete consumers," :
+                "$(_at_port(d.producer_path, d.producer_port)) declares $observed there,") *
                " a type that does not follow the scalar — mark the entry `Pinned`, or declare " *
                "it so that this type satisfies it at every activation (§6.1, §8.2, D-506)"
     _at_port(d.path, d.face) *
     (d.leaf === nothing || isempty(d.leaf) ? "" : " at leaf `$(d.leaf)`") *
-    " is declared $(d.declared), frozen, but $(_at_port(d.producer_path, d.producer_port)) " *
-    "declares $(d.observed) there, which walks with the activation — remove the entry's " *
+    " is declared $declared, frozen, but $(_at_port(d.producer_path, d.producer_port)) " *
+    "declares $observed there, which walks with the activation — remove the entry's " *
     "`Pinned` if the consumer promotes or can supply its own derivative by a local rule; " *
     "feed it from a non-walking source, such as `Freeze`, if the freeze is genuine " *
     "(§6.1, §8.2, §14.10)"
@@ -432,7 +452,6 @@ Base.@kwdef struct AbstractAtRoot <: Diagnostic
     paths::Vector{String}                    # the consuming leaves
     declared::Vector{Any}                    # their abstract entries
 end
-path(::AbstractAtRoot) = ""
 # Design: §13.2.
 # A port type is interpolated whole, since `_typename` would strip its
 # parameters and print `AbstractVector{Float64}` as `AbstractArray`.
@@ -470,16 +489,16 @@ message(d::RootInputTypeConflict) =
 # Design: §6.1, §13.3.
 """A path that resolves to nothing, or reaches past the one level its client admits."""
 Base.@kwdef struct PathResolution <: Diagnostic
+    path::String                             # the level whose children were searched
     entry::String                            # the condition or wiring entry
     spelling::String                         # the path as written
     reason::Symbol   # :not_a_terminal|:unknown_child|:reaches_past|:empty_path
-    owner::String = ""                       # the component the path was resolved against
+    from_body::Bool = false                  # a declaration body resolved it, on the component it holds
     segment::String = ""                     # the offending segment
     level::String = ""                       # the level it stopped at
     candidates::Vector{String} = String[]    # the sibling child names
     tail::Int = 0                            # 1 for a wiring endpoint, 0 for a bare child path
 end
-path(d::PathResolution) = d.spelling
 function message(d::PathResolution)
     d.reason === :not_a_terminal &&
         return "$(d.entry): `$(d.spelling)` is not an endpoint — a terminal path names a " *
@@ -488,7 +507,8 @@ function message(d::PathResolution)
         return "$(d.entry): the empty path names no child — a path here names an immediate " *
                "child of the component in hand (§13.3)"
     d.reason === :unknown_child &&
-        return "$(d.entry): `$(d.spelling)` names no child `$(d.segment)` of $(d.owner)" *
+        return "$(d.entry): `$(d.spelling)` names no child `$(d.segment)` of " *
+               (d.from_body ? "the component in hand" : _at_path(d.path)) *
                (isempty(d.candidates) ? " — it has no children" :
                 " — its children are $(_plainlist(d.candidates))")
     "$(d.entry): `$(d.spelling)` reaches past `$(d.level)` — " *
@@ -510,25 +530,29 @@ Base.@kwdef struct StoreWithoutUpdate <: Diagnostic
     path::String
     store::Symbol                            # :x_init | :s_init
 end
-path(d::StoreWithoutUpdate) = d.path
 message(d::StoreWithoutUpdate) =
-    "`$(d.path)` declares `$(d.store)` but defines neither `x_deriv` nor " *
+    "$(_at_path(d.path)) declares `$(d.store)` but defines neither `x_deriv` nor " *
     "`s_update` — a store needs its update (§8.2)"
 
 # Design: §8.2, D-215.
-"""An event declared with one half, or a `state_events` entry that is not a `StateEvent`."""
+"""
+An event declared with one half, a `state_events` entry that is not a
+`StateEvent`, or a `state_events` that is no `NamedTuple` of them.
+"""
 Base.@kwdef struct EventHalfMissing <: Diagnostic
     path::String
-    event::Symbol
-    reason::Symbol                           # :guard | :handler | :not_an_event
-    found::String                            # the component type's name, or the entry type's
+    event::Union{Nothing,Symbol} = nothing   # `nothing` under :not_a_namedtuple
+    reason::Symbol                           # :guard | :handler | :not_an_event | :not_a_namedtuple
+    found::String                            # the component type's name, the entry type's or the return's
 end
-path(d::EventHalfMissing) = d.path
 message(d::EventHalfMissing) =
+    d.reason === :not_a_namedtuple ?
+    "$(_at_path(d.path)): `state_events` returned a `$(d.found)` — it returns a NamedTuple of " *
+    "name => `StateEvent(guard, handler)`, and `(;)` for none (§8.2)" :
     d.reason === :not_an_event ?
-    "`$(d.path)`: `state_events` entry `$(d.event)` is a `$(d.found)` — an entry is " *
+    "$(_at_path(d.path)): `state_events` entry `$(d.event)` is a `$(d.found)` — an entry is " *
     "`StateEvent(guard, handler)`, with no detection keyword (§8.2)" :
-    "`$(d.path)`: event `$(d.event)`'s $(d.reason) has no method for `$(d.found)` — an " *
+    "$(_at_path(d.path)): event `$(d.event)`'s $(d.reason) has no method for `$(d.found)` — an " *
     "event needs both halves (§8.2)"
 
 # Design: §8.1, D-246.
@@ -541,7 +565,6 @@ Base.@kwdef struct DeclarationShadowed <: Diagnostic
     parent_module::String                    # the parent module, `string(M)`
     names::Vector{Symbol}                    # the foreign names, family order
 end
-path(d::DeclarationShadowed) = d.path
 message(d::DeclarationShadowed) =
     "$(_at_path(d.path)): its module `$(d.parent_module)` defines its own " *
     "$(_namelist(d.names)), distinct from " *
@@ -561,7 +584,6 @@ Base.@kwdef struct ClassUnreadable <: Diagnostic
     leaf_family::Vector{Symbol}              # the leaf family list, the list-in-hand
     holds_components::Bool = false
 end
-path(d::ClassUnreadable) = d.path
 message(d::ClassUnreadable) =
     "$(_at_path(d.path))::`$(d.type)` declares neither family: " *
     "$(_namelist(d.assembly_family)) would make it an assembly, any of " *
@@ -576,7 +598,6 @@ Base.@kwdef struct ClassMixed <: Diagnostic
     path::String
     declarations::Vector{Symbol}             # the offending leaf declarations
 end
-path(d::ClassMixed) = d.path
 message(d::ClassMixed) =
     "$(_at_path(d.path)) declares `local_wires` and the leaf declaration(s) " *
     "$(_plainlist(d.declarations)) — an assembly owns no state and no contract of its " *
@@ -590,7 +611,6 @@ Base.@kwdef struct ContainerMixed <: Diagnostic
     keys::Vector{Any}                        # the non-component element keys or indices
     types::Vector{String}                    # the unique non-component element types, spelled with their shape (§13.2)
 end
-path(d::ContainerMixed) = d.path
 message(d::ContainerMixed) =
     "$(_at_path(d.path)): container field `$(d.field)` mixes components with " *
     "$(_plainlist(d.types)) at $(_namelist(d.keys)) — a container holds components only " *
@@ -607,7 +627,6 @@ Base.@kwdef struct ContainerNested <: Diagnostic
     keys::Vector{Any}                        # the offending element keys or indices
     types::Vector{String}                    # their types, spelled with their shape, one per key (§13.2)
 end
-path(d::ContainerNested) = d.path
 message(d::ContainerNested) =
     "$(_at_path(d.path)): container field `$(d.field)` holds containers at " *
     "$(_namelist(d.keys)) ($(_plainlist(d.types))) — containers of containers are " *
@@ -626,7 +645,6 @@ Base.@kwdef struct DeclarationOnWrongTier <: Diagnostic
     announced::Union{Nothing,Symbol} = nothing  # the tier the other declarations announce
     entry::Union{Nothing,Symbol} = nothing   # the `Pinned` entry, on the `:pinned_entry` arm
 end
-path(d::DeclarationOnWrongTier) = d.path
 message(d::DeclarationOnWrongTier) =
     d.reason === :no_manifold ?
     "$(_at_path(d.path)) declares `$(d.declaration)` but no `x_init` — there is no state " *
@@ -654,7 +672,6 @@ Base.@kwdef struct IllegalName <: Diagnostic
     position::Union{Nothing,String} = nothing  # :field — its dotted position in the entry's value
     declared::Any = nothing                  # :field — the entry's type
 end
-path(d::IllegalName) = d.path
 function message(d::IllegalName)
     head = _at_path(d.path) * ": "
     isempty(d.name) &&
@@ -694,7 +711,6 @@ Base.@kwdef struct FaceNameCollision <: Diagnostic
     faces::Vector{String}
     site::Symbol                             # :assembly | :root
 end
-path(d::FaceNameCollision) = d.path
 message(d::FaceNameCollision) =
     d.site === :root ?
     "$(_at_path("")): face name(s) $(_plainlist(d.faces)) appear twice — at the root a " *
@@ -709,10 +725,9 @@ message(d::FaceNameCollision) =
 Base.@kwdef struct IllegalWireEntry <: Diagnostic
     path::String
     declaration::Symbol                      # :local_wires | :input_wires | :output_wires
-    reason::Symbol                           # :bare_pair | :not_a_pair | :not_a_collection
+    reason::Symbol                           # :bare_pair | :not_a_pair | :malformed | :not_a_collection
     spelling::String                         # the value or the entry at fault, as `repr` text
 end
-path(d::IllegalWireEntry) = d.path
 function message(d::IllegalWireEntry)
     at = "`$(d.declaration)` of $(_at_path(d.path))"
     d.reason === :bare_pair &&
@@ -723,6 +738,9 @@ function message(d::IllegalWireEntry)
     d.reason === :not_a_pair &&
         return "$at holds the entry `$(d.spelling)`, which is not a `Pair` — every entry is " *
                "written $shape (§8.6)"
+    d.reason === :malformed &&
+        return "$at holds the malformed entry `$(d.spelling)` — every entry is written $shape" *
+               (d.declaration === :input_wires ? ", with a tuple of paths to feed several (§8.6)" : " (§8.6)")
     "$at returns `$(d.spelling)`, which is no collection of pairs — it returns a tuple of " *
     "entries written $shape, and `()` for none (§8.6)"
 end
@@ -736,7 +754,6 @@ Base.@kwdef struct FaceDirectionConflict <: Diagnostic
     found::Symbol                            # :input | :output — the resolved direction
     wanted::Symbol                           # :producer | :consumer — the entry's side
 end
-path(d::FaceDirectionConflict) = d.path
 message(d::FaceDirectionConflict) =
     "$(d.entry): `$(d.spelling)` resolves to " *
     (d.found === :input ? "an input" : "an output") * " of $(_at_path(d.path)), but this " *
@@ -754,7 +771,6 @@ Base.@kwdef struct UnknownFaceSelection <: Diagnostic
     names::Vector{String} = String[]         # the offending names, or the selectors given
     candidates::Vector{String} = String[]    # the child's face list
 end
-path(d::UnknownFaceSelection) = d.path
 message(d::UnknownFaceSelection) =
     d.reason === :multiple_selectors ?
     "`$(d.who)` at `$(d.path)`: $(_namelist(d.names)) were given together — the three " *
@@ -765,7 +781,7 @@ message(d::UnknownFaceSelection) =
 
 # Design: §8.8, D-251.
 """A passthrough selector that kept no face of the child."""
-Base.@kwdef struct EmptyFaceSelection <: Diagnostic
+Base.@kwdef struct EmptyFaceSelection <: Warning
     who::String                              # the calling helper
     path::String                             # the child's full path
     # `:only` is in the vocabulary but never constructed by the helper: a
@@ -774,8 +790,6 @@ Base.@kwdef struct EmptyFaceSelection <: Diagnostic
     names::Vector{String} = String[]         # the selector's names; empty for `select`
     candidates::Vector{String} = String[]    # the child's face list on that side
 end
-severity(::EmptyFaceSelection) = :warning  # COV_EXCL_LINE
-path(d::EmptyFaceSelection) = d.path
 function message(d::EmptyFaceSelection)
     side = startswith(d.who, "input") ? "input" : "output"
     isempty(d.candidates) &&
@@ -801,7 +815,6 @@ Base.@kwdef struct RatesViolation <: Diagnostic
     value::Any = nothing                     # the offending value
     candidates::Vector{String} = String[]    # the immediate child names
 end
-path(d::RatesViolation) = d.path
 _rates_entry(d) = "`sample_times` at $(_at_path(d.path)), key `$(d.key)`"
 function message(d::RatesViolation)
     d.reason === :declaration_shape &&
@@ -843,7 +856,6 @@ Base.@kwdef struct MissingProbeValue <: Diagnostic
     inner::Any                                 # the type the chain failed on
     observed::Any = nothing                    # :wrong_type: the value's type
 end
-path(::MissingProbeValue) = ""                 # a root input's path is the root's
 # Interpolated whole, not through `_typename` (see `AbstractAtRoot`).
 function message(d::MissingProbeValue)
     head = "root input `$(d.face)` declares `$(d.declared)`, and the build synthesizes " *
@@ -872,7 +884,6 @@ Base.@kwdef struct ChildNameCollision <: Diagnostic
     declarations::Vector{String} = String[]  # one entry for the bare-key arms, two for the duplicate
     field::Union{Nothing,Symbol} = nothing   # the container field the key came from
 end
-path(d::ChildNameCollision) = d.path
 _declaration(d, ordinal) = ordinal ≤ length(d.declarations) ?
                            d.declarations[ordinal] : "an undetermined declaration"
 message(d::ChildNameCollision) =
@@ -906,7 +917,6 @@ Base.@kwdef struct TransparentContainerUnknown <: Diagnostic
     candidates::Vector{Symbol}               # the type's `NamedTuple` container fields, the list-in-hand
     reason::Symbol = :no_container           # :no_container | :tuple, a `Tuple` container named (D-511)
 end
-path(d::TransparentContainerUnknown) = d.path
 message(d::TransparentContainerUnknown) =
     "$(_at_path(d.path)): `transparent_container` returns `$(repr(d.field))`, which names " *
     (d.reason === :tuple ?
@@ -927,7 +937,6 @@ Base.@kwdef struct TierUnreadable <: Diagnostic
     type::String                             # the component type's name
     declarations::Vector{Symbol} = Symbol[]  # the leaf declarations found
 end
-path(d::TierUnreadable) = d.path
 message(d::TierUnreadable) =
     "$(_at_path(d.path)) (`$(d.type)`) declares no store — every leaf declares its tier by its " *
     "store, mandatory even when empty: a stateless leaf writes `x_init(::C) = nothing` or " *
@@ -943,7 +952,6 @@ Base.@kwdef struct StatelessWithoutOutputs <: Diagnostic
     type::String                             # the component type's name
     declarations::Vector{Symbol} = Symbol[]  # the leaf declarations found
 end
-path(d::StatelessWithoutOutputs) = d.path
 message(d::StatelessWithoutOutputs) =
     "$(_at_path(d.path)) (`$(d.type)`) has an empty store and declares no `y_types`, so it " *
     "produces nothing and stores nothing — declare `y_types`, or give the store " *
@@ -1005,7 +1013,6 @@ Base.@kwdef struct IllegalPortType <: Diagnostic
     position::Any = nothing                  # the seven causes — the dotted position of the type
                                              # refused, "" for the port itself
 end
-path(d::IllegalPortType) = d.path
 function message(d::IllegalPortType)
     site = (d.site === :root_input ? "root input" : d.site === :face ? "input face" : "port") *
            " `$(d.name)`"
@@ -1056,7 +1063,6 @@ Base.@kwdef struct EmptyStore <: Diagnostic
     path::String
     store::Symbol                            # :x_init | :s_init | :m_init
 end
-path(d::EmptyStore) = d.path
 message(d::EmptyStore) =
     "$(_at_path(d.path)): `$(d.store)` returns `(;)`, a retired spelling — " *
     (d.store === :m_init ? "a primitive without modes defines no `m_init`, or returns `nothing`" :
@@ -1074,7 +1080,6 @@ Base.@kwdef struct IllegalStateLeaf <: Diagnostic
     declared::Any                            # the offending field type
     reason::Symbol                           # :mode_value | :eltype | :nested | :wrapper
 end
-path(d::IllegalStateLeaf) = d.path
 function message(d::IllegalStateLeaf)
     head = "$(_at_path(d.path)): `x_init` field `$(d.name)::$(d.declared)`"
     d.reason === :mode_value &&
@@ -1100,7 +1105,6 @@ Base.@kwdef struct IllegalStoreField <: Diagnostic
     reason::Symbol                           # one of the seven causes of `PORT_TYPE_CAUSES`
     position::Any                            # the dotted position of the type refused, "" for the field itself
 end
-path(d::IllegalStoreField) = d.path
 function message(d::IllegalStoreField)
     clause, remedy = _cause_clause(d.declared, d.reason, d.position)
     "$(_at_path(d.path)): `$(d.store)` field `$(d.name)::$(d.declared)` $clause, which a store " *
@@ -1115,16 +1119,16 @@ end
 """
 One strongly connected cluster of the stage-2 feedthrough graph. `members` are
 component paths in walk order and `wires` the cluster's own wires as
-`producer/port => consumer/face`, in the same order. It carries no verdict on
+`(producer, port) => (consumer, face)`, in the same order. It carries no verdict on
 the cycle.
 """
 Base.@kwdef struct AlgebraicCycle <: Diagnostic
     members::Vector{String}
-    wires::Vector{Pair{String,String}}
+    wires::Vector{Pair{Tuple{String,Symbol},Tuple{String,Symbol}}}
 end
 path(d::AlgebraicCycle) = first(d.members)
 
-_wirelist(wires) = join(("$p → $c" for (p, c) in wires), ", ")
+_wirelist(wires) = join((_named(p..., "/") * " → " * _named(c..., "/") for (p, c) in wires), ", ")
 
 # Design: §13.8, D-140, D-493.
 message(d::AlgebraicCycle) =
@@ -1141,7 +1145,6 @@ Base.@kwdef struct ProducedByTwoStages <: Diagnostic
     path::String
     ports::Vector{Symbol}
 end
-path(d::ProducedByTwoStages) = d.path
 message(d::ProducedByTwoStages) =
     "$(_at_path(d.path)): " *
     join(("`$p` by `y_state` and by `y_feedthrough`" for p in d.ports), ", ") *
@@ -1156,7 +1159,6 @@ Base.@kwdef struct DeclaredNotProduced <: Diagnostic
     products::Vector{Symbol} = Symbol[]      # the stage-product list
     state_fields::Vector{Symbol} = Symbol[]  # the tier's store field names (§5.3)
 end
-path(d::DeclaredNotProduced) = d.path
 message(d::DeclaredNotProduced) =
     "$(_at_path(d.path)): declared port(s) $(_plainlist(d.ports)) produced by no stage — " *
     "`y_state` returns them, or `y_types` drops them (§5.3, §8.3); the stages " *
@@ -1170,9 +1172,8 @@ Base.@kwdef struct UndeclaredReturnField <: Diagnostic
     name::Symbol
     candidates::Vector{Symbol} = Symbol[]    # `y_types`' keys
 end
-path(d::UndeclaredReturnField) = d.path
 message(d::UndeclaredReturnField) =
-    "`$(d.path)`: $(d.stage) returns `$(d.name)`, which `y_types` does not declare — " *
+    "$(_at_path(d.path)): $(d.stage) returns `$(d.name)`, which `y_types` does not declare — " *
     "declare it, or drop it from the return; the declared ports are $(_namelist(d.candidates))"
 
 # Design: §5.2, §9.3.
@@ -1181,7 +1182,6 @@ Base.@kwdef struct DeadStage <: Diagnostic
     path::String
     stage::String                            # "y_state" | "y_feedthrough"
 end
-path(d::DeadStage) = d.path
 message(d::DeadStage) =
     "$(_at_path(d.path)): `$(d.stage)` returns bare `(;)`, producing no ports — a stage " *
     "that produces nothing computes nothing any consumer can read; return the ports the " *
@@ -1208,7 +1208,6 @@ Base.@kwdef struct ConformanceFailure <: Diagnostic
     activation::Any = nothing                # the activation scalar, for the pin hint
     event::Union{Nothing,Symbol} = nothing   # the event, on a handler's occurrence
 end
-path(d::ConformanceFailure) = d.path
 
 _conformance_what(d::ConformanceFailure) =
     d.event === nothing ? d.what : "event `$(d.event)`'s $(d.what)"
@@ -1219,7 +1218,7 @@ _conformance_expect(shape::Symbol) =
     shape === :x_init     ? "must return a NamedTuple shaped like `x_init`" :
     shape === :s_init     ? "must return a NamedTuple shaped like `s_init`" :
     shape === :stores     ? "must return a NamedTuple of the stores it writes" :
-    shape === :mode       ? "must be a NamedTuple" :
+    shape === :mode       ? "must return `m` as a NamedTuple" :
                         "must return a NamedTuple"
 _conformance_section(shape::Symbol) = (shape === :stores || shape === :mode) ? " (§5.2)" : ""
 
@@ -1234,30 +1233,30 @@ _pin(d::ConformanceFailure) =
 
 function message(d::ConformanceFailure)
     d.reason === :return_type &&
-        return "`$(d.path)`: $(_conformance_what(d)) $(_conformance_expect(d.shape)), got $(d.observed)" *
+        return "$(_at_path(d.path)): $(_conformance_what(d)) $(_conformance_expect(d.shape)), got $(d.observed)" *
                _conformance_section(d.shape)
     if d.reason === :field_set
         d.shape === :mode &&
-            return "`$(d.path)`: $(_conformance_what(d)) writes mode `$(d.field)`, and `m_init` declares " *
+            return "$(_at_path(d.path)): $(_conformance_what(d)) writes mode `$(d.field)`, and `m_init` declares " *
                    "$(_symtuple(d.declared_fields)) — `m` is a names-subset write (§5.2)"
         d.shape === :x_init &&
-            return "`$(d.path)`: $(_conformance_what(d)) returns fields $(_symtuple(d.observed_fields)), " *
+            return "$(_at_path(d.path)): $(_conformance_what(d)) returns fields $(_symtuple(d.observed_fields)), " *
                    "state has $(_symtuple(d.declared_fields)) — derivative completeness is " *
                    "structural (§7.1)"
-        return "`$(d.path)`: $(_conformance_what(d)) returns fields $(_symtuple(d.observed_fields)), " *
+        return "$(_at_path(d.path)): $(_conformance_what(d)) returns fields $(_symtuple(d.observed_fields)), " *
                "state has $(_symtuple(d.declared_fields)) — a state write-back is complete " *
                "against the field set (§9.3, §9.5)"
     end
     d.shape === :ports &&
-        return "`$(d.path)`: $(_conformance_what(d)) returns `$(d.field)`::$(d.observed), " *
+        return "$(_at_path(d.path)): $(_conformance_what(d)) returns `$(d.field)`::$(d.observed), " *
                "declared $(d.declared)" * _pin(d)
     d.shape === :mode &&
-        return "`$(d.path)`: $(_conformance_what(d)) mode `$(d.field)` is $(d.observed), declared " *
+        return "$(_at_path(d.path)): $(_conformance_what(d)) mode `$(d.field)` is $(d.observed), declared " *
                "$(d.declared) (§5.2)"
     d.shape === :x_init &&
-        return "`$(d.path)`: derivative field `$(d.field)` is $(d.observed), state field " *
+        return "$(_at_path(d.path)): derivative field `$(d.field)` is $(d.observed), state field " *
                "is $(d.declared)" * _pin(d)
-    "`$(d.path)`: $(_conformance_what(d)) field `$(d.field)` is $(d.observed), state field is " *
+    "$(_at_path(d.path)): $(_conformance_what(d)) field `$(d.field)` is $(d.observed), state field is " *
     "$(d.declared)" * _pin(d)
 end
 
@@ -1268,9 +1267,8 @@ Base.@kwdef struct GuardForm <: Diagnostic
     event::Symbol
     observed::Any
 end
-path(d::GuardForm) = d.path
 message(d::GuardForm) =
-    "`$(d.path)`: event `$(d.event)`'s guard returns $(d.observed) — a guard is " *
+    "$(_at_path(d.path)): event `$(d.event)`'s guard returns $(d.observed) — a guard is " *
     "`Bool`-valued (non-localized) or returns the continuous sign value (localized) " *
     "(§2.3, §10.4)"
 
@@ -1290,7 +1288,6 @@ Base.@kwdef struct BundleFieldError <: Diagnostic
     reason::Symbol                           # :undeclared | :wrong_tier | :illegal_for_family |
                                              # :no_feedthrough
 end
-path(d::BundleFieldError) = d.path
 
 # Design: §5.2.
 # `y_x` and `y_s` name no declaration, since a stage-1 port is a probe
@@ -1327,16 +1324,15 @@ Base.@kwdef struct HandlerReturnKey <: Diagnostic
     key::Symbol
     stores::Vector{Symbol} = Symbol[]        # `{x, m}` narrowed to what exists
 end
-path(d::HandlerReturnKey) = d.path
 message(d::HandlerReturnKey) =
-    "`$(d.path)`: event `$(d.event)`'s handler returns `$(d.key)` — a handler's keys name " *
+    "$(_at_path(d.path)): event `$(d.event)`'s handler returns `$(d.key)` — a handler's keys name " *
     "the stores it writes, and this component's are " *
     (isempty(d.stores) ? "none" : _namelist(d.stores)) * " (§5.2)"
 
 # Design: §13.2, D-248.
 """A throw out of a user-authored method the build invoked, framed with where it ran."""
 Base.@kwdef struct UserCodeFraming <: Diagnostic
-    path::String = ""                        # empty until the component frame fills it
+    path::String = ""                        # `COMPONENT_PATH` where a declaration or the chain ran
     fn::String                               # the method's name
     bundle::Vector{Symbol} = Symbol[]        # the bundle's field names; empty for a declaration
     inputs::String = ""                      # the synthesized inputs as a spelling; empty without `u`
@@ -1346,7 +1342,6 @@ Base.@kwdef struct UserCodeFraming <: Diagnostic
     field::Union{Nothing,Symbol} = nothing   # a condition's: the store's field or the authored face
     cause::Exception
 end
-path(d::UserCodeFraming) = d.path
 
 # Design: §13.2.
 function message(d::UserCodeFraming)
@@ -1392,22 +1387,14 @@ end
 # Deployment, periphery and services (§9.1, §11, §12, §13.5, §14)
 # ==============================================================================
 
-# Design: §12.6.
-"""An advance entry called before boundary zero has completed."""
-Base.@kwdef struct MissingInit <: Diagnostic
-    op::Symbol                               # the entry point called
-    status::Symbol                           # the simulation's status
-end
-message(d::MissingInit) =
-    "`$(d.op)` before `init!`: no run has opened and this simulation is " *
-    "`$(d.status)` — `init!` is mandatory (§12.6)"
-
 # Design: §11.3, §12.6, D-232, D-522.
 # Each is an immutable tuple and every site fills the payload through `collect`,
 # so no two refusals share one mutable list.
 const ADVANCE_LEGAL = (:initialized,)
 const READER_LEGAL = (:built, :initialized, :stopped, :errored)
 const STOPPED_SIM_LEGAL = (:built, :initialized, :stopped)
+const REST_LEGAL = (:initialized, :stopped)
+const RECORDED_LEGAL = (:initialized, :stopped, :errored)
 const ROSTER_LEGAL = (:built, :stopped)
 
 # Design: §11.3, §14.
@@ -1447,24 +1434,24 @@ message(d::ServiceLifecycle) =
     "fixed until the next door. Close it with `stop!(sim)` then `step!(sim)`, which advances " *
     "no frame, change the roster, and open the next run with `init!`, or with `restore!` of " *
     "a checkpoint taken first (§11.3, §12.6)" :
-    d.legal == [:consistent] ?
+    d.status === :built ?
+    "`$(d.op)` before `init!`: the simulation is `built`, with no run open — open one with " *
+    "`init!`, or with `restore!` of a checkpoint (§12.6)" :
     "`$(d.op)` on a model that is not consistent — it takes a model whose stores hold a " *
-    "settled boundary, which `init!` or `restore!` establishes and a throw undoes (§12.6, §14)" :
-    "`$(d.op)` is legal in $(_namelist(d.legal)), and this simulation is `$(d.status)` " *
-    "(§12.6, §14)"
+    "settled boundary, which `init!` or `restore!` establishes and a throw undoes (§12.6, §14)"
 
 # Design: §13.5.
 """An `ignore_stop_requests` path that names no stop requester."""
 Base.@kwdef struct StopRequestInvalid <: Diagnostic
     path::String                             # the path as given
-    site::Symbol                             # :run! | :replay! | :step!, the advance (D-316)
+    site::Symbol                             # :run! | :step!, the advance (D-316)
     candidates::Vector{String}               # the roster's requester paths, in roster order
 end
 
 message(d::StopRequestInvalid) =
-    "`$(d.site)`'s `ignore_stop_requests` names `$(d.path)`, which publishes no stop " *
+    "`$(d.site)`'s `ignore_stop_requests` names $(_at_path(d.path)), which publishes no stop " *
     "request — the list takes `:all` or the component paths of requesters, and this " *
-    "model's are $(_namelist(d.candidates)) (§13.5)"
+    "model's are $(_pathlist(d.candidates)) (§13.5)"
 
 # --- the grid attribution (§9.2, D-187, D-466) --------------------------------
 # Defined here since `DeploymentInvalid`'s payload names them and this file is
@@ -1502,7 +1489,9 @@ struct GridReport
     primes::Vector{@NamedTuple{prime::Int, power::Int, suppliers::Vector{Int}}}  # indices into pool
 end
 
-# Design: §9.1.
+# Design: §9.1, Appendix C, D-256, D-261.
+# Deployment parameters alone. The other keywords validate under
+# `ArgumentInvalid`.
 """A deployment parameter outside its constraint, or a grid that does not close."""
 Base.@kwdef struct DeploymentInvalid <: Diagnostic
     parameter::Symbol
@@ -1513,28 +1502,8 @@ Base.@kwdef struct DeploymentInvalid <: Diagnostic
     scope::String = ""                       # the anchor's declaring scope path, on the two anchor arms
     key::Union{Nothing,Symbol} = nothing     # the anchor's declaring key, on the two anchor arms
     grid::Union{Nothing,GridReport} = nothing   # the attribution, on the three grid refusals
+    text::String
 end
-
-# Design: Appendix C, D-256, D-261.
-# Deployment parameters alone. The other keywords validate under
-# `ArgumentInvalid`.
-_deployment_constraint(parameter::Symbol) =
-    parameter === :algorithm           ? "must be an algorithm — `RK4()`, `Heun()` or `BS3()`" :
-    parameter === :firing_budget       ? "must be an integer ≥ 1" :
-    parameter === :attempt_budget      ? "must be an integer ≥ 1" :
-    parameter === :localization_tol    ? "must be a positive and finite real" :
-    parameter === :localization_budget ? "must be an integer ≥ 1" :
-    (parameter === :h_max || parameter === :h_min || parameter === :Δt_frame ||
-     parameter === :Δt_base) ?
-                                   "must be positive and finite in `Rational{Int}`" :
-                                   "is outside its constraint"
-_deployment_section(parameter::Symbol) =
-    parameter === :algorithm           ? " (§10.2)" :
-    (parameter === :h_min || parameter === :attempt_budget) ? " (§10.2)" :
-    parameter === :h_max               ? " (§10.5)" :
-    parameter === :firing_budget       ? " (§10.6)" :
-    (parameter === :localization_tol || parameter === :localization_budget) ? " (§10.4)" :
-    (parameter === :Δt_frame || parameter === :Δt_base) ? " (§9.2)" : ""
 
 const _SUPERSCRIPTS = collect("⁰¹²³⁴⁵⁶⁷⁸⁹")
 _superscript(power::Int) = power == 1 ? "" : join(_SUPERSCRIPTS[c - '0' + 1] for c in string(power))
@@ -1545,8 +1514,8 @@ _grid_label(entry::GridEntry) = "$(entry.key) $(entry.kind)"
 # The block opens with a newline, to append to a grid refusal's first line;
 # `show(::Structure)` drops the empty first piece and sets the rows under
 # `grid:`.
-function _grid_block(grid::Union{Nothing,GridReport})
-    (grid === nothing || grid.admissible === nothing) && return ""
+function _grid_block(grid::GridReport)
+    grid.admissible === nothing && return ""
     labels = [_anchor_label(e.scope, e.key) for e in grid.pool]
     kind_values = ["$(e.kind) $(e.value)" for e in grid.pool]
     factors = ["×$(e.factor)" for e in grid.pool]
@@ -1572,57 +1541,6 @@ function _grid_block(grid::Union{Nothing,GridReport})
                     join((_grid_label(grid.pool[j]) for j in attribution.suppliers), ", "))
     end
     "\n" * join(rows, "\n")
-end
-
-function message(d::DeploymentInvalid)
-    # A floor above half the bound: `h_max` resolved in hand (D-460, D-463).
-    d.reason === :range && d.related !== nothing && d.parameter === :h_min &&
-        return "the step floor h_min = $(d.value) is above half the step bound h_max = " *
-               "$(d.related), resolved against the frame — a step at the floor can be " *
-               "up to just under 2·h_min long, past the bound (§9.2, §10.2)"
-    # A `:range` with a related value is the lattices' refusal.
-    d.reason === :range && d.related !== nothing && d.parameter === :h_max &&
-        return "the step bound h_max = $(d.value) is too fine to count the steps of one " *
-               "frame of Δt_frame = $(d.related) in an `Int` — coarsen `h_max` (§9.2, §10.5)"
-    # Under a derived base tick the unit's refusal names the frame (D-486).
-    d.reason === :range && d.related !== nothing && d.parameter === :Δt_frame &&
-        return "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_frame = $(d.value) and the " *
-               "Δt_base = $(d.related) the anchors derive, is too fine to index one frame, " *
-               "or to count a component's period, in an `Int` — choose a `Δt_frame` that " *
-               "shares a coarser divisor with it (§9.2, §10.5)"
-    d.reason === :range && d.related !== nothing &&
-        return "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = $(d.value) " *
-               "and Δt_frame = $(d.related), is too fine to index one frame, or to count " *
-               "a component's period, in an `Int` — " *
-               "coarsen `Δt_base` or `Δt_frame` (§9.2, §10.5)"
-    d.reason === :inexact &&
-        return "`$(d.parameter)` must be exact — an integer or a Rational " *
-               "(`$(d.parameter) = 1//100`): " *
-               (d.parameter in (:h_max, :h_min) ? "a span's step count is exact arithmetic" :
-                                         "grid derivation is GCD arithmetic") *
-               ", ill-defined over floats (§9.2, §10.5)"
-    d.reason === :not_a_quantity &&
-        return "`$(d.parameter)` must be an integer or a Rational, got $(d.value)"
-    # A proposing method needs a floor (D-460).
-    d.reason === :missing && d.parameter === :h_min &&
-        return "an adaptive algorithm needs the step floor: `Simulation(…; h_min = 1//10^6)` " *
-               "— a domain rate is not a framework default (§9.2, §10.2)"
-    d.reason === :missing &&
-        return "deployment needs the frame period: `Simulation(…; Δt_frame = 1//100)` — a " *
-               "domain rate is not a framework default (§9.2)"
-    d.reason === :unanchored &&
-        return "deployment needs the base tick: `$(join(d.paths, "`, `"))` is/are unanchored, " *
-               "with period `Dₐ·Δt_base`, and a domain rate is not a framework default. " *
-               "Pass it, `Simulation(…; Δt_base = …)`, or anchor the scope that holds " *
-               "them with `Absolute` (§9.2)" * _grid_block(d.grid)
-    d.reason === :anchor_period &&
-        return "$(_anchor_label(d.scope, d.key)): period $(d.value) is not an integer " *
-               "multiple of Δt_base = $(d.related) (§9.1)" * _grid_block(d.grid)
-    d.reason === :anchor_offset &&
-        return "$(_anchor_label(d.scope, d.key)): offset $(d.value) does not land on the " *
-               "base grid at Δt_base = $(d.related) (§9.1)" * _grid_block(d.grid)
-    "`$(d.parameter)` $(_deployment_constraint(d.parameter)), got $(d.value)" *
-    _deployment_section(d.parameter)
 end
 
 # Design: §11.3.
@@ -1661,11 +1579,10 @@ message(d::ClaimConflict) =
 
 # Design: §11.3, §11.6.
 """A greedy binding whose computed complement was empty — every face already claimed."""
-Base.@kwdef struct EmptyGreedyClaim <: Diagnostic
+Base.@kwdef struct EmptyGreedyClaim <: Warning
     device::String
     binding::String
 end
-severity(::EmptyGreedyClaim) = :warning  # COV_EXCL_LINE
 message(d::EmptyGreedyClaim) =
     "$(d.device) under $(d.binding) staked the empty remainder — every root input face is " *
     "already claimed (§11.6)"
@@ -1699,13 +1616,13 @@ reporting device's [`WriterStatus`](@ref) from the next
 [frame top](@ref g-frame), or in the
 [termination record](@ref g-termination-record)'s residue past the last one.
 """
-struct MalformedDatum <: Diagnostic
+struct MalformedDatum <: Warning
     cause::Any
 end
 
 # Design: §11.4.
 """Out-of-schema entry: no position in the writer's compiled surface."""
-struct OutOfClaimEntry <: Diagnostic
+struct OutOfClaimEntry <: Warning
     face::Symbol
     value::Any                      # the discarded value
     surface::Vector{Symbol}         # the writer's claim set, the list-in-hand
@@ -1714,7 +1631,7 @@ end
 
 # Design: §11.3.
 """Harness write to a claimed face, naming the incumbent."""
-struct ClaimedFaceEntry <: Diagnostic
+struct ClaimedFaceEntry <: Warning
     face::Symbol
     incumbent::String
     value::Any
@@ -1725,7 +1642,7 @@ end
 A device's write whose pair type does not name its root input's declared type as
 the value's, rejected at staging; the harness writer refuses one as `ArgumentInvalid`.
 """
-struct EntryTypeMismatch <: Diagnostic
+struct EntryTypeMismatch <: Warning
     face::Symbol
     value::Any
     declared::Any                   # the root input's declared type
@@ -1736,7 +1653,7 @@ end
 Localization-budget exhaustion: further crossings this frame fire at boundary
 resolution.
 """
-struct ChatteringBudget <: Diagnostic
+struct ChatteringBudget <: Warning
     path::String
     event::Symbol
     t::Float64
@@ -1746,7 +1663,7 @@ end
 
 # Design: §10.6.
 """Firing-budget exhaustion: the event's further edges at this boundary are lost."""
-struct FiringBudget <: Diagnostic
+struct FiringBudget <: Warning
     path::String
     event::Symbol
     t::Float64
@@ -1762,7 +1679,7 @@ spent its attempt budget (`:budget`). `t` is the step's start, `h` the floor
 attempt's length, and `attempts` the attempts the step had made. Reported into
 the model's own cell, at most once per frame.
 """
-struct StepFloor <: Diagnostic
+struct StepFloor <: Warning
     t::Float64
     h::Float64
     h_min::Float64
@@ -1772,7 +1689,7 @@ end
 
 # Design: §10.7.
 """Forgiveness: debt past `5·h/p` cleared by a re-anchor, on the loop's own cell."""
-struct DebtReanchor <: Diagnostic
+struct DebtReanchor <: Warning
     forgiven::Float64   # seconds of debt cleared
     t::Float64          # the new anchor's boundary time
     τ::Float64          # the new anchor's wall clock
@@ -1786,7 +1703,7 @@ requester, and `ignored` is empty, or the advance ignores them all, and
 `ignored` names them. It is raised once per `run!`, into the loop's own cell,
 and the ring is the rate limit.
 """
-struct UnboundedRun <: Diagnostic
+struct UnboundedRun <: Warning
     t_end::Float64              # Inf
     ignored::Vector{String}     # the ignored requester paths; empty with no requester
 end
@@ -1794,22 +1711,22 @@ end
 # Design: §12.2, D-027.
 """
 Thread-budget tightness: fewer threads than the roster plus one, the loop's own
-task. Raised once per run into the loop's cell, at `run!` or `replay!`, against
-the frozen roster. A warning and a sizing rule, never a hard error.
+task. Raised once per run into the loop's cell, at `run!`, against the frozen
+roster. A warning and a sizing rule, never a hard error.
 """
-struct ThreadBudget <: Diagnostic
+struct ThreadBudget <: Warning
     threads::Int        # `Threads.nthreads()` at the run's top
     device_tasks::Int   # the frozen roster's size, one task each
 end
 
 # Design: §9.8, §11.2.
 """
-A large log: the storage a door reserved for its run's log, under a finite
-`log_max`, passes half the machine's memory. Raised once per run into the
-loop's cell. A warning, never a hard error.
+A large log: the storage a door reserved for its run's log, the whole of it or
+the first page under `log_max = Inf`, passes half the machine's memory. Raised
+once per run into the loop's cell. A warning, never a hard error.
 """
-struct LogMemory <: Diagnostic
-    reserved::Int       # bytes the door reserved, `log_max + 2` boundaries and their index
+struct LogMemory <: Warning
+    reserved::Int       # bytes the door reserved, a first page alone under `log_max = Inf`
     total::Int          # `Sys.total_memory()`, in bytes
 end
 
@@ -1818,7 +1735,7 @@ end
 Device failure — the wrapper's catch, or the init bracket's; `abort` is the
 attachment's `should_abort`.
 """
-struct DeviceCrash <: Diagnostic
+struct DeviceCrash <: Warning
     cause::Any
     abort::Bool
 end
@@ -1830,7 +1747,7 @@ collected by the run's-end sweep into the termination record. `who` names the
 abandoned device, the payload beside the cap and the final snapshot's boundary
 time and index at shutdown.
 """
-struct DeviceJoinTimeout <: Diagnostic
+struct DeviceJoinTimeout <: Warning
     who::String
     timeout::Float64
     t::Float64
@@ -1849,29 +1766,10 @@ construction: the drain takes each cell once per frame, the halt once more per
 advance, and coalescing makes a batch at most one per writer per take, which
 keeps the per-source limit.
 """
-struct ReplayDiscardedStaging <: Diagnostic
+struct ReplayDiscardedStaging <: Warning
     faces::Vector{Symbol}
     frame::Int
 end
-
-# Every member is a warning by construction (§13.2, D-214).
-severity(::MalformedDatum) = :warning  # COV_EXCL_LINE
-severity(::OutOfClaimEntry) = :warning  # COV_EXCL_LINE
-severity(::ClaimedFaceEntry) = :warning  # COV_EXCL_LINE
-severity(::EntryTypeMismatch) = :warning  # COV_EXCL_LINE
-severity(::ChatteringBudget) = :warning  # COV_EXCL_LINE
-severity(::FiringBudget) = :warning  # COV_EXCL_LINE
-severity(::StepFloor) = :warning  # COV_EXCL_LINE
-severity(::DebtReanchor) = :warning  # COV_EXCL_LINE
-severity(::UnboundedRun) = :warning  # COV_EXCL_LINE
-severity(::ThreadBudget) = :warning  # COV_EXCL_LINE
-severity(::LogMemory) = :warning  # COV_EXCL_LINE
-severity(::DeviceCrash) = :warning  # COV_EXCL_LINE
-severity(::DeviceJoinTimeout) = :warning  # COV_EXCL_LINE
-severity(::ReplayDiscardedStaging) = :warning  # COV_EXCL_LINE
-
-path(d::ChatteringBudget) = d.path
-path(d::FiringBudget) = d.path
 
 # Design: §11.4.
 """The clause of a staging mismatch that says what to write, naming the cast where it cannot throw."""
@@ -1899,11 +1797,11 @@ message(d::EntryTypeMismatch) =
     "`$(d.face)` is declared $(d.declared), and the value is $(repr(d.value))::" *
     "$(typeof(d.value))$(_staging_remedy(d.declared, d.value)); the entry is discarded (§11.4)"
 message(d::ChatteringBudget) =
-    "`$(d.path)`.$(d.event) exhausted its localization budget $(d.budget) at t = $(d.t) " *
+    "$(_at_event(d.path, d.event)) exhausted its localization budget $(d.budget) at t = $(d.t) " *
     "after $(d.count) localizations — further crossings this frame fire at boundary " *
     "resolution (§10.4)"
 message(d::FiringBudget) =
-    "`$(d.path)`.$(d.event) exhausted its firing budget $(d.budget) at t = $(d.t) after " *
+    "$(_at_event(d.path, d.event)) exhausted its firing budget $(d.budget) at t = $(d.t) after " *
     "$(d.count) firings — its further edges at this boundary are lost (§10.6)"
 message(d::StepFloor) =
     d.reason === :rejected ?
@@ -1937,18 +1835,17 @@ message(d::LogMemory) =
     "`log_max` or a read set to `log_signals`, or switch a part off with `log_signals = false` " *
     "or `log_status = false` (§11.2, §9.8)"
 message(d::DeviceCrash) =
-    "the device task failed with $(d.cause)" *
+    "the device task failed" *
     (d.abort ? " and `should_abort` was set" : ", and the simulation continues without it") *
-    " (§12.4)"
+    " (§12.4)\n  cause: " * sprint(showerror, d.cause)
 message(d::DeviceJoinTimeout) =
     "$(d.who) did not join within $(d.timeout)s at t = $(d.t) (boundary $(d.boundary)) — " *
     "abandoned by name rather than hanging the shutdown tail (§12.4)"
 message(d::ReplayDiscardedStaging) =
     "$(_faceset(d.faces)) was staged for frame $(d.frame) and discarded — the trace feeds " *
     "the drain under replay, and mixing live writes into one would destroy the property " *
-    "replay exists to provide; a session that wants live input is a continuation, `run!` " *
-    "after `replay!` (§12.7)"
-
+    "replay exists to provide; a session that wants live input is a continuation, after " *
+    "the recording's end or `live!` (§12.7)"
 
 # Design: §11.6.
 """A binding whose traits and whose methods disagree, in either direction."""
@@ -1958,35 +1855,7 @@ Base.@kwdef struct BindingContractMismatch <: Diagnostic
                      # :greedy_with_claims|:claims_without_input|:reads_without_output|
                      # :reads_not_namedtuple|:reads_not_selectors
     observed::Any = nothing                  # what `reads` returned, where that is the fact
-end
-function message(d::BindingContractMismatch)
-    d.reason === :claims_missing &&
-        return "$(d.binding) declares `is_input` and defines no `claims` enumeration — " *
-               "the enumeration is the interface (§11.6)"
-    d.reason === :reads_missing &&
-        return "$(d.binding) declares `is_output` and defines no `reads` enumeration — " *
-               "the enumeration is the interface (§11.6)"
-    d.reason === :greedy_without_input &&
-        return "$(d.binding) declares `is_greedy` without `is_input` — greediness is a " *
-               "claim source within the input side, and a source without its side is " *
-               "meaningless (§11.6)"
-    d.reason === :neither_side &&
-        return "$(d.binding) declares neither `is_input` nor `is_output` — a binding that " *
-               "touches nothing is a configuration mistake, not a degenerate (§11.6)"
-    d.reason === :greedy_with_claims &&
-        return "$(d.binding) declares `is_greedy` and defines its own `claims` — the two " *
-               "claim sources are alternatives, not layers (§11.6)"
-    d.reason === :claims_without_input &&
-        return "$(d.binding) defines `claims` while `is_input` reads false — a method " *
-               "written and never reached is exactly the drift this check catches (§11.6)"
-    d.reason === :reads_without_output &&
-        return "$(d.binding) defines `reads` while `is_output` reads false — a method " *
-               "written and never reached is exactly the drift this check catches (§11.6)"
-    d.reason === :reads_not_namedtuple &&
-        return "$(d.binding)'s `reads` must return a NamedTuple of labeled selectors — " *
-               "(; label = get_output(...), ...) — got $(d.observed) (§11.6, §14.4)"
-    "$(d.binding)'s `reads` entries must be read selectors — get_input or get_output " *
-    "(§14.4) — got $(d.observed)"
+    text::String
 end
 
 # Design: §11.6, D-244, D-538.
@@ -1997,17 +1866,7 @@ against a binding with no output side, or a write through a detached handle.
 Base.@kwdef struct DeviceContractMismatch <: Diagnostic
     device::String                           # the device type, or the roster id where that is what the site holds
     reason::Symbol                           # :no_loop | :no_output_side | :detached
-end
-function message(d::DeviceContractMismatch)
-    d.reason === :no_loop &&
-        return "$(d.device) defines no `loop` method for its handle — the task body is the " *
-               "authoring contract's one mandatory function, and a `loop` may narrow its " *
-               "handle on the binding's type alone (§11.6, D-538)"
-    d.reason === :detached &&
-        return "$(d.device) was detached — its handle's `stage!` and `report!` have no " *
-               "roster entry to reach, and rebinding is spelled `attach!` (§11.6, D-244)"
-    "$(d.device)'s binding declares no output side — `gather` serves the compiled " *
-    "`reads` enumeration (§11.6)"
+    text::String
 end
 
 # Design: §14.4, D-406, D-488.
@@ -2033,10 +1892,6 @@ Base.@kwdef struct ReadResolution <: Diagnostic
     declared::Any = nothing
     candidates::Vector{Symbol} = Symbol[]
 end
-path(d::ReadResolution) = d.path
-
-# The value read `signal`, told by the call as `signal_addr` spells it (D-488).
-_signal_call(d::ReadResolution) = startswith(d.selector, "signal(")
 
 _declares_noun(declares) = declares === :output_port ? "output port" :
                            declares === :input_port ? "input port" :
@@ -2107,7 +1962,7 @@ function message(d::ReadResolution)
                            "leaves out, and $(_at_path(d.path))'s state is not bare — its state " *
                            "field names are $(_namelist(d.candidates)); name the field at the " *
                            "head of the address", "§14.4, D-438")
-    d.reason === :port_shape && _signal_call(d) &&
+    d.reason === :port_shape && d.declares in (:signal, :assembly_face) &&
         return _read_message(d, isempty(d.candidates) ?
                            "the read leaves the name out, and $(_at_path(d.path)) " *
                            (d.declares === :assembly_face ? "is an assembly that exports no output face" :
@@ -2158,7 +2013,6 @@ Base.@kwdef struct ConditionResolution <: Diagnostic
     producer::Union{Nothing,Tuple{String,Symbol}} = nothing
     activation::Any = nothing                # set when this is the seeded activation's refusal
 end
-path(d::ConditionResolution) = d.path
 
 _cleaf(d) = d.face !== nothing ? "root input `$(d.face)`" :
             d.field === nothing ? "the bare `$(d.store === :input ? :u : d.store)` payload at " *
@@ -2237,7 +2091,6 @@ Base.@kwdef struct DuplicateConditionLeaf <: Diagnostic
     face::Union{Nothing,Symbol} = nothing
     origins::Vector{String} = String[]       # both chains
 end
-path(d::DuplicateConditionLeaf) = d.path
 _origin(d, ordinal) = ordinal ≤ length(d.origins) ?
                          d.origins[ordinal] : "an undetermined declaration"
 message(d::DuplicateConditionLeaf) =
@@ -2255,19 +2108,8 @@ Base.@kwdef struct ConditionNodeMisuse <: Diagnostic
     reason::Symbol = :not_a_node             # :not_a_node | :set_payload | :empty_prefix
     payload::Union{Nothing,Symbol} = nothing # which `set` payload, for :set_payload
     in_hand::Vector{Symbol} = Symbol[]       # the node kinds in hand
+    text::String
 end
-message(d::ConditionNodeMisuse) =
-    d.reason === :empty_prefix ?
-    "`at` was given an empty prefix, which names no child — a node meant for the level " *
-    "where it is authored stays unwrapped (§14.2)" :
-    d.reason === :set_payload ?
-    "`set`'s `$(d.payload)` payload is `nothing`, which sets nothing — omit the keyword, " *
-    "or give the value it sets (§14.2)" :
-    "$(d.observed) is not a condition node" *
-    (isempty(d.in_hand) ? "" :
-     ", and the node kind(s) in hand are $(_plainlist(d.in_hand))") *
-    " — wrap the NamedTuple in `set(…)`, or in `at(prefix, set(…))`, and " *
-    "combine nodes with nodes (§14.2)"
 
 # Design: §14.6.
 """An application whose condition leaves a root input with no value — nothing is written."""
@@ -2301,7 +2143,6 @@ Base.@kwdef struct TapResolution <: Diagnostic
     duplicate_of::Union{Nothing,Symbol} = nothing  # :duplicate_site — the earlier tap's label
     producer::Union{Nothing,Tuple{String,Symbol}} = nothing  # :internally_wired — the port that feeds the face (D-516)
 end
-path(d::TapResolution) = d.path
 
 # Design: §14.10, D-272.
 _tap_list_kinds(list) = list === :x ? "`get_state` alone" :
@@ -2446,10 +2287,10 @@ _trim_shape(field::Symbol) =
         "NamedTuples"
 _trim_floats(field::Symbol) =
     field === :tolerances ?
-        "a tolerance is a `Float64` in its residual's own physical units" :
+        "a tolerance is a `Float64` or an integer in its residual's own physical units" :
     field === :check_tolerances ?
-        "a check tolerance is a `Float64` in its check's own physical units" :
-        "decisions and bounds are `Float64`"
+        "a check tolerance is a `Float64` or an integer in its check's own physical units" :
+        "decisions and bounds are `Float64`s or integers"
 _trim_verb(field::Symbol) = field in (:residuals, :checks) ? "returned" : "is"
 _trim_bad(d) = join(("`$k`::$v" for (k, v) in d.bad), ", ")
 
@@ -2493,22 +2334,20 @@ end
 Boundary zero fired events at the commit, moving the committed stores off the
 solved point.
 """
-Base.@kwdef struct TrimCommitEvents <: Diagnostic
+Base.@kwdef struct TrimCommitEvents <: Warning
     events::Vector{Tuple{String,Symbol}}     # component path and event name
 end
-severity(::TrimCommitEvents) = :warning  # COV_EXCL_LINE
 message(d::TrimCommitEvents) =
     "boundary zero fired " *
-    join(("`$p`.$n" for (p, n) in d.events), ", ") * " at the commit — a handler that " *
+    join((_at_event(p, n) for (p, n) in d.events), ", ") * " at the commit — a handler that " *
     "fires there moves the committed stores off the solved point, and the committed-state " *
     "residuals are where they actually sit (§14.5, §14.8)"
 
 # Design: §14.8, D-262.
 """A converged solve whose committed-state residuals leave the box."""
-Base.@kwdef struct TrimCommitResiduals <: Diagnostic
+Base.@kwdef struct TrimCommitResiduals <: Warning
     residuals::Vector{Tuple{Symbol,Float64,Float64}}   # name, committed value, tolerance
 end
-severity(::TrimCommitResiduals) = :warning  # COV_EXCL_LINE
 message(d::TrimCommitResiduals) =
     "this solve converged, and the residuals re-gathered after the commit leave the box: " *
     join(("`$k` = $v against $tolerance" for (k, v, tolerance) in d.residuals), ", ") *
@@ -2518,10 +2357,9 @@ message(d::TrimCommitResiduals) =
 
 # Design: §14.8.
 """A converged solve whose committed-state checks leave their tolerances."""
-Base.@kwdef struct TrimCommitChecks <: Diagnostic
+Base.@kwdef struct TrimCommitChecks <: Warning
     checks::Vector{Tuple{Symbol,Float64,Float64}}   # name, committed value, tolerance
 end
-severity(::TrimCommitChecks) = :warning  # COV_EXCL_LINE
 message(d::TrimCommitChecks) =
     "this solve converged to a real equilibrium, and the checks read back after the " *
     "commit leave their tolerances: " *
@@ -2529,227 +2367,32 @@ message(d::TrimCommitChecks) =
     " — the equilibrium is not the point the problem asked for, which is what a " *
     "params-vs-world mismatch produces under elimination (§14.7, D-262)"
 
-# Design: §14.4.
-"""A condition tree whose shape differs from the one its plan was compiled from."""
-Base.@kwdef struct ConditionShapeDrift <: Diagnostic
-    reason::Symbol                           # :tree_type | :prefix
-    compiled::Any = nothing                  # the compiled tree type, or the compiled prefix
-    observed::Any = nothing
-    position::Union{Nothing,Tuple} = nothing # the node position, for :prefix
-end
-
-_drift_position(node_position::Tuple) =
-    "(" * join(_step_string(step) for step in node_position) * ")"
-
-message(d::ConditionShapeDrift) =
-    d.reason === :prefix ?
-    "the `at` prefix at tree position $(_drift_position(d.position)) was " *
-    "$(repr(d.compiled)) when this plan was compiled and is $(repr(d.observed)) now — " *
-    "prefixes are runtime `String` fields the tree type cannot carry, so the specialized " *
-    "`apply!` closes the shape with a `===` sweep over them, and a condition function has " *
-    "to return one shape for every decision it is evaluated at (§14.4, §9.5, D-066)" :
-    "this plan was compiled from a condition tree of type\n    $(d.compiled)\nand the tree " *
-    "handed to `apply!` is\n    $(d.observed)\nThe specialized `apply!` proves the shape " *
-    "by dispatch, so a condition function has to return one shape for every decision it is " *
-    "evaluated at — a branch that authors a different field set, a different nesting or a " *
-    "different leaf type is a different shape, and needs its own plan (§14.4, §9.5, D-066)"
-
 # Design: §8.7, §10.5, §11.4, §11.6, §12.4, §12.6, §14.7, D-215.
 """
 An argument outside its constraint — `DeploymentInvalid`'s twin off the
 deployment surface.
 """
 Base.@kwdef struct ArgumentInvalid <: Diagnostic
-    call::Symbol                             # :Model|:Simulation|:init!|:overlay!|:frame!|:apply!|:restore!|:run!|:step!|:stage!|:replay!|:live!|:pace!|:margin!|:trim!|:linearize|:trace|:TableBinding|:Absolute|:Relative|:BS3
+    call::Symbol                             # the function or the type called
     reason::Symbol
     argument::Union{Nothing,Symbol} = nothing
     value::Any = nothing
-    entry::Union{Nothing,Symbol} = nothing   # the `TableBinding` entry at fault
-    vocabulary::Vector{Symbol} = Symbol[]    # the legal entry keys
-    related::Any = nothing                   # the bound a `:range` value passes: `frame!`'s last frame; `stage!`'s declared type
+    related::Any = nothing                   # what the value is measured against: a bound, a type, the legal names
+    text::String
 end
 
-function message(d::ArgumentInvalid)
-    d.reason === :inexact &&
-        return d.argument === :Δt ?
-               "a period is an exact Rational in seconds — write `Absolute(1//50)` for 50 Hz, " *
-               "not $(repr(d.value)): grid derivation is GCD arithmetic (§8.7)" :
-               "an offset is an exact Rational in seconds — write `Absolute(1//50, 1//500)`, " *
-               "not $(repr(d.value)): grid derivation is GCD arithmetic (§8.7)"
-    # `Relative`'s two refusals, a fraction and a count past `Int` (D-459).
-    d.reason === :not_a_count &&
-        return "`Relative` counts ticks of the enclosing scope, so `Dₛ` and `Φₛ` are integers — " *
-               "got $(repr(d.value)). A child that ticks faster than its scope, or at a " *
-               "period in seconds, takes `Absolute`, as in `Absolute(1//100)` (§8.7)"
-    d.reason === :range && d.call === :Relative &&
-        return "`Relative` holds its counts in `Int`, and $(repr(d.value)) is past it (§8.7)"
-    # A declaration door's value that `Rational{Int}` cannot hold finitely (D-459).
-    d.reason === :range && d.call === :Absolute &&
-        return "`Absolute` holds an exact `Rational{Int}`, and $(repr(d.value)) " *
-               "is past `Int` or not finite (§8.7)"
-    # The harness writer's two refusals (§11.4, D-492).
-    d.reason === :unknown_root_input &&
-        return "`stage!` writes root inputs, and `$(d.argument)` is no root input face — the " *
-               "root's inputs are $(_namelist(d.vocabulary)); nothing of the call is staged (§11.4)"
-    d.reason === :type_mismatch &&
-        return "`stage!` writes root input `$(d.argument)`, declared $(d.related), and the " *
-               "value is $(repr(d.value))::$(typeof(d.value))$(_staging_remedy(d.related, d.value)); " *
-               "nothing of the call is staged (§11.4)"
-    d.reason === :both_given &&
-        return d.call === :replay! ?
-               "replay! takes `to_boundary` or `to_time`, not both — the boundary index and " *
-               "the time are two spellings of one halt (§12.7, D-219)" :
-               "step! takes `frames` or `t_plus`, not both — the count and the duration are " *
-               "two spellings of one advance (§12.6)"
-    d.reason === :not_replaying &&
-        return "live! on a simulation whose input mode is already `:live` — there is no " *
-               "recording to drop, and a silent no-op would let a caller believe one was " *
-               "attached (§12.7, D-219)"
-    # A service on a `Model` at another scalar (D-319).
-    d.reason === :non_nominal &&
-        return "`$(d.call)` needs a nominal `Model{Float64}` and this one is " *
-               "$(d.value) — " *
-               (d.call === :trim! ?
-                "trim commits through the nominal world, and the seeded activation it " *
-                "iterates on is the service's own scratch, instantiated per invocation " *
-                "(§14.8, §9.4)" :
-                "the operating point is a nominal world's, and the seeded activation the " *
-                "pass runs on is the service's own scratch, instantiated per invocation " *
-                "(§14.10, §9.4)")
-    d.reason === :not_a_tap_set &&
-        return "`linearize` takes a tap set and was given $(d.value) — the three lists are " *
-               "one value: taps(x = (…), u = (…), y = (…)) (§14.10, D-272)"
-    d.reason === :t0_without_about &&
-        return "`linearize` was given `t0` without `about` — the default operating point is " *
-               "`checkpoint(sim)`, which carries its own clock, and `t0` places an " *
-               "explicit `about` (§14.10)"
-    d.reason === :nonpositive_width &&
-        return "`width` must be an integer ≥ 1 — the seeded directions per pass — got " *
-               "$(repr(d.value)) (§14.10, D-272)"
-    d.reason === :not_a_problem &&
-        return "`trim!` takes a `TrimProblem` and was given $(d.value) — the problem is " *
-               "one value with a closed field set: TrimProblem(; guess, lower, upper, " *
-               "condition, reads, residuals, tolerances, checks = …, " *
-               "check_tolerances = …) (§14.7)"
-    d.reason === :disabled && d.call === :series &&
-        return "the run was opened with `log_signals = false`, so its log keeps no signal — " *
-               "pass `true` or a read set to the call that opens the run, or replay its " *
-               "trace under one (§11.2)"
-    d.reason === :disabled && d.call === :status_series &&
-        return "the run was opened with `log_status = false`, so its log keeps no framework " *
-               "status — the latest status is `latest(sim).status`, and a replay under " *
-               "`log_status = true` recovers the rest (§11.2, §11.8)"
-    d.reason === :disabled &&
-        return "this simulation was initialized with `trace = false`, so there is no " *
-               "recording to hand back — the switch is §11.5's plain kill switch for the " *
-               "memory-constrained marathon session, the door's keyword (D-029, D-261)"
-    d.reason === :reservation &&
-        return "`$(d.call)` could not reserve its log's storage at `log_max = $(repr(d.value))`: " *
-               "the system refused the mapping or its size overflows `Int` — pass a smaller " *
-               "`log_max` or a read set to `log_signals`, or switch a part off with " *
-               "`log_signals = false` or `log_status = false`. The previous " *
-               "run is intact, and its log, still held until a door succeeds, counts where " *
-               "the system adds reservations together (§11.2, §9.8)"
-    d.reason === :entry_shape &&
-        return "TableBinding: entry `$(d.entry)` must be a NamedTuple — " *
-               "(face = ..., deadzone = ..., expo = ...) (§11.6)"
-    d.reason === :no_face &&
-        return "TableBinding: entry `$(d.entry)` names no `face` — the face is what the " *
-               "channel writes (§11.6)"
-    d.reason === :face_name &&
-        return "TableBinding: entry `$(d.entry)`'s face must be a face name, got " *
-               "$(repr(d.value)) (§11.6)"
-    d.reason === :vocabulary &&
-        return "TableBinding: entry `$(d.entry)` carries `$(d.argument)` — the entry " *
-               "vocabulary is $(_namelist(d.vocabulary)) (§11.6)"
-    d.reason === :deadzone &&
-        return "TableBinding: entry `$(d.entry)`'s deadzone must lie in [0, 1), got " *
-               "$(d.value) (§11.6)"
-    d.reason === :expo &&
-        return "TableBinding: entry `$(d.entry)`'s expo must lie in [0, 1], got " *
-               "$(d.value) (§11.6)"
-    d.reason === :consistent &&
-        return "`Simulation` was given a consistent model, whose settled state the first " *
-               "door would overwrite unseen — take the state in with `restore!(sim, " *
-               "checkpoint(model))`, or call `Simulation(deployment)` (§9.2, D-527)"
-    d.reason === :claimed && d.call === :Simulation &&
-        return "`Simulation` was given a model that already belongs to a simulation, and a " *
-               "model is never shared — build another `Model` from the same deployment " *
-               "(§9.2, D-318)"
-    if d.reason === :claimed       # a model door's direct call, the frame's door being the advances
-        door = d.call === :frame! ? "`step!` or `run!`" : "`$(d.call)`"
-        return "`$(d.call)` was called on a model that belongs to a simulation, and its " *
-               "doors are the simulation's — call $door on the simulation (§9.2, D-318)"
-    end
-    d.call === :Model && d.reason === :scalar &&
-        return "`Model` at scalar `$(d.value)` — a model admits `Float64`, the nominal " *
-               "scalar, or a `ForwardDiff.Dual` over it, into which `Float64` embeds exactly; any " *
-               "other scalar would round every pinned value at the wire it crosses " *
-               "(§9.2, §9.5, D-320)"
-    # `frame!`'s index past the last frame a run may take (§10.5, D-445, D-450).
-    d.call === :frame! && d.argument === :k &&
-        return "frame $(d.value) is past frame $(d.related), the last a run of this " *
-               "deployment from this origin may take: past it the frame's positions, counted " *
-               "in Δt_unit, would leave `Int`, or two of its boundaries " *
-               "could take clocks out of order (§10.5)"
-    # The `join_timeout`, recording keywords and `t_end` (D-255, D-256, D-261).
-    d.argument === :join_timeout &&
-        return "`join_timeout` must be a positive real — the shutdown tail's join cap in " *
-               "seconds of wall clock, got $(repr(d.value)) (§12.4)"
-    # The `Model`'s own keyword (Appendix C).
-    d.argument === :chunk_size &&
-        return "`chunk_size` must be an integer ≥ 1 — the executor's unroll width, which " *
-               "never moves the trajectory — got $(repr(d.value)) (§9.7)"
-    d.argument === :t0 &&
-        return "`t0` must be an exact time — an integer, a rational or a finite " *
-               "float at its exact value — from which a run may take at least its first " *
-               "frame, on clock integers that carry the run — the grid's origin — got " *
-               "$(repr(d.value)) (§10.5, §14.5)"
-    d.argument === :trace &&
-        return "`trace` must be true or false — §11.5's trace kill switch, got $(repr(d.value))"
-    d.argument === :log_signals &&
-        return "`log_signals` must be true, false or a read set from `reads` — the cells the " *
-               "log keeps, got $(repr(d.value)) (§11.2)"
-    d.argument === :log_status &&
-        return "`log_status` must be true or false — whether the log keeps the framework " *
-               "status, got $(repr(d.value)) (§11.2)"
-    d.argument === :log_every &&
-        return "`log_every` must be an integer ≥ 1 within `Int`, got $(repr(d.value)) (§11.2)"
-    d.argument === :log_max &&
-        return "`log_max` must be an integer ≥ 1 within `Int`, or Inf as the explicit opt-out, got " *
-               "$(repr(d.value)) (§11.2)"
-    d.argument === :pace &&
-        return "`pace` must be a positive real — simulated seconds per wall-clock second, " *
-               "Inf the pacer-off default — got $(repr(d.value)) (§10.7, §12.1)"
-    d.argument === :margin &&
-        return "`margin` must be a real ≥ 0 — the wait's spin share in seconds, 0 pure " *
-               "sleep and Inf pure spin — got $(repr(d.value)) (§10.7, §12.1)"
-    d.argument === :restore &&
-        return "`restore` must be true or false — whether `replay!` restores the trace's " *
-               "header or feeds the simulation as it stands, got $(repr(d.value)) (§12.7)"
-    d.argument === :t_end &&
-        return "`t_end` must be a real ≥ 0 whose frame top from `t₀` the run may take — " *
-               "the run's clock bound, taken to the nearest frame top, Inf the unbounded " *
-               "default — got $(repr(d.value)) (§13.5)"
-    d.call === :BS3 &&
-        return "`$(d.argument)` must be a positive finite real, a tolerance of `BS3` — got " *
-               "$(repr(d.value)) (§10.2, D-461)"
-    d.argument === :ignore_stop_requests &&
-        return "`ignore_stop_requests` must be `:all` or an iterable of requester paths — " *
-               "a bare string or another symbol is neither — got $(repr(d.value)) (§13.5)"
-    d.argument === :frames ?
-        "frames must be an integer ≥ 1 that keeps the frame index within the last frame " *
-        "the run may take, got " *
-        "$(d.value) (§12.6)" :
-        d.argument === :to_boundary ?
-        "to_boundary must be a whole grid boundary the recording covers — from the frame " *
-        "the feed starts at through its own length — got $(repr(d.value)) (§12.7, §13.4)" :
-        d.argument === :to_time ?
-        "to_time must be a finite real at or after the recording's `t₀`, naming a time the " *
-        "recording covers — got $(repr(d.value)) (§12.7, D-219)" :
-        "t_plus must be a finite real > 0 whose end frame the run may take — the duration " *
-        "spelling — got $(d.value) (§12.6)"
-end
+"""Whether `value` is an integer count in `1:high`, a `Bool` being none."""
+_is_count(value, high::Int = typemax(Int)) =
+    value isa Integer && !(value isa Bool) && 1 ≤ value ≤ high
+
+"""
+An `ArgumentInvalid` `:range` for `value`, which `head`, from the argument's name
+to "got", says is none of the values it takes.
+"""
+@noinline _out_of_range(call::Symbol, argument::Symbol, @nospecialize(value), head::String,
+                        citation::String) =
+    ArgumentInvalid(call = call, reason = :range, argument = argument, value = value,
+                    text = "$head $(repr(value)) ($citation)")
 
 # Design: §11.2, §14.4, §14.10, D-215, D-272, D-278, D-474.
 """
@@ -2762,29 +2405,8 @@ Base.@kwdef struct ReadSetMisuse <: Diagnostic
     reason::Symbol = :not_a_read_set         # :not_a_selector | :not_a_read_set | :tap_set | :not_a_tap_list | :empty_prefix | :reserved_label
     label::Union{Nothing,Symbol} = nothing   # the read's label, or the tap list's (`x`/`u`/`y`)
     in_hand::Vector{Symbol} = Symbol[]       # the selector kinds in hand
+    text::String
 end
-message(d::ReadSetMisuse) =
-    d.reason === :reserved_label ?
-    "the read labeled `$(d.label)` takes the name of a `Series` field — `t`, `frame`, " *
-    "`boundary` and `columns` are the series' own, so `series` refuses them as labels; " *
-    "label the read otherwise (§11.2)" :
-    d.reason === :empty_prefix ?
-    "`at` was given an empty prefix for a read set, which names no child — a read set " *
-    "meant for the level where it is authored stays unwrapped (§14.9)" :
-    d.reason === :tap_set ?
-    "a tap set is three read sets, not one — `series` takes its `u` or `y` list, as in " *
-    "series(sim, tap_set.y), and the log keeps no state for its `x` list (§11.2, §14.10)" :
-    d.reason === :not_a_tap_list ?
-    "the tap list `$(d.label)` is $(d.observed) — a tap list is a NamedTuple of labeled " *
-    "selectors: taps(x = (θ = get_state(\"path\", :θ),), u = (…), y = (…)) (§14.10)" :
-    d.reason === :not_a_selector ?
-    "the read labeled `$(d.label)` is $(d.observed)" *
-    (isempty(d.in_hand) ? "" :
-     ", and the selector kind(s) in hand are $(_plainlist(d.in_hand))") *
-    " — a read set is labeled *selectors*, " *
-    "get_state / get_deriv / get_mode / get_input / get_output (§14.4)" :
-    "$(d.observed) is not a read set — wrap the labeled selectors in `reads(…)`: " *
-    "reads(name = get_output(\"path\", :port), …) (§14.4, §14.7)"
 
 # Design: §11.3, D-215.
 """`detach!` offered a device the roster does not hold — `AlreadyAttached`'s mirror."""
@@ -2805,65 +2427,31 @@ A checkpoint, a trace's header included, disagrees with the target build, its
 scalar or its deployment binding.
 """
 Base.@kwdef struct CheckpointMismatch <: Diagnostic
-    what::Symbol                             # :layout | :root_input | :deployment | :scalar | :frame
-                                             # | :clock
-    path::String = ""                        # the component path: the per-component :layout arms,
-                                             # a :deployment schedule row and a rate scope (§12.7)
-    name::Union{Nothing,Symbol} = nothing    # :sizes|:paths|:events|:s|:m|:x or `port.name`, the
-                                             # root-input face, the deployment parameter, a
-                                             # schedule or `scope.` column, a list name:
-                                             # :schedule, `scope.key`, or :clock's :t₀|:frame
+    what::Symbol                             # :layout | :port | :root_input | :deployment | :schedule
+                                             # | :scope | :scalar | :frame | :clock
+    path::String = ""                        # the component path: the per-component :layout arms, a
+                                             # port, a schedule row and a rate scope (§12.7)
+    name::Union{Nothing,Symbol} = nothing    # :layout's :sizes|:paths|:events|:s|:m|:x, the port, the
+                                             # root input, the deployment parameter, the row's or
+                                             # scope's column, the writer, or :clock's :t₀|:frame;
+                                             # `nothing` for the list of root inputs, rows or scopes
     expected::Any = nothing                  # the checkpoint's value; :clock's, the recording's
     found::Any = nothing                     # the target's
 end
-path(d::CheckpointMismatch) = d.path
+
+_checkpoint_layout(subject, expected, found) =
+    "the $subject was $expected when the checkpoint was taken and is $found here — the " *
+    "structural layout is compared against the `Build`, structural mismatch being an error and " *
+    "only *parametric* difference the what-if replay (§12.7)"
 
 _checkpoint_subject(d::CheckpointMismatch) =
     d.name === :paths ? "component-path list" :
     d.name === :sizes ? "cell-size list" :
     d.name === :events ? "event list, `(path, name)` in the priors' order," :
-    startswith(String(d.name), "port.") ?
-    "cell of $(_at_path(d.path))'s port `$(chopprefix(String(d.name), "port."))`" :
     d.name === :x ? "$(_at_path(d.path))'s `x` type" :
     "$(_at_path(d.path))'s $(d.name) store type"
 
-_checkpoint_value(d::CheckpointMismatch, value) =
-    !startswith(String(d.name), "port.") ? repr(value) :
-    value === nothing ? "absent" : "a $(value[1]) cell at offsets $(value[2])"
-
-_checkpoint_paths(paths) = isempty(paths) ? "none" : join((_at_path(p) for p in paths), ", ")
-
-# One arm per case `_walk_deployment!` (`checkpoint.jl`) emits. The message's
-# "nine" counts that walk's parameters.
-_checkpoint_deployment(d::CheckpointMismatch) =
-    isempty(d.path) ?
-    (d.name === :schedule ?
-     "the checkpoint's schedule covers $(_checkpoint_paths(d.expected)) and " *
-     "this deployment's covers $(_checkpoint_paths(d.found)) — the rows are compared " *
-     "by component path, so a differing component list is reported whole: past the first " *
-     "difference the rows name different components (§12.7)" :
-     d.name === Symbol("scope.key") ?
-     "the checkpoint's deployment opened the rate scopes $(_namelist(d.expected)) and " *
-     "this deployment opens $(_namelist(d.found)) — a scope is identified by its " *
-     "path and its key, so a differing scope list is reported whole rather than column by " *
-     "column (§12.7)" :
-     "the checkpoint was taken at `$(d.name)` = $(d.expected) and this " *
-     "simulation is bound at $(d.found) — the nine trajectory-determining " *
-     "deployment parameters are compared, the schedule with them, never taken as a " *
-     "what-if: a deployment change moves the lattice the state continues on and the times " *
-     "a trace's batches apply at, which is different inputs rather than a modified model " *
-     "(§12.7)") :
-    startswith(String(d.name), "scope.") ?
-    "the rate scope at $(_at_path(d.path)) was taken with " *
-    "`$(chopprefix(String(d.name), "scope."))` = $(repr(d.expected)) and " *
-    "this deployment binds $(repr(d.found)) — a scope is compared with every " *
-    "column, the anchor included, because it is what the rates under it were declared " *
-    "through (§12.7)" :
-    "the schedule row for $(_at_path(d.path)) was taken with " *
-    "`$(d.name)` = $(repr(d.expected)) and this deployment binds " *
-    "$(repr(d.found)) — the schedule is " *
-    "compared with every column, the anchor and rate chain included, so a rate re-declared " *
-    "through a different anchor at the same tick table is a different deployment (§12.7)"
+_checkpoint_cell(cell) = cell === nothing ? "absent" : "a $(cell[1]) cell at offsets $(cell[2])"
 
 message(d::CheckpointMismatch) =
     # A model's checkpoint goes back only at the scalar it was taken at (D-319).
@@ -2871,15 +2459,43 @@ message(d::CheckpointMismatch) =
     "the checkpoint was taken on a `Model{$(d.expected)}` and the target is a " *
     "`Model{$(d.found)}` — the scalar is a structural fact of the activation, and a " *
     "model's state goes back into a model at the scalar it was taken at (§9.2, §12.6)" :
-    d.what === :deployment ? _checkpoint_deployment(d) :
+    d.what === :deployment ?     # "nine" counts the parameters `_walk_deployment!` compares
+    "the checkpoint was taken at `$(d.name)` = $(d.expected) and this " *
+    "simulation is bound at $(d.found) — the nine trajectory-determining " *
+    "deployment parameters are compared, the schedule with them, never taken as a " *
+    "what-if: a deployment change moves the lattice the state continues on and the times " *
+    "a trace's batches apply at, which is different inputs rather than a modified model " *
+    "(§12.7)" :
+    d.what === :schedule && d.name === nothing ?
+    "the checkpoint's schedule covers $(_pathlist(d.expected)) and " *
+    "this deployment's covers $(_pathlist(d.found)) — the rows are compared " *
+    "by component path, so a differing component list is reported whole: past the first " *
+    "difference the rows name different components (§12.7)" :
+    d.what === :schedule ?
+    "the schedule row for $(_at_path(d.path)) was taken with " *
+    "`$(d.name)` = $(repr(d.expected)) and this deployment binds " *
+    "$(repr(d.found)) — the schedule is " *
+    "compared with every column, the anchor and rate chain included, so a rate re-declared " *
+    "through a different anchor at the same tick table is a different deployment (§12.7)" :
+    d.what === :scope && d.name === nothing ?
+    "the checkpoint's deployment opened the rate scopes $(_namelist(d.expected)) and " *
+    "this deployment opens $(_namelist(d.found)) — a scope is identified by its " *
+    "path and its key, so a differing scope list is reported whole rather than column by " *
+    "column (§12.7)" :
+    d.what === :scope ?
+    "the rate scope at $(_at_path(d.path)) was taken with " *
+    "`$(d.name)` = $(repr(d.expected)) and " *
+    "this deployment binds $(repr(d.found)) — a scope is compared with every " *
+    "column, the anchor included, because it is what the rates under it were declared " *
+    "through (§12.7)" :
     d.what === :clock ?
     (d.name === :t₀ ?
-     "replay: the recording's origin is t₀ = $(d.expected) and this simulation's is " *
-     "$(d.found) — `restore = false` feeds the simulation as it stands, and a record " *
-     "applies at its frame on the one grid both share (§12.7)" :
-     "replay: this simulation stands at frame $(d.found), outside $(d.expected), the " *
-     "frames a `restore = false` feed can start from — the records apply from the frame " *
-     "after the simulation's own, and the recording has none past its last (§12.7)") :
+     "replay: the recording's origin is t₀ = $(d.expected) and that of the checkpoint given " *
+     "as `from` is $(d.found) — a record applies at its frame on the one grid both share " *
+     "(§12.7)" :
+     "replay: the checkpoint given as `from` stands at frame $(d.found), outside " *
+     "$(d.expected), the frames the recording covers — the records apply from the frame " *
+     "after it (§12.7)") :
     d.what === :frame ?
     "replay: $(d.name)'s record is stamped frame $(d.found), which is outside the " *
     "recording's own $(d.expected) — a batch replays at the frame ordinal it was drained " *
@@ -2892,10 +2508,10 @@ message(d::CheckpointMismatch) =
      "replay: the value $(repr(d.found)) recorded for the root input `$(d.name)` does not " *
      "convert to its declared type $(d.expected) — a record is replayed through the " *
      "target's own compiled scatter (§11.4, §12.7)") :
-    "the $(_checkpoint_subject(d)) was $(_checkpoint_value(d, d.expected)) when the " *
-    "checkpoint was taken and is $(_checkpoint_value(d, d.found)) here — the structural layout " *
-    "is compared against the `Build`, structural mismatch being an error and only " *
-    "*parametric* difference the what-if replay (§12.7)"
+    d.what === :port ?
+    _checkpoint_layout("cell of $(_at_path(d.path))'s port `$(d.name)`",
+                       _checkpoint_cell(d.expected), _checkpoint_cell(d.found)) :
+    _checkpoint_layout(_checkpoint_subject(d), repr(d.expected), repr(d.found))
 
 # Design: §12.4, §12.6, §14.
 """
@@ -2933,20 +2549,13 @@ message(d::ReplaySchemaMismatch) =
     "it (§11.5, §12.7)"
 
 # Design: §12.7.
-"""
-A record position that resolves to no face — no such position in the writer's
-schema, or no such face here.
-"""
+"""A record position past the writer's recorded schema, so it resolves to no face."""
 Base.@kwdef struct ReplayUnknownFace <: Diagnostic
-    face::Union{Symbol,Int}                  # the name when the schema has one, else the bare position
+    position::Int
     frame::Int                               # the frame ordinal the record replays at
     writer::String                           # the trace's writer tag
-    faces::Vector{Symbol} = Symbol[]         # the target's root input-face list
 end
 message(d::ReplayUnknownFace) =
-    d.face isa Int ?
-    "replay: the frame-$(d.frame) record for $(d.writer) touches position $(d.face), which " *
+    "replay: the frame-$(d.frame) record for $(d.writer) touches position $(d.position), which " *
     "its recorded schema does not reach — a sparse record is a position against that " *
-    "schema, and nothing else resolves it (§11.5, §12.7)" :
-    "replay: the frame-$(d.frame) record for $(d.writer) names `$(d.face)`, which is no " *
-    "root input face of this model — its root inputs are $(_faceset(d.faces)) (§12.7)"
+    "schema, and nothing else resolves it (§11.5, §12.7)"

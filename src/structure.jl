@@ -1,116 +1,14 @@
 # The structure step (§9.1, D-261): the walk that turns the component tree into
-# a `Structure`, and the reads over one. Endpoint resolution over the draft, the
-# row types, `Structure` and `StructureDraft`, the flatten pass with its
-# sample-time fold, the grid arithmetic with the trial binding (D-465), the
-# wiring's resolution over the level rows (D-315) and the service walk (D-414).
+# a `Structure`, and the reads over one. The row types and `Structure`, endpoint
+# resolution over the rows walked so far, the flatten pass with its sample-time
+# fold, the grid arithmetic with the trial binding (D-465), the wiring's
+# resolution (D-315) and the service walk (D-414).
 # The declarations it reads are `assembly.jl`'s.
 
-# --- endpoint resolution (§8.6, D-172) ----------------------------------------
+# --- the rows (§9.1, D-315) ---------------------------------------------------
 
-# Design: §13.1, D-229.
-"""
-The route from the endpoint `path` spells to its producer, its hops in order
-with the producer last, or `nothing` with the refusal collected in `diags`.
-"""
-function resolve_source(draft, entry::String, base::String, @nospecialize(assembly), path::AbstractString,
-                        diags::Vector{Diagnostic})
-    resolved = resolve_terminal(entry, base, assembly, path, diags)
-    resolved === nothing && return nothing
-    comp, comp_path, name = resolved
-    name === nothing && return _wrong_direction(entry, path, comp_path, name, comp, "producer", diags)
-    if classify(comp_path, comp) === PRIMITIVE
-        haskey(_contract(y_types, comp), name) && return Tuple{String,Symbol}[(comp_path, name)]
-    else
-        # Children are walked before wires, so the child's output faces are
-        # recorded already, and a refused one was refused there, once.
-        row = findfirst(pr -> first(pr) == (comp_path, name), draft.out_faces)
-        row === nothing || return pushfirst!(copy(last(draft.out_faces[row])), (comp_path, name))
-        String(name) in output_faces(comp) && return nothing   # declared, refused at the child
-    end
-    # the parent's own typo
-    _wrong_direction(entry, path, comp_path, name, comp, "producer", diags)
-end
-
-# Design: D-229.
-"""
-The routes from the endpoint `path` spells to its consumers, one per consumer
-and each with the consumer last, or none with the refusal collected in `diags`.
-"""
-function resolve_dest(draft, entry::String, base::String, @nospecialize(assembly), path::AbstractString,
-                      diags::Vector{Diagnostic})
-    resolved = resolve_terminal(entry, base, assembly, path, diags)
-    resolved === nothing && return Vector{Tuple{String,Symbol}}[]
-    comp, comp_path, name = resolved
-    if name === nothing
-        _wrong_direction(entry, path, comp_path, name, comp, "consumer", diags)
-        return Vector{Tuple{String,Symbol}}[]
-    end
-    if classify(comp_path, comp) === PRIMITIVE
-        haskey(_contract(u_types, comp), name) && return [Tuple{String,Symbol}[(comp_path, name)]]
-    else
-        # The child's level wires are recorded already (see `resolve_source`).
-        routes = _draft_routes(draft, (comp_path, name))
-        isempty(routes) || return [pushfirst!(route, (comp_path, name)) for route in routes]
-        String(name) in input_faces(comp) && return Vector{Tuple{String,Symbol}}[]   # refused at the child
-    end
-    # the parent's own typo
-    _wrong_direction(entry, path, comp_path, name, comp, "consumer", diags)
-    Vector{Tuple{String,Symbol}}[]
-end
-
-"""The routes of a walked assembly's input `face`, one per consumer in wire order."""
-function _draft_routes(draft, face::Tuple{String,Symbol})
-    routes = Vector{Tuple{String,Symbol}}[]
-    for (producer, hop) in draft.wires[first(face)]
-        producer == face || continue
-        haskey(draft.wires, first(hop)) || (push!(routes, [hop]); continue)
-        for route in _draft_routes(draft, hop)
-            push!(routes, pushfirst!(route, hop))
-        end
-    end
-    routes
-end
-
-_endpoints(inner::AbstractString) = (inner,)
-_endpoints(inner::Tuple) = inner
-
-# A loop, because a generator's closure would capture `comp` (see `_walk!`).
-"""The routes of `inner`, an `input_wires` entry's endpoint or tuple of endpoints."""
-function _fanout(draft, entry, base, @nospecialize(comp), inner, diags)
-    routes = Vector{Tuple{String,Symbol}}[]
-    for endpoint in _endpoints(inner)
-        append!(routes, resolve_dest(draft, entry, base, comp, endpoint, diags))
-    end
-    routes
-end
-
-# Design: D-437.
-"""
-Collect into `diags` why the endpoint names no port on its `wanted` side,
-`"producer"` or `"consumer"`, and return `nothing`.
-"""
-function _wrong_direction(entry, path, comp_path, name, @nospecialize(comp), wanted, diags)
-    input_names, output_names = input_faces(comp), output_faces(comp)
-    side_names, other_names = wanted == "producer" ? (output_names, input_names) :
-                                                     (input_names, output_names)
-    found = name !== nothing && String(name) in other_names ?
-            (wanted == "producer" ? "an input" : "an output") : nothing
-    if found === nothing
-        push!(diags, UnknownPort(entry = entry,
-                                endpoint = wanted == "producer" ? :source : :destination,
-                                path = comp_path, spelling = String(path), port = name,
-                                candidates = Symbol.(name === nothing ? side_names :
-                                                     vcat(input_names, output_names))))
-        return nothing
-    end
-    push!(diags, FaceDirectionConflict(entry = entry, path = comp_path,
-                                      spelling = String(path),
-                                      found = found == "an input" ? :input : :output,
-                                      wanted = Symbol(wanted)))
-    nothing
-end
-
-# --- the flatten pass ---------------------------------------------------------
+"""One end of a wire, a path and the face or port it names there."""
+const Hop = Tuple{String,Symbol}
 
 # Design: §9.1, D-253.
 """One `sample_times` link, the declaring scope's path, the key and the value under it."""
@@ -123,8 +21,11 @@ base grid, and its divisor and phase in that anchor's ticks.
 """
 const Timing = @NamedTuple{anchor::Int, D::Int, Φ::Int}
 
-"""One keyed scope: the assembly an explicit `sample_times` key names, and its timing."""
-const RateScope = @NamedTuple{path::String, key::Symbol, timing::Timing}
+"""
+One keyed scope, the assembly a `sample_times` key names, the links to it, its
+own last, and its timing.
+"""
+const RateScope = @NamedTuple{path::String, key::Symbol, rates::Vector{RateLink}, timing::Timing}
 
 # Design: §9.1, §9.2.
 # Anchor 0, the base grid, has no record.
@@ -140,42 +41,32 @@ struct Anchor
 end
 
 # Design: §9.1, D-315.
-"""One primitive of the structure, its tier, its `sample_times` links and its timing."""
+"""One primitive, its declarations, its tier, its `sample_times` links and its timing."""
 struct ComponentEntry
     path::String
     instance::AbstractComponent
+    declared::Declared
     tier::Tier
     rates::Vector{RateLink}
     timing::Timing
 end
 
-# Design: §8.5, §8.7, D-315.
-"""One child of an assembly, its segment, the field that contributed it and the instance."""
-struct Child
-    segment::String             # "trim", "loops/l1", or "l1" under a transparent container
-    field::Symbol
-    instance::AbstractComponent
-end
-
-# Design: §8.5, D-211.
-"""How `child` joined its assembly, `:field`, `:container` or `:transparent`."""
-membership(child::Child) =
-    child.segment == String(child.field) ? :field :
-    startswith(child.segment, String(child.field) * "/") ? :container : :transparent
-
 # Design: §9.1, D-315.
 # `wires` holds the `local_wires` pairs, then the `input_wires` ones, then the
 # `output_wires` ones, and an input entry fanning out is one pair per target.
-"""One assembly of the structure, its children and the one-level wires it declares."""
+"""One assembly of the structure, its children, its faces and the one-level wires it declares."""
 struct LevelEntry
     path::String                # "" for the root
     instance::AbstractComponent
     children::Vector{Child}
-    wires::Vector{Pair{Tuple{String,Symbol},Tuple{String,Symbol}}}   # producer => consumer
+    inputs::Vector{Symbol}
+    outputs::Vector{Symbol}
+    wires::Vector{Pair{Hop,Hop}}   # producer => consumer
 end
 
 # Design: §9.1, §11.3, §13.3, D-210, D-253, D-261, D-315.
-# Nothing pushes into a `Structure`'s vectors after construction.
+# The walk fills one, `build` adds the `root_types` its wire check fixes, and
+# nothing changes it after.
 """
     Structure
 
@@ -194,16 +85,17 @@ A `Structure` holds these fields.
   pair (period and offset in rational seconds) with the declaring
   [scope](@ref g-rate-scope) and key.
 - `scopes`: one entry per [assembly](@ref g-assembly) a `sample_times` key
-  names, with its path, the key and the timing the build derived for it.
+  names, with its path, the key, the `sample_times` entries met on the way down
+  to it and the timing the build derived for it.
 - `root_inputs`: the [root inputs](@ref g-root-input), in order.
 - `root_types`: the types the wire check fixed for the root inputs, in order.
 - `levels`: one entry per assembly, in pre-order with the root first, holding
-  its children and the wires it declares.
+  its children, its input and output faces and the wires it declares.
 
-A primitive root's `levels` entry has no children and no wires.
+A primitive root's `levels` entry has no children, no faces and no wires.
 
-A `Structure` stores no table of resolved [faces](@ref g-face). A face at any
-level resolves over the `levels` wires when it is read.
+Its other fields index these rows, the components and the assemblies by path and
+the wires by the [face](@ref g-face) each one feeds.
 """
 struct Structure
     components::Vector{ComponentEntry}     # in walk order; the index is `ci` everywhere
@@ -212,63 +104,87 @@ struct Structure
     root_inputs::Vector{Symbol}            # root input faces, in order
     root_types::Vector{Type}               # per root input: the type the wire pass fixed (D-236, D-261)
     levels::Vector{LevelEntry}             # one per assembly, in walk pre-order, the root first (D-315)
+    component_index::Dict{String,Int}      # path => its place in `components`
+    level_index::Dict{String,Int}          # path => its place in `levels`
+    feeds::Dict{Hop,Hop}                   # consumer => producer, every level's wires: one level alone wires a hop (D-207)
 end
 
-# Design: D-236, D-261.
-# The root-input types and the violations are arguments, never fields.
-"""The structure step's accumulator, the columns and scratch a `Structure` is built from."""
-struct StructureDraft
-    root::AbstractComponent
-    paths::Vector{String}
-    instances::Vector{AbstractComponent}
-    tiers::Vector{Union{Nothing,Tier}}   # per primitive, beside `paths`; `nothing` = recorded
-    rates::Vector{Vector{RateLink}}      # per primitive: the links met on the way down
-    timings::Vector{Timing}              # per primitive: the fold's value
-    anchors::Vector{Anchor}
-    scopes::Vector{RateScope}
-    scope_rates::Vector{Vector{RateLink}}   # per rate scope, beside `scopes`: the links met on the way down, its own last
-    root_inputs::Vector{Symbol}
-    out_faces::Vector{Pair{Tuple{String,Symbol},Vector{Tuple{String,Symbol}}}}   # (path, face) => route
-    feeds::Dict{Tuple{String,Symbol},Tuple{String,Symbol}}
-    claims::Dict{Tuple{String,Symbol},String}                  # who claimed it, for the message
-    faces::IdDict{Any,Tuple{Vector{String},Vector{String}}}   # per assembly instance, (inputs, outputs)
-    child_lists::Dict{String,Tuple{Vector{Pair{String,Any}},Vector{Symbol}}}   # per assembly path: `_children`'s two lists
-    level_paths::Vector{String}          # per assembly, in walk pre-order
-    wires::Dict{String,Vector{Pair{Tuple{String,Symbol},Tuple{String,Symbol}}}}   # per assembly path: its declared wires
-end
+Structure() = Structure(ComponentEntry[], Anchor[], RateScope[], Symbol[], Type[], LevelEntry[],
+                        Dict{String,Int}(), Dict{String,Int}(), Dict{Hop,Hop}())
 
-StructureDraft(@nospecialize(root::AbstractComponent)) =
-    StructureDraft(root, String[], AbstractComponent[],
-                   Union{Nothing,Tier}[],
-                   Vector{RateLink}[], Timing[],
-                   Anchor[], RateScope[], Vector{RateLink}[],
-                   Symbol[],
-                   Pair{Tuple{String,Symbol},Vector{Tuple{String,Symbol}}}[],
-                   Dict{Tuple{String,Symbol},Tuple{String,Symbol}}(),
-                   Dict{Tuple{String,Symbol},String}(),
-                   IdDict{Any,Tuple{Vector{String},Vector{String}}}(),
-                   Dict{String,Tuple{Vector{Pair{String,Any}},Vector{Symbol}}}(),
-                   String[],
-                   Dict{String,Vector{Pair{Tuple{String,Symbol},Tuple{String,Symbol}}}}())
+"""The index of the primitive at `path`, `nothing` where no primitive stands there."""
+_component_index(structure::Structure, path::AbstractString) =
+    get(structure.component_index, path, nothing)
 
 function index_of(structure::Structure, path::String)
-    ci = findfirst(entry -> entry.path == path, structure.components)
+    ci = _component_index(structure, path)
     ci === nothing && throw(InternalInvariant("no component at path `$path`"))
     ci
 end
 
+# --- endpoint resolution (§8.6, D-172) ----------------------------------------
+
+# Design: §13.1, D-229, D-437.
+"""
+The hop the endpoint `path` spells at `level` on its `wanted` side, `:producer`
+or `:consumer`, or `nothing` with the refusal collected in `diags`.
+"""
+function resolve_endpoint(structure::Structure, entry::WireEntry, level::LevelEntry,
+                          path::AbstractString, wanted::Symbol, diags::Vector{Diagnostic})
+    resolved = resolve_terminal(entry, level.path, level.children, path, diags)
+    resolved === nothing && return nothing
+    _, comp_path, name = resolved
+    inputs, outputs = _faces_at(structure, comp_path)
+    faces, other_faces = wanted === :producer ? (outputs, inputs) : (inputs, outputs)
+    if name !== nothing && name in faces
+        # Children are walked before wires, so an output face of theirs that
+        # nothing feeds was refused there, once.
+        refused = wanted === :producer && haskey(structure.level_index, comp_path) &&
+                  !haskey(structure.feeds, (comp_path, name))
+        return refused ? nothing : (comp_path, name)
+    end
+    if name !== nothing && name in other_faces
+        push!(diags, FaceDirectionConflict(entry = String(entry), path = comp_path,
+                                          spelling = String(path),
+                                          found = wanted === :producer ? :input : :output,
+                                          wanted = wanted))
+        return nothing
+    end
+    push!(diags, UnknownPort(entry = String(entry),
+                            endpoint = wanted === :producer ? :source : :destination,
+                            path = comp_path, spelling = String(path), port = name,
+                            candidates = name === nothing ? copy(faces) : vcat(inputs, outputs)))
+    nothing
+end
+
+"""The input and output faces of the walked component or assembly at `path`."""
+function _faces_at(structure::Structure, path::String)
+    ci = _component_index(structure, path)
+    ci === nothing || return keys(structure.components[ci].declared.ins),
+                             keys(structure.components[ci].declared.outs)
+    level = structure.levels[structure.level_index[path]]
+    level.inputs, level.outputs
+end
+
+_endpoints(@nospecialize(inner)) = inner isa Tuple ? _elements(inner) : Any[inner]
+
 # --- the sample-time fold (§6.3, §8.7, §9.1, D-478) ---------------------------
 
 # Design: §6.3, §8.7, §9.1, §13.1.
-"""Collect into `diags` every constraint a scope's `sample_times` breaks."""
-function _check_sample_times(path::String, rate_decl, kids, fields, diags::Vector{Diagnostic})
+"""
+The entries of a scope's `sample_times`, none where it is no `NamedTuple`,
+collecting into `diags` every constraint they break.
+"""
+function _check_sample_times(path::String, @nospecialize(rate_decl), kids::Vector{Child},
+                             diags::Vector{Diagnostic})
     record_violation(reason; kw...) =
         push!(diags, RatesViolation(; path = path, reason = reason, kw...))
     if !(rate_decl isa NamedTuple)
         record_violation(:declaration_shape)       # nothing further is iterable
-        return nothing
+        return Keyed()
     end
-    for (key, rate) in pairs(rate_decl)
+    rates = Keyed(rate_decl)
+    for (key, rate) in pairs(rates)
         if !(rate isa Relative || rate isa Absolute)
             record_violation(:value_vocabulary; key = key, value = rate)
             continue                               # neither residue arm applies
@@ -282,25 +198,18 @@ function _check_sample_times(path::String, rate_decl, kids, fields, diags::Vecto
                            record_violation(:offset; key = key, value = rate.τ)) :
                           record_violation(:period; key = key, value = rate.Δt)
         end
-        any(seg == String(key) for (seg, _) in kids) ||
-            any(String(fld) == String(key) for fld in fields) ||
+        any(kid -> kid.segment == String(key) || kid.field === key, kids) ||
             record_violation(:unknown_child; key = key,
-                             candidates = String[first(p) for p in kids])
+                             candidates = String[kid.segment for kid in kids])
     end
-    nothing
+    rates
 end
 
 # Design: §8.7, D-211.
-"""The `(key, entry)` of `rate_decl` that schedules the child at `segment`, or `nothing`."""
-function _rate_entry(rate_decl, segment::String, field::Symbol)
-    rate_decl isa NamedTuple || return nothing         # the shape refusal is already collected
-    for (k, v) in pairs(rate_decl)
-        String(k) == segment && return (k, v)
-    end
-    for (k, v) in pairs(rate_decl)
-        String(k) == String(field) && return (k, v)
-    end
-    nothing
+"""The key of `rates` that schedules the child at `segment`, or `nothing`."""
+function _rate_key(rates::Keyed, segment::String, field::Symbol)
+    key = Symbol(segment)
+    haskey(rates, key) ? key : haskey(rates, field) ? field : nothing
 end
 
 _extend(chain::Vector{RateLink}, link::Union{Nothing,RateLink}) =
@@ -311,11 +220,11 @@ _extend(chain::Vector{RateLink}, link::Union{Nothing,RateLink}) =
 The child's timing and the link its key declared, or the enclosing timing and
 `nothing` for an unlisted child.
 """
-function _child_scope(draft::StructureDraft, path::String, rate_decl, segment::String,
-                      field::Symbol, scope::Timing, diags::Vector{Diagnostic})
-    hit = _rate_entry(rate_decl, segment, field)
-    hit === nothing && return scope, nothing
-    (key, rate) = hit
+function _child_scope(structure::Structure, path::String, rates::Keyed, kid::Child, scope::Timing,
+                      diags::Vector{Diagnostic})
+    key = _rate_key(rates, kid.segment, kid.field)
+    key === nothing && return scope, nothing
+    rate = rates[key]
     # The fold runs on past a value the sample-times check refused (§13.1).
     (rate isa Relative || rate isa Absolute) || return scope, nothing
     link = RateLink((scope = path, key = key, entry = rate))
@@ -334,10 +243,10 @@ function _child_scope(draft::StructureDraft, path::String, rate_decl, segment::S
     else
         # The elements under a bare container key share one anchor (§8.7, §9.1).
         anchor_index = findfirst(anchor -> anchor.scope == path && anchor.key === key,
-                                 draft.anchors)
+                                 structure.anchors)
         if anchor_index === nothing
-            push!(draft.anchors, Anchor(rate.Δt, rate.τ, path, key))
-            anchor_index = length(draft.anchors)
+            push!(structure.anchors, Anchor(rate.Δt, rate.τ, path, key))
+            anchor_index = length(structure.anchors)
         end
         Timing((anchor_index, 1, 0)), link
     end
@@ -347,285 +256,241 @@ end
 
 # Design: §6.1, §9.1, D-208.
 """
-Walk the tree from `root` into `draft`, collecting violations into `diags` and
-throwing only the fail-fast ones.
+The `Structure` of the tree at `root`, its `root_types` still empty, collecting
+violations into `diags` and throwing only the fail-fast ones.
 """
-Base.@nospecializeinfer function flatten_tree!(draft::StructureDraft, @nospecialize(root),
-                                          diags::Vector{Diagnostic})
+Base.@nospecializeinfer function flatten_tree(@nospecialize(root), diags::Vector{Diagnostic})
+    structure = Structure()
     # The root scope is anchor 0, with no link above it and none of its own. The
-    # memos are bound around the walk alone, since the loop below reads none.
-    with(WALK_FACES => draft.faces,
-         WALK_CHILDREN => IdDict{Any,Vector{Pair{String,Any}}}()) do
-        _walk!(draft, "", root, Timing((0, 1, 0)), RateLink[], nothing, diags)
+    # memo is bound around the walk alone, since the loop below does not read it.
+    with(WALK_FACES => IdDict{Any,Tuple{Vector{String},Vector{String}}}()) do
+        _walk!(structure, "", root, Timing((0, 1, 0)), RateLink[], nothing, diags)
     end
 
-    # By index, since the closure must not capture the instance (see `_walk!`).
-    for (ci, path) in enumerate(draft.paths)
-        at_component(path) do
-            for (face, declared) in pairs(_contract(u_types, draft.instances[ci]))
-                haskey(draft.feeds, (path, face)) ||
-                    push!(diags, UnconnectedInput(path = path, face = face,
-                                                 declared = declared,
-                                                 handed = _handed(draft, (path, face))))
-            end
+    for entry in structure.components
+        # A primitive root's inputs are the root inputs, which no wire feeds.
+        isempty(entry.path) && continue
+        for (face, declared) in pairs(contract_at(entry.declared.ins, CONTINUOUS))
+            handed = _unfed_chain(structure.feeds, (entry.path, face))
+            handed === nothing ||
+                push!(diags, UnconnectedInput(path = entry.path, face = face,
+                                             declared = declared, handed = handed))
         end
     end
-    nothing
+    structure
 end
 
 # Design: §6.1, §9.1.
-"""The faces `input_wires` entries handed `consumer` up through, innermost first."""
-function _handed(draft::StructureDraft, consumer::Tuple{String,Symbol})
-    handed = Tuple{String,Symbol}[]
-    while true
-        current = consumer                   # one binding per pass, for the closures
-        k = findfirst(level_path -> any(((segment, _),) -> _join(level_path, segment) == first(current),
-                                        first(draft.child_lists[level_path])),
-                      draft.level_paths)
-        k === nothing && return handed
-        level_path = draft.level_paths[k]
-        row = findfirst(wire -> last(wire) == current, draft.wires[level_path])
-        row === nothing && return handed
-        producer = first(draft.wires[level_path][row])
-        first(producer) == level_path || return handed
+"""
+The faces `input_wires` entries handed `consumer` up through, innermost first,
+where nothing feeds the last, or `nothing` where `consumer` is fed.
+"""
+function _unfed_chain(feeds::Dict{Hop,Hop}, consumer::Hop)
+    handed = Hop[]
+    while haskey(feeds, consumer)
+        producer = feeds[consumer]
+        # A producer below it feeds an output of its name, which the collision's
+        # refusal reports, and not the input.
+        startswith(first(producer), first(consumer) * "/") && break
+        # A producer that is not the consumer's own assembly is a sibling, whose
+        # wire is recorded only where it is fed (see `resolve_endpoint`).
+        (isempty(first(producer)) || !startswith(first(consumer), first(producer) * "/")) &&
+            return nothing
         push!(handed, producer)
         consumer = producer
     end
-end
-
-# Design: §13.1, D-229, D-261.
-# Called on a clean walk alone, where no tier is `nothing`.
-function Structure(draft::StructureDraft, root_types::Vector{Any})
-    # The instances sit in a vector, indexed through a table, since a `Dict` of
-    # them would compile its `setindex!` once per component type (§9.7, D-289).
-    tree_instances = AbstractComponent[]
-    push!(tree_instances, draft.root)
-    index_by_path = Dict{String,Int}("" => 1)
-    for (parent_path, (kids, _)) in draft.child_lists, (segment, kid) in kids
-        push!(tree_instances, kid)
-        index_by_path[_join(parent_path, segment)] = length(tree_instances)
-    end
-    levels = LevelEntry[]
-    for path in draft.level_paths
-        kids, fields = draft.child_lists[path]
-        push!(levels, LevelEntry(path, tree_instances[index_by_path[path]],
-                                 [Child(segment, field, kid)
-                                  for ((segment, kid), field) in zip(kids, fields)],
-                                 draft.wires[path]))
-    end
-    # A primitive root enters no level in the walk, yet the root has a row.
-    isempty(levels) &&
-        push!(levels, LevelEntry("", draft.root, Child[],
-                                 Pair{Tuple{String,Symbol},Tuple{String,Symbol}}[]))
-    Structure([ComponentEntry(path, instance, tier, rates, timing)
-               for (path, instance, tier, rates, timing) in
-                   zip(draft.paths, draft.instances, Vector{Tier}(draft.tiers),
-                       draft.rates, draft.timings)],
-              draft.anchors, draft.scopes, draft.root_inputs, Vector{Type}(root_types),
-              levels)
+    handed
 end
 
 # Design: §9.7, D-289.
 # A closure created per component never captures a local holding the instance,
 # since a closure is a type per type of what it captures. It captures the
-# `@nospecialize` argument, or reads the instance off an entry or the draft.
+# `@nospecialize` argument, or reads the instance off an entry.
 """
-Walk `comp` at `path` into `draft`, `chain` the links above it, outermost first,
+Walk `comp` at `path` into `structure`, `chain` the links above it, outermost first,
 and `link` its own or `nothing`, returning a primitive's tier or `nothing`.
 """
-Base.@nospecializeinfer function _walk!(draft::StructureDraft, path::String,
+Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
                                         @nospecialize(comp), scope::Timing,
                                         chain::Vector{RateLink}, link::Union{Nothing,RateLink},
                                         diags::Vector{Diagnostic})
     # The forgotten import first, since `classify` would throw a misleading
     # `ClassUnreadable` off the empty declaration set (§8.1, D-246).
     foreign = foreign_declarations(comp)
-    isempty(foreign) || throw(DiagnosticError(DeclarationShadowed(
-        path = path, names = foreign,
-        parent_module = string(parentmodule(typeof(comp))))))
-    if classify(path, comp) === PRIMITIVE
+    isempty(foreign) || refuse(DeclarationShadowed(
+        path = path, names = foreign, parent_module = string(parentmodule(typeof(comp)))))
+    leaves = defined_names(LEAF_FAMILY, comp)
+    if classify(path, comp, leaves) === PRIMITIVE
         # Under the component frame, where the path is known (§13.2, D-248).
         return at_component(path) do
-            push!(draft.paths, path)
-            push!(draft.instances, comp)
-            push!(draft.timings, scope)
-            push!(draft.rates, _extend(chain, link))
+            declared = Declared(leaves, comp)
             # The store-form check gates the rest, since the tier classifier
             # reads `(;)` as a store (§8.2).
-            if check_store_form(path, comp, diags)
-                tier = classify_tier(path, comp, diags)
-                check_stores(path, comp, diags)
-                check_state_leaves(path, comp, diags)
-                check_store_names(path, comp, diags)   # store names are identifiers too (D-511)
-                check_contract_names(path, comp, diags)
-            else
-                tier = nothing                      # read no further
+            tier = nothing
+            if check_store_form(path, declared, diags)
+                tier = classify_tier(path, comp, declared, diags)
+                check_stores(path, declared, diags)
+                check_contract_names(path, declared, diags)
             end
-            push!(draft.tiers, tier)
+            # A refused primitive's `CONTINUOUS` is read by nothing: the walk's
+            # diagnostics throw first.
+            push!(structure.components,
+                  ComponentEntry(path, comp, declared, something(tier, CONTINUOUS),
+                                 _extend(chain, link), scope))
+            structure.component_index[path] = length(structure.components)
+            WALK_FACES[][comp] = (String.(keys(declared.ins)), String.(keys(declared.outs)))
             # A root's `u_types` keys are its root inputs (§8.6, §11.3, D-208).
             if isempty(path)
-                _check_root_faces(comp, diags)
+                _check_root_faces(declared, diags)
                 # A bare `u_types` is the root input `u` (D-437).
-                for face in keys(_contract(u_types, comp))
-                    push!(draft.root_inputs, face)
-                    _claim!(draft, (path, face), ("", face),
-                            "the root component's `u_types` entry `$face`", diags)
-                end
+                append!(structure.root_inputs, keys(declared.ins))
+                _enter_level!(structure, path, comp, Child[])   # it has a row, though no level
             end
             tier
         end
     end
     at_component(path) do
         below = _extend(chain, link)
-        if link !== nothing
-            push!(draft.scopes, RateScope((path = path, key = link.key, timing = scope)))
-            push!(draft.scope_rates, below)
-        end
+        link === nothing ||
+            push!(structure.scopes,
+                  RateScope((path = path, key = link.key, rates = below, timing = scope)))
         rate_decl = invoke_declaration(sample_times, comp)
-        kids, fields = draft.child_lists[path] = _children(path, comp)
+        kids = _children(path, comp)
+        rates = _check_sample_times(path, rate_decl, kids, diags)
         # The one place a level is entered, ahead of its children: pre-order.
-        push!(draft.level_paths, path)
-        level_wires = draft.wires[path] = Pair{Tuple{String,Symbol},Tuple{String,Symbol}}[]
-        _check_sample_times(path, rate_decl, kids, fields, diags)
-        for ((segment, kid), field) in zip(kids, fields)
-            child_path = _join(path, segment)
-            kid_scope, kid_link = _child_scope(draft, path, rate_decl, segment, field, scope,
-                                               diags)
-            tier = _walk!(draft, child_path, kid, kid_scope, below, kid_link, diags)
+        level = _enter_level!(structure, path, comp, kids)
+        for kid in kids
+            kid_scope, kid_link = _child_scope(structure, path, rates, kid, scope, diags)
+            tier = _walk!(structure, _join(path, kid.segment), kid.instance, kid_scope, below,
+                          kid_link, diags)
             # A key on a continuous child is refused (§8.7).
             kid_link !== nothing && tier === CONTINUOUS &&
                 push!(diags, RatesViolation(path = path, reason = :continuous_child,
-                                           key = Symbol(segment)))
+                                           key = Symbol(kid.segment)))
         end
 
         # Read after the children are walked, since a computed entry classifies
         # its child and a shadowed child meets its check first (§8.8, D-246).
         # Each is read once, so a warning in one fires once (Appendix C).
-        input_entries = invoke_declaration(input_wires, comp)
-        output_entries = invoke_declaration(output_wires, comp)
-        local_entries = invoke_declaration(local_wires, comp)
-        # A malformed declaration leaves the faces undefined, so the three are
-        # checked as one unit and thrown together (§13.1, D-431, D-477).
         shape_diags = Diagnostic[]
-        _check_wire_shape(path, :local_wires, local_entries, shape_diags)
-        _check_wire_shape(path, :input_wires, input_entries, shape_diags)
-        _check_wire_shape(path, :output_wires, output_entries, shape_diags)
-        isempty(shape_diags) || throw(DiagnosticError(shape_diags))
+        local_entries = _wire_entries(path, local_wires, comp, shape_diags)
+        input_entries = _wire_entries(path, input_wires, comp, shape_diags)
+        output_entries = _wire_entries(path, output_wires, comp, shape_diags)
+        # A malformed declaration leaves the faces undefined, so the three throw as
+        # one unit (§13.1, D-431, D-477).
+        refuse_any(shape_diags)
         # The evaluated face lists, read later through `WALK_FACES`.
-        draft.faces[comp] = (String[String(f) for (f, _) in input_entries],
-                             String[String(f) for (_, f) in output_entries])
-        _check_face_names(path, input_entries, output_entries, diags)
+        append!(level.inputs, Symbol[Symbol(face) for (face, _) in input_entries])
+        append!(level.outputs, Symbol[Symbol(face) for (_, face) in output_entries])
+        WALK_FACES[][comp] = (String.(level.inputs), String.(level.outputs))
+        _check_face_names(level, diags)
 
-        for pair in local_entries
-            entry = _entry("local_wires", path, pair)
-            route = resolve_source(draft, entry, path, comp, first(pair), diags)
-            route === nothing && continue      # recorded; the destination stays unfed
-            producer = last(route)
-            routes = resolve_dest(draft, entry, path, comp, last(pair), diags)
-            # The routes' first hops are the immediate children's faces: the wire as declared.
-            isempty(routes) || push!(level_wires, first(route) => first(first(routes)))
-            for consumer in last.(routes)
-                _claim!(draft, consumer, producer, entry, diags)
+        # A refused endpoint is recorded, and its wire leaves the consumer unfed.
+        wired = Dict{Hop,Tuple{WireEntry,Hop}}()    # consumer => its entry and producer
+        for wire in local_entries
+            (source, destination) = wire
+            entry = WireEntry(:local_wires, path, wire)
+            producer = resolve_endpoint(structure, entry, level, source, :producer, diags)
+            producer === nothing && continue
+            consumer = resolve_endpoint(structure, entry, level, destination, :consumer, diags)
+            consumer === nothing ||
+                _wire!(structure, level.wires, wired, producer, consumer, entry, diags)
+        end
+        for wire in input_entries
+            (face, inner) = wire
+            entry = WireEntry(:input_wires, path, wire)
+            endpoints = _endpoints(inner)
+            isempty(endpoints) &&                 # an entry declared empty (D-210)
+                push!(diags, UnknownPort(entry = String(entry), endpoint = :connection,
+                                        path = path, port = Symbol(face)))
+            isempty(path) && push!(structure.root_inputs, Symbol(face))
+            for endpoint in endpoints
+                consumer = resolve_endpoint(structure, entry, level, endpoint, :consumer, diags)
+                consumer === nothing ||
+                    _wire!(structure, level.wires, wired, (path, Symbol(face)), consumer, entry,
+                           diags)
             end
         end
-
-        # What this level's entries hand up, consumer => (entry, face).
-        handed_claims = Dict{Tuple{String,Symbol},Tuple{String,Tuple{String,Symbol}}}()
-        for (face, inner) in input_entries
-            entry = _entry("input_wires", path, face => inner)
-            routes = _fanout(draft, entry, path, comp, inner, diags)
-            # A port this level already feeds is fed twice (§6.1). The route is
-            # refused here, once, and hands nothing up (D-229). At the root the
-            # claims meet in `_claim!`.
-            if !isempty(path)
-                filter!(routes) do route
-                    consumer = last(route)
-                    incumbent = haskey(draft.feeds, consumer) ?
-                                (draft.claims[consumer], draft.feeds[consumer]) :
-                                get(handed_claims, consumer, nothing)
-                    if incumbent === nothing
-                        handed_claims[consumer] = (entry, (path, Symbol(face)))
-                        return true
-                    end
-                    push!(diags, TwoProducers(path = consumer[1], port = consumer[2],
-                                             incumbent = first(incumbent), entry = entry,
-                                             incumbent_producer = _terminal(last(incumbent)),
-                                             producer = _terminal((path, Symbol(face)))))
-                    false
-                end
-            end
-            # Only an entry declared empty is refused here (D-210). One emptied
-            # by refusals is recorded already.
-            if isempty(routes)
-                isempty(_endpoints(inner)) &&
-                    push!(diags, UnknownPort(entry = entry, endpoint = :connection,
-                                            path = path, port = Symbol(face)))
-                continue                       # a route with no consumer registers nothing
-            end
-            for hop in unique(first.(routes))
-                push!(level_wires, (path, Symbol(face)) => hop)
-            end
-            isempty(path) || continue
-            push!(draft.root_inputs, Symbol(face))
-            for consumer in last.(routes)
-                _claim!(draft, consumer, ("", Symbol(face)), entry, diags)
-            end
-        end
-        for (source, face) in output_entries
-            entry = _entry("output_wires", path, source => face)
-            route = resolve_source(draft, entry, path, comp, source, diags)
-            route === nothing && continue      # recorded; the face registers no row
-            push!(draft.out_faces, (path, Symbol(face)) => route)
-            push!(level_wires, first(route) => (path, Symbol(face)))
+        for wire in output_entries
+            (source, face) = wire
+            entry = WireEntry(:output_wires, path, wire)
+            producer = resolve_endpoint(structure, entry, level, source, :producer, diags)
+            producer === nothing && continue
+            # A face declared twice is refused by its name alone, above.
+            push!(level.wires, producer => (path, Symbol(face)))
+            structure.feeds[(path, Symbol(face))] = producer
         end
     end
     nothing
 end
 
-_entry(method::String, path::String, pair::Pair) =
-    "$method at $(_at_path(path)), entry `$(repr(first(pair))) => $(repr(last(pair)))`"
+"""Enter the level row of `comp` at `path`, and return it, its faces and wires yet to be declared."""
+function _enter_level!(structure::Structure, path::String, @nospecialize(comp),
+                       kids::Vector{Child})
+    push!(structure.levels, LevelEntry(path, comp, kids, Symbol[], Symbol[], Pair{Hop,Hop}[]))
+    structure.level_index[path] = length(structure.levels)
+    last(structure.levels)
+end
 
-# Design: §6.1.
-# An input handed up while also wired is refused in `_walk!`, not here.
-"""Record `producer` as feeding `consumer`, or collect a `TwoProducers` if it is fed."""
-function _claim!(draft::StructureDraft, consumer, producer, entry::String,
-                 diags::Vector{Diagnostic})
-    if haskey(draft.feeds, consumer)
+# Design: §6.1, D-207.
+# `wired` holds this level's wires alone: endpoints reach one level, so no other
+# level wires the same hop.
+"""
+Record the wire `producer => consumer` that `entry` declares, or collect a
+`TwoProducers` if the level feeds `consumer` already.
+"""
+function _wire!(structure::Structure, level_wires::Vector{Pair{Hop,Hop}},
+                wired::Dict{Hop,Tuple{WireEntry,Hop}}, producer::Hop, consumer::Hop,
+                entry::WireEntry, diags::Vector{Diagnostic})
+    if haskey(wired, consumer)
+        incumbent, incumbent_producer = wired[consumer]
         push!(diags, TwoProducers(path = consumer[1], port = consumer[2],
-                                 incumbent = draft.claims[consumer], entry = entry,
-                                 incumbent_producer = _terminal(draft.feeds[consumer]),
+                                 incumbent = String(incumbent), entry = String(entry),
+                                 incumbent_producer = _terminal(incumbent_producer),
                                  producer = _terminal(producer)))
-        return nothing                     # the incumbent keeps the claim
+        return nothing                     # the incumbent keeps the consumer
     end
-    draft.feeds[consumer] = producer
-    draft.claims[consumer] = entry
+    wired[consumer] = (entry, producer)
+    structure.feeds[consumer] = producer
+    push!(level_wires, producer => consumer)
     nothing
 end
 
 # Design: §8.6, §9.7, D-289, D-477.
-# A tuple is read through `nfields` and `getfield`, so a new model compiles
-# nothing here.
-"""Collect into `diags` each way `entries` is no collection of pairs, and return `diags`."""
-function _check_wire_shape(path::String, declaration::Symbol, @nospecialize(entries),
-                           diags::Vector{Diagnostic})
-    refuse(reason, @nospecialize(value)) =
+# One type of vector, whatever the author wrote, so a new model compiles nothing
+# that reads it.
+"""
+The entries `comp` declares by `wires`, collecting into `diags` each way they are
+no collection of pairs of faces and endpoints.
+"""
+function _wire_entries(path::String, wires, @nospecialize(comp), diags::Vector{Diagnostic})
+    declaration, entries, wired = nameof(wires), invoke_declaration(wires, comp), Pair{Any,Any}[]
+    flag(reason, @nospecialize(value)) =
         push!(diags, IllegalWireEntry(path = path, declaration = declaration, reason = reason,
                                       spelling = _spelled(value)))
     if entries isa Pair
-        refuse(:bare_pair, entries)
-    elseif entries isa Tuple
-        for i in 1:nfields(entries)
-            getfield(entries, i) isa Pair || refuse(:not_a_pair, getfield(entries, i))
-        end
+        flag(:bare_pair, entries)
     # A string iterates its characters, yet counts as no collection.
     elseif entries isa AbstractString || !applicable(iterate, entries)
-        refuse(:not_a_collection, entries)
+        flag(:not_a_collection, entries)
     else
-        for entry in entries
-            entry isa Pair || refuse(:not_a_pair, entry)
+        for entry in (entries isa Tuple ? _elements(entries) : entries)
+            entry isa Pair ?
+                _well_formed(declaration, entry) ? push!(wired, entry) : flag(:malformed, entry) :
+                flag(:not_a_pair, entry)
         end
     end
-    diags
+    wired
+end
+
+"""Whether each side of `entry` is the face, or the path to one, that `declaration` reads there."""
+function _well_formed(declaration::Symbol, @nospecialize(entry::Pair))
+    source, target = getfield(entry, 1), getfield(entry, 2)
+    declaration === :input_wires && target isa Tuple &&
+        return source isa Union{Symbol,AbstractString} &&
+               all(path -> path isa AbstractString, _elements(target))
+    (source isa AbstractString || declaration === :input_wires && source isa Symbol) &&
+        (target isa AbstractString || declaration === :output_wires && target isa Symbol)
 end
 
 function _spelled(@nospecialize(value))
@@ -635,27 +500,25 @@ end
 
 # Design: §8.6, D-511.
 """Collect into `diags` each face name that is no identifier or that is declared twice."""
-function _check_face_names(path::String, input_entries, output_entries, diags::Vector{Diagnostic})
-    input_names = String[String(face) for (face, _) in input_entries]
-    output_names = String[String(face) for (_, face) in output_entries]
-    for (declaration, declared_names) in ((:input_wires, input_names), (:output_wires, output_names)),
-        n in declared_names
-        is_identifier(n) ||
-            push!(diags, IllegalName(path = path, site = :face, name = n, declaration = declaration))
+function _check_face_names(level::LevelEntry, diags::Vector{Diagnostic})
+    for (declaration, faces) in ((:input_wires, level.inputs), (:output_wires, level.outputs)),
+        face in faces
+        is_identifier(face) ||
+            push!(diags, IllegalName(path = level.path, site = :face, name = String(face),
+                                     declaration = declaration))
     end
-    names = vcat(input_names, output_names)
-    allunique(names) ||
-        push!(diags, FaceNameCollision(path = path, site = :assembly,
-                                      faces = unique(n for n in names
-                                                     if count(==(n), names) > 1)))
+    faces = vcat(level.inputs, level.outputs)
+    allunique(faces) ||
+        push!(diags, FaceNameCollision(path = level.path, site = :assembly,
+                                      faces = String[String(face) for face in unique(faces)
+                                                     if count(==(face), faces) > 1]))
     nothing
 end
 
 # Design: §8.2, §8.6, D-210, D-437.
 """Collect into `diags` the keys a primitive root's `u_types` and `y_types` share."""
-function _check_root_faces(@nospecialize(comp), diags::Vector{Diagnostic})
-    output_names = keys(_contract(y_types, comp))
-    duplicates = [String(n) for n in keys(_contract(u_types, comp)) if n in output_names]
+function _check_root_faces(declared::Declared, diags::Vector{Diagnostic})
+    duplicates = String.(intersect(keys(declared.ins), keys(declared.outs)))
     isempty(duplicates) ||
         push!(diags, FaceNameCollision(path = "", faces = duplicates, site = :root))
     nothing
@@ -804,33 +667,34 @@ end
 Collect into `diags` a `:range` violation on each entry whose count leaves `Int`
 when the structure binds at `Δt_frame = Δt_base = gcd(pool)`.
 """
-function _check_trial_binding(draft::StructureDraft, diags::Vector{Diagnostic})
+function _check_trial_binding(structure::Structure, diags::Vector{Diagnostic})
     any(d -> d isa RatesViolation, diags) && return nothing
     # One refusal per entry, as the fold refuses its own `:range` (D-459).
-    refuse(link::RateLink) =
+    flag(link::RateLink) =
         any(d -> d isa RatesViolation && d.path == link.scope && d.key === link.key &&
                  d.reason === :range, diags) ||
         push!(diags, RatesViolation(path = link.scope, reason = :range, key = link.key,
                                     value = link.entry))
     # An anchor's entry is a link on the chain of everything below it.
-    chains = [draft.rates; draft.scope_rates]
+    chains = [[entry.rates for entry in structure.components];
+              [scope.rates for scope in structure.scopes]]
     anchor_link(anchor::Anchor) =
         first(link for chain in chains for link in chain
               if link.scope == anchor.scope && link.key === anchor.key)
 
-    pool = [[anchor.Δt for anchor in draft.anchors];
-            [anchor.τ for anchor in draft.anchors if anchor.τ != 0]]
+    pool = [[anchor.Δt for anchor in structure.anchors];
+            [anchor.τ for anchor in structure.anchors if anchor.τ != 0]]
     Δt_base = isempty(pool) ? 1//1 : _exact_or_nothing(() -> reduce(gcd, pool))
     if Δt_base === nothing
-        foreach(anchor -> refuse(anchor_link(anchor)), draft.anchors)
+        foreach(anchor -> flag(anchor_link(anchor)), structure.anchors)
         return nothing
     end
     # Anchor 0 is the base grid itself.
     D_anchors, Φ_anchors, counted = [1], [0], [true]
-    for anchor in draft.anchors
+    for anchor in structure.anchors
         D, Φ = _anchor_counts(anchor, Δt_base)
         formed = D !== nothing && Φ !== nothing
-        formed || refuse(anchor_link(anchor))
+        formed || flag(anchor_link(anchor))
         push!(D_anchors, something(D, 1)); push!(Φ_anchors, something(Φ, 0)); push!(counted, formed)
     end
     # A row's divisor, or `nothing` where it leaves `Int` or its anchor did. The
@@ -838,75 +702,41 @@ function _check_trial_binding(draft::StructureDraft, diags::Vector{Diagnostic})
     function tick_divisor(timing::Timing, chain::Vector{RateLink})
         counted[timing.anchor + 1] || return nothing
         counts = _exact_or_nothing(() -> _timing_counts(timing, D_anchors, Φ_anchors))
-        counts === nothing && refuse(_composing_link(chain, D_anchors[timing.anchor + 1], typemax(Int)))
+        counts === nothing && flag(_composing_link(chain, D_anchors[timing.anchor + 1], typemax(Int)))
         counts === nothing ? nothing : first(counts)
     end
-    discrete = [ci for ci in eachindex(draft.paths) if draft.tiers[ci] === DISCRETE]
-    tick_divisors = [tick_divisor(draft.timings[ci], draft.rates[ci]) for ci in discrete]
-    scope_divisors = [tick_divisor(scope.timing, chain)
-                      for (scope, chain) in zip(draft.scopes, draft.scope_rates)]
+    discrete = filter(entry -> entry.tier === DISCRETE, structure.components)
+    tick_divisors = [tick_divisor(entry.timing, entry.rates) for entry in discrete]
+    scope_divisors = [tick_divisor(scope.timing, scope.rates) for scope in structure.scopes]
     all(counted) && !any(isnothing, tick_divisors) && !any(isnothing, scope_divisors) ||
         return nothing
     # The frame margin at one unit each, over the components' divisors alone, as
     # `_lattice` reads it.
     _max_frame(Int128(1), Int128(1), tick_divisors) ≥ 1 && return nothing
     largest = maximum(tick_divisors)
-    for (ci, D) in zip(discrete, tick_divisors)
+    for (entry, D) in zip(discrete, tick_divisors)
         D == largest || continue
-        refuse(_composing_link(draft.rates[ci], D_anchors[draft.timings[ci].anchor + 1], largest - 1))
+        flag(_composing_link(entry.rates, D_anchors[entry.timing.anchor + 1], largest - 1))
     end
     nothing
 end
 
 # --- the wiring's resolution (§9.2, §13.7, D-289, D-315) ----------------------
 
-# A linear search, since the rows are few and nothing here runs in the loop.
 """The index of the level row at `path`, `nothing` at a primitive's path but the root's."""
-_level_index(structure::Structure, path::String) =
-    findfirst(level -> level.path == path, structure.levels)
-
-"""The index of the level row declaring the child at `path`, `nothing` at the root."""
-_parent_index(structure::Structure, path::String) =
-    findfirst(level -> any(child -> _join(level.path, child.segment) == path, level.children),
-              structure.levels)
-
-"""The producer of the wire `level` declares into `face`, or `nothing`."""
-function _wire_into(level::LevelEntry, face::Tuple{String,Symbol})
-    row = findfirst(wire -> last(wire) == face, level.wires)
-    row === nothing ? nothing : first(level.wires[row])
-end
-
-_boundary_inputs(level::LevelEntry) =
-    unique(Symbol[last(producer) for (producer, _) in level.wires if first(producer) == level.path])
-_boundary_outputs(level::LevelEntry) =
-    Symbol[last(consumer) for (_, consumer) in level.wires if first(consumer) == level.path]
+_level_index(structure::Structure, path::String) = get(structure.level_index, path, nothing)
 
 # Design: §9.2, D-315.
 """
 The producer `(path, port)` of `face` at any level, `("", face)` for a root
 input, or `face` itself where no wire feeds it.
 """
-function terminal_producer(structure::Structure, face::Tuple{String,Symbol})
-    path = first(face)
-    k = _level_index(structure, path)
-    producer = k === nothing ? nothing : _wire_into(structure.levels[k], face)
-    if producer === nothing
-        k = _parent_index(structure, path)
-        k === nothing && return face
-        producer = _wire_into(structure.levels[k], face)
-        producer === nothing && return face
+function terminal_producer(structure::Structure, face::Hop)
+    while haskey(structure.feeds, face)
+        face = structure.feeds[face]
+        haskey(structure.level_index, first(face)) || return face     # a primitive's port
     end
-    while true
-        producer_path = first(producer)
-        if producer_path == structure.levels[k].path
-            isempty(producer_path) && return producer       # a root input
-            k = _parent_index(structure, producer_path)
-        else
-            k = _level_index(structure, producer_path)
-            k === nothing && return producer                # a primitive's port
-        end
-        producer = _wire_into(structure.levels[k], producer)
-    end
+    face
 end
 
 # Design: §13.7, D-315.
@@ -914,25 +744,23 @@ end
 The routes of `face` at any level, each its hops `(path, face)` in order, one to
 an output face's producer or one per consumer of an input face.
 """
-function face_routes(structure::Structure, face::Tuple{String,Symbol})
+function face_routes(structure::Structure, face::Hop)
     k = _level_index(structure, first(face))
     # A row with no children is a primitive root's: an assembly with no
     # children declares no face.
     (k === nothing || isempty(structure.levels[k].children)) && return [[face]]
-    level = structure.levels[k]
-    producer = _wire_into(level, face)
-    producer === nothing || return _routes_behind(structure, producer)
-    routes = Vector{Tuple{String,Symbol}}[]
-    for (wire_producer, consumer) in level.wires
-        wire_producer == face && append!(routes, _routes_behind(structure, consumer))
+    # The level's own wires, since `feeds` also holds the enclosing level's wire
+    # into an input face.
+    routes = Vector{Hop}[]
+    for (producer, consumer) in structure.levels[k].wires
+        face == producer || face == consumer || continue
+        hop = face == producer ? consumer : producer
+        for route in face_routes(structure, hop)
+            push!(routes, first(route) == hop ? route : pushfirst!(route, hop))
+        end
     end
     routes
 end
-
-"""The routes through `hop`, a child's face, each led by the hop."""
-_routes_behind(structure::Structure, hop::Tuple{String,Symbol}) =
-    _level_index(structure, first(hop)) === nothing ? [[hop]] :
-        [pushfirst!(route, hop) for route in face_routes(structure, hop)]
 
 # --- the service walk (§13.3, D-414) --------------------------------------------
 
@@ -941,30 +769,29 @@ _routes_behind(structure::Structure, hop::Tuple{String,Symbol}) =
 The component `path` names from `level`, the component at `base`, or `nothing`
 with the refusal collected in `diags` against `entry`.
 """
-function resolve_authored(entry::String, base::String, level, path::AbstractString,
+function resolve_authored(entry::String, base::String, @nospecialize(level), path::AbstractString,
                           structure::Structure, diags::Vector{Diagnostic})
     isempty(path) && return level
     segments = String.(split(path, '/'))
     here, here_path, i = level, base, 1
     while i ≤ length(segments)
+        # Bound per step, since a closure over the reassigned `i` would box it.
+        segment = segments[i]
+        pair = i < length(segments) ? segment * "/" * segments[i + 1] : segment
         # A primitive has no level row below the root, and a component field of
         # one is inert (§8.5, `ClassUnreadable.holds_components`).
         row = _level_index(structure, here_path)
         if row === nothing
-            push!(diags, PathResolution(entry = entry, spelling = String(path),
-                                       reason = :unknown_child, owner = _at_path(here_path),
-                                       segment = segments[i]))
+            push!(diags, PathResolution(path = here_path, entry = entry, spelling = String(path),
+                                       reason = :unknown_child, segment = segment))
             return nothing
         end
         kids = structure.levels[row].children
-        child_index = findfirst(kid -> kid.segment == segments[i], kids)
-        child_index === nothing && i < length(segments) &&
-            (child_index =
-                 findfirst(kid -> kid.segment == segments[i] * "/" * segments[i + 1], kids))
+        child_index = something(findfirst(kid -> kid.segment == segment, kids),
+                                findfirst(kid -> kid.segment == pair, kids), Some(nothing))
         if child_index === nothing
-            push!(diags, PathResolution(entry = entry, spelling = String(path),
-                                       reason = :unknown_child, owner = _at_path(here_path),
-                                       segment = segments[i],
+            push!(diags, PathResolution(path = here_path, entry = entry, spelling = String(path),
+                                       reason = :unknown_child, segment = segment,
                                        candidates = String[kid.segment for kid in kids]))
             return nothing
         end

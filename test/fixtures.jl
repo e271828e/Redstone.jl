@@ -1264,6 +1264,18 @@ local_wires(::FannedLoops) = ()
 input_wires(fanned::FannedLoops) =
     ("ref" => Tuple("loops/$key/ref" for key in keys(fanned.loops)),)
 
+# An assembly whose type spells its children and its wires, as a `Group`'s does
+# not. Its declarations are unspecialized, since the test counts theirs too.
+struct FreshBank{U <: NamedTuple, I, O} <: AbstractComponent
+    units::U
+    input_entries::I
+    output_entries::O
+end
+transparent_container(::FreshBank) = :units
+local_wires(@nospecialize(b::FreshBank)) = ()
+input_wires(@nospecialize(b::FreshBank)) = getfield(b, :input_entries)
+output_wires(@nospecialize(b::FreshBank)) = getfield(b, :output_entries)
+
 """
     FreshSawtoothA(rate), FreshSawtoothB(rate)
 
@@ -1583,7 +1595,7 @@ input_wires(rig::TerrainRig) = (input_passthrough(rig, "dut"; except = ("terrain
 
 @enum Gear up = 1 down = 2
 
-"""A discrete producer of an enum port: the cell's eltype is `Gear` itself."""
+"""A discrete producer of an enum port, whose cell holds the integer of the `Gear`."""
 struct GearSelector <: AbstractComponent end
 
 s_init(::GearSelector) = (n = 0,)

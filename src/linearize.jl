@@ -1,7 +1,7 @@
 # The linearization service: the tap set, the seeded passes over it and the
 # value they return. A resolved tap is a compiled read entry from readers.jl.
-# The two-half scratch world is trim.jl's, on model.jl's `_scratch`,
-# `_establish_frozen!` and `_hosted`. The simulation's method is sim.jl's.
+# The two scratch models come from model.jl's `_established` and `_lifted`, as
+# trim.jl's do. The simulation's method is sim.jl's.
 # Design: §14.10, D-213, D-272, D-319.
 
 # --- the tap set (§14.10) ------------------------------------------------------
@@ -22,11 +22,16 @@ mounts it below a prefix. A tap set holds these fields, each a [`Reads`](@ref).
 
 Their labels become the axes of the matrices `linearize` returns.
 """
-struct Taps{X<:Reads,U<:Reads,Y<:Reads}
-    x::X
-    u::U
-    y::Y
+struct Taps
+    x::Reads
+    u::Reads
+    y::Reads
 end
+
+# Design: §14.10.
+# Field-wise, as a read set's (readers.jl).
+Base.:(==)(a::Taps, b::Taps) = a.x == b.x && a.u == b.u && a.y == b.y
+Base.hash(tap_set::Taps, seed::UInt) = hash(tap_set.y, hash(tap_set.u, hash(tap_set.x, seed)))
 
 # Design: §14.10, D-272.
 """
@@ -36,8 +41,10 @@ Return the [tap set](@ref g-taps) a linearization seeds and reads, built from
 three labeled [selector](@ref g-selector) lists.
 
 A tap set is what [`linearize`](@ref) takes. Each list is a `NamedTuple` of
-selectors, and its labels become the axes of the returned matrices. Each list
-takes only what its bullet names. Every tap names one scalar leaf.
+selectors, and its labels become the axes of the returned matrices. A selector
+function returns such a list for several names, as in
+`x = get_state("plant", (:V, :h))`. Each list takes only what its bullet names.
+Every tap names one scalar leaf.
 
 `taps` checks only that each list is a `NamedTuple` of selectors, and refuses
 anything else as `ReadSetMisuse`. `linearize` checks membership and the rest
@@ -76,25 +83,17 @@ gather(snapshot::Snapshot, tap_set::Taps) =
     (x = gather(snapshot, tap_set.x), u = gather(snapshot, tap_set.u), y = gather(snapshot, tap_set.y))
 
 # Design: §11.2, D-488.
-_not_a_read_set(::Taps) = throw(DiagnosticError(ReadSetMisuse(observed = Taps, reason = :tap_set)))
+_not_a_read_set(::Taps) = refuse(ReadSetMisuse(observed = Taps, reason = :tap_set, text =
+    "a tap set is three read sets, not one — `series` takes its `u` or `y` list, as in " *
+    "series(sim, tap_set.y), and the log keeps no state for its `x` list (§11.2, §14.10)"))
 
 _tap_list(::Symbol, selectors::NamedTuple) = _reads(selectors)
-_tap_list(list::Symbol, other) = throw(DiagnosticError(
-    ReadSetMisuse(observed = typeof(other), reason = :not_a_tap_list, label = list)))
+_tap_list(list::Symbol, other) =
+    refuse(ReadSetMisuse(observed = typeof(other), reason = :not_a_tap_list, label = list, text =
+        "the tap list `$list` is $(typeof(other)) — a tap list is a NamedTuple of labeled " *
+        "selectors: taps(x = (θ = get_state(\"path\", :θ),), u = (…), y = (…)) (§14.10)"))
 
-# --- the scalar, the width, the return (§14.10, D-272) --------------------------
-
-# Design: §9.4.
-"""The tag that keeps a linearization activation apart from any other's."""
-struct LinearizeTag end
-
-# Design: §14.10, D-272.
-"The default number of seeded directions per pass."
-const LINEARIZE_WIDTH = 8
-
-# Design: §14.10, D-272.
-"""The default width's scalar, which a build can list in `activations`."""
-const LinearizeDual = ForwardDiff.Dual{LinearizeTag,Float64,LINEARIZE_WIDTH}
+# --- the return (§14.10, D-272) -------------------------------------------------
 
 # Design: §14.10, D-272, D-475.
 # The fields are abstract, so a plain and a labeled value are one type and a
@@ -179,8 +178,8 @@ end
 # Design: §9.7, §13.1, §13.4, §14.6, §14.10, Appendix B, D-168, D-197, D-213,
 # D-263, D-272, D-274, D-319, D-406, D-507.
 """
-    linearize(model::Model{Float64}, tap_set::Taps; about = nothing, t0 = nothing,
-              width::Int = 8) -> Linearization
+    linearize(model::Model{Float64}, tap_set::Taps; about = nothing,
+              t0 = nothing) -> Linearization
 
 Return the linearization of the model at an operating point.
 
@@ -204,10 +203,9 @@ seeds one direction per `x` tap and per `u` tap, and evaluates the model with
 dual numbers. States and [root inputs](@ref g-root-input) that no tap names sit
 constant at the operating point. The discrete [tier](@ref g-tier) is held.
 
-The `width` changes the grouping, never the answer. The default width's scalar
-is `LinearizeDual`, so a build that lists it in `activations` makes no
-[activation](@ref g-activation) at the call, for any tap set. Julia still
-compiles each new tap set's shape once.
+The evaluations run at [`ServiceDual`](@ref), eight directions in each. A build
+that lists it in `activations` makes no [activation](@ref g-activation) at the
+call, for any tap set. Julia still compiles each new tap set's shape once.
 
 The default form is legal only while the model is consistent, and is refused as
 `ServiceLifecycle` otherwise. It is refused as `CheckpointMidFrame`
@@ -228,8 +226,8 @@ tap that is not one scalar, a root input that cannot be seeded, and a second tap
 on one seeded site.
 
 A `t0` without `about`, a `t0` that is not an exact time as [`init!`](@ref)
-takes one, a `width` below 1, a second argument that is not a tap set, and a
-model at a scalar type other than `Float64` are refused as `ArgumentInvalid`.
+takes one, a second argument that is not a tap set, and a model at a scalar type
+other than `Float64` are refused as `ArgumentInvalid`.
 
 A throw of model code inside an evaluation, an `InterruptException` included,
 arrives as a `StepError` with host `:linearize`, naming the
@@ -243,11 +241,9 @@ checkpoint's frame or 0 under `about`. It leaves the model as it was.
   `checkpoint(model)`.
 - `t0`: the time of the `about` operating point, held exact as `init!`'s, `0`
   when `nothing`, allowed only beside `about`.
-- `width`: how many directions one evaluation seeds, at least 1, by default 8.
 """
-function linearize(model::Model{Float64}, tap_set::Taps; about = nothing,
-                   t0 = nothing, width::Int = LINEARIZE_WIDTH)
-    _check_linearize_call(about, t0, width)
+function linearize(model::Model{Float64}, tap_set::Taps; about = nothing, t0 = nothing)
+    _check_about_time(about, t0)
     # Gated here so the refusal names `linearize`, and `checkpoint` is left the
     # mid-frame one.
     if about === nothing
@@ -256,125 +252,79 @@ function linearize(model::Model{Float64}, tap_set::Taps; about = nothing,
     else
         operating_point = nothing
     end
-    _linearize(model, tap_set, operating_point, about, t0, width)
+    _linearize(model, tap_set, operating_point, about, t0)
 end
 
-linearize(::Model, other; kw...) = throw(DiagnosticError(
-    ArgumentInvalid(call = :linearize, argument = :taps, reason = :not_a_tap_set,
-                    value = string(typeof(other)))))
+linearize(::Model, other; kw...) =
+    refuse(ArgumentInvalid(call = :linearize, argument = :taps, reason = :not_a_tap_set,
+        value = string(typeof(other)), text =
+        "`linearize` takes a tap set and was given $(typeof(other)) — the three lists are " *
+        "one value: taps(x = (…), u = (…), y = (…)) (§14.10, D-272)"))
 
 # Design: D-319.
-linearize(::Model{T}, ::Taps; kw...) where {T} = throw(DiagnosticError(
-    ArgumentInvalid(call = :linearize, reason = :non_nominal, value = "Model{$T}")))
+linearize(::Model{T}, ::Taps; kw...) where {T} =
+    refuse(ArgumentInvalid(call = :linearize, reason = :non_nominal, value = "Model{$T}", text =
+        "`linearize` needs a nominal `Model{Float64}` and this one is Model{$T} — the " *
+        "operating point is a nominal world's, and the seeded activation the pass runs on " *
+        "is the service's own scratch, instantiated per invocation (§14.10, §9.4)"))
 
 # Design: Appendix B, D-272.
-"""Throw the two keyword refusals both `linearize` methods make first."""
-function _check_linearize_call(about, t0, width::Int)
-    width ≥ 1 || throw(DiagnosticError(ArgumentInvalid(
-        call = :linearize, argument = :width, reason = :nonpositive_width, value = width)))
-    about === nothing && t0 !== nothing && throw(DiagnosticError(ArgumentInvalid(
-        call = :linearize, argument = :t0, reason = :t0_without_about)))
-    nothing
-end
+"""Throw the refusal of a `t0` without `about`, which both `linearize` methods make first."""
+_check_about_time(about, t0) =
+    about === nothing && t0 !== nothing &&
+    refuse(ArgumentInvalid(call = :linearize, argument = :t0, reason = :t0_without_about, text =
+        "`linearize` was given `t0` without `about` — the default operating point is " *
+        "`checkpoint(sim)`, which carries its own clock, and `t0` places an " *
+        "explicit `about` (§14.10)"))
 
 # Design: §7.1, §14.10, D-319, D-507, D-509.
 """The query at `operating_point`, the default form's state or `nothing` under `about`."""
-function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about, t0,
-                    width::Int)
-    build = model.deployment.build
-    T = ForwardDiff.Dual{LinearizeTag,Float64,width}
-    (x_entries, u_entries, y_entries) = _resolve_taps(tap_set, build, T)
-
-    # --- the nominal half (D-213) ------------------------------------------------
-    nominal = _scratch(model, Float64)
-    nominal_exec = nominal.exec
+function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about, t0)
+    (x_entries, u_entries, y_entries) = _resolve_taps(tap_set, model.deployment.build, ServiceDual)
     if about === nothing
-        _restore_state!(nominal_exec, operating_point)   # the held cells are the frozen tier's (D-274)
+        nominal = _scratch(model, Float64)
+        _restore_state!(nominal.exec, operating_point)   # the held cells are the frozen tier's (D-274)
         # the boundary the operating point stands at, which the passes' throws name (§13.4)
         entry_boundary = _frames_to(operating_point.deployment, operating_point.t, operating_point.t₀)
     else
         origin = _origin(:linearize, something(t0, 0), model.deployment)
-        _set_origin!(nominal_exec.clock, origin, model.deployment.lattice.unit)
-        plan = resolve_condition(about, build, Float64)
-        assert_total(plan, build.structure, :linearize)   # (§14.6): before any evaluation
-        apply!(nominal_exec, plan)
+        nominal = _established(model, about, origin, :linearize, :linearize)
         entry_boundary = 0
-        # the establishing round, a stretch hosted on the nominal scratch (§13.4)
-        _hosted(nominal, entry_boundary, :linearize) do nominal
-            _establishment_round!(nominal)
-        end
     end
-
-    # --- the seeded half ---------------------------------------------------------
-    act = activation(build, T)
-    seeded = _scratch(model, T)
+    seeded = _lifted(nominal)
     seeded_exec = seeded.exec
-    if about === nothing
-        copyto!(seeded_exec.xbuf, operating_point.x)   # zero partials throughout
-        _restore_stores!(seeded_exec, operating_point)
-        # The seeded cell's write lifts the declared value leaf by leaf, so no
-        # constructor runs and nothing can refuse.
-        for face in build.structure.root_inputs
-            value = gather_cell(nominal_exec.table, nominal_exec.act.layout.addr[("", face)])
-            scatter_cell!(seeded_exec.table, act.layout.addr[("", face)], value)
-        end
-        _set_clock!(seeded_exec, operating_point.t, operating_point.t₀, model.deployment)
-    else
-        _set_origin!(seeded_exec.clock, origin, model.deployment.lattice.unit)
-        apply!(seeded_exec, resolve_condition(about, build, T))
-    end
-    _establish_frozen!(seeded_exec, act, nominal_exec, build)
 
-    # --- the passes --------------------------------------------------------------
-    n_x, n_u, n_y = length(x_entries), length(u_entries), length(y_entries)
-    N = n_x + n_u
-    sites = Any[first.(x_entries); u_entries]
+    # One Jacobian of `[ẋ; y]` by `[x; u]`, whose blocks are `A` to `D`.
+    sites, entries = Any[first.(x_entries); u_entries], Any[last.(x_entries); y_entries]
     site_values = Float64[_site_value(seeded_exec, site) for site in sites]
-    ẋ₀, y₀ = Vector{Float64}(undef, n_x), Vector{Float64}(undef, n_y)
-    A, B = zeros(n_x, n_x), zeros(n_x, n_u)
-    C, D = zeros(n_y, n_x), zeros(n_y, n_u)
+    readings, J = zeros(length(entries)), zeros(length(entries), length(sites))
     _phase!(seeded_exec.cursor, :evaluation)   # `evaluate!` counts the passes from 1
-    for group in (N == 0 ? (1:0,) : Iterators.partition(1:N, width))
+    for group in _seed_groups(length(sites))
         for (k, site) in enumerate(sites)
-            pos = k in group ? k - first(group) + 1 : 0
-            _seed_site!(seeded_exec, site, _seed(T, site_values[k], pos))
+            _seed_site!(seeded_exec, site, _seed(site_values[k], k, group))
         end
         _hosted(evaluate!, seeded, entry_boundary, :linearize)
-        for (i, (_, entry)) in enumerate(x_entries)
-            ẋ₀[i] = _readback!(A, B, i, _read(entry, seeded_exec), group, n_x)
-        end
-        for (i, entry) in enumerate(y_entries)
-            # A `y` tap may read a `Bool` or an `Int` leaf (D-475).
-            y₀[i] = Float64(_readback!(C, D, i, _read(entry, seeded_exec), group, n_x))
+        for (i, entry) in enumerate(entries)
+            readings[i] = _readback!(J, i, _read(entry, seeded_exec), group)
         end
     end
 
-    x_labels, u_labels, y_labels =
-        keys(tap_set.x.selectors), keys(tap_set.u.selectors), keys(tap_set.y.selectors)
-    Linearization(ẋ₀, site_values[1:n_x], site_values[n_x+1:N], y₀,
-                  A, B, C, D, x_labels, u_labels, y_labels)
+    states, inputs = eachindex(x_entries), length(x_entries)+1:length(sites)
+    outputs = length(x_entries)+1:length(entries)
+    Linearization(readings[states], site_values[states], site_values[inputs], readings[outputs],
+                  J[states, states], J[states, inputs], J[outputs, states], J[outputs, inputs],
+                  Tuple(tap_set.x.labels), Tuple(tap_set.u.labels), Tuple(tap_set.y.labels))
 end
 
 # --- the pieces the service is built out of --------------------------------------
 
-# Design: §12.6, D-457.
-function _set_clock!(exec::Executor{T}, t::Float64, t₀::Rational{Int},
-                     deployment::Deployment) where {T}
-    _set_origin!(exec.clock, t₀, deployment.lattice.unit)
-    exec.clock.t = T(t)
-    nothing
-end
+# Design: §14.10, D-272, D-490.
+"""The kind of selector each tap list takes."""
+const _TAP_KINDS = (x = :state, u = :input, y = :output)
 
-# Design: §14.10, D-272.
-_tap_kind(::Val{:x}) = GetState
-_tap_kind(::Val{:u}) = GetInput
-_tap_kind(::Val{:y}) = GetOutput
-
-# Design: §14.10, D-490.
-_tap(::Union{GetState,GetDeriv}) = :x  # COV_EXCL_LINE
-_tap(::GetOutput) = :y  # COV_EXCL_LINE
-_tap(::GetInput) = :u  # COV_EXCL_LINE
-_tap(::GetMode) = nothing  # COV_EXCL_LINE
+"""The tap list `selector` belongs in, or `nothing` for a mode."""
+_tap(selector::ReadSelector) =
+    selector.kind === :deriv ? :x : findfirst(==(selector.kind), _TAP_KINDS)
 
 """The `TapResolution` of the tap set's own refusal of `read`."""
 _tap_violation(read::MountedRead, reason::Symbol; kw...) =
@@ -393,30 +343,30 @@ _tap_violation(label::Symbol, authored, mount::String, reason::Symbol; kw...) =
 # types. The kind check reads the selector as authored, before the rebase.
 """
 Return the seeded `x`, `u` and `y` entries, an `x` entry as its `xbuf` slot and
-`DerivRead`, or throw every violation in one `DiagnosticError`.
+the read of its derivative, or throw every violation in one `DiagnosticError`.
 """
 function _resolve_taps(tap_set::Taps, build::Build, ::Type{T}) where {T}
     nominal_act, act = activation(build, Float64), activation(build, T)
     diags = Diagnostic[]
     seeded_by = Dict{Any,Symbol}()       # seed site => the label that seeds it
-    failed_prefixes = Set{Tuple{Vararg{String}}}()
+    failed_prefixes = Set{Vector{String}}()
     entries = map((:x, :u, :y)) do list
         resolved = Any[]
         read_set = getfield(tap_set, list)
         read_set.prefixes in failed_prefixes && return resolved
         mount_point = _mount(read_set.prefixes, build, diags)
         mount_point === nothing && (push!(failed_prefixes, read_set.prefixes); return resolved)
-        for (label, authored) in pairs(read_set.selectors)
-            if !(authored isa _tap_kind(Val(list)))
+        for (label, authored) in zip(read_set.labels, read_set.selectors)
+            if authored.kind !== _TAP_KINDS[list]
                 push!(diags, _tap_violation(label, authored, first(mount_point), :tap_kind;
                                             list = list))
                 continue
             end
             read = _rebase(authored, label, mount_point..., build, diags)
             read === nothing && continue
-            nominal_entry = _resolve_selector(read.selector, read, build, nominal_act, diags)
+            nominal_entry = _resolve_address(read, build, nominal_act, diags)
             nominal_entry === nothing && continue
-            entry = _seeded_tap(Val(list), nominal_entry, read.selector, read, build, act, diags)
+            entry = _seeded_tap(Val(list), nominal_entry, read, build, act, diags)
             entry === nothing && continue
             site = _site_key(Val(list), entry)
             if site !== nothing && haskey(seeded_by, site)
@@ -429,13 +379,13 @@ function _resolve_taps(tap_set::Taps, build::Build, ::Type{T}) where {T}
         end
         resolved
     end
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     entries
 end
 
 # Design: D-272.
 """The site an entry seeds, one per leaf whatever its spelling, or `nothing` for `y`."""
-_site_key(::Val{:x}, entry::Tuple{Int,DerivRead}) = first(entry)
+_site_key(::Val{:x}, entry::Tuple{Int,BufferRead}) = first(entry)
 _site_key(::Val{:u}, entry::CellRead) = entry.addr
 _site_key(::Val{:y}, ::CellRead) = nothing
 
@@ -451,31 +401,35 @@ end
 
 # Design: D-197.
 """The tap's entry at the seeded activation, or `nothing` with its violation in `diags`."""
-_seeded_tap(::Val{:x}, ::StoreRead, ::GetState, read::MountedRead, ::Build, ::Activation,
+_seeded_tap(::Val{:x}, ::StoreRead, read::MountedRead, ::Build, ::Activation,
             diags::Vector{Diagnostic}) =
     (push!(diags, _tap_violation(read, :discrete_state)); nothing)
 
 # Design: §9.2.
 # The offset is `T`-independent, so the seeded entry is the nominal one retyped.
-function _seeded_tap(::Val{:x}, entry::StateRead{P}, ::GetState, read::MountedRead,
-                     ::Build, ::Activation{T}, diags::Vector{Diagnostic}) where {P,T}
-    _check_seedable(read, P, diags) || return nothing
-    (entry.offset + 1, DerivRead{retype(T, P)}(entry.offset))
+function _seeded_tap(::Val{:x}, entry::BufferRead, read::MountedRead, ::Build, ::Activation{T},
+                     diags::Vector{Diagnostic}) where {T}
+    _check_seedable(read, entry.type, diags) || return nothing
+    (entry.offset + 1, BufferRead(retype(T, entry.type), entry.offset, true))
 end
 
-# Design: §8.2, D-168, D-263, D-277, D-468.
-function _seeded_tap(::Val{:u}, entry::CellRead, ::GetInput, read::MountedRead,
-                     build::Build, act::Activation{T}, diags::Vector{Diagnostic}) where {T}
+# Design: §8.2, D-168, D-263, D-277, D-468, D-516.
+function _seeded_tap(::Val{:u}, entry::CellRead, read::MountedRead, build::Build,
+                     act::Activation{T}, diags::Vector{Diagnostic}) where {T}
     structure = build.structure
     face = read.head
+    # A fed input arrives rebased to its producer's output, and a seed goes into a
+    # root input alone.
+    read.selector.kind === :input ||
+        return (push!(diags, _tap_violation(read, :internally_wired;
+                                            producer = (read.selector.path, face))); nothing)
     _check_seedable(read, _port_type(entry.addr), diags) || return nothing
     k = findfirst(==(face), structure.root_inputs)
     root_type = structure.root_types[k]
     walked_type = _walked_type(T, root_type)
     pinning = Tuple{String,Symbol,Any}[
         (consumer.path, Symbol(tier_word(consumer.tier)),
-         _unmarked(_keyed(invoke_declaration(u_types, structure.components[index_of(structure, consumer.path)].instance),
-                          default_name(u_types))[consumer.port]))
+         _unmarked(structure.components[index_of(structure, consumer.path)].declared.ins[consumer.port]))
         for consumer in pinning_consumers(structure, T)[k]]
     addr = act.layout.addr[("", face)]
     # The seeded cell's type is the meet's own witness.
@@ -496,15 +450,6 @@ function _seeded_tap(::Val{:u}, entry::CellRead, ::GetInput, read::MountedRead,
     nothing
 end
 
-# Design: D-516.
-# Reached from a `get_input` the kind check admitted: a fed input arrives
-# rebased to its producer's `get_output`, and a seed goes into a root input
-# alone.
-_seeded_tap(::Val{:u}, ::CellRead, selector::GetOutput, read::MountedRead, ::Build,
-            ::Activation, diags::Vector{Diagnostic}) =
-    (push!(diags, _tap_violation(read, :internally_wired; producer = (selector.path, read.head)));
-     nothing)
-
 # Design: §14.10, D-510.
 """
 The first part along `chain` that `S` keeps as `P` declares it, as its nearest
@@ -521,34 +466,19 @@ function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
     (declared = landed(P, holder), step = join(_step_string(step) for step in chain[holder+1:k]))
 end
 
-function _seeded_tap(::Val{:y}, entry::CellRead, selector::GetOutput, read::MountedRead,
-                     ::Build, act::Activation, diags::Vector{Diagnostic})
+function _seeded_tap(::Val{:y}, entry::CellRead, read::MountedRead, ::Build, act::Activation,
+                     diags::Vector{Diagnostic})
     leaf_type = _port_type(entry.addr)
     leaf_type <: Real ||
         return (push!(diags, _tap_violation(read, :vector_tap; declared = leaf_type));
                 nothing)
-    CellRead(_location(act.layout.addr[(selector.path, read.head)], Tuple(read.steps)))
+    CellRead(_location(act.layout.addr[(read.selector.path, read.head)], Tuple(read.steps)))
 end
 
 _site_value(exec::Executor, site::Int) = ForwardDiff.value(exec.xbuf[site])
 _site_value(exec::Executor, site::CellRead) = ForwardDiff.value(_read(site, exec))
 
-"""The seed of `site_value`, its unit partial in slot `pos`, all zero when `pos` is 0."""
-_seed(::Type{ForwardDiff.Dual{TG,Float64,W}}, site_value::Float64, pos::Int) where {TG,W} =
-    ForwardDiff.Dual{TG}(site_value, ForwardDiff.Partials(ntuple(j -> Float64(j == pos), Val(W))))
-
 _seed_site!(exec::Executor, site::Int, seed) = (exec.xbuf[site] = seed; nothing)
 # Design: §14.10.
 # One store into one slot, so no value of the cell's type is built.
 _seed_site!(exec::Executor, site::CellRead, seed) = scatter_cell!(exec.table, site.addr, seed)
-
-# A frozen `Float64` read carries no partials, and its row is zero.
-"""Write the group's partials of `reading` into row `i`, and return its value."""
-function _readback!(state_matrix::Matrix{Float64}, input_matrix::Matrix{Float64}, i::Int,
-                    reading, group, n_x::Int)
-    for (pos, k) in enumerate(group)
-        partial = reading isa ForwardDiff.Dual ? ForwardDiff.partials(reading, pos) : 0.0
-        k ≤ n_x ? (state_matrix[i, k] = partial) : (input_matrix[i, k - n_x] = partial)
-    end
-    ForwardDiff.value(reading)
-end

@@ -340,8 +340,8 @@ as `FaceDirectionConflict`, an input fed twice as `TwoProducers`, and a
 component that defines `local_wires` beside any
 [primitive](@ref g-primitive) declaration as `ClassMixed`.
 
-A value that is no collection of pairs is refused as `IllegalWireEntry`. A bare
-`Pair` is one, so a single wire is written as the one-entry tuple
+A value that is no collection of such pairs is refused as `IllegalWireEntry`. A
+bare `Pair` is one, so a single wire is written as the one-entry tuple
 `("a/y" => "b/u",)`. The same holds for the two boundary declarations.
 """
 function local_wires end
@@ -448,7 +448,9 @@ end
 function _declared_quantity(to_exact, call::Symbol, value)
     quantity = _exact_or_nothing(() -> to_exact(value))
     quantity !== nothing && isfinite(quantity) && return quantity
-    throw(DiagnosticError(ArgumentInvalid(call = call, reason = :range, value = value)))
+    refuse(ArgumentInvalid(call = call, reason = :range, value = value, text = "`$call` holds " *
+        (call === :Relative ? "its counts in `Int`, and $(repr(value)) is past it" :
+         "an exact `Rational{Int}`, and $(repr(value)) is past `Int` or not finite") * " (§8.7)"))
 end
 
 # Design: §6.3, §8.7, §9.1, D-459, D-478.
@@ -486,9 +488,13 @@ struct Relative
     Φ::Int
     Relative(D::Integer, Φ::Integer = 0) =
         new(_declared_quantity(Int, :Relative, D), _declared_quantity(Int, :Relative, Φ))
-    Relative(D::Real, Φ::Real = 0) =
-        throw(DiagnosticError(ArgumentInvalid(call = :Relative, reason = :not_a_count,
-                                              value = D isa Integer ? Φ : D)))
+    function Relative(D::Real, Φ::Real = 0)
+        value = D isa Integer ? Φ : D
+        refuse(ArgumentInvalid(call = :Relative, reason = :not_a_count, value = value, text =
+            "`Relative` counts ticks of the enclosing scope, so `Dₛ` and `Φₛ` are integers — " *
+            "got $(repr(value)). A child that ticks faster than its scope, or at a " *
+            "period in seconds, takes `Absolute`, as in `Absolute(1//100)` (§8.7)"))
+    end
 end
 
 # Design: §6.3, §8.7, §9.1, §9.2, D-186, D-469, D-478, D-479.
@@ -528,9 +534,12 @@ struct Absolute
             _declared_quantity(Rational{Int}, :Absolute, τ))
     function Absolute(Δt::Real, τ::Real = 0)
         exact = Δt isa Union{Integer,Rational{<:Integer}}
-        throw(DiagnosticError(ArgumentInvalid(call = :Absolute, reason = :inexact,
-                                              argument = exact ? :τ : :Δt,
-                                              value = exact ? τ : Δt)))
+        argument, value, spelled = exact ?
+            (:τ, τ, "an offset is an exact Rational in seconds — write `Absolute(1//50, 1//500)`") :
+            (:Δt, Δt, "a period is an exact Rational in seconds — write `Absolute(1//50)` for 50 Hz")
+        refuse(ArgumentInvalid(call = :Absolute, reason = :inexact, argument = argument,
+            value = value,
+            text = "$spelled, not $(repr(value)): grid derivation is GCD arithmetic (§8.7)"))
     end
 end
 
@@ -612,8 +621,9 @@ the [guards](@ref g-guard) are decided again after each firing.
 
 Events are continuous-only, like [`m_init`](@ref), because the event system is
 continuous-side only. The build refuses a non-empty `state_events` on a discrete
-primitive as `DeclarationOnWrongTier`, and an entry that is not a `StateEvent`
-as `EventHalfMissing`.
+primitive as `DeclarationOnWrongTier`. It refuses an entry that is not a
+`StateEvent`, and a value that is neither a `NamedTuple` nor `()`, as
+`EventHalfMissing`.
 """
 state_events(::Any) = (;)
 
@@ -771,14 +781,16 @@ function s_update end
 
 # --- the family, and the forgotten import (§8.1, D-246) -----------------------
 
-# Every name is a generic function this module owns, which
+# Every one is a generic function this module owns, which
 # `foreign_declarations` compares against.
-"""The declaration and stage names, in the spec's import-list order."""
-const DECLARATION_FAMILY = (:x_init, :s_init, :m_init, :ws_init,
-    :u_types, :y_types, :state_events, :y_state, :y_feedthrough,
-    :x_deriv, :s_update, :x_projection, :local_wires,
-    :input_wires, :output_wires, :sample_times,
-    :transparent_container, :stop_reason)
+"""The stage functions, declared by any method on the component's type."""
+const STAGE_FAMILY = Function[y_state, y_feedthrough, x_deriv, s_update, x_projection]
+"""What makes a component a primitive, in the spec's import-list order."""
+const LEAF_FAMILY = Function[x_init, s_init, m_init, ws_init, u_types, y_types, state_events,
+                             STAGE_FAMILY...]
+"""Every declaration, the primitive's first, in the spec's import-list order."""
+const DECLARATION_FAMILY = Function[LEAF_FAMILY..., local_wires, input_wires, output_wires,
+                                    sample_times, transparent_container, stop_reason]
 
 # Design: §8.1, D-246.
 """
@@ -787,9 +799,9 @@ framework's function, in family order.
 """
 function foreign_declarations(@nospecialize(comp))
     author_module = parentmodule(typeof(comp))
-    Symbol[name for name in DECLARATION_FAMILY
-           if isdefined(author_module, name) &&
-              getfield(author_module, name) !== getfield(@__MODULE__, name)]
+    Symbol[nameof(fn) for fn in DECLARATION_FAMILY
+           if isdefined(author_module, nameof(fn)) &&
+              getfield(author_module, nameof(fn)) !== fn]
 end
 
 # Design: §8.2, D-350.
@@ -797,12 +809,101 @@ end
 # argument's annotation.
 has_stage(fn, @nospecialize(comp)) = !isempty(methods(fn, Tuple{typeof(comp),Any}))
 
-# `hasmethod` also matches a framework fallback, so the matched method's own
-# signature answers: a fallback carries `Any` in the component position.
+# A framework fallback matches too, so the matched method's own signature
+# answers: a fallback carries `Any` in the component position.
 """Whether `fn` is declared for `comp`'s type, with the argument types `extra` after it."""
 _declares(fn, @nospecialize(comp), extra...) =
-    hasmethod(fn, Tuple{typeof(comp),extra...}) &&
-    Base.unwrap_unionall(which(fn, Tuple{typeof(comp),extra...}).sig).parameters[2] !== Any
+    any(method -> Base.unwrap_unionall(method.sig).parameters[2] !== Any,
+        methods(fn, Tuple{typeof(comp),extra...}))
+
+_declares_workspace(@nospecialize(comp)) = _declares(ws_init, comp, Type{Float64})
+
+# A loop, because a comprehension's closure would capture `comp` (see `_walk!`).
+"""The names of the functions of `family` that `comp` defines, in the family's order."""
+function defined_names(family::Vector{Function}, @nospecialize(comp))
+    found = Symbol[]
+    for fn in family
+        (fn in STAGE_FAMILY ? has_stage(fn, comp) :
+         fn === ws_init ? _declares_workspace(comp) : _declares(fn, comp)) &&
+            push!(found, nameof(fn))
+    end
+    found
+end
+
+# Design: §8.2, D-289, D-437, D-438.
+# Vectors, so one compiled body serves every set of names. `bare` is kept, since
+# a named declaration may spell the default name itself.
+"""
+A contract, a store or a stage's products by name, in order, a bare one's one
+value under its default name.
+"""
+struct Keyed
+    names::Vector{Symbol}
+    values::Vector{Any}
+    bare::Bool
+end
+
+Keyed() = Keyed(Symbol[], Any[], false)
+Keyed(@nospecialize(named::NamedTuple)) = Keyed(_field_names(typeof(named)), _elements(named), false)
+Keyed(@nospecialize(value), letter::Symbol) = Keyed([letter], Any[value], true)
+"""The store or contract `written` by name, a bare one's under `letter`, and none for `nothing`."""
+_keyed(@nospecialize(written), letter::Symbol) =
+    written isa NamedTuple ? Keyed(written) : written === nothing ? Keyed() : Keyed(written, letter)
+
+Base.keys(keyed::Keyed) = keyed.names
+Base.pairs(keyed::Keyed) = zip(keyed.names, keyed.values)
+Base.isempty(keyed::Keyed) = isempty(keyed.names)
+Base.haskey(keyed::Keyed, name::Symbol) = name in keyed.names
+Base.getindex(keyed::Keyed, name::Symbol) = keyed.values[findfirst(==(name), keyed.names)::Int]
+
+"""The value `keyed` spells, its one value where it is bare and a `NamedTuple` otherwise."""
+spelled_value(keyed::Keyed) =
+    keyed.bare ? only(keyed.values) : _named_tuple(keyed.names, keyed.values)
+_named_tuple(names, values::Vector{Any}) =
+    _new(NamedTuple{(names...,),Tuple{Any[typeof(value) for value in values]...}}, values)
+
+# Design: §8.2, D-437.
+"""
+The contract `fn` declares for `comp`. One of `nothing` is bare and has no entry
+to wire to, which `classify_tier` refuses.
+"""
+function _contract(fn, @nospecialize(comp))
+    written = invoke_declaration(fn, comp)
+    written === nothing ? Keyed(Symbol[], Any[], true) : _keyed(written, default_name(fn))
+end
+
+# Design: §8.2, D-215.
+"""
+The events `comp` declares, by name, none for `()`. Any other value that is no
+`NamedTuple` is bare, which `_check_event_declarations` refuses.
+"""
+function _declared_events(@nospecialize(comp))
+    written = invoke_declaration(state_events, comp)
+    written === () ? Keyed() :
+    written isa NamedTuple ? Keyed(written) : Keyed(written, :state_events)
+end
+
+# Design: §8.2, §9.3, D-195, D-437, D-438.
+# The stores are `Any`, and the constructor takes the component unspecialized,
+# so a new component type compiles nothing here (D-289).
+"""A primitive's declarations but `ws_init`, each read once and held as its author wrote it."""
+struct Declared
+    names::Vector{Symbol}  # the `LEAF_FAMILY` names it defines, in family order
+    x::Any                 # a store's initial value, `nothing` where there is none
+    s::Any
+    m::Any
+    events::Keyed
+    ins::Keyed             # `u_types`, its marks included
+    outs::Keyed            # `y_types`, likewise
+    Declared(names::Vector{Symbol}, @nospecialize(comp)) =
+        new(names, invoke_declaration(x_init, comp), invoke_declaration(s_init, comp),
+            invoke_declaration(m_init, comp), _declared_events(comp),
+            _contract(u_types, comp), _contract(y_types, comp))
+end
+Declared(@nospecialize(comp)) = Declared(defined_names(LEAF_FAMILY, comp), comp)
+
+"""Whether the component defines `fn`, a `LEAF_FAMILY` member."""
+declares(declared::Declared, fn) = nameof(fn) in declared.names
 
 # --- tiers (§8.2, D-263) ------------------------------------------------------
 
@@ -812,97 +913,54 @@ tier_word(tier::Tier) = tier === CONTINUOUS ? "continuous" : "discrete"
 
 # Design: §8.2, D-263, D-265, D-437.
 """
-The contract `fn` declares for `comp` in its declared shape, `NoFeedthrough`
-stripped, and walked at `S` on the continuous tier.
+The declared `contract` with `NoFeedthrough` stripped, and walked at `S` on the
+continuous tier.
 """
-function contract_at(fn, @nospecialize(comp), tier::Tier, ::Type{S} = Float64) where {S}
-    _declares(fn, comp) || return NamedTuple()
-    decl = invoke_declaration(fn, comp)
-    entry_at(P) = tier === CONTINUOUS ? retype_entry(S, P) : _unmarked(P)
-    decl isa NamedTuple ? map(entry_at, decl) : entry_at(decl)
-end
-
-# Design: D-437.
-"""`contract_at` in the keyed form, a bare contract as its one entry under `u` or `y`."""
-declared_at(fn, @nospecialize(comp), tier::Tier, ::Type{S} = Float64) where {S} =
-    _keyed(contract_at(fn, comp, tier, S), default_name(fn))
+contract_at(contract::Keyed, tier::Tier, @nospecialize(S::Type) = Float64) =
+    Keyed(contract.names,
+          Any[tier === CONTINUOUS ? retype_entry(S, P) : _unmarked(P) for P in contract.values],
+          contract.bare)
 
 # Design: §7.1, §7.3, §8.2, D-437, D-438.
-default_name(::typeof(x_init)) = :x  # COV_EXCL_LINE
-default_name(::typeof(s_init)) = :s  # COV_EXCL_LINE
-default_name(::typeof(m_init)) = :m  # COV_EXCL_LINE
 default_name(::typeof(u_types)) = :u  # COV_EXCL_LINE
 default_name(::typeof(y_types)) = :y  # COV_EXCL_LINE
-
-# Design: §8.2.
-_keyed(@nospecialize(declared::NamedTuple), ::Symbol) = declared
-_keyed(::Nothing, ::Symbol) = NamedTuple()
-_keyed(@nospecialize(declared), letter::Symbol) = NamedTuple{(letter,)}((declared,))
-
-# Design: D-437, D-438.
-# Read off the declared value, never the keyed form, whose one name a named
-# declaration may also spell.
-is_bare(@nospecialize(declared)) = !(declared isa Union{Nothing,NamedTuple})
 
 # Design: D-195, D-220.
 update_of(tier::Tier) = tier === CONTINUOUS ? x_deriv : s_update
 
 # --- the bundle law (§5.2) ----------------------------------------------------
 
-# Design: D-195.
-"""The bundle's field names for `fn` on `comp`, given its stage-1 ports."""
-function bundle_names(fn, @nospecialize(comp), tier::Tier, stage1_ports::Tuple)
-    update = update_of(tier)
+# Design: D-195, D-437.
+# An event reads what its component's update law reads, so its bundle is that
+# law's (§5.2).
+"""The bundle's field names for `fn`, a stage or an update law, given the stage-1 ports."""
+function bundle_names(fn, declared::Declared, tier::Tier, @nospecialize(stage1_ports::Tuple))
+    is_update = fn === update_of(tier)
     bundle_fields = Symbol[]
-    if tier === CONTINUOUS
-        invoke_declaration(x_init, comp) !== nothing && push!(bundle_fields, :x)
-        invoke_declaration(m_init, comp) !== nothing && push!(bundle_fields, :m)
-    else
-        invoke_declaration(s_init, comp) !== nothing && push!(bundle_fields, :s)
-    end
-    if fn === y_feedthrough
-        !isempty(feedthrough_faces(comp, tier)) && push!(bundle_fields, :u)
-    elseif fn === update
-        !isempty(declared_at(u_types, comp, tier)) && push!(bundle_fields, :u)
-    end
+    tier === CONTINUOUS && declared.x !== nothing && push!(bundle_fields, :x)
+    tier === CONTINUOUS && declared.m !== nothing && push!(bundle_fields, :m)
+    tier === DISCRETE && declared.s !== nothing && push!(bundle_fields, :s)
+    received = fn === y_feedthrough ? feedthrough_faces(declared) :
+               is_update ? declared.ins.names : Symbol[]
+    isempty(received) || push!(bundle_fields, :u)
     if fn === y_feedthrough
         !isempty(stage1_ports) && push!(bundle_fields, tier === CONTINUOUS ? :y_x : :y_s)
-    elseif fn === update
-        !isempty(declared_at(y_types, comp, tier)) && push!(bundle_fields, :y)
+    elseif is_update
+        !isempty(declared.outs) && push!(bundle_fields, :y)
     end
-    _declares_workspace(comp) && push!(bundle_fields, :ws)
+    declares(declared, ws_init) && push!(bundle_fields, :ws)
     push!(bundle_fields, :t)
     tier === DISCRETE && push!(bundle_fields, :Δt)
     tuple(bundle_fields...)
 end
 
-_declares_workspace(@nospecialize(comp)) = _declares(ws_init, comp, Type{Float64})
-
 # Design: §5.2, §8.2.
-# Read on the declaration as written, since the contract readers strip the mark.
 """The input faces `y_feedthrough`'s bundle withholds, in declaration order."""
-function withheld_faces(@nospecialize(comp))
-    _declares(u_types, comp) || return Symbol[]
-    Symbol[face for (face, P) in pairs(_keyed(invoke_declaration(u_types, comp), default_name(u_types)))
-           if _withholds(P)]
-end
-
-# Design: §5.2, §8.2.
+withheld_faces(declared::Declared) =
+    Symbol[face for (face, P) in pairs(declared.ins) if _withholds(P)]
 """The input faces `y_feedthrough` receives, in declaration order."""
-feedthrough_faces(@nospecialize(comp), tier::Tier) =
-    filter(∉(withheld_faces(comp)), collect(keys(declared_at(u_types, comp, tier))))
-
-# Design: §5.2.
-function event_bundle_names(@nospecialize(comp))
-    bundle_fields = Symbol[]
-    invoke_declaration(x_init, comp) !== nothing && push!(bundle_fields, :x)
-    invoke_declaration(m_init, comp) !== nothing && push!(bundle_fields, :m)
-    !isempty(declared_at(u_types, comp, CONTINUOUS)) && push!(bundle_fields, :u)
-    !isempty(declared_at(y_types, comp, CONTINUOUS)) && push!(bundle_fields, :y)
-    _declares_workspace(comp) && push!(bundle_fields, :ws)
-    push!(bundle_fields, :t)
-    tuple(bundle_fields...)
-end
+feedthrough_faces(declared::Declared) =
+    Symbol[face for (face, P) in pairs(declared.ins) if !_withholds(P)]
 
 # Design: §5.2, Appendix B.
 """The largest bundle each family may carry at each tier."""
@@ -959,7 +1017,7 @@ function probe_value(::Type{P}) where {P<:Number}
         zero(P)
     catch err
         _passes_chain(err) && rethrow()
-        throw(DiagnosticError(UserCodeFraming(fn = "zero", inner = P, cause = err)))
+        refuse(UserCodeFraming(path = COMPONENT_PATH[], fn = "zero", inner = P, cause = err))
     end
 end
 probe_value(::Type{E}) where {E<:Enum} = first(instances(E))
@@ -981,7 +1039,8 @@ function synthesize_probe_value(::Type{P}) where {P}
         probe_value(P)
     catch err
         _passes_chain(err) && rethrow()
-        throw(DiagnosticError(UserCodeFraming(fn = "probe_value", inner = P, cause = err)))
+        refuse(UserCodeFraming(path = COMPONENT_PATH[], fn = "probe_value", inner = P,
+                               cause = err))
     end
     value isa P || throw(ProbeValueMiss(:wrong_type, P, typeof(value)))
     value
@@ -995,48 +1054,50 @@ _passes_frame(err) =
     err isa DiagnosticError || err isa InternalInvariant || err isa InterruptException
 
 # Design: §13.2, D-248.
-# A read may stay bare where the build already invoked the same declaration
-# through here and it returned, as `conditions.jl`, `readers.jl`'s `get_mode`
-# resolution and `establish_defaults!` read `m_init` and `ws_init`.
+# `invokelatest`, here and at a device's methods, leaves compiled code no edge
+# to `fn`'s method table. A user's first `x_projection` or `init!` would
+# otherwise invalidate the package image.
 """
-`fn(comp, args...)`, a throw out of it framed as a `UserCodeFraming` whose path
-`at_component` fills.
+`fn(comp, args...)`, a throw out of it framed as a `UserCodeFraming` at the path
+`at_component` bound.
 """
-function invoke_declaration(fn, @nospecialize(comp), args...)
+function invoke_declaration(fn, @nospecialize(comp), @nospecialize(args...))
     try
-        fn(comp, args...)
+        invokelatest(fn, comp, args...)
     catch err
         _passes_frame(err) && rethrow()
-        throw(DiagnosticError(UserCodeFraming(fn = String(nameof(fn)), cause = err)))
+        refuse(UserCodeFraming(path = COMPONENT_PATH[], fn = String(nameof(fn)), cause = err))
     end
 end
 
 # Design: §5.2, §13.2, D-248.
 """
-`fn(comp, bundle)`, throwing a read the bundle lacks as a `BundleFieldError` and
-framing any other throw as a `UserCodeFraming`.
+`fn(comp, bundle)` for `entry`'s component, throwing a read the bundle lacks as a
+`BundleFieldError` and framing any other throw as a `UserCodeFraming`.
 """
-function invoke_probed(fn, family::Symbol, path::String, @nospecialize(comp), tier::Tier,
-                       @nospecialize(bundle::NamedTuple))
+function invoke_probed(fn, family::Symbol, entry, @nospecialize(bundle::NamedTuple))
+    path, tier = entry.path, entry.tier
     try
-        fn(comp, bundle)
+        fn(entry.instance, bundle)
     catch err
         _passes_frame(err) && rethrow()
+        withheld = withheld_faces(entry.declared)
         if err isa FieldError && err.type === typeof(bundle)
-            throw(DiagnosticError(BundleFieldError(path = path, family = String(family),
-                tier = tier === CONTINUOUS ? :continuous : :discrete, field = err.field,
-                legal = collect(keys(bundle)),
-                reason = bundle_read_reason(family, tier, withheld_faces(comp), err.field))))
+            refuse(BundleFieldError(path = path, family = String(family),
+                                    tier = tier === CONTINUOUS ? :continuous : :discrete,
+                                    field = err.field, legal = collect(keys(bundle)),
+                                    reason = bundle_read_reason(family, tier, withheld, err.field)))
         end
         # A withheld face read off a `u` that carries the rest (§5.2, §8.2).
         if err isa FieldError && family === :y_feedthrough && haskey(bundle, :u) &&
-           err.type === typeof(bundle.u) && err.field in withheld_faces(comp)
-            throw(DiagnosticError(BundleFieldError(path = path, family = String(family),
-                tier = tier === CONTINUOUS ? :continuous : :discrete, field = err.field,
-                legal = collect(keys(bundle.u)), reason = :no_feedthrough)))
+           err.type === typeof(bundle.u) && err.field in withheld
+            refuse(BundleFieldError(path = path, family = String(family),
+                                    tier = tier === CONTINUOUS ? :continuous : :discrete,
+                                    field = err.field, legal = collect(keys(bundle.u)),
+                                    reason = :no_feedthrough))
         end
-        throw(DiagnosticError(UserCodeFraming(path = path, fn = String(family),
-            bundle = collect(keys(bundle)), inputs = _inputs_spelling(bundle), cause = err)))
+        refuse(UserCodeFraming(path = path, fn = String(family), bundle = collect(keys(bundle)),
+                               inputs = _inputs_spelling(bundle), cause = err))
     end
 end
 
@@ -1055,23 +1116,5 @@ end
 """The path of the component whose frame is running, `""` outside any frame."""
 const COMPONENT_PATH = ScopedValue{String}("")
 
-# Design: §13.2, D-248.
-"""
-Run `thunk()` with `COMPONENT_PATH` bound to `path`, filling `path` into a
-`UserCodeFraming` an accessor raised without one.
-"""
-function at_component(thunk, path::String)
-    try
-        with(thunk, COMPONENT_PATH => path)
-    catch err
-        if err isa DiagnosticError{UserCodeFraming} && isempty(err.carried.path)
-            framing = err.carried
-            throw(DiagnosticError(UserCodeFraming(path = path, fn = framing.fn,
-                                                  bundle = framing.bundle,
-                                                  inputs = framing.inputs,
-                                                  face = framing.face, inner = framing.inner,
-                                                  cause = framing.cause)))
-        end
-        rethrow()
-    end
-end
+"""Run `thunk()` with `COMPONENT_PATH` bound to `path`."""
+at_component(thunk, path::String) = with(thunk, COMPONENT_PATH => path)

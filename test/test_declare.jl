@@ -73,22 +73,22 @@ function test_declare()
     @testset "the bundle law (§5.2)" begin
         # A name appears iff the store or fact exists: the stateless gain sees no
         # `x`, the no-feedthrough stage sees no `u`, `t` is always there.
-        @test bundle_names(y_state, Plant(), CONTINUOUS, ()) === (:x, :t)
-        @test bundle_names(y_feedthrough, Plant(), CONTINUOUS, (:y,)) === (:x, :u, :y_x, :t)
-        @test bundle_names(x_deriv, Plant(), CONTINUOUS, (:y,)) === (:x, :u, :y, :t)
-        @test bundle_names(y_feedthrough, Gain(1.0), CONTINUOUS, ()) === (:u, :t)
+        @test bundle_names(y_state, Declared(Plant()), CONTINUOUS, ()) === (:x, :t)
+        @test bundle_names(y_feedthrough, Declared(Plant()), CONTINUOUS, (:y,)) === (:x, :u, :y_x, :t)
+        @test bundle_names(x_deriv, Declared(Plant()), CONTINUOUS, (:y,)) === (:x, :u, :y, :t)
+        @test bundle_names(y_feedthrough, Declared(Gain(1.0)), CONTINUOUS, ()) === (:u, :t)
 
         # A declared empty store puts no letter in the bundle (§5.2, D-263):
         # `Gain` declares `x_init(::Gain) = nothing`, and no bundle of it carries `x`.
-        @test :x_init in leaf_declarations(Gain(1.0))
-        @test bundle_names(y_state, Gain(1.0), CONTINUOUS, ()) === (:t,)
+        @test :x_init in Declared(Gain(1.0)).names
+        @test bundle_names(y_state, Declared(Gain(1.0)), CONTINUOUS, ()) === (:t,)
 
         # The discrete sets against them: `Δt` is a discrete-tier fact, `m` a
         # continuous one, and each tier's state letters are its own (D-195).
-        @test bundle_names(y_state, DiscreteCounter(), DISCRETE, ()) === (:s, :t, :Δt)
-        @test bundle_names(s_update, DiscreteCounter(), DISCRETE, (:n,)) === (:s, :y, :t, :Δt)
-        @test bundle_names(y_feedthrough, DiscreteMap(), DISCRETE, ()) === (:u, :t, :Δt)
-        @test bundle_names(y_feedthrough, DiscreteCounter(), DISCRETE, (:n,)) === (:s, :y_s, :t, :Δt)
+        @test bundle_names(y_state, Declared(DiscreteCounter()), DISCRETE, ()) === (:s, :t, :Δt)
+        @test bundle_names(s_update, Declared(DiscreteCounter()), DISCRETE, (:n,)) === (:s, :y, :t, :Δt)
+        @test bundle_names(y_feedthrough, Declared(DiscreteMap()), DISCRETE, ()) === (:u, :t, :Δt)
+        @test bundle_names(y_feedthrough, Declared(DiscreteCounter()), DISCRETE, (:n,)) === (:s, :y_s, :t, :Δt)
     end
 
     @testset "a foreign binding of a family name is the forgotten import (§8.1, D-246)" begin

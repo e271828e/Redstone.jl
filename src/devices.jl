@@ -24,7 +24,7 @@ capabilities, not the simulation.
 - Stage: [`stage!`](@ref) writes [root inputs](@ref g-root-input) inside the
   device's [claim](@ref g-claim). [`report!`](@ref) reports a
   [malformed datum](@ref g-bad-datum).
-- Control: [`running`](@ref) says whether `run!` or `replay!` goes on, and
+- Control: [`running`](@ref) says whether `run!` goes on, and
   [`stop!`](@ref) requests a stop.
 
 The handle also carries the attachment's binding, read back with
@@ -41,8 +41,7 @@ exists and its reads stay legal. Its two write calls, `stage!` and `report!`,
 are refused as `DeviceContractMismatch` instead of landing where nothing reads
 them.
 """
-mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,Reader},ST<:SignalTable}
-    const who::String
+mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,BindingReader},ST<:SignalTable}
     const b::B
     const writer::Writer
     const claimedby::ClaimIndex                 # the plane's exclusivity index, by reference
@@ -50,7 +49,6 @@ mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,Reader},ST<:Sign
     const published::Published{ST}
     const hazard::HazardSlot{ST}                # names the pooled snapshot a take copies
     const snapshot::Snapshot{ST}                # the one a take fills and returns
-    const diag_cell::DiagCell
     const gatherer::G                           # the compiled reads; nothing without an output side
     const structure::Structure                  # the build's rows, for the panel kit's bake (§11.7, D-270)
     const layout::Layout                        # the nominal activation's addresses, likewise
@@ -60,8 +58,9 @@ end
 
 # Design: D-244.
 _assert_attached(handle::DeviceHandle) =
-    (@atomic :acquire handle.detached) && throw(DiagnosticError(
-        DeviceContractMismatch(device = handle.who, reason = :detached)))
+    (@atomic :acquire handle.detached) && _refuse_device(handle.writer.who, :detached,
+        " was detached — its handle's `stage!` and `report!` have no " *
+        "roster entry to reach, and rebinding is spelled `attach!` (§11.6, D-244)")
 
 # --- the authoring contract (§11.6) --------------------------------------------
 
@@ -76,10 +75,10 @@ before the device's task starts.
 and [`unblock!`](@ref). The default does nothing, so a device that holds no
 resources defines no method.
 
-[`run!`](@ref) and [`replay!`](@ref) call it once per attached device, in
-attachment order, before any device's [`loop`](@ref) starts. It acquires what
-the run needs, such as a socket or a file. It need not clean up after a throw,
-since `shutdown!` does that.
+[`run!`](@ref) calls it once per attached device, in attachment order, before
+any device's [`loop`](@ref) starts. It acquires what the run needs, such as a
+socket or a file. It need not clean up after a throw, since `shutdown!` does
+that.
 
 A throw inside `init!` is reported as `DeviceCrash` into the device's
 [diagnostic cell](@ref g-diagnostic-cell). `shutdown!` runs on the partially
@@ -145,10 +144,10 @@ unblock!(::AbstractDevice) = nothing
 Run the [device](@ref g-device)'s own body on its task for one run, the one
 function every device must define.
 
-A device type defines `loop(dev::MyDevice, handle)`. Each `run!` or `replay!`
-calls it once, on a task of its own, after every device's [`init!`](@ref) has
-finished, except for a device whose `init!` threw. The call passes the
-[`DeviceHandle`](@ref) that [`attach!`](@ref) returned.
+A device type defines `loop(dev::MyDevice, handle)`. Each `run!` calls it once, on
+a task of its own, after every device's [`init!`](@ref) has finished, except for
+a device whose `init!` threw. The call passes the [`DeviceHandle`](@ref) that
+[`attach!`](@ref) returned.
 
 The body reads, waits and stages through the handle. It loops while
 [`running`](@ref) returns `true`, checking it between blocking calls. The
@@ -193,8 +192,8 @@ loop(dev::AbstractDevice, handle) =
 """
     running(handle::DeviceHandle) -> Bool
 
-Return `true` from after every [device](@ref g-device)'s `init!` until `run!` or
-`replay!` stops, and `false` otherwise.
+Return `true` from after every [device](@ref g-device)'s `init!` until `run!`
+stops, and `false` otherwise.
 
 A device's [`loop`](@ref) checks `running(handle)` between its blocking calls,
 and returns once it reads `false`. It turns `false` only after the run's final
@@ -207,7 +206,7 @@ Each call refreshes the device's [heartbeat](@ref g-heartbeat), as
 liveness signal.
 """
 running(handle::DeviceHandle) =
-    (_beat!(handle.diag_cell); !(@atomic handle.control.stopped))
+    (_beat!(handle.writer.diag); !(@atomic handle.control.stopped))
 
 # Design: §11.6, §12.1, §12.4, D-203, D-539.
 """
@@ -228,7 +227,7 @@ The first issuer wins, so a later stop changes nothing. On a `stopped`
 simulation `stop!` has no effect. A stop issued while `initialized` ends the
 next `step!` at once, and `run!` drops it.
 """
-stop!(handle::DeviceHandle) = (GC.safepoint(); _request_stop!(handle.control, handle.who))
+stop!(handle::DeviceHandle) = (GC.safepoint(); _request_stop!(handle.control, handle.writer.who))
 
 # Design: §11.6, D-539.
 """
@@ -259,7 +258,7 @@ another task, take `copy(snapshot)`. To block until a newer one is published,
 use [`wait_next_snapshot`](@ref).
 """
 latest(handle::DeviceHandle) =
-    (_beat!(handle.diag_cell); take_snapshot!(handle.snapshot, handle.hazard, handle.published))
+    (_beat!(handle.writer.diag); take_snapshot!(handle.snapshot, handle.hazard, handle.published))
 
 # Design: §9.8, §11.4, §11.6, §12.7, D-244, D-451, D-546.
 """
@@ -303,8 +302,8 @@ After [`detach!`](@ref), the call is refused as `DeviceContractMismatch`.
 """
 function stage!(handle::DeviceHandle, writes::Vararg{Pair,N}) where {N}
     _assert_attached(handle)
-    _beat!(handle.diag_cell)
-    stage_writes!(handle.writer, writes, handle.claimedby, handle.diag_cell, handle.who, nothing)
+    _beat!(handle.writer.diag)
+    stage_writes!(handle.writer, writes, handle.claimedby, nothing)
     nothing
 end
 
@@ -326,9 +325,10 @@ On a handle whose binding declares no output side, the call is refused as
 `DeviceContractMismatch`.
 """
 function gather(handle::DeviceHandle, snapshot::Snapshot)
-    _beat!(handle.diag_cell)
-    handle.gatherer === nothing && throw(DiagnosticError(
-        DeviceContractMismatch(device = handle.who, reason = :no_output_side)))
+    _beat!(handle.writer.diag)
+    handle.gatherer === nothing && _refuse_device(handle.writer.who, :no_output_side,
+        "'s binding declares no output side — `gather` serves the compiled " *
+        "`reads` enumeration (§11.6)")
     gather_reads(handle.gatherer, snapshot)
 end
 
@@ -355,14 +355,14 @@ the framework as a `DeviceCrash`, apart from the cases [`loop`](@ref) lists.
 After [`detach!`](@ref), the call is refused as `DeviceContractMismatch`.
 """
 report!(handle::DeviceHandle, occurrence::MalformedDatum) =
-    (_assert_attached(handle); _beat!(handle.diag_cell);
-     report_cell!(handle.diag_cell, occurrence))
+    (_assert_attached(handle); _beat!(handle.writer.diag);
+     report_cell!(handle.writer.diag, occurrence))
 
 # Design: §12.4.
 # No attachment check and no heartbeat. The device did not run or has just
 # died, and a beat would claim life.
 report!(entry::RosterEntry, occurrence::DeviceCrash) =
-    report_cell!(_handle(entry).diag_cell, occurrence)
+    report_cell!(_handle(entry).writer.diag, occurrence)
 
 # Design: §12.3, D-540.
 # The predicate re-tests `stopped` at every wake. Shutdown relies on it, since
@@ -383,7 +383,7 @@ returns, as after any blocking call. The call returns `nothing` only where
 [`latest`](@ref) does, before anything is published.
 """
 function wait_next_snapshot(handle::DeviceHandle)
-    _beat!(handle.diag_cell)
+    _beat!(handle.writer.diag)
     control = handle.control
     lock(control.wake)
     try
@@ -462,7 +462,7 @@ function port_views(handle::DeviceHandle)
         (producer_path, face) = source
         live = producer_path == "" && face in faces
         # The empty path also holds the root's exported outputs, which no writer drives.
-        incumbent = live ? handle.who :
+        incumbent = live ? handle.writer.who :
                     producer_path == "" && face in root_inputs ?
                     something(face_incumbent(handle.claimedby, face), "harness") : ""
         PortView(path, port_name, source, live, incumbent)
@@ -512,12 +512,12 @@ end
     orphaned(record::WriterStatus) -> Bool
 
 Return `true` when the record's [device](@ref g-device) has no live task inside
-`run!` or `replay!`.
+`run!`.
 
 A device is orphaned when its loop returned or crashed, or its [`init!`](@ref)
 threw. A later record's `DeviceCrash` count tells a crash from a return, since
-the count lands at the next [frame top](@ref g-frame). Outside `run!` and
-`replay!` a device has no task and is not orphaned. The records of the
+the count lands at the next [frame top](@ref g-frame). Outside `run!` a
+device has no task and is not orphaned. The records of the
 [harness writer](@ref g-harness-writer) and of the loop are never orphaned.
 """
 orphaned(record::WriterStatus) = record.task_state === :done
@@ -528,7 +528,7 @@ orphaned(record::WriterStatus) = record.task_state === :done
 """Run the device's `shutdown!`, logging a throw and forwarding an interrupt as a stop."""
 function _shutdown!(entry::RosterEntry)
     try
-        shutdown!(entry.dev)
+        invokelatest(shutdown!, entry.dev)      # (see `invoke_declaration`)
     catch err
         if err isa InterruptException
             @warn "shutdown! of $(_who(entry)) was interrupted; its resources may leak (§11.6, §12.4)"
@@ -537,6 +537,19 @@ function _shutdown!(entry::RosterEntry)
             @warn "shutdown! of $(_who(entry)) threw; its resources may leak (§11.6)" #=
                 =# exception = (err, catch_backtrace())
         end
+    end
+    nothing
+end
+
+# Design: §12.4(3).
+"""Run the device's `unblock!`, logging a throw and passing an interrupt on."""
+function _unblock!(entry::RosterEntry)
+    try
+        invokelatest(unblock!, entry.dev)
+    catch err
+        err isa InterruptException && rethrow()
+        @warn "unblock! of $(_who(entry)) threw; its task can now exit only " *
+              "through the join timeout (§12.4)" exception = (err, catch_backtrace())
     end
     nothing
 end
@@ -552,7 +565,7 @@ and run `shutdown!` and the abort check on every exit.
 """
 function _wrap(entry::RosterEntry)
     try
-        loop(entry.dev, entry.handle)
+        invokelatest(loop, entry.dev, entry.handle)
     catch err
         if err isa InterruptException
             # The operator's stop, forwarded and never a crash (§11.6, D-132).

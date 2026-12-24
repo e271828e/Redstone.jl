@@ -109,6 +109,22 @@ function build_schedule()
         @test length(walked(sim.model.exec.bodies.rhs)) == 1
     end
 
+    @testset "repeated units enter the schedule in one permutation, so they share chunk types (§5.3, §9.7)" begin
+        # Each unit's source frees its four consumers at once, a tie that component
+        # order breaks. At a chunk of 16 the 80 entries fill one chunk of sources
+        # and four of consumers, all four of one type.
+        unit() = Group((; s = Fn{Float64}(abs), a = Fn{Float64}(sin), b = Fn{Float64}(cos),
+                          c = Fn{Float64}(tan), d = Fn{Float64}(exp));
+                       input_wires = "in" => "s/u",
+                       local_wires = Tuple("s/y" => "$name/u" for name in (:a, :b, :c, :d)))
+        names = Tuple(Symbol(:unit, i) for i in 1:16)
+        root = Group(NamedTuple{names}(Tuple(unit() for _ in names));
+                     input_wires = "in" => Tuple("$name/in" for name in names))
+        entries = walked(Simulation(root; Δt_frame = 1//10).model.exec.bodies.sweep_2)
+        @test [entry.ci for entry in entries] == [1:5:80; [ci for ci in 1:80 if ci % 5 != 1]]
+        @test length(unique(map(typeof, chunk) for chunk in Iterators.partition(entries, 16))) == 2
+    end
+
     @testset "the nominal evaluation's products are names and an order (§9.1, D-253, D-261)" begin
         # The same model, read off the `Outputs` rather than off a compiled
         # executor: one row per component in walk order and the execution order
@@ -153,7 +169,7 @@ function build_schedule()
         @test d isa AlgebraicCycle
         # the walk from the lowest flatten index, and the wires behind it
         @test d.members == ["plant", "sum", "ctl"]
-        @test d.wires == ["plant/power" => "sum/b", "sum/e" => "ctl/e", "ctl/out" => "plant/u"]
+        @test d.wires == [("plant", :power) => ("sum", :b), ("sum", :e) => ("ctl", :e), ("ctl", :out) => ("plant", :u)]
     end
 end
 
@@ -175,9 +191,9 @@ function build_algebraic_cycles()
         diags = diagnostics(err)
         @test length(diags) == 2
         @test diags[1].members == ["a", "b"]
-        @test diags[1].wires == ["a/out" => "b/e", "b/out" => "a/e"]
+        @test diags[1].wires == [("a", :out) => ("b", :e), ("b", :out) => ("a", :e)]
         @test diags[2].members == ["c", "d"]
-        @test diags[2].wires == ["c/out" => "d/e", "d/out" => "c/e"]
+        @test diags[2].wires == [("c", :out) => ("d", :e), ("d", :out) => ("c", :e)]
         @test all(d -> !("e" in d.members), diags)
     end
 
@@ -193,9 +209,9 @@ function build_algebraic_cycles()
         diags = diagnostics(err)
         @test length(diags) == 2
         @test diags[1].members == ["x", "y"]
-        @test diags[1].wires == ["x/e" => "y/e", "y/out" => "x/a"]
+        @test diags[1].wires == [("x", :e) => ("y", :e), ("y", :out) => ("x", :a)]
         @test diags[2].members == ["p", "q"]
-        @test diags[2].wires == ["p/out" => "q/e", "q/out" => "p/e"]
+        @test diags[2].wires == [("p", :out) => ("q", :e), ("q", :out) => ("p", :e)]
     end
 
     @testset "a self-wire is a one-member cluster with its wire (§13.8)" begin
@@ -203,7 +219,7 @@ function build_algebraic_cycles()
         d = only(diagnostics(failure(() -> build(
             Group((plant = Plant(),); local_wires = ("plant/power" => "plant/u",))))))
         @test d.members == ["plant"]
-        @test d.wires == ["plant/power" => "plant/u"]
+        @test d.wires == [("plant", :power) => ("plant", :u)]
     end
 
     @testset "a tangle is one cluster with every wire among its members (§13.8, D-012)" begin
@@ -215,8 +231,8 @@ function build_algebraic_cycles()
                            "s/e" => "i/b", "i/y" => "s/b"),
                   input_wires = "a" => "i/a")))))
         @test d.members == ["s", "g", "i"]
-        @test d.wires == ["s/e" => "g/e", "s/e" => "i/b",
-                          "g/out" => "s/a", "i/y" => "s/b"]
+        @test d.wires == [("s", :e) => ("g", :e), ("s", :e) => ("i", :b),
+                          ("g", :out) => ("s", :a), ("i", :y) => ("s", :b)]
     end
 
     @testset "a loop through a hop stage 2 does not route is refused all the same, and carries no verdict (§5.3, §13.8, D-493)" begin
@@ -228,7 +244,7 @@ function build_algebraic_cycles()
                   local_wires = ("d/y" => "g/e", "g/out" => "d/b"), input_wires = "a" => "d/a")))))
         @test d isa AlgebraicCycle
         @test d.members == ["d", "g"]
-        @test d.wires == ["d/y" => "g/e", "g/out" => "d/b"]
+        @test d.wires == [("d", :y) => ("g", :e), ("g", :out) => ("d", :b)]
         @test fieldnames(AlgebraicCycle) == (:members, :wires)
     end
 
@@ -238,7 +254,7 @@ function build_algebraic_cycles()
                   local_wires = ("p/b" => "q/a", "q/b" => "p/a"))))))
         @test d isa AlgebraicCycle
         @test d.members == ["p", "q"]
-        @test d.wires == ["p/b" => "q/a", "q/b" => "p/a"]
+        @test d.wires == [("p", :b) => ("q", :a), ("q", :b) => ("p", :a)]
     end
 end
 
@@ -255,11 +271,10 @@ function build_port_classes()
         motor_build = build(fed(Motor(1.0), "M_load"))
         ci = index_of(motor_build.structure, "c")
         @test Tuple(motor_build.outputs.components[ci].stage1) === (:ω, :running)
-        @test keys(activation(motor_build, Float64).products[ci]) ===
-              (:ω, :running, :M_shaft)
+        @test keys(activation(motor_build, Float64).products[ci]) == [:ω, :running, :M_shaft]
         # The hand-down carries the stage-1 return, so `y_x` is now in stage 2's
         # bundle.
-        @test bundle_names(y_feedthrough, Motor(1.0), CONTINUOUS,
+        @test bundle_names(y_feedthrough, Declared(Motor(1.0)), CONTINUOUS,
                            tuple(motor_build.outputs.components[ci].stage1...)) ===
               (:x, :m, :u, :y_x, :t)
     end
@@ -274,7 +289,7 @@ function build_port_classes()
                   local_wires = ("plant/q" => "fb/q", "plant/power" => "g/e",
                            "g/out" => "plant/u"))))))
         @test d.members == ["plant", "g"]
-        @test d.wires == ["plant/power" => "g/e", "g/out" => "plant/u"]
+        @test d.wires == [("plant", :power) => ("g", :e), ("g", :out) => ("plant", :u)]
     end
 
     @testset "a declared port no stage returns is refused at every home (§8.3, D-252)" begin
@@ -1903,7 +1918,7 @@ function build_label_ports()
         model = Group((; rd = GearReader()); input_wires = ("gear" => "rd/gear", "x" => "rd/x"))
         gear_root_build = build(model)
         @test activation(gear_root_build, Float64).products[
-                  index_of(gear_root_build.structure, "rd")].code == 1
+                  index_of(gear_root_build.structure, "rd")][:code] == 1
         # Probe values are probe-scoped: the run's value is the one the fragment
         # authored, and an enum converts through the condition apply as itself.
         sim = Simulation(gear_root_build; Δt_frame = 1//10)
@@ -1915,10 +1930,10 @@ function build_label_ports()
     @testset "an enum mode is returned from stage 1 (§11.2)" begin
         gear_mode_build = build(single(GearMode()))
         ci = index_of(gear_mode_build.structure, "c")
-        stage1 = Tuple(gear_mode_build.outputs.components[ci].stage1)
-        @test activation(gear_mode_build, Float64).products[ci][stage1] ===
-              (gear = up, y = 0.0)
-        @test keys(activation(gear_mode_build, D8).products[ci][stage1]) === (:gear, :y)
+        @test gear_mode_build.outputs.components[ci].stage1 == [:gear, :y]
+        nominal, dual = (activation(gear_mode_build, T).products[ci] for T in (Float64, D8))
+        @test (nominal[:gear], nominal[:y]) === (up, 0.0)
+        @test haskey(dual, :gear) && haskey(dual, :y)
         dual_model = Model(gear_mode_build, D8; Δt_frame = 1//10)
         @test signal(dual_model, "c", :gear) === up
     end
@@ -1942,23 +1957,23 @@ function build_tier()
     @testset "tier is read off the store (§8.2, D-263)" begin
         # The update law decides beside a non-empty store.
         diags = Diagnostic[]
-        @test classify_tier("c", Plant(), diags) === CONTINUOUS
-        @test classify_tier("c", DiscreteCounter(), diags) === DISCRETE
+        @test classify_tier("c", Plant(), Declared(Plant()), diags) === CONTINUOUS
+        @test classify_tier("c", DiscreteCounter(), Declared(DiscreteCounter()), diags) === DISCRETE
         @test isempty(diags)
 
         # A stateless leaf's empty store decides alone, and owes no update law:
         # `Gain` declares no `x_deriv` and records nothing (D-263).
         diags = Diagnostic[]
-        @test classify_tier("c", Gain(1.0), diags) === CONTINUOUS
-        @test classify_tier("c", ZOH(), diags) === DISCRETE
-        @test classify_tier("c", DiscreteMap(), diags) === DISCRETE
+        @test classify_tier("c", Gain(1.0), Declared(Gain(1.0)), diags) === CONTINUOUS
+        @test classify_tier("c", ZOH(), Declared(ZOH()), diags) === DISCRETE
+        @test classify_tier("c", DiscreteMap(), Declared(DiscreteMap()), diags) === DISCRETE
         @test isempty(diags)
 
         # Disagreement names the offending declaration and the tier the rest
         # announce (§8.2). The classifier records and returns no tier.
         for (c, offender) in ((BothUpdates(), :s_update), (ModesOnDiscrete(), :m_init))
             diags = Diagnostic[]
-            @test classify_tier("c", c, diags) === nothing
+            @test classify_tier("c", c, Declared(c), diags) === nothing
             # The vote loop collects: every declaration off the announced tier is
             # reported, and the one this case is written around is among them.
             @test all(d -> d isa DeclarationOnWrongTier && d.reason === :tier_form, diags)
@@ -1968,14 +1983,14 @@ function build_tier()
         # Both stores on one leaf: the update law announces discrete, and the
         # empty `x_init` beside it is the one declaration off that tier.
         diags = Diagnostic[]
-        @test classify_tier("c", BothStores(), diags) === nothing
+        @test classify_tier("c", BothStores(), Declared(BothStores()), diags) === nothing
         d = only(diags)
         @test d isa DeclarationOnWrongTier && d.reason === :tier_form
         @test d.declaration === :x_init && d.announced === :discrete
 
         # A `Pinned` entry on a discrete leaf says nothing there (§8.2, §8.5, D-263).
         diags = Diagnostic[]
-        @test classify_tier("c", PinnedOnDiscrete(), diags) === nothing
+        @test classify_tier("c", PinnedOnDiscrete(), Declared(PinnedOnDiscrete()), diags) === nothing
         d = only(diags)
         @test d isa DeclarationOnWrongTier && d.reason === :pinned_entry && d.entry === :a
         @test d.declaration === :y_types && d.announced === :discrete
@@ -1986,7 +2001,7 @@ function build_tier()
         for (comp, site, entry) in ((NestedPinSource(), :port, :v), (NestedPinEntry(), :face, :v),
                                     (DiscreteNestedPin(), :port, :v), (MixedPinSource(), :port, :m))
             diags = Diagnostic[]
-            @test classify_tier("c", comp, diags) === nothing
+            @test classify_tier("c", comp, Declared(comp), diags) === nothing
             d = only(diags)
             @test d isa IllegalPortType && d.reason === :nested_marker
             @test d.site === site && d.name === entry
@@ -2012,7 +2027,7 @@ function build_tier()
                                            (NothingContractConsumer(), :face, :u, nothing),
                                            (DiscreteNothingContract(), :port, :y, nothing))
             diags = Diagnostic[]
-            @test classify_tier("c", comp, diags) === nothing
+            @test classify_tier("c", comp, Declared(comp), diags) === nothing
             d = only(diags)
             @test d isa IllegalPortType && d.reason === :not_a_type
             @test d.site === site && d.name === entry && d.declared == value
@@ -2046,14 +2061,14 @@ function build_tier()
 
         # A store with no update law is §8.2's sibling of the classless component.
         diags = Diagnostic[]
-        @test classify_tier("c", NoFlow(), diags) === nothing
+        @test classify_tier("c", NoFlow(), Declared(NoFlow()), diags) === nothing
         @test only(diags) isa StoreWithoutUpdate
 
         # The tier twin of `ClassUnreadable` (§8.2, D-263): a primitive declaring
         # neither store. `m_init` is no store, so the payload carries what the
         # component does declare, in inventory order.
         diags = Diagnostic[]
-        @test classify_tier("c", ModesNoContract(), diags) === nothing
+        @test classify_tier("c", ModesNoContract(), Declared(ModesNoContract()), diags) === nothing
         d = only(diags)
         @test d isa TierUnreadable && path(d) == "c" && d.type == "ModesNoContract"
         @test d.declarations == [:m_init, :x_deriv]
@@ -2061,7 +2076,7 @@ function build_tier()
         # An empty store and no `y_types`: a leaf that produces nothing and
         # stores nothing (§8.2, D-263).
         diags = Diagnostic[]
-        @test classify_tier("c", EmptyNoOutputs(), diags) === nothing
+        @test classify_tier("c", EmptyNoOutputs(), Declared(EmptyNoOutputs()), diags) === nothing
         d = only(diags)
         @test d isa StatelessWithoutOutputs && path(d) == "c" && d.type == "EmptyNoOutputs"
         @test d.declarations == [:x_init, :y_state]
@@ -2232,7 +2247,7 @@ x_deriv(::BareUnproduced, _) = 0.0
 
 function build_bare_contracts()
     @testset "a bare contract is one port keyed by its default face in every pair (§8.2, §9.1, D-437)" begin
-        built = build(bare_ports_world(); activations = (Float64, ProbeDual, LinearizeDual))
+        built = build(bare_ports_world(); activations = (Float64, ProbeDual, ServiceDual))
         @test built isa Build
         structure = built.structure
         loop_row = only(level for level in structure.levels if level.path == "plant/loop")
@@ -2248,16 +2263,15 @@ function build_bare_contracts()
         # Stage 2 on stage 2 is the one dependence: `scale` runs before `echo`.
         order = [structure.components[ci].path for ci in built.outputs.order]
         @test findfirst(==("plant/loop/scale"), order) < findfirst(==("plant/loop/echo"), order)
-        for T in (Float64, ProbeDual, LinearizeDual)
+        for T in (Float64, ProbeDual, ServiceDual)
             act = activation(built, T)
             @test haskey(act.layout.addr, ("plant/loop/flow", :y))
             @test act.layout.addr[("plant", :total)] === act.layout.addr[("plant/summer", :y)]
-            # The declared shape is kept, the keyed form read off it (D-437).
+            # The declared shape is kept beside the names (D-437).
             spin = act.decls[index_of(structure, "plant/spin")]
-            @test spin.outs === SVector{2,T} && is_bare(spin.outs) && is_bare(spin.ins)
-            @test keyed_outs(spin) == (y = SVector{2,T},) && keyed_ins(spin) == (u = T,)
-            @test keys(act.products[index_of(structure, "plant/loop/flow")]) == (:y,)
-            @test act.layout.bare_outputs ⊇ Set(["plant/loop/flow", "plant/spin", "ramp"])
+            @test spin.outs.bare && spin.ins.bare
+            @test collect(pairs(spin.outs)) == [(:y, SVector{2,T})] && collect(pairs(spin.ins)) == [(:u, T)]
+            @test keys(act.products[index_of(structure, "plant/loop/flow")]) == [:y]
         end
         # The run: `ẋ = -2x` from 1, the summer counting `u` per tick.
         sim = Simulation(built; Δt_frame = 1//100, Δt_base = 1//100)
@@ -2283,16 +2297,14 @@ function build_bare_contracts()
         # `Negator` declares `(y = Float64,)` and returns a `NamedTuple`; keyed
         # alike, the two shapes differ in the declared value alone.
         named, bare = build(fed(Negator())), build(BareRamp())
-        @test keyed_outs(only(activation(named, Float64).decls)) ==
-              keyed_outs(only(activation(bare, Float64).decls))
-        @test !is_bare(only(activation(named, Float64).decls).outs)
-        @test isempty(activation(named, Float64).layout.bare_outputs)
-        @test activation(bare, Float64).layout.bare_outputs == Set([""])
+        named_outs, bare_outs = (only(activation(b, Float64).decls).outs for b in (named, bare))
+        @test collect(pairs(named_outs)) == collect(pairs(bare_outs))
+        @test !named_outs.bare && bare_outs.bare
     end
     @testset "a loop through bare ports is named on the default faces (§13.8, D-437)" begin
         d = only(diagnostics(failure(() -> build(Group((; a = BareScale(), b = BareScale());
                                                        local_wires = ("a/y" => "b/u", "b/y" => "a/u"))))))
-        @test d isa AlgebraicCycle && d.wires == ["a/y" => "b/u", "b/y" => "a/u"]
+        @test d isa AlgebraicCycle && d.wires == [("a", :y) => ("b", :u), ("b", :y) => ("a", :u)]
     end
 end
 
@@ -2367,7 +2379,7 @@ function build_store_form()
         diags = diagnostics(failure(() -> build(single(BareWrongModes()))))
         @test Set((d.what, d.shape, d.field, d.observed, d.declared) for d in diags) ==
               Set([("handler `x`", :state, :x, @NamedTuple{q::Float64}, Float64),
-                   ("handler `m`", :mode, :m, Int, Bool)])
+                   ("handler", :mode, :m, Int, Bool)])
     end
     @testset "`(;)` is no store spelling, refused before the stores are read (§8.2, §9.1)" begin
         # One throw for the model, each store named. `TupleModes`' `gear_count`
@@ -2448,7 +2460,7 @@ function build_embed_accept()
         # lifts to the activation scalar as a zero-partial.
         gear_state_build = build(Group((; c = GearStateSource())))
         v = activation(gear_state_build, D8).products[
-                index_of(gear_state_build.structure, "c")].gs
+                index_of(gear_state_build.structure, "c")][:gs]
         @test v isa GearState{D8} && v.gear === down && ForwardDiff.value(v.h) == 1.0
     end
 
@@ -2583,23 +2595,23 @@ end
 # per type before the layer was unspecialized. `at_component` is among them
 # because every closure created per component passes through it.
 const DECLARATION_LAYER = (
-    build, flatten_tree!, _walk!, StructureDraft, at_component,
+    build, flatten_tree, _walk!, _enter_level!, at_component,
     invoke_declaration, invoke_probed, declarations, classify, classify_tier,
-    check_store_form, check_stores, check_state_leaves, _check_root_faces, _check_wire_shape,
-    leaf_declarations, declarations_found, foreign_declarations,
-    has_stage, _declares, _declares_workspace, declared_at, bundle_names,
-    event_bundle_names, children, _children, _walked_children, _contract,
-    resolve_terminal, resolve_source, _workspace, _check_handler,
-    resolve_dest, _check_transparent, _container_fields, _elements, _element_keys,
+    check_store_form, check_stores, _check_root_faces, _wire_entries,
+    Declared, defined_names, foreign_declarations,
+    has_stage, _declares, _declares_workspace, contract_at, bundle_names,
+    _children, _walked_faces, _contract,
+    resolve_terminal, resolve_endpoint, _workspace, _check_handler,
+    _wire!, _check_transparent, _container_fields, _elements, _element_keys,
     _is_container, terminal_producer, face_routes, membership, LevelEntry, Child,
     local_wires, input_wires, output_wires)
 
 # The layer's functions that take no scalar: the list less those that take one
-# in an argument, a `::Type{T}` parameter (`declarations`, `declared_at`,
+# in an argument, a `::Type{T}` parameter (`declarations`, `contract_at`,
 # `_workspace`) or a closure or vararg that carries it (`at_component`,
 # `invoke_declaration`). Those compile once per activation scalar by design.
 const SCALAR_FREE_LAYER = Tuple(fn for fn in DECLARATION_LAYER
-                                if fn ∉ (declarations, declared_at, _workspace,
+                                if fn ∉ (declarations, contract_at, _workspace,
                                          at_component, invoke_declaration))
 
 specialization_counts(fns = DECLARATION_LAYER) =
@@ -2629,25 +2641,23 @@ function build_specializations()
     end
 
     @testset "nor does a new root type (§9.7, D-289)" begin
-        # A `Group`'s type spells its children, so two widths over one known type
-        # are two root types. The output face takes each build through endpoint
-        # resolution at the root.
-        build_opaque(Group((; a = FreshSawtoothA(1.0), b = FreshSawtoothA(2.0));
-                           output_wires = "a/q" => "q"))
+        # Two widths over one known type are two root types. The output face takes
+        # each build through endpoint resolution at the root.
+        build_opaque(FreshBank((; a = FreshSawtoothA(1.0), b = FreshSawtoothA(2.0)),
+                               (), ("a/q" => "q",)))
         counts = specialization_counts()
-        build_opaque(Group((; a = FreshSawtoothA(1.0), b = FreshSawtoothA(2.0),
-                              c = FreshSawtoothA(3.0));
-                           output_wires = "a/q" => "q"))
+        build_opaque(FreshBank((; a = FreshSawtoothA(1.0), b = FreshSawtoothA(2.0),
+                                  c = FreshSawtoothA(3.0)), (), ("a/q" => "q", "b/q" => "p")))
         @test specialization_counts() == counts
     end
 
     @testset "nor does a root that fans an input (§9.7, D-289)" begin
         # The fan resolves each endpoint against the root.
-        build_opaque(Group((; a = SampledLoop(), b = SampledLoop());
-                           input_wires = "ref" => ("a/ref", "b/ref")))
+        build_opaque(FreshBank((; a = SampledLoop(), b = SampledLoop()),
+                               ("ref" => ("a/ref", "b/ref"),), ()))
         counts = specialization_counts()
-        build_opaque(Group((; a = SampledLoop(), b = SampledLoop(), c = SampledLoop());
-                           input_wires = "ref" => ("a/ref", "b/ref", "c/ref")))
+        build_opaque(FreshBank((; a = SampledLoop(), b = SampledLoop(), c = SampledLoop()),
+                               ("ref" => ("a/ref", "b/ref", "c/ref"),), ()))
         @test specialization_counts() == counts
     end
 
@@ -2665,9 +2675,11 @@ function build_specializations()
         # The first width compiles what the functions compile once. The frame
         # after the build runs the gathers and scatters the build does not.
         # `_atom` is off the list, since walks compiled per type infer it too.
-        layer = (Redstone._bundle_values, Redstone._bundle_side,
-                 Redstone._reconstruct_expr, Redstone._rebuild_expr, Redstone._flatten_expr,
-                 _mreconstruct_expr, _mflatten_expr)
+        layer = (Redstone.Keyed, Redstone._keyed, Redstone.spelled_value, Redstone._new, Redstone._bundle,
+                 Redstone._probed_products, Redstone._embed, retype, _walked_type, leaf_types, leaf_names,
+                 _leaf_values, refused_position, Redstone.misnamed_position, _accepts_wire,
+                 _reconstruct_expr, Redstone._rebuild_expr, _flatten_expr, Redstone._buffer_leaves,
+                 _block_leaves, Redstone._mismatches, Redstone._field_names, Redstone._side_type)
         function first_frame(N)
             sim = Simulation(build_opaque(FreshWidth{N}(1.0)); Δt_frame = 1//10)
             init!(sim)
@@ -2773,10 +2785,9 @@ end
 # face-name check and the face pass, so a warning raised inside one fires once
 # per call (Appendix C).
 
-struct SyntheticWarning <: Diagnostic
+struct SyntheticWarning <: Warning
     note::String
 end
-severity(::SyntheticWarning) = :warning
 message(d::SyntheticWarning) = d.note
 
 # An assembly whose declaration body warns through the channel, and whose model
@@ -2953,8 +2964,7 @@ function build_warnings()
 
     @testset "the helper refuses an error-severity kind (D-250)" begin
         # An error-severity kind is collected or thrown, never warned.
-        @test_throws InternalInvariant _warn!(UnconnectedInput(path = "a", face = :v,
-                                                               declared = Float64))
+        @test_throws MethodError _warn!(UnconnectedInput(path = "a", face = :v, declared = Float64))
     end
 end
 
@@ -3066,10 +3076,10 @@ x_deriv(::DoubleMark, (; u)) = u.a
 
 function build_input_mark()
     @testset "a `NoFeedthrough` face adds no feedthrough edge, so a loop through it builds and the unmarked one is refused (§5.3, §8.2, §13.8)" begin
-        built = build(marked_loop(); activations = (Float64, LinearizeDual))
+        built = build(marked_loop(); activations = (Float64, ServiceDual))
         @test occursin("feedthrough: sum/y → gain/u\n", sprint(show, MIME"text/plain"(), built) * "\n")
         d = only(diagnostics(failure(() -> build(marked_loop(UnmarkedSum())))))
-        @test d isa AlgebraicCycle && d.wires == ["sum/y" => "gain/u", "gain/y" => "sum/b"]
+        @test d isa AlgebraicCycle && d.wires == [("sum", :y) => ("gain", :u), ("gain", :y) => ("sum", :b)]
         @test occursin("`NoFeedthrough`", message(d))
     end
 
@@ -3079,10 +3089,11 @@ function build_input_mark()
         init!(sim)
         run!(sim; t_end = 1)
         @test signal(sim, "sum") ≈ 4 * (exp(0.5) - 1) + 2 atol = 1e-8
-        @test bundle_names(y_feedthrough, MarkedSum(), CONTINUOUS, ()) == (:x, :u, :t)
-        @test bundle_names(y_feedthrough, BareMarkedReader(), CONTINUOUS, ()) == (:x, :t)
-        @test bundle_names(x_deriv, MarkedSum(), CONTINUOUS, ()) == (:x, :u, :y, :t)
-        @test withheld_faces(MarkedSum()) == [:b] && feedthrough_faces(MarkedSum(), CONTINUOUS) == [:a]
+        @test bundle_names(y_feedthrough, Declared(MarkedSum()), CONTINUOUS, ()) == (:x, :u, :t)
+        @test bundle_names(y_feedthrough, Declared(BareMarkedReader()), CONTINUOUS, ()) == (:x, :t)
+        @test bundle_names(x_deriv, Declared(MarkedSum()), CONTINUOUS, ()) == (:x, :u, :y, :t)
+        @test withheld_faces(Declared(MarkedSum())) == [:b] &&
+              feedthrough_faces(Declared(MarkedSum())) == [:a]
     end
 
     @testset "a stage-2 read of a marked face is `BundleFieldError` `:no_feedthrough`, at the probe and at run time (§5.2, §8.2, §13.2)" begin

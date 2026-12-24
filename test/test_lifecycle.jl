@@ -50,12 +50,12 @@ struct Rigged <: AbstractAlgorithm
     at_restore::Base.RefValue{Any}
 end
 Rigged() = Rigged(Ref{Any}(Returns(nothing)), Ref{Any}(Returns(nothing)))
-struct RiggedStepper{T} <: AbstractStepper
-    inner::HeunStepper{T}
+struct RiggedStepper{S<:RKStepper{Heun}} <: AbstractStepper
+    inner::S
     rig::Rigged
 end
 bind_stepper(rig::Rigged, ::Type{T}, n_x::Int) where {T} =
-    RiggedStepper{T}(bind_stepper(Heun(), T, n_x), rig)
+    RiggedStepper(bind_stepper(Heun(), T, n_x), rig)
 proposes(::Rigged) = false
 propose(stepper::RiggedStepper) = propose(stepper.inner)
 attempt!(stepper::RiggedStepper, model::Model, h) = attempt!(stepper.inner, model, h)
@@ -68,7 +68,14 @@ checkpoint_stepper(stepper::RiggedStepper) =
 restore_stepper!(stepper::RiggedStepper, carried) =
     (stepper.rig.at_restore[](); restore_stepper!(stepper.inner, carried))
 
+# Two functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
+# (llvm/llvm-project#138208).
 function test_lifecycle()
+    _test_lifecycle_1()
+    _test_lifecycle_2()
+end
+
+function _test_lifecycle_1()
     @testset "an origin that is not finite, not exact, or past the frame range is refused before any write (§10.5, §14.5, Appendix C, D-450, D-457)" begin
         point = set(u = (ref = 0.0,))
         # `1e-4` and `big"0.1"` are floats whose exact values `Rational{Int}`
@@ -91,7 +98,7 @@ function test_lifecycle()
             @test d.call === :init! && d.reason === :range && d.argument === :t0
             @test latest(sim) === before && lifecycle(sim) === :initialized
             @test sim.run === run_before
-            @test staged_batch(sim.data_plane.harness) !== nothing
+            @test staged_batch(harness(sim)) !== nothing
             @test sim.model.exec.clock.t₀ == 3.0 && sim.model.exec.xbuf == x_before
 
             # A fresh simulation stays unopened, its trace unreadable as before.
@@ -144,7 +151,7 @@ function test_lifecycle()
         taken = checkpoint(wide)
         forged = ModelState{Float64}(taken.x, taken.s, taken.m, taken.table, taken.prior,
                                      taken.stepper, Float64(1//typemax(Int)), 1//typemax(Int),
-                                     taken.deployment, taken.layout)
+                                     taken.deployment)
         target = Model(feedback_model(); Δt_frame = 100_000)
         d = only(diagnostics(failure(() -> restore!(target, forged))))
         @test d isa ArgumentInvalid && d.call === :restore! && d.reason === :range &&
@@ -164,12 +171,12 @@ function test_lifecycle()
         # staged batch stand.
         function refused(sim, argument, f)
             before, run_before = latest(sim), sim.run
-            staged = staged_batch(sim.data_plane.harness)
+            staged = staged_batch(harness(sim))
             ds = carried_diagnostics(failure(f))
             @test length(ds) == 1 && ds[1] isa ArgumentInvalid && ds[1].reason === :range
             @test ds[1].argument === argument
             @test latest(sim) === before && sim.run === run_before && lifecycle(sim) === :initialized
-            @test staged_batch(sim.data_plane.harness) === staged
+            @test staged_batch(harness(sim)) === staged
         end
         sim = fresh()
         for t_end in (1e300, big"1e400")   # the second converts to `Inf`: checked as given
@@ -177,6 +184,9 @@ function test_lifecycle()
             refused(sim, :t_end, () -> step!(sim; t_end))
         end
         refused(sim, :t_plus, () -> step!(sim; t_plus = 1e300))
+        for t_to in (1e300, big"1e400", -1e300, 0.05)   # the last before the frame the simulation stands at
+            refused(sim, :t_to, () -> step!(sim; t_to))
+        end
         refused(sim, :frames, () -> step!(sim; frames = big(2)^70))
         refused(sim, :frames, () -> step!(sim; frames = typemax(Int)))   # past frame 0, the sum would wrap
         refused(sim, :ignore_stop_requests, () -> run!(sim; t_end = 0.3, ignore_stop_requests = :foo))
@@ -185,11 +195,13 @@ function test_lifecycle()
         refused(sim, :log_max, () -> init!(sim, point; log_max = big30))
         refused(sim, :log_every, () -> overlay!(sim; log_every = big30))
         refused(sim, :log_max, () -> restore!(sim, checkpoint(sim); log_max = big30))
+        # a `Bool` is no count
+        refused(sim, :frames, () -> step!(sim; frames = true))
+        refused(sim, :log_every, () -> init!(sim, point; log_every = true))
+        refused(sim, :log_max, () -> init!(sim, point; log_max = true))
         # `replay!` refuses ahead of its restore, so the simulation keeps its own frame.
         rep = Simulation(recorded.model.deployment)
         init!(rep, point); step!(rep); stage!(rep, "ref" => 1.0)
-        refused(rep, :t_end, () -> replay!(rep, trc; t_end = 1e300))
-        refused(rep, :to_time, () -> replay!(rep, trc; to_time = 1e300))
         refused(rep, :log_max, () -> replay!(rep, trc; log_max = big30))
         @test latest(rep).frame == 1
         # The largest count the run may take is legal, and the bound ends it.
@@ -207,9 +219,9 @@ function test_lifecycle()
         sim = Simulation(feedback_model(); Δt_frame = 1//50)
         @test lifecycle(sim) === :built
         @test termination(sim) === nothing && !closed(sim.run)
-        d = carried(@test_throws DiagnosticError{MissingInit} run!(sim; t_end = 1.0))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} run!(sim; t_end = 1.0))
         @test d.op === :run! && d.status === :built
-        d = carried(@test_throws DiagnosticError{MissingInit} step!(sim; t_end = 1.0))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} step!(sim; t_end = 1.0))
         @test d.op === :step!
 
         init!(sim, set(u = (ref = 0.0,)))
@@ -240,7 +252,7 @@ function test_lifecycle()
         @test mode(sim) === :live && placeholder.feed === nothing && !closed(placeholder)
         @test isempty(series(sim, reads()).t) && termination(sim) === nothing
         @test placeholder.trace === nothing
-        d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
         @test d.op === :trace && d.status === :built
 
         # `init!` allocates a fresh run rather than clearing this one (§12.6), and
@@ -486,40 +498,30 @@ function test_lifecycle()
         @test termination(lifted).t == Float64(4 * lifted.model.deployment.Δt_frame)
         unbound = Simulation(feedback_model(); Δt_frame = 1//50)
         init!(unbound, set(u = (ref = 0.0,)))
-        # The bound is validated identically at the three binding sites: the same
+        # The bound is validated identically at the two binding sites: the same
         # payload — argument, reason and offending value — with the naming call the
         # one field that differs (§13.5, D-255, D-249).
         run_diagnostic = carried(@test_throws DiagnosticError{ArgumentInvalid} run!(unbound; t_end = -1.0))
-        replay_diagnostic = carried(@test_throws DiagnosticError{ArgumentInvalid} replay!(unbound, trace(unbound); t_end = -1.0))
         step_diagnostic = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(unbound; t_end = -1.0))
-        @test run_diagnostic.argument == replay_diagnostic.argument ==
-              step_diagnostic.argument == :t_end
-        @test run_diagnostic.reason == replay_diagnostic.reason ==
-              step_diagnostic.reason == :range
-        @test run_diagnostic.value == replay_diagnostic.value ==
-              step_diagnostic.value == -1.0
-        @test run_diagnostic.call === :run! && replay_diagnostic.call === :replay! &&
-              step_diagnostic.call === :step!
+        @test run_diagnostic.argument == step_diagnostic.argument == :t_end
+        @test run_diagnostic.reason == step_diagnostic.reason == :range
+        @test run_diagnostic.value == step_diagnostic.value == -1.0
+        @test run_diagnostic.call === :run! && step_diagnostic.call === :step!
     end
 
-    @testset "ignore_stop_requests names requester paths, validated at all three sites (§13.5, D-316)" begin
+    @testset "ignore_stop_requests names requester paths, validated at both sites (§13.5, D-316)" begin
         sim = Simulation(two_ramps(0.15, 0.35); Δt_frame = 1//10)
         init!(sim)
-        trc = trace(sim)                            # the header alone: `replay!` binds as `run!` does
         given = ("a/stop", "nope")                  # one requester, one path naming none
         run_err = failure(() -> run!(sim; t_end = 1.0, ignore_stop_requests = given))
-        replay_err = failure(() -> replay!(sim, trc; ignore_stop_requests = given))
         step_err = failure(() -> step!(sim; ignore_stop_requests = given))
-        run_diagnostic, replay_diagnostic, step_diagnostic =
-            only(diagnostics(run_err)), only(diagnostics(replay_err)), only(diagnostics(step_err))
+        run_diagnostic, step_diagnostic = only(diagnostics(run_err)), only(diagnostics(step_err))
         @test run_err isa DiagnosticError && run_diagnostic isa StopRequestInvalid
-        # identical at all three sites: the path, and the roster's paths in roster order
-        @test run_diagnostic.path == replay_diagnostic.path == step_diagnostic.path == "nope"
-        @test run_diagnostic.candidates == replay_diagnostic.candidates ==
-              step_diagnostic.candidates == ["a/stop", "b/stop"]
+        # identical at both sites: the path, and the roster's paths in roster order
+        @test run_diagnostic.path == step_diagnostic.path == "nope"
+        @test run_diagnostic.candidates == step_diagnostic.candidates == ["a/stop", "b/stop"]
         # The binding site is the one payload field that differs (§13.5, D-249).
-        @test run_diagnostic.site === :run! && replay_diagnostic.site === :replay! &&
-              step_diagnostic.site === :step!
+        @test run_diagnostic.site === :run! && step_diagnostic.site === :step!
         # Collected over the given paths: an assembly's path names no requester.
         err = failure(() -> run!(sim; t_end = 1.0, ignore_stop_requests = ("nope", "a", "b/stop")))
         @test [d.path for d in diagnostics(err)] == ["nope", "a"]
@@ -603,7 +605,9 @@ function test_lifecycle()
         run!(sim; t_end = 1.0)                           # every request honoured: the default
         @test termination(sim).source isa ModelRequestedStop
     end
+end
 
+function _test_lifecycle_2()
     @testset "the override is per requester, or all (§13.5, D-316)" begin
         # `a` holds from boundary 2, `b` from boundary 4.
         sim = Simulation(two_ramps(0.15, 0.35); Δt_frame = 1//10)
@@ -758,14 +762,14 @@ function test_lifecycle()
         # the machine's count: one device and the loop need two threads.
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), Enumerated())
-        report_thread_budget!(sim.data_plane, sim.data_plane.roster, 1)
-        @test only(_take!(sim.data_plane.loop_diag).ring) == ThreadBudget(1, 1)
-        report_thread_budget!(sim.data_plane, sim.data_plane.roster, 2)
-        @test _take!(sim.data_plane.loop_diag) === EMPTY_DIAG
+        report_thread_budget!(sim.data_plane, 1)
+        @test only(_take!(last(sim.data_plane.writers).diag).ring) == ThreadBudget(1, 1)
+        report_thread_budget!(sim.data_plane, 2)
+        @test _take!(last(sim.data_plane.writers).diag) === EMPTY_DIAG
         # A deviceless run occupies the loop's task alone, which any thread hosts.
         bare = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        report_thread_budget!(bare.data_plane, bare.data_plane.roster, 1)
-        @test _take!(bare.data_plane.loop_diag) === EMPTY_DIAG
+        report_thread_budget!(bare.data_plane, 1)
+        @test _take!(last(bare.data_plane.writers).diag) === EMPTY_DIAG
     end
 
     @testset "a run checks once, at its top, and the delta rides the first frame's snapshot (§12.2, §11.8)" begin
@@ -817,11 +821,37 @@ function test_lifecycle()
         @test d.call === :step! && d.argument === :frames && d.value == 0
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim2; t_plus = 0.0))
         @test d.call === :step! && d.argument === :t_plus && d.value == 0.0
-        # `step!` reads its own keywords before the policy, as `replay!` does: a
-        # call naming both a bad pair and a bad path is refused for the pair.
+        # `step!` reads its own keywords before the policy: a call naming both a
+        # bad pair and a bad path is refused for the pair.
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(
             sim2; frames = 1, t_plus = 0.1, ignore_stop_requests = ("nope",)))
         @test d.call === :step! && d.reason === :both_given
+        for pair in ((frames = 1, t_to = 0.1), (t_plus = 0.1, t_to = 0.1))
+            d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim2; pair...))
+            @test d.call === :step! && d.reason === :both_given
+        end
+    end
+
+    @testset "`t_to` advances to the last frame top at or before the instant and keeps the run open (§12.6, D-219)" begin
+        sim = Simulation(feedback_model(); Δt_frame = 1//10)
+        init!(sim, set(u = (ref = 0.0,)))
+        @test step!(sim; t_to = 0.3) == 3                # `0.3 / 0.1` falls an ulp short of 3
+        @test step!(sim; t_to = 1//2) == 2 && latest(sim).t === 0.5
+        @test step!(sim; t_to = 0.5) == 0                # already there
+        @test step!(sim; t_to = 0.75) == 2 && latest(sim).t === 0.7
+        @test step!(sim; t_to = 0.75) == 0               # within the frame ahead
+        @test lifecycle(sim) === :initialized
+        @test step!(sim; t_to = 2.0, t_end = 1.0) == 3   # `t_end` still ends the run
+        @test termination(sim).source === EndTimeReached()
+    end
+
+    @testset "a step! that leaves the run open allocates nothing (§9.8, §12.6)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = 4)
+        step!(sim; frames = 1000)                # the log's pool filled
+        step!(sim)
+        @test allocated_bytes(step!, sim) == 0
+        @test lifecycle(sim) === :initialized
     end
 
     @testset "a stop request inside step! truncates it through the deviceless tail (§12.6, §13.5)" begin
@@ -911,7 +941,7 @@ function test_lifecycle()
         @test lifecycle(stepped) === :errored
     end
 
-    @testset "replay! reads §13.4's disposition off the roster as run! does (§13.4, §12.7, D-268)" begin
+    @testset "a replayed failure takes §13.4's disposition off the roster (§13.4, §12.7, D-268)" begin
         # The recording: frame 1's drain applies the armed batch, and the frame throws.
         recorded = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
         init!(recorded, set(u = (in = false,)))
@@ -923,6 +953,7 @@ function test_lifecycle()
         attach!(sim, TailProbe(), NoClaim())
         logs, _ = Test.collect_test_logs() do
             replay!(sim, recording)
+            run!(sim)
         end
         @test lifecycle(sim) === :errored
         source = termination(sim).source
@@ -930,7 +961,8 @@ function test_lifecycle()
         @test count(l -> l.level == Base.CoreLogging.Error, logs) == 1
         # Unattended: the deviceless reproduction still reaches the caller.
         unattended = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
-        @test_throws StepError{Exploded} replay!(unattended, recording)
+        replay!(unattended, recording)
+        @test_throws StepError{Exploded} run!(unattended)
         @test lifecycle(unattended) === :errored
     end
 
@@ -968,12 +1000,12 @@ function test_lifecycle()
         # leaves, so no advance runs on the half-transitioned stores.
         @test failure(() -> init!(sim, set(u = (in = true,)))) isa StepError
         @test lifecycle(sim) === :built
-        d = carried(@test_throws DiagnosticError{MissingInit} step!(sim; t_end = 5.0))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} step!(sim; t_end = 5.0))
         @test d.op === :step! && d.status === :built
         @test termination(sim) === nothing
         @test latest(sim).t == 0.2                       # the last published snapshot stands
         # the header is taken after boundary zero publishes, so the throw left none
-        d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
         @test d.op === :trace && d.status === :built
 
         init!(sim, set(u = (in = false,)))     # `built` is re-initializable
@@ -1024,7 +1056,7 @@ function test_lifecycle()
         @test err.host === :overlay && err.boundary == 2 && err.t == 0.2
         @test err.cursor.path == "c" && err.cursor.phase === :round
         @test lifecycle(sim) === :built && termination(sim) === nothing
-        d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
         @test d.op === :trace && d.status === :built
         @test carried(@test_throws DiagnosticError{ServiceLifecycle} overlay!(sim, set())).status === :built
         init!(sim, set(u = (in = false,)))         # `built` is re-initializable
@@ -1048,9 +1080,9 @@ function test_lifecycle()
             rig.at_checkpoint[] = Returns(nothing)
             @test err isa ErrorException && sim.model.consistent
             @test lifecycle(sim) === :built && !(@atomic sim.run.opened)
-            d = carried(@test_throws DiagnosticError{MissingInit} step!(sim))
+            d = carried(@test_throws DiagnosticError{ServiceLifecycle} step!(sim))
             @test d.op === :step! && d.status === :built
-            d = carried(@test_throws DiagnosticError{MissingInit} trace(sim))
+            d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
             @test d.op === :trace && d.status === :built
             init!(sim, point)                      # the next door replaces the unopened run
             @test step!(sim) == 1 && lifecycle(sim) === :initialized && trace(sim).frames == 1
@@ -1076,9 +1108,8 @@ function test_lifecycle()
         step!(sim; frames = 3)
         cp = checkpoint(sim)
         rig.at_restore[] = () -> (seen[] = (sim.run, lifecycle(sim), @atomic(sim.run.opened),
-                                             staged_batch(sim.data_plane.harness)))
-        for door in (() -> restore!(sim, cp), () -> replay!(sim, recording; restore = false,
-                                                              to_boundary = 3))
+                                             staged_batch(harness(sim))))
+        for door in (() -> restore!(sim, cp), () -> replay!(sim, recording; from = checkpoint(sim)))
             old = sim.run
             stage!(sim, "ref" => 9.0)
             door()
@@ -1090,7 +1121,7 @@ function test_lifecycle()
         # `replay!` placed the feed at frame 4's record before the copy, so the
         # next frame applies the recording.
         rig.at_restore[] = () -> (seen[] = sim.run.feed.records[sim.run.feed.next].frame)
-        replay!(sim, recording; restore = false, to_boundary = 3)
+        replay!(sim, recording; from = checkpoint(sim))
         rig.at_restore[] = Returns(nothing)
         @test seen[] == 4 && mode(sim) === :replay
         step!(sim)

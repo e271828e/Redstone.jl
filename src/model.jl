@@ -72,8 +72,10 @@ such as [`init!`](@ref), [`frame!`](@ref), [`restore!`](@ref),
 
 # Keywords
 
-- `chunk_size`: the executor's unroll width, an integer of at least 1, which
-  never changes the trajectory.
+- `chunk_size`: the most calls of [component](@ref g-component) functions that
+  compile into one body, an integer of at least 1. It never changes the
+  trajectory. A larger one runs a model of many cheap components faster, and may
+  compile for longer at the first run.
 
 See also [`Deployment`](@ref), [`Simulation`](@ref), [`init!`](@ref),
 [`frame!`](@ref).
@@ -96,13 +98,16 @@ _embeds_float64(::Type) = false  # COV_EXCL_LINE
 
 # Design: Appendix C, D-256, D-534.
 function Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) where {T}
-    _embeds_float64(T) || throw(DiagnosticError(
-        ArgumentInvalid(call = :Model, reason = :scalar, argument = :T, value = T)))
-    diags = Diagnostic[]
-    chunk_size isa Integer && chunk_size ≥ 1 ||
-        push!(diags, ArgumentInvalid(call = :Model, reason = :range,
-                                     argument = :chunk_size, value = chunk_size))
-    isempty(diags) || throw(DiagnosticError(diags))
+    _embeds_float64(T) || refuse(ArgumentInvalid(call = :Model, reason = :scalar, argument = :T,
+        value = T, text =
+        "`Model` at scalar `$T` — a model admits `Float64`, the nominal " *
+        "scalar, or a `ForwardDiff.Dual` over it, into which `Float64` embeds exactly; any " *
+        "other scalar would round every pinned value at the wire it crosses " *
+        "(§9.2, §9.5, D-320)"))
+    _is_count(chunk_size) ||
+        refuse(Diagnostic[_out_of_range(:Model, :chunk_size, chunk_size,
+            "`chunk_size` must be an integer ≥ 1 within `Int` — the executor's unroll width, which " *
+            "never moves the trajectory — got", "§9.7")])
     _materialize(deployment, T, Int(chunk_size), deployment.algorithm)
 end
 
@@ -128,21 +133,104 @@ Model(root::AbstractComponent, ::Type{T} = Float64; kw...) where {T} =
 
 # --- the seeded-half scratch world (§14.8, D-213, D-481) ----------------------
 
+# Design: §9.4.
+"""The tag that keeps the services' activation apart from any other's."""
+struct ServiceTag end
+
+# Design: §14.10, D-272.
+"""The number of directions one evaluation seeds."""
+const SERVICE_WIDTH = 8
+
+# Design: §9.4, §9.7, §14.8, §14.10, D-272.
+"""
+    ServiceDual
+
+The scalar that [`trim!`](@ref) and [`linearize`](@ref) evaluate a model at, the
+concrete `ForwardDiff.Dual{ServiceTag,Float64,8}`.
+
+Its eight partials carry the derivatives along eight directions, the decisions
+of a trim or the taps of a linearization. A call with more directions evaluates
+once per eight. A build that lists it, as in
+`build(root; activations = (Float64, ServiceDual))`, holds the
+[activation](@ref g-activation) of both services, which neither then makes at
+its first call.
+"""
+const ServiceDual = ForwardDiff.Dual{ServiceTag,Float64,SERVICE_WIDTH}
+
+"""
+Groups of the directions `1:n` that one evaluation seeds each, one empty group
+where there is no direction or `seeded` is false.
+"""
+_seed_groups(n::Int, seeded::Bool = true) =
+    n == 0 || !seeded ? (1:0,) : Iterators.partition(1:n, SERVICE_WIDTH)
+
+"""The seed of `value` as direction `k` of a pass over `group`, constant outside it."""
+_seed(value::Float64, k::Int, group) =
+    ServiceDual(value, ForwardDiff.Partials(ntuple(j -> Float64(j + first(group) - 1 == k && k in group),
+                                                   Val(SERVICE_WIDTH))))
+
+# A frozen `Float64` read carries no partials, and its row is zero.
+"""Write the group's partials of `reading` into row `i` of `J`, and return its value."""
+function _readback!(J, i::Int, reading, group)
+    for (slot, k) in enumerate(group)
+        J[i, k] = reading isa ForwardDiff.Dual ? ForwardDiff.partials(reading, slot) : 0.0
+    end
+    ForwardDiff.value(reading)
+end
+
 # Design: §9.2, §14.8, D-317, D-534.
 _scratch(model::Model, ::Type{T}) where {T} =
     _materialize(model.deployment, T, model.exec.chunk_size, nothing)
 
+# Design: §13.4, §14.6, §14.8, §14.10, D-213, D-319.
+"""
+A nominal scratch at `condition` and `origin` with its establishing round run,
+`op` the call its refusals name and `host` the host of its throws.
+"""
+function _established(model::Model, @nospecialize(condition), origin::Rational{Int}, op::Symbol,
+                      host::Symbol)
+    nominal = _scratch(model, Float64)
+    _set_origin!(nominal.exec.clock, origin, model.deployment.lattice.unit)
+    _establish_condition!(nominal.exec, condition, model.deployment.build, op)
+    _hosted(_establishment_round!, nominal, 0, host)
+    nominal
+end
+
+# Design: §9.4, §14.8, §14.10, D-213.
+# A cell's write lifts its value leaf by leaf, so no constructor runs and nothing
+# can refuse.
+"""
+A scratch at `ServiceDual` holding `nominal`'s state, root inputs, frozen cells
+and clock, every partial zero.
+"""
+function _lifted(nominal::Model{Float64})
+    build = nominal.deployment.build
+    seeded = _scratch(nominal, ServiceDual)
+    exec, source = seeded.exec, nominal.exec
+    copyto!(exec.xbuf, source.xbuf)
+    _write_stores!(exec, _held_values(source))
+    for face in build.structure.root_inputs
+        _copy_cell!(exec, source, ("", face))
+    end
+    _establish_frozen!(exec, source, build)
+    _set_origin!(exec.clock, source.clock.t₀, nominal.deployment.lattice.unit)
+    exec.clock.t = source.clock.t
+    seeded
+end
+
+_copy_cell!(exec::Executor, source::Executor, key::Tuple{String,Symbol}) =
+    scatter_cell!(exec.table, exec.act.layout.addr[key],
+                  gather_cell(source.table, source.act.layout.addr[key]))
+
 # Design: §9.4, §14.3, D-213.
 # A discrete producer's cells are pinned `Float64` at every activation, so this
 # copies values. A continuous consumer embeds the zero partials as it reads.
-function _establish_frozen!(seeded_exec::Executor, act::Activation{T},
-                            nominal_exec::Executor, build::Build) where {T}
+function _establish_frozen!(seeded_exec::Executor{T}, nominal_exec::Executor, build::Build) where {T}
     for (ci, entry) in enumerate(build.structure.components)
         _frozen(entry.tier, T) || continue
         path = entry.path
         for name in _ports(build.outputs.components[ci])
-            scatter_cell!(seeded_exec.table, act.layout.addr[(path, name)],
-                     gather_cell(nominal_exec.table, nominal_exec.act.layout.addr[(path, name)]))
+            _copy_cell!(seeded_exec, nominal_exec, (path, name))
         end
     end
     nothing
@@ -158,27 +246,22 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     nominal = _scratch(model, Float64)
     nominal_exec = nominal.exec
     nominal_exec.xbuf .= _drop_partials.(exec.xbuf)
-    for ci in eachindex(exec.sstores)
-        exec.sstores[ci] === nothing || (nominal_exec.sstores[ci][] = exec.sstores[ci][])
-        exec.mstores[ci] === nothing || (nominal_exec.mstores[ci][] = exec.mstores[ci][])
-    end
+    _write_stores!(nominal_exec, _held_values(exec))
     for face in build.structure.root_inputs
         addr = nominal_exec.act.layout.addr[("", face)]
         value = gather_cell(exec.table, exec.act.layout.addr[("", face)])
-        scatter_cell!(nominal_exec.table, addr, _drop_partials(_port_type(addr), value))
+        scatter_cell!(nominal_exec.table, addr, _embed(_port_type(addr), value, _drop_partials))
     end
     _set_origin!(nominal_exec.clock, origin, model.deployment.lattice.unit)
     _hosted(nominal, 0, :boundary_zero) do nominal
         # the phases boundary zero's own projection and round stand at (§13.4)
         _phase!(nominal.exec.cursor, :project)
-        _projects!(nominal.exec.events, nominal.exec.xbuf, nominal.exec.cursor)
+        _walk(nominal.exec.events.projections)
         _establishment_round!(nominal)
     end
-    _establish_frozen!(exec, exec.act, nominal_exec, build)
+    _establish_frozen!(exec, nominal_exec, build)
 end
 
-_drop_partials(::Type{P}, value) where {P} =
-    reconstruct(P, Any[_drop_partials(leaf) for leaf in _leaf_values(value)], 0)
 _drop_partials(leaf::ForwardDiff.Dual) = _drop_partials(ForwardDiff.value(leaf))
 _drop_partials(leaf) = leaf
 
@@ -270,8 +353,17 @@ settled!(::NoHooks) = false  # COV_EXCL_LINE
 # compiles the check away on the loop's path.
 """Throw `ArgumentInvalid` if `model` is claimed and the hooks are not its simulation's."""
 _claimed_gate(model::Model, ::FrameHooks, call::Symbol) =
-    (@atomic :acquire model.claimed) && throw(DiagnosticError(ArgumentInvalid(
-        call = call, reason = :claimed, argument = :model)))
+    (@atomic :acquire model.claimed) && refuse(_claimed(call))
+
+@noinline _claimed(call::Symbol) =
+    ArgumentInvalid(call = call, reason = :claimed, argument = :model, text =
+        call === :Simulation ?
+        "`Simulation` was given a model that already belongs to a simulation, and a " *
+        "model is never shared — build another `Model` from the same deployment " *
+        "(§9.2, D-318)" :
+        "`$call` was called on a model that belongs to a simulation, and its " *
+        "doors are the simulation's — call " *      # the frame's door being the advances
+        (call === :frame! ? "`step!` or `run!`" : "`$call`") * " on the simulation (§9.2, D-318)")
 
 # Design: §9.4, §13.4, §14.3, §14.5, §14.6, D-223, D-317, D-441, D-481, D-527.
 """
@@ -355,10 +447,14 @@ refuses it or the run from it could take no frame.
 function _check_origin(model::Model, call::Symbol, t0)
     origin = _origin(call, t0, model.deployment)
     _last_frame(model.deployment, _origin_clock(origin)) ≥ 1 ||
-        throw(DiagnosticError(ArgumentInvalid(call = call, reason = :range, argument = :t0,
-                                              value = t0)))
+        refuse(_no_origin(call, t0))
     origin
 end
+
+_no_origin(call::Symbol, @nospecialize(t0)) = _out_of_range(call, :t0, t0,
+    "`t0` must be an exact time — an integer, a rational or a finite float at its exact " *
+    "value — from which a run may take at least its first frame, on clock integers that " *
+    "carry the run — the grid's origin — got", "§10.5, §14.5")
 
 # Design: D-457.
 """`t0` at its exact value as a `Rational{Int}`, or `nothing` where it has none."""
@@ -381,8 +477,7 @@ function _origin(call::Symbol, t0, deployment::Deployment)
         exact === nothing || _clock_integers(exact, deployment)
         exact
     end
-    origin === nothing && throw(DiagnosticError(ArgumentInvalid(
-        call = call, reason = :range, argument = :t0, value = t0)))
+    origin === nothing && refuse(_no_origin(call, t0))
     origin
 end
 
@@ -457,12 +552,12 @@ function overlay!(model::Model{T}, condition = set(); kw...) where {T}
     _claimed_gate(model, get(kw, :hooks, NoHooks()), :overlay!)
     _assert_at_rest(model, :overlay!)   # the stores are the merge base, so the gate precedes the resolve
     plan = resolve_condition(condition, model.deployment.build, T;
-                             bases = _store_values(model.exec))
+                             base = _held_stores(model.exec))
     overlay!(model, plan; kw...)
 end
 
 # A plan carries the merge base it was resolved with, so one resolved with the
-# default `bases` merges a partial store entry onto the declared default.
+# default `base` merges a partial store entry onto the declared default.
 function overlay!(model::Model, plan::ConditionPlan; hooks::FrameHooks = NoHooks())
     _claimed_gate(model, hooks, :overlay!)
     k = _assert_at_rest(model, :overlay!)
@@ -476,11 +571,8 @@ function overlay!(model::Model, plan::ConditionPlan; hooks::FrameHooks = NoHooks
 end
 
 # Design: §14.1, D-429.
-# The entries keep `_store_bases`' order.
-"""The merge bases read off a model at rest, `nothing` where a component has no store."""
-_store_values(exec::Executor) =
-    [(store, ci, st === nothing ? nothing : st[])
-     for ci in eachindex(exec.sstores) for (store, st) in ((:s, exec.sstores[ci]), (:m, exec.mstores[ci]))]
+"""The value component `ci`'s store `:s` or `:m` holds at rest, as a merge base."""
+_held_stores(exec::Executor) = (store, ci) -> _store_refs(exec, store)[ci][]
 
 # Design: D-318.
 apply!(model::Model, plan::ConditionPlan) =
@@ -507,17 +599,23 @@ holds the [guard](@ref g-guard) and the handler of each event, keyed by
 The set is fixed. A model with no discrete components still gets `ticks`, which
 does nothing, so code over the bodies needs no branch per model.
 """
-phase_bodies(model::Model) = model.exec.bodies
+function phase_bodies(model::Model)
+    (; bodies, events) = model.exec
+    entries(chunks) = [(entry, chunk.buffers) for chunk in chunks for entry in chunk.entries]
+    event_bodies = Dict{Tuple{String,Symbol},NamedTuple}(
+        name => (guard = _entry_body(guard..., identity), handler = _entry_body(handler...))
+        for (name, guard, handler) in zip(events.names, entries(events.guards),
+                                          entries(events.handlers)))
+    projection_bodies = Dict{String,Function}(
+        entry.path => _entry_body(entry, buffers) for (entry, buffers) in entries(events.projections))
+    (; bodies..., events = event_bodies, projections = projection_bodies)
+end
 
 # --- the grid (§10.4, §10.5, D-445) ---------------------------------------------
 
 # Design: §10.4, D-260, D-456.
 """The `Float64` nearest frame top `k`, `t₀ + k·Δt_frame`, not yet in the clock's scalar."""
 _grid_time(model::Model, k::Int) = _instant(model.exec.clock, k * model.deployment.lattice.frame)
-
-# Design: §10.4, D-445, D-449, D-456.
-"""The float nearest the due instant `t₀ + n·Δt_base`, `n` its base-tick index."""
-_tick_time(model::Model, n::Int) = _instant(model.exec.clock, n * model.deployment.lattice.base)
 
 # Design: §10.5, D-445.
 # `Lattice`'s `max_frame` keeps both results inside `Int`.
@@ -578,10 +676,10 @@ _frames_fit(deployment::Deployment, t::Real, t₀::Real) =
                 _last_frame(deployment, _origin_clock(t₀)))
 _frames_to(deployment::Deployment, t::Real, t₀::Real) =
     _frames_to(t, _origin_clock(t₀), Float64(deployment.Δt_frame))
-_frame_at(deployment::Deployment, t::Real, t₀::Real) =
-    _frame_at(t, _origin_clock(t₀), Float64(deployment.Δt_frame))
 _frames_fit(model::Model, t::Real) = _frames_fit(model.deployment, t, model.exec.clock.t₀)
 _frames_to(model::Model, t::Real) = _frames_to(model.deployment, t, model.exec.clock.t₀)
+_frame_at(model::Model, t::Real) =
+    _frame_at(t, _origin_clock(model.exec.clock.t₀), Float64(model.deployment.Δt_frame))
 
 # --- evaluation ---------------------------------------------------------------
 
@@ -607,43 +705,36 @@ end
 # Design: §5.3, §6.3, §10.2, §10.5, §10.6, §11.8, §14.5, D-185, D-205, D-317,
 # D-429, D-445, D-452.
 """
-Run the boundary routine over `due`, a base-tick index, `nothing` where nothing
+Run the boundary routine at `tick`, a base-tick index, `OFF_TICK` where nothing
 is due, or `ESTABLISH` at boundary zero.
 """
-@inline function run_boundary!(model::Model, due)
-    _phase!(model.exec.cursor, :project)
-    _projects!(model.exec.events, model.exec.xbuf, model.exec.cursor)
-    fired = event_phase!(model, due)
-    run_ticks!(model, due)
-    (fired || due !== nothing) && discontinuity!(model.stepper)
+function boundary!(model::Model, tick::Int)
+    exec = model.exec
+    _phase!(exec.cursor, :project)
+    _walk(exec.events.projections)
+    fired = event_phase!(model, tick)
+    if tick != OFF_TICK
+        _phase!(exec.cursor, :ticks)
+        exec.bodies.ticks(tick == ESTABLISH ? 0 : tick)
+    end
+    (fired || tick != OFF_TICK) && discontinuity!(model.stepper)
     nothing
 end
 
-@inline run_ticks!(::Model, ::Nothing) = nothing
-@inline run_ticks!(model::Model, tick::Int) =
-    (_phase!(model.exec.cursor, :ticks); model.exec.bodies.ticks(tick); nothing)
-@inline run_ticks!(model::Model, ::Establish) =
-    (_phase!(model.exec.cursor, :ticks); model.exec.bodies.ticks(0); nothing)
-
-# Design: §5.3, §10.6.
-@inline boundary!(model::Model, tick::Int) = run_boundary!(model, tick)
-
 # Design: §10.5, D-185.
-@inline offtick_boundary!(model::Model) = run_boundary!(model, nothing)
+offtick_boundary!(model::Model) = boundary!(model, OFF_TICK)
 
 # Design: §6.3, §9.4, §13.4, §14.5, §14.6, D-205, D-223, D-274, D-317, D-481.
 # Never called bare. `init!` hosts it, after its nominal half has established
 # the frozen cells, which no entry here writes.
-@inline boundary_zero!(model::Model) = run_boundary!(model, ESTABLISH)
+boundary_zero!(model::Model) = boundary!(model, ESTABLISH)
 
 # Design: §10.6, §14.5, D-205.
-@inline _round!(exec::Executor, tick::Int) =
-    (exec.bodies.sweep_1(tick); exec.bodies.sweep_2(tick); nothing)
-@inline _round!(exec::Executor, ::Nothing) =
-    (exec.bodies.sweep_1(); exec.bodies.sweep_2(); nothing)
-@inline _round!(exec::Executor, tick::Establish) =
-    (exec.bodies.sweep_1(tick); exec.bodies.sweep_2(tick); nothing)
-@inline _round!(model::Model, tick) = _round!(model.exec, tick)
+@inline function _round!(model::Model, tick::Int)
+    (; sweep_1, sweep_2) = model.exec.bodies
+    tick == OFF_TICK ? (sweep_1(); sweep_2()) : (sweep_1(tick); sweep_2(tick))
+    nothing
+end
 
 # Design: §14.5, §14.8, D-205, D-213, D-481.
 @inline _establishment_round!(model::Model) =
@@ -652,7 +743,7 @@ end
 # Design: §10.6, D-191, D-452.
 # The first round runs even with no events, since it is the boundary sweep.
 """Run the event phase to quiescence and return whether any handler fired."""
-function event_phase!(model::Model, tick)
+function event_phase!(model::Model, tick::Int)
     events, cursor = model.exec.events, model.exec.cursor
     _phase!(cursor, :round, 1)       # §13.4: the boundary sweep is round 1, and the guard
     _round!(model, tick)            # walk and the fire walk of a round carry its index
@@ -664,7 +755,7 @@ function event_phase!(model::Model, tick)
     fill!(events.warned, false)
     budget = model.deployment.firing_budget
     while true
-        _guards!(events, model.exec.table, model.exec.xbuf, model.exec.cursor)
+        _walk(events.guards)
         fill!(events.comp_fired, false)
         any_fired = false
         for i in 1:n_events
@@ -690,7 +781,7 @@ function event_phase!(model::Model, tick)
         end
         any_fired || break
         fired = true
-        _fire!(events, model.exec.table, model.exec.xbuf, model.exec.cursor)
+        _walk(events.handlers)
         cursor.index += 1
         _round!(model, tick)
     end
@@ -700,18 +791,15 @@ end
 
 # --- the stepper seam, framework side (§10.2, D-452) ----------------------------
 
-@inline integrate!(model::Model, h) =
-    (integrate_step!(model, h, model.exec.clock.t + h, nothing, false); nothing)
-
 # Design: §10.2, §10.3, §13.4, D-157, D-447, D-452, D-460.
 # A rejected attempt leaves its stages in the table, so the next one sweeps.
 # The attempt after the budget's last takes the floor's length, which
 # `_at_floor` accepts, so a step makes at most `attempt_budget + 1` attempts.
 """
 Step from the clock, offered `h` first and never past `t_limit`, and return the
-accepted length, `k` the frame a nonfinite report names, `fresh` a fresh table.
+accepted length, `k` the frame a nonfinite report names.
 """
-@inline function integrate_step!(model::Model, h, t_limit, k::Union{Nothing,Int}, fresh::Bool)
+@inline function integrate_step!(model::Model, h, t_limit, k::Int)
     exec = model.exec
     cursor, clock = exec.cursor, exec.clock
     t = clock.t
@@ -725,9 +813,7 @@ accepted length, `k` the frame a nonfinite report names, `fresh` a fresh table.
         attempt += 1
         _phase!(cursor, :integrate)     # §13.4: `evaluate!` counts the stages from here
         cursor.attempt = attempt
-        model.fresh = fresh
         accepted = attempt!(model.stepper, model, h)
-        model.fresh = false
         # no shorter step is allowed, so the floor's attempt is taken (D-460)
         accepted || (_at_floor(model, h, t, t_limit) &&
                      (accepted = _report_floor!(model, t, h, attempt, :rejected)))
@@ -740,7 +826,6 @@ accepted length, `k` the frame a nonfinite report names, `fresh` a fresh table.
         end
         copyto!(exec.xbuf, first(start_point(model.stepper)))
         clock.t = t
-        fresh = false
         if attempt == model.deployment.attempt_budget
             h = _shaped(model, Float64(model.deployment.h_min), t, t_limit)
             _report_floor!(model, t, h, attempt, :budget)
@@ -801,17 +886,8 @@ end
         "a number (§10.2)"))
 end
 
-# Design: D-452.
-"""
-The clock at the end of a step from `t` offered `h` toward `t_next`, of which
-the backend accepted `h_accepted`.
-"""
-@inline _step_end(t, h, h_accepted, t_next, t_limit) =
-    h_accepted == h ? oftype(t, t_next) :
-    h_accepted == t_limit - t ? oftype(t, t_limit) : t + h_accepted
-
 # Design: §13.4, D-157.
-@inline function _check_finite!(model::Model, x::Vector, k::Union{Nothing,Int})
+@inline function _check_finite!(model::Model, x::Vector, k::Int)
     @inbounds for i in eachindex(x)
         isfinite(x[i]) || _nonfinite(model, x, i, k)   # the throw is the cold path
     end
@@ -821,25 +897,22 @@ end
 # Design: D-317.
 # Thrown as a fail-fast `DiagnosticError`, which `_species` unwraps into the
 # `StepError`'s `cause`.
-@noinline function _nonfinite(model::Model, x::Vector, flat_index::Int, k::Union{Nothing,Int})
+@noinline function _nonfinite(model::Model, x::Vector, flat_index::Int, k::Int)
     exec = model.exec
     xblocks = exec.act.layout.xblocks
     owner = findfirst(b -> flat_index in b, xblocks)::Int
     cursor = exec.cursor                      # the phase and the attempt stay the integrate's, but
     cursor.comp = owner; cursor.fn = FN_NONE  # the sweep is the framework's own act between the
     cursor.index = 0                          # stages and the commit — no stage, so no ordinal
-    x_leaf_names = leaf_names(typeof(_keyed(exec.act.decls[owner].x, default_name(x_init))))
-    throw(DiagnosticError(NonfiniteState(
+    declared = exec.act.decls[owner].x
+    x_leaf_names = _leaf_names!(String[], typeof(declared), declared isa NamedTuple ? "" : "x")
+    refuse(NonfiniteState(
         path = model.deployment.build.structure.components[owner].path,
         leaf = x_leaf_names[flat_index - first(xblocks[owner]) + 1],
         value = x[flat_index],
         t = _seconds(exec.clock.t),
-        # the frame-entry index: the frame loop names its frame, since a step may
-        # end inside it (D-445), and a bare `integrate!` rounds the clock onto the
-        # frame top it ends at
-        boundary = (k === nothing ?
-                    round(Int, (_seconds(exec.clock.t) - _origin_clock(exec.clock.t₀)) /
-                               Float64(model.deployment.Δt_frame)) : k) - 1)))
+        # the frame-entry index, passed down since a step may end inside its frame (D-445)
+        boundary = k - 1))
 end
 
 # Design: §9.2, §11.8, D-250.
@@ -864,31 +937,28 @@ warnings(model::Model) = vcat(warnings(model.deployment.build), warnings(model.d
 # Design: §7.3, §11.2, §11.3, §14.4, Appendix B, D-317, D-437, D-440, D-488,
 # D-511, D-516.
 """
-    signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
-    signal(sim::Simulation, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) -> Any
+    signal(model::Model, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> Any
+    signal(sim::Simulation, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") -> Any
 
 Return a [signal](@ref g-signal)'s current value in the model's
 [signal table](@ref g-signal-table).
 
-`path` names a [component](@ref g-component), and `name` is a name the table
-holds there, a `Symbol` or a string, matched whole. At a
-[primitive](@ref g-primitive)'s path the names are its output
-[ports](@ref g-port). An [assembly](@ref g-assembly)'s own path addresses its
-output faces, which resolve to the [cells](@ref g-cell) they derive from. The
-empty path addresses the [root inputs](@ref g-root-input) and the outputs the
-root exports, or a primitive root's own ports. A string is the name itself,
-never an address. So `signal(sim, "", "pose")` reads the face `pose`, and
-`signal(sim, "", "pose.q[2]")` is refused as a name the table does not hold. Leave the name out to read a [bare](@ref g-bare-contract) port,
-the port `y`, as in
-`signal(sim, "integrator")`. Below the root, the name of an input
-[face](@ref g-face) reads the cell that feeds it, a root input or the feeding
-component's port.
+`path` names a [component](@ref g-component), and `leaf` is a
+[leaf address](@ref g-leaf-address) that starts with the name of an output or an
+input there, as in `signal(sim, "plant", "pose.q[2]")`. A bare `Symbol` is the
+short form of a plain name. At a [primitive](@ref g-primitive)'s path the
+outputs are its [ports](@ref g-port). An [assembly](@ref g-assembly)'s own path
+addresses its output and input faces, which resolve to the
+[cells](@ref g-cell) they derive from. The empty path addresses the [root inputs](@ref g-root-input) and
+the outputs the root exports, or a primitive root's own ports. Leave the name
+out to read a [bare](@ref g-bare-contract) port, the port `y`, as in
+`signal(sim, "integrator")`. The name of an input reads the cell that feeds it,
+a root input or the feeding component's port.
 
-`signal`, [`state`](@ref) and [`modes`](@ref) are the
-[value reads](@ref g-value-read). Each returns what one home holds, and Julia's
-own access walks the value, as in `signal(sim, "plant", :pose).q[2]`. A
-[selector](@ref g-selector) takes a [leaf address](@ref g-leaf-address) instead,
-and [`gather`](@ref) evaluates one now.
+`signal` reads what [`gather`](@ref) reads through [`get_output`](@ref), or
+through [`get_input`](@ref) where the name is an input's alone. It takes one
+address and labels nothing. [`state`](@ref) and [`modes`](@ref) are its siblings
+for a component's [stores](@ref g-store).
 
 The value follows whether the model is consistent. Before the first [`init!`](@ref) the
 [stores](@ref g-store) hold their declared initial values and the table what the
@@ -898,14 +968,14 @@ so the read explains a failed `init!` or a failed [frame](@ref g-frame).
 
 A path naming no component is refused as `PathResolution`, with the children of
 the level it stopped at. Any other miss is refused as `ReadResolution`, a name
-the path does not hold or a name left out where the output
-[contract](@ref g-contract) is named or at an assembly. The names in hand
-include the path's inputs.
+the path does not hold, a step the value's type cannot take, or a name left out
+where the output [contract](@ref g-contract) is named or at an assembly. The
+names in hand include the path's inputs.
 
-A simulation's `signal(sim, path, name)` reads its model's, and is refused as
+A simulation's `signal(sim, path, leaf)` reads its model's, and is refused as
 `ServiceLifecycle` while the simulation runs. A published
 [snapshot](@ref g-snapshot) serves a running simulation, as in
-`signal(latest(sim), path, name)`.
+`signal(latest(sim), path, leaf)`.
 
 # Examples
 
@@ -931,13 +1001,13 @@ julia> signal(sim, "", :level)
 1.0
 ```
 """
-signal(model::Model, path::String, name::Union{Nothing,Symbol,AbstractString} = nothing) =
-    gather_cell(model.exec.table, signal_addr(model.deployment.build, model.exec.act.layout, path, name))
+signal(model::Model, path::AbstractString, leaf::Union{Symbol,AbstractString} = "") =
+    gather(model, ReadSelector(:signal, String(path), _authored_leaf(leaf)))
 
 # Design: §7.3, §11.3, §14.4, Appendix B, D-317, D-440, D-488.
 """
-    state(model::Model, path::String) -> Any
-    state(sim::Simulation, path::String) -> Any
+    state(model::Model, path::AbstractString) -> Any
+    state(sim::Simulation, path::AbstractString) -> Any
 
 Return the state of the [component](@ref g-component) at `path`, from whichever
 [store](@ref g-store) holds it.
@@ -964,19 +1034,19 @@ the level it stopped at.
 A simulation's state is its model's, and the read is refused as
 `ServiceLifecycle` while the simulation runs.
 """
-function state(model::Model{T}, path::String) where {T}
+function state(model::Model{T}, path::AbstractString) where {T}
     ci = _component_index(model, :state, path)
     ci === nothing && return nothing
     model.exec.sstores[ci] === nothing || return model.exec.sstores[ci][]
-    decl = declarations(model.deployment.build.structure.components[ci].instance, CONTINUOUS, T)
+    decl = declarations(model.deployment.build.structure.components[ci].declared, CONTINUOUS, T)
     x_offset = first(model.exec.act.layout.xblocks[ci]) - 1
     reconstruct(typeof(decl.x), model.exec.xbuf, x_offset)
 end
 
 # Design: §7.3, §11.3, §14.4, Appendix B, D-317, D-440, D-488, D-490.
 """
-    modes(model::Model, path::String) -> Any
-    modes(sim::Simulation, path::String) -> Any
+    modes(model::Model, path::AbstractString) -> Any
+    modes(sim::Simulation, path::AbstractString) -> Any
 
 Return the modes of the [component](@ref g-component) at `path`, from its `m`
 [store](@ref g-store).
@@ -1003,7 +1073,7 @@ the level it stopped at.
 A simulation's modes are its model's, and the read is refused as
 `ServiceLifecycle` while the simulation runs.
 """
-function modes(model::Model, path::String)
+function modes(model::Model, path::AbstractString)
     ci = _component_index(model, :modes, path)
     ci === nothing && return nothing
     store = model.exec.mstores[ci]
@@ -1031,12 +1101,11 @@ here what it means in a trim problem or a [binding](@ref g-binding), so
 `gather` shows what such a read set reads at the model's current state.
 
 A selector takes a [leaf address](@ref g-leaf-address), and `gather` evaluates
-it now. [`signal`](@ref), [`state`](@ref) and [`modes`](@ref), the
-[value reads](@ref g-value-read), each return what one home holds, and Julia's
-own access walks the value. `gather` serves several
-values in one call, a read set or a tap set already in hand such as a trim
-problem's, a read only a selector names such as an inner assembly's input
-face, and reads under a shared prefix, which a mount states once.
+it now. [`signal`](@ref) reads one signal by such an address, and
+[`state`](@ref) and [`modes`](@ref) each return a component's whole store.
+`gather` serves several values in one call, a read set or a tap set already in
+hand such as a trim problem's, and reads under a shared prefix, which a mount
+states once.
 
 The value follows whether the model is consistent. Before the first [`init!`](@ref) the
 [stores](@ref g-store) hold their declared initial values and the
@@ -1062,7 +1131,7 @@ simulation, as in `gather(latest(sim), selector)`. A [device](@ref g-device)'s
 """
 gather(model::Model{T}, selector::ReadSelector) where {T} =
     gather_selector(selector, model.deployment.build, T, :model, model.exec)
-gather(model::Model{T}, @nospecialize(read_set::Reads)) where {T} =
+gather(model::Model{T}, read_set::Reads) where {T} =
     gather_read_set(read_set, model.deployment.build, T, :model, model.exec)
 gather(::Model, @nospecialize(other)) = _not_a_read_set(other)
 
@@ -1071,9 +1140,12 @@ gather(::Model, @nospecialize(other)) = _not_a_read_set(other)
 The index of the primitive at `path`, or `nothing` at an assembly, a path naming
 no component thrown as `PathResolution`.
 """
-function _component_index(model::Model, call::Symbol, path::String)
-    refuse_path(call, model.exec.act.layout.component_paths, path)
-    findfirst(entry -> entry.path == path, model.deployment.build.structure.components)
+function _component_index(model::Model, call::Symbol, path::AbstractString)
+    structure = model.deployment.build.structure
+    diags = Diagnostic[]
+    resolve_authored("`$call`", "", first(structure.levels).instance, path, structure, diags)
+    isempty(diags) || refuse(only(diags))
+    _component_index(structure, path)
 end
 
 # Design: §13.4, D-441, D-527.
@@ -1089,7 +1161,6 @@ marking `model` not consistent.
     try
         f(model)
     catch err
-        model.fresh = false
         @atomic :release model.consistent = false   # whatever the host (D-527)
         rethrow(_wrap_step(model, entry_boundary, host, err))
     end
@@ -1106,7 +1177,8 @@ function _wrap_step(model::Model, entry_boundary::Int, host::Symbol, err)
     StepError(CursorFrame(cursor.comp == 0 ? nothing :
                               model.deployment.build.structure.components[cursor.comp].path,
                           _fn_name(cursor.fn), cursor.phase, cursor.index, cursor.attempt),
-              _seconds(model.exec.clock.t), entry_boundary, host, _species(model, err))
+              _seconds(model.exec.clock.t), entry_boundary, _seconds(_grid_time(model, entry_boundary)),
+              host, _species(model, err))
 end
 
 # Design: §9.5, §13.4, D-221.
@@ -1121,24 +1193,12 @@ function _species(model::Model, err::FieldError)
     cursor.comp == 0 && return err
     ci, family = cursor.comp, _fn_name(cursor.fn)
     comp_entry = model.deployment.build.structure.components[ci]
-    comp, tier = comp_entry.instance, comp_entry.tier
+    declared, tier = comp_entry.declared, comp_entry.tier
     stage1_ports = tuple(model.deployment.build.outputs.components[ci].stage1...)
-    # Reading the names invokes declarations, and a throw here would replace the
-    # author's error, the cursor frame and the `StepError` with a frame of its own.
-    legal_names, withheld, received = try
-        (family === :guard || family === :handler ?
-             event_bundle_names(comp) :
-         family === :y_state ?
-             bundle_names(y_state, comp, tier, stage1_ports) :
-         family === :y_feedthrough ?
-             bundle_names(y_feedthrough, comp, tier, stage1_ports) :
-         family === :x_deriv || family === :s_update ?
-             bundle_names(update_of(tier), comp, tier, stage1_ports) :
-         return err),
-        withheld_faces(comp), feedthrough_faces(comp, tier)
-    catch                             # an interrupt too: the frame has already failed (D-441)
-        return err
-    end
+    stage = family === :y_state ? y_state : family === :y_feedthrough ? y_feedthrough :
+            family in (:x_deriv, :s_update, :guard, :handler) ? update_of(tier) : return err
+    legal_names = bundle_names(stage, declared, tier, stage1_ports)
+    withheld, received = withheld_faces(declared), feedthrough_faces(declared)
     # By names, not by the exact type, since the runtime bundle's value types
     # differ from the probe's at a non-nominal activation (§5.2). A withheld
     # face matches the names of the `u` that `y_feedthrough` receives (§8.2).
@@ -1152,23 +1212,6 @@ function _species(model::Model, err::FieldError)
      collect(fieldnames(err.type)) == received) || return err
     BundleFieldError(path = comp_entry.path, family = String(family), tier = tier_name,
                      field = err.field, legal = received, reason = :no_feedthrough)
-end
-
-# The take and the check both build the fingerprint here, since two spellings
-# of it would let a restore pass silently.
-function _fingerprint(model::Model)
-    exec = model.exec
-    layout = exec.act.layout
-    Fingerprint(copy(layout.sizes),
-                Symbol[f for (f, _) in layout.root_inputs],
-                String[entry.path for entry in model.deployment.build.structure.components],
-                Any[decl.x === nothing ? nothing : typeof(decl.x) for decl in exec.act.decls],
-                Any[st === nothing ? nothing : typeof(st[]) for st in exec.sstores],
-                Any[st === nothing ? nothing : typeof(st[]) for st in exec.mstores],
-                sort!(Pair{Tuple{String,Symbol},Tuple{Any,Tuple}}[
-                          key => (_port_type(addr), addr.offsets) for (key, addr) in layout.addr];
-                      by = first),
-                copy(exec.events.names))   # the priors' own index, empty off the nominal activation
 end
 
 # Design: §12.6, D-231, D-273, D-274, D-319, D-429, D-452.
@@ -1197,18 +1240,16 @@ function checkpoint(model::Model{T}) where {T}
     _assert_at_rest(model, :checkpoint)
     exec = model.exec
     clock = exec.clock
-    s = Any[st === nothing ? nothing : st[] for st in exec.sstores]
-    m = Any[st === nothing ? nothing : st[] for st in exec.mstores]
-    ModelState{T}(copy(exec.xbuf), s, m, capture_table(exec.table), copy(exec.events.prior),
-                  checkpoint_stepper(model.stepper), clock.t, clock.t₀, model.deployment,
-                  _fingerprint(model))
+    ModelState{T}(copy(exec.xbuf), _held_values(exec)..., capture_table(exec.table),
+                  copy(exec.events.prior), checkpoint_stepper(model.stepper), clock.t, clock.t₀,
+                  model.deployment)
 end
 
 # Design: §12.6, §14, D-319, D-526, D-527.
 """Throw `ServiceLifecycle` unless `model` is consistent."""
 function _assert_consistent(model::Model, op::Symbol)
-    (@atomic :acquire model.consistent) || throw(DiagnosticError(ServiceLifecycle(
-        op = op, status = :inconsistent, legal = [:consistent])))
+    (@atomic :acquire model.consistent) || refuse(ServiceLifecycle(
+        op = op, status = :inconsistent, legal = [:consistent]))
     nothing
 end
 
@@ -1223,51 +1264,16 @@ function _assert_at_rest(model::Model, op::Symbol)
     k = _frames_to(model.deployment, clock.t, clock.t₀)
     t_frame = _grid_time(model, k)
     clock.t == oftype(clock.t, t_frame) ||
-        throw(DiagnosticError(CheckpointMidFrame(t = _seconds(clock.t), t_frame = t_frame,
-                                                 frame = k)))
+        refuse(CheckpointMidFrame(t = _seconds(clock.t), t_frame = t_frame, frame = k))
     k
 end
 
 # Design: §12.6, §12.7, D-254.
-"""Collect into `diags` each fingerprint or deployment mismatch of `model_state`."""
+"""Collect into `diags` each layout or deployment mismatch of `model_state`."""
 function _check_checkpoint!(diags::Vector{Diagnostic}, model::Model, model_state::ModelState)
-    target = _fingerprint(model)
-    recorded = model_state.layout
-    recorded.sizes == target.sizes ||
-        push!(diags, CheckpointMismatch(what = :layout, name = :sizes,
-                                        expected = recorded.sizes, found = target.sizes))
-    recorded.paths == target.paths ||
-        push!(diags, CheckpointMismatch(what = :layout, name = :paths,
-                                        expected = recorded.paths, found = target.paths))
-    recorded.root_faces == target.root_faces ||
-        push!(diags, CheckpointMismatch(what = :root_input,
-                                        expected = recorded.root_faces,
-                                        found = target.root_faces))
-    # the per-component types compare by index, which names the same component
-    # only where the path lists agree
-    if recorded.paths == target.paths
-        for (i, path) in enumerate(target.paths)
-            # the `x` type fixes the block's width and what each position holds
-            recorded.xtypes[i] === target.xtypes[i] ||
-                push!(diags, CheckpointMismatch(what = :layout, path = path, name = :x,
-                                                expected = recorded.xtypes[i],
-                                                found = target.xtypes[i]))
-            recorded.stypes[i] === target.stypes[i] ||
-                push!(diags, CheckpointMismatch(what = :layout, path = path, name = :s,
-                                                expected = recorded.stypes[i],
-                                                found = target.stypes[i]))
-            recorded.mtypes[i] === target.mtypes[i] ||
-                push!(diags, CheckpointMismatch(what = :layout, path = path, name = :m,
-                                                expected = recorded.mtypes[i],
-                                                found = target.mtypes[i]))
-        end
-        recorded.addrs == target.addrs || _check_addresses!(diags, recorded.addrs, target.addrs)
-        recorded.events == target.events ||
-            push!(diags, CheckpointMismatch(what = :layout, name = :events,
-                                            expected = recorded.events, found = target.events))
-    end
-    model_state.deployment == model.deployment ||
-        _walk_deployment!(diags, model_state.deployment, model.deployment)
+    recorded, target = model_state.deployment, model.deployment
+    recorded.build === target.build || _check_layout!(diags, model.exec, target.build, model_state)
+    recorded == target || _walk_deployment!(diags, recorded, target)
     nothing
 end
 
@@ -1281,8 +1287,7 @@ function _check_grid!(diags::Vector{Diagnostic}, model_state::ModelState)
     # A hand-built state may carry an origin no door accepted (D-457).
     integers = _exact_or_nothing(() -> _clock_integers(t₀, deployment))
     if integers === nothing
-        push!(diags, ArgumentInvalid(call = :restore!, reason = :range, argument = :t0,
-                                     value = t₀))
+        push!(diags, _no_origin(:restore!, t₀))
         return 0
     end
     k = _frames_to(deployment, t, t₀)
@@ -1331,13 +1336,13 @@ function restore!(model::Model{T}, model_state::ModelState{T};
     diags = Diagnostic[]
     _check_checkpoint!(diags, model, model_state)
     _check_grid!(diags, model_state)
-    isempty(diags) || throw(DiagnosticError(diags))
+    refuse_any(diags)
     _restore_state!(model, model_state; hooks)
 end
 
 # Design: D-319.
 restore!(::Model{T}, ::ModelState{S}; kw...) where {T,S} =
-    throw(DiagnosticError(CheckpointMismatch(what = :scalar, expected = S, found = T)))
+    refuse(CheckpointMismatch(what = :scalar, expected = S, found = T))
 
 # Design: D-318, D-319, D-452, D-527, D-534.
 # Ungated, and it trusts the state's grid, so a caller runs the door's checks
