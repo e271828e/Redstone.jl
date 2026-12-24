@@ -11,6 +11,10 @@ harness writer as the sole derived surface, uniform sparse trace records,
 declared binding traits). If this document and the spec ever
 disagree, the spec wins.*
 
+*Since 2026-12-24 a writer stages into typed boxes, in two batches that it swaps
+([D-558][d-558]). The compiled scatter and the touched-mask below are of the day this was
+written.*
+
 Everything in [§11.3][s11-3]–[§11.4][s11-4] answers one question: **how do things outside the loop
 feed values into a simulation that owns its data exclusively?** FlightCore's
 answer was a lock around the live model. This design's answer is a small
@@ -293,6 +297,7 @@ attached next under the greedy binding (claim computed at that instant:
 [d-492]: ../log.md#d-492--the-harness-writer-refuses-at-its-caller-a-write-no-run-of-the-build-could-apply
 [d-494]: ../log.md#d-494--the-harness-writer-judges-a-value-against-its-root-inputs-type-whoever-claims-the-face
 [d-546]: ../log.md#d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
+[d-558]: ../log.md#d-558--stage-into-typed-boxes-in-two-batches-that-a-writer-swaps-with-every-writer-one-record
 [s11-2]: ../spec.md#112-outbound-snapshot-publication
 [s11-3]: ../spec.md#113-inbound-root-inputs-claims-and-the-frozen-roster
 [s11-4]: ../spec.md#114-inbound-per-device-staging-representation-and-the-drain

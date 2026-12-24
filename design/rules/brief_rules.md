@@ -79,8 +79,8 @@ below, written to these rules.
   of that form; a model whose `localized` reaches only the sources leaves
   the component's non-localized arm untested.
 - A library component's allocation testset reads its model's phase bodies
-  at `LinearizeDual` beside `Float64`: `bodies_allocate_nothing` on the
-  simulation, then on `Model(sim.model.deployment, LinearizeDual)`. A
+  at `ServiceDual` beside `Float64`: `bodies_allocate_nothing` on the
+  simulation, then on `Model(sim.model.deployment, ServiceDual)`. A
   `Dual` model freezes the discrete tier and compiles events out, so the
   second read covers the model's continuous stages alone.
 

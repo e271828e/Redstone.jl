@@ -6721,10 +6721,6 @@ chunks whose content changed. The figures are the nominal activation's.
   allocation invariant ([§9.8][s9-8]) held. Its trajectories can differ from `-O2`'s by
   round-off, so a trace recorded at one level need not replay bit for bit
   at the other.
-  halves what remains, for a loop 2.3 to 2.8 times slower, and the
-  allocation invariant ([§9.8][s9-8]) holds. Its trajectories can differ from `-O2`'s by
-  round-off, so a trace recorded at one level need not replay bit for bit
-  at the other.
 
 Two compiles are placed, not reduced. A chunk would compile when the walk first
 reaches it, inside a run's first frame, or inside the frame of an event's first
@@ -9034,8 +9030,8 @@ site, on the writer's own task. The drain performs no checks at all.
   `attach!` records an `EmptyGreedyClaim` warning for it ([§11.6][s11-6]).
 
 There is one claim mechanism with two claim sources. The source is exhausted at
-the attach point. Past it, validation, roster-entry storage, the compilation of
-shape, shim, merge and scatter ([§11.4][s11-4]), the drain, the trace ([§11.5][s11-5]) and
+the attach point. Past it, validation, roster-entry storage, the construction of
+its schema, its staging cell and its shim ([§11.4][s11-4]), the drain, the trace ([§11.5][s11-5]) and
 detach-releases-claims treat a computed claim exactly as a returned one ([D-174][d-174]).
 The [greedy claimant](#g-greedy-claim) (the device holding the computed claim) is
 therefore not an exception but an ordinary enumerated writer whose enumeration
@@ -9082,8 +9078,9 @@ of claims and the harness writer, and a new writer has a new staging cell.
 **The change derives both before its first write** ([D-536][d-536]), and then
 installs them with the roster in one step. A throw while it derives them
 therefore leaves the old roster whole. `stage!(sim, …)` may run on any task, a
-roster change's included. The roster change holds the lock for the installation
-alone, and the `stage!` holds it from reading the writer to merging its batch.
+roster change's included. The roster change holds the lock while it derives and
+installs them, and the `stage!` holds it from reading the writer to merging its
+batch.
 So the call lands wholly before the change or wholly after it. A batch that
 lands before goes with the cell the change replaces ([§11.4][s11-4]). A device's
 staging does not take that lock, since its writer and its cell are its own and
@@ -12168,8 +12165,8 @@ Bit-identity is promised only against the identical build ([§2.4][s2-4]). What-
 promises determinism, never reproduction.
 
 **`from` is the checkpoint a replay starts from, the trace's header by default**
-([D-561][d-561]). Another checkpoint is checked as the header is, its deployment, its
-fingerprint and its frame-top clock. It must also lie on the recording, with the
+([D-561][d-561]). Another checkpoint is checked as the header is, its deployment and its
+fingerprint, and its clock must stand at a frame top. It must also lie on the recording, with the
 recording's origin and a frame from the header's to the recording's last. One off
 the recording's clock is refused before any write as `CheckpointMismatch`, its
 clock arm. One grid is thus an invariant of every replay. The drain applies the
@@ -19660,7 +19657,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-560]: log.md#d-560--make-a-missing-init-an-arm-of-servicelifecycle
 [d-561]: log.md#d-561--advance-to-an-instant-with-t_to-and-let-replay-only-open-a-run
 [d-562]: log.md#d-562--hold-the-rosters-lock-while-a-door-opens-a-run
-[d-563]: log.md#d-563--write-a-refusals-text-where-its-check-fails-and-print-every-value-of-a-session-compactly
+[d-563]: log.md#d-563--write-a-refusals-text-where-its-check-fails-and-print-a-group-a-model-and-a-runs-records-compactly
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

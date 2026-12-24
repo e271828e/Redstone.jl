@@ -83,8 +83,8 @@ closed(run::Run) = run.termination !== nothing
     The positional constructor the struct keeps gets no line, as
     `companions/library_inventory.md` states.
 11. **A forwarded `kw...` is shown as the callee's keywords.**
-    `DiscretizedStateSpace(; kwargs...)` shows `StateSpace`'s, so the line
-    names every keyword the call accepts.
+    `LQRTracker(; K_fbk, K_fwd, kw...)` shows `LQRTracker{NX, NU, NZ}`'s, so
+    the line names every keyword the call accepts.
 12. **A delegating method with no docstring of its own takes its line on its
     sibling's docstring.** `state(sim::Simulation, path::String)` sits under
     `state(model::Model, path::String)`, and the prose says the simulation
@@ -97,7 +97,7 @@ closed(run::Run) = run.termination !== nothing
     `DeploymentInvalid` rather than a `MethodError`; the line writes
     `Δt_frame` with no default, and the keyword list says it is required.
 15. **A default that is an unexported constant is written as its value**,
-    `width::Int = 8` for `LINEARIZE_WIDTH`. A default with no literal value,
+    `λ₀ = 1e-16` for a constant that holds it. A default with no literal value,
     such as `_no_checks`, is left off the line and stated in the prose.
 16. **A signature that disagrees with Appendix B is a finding against B.** The
     spec is corrected, and the docstring is never bent to match it.

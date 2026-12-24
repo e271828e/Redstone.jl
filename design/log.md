@@ -559,7 +559,7 @@ were derived.
 | [D-560][d-560] | Make a missing `init!` an arm of `ServiceLifecycle` | ratified |
 | [D-561][d-561] | Advance to an instant with `t_to`, and let `replay!` only open a run | ratified |
 | [D-562][d-562] | Hold the roster's lock while a door opens a run | ratified |
-| [D-563][d-563] | Write a refusal's text where its check fails, and print every value of a session compactly | ratified |
+| [D-563][d-563] | Write a refusal's text where its check fails, and print a group, a model and a run's records compactly | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -11920,6 +11920,9 @@ and never after the simulation has been mutated.
   by its environment queries. The check makes the exposure loud whichever
   route the author takes.
 
+Annotation (2026-12-24): amended by [D-552][d-552]. An integer among the tolerances is taken
+as its `Float64`.
+
 ### D-263 — One arity on both tiers: plain contracts, the `Pinned` marker and the mandatory store
 
 **Status.** ratified
@@ -12653,6 +12656,8 @@ frame that merely repays debt is not an overrun, which is the definition
 safepoint is not a yield, so [D-027][d-027]'s spin stays non-yielding, while a
 stop-the-world collection on another thread and a pending signal both get
 through instead of waiting out the spin.
+
+Annotation (2026-12-24): amended by [D-561][d-561]. `run!` alone takes `pace` and `margin`.
 
 ### D-270 — Fix the framework's half of the panel convention: port views, the peek, the orphan fact
 
@@ -15285,6 +15290,8 @@ and the loop reads the ignored paths off it. No mask is built.
   `Blocks`, which is included last, and a reason confined to one block type
   would leave every direct publisher without one.
 
+Annotation (2026-12-24): amended by [D-561][d-561]. `replay!` advances nothing and takes no stop
+policy.
 
 ### D-317 — Split the `Model` from the `Simulation`, and run only the nominal one
 
@@ -17872,6 +17879,8 @@ scan after every publication, not the entry read, and [D-255][d-255]'s says only
 `t_end` is validated per call. The entry decides nothing new.
 
 **Rejected.** None beyond [D-255][d-255]'s and [D-316][d-316]'s lists.
+
+Annotation (2026-12-24): amended by [D-561][d-561]. The advances are `run!` and `step!`.
 
 ### D-414 — Drop the past-generic refusal from the service walk
 
@@ -26844,9 +26853,10 @@ first would leave a cut `detach!` with a dead handle still on the roster.
 - *An interrupt mask over the rebuild:* it keeps the compilation under the lock,
   and it rests on a delivery of Ctrl-C that Julia 1.15 changes ([§12.4][s12-4]).
 
-Annotation (2026-12-24): amended by [D-562][d-562]. A roster change still derives
-everything before it takes the lock. It checks the lifecycle again once it holds
-it, and a door that opens a run holds the same lock.
+Annotation (2026-12-24): amended by [D-562][d-562]. A roster change takes the lock
+before it derives the index and the harness writer, so the first bullet no longer
+holds. A `stage!` on another task waits for that construction. The derivation still
+precedes the first write, and a door that opens a run holds the same lock.
 
 ### D-537 — Carry the signal table's type from the `Model` to the periphery
 
@@ -27815,8 +27825,8 @@ trim compiled with it, once per problem. A first trim of 3 decisions took
 trim under a baseline of a new shape took 0.8 s and now takes 5 ms. The price
 is on the warm side. Each evaluation walks its condition as data and allocates.
 A warm trim of 3 decisions takes 0.29 ms against 0.23, and one of 10 takes
-1.02 ms against 0.72. The first four figures and the last two are the
-campaign's, in `design/reports/20261223_streamlining/ledger.md`.
+1.02 ms against 0.72. The figures are the campaign's, in
+`design/reports/20261223_streamlining/ledger.md`.
 
 A leaf that one branch of a condition writes and another leaves out would keep
 the value of an earlier iterate. Writing the defaults first at each evaluation
@@ -27885,7 +27895,7 @@ solver measures and steps on residuals divided by their tolerances ([§14.7][s14
 - The damping starts at `λ₀ = 1e-16`, which leaves the first step undamped.
 - A decision that moves no residual takes no step.
 
-Amends [D-069][d-069], [D-070][d-070] and [D-118][d-118].
+Amends [D-069][d-069], [D-070][d-070], [D-118][d-118] and [D-262][d-262].
 
 **Spec.** [§14.7][s14-7], [§14.8][s14-8], [Appendix B][sB]
 
@@ -28151,8 +28161,8 @@ target's, and a `ModelState` stores no fingerprint of its layout ([§12.6][s12-6
   builds are one object, nothing is compared.
 - Otherwise the check reads both activations. It compares the component paths,
   the block sizes, the root inputs' faces, each component's store types, the
-  cells' addresses and the events' names, and it collects every difference as
-  `CheckpointMismatch`.
+  cells' addresses and the events' names, and it collects the differences as
+  `CheckpointMismatch`. Where the path lists differ it compares no component.
 - `ModelState` has nine fields, and `layout` is none of them.
 
 Amends [D-261][d-261], [D-274][d-274], [D-319][d-319] and [D-543][d-543].
@@ -28335,8 +28345,7 @@ to halt at ([§12.6][s12-6], [§12.7][s12-7]). The bundled rulings:
   `step!(sim; t_to = t_entry)` and one more `step!` reproduce it, a failure at a
   `t*` boundary included.
 
-Supersedes [D-128][d-128], [D-219][d-219] and [D-404][d-404]. Amends [D-101][d-101], [D-127][d-127], [D-218][d-218], [D-255][d-255], [D-261][d-261],
-[D-274][d-274], [D-450][d-450], [D-451][d-451] and [D-527][d-527].
+Supersedes [D-128][d-128], [D-219][d-219] and [D-404][d-404]. Amends [D-101][d-101], [D-127][d-127], [D-218][d-218], [D-255][d-255], [D-261][d-261], [D-269][d-269], [D-274][d-274], [D-316][d-316], [D-413][d-413], [D-450][d-450], [D-451][d-451] and [D-527][d-527].
 
 **Spec.** [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [§13.5][s13-5], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC]
 
@@ -28371,8 +28380,8 @@ closes the run.
 **Status.** ratified
 
 **Position.** A door holds the roster's lock from its reservations to its last
-write. `attach!` and `detach!` check the lifecycle again once they hold it
-([§11.3][s11-3], [§12.6][s12-6]).
+write. `attach!` checks the lifecycle again once it holds it, and `detach!`
+checks it only then ([§11.3][s11-3], [§12.6][s12-6]).
 
 - A roster change on another task that meets an opening run waits for the door
   and is then refused as `ServiceLifecycle`. None lands in an open run.
@@ -28396,12 +28405,12 @@ run, and the lock is what holds the two calls to it.
   ([D-498][d-498]), with the lock held for the installation alone ([D-536][d-536]):* the
   `BoundsError` above.
 
-### D-563 — Write a refusal's text where its check fails, and print every value of a session compactly
+### D-563 — Write a refusal's text where its check fails, and print a group, a model and a run's records compactly
 
 **Status.** ratified
 
 **Position.** A kind that many checks raise carries its message, written at the
-check that fails. Every value a session prints has a compact form ([§13.2][s13-2],
+check that fails. The values named below print compactly ([§13.2][s13-2],
 [Appendix C][sC]). The bundled rulings:
 
 - `ArgumentInvalid`, `BindingContractMismatch`, `DeviceContractMismatch`,
@@ -28974,7 +28983,7 @@ A converged trim printed two equal columns
 [d-560]: #d-560--make-a-missing-init-an-arm-of-servicelifecycle
 [d-561]: #d-561--advance-to-an-instant-with-t_to-and-let-replay-only-open-a-run
 [d-562]: #d-562--hold-the-rosters-lock-while-a-door-opens-a-run
-[d-563]: #d-563--write-a-refusals-text-where-its-check-fails-and-print-every-value-of-a-session-compactly
+[d-563]: #d-563--write-a-refusals-text-where-its-check-fails-and-print-a-group-a-model-and-a-runs-records-compactly
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

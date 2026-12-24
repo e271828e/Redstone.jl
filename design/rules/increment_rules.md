@@ -92,7 +92,7 @@ the pipeline stops only for a design decision. The brief's rules are
   ends before the device's task is scheduled, and bounds every wait. `@allocated`
   can read 0 on a dynamic call whose result goes unused, so use the result.
 - Measure allocations through `phase_bodies`, and build under `(Float64,
-  LinearizeDual)`, before a number enters the record. Measure compile latency
+  ServiceDual)`, before a number enters the record. Measure compile latency
   through the real entry point in a fresh process with `--startup-file=no`:
   a startup file that loads Revise, or a probe that calls a resolver's
   per-item helper, hides the per-call-shape recompile the real path pays.
