@@ -1017,7 +1017,7 @@ function failures_pointer_twin()
         @test same_trajectory(logged_cells(sim2), retained_part(cells, cells.frame .≤ 3))
 
         # `t_to` counts the same boundaries: 0.3 is boundary 3's own time here,
-        # off-tick and three grid steps in, not the base tick three ticks in (D-219).
+        # off-tick and three grid steps in, not the base tick three ticks in (D-561).
         sim4 = grid()
         init!(sim4, set(u = (ref = 0.0,)))
         replay!(sim4, trc)

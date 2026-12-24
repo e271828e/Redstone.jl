@@ -1465,10 +1465,10 @@ function build_stop_roster()
     end
 end
 
-# --- the layout's aliases (§9.2, D-261, D-315) ----------------------------------
+# --- the layout's aliases (§9.2, D-261, D-555) ----------------------------------
 
 function build_layout_aliases()
-    @testset "the layout aliases every assembly output face onto its producer's cell, and a primitive input face reads through its terminal producer (§9.2, D-210, D-261, D-315)" begin
+    @testset "the layout aliases every assembly output face onto its producer's cell, and a primitive input face reads through its terminal producer (§9.2, D-210, D-261, D-555)" begin
         vehicle_build = build(Vehicle())
         structure = vehicle_build.structure
         addr = activation(vehicle_build, Float64).layout.addr
@@ -2661,7 +2661,7 @@ function build_specializations()
         @test specialization_counts() == counts
     end
 
-    @testset "nor does a new activation scalar, for the functions that take none (§9.7, D-289, D-315)" begin
+    @testset "nor does a new activation scalar, for the functions that take none (§9.7, D-289)" begin
         # The second build repeats the first and activates at a scalar new to the
         # process. Its layout, root-input meet and probe resolve faces through
         # `terminal_producer` at that scalar, and the call compiles nothing again.

@@ -748,7 +748,7 @@ function _input_faces_at(structure::Structure, decls::Vector{Decls}, path::Strin
     row === nothing ? Symbol[] : copy(structure.levels[row].inputs)
 end
 
-# Design: §9.2, D-207, D-277, D-315.
+# Design: §9.2, D-207, D-277, D-555.
 # Shared with conditions.jl's `u` entry, so it collects nothing and each
 # caller refuses with its own kind.
 """

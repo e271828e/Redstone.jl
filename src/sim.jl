@@ -449,7 +449,7 @@ function lifecycle(sim::Simulation)
     end
 end
 
-# Design: §12.6, §12.7, D-218, D-219, D-260.
+# Design: §12.6, §12.7, D-218, D-260, D-561.
 """
     mode(sim::Simulation) -> Symbol
 
@@ -511,7 +511,7 @@ function _stop_hit(sim::Simulation, ignored::Vector{String})
     nothing
 end
 
-# Design: §11.3, §12.6, §13.6, D-219, D-232, D-317, D-522.
+# Design: §11.3, §12.6, §13.6, D-232, D-317, D-522, D-561.
 """Throw `ServiceLifecycle` unless `sim`'s state is in `legal`, one of diagnostics.jl's lists."""
 function _assert_lifecycle(sim::Simulation, op::Symbol, legal::Tuple{Vararg{Symbol}})
     state_label = lifecycle(sim)
@@ -702,7 +702,7 @@ end
 const NO_SCHEMAS = Pair{String,Vector{Symbol}}[]
 
 # Design: §9.8, §11.2, §11.4, §11.5, §11.8, §12.6, §12.7, D-255, D-260, D-261, D-274,
-# D-317, D-429, D-524, D-527, D-530, D-540, D-543, D-544.
+# D-317, D-429, D-524, D-527, D-530, D-540, D-543, D-556.
 # A refused reservation leaves the old run installed with its log, and the trace's
 # comes second, so a refused log leaves no page mapped for its collection to miss.
 # `settle` is unspecialized, so the doors share one compile. The roster's lock
@@ -1194,7 +1194,7 @@ function replay!(sim::Simulation, trc::Trace; from::Checkpoint = trc.header, tra
     _enter_checkpoint!(sim, :replay!, recording, from, trc.schemas, feed)
 end
 
-# Design: §12.6, §12.7, D-218, D-219, D-260.
+# Design: §12.6, §12.7, D-218, D-260, D-561.
 """
     live!(sim::Simulation) -> Nothing
 
@@ -1677,8 +1677,8 @@ function _interrupt_source(sim::Simulation, ignored::Vector{String})
     ControlRequestedStop(something(@atomic sim.control.stop_issuer))
 end
 
-# Design: §11.4, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6, D-218, D-219, D-255,
-# D-268, D-269, D-316.
+# Design: §11.4, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6, D-218, D-255,
+# D-268, D-269, D-316, D-561.
 """
     step!(sim::Simulation; frames = nothing, t_plus = nothing, t_to = nothing,
           t_end = Inf, ignore_stop_requests = ()) -> Int
@@ -1749,7 +1749,7 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing, t_to = nothi
     # `upto` is the frame the call halts at
     if t_to !== nothing
         # Floored, where `t_plus` and `t_end` reach or exceed, so that a halt
-        # before an event stands before it (D-219).
+        # before an event stands before it (D-561).
         t_to isa Real && isfinite(t_to) && t_to ≥ _origin_clock(sim.model.exec.clock.t₀) &&
             _frames_fit(sim.model, t_to) ||
             _refuse_step(:t_to, t_to)

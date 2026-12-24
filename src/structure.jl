@@ -2,10 +2,10 @@
 # a `Structure`, and the reads over one. The row types and `Structure`, endpoint
 # resolution over the rows walked so far, the flatten pass with its sample-time
 # fold, the grid arithmetic with the trial binding (D-465), the wiring's
-# resolution (D-315) and the service walk (D-414).
+# resolution (D-555) and the service walk (D-414).
 # The declarations it reads are `assembly.jl`'s.
 
-# --- the rows (§9.1, D-315) ---------------------------------------------------
+# --- the rows (§9.1, D-555) ---------------------------------------------------
 
 """One end of a wire, a path and the face or port it names there."""
 const Hop = Tuple{String,Symbol}
@@ -40,7 +40,7 @@ struct Anchor
     key::Symbol
 end
 
-# Design: §9.1, D-315.
+# Design: §9.1, D-555.
 """One primitive, its declarations, its tier, its `sample_times` links and its timing."""
 struct ComponentEntry
     path::String
@@ -51,7 +51,7 @@ struct ComponentEntry
     timing::Timing
 end
 
-# Design: §9.1, D-315.
+# Design: §9.1, D-555.
 # `wires` holds the `local_wires` pairs, then the `input_wires` ones, then the
 # `output_wires` ones, and an input entry fanning out is one pair per target.
 """One assembly of the structure, its children, its faces and the one-level wires it declares."""
@@ -64,7 +64,7 @@ struct LevelEntry
     wires::Vector{Pair{Hop,Hop}}   # producer => consumer
 end
 
-# Design: §9.1, §11.3, §13.3, D-210, D-253, D-261, D-315.
+# Design: §9.1, §11.3, §13.3, D-210, D-253, D-261, D-555.
 # The walk fills one, `build` adds the `root_types` its wire check fixes, and
 # nothing changes it after.
 """
@@ -103,7 +103,7 @@ struct Structure
     scopes::Vector{RateScope}              # one row per keyed assembly, in walk order
     root_inputs::Vector{Symbol}            # root input faces, in order
     root_types::Vector{Type}               # per root input: the type the wire pass fixed (D-236, D-261)
-    levels::Vector{LevelEntry}             # one per assembly, in walk pre-order, the root first (D-315)
+    levels::Vector{LevelEntry}             # one per assembly, in walk pre-order, the root first (D-555)
     component_index::Dict{String,Int}      # path => its place in `components`
     level_index::Dict{String,Int}          # path => its place in `levels`
     feeds::Dict{Hop,Hop}                   # consumer => producer, every level's wires: one level alone wires a hop (D-207)
@@ -721,12 +721,12 @@ function _check_trial_binding(structure::Structure, diags::Vector{Diagnostic})
     nothing
 end
 
-# --- the wiring's resolution (§9.2, §13.7, D-289, D-315) ----------------------
+# --- the wiring's resolution (§9.2, §13.7, D-289, D-555) ----------------------
 
 """The index of the level row at `path`, `nothing` at a primitive's path but the root's."""
 _level_index(structure::Structure, path::String) = get(structure.level_index, path, nothing)
 
-# Design: §9.2, D-315.
+# Design: §9.2, D-555.
 """
 The producer `(path, port)` of `face` at any level, `("", face)` for a root
 input, or `face` itself where no wire feeds it.
@@ -739,7 +739,7 @@ function terminal_producer(structure::Structure, face::Hop)
     face
 end
 
-# Design: §13.7, D-315.
+# Design: §13.7, D-555.
 """
 The routes of `face` at any level, each its hops `(path, face)` in order, one to
 an output face's producer or one per consumer of an input face.

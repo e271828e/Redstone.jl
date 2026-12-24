@@ -59,7 +59,7 @@ Base.show(io::IO, structure::Structure) = print(io, "Structure(", _structure_cou
 _route_label(face::Symbol, route::Vector{Tuple{String,Symbol}}) =
     join([String(face); [_named(path, name, "/") for (path, name) in route]], " → ")
 
-# Design: D-315.
+# Design: D-555.
 function _route_lines(heading::String, structure::Structure, faces::Vector{Symbol},
                       marks::Dict{Tuple{String,Symbol},String} = Dict{Tuple{String,Symbol},String}())
     routes = [(face, route) for face in faces for route in face_routes(structure, ("", face))]

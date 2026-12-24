@@ -431,7 +431,7 @@ struct PortView
     incumbent::String
 end
 
-# Design: §11.7, D-270, D-315.
+# Design: §11.7, D-270, D-555.
 """
     port_views(handle::DeviceHandle) -> Dict{Tuple{String,Symbol},PortView}
 

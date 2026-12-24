@@ -605,7 +605,7 @@ function assembly_wires()
         @test build(fed(RootCollision(), "u")) isa Build
 
         # Nor does the layout enter that input face, so the output port of the same
-        # name keeps its own cell (D-315): the stage reads the authored value through
+        # name keeps its own cell (D-555): the stage reads the authored value through
         # the root input's cell and publishes it doubled on its own.
         collision_build = build(fed(RootCollision(), "u"))
         addr = activation(collision_build, Float64).layout.addr
@@ -733,7 +733,7 @@ function assembly_two_level()
         @test signal(dual_model, "", :cmd) isa Float64
     end
 
-    @testset "each face routes down to the terminal, at every level (§9.1, §9.2, §13.7, D-257, D-315)" begin
+    @testset "each face routes down to the terminal, at every level (§9.1, §9.2, §13.7, D-257, D-555)" begin
         structure = build(routed_pair()).structure
         # An output face's route: one hop per level, each through the next level's
         # own face, ending at the producing port.
@@ -754,7 +754,7 @@ function assembly_two_level()
     end
 end
 
-# --- the level rows and the wiring's resolution (§9.1, §9.2, §13.7, D-315) -----
+# --- the level rows and the wiring's resolution (§9.1, §9.2, §13.7, D-555) -----
 
 """
     aliased_pair()
@@ -777,7 +777,7 @@ twin_loops() = Group((a = SampledLoop(), b = SampledLoop());
                      output_wires = ("a/y" => "a_y", "b/y" => "b_y"))
 
 function assembly_levels()
-    @testset "the structure holds one row per level, its children in order and its wires as declared (§9.1, §9.2, D-315)" begin
+    @testset "the structure holds one row per level, its children in order and its wires as declared (§9.1, §9.2, D-555)" begin
         pair_model = routed_pair()
         levels = build(pair_model).structure.levels
         @test levels[1].instance === pair_model
@@ -820,7 +820,7 @@ function assembly_levels()
         @test face_routes(structure, ("", :u)) == [[("", :u)]]
     end
 
-    @testset "container membership is read off the segment and the field (§8.5, D-211, D-315)" begin
+    @testset "container membership is read off the segment and the field (§8.5, D-211)" begin
         trim_child = only(child for child in build(Vehicle()).structure.levels[1].children
                           if child.segment == "trim")
         @test trim_child.field === :trim

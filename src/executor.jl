@@ -292,7 +292,7 @@ end
 @generated _run_entries(entries::Tuple, buffers) =
     _unrolled(i -> :(run_entry!(entries[$i], buffers)), fieldcount(entries))
 
-# Design: §9.7, D-544.
+# Design: §9.7, D-556.
 # The walk reaches a chunk by a dynamic call, so one left uncompiled compiles
 # inside the first frame that walks it. A handler's is the first that fires.
 """Compile the call of every chunk of `exec`, for a door."""

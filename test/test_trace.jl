@@ -719,7 +719,7 @@ function replay_twin(k = 4.0; kw...)
 end
 
 function trace_replay_loop()
-    @testset "a replayed frame compiles no write, its writers' port types compiled as the simulation was built (§12.7, D-544)" begin
+    @testset "a replayed frame compiles no write, its writers' port types compiled as the simulation was built (§12.7, D-558)" begin
         # A port type no other test feeds, recorded by a writer the simulation has not.
         sim = Simulation(Group((; s = SumJunction{SVector{11,Float64},2}());
                                input_wires = ("a" => "s/in1", "b" => "s/in2")); Δt_frame = 1//10)
@@ -869,7 +869,7 @@ function trace_replay_loop()
         @test mode(sim2) === :replay                # two frames of the recording left
     end
 
-    @testset "`t_to` addresses the same halt by time (§12.7, D-219)" begin
+    @testset "`t_to` addresses the same halt by time (§12.7, D-561)" begin
         (sim, trc) = recorded_run()
         cells = logged_cells(sim)
         prefix(frame) = retained_part(cells, cells.frame .≤ frame)
@@ -891,7 +891,7 @@ function trace_replay_loop()
         step!(fuzz; t_to = 0.3)
         @test fuzz.run.frame == 3
 
-        # Between two frame tops the halt floors onto the earlier one — D-219's
+        # Between two frame tops the halt floors onto the earlier one — D-561's
         # deliberate opposite of `t_end`'s reach-or-exceed rule, because the point
         # of halting is to stand *before* the anomaly.
         between = replay_twin()
@@ -951,7 +951,7 @@ function trace_replay_loop()
         @test at_wide_three.run.frame == 3
     end
 
-    @testset "a halt out of range is refused, and one past the recording halts at its end (§12.7, D-218, D-219)" begin
+    @testset "a halt out of range is refused, and one past the recording halts at its end (§12.7, D-218, D-561)" begin
         (_, trc) = recorded_run()
         target = replay_twin()
         replay!(target, trc)
@@ -1055,7 +1055,7 @@ function trace_replay_loop()
         @test last(continuation.batches).writer > length(trc.schemas)
     end
 
-    @testset "`live!` takes a replayed halt live, and the session records itself (§12.7, D-219)" begin
+    @testset "`live!` takes a replayed halt live, and the session records itself (§12.7, D-561)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
         replay!(sim2, trc)
@@ -1097,7 +1097,7 @@ function trace_replay_loop()
         @test last(continuation.batches).frame == 6
     end
 
-    @testset "`live!`'s refusals are loud, never a no-op (§12.7, §12.6, D-219)" begin
+    @testset "`live!`'s refusals are loud, never a no-op (§12.7, §12.6, D-561)" begin
         (_, trc) = recorded_run()
 
         # Already `:live`, having never replayed at all…
