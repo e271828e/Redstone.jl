@@ -4996,6 +4996,9 @@ interrupt during a long `trim!` unwinds an ordinary call holds only outside
 the service's evaluations. An interrupt inside one is wrapped like any
 throw, with the simulation untouched.
 
+Annotation (2026-12-24): amended by [D-564][d-564]. An interrupt shortens the tail only
+where it lands in the joins. One that cuts an `unblock!` skips that call alone.
+
 ### D-133 — Split spec-invoked numeric constants into deployment parameters vs owning-section defaults
 
 **Status.** ratified
