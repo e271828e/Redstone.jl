@@ -141,6 +141,17 @@ Traps the code does not warn about, each hit more than once while building.
   where a real SIGINT lands and what an injected one cannot prove. Read them
   before moving a mask or writing an interrupt test. They are the long trap
   comments the comment rules admit;
+- **what the build's probe checks of a return, the run checks too.** A return
+  can change its type or its keys with the state, and the probe sees one. The
+  check is on the type, so it folds away in a frame (`_check_handler_keys`,
+  and a guard's in `_commit!`);
+- **a function that users extend is called through `invokelatest`** wherever
+  the image holds its caller. Otherwise the user's first method throws that
+  compiled code away. For the same reason the package adds no method to a Base
+  function on a type of types, such as `show(::IO, ::Type{Marker})`;
+- **a dynamic call slows down where one call site meets many types.** The walk
+  over the chunks therefore spreads its calls over several sites. A change
+  there is timed up to 300 distinct component types, since 64 show nothing;
 - **"every call site" takes two greps**, the direct call and the function
   passed as an argument, and a field's readers likewise (`\.id\b`). `\b` does
   not close after `!`, so grep `run!\(`. `set` is an English word in half
@@ -206,6 +217,13 @@ Traps the code does not warn about, each hit more than once while building.
   the vector helper. Pick values that separate the expressions, and assert
   against the scalar form or probed literals. Sample times sit on the step
   grid, since `step!` rounds up to the next frame;
+- **whatever a device calls at every boundary takes an allocation check too**,
+  since garbage made on its task pauses the loop as the loop's own does;
+- **a warmed-up measurement hides first-time costs.** A claim about compiling
+  or lateness is checked in single frames of a fresh run, the first firing of
+  an event among them;
+- **a stand-in keeps the defaults of what it stands for.** A test logger
+  without `catch_exceptions` hid that Julia's logging catches a Ctrl-C;
 - **a specialization pin uses `test_build.jl`'s `specialization_counts`
   and pins deltas across calls**, never absolute counts; a keyword
   method's specializations sit on its body function, out of its reach;

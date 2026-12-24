@@ -49,6 +49,8 @@ the pipeline stops only for a design decision. The brief's rules are
    "Fix increment N's review findings" commit, whoever built the
    increment, a docstring-sized fix excepted. A fixer that stops on a
    survivor is resumed with a ruling.
+   A fix of a few lines is reviewed as any other, with its tests' stand-ins
+   checked against the real thing.
 7. **The reviewer verifies the delta**, resumed with its context intact,
    and runs the gate again unless the fixer did. The user diff-verifies the
    arc once; then the push.
@@ -91,6 +93,8 @@ the pipeline stops only for a design decision. The brief's rules are
   after `using Test`. A probe of a device paces its run, since a short run
   ends before the device's task is scheduled, and bounds every wait. `@allocated`
   can read 0 on a dynamic call whose result goes unused, so use the result.
+- Set the rule that judges a measurement before the numbers arrive, and write
+  it in the notes. Two trees compared by timing take turns to go first.
 - Measure allocations through `phase_bodies`, and build under `(Float64,
   ServiceDual)`, before a number enters the record. Measure compile latency
   through the real entry point in a fresh process with `--startup-file=no`:
