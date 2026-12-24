@@ -76,12 +76,14 @@ No mark does not mean no loss. A loss of the size of the scatter between runs of
 passes, so look at the medians and the spreads too, and measure again where one
 stands out.
 
-As an example and not a limit, both trees at `de861889` on an Apple M4 with Julia
-1.13.5, on 2026-12-24 with other work running. No row was marked.
+As an example and not a limit, both trees at `8b190684` on an Apple M4 with Julia
+1.13.5, on 2026-12-24, with the machine left alone. No row was marked.
 
 | row | figure | median | largest spread |
 |---|---|---|---|
-| small, aircraft, repeated, distinct | first run, s | 0.33, 0.40, 0.67, 2.15 | 0.05, 0.05, 0.04, 0.08 |
-| the same | frame, µs | 0.88, 0.59, 8.3, 5.6 | 0.04, 0.03, 0.18, 0.42 |
-| 1, 16, 64, 300 component types | frame, ns | 128, 224, 749, 3 460 | 7, 20, 235, 318 |
-| 1, 20, 100 event units | frame, ns | 180, 770, 8 430 | 13, 50, 486 |
+| small, aircraft, repeated, distinct | first run, s | 0.32, 0.39, 0.65, 2.09 | 0.01, 0.02, 0.02, 0.05 |
+| the same | frame, µs | 0.87, 0.59, 8.2, 5.5 | 0.02, 0.02, 0.33, 0.24 |
+| 1, 16, 64, 300 component types | frame, ns | 127, 215, 749, 3 458 | 8, 18, 66, 149 |
+| 1, 20, 100 event units | frame, ns | 180, 763, 8 278 | 26, 81, 322 |
+| the rows of `lateness` but `event` | busy time, µs | 823 to 844 | 21 |
+| `event` | busy time, µs | 437 | 7 |
