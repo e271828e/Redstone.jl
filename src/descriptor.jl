@@ -252,7 +252,7 @@ function _assembly_node(identity::NamedTuple, level::LevelEntry)
            outputs = [(name = String(face),) for face in level.outputs],
            wires = [(from = _endpoint(producer), to = _endpoint(consumer))
                     for (producer, consumer) in level.wires],
-           parameters = _parameters(instance)))
+           parameters = _parameters(instance, Symbol[child.field for child in level.children])))
 end
 
 _endpoint((path, port)::Tuple{String,Symbol}) = (path = path, port = String(port))
@@ -362,27 +362,22 @@ _constant(scope::Module, name::Symbol) =
 # Display text only. The stable identity is `_qualified_name`.
 _type_string(@nospecialize(printed_type::Type)) = string(printed_type)
 
-# Design: §8.5.
-"""
-The inert fields of `instance`, those the walk takes for neither a component nor
-a container of components.
-"""
-function _parameters(@nospecialize(instance))
+# Design: §8.5, D-565.
+"""The rows of the inert fields of `instance`, every field but the `child_fields`."""
+function _parameters(@nospecialize(instance), child_fields = Symbol[])
     parameters = NamedTuple[]
     for name in fieldnames(typeof(instance))
-        value = getfield(instance, name)
-        value isa AbstractComponent && continue
-        _is_container(value) && nfields(value) > 0 && continue
-        _summarize!(parameters, String(name), value)
+        name in child_fields && continue
+        _summarize!(parameters, String(name), getfield(instance, name))
     end
     parameters
 end
 
-# Design: D-439.
+# Design: D-439, D-565.
 function _summarize!(parameters::Vector{NamedTuple}, name::String, @nospecialize(value))
-    if value isa NamedTuple && !isempty(value)
-        for field in keys(value)
-            _summarize!(parameters, "$name.$field", value[field])
+    if (value isa NamedTuple || value isa AbstractComponent) && nfields(value) > 0
+        for field in fieldnames(typeof(value))
+            _summarize!(parameters, "$name.$field", getfield(value, field))
         end
     else
         text = repr(value; context = (:compact => true, :limit => true))

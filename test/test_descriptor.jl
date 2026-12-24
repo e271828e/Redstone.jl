@@ -99,6 +99,15 @@ abstract_entries() =
     Group((; g = Gain(2.0), f = FloatEntry(), n = DualUnionEntry(), h = Gain(3.0));
           input_wires = ("in" => ("g/e", "f/u"), "loose" => ("h/e", "n/u")))
 
+# A primitive that holds whatever it is given as data (D-565). It is parametric,
+# so `test_build.jl`'s `Dual` sweep passes over it.
+struct Holder{H} <: AbstractComponent
+    held::H
+end
+x_init(::Holder) = nothing
+y_types(::Holder) = Float64
+y_state(::Holder, _) = 1.0
+
 # The `@ref` pass (D-467): `RefOwner` exports `owned`, a macro and an operator,
 # which `RefUser` brings in with the module's own name, and holds `Deep`, whose
 # export `RefUser` does not see;
@@ -751,6 +760,37 @@ function test_descriptor()
         # an empty `NamedTuple` keeps its one entry, so the field stays listed: `single`'s `Group` declares no sample times
         @test (name = "sample_times", value = "NamedTuple()") in node_at(descriptor(build(single(long))).build, "").parameters
         @test summary.value == first(repr(long.value; context = (:compact => true, :limit => true)), 80) * "…"
+    end
+    @testset "a component a primitive holds opens into its fields, and an assembly's children stay out (§8.5, §13.9, D-565)" begin
+        parameters_of(comp) = node_at(descriptor(build(comp)).build, "").parameters
+        # each value matches the held system's own field
+        lag = TransferFunction(num = (1.0,), den = (0.5, 1.0), u0 = 3.0)
+        realized = lag.realization
+        realization_rows(prefix) = [(name = "$prefix.$field", value = repr(getfield(realized, field)))
+                                    for field in (:A, :B, :C, :D, :x0)]
+        @test realized.x0 != zero(realized.x0)    # `u0` shows nowhere else
+        @test parameters_of(lag) ==
+              [(name = "num", value = "(1.0,)"); (name = "den", value = "(0.5, 1.0)"); realization_rows("realization")]
+        @test parameters_of(Discretized(lag)) ==
+              [(name = "continuous.num", value = "(1.0,)"); (name = "continuous.den", value = "(0.5, 1.0)");
+               realization_rows("continuous.realization")]
+        @test parameters_of(Discretized(StateSpace(A = [-1.0;;], B = [2.0;;], C = [3.0;;]))) ==
+              [(name = "continuous.A", value = "[-1.0;;]"), (name = "continuous.B", value = "[2.0;;]"),
+               (name = "continuous.C", value = "[3.0;;]"), (name = "continuous.D", value = "[0.0;;]"),
+               (name = "continuous.x0", value = "[0.0]")]
+        # a `NamedTuple` of components opens like any other; a tuple stays one entry
+        @test parameters_of(Holder((; a = Gain(2.0), b = Gain(3.0)))) ==
+              [(name = "held.a.k", value = "2.0"), (name = "held.b.k", value = "3.0")]
+        @test [row.name for row in parameters_of(Holder((Gain(2.0), Gain(3.0))))] == ["held"]
+        # a component with no fields keeps its one entry, so the field stays listed
+        @test [row.name for row in parameters_of(Holder(TickCounter()))] == ["held"]
+        # a held assembly opens too, and has no node of its own
+        body = descriptor(build(single(Holder(single(Gain(2.0)))))).build
+        @test [node.path for node in body.structure.nodes] == ["", "c"]
+        @test first(node_at(body, "c").parameters) == (name = "held.children.c.k", value = "2.0")
+        # an assembly lists neither its children nor its containers' elements
+        @test !any(startswith(row.name, "children") for row in node_at(body, "").parameters)
+        round_trip(descriptor(build(Discretized(lag))))
     end
     @testset "a bare face's name and a bare endpoint's port are `u` or `y`, from version two (§13.9, D-437)" begin
         value = descriptor(build(bare_ports_world()))

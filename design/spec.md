@@ -3939,6 +3939,12 @@ The primitive declarations are `x_init`/`s_init`/`m_init`, `ws_init`,
 `x_deriv`, `s_update` or
 `x_projection` method.
 
+**Every field of a primitive is inert, one that holds a component included**
+([D-565][d-565]). A primitive has no children, so a component in its field is data.
+The library's `Discretized` is an example. It runs a continuous linear system
+through a zero-order hold, and it holds that system for its matrices alone. The
+build gives the held system no path, no state and no wires.
+
 The rule is total. A `<: AbstractComponent` type declaring neither family has no
 class to read. It is a build error, `ClassUnreadable`, naming both families,
 rather than a silence that fails later and elsewhere. When the type has
@@ -13741,7 +13747,7 @@ as the projection still conforms. The writer lives in the core, beside the
 artifacts, so the core's own suite catches a refactor that would break it.
 
 **Every descriptor is one object with a header and one body** ([D-432][d-432]). The
-header holds `format_version`, an object `{"major": 4, "minor": 0}`
+header holds `format_version`, an object `{"major": 5, "minor": 0}`
 independent of Redstone's version; `redstone_version`, a string for
 information only; `kind`, `"build"`, `"deployment"` or `"failure"`
 ([D-434][d-434]); and optionally `name`, a label for the model that a writer outside
@@ -13980,8 +13986,11 @@ with fields lists one entry per field instead, named by the dotted path,
 `fixed.Kp`, a nested `NamedTuple` opening in turn, so a `DiscretePID`'s
 gains read one per line where one cut entry would hide most of them; an
 empty `NamedTuple` keeps its one entry, so no field goes unlisted
-([D-439][d-439]). The summary is for a human to read, never for a program to
-rebuild values from.
+([D-439][d-439]). **A component that a primitive holds opens the same way**
+([D-565][d-565]), so a `Discretized` lists `continuous.num` and `continuous.den`. One
+with no fields keeps its one entry. An assembly's components have nodes of their
+own, and its summary leaves them out ([§8.5][s8-5]). The summary is for a human
+to read, never for a program to rebuild values from.
 
 **`descriptor` returns a tree of `NamedTuple`s, vectors, strings, numbers
 and Booleans, and the core takes no JSON dependency** ([D-432][d-432]). Encoding to
@@ -19682,6 +19691,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-562]: log.md#d-562--hold-the-rosters-lock-while-a-door-opens-a-run
 [d-563]: log.md#d-563--write-a-refusals-text-where-its-check-fails-and-print-a-group-a-model-and-a-runs-records-compactly
 [d-564]: log.md#d-564--leave-the-joins-their-time-when-an-interrupt-cuts-an-unblock
+[d-565]: log.md#d-565--open-a-component-that-a-primitive-holds-in-the-parameter-summary
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
