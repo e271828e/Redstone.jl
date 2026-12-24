@@ -4066,12 +4066,12 @@ them, bear the names of the declarations that return them ([D-303][d-303]).
 by bare element name ([D-300][d-300]).
 
 ```julia
-struct Group{C <: NamedTuple, W, I, O, R <: NamedTuple} <: AbstractComponent
-    children::C      # component-typed elements → children by the container rule
-    local_wires::W   # inert parameter data: the entries, or a function of the Group
-    input_wires::I
-    output_wires::O
-    sample_times::R  # the ad-hoc rate scope, keyed by bare element name (§8.7)
+struct Group <: AbstractComponent
+    children::NamedTuple     # component-typed elements → children by the container rule
+    local_wires::Any         # inert parameter data: the entries, or a function of the Group
+    input_wires::Any
+    output_wires::Any
+    sample_times::NamedTuple # the ad-hoc rate scope, keyed by bare element name (§8.7)
 end
 local_wires(g::Group)          = _declared(g.local_wires, g)
 input_wires(g::Group)          = _declared(g.input_wires, g)
@@ -4098,9 +4098,10 @@ Group(g::Group; children = g.children, local_wires = g.local_wires,
 ```
 
 `Group` is one type, defined once, and every ad-hoc topology is a *value* of it.
-The type parameters still carry the children's concrete types, so activation is
-unchanged. So is the [executor](#g-executor), the compiled form of the stage execution order
-([§9.7][s9-7]). Wiring validation, did-you-mean errors and the two-producers error all
+**Its fields are untyped** ([D-556][d-556]), so the framework's own code compiles once for
+every `Group`. The children keep their concrete types as values, and the
+[executor](#g-executor) (the compiled form of the stage execution order, [§9.7][s9-7]) compiles from
+those. Wiring validation, did-you-mean errors and the two-producers error all
 run at build against the instance exactly as for a named assembly.
 
 **A wire keyword takes its entries written out, or as a function of the
@@ -4220,7 +4221,10 @@ the flow.
 declarations when it reads them. A bare `Pair` is the one-entry tuple with its
 comma forgotten. It has a reason of its own, and the message writes it back as
 that tuple. A `Group` takes a bare `Pair` as the one-entry tuple ([§8.5][s8-5]),
-so that reason reaches only a named assembly.
+so that reason reaches only a named assembly. **An entry with a side that is
+neither a face name nor a path is refused under the reason `:malformed`**
+([D-555][d-555]), as is an input entry whose tuple holds anything but paths. The refusal
+names the assembly and the declaration.
 
 **Direction is declared by the method**, not inferred ([D-170][d-170]). The reason is one
 invariant that spans all three declarations. Every pair's arrow points the way
@@ -5133,7 +5137,7 @@ produced any error throws before the next begins ([§13.1][s13-1]).
 | the nominal evaluation | `Structure` | [`Outputs`](#g-outputs), [`Events`](#g-events), the nominal `Float64` [activation](#g-activation) | every user function once, at `Float64` ([§9.3][s9-3]) |
 | activation at `T` | `Structure`, `Outputs`, the nominal activation, a scalar `T` | `Activation{T}` | the continuous [tier](#g-tier)'s functions at `T` |
 | deployment | the `Build`, the grid parameters | [`Deployment`](#g-deployment) with its [`Schedule`](#g-schedule) | none |
-| materialization | the `Deployment`, a scalar `T` | [`Model{T}`](#g-model) | declaration bodies, plus an activation's at a new `T` |
+| materialization | the `Deployment`, a scalar `T` | [`Model{T}`](#g-model) | `ws_init` bodies, plus an activation's at a new `T` |
 | the simulation | a `Model{Float64}` | `Simulation` | none |
 
 The first three are the build, and `build(world)` runs them. The
@@ -5154,10 +5158,12 @@ The step is a tree walk from the root instance:
 - Each component's [class](#g-class) (its primitive-vs-assembly status) is
   read off declaration shape ([§8.5][s8-5]).
 - Primitive contracts are collected: `u_types`, `y_types`, `*_init` values,
-  `state_events`.
+  `state_events`. **Each is evaluated once per build** ([D-555][d-555]), and every later
+  step and service reads the value kept here.
 - Face derivation runs bottom-up. It records at every level the input and
   output faces it declares and the chain each one routes through.
-- Wiring resolution resolves wires to absolute primitive terminals.
+- Wiring resolution indexes each wire by the face it feeds, so any face
+  resolves to its primitive terminal.
 
 Before a component's class is read, the walk runs the [shadowing check](#g-shadowing-check) (its check
 for a module shadowing a declaration name) ([§8.1][s8-1], [D-246][d-246]).
@@ -5216,7 +5222,8 @@ The step also checks the declaration-completeness rules ([§8.2][s8-2]):
 
 - a store without its update;
 - a primitive declaring no store;
-- an event missing a [guard](#g-guard) or handler method;
+- an event missing a [guard](#g-guard) or handler method, or a `state_events` that
+  returns no `NamedTuple` (an empty tuple counts as no events);
 - a primitive mixing tier families;
 - a stateless primitive with no output contract.
 
@@ -5275,21 +5282,22 @@ is a fold that recorded no violation.
 instance alone fixes), and that is its whole product ([D-253][d-253]).
 `Structure` carries the following:
 
-- the component instances by path;
-- the tier each one sits on;
-- one row per assembly, the root included: its children in declaration
-  order, each with the field that contributed it, and the wires it declares
-  as producer-to-consumer pairs in declaration order;
+- one row per primitive, with its path, its instance, its tier, its rate chain
+  of `Relative`/`Absolute` links and its declarations as evaluated;
+- one row per assembly, the root included, with its children in declaration
+  order and the field that contributed each, its input and output faces, and
+  the wires it declares as producer-to-consumer pairs;
+- an index of the wires, from each face that is fed to the producer its wire
+  names, one level at a time;
 - the root inputs, each with its root-input type ([§8.2][s8-2]);
-- per component, its rate chain of `Relative`/`Absolute` links;
 - for each assembly an explicit `sample_times` key names, the scope triple
   that key gives it.
 
-Class and contracts are read off the instance on demand. `Structure` holds
-no resolved table. The terminal producer of any face at any level, the
-two-sided face table and each face's routing chain are functions over the
-wires, computed where they are read ([D-315][d-315]). Nothing in `Structure` depends
-on a scalar type.
+**`Structure` indexes the declared wires and holds no resolved table** ([D-555][d-555]).
+The terminal producer of any face at any level follows the index hop by hop, and
+each face's routing chain is a function over the assemblies' rows. The
+declarations are kept as the author wrote them, so nothing in `Structure`
+depends on a scalar type.
 
 #### The nominal evaluation
 
@@ -5320,9 +5328,9 @@ The nominal evaluation does its work in this order:
   the stage-1 names and the stage-2 remainder ([§8.3][s8-3], [D-252][d-252]).
 - The feedthrough graph is built from the wires carrying stage-2 ports, and a
   topological order over it follows. [§5.5][s5-5] cycle rejection applies.
-- The event declarations are read last, after the stage probes, and they
-  become `Events`. A consumer of the execution order therefore never carries
-  the event tables ([D-253][d-253]).
+- The guards and handlers are probed last, after the stage probes, and their
+  policies become `Events`. A consumer of the execution order therefore never
+  carries the event tables ([D-253][d-253]).
 
 `Outputs` and `Events` are structural. They are names only, `T`-independent,
 and branch-protected by the [branch-shape rule](#g-branch-shape-rule) (a stage returns one `NamedTuple`
@@ -5445,13 +5453,13 @@ stored beside its declared one is a second home, with no enforcer but the
 constructor that filled both.
 
 **The face table is two-sided, and `Structure` answers it as a function
-over the declared wires** ([D-207][d-207], [D-315][d-315]). For every input face at
+over the declared wires** ([D-207][d-207], [D-555][d-555]). For every input face at
 every level, the resolution runs producer-ward to the one feed its consumers
 share, either a root input or a producer inside the model. For every output
 face it runs down to the producing terminal. The record is total, because
 one-level routing gives every [signal](#g-signal) (the value a cell holds) a
-declared face at every boundary it crosses ([§6.1][s6-1]). No resolved table
-is stored on the artifact. The
+declared face at every boundary it crosses ([§6.1][s6-1]). The artifact stores the
+declared wires under the faces they feed, and no resolved route. The
 activation's cell layout compiles the addresses it needs once, and every
 other reader calls the function. The input side is what a
 [fragment](#g-fragment)'s `u` payload resolves against from any authoring
@@ -6185,7 +6193,7 @@ It exists because an activation is keyed by a *concrete* scalar type. The bare
 `Dual` is a `UnionAll`. It cannot key an activation or be walked
 to. The width of `ProbeDual` is arbitrary. CI pins
 genericity, not any particular Jacobian. So one canonical width suffices, even
-though [§14.10][s14-10] chunks at whatever widths it needs.
+though the services evaluate at eight directions ([§14.10][s14-10]).
 
 **The activation cache lives on the `Build` and holds only immutable compiled
 artifacts** ([D-135][d-135]). It lives there because an activation is a pure
@@ -6222,7 +6230,8 @@ always allocation-tolerant. Nothing numerical is ever cached.
 
 `Dual{Tag,V,N}` carries the partial count. A different seeding width is
 therefore a different scalar type. It gets a separate entry and a separate
-Julia compile.
+Julia compile. So the two services share one scalar, `ServiceDual` ([§14.8][s14-8],
+[§14.10][s14-10]).
 
 **Lazy materialization is torn-state-free** ([D-281][d-281]). Concurrent first
 requests for the same activation must never expose partially populated cache
@@ -6484,14 +6493,14 @@ and diagnostic form. The [executor](#g-executor) compiles from that order
 
 At `Model` construction, and per [activation](#g-activation) (the
 build's typed products at a given scalar type), that data is compiled into the
-execution form. **The execution form is a concretely-typed tuple of entries**
-over statically typed [cell](#g-cell) storage, traversed by a
-compile-time-unrolled walk ([D-086][d-086]). This is a forced move, not a
-preference. The zero-allocation invariant ([§9.8][s9-8]), the fold-away
-conformance test ([§9.5][s9-5]) and the zero runtime graph logic
-([§5.1][s5-1]) are reachable only under full specialization. The loop runs
-the execution form as a flat list of `(component, stage)` pairs
-([D-086][d-086]).
+execution form. **The execution form is a list of [chunks](#g-chunking), each a
+concretely typed tuple of entries** over statically typed [cell](#g-cell) storage
+([D-556][d-556]). An entry is one call of one component's function, and one kind of entry
+serves the stages, the update laws, the guards, the handlers and the
+[projections](#g-projection). A compile-time-unrolled walk runs a chunk's entries.
+Static types inside a chunk are a forced move, not a preference. The
+zero-allocation invariant ([§9.8][s9-8]), the fold-away conformance test ([§9.5][s9-5]) and the
+zero runtime graph logic ([§5.1][s5-1]) are reachable only under full specialization.
 
 An entry carries what selects code in type parameters, namely
 [component](#g-component) type and stage. It carries what is plain data in
@@ -6522,9 +6531,17 @@ index in the type domain, compiles one body per instance. It also grows the
 store type with the model. The choice was measured rather than argued
 ([D-162][d-162], `design/prototypes/cellstore_bench`).
 
-**A real's block starts at zero, and an enum's at the enum's first
-instance** ([D-518][d-518]). No block starts uninitialized, so every cell holds a
-valid value before the build's probe first writes it ([§9.3][s9-3]).
+**Every block starts at zero, except the stop requests', which starts at
+`StopFlag`'s first instance** ([D-518][d-518], [D-556][d-556]). The build's probe writes every
+cell before a stage reads one ([§9.3][s9-3]), so an enum's cell never shows a zero that
+is no instance.
+
+**Every table holds a block for each common element type, empty or not**
+([D-556][d-556]). They are `Float64`, `Bool`, `Int64`, `Int32`, `Int8` and the `StopFlag`
+of a stop request ([§13.5][s13-5]). An enum's leaves lie in the block of the integer type
+behind it, a `StopFlag`'s excepted. The table's type names its blocks, so most
+models share one table type, and with it the loop that the package image holds
+compiled.
 
 #### Phase bodies, arities and seams
 
@@ -6564,9 +6581,9 @@ no discrete entries ([§10.5][s10-5]).
 
 **These bodies communicate only through the stores and the table**
 ([D-194][d-194]). No value crosses a [seam](#g-seam), whether between passes,
-between the blocks of one pass, or between [chunks](#g-chunking). The seams
-therefore cost nothing. A chunk barrier copies nothing either, because it
-takes its chunk by reference, as the compile-cost rules below require. The
+between the blocks of one pass, or between chunks. The seams
+therefore cost no copy. A chunk is passed by reference, as the compile-cost
+rules below require. The
 executor's decomposition stays free. Fusing a step's sweep with its
 `x_deriv` block, or an event round's sweep with its guards and fired
 handlers ([§10.6][s10-6]), is an optimization it may take or decline.
@@ -6601,56 +6618,59 @@ reconstructed per call from cells, as register-level field loads at zero cost
 for isbits ([§4.3][s4-3], [D-036][d-036]).
 
 **Construction is type-opaque**, and only the executor
-specializes ([D-288][d-288]). Entry tuples are built from untyped buffers
-and splatted once. Generic tuple utilities (range indexing, long `ntuple`
-closures, naive recursion) are inference traps at the entry list's length,
-since a 400-entry heterogeneous tuple can send generic `getindex` inference
-into combinatorial collapse. The compiled tuple's type therefore has exactly
-one consumer, the unrolled walk.
+specializes ([D-288][d-288]). Entries are built into untyped vectors, and each chunk's
+tuple is splatted once from its slice. Generic tuple utilities (range indexing,
+long `ntuple` closures, naive recursion) are inference traps at the length of a
+whole block, since a 400-entry heterogeneous tuple can send generic `getindex`
+inference into combinatorial collapse. No tuple of that length exists. A
+chunk's type has exactly one consumer, the unrolled walk.
 
 #### Compile cost
 
-**Chunking bounds the compile cost** ([D-086][d-086]). Within a large block the tuple
-splits into chunks behind non-inlined, statically typed function barriers.
+**Chunking bounds the compile cost** ([D-289][d-289]). Each block splits into chunks
+behind non-inlined function barriers.
 Inside a chunk, static dispatch, inlining, scalar replacement of the views,
 check folding and zero allocation all survive, which is everything the
 design relies on. At the barriers only cross-entry fusion is lost, which a
 table-mediated signal flow barely had. The executor keeps the per-component
-[projections](#g-projection) and the per-event guards and handlers in its
+projections and the per-event guards and handlers in its
 event set. **The event set's projection, guard and handler walks chunk the
 same way** ([D-289][d-289]).
 
+**No type above a chunk names a model's entries** ([D-556][d-556]). A block holds its
+chunks in a vector whose type is the same for every model, and the walk reaches
+each chunk by one dynamic call, which allocates nothing. The loop therefore
+compiles once for all models, inside the package image, and a model pays for its
+own chunks alone. The dynamic call costs up to tens of nanoseconds. It shows
+where a component's body takes a nanosecond or two. An RK4 frame of 64 such
+distinct components takes 739 ns, against 445 with every type static, and a
+closed-loop aircraft of 31 components takes 1.05 times as long
+(`design/reports/20261223_streamlining/report.md`). Julia finds the method fast
+at a call site that meets one type and slowly at one that meets several. So each
+chunk of a walk has a call site of its own, up to 32, and a longer walk reuses
+them.
+
 A chunk's type is its entries' types in order. Chunking buys two things,
-the larger first. Chunks of one type share one compiled function. On 128
-components of 2 types the walks compile in 23.2 s unchunked and in 2.8 s at
-chunk size 16. And a function's compile cost grows faster than its entry
-count. On 64 components of 64 types the walks compile in 6.4 s unchunked,
-3.7 s at chunk size 16 and 2.7 s at 4.
+the larger first. Chunks of one type share one compiled function. And a
+function's compile cost grows faster than its entry count.
 
 Chunking also costs a recompilation. A topology change that shifts the
 entry order changes the type of every shifted chunk, and each compiles
-again. That takes 2.4 s on the 64-type model at chunk size 16, and 1.3 s
-at 4.
+again. The order breaks its ties by a component's place in the walk, so that
+repeated units order alike and share chunk types.
 
 Chunk size is the implementation's *only* representation freedom, with
-fully fused and chunk-of-one as its endpoints. It converts the compile cost
-from superlinear in the largest body to linear in entry count. It trades the
-recompilation of shifted chunks against runtime, since chunk size 4 runs 3
-to 9 % slower than 16. The default is 16.
+one chunk per block and chunk-of-one as its endpoints. It converts the compile
+cost from superlinear in the largest body to linear in entry count. It trades
+the recompilation of shifted chunks against runtime. The default is 16.
 
-**Every walk over an entry tuple or a chunk tuple is a generated unroll**,
+**The walk over a chunk's entries is a generated unroll**,
 one statement per element ([D-289][d-289]). A recursion on the tuple's tail
-allocates at every call once the tuple passes 32 elements. On a model with
-64 projecting components such a walk allocated 595 KB per boundary and made
-the loop 5 times slower.
+allocates at every call once the tuple passes 32 elements.
 
-**A barrier takes its chunk by reference** ([D-289][d-289]). The executor holds one
-pointer per chunk, and it holds the event set by reference too. A chunk
-stored inline in the executor would be copied at every call site, with a
-garbage-collector root per pointer it holds. At 128 components, `init!` and
-the first `run!` cost 16.9 s per new topology with chunks stored inline, and
-0.5 s with the generated unroll and the references in place. The copies
-were also a fifth to a third of the loop's runtime.
+**A barrier takes its chunk by reference** ([D-289][d-289]). A chunk passed by value
+would be copied at every call site, with a garbage-collector root per pointer it
+holds.
 
 **The declaration layer takes components unspecialized** ([D-289][d-289]). Code that
 runs once per build takes a component, an assembly or the root unspecialized,
@@ -6658,69 +6678,59 @@ so it does not compile again per component type or per root type. A closure
 created per component reads the instance from an unspecialized binding,
 because a closure that captured a typed local would compile once per
 component type. That code has no performance requirement, so specializing it
-buys nothing. A component's own declaration methods still compile per type,
-and so do the helpers that take a declared value such as a connection. Both
-are small. `build` of 64 components of 64 new types
-takes 0.86 s, against 40.5 s with the layer specialized. `build` of a new
-root of 128 components over known types takes 0.08 s, against 12.1 s.
+buys nothing. A declaration's names and values are read into one untyped record,
+so the helpers that take them compile once too. A component's own declaration
+methods still compile per type, and they are small. In 2026-10 `build` of 64
+components of 64 new types took 0.86 s, against 40.5 s with the layer
+specialized. `build` of a new root of 128 components over known types took
+0.08 s, against 12.1 s.
 
-The figures below were measured in 2026-10 on Julia 1.13 and Apple
-Silicon, as were those above (`design/reports/20261001_compile_cost_reeval/`).
-The components carry real arithmetic. Each figure is the minimum of three
-runs, from calling `build` to the end of its first `run!`. A cold
-process runs the model first in a fresh session. It runs on the package
-image as it ships, or on a bare image compiled without the precompile
-workload (below). A new topology follows a model of the same component
+The figures below were measured on 2026-12-23 on Julia 1.13 and Apple
+Silicon (`design/reports/20261223_streamlining/report.md`). Each is the best of
+three runs on a quiet machine, in seconds from calling `build` to the end of the
+first `run!`. A cold process runs the model first in a fresh session, on the
+package image as it ships. A new topology follows a model of the same component
 types in a warm one.
 
-| model | situation | `-O2` | `-O0` |
-|---|---|---|---|
-| 10 components, 5 types | cold process | 2.7 s | 1.1 s |
-| | cold process, bare image | 8.7 s | 3.6 s |
-| | new topology, types known | 0.85 s | 0.34 s |
-| 128 components, 2 types | cold process | 3.9 s | 1.8 s |
-| | cold process, bare image | 9.8 s | 4.4 s |
-| | new topology, types known | 0.96 s | 0.30 s |
-| 64 components, 64 types | cold process | 7.9 s | 3.9 s |
-| | cold process, bare image | 14.0 s | 6.5 s |
-| | new topology, types known | 3.6 s | 2.3 s |
+| model | cold process | new topology, types known |
+|---|---|---|
+| 10 components | 0.33 | 0.12 |
+| a closed-loop aircraft, 31 components | 0.42 | 0.03 |
+| 128 components of 2 types | 0.65 | 0.03 |
+| 64 components of 64 types | 2.09 | 0.98 |
 
-The bare-image rows pay about 6 s more than the workload rows at `-O2`,
-and 2.5 s more at `-O0`, the same for every model: that is the generic
-machinery, and the package's precompile workload carries it (below). What
-a cold process still pays is its model's own compilation, namely the stage
-methods of its component types, the chunks they fill and, under trim or
-linearization, their `Dual` activation.
-A new component type adds about 0.01 s to `build`, plus the compilation of
-its own stage methods. A new topology pays for the chunks whose content
-changed. The figures are the nominal activation's. A `Dual` activation
-compiled in about the nominal time when it was last measured, before the
-rules above were built (`design/reports/20260930_compile_cost/report.md`,
-section 4).
+What a cold process pays is its model's own compilation, namely the stage
+methods of its component types and the chunks they fill. A first trim or
+linearization adds the same at the services' scalar. A new topology pays for the
+chunks whose content changed. The figures are the nominal activation's.
 
 **Three measures mitigate what remains** ([D-289][d-289]).
 
 - Activations are lazy ([§9.4][s9-4]), so a session that never linearizes never
   compiles `Dual`.
 - The package's precompile workload bakes the generic machinery into the
-  package image. A closed loop of the library's components runs through `build`,
-  `Simulation`, `init!`, `step!`, `run!`, the readers, `series`,
-  `checkpoint`, `restore!`, `trim!` and `linearize` while the package
-  precompiles, which adds about 12 s to its precompilation, 30 MB to its
-  image and 0.08 s to loading it. On that loop a cold process pays under 0.1 s, and a first
-  `trim!` about 0.25 s more, under Julia 1.13. A component package's
+  package image, the loop included. While the package precompiles, the workload
+  runs a first session with each method of integration, nested groups, a
+  device, a replay, an overlay, the displays, a failed build, a trim and a
+  linearization. A component package's
   workload does the same for its types. That turns the time to first
   execution from a session tax into a CI artifact.
-- The optimization level is a knob for an iteration session. `-O0` about
+- The optimization level is a knob for an iteration session. In 2026-10 `-O0`
+  about halved the compile, for a loop 2.3 to 2.8 times slower, and the
+  allocation invariant ([§9.8][s9-8]) held. Its trajectories can differ from `-O2`'s by
+  round-off, so a trace recorded at one level need not replay bit for bit
+  at the other.
   halves what remains, for a loop 2.3 to 2.8 times slower, and the
   allocation invariant ([§9.8][s9-8]) holds. Its trajectories can differ from `-O2`'s by
   round-off, so a trace recorded at one level need not replay bit for bit
   at the other.
 
-One compile is placed, not reduced. The loop would compile each writer's
-[drain](#g-drain) (the frame-top step that applies staged inputs) inside a
-run's first frame. A [door](#g-door) (an entry point that builds a run)
-compiles it instead ([§11.4][s11-4], [D-544][d-544]).
+Two compiles are placed, not reduced. A chunk would compile when the walk first
+reaches it, inside a run's first frame, or inside the frame of an event's first
+firing. **A [door](#g-door) (an entry point that builds a run) compiles the call of every
+chunk before it opens the run** ([D-556][d-556]). The write of a staged value would
+compile in the first frame that applies one. A writer's construction compiles it
+instead ([§11.4][s11-4], [D-558][d-558]).
 
 #### The measurement seam
 
@@ -7669,7 +7679,7 @@ lands in wall-clock time is below what pacing resolves. The invariant of
 [§10.7][s10-7] is about trajectories, and those are identical either way.
 
 Replay pointers and error messages index boundaries by the frame-entry
-boundary index ([§13.4][s13-4], [D-128][d-128]) together with the recorded
+boundary index ([§13.4][s13-4], [D-561][d-561]) together with the recorded
 `t`. Snapshots carry the trajectory's published-boundary ordinal
 ([§12.3][s12-3], [D-230][d-230]). The trace stays frame-indexed, since `t*`
 boundaries consume no inputs.
@@ -8428,12 +8438,13 @@ Two rules bind the implementation.
   that word busy is alone with the batch the cell holds ([§11.4][s11-4]). A
   reader's take of a published snapshot follows the hazard-slot protocol
   instead ([§11.2][s11-2]). No handoff leans on the collector to reclaim what
-  it passed. A staging cell reuses its own storage under its word, and the
+  it passed. A staging cell reuses its own two batches under its word, and the
   hazard slots guard the reused snapshots ([§11.2][s11-2], [D-540][d-540]).
 - **No user code, no unbounded work, ever, inside a framework critical section**
   ([D-022][d-022]). Arbitrary code under a shared lock makes the loop wait on that
   code. A device shares two sections with the loop. One is a staging cell's busy
-  span. It holds a copy of one batch and no call into Julia code, and the loop
+  span. It holds the writes of one call or the loop's exchange of two batches,
+  with no call into Julia code, and the loop
   only tries it ([§11.4][s11-4]). The other is the lock that wakes the waiting
   devices. It covers a few instructions of framework code, and the loop may
   wait for it ([§12.3][s12-3]). Here mappings run on device tasks
@@ -8713,7 +8724,8 @@ cells and the numbers of its status, since every cell is isbits
 ([§4.1][s4-1], [D-518][d-518]). The status's diagnostic values are kept apart
 ([§11.8][s11-8]). A finite bound reserves room for `log_max + 2` retained
 boundaries at the door, the bound and the two endpoints below
-([§9.8][s9-8]). A simulation's `show` prints the bytes its log has written and
+([§9.8][s9-8]). **An odd `log_max` keeps one boundary fewer than it says** ([D-559][d-559]), by
+the ring below. A simulation's `show` prints the bytes its log has written and
 reserved ([§12.6][s12-6]).
 
 **The default is finite unconditionally** ([D-137][d-137], [D-368][d-368]). It is not a modal rule
@@ -8751,25 +8763,28 @@ endpoints and its diagnostic account therefore always outlive whatever retention
 did to the middle. Under `log_status = false` the final counters are read from
 `latest(sim).status`.
 
-The mechanism sketch is non-binding. The thinning is amortized. When the log
-fills, the stride doubles immediately. Each subsequent retained append also
-releases one retained boundary of the previous generation, at a cursor over the
-odd positions of the log's index, and the new boundary takes its storage. The
-generation's last append swaps the old index for the new one, so a
-generation's thinning completes exactly when its refill does. **The thinning
-moves no stored value** ([D-528][d-528]). It reorders the index of retained
-boundaries, and a new boundary is written into the storage a dropped one held.
+The mechanism sketch is non-binding. The storage under a finite bound is a ring
+of slots and one slot beside it. **A retained boundary's slot follows from its
+count alone** ([D-559][d-559]), so the log keeps no index. The `q`-th boundary on
+`log_every`, counted from the run's first, goes to slot `q mod (log_max + 1)`.
+The slot beside the ring holds the newest boundary when the stride passes over
+it. The stride is `log_every` times a power of two and the ring has an odd number
+of slots, so two boundaries on the stride share no slot until the ring is full.
+An odd `log_max` is lowered by one to give that odd number.
 
-> fill at stride `log_every` → *full* → stride doubles → thin one predecessor
-> per retained append, while refilling → *full* at stride `log_every · 2` → ⋯
+When the ring fills, the stride doubles immediately. Each boundary retained
+after that is written over one that the new stride drops. **The thinning
+moves no stored value** ([D-528][d-528]).
+
+> fill at stride `log_every` → *full* → stride doubles → write over one dropped
+> boundary per retained append → *full* at stride `log_every · 2` → ⋯
 > → generation *k* at `log_every · 2^k`
 
-Amortizing rather than halving in one shot is a responsiveness choice ([D-137][d-137]).
-The amortized form drops exactly one old boundary per retained append, the same
-steady trickle a rolling window would produce. Each retained append does the
-same small work on the index, so no boundary pays for a whole generation. That
-work is microseconds, on the framework side of the scope ([§9.8][s9-8]).
-The thinning makes neither the loop nor a reader wait.
+Thinning so, and not by halving in one shot, is a responsiveness choice ([D-137][d-137]).
+Exactly one old boundary goes per retained append, the same
+steady trickle a rolling window would produce, and no boundary pays for a whole
+generation. The work is one computed index and one copy, on the framework side of
+the scope ([§9.8][s9-8]). The thinning makes neither the loop nor a reader wait.
 
 Two compositions are worth stating once. The monotonicity of `totals`, the
 status's cumulative per-writer counters, across the status log ([§11.8][s11-8]) is
@@ -8834,8 +8849,8 @@ defines no `==`** ([D-528][d-528]).
 
 One snapshot takes the same read set. `gather(snapshot, read_set)` returns
 the set's labeled values at that boundary, and `signal(snapshot, path,
-name)` reads one [signal](#g-signal) (the value a cell holds) by path and
-name ([§14.4][s14-4], [D-488][d-488]).
+leaf)` reads one [signal](#g-signal) (the value a cell holds), or one leaf of it, by path
+and leaf address ([§14.4][s14-4], [D-553][d-553]).
 
 **The `Series` that `series` returns reads each column as a property under its
 label** ([D-474][d-474]). Take the series of one read labeled `V`.
@@ -8852,9 +8867,15 @@ flight = series(sim, reads(V = get_output("plant", :V)))
 to `series` and not to `reads`, because the same read set serves trim, where
 the four names clash with nothing ([§14.7][s14-7]).
 
+**A `Series` called at a time returns the row that held then** ([D-553][d-553]), as in
+`flight(12.5).V`. It is the last retained boundary at or before the time. A time
+outside the series' span is refused as `ArgumentInvalid`. Two series are equal
+when their stamps and their columns are.
+
 **A `Series` prints each column's label and element type, and no values**
 ([D-476][d-476]), under the count of retained boundaries and the span of `t`
-they cover. A column holds any leaf type, so no summary of values suits every
+they cover. Where the log was thinned or decimated, the count says of how many
+([D-563][d-563]). A column holds any leaf type, so no summary of values suits every
 column. A `StatusSeries` prints the same count and span ([D-531][d-531]).
 
 #### Output-device bindings
@@ -9065,9 +9086,16 @@ alone, and the `stage!` holds it from reading the writer to merging its batch.
 So the call lands wholly before the change or wholly after it. A batch that
 lands before goes with the cell the change replaces ([§11.4][s11-4]). A device's
 staging does not take that lock, since its writer and its cell are its own and
-no roster change recompiles them. A device takes the lock only to look up who
+no roster change replaces them. A device takes the lock only to look up who
 claims a face. The loop never takes it, since the drain reaches each cell
 through the cell's own word ([§11.4][s11-4]).
+
+**A door holds the roster's lock while it opens a run** ([D-562][d-562]), and a roster
+change checks the lifecycle again once it holds the lock. A roster change on
+another task that meets a door therefore waits for it and is then refused, so
+none lands in an open run. A `stage!` on the simulation waits the same way. A
+component whose code waits, inside a door, for a task that stages on the same
+simulation deadlocks.
 
 **The harness cell drains last**, by convention ([D-096][d-096], [D-174][d-174]). With every
 surface disjoint the order is unobservable, so the rule exists to make the trace
@@ -9103,7 +9131,7 @@ operations. **`attach!`/`detach!` are legal in the `built` and `stopped`
 states alone** ([§12.6][s12-6], [D-522][d-522]). No run is open in either. They are an
 error while `running`, and in `initialized`, where a door has opened a run that
 no advance has ended. That error is
-`ServiceLifecycle` ([Appendix C][sC], [D-108][d-108]), the same kind that gates the [§14][s14]
+`ServiceLifecycle` ([Appendix C][sC], [D-560][d-560]), the same kind that gates the [§14][s14]
 services. The list is exhaustive. An `errored` simulation refuses both with the
 same kind. A roster change configures the next run, and an errored simulation
 has none ([§13.6][s13-6], [D-232][d-232]). The prohibition includes pause. Pause is a
@@ -9122,14 +9150,16 @@ that sequence.
 
 The roster (roster entries, claims, attachment order) is therefore a plain
 immutable value. The loop reads it once at `run!`, and nothing republishes it
-([D-087][d-087]). The partition of the root face set into per-writer surfaces plus the
+([D-087][d-087]). The writers behind it are one list of one type, the devices' in
+attachment order, then the harness writer's, then the loop's ([D-558][d-558]). The partition
+of the root face set into per-writer surfaces plus the
 harness remainder is a static, inspectable fact of the run ([D-106][d-106]). It is
 fixed before the run starts and valid until it ends. Attachment order is the
 roster's own order. The trace still tags each record with a stable device id
 (described below), never a roster index, because ids read across runs, where
 the roster does change ([D-087][d-087]).
 
-Attach validation, claim registration and the staging-shape compilation ([§11.4][s11-4])
+Attach validation, claim registration and the construction of the device's writer ([§11.4][s11-4])
 all run at the attach point. That makes `attach!`/`detach!` stopped-sim
 configuration operations beside `init!` and trim ([§14][s14]). While a simulation runs,
 its configuration (build, roster, claims, surfaces) is immutable. The mid-run
@@ -9173,7 +9203,8 @@ of a device whose task died mid-run) are the accepted cost of the freeze. The
 device's root inputs hold their last-drained values and no other writer inherits
 them. The read-only widgets render the orphan visibly, never mysteriously
 ([§11.7][s11-7]). Recovery is between runs. It takes a stop, a `detach!`, and either
-`init!` (fresh trajectory) or `replay!`-to-end then `run!`, which continues from
+`init!` (fresh trajectory) or `replay!` and a `run!` to the recording's end,
+then another `run!`, which continues from
 the interrupted [boundary](#g-boundary) ([§12.7][s12-7]), a published consistency point. The death is an
 anomaly, not a surface event.
 
@@ -9186,7 +9217,7 @@ Attaching one mid-run would therefore move no writer's surface ([D-106][d-106], 
 dynamic reader list would touch only [§12.3][s12-3] wakeups, the heartbeat and the
 shutdown join, never the drain. The addition is cleanly severable from the
 freeze should the join-a-running-session workflow find a customer. The [§12.2][s12-2]
-thread-budget warning runs once per run, at `run!` or `replay!`, against the
+thread-budget warning runs once per run, at `run!`, against the
 frozen population.
 
 ### 11.4 Inbound: per-device staging, representation and the drain
@@ -9219,11 +9250,12 @@ level. That is the per-face zero-order hold (ZOH).
 
 **A staging cell holds its batch itself, under a state word that the loop only
 tries** ([D-545][d-545]). The word reads empty, pending or busy. A stager waits
-while the word is busy, takes it, merges its batch into the cell's in place and
+while the word is busy, takes it, writes its values into the pending batch and
 leaves the word pending. Whoever holds the word busy is alone with the batch.
 So a merge never meets a drain halfway, and a write the drain took is never
-staged again. Every staged value is a bits type ([§4.1][s4-1], [D-518][d-518]), so the
-batch is plain bytes and a stage builds no object ([§9.8][s9-8]).
+staged again. Every staged value is a bits type ([§4.1][s4-1], [D-518][d-518]), so a write is a
+copy of plain bytes into storage the cell keeps, and a stage builds no object
+([§9.8][s9-8]).
 
 **Any task may stage through one handle** ([D-545][d-545]). Stagers take turns
 on the word, so a second task's stage merges as the first's does. The
@@ -9235,19 +9267,20 @@ writer) works the same way, and several tasks may stage into it concurrently
 ([D-545][d-545]). The loop never waits on a stager. A try that
 finds the word busy gives up for that frame, as the drain below describes. A
 stager and a [door](#g-door) (an entry point that builds a run) wait out a busy
-word, each for one copy at most. A waiter yields to other tasks while it waits. A door has
+word, each for one short span at most. A waiter yields to other tasks while it waits. A door has
 to wait, since it leaves every cell empty ([§12.6][s12-6]).
 
-**A busy span holds a copy of one batch and nothing else** ([D-545][d-545]). It
+**A busy span holds the copies of one call's values, or the loop's exchange of
+two batches, and nothing else** ([D-545][d-545], [D-558][d-558]). It
 holds no call into Julia code, no allocation, no yield, and no point where the
 collector or an operator's interrupt could stop the task ([§12.4][s12-4]). The
-compiler may emit the copy as a call into the C library, which holds none of
+compiler may emit a copy as a call into the C library, which holds none of
 these. `stage!` runs no user code on a value. A face key of the caller's own
 type runs that type's code as it becomes a `Symbol`, before `stage!` takes the
 word ([§11.1][s11-1]). **A forced interrupt that lands inside a busy span leaves the
 cell busy for good** ([D-545][d-545]). A later door and every stager of that
-cell then wait forever, and the drain skips that writer. The span is
-one copy long. No mask closes it, since a forced interrupt ignores the mask
+cell then wait forever, and the drain skips that writer. No mask closes the
+span, since a forced interrupt ignores the mask
 ([§12.4][s12-4]).
 
 Merge is the *only* policy because it is always correct. A *complete* writer
@@ -9305,62 +9338,62 @@ consumed, so [replay](#g-replay) (the ordinary loop, its drain reading the trace
 
 #### The staged representation
 
-**The staged representation is fixed per attachment, compiled at attach**
-([D-104][d-104]). An enumerated writer's [claim](#g-claim) set (the faces a device *may* write) and
+**The staged representation is fixed per attachment** ([D-104][d-104]). An enumerated
+writer's [claim](#g-claim) set (the faces a device *may* write) and
 root-input types are both known at attach, because `claims(binding)` ([§11.6][s11-6]) is
-read against the root [contract](#g-contract) (the root component's declared interface). So the
-framework fixes the staging cell's content type there. **The content type is a
-pair of positional tuples over the claim set** ([D-202][d-202]). One is a values tuple,
-concretely typed `Tuple{T₁, …, Tₙ}`, and the other a parallel `Bool`
-touched-mask. A set mask position means *staged this time*. A clear one means
-*not touched*, never "reset". Untouched positions carry values that are never
-read, a placeholder or a level staged before the last drain. The mask guards
-every consumer, so no such value ever reaches the model. The batch is therefore isbits with one concrete layout per writer.
-The levels doctrine is untouched, and root inputs only ever receive masked
-positions. The writer's [roster](#g-roster) entry, its record in the list of attached
-devices, holds the face-name → position schema ([D-104][d-104]).
+read against the root [contract](#g-contract) (the root component's declared interface). So
+the framework builds the staging cell's storage there. **A batch is one typed box
+per face of the claim and one mark per face** ([D-558][d-558]). A box is a `Ref` of its
+root input's declared type, made once and reused. A set mark means *staged this
+time*. A clear one means *not touched*, never "reset". An unmarked box holds a
+value that is never read, left from an earlier stage or from the box's making.
+The mark guards every consumer, so no such value ever reaches the model.
+The levels doctrine is untouched, and root inputs only ever receive marked
+positions. A device's writer, held by its handle, has the face-name → position
+schema ([D-104][d-104]).
+
+**A cell holds two such batches, and the loop's take exchanges them** ([D-558][d-558]).
+Stagers fill the pending one. The loop applies the one it took last, so it
+copies nothing while it holds the word.
 
 In sketch form:
 
 ```julia
 # claim set enumerated f₁ … fₙ; Tᵢ = declared type of the root input behind fᵢ
 
-# attach fixes the cell's content type — values and mask, both concrete:
-values :: Tuple{T₁, …, Tₙ};  mask :: NTuple{n, Bool}
+# attach makes two batches, `pending` and `taken`, each of n boxes and n marks:
+staged[i] :: Ref{Tᵢ};  touched[i] :: Bool
 
-# stage!, on the device task: the shim turns the author's face ⇒ value pairs
-# into `incoming` — name → position, check the type against Tᵢ, set the mask
+# stage!, on the device task: each face ⇒ value pair of the call finds its
+# position i, its type is checked against Tᵢ, and under the word, newest wins:
+pending.staged[i][] = value;  pending.touched[i] = true
 
-# staging merges into the pending batch, newest wins per face:
-merged.values[i] = incoming.mask[i] ? incoming.values[i] : pending.values[i]
-merged.mask[i]   = incoming.mask[i] | pending.mask[i]
+# the loop's take, under the word:
+pending, taken = taken, pending
 
-# the drain scatters, unmasked positions skipped:
-batch.mask[i] && (the root input at position i receives batch.values[i])
+# the drain records and applies what it took, unmarked positions skipped:
+taken.touched[i] && (the root input at position i receives taken.staged[i][])
 ```
 
-One concrete layout is what makes the frame-top drain compilable. The
+A mark beside the value is what keeps the storage fixed. The
 alternative carrier, `Union{Nothing, Tᵢ}` per face with the marker riding in the
-value, has no such layout. Tuple types are covariant, so each combination of
-touched faces is its own concrete type, and applying a batch would specialize at
-frame top on which faces it touched ([D-202][d-202]). The mask buys the layout back at
-the price of dead positions. A fresh cell fills them from the declaration's [probe](#g-probe)
-values (the real values the build evaluates each user function with), which are
-constructible for every declared type. A drained cell keeps its old levels in
-them. Both are unreachable behind the mask guard.
+value, gives each combination of touched faces a type of its own, and applying a
+batch would specialize at frame top on which faces it touched. **No type and no
+compile depends on the claim's width** ([D-558][d-558]). The code that applies a batch
+compiles per type of root input, so a writer of 300 faces compiles
+nothing that one of 3 does not. Each touched face costs the drain one dynamic
+call. Over a scatter compiled for the whole claim that comes to about 0.3 µs a
+frame at 40 faces and 2 to 3 µs at 300 (2026-12).
 
-The consequences are each mechanical. The merge is positional and mask-driven
-(the sketch above), so it compiles straight-line, leans on no small-tuple
-heuristic, and does not degrade with surface width ([D-202][d-202]). The drain applies
-each staging cell through an attach-compiled *scatter*, which maps position →
-root-input cell, statically typed, with masked-off positions skipped ([D-104][d-104]).
-That scatter is the exact mirror of the compiled output gather ([§11.2][s11-2]).
+For each face the writer holds its root input's cell address beside the table
+blocks its leaves lie in ([D-558][d-558]). The drain therefore reaches the cell without
+the table as an argument, which a dynamic call would box.
 
 Authors never build the shape by hand. `map_input` returns face ⇒ value pairs
 for whatever the datum touched, and `stage!` normalizes those pairs through a
-shim over the schema that attach compiled ([D-104][d-104]). The shim does three
+shim over the writer's schema ([D-104][d-104]). The shim does three
 things. It maps name to position, checks the pair's type against the root
-input's declared type, and sets the mask. The shim thereby confines the residual
+input's declared type, and sets the mark. The shim thereby confines the residual
 name-shaped dynamism to one framework-owned lookup on the task that stages.
 Author-built total tuples are rejected as a padding form,
 the same disease [D-074][d-074] and the handler return law refuse ([D-104][d-104]).
@@ -9389,32 +9422,33 @@ convert ([§14.3][s14-3]), since it is applied at a door, on a stopped simulatio
 
 A device with a [greedy claim](#g-greedy-claim) (the unclaimed complement, computed by the
 framework) needs no special treatment here ([D-174][d-174]). Its claim was computed at
-the attach point, and by the time shapes are compiled it is an ordinary claim
-set ([§11.3][s11-3]). The greedy claimant's staging cell is compiled exactly as a
+the attach point, and by the time its writer is built it is an ordinary claim
+set ([§11.3][s11-3]). The greedy claimant's staging cell is built exactly as a
 joystick's.
 
 The harness cell gets the same treatment ([D-174][d-174], [D-370][d-370]). Under the [roster freeze](#g-the-freeze)
 (attach and detach as [stopped-sim](#g-stopped-sim) operations) its derived surface, the unclaimed
-complement, is as static as any claim set, so it too is compiled to a positional
-shape. That shape is recompiled at each `attach!`/`detach!`, both stopped-sim
-points, and it carries the same shim, merge and scatter. Being always present,
-the harness cell gets the compilation unasked. It is also the one staging cell
-whose shape the framework derives rather than receives.
+complement, is as static as any claim set, so its cell takes the same form over
+it. The harness writer is built with the simulation and again at each
+`attach!`/`detach!`, both stopped-sim
+points, and it carries the same shim, merge and drain. It is the one writer
+whose surface the framework derives rather than receives.
 
-All staging cells share one representation and one mechanism. The name-keyed
-dynamic path does not exist, and no face name is ever resolved inside the loop's
+All staging cells share one representation and one mechanism, a replayed
+recording's included ([§12.7][s12-7]). No face name is ever resolved inside the loop's
 frame.
 
-**A roster change drops a pending harness batch** ([D-525][d-525]). The
-recompiled writer has a new, empty staging cell, and the old cell goes with its
-shape. No write that could reach the model is lost. A roster change needs a door
+**A roster change drops a pending harness batch** ([D-525][d-525]). The [roster](#g-roster) is the
+list of attached devices, and the
+new harness writer has a new, empty staging cell, and the old cell goes with its
+writer. No write that could reach the model is lost. A roster change needs a door
 before the next frame ([§11.3][s11-3]), and every door empties the staging cells
 ([§12.6][s12-6]). So the run always starts with staging cells matching the run's
 schemas, and empty.
 
 #### Diagnostic sites
 
-Diagnostic sites follow the compilation, every one of them to staging ([D-044][d-044]).
+Diagnostic sites follow the schema, every one of them to staging ([D-044][d-044]).
 Face-name validity, surface membership and a value's type are all static
 facts of the run. Every check therefore runs in `stage!`'s normalization, on the
 writer's own task. A device's out-of-claim face has no position in the schema
@@ -9455,14 +9489,14 @@ only the drain can know, and the drain is pure application ([D-106][d-106], [D-0
 #### The drain
 
 At frame top **the drain takes each device's staging cell in one indivisible
-step** ([D-024][d-024]). It tries the cell's word from pending to busy, copies the
-batch and leaves the word empty, so there is no lost-write window. **A drain
+step** ([D-024][d-024]). It tries the cell's word from pending to busy, exchanges the two
+batches and leaves the word empty, so there is no lost-write window. **A drain
 that finds the word busy skips that writer, and the writer's whole pending set
 waits for the next frame top** ([D-545][d-545]). No write is lost. A stage in
 flight had not finished when the frame began, so the next frame is where the
 wall clock puts it. A device that stages without pause can delay its own inputs
-this way, and no other writer's. Each taken staging cell is then applied through its
-compiled scatter, in attachment order ([D-024][d-024]), the harness cell last ([§11.3][s11-3]).
+this way, and no other writer's. Each taken batch is then recorded and applied,
+in attachment order ([D-024][d-024]), the harness cell last ([§11.3][s11-3]).
 Attachment order is retained as a deterministic application order. Under
 root-input exclusivity, cross-device writes to one root input cannot arise, so
 the order matters only for diagnostics ([D-044][d-044]).
@@ -9470,27 +9504,19 @@ the order matters only for diagnostics ([D-044][d-044]).
 Which *frame* a write lands in remains wall-clock reality. **The drain makes
 the frame's outcome a pure function of the drained batches** ([D-379][d-379]).
 
-Because the roster is a fixed value at `run!`, the drain is fully compilable
-([D-106][d-106], [D-374][d-374]). The staging cells and their scatters form a heterogeneous but
-*known* tuple the frame function can specialize on, which means zero dynamic
-dispatch at frame top. That is the same per-configuration compile trade the
-[executor](#g-executor) (the compiled form of the stage execution order, [§9.7][s9-7]) already makes,
-now incurred only at stopped-sim points. The specialization is an
-implementation freedom the freeze creates, not an obligation ([D-106][d-106], [D-374][d-374]).
-Iterating a roster array costs a handful of dispatches per frame and remains
-acceptable.
+One function drains every writer. It walks the list of writers, which is fixed
+for the run ([§11.3][s11-3]), and each batch's marks. The roster freeze would let the
+frame specialize on the writers it holds ([D-374][d-374]). The framework does not take
+that freedom, since each roster and each claim would then compile a drain of its
+own.
 
-**A door compiles the drain of every writer of its run** ([D-544][d-544]). The loop calls each drain at every frame
-top, staged or not. A drain left uncompiled would compile inside the run's
-first frame, after the run's first anchor ([§10.7][s10-7]), and a paced run would start
-in [pacer debt](#g-pacing). The door is the first stopped-sim point that can
-compile a drain, because the compiled drain holds the run's trace, which the
-door creates. **Every door pays the compile**, whether or not its run
-advances, and no keyword turns it off ([D-544][d-544]). A door pays for a writer type
-once per process and per trace switch. With the trace on that is about 17 ms
-for a writer of 4 faces and 760 ms for one of 300. With it off it is 6 ms and
-500 ms. A later door finds the drain compiled and pays about 0.005 ms. The
-figures were measured in 2026-12 on Julia 1.13 and Apple Silicon.
+**A writer's construction compiles the write of each type it stages** ([D-558][d-558]).
+The write is the one part of a drain that depends on the model, and left
+uncompiled it would compile inside the first frame that applies one, after the
+run's first anchor ([§10.7][s10-7]). A paced run would start in [pacer debt](#g-pacing). A
+device's writer is built at `attach!`, the harness writer at the simulation's
+construction and at every roster change, and a replayed recording's at `replay!`.
+All are stopped-sim points.
 
 **No door compiles a writer's `stage!`** ([D-545][d-545]). `stage!` compiles at
 a stager's first call of each shape, the count and the types of its pairs, and
@@ -19215,7 +19241,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-083]: log.md#d-083--bind-output-device-reads-to-snapshot-paths-not-just-faces
 [d-084]: log.md#d-084--drop-the-unconnected-output-warning
 [d-085]: log.md#d-085--unpack-tuplenamedtuple-fields-as-container-children
-[d-086]: log.md#d-086--compile-the-executors-schedule-into-unrolled-statically-typed-entries
 [d-087]: log.md#d-087--freeze-the-device-roster-as-a-build-validated-immutable-value
 [d-088]: log.md#d-088--define-the-run-lifecycle-built--initialized--running--stoppederrored
 [d-089]: log.md#d-089--route-supervisor-gains-and-resets-through-ordinary-ports
@@ -19307,7 +19332,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-199]: log.md#d-199--the-reads-enumeration-returns-a-labeled-namedtuple-of-selectors
 [d-200]: log.md#d-200--the-harness-writer-has-its-own-cell-and-is-diagnostic-only
 [d-201]: log.md#d-201--the-terminal-account-closes-at-the-final-frame-top
-[d-202]: log.md#d-202--stage-batches-as-values-plus-touched-mask-never-union-tuples
 [d-203]: log.md#d-203--the-termination-record-carries-typed-sources-and-the-tail-residue
 [d-204]: log.md#d-204--rename-the-condition-algebras-symmetric-combinator-to-combine
 [d-205]: log.md#d-205--boundary-zero-publishes-every-discrete-output-stage-due-or-not
@@ -19598,6 +19622,15 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-546]: log.md#d-546--stage-exact-types-alone-at-no-allocation-on-either-writer-and-withdraw-the-peek
 [d-547]: log.md#d-547--read-the-ignored-stop-requests-off-the-policys-paths-with-no-mask
 [d-548]: log.md#d-548--take-the-wake-lock-at-publication-with-julias-own-lock-which-may-yield
+[d-553]: log.md#d-553--hold-selectors-and-read-sets-as-plain-data-and-read-a-signal-through-their-resolver
+[d-555]: log.md#d-555--resolve-the-wiring-once-by-an-index-of-what-feeds-each-face-and-read-each-declaration-once
+[d-556]: log.md#d-556--compile-every-call-to-one-kind-of-entry-in-chunks-that-no-type-above-them-names
+[d-558]: log.md#d-558--stage-into-typed-boxes-in-two-batches-that-a-writer-swaps-with-every-writer-one-record
+[d-559]: log.md#d-559--place-the-logs-retained-boundaries-on-a-ring-of-slots-by-arithmetic
+[d-560]: log.md#d-560--make-a-missing-init-an-arm-of-servicelifecycle
+[d-561]: log.md#d-561--advance-to-an-instant-with-t_to-and-let-replay-only-open-a-run
+[d-562]: log.md#d-562--hold-the-rosters-lock-while-a-door-opens-a-run
+[d-563]: log.md#d-563--write-a-refusals-text-where-its-check-fails-and-print-every-value-of-a-session-compactly
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
