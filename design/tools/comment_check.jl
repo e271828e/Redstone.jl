@@ -50,7 +50,7 @@ function check(path::String, api::Set{String})
             if name !== nothing && !(name in api)
                 text = filter(l -> !isempty(strip(replace(l, "\"\"\"" => ""))), lines[i:j])
                 # A diagnostic kind keeps its length until the exported-name audit.
-                kind = occursin(r"struct \w+ <: Diagnostic", lines[j + 1])
+                kind = occursin(r"struct \w+ <: (Diagnostic|Warning)", lines[j + 1])
                 kind || length(text) <= DOCSTRING_LINES ||
                     report(i, length(text), "docstring of `$name`")
                 any(l -> occursin(CITATION, l), text) &&

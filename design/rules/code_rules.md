@@ -48,12 +48,13 @@ Traps the code does not warn about, each hit more than once while building.
   and Julia raises nothing. `DeclarationShadowed` catches it at the build
   (D-246), off a foreign binding of a D-220 name in the component's module.
   The local-scope case above is the one it cannot reach;
-- **bareness is read off the declared value with `is_bare`**, never off the
-  keyed names or a name list of length one. A bare `y_types` and a named
-  `(y = T,)` key alike, as `(y = T,)`, so a test of `length(names) == 1`
-  reads a one-field named store as bare. `Decls` keeps the value as
-  declared, and `keyed_ins`/`keyed_outs`, `declared_at`, `_contract` and
-  `store_fields` give the keyed form to everything that reads by name. The
+- **bareness is read off a `Keyed`'s field `bare`**, never off its names or
+  a name list of length one. A bare `y_types` and a named
+  `(y = T,)` have the same names and values, so a test of `length(names) == 1`
+  reads a one-field named store as bare. A `Keyed` holds what a declaration
+  returned, its names and values in vectors, and everything that reads by name
+  takes it. `Declared` and `Decls` hold a contract so and a store as its author
+  wrote it, which `_keyed` turns into one. The
   headless sugar follows the declared shape. A one-field named store and a
   primitive with one named output refuse a headless address, and a bare
   payload, as `:store_shape` or `:port_shape`;
@@ -76,7 +77,9 @@ Traps the code does not warn about, each hit more than once while building.
   a field to a container the callee already holds so the value can be
   reached without one: that is how the plane came to hold the executor's
   table and the cursor the loop's stop hit (§12.6, D-261). A struct holds
-  what it owns or must retain across calls;
+  what it owns or must retain across calls. One exception stands. A writer's
+  `InputPort`s hold the table blocks their faces lie in, since the drain's
+  dynamic call would box a `SignalTable` argument (§11.4, D-558);
 - **an artifact holds declared facts; compile at the consumer, once.** A
   compiled form stored beside its declared one (the schedule's vectors
   beside its rows, an ignore mask stored on the policy beside its paths) is
@@ -94,19 +97,20 @@ Traps the code does not warn about, each hit more than once while building.
   walks alone, and D-289 records why the rule stops there;
 - **code that runs once per build takes a component, an assembly or the root
   unspecialized**: `@nospecialize` on the argument, and
-  `Base.@nospecializeinfer` on the walk's entry points `build`, `flatten_tree!` and
+  `Base.@nospecializeinfer` on the walk's entry points `build`, `flatten_tree` and
   `_walk!`. A closure created per component never captures a local that
   holds the instance, because a closure is a type per type of the locals it
   captures. It captures the `@nospecialize` argument itself, which it stores
-  untyped, or reads the instance from an entry's or the draft's field.
+  untyped, or reads the instance from an entry's field.
   Code the executor runs stays specialized (§9.7, D-289);
 - **a generator whose statements read a type parameter builds them in a
   `for` loop.** A comprehension or a `map` there is a closure that captures
   the type, and a closure is a type per type it captures, so the `collect`
   over it compiles again for every type the function is generated for.
-  `_record_size` and `_store_entries!` paid about 10 ms each per batch type
+  Two generators of the staging shim, gone since, paid about 10 ms each per
+  batch type
   (`design/increments/20261221_drain_compile/notes_drain_compile.md`). A
-  comprehension that captures no type, as `_apply!`'s, pays nothing. A helper
+  comprehension that captures no type pays nothing. A helper
   that a generator calls on a type takes it with `@nospecialize`, not through
   `where {P}`, and walks its fields by index, since `fieldtypes` returns a
   tuple and a loop over one compiles per length. The expression builders of

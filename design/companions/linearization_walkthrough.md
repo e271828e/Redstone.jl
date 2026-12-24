@@ -9,6 +9,11 @@ study note for increment 54, which built `src/linearize.jl`, and kept
 because the question it answers, how one evaluation yields four exact
 Jacobians, recurs.*
 
+*Since 2026-12-24 `linearize` takes no `width`. It runs at `ServiceDual`, eight
+directions at a time, as trim does ([D-551][d-551]), and one `apply!` writes every
+condition ([D-550][d-550]). Section 7 and the names `LinearizeDual` and `LinearizeTag`
+below are of the day this was written.*
+
 It builds the whole chain in order: what a linearization is, how
 forward-mode automatic differentiation computes one exactly, what the
 framework already had for it, and what `linearize` adds. One model runs
@@ -683,11 +688,13 @@ width the build already holds an activation for adds none.
 [d-274]: ../log.md#d-274--checkpoints-the-executors-state-as-one-value-restored-without-boundary-zero
 [d-276]: ../log.md#d-276--address-a-leaf-inside-a-port-value-by-a-dotted-leaf-address
 [d-509]: ../log.md#d-509--convert-at-a-conditions-entry-only-what-the-stores-write-cannot-lift
+[d-550]: ../log.md#d-550--apply-every-condition-through-one-resolved-plan-resolved-again-at-each-trim-evaluation
+[d-551]: ../log.md#d-551--evaluate-trim-and-linearization-at-one-public-scalar-servicedual-of-eight-directions
 [s12-6]: ../spec.md#126-run-lifecycle-and-partial-advance
 [s13-1]: ../spec.md#131-reporting-policy-collect-the-checks-fail-the-evaluations-fast
 [s14-1]: ../spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
 [s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
-[s14-3]: ../spec.md#143-resolution-flatten-validate-compile-once
-[s14-4]: ../spec.md#144-two-ways-to-apply-a-resolved-condition
+[s14-3]: ../spec.md#143-resolution-flatten-validate-convert
+[s14-4]: ../spec.md#144-applying-a-resolved-condition-and-the-read-selectors
 [s8-2]: ../spec.md#82-the-declaration-inventory
 [s9-4]: ../spec.md#94-activations-executable-sets-laziness-caching

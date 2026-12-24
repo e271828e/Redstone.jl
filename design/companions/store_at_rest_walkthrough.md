@@ -511,7 +511,7 @@ The brief states them as given; the log entry carries them.
 [s12-6]: ../spec.md#126-run-lifecycle-and-partial-advance
 [s13-4]: ../spec.md#134-runtime-failures-one-catch-site-an-execution-cursor
 [s14-1]: ../spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
-[s14-3]: ../spec.md#143-resolution-flatten-validate-compile-once
+[s14-3]: ../spec.md#143-resolution-flatten-validate-convert
 [s14-5]: ../spec.md#145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions
 [s14-6]: ../spec.md#146-root-input-totality-the-missing-value-error-and-the-override-combinator
 [s14-8]: ../spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report

@@ -326,7 +326,7 @@ and slip modes is a mechanics package's.
 | `RateLimiter{V}` | shipped | tier semantics; feedthrough, its bare output following its bare input within `rising Δt` up and `falling Δt` down per tick from `s0`; its `s_update` stores `y` |
 | `Backlash{V}` | shipped | `RateLimiter`'s sibling, admitted on tier semantics as the rate limiter was and priced as the one-liner it is: `y = clamp(s, u - w/2, u + w/2)`, its `s_update` storing `y` |
 | `DiscreteStateSpace` and `DiscreteTransferFunction`, the pair in `z` | shipped | the continuous pair mirrored over `AbstractDiscreteLinearSystem{FT}`, `s_update` for `x_deriv`; the period is the scope's and the component cannot check it; `linear_systems.md`, section 9 |
-| `DiscretizedStateSpace` and `DiscretizedTransferFunction`, from a continuous system | shipped | the zero-order hold taken per tick at the bundle's `Δt`, so the class and the initial condition are the continuous ones; `linear_systems.md`, section 9 |
+| `Discretized(continuous)`, over a `StateSpace` or a `TransferFunction` | shipped | the zero-order hold taken per tick at the bundle's `Δt`, so the class and the initial condition are the continuous ones; `linear_systems.md`, section 9 |
 | `DiscreteLimitedIntegrator{V, R}` | shipped | tier semantics by contrast: the continuous component's mode and four events are one `clamp` in `s_update`, with no mode store and no localization |
 | `Delay(; K, v0, taps)` | shipped | the tier's `z⁻ᴷ` in a ring store, `K` ticks of the component's own period ([§6.3][s6-3]), the one output `y`, or with `taps = true` the outputs `y` and `taps`, the last `K` inputs; `K = 1` the `UnitDelay` in keyword spelling |
 | a trapezoidal or backward-Euler integrator, and Tustin on the discretized pair | not admitted | all three feedthrough, which costs the loop break `DiscreteIntegrator` exists for; a Tustin design arrives discretized, through the pair in `z`; `linear_systems.md`, section 9.2 |
@@ -358,18 +358,19 @@ off the state from stage 1. The reset is the level form of
 
 | Component | Status | Mechanism |
 |---|---|---|
-| `PID(; Kp, …, hold, tracking)` over `Float64` or an `SArray` | shipped | one law, `u̇_int = Ki ε + (ref - u_raw) / Tt`, componentwise over a static vector, with two independent axes, the hold and the tracking reference `v`; the inputs only the integral term reads, `saturation`, `engaged`, `v` and the ports `Ki` and `Tt`, are `NoFeedthrough` |
-| `DiscretePID(; Kp, …, hold, tracking)` | shipped | the positional law carried to the discrete tier, the ports and their `NoFeedthrough` marks, the gate, the reference rule and the parameters shared through `AbstractPID{V, Hold, Track, Fixed}` |
+| `PID(; Kp, …, saturation, engaged, v)` over `Float64` or an `SArray` | shipped | one law, `u̇_int = Ki ε + (ref - u_raw) / Tt`, componentwise over a static vector, with every parameter a value or a port by `AsPort()`, the saturation code, the flag `engaged` and the tracking reference `v` among them ([D-554][d-554]); the ports only the integral term reads, `saturation`, `engaged`, `v`, `Ki` and `Tt`, are `NoFeedthrough` |
+| `DiscretePID(; Kp, …, saturation, engaged, v)` | shipped | the positional law carried to the discrete tier, the ports and their `NoFeedthrough` marks, the gate, the reference rule and the parameters shared through `AbstractPID{V, Fixed}` |
 | `LQRTracker(; K_fbk, K_fwd, …)` | shipped | the LQR tracker about a trim point; inputs `x`, `z` and `z_ref` as static vectors, outputs `u` and `u_raw` from stage 2; the inputs only the integral term reads, `z`, `saturation`, `engaged`, `v` and the ports `K_int` and `Tt`, are `NoFeedthrough`; gains designed outside, from `trim!` and `linearize`; no saturation output |
 | `DiscreteLQRTracker(; K_fbk, K_fwd, …)` | shipped | the tracker on the discrete tier over `AbstractLQRTracker`, with `LQRTracker`'s `NoFeedthrough` inputs, forward Euler on the integrator and the correction's exact step as `DiscretePID` |
 
-**`PID`.** The hold adds the saturation code that gates the integrator by sign
-and the flag `engaged` under which the error is gated off, not engaged taking
-precedence. The tracking reference `v` is what `u_raw` converges to while
+**`PID`.** The parameter `saturation` is the code that gates the integrator by sign,
+`0` by default. The flag `engaged`, `true` by default, gates the error off when it is
+false, and takes
+precedence. The tracking reference `v`, none by default, is what `u_raw` converges to while
 limited or not engaged, so a component not in command follows the selected
 command and engages bumplessly, with the fallback to the own `u` while free.
-Otherwise back-calculation runs against the own limits. The three ports are at
-the output's shape, and `Ki` sits inside the integral. The inputs only the
+Otherwise back-calculation runs against the own limits. The three are at
+the output's shape, and `Ki` sits inside the integral. The ports only the
 integral term reads, `saturation`, `engaged`, `v` and the ports `Ki` and `Tt`,
 are declared `NoFeedthrough` ([§8.2][s8-2], [D-500][d-500]). They make no feedthrough edge, so
 `v` may be wired from a memoryless function of the component's own `u`, such
@@ -448,8 +449,8 @@ row:
   from stage 1 as a rotation of the ring by the cursor, so the loop break
   stays.
 - Zero-Pole, shipped on 2026-11-06 as increment 89: a `zeros`, `poles`,
-  `gain` keyword path into `TransferFunction`,
-  `DiscreteTransferFunction` and `DiscretizedTransferFunction`, exclusive
+  `gain` keyword path into `TransferFunction` and
+  `DiscreteTransferFunction`, exclusive
   with `num` and `den`. Roots real or complex; a complex root with no conjugate
   partner, to a tolerance relative to the root, is refused, and the real
   coefficients then meet the existing refusals.
@@ -499,6 +500,7 @@ qualifies the two they share, `StateSpace` and `TransferFunction`.
 [d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [d-504]: ../log.md#d-504--name-a-junctions-inputs-and-an-unpacks-outputs-by-a-count-or-a-tuple-of-names
 [d-515]: ../log.md#d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
+[d-554]: ../log.md#d-554--take-a-controllers-saturation-engaged-and-v-as-ordinary-parameters
 [s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
 [s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
