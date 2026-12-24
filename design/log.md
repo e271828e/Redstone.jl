@@ -10467,6 +10467,9 @@ an isbits record, and a noisy frame allocates only its rings.
 - *A fixed-capacity tuple:* no compile per size, but a cap on the roster and
   a record's worth of bytes per unused slot in every snapshot.
 
+Annotation (2026-12-24): amended by [D-540][d-540]. The vector of records stays, but the loop
+rewrites the one its pooled snapshot holds, so a publication allocates none.
+
 ### D-242 — Name the resolution cases wiring, service and inspection, and retire "register" and "load-bearing" as spec vocabulary
 
 **Status.** ratified
