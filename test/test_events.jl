@@ -176,7 +176,7 @@ function test_events()
         end
 
         d = carried(@test_throws DiagnosticError{GuardForm} build(single(BadGuardForm())))
-        @test d.event === :go && d.observed === String
+        @test d.event === :go && d.observed === String && d.probed === nothing
 
         err = failure(() -> build(single(BadHandlerKey())))
         d = only(diagnostics(err))

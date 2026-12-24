@@ -1260,17 +1260,23 @@ function message(d::ConformanceFailure)
     "$(d.declared)" * _pin(d)
 end
 
-# Design: §9.5.
-"""A guard returning neither of the two admissible forms."""
+# Design: §9.5, D-053, D-179.
+"""
+A guard returning neither of the two admissible forms, at the probe, or at run
+time a type other than the one its probe returned.
+"""
 Base.@kwdef struct GuardForm <: Diagnostic
     path::String
     event::Symbol
     observed::Any
+    probed::Any = nothing                    # the type the probe returned; nothing at the probe itself
 end
 message(d::GuardForm) =
-    "$(_at_path(d.path)): event `$(d.event)`'s guard returns $(d.observed) — a guard is " *
-    "`Bool`-valued (non-localized) or returns the continuous sign value (localized) " *
-    "(§2.3, §10.4)"
+    "$(_at_path(d.path)): event `$(d.event)`'s guard returns $(d.observed)" *
+    (d.probed === nothing ? "" : ", and at the build's probe it returned $(d.probed)") *
+    " — a guard is `Bool`-valued (non-localized) or returns the continuous sign value " *
+    "(localized)" * (d.probed === nothing ? "" : ", the same form at every call") *
+    " (§2.3, §10.4)"
 
 # Design: §5.2, §8.2, §13.2, D-500.
 """

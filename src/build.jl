@@ -1160,12 +1160,14 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
         for name in keys(policies)
             push!(event_owner, ci)
             index = length(event_owner)
+            localized = policies[name] === :localized
             push!(guard_entries, compiled(FN_GUARD, declared_events[name].guard, ci, bundle,
-                                          input_addrs, output_addrs, index))
+                                          input_addrs, output_addrs,
+                                          GuardOut{localized ? Float64 : Bool}(index, name)))
             push!(handler_entries, compiled(FN_HANDLER, declared_events[name].handler, ci, bundle,
                                             input_addrs, output_addrs,
                                             HandlerOut(index, name, projection)))
-            push!(event_localized, policies[name] === :localized)
+            push!(event_localized, localized)
         end
     end
 

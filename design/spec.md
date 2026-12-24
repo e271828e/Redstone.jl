@@ -6425,10 +6425,17 @@ The guard check is form-aware rather than a flat `isa Bool`
 ([§2.3][s2-3]). A `Bool`-form guard's probed return is `Bool`, and a
 sign-form guard's is the nominal scalar. Guards run only at the nominal
 activation ([D-052][d-052]), so no parametrized-leaf case arises here. Any
-other probed return type is a build error naming both admissible forms.
+other probed return type is a `GuardForm` error naming both admissible forms.
 
-There is nothing further to check. The probed form *is* the detection policy
-([§10.4][s10-4], [D-179][d-179]), so no form/policy mismatch can be declared.
+The probed form *is* the detection policy ([§10.4][s10-4], [D-179][d-179]), so
+no form/policy mismatch can be declared. A later branch can still return
+another type. The guard `x.q > a && x.q - b` probes as `Bool`, and returns a
+number once `x.q` passes `a`.
+
+Such a return is a `GuardForm` error at run time, raised before the event is
+judged ([D-053][d-053]). The check runs wherever a guard does, a trial
+evaluation of localization included ([§10.4][s10-4]). It is one test against
+the probed type, and it folds away when the return type is inferred.
 
 #### The failure payload
 
@@ -7371,7 +7378,8 @@ flag is involved.
 
 The build reads the policy off the [probe](#g-probe) it already runs ([§9.3][s9-3], nominal
 [activation](#g-activation)). `StateEvent(guard, handler)` therefore carries no detection keyword
-([D-179][d-179]).
+([D-179][d-179]). A later return of another type is refused, and never changes
+the policy ([§9.5][s9-5]).
 
 Localization brackets a root, and only the sign form offers one. Because the
 form is the policy, a localized `Bool` guard cannot be written at all. It needs
@@ -17407,9 +17415,10 @@ activation):
   `:field_set` or `:field_type`, and a `shape` the form it was held to:
   `:ports`, `:namedtuple`, `:state`, `:x_init`, `:s_init`, `:stores` or
   `:mode`. The activation scalar rides for the pin hint. Simulation time rides the runtime carrier ([D-249][d-249]).
-- **`GuardForm`** ([§9.5][s9-5]). Error · build · fail-fast. Component path,
-  event name, observed probe return type; the message names both admissible
-  forms.
+- **`GuardForm`** ([§9.5][s9-5]). Error · build, at probe; runtime
+  thereafter · fail-fast, a `StepError` species at runtime. Component path,
+  event name, observed return type, and at runtime the type the probe
+  returned; the message names both admissible forms.
 - **`BundleFieldError`** ([§5.2][s5-2], [§13.2][s13-2]). Error · build, at
   probe; runtime thereafter · fail-fast, a `StepError` species at runtime.
   Component path, function family, the primitive's tier, requested field, the
