@@ -408,37 +408,35 @@ A diagnostic's message text is asserted only in `test_diagnostics.jl`'s
 rendering testset, and the build tests assert kind and payload. A new
 warning-severity kind joins that file's `warning_kinds`.
 
-**The gate** is the full suite under the sandbox flags:
+**The gate** is the full suite, run twice. The first run takes Julia's default
+flags, under which users run the package:
 
-    JULIA_LOAD_PATH="@" julia -t auto --startup-file=no --check-bounds=yes --warn-overwrite=yes --depwarn=yes --project=test test/runtests.jl
+    JULIA_LOAD_PATH="@" julia -t auto --startup-file=no --warn-overwrite=yes --depwarn=yes --project=test test/runtests.jl
 
-Every worker runs under these flags. `Base.julia_cmd()` carries all but the
+The second adds `--check-bounds=yes`, which checks every index that an
+`@inbounds` leaves unchecked, in the tree and in its dependencies. The flag
+changes the compiled code, so neither run stands for the other.
+
+Every worker runs under the driver's flags. `Base.julia_cmd()` carries all but the
 thread layout and `--warn-overwrite`, which the driver adds from its own,
 and `Distributed` passes on the load path and the project. The driver keeps
 the workers' BLAS threaded, which `Distributed` would pin to one thread.
 
-Every commit runs its routed subset under the same flags and no more, a
+Every commit runs its routed subset under the default flags and no more, a
 stage commit inside an increment and a loose fix outside one alike. A row
-that reads all of it is the gate. The gate also runs once per increment, by
-the cold reviewer, and again by the fixer after a review fix. And it runs
-before every push, on the tip to be pushed, unless that tip has already
+that reads all of it is the full suite under those flags. The gate runs once per
+increment, by the cold reviewer, and again by the fixer after a review fix. And
+it runs before every push, on the tip to be pushed, unless that tip has already
 passed it. The suite is green at every push.
-
-The suite also runs a second time under Julia's default flags, once per
-increment and before every push. `--check-bounds=yes` changes the compiled
-code, so the gate never runs the code that users run. The command is the gate's
-without that flag:
-
-    JULIA_LOAD_PATH="@" julia -t auto --startup-file=no --warn-overwrite=yes --depwarn=yes --project=test test/runtests.jl
 
 Keep each test function well under 10 000 basic blocks. Julia 1.13 can
 miscompile a larger function (llvm/llvm-project#138208).
 
-CI (`.github/workflows/CI.yml`) runs the gate on Linux
+CI (`.github/workflows/CI.yml`) runs the gate, each run a job, on Linux
 and Windows for every push to master and every pull request, and skips
 changes that touch only `docs/`, `design/` and Markdown files. A separate workflow
-(`.github/workflows/Coverage.yml`) runs the gate on Linux under
-`--code-coverage=@.` on the same triggers and uploads the result to
+(`.github/workflows/Coverage.yml`) runs the suite on Linux under
+`--check-bounds=yes` and `--code-coverage=@.` on the same triggers and uploads the result to
 Codecov. Julia tracks one path, and the repository root is the one that holds
 both `src/` and `ext/`. `test/` is instrumented with them, and the upload reads
 `src` and `ext` alone. Each worker writes `.cov` files of its own, and
@@ -477,9 +475,8 @@ any change to a name the examples import.
 can satisfy a dependency the suite never declared, `startup.jl`, the default
 environment and the stdlib directory, and each has already masked one. The
 load path `@` and the startup flag remove them, as `Pkg.test()`'s sandbox
-does. `--check-bounds=yes` ignores every `@inbounds` in the tree and its
-dependencies, which `Pkg.test()` does not (on 1.13 the test process inherits
-the parent's setting). Run `julia --project=. -e 'using Pkg; Pkg.test()'`
+does. `Pkg.test()` adds no bounds checks of its own (on 1.13 the test process
+inherits the parent's setting). Run `julia --project=. -e 'using Pkg; Pkg.test()'`
 only after a change to `Project.toml`, `test/Project.toml` or the workspace
 stanza: it proves the conventional entry point still resolves, and nothing
 else the gate does not.
