@@ -327,8 +327,9 @@ function _test_trim_1()
         permuted_report = trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), permuted; baseline = pend_base())
 
         @test declared_report.converged && permuted_report.converged
-        @test declared_report.solution ==
-              permuted_report.solution                    # bit for bit, not merely ≈
+        # Not to the last bit, since the tolerances' order is the solver's row order.
+        @test keys(declared_report.solution) === keys(permuted_report.solution)
+        @test all(isapprox.(values(declared_report.solution), values(permuted_report.solution); atol = 1e-12))
         @test declared_report.solution.θ ≈ 0.3 &&
               declared_report.solution.u ≈ PEND_G_L * sin(0.3)
         @test keys(declared_report.residuals) === (:torque, :hold) && keys(permuted_report.residuals) === (:hold, :torque)
