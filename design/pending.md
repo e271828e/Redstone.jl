@@ -12,6 +12,16 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **A diagnostic for a device hook that fails in the shutdown** (§11.8,
+  §12.4, §13.6, Appendix C). A throw of `shutdown!` or `unblock!`, and an
+  interrupt that cuts a `shutdown!`, leave one `@warn` and no more, so
+  `termination(sim)` does not show that a device may be out of its safe state.
+  A crash of its `loop` and a join timeout do show there, as `DeviceCrash` and
+  `DeviceJoinTimeout`. The item gives the failed hook a kind of its own in the
+  residue, with a log entry. The questions are one kind or two, whether the
+  `@warn` stays beside the presented residue, and which cell takes the report
+  of a hook that ran on the device's own task or after an abandoned join.
+  Stage reached: agreed in principle on 2026-12-24, not designed.
 - **The floor as an adaptive run's first step** (§10.2, D-452, D-460,
   D-461). `reset_stepper!` puts back a proposal of zero, so a run that
   `init!` opens starts at the floor and grows, and the starting bound
