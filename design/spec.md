@@ -10582,11 +10582,11 @@ published ([D-201][d-201], [D-203][d-203]).
 #### Allocation
 
 **On a quiet frame nothing allocated scales with diagnostic activity** ([D-241][d-241],
-[D-369][d-369]). The sentinel swap allocates nothing. **The per-writer status costs one
-small vector of records per publication** ([D-241][d-241]), beside the snapshot
-allocation per [boundary](#g-boundary) (a published consistency point) that [§11.2][s11-2] already
-accepts. That is the same GC-over-reuse trade, a roster-sized vector rather than
-a snapshot type per roster size ([D-241][d-241]).
+[D-369][d-369]). The sentinel swap allocates nothing. The per-writer status allocates nothing
+either. At each [boundary](#g-boundary) (a published consistency point) the loop
+rewrites the vector of records that its pooled snapshot already holds
+([§11.2][s11-2], [D-540][d-540]). A take copies that vector with the rest of the snapshot. It is a
+roster-sized vector rather than a snapshot type per roster size ([D-241][d-241]).
 
 **The per-kind counters are a fixed-shape isbits record, never a `Dict`**
 ([D-136][d-136], [D-369][d-369]). The closed kind set ([Appendix C][sC]) licenses that, because it makes
@@ -10597,9 +10597,8 @@ writer's own task. A drained non-empty ring is frozen into the snapshot and can
 never be written again, so the writer allocates a fresh ring lazily at its next
 emission. Each accepted emission copies the ring it extends, because the cell
 hands its batch to the drain by compare-and-swap, and a batch the drain may
-have taken is never written. That cost, too, lands on the writer's task, and it
-is the same GC-over-reuse trade [§11.2][s11-2] makes when it rejects preallocated snapshot
-buffers. The rate limit is therefore an allocation bound as well. The worst
+have taken is never written. That cost, too, lands on the writer's task. The rate
+limit is therefore an allocation bound as well. The worst
 case per diagnostic cell per frame is sixteen accepted emissions, each copying a
 ring of at most sixteen values, and everything past them is an integer
 increment. The zero-allocation invariant, scoped to the stepping
@@ -11792,7 +11791,7 @@ original's did ([§10.2][s10-2], [D-452][d-452]). A throw inside the copy or the
 settling leaves the model not consistent and arrives as a `StepError` with host
 `:restore`, its pointer the state's frame ([§13.4][s13-4], [D-441][d-441], [D-527][d-527]).
 
-`restore!(sim, cp)` takes the four recording keywords `init!` takes. It checks
+`restore!(sim, cp)` takes the five recording keywords `init!` takes. It checks
 the state's deployment and fingerprint against the simulation's as replay checks
 the [trace header](#g-trace-header) (the trace's fixed preamble), and a
 mismatch is `CheckpointMismatch` ([§12.7][s12-7]). It checks the state's `t`
