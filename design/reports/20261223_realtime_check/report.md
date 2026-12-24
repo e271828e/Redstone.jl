@@ -46,9 +46,7 @@ schedule. `results/tables.md` holds every column.
   on `fix`. The 2026-12-22 report saw the same on `base`. Three runs a row
   cannot tell the trees apart by them.
 
-Blocks B to F were not run: 40 staged faces, BS3, a log past `log_max`, 600
-small components, the churn device, the wake, busy processes and the hot stager.
-They take 143 min.
+Blocks B to F ran the following night, on the fixed tree. Section 6 has them.
 
 ## 2. Why the loop compiles
 
@@ -132,6 +130,53 @@ LLVM 5 times of 5, and on `base` 0 of 3.
   compiled, and it never compiles the code that users run. A second run at
   default flags takes about five minutes. That is for the user to rule.
 
-## 6. Left
+## 6. Blocks B to F, on the fixed tree
 
-Blocks B to F of the campaign, 143 min, on the fixed tree.
+Run on the night of 2026-12-23 to 24, 288 runs and three sets of repeats. `new` is
+`8a91641b`, which holds both remedies and the ports, and `base` is `4d330e95` as before.
+The conditions are those of section 1. No run failed. **No comparison of the two trees
+speaks against `new`.**
+
+| row | runs a tree | base: late, worst | new |
+|---|---|---|---|
+| 40 staged faces, 80 % load | 3 | 0, 0.07 ms | 0, 0.07 ms |
+| 600 small components | 3 | 0, 0.06 ms | 0, 0.09 ms |
+| 40 events in every frame | 3 | 0, 0.06 ms | 0, 0.07 ms |
+| a log past `log_max` | 3 | 6, 0.8 ms | 0, 0.06 ms |
+| BS3 | 3 + 10 | 0, 0.07 ms | 33, 1.7 ms |
+| a device that stages without pause | 10 | 30, 15.6 ms | 15, 0.8 ms |
+| the same load with no device | 10 | 0, 0.2 ms | 0, 0.09 ms |
+| a device that makes 33 kB a frame, 80 % load | 10 + 10 | 186, 5.3 ms | 250, 2.0 ms |
+| waiting devices, no other process | 3 | 0, 0.04 ms | 0, 0.04 ms |
+| waiting devices, 6 busy processes | 3 + 5 + 10 | 1 256, 159 ms | 3 490, 136 ms |
+| waiting devices, 20 busy processes | 3 | 27 326 of 30 000 | 27 357 of 30 000 |
+
+- **The cost is 0.6 to 0.8 µs a frame**, read from the median compute of the rows on a
+  quiet machine, small components and events included. Beside 6 processes it is 1.3 µs. Under the hot stager `new` is 6 µs faster.
+- **No frame compiled on either tree**, and neither loop made garbage on a quiet machine.
+- **Three rows leaned against `new` at first**, so ten more runs a tree were made of each,
+  with the trees taking turns to go first. The rule to judge them by was set
+  before they ran. None of the leanings came back.
+  - BS3's 33 late frames fell in one run. The ten repeats had none on either tree.
+  - The allocating device had 158 against 222. The repeats had 28 and 28.
+  - Beside 6 processes, block D had 76 against 213 and block E 369 against 2 924. The
+    repeats had 811 against 353. Over all 18 runs a tree the odds of chance are 0.4. A run
+    holds from 1 to 1 593 late frames, so a small difference would not show.
+- **`new` collects 23 % more often beside an allocating device**, 98 times a run against
+  80, in every set. Each collection is shorter, by 13 % at the median in block C, and the
+  total time was 9 % up there and level in the repeats. Both trees make the same bytes a
+  frame. The cause is not known.
+- **Waking the waiting devices costs frames beside 6 processes**, on both trees. Waking
+  nobody left 4 late frames in 30 000 where the present way left 213. Taking the lock
+  only if free never found it taken and still left 94, so the lock is not the cause. A
+  polled count left 32, but its devices saw every other boundary alone.
+- **A loop on a spawned task fares far worse there**, 7 576 late frames in 50 000 on `new`
+  and 5 451 on `base`, against 2 924 and 369 from the root task.
+
+The user's messages reached the session during block E. No row was dropped or rerun for it.
+`results/tables.md` holds every column, and `B.txt` to `I.txt` the rows. G, H and I are the
+repeats.
+
+## 7. Left
+
+Nothing of the campaign. The cause of the extra collections is open.

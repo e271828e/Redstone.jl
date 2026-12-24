@@ -5,8 +5,8 @@
 #          stopped campaign resumes with the same command. `touch <out-dir>/STOP` ends it after the run in progress.
 #   smoke  one short run a row, repeat 1 alone, into <out-dir>.
 # Rows labelled `<row>@<tree>` of one block and one repeat run back to back, so only they compare.
-#   base is 4d330e95, new is 141cd280, fix is new with the chunks compiled at the door
-#   and a whole port read off a snapshot without the resolver.
+#   base is 4d330e95 and new is 8a91641b, streamline with both fixes of the paced run, the two accepted API commits and the ports of section 9 of its report. Block A ran before them,
+#   on 141cd280 and a `fix` tree that this copy does not hold, so run blocks B to F here.
 H="$(cd "$(dirname "$0")" && pwd)"; T="$(dirname "$H")"; MODE="$1"; D="$2"; shift 2
 [ $# -gt 0 ] || set -- A B C D E F
 OVER=${OVER:-7}                       # seconds a run costs beside its measured length
@@ -29,6 +29,7 @@ one() { # tree label key=value...   block and i from the caller
   if echo "$res" | grep -q '^RESULT'; then echo "DONE $key" >> "$O"; else echo "FAILED $block $key" | tee -a "$O"; fi
 }
 both() { one base "$@"; one new "$@"; }                 # the row speaks about the tree
+turns() { if [ $((i % 2)) = 1 ]; then both "$@"; else one new "$@"; one base "$@"; fi; }   # the trees take turns to go first
 three() { one base "$@"; one new "$@"; one fix "$@"; }  # and about the remedy
 reps() { [ "$MODE" = smoke ] && echo 1 || seq "$1"; }
 B5="busy=0.5 iters=12300"; B65="busy=0.65 iters=15990"; B8="busy=0.8 iters=19680"
@@ -90,6 +91,15 @@ F() { for i in $(reps 10); do                            # r1's hot stager, the 
   both hot log=off device=hot $B8 seconds=60
   both alone log=off device=none sink=on $B8 seconds=60
   one new spin log=off device=spin sink=on $B8 seconds=60
+done; }
+G() { for i in $(reps 10); do                            # more repeats of block B's bs3, one of whose runs on new was late
+  turns bs3_more log=off device=none alg=bs3 $B8 seconds=20
+done; }
+H() { for i in $(reps 10); do                            # more repeats of block C's b80_today, whose late frames leaned against new
+  turns b80_more log=off device=gui+churn $B8 seconds=20
+done; }
+I() { for i in $(reps 10); do                            # more repeats of block D's l6_today, whose late frames leaned against new
+  turns l6_more log=off device=wake load=6 $B5 seconds=10
 done; }
 all=0
 if [ "$MODE" = plan ]; then

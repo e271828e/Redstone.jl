@@ -273,8 +273,6 @@ script fails on the original too.
 ## 8. Not verified
 
 - Linux and Windows. CI has not run.
-- Paced lateness on the new code. The data plane and the loop both changed, so
-  `../20261222_lateness_campaign/` describes the original.
 - Each commit alone. Every group's end had a full suite and most commits a
   named set, but some had neither.
 - The inspector's whole browser suite.
