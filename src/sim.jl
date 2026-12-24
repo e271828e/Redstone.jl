@@ -1470,20 +1470,23 @@ end
 
 # Design: §12.4, D-198, D-203, D-268.
 # Entered masked, and masked again whenever its `try` is left (see `_advance!`).
-# The first interrupt to land drops the `unblock!`s left and the joins' time,
-# and the loop resumes past the entries settled.
+# An interrupt skips the `unblock!` it cuts and drops the joins' time, and the
+# loop resumes past the `unblock!`s begun and the entries settled.
 """
 Wake every waiter, then `unblock!` each entry and join its task, or `shutdown!` it here
 where `tasks` is `nothing`.
 """
 function _tail!(sim::Simulation, entries, tasks::Union{Nothing,Vector{Task}})
     try Base.sigatomic_end() catch end          # an interrupt pending here asked for this stop alone
+    unblocked = Ref(tasks === nothing ? length(entries) : 0)   # entries whose `unblock!` began
     settled, interrupted = 0, false             # entries joined, reported or shut down
     while true
         try
-            _finish!(sim)                       # ahead of the unmask, so no interrupt leaves `wake` locked
+            _finish!(sim)                       # masked, so no interrupt leaves `wake` locked
+            for i in unblocked[]+1:length(entries)
+                _unblock!(entries[i], unblocked)
+            end
             Base.sigatomic_end()
-            tasks === nothing || interrupted || foreach(_unblock!, entries)
             deadline = interrupted ? 0.0 : time() + sim.control.join_timeout
             for i in settled+1:length(entries)
                 released = tasks === nothing || _join(tasks[i], deadline)

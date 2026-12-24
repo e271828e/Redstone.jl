@@ -554,10 +554,11 @@ function _shutdown!(entry::RosterEntry)
 end
 
 # Design: §12.4(3).
-"""Run the device's `unblock!`, logging a throw and passing an interrupt on."""
-function _unblock!(entry::RosterEntry)
+# Entered and left masked, as `_shutdown!` is.
+"""Run the device's `unblock!`, counted in `begun`, logging a throw and passing an interrupt on."""
+function _unblock!(entry::RosterEntry, begun::Ref{Int})
     try
-        invokelatest(unblock!, entry.dev)
+        invokelatest(_run_hook, unblock!, entry.dev, begun)
     catch err
         err isa InterruptException && rethrow()
         @warn "unblock! of $(_who(entry)) threw; its task can now exit only " *

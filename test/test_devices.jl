@@ -239,6 +239,18 @@ function loop(dev::Compiling, handle)
     nothing
 end
 
+# A blocked device whose `unblock!` the operator's Ctrl-C cuts, as it would a hang,
+# so its body stays blocked until the test releases it (§12.4).
+mutable struct CutUnblock <: AbstractDevice
+    release::Channel{Int}
+    unblocks::Int
+    log::Vector{Symbol}
+end
+CutUnblock() = CutUnblock(Channel{Int}(1), 0, Symbol[])
+unblock!(dev::CutUnblock) = (dev.unblocks += 1; throw(InterruptException()))
+shutdown!(dev::CutUnblock) = (push!(dev.log, :shutdown); nothing)
+loop(dev::CutUnblock, handle) = (take!(dev.release); nothing)
+
 # Hooks that throw on the way out, `unblock!` on the calling task and
 # `shutdown!` on the device's own (§13.6).
 struct ThrowingHooks <: AbstractDevice end
@@ -1407,6 +1419,41 @@ function _test_devices_2()
               ["device 1 (Wedged)", "device 2 (Stubborn)"]
         foreach(dev -> put!(dev.release, 1), devs)   # abandonment is not a kill
         @test timedwait(() -> all(dev -> last(dev.log, 1) == [:shutdown], devs), 10.0) === :ok
+    end
+
+    @testset "an interrupt that cuts an unblock! skips that one alone, and so does the next (§12.4)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
+        cuts, blocked = (CutUnblock(), CutUnblock()), (Blocked(), Blocked())
+        foreach(dev -> attach!(sim, dev, Enumerated()), (cuts[1], blocked[1], cuts[2], blocked[2]))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        t0 = time()
+        @test quiet_run!(sim; t_end = 0.3) === nothing
+        @test time() - t0 < 15.0                 # no join took the 30 s cap
+        @test all(dev -> dev.unblocks == 1, cuts)
+        @test all(dev -> !isopen(dev.ch), blocked)
+        @test lifecycle(sim) === :stopped && termination(sim).source === EndTimeReached()
+        loop_residue = only(r for r in termination(sim).residue if r.who == "loop")
+        named = [d.who for d in loop_residue.recent if d isa DeviceJoinTimeout]
+        @test allunique(named) && ["device 1 (CutUnblock)", "device 3 (CutUnblock)"] ⊆ named
+        # An unblocked device leaves by itself, named or not.
+        @test timedwait(() -> all(dev -> dev.log == [:shutdown], blocked), 10.0) === :ok
+        foreach(dev -> put!(dev.release, 1), cuts)   # abandonment is not a kill
+        @test timedwait(() -> all(dev -> dev.log == [:shutdown], cuts), 10.0) === :ok
+    end
+
+    @testset "an interrupt just ahead of an unblock! leaves it to run, once (§12.4)" begin
+        sigint_raising() do
+            sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
+            devs = (Compiling(:unblock!), Blocked())
+            foreach(dev -> attach!(sim, dev, Enumerated()), devs)
+            init!(sim, set(u = (a = 0.0, b = 0.0)))
+            @test quiet_run!(sim; t_end = 0.3) === nothing
+            @test count(==(:unblock), devs[1].log) == 1
+            @test !isopen(devs[2].ch)
+            @test timedwait(() -> all(dev -> count(==(:shutdown), dev.log) == 1, devs), 10.0) === :ok
+            @test lifecycle(sim) === :stopped && termination(sim).source === EndTimeReached()
+            @test !sigint_pending()
+        end
     end
 
     @testset "an interrupt pending as the tail starts costs the devices neither their unblock! nor their join (§12.4, D-268)" begin

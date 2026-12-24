@@ -11281,6 +11281,11 @@ with devices still reported by name (`DeviceJoinTimeout`). The run still
 ends `stopped`. Escalation during the tail shortens it and never reclassifies
 the run. A forced throw that cuts a frame is the frame's failure, above.
 
+An interrupt that cuts a device's `unblock!` skips that call alone, and the
+tail still calls the `unblock!` of every device left. It takes the joins' time
+as any interrupt in the tail does, so an unblocked device that has not yet
+finished is named too, though its own task still runs its `shutdown!`.
+
 ### 12.5 Scripts and the mid-run mutation doctrine
 
 This section settles what the [periphery](#g-periphery) (everything outside the loop that
