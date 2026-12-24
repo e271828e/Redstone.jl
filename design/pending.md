@@ -196,11 +196,14 @@ breaking user code, and each may benefit from user feedback first.
   (`src/descriptor.jl`).
   In `src/devices.jl` and `src/sim.jl`, `rg 'sigatomic|InterruptException'`
   finds the masks that go. Among them are those that run a device's hook once
-  (`_run_hook`, `_shutdown!`, `_unblock!`, `_tail!`) and let Ctrl-C past a hung
-  logger. One gap is left to this item. A Ctrl-C that lands as a device's task
-  ends (`_wrap`) can be lost where device tasks share thread 1, as under
-  `-t 1,0`, and the run goes on until a second press or its end. A request that
-  stays set cannot be lost so.
+  (`_run_hook`, `_shutdown!`, `_unblock!`, `_tail!`). Two gaps are left to this
+  item. A Ctrl-C that lands as a device's task ends (`_wrap`) can be lost where
+  device tasks share thread 1, as under `-t 1,0`, and the run goes on until a
+  second press or its end. A request that stays set cannot be lost so. And a
+  logging backend that hangs on a warning of the tail or on the residue
+  (`_present_residue`) takes several fast presses to leave. Unmasking the log
+  alone is no cure. Julia's logging catches the interrupt itself, and the stop
+  it asked for is lost.
   It covers a staging cell's busy span too, which a forced interrupt leaves
   busy for good (§11.4, D-545).
   No interrupt handling is added before then, since the new delivery replaces
