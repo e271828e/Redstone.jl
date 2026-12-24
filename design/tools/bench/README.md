@@ -1,0 +1,59 @@
+# Comparing the performance of two revisions
+
+    python3 design/tools/bench/compare.py <old> <new> [first_run] [frame] [lateness] [--smoke] [--anyway]
+
+`<old>` and `<new>` are git revisions, or `.` for the working tree of this
+checkout with its uncommitted changes. Without a part it runs all three.
+
+| part | what it measures | time |
+|---|---|---|
+| `first_run` | seconds from `build` to the end of a first `run!`, each in a fresh process, for four models | 4 min |
+| `frame` | nanoseconds and bytes of a warm frame, for the same models with their log, and for the bare loop over 1 to 300 component types and 1 to 100 event units | 4 min |
+| `lateness` | paced runs at 1 kHz: late frames, the worst delay, time spent compiling, collections and bytes a frame | about 30 min |
+
+`--smoke` runs each part once, in 20 to 40 seconds, to test the tool. It marks
+nothing.
+
+The tool runs on a Mac. It supports revisions from `c961b321` on. It copies this
+checkout's `Manifest.toml` into both trees. It refuses to start on battery, or
+while another Julia process runs, an editor's language server included.
+`--anyway` overrides both.
+
+Leave the machine alone during a run. `lateness` turns the display off, waits
+150 s, and turns it on again at its end. Stop a run with Ctrl-C. The same
+command goes on from there and reuses what it has measured. Trees, compiled code
+and results take 240 MB in `~/.cache/redstone-bench/<old>-<new>/`. Delete that
+folder, or a part's file in its `results/`, to measure again.
+
+## The rows of `lateness`
+
+| row | what it would show |
+|---|---|
+| `unwarmed` | the loop compiles in the first frames. The run is its process's first, with a staging device |
+| `event` | the first firing of an event compiles in its frame, a plain event at 5 s and a localized one at 10 s |
+| `signal` | reading four signals at every boundary makes garbage |
+| `staging` | staging, the drains, a whole log (1.6 GB) and the trace cost frames |
+| `allocating` | a device's garbage, about 22 kB a frame, delays the loop |
+| `waiting` | waking two waiting devices, beside one that polls, delays the loop |
+
+A frame is late when it starts more than 200 µs after its schedule.
+`compiled_ms` holds what compiles as the run opens too, so in `unwarmed` read
+`worst_ms`.
+
+## Reading a table
+
+`old` and `new` are medians over the runs. A spread is the largest run less the
+smallest. The trees take turns to go first. A `*` marks a difference of medians
+larger than both spreads, for better or for worse. It says nothing else. One
+disturbed run widens a spread and can hide a loss, so look at the spreads too,
+and measure again where one stands out.
+
+As an example and not a limit, both trees at `de861889` on an Apple M4 with Julia
+1.13.5, on 2026-12-24 with other work running. No row was marked.
+
+| row | figure | median | largest spread |
+|---|---|---|---|
+| small, aircraft, repeated, distinct | first run, s | 0.33, 0.40, 0.67, 2.15 | 0.05, 0.05, 0.04, 0.08 |
+| the same | frame, µs | 0.88, 0.59, 8.3, 5.6 | 0.04, 0.03, 0.18, 0.42 |
+| 1, 16, 64, 300 component types | frame, ns | 128, 224, 749, 3 460 | 7, 20, 235, 318 |
+| 1, 20, 100 event units | frame, ns | 180, 770, 8 430 | 13, 50, 486 |
