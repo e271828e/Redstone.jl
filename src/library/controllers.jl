@@ -155,7 +155,7 @@ through a lag, `ẏf = (w - yf) / τd`. One law moves the integral term:
 
 Three keywords, `saturation`, `engaged` and `v`, fill the slots `ε` and `ref`
 over the error `e` by the table of [`AbstractAntiWindupController`](@ref). Each
-is a value or, given as [`AsPort()`](@ref AsPort), an input.
+is a value or, given as [`AsPort()`](@ref Redstone.Library.AsPort), an input.
 
 `saturation` is an `Int8` code such as a [`LimitedIntegrator`](@ref) publishes
 for the path downstream. It gates the error by sign. `engaged` is a `Bool` that
@@ -484,7 +484,7 @@ one channel per control input. One law moves it:
 Three keywords, `saturation`, `engaged` and `v`, fill the slots `ε` and `ref`
 over the integrator input `e = K_int (z_ref - z)`. They fill them channel by
 channel, by the table of [`AbstractAntiWindupController`](@ref). Each is a value
-or, given as [`AsPort()`](@ref AsPort), an input, as in [`PID`](@ref).
+or, given as [`AsPort()`](@ref Redstone.Library.AsPort), an input, as in [`PID`](@ref).
 
 `saturation`, a code per channel from the path downstream, gates each channel
 whose code agrees with the sign of its integrator input. `engaged`, a flag per
