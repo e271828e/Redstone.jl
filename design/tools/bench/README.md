@@ -42,8 +42,8 @@ and exits with 1. The same command runs them again.
 | `waiting` | waking two waiting devices, beside one that polls, delays the loop |
 
 `busy_us` is the time of a frame that the pacer did not spend waiting, compute
-included. The compute leaves about 160 µs of each frame free, so a cost below
-that makes no frame late and shows in `busy_us` alone.
+included. In most rows about 160 µs of each frame stay free. A cost below that may
+make few frames late or none, so read `busy_us` first.
 
 A frame is late when it starts more than 200 µs after its schedule. Its start is
 stamped a quarter into its compute, and the earliest stamp of the run sets the
