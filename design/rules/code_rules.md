@@ -418,7 +418,19 @@ stage commit inside an increment and a loose fix outside one alike. A row
 that reads all of it is the gate. The gate also runs once per increment, by
 the cold reviewer, and again by the fixer after a review fix. And it runs
 before every push, on the tip to be pushed, unless that tip has already
-passed it. The suite is green at every push. CI (`.github/workflows/CI.yml`) runs the gate on Linux
+passed it. The suite is green at every push.
+
+The suite also runs a second time under Julia's default flags, once per
+increment and before every push. `--check-bounds=yes` changes the compiled
+code, so the gate never runs the code that users run. The command is the gate's
+without that flag:
+
+    JULIA_LOAD_PATH="@" julia -t auto --startup-file=no --warn-overwrite=yes --depwarn=yes --project=test test/runtests.jl
+
+Keep each test function well under 10 000 basic blocks. Julia 1.13 can
+miscompile a larger function (llvm/llvm-project#138208).
+
+CI (`.github/workflows/CI.yml`) runs the gate on Linux
 and Windows for every push to master and every pull request, and skips
 changes that touch only `docs/`, `design/` and Markdown files. A separate workflow
 (`.github/workflows/Coverage.yml`) runs the gate on Linux under
