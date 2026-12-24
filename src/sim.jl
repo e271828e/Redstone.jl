@@ -1468,10 +1468,10 @@ function _finish!(sim::Simulation)
     nothing
 end
 
-# Design: §12.4, D-198, D-203, D-268.
+# Design: §12.4, D-198, D-203, D-268, D-564.
 # Entered masked, and masked again whenever its `try` is left (see `_advance!`).
-# An interrupt skips the `unblock!` it cuts and drops the joins' time, and the
-# loop resumes past the `unblock!`s begun and the entries settled.
+# An interrupt skips the `unblock!` it cuts, or drops the time of joins begun, and
+# the loop resumes past the `unblock!`s begun and the entries settled.
 """
 Wake every waiter, then `unblock!` each entry and join its task, or `shutdown!` it here
 where `tasks` is `nothing`.
@@ -1479,7 +1479,7 @@ where `tasks` is `nothing`.
 function _tail!(sim::Simulation, entries, tasks::Union{Nothing,Vector{Task}})
     try Base.sigatomic_end() catch end          # an interrupt pending here asked for this stop alone
     unblocked = Ref(tasks === nothing ? length(entries) : 0)   # entries whose `unblock!` began
-    settled, interrupted = 0, false             # entries joined, reported or shut down
+    settled, joining = 0, false                 # entries joined, reported or shut down, and whether that began
     while true
         try
             _finish!(sim)                       # masked, so no interrupt leaves `wake` locked
@@ -1487,7 +1487,8 @@ function _tail!(sim::Simulation, entries, tasks::Union{Nothing,Vector{Task}})
                 _unblock!(entries[i], unblocked)
             end
             Base.sigatomic_end()
-            deadline = interrupted ? 0.0 : time() + sim.control.join_timeout
+            deadline = joining ? 0.0 : time() + sim.control.join_timeout
+            joining = true
             for i in settled+1:length(entries)
                 released = tasks === nothing || _join(tasks[i], deadline)
                 Base.sigatomic_begin()          # settled as one with its release or report, so neither repeats
@@ -1499,7 +1500,6 @@ function _tail!(sim::Simulation, entries, tasks::Union{Nothing,Vector{Task}})
             return nothing
         catch err
             err isa InterruptException || rethrow()
-            interrupted = true
         end
     end
 end

@@ -11302,16 +11302,24 @@ termination record, where the run ended, and takes the lifecycle out of
 presentation therefore finds both written. Only a throw inside those few
 writes can cut them short and leave the lifecycle `running`.
 
-**A second interrupt during the tail collapses the remaining joins
+**An interrupt that lands in the joins collapses the remaining ones
 immediately** ([D-132][d-132], [D-394][d-394]). That is (5)'s abandonment path taken at once,
 with devices still reported by name (`DeviceJoinTimeout`). The run still
 ends `stopped`. Escalation during the tail shortens it and never reclassifies
 the run. A forced throw that cuts a frame is the frame's failure, above.
 
-An interrupt that cuts a device's `unblock!` skips that call alone, and the
-tail still calls the `unblock!` of every device left. It takes the joins' time
-as any interrupt in the tail does, so an unblocked device that has not yet
-finished is named too, though its own task still runs its `shutdown!`.
+**An interrupt that cuts a device's `unblock!` skips that call alone**
+([D-564][d-564]). The tail still calls the `unblock!` of every device left, and
+the joins keep their full `join_timeout`. Each interrupt gets past one obstacle.
+Take a camera and a motor, two devices attached in that order. The camera's
+`unblock!` hangs, and the operator presses Ctrl-C. The motor is then unblocked,
+and `run!` waits for the motor's `shutdown!` rather than report it as timed out.
+The camera was never unblocked, so it may use the whole `join_timeout`, unless a
+further interrupt lands in the joins.
+
+**An interrupt that lands in the tail ahead of the joins and cuts no `unblock!`
+costs nothing** ([D-564][d-564]). One pending just ahead of an `unblock!` leaves
+that call to run, and the joins keep their time.
 
 ### 12.5 Scripts and the mid-run mutation doctrine
 
@@ -19664,6 +19672,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-561]: log.md#d-561--advance-to-an-instant-with-t_to-and-let-replay-only-open-a-run
 [d-562]: log.md#d-562--hold-the-rosters-lock-while-a-door-opens-a-run
 [d-563]: log.md#d-563--write-a-refusals-text-where-its-check-fails-and-print-a-group-a-model-and-a-runs-records-compactly
+[d-564]: log.md#d-564--leave-the-joins-their-time-when-an-interrupt-cuts-an-unblock
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

@@ -84,15 +84,17 @@ Base.CoreLogging.handle_message(backend::RaisingBackend, level, text, args...; k
 
 # The obligation met: a blocking wait made interruptible by unblock! (§12.4(3)).
 # `entered` says the body is past its `running` check, so its `take!` will
-# raise once the channel closes, parked by then or not.
+# raise once the channel closes, parked by then or not. `teardown` is how long
+# its `shutdown!` takes, in seconds.
 mutable struct Blocked <: AbstractDevice
     ch::Channel{Int}
     entered::Threads.Atomic{Bool}
+    teardown::Float64
     log::Vector{Symbol}
 end
-Blocked() = Blocked(Channel{Int}(1), Threads.Atomic{Bool}(false), Symbol[])
+Blocked(teardown = 0.0) = Blocked(Channel{Int}(1), Threads.Atomic{Bool}(false), teardown, Symbol[])
 unblock!(dev::Blocked) = (close(dev.ch); nothing)
-shutdown!(dev::Blocked) = (push!(dev.log, :shutdown); nothing)
+shutdown!(dev::Blocked) = (dev.teardown > 0 && sleep(dev.teardown); push!(dev.log, :shutdown); nothing)
 function loop(dev::Blocked, handle)
     while running(handle)
         dev.entered[] = true
@@ -353,6 +355,17 @@ function interrupt_parked(task, waited_on)
         unlock(waited_on)
     end
     true
+end
+
+# The same throw into `task` parked in a join of the tail (§12.4), whose timer only
+# Base's table of live handles names. The timer fires every 10 ms, so a throw that
+# just misses the park is tried again.
+function interrupt_joining(task)
+    timedwait(10.0; pollint = 0.001) do
+        timers = lock(() -> [h for h in keys(Base.uvhandles) if h isa Timer], Base.preserve_handle_lock)
+        i = findfirst(timer -> parked_in(task, timer.cond), timers)
+        i !== nothing && interrupt_parked(task, timers[i].cond)
+    end === :ok
 end
 
 # A `Staller` under the root input `in`, its paced loop compiled by a short
@@ -1378,7 +1391,9 @@ function _test_devices_2()
         @test any(d -> d isa FiringBudget, only(termination(errored).residue).recent)
     end
 
-    @testset "an interrupt during the tail collapses the joins, the device named (§12.4, D-268)" begin
+    @testset "an interrupt in the joins collapses them, the device named (§12.4, D-394, D-564)" begin
+        # The first interrupt cuts the `unblock!` and leaves the join its time, so
+        # the second finds the calling task parked there.
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
         dev = Wedged()
         attach!(sim, dev, Enumerated())
@@ -1388,7 +1403,7 @@ function _test_devices_2()
             sent = interrupt_parked(tail_task, dev.hook)
             # a regression fails below rather than hangs
             sent || (lock(dev.hook); try notify(dev.hook) finally unlock(dev.hook) end)
-            sent
+            sent && interrupt_joining(tail_task)
         end
         t0 = time()
         logs, _ = Test.collect_test_logs() do
@@ -1412,9 +1427,10 @@ function _test_devices_2()
         @test dev.log == [:released, :shutdown]
     end
 
-    @testset "a second interrupt in the tail still names every device, and each once (§12.4, D-394)" begin
+    @testset "repeated interrupts in the tail still name every device, and each once (§12.4, D-394, D-564)" begin
         # The first interrupt cuts the first device's `unblock!`. The tail resumes at
         # its head, on `wake`, which the observer holds, and the second lands there.
+        # Both come ahead of the joins, so the third finds them with their time.
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
         devs = (Wedged(), Stubborn())
         foreach(dev -> attach!(sim, dev, Enumerated()), devs)
@@ -1424,11 +1440,12 @@ function _test_devices_2()
         observer = Threads.@spawn begin
             timedwait(() -> parked_in(caller, devs[1].hook), 10.0) === :ok || return false
             lock(wake)
-            try
+            sent = try
                 interrupt_parked(caller, devs[1].hook) && interrupt_parked(caller, wake.lock.cond_wait)
             finally
                 unlock(wake)
             end
+            sent && interrupt_joining(caller)
         end
         t0 = time()
         @test quiet_run!(sim; t_end = 0.3) === nothing
@@ -1447,8 +1464,11 @@ function _test_devices_2()
         cuts, blocked = (CutUnblock(), CutUnblock()), (Blocked(), Blocked())
         foreach(dev -> attach!(sim, dev, Enumerated()), (cuts[1], blocked[1], cuts[2], blocked[2]))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
+        caller = current_task()
+        observer = Threads.@spawn interrupt_joining(caller)   # ends the joins of the two left blocked
         t0 = time()
         @test quiet_run!(sim; t_end = 0.3) === nothing
+        @test fetch(observer)
         @test time() - t0 < 15.0                 # no join took the 30 s cap
         @test all(dev -> dev.unblocks == 1, cuts)
         @test all(dev -> !isopen(dev.ch), blocked)
@@ -1462,10 +1482,25 @@ function _test_devices_2()
         @test timedwait(() -> all(dev -> dev.log == [:shutdown], cuts), 10.0) === :ok
     end
 
-    @testset "an interrupt just ahead of an unblock! leaves it to run, once (§12.4)" begin
+    @testset "an interrupt that cuts an unblock! leaves the joins their time (§12.4, D-564)" begin
+        # The slow `shutdown!` starts at its device's `unblock!`, after the cut, so a
+        # tail that drops the time returns ahead of it and names the device.
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
+        cut, slow = CutUnblock(), Blocked(0.5)
+        foreach(dev -> attach!(sim, dev, Enumerated()), (cut, slow))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        put!(cut.release, 1)                     # its body returns, so only `slow` is waited for
+        @test quiet_run!(sim; t_end = 0.3) === nothing
+        @test cut.unblocks == 1
+        @test slow.log == [:shutdown]            # shut down by the time `run!` returned
+        @test !any(d isa DeviceJoinTimeout for r in termination(sim).residue for d in r.recent)
+        @test lifecycle(sim) === :stopped && termination(sim).source === EndTimeReached()
+    end
+
+    @testset "an interrupt just ahead of an unblock! leaves it to run, once, and the joins their time (§12.4, D-564)" begin
         sigint_raising() do
             sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
-            devs = (Compiling(:unblock!), Blocked())
+            devs = (Compiling(:unblock!), Blocked(0.5))
             foreach(dev -> attach!(sim, dev, Enumerated()), devs)
             init!(sim, set(u = (a = 0.0, b = 0.0)))
             @test quiet_run!(sim; t_end = 0.3) === nothing
@@ -1473,7 +1508,8 @@ function _test_devices_2()
             @test COMPILE_DEPTH[:unblock!] > COMPILE_DEPTH[:unmasked]   # compiled under the mask
             @test count(==(:unblock), devs[1].log) == 1
             @test !isopen(devs[2].ch)
-            @test timedwait(() -> all(dev -> count(==(:shutdown), dev.log) == 1, devs), 10.0) === :ok
+            @test all(dev -> count(==(:shutdown), dev.log) == 1, devs)   # joined
+            @test !any(d isa DeviceJoinTimeout for r in termination(sim).residue for d in r.recent)
             @test lifecycle(sim) === :stopped && termination(sim).source === EndTimeReached()
             @test !sigint_pending()
         end
