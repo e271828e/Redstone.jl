@@ -25,7 +25,11 @@ jobs:
       - uses: julia-actions/cache@v3
       - name: Instantiate the workspace
         run: julia --project=test -e 'using Pkg; Pkg.instantiate()'
-      - name: Run the gate under coverage
+      # Built under coverage, the package image would inline less, and
+      # test_precompile.jl pins what a fresh process compiles beside it.
+      - name: Build the package without coverage
+        run: JULIA_LOAD_PATH="@" julia --startup-file=no --check-bounds=yes --project=test -e 'using Redstone'
+      - name: Run the suite under coverage
         run: >-
           JULIA_LOAD_PATH="@" julia -t auto --startup-file=no --check-bounds=yes
           --warn-overwrite=yes --depwarn=yes --code-coverage=@.
