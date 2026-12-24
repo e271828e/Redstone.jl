@@ -151,6 +151,23 @@ speaks against `new`.**
 | waiting devices, 6 busy processes | 3 + 5 + 10 | 1 256, 159 ms | 3 490, 136 ms |
 | waiting devices, 20 busy processes | 3 | 27 326 of 30 000 | 27 357 of 30 000 |
 
+**Corrected on 2026-12-24: beside 6 processes `new` had about 1 081 late frames, not
+3 490, against 1 256 on `base`.** `rt4.jl` guesses when the pacer moves its schedule. A
+wrong guess makes every frame up to the next move read late by one constant amount. In
+one run of block E about 1 440 frames read 2.55 ms late while the loop kept its period.
+`harness/rescore.py` finds such stretches in the per-frame dumps and takes the error off.
+
+| block E, waiting devices, 6 busy processes | counted | rescored |
+|---|---|---|
+| `new`, from the root task | 2 924 | 515 |
+| `new`, on a spawned task | 7 576 | 7 293 |
+| `base`, on a spawned task | 5 451 | 5 440 |
+
+Of the rows above, no other changes, and one run of block D loses 26 late frames. The
+figures above and below are left as first counted. `results/rescored.txt` has every row
+of blocks B to I. Block A kept no dumps, and `rt3.jl` of `../20261222_lateness_campaign/`
+guesses the same way and was not checked. The dumps, 176 MB, are not in the repository.
+
 - **The cost is 0.6 to 0.8 µs a frame**, read from the median compute of the rows on a
   quiet machine, small components and events included. Beside 6 processes it is 1.3 µs. Under the hot stager `new` is 6 µs faster.
 - **No frame compiled on either tree**, and neither loop made garbage on a quiet machine.

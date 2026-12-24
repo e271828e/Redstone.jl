@@ -1,0 +1,82 @@
+row                           runs  counted  rescored
+B-bs3@base                       3        0         0
+B-bs3@new                        3       33        33
+B-events40@base                  3        0         0
+B-events40@new                   3        0         0
+B-hil40@base                     3        0         0
+B-hil40@new                      3        0         0
+B-small_log@base                 3        6         6
+B-small_log@new                  3        0         0
+B-small_model@base               3        0         0
+B-small_model@new                3        0         0
+C-b50_1MB@new                    3        0         0
+C-b50_4MB@new                    3        1         1
+C-b50_today@base                 3        5         5
+C-b50_today@new                  3       11        11
+C-b65_1MB@new                    3        4         4
+C-b65_4MB@new                    3        6         6
+C-b65_today@base                 3        9         9
+C-b65_today@new                  3        7         7
+C-b80_1MB@new                   10      136       136
+C-b80_1MB_nofit@new              3       27        27
+C-b80_4MB@new                    3       37        37
+C-b80_today@base                10      158       158
+C-b80_today@new                 10      222       222
+D-l0_none@new                    3        0         0
+D-l0_poll@new                    3        0         0
+D-l0_today@base                  3        0         0
+D-l0_today@new                   3        0         0
+D-l0_try@new                     3        0         0
+D-l20_none@new                   3    27056     27056
+D-l20_poll@new                   3    26522     26522
+D-l20_today@base                 3    27326     27326
+D-l20_today@new                  3    27357     27357
+D-l20_try@new                    3    27288     27288
+D-l6_none@new                    3        4         4
+D-l6_none_spawn@new              3        1         1
+D-l6_none_t4@new                 3        4         4
+D-l6_poll@new                    3       32        32
+D-l6_today@base                  3       76        76
+D-l6_today@new                   3      213       213
+D-l6_today_spawn@new             3     3084      3058
+D-l6_today_t4@new                3      103       103
+D-l6_try@new                     3       94        94
+E-calm50_off@base                5        0         0
+E-calm50_off@new                 5        0         0
+E-calm50_on@base                 5        0         0
+E-calm50_on@new                  5        0         0
+E-calm80_off@base                5       34        34
+E-calm80_off@new                 5       52        52
+E-calm80_on@base                 5       21        21
+E-calm80_on@new                  5       24        24
+E-p0_spawn@new                   3        3         3
+E-p6_none_off@new                5      119       119
+E-p6_none_on@new                 5       95        95
+E-p6_none_pin@new                3       44        44
+E-p6_poll_off@new                5      247       247
+E-p6_poll_on@new                 5     3064      3064
+E-p6_today_off@base              5      369       369
+E-p6_today_off@new               5     2924       515
+E-p6_today_on@base               5     5451      5440
+E-p6_today_on@new                5     7576      7293
+E-p6_today_pin@new               5      496       496
+F-alone@base                    10        0         0
+F-alone@new                     10        0         0
+F-hot@base                      10       30        30
+F-hot@new                       10       15        15
+F-spin@new                      10      143       143
+G-bs3_more@base                 10        0         0
+G-bs3_more@new                  10        0         0
+H-b80_more@base                 10       28        28
+H-b80_more@new                  10       28        28
+I-l6_more@base                  10      811       811
+I-l6_more@new                   10      353       353
+
+The runs that change
+D-l6_today_spawn@new-2                  830       804
+E-p6_today_off@new-3                   1593       156
+E-p6_today_off@new-4                   1033        61
+E-p6_today_on@base-3                   1342      1331
+E-p6_today_on@new-1                    1315      1071
+E-p6_today_on@new-4                    1420      1397
+E-p6_today_on@new-5                    1319      1303
