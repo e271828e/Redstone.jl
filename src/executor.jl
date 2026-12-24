@@ -172,6 +172,7 @@ end
 @inline function _commit!(entry::Entry{FN_HANDLER,XT}, returned, buffers::Buffers{T}) where {XT,T}
     (; event, projection) = entry.out
     returned isa NamedTuple || _refuse_handler_return(entry.path, event, typeof(returned))
+    _check_handler_keys(returned, XT, entry.mstore, entry.path, event)
     haskey(returned, :x) && flatten_state!(buffers.xbuf, entry.x_off, returned.x, XT, T,
                                            entry.path, :handler, :state, event)
     haskey(returned, :m) && _merge_modes!(entry.mstore, returned.m, entry.path, :handler, event)
@@ -183,6 +184,33 @@ end
 @noinline _refuse_handler_return(path::String, event::Symbol, observed::Type) =
     refuse(ConformanceFailure(; path, what = "handler", event, reason = :return_type,
                               shape = :stores, observed))
+
+# Design: §5.2, §9.5, D-287.
+"""
+A `HandlerReturnKey` for each key of the return type `observed` that names no
+store, where a store's type, `X` or `M`, is `Nothing` if the component lacks it.
+"""
+Base.@nospecializeinfer function _undeclared_keys(path::String, event::Symbol,
+                                                  @nospecialize(X::Type), @nospecialize(M::Type),
+                                                  @nospecialize(observed::Type))
+    stores = Symbol[]
+    X === Nothing || push!(stores, :x)
+    M === Nothing || push!(stores, :m)
+    Diagnostic[HandlerReturnKey(; path, event, key, stores)
+               for key in _field_names(observed) if key ∉ stores]
+end
+
+# Design: §9.5, D-235, D-287.
+"""Throw the first `HandlerReturnKey` of `returned`, or do nothing where every key names a store."""
+@generated function _check_handler_keys(returned::NamedTuple, ::Type{XT}, mstore::MS, path::String,
+                                        event::Symbol) where {XT,MS}
+    isempty(_undeclared_keys("", :_, XT, MS, returned)) ||
+        return :(_refuse_handler_keys(path, event, XT, MS, typeof(returned)))
+    nothing
+end
+@noinline _refuse_handler_keys(path::String, event::Symbol, @nospecialize(X::Type),
+                               @nospecialize(M::Type), @nospecialize(observed::Type)) =
+    refuse(first(_undeclared_keys(path, event, X, M, observed)))
 
 # Design: §9.5, D-151, D-235.
 """

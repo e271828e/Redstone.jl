@@ -988,20 +988,13 @@ function _check_handler(entry::ComponentEntry, name::Symbol, returned)
     path, (; x, m) = entry.path, entry.declared
     what = "handler"        # the event rides beside it, and the renderer composes the two
     returned isa NamedTuple || _refuse_handler_return(path, name, typeof(returned))
-    stores = Symbol[]
-    x === nothing || push!(stores, :x)
-    m === nothing || push!(stores, :m)
-    diags = Diagnostic[]
-    for key in _field_names(typeof(returned))
-        key in stores ||
-            push!(diags, HandlerReturnKey(path = path, event = name, key = key, stores = stores))
-    end
+    diags = _undeclared_keys(path, name, typeof(x), typeof(m), typeof(returned))
     # Only for a declared store, or the key check's omission is reported twice
     # in different words.
-    haskey(returned, :x) && :x in stores &&
+    haskey(returned, :x) && x !== nothing &&
         append!(diags, _mismatches(path, "$what `x`", name, :state, typeof(x),
                                    typeof(returned.x), Float64))
-    haskey(returned, :m) && :m in stores &&
+    haskey(returned, :m) && m !== nothing &&
         append!(diags, _mismatches(path, what, name, :mode, typeof(m), typeof(returned.m), Float64))
     refuse_any(diags)
     nothing

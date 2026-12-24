@@ -215,6 +215,28 @@ late_mode_guard(::LateHandlerReturn, (; m, t)) = t - 0.05 * (m.k + 1)
 late_return_handler(::LateHandlerReturn, (; m)) = m.k == 0 ? (m = (k = m.k + 1,),) : nothing
 state_events(::LateHandlerReturn) = (fire = StateEvent(late_mode_guard, late_return_handler),)
 
+# The probe sees the first firing; the second returns `late`, whose keys the test picks.
+struct LateHandlerKey{R<:NamedTuple} <: AbstractComponent
+    late::R
+end
+m_init(::LateHandlerKey) = (k = 0,)
+x_init(::LateHandlerKey) = nothing
+y_types(::LateHandlerKey) = (k = Int,)
+y_state(::LateHandlerKey, (; m)) = (k = m.k,)
+late_mode_guard(::LateHandlerKey, (; m, t)) = t - 0.05 * (m.k + 1)
+late_key_handler(c::LateHandlerKey, (; m)) = m.k == 0 ? (m = (k = m.k + 1,),) : c.late
+state_events(::LateHandlerKey) = (fire = StateEvent(late_mode_guard, late_key_handler),)
+
+# A handler that writes the modes of a component that has none, on the second firing.
+struct LateUndeclaredMode <: AbstractComponent end
+x_init(::LateUndeclaredMode) = (q = 0.0,)
+y_types(::LateUndeclaredMode) = (q = Float64,)
+y_state(::LateUndeclaredMode, (; x)) = (q = x.q,)
+x_deriv(::LateUndeclaredMode, _) = (q = 1.0,)
+late_undeclared_guard(::LateUndeclaredMode, (; x)) = x.q - 0.05
+late_undeclared_handler(::LateUndeclaredMode, (; t)) = t < 0.07 ? (x = (q = 0.0,),) : (m = (k = 1,),)
+state_events(::LateUndeclaredMode) = (fire = StateEvent(late_undeclared_guard, late_undeclared_handler),)
+
 function failures_runtime()
     @testset "the cursor names the last phase and no component after a quiet frame (§13.4, D-502)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//50)
@@ -1176,6 +1198,24 @@ function failures_conformance()
         @test err.cause.reason === :return_type && err.cause.observed === Nothing
         @test err.cursor.fn === :handler
         @test lifecycle(sim) === :errored
+    end
+
+    @testset "a handler key that names no store on the second firing is refused (§5.2, §9.5)" begin
+        for (component, key, stores) in ((LateHandlerKey((z = 1.0,)), :z, [:m]),
+                                         (LateHandlerKey((m = (k = 2,), z = 1.0)), :z, [:m]),
+                                         (LateHandlerKey((x = (q = 1.0,),)), :x, [:m]),
+                                         (LateUndeclaredMode(), :m, [:x]))
+            sim = Simulation(single(component); Δt_frame = 1//100)
+            init!(sim)
+            err = failure(() -> run!(sim; t_end = 0.2))
+            @test err isa StepError{HandlerReturnKey}
+            @test err.cause.path == "c" && err.cause.event === :fire
+            @test err.cause.key === key && err.cause.stores == stores
+            @test err.cursor.fn === :handler
+            @test lifecycle(sim) === :errored
+            # The keys are checked before any write.
+            component isa LateHandlerKey && @test modes(sim, "c") == (k = 1,)
+        end
     end
 end
 
