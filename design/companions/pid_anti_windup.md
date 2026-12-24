@@ -27,7 +27,9 @@ numbers, and section 8 what the episode says about the framework. Section
 static vectors, makes any parameter a port and adds the setpoint weights.
 Section 11, added on 2026-10-14 with the LQR tracker, adds the hold's
 second input `engaged`, records the standby axis it replaced, and adds the
-discrete PID's saturation output.
+discrete PID's saturation output. On 2026-12-24 the two axes became three
+ordinary parameters, `saturation`, `engaged` and `v` ([D-554][d-554]). The law is unchanged,
+and the sections below spell it with them.*
 
 ## 1. Windup
 
@@ -132,31 +134,33 @@ to be short.
 
 ## 4. The two axes and the law
 
-Two independent choices remain. The hold adds two input ports and the
-tracking reference one, each at the PID's output shape, so a vector PID
-takes static vectors of its width.
+Two independent choices remain. Each is spelled by ordinary parameters of the PID,
+a value or a port by `AsPort()` as every other is ([D-554][d-554]), at the PID's output
+shape, so a vector PID takes static vectors of its width.
 
-- **The hold**, `hold = true`: the loop tells the PID its condition
-  through two independent inputs, `saturation::Int8`, the code of the path
-  downstream, and `engaged::Bool`, whether the PID is in command. The code
+- **The hold**, `saturation = AsPort()` or `engaged = AsPort()`: the loop tells the
+  PID its condition through two independent parameters. `saturation::Int8` is the
+  code of the path downstream, `0` by default, and `engaged::Bool` says whether the
+  PID is in command, `true` by default. The code
   gates the error by sign, `gate(e) = saturation == sign(e) ? 0 : e`; not
-  engaged, the error is gated to zero whatever the code.
-- **The tracking reference**, `tracking = true`: the input `v`, the value
+  engaged, the error is gated to zero whatever the code. A PID takes either port
+  without the other.
+- **The tracking reference**, `v = AsPort()` or a value: the value
   `u_raw` converges to while the PID is not free, in place of the own
-  clamped output `u`.
+  clamped output `u`. It is `nothing` by default, for none.
 
 The derivative is one line, `u̇_int = Ki · ε + (ref - u_raw) / Tt`, and the
 variants are the table of its two slots over the channel's condition:
 
-| condition | `ε` | `ref`, own `u` | `ref`, tracking `v` |
+| condition | `ε` | `ref` without `v` | `ref` with `v` |
 |---|---|---|---|
-| no hold inputs | `e` | `u` | `v` |
+| neither `saturation` nor `engaged` a port | `e` | `u` | `v` |
 | free | `e` | `u` | `u` |
 | limited | `gate(e)` | `u` | `v` |
 | not engaged | `0` | `u` | `v` |
 
 Free is a zero code while engaged, limited a nonzero code while engaged, and
-not engaged takes precedence over the code. The three hold rows are one
+not engaged takes precedence over the code. The three rows under it are one
 rule: `v` is a value to converge to while the path cannot follow or another
 PID flies the plant, meaningless while the PID is free, so the reference
 falls back to `u` while the path is free. Without the hold there is no way
@@ -176,8 +180,8 @@ correction is identically zero, so the default `Tt = Inf` is its honest
 spelling; with own limits it is plain windup against them, allowed because
 the constructor cannot tell a fence never touched from a mistake. With `v`
 the correction is the only path through which `v` reaches the integrator,
-so `tracking = true` with a fixed infinite `Tt` is refused at construction;
-a scheduled `Tt` is the model's to keep finite ([D-385][d-385]).
+so a `v` with a fixed infinite `Tt` is refused at construction;
+a scheduled `Tt` is the model's to keep finite ([D-554][d-554]).
 
 **Why the hold does not win over everything.** It is tempting to conclude
 that with the saturation input in hand no correction is needed at all. That holds for a
@@ -275,14 +279,13 @@ for it during free transients.
 
 ## 7. The decision, and the numbers
 
-The PID is `PID{Hold, Track}` in `Redstone.Library`: two `Bool` type
-parameters, one per axis, since whether a port exists is a declaration;
-instance data `Kp`, `Ki`, `Kd`, `τd`, `Tt`, `u_min`, `u_max`, with `Ki = Kd
-= 0`, `τd = 0.1`, `Tt = Inf` and infinite limits as defaults, so the plain
-spelling is a P controller and every mechanism is opted into; inputs `r` and
-`y`, plus `saturation` and `engaged` with the hold and `v` with tracking;
-outputs `u`, clamped,
-and `u_raw`; states `u_int` and `yf`; one `x_deriv` with two one-line helpers
+The PID is `PID` in `Redstone.Library`. Its instance data are the gains, the
+limits and the three anti-windup parameters, with `Ki = Kd
+= 0`, `τd = 0.1`, `Tt = Inf`, infinite limits, `saturation = 0`, `engaged = true`
+and `v = nothing` as defaults, so the plain
+spelling is a P controller and every mechanism is opted into. Its inputs are `r` and
+`y`, plus a port for each parameter given as `AsPort()`. Its outputs are `u`, clamped,
+and `u_raw`, its states `u_int` and `yf`, and one `x_deriv` calls two one-line helpers
 for the gate and the reference. A simplified assembly of library components,
 the first cell as a `Group`, stays in the tests as the inspector's example
 beside the PID; it is not a library row.
@@ -316,7 +319,7 @@ integrator to every inner transient, and improves gated tracking, which
 pays nothing while the path is free. On peak, the hold alone beats ungated
 tracking at its better `Tt`, and the two together beat both.
 
-All four variants build under `(Float64, LinearizeDual)`, the tracking one
+All four variants build under `(Float64, ServiceDual)`, the tracking one
 also with `v` wired from a memoryless clamp of its own output, since `v` is
 `NoFeedthrough` ([D-500][d-500]). At a free operating point the two hold variants
 linearize as the plain PID, `A = [0 0; 0 -1/τd]`, `B = [Ki -Ki; 0 1/τd]`,
@@ -349,9 +352,9 @@ hold variant a one-liner.
 
 ## 9. The discrete tier
 
-`DiscretePID{Hold, Track}` is the PID of section 7 with `s = (u_int, yf)` in
-place of `x`. Same seven fields, the same ports plus the output `saturated`,
-section 11's addition, the same two axes, the same law. A
+`DiscretePID` is the PID of section 7 with `s = (u_int, yf)` in
+place of `x`. Same parameters, the same ports plus the output `saturated`,
+section 11's addition, and the same law. A
 user moves a controller onto the discrete tier by changing a name, and the
 anti-windup reasoning of sections 3 and 4 carries over unchanged. The
 velocity form stays uncarried (section 6).
@@ -368,14 +371,16 @@ of the own `u` closes no cycle on this tier either. The limits stay inside.
 
 ```julia
 function y_feedthrough(c::DiscretePID, (; s, u, Δt))
-    d = (u.y - s.yf) / (c.τd + Δt)                          # backward Euler on the filter
-    u_raw = c.Kp * (u.r - u.y) + s.u_int - c.Kd * d
-    (u = clamp(u_raw, c.u_min, c.u_max), u_raw = u_raw, saturated = saturation_code(u_raw, c.u_min, c.u_max))
+    p = merge(c.fixed, u)                                   # each parameter, a field or a port
+    d = (u.y - s.yf) / (p.τd + Δt)                          # backward Euler on the filter
+    u_raw = p.Kp * (u.r - u.y) + s.u_int - p.Kd * d
+    (u = clamp(u_raw, p.u_min, p.u_max), u_raw = u_raw, saturated = saturation_code(u_raw, p.u_min, p.u_max))
 end
 function s_update(c::DiscretePID, (; s, u, y, Δt))
-    β = -expm1(-Δt / c.Tt)                                  # 0 at Tt = Inf, 1 at Tt = 0
-    (u_int = s.u_int + Δt * c.Ki * gated_error(c, u.r - u.y, u) + β * (correction_reference(c, u, y) - y.u_raw),
-     yf    = s.yf + Δt * (u.y - s.yf) / (c.τd + Δt))
+    p = merge(c.fixed, u)
+    β = -expm1(-Δt / p.Tt)                                  # 0 at Tt = Inf, 1 at Tt = 0
+    (u_int = s.u_int + Δt * p.Ki * gated_error(p, u.r - u.y) + β * (correction_reference(p, u, y) - y.u_raw),
+     yf    = s.yf + Δt * (u.y - s.yf) / (p.τd + Δt))
 end
 ```
 
@@ -406,14 +411,11 @@ does not already give.
 
 **The law is shared, not the type.** The inputs, the gate and the
 reference rule are identical in both PIDs, and the outputs differ by
-`saturated` alone. With `parameters`, which fetches the
-nine parameters, and `direct_parameters`, which fetches the seven the
-direct law reads, they earn a supertype in the `AbstractLinearSystem` style,
-`AbstractPID{V, Hold, Track, Fixed}`, which carries them or inherits them from
+`saturated` alone. So they earn a supertype in the `AbstractLinearSystem` style,
+`AbstractPID{V, Fixed}`, which carries what they share or inherits it from
 `AbstractAntiWindupController` (section 10). The
 stores and the stages sit on each concrete type, and the field `fixed`
-repeats in the discrete struct, since an abstract type carries none. The
-continuous `PID` reparents in one line.
+repeats in the discrete struct, since an abstract type carries none.
 
 **Two smaller points.** The hold wires from either tier, a continuous
 `LimitedIntegrator`'s code read at the tick or a `DiscreteLimitedIntegrator`
@@ -443,11 +445,12 @@ per channel: a free channel at zero error never consults `sign` of a
 zero-valued `Dual`. Every product with a parameter and every division by one
 is dotted, since `SVector * SVector` is a shape error.
 
-**Every parameter a `V`.** The components are `PID{V, Hold, Track, Fixed}` and
-`DiscretePID{V, Hold, Track, Fixed}` over `AbstractPID{V, Hold, Track, Fixed}`,
+**Every parameter a `V`.** The components are `PID{V, Fixed}` and
+`DiscretePID{V, Fixed}` over `AbstractPID{V, Fixed}`,
 `V` first as in `LimitedIntegrator{V, L, R}`. Each parameter of the roster
-`PID_PARAMETERS = (:Kp, :Ki, :Kd, :τd, :Tt, :u_min, :u_max, :b, :c)` is a
-`V`, and the stores start at `zero(V)`. The keywords given as values
+`saturation`, `engaged`, `v`, `Kp`, `Ki`, `Kd`, `τd`, `Tt`, `u_min`, `u_max`, `b`,
+`c` is a `V`, but for `saturation` and `engaged`, an `Int8` and a `Bool` of `V`'s
+shape, and the stores start at `zero(V)`. The keywords given as values
 broadcast to one shape by `GaussianWhiteNoise`'s idiom. The shape is the sum
 of their `zero`s, each value is `Float64.(value .+ shape)`, and `V` is the
 shape's type. `promote` cannot serve, since `promote(1.0, SVector(1.0,
@@ -455,37 +458,30 @@ shape's type. `promote` cannot serve, since `promote(1.0, SVector(1.0,
 a vector PID with uniform gains spells at least one keyword as a vector,
 `Kp = @SVector fill(2.0, 3)`, as the integrators take their shape from `s0`.
 
-**A parameter becomes a port by `AsPort()`.** Any of the nine may be an
+**A parameter becomes a port by `AsPort()`.** Any parameter of the roster may be an
 input port instead of a field, spelled `Kp = AsPort()` with the marker type
 `AsPort`. It takes no part in the shape, and when every value-carrying
 keyword is scheduled `V` is `Float64`. The struct stores the fixed
-parameters alone, one function fetches all nine, and a second fetches the
-seven the direct law reads:
+parameters alone, and a law reads every parameter off one merge:
 
 ```julia
-struct PID{V, Hold, Track, Fixed} <: AbstractPID{V, Hold, Track, Fixed}
-    fixed::Fixed      # the parameters that are not ports, each a `V`, in roster order
+struct PID{V, Fixed} <: AbstractPID{V, Fixed}
+    fixed::Fixed      # the parameters that are not ports, in roster order
 end
-parameters(c::AbstractPID, u) = NamedTuple{PID_PARAMETERS}(merge(c.fixed, u))
-direct_parameters(c::AbstractPID, u) = NamedTuple{PID_DIRECT_PARAMETERS}(merge(c.fixed, u))
+p = merge(c.fixed, u)     # the first line of each stage
 ```
 
-`merge` resolves at compile time, and the selection lays the nine out in
-roster order however the merged keys are staggered. With `Ki` and `u_min`
-scheduled the merge reads `(:Kp, :Kd, :τd, :Tt, :u_max, :b, :c, :r, :y,
-:Ki, :u_min)`, the bundle's order last; the selection reads the same nine
-whichever way the bundle lists them. Port and parameter names never
-collide, so merging the whole input bundle is safe. The ports are section
-4's four arms, now `data_ports`, merged by `u_types` with one `V` port
-per scheduled name, wrapped as `NoFeedthrough{V}` for `Ki` and `Tt`.
-`y_feedthrough` calls `direct_parameters`, since its bundle lacks those two
-ports, and the update laws call `parameters`.
+`merge` resolves at compile time. Port and parameter names never
+collide, so merging the whole input bundle is safe. `u_types` declares one port per
+parameter that is not in `fixed`, typed as the field would be. The ports that only
+the integral term reads, `saturation`, `engaged`, `v`, `Ki` and `Tt`, are wrapped as
+`NoFeedthrough`, so `y_feedthrough`'s bundle lacks them.
 
 **Nothing dispatches on the scheduled set.** Each set is one `Fixed` type,
-and a scheduled gain and a fixed gain enter the same expression, so the 512
-sets share every method. `Hold` and `Track` keep type parameters of their
-own because they change the law. They pick the gate and the reference, and
-their four arms read as section 4's table.
+and a scheduled gain and a fixed gain enter the same expression, so all the
+sets share every method. The reference rule asks one thing of the set, whether
+`saturation` or `engaged` is a port. With neither, nothing tells the PID when to
+follow `v`, so it follows it always.
 
 **A scheduled port is an ordinary input.** `u` is a stage-2 output, so
 every input its bundle carries is a feedthrough edge (section 3, [§5.3][s5-3]).
@@ -529,8 +525,9 @@ On both tiers `u = clamp(u_raw, u_min, u_max)`.
 Added on 2026-10-14, when the LQR tracker joined the library
 (`lqr_tracker.md`) and its cascade architecture was laid against the two
 axes. Both additions apply to `PID` and `DiscretePID` as to the two trackers.
-Standby arrived as a third axis ([D-383][d-383]) and was folded into the hold the
-same day ([D-385][d-385]); this section records the gap, the mechanism and the fold.
+Standby arrived as a third axis ([D-383][d-383]), was folded into the hold the
+same day ([D-385][d-385]), and is a parameter of its own since [D-554][d-554]. This section records
+the gap, the mechanism and the fold.
 
 **The gap the two axes left.** A cascade of the C172's shape has several
 PIDs commanding an inner tracker, one of them in command at a time by the
@@ -561,7 +558,7 @@ it gated off and `Tt = 0.1`. A standby PID also chases a moving target with lag
 `Tt`, since `v` and its own proportional term both move while another PID
 flies the plant, so the standby `Tt` is short. On the discrete tier `Tt = 0`
 follows one tick behind, which is the FlightPhysics reset applied every tick.
-`Tt = Inf` follows nothing, which is why `tracking = true` with a fixed
+`Tt = Inf` follows nothing, which is why a `v` with a fixed
 infinite `Tt` is refused at construction.
 
 **Why the hold, and not a third axis.** [D-383][d-383] added standby as a third type
@@ -584,14 +581,14 @@ one flag per channel, so a multi-output tracker can hand one channel to the
 pilot while the law keeps the others; a model whose mode is one flag
 broadcasts it.
 
-The fold changes the law only through the gate and the reference, so the
-components are `PID{V, Hold, Track, Fixed}` and its discrete twin, with
-`engaged` an input like `saturation`. Only the integral law reads either,
-so both are `NoFeedthrough` and make no feedthrough edge ([D-500][d-500]). A `Bool`
+The fold changes the law only through the gate and the reference, so
+`engaged` is a parameter like `saturation`. Only the integral law reads either,
+so as ports both are `NoFeedthrough` and make no feedthrough edge ([D-500][d-500]). A `Bool`
 that a mode publishes flips on a boundary. The
-C172's outer PIDs are then `hold = true, tracking = true`, holding on the
-inner code while engaged and following the selected command while not, and
-the trackers the same with a constant zero code. Simulink's PID block
+C172's outer PIDs then give all three as ports, holding on the
+inner code while engaged and following the selected command while not. The
+trackers give `engaged` and `v` alone, since no path reports a code to them, and
+`saturation` keeps its default. Simulink's PID block
 serves both needs from one `TR` port and one switch, and Foundation Fieldbus
 from its `MAN`, `AUTO` and `CAS` modes; this design keeps the hold's two
 inputs apart from the reference because they come from different sources.
@@ -600,7 +597,7 @@ inputs apart from the reference because they come from different sources.
 the `Int8` code of its own clamp, from stage 2: `y_feedthrough` returns
 `saturation_code` of the tick's `u_raw` against `u_min` and `u_max`, beside
 `u` and `u_raw` ([D-515][d-515]). The name is
-apart from the hold's input `saturation` because a root's input and output
+apart from the parameter `saturation` because a root's input and output
 faces share one name space ([§8.6][s8-6], [D-210][d-210]), so one name on both would
 refuse the PID alone as a root ([D-384][d-384]). Section 3's objection to a code
 from a clamp is that it flips inside a step. On the discrete tier a stage-2
@@ -630,6 +627,7 @@ flight-stack precedents for a signed limit status reported up a cascade.
 [d-385]: ../log.md#d-385--two-controller-axes-the-hold-with-two-inputs-and-the-tracking-reference
 [d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [d-515]: ../log.md#d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
+[d-554]: ../log.md#d-554--take-a-controllers-saturation-engaged-and-v-as-ordinary-parameters
 [s10-4]: ../spec.md#104-localization-mechanics
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
 [s13-8]: ../spec.md#138-cycle-diagnosis

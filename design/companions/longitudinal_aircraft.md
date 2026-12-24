@@ -102,7 +102,7 @@ The trim service ([§14.7][s14-7], [§14.8][s14-8]) solves the exact problem. Th
 are `(θ, δe, δt)`, the condition writes `θ` into the plant's state beside
 the held `V`, `γ = 0`, `q = 0` and `h`, and `δe`, `δt` into the root
 inputs, the reads are the three derivatives, and the residuals are the
-reads themselves. It converges in four iterations to
+reads themselves. It converges in three iterations to
 
     θ = 0.019930 rad    δe = 0.025058 rad    δt = 0.37234
 
@@ -272,9 +272,9 @@ below, with the late errors read once the transient is over:
 | air data and its loops at 50 Hz | 0.0589 | 0.0191 | 1050.059 |
 | air data and its loops at 10 Hz | 0.0795 | 0.0235 | 1050.063 |
 
-**The cascade**, `cascade`. Four `DiscretePID`s, each with the hold
-axis (`pid_anti_windup.md`, section 4), and each at the rate of the sensor
-it reads:
+**The cascade**, `cascade`. Four `DiscretePID`s, each at the rate of the sensor
+it reads. The two outer ones take the hold (`pid_anti_windup.md`, section 4), the
+code of the PID inside them:
 
 | Loop | Rate | Reads | Commands | `Kp`, `Ki` | Limits |
 |---|---|---|---|---|---|
@@ -291,13 +291,14 @@ designed as if the loop inside it were ideal. The altitude loop closes
 through `ḣ ≈ V γ`, so one metre of error asks for 0.01 rad of pitch and
 the loop's bandwidth is about 0.5 rad/s.
 
-Each PID's hold input is wired from the PID inside it: the attitude
+Each outer PID's `saturation` is wired from the PID inside it. The attitude
 loop reads the rate loop's `saturated` code and the altitude loop the
 attitude loop's, so an outer integrator stops winding when the inner
-command is on its limit. The two innermost PIDs read a constant zero code
+command is on its limit. The two innermost PIDs leave `saturation` at its default,
+since no path reports a code to them,
 and back-calculate against their own limits. The chain stays inside the
-group: what crosses its boundary is the references, the measurements, the
-flag `engaged`, and the two commands it publishes as `δe` and `δt`.
+group. What crosses its boundary is the references, the measurements, with standby
+the flag `engaged`, and the two commands it publishes as `δe` and `δt`.
 
 The chain works across the three rates. On the 50 m step the attitude loop
 never reaches its limits. With those limits cut to ±0.05 rad/s it stays
@@ -307,15 +308,15 @@ or stalls. With no hold it stays limited for 2.14 s. The figure counts the
 samples on the limit, and the sensors' noise knocks the command off the
 limit and back. With every noise off the three read 2.20, 2.24 and 2.98 s.
 
-`cascade(standby = true)` adds the tracking axis, with the tracking
+`cascade(standby = true)` gives each PID the ports `engaged` and `v`, the tracking
 reference of `pid_anti_windup.md` section 11, so that a cascade not in
 command follows the command in force. The two innermost controllers track
 the inputs `δe_track` and `δt_track`, which the group then also takes.
 Each outer controller tracks the measured variable of the loop inside it,
 pitch attitude for the altitude loop and pitch rate for the attitude loop.
 Every `Tt` is 0.02 s, a time constant in seconds whatever the controller's
-period. `autopilot` builds the cascade without its standby
-and holds `engaged` true through a `Constant`.
+period. `autopilot` builds the cascade without its standby, where `engaged` is at
+its default, always true.
 
 **The initial conditions.** `cruise(solution)` is `autopilot`'s. It writes
 the plant's trim pitch angle beside its level state and the root inputs at
@@ -434,8 +435,8 @@ and the limits are taken by label, so a linearization whose labels come in
 another order gives the same controller. The trim triple is
 the linearization's operating point, and no number is copied by hand. The
 tracker's own limits are those of the cascade's innermost loops, ±0.5 rad
-on the elevator and 0 to 1 on the throttle, its hold input reads a zero
-code, and its `Tt` is the cascade's 0.02 s.
+on the elevator and 0 to 1 on the throttle, its `saturation` stays at the default
+zero, and its `Tt` is the cascade's 0.02 s.
 
 **Its design**, `lqr_gains`. The state is augmented with the integrals of
 both command errors, and the gain comes from `ControlSystemsBase`'s `lqr`
@@ -611,7 +612,7 @@ against its deployment, so one taken on `piloted` alone is refused here as
 [s13-5]: ../spec.md#135-termination-is-a-state-not-an-exception
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
 [s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
-[s14-3]: ../spec.md#143-resolution-flatten-validate-compile-once
+[s14-3]: ../spec.md#143-resolution-flatten-validate-convert
 [s14-7]: ../spec.md#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals
 [s14-8]: ../spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
 [s2-3]: ../spec.md#23-events-two-detection-policies

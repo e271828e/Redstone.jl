@@ -191,8 +191,8 @@ since every tracker of the C172 is scheduled over airspeed and altitude.
 
 ## 4. The law the tracker implements
 
-Two trackers over one supertype, `AbstractLQRTracker{NX, NU, NZ, Hold, Track,
-Fixed}`, mirror `AbstractPID`: `LQRTracker` on the continuous tier and
+Two trackers over one supertype, `AbstractLQRTracker{NX, NU, NZ, Fixed}`, mirror
+`AbstractPID`: `LQRTracker` on the continuous tier and
 `DiscreteLQRTracker` on the discrete one. The law, on both:
 
 ```
@@ -204,16 +204,18 @@ u_int⁺ = u_int + Δt gate(K_int (z_ref - z)) + β (ref - u_raw)    discrete
 
 with `β = 1 - exp(-Δt / Tt)`, `Δt` the component's own period ([§6.3][s6-3]). The
 integrator input `K_int (z_ref - z)` is `n_u` wide, so the PID's gate and
-reference rule apply to it channel by channel, over the same two axes
-(`pid_anti_windup.md`, sections 4 and 11):
+reference rule apply to it channel by channel, over the same three parameters
+(`pid_anti_windup.md`, sections 4 and 11), each a value or a port ([D-554][d-554]):
 
-- **hold** adds the inputs `saturation`, an `SVector{NU, Int8}` code from
-  the path downstream, and `engaged`, an `SVector{NU, Bool}`. A channel
-  whose code agrees with the sign of its integrator input is gated; a
+- `saturation`, an `SVector{NU, Int8}`, is the code from
+  the path downstream, `0` by default. A channel
+  whose code agrees with the sign of its integrator input is gated;
+- `engaged`, an `SVector{NU, Bool}`, is `true` by default. A
   channel not engaged has its integrator input zeroed whatever its code;
-- **tracking** adds the input `v`, an `SVector{NU, Float64}`, as the
-  correction's reference. Without the hold, `v` is the reference in every
-  channel. With it, `v` is the reference while a channel is limited or not
+- `v`, an `SVector{NU, Float64}`, is the
+  correction's reference, `nothing` by default. With neither `saturation` nor
+  `engaged` a port, `v` is the reference in every
+  channel. With one, `v` is the reference while a channel is limited or not
   engaged, with the fallback to the own `u` while it is free. A channel not engaged with `v`
   converges to it at rate `1/Tt`, so engagement is bumpless; without `v` it
   freezes.
@@ -227,7 +229,7 @@ measurement the PID's `y` names. The outputs `u` and `u_raw` come from stage
 2 at `SVector{NU, Float64}`, and the discrete tracker adds `saturated` from
 stage 2 too (section 6).
 
-The nine parameters are the roster `K_fbk` (`NU × NX`), `K_fwd` and `K_int`
+The other nine parameters of the roster are `K_fbk` (`NU × NX`), `K_fwd` and `K_int`
 (`NU × NZ`), `x_trim`, `u_trim`, `z_trim`, and `Tt`, `u_min` and `u_max` per
 channel, broadcast to `SVector{NU}` from a scalar. Any of them may be an
 input port in place of a field by `AsPort()`, the PID's rule, which is how a
@@ -260,8 +262,8 @@ transfer, and each has a counterpart the library already ships.
   frozen at its nominal value routes the port through `Freeze` ([§13.7][s13-7]).
 - **A reset on every mode change.** FlightPhysics re-initialized the
   incoming tracker's integrator and bumped the outer PIDs' integrators by
-  hand, inside the control law's sequencing. The hold's `engaged` input
-  with the tracking reference replaces both:
+  hand, inside the control law's sequencing. The parameter `engaged`
+  with the tracking reference `v` replaces both:
   a tracker not in command follows the selected command through `v`, so it is
   ready when engaged, with no reset and no sequencing (section 7).
 - **A halt against the tracker's own previous code.** The integrator stopped
@@ -300,7 +302,7 @@ silently ([§2.3][s2-3]). On the discrete tier the code is a stage-2 output:
 `y_feedthrough` returns it from the tick's `u_raw` against the limits, the
 `Int8` code `saturation_code` produces for the limited integrators, and
 publishes it as `saturated` beside `u` and `u_raw` ([D-515][d-515]). The name is apart
-from the hold's input
+from the parameter
 `saturation` because a root's input and output faces share one name space
 ([§8.6][s8-6], [D-210][d-210]), and one name on both would refuse the tracker alone as a
 root ([D-384][d-384]). It flips only on a tick boundary, which the gate's doctrine asks for.
@@ -340,10 +342,10 @@ one `Int8` per component.
 
 ## 7. Standby and the switchover wiring
 
-`pid_anti_windup.md` section 11 records why the hold's code and the tracking
+`pid_anti_windup.md` section 11 records why the saturation code and the tracking
 reference alone could not express a controller that holds on the inner code
 while in command and follows the selected command while not, and the
-`engaged` input that does. The trackers need it as the PIDs do: the C172
+parameter `engaged` that does. The trackers need it as the PIDs do: the C172
 switches among three longitudinal trackers, and the two not in command
 follow the selected command through `v`.
 
@@ -361,7 +363,7 @@ output as `v`, under a hold its reference while the code is nonzero and
 ignored while the code is zero.
 
 **The probe.** On 2026-10-14, before the brief, the wiring was built from
-shipped components against the tree at 53f35d0: two `DiscretePID`s with
+shipped components of that day against the tree at 53f35d0: two `DiscretePID`s with
 `tracking = true`, a `Switch` on a root input `mode`, a `DiscreteIntegrator`
 plant, at `h = 1//100`. The standby law was emulated with `Ki = AsPort()`
 fed zero while not in command, since the shipped tracking variant has no
@@ -386,8 +388,8 @@ And a standby controller chases a moving target with lag `Tt`, since its `v` and
 its own proportional term both move while the other controller flies the plant,
 so the standby `Tt` should be short. On the discrete tier `Tt = 0` follows
 one tick behind, the FlightPhysics reset applied every tick, and `Tt = Inf` follows
-nothing, which is why a fixed infinite `Tt` is refused with `tracking = true`
-([D-385][d-385]). The emulation's `Tt = 0` row is not reported: with the shipped
+nothing, which is why a fixed infinite `Tt` is refused beside a `v`
+([D-554][d-554]). The emulation's `Tt = 0` row is not reported: with the shipped
 variant the sibling in command tracked itself at `β = 1`, which the engaged
 sibling's fallback to its own `u` rules out.
 
@@ -417,8 +419,8 @@ textbook procedures, and the tracker's novelty is deliberately none.
 [D-383][d-383] admits the two trackers under [D-313][d-313]'s guidelines and rules the four
 points this companion argues: the gains come from outside, the saturation
 code is published on the discrete tier alone, from stage 2 since [D-515][d-515], the
-standby reaches all four controllers, through the hold's `engaged`
-input since [D-385][d-385], and the ports keep the FlightPhysics names. Against the guidelines, the tracker is
+standby reaches all four controllers, through the parameter `engaged`
+([D-554][d-554]), and the ports keep the FlightPhysics names. Against the guidelines, the tracker is
 domain-agnostic, it is the one library component that shows the trim and
 linearize pipeline closing on itself, its matrices and its per-channel windup
 are easy to get wrong, and the C172 hand-writes it five times. It is not
@@ -430,9 +432,9 @@ and the vector PID's `Ki` is componentwise.
 [d-313]: ../log.md#d-313--admit-a-library-block-by-judgement-against-three-guidelines
 [d-383]: ../log.md#d-383--admit-the-lqr-tracker-with-a-standby-axis-and-a-discrete-saturation-code-on-the-controller-blocks
 [d-384]: ../log.md#d-384--publish-the-discrete-controllers-saturation-code-as-saturated
-[d-385]: ../log.md#d-385--two-controller-axes-the-hold-with-two-inputs-and-the-tracking-reference
 [d-500]: ../log.md#d-500--mark-an-input-that-no-output-stage-reads-with-nofeedthroughp
 [d-515]: ../log.md#d-515--publish-the-discrete-controllers-saturation-code-from-stage-2-off-the-ticks-own-command
+[d-554]: ../log.md#d-554--take-a-controllers-saturation-engaged-and-v-as-ordinary-parameters
 [s13-7]: ../spec.md#137-tooling-consequences-face-routes-and-the-component-library
 [s14-10]: ../spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
 [s14-8]: ../spec.md#148-the-trim-service-solver-seam-scratch-stores-commit-and-report
