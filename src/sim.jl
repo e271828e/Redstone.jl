@@ -1224,7 +1224,7 @@ function live!(sim::Simulation)
     run.feed === nothing && refuse(ArgumentInvalid(call = :live!, reason = :not_replaying, text =
         "live! on a simulation whose input mode is already `:live` — there is no " *
         "recording to drop, and a silent no-op would let a caller believe one was " *
-        "attached (§12.7, D-219)"))
+        "attached (§12.7, D-561)"))
     run.feed = nothing
     nothing
 end
