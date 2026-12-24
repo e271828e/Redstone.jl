@@ -3719,7 +3719,8 @@ method for the component type is a build error, `EventHalfMissing` ([D-215][d-21
 lookup catches it at declaration-reading time, rather than as a `MethodError` at
 the first firing. An event that fires only in a corner of the envelope would
 otherwise hide the omission indefinitely. An entry that is not a `StateEvent` is
-`EventHalfMissing` too ([D-215][d-215]).
+`EventHalfMissing` too ([D-215][d-215]), and so is a `state_events` whose return is no
+`NamedTuple`. An empty tuple counts as no events ([D-555][d-555]).
 
 Tier is declared by the state declaration, as "State and mode declarations"
 above states ([D-195][d-195], [D-263][d-263]). A
@@ -6445,8 +6446,8 @@ and the replay pointer. A build-time occurrence has no time to carry
 identifies it.
 
 The always-on input [trace](#g-trace) makes every such failure reproducible
-by [replay](#g-replay) ([D-053][d-053]). The error names the
-[boundary](#g-boundary) to replay to (`to_boundary`, [§12.7][s12-7]). The
+by [replay](#g-replay) ([D-053][d-053]). The error names the time of the
+[boundary](#g-boundary) to replay to ([§13.4][s13-4], [D-561][d-561]). The
 catch site adds the model's nonfinite-state check as the failure's
 divergence sibling ([D-157][d-157]).
 
@@ -12525,7 +12526,7 @@ The committed runtime warnings, in one place, are these.
 - The write-surface and batch-entry violations ([§11.3][s11-3], [§11.4][s11-4]), all raised at
   staging. The [drain](#g-drain) (the frame-top swap that applies staged writes) checks
   nothing. `OutOfClaimEntry` ([§11.3][s11-3]) is a
-  device's name with no position in its attach-compiled schema. `ClaimedFaceEntry` ([§11.3][s11-3],
+  device's name with no position in its writer's schema. `ClaimedFaceEntry` ([§11.3][s11-3],
   [§11.4][s11-4]) is a harness write to a face claimed in the run's frozen partition, and
   it names the incumbent. `EntryTypeMismatch` ([§11.4][s11-4]) is a device's pair
   that does not name the declared type of its [root input](#g-root-input) (the root component's own
@@ -16525,11 +16526,11 @@ For service users:
 - **[What-if replay](#g-what-if-replay) from `init!`** ([§12.7][s12-7];
   [D-274][d-274], [D-391][d-391]). Replaying against the same structure with changed
   parameters is spelled as `init!` of the modified model under the authored
-  condition, then `replay!(sim, trc; restore = false)`. The
+  condition, then `replay!(sim, trc; from = checkpoint(sim))` and an advance. The
   [trace](#g-trace) is not self-sufficient for it. Its
   [checkpoint](#g-checkpoint) holds the recording model's state after
-  boundary zero, so the authored condition comes from outside. The default
-  form restores that state instead. *Structural* mismatch is an error, and
+  boundary zero, so the authored condition comes from outside. Without `from`
+  a replay restores that state instead. *Structural* mismatch is an error, and
   *parametric* difference is not.
 
 ---
@@ -16633,6 +16634,9 @@ Authoring list above carries it.
   past the structure step ([§13.9][s13-9], [D-434][d-434]).
 - [`ProbeDual`](#g-probedual). The public canonical concrete probe scalar
   ([§9.4][s9-4]).
+- `ServiceDual`. The public scalar `trim!` and `linearize` evaluate at, a `Dual` of
+  eight partials. Listed in `activations`, it holds the activation of both ([§14.10][s14-10],
+  [D-551][d-551]).
 - `resolve(assembly, path) → AbstractComponent`. Resolves an immediate child, a
   container element's key segment included ([§13.3][s13-3]).
 - `input_faces(c)` / `output_faces(c) → Vector{String}`. Declaration-ordered
@@ -16713,26 +16717,25 @@ Authoring list above carries it.
     ([D-317][d-317]). A frame run by `frame!` never reads its top's table as
     fresh, since only a simulation's advance can say that a frame continues
     the last one ([§10.3][s10-3]).
-  - `signal(model, path, name)`, `state(model, path)` and
+  - `signal(model, path, leaf = "")`, `state(model, path)` and
     `modes(model, path)`, with the `Simulation` forms `signal(sim, path,
-    name)`, `state(sim, path)` and `modes(sim, path)`. The
+    leaf = "")`, `state(sim, path)` and `modes(sim, path)`. The
     [value reads](#g-value-read) (the reads that return what one home
     holds) of a [signal](#g-signal) (the value a cell holds) the table
-    holds at a path and name, a component's whole state from whichever home
+    holds at a path, or one leaf of it, a component's whole state from whichever home
     owns it, and its modes ([§7.3][s7-3], [§14.4][s14-4], [D-317][d-317],
-    [D-488][d-488]). The name is a `Symbol` or a string looked up exactly,
-    an output [port](#g-port) of a primitive, an output face of an assembly
-    or a root input. A string is never parsed as an address. Left out, it names a bare output's face `y` ([D-437][d-437]). A
+    [D-488][d-488], [D-553][d-553]). The leaf is a [leaf address](#g-leaf-address) whose head names
+    an output [port](#g-port) of a primitive, an output face of an assembly, an input of
+    either or a root input. Left out, it names a bare output's face `y` ([D-437][d-437]). A
     path naming no component is refused as `PathResolution`, with the
     children of the level it stopped at ([D-440][d-440]). Every other miss
     of `signal` is a `ReadResolution` with no label, a name left out at a
-    named output contract or at an assembly included, and an input's name
-    is refused with what feeds it ([D-488][d-488]). `state` and `modes`
+    named output contract or at an assembly included ([D-488][d-488]). `state` and `modes`
     return `nothing` at a component with no store of the kind
     ([D-440][d-440]). The `Simulation` forms are `ServiceLifecycle` while
     `running`, and the refusal of `signal` points to `latest(sim)`
     ([D-488][d-488]).
-  - `signal(snapshot, path, name)`. A signal's value off a published
+  - `signal(snapshot, path, leaf = "")`. A signal's value off a published
     [snapshot](#g-snapshot), addressed exactly as the live table, the same
     default and the same refusals included ([§11.2][s11-2], [D-489][d-489]).
   - `gather(model, selector)`, `gather(model, read_set)` and `gather(model,
@@ -16755,20 +16758,20 @@ Authoring list above carries it.
     ([§12.6][s12-6]). A throw inside marks it not consistent and arrives as a
     `StepError` with host
     `:restore` ([§13.4][s13-4]).
-    A mismatch of [fingerprint](#g-fingerprint) (the structural layout a checkpoint carries) or
+    A mismatch of [fingerprint](#g-fingerprint) (the structural layout of a build) or
     deployment is `CheckpointMismatch` ([§12.6][s12-6]).
   - `overlay!(model, condition = set(); hooks = NoHooks())`. Writes the
     condition onto the model at rest and settles the overlaid state with no
     discrete output stage and no update ([§12.6][s12-6]).
-  - `trim!(model, problem; baseline, t0 = 0, backend =
+  - `trim!(model, problem; baseline = set(), t0 = 0, backend =
     LevenbergMarquardt()) → TrimReport`. The trim service on a
     `Model{Float64}`, committing through the model's `init!`
     ([§14.8][s14-8]).
-  - `linearize(model, taps; about = nothing, t0 = nothing, width = 8) →
+  - `linearize(model, taps; about = nothing, t0 = nothing) →
     Linearization`. The query on a `Model{Float64}`, its default operating
     point `checkpoint(model)` ([§14.10][s14-10]).
 
-  The stepping primitives `evaluate!`, `integrate!`, `boundary!`,
+  The stepping primitives `evaluate!`, `boundary!`,
   `offtick_boundary!` and `boundary_zero!` are framework internals, outside
   this API and outside the claim's gate ([D-318][d-318]). `apply!` is an
   internal outside this API too, and the claim's gate refuses it on a claimed
@@ -16863,7 +16866,7 @@ Authoring list above carries it.
 - `condition(comp; kw)`. The shipped condition-method idiom ([§14.2][s14-2]).
 - Holder types. `Fragment`, `Scoped`, `Combined` and `Override` are what
   `set`, `at`, `combine` and `override` return, and `ConditionNode`, their
-  union, is what each combinator takes.
+  abstract parent, is what each combinator takes.
 
 #### Stopped-sim services
 
@@ -16881,7 +16884,7 @@ Authoring list above carries it.
   | `log_signals` | `true` | the cells the signal [log](#g-log) keeps, `true` for every cell, `false` for none, or a read set | [§11.2][s11-2] |
   | `log_status` | `true` | whether the status log keeps each retained boundary's [framework status](#g-framework-status) | [§11.2][s11-2], [§11.8][s11-8] |
   | `log_every` | `1` | the log's keep-every-kth [decimation](#g-decimation) | [§11.2][s11-2] |
-  | `log_max` | `65536` | the maximum number of retained boundaries between the first and the latest, `Inf` the opt-out | [§11.2][s11-2] |
+  | `log_max` | `65536` | the maximum number of retained boundaries between the first and the latest, an odd one keeping one fewer, `Inf` the opt-out | [§11.2][s11-2] |
 
   Recording. The five keywords configure the run this call builds, with its
   log and trace ([§12.6][s12-6], [D-261][d-261]). `overlay!`, `restore!` and
@@ -16892,23 +16895,24 @@ Authoring list above carries it.
   the system refuses is `ArgumentInvalid` with the reason `:reservation`, and a
   finite bound past half the machine's memory warns as `LogMemory`
   ([§11.2][s11-2]).
-- `trim!(sim, problem; baseline, t0 = 0,
+- `trim!(sim, problem; baseline = set(), t0 = 0,
   backend = LevenbergMarquardt()) → TrimReport`. It solves against the
   problem's own `tolerances`, by default as nonlinear least squares on the
   packed residuals with exact Dual Jacobians ([§14.7][s14-7]).
-  `LevenbergMarquardt(; maxiter = 100, λ₀ = 1e-3)`, the default backend, is an
-  in-house dense Levenberg–Marquardt ([§14.8][s14-8], [D-070][d-070]). The commit is `init!` with
+  `LevenbergMarquardt(; maxiter = 100, λ₀ = 1e-16)`, the default backend, is an
+  in-house dense Levenberg–Marquardt that steps in the tolerances' units ([§14.8][s14-8],
+  [D-070][d-070], [D-552][d-552]). The commit is `init!` with
   `override(baseline, condition(solution))`, gated on the report's
   `converged` ([§14.8][s14-8]).
 - `solve(backend, eval!, d0, lower, upper, tol) → (; d, status,
   n_evaluations, n_iterations)`. The backend [seam](#g-seam), a pinned
   one-method signature ([§14.8][s14-8]).
 - `checkpoint(sim) → Checkpoint`. A checkpoint holds the `Model`'s state at
-  a frame top, with `t₀`, the fingerprint and the deployment, beside the run's two counters, the frame index and the boundary
+  a frame top, with `t₀` and the deployment, beside the run's two counters, the frame index and the boundary
   ordinal ([§12.6][s12-6], [D-274][d-274]).
 - `restore!(sim, cp; trace = true, log_signals = true, log_status = true,
   log_every = 1, log_max = 65536)`. A door beside `init!`, `overlay!` and `replay!`, legal
-  where `init!` is. It checks the checkpoint's fingerprint and deployment
+  where `init!` is. It checks the checkpoint's deployment and its build's fingerprint
   (`CheckpointMismatch`) and its `t` against its grid (`CheckpointMidFrame`).
   The warm restart is `checkpoint` → `restore!` → `run!`
   ([§12.6][s12-6], [D-274][d-274]).
@@ -16922,7 +16926,7 @@ Authoring list above carries it.
   onto a stopped run's own, and a fresh run opens whose header is the
   checkpoint taken after the settling ([§12.6][s12-6], [§14.1][s14-1],
   [D-429][d-429]).
-- `linearize(sim, taps; about = nothing, t0 = nothing, width = 8) →
+- `linearize(sim, taps; about = nothing, t0 = nothing) →
   Linearization`. A pure query. The operating point defaults to the
   checkpoint of the simulation, and `about` with `t0` (default `0` beside
   `about`) places
@@ -16936,13 +16940,13 @@ Authoring list above carries it.
   read-selector family, one address space for every reader that takes a
   selector ([§14.4][s14-4], [D-490][d-490], [D-517][d-517]). The
   empty default stands for a bare store's letter, `x`, `s` or `m`, or a bare
-  contract's default face, `u` or `y` ([D-438][d-438], [D-437][d-437]).
+  contract's default face, `u` or `y` ([D-438][d-438], [D-437][d-437]). Given a tuple of names in place
+  of the leaf, each returns a labeled selector per name ([D-553][d-553]).
 - `taps(; x = (;), u = (;), y = (;))`. Builds the tap set, three labeled
   selector lists with closed membership, every tap a
   [leaf address](#g-leaf-address) resolving to one scalar ([§14.4][s14-4],
   [§14.10][s14-10], [D-272][d-272], [D-276][d-276]).
-- Holder types. `GetState`, `GetDeriv`, `GetMode`, `GetInput` and
-  `GetOutput` are what the five selectors return. `Taps` is what `taps`
+- Holder types. `ReadSelector` is what the five selectors return ([D-553][d-553]). `Taps` is what `taps`
   returns and `linearize` takes, and `Reads` is what `reads(; selectors...)`
   returns and `series` takes.
 
@@ -16964,11 +16968,12 @@ Authoring list above carries it.
   no honoured stop request is an unbounded run, allowed, with `UnboundedRun`
   raised into the loop's [diagnostic cell](#g-diagnostic-cell) in `:live`
   only ([§11.8][s11-8], [§13.5][s13-5]).
-- `step!(sim; frames = nothing, t_plus = nothing, t_end = Inf,
+- `step!(sim; frames = nothing, t_plus = nothing, t_to = nothing, t_end = Inf,
   ignore_stop_requests = ()) → frames_advanced`. A synchronous partial
   advance through the ordinary frame sequence, bit-identical to the same
-  frames under `run!`. `t_plus = <duration>` is the mutually exclusive
-  duration spelling ([§12.6][s12-6]). Neither given advances one frame.
+  frames under `run!`. `frames`, `t_plus = <duration>` and `t_to = <instant>` are
+  mutually exclusive spellings. `t_to` halts at the last frame top at or before the
+  instant ([§12.6][s12-6], [D-561][d-561]). None given advances one frame.
 - `stage!(sim, "face" => value, …)`. Staging from any task, the calling task
   included, into the [harness writer](#g-harness-writer). Its surface is the
   currently unclaimed faces ([§11.3][s11-3]). A face that names no root input, or
@@ -16995,14 +17000,15 @@ Authoring list above carries it.
   `LoopError` ([§13.5][s13-5], [D-203][d-203]). `LoopError` is the abnormal end of [§13.6][s13-6],
   and `TerminationSource` is the four sources' abstract parent. The record
   is `nothing` until the run ends.
-- `reads(; selectors...)`. Builds a read set, the value `series` takes,
-  `log_signals` takes and `at` mounts ([§11.2][s11-2], [D-407][d-407]).
+- `reads(; selectors...)` and `reads(selectors::NamedTuple)`. Builds a read set, the
+  value `series` takes, `log_signals` takes and `at` mounts ([§11.2][s11-2], [D-407][d-407], [D-553][d-553]).
 - `series(sim, read_set) → ts`. Gathers the signal log's retained boundaries
   into labeled columns through the read-selector family, one typed vector per
   labeled entry beside `t`, `frame` and `boundary` ([§11.2][s11-2],
   [D-407][d-407]). A column
   also reads as a property of the `Series` under its label, and the labels
-  `t`, `frame`, `boundary` and `columns` are refused ([D-474][d-474]). A tap
+  `t`, `frame`, `boundary` and `columns` are refused ([D-474][d-474]). `ts(t)` returns the
+  labeled values that held at `t` ([D-553][d-553]). A tap
   set is refused as `ReadSetMisuse` with reason `:tap_set` ([D-488][d-488]).
   A read whose cell the log does not keep is refused as `ReadResolution` with
   reason `:not_logged`, and a run opened with `log_signals = false` as
@@ -17015,12 +17021,11 @@ Authoring list above carries it.
 - `trace(sim) → trc`. Returns the input trace, on by default, as a `Trace`
   decoded at the call ([§11.5][s11-5], [D-543][d-543]). `ServiceLifecycle` while
   `running`.
-- `replay!(sim2, trc; to_boundary = nothing, to_time = nothing, pace = Inf,
-  margin = 0.003, t_end = Inf, ignore_stop_requests = (), trace = true,
-  log_signals = true, log_status = true, log_every = 1, log_max = 65536,
-  restore = true)`. Re-drives a
-  fresh `Simulation(root)` bit-identically through the ordinary loop,
-  taking `init!`'s five recording keywords as well ([D-261][d-261]). Replay
+- `replay!(sim2, trc; from = trc.header, trace = true,
+  log_signals = true, log_status = true, log_every = 1, log_max = 65536)`. A door
+  that opens a run on a recording, from its header or from another checkpoint on
+  its clock, and advances nothing ([D-561][d-561]). `run!` and `step!` then re-drive a
+  fresh `Simulation(root)` bit-identically through the ordinary loop. Replay
   is the state-trajectory inspector and the `StepError` reproduction tool
   ([§11.2][s11-2], [§11.5][s11-5], [§12.7][s12-7]).
 - `warnings(x) → Vector`. The artifact's warning list, on `Build` and
@@ -17040,7 +17045,7 @@ Authoring list above carries it.
   mode to `:live`, touching neither the trajectory nor the trace
   ([§12.7][s12-7]).
 - Holder types. `Snapshot` is what `latest` returns and `signal(snapshot,
-  path, name)` and `gather` read. `Run` is `sim.run`, the run `closed`
+  path, leaf)` and `gather` read. `Run` is `sim.run`, the run `closed`
   takes. `TerminationRecord` is what `termination` returns, `Trace` what
   `trace` returns and `replay!` takes, and `Series` what `series` returns.
   `Diagnostic` is the element type of the list `warnings` returns.
@@ -17143,7 +17148,8 @@ collection ([§9.2][s9-2], [D-250][d-250]).
 - **`TwoProducers`** ([§6.1][s6-1], [§8.8][s8-8], [§9.1][s9-1]). Error · build · collected.
   Destination terminal, both producers with their declarations (local wire
   / interface connection entry), each a terminal or the face an entry hands
-  the input up through.
+  the input up through. A face wired twice is named once, at the face, and not at
+  each input behind it ([D-555][d-555]).
 - **`WireTypeMismatch`** ([§6.1][s6-1], [§8.2][s8-2], [§8.4][s8-4] w4). Error
   · build · collected. Both endpoint paths, both face names (`u` or `y` on a
   bare contract side, [D-437][d-437]), declared entry
@@ -17167,7 +17173,7 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   read that returns what one home holds) on a path ([D-440][d-440]) ·
   collected, but fail-fast where a declaration body calls `resolve` or
   `resolve_terminal`, and at a value read. The condition or
-  wiring entry, the path as written, the component it was resolved against,
+  wiring entry, the path as written, the level whose children were searched,
   offending segment, sibling child list, and a `reason`. The reasons are
   `:unknown_child`, `:not_a_terminal`, `:empty_path` and `:reaches_past`. A
   `:reaches_past` path goes past the immediate child, and it carries the
@@ -17194,8 +17200,9 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   update is `DeclarationOnWrongTier`. A declared store only; a state declaration of `nothing` owes no update ([D-263][d-263]).
 - **`EventHalfMissing`** ([§8.2][s8-2]). Error · build · collected. Component
   path, event name, reason (guard half missing / handler half missing / the
-  entry is not a `StateEvent`), the component's type for a missing half or
-  the entry's type.
+  entry is not a `StateEvent` / the whole return is no `NamedTuple`,
+  `:not_a_namedtuple`, with no event named, [D-555][d-555]), the component's type for a
+  missing half, the entry's type or the return's.
 - **`DeclarationShadowed`** ([§8.1][s8-1], [D-246][d-246]). Error · build ·
   fail-fast. Component path, the parent module, the family names the module
   binds to something other than the framework's function. The message spells
@@ -17252,7 +17259,8 @@ collection ([§9.2][s9-2], [D-250][d-250]).
   ([D-431][d-431]). Assembly path, the declaration, the value or entry at
   fault as `repr` text, and a `reason`. The reasons are `:bare_pair` (the
   declaration returns one `Pair`), `:not_a_pair` (an entry that is not a
-  `Pair`) and `:not_a_collection` (a value that is no collection, a string
+  `Pair`), `:malformed` (a pair with a side that is neither a face name nor a path,
+  [D-555][d-555]) and `:not_a_collection` (a value that is no collection, a string
   included). A face primitive called outside a build refuses the same way,
   at the empty path.
 - **`FaceDirectionConflict`** ([§8.6][s8-6]). Error · build · collected.
@@ -17356,8 +17364,7 @@ collection ([§9.2][s9-2], [D-250][d-250]).
 activation):
 
 - **`AlgebraicCycle`** ([§5.5][s5-5], [§13.8][s13-8]). Error · build ·
-  collected. The SCC's members and the wires among them as terminal pairs in
-  slash form.
+  collected. The SCC's members and the wires among them, each a pair of terminals.
 - **`ProducedByTwoStages`** ([§8.3][s8-3]). Error · build ·
   fail-fast, with the probe chain ([D-229][d-229]). Component path, the port
   names both stages return (`y` on a bare contract, [D-437][d-437]). The two stages are the kind's own, so it carries no producer column
@@ -17419,25 +17426,23 @@ activation):
   frame carries that component's path and no face ([D-501][d-501], [D-507][d-507]).
   The frame of a conversion at a condition's entry carries the store, the
   field or the face, and the type converted to. A service raises it, at
-  resolution or from the specialized `apply!` ([§14.3][s14-3], [D-509][d-509]).
+  resolution ([§14.3][s14-3], [D-509][d-509]).
 
 **Deployment, periphery and services:**
 
-- **`MissingInit`** ([§12.6][s12-6], [§12.7][s12-7]). Error · service ·
-  fail-fast. The simulation's status, the entry point called
-  (`run!`/`step!`/`replay!`/`live!`, or `trace`).
-- **`ServiceLifecycle`** ([§11.3][s11-3], [§12.7][s12-7], [§14][s14]). Error ·
+- **`ServiceLifecycle`** ([§11.3][s11-3], [§12.6][s12-6], [§12.7][s12-7], [§14][s14]). Error ·
   service · fail-fast. The operation
-  (`attach!`/`detach!`/`init!`/`restore!`/`overlay!`/`trim!`/`checkpoint`/`linearize`,
-  the advances `run!`/`step!`/`replay!`/`live!`, a model's `frame!`
+  (`attach!`/`detach!`/`init!`/`restore!`/`replay!`/`overlay!`/`trim!`/`checkpoint`/`linearize`,
+  the advances `run!`/`step!`, `live!`, a model's `frame!`
   ([D-526][d-526]), or the readers
   `series`/`status_series`/`trace`/`gather`/`signal`/`state`/`modes` on a
   simulation,
-  [D-488][d-488]), the current status, the legal statuses. A refusal on a
+  [D-488][d-488]), the current status, the legal statuses. A refusal at `:built` names
+  `init!` and `restore!` in its message ([D-560][d-560]). A refusal on a
   model names `:inconsistent` and `[:consistent]` ([D-527][d-527]).
 - **`StopRequestInvalid`** ([§13.5][s13-5]). Error · service · collected,
   over the given paths. The path naming no requester, the binding site
-  (`run!`, `replay!` or `step!`), and the roster's requester paths as
+  (`run!` or `step!`), and the roster's requester paths as
   candidates, in roster order.
 - **`DeploymentInvalid`** ([§9.2][s9-2]). Error · service · collected. The
   deployment parameter, the value in hand and the value it is measured
@@ -17467,7 +17472,7 @@ activation):
   prime attribution, with a cofactor at or above `2^40` printed as
   unfactored ([D-459][d-459]).
   Arguments that are not deployment parameters
-  validate under `ArgumentInvalid`.
+  validate under `ArgumentInvalid`. Each refusal carries its `text` ([D-563][d-563]).
 - **`AttachUnknownFace`** ([§11.3][s11-3]). Error · service · fail-fast. The
   device (by type, since its roster id is assigned only at admission),
   the binding by type, face name, the root input-face list.
@@ -17493,13 +17498,15 @@ activation):
   type in hand. The reasons are `:claims_missing`,
   `:reads_missing`, `:claims_without_input`, `:reads_without_output`,
   `:greedy_without_input`, `:greedy_with_claims`, `:neither_side`,
-  `:reads_not_namedtuple` and `:reads_not_selectors`.
+  `:reads_not_namedtuple` and `:reads_not_selectors`. It carries its `text`
+  ([D-563][d-563]).
 - **`DeviceContractMismatch`** ([§11.6][s11-6]). Error · service · fail-fast.
   The device, and what the contract lacks: the `loop` method, the output
   side `gather` needs from a binding that declares none, or the roster entry
   a detached handle's `stage!`/`report!` no longer has ([D-244][d-244]). A
   `reason` tells the cases apart: `:no_loop`, `:no_output_side` and
-  `:detached`. The device twin of `BindingContractMismatch`.
+  `:detached`. It carries its `text` ([D-563][d-563]). The device twin of
+  `BindingContractMismatch`.
 - **`ConditionResolution`** ([§14.1][s14-1], [§14.2][s14-2], [§14.3][s14-3], [§14.9][s14-9], [§14.10][s14-10]). Error · service
   · collected. Entry path, store and field (or the root-input face the entry
   addresses; `nothing` for a bare payload the store or input did not take),
@@ -17523,7 +17530,8 @@ activation):
   The offending argument's type, the node types in hand, and a `reason`.
   It is `:not_a_node` for an operand that is no node, `:set_payload` for a
   `set` payload of `nothing` (the payload named, [D-437][d-437]), and
-  `:empty_prefix` for an empty prefix handed to `at`.
+  `:empty_prefix` for an empty prefix handed to `at`. It carries its `text`
+  ([D-563][d-563]).
 - **`ReadResolution`** ([§11.2][s11-2], [§14.4][s14-4], [§14.8][s14-8], [§14.9][s14-9], [§14.10][s14-10]). Error · service · collected,
   but fail-fast at a value read and at `gather` on one selector. The
   read's label where it has one and the selector as authored, the mount path, path and field,
@@ -17587,7 +17595,8 @@ activation):
   · collected. The offending `TrimProblem` field, or the `residuals` or
   `checks` return, and a `reason`. `:not_a_namedtuple` and `:not_a_read_set`
   carry the observed type. `:key_set` carries the names against the
-  expected ones, and `:field_types` the offending fields. A field-order
+  expected ones, and `:field_types` the offending fields, those that hold neither a
+  `Float64` nor an integer. A field-order
   difference is never a mismatch. `:inverted_box` carries the decision and
   both bounds, and `:nonpositive_tolerance` the key and the value
   ([D-422][d-422]).
@@ -17603,17 +17612,13 @@ activation):
   `TrimCommitEvents` is. The offending
   check names with committed-state values and tolerances. A converged solve
   whose committed-state checks leave their tolerances.
-- **`ConditionShapeDrift`** ([§14.4][s14-4]). Error · service · fail-fast.
-  A `reason`, `:tree_type` or `:prefix` ([D-423][d-423]). The compiled tree
-  type and the observed one, or for `:prefix` the node position and both
-  strings. The message states the remedy, that a condition function returns
-  one shape for every decision.
 - **`CheckpointMismatch`** ([§12.6][s12-6], [§12.7][s12-7]).
   Error · service · collected, but the scalar case throws alone on
   `restore!`, by dispatch. One kind for the replay entry pass and for
-  `restore!`, raised when a checkpoint's [fingerprint](#g-fingerprint) (the structural layout it
-  carries) or deployment disagrees with the target simulation or model. The
-  mismatch, discriminated by `what` (`:layout`, `:root_input`, `:deployment`, `:scalar`,
+  `restore!`, raised when the [fingerprint](#g-fingerprint) (the structural layout) of a
+  checkpoint's build or its deployment disagrees with the target simulation's or
+  model's. The mismatch, discriminated by `what` (`:layout`, `:port`, `:root_input`,
+  `:deployment`, `:schedule`, `:scope`, `:scalar`,
   `:frame` or `:clock`). It is the component-path list or the cell-size list, a
   store or root input (component path, store, expected vs. found layout/type),
   the root input-face list, a component's `x` type, a cell's address or type,
@@ -17628,10 +17633,10 @@ activation):
   scope whose column differs (its path, the column, recorded vs. bound
   value), a schedule whose row list or scope list differs (the name, the two
   lists), a frame ordinal outside the
-  recording's frames (the writer, the ordinal, the legal range), or, under
-  `restore = false`, the simulation's origin or frame index off the
+  recording's frames (the writer, the ordinal, the legal range), or the origin or
+  frame index of a checkpoint given to `replay!` as `from` off the
   recording's (the one that differs, the clock's `t₀` or the run's frame, the
-  recording's value or legal range, the simulation's).
+  recording's value or legal range, the checkpoint's).
 - **`CheckpointMidFrame`** ([§12.6][s12-6], [§14][s14]). Error · service ·
   fail-fast, but collected with `CheckpointMismatch` on `restore!`.
   `checkpoint` on a simulation or a model that is not at the rest a frame
@@ -17644,11 +17649,11 @@ activation):
   service · collected. The trace's device tag, its recorded face-name →
   position schema, the disagreeing face names, the target's root input-face
   list.
-- **`ReplayUnknownFace`** ([§12.7][s12-7]). Error · service · collected. Face
-  name, or the bare position where the writer's schema has no name for it
-  or the record's writer has no schema; frame ordinal; the trace's device
+- **`ReplayUnknownFace`** ([§12.7][s12-7]). Error · service · collected. The
+  position the record names, which its writer's schema lacks, or any position where
+  the record's writer has no schema; the frame ordinal; the trace's device
   tag, or `writer #N` by the record's writer index where the `schemas` list
-  has no entry for it; the root input-face list.
+  has no entry for it.
 - **`ArgumentInvalid`** ([§8.7][s8-7], [§9.2][s9-2], [§9.8][s9-8], [§11.2][s11-2], [§11.4][s11-4], [§11.6][s11-6], [§12.1][s12-1], [§12.4][s12-4],
   [§12.6][s12-6], [§12.7][s12-7], [§13.5][s13-5], [§14.5][s14-5], [§14.8][s14-8], [§14.10][s14-10]). Error · service, or build in a `sample_times`
   declaration · fail-fast, but collected over a `TableBinding`'s entry table,
@@ -17658,16 +17663,19 @@ activation):
   a `stage!` call on a simulation ([D-492][d-492]). The call
   (`Model`, `Simulation`, `init!`, `overlay!`, `frame!`, `apply!`, `restore!`, `run!`,
   `step!`, `stage!`, `replay!`, `live!`, `pace!`, `margin!`, `trim!`, `linearize`,
-  `trace`, `series`, `status_series`, `TableBinding`, `Absolute`, `Relative`,
+  `trace`, `series`, `status_series`, a `Series` called at a time, `TableBinding`,
+  `Absolute`, `Relative`,
   `BS3`), the argument, the
-  value in hand, and a `reason` naming the violated constraint. `Absolute`
+  value in hand, its `text` ([D-563][d-563]), and a `reason` naming the violated constraint. `Absolute`
   refuses a period or an offset that is not exact as `:inexact`, with the
   argument named, and one that `Rational{Int}` cannot hold finitely as
   `:range` ([§8.7][s8-7], [D-459][d-459], [D-469][d-469]). `Relative` refuses a count that `Int` cannot
   hold as `:range`, and a float or a rational as `:not_a_count`. `BS3`
   refuses a tolerance that is not positive and finite as `:range`
   ([D-461][d-461]). `Model` refuses a `chunk_size` that is not an integer
-  of at least 1 as `:range`. A `:range`
+  of at least 1 as `:range`. A `Bool` counts as no integer here, and neither does a
+  number past `Int`. A `Series` refuses a time outside its span as `:range`
+  ([D-553][d-553]). A `:range`
   refusal of
   `frame!`'s `k` also carries the last frame the run may take, the lesser of
   the last the lattices index in an `Int` and the last the origin's clock
@@ -17685,15 +17693,15 @@ activation):
   or whose size no `Int` holds, is reason `:reservation`, with the argument
   `log_max` and its value ([§9.8][s9-8], [D-531][d-531]). A door whose trace's
   first page the system refuses is the same reason, with the argument `trace`
-  ([D-543][d-543]). `step!` given both `frames`
-  and `t_plus`, and `replay!` given both `to_boundary` and `to_time`, are
+  ([D-543][d-543]). `step!` given two of `frames`,
+  `t_plus` and `t_to` is
   reason `:both_given`. `live!` on a simulation already `:live` is reason
   `:not_replaying`. `stage!` on a simulation refuses a face that names no
   root input as `:unknown_root_input`, with the root's inputs as the
   vocabulary, and a pair that does not name its root input's declared type as
   `:type_mismatch`, with that type ([§11.4][s11-4], [D-492][d-492], [D-546][d-546]). `trim!` and `linearize` on a `Model` at another scalar raise it
-  with reason `:non_nominal` ([D-319][d-319]). `linearize` refuses a `width` below 1 as
-  `:nonpositive_width`, a `t0` without `about` as `:t0_without_about`
+  with reason `:non_nominal` ([D-319][d-319]). `linearize` refuses
+  a `t0` without `about` as `:t0_without_about`
   ([D-420][d-420]), and a second argument that is no tap set as `:not_a_tap_set`.
   `trim!` refuses a second argument that is no `TrimProblem` as
   `:not_a_problem`. A `t0` handed to `init!`, `trim!` or `linearize` that is
@@ -17715,7 +17723,7 @@ activation):
   on a read set ([§14.9][s14-9]), `:reserved_label` for a read that `series` is
   given under the name of a `Series` field ([§11.2][s11-2], [D-474][d-474]), and `:tap_set`
   for a tap set handed to `series`, its message naming the lists `x`, `u`
-  and `y` ([§14.4][s14-4], [D-488][d-488]). The read side's twin of
+  and `y` ([§14.4][s14-4], [D-488][d-488]). It carries its `text` ([D-563][d-563]). The read side's twin of
   `ConditionNodeMisuse`.
 - **`NotAttached`** ([§11.3][s11-3]). Error · service · fail-fast. The
   device offered to `detach!`, by type, and the roster's device ids.
@@ -17728,7 +17736,7 @@ activation):
   the boundary phase: the frame-top drain, an integration stage, the arrival
   sweep, the θ = 0 validation, a localization trial, projection, an event
   round, the ticks, a service's evaluation or a restore, with the stage, trial,
-  round or evaluation ordinal), the clock at the failure, frame-entry boundary index (the replay pointer,
+  round or evaluation ordinal), the clock at the failure, frame-entry boundary index and its time (the replay pointer,
   or under a service the boundary its scratch stands at), the host of
   the catch (`:loop`, `:boundary_zero`, `:overlay`, `:restore`, `:trim` or `:linearize`), and the `cause`, a species'
   diagnostic or the original exception, its type the parameter.
@@ -17761,8 +17769,8 @@ activation):
   device id when the face is claimed elsewhere. A device's write raises it.
   The harness writer refuses a face that names no root input
   (`ArgumentInvalid`, [§11.4][s11-4]).
-- **`ThreadBudget`** ([§12.2][s12-2]). Warning · runtime, at `run!` or
-  `replay!` · rate-limited. Thread count, device-task count.
+- **`ThreadBudget`** ([§12.2][s12-2]). Warning · runtime, at `run!` · rate-limited. Thread
+  count, device-task count.
 - **`LogMemory`** ([§9.8][s9-8], [§11.2][s11-2], [D-531][d-531]). Warning ·
   runtime, at a door under a finite `log_max` · rate-limited, in the loop's
   diagnostic cell, drained at the first frame top. `reserved`, the bytes the
@@ -18097,7 +18105,7 @@ authoritative one.
 [primitive's](#g-primitive) output or a [root input](#g-root-input). An output
 [face](#g-face) of an [assembly](#g-assembly) is another name for the signal
 behind it. A wired input carries a signal and is none itself.
-`signal(sim, path, name)` reads one ([§4.1][s4-1], [§14.4][s14-4]).
+`signal(sim, path, leaf)` reads one ([§4.1][s4-1], [§14.4][s14-4]).
 
 <a id="g-signal-table"></a>**signal table** — the framework-owned collection of [cells](#g-cell) holding every
 [signal](#g-signal) of the flattened model. Consumers gather [views](#g-view) from it. Its
@@ -18105,8 +18113,9 @@ consistency is a [boundary](#g-boundary) property, and within a step it is trans
 integrator [scratch](#g-scratch) ([§10.3][s10-3]).
 
 <a id="g-staging-cell"></a>**staging cell** — the per-[device](#g-device) atomic holding place where a device's
-pending write [batch](#g-batch) waits between [drains](#g-drain). It holds the batch itself,
-under a state word that reads empty, pending or busy. It is mutated [frame](#g-frame) by frame,
+pending write [batch](#g-batch) waits between [drains](#g-drain). It holds two batches of typed
+boxes, the one stagers fill and the one the loop took last, and the loop exchanges
+them under a state word that reads empty, pending or busy. It is mutated [frame](#g-frame) by frame,
 hence outside the table's publish-once discipline ([§11.4][s11-4]). Not a
 table [cell](#g-cell) ([§4.1][s4-1]).
 
@@ -18473,11 +18482,11 @@ inspectable contract of the instantiation. `attach!` validates against it
 ([§9.2][s9-2]). [Replay's](#g-replay) [fingerprint](#g-fingerprint) check ([§12.7][s12-7]), the ignore list
 ([§13.5][s13-5]) and [condition](#g-condition) resolution ([§14.3][s14-3]) read it too.
 
-<a id="g-chunking"></a>**chunking** — splitting a large phase body's entry tuple into statically
-typed chunks behind non-inlined function barriers. Each barrier takes its
-chunk by reference, and the event set's [projection](#g-projection), [guard](#g-guard) and handler walks
-chunk the same way. It is the
-implementation's only representation freedom, and it converts compile cost
+<a id="g-chunking"></a>**chunking** — splitting a large phase body's entries into
+chunks, each a statically typed tuple behind a non-inlined function barrier. Each
+barrier takes its chunk by reference, and no type above a chunk names its entries.
+The event set's [projection](#g-projection), [guard](#g-guard) and handler walks chunk the same way. It is
+the implementation's only representation freedom, and it converts compile cost
 from superlinear in body size to linear in entry count ([§9.7][s9-7]).
 
 <a id="g-deployment"></a>**`Deployment`** — the artifact the grid parameters fix: the [build](#g-build) plus
@@ -18498,8 +18507,9 @@ exactly what it probes. A `Dual` activation sees only the continuous output
 stages, `x_deriv` and `x_projection`, never the discrete stages, `s_update`,
 [guards](#g-guard) or handlers ([§9.4][s9-4]).
 
-<a id="g-executor"></a>**executor** — the compiled form of the stage [execution order](#g-execution-order): a concretely
-typed tuple of entries over statically typed [cell](#g-cell) storage, traversed by a
+<a id="g-executor"></a>**executor** — the compiled form of the stage [execution order](#g-execution-order):
+chunks of concretely typed entries over statically typed [cell](#g-cell) storage, each
+chunk traversed by a
 compile-time-unrolled walk, with code-selecting facts in type parameters and
 plain data in fields ([§9.7][s9-7]).
 
@@ -18576,13 +18586,15 @@ the framework's function throws `DeclarationShadowed` alone, naming the module,
 the foreign names and the missing import ([§8.1][s8-1], [§9.1][s9-1]).
 
 <a id="g-structure"></a>**`Structure`** — the structure step's product,
-everything the instance alone fixes. It holds the [components](#g-component) and [tiers](#g-tier), one row
-per [assembly](#g-assembly) with its children and wires, the [root inputs](#g-root-input) with their types, the rate chains and
-the scope triples. The [face](#g-face) table and each face's routing chain are functions
-over its wires, and the [grid report](#g-grid-report) is a function over its
+everything the instance alone fixes. It holds the [components](#g-component) with their
+declarations as evaluated and their [tiers](#g-tier), one row
+per [assembly](#g-assembly) with its children, faces and wires, the [root inputs](#g-root-input) with their types, the rate chains and
+the scope triples. An index maps each fed [face](#g-face) to the producer its wire names.
+The face table and each face's routing chain are functions
+over it, and the [grid report](#g-grid-report) is a function over the
 [anchors](#g-anchor).
 Nothing in it depends on a scalar type ([§9.1][s9-1], [§9.2][s9-2],
-[D-253][d-253], [D-315][d-315], [D-466][d-466]).
+[D-253][d-253], [D-555][d-555], [D-466][d-466]).
 
 <a id="g-walked"></a>**walked / pinned / exempt** — the eltype-genericity
 classes. Walked payload/value types follow the [activation](#g-activation) scalar, a pinned
@@ -18618,7 +18630,7 @@ waiter can never see a stale [snapshot](#g-snapshot) ([§12.3][s12-3]). Distinct
 **published-boundary ordinal** a snapshot carries, which counts a trajectory's
 publications from 0 at [boundary zero](#g-boundary-zero).
 
-<a id="g-calling-task"></a>**calling task** — the task that invoked `run!` or `replay!`. It runs the loop itself,
+<a id="g-calling-task"></a>**calling task** — the task that invoked `run!`. It runs the loop itself,
 and every [device](#g-device) runs on a spawned task ([§11.1][s11-1]).
 
 <a id="g-claim"></a>**claim** — the set of [faces](#g-face) a [device](#g-device) *may* write. It is registered at
@@ -18662,8 +18674,8 @@ status](#g-framework-status) ([§11.8][s11-8]).
 write marks its run opened ([D-527][d-527]).
 
 <a id="g-drain"></a>**drain** — the single point at the top of each [frame](#g-frame) where the loop takes
-each [staging cell](#g-staging-cell) whose word is not busy and applies it through the attach-compiled
-scatter, in attachment order. It never runs at a `t*` [boundary](#g-boundary), and under
+each [staging cell](#g-staging-cell) whose word is not busy, records its [batch](#g-batch) and applies it to the
+[root inputs](#g-root-input), in attachment order. It never runs at a `t*` [boundary](#g-boundary), and under
 the [roster](#g-roster) freeze it performs no checks at all ([§11.1][s11-1],
 [§11.4][s11-4]). The [diagnostic cells](#g-diagnostic-cell) are taken at the same point
 ([§11.8][s11-8]).
@@ -18779,7 +18791,7 @@ from the value they display. Held buttons do not re-stage, and no widget stages 
 pass ([§11.7][s11-7]).
 
 <a id="g-stop-policy"></a>**`StopPolicy`** — the immutable value one advance
-declares, `t_end` plus the requester paths it ignores. `run!`, `replay!` and
+declares, `t_end` plus the requester paths it ignores. `run!` and
 `step!` build and validate it per call and pass it to the loop. Afterwards only
 the [termination record](#g-termination-record) keeps it. A stop through the
 [stop word](#g-stop-word) sits outside it ([§12.1][s12-1], [§12.6][s12-6],
@@ -18822,12 +18834,13 @@ the [trace](#g-trace) still records every frame's inputs. When the log fills its
 *progressive re-decimation* keeps coverage global. Decimation is a view policy,
 never trajectory-determining ([§11.2][s11-2]).
 
-<a id="g-fingerprint"></a>**fingerprint** — the structural layout a [checkpoint](#g-checkpoint)
-carries. It is the [component](#g-component)-path list, the [cell](#g-cell)-size list and the
-root-input [faces](#g-face) the [`Build`](#g-build) fixes, with what a copy by position relies on,
+<a id="g-fingerprint"></a>**fingerprint** — the structural layout of a
+[`Build`](#g-build). It is the [component](#g-component)-path list, the [cell](#g-cell)-size list and the
+root-input [faces](#g-face), with what a copy by position relies on,
 each component's `x`, `s` and `m` types, every cell's address and type, and the event list in the order of the [priors](#g-prior)
-([§11.5][s11-5]). [Replay](#g-replay) and `restore!` check it against the target simulation
-([§12.6][s12-6], [§12.7][s12-7]).
+([§11.5][s11-5]). A [checkpoint](#g-checkpoint) reaches its build through its deployment and stores no
+fingerprint of its own. [Replay](#g-replay) and `restore!` compare that build's with the target
+simulation's ([§12.6][s12-6], [§12.7][s12-7]).
 
 <a id="g-frame-ordinal"></a>**frame ordinal** — the [trace's](#g-trace) key. [Replay](#g-replay) applies the recording's [batches](#g-batch)
 for [frame](#g-frame) *k* at frame *k*. That is exact because the frame sequence is
@@ -18852,10 +18865,11 @@ recomputable from the [trace](#g-trace) by [replay](#g-replay) ([§11.2][s11-2],
 with the run they record ([§12.6][s12-6], [§14.8][s14-8]).
 
 <a id="g-replay"></a>**replay** — the ordinary loop with one substitution: the [drain](#g-drain) reads the
-[trace](#g-trace) by [frame ordinal](#g-frame-ordinal), after the trace's [checkpoint](#g-checkpoint) is restored under
-the default form. It re-records, ends `initialized`, and validates the
-checkpoint's [fingerprint](#g-fingerprint) (the structural layout) and its `Deployment` up
-front. The default form restores the clock with the rest of the state
+[trace](#g-trace) by [frame ordinal](#g-frame-ordinal). `replay!` opens a run on the trace's [checkpoint](#g-checkpoint), or on
+another one given as `from`, and `run!` and `step!` advance it. A replay
+re-records, and it ends `initialized` at the recording's end. `replay!` compares the
+checkpoint's `Deployment` and its build's [fingerprint](#g-fingerprint) (the structural layout) up
+front, and it restores the clock with the rest of the state
 ([§12.7][s12-7]).
 
 <a id="g-run-metadata"></a>**run metadata** — the [trace header's](#g-trace-header) `Deployment` and `t₀`, hence
@@ -18869,14 +18883,14 @@ because the [log](#g-log) is recomputable from the trace and never the reverse
 ([§11.5][s11-5]).
 
 <a id="g-trace-header"></a>**trace header** — the [trace's](#g-trace) fixed preamble, a
-[checkpoint](#g-checkpoint) the [door](#g-door) that builds the run writes once. `init!` takes it
-at the end of [boundary zero](#g-boundary-zero), and `overlay!` after the overlaid state settles. It
+[checkpoint](#g-checkpoint) the [door](#g-door) that builds the run writes once, after its state settles.
+Under `init!` that is the end of [boundary zero](#g-boundary-zero). It
 carries the run's `Deployment` and `t₀` with the rest of the state. It holds no
 stop policy and no schema list ([§11.5][s11-5], [§14.5][s14-5], [D-274][d-274],
 [D-429][d-429]).
 
 <a id="g-trace-record"></a>**trace record** — the retained form of a drained [batch](#g-batch), uniform for every
-writer: (position ⇒ value) pairs for the masked (touched) entries, converted
+writer: (position ⇒ value) pairs for the marked (touched) entries, converted
 at the [drain](#g-drain) against the [trace's](#g-trace) `schemas` list. The run keeps the pairs
 as bytes, and `trace(sim)` returns them as values. Trace size therefore tracks
 information rather than surface width, and consumers meet one format and
@@ -18885,7 +18899,7 @@ one [replay](#g-replay) path ([§11.5][s11-5], [D-176][d-176], [D-543][d-543]).
 <a id="g-what-if-replay"></a>**what-if replay** — replaying a [trace](#g-trace) against the same structure with
 changed parameters: deterministic re-driving of the recorded inputs through
 a modified model, initialized by `init!` under the authored [condition](#g-condition) and
-fed by `replay!` with `restore = false`. It promises determinism but never
+fed by `replay!` with `from = checkpoint(sim)`. It promises determinism but never
 bit-identical reproduction ([§12.7][s12-7]).
 
 ### D.8 Stopped-sim services and the condition algebra
@@ -18943,9 +18957,8 @@ authoring point (**self-vocabulary**), with addressing left entirely to `at`
 ([§14.2][s14-2]).
 
 <a id="g-fragment-tree"></a>**fragment tree** — the inert, lazy composition of `Fragment`/`Scoped`/
-`Combined`/[override](#g-override) nodes. It is isbits but for the prefix strings, which
-are references to the author's literals, so rebuilding it per trim
-iteration allocates nothing and does no path work ([§14.2][s14-2]).
+`Combined`/[override](#g-override) nodes. Its nodes hold their payloads untyped, and building it
+does no path work ([§14.2][s14-2]).
 
 <a id="g-leaf-address"></a>**leaf address** — the `leaf` argument of a
 [selector](#g-selector), naming one leaf of a [port](#g-port) value or one component of a
@@ -19023,10 +19036,9 @@ is an `init!` of `override(baseline, condition(d*))` ([§14.8][s14-8]).
 
 <a id="g-value-read"></a>**value read** — `signal`, `state` or `modes`, a
 read that returns what one home holds now. `signal` returns a
-[signal](#g-signal) by path and name, `state` a [component's](#g-component)
-whole state and `modes` its modes. A value read takes no
-[leaf address](#g-leaf-address), since Julia's own access walks the value,
-and only `signal` reads a [snapshot](#g-snapshot). A simulation refuses
+[signal](#g-signal) or one leaf of it by path and [leaf address](#g-leaf-address), `state` a [component's](#g-component)
+whole state and `modes` its modes, which Julia's own access walks.
+Only `signal` reads a [snapshot](#g-snapshot). A simulation refuses
 each while it runs. Not to be confused with a [selector](#g-selector),
 which describes a read that has no value yet and which `gather` evaluates
 now. `state` pairs with `get_state`, `signal` with `get_input` and
@@ -19452,7 +19464,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-312]: log.md#d-312--settle-the-leaf-blocks-constant-pins-unitdelay-holds-its-initial-value-freeze-strips-by-broadcast
 [d-313]: log.md#d-313--admit-a-library-block-by-judgement-against-three-guidelines
 [d-314]: log.md#d-314--rename-inner_wires-to-local_wires
-[d-315]: log.md#d-315--hold-the-declared-wiring-on-structure-and-resolve-it-by-function
 [d-316]: log.md#d-316--stop-requests-are-structural-a-stopflag-port-ends-the-run-unless-the-advance-ignores-it
 [d-317]: log.md#d-317--split-the-model-from-the-simulation-and-run-only-the-nominal-one
 [d-318]: log.md#d-318--a-simulation-claims-its-model
@@ -19526,7 +19537,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-420]: log.md#d-420--admit-t0-only-beside-about
 [d-421]: log.md#d-421--translate-the-tolerances-into-each-backend-familys-stopping-language
 [d-422]: log.md#d-422--refuse-an-inverted-box-and-a-non-positive-tolerance-as-trimprobleminvalid
-[d-423]: log.md#d-423--raise-a-drifted-condition-shape-as-conditionshapedrift
 [d-425]: log.md#d-425--admit-init-trim-and-linearize-under-about-on-a-model-at-any-status
 [d-426]: log.md#d-426--record-the-tooling-over-declared-non-participation-unbuilt
 [d-427]: log.md#d-427--refuse-a-condition-entry-naming-an-internally-wired-input-at-resolution-with-its-producer

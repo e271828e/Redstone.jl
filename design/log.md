@@ -4747,9 +4747,9 @@ no longer appear ([§12.7][s12-7], [D-254][d-254], [D-443][d-443], [D-449][d-449
   there.
 
 Annotation (2026-12-24): amended by [D-557][d-557] and [D-561][d-561]. The recording's layout is
-read off its `Deployment`'s build and compared with the target's. `restore =
-false` is `from`, a checkpoint whose origin must equal the header's `t₀`, and
-`to_time` is gone.
+read off its `Deployment`'s build and compared with the target's. In place of
+`restore = false` there is `from`, a checkpoint whose origin must equal the
+header's `t₀`, and `to_time` is gone.
 
 ### D-128 — Define `to_boundary` as the frame-entry boundary index
 
@@ -29012,8 +29012,8 @@ A converged trim printed two equal columns
 [s14-1]: spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
 [s14-10]: spec.md#1410-linearization-tap-selectors-one-seeded-pass-a-pure-query
 [s14-2]: spec.md#142-fragment-composition-locality-without-schema
-[s14-3]: spec.md#143-resolution-flatten-validate-compile-once
-[s14-4]: spec.md#144-two-ways-to-apply-a-resolved-condition
+[s14-3]: spec.md#143-resolution-flatten-validate-convert
+[s14-4]: spec.md#144-applying-a-resolved-condition-and-the-read-selectors
 [s14-5]: spec.md#145-boundary-zero-an-ordinary-boundary-with-authored-incoming-transitions
 [s14-6]: spec.md#146-root-input-totality-the-missing-value-error-and-the-override-combinator
 [s14-7]: spec.md#147-the-trim-problem-namedtuple-decisions-declared-reads-named-residuals
