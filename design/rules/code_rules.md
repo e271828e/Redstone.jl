@@ -2,8 +2,8 @@
 
 The rules `src/` and `test/` are written to, read whole before editing
 either: what holds across every file, the traps the code does not warn
-about, the comment rules, the naming rules, and how the suite runs. What
-the code still owes the spec is `pending.md`.
+about, the comment rules, the naming rules, how the suite runs, and how
+performance is held. What the code still owes the spec is `pending.md`.
 
 ## Every file
 
@@ -509,3 +509,21 @@ a per-frame yield only with devices attached, and a loop without them yields
 every 10 ms of wall time. A test that spawns an advance and waits on it from its
 own task gets its turn either way, on any thread layout. One that must act
 within a few frames rosters a device first, `TailProbe` under `NoClaim()`.
+
+## Performance
+
+**Four figures do not get worse without the user's ruling**: what a frame
+allocates, the time from `build` to the end of a first `run!`, the time of a
+frame, and the lateness of a paced run. A cause that can be counted is a test.
+A time never is: it is compared between the old tree and the new with
+`design/tools/bench`, once per increment, before its review, on a quiet
+machine. A difference counts when the tool marks it and a repeat marks it again.
+
+| touched | compare |
+| --- | --- |
+| the build, declarations, precompile, a type parameter above the entries | first run |
+| executor, stepper, frame, table | first run and frame time |
+| loop, publication, staging, log, trace, devices, interrupts | those two and lateness |
+
+Before a release, all three are compared against the previous release too, since
+small losses that no increment shows add up.
