@@ -1275,7 +1275,8 @@ message(d::GuardForm) =
     "$(_at_path(d.path)): event `$(d.event)`'s guard returns $(d.observed)" *
     (d.probed === nothing ? "" : ", and at the build's probe it returned $(d.probed)") *
     " — a guard is `Bool`-valued (non-localized) or returns the continuous sign value " *
-    "(localized)" * (d.probed === nothing ? "" : ", the same form at every call") *
+    "(localized)" * (d.probed === nothing ? "" : ", and every branch returns the same type, " *
+                                                  "`-1.0` and not `-1` beside a `Float64`") *
     " (§2.3, §10.4)"
 
 # Design: §5.2, §8.2, §13.2, D-500.

@@ -1033,7 +1033,8 @@ function diagnostics_kind_set()
         @test message(GuardForm(path = "a", event = :e, observed = Float64, probed = Bool)) ==
               "`a`: event `e`'s guard returns Float64, and at the build's probe it returned Bool " *
               "— a guard is `Bool`-valued (non-localized) or returns the continuous sign value " *
-              "(localized), the same form at every call (§2.3, §10.4)"
+              "(localized), and every branch returns the same type, `-1.0` and not `-1` beside a `Float64` " *
+              "(§2.3, §10.4)"
         @test message(GuardForm(path = "a", event = :e, observed = Int)) ==
               "`a`: event `e`'s guard returns Int64 — a guard is `Bool`-valued (non-localized) or " *
               "returns the continuous sign value (localized) (§2.3, §10.4)"
