@@ -216,6 +216,25 @@ function shutdown!(dev::HookedShutdown)
 end
 loop(dev::HookedShutdown, handle) = nothing
 
+# How many interrupt masks the calling thread holds. The error past zero ends the
+# loop, and leaving the `try` puts the masks back.
+function mask_depth()
+    n = Ref(0)
+    try
+        while true
+            Base.sigatomic_end()
+            n[] += 1
+        end
+    catch
+    end
+    n[]
+end
+
+# The depth in each `Compiling` hook's generator, and in one called unmasked. The
+# compiler holds a mask of its own, so only the difference tells.
+const COMPILE_DEPTH = Dict{Symbol,Int}()
+@generated compiled_unmasked() = (COMPILE_DEPTH[:unmasked] = mask_depth(); nothing)
+
 # A device the operator's SIGINT reaches while its `hook` compiles, so ahead of
 # the hook's first statement (§12.4). The generator runs in the compilation, once
 # per type, so each instance carries a fresh `K`.
@@ -225,11 +244,11 @@ end
 Compiling(hook) = Compiling{hook,gensym()}(Symbol[])
 init!(::Compiling{:shutdown!}) = error("no hardware")
 @generated function shutdown!(dev::Compiling{hook}) where {hook}
-    hook === :shutdown! && interrupt_self()
+    hook === :shutdown! && (COMPILE_DEPTH[hook] = mask_depth(); interrupt_self())
     :(push!(dev.log, :shutdown); nothing)
 end
 @generated function unblock!(dev::Compiling{hook}) where {hook}
-    hook === :unblock! && interrupt_self()
+    hook === :unblock! && (COMPILE_DEPTH[hook] = mask_depth(); interrupt_self())
     :(push!(dev.log, :unblock); nothing)
 end
 function loop(dev::Compiling, handle)
@@ -1136,6 +1155,8 @@ function _test_devices_2()
             logs, _ = Test.collect_test_logs() do
                 run!(sim; t_end = 0.5)
             end
+            compiled_unmasked()
+            @test COMPILE_DEPTH[:shutdown!] > COMPILE_DEPTH[:unmasked]   # compiled under the mask
             @test dev.log == [:shutdown]
             @test probe.log == [:init, :shutdown]    # the bracket went on to the entry after it
             @test !any(occursin("was interrupted", string(l.message)) for l in logs)
@@ -1448,6 +1469,8 @@ function _test_devices_2()
             foreach(dev -> attach!(sim, dev, Enumerated()), devs)
             init!(sim, set(u = (a = 0.0, b = 0.0)))
             @test quiet_run!(sim; t_end = 0.3) === nothing
+            compiled_unmasked()
+            @test COMPILE_DEPTH[:unblock!] > COMPILE_DEPTH[:unmasked]   # compiled under the mask
             @test count(==(:unblock), devs[1].log) == 1
             @test !isopen(devs[2].ch)
             @test timedwait(() -> all(dev -> count(==(:shutdown), dev.log) == 1, devs), 10.0) === :ok
