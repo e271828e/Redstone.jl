@@ -282,7 +282,7 @@ function test_executor()
         end
     end
 
-    @testset "a door compiles every chunk the loop calls, so no frame of the first run compiles, a first event's included (§9.7, D-544)" begin
+    @testset "a door compiles every chunk the loop calls, so no frame of the first run compiles, a first event's included (§9.7, D-556)" begin
         for G in (Bool, Float64)
             sim = Simulation(Group((; late = LateTrip{G}(), sampler = CompileSampler())); Δt_frame = 1//10)
             Base.cumulative_compile_timing(true)

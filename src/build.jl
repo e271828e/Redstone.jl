@@ -1,7 +1,7 @@
 # The build pipeline, from the `Structure` (`structure.jl`) to a compiled
 # executor: the declarations, the probes, the execution order, the cell layout,
 # the `Build` and its activations, and entry compilation per deployment.
-# Design: §5.5, §9.2, §9.3, D-315.
+# Design: §5.5, §9.2, §9.3, D-555.
 
 # --- 1. declarations at the activation scalar ---------------------------------
 
@@ -682,7 +682,7 @@ end
 """The scalar that tells a contract's walking leaf, typed `Marker`, from a pinned one."""
 struct Marker <: Real end
 
-# Design: §6.1, §13.1, D-236, D-261, D-289, D-315.
+# Design: §6.1, §13.1, D-236, D-261, D-289, D-555.
 """
 Check every resolved wire and root input, collecting into `diags`, and return
 the root-input types, `nothing` where every consumer's entry is abstract.
@@ -1092,7 +1092,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     # A bare side's one address, or a named side's group (§5.2, D-437).
     entry_addrs(decl, path, names) = spelled_value(
         Keyed(names, Any[layout.addr[(path, n)] for n in names], decl.outs.bare && !isempty(names)))
-    # An input face's address is its terminal producer's, stored nowhere (D-315).
+    # An input face's address is its terminal producer's, stored nowhere (D-555).
     in_group(ci, decl, faces = decl.ins.names) = spelled_value(
         Keyed(faces, Any[layout.addr[terminal_producer(structure, (components[ci].path, face))]
                          for face in faces], decl.ins.bare))
@@ -1160,12 +1160,14 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
         for name in keys(policies)
             push!(event_owner, ci)
             index = length(event_owner)
+            localized = policies[name] === :localized
             push!(guard_entries, compiled(FN_GUARD, declared_events[name].guard, ci, bundle,
-                                          input_addrs, output_addrs, index))
+                                          input_addrs, output_addrs,
+                                          GuardOut{localized ? Float64 : Bool}(index, name)))
             push!(handler_entries, compiled(FN_HANDLER, declared_events[name].handler, ci, bundle,
                                             input_addrs, output_addrs,
                                             HandlerOut(index, name, projection)))
-            push!(event_localized, policies[name] === :localized)
+            push!(event_localized, localized)
         end
     end
 

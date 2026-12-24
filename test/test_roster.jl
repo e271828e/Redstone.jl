@@ -446,7 +446,7 @@ function test_roster()
         @test allocated_bytes(drain!, sim) == 0
     end
 
-    @testset "a populated device drain is as free as an empty one (§11.4, D-202)" begin
+    @testset "a populated device drain is as free as an empty one (§11.4, D-558)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         handle_a = attach!(sim, Pad("da"), Enumerated("a"))
         greedy_handle = attach!(sim, Pad("gui"), Greedy())
@@ -459,7 +459,7 @@ function test_roster()
         @test allocated_bytes(drain!, sim) == 0
     end
 
-    @testset "a writer compiles each port type's write as it is built, once for every model, and the run's frames compile none (§11.4, D-544)" begin
+    @testset "a writer compiles each port type's write as it is built, once for every model, and the run's frames compile none (§11.4, D-558)" begin
         # Two port types no other test feeds, each to a writer of its own.
         model(; extra...) = Group((; s = SumJunction{SVector{7,Float64},2}(),
                                    t = SumJunction{SVector{9,Float64},2}(), extra...);

@@ -237,6 +237,21 @@ late_undeclared_guard(::LateUndeclaredMode, (; x)) = x.q - 0.05
 late_undeclared_handler(::LateUndeclaredMode, (; t)) = t < 0.07 ? (x = (q = 0.0,),) : (m = (k = 1,),)
 state_events(::LateUndeclaredMode) = (fire = StateEvent(late_undeclared_guard, late_undeclared_handler),)
 
+# A ramp `q = t` whose guard the test picks, a function of `q` and the input
+# `arm`. The probe calls it at `(0.0, false)`. A firing counts and records `q`.
+struct ShiftingGuard{G} <: AbstractComponent
+    guard::G
+end
+x_init(::ShiftingGuard) = (q = 0.0,)
+m_init(::ShiftingGuard) = (k = 0, at = 0.0)
+u_types(::ShiftingGuard) = (arm = Bool,)
+y_types(::ShiftingGuard) = (q = Float64,)
+y_state(::ShiftingGuard, (; x)) = (q = x.q,)
+x_deriv(::ShiftingGuard, _) = (q = 1.0,)
+shifting_guard(c::ShiftingGuard, (; x, u)) = c.guard(x.q, u.arm)
+shifting_handler(::ShiftingGuard, (; x, m)) = (m = (k = m.k + 1, at = x.q),)
+state_events(::ShiftingGuard) = (fire = StateEvent(shifting_guard, shifting_handler),)
+
 function failures_runtime()
     @testset "the cursor names the last phase and no component after a quiet frame (§13.4, D-502)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//50)
@@ -1017,7 +1032,7 @@ function failures_pointer_twin()
         @test same_trajectory(logged_cells(sim2), retained_part(cells, cells.frame .≤ 3))
 
         # `t_to` counts the same boundaries: 0.3 is boundary 3's own time here,
-        # off-tick and three grid steps in, not the base tick three ticks in (D-219).
+        # off-tick and three grid steps in, not the base tick three ticks in (D-561).
         sim4 = grid()
         init!(sim4, set(u = (ref = 0.0,)))
         replay!(sim4, trc)
@@ -1215,6 +1230,59 @@ function failures_conformance()
             @test lifecycle(sim) === :errored
             # The keys are checked before any write.
             component isa LateHandlerKey && @test modes(sim, "c") == (k = 1,)
+        end
+    end
+
+    @testset "a guard whose return leaves the form the build probed is refused before its event is judged (§9.5, §10.4, D-179)" begin
+        nonlocalized(late) = (q, arm) -> q < 0.25 ? false : late
+        localized(late) = (q, arm) -> q < 0.25 ? q - 0.53 : late
+        trial(late) = (q, arm) -> 0.51 < q < 0.59 ? late : q - 0.53      # inside one step alone
+        for (guard, probed, observed, phase) in (
+                # `armed && margin`, the slip that would leave the crossing unlocalized
+                ((q, arm) -> q > 0.25 && q - 0.53, Bool, Float64, :round),
+                (nonlocalized(0), Bool, Int, :round), (nonlocalized("no"), Bool, String, :round),
+                (nonlocalized(nothing), Bool, Nothing, :round),
+                (nonlocalized(missing), Bool, Missing, :round),
+                (localized(true), Float64, Bool, :arrival), (localized(false), Float64, Bool, :arrival),
+                (localized(1), Float64, Int, :arrival), (localized("no"), Float64, String, :arrival),
+                (localized(nothing), Float64, Nothing, :arrival),
+                (localized(missing), Float64, Missing, :arrival),
+                (trial(true), Float64, Bool, :trial), (trial(false), Float64, Bool, :trial))
+            sim = Simulation(fed(ShiftingGuard(guard), "arm"); Δt_frame = 1//10)
+            init!(sim, set(u = (in = false,)))
+            err = failure(() -> run!(sim; t_end = 1.0))
+            @test err isa StepError{GuardForm}
+            @test err.cause == GuardForm(; path = "c", event = :fire, observed, probed)
+            @test err.cursor.path == "c" && err.cursor.fn === :guard && err.cursor.phase === phase
+            @test lifecycle(sim) === :errored
+            @test modes(sim, "c").k == 0
+        end
+    end
+
+    @testset "a guard's form is held at boundary zero, at the θ = 0 validation and in replay (§9.5, §10.4, §14.5)" begin
+        for (guard, probed, observed) in (((q, arm) -> arm ? q - 0.53 : false, Bool, Float64),
+                                          ((q, arm) -> arm ? true : q - 0.53, Float64, Bool))
+            sim = Simulation(fed(ShiftingGuard(guard), "arm"); Δt_frame = 1//10)
+            err = failure(() -> init!(sim, set(u = (in = true,))))
+            @test err isa StepError{GuardForm} && err.host === :boundary_zero
+            @test err.cause.probed === probed && err.cause.observed === observed
+            err = reproduction(fed(ShiftingGuard(guard), "arm"), 2)
+            @test err isa StepError{GuardForm} && err.host === :loop
+        end
+        # The input drained at the top of frame 6 changes the form at the step's start alone.
+        validation(q, arm) = arm && q < 0.55 ? false : q - 0.53
+        err = reproduction(fed(ShiftingGuard(validation), "arm"), 5)
+        @test err isa StepError{GuardForm} && err.cursor.phase === :validation
+    end
+
+    @testset "a guard whose branches share one form runs under either policy (§9.5, §10.4)" begin
+        for (guard, at) in (((q, arm) -> q > 0.25 && q ≥ 0.53, 0.6),
+                            ((q, arm) -> q > 0.25 ? q - 0.53 : -1.0, 0.53))
+            sim = Simulation(fed(ShiftingGuard(guard), "arm"); Δt_frame = 1//10)
+            init!(sim, set(u = (in = false,)))
+            run!(sim; t_end = 1.0)
+            @test lifecycle(sim) === :stopped
+            @test modes(sim, "c").k == 1 && isapprox(modes(sim, "c").at, at; atol = 1e-6)
         end
     end
 end

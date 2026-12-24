@@ -18,7 +18,7 @@ See also [`PID`](@ref), [`DiscretePID`](@ref), [`LQRTracker`](@ref),
 """
 struct AsPort end
 
-# Design: D-385, D-500.
+# Design: D-500, D-554.
 """
     AbstractAntiWindupController{Fixed}
 

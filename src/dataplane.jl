@@ -218,7 +218,7 @@ _input_port(addr::CellAddr{P}, table::SignalTable) where {P} =
 _write_input!(port::InputPort{P}, value::Base.RefValue{P}) where {P} =
     scatter_cell!(port.table, port.addr, value[])
 
-# Design: §11.4, D-202.
+# Design: §11.4, D-558.
 """One writer's staged values and the marks of the faces staged, by position."""
 struct Batch
     staged::Vector{Any}        # position → a `Base.RefValue` of the root input's declared type
@@ -250,7 +250,7 @@ mutable struct Writer
     task::Union{Nothing,Task}      # the device's, inside a run
 end
 
-# Design: §11.4, D-544.
+# Design: §11.4, D-558.
 # A frame reaches `_write_input!` by a dynamic call, so each type's compile is paid here.
 """`who`'s writer over `faces`, a surface of `exec`'s root inputs, reporting into `diag`."""
 function Writer(exec::Executor, who::String, faces::Vector{Symbol},
@@ -338,7 +338,7 @@ ClaimIndex() = ClaimIndex(ReentrantLock(), Dict{Symbol,String}())
 face_incumbent(index::ClaimIndex, face::Symbol) =
     @lock index.lock get(index.incumbents, face, nothing)
 
-# Design: §11.4, §11.6, §12.7, D-104, D-202, D-546.
+# Design: §11.4, §11.6, §12.7, D-104, D-546, D-558.
 """Stage `writes` into `writer`'s cell, or record or throw what a finding requires."""
 function stage_writes!(writer::Writer, writes::Tuple{Vararg{Pair}}, claimed_by::ClaimIndex, layout)
     isempty(writes) && return nothing
@@ -417,7 +417,7 @@ before it reports the other findings.
     nothing
 end
 
-# Design: §11.1, §11.4, D-104, D-202, D-545.
+# Design: §11.1, §11.4, D-104, D-545, D-558.
 """Write each value of `writes` at its position into the pending batch, the newest winning."""
 function _merge_batch!(writer::Writer, positions::Tuple{Vararg{Int}}, writes::Tuple)
     while true

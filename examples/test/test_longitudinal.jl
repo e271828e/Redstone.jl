@@ -608,7 +608,7 @@ _test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by h
         @test high ≈ 1016.7352 atol = 0.01
     end
 
-    @testset "chapter 6: the standby cascade tracks the pilot and the engage is bumpless (D-385)" begin
+    @testset "chapter 6: the standby cascade tracks the pilot and the engage is bumpless (D-554)" begin
         # The probe's standby gaps over [8, 30): 0.0048 on the elevator, and over [5, 30) 0.0255 on
         # the throttle, whose loop ticks at 10 Hz and reads the airspeed's noise through `Kp`. The
         # latch publishes the engage staged at 30 s at its 30.2 s tick, where the switches and every
@@ -838,7 +838,7 @@ _test_longitudinal_tracker_design(solution, linearization) = @testset "chapter 9
     end
 end
 
-_test_longitudinal_tracker_flights(solution, linearization) = @testset "chapter 9: the tracker flies the step, robustly, and the standby controller tracks (§13.7, D-385)" begin
+_test_longitudinal_tracker_flights(solution, linearization) = @testset "chapter 9: the tracker flies the step, robustly, and the standby controller tracks (§13.7, D-554)" begin
     by_cascade = fly_modes(solution, linearization, CASCADE)
     by_tracker = fly_modes(solution, linearization, TRACKER)
 
@@ -889,7 +889,7 @@ _test_longitudinal_tracker_flights(solution, linearization) = @testset "chapter 
         end
     end
 
-    @testset "chapter 9: the controller not in command tracks the one that is (D-385)" begin
+    @testset "chapter 9: the controller not in command tracks the one that is (D-554)" begin
         # The standby tracker under the cascade: the step moves its own law at once, so its
         # elevator command leaves the selected one by 0.527 rad at 5.01 s, back under 0.1 by
         # 5.05 s. Over [15, 60) the probe's gaps: 0.0112 on the elevator and 0.0172 on the throttle.
@@ -929,7 +929,7 @@ _test_longitudinal_tour(solution, linearization) = @testset "chapter 9: the mode
         @test selected[window(tour, 180.2, 190)] == δe_pilot[window(tour, 180.2, 190)]
     end
 
-    @testset "chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-385)" begin
+    @testset "chapter 9: the handovers between the controllers are bumpless, in steady flight and mid-climb (D-554)" begin
         times = logged_times(tour)
         jump(column, t) = (k = findfirst(==(t), times); abs(column[k] - column[k - 1]))
         δe_selected, δt_selected = logged_face(tour, "selection", :δe), logged_face(tour, "selection", :δt)

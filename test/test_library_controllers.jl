@@ -415,7 +415,7 @@ function test_library_controllers()
         end
     end
 
-    @testset "the PID's ports are the parameters given as `AsPort()`, the integral law's marked `NoFeedthrough` (§13.7, §8.2, D-313, D-385)" begin
+    @testset "the PID's ports are the parameters given as `AsPort()`, the integral law's marked `NoFeedthrough` (§13.7, §8.2, D-313, D-554)" begin
         @test u_types(PID(Kp = 1.0)) == (r = Float64, y = Float64)
         @test u_types(PID(Kp = 1.0, saturation = AsPort(), engaged = AsPort())) ==
               (r = Float64, y = Float64, saturation = NoFeedthrough{Int8}, engaged = NoFeedthrough{Bool})
@@ -454,7 +454,7 @@ function test_library_controllers()
         @test u_types(PID(Kp = AsPort(), Ki = SVector(1.0, 2.0))).Kp === SVector{2, Float64}
     end
 
-    @testset "the PID's law gates the error on the code's sign, falls back to `u` on a free path, and not engaged follows `v` or freezes (§13.7, D-313, D-385)" begin
+    @testset "the PID's law gates the error on the code's sign, falls back to `u` on a free path, and not engaged follows `v` or freezes (§13.7, D-313, D-554)" begin
         # `u_raw = 2.5 + 0.3 - 0.8`, clamped to `u = 1`; `Ki e = 1.25`, and the
         # correction reads `1 - 2` against `u` or `0.7 - 2` against `v`. Not
         # engaged, the error is gated off whatever the code: `0.7 - 2` alone with
@@ -516,7 +516,7 @@ function test_library_controllers()
               pid_law(pid_controller(), x, (r = 3.0, y = 0.5), y)
     end
 
-    @testset "a condition or a `v` given as a value acts as a port fed that value, under `Dual` too (§13.7, §7.2, D-385)" begin
+    @testset "a condition or a `v` given as a value acts as a port fed that value, under `Dual` too (§13.7, §7.2, D-554)" begin
         conditions, x, y = (saturation = AsPort(), engaged = AsPort()), (u_int = 0.3, yf = 0.1), (u = 1.0, u_raw = 2.0)
         for component_type in (PID, DiscretePID), gains in pid_gain_sets(),
                 saturation in Int8.((-1, 0, 1)), engaged in (false, true), v in (nothing, 0.7)
@@ -836,7 +836,7 @@ function test_library_controllers()
                     activations = (Float64, ServiceDual)) isa Build
     end
 
-    @testset "a tracking controller not engaged follows the selected command and engages without a bump, and the switch with no delay builds, `v` and `engaged` being `NoFeedthrough` (§13.7, §5.4, §8.2, §13.8, D-385)" begin
+    @testset "a tracking controller not engaged follows the selected command and engages without a bump, and the switch with no delay builds, `v` and `engaged` being `NoFeedthrough` (§13.7, §5.4, §8.2, §13.8, D-554)" begin
         # Each sibling's `u` reaches the switch and the switch's output its `v`,
         # which adds no edge on either tier.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1)
@@ -859,7 +859,7 @@ function test_library_controllers()
         @test switchover_bump(standby_siblings(plain, plain, DiscreteIntegrator(); delay = true)) > 4.0    # 4.76
     end
 
-    @testset "a hold without tracking freezes its integrator while not engaged and back-calculates against its own clamp (§13.7, D-385)" begin
+    @testset "a hold without tracking freezes its integrator while not engaged and back-calculates against its own clamp (§13.7, D-554)" begin
         # The discrete pair of the testset above without tracking, `v` unwired: with
         # `b` in command, `a`'s clamp is free, so its `u_int` holds, and at the
         # switchover its output carries none of the selected command. With limits
@@ -905,7 +905,7 @@ function test_library_controllers()
         @test maximum(frame -> frame.u_int, free) - maximum(frame -> frame.u_int, held) ≈ 1.263572812631148 atol = 1e-9    # 6.26 against 5.00
     end
 
-    @testset "the tracker's ports and parameters follow its sizes, and any parameter given as `AsPort()` is a port (§13.7, D-383, D-385)" begin
+    @testset "the tracker's ports and parameters follow its sizes, and any parameter given as `AsPort()` is a port (§13.7, D-383, D-554)" begin
         signals = (x = SVector{2, Float64}, z = NoFeedthrough{SVector{2, Float64}}, z_ref = SVector{2, Float64})
         @test u_types(LQRTracker(; tracker_gains()...)) == signals
         @test u_types(LQRTracker(; tracker_gains()..., saturation = AsPort(), engaged = AsPort(), v = AsPort())) ==
@@ -952,7 +952,7 @@ function test_library_controllers()
         @test LQRTracker(K_fbk = [1.0 0; 0 1], K_fwd = [1.0 -1; 2 4]).fixed.K_int === zero(SMatrix{2, 2, Float64, 4})
     end
 
-    @testset "the tracker's law is the feedforward, the feedback and the gated integral, on both tiers (§13.7, D-383, D-385)" begin
+    @testset "the tracker's law is the feedforward, the feedback and the gated integral, on both tiers (§13.7, D-383, D-554)" begin
         # `u_raw = u_trim + K_fwd (0.4, -0.4) - (0.2, 0.3) + u_int = (0.95, -0.75)`, clamped
         # to `u = (0.95, -0.7)`; the integrator input `K_int (0.5, -0.5)` is
         # `(0.25, -0.125)`, and the correction reads `(0, 0.05) / Tt` against `u` or
@@ -1099,7 +1099,7 @@ function test_library_controllers()
         end
     end
 
-    @testset "tracking trackers switched as siblings with no delay build on either tier, and the standby one follows the selected command (§13.7, §5.4, §8.2, D-385)" begin
+    @testset "tracking trackers switched as siblings with no delay build on either tier, and the standby one follows the selected command (§13.7, §5.4, §8.2, D-554)" begin
         # Each sibling's `u` reaches the switch and the switch's output its `v`,
         # `NoFeedthrough` with `engaged` and `saturation`, so the feedthrough line
         # names the switch's inputs alone. With `b` in command, `a`'s integral
@@ -1117,7 +1117,7 @@ function test_library_controllers()
         end
     end
 
-    @testset "a cascade of the C172's shape: holding and tracking siblings over a tracker, the tracker's code holding the outer integrators (§13.7, §5.4, D-383, D-385)" begin
+    @testset "a cascade of the C172's shape: holding and tracking siblings over a tracker, the tracker's code holding the outer integrators (§13.7, §5.4, D-383, D-554)" begin
         # Each sibling's `u` reaches the switch and the switch's output its `v`,
         # which is `NoFeedthrough`, so the model builds with no delay; the
         # tracker's `u` reaches the plant, whose `out` is stage 1.

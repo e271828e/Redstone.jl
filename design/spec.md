@@ -6425,10 +6425,17 @@ The guard check is form-aware rather than a flat `isa Bool`
 ([§2.3][s2-3]). A `Bool`-form guard's probed return is `Bool`, and a
 sign-form guard's is the nominal scalar. Guards run only at the nominal
 activation ([D-052][d-052]), so no parametrized-leaf case arises here. Any
-other probed return type is a build error naming both admissible forms.
+other probed return type is a `GuardForm` error naming both admissible forms.
 
-There is nothing further to check. The probed form *is* the detection policy
-([§10.4][s10-4], [D-179][d-179]), so no form/policy mismatch can be declared.
+The probed form *is* the detection policy ([§10.4][s10-4], [D-179][d-179]), so
+no form/policy mismatch can be declared. A later branch can still return
+another type. The guard `x.q > a && x.q - b` probes as `Bool`, and returns a
+number once `x.q` passes `a`.
+
+Such a return is a `GuardForm` error at run time, raised before the event is
+judged ([D-053][d-053]). The check runs wherever a guard does, a trial
+evaluation of localization included ([§10.4][s10-4]). It is one test against
+the probed type, and it folds away when the return type is inferred.
 
 #### The failure payload
 
@@ -7371,7 +7378,8 @@ flag is involved.
 
 The build reads the policy off the [probe](#g-probe) it already runs ([§9.3][s9-3], nominal
 [activation](#g-activation)). `StateEvent(guard, handler)` therefore carries no detection keyword
-([D-179][d-179]).
+([D-179][d-179]). A later return of another type is refused, and never changes
+the policy ([§9.5][s9-5]).
 
 Localization brackets a root, and only the sign form offers one. Because the
 form is the policy, a localized `Bool` guard cannot be written at all. It needs
@@ -11302,16 +11310,24 @@ termination record, where the run ended, and takes the lifecycle out of
 presentation therefore finds both written. Only a throw inside those few
 writes can cut them short and leave the lifecycle `running`.
 
-**A second interrupt during the tail collapses the remaining joins
+**An interrupt that lands in the joins collapses the remaining ones
 immediately** ([D-132][d-132], [D-394][d-394]). That is (5)'s abandonment path taken at once,
 with devices still reported by name (`DeviceJoinTimeout`). The run still
 ends `stopped`. Escalation during the tail shortens it and never reclassifies
 the run. A forced throw that cuts a frame is the frame's failure, above.
 
-An interrupt that cuts a device's `unblock!` skips that call alone, and the
-tail still calls the `unblock!` of every device left. It takes the joins' time
-as any interrupt in the tail does, so an unblocked device that has not yet
-finished is named too, though its own task still runs its `shutdown!`.
+**An interrupt that cuts a device's `unblock!` skips that call alone**
+([D-564][d-564]). The tail still calls the `unblock!` of every device left, and
+the joins keep their full `join_timeout`. Each interrupt gets past one obstacle.
+Take a camera and a motor, two devices attached in that order. The camera's
+`unblock!` hangs, and the operator presses Ctrl-C. The motor is then unblocked,
+and `run!` waits for the motor's `shutdown!` rather than report it as timed out.
+The camera was never unblocked, so it may use the whole `join_timeout`, unless a
+further interrupt lands in the joins.
+
+**An interrupt that lands in the tail ahead of the joins and cuts no `unblock!`
+costs nothing** ([D-564][d-564]). One pending just ahead of an `unblock!` leaves
+that call to run, and the joins keep their time.
 
 ### 12.5 Scripts and the mid-run mutation doctrine
 
@@ -17399,9 +17415,10 @@ activation):
   `:field_set` or `:field_type`, and a `shape` the form it was held to:
   `:ports`, `:namedtuple`, `:state`, `:x_init`, `:s_init`, `:stores` or
   `:mode`. The activation scalar rides for the pin hint. Simulation time rides the runtime carrier ([D-249][d-249]).
-- **`GuardForm`** ([§9.5][s9-5]). Error · build · fail-fast. Component path,
-  event name, observed probe return type; the message names both admissible
-  forms.
+- **`GuardForm`** ([§9.5][s9-5]). Error · build, at probe; runtime
+  thereafter · fail-fast, a `StepError` species at runtime. Component path,
+  event name, observed return type, and at runtime the type the probe
+  returned; the message names both admissible forms.
 - **`BundleFieldError`** ([§5.2][s5-2], [§13.2][s13-2]). Error · build, at
   probe; runtime thereafter · fail-fast, a `StepError` species at runtime.
   Component path, function family, the primitive's tier, requested field, the
@@ -19664,6 +19681,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-561]: log.md#d-561--advance-to-an-instant-with-t_to-and-let-replay-only-open-a-run
 [d-562]: log.md#d-562--hold-the-rosters-lock-while-a-door-opens-a-run
 [d-563]: log.md#d-563--write-a-refusals-text-where-its-check-fails-and-print-a-group-a-model-and-a-runs-records-compactly
+[d-564]: log.md#d-564--leave-the-joins-their-time-when-an-interrupt-cuts-an-unblock
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

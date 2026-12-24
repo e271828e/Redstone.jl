@@ -88,7 +88,7 @@ struct Entry{FN,XT,BN,F,Comp,IA<:SideAddrs,YA<:SideAddrs,O,SS,MS,WS}
     comp::Comp
     inputs::IA      # input face => cell address (the wiring's name binding), or a bare input's one
     y::YA           # own port => cell address, stage 1's for a stage and every port for the rest (§5.3)
-    out::O          # a stage's written ports, a guard's event index, a handler's `HandlerOut`
+    out::O          # a stage's written ports, a guard's `GuardOut`, a handler's `HandlerOut`
     x_off::Int      # continuous state offset into the flat buffer
     sstore::SS      # discrete state store, or nothing on the continuous tier
     mstore::MS      # mode store, or nothing
@@ -101,6 +101,13 @@ end
 """The `Entry` of these `fields`, in the struct's order, its field types read off them."""
 _typed_entry(FN, @nospecialize(XT::Type), @nospecialize(BN::Tuple), fields::Vector{Any}) =
     _new(Entry{FN,XT,BN,Any[typeof(fields[i]) for i in (1:5..., 7:9...)]...}, fields)
+
+"""A guard's `out`: its event, and in `S` the type its probe returned."""
+struct GuardOut{S}
+    index::Int      # the global event index into the register vectors
+    event::Symbol
+end
+_probed_type(::GuardOut{S}) where {S} = S
 
 """A handler's `out`: its event, and the component's projection entry or `nothing`."""
 struct HandlerOut{P}
@@ -164,9 +171,12 @@ end
 @inline _commit!(entry::Entry{FN_S_UPDATE}, s⁺, ::Buffers) =
     _store_successor!(entry.sstore, s⁺, entry.path, :s_update)
 @inline function _commit!(entry::Entry{FN_GUARD}, σ, buffers::Buffers)
-    buffers.now[entry.out] = _holding(σ)
+    (; index, event) = entry.out
+    S = _probed_type(entry.out)     # a constant, so the check folds away where `σ` is inferred
+    σ isa S || _refuse_guard(entry.path, event, S, typeof(σ))
+    buffers.now[index] = _holding(σ)
     # The numeric sample, for the localization brackets (§10.4).
-    σ isa Bool || (buffers.σ[entry.out] = σ)
+    σ isa Bool || (buffers.σ[index] = σ)
     nothing
 end
 @inline function _commit!(entry::Entry{FN_HANDLER,XT}, returned, buffers::Buffers{T}) where {XT,T}
@@ -179,6 +189,10 @@ end
     projection === nothing || _dispatch!(projection, buffers)
     nothing
 end
+
+# Design: §9.5, §10.4, D-053, D-179.
+@noinline _refuse_guard(path::String, event::Symbol, probed::Type, observed::Type) =
+    refuse(GuardForm(; path, event, observed, probed))
 
 # Design: §9.3, §9.5.
 @noinline _refuse_handler_return(path::String, event::Symbol, observed::Type) =
@@ -292,7 +306,7 @@ end
 @generated _run_entries(entries::Tuple, buffers) =
     _unrolled(i -> :(run_entry!(entries[$i], buffers)), fieldcount(entries))
 
-# Design: §9.7, D-544.
+# Design: §9.7, D-556.
 # The walk reaches a chunk by a dynamic call, so one left uncompiled compiles
 # inside the first frame that walks it. A handler's is the first that fires.
 """Compile the call of every chunk of `exec`, for a door."""

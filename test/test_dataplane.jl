@@ -249,7 +249,7 @@ function dataplane_exchange()
         @test allocated_bytes(drain!, sim) == 0
     end
 
-    @testset "a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-202)" begin
+    @testset "a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-558)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(sim, "a" => 1.0); drain!(sim)  # warm the port type's one write
@@ -301,7 +301,7 @@ function dataplane_odd_leaves()
 end
 
 function dataplane_wide_surface()
-    @testset "a wide surface stages, merges and drains like a narrow one (§11.4, D-202)" begin
+    @testset "a wide surface stages, merges and drains like a narrow one (§11.4, D-558)" begin
         sim = Simulation(wide_root_inputs(17); Δt_frame = 1//10)   # 34 root faces
         init!(sim, wide_zero(17))
         stage!(sim, "a3" => 1.5)
@@ -680,7 +680,7 @@ function dataplane_cell()
         @test drained == Float64.(last_levels) && all(>(0), last_levels)
     end
 
-    @testset "a stage into a drained cell starts a fresh batch, with no face of the drained one (§11.4, D-202)" begin
+    @testset "a stage into a drained cell starts a fresh batch, with no face of the drained one (§11.4, D-558)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))

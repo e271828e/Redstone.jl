@@ -586,7 +586,7 @@ The guard and the handler both take the [component](@ref g-component) and its
 There is no detection keyword, because the guard's return type declares the
 policy. A `Bool` guard is [non-localized](@ref g-non-localized). A guard
 returning a `Float64` is [localized](@ref g-localized), and its event holds
-where the value is `≥ 0`.
+where the value is `≥ 0`. The guard returns the same type at every call.
 
 The handler returns a `NamedTuple` of the [stores](@ref g-store) it writes, such
 as `(; m = (; phase = running))`. A present `x` replaces the whole continuous
@@ -597,7 +597,8 @@ it whole.
 The build refuses a guard that returns neither form as `GuardForm`, a missing
 guard or handler method as `EventHalfMissing`, and a handler key that names no
 store of the component as `HandlerReturnKey`. A later return with such a key
-ends the run with the same diagnostic.
+ends the run with the same diagnostic. A guard's later return of another type
+ends it as `GuardForm`.
 """
 struct StateEvent{G,H}
     guard::G

@@ -45,7 +45,7 @@ end
 
 # --- children (§8.5, D-211) ---------------------------------------------------
 
-# Design: §8.5, §8.7, D-315.
+# Design: §8.5, §8.7, D-555.
 """One child of an assembly, its segment, the field that contributed it and the instance."""
 struct Child
     segment::String             # "trim", "loops/l1", or "l1" under a transparent container

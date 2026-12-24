@@ -832,7 +832,7 @@ function _test_lifecycle_2()
         end
     end
 
-    @testset "`t_to` advances to the last frame top at or before the instant and keeps the run open (§12.6, D-219)" begin
+    @testset "`t_to` advances to the last frame top at or before the instant and keeps the run open (§12.6, D-561)" begin
         sim = Simulation(feedback_model(); Δt_frame = 1//10)
         init!(sim, set(u = (ref = 0.0,)))
         @test step!(sim; t_to = 0.3) == 3                # `0.3 / 0.1` falls an ulp short of 3

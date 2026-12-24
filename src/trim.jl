@@ -2,7 +2,7 @@
 # Levenberg–Marquardt and the report. The scratch models come from model.jl's
 # `_established` and `_lifted`, which linearize.jl shares, and the reads from
 # readers.jl. The simulation's method is sim.jl's.
-# Design: §9.2, §14.4, §14.7, §14.8, D-066, D-213, D-319.
+# Design: §9.2, §14.4, §14.7, §14.8, D-213, D-319, D-550.
 
 # --- the problem (§14.7) --------------------------------------------------------
 
