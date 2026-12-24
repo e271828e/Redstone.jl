@@ -1437,8 +1437,9 @@ function _init_devices!(sim::Simulation, roster, live)
         try
             invokelatest(init!, entry.dev)    # (see `invoke_declaration`)
         catch err
+            Base.sigatomic_begin()            # released and unlisted as one, so none is released twice
             _shutdown!(entry)
-            pop!(live)                        # released, so an interrupt in an arm can't repeat it
+            pop!(live)
             if err isa InterruptException
                 _request_stop!(entry.handle.control, :interrupt)   # the operator's stop (§12.4, D-268)
             else
@@ -1446,6 +1447,7 @@ function _init_devices!(sim::Simulation, roster, live)
                 report!(entry, DeviceCrash(err, entry.should_abort))
                 entry.should_abort && stop!(entry.handle)
             end
+            Base.sigatomic_end()
         end
     end
     nothing
@@ -1468,24 +1470,28 @@ end
 
 # Design: §12.4, D-198, D-203, D-268.
 # Entered masked, and masked again whenever its `try` is left (see `_advance!`).
-# The first interrupt to land drops the `unblock!`s left and the joins' time,
-# and the loop resumes past the entries settled.
+# An interrupt skips the `unblock!` it cuts and drops the joins' time, and the
+# loop resumes past the `unblock!`s begun and the entries settled.
 """
 Wake every waiter, then `unblock!` each entry and join its task, or `shutdown!` it here
 where `tasks` is `nothing`.
 """
 function _tail!(sim::Simulation, entries, tasks::Union{Nothing,Vector{Task}})
     try Base.sigatomic_end() catch end          # an interrupt pending here asked for this stop alone
+    unblocked = Ref(tasks === nothing ? length(entries) : 0)   # entries whose `unblock!` began
     settled, interrupted = 0, false             # entries joined, reported or shut down
     while true
         try
-            _finish!(sim)                       # ahead of the unmask, so no interrupt leaves `wake` locked
+            _finish!(sim)                       # masked, so no interrupt leaves `wake` locked
+            for i in unblocked[]+1:length(entries)
+                _unblock!(entries[i], unblocked)
+            end
             Base.sigatomic_end()
-            tasks === nothing || interrupted || foreach(_unblock!, entries)
             deadline = interrupted ? 0.0 : time() + sim.control.join_timeout
             for i in settled+1:length(entries)
-                released = tasks === nothing ? (_shutdown!(entries[i]); true) : _join(tasks[i], deadline)
-                Base.sigatomic_begin()          # reported and settled as one, so none is named twice
+                released = tasks === nothing || _join(tasks[i], deadline)
+                Base.sigatomic_begin()          # settled as one with its release or report, so neither repeats
+                tasks === nothing && _shutdown!(entries[i])
                 released || _report_join_timeout!(sim, entries[i])
                 settled = i
                 Base.sigatomic_end()

@@ -216,6 +216,60 @@ function shutdown!(dev::HookedShutdown)
 end
 loop(dev::HookedShutdown, handle) = nothing
 
+# How many interrupt masks the calling thread holds. The error past zero ends the
+# loop, and leaving the `try` puts the masks back.
+function mask_depth()
+    n = Ref(0)
+    try
+        while true
+            Base.sigatomic_end()
+            n[] += 1
+        end
+    catch
+    end
+    n[]
+end
+
+# The depth in each `Compiling` hook's generator, and in one called unmasked. The
+# compiler holds a mask of its own, so only the difference tells.
+const COMPILE_DEPTH = Dict{Symbol,Int}()
+@generated compiled_unmasked() = (COMPILE_DEPTH[:unmasked] = mask_depth(); nothing)
+
+# A device the operator's SIGINT reaches while its `hook` compiles, so ahead of
+# the hook's first statement (§12.4). The generator runs in the compilation, once
+# per type, so each instance carries a fresh `K`.
+mutable struct Compiling{hook,K} <: AbstractDevice
+    log::Vector{Symbol}
+end
+Compiling(hook) = Compiling{hook,gensym()}(Symbol[])
+init!(::Compiling{:shutdown!}) = error("no hardware")
+@generated function shutdown!(dev::Compiling{hook}) where {hook}
+    hook === :shutdown! && (COMPILE_DEPTH[hook] = mask_depth(); interrupt_self())
+    :(push!(dev.log, :shutdown); nothing)
+end
+@generated function unblock!(dev::Compiling{hook}) where {hook}
+    hook === :unblock! && (COMPILE_DEPTH[hook] = mask_depth(); interrupt_self())
+    :(push!(dev.log, :unblock); nothing)
+end
+function loop(dev::Compiling, handle)
+    while running(handle)
+        wait_next_snapshot(handle)
+    end
+    nothing
+end
+
+# A blocked device whose `unblock!` the operator's Ctrl-C cuts, as it would a hang,
+# so its body stays blocked until the test releases it (§12.4).
+mutable struct CutUnblock <: AbstractDevice
+    release::Channel{Int}
+    unblocks::Int
+    log::Vector{Symbol}
+end
+CutUnblock() = CutUnblock(Channel{Int}(1), 0, Symbol[])
+unblock!(dev::CutUnblock) = (dev.unblocks += 1; throw(InterruptException()))
+shutdown!(dev::CutUnblock) = (push!(dev.log, :shutdown); nothing)
+loop(dev::CutUnblock, handle) = (take!(dev.release); nothing)
+
 # Hooks that throw on the way out, `unblock!` on the calling task and
 # `shutdown!` on the device's own (§13.6).
 struct ThrowingHooks <: AbstractDevice end
@@ -1092,6 +1146,27 @@ function _test_devices_2()
         @test termination(sim).source === ControlRequestedStop(:interrupt)
     end
 
+    @testset "an interrupt just ahead of the init bracket's shutdown! leaves it to run, once (§11.6, §12.4, D-268)" begin
+        sigint_raising() do
+            sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+            dev, probe = Compiling(:shutdown!), TailProbe()
+            foreach(dev -> attach!(sim, dev, Enumerated()), (dev, probe))
+            init!(sim, set(u = (a = 0.0, b = 0.0)))
+            logs, _ = Test.collect_test_logs() do
+                run!(sim; t_end = 0.5)
+            end
+            compiled_unmasked()
+            @test COMPILE_DEPTH[:shutdown!] > COMPILE_DEPTH[:unmasked]   # compiled under the mask
+            @test dev.log == [:shutdown]
+            @test probe.log == [:init, :shutdown]    # the bracket went on to the entry after it
+            @test !any(occursin("was interrupted", string(l.message)) for l in logs)
+            @test sim.run.frame == 0 && lifecycle(sim) === :stopped
+            @test termination(sim).source === ControlRequestedStop(:interrupt)
+            @test count(d isa DeviceCrash for r in termination(sim).residue for d in r.recent) == 1
+            @test !sigint_pending()
+        end
+    end
+
     @testset "an interrupt that cuts a release on the calling task repeats that release and no other (§11.6, §12.4, D-268)" begin
         # Two interrupts escape the init bracket as above, so the tail releases
         # both devices listed before it. A third cuts the second's `shutdown!`,
@@ -1365,6 +1440,43 @@ function _test_devices_2()
               ["device 1 (Wedged)", "device 2 (Stubborn)"]
         foreach(dev -> put!(dev.release, 1), devs)   # abandonment is not a kill
         @test timedwait(() -> all(dev -> last(dev.log, 1) == [:shutdown], devs), 10.0) === :ok
+    end
+
+    @testset "an interrupt that cuts an unblock! skips that one alone, and so does the next (§12.4)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
+        cuts, blocked = (CutUnblock(), CutUnblock()), (Blocked(), Blocked())
+        foreach(dev -> attach!(sim, dev, Enumerated()), (cuts[1], blocked[1], cuts[2], blocked[2]))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        t0 = time()
+        @test quiet_run!(sim; t_end = 0.3) === nothing
+        @test time() - t0 < 15.0                 # no join took the 30 s cap
+        @test all(dev -> dev.unblocks == 1, cuts)
+        @test all(dev -> !isopen(dev.ch), blocked)
+        @test lifecycle(sim) === :stopped && termination(sim).source === EndTimeReached()
+        loop_residue = only(r for r in termination(sim).residue if r.who == "loop")
+        named = [d.who for d in loop_residue.recent if d isa DeviceJoinTimeout]
+        @test allunique(named) && ["device 1 (CutUnblock)", "device 3 (CutUnblock)"] ⊆ named
+        # An unblocked device leaves by itself, named or not.
+        @test timedwait(() -> all(dev -> dev.log == [:shutdown], blocked), 10.0) === :ok
+        foreach(dev -> put!(dev.release, 1), cuts)   # abandonment is not a kill
+        @test timedwait(() -> all(dev -> dev.log == [:shutdown], cuts), 10.0) === :ok
+    end
+
+    @testset "an interrupt just ahead of an unblock! leaves it to run, once (§12.4)" begin
+        sigint_raising() do
+            sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
+            devs = (Compiling(:unblock!), Blocked())
+            foreach(dev -> attach!(sim, dev, Enumerated()), devs)
+            init!(sim, set(u = (a = 0.0, b = 0.0)))
+            @test quiet_run!(sim; t_end = 0.3) === nothing
+            compiled_unmasked()
+            @test COMPILE_DEPTH[:unblock!] > COMPILE_DEPTH[:unmasked]   # compiled under the mask
+            @test count(==(:unblock), devs[1].log) == 1
+            @test !isopen(devs[2].ch)
+            @test timedwait(() -> all(dev -> count(==(:shutdown), dev.log) == 1, devs), 10.0) === :ok
+            @test lifecycle(sim) === :stopped && termination(sim).source === EndTimeReached()
+            @test !sigint_pending()
+        end
     end
 
     @testset "an interrupt pending as the tail starts costs the devices neither their unblock! nor their join (§12.4, D-268)" begin

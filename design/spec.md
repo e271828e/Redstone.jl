@@ -6392,9 +6392,9 @@ function is checked against its own predicate.
 
 **The returned NamedTuple's key set is checked first** ([D-287][d-287]). An
 unknown key, or a key naming a store the component does not declare, is a
-build error, `HandlerReturnKey`, with [did-you-mean](#g-did-you-mean) against
-`{x, m}` narrowed to the stores that exist. That is the
-[bundle law](#g-bundle) in the return direction.
+`HandlerReturnKey` error, at the probe and at run time alike, with
+[did-you-mean](#g-did-you-mean) against `{x, m}` narrowed to the stores that
+exist. That is the [bundle law](#g-bundle) in the return direction.
 
 Then, per present key, `x` must be complete against the state field set,
 while `m` may be partial ([D-053][d-053], [D-287][d-287]). `x` must also
@@ -11280,6 +11280,11 @@ immediately** ([D-132][d-132], [D-394][d-394]). That is (5)'s abandonment path t
 with devices still reported by name (`DeviceJoinTimeout`). The run still
 ends `stopped`. Escalation during the tail shortens it and never reclassifies
 the run. A forced throw that cuts a frame is the frame's failure, above.
+
+An interrupt that cuts a device's `unblock!` skips that call alone, and the
+tail still calls the `unblock!` of every device left. It takes the joins' time
+as any interrupt in the tail does, so an unblocked device that has not yet
+finished is named too, though its own task still runs its `shutdown!`.
 
 ### 12.5 Scripts and the mid-run mutation doctrine
 
@@ -17352,9 +17357,11 @@ activation):
   last the requested field is the face read and the legal set the faces the
   stage receives, or `u` and the bundle's field names when every input is
   marked.
-- **`HandlerReturnKey`** ([§5.2][s5-2], [§9.5][s9-5]). Error · build ·
-  collected over the handler's return, with its `ConformanceFailure`s,
-  thrown at once ([D-431][d-431]). Component path, event name, offending key, the legal set
+- **`HandlerReturnKey`** ([§5.2][s5-2], [§9.5][s9-5]). Error · build, at
+  probe; runtime thereafter · collected at the probe over the handler's
+  return, with its `ConformanceFailure`s, and thrown at once
+  ([D-431][d-431]). At run time it is fail-fast, a `StepError` species.
+  Component path, event name, offending key, the legal set
   `{x, m}` narrowed to the stores that exist.
 - **`UserCodeFraming`** ([§13.2][s13-2]). Error · build, or a service where a
   condition's entry converts · fail-fast.

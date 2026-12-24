@@ -185,11 +185,9 @@ function fly_tour(solution, linearization)
     sim
 end
 
-@testset "Longitudinal" begin
-    sim, report = trimmed_aircraft()
-    solution = report.solution
-    linearization = linearize(sim, longitudinal_taps())
-
+# The testset is split into functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
+# (llvm/llvm-project#138208).
+_test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapters 1 to 3: the aircraft trims, linearizes and flies open loop (§10.2, §14.7, §14.8, §14.10)" begin
     @testset "the aircraft and the chapters' loops build under both activations (§9.4)" begin
         for model in (Longitudinal(), pitch_hold(), pitch_hold(discrete = true), autopilot(solution), piloted(solution),
                       approach(solution), flight_modes(solution, linearization))
@@ -329,7 +327,9 @@ end
         @test maximum(step_lengths[step_starts .< 0.25]) < 0.05
         @test all(h -> 0.19 < h < 0.34, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
     end
+end
 
+_test_longitudinal_pitch_hold(solution, linearization) = @testset "chapter 4: the pitch hold on both tiers agrees with the loop built by hand (§6.3, §14.10)" begin
     @testset "chapter 4: the continuous pitch hold linearizes with unit DC gain, the discrete one refuses (§14.10, D-272)" begin
         loop_taps = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int = get_state("θ_ctl", :u_int)),
                          u = (θ_ref = get_input("", :θ_ref),), y = (θ = get_output("plant", :θ),))
@@ -432,7 +432,9 @@ end
         # The probe's peaks: 0.0820504 delayed against 0.0819967 discrete.
         @test abs(solution.θ + maximum(step_delay, 0:0.001:9) - maximum(θs[2])) <= 1e-4
     end
+end
 
+_test_longitudinal_autopilot(solution, linearization) = @testset "chapter 5: the autopilot and its sensing run at their rates and hold the altitude step (§6.3, §7.3, §13.7)" begin
     @testset "chapter 5: the autopilot rests at the trim (§14.5)" begin
         resting = fly_autopilot(solution; h_step = 0.0, noise_psd = quiet, t_end = 60.0)
         # The probe's largest drift: 2.4e-10 m, 4.0e-11 m/s and 3.7e-12 rad.
@@ -570,7 +572,9 @@ end
         noise = logged_signal(climb, "sensing/air_data/h_meas", "")[ticks] .- h[ticks]
         @test sqrt(sum(abs2, noise) / length(noise)) ≈ 0.1321775674523705 atol = 1e-3
     end
+end
 
+_test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by hand, engaged, landed, replayed and restored (§11.3, §12.6, §12.7, §13.5)" begin
     @testset "chapter 6: the tracking wires take the selected commands straight to the controllers' `NoFeedthrough` input `v` and close no algebraic loop (§5.4, §8.2, §13.8)" begin
         model = piloted(solution)
         @test ("selection/δe" => "cascade/δe_track") in local_wires(model)
@@ -738,7 +742,9 @@ end
         descend!(second)
         @test termination(second).t == termination(flight).t
     end
+end
 
+_test_longitudinal_tracker_design(solution, linearization) = @testset "chapter 9: the tracker's gains, closed loop and wiring are the design's (§13.8, §14.10)" begin
     @testset "chapter 9: `lqr_gains` reads its weights by name, so a tap set in another order gives the same gains in that order, and a name set other than the labels' is refused (§14.10)" begin
         gains = lqr_gains(linearization)
         # The probe's entries: the elevator's gain on θ, the throttle's feedforward on V, and the
@@ -830,7 +836,9 @@ end
         edges = only(filter(startswith("  feedthrough:"), split(sprint(show, MIME"text/plain"(), build(model)), '\n')))
         @test !occursin(r"/v(,|$)", edges)
     end
+end
 
+_test_longitudinal_tracker_flights(solution, linearization) = @testset "chapter 9: the tracker flies the step, robustly, and the standby controller tracks (§13.7, D-385)" begin
     by_cascade = fly_modes(solution, linearization, CASCADE)
     by_tracker = fly_modes(solution, linearization, TRACKER)
 
@@ -903,7 +911,9 @@ end
         @test largest_gap(logged_signal(by_tracker, "cascade/θ_ctl", :u), logged_face(by_tracker, "sensing", :q_meas),
                           by_tracker, 15, 60) <= 0.04
     end
+end
 
+_test_longitudinal_tour(solution, linearization) = @testset "chapter 9: the modes hand over along the tour, and the phase bodies allocate nothing (§9.8, §11.3)" begin
     tour = fly_tour(solution, linearization)
 
     @testset "chapter 9: each mode staged lands at the latch's next tick but one, and the selects hand over to the command it names there (§11.3)" begin
@@ -985,4 +995,18 @@ end
             @test @allocated(body(1)) == 0
         end
     end
+end
+
+@testset "Longitudinal" begin
+    sim, report = trimmed_aircraft()
+    solution = report.solution
+    linearization = linearize(sim, longitudinal_taps())
+
+    _test_longitudinal_plant(sim, report, solution, linearization)
+    _test_longitudinal_pitch_hold(solution, linearization)
+    _test_longitudinal_autopilot(solution, linearization)
+    _test_longitudinal_approach(solution)
+    _test_longitudinal_tracker_design(solution, linearization)
+    _test_longitudinal_tracker_flights(solution, linearization)
+    _test_longitudinal_tour(solution, linearization)
 end
