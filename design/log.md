@@ -27962,11 +27962,14 @@ could be confused. Since [D-511][d-511] a face name is an identifier, so an addr
 one reading. `signal` then had a lookup of its own beside the resolver that
 every selector uses, and now it has none.
 
-A device's task may read `signal` at every boundary, and the garbage it makes
-pauses the loop. Through the resolver a call made about 2.7 kB, and in a paced
-run of 180 s that brought 266 collections and 16 late frames where there had
-been none. Read by its address a whole port costs 80 to 96 B a call, and the
-late frames are gone (`design/reports/20261223_realtime_check/report.md`).
+A device's task may read `signal` at every boundary, so its garbage matters,
+since a collection pauses the loop. A first version sent every read through the
+resolver, at about 2.7 kB a call. A paced run of 180 s then had 266 collections
+and 16 late frames, where there had been none. A whole port is now read by its
+address, at 80 to 96 B a call, and the late frames are gone
+(`design/reports/20261223_realtime_check/report.md`). A leaf step still takes
+the resolver, at 3 to 4 kB. A device that reads at every boundary declares its
+reads in a binding, whose `gather` allocates nothing ([§11.6][s11-6]).
 `signal` on a simulation or a model takes about 3 µs, against 0.1 to 0.7
 before.
 
