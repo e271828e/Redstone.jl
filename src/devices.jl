@@ -524,15 +524,27 @@ orphaned(record::WriterStatus) = record.task_state === :done
 
 # --- the wrapper and the spawn (§11.6, §12.4) -----------------------------------
 
+# Design: §12.4.
+# Called masked, so an interrupt during the dispatch or its compilation waits for
+# the unmask and lands before `begun` counts. The hook's call is static, which
+# leaves no safepoint between the count and the hook.
+"""Run `hook` on `dev` with interrupts let in, counted in `begun` as it begins."""
+_run_hook(hook, dev, begun::Ref{Int}) = (Base.sigatomic_end(); begun[] += 1; hook(dev); nothing)
+
 # Design: §11.6, §12.4, D-268.
+# Entered and left masked (see `_advance!`), so the caller settles the entry
+# before another interrupt lands. One that lands ahead of the hook starts it over.
 """Run the device's `shutdown!`, logging a throw and forwarding an interrupt as a stop."""
 function _shutdown!(entry::RosterEntry)
+    begun = Ref(0)
     try
-        invokelatest(shutdown!, entry.dev)      # (see `invoke_declaration`)
+        invokelatest(_run_hook, shutdown!, entry.dev, begun)      # (see `invoke_declaration`)
     catch err
         if err isa InterruptException
-            @warn "shutdown! of $(_who(entry)) was interrupted; its resources may leak (§11.6, §12.4)"
+            begun[] == 0 ||
+                @warn "shutdown! of $(_who(entry)) was interrupted; its resources may leak (§11.6, §12.4)"
             _request_stop!(entry.handle.control, :interrupt)
+            begun[] == 0 && _shutdown!(entry)
         else
             @warn "shutdown! of $(_who(entry)) threw; its resources may leak (§11.6)" #=
                 =# exception = (err, catch_backtrace())
@@ -576,8 +588,10 @@ function _wrap(entry::RosterEntry)
             unblocked || report!(entry, DeviceCrash(err, entry.should_abort))
         end
     finally
+        Base.sigatomic_begin()
         _shutdown!(entry)
         entry.should_abort && stop!(entry.handle)
+        Base.sigatomic_end()
     end
     nothing
 end

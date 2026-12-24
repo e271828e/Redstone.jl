@@ -216,6 +216,29 @@ function shutdown!(dev::HookedShutdown)
 end
 loop(dev::HookedShutdown, handle) = nothing
 
+# A device the operator's SIGINT reaches while its `hook` compiles, so ahead of
+# the hook's first statement (§12.4). The generator runs in the compilation, once
+# per type, so each instance carries a fresh `K`.
+mutable struct Compiling{hook,K} <: AbstractDevice
+    log::Vector{Symbol}
+end
+Compiling(hook) = Compiling{hook,gensym()}(Symbol[])
+init!(::Compiling{:shutdown!}) = error("no hardware")
+@generated function shutdown!(dev::Compiling{hook}) where {hook}
+    hook === :shutdown! && interrupt_self()
+    :(push!(dev.log, :shutdown); nothing)
+end
+@generated function unblock!(dev::Compiling{hook}) where {hook}
+    hook === :unblock! && interrupt_self()
+    :(push!(dev.log, :unblock); nothing)
+end
+function loop(dev::Compiling, handle)
+    while running(handle)
+        wait_next_snapshot(handle)
+    end
+    nothing
+end
+
 # Hooks that throw on the way out, `unblock!` on the calling task and
 # `shutdown!` on the device's own (§13.6).
 struct ThrowingHooks <: AbstractDevice end
@@ -1090,6 +1113,25 @@ function _test_devices_2()
         @test dev.inits == 1 && dev.shutdowns == 1   # the bracket's release alone: dropped before the arms
         @test lifecycle(sim) === :stopped
         @test termination(sim).source === ControlRequestedStop(:interrupt)
+    end
+
+    @testset "an interrupt just ahead of the init bracket's shutdown! leaves it to run, once (§11.6, §12.4, D-268)" begin
+        sigint_raising() do
+            sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+            dev, probe = Compiling(:shutdown!), TailProbe()
+            foreach(dev -> attach!(sim, dev, Enumerated()), (dev, probe))
+            init!(sim, set(u = (a = 0.0, b = 0.0)))
+            logs, _ = Test.collect_test_logs() do
+                run!(sim; t_end = 0.5)
+            end
+            @test dev.log == [:shutdown]
+            @test probe.log == [:init, :shutdown]    # the bracket went on to the entry after it
+            @test !any(occursin("was interrupted", string(l.message)) for l in logs)
+            @test sim.run.frame == 0 && lifecycle(sim) === :stopped
+            @test termination(sim).source === ControlRequestedStop(:interrupt)
+            @test count(d isa DeviceCrash for r in termination(sim).residue for d in r.recent) == 1
+            @test !sigint_pending()
+        end
     end
 
     @testset "an interrupt that cuts a release on the calling task repeats that release and no other (§11.6, §12.4, D-268)" begin
