@@ -54,15 +54,27 @@ schedule, so a core that slows down can read as lateness too.
 ## Reading a table
 
 `old` and `new` are medians over the runs. A spread is the largest run less the
-smallest. The trees take turns to go first. A `*` marks a figure whose runs do not
-overlap: every run of one tree lies above every run of the other, for better or
-for worse. By chance alone, 2 rows in 924 are marked with six runs a tree. That is
-less than one false mark in ten full comparisons, and a repeat exposes it.
-With fewer than five runs of either tree a row is never marked.
+smallest. The trees take turns to go first.
 
-No mark does not mean no loss. It means none that stands clear of the spread. One
-disturbed run can hide a loss, so look at the spreads too, and measure again where
-one stands out.
+A `*` marks a difference that chance does not explain, for better or for worse. The
+tool pairs every old run with every new one and counts how many pairs go each way,
+which is the rank-sum test. Where nothing changed they split about evenly, and a
+row is marked once in 400 comparisons at most. That is at most about one false mark in
+eight full comparisons, and a repeat exposes it. The runs a tree set how one-sided
+the pairs must be:
+
+| part | runs a tree | pairs | the most that may go the other way |
+|---|---|---|---|
+| `first_run` | 10 | 100 | 11 |
+| `frame` | 8 | 64 | 4 |
+| `lateness` | 6 | 36 | 0 |
+
+With a failed run, a row of `lateness` cannot be marked until the same command has
+run it again.
+
+No mark does not mean no loss. A loss of the size of the scatter between runs often
+passes, so look at the medians and the spreads too, and measure again where one
+stands out.
 
 As an example and not a limit, both trees at `de861889` on an Apple M4 with Julia
 1.13.5, on 2026-12-24 with other work running. No row was marked.

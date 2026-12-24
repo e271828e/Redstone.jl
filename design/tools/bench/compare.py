@@ -5,12 +5,13 @@ Compares the performance of two revisions of Redstone on this machine. README.md
 says what each part measures and how to read the tables. A revision is a git
 revision, or `.` for the working tree with its uncommitted changes.
 """
-import hashlib, json, os, pathlib, shutil, signal, statistics, subprocess, sys, tempfile, time
+import functools, hashlib, json, math, os, pathlib, shutil, signal, statistics, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = pathlib.Path(subprocess.check_output(["git", "-C", HERE, "rev-parse", "--show-toplevel"], text=True).strip())
 OLDEST = "c961b321"   # the scripts call the API of this revision
 TREES = ("old", "new")
+CHANCE = 1 / 400   # a mark is this rare where nothing changed; six runs a tree reach it, five do not
 SCENARIOS = ("small", "aircraft", "repeated", "distinct")
 LATENESS = ("unwarmed", "event", "signal", "staging", "allocating", "waiting")
 
@@ -136,9 +137,20 @@ def spread(values):
     return max(values) - min(values)
 
 
+@functools.cache
+def orders(m, n, k):
+    """In how many orders of m old and n new runs exactly k pairs have the new run lower."""
+    if k < 0 or m == 0 or n == 0:
+        return int(k == 0)
+    return orders(m - 1, n, k - n) + orders(m, n - 1, k)
+
+
 def differs(old, new):
-    """Whether the two trees' runs do not overlap. Under five runs a tree, chance does that too often."""
-    return min(len(old), len(new)) >= 5 and (max(old) < min(new) or max(new) < min(old))
+    """The rank-sum test: whether the pairs of an old and a new run go one way more often than chance explains."""
+    m, n = len(old), len(new)
+    lower = sum((b < a) + (b == a) / 2 for a in old for b in new)   # a tie is half a pair each way
+    fewest = math.ceil(min(lower, m * n - lower))
+    return 2 * sum(orders(m, n, k) for k in range(fewest + 1)) <= CHANCE * math.comb(m + n, m)
 
 
 def table(part, records, seconds):
