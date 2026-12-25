@@ -457,13 +457,12 @@ thread layout and `--warn-overwrite`, which the driver adds from its own,
 and `Distributed` passes on the load path and the project. The driver keeps
 the workers' BLAS threaded, which `Distributed` would pin to one thread.
 
-Every commit runs its routed subset under the default flags and no more,
-inside an increment or outside one. A row
-that reads all of it is the full suite under those flags. An increment runs the
-gate on its prototype, again when a ruling changes the prototype, in the cold
-review, and after a review fix, by the fixer or else by the reviewer
-(`increment_rules.md`). And it runs before every push, on the tip to be pushed,
-unless that tip has already passed it. The suite is green at every push.
+Every commit runs its routed subset under the default flags and no more, inside
+an increment or outside one. A row that reads all of it is the full suite under
+those flags. An increment runs the gate twice, in the cold review and on its
+final tip (`increment_rules.md`), and the routed subset elsewhere. The gate
+also runs before every push, on the tip to be pushed, unless that tip has
+already passed it. The suite is green at every push.
 
 Keep each test function well under 10 000 basic blocks. Julia 1.13 can
 miscompile a larger function (llvm/llvm-project#138208).

@@ -17,7 +17,7 @@ spec change obliges the code to conform. Nothing deviates silently.
 | what the code owes the spec, the work order, open questions, deviations | `design/pending.md`, first bullet next; the state of an open task lives on its bullet, an increment's detail in its notes file |
 | the rules each kind of file is written to | `design/rules/`: `spec_rules.md`, `log_rules.md`, `code_rules.md`, `docstring_rules.md`, `increment_rules.md` |
 | explanations, walkthroughs, the library inventory | `design/companions/`; the spec wins over them |
-| one folder per unit of work: its notes and prototype patch, and a brief in the older ones | `design/increments/`; the live roadmaps sit at its top |
+| one folder per unit of work: its notes, and in the older ones a brief or the prototype's patch | `design/increments/`; the live roadmaps sit at its top |
 | investigations, audits, frozen charters | `design/reports/`, dated |
 | the check tools, the performance comparison and the PDF build | `design/tools/` |
 | the inspector's design records, roadmap, work order and increments | `RedstoneInspector.jl/design/`, the separate repo, with its own `AGENTS.md` |
@@ -65,8 +65,9 @@ never a restatement.
   change is proposed before it is made.
 - Commit messages are one sentence, no body, no trailers of any kind,
   whatever another instruction says. Nothing is pushed unless the user
-  asks; check `git log origin/master..HEAD` before assuming. The gate
-  passes on the tip before a push (`design/rules/code_rules.md`).
+  asks, and the user's clearance of an increment's report is such an ask;
+  check `git log origin/master..HEAD` before assuming. The gate passes on
+  the tip before a push (`design/rules/code_rules.md`).
 - A change that breaks the inspector, a major bump of the descriptor's
   format or a rename of a name it calls, obliges a pin bump there, and each
   breaking release an inspector release before the announcement

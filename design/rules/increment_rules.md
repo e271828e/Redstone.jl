@@ -1,12 +1,10 @@
 # Increment rules
 
-How a unit of work on this repo is built, from prototype to push: an
+How a unit of work on this repo is built, from the opening to the push: an
 increment of the code, a docs sweep or an audit alike. A coordinating
 session runs the pipeline; the agents it launches do the large builds and
-every review. The pipeline stops for the user three times: at the readings
-round, at the record before anything lands, and at the diff check before the
-push. It stops elsewhere only for a design decision. The code's rules are
-`code_rules.md`.
+every review. The pipeline stops for the user twice, at the opening and at
+the report. The code's rules are `code_rules.md`.
 
 A change takes one of three routes, by what it needs. A loose local fix needs
 no ruling and lands as its own small commit. A change that needs a ruling but
@@ -22,85 +20,119 @@ pipeline, which the rest of this file describes.
   worktree, no folder and no notes file. The log entry carries the ruling, or
   the commit message where the ruling earns no entry.
 - A cold review follows where the change touches the public API, the run loop
-  or more than one layer. It reads the commit as step 5 of the pipeline says,
-  the gate included, and its fixes land as step 6 says.
+  or more than one layer. It reads the commit as step 4 of the pipeline says,
+  the gate included, and its fixes land as step 5 says.
 - The change becomes an increment when an open design question turns up on the
   way, or when it could worsen one of the four figures of `code_rules.md`'s
   "Performance".
 
 ## The pipeline
 
-1. **Prototype first.** A high-tier agent prototypes the whole increment
-   in a scratch worktree, by the rules below. Its report states each
-   reading on an unruled seam in one form: the seam, the reading taken,
-   the alternative rejected, the probe behind the choice, and the hunks
-   that change under the alternative.
-2. **The readings round.** The coordinator puts the readings to the user
-   in one message, with recommendations. The checks a round of rulings
-   asks for go to the prototyper in one message, resumed with its context
-   intact, and come back as a verdict and a figure each, never a log. A
-   ruling that changes the shape goes the same way: the prototyper revises
-   the worktree and runs the gate again. The coordinator checks nothing
-   itself beyond a grep and never edits the prototype. Each ruling enters
-   the increment's notes file as it is made, with its reason.
-3. **The record, once.** The notes file is the increment's record. Beside its
-   rulings it takes the shape built, the measurements, what the tests pin
-   with the mutant that turns each pin red, the bookkeeping, what is out of
-   scope, and the cold review's charter. The coordinator shows the record to
-   the user before anything lands, and commits it to the increment's folder
-   under `design/increments/` with the prototype's patch. The folder is named
-   `<yyyymmdd>_<name>`, by the day it is created.
-4. **The coordinator lands the prototype.** It applies the patch to the real
-   tree, runs the routed runners and commits, whatever the size. Work too
-   large for one prototype is split into increments, in a roadmap.
-5. **One cold review** by an independent high-tier agent over the whole
-   increment: an open-mind stance, probe scripts outside the tree, and "empty
-   is acceptable". It runs the gate on the Julia floor `Project.toml`
-   declares, and reverts each fix alone on a scratch copy to show a test goes
-   red; a surviving mutant is a missing test, or an acceptable survivor named
+1. **The opening.** The user and the coordinator settle the main decisions.
+   The coordinator creates a branch, its worktree and, on the branch, the
+   increment's folder, `design/increments/<yyyymmdd>_<name>/`, named by the
+   day it is created. The notes file there takes each decision as one or two
+   sentences that state the behaviour, as a log entry's Position does, with
+   the reason. It also takes each question left to experiment, with the rule
+   that will judge it. The `pending.md` bullet on master names the branch.
+   The spec and the log stay untouched until step 6.
+2. **The prototype.** A high-tier agent builds the whole increment on the
+   branch and passes the routed tests. For each new pin it names the mutant
+   that should turn it red, and runs none. Its report states each choice that
+   the notes leave open in one form: the seam, the reading taken, the
+   alternative rejected, the probe behind the choice, and the hunks that
+   change under the alternative. Work too large for one prototype is split
+   into increments, in a roadmap.
+3. **The coordinator's rulings.** The coordinator rules on those choices
+   without the user. Each ruling enters the notes with its reason, the
+   rejected alternative and what a reversal would touch. The checks and
+   changes a round of rulings asks for go to the prototyper in one message,
+   resumed with its context intact, and come back as a verdict and a figure
+   each, never a log. The coordinator checks nothing itself beyond a grep and
+   never edits the code. The performance comparison of `code_rules.md` runs
+   here, since it can still change the shape.
+4. **The cold review.** An independent high-tier agent reviews the whole
+   increment, with an open mind, its probe scripts outside the tree, and
+   "empty is acceptable". It checks what the increment changes against the
+   notes, and the rest against the spec. It runs the gate on the Julia floor
+   that `Project.toml` declares, the mutants the prototyper named, and its
+   own. A surviving mutant is a missing test, or an acceptable survivor named
    with its reason.
-6. **The coordinator adjudicates and a fixer lands the fixes** as one
-   "Fix the <name> increment's review findings" commit, a
-   docstring-sized fix excepted. A fixer that stops on a
-   survivor is resumed with a ruling.
-   A fix of a few lines is reviewed as any other, with its tests' stand-ins
-   checked against the real thing.
-7. **The reviewer verifies the delta**, resumed with its context intact,
-   and runs the gate again unless the fixer did. The user diff-verifies the
-   arc once; then the push.
-8. **The coordinator clears the scratch** once the push is done. The worktree
-   folder is not in the repository. So what the record still rests on, such
-   as a probe, a mutant script or a figure, is first committed to the
-   increment's folder, and the record cites it there. Then the unit's
-   worktrees go by `git worktree remove`, never `--force` before reading what
-   is uncommitted, and its branches, probes, logs and agents' notes are
-   deleted by explicit path. Another unit's scratch stays. The unit is closed
-   when none of its own is left.
+5. **The fixes.** The coordinator adjudicates the findings, and the
+   prototyper, resumed, lands the fixes as one "Fix the <name> increment's
+   review findings" commit. A fresh agent does it where the prototyper is
+   near its context limit.
+6. **The docs.** Once the code is final, the coordinator, or an agent it
+   launches, writes the spec's passages, the log's entries, the companions
+   and the inventory rows from the notes and the code, and retires the
+   `pending.md` bullet. A decision that fell on the way becomes an item of
+   its entry's Rejected list, with the evidence. The new `D-nnn` numbers are
+   taken here, and the comments and test names cite them from here on. A hole
+   in the design that the writing exposes goes back to step 5.
+7. **The closing check.** The reviewer, resumed, reads the fixes and the
+   docs. A fix of a few lines is read as any other, with its tests' stand-ins
+   checked against the real thing. Of the mutants, only the survivors and
+   those of changed code run again. Then the docs battery and the gate run on
+   the branch's tip.
+8. **The report.** The user gets a short description of the shape built, the
+   decisions taken without them, the doubtful ones first, the performance
+   figures, the defects and doubtful patterns found on the way, and what is
+   open. It lists every commit that the push would publish, and names those
+   of other work.
+9. **Merge and push, on one clearance.** The clearance covers the tip the
+   report names. Where master has not moved, that tip has passed the gate,
+   and the coordinator merges and pushes it. Where it has, the coordinator
+   merges master into the branch, renumbers a new log entry whose number
+   master has taken since, and runs the battery and the gate again first. A
+   conflict that needs judgement, or a gate that fails, goes back to the
+   user. The coordinator then watches CI.
+10. **The scratch is cleared** once the push is done. The worktree folder is
+    not in the repository, so what the record still rests on, such as a
+    probe, a mutant script or a figure, is committed to the increment's
+    folder before the report. Then the unit's worktrees go by
+    `git worktree remove`, never `--force` before reading what is uncommitted, and its
+    branches, probes, logs and agents' notes are deleted by explicit path.
+    Another unit's scratch stays. The unit is closed when none of its own is
+    left.
 
-## Docs and code
+## When to interrupt the user
 
-- A doc amendment of an increment lands as its own commit first, and the code
-  conforms to it. The readings the user ratifies land as a docs commit
-  before the code commit.
-- A library component lands as a companion plus its inventory rows, one docs
-  commit.
-- The notes file is a `notes_*.md` in the increment's folder. It takes
-  every ruling the spec and the log do not carry, with its
-  reason: the user's as they are made, and the coordinator's own when the
-  user delegates overnight. Nothing is pushed overnight.
+Between the opening and the report, the coordinator stops for the user only
+when one of these holds:
+
+- a finding contradicts a decision of the opening;
+- a new choice changes the public API or the semantics of a model beyond what
+  the opening discussed;
+- the work is blocked, and no part of it can go on without an answer.
+
+Everything else waits for the report, a defect that was there before the
+increment included. The question comes with a recommendation, and the work that
+does not hang on it goes on.
+
+The coordinator sends the user a notification when it stops so, when the report
+is ready, and when CI fails after the push. The other agents report to the
+coordinator alone.
+
+## The notes
+
+- The notes file is a `notes_*.md` in the increment's folder. It holds the
+  decisions and the rulings with their reasons, a description of the shape
+  built in half a page at most, the figures, the accepted survivors, what is
+  out of scope and what is open. It repeats nothing that the diff shows.
+- The coordinator corrects a decision in the notes as soon as it falls, since
+  the reviewer and the docs work from them.
+- A library component lands with its companion and its inventory rows.
 
 ## The prototype and its probes
 
-- The worktree is a scratch `git worktree` under `../Redstone.jl-worktrees/`,
-  beside the repository, with its probes and the prototyper's notes beside it
-  there, never in a session's temporary directory, which does not last. The
-  root `Manifest.toml` is copied in: a worktree lacks that untracked file,
-  and the `examples/test` environment needs one `Pkg.instantiate()`. The gate
-  runs there unchanged, the worktree's `git diff` is the increment's patch,
-  applied with `git apply` once the docs commit lands, and every pin and
-  figure in the record comes from the prototype. The worktree carries the
-  previous increment's patch when the next prototype needs it, and the notes
-  name which hunks are its own.
+- The worktree is a `git worktree` of the increment's branch under
+  `../Redstone.jl-worktrees/`, beside the repository, with the probes and the
+  prototyper's notes beside it there, never in a session's temporary
+  directory, which does not last. The root `Manifest.toml` is copied in,
+  since a worktree lacks that untracked file, and the `examples/test`
+  environment needs one `Pkg.instantiate()`. The gate runs there unchanged,
+  and every pin and figure in the notes comes from there. A prototype that
+  needs an increment not yet merged branches from that increment's branch.
 - Probe read-only against the real tree only while no agent runs on it, in
   a `module` under `Main` with `test/repl.jl` and `test/utils.jl`, the second
   after `using Test`. A probe of a device paces its run, since a short run
@@ -128,29 +160,28 @@ pipeline, which the rest of this file describes.
   name the spec uses is a ruling. The quick start of `README.md` is a component
   file, so a change to the declaration surface reaches it too.
 - When a ruling states a principle, the same increment greps for its other
-  instances, and the review's charter names the sweep. A `@nospecialize`
+  instances, and the reviewer's prompt names the sweep. A `@nospecialize`
   ruling follows the value into every callee that takes it.
 - Every count and every claim about runtime is checked against the tree or a
   REPL before it enters a record or an entry. None is derived from a signature
   or a roadmap.
 - A design procedure that a companion states, signs included, is checked
-  numerically before the docs commit. An event design is probed first against
+  numerically before it lands. An event design is probed first against
   the shapes that section 2 of `companions/library_inventory.md` lists as
   failed.
 
 ## Running agents
 
-- A prompt names the routed runners and the files to commit, checked against
-  the record's bookkeeping, since an omitted file silently defers the item. It
-  cites `code_rules.md` by path, restates nothing from it and overrides no
-  ruling.
+- A prompt names the routed runners and the files to commit, since an omitted
+  file silently defers the item. It cites `code_rules.md` by path, restates
+  nothing from it and overrides no ruling.
 - A mid-tier agent reads a list of examples as exhaustive. State the principle
   and say "every instance".
 - The prompt that the agents of a sweep or an audit share is a file in its
   folder.
 - An agent that stopped on a design conflict is resumed with the ruling, its
   context intact, never replaced.
-- While an agent runs its gate on the real tree, nobody edits there.
+- While an agent runs a gate on a tree, nobody edits there.
 - A mid-tier agent reads a frozen copy (`git show <tip>:file`) of
   any file the coordinator is editing.
 - Several sessions may share one working tree: list the peers before
@@ -174,12 +205,12 @@ pipeline, which the rest of this file describes.
   as it nears the stop. Flat context with near-zero output per turn means
   stuck.
 - The coordinator reads its own context at every agent report, round of
-  rulings and commit. Past 400k at the record's commit, a fresh session lands
-  the increment, and no agent is resumed across that commit. Elsewhere the
-  coordinator hands over at 450k, once every running agent has reported.
-- An agent answers only the session that launched it. A handover between the
-  review and the delta check therefore costs a fresh reviewer, launched from
-  the review's record and the fix commit.
+  rulings and commit. Past 400k when the cold review is due, it hands over
+  before launching it. Elsewhere it hands over at 450k, once every running
+  agent has reported.
+- An agent answers only the session that launched it. After a handover, a
+  fresh agent therefore makes the fixes or the closing check, launched from the
+  notes, the review's findings and the commits.
 - The handover is the notes file, brought up to date and committed: the state
   at the tip, where each ruling lives, the rulings recorded nowhere else, what
   is open, and the worktrees, logs and agents' notes by absolute path. The

@@ -237,10 +237,21 @@ breaking user code, and each may benefit from user feedback first.
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
 
+- **A runner for mutants.** Each increment writes its own, and one of
+  December 21 runs its mutants one at a time, takes each test file to its
+  end and prints little until then. One tool in `design/tools/` takes their
+  place. It runs a few mutants at once, each in its own copy of the tree,
+  and stops each at its first failure. A progress file has a line for each
+  mutant and an estimate of the time left. Once it lands, the prototyper
+  runs the mutants it names, once, after the coordinator's rulings, and the
+  reviewer runs only its own. Steps 2 to 4 of the pipeline in
+  `design/rules/increment_rules.md` change with it. Agreed on 2026-12-25 for
+  the light path, not started.
+
 ## Deviations
 
 What is built in a shape the spec's is not. Transactional: the commit
 introducing a deviation adds its bullet, and the one retiring it deletes it.
 Where the code's shape is coherent and the spec may be what moves, the call
-is the user's; a ruling lands docs-commit-first, then the bullet retires or
-the code conforms.
+is the user's. The ruling lands by the route its change takes
+(`design/rules/increment_rules.md`), and the bullet retires with it.
