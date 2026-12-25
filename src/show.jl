@@ -569,9 +569,7 @@ _verdict_label(report::TrimReport) =
 Base.show(io::IO, report::TrimReport) =
     print(io, "TrimReport(", _verdict_label(report), ", ", _count(report.n_iterations, "iteration"), ")")
 
-# Not `[header; [String(name) for …]]`, whose vector has no inferred type and whose
-# `vcat` a package's methods can reach (see `_as_type`).
-_name_column(header::String, name_list) = pushfirst!(String[String(name) for name in name_list], header)
+_name_column(header::String, name_list) = [header; String[String(name) for name in name_list]]
 
 _number_column(header::String, labeled_values::NamedTuple) =
     _number_column(header, String[_value_label(value) for value in labeled_values])

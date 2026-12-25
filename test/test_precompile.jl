@@ -86,7 +86,6 @@ struct VectorLike{N} <: AbstractVector{Float64} end
 Base.length(::Type{<:VectorLike{N}}) where {N} = N
 Base.size(::Type{<:VectorLike{N}}) where {N} = (N,)
 Base.convert(::Type{NamedTuple}, ::VectorLike) = (;)
-struct MatrixLike <: AbstractMatrix{Float64} end
 struct StyleLike <: Broadcast.BroadcastStyle end
 Base.Broadcast.materialize!(::StyleLike, dest, ::Broadcast.Broadcasted) = dest
 struct TangentLike end
@@ -221,7 +220,7 @@ function test_precompile()
     end
 
     # The packages a user loads beside Redstone add methods to Base functions.
-    @testset "loading a package after Redstone costs a process none of the package image (§9.7, D-289)" begin
+    @testset "loading a package after Redstone costs a process no function of the package image but the workload itself (§9.7, D-289)" begin
         callees = filter(!isnothing, redstone_callee.(
             compiled_in_fresh_process("using Redstone, ComponentArrays; Redstone.workload()")))
         @test isempty(setdiff(callees, ["workload"]))
