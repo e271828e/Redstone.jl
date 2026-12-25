@@ -37,8 +37,9 @@ pipeline, which the rest of this file describes.
    that will judge it. The `pending.md` bullet on master names the branch.
    The spec and the log stay untouched until step 6.
 2. **The prototype.** A high-tier agent builds the whole increment on the
-   branch and passes the routed tests. For each new pin it names the mutant
-   that should turn it red, and runs none. Its report states each choice that
+   branch and passes the routed tests. For each new pin it writes the mutant
+   that should turn it red into a set for `design/tools/mutants`, in the
+   increment's folder, and runs none yet. Its report states each choice that
    the notes leave open in one form: the seam, the reading taken, the
    alternative rejected, the probe behind the choice, and the hunks that
    change under the alternative. Work too large for one prototype is split
@@ -50,15 +51,16 @@ pipeline, which the rest of this file describes.
    round of rulings asks for go to the prototyper in one message, resumed
    with its context intact, and come back as a verdict and a figure each,
    never a log. The coordinator checks nothing itself beyond a grep and never
-   edits the code. The performance comparison of `code_rules.md` runs here,
+   edits the code. After the last round the prototyper runs its set of mutants,
+   once. A surviving mutant is a missing test, or an acceptable survivor named
+   with its reason. The performance comparison of `code_rules.md` runs here,
    since it can still change the shape.
 4. **The cold review.** An independent high-tier agent reviews the whole
    increment, with an open mind, its probe scripts outside the tree, and
    "empty is acceptable". It checks what the increment changes against the
    notes, and the rest against the spec. It runs the gate on the Julia floor
-   that `Project.toml` declares, the mutants the prototyper named, and its
-   own. A surviving mutant is a missing test, or an acceptable survivor named
-   with its reason.
+   that `Project.toml` declares, and the mutants of its own, in a second set.
+   It reads the prototyper's set and its verdicts, and does not run it again.
 5. **The fixes.** The coordinator adjudicates the findings, and the
    prototyper, resumed, lands the fixes as one "Fix the <name> increment's
    review findings" commit. A fresh agent does it where the prototyper is
@@ -89,7 +91,7 @@ pipeline, which the rest of this file describes.
    user. The coordinator then watches CI.
 10. **The scratch is cleared** once the push is done. The worktree folder is
     not in the repository, so what the record still rests on, such as a
-    probe, a mutant script or a figure, is committed to the increment's
+    probe, a set of mutants or a figure, is committed to the increment's
     folder before the report. Then the unit's worktrees go by
     `git worktree remove`, never `--force` before reading what is uncommitted, and its
     branches, probes, logs and agents' notes are deleted by explicit path.

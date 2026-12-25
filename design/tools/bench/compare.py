@@ -5,10 +5,12 @@ Compares the performance of two revisions of Redstone on this machine. README.md
 says what each part measures and how to read the tables. A revision is a git
 revision, or `.` for the working tree with its uncommitted changes.
 """
-import functools, hashlib, json, math, os, pathlib, shutil, signal, statistics, subprocess, sys, tempfile, time
+import functools, hashlib, json, math, os, pathlib, signal, statistics, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
-REPO = pathlib.Path(subprocess.check_output(["git", "-C", HERE, "rev-parse", "--show-toplevel"], text=True).strip())
+sys.path.insert(0, str(HERE.parent))
+from trees import CACHE, REPO, export, git, julia_binary, julia_env, need_manifest, run, working_tree
+
 OLDEST = "c961b321"   # the scripts call the API of this revision
 TREES = ("old", "new")
 CHANCE = 1 / 400   # a mark is this rare where nothing changed; six runs a tree reach it, five do not
@@ -26,25 +28,6 @@ SMOKE = {
     "frame": ([("frame.jl", "2")], 1, "1"),
     "lateness": ([("lateness.jl", row, "1") for row in LATENESS], 1, "auto"),
 }
-
-
-def git(*args, **kw):
-    return subprocess.run(["git", "-C", str(REPO), *args], check=True, stdout=subprocess.PIPE, **kw).stdout
-
-
-def run(command, env, timeout):
-    """Run a command in its own process group. The group alone is killed, on a timeout or a stop."""
-    p = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
-    try:
-        out, _ = p.communicate(timeout=timeout)
-        return p.returncode, out
-    except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGKILL)
-        return -9, p.communicate()[0] + f"\nkilled after {timeout} s"
-    except BaseException:
-        os.killpg(p.pid, signal.SIGKILL)
-        p.wait()
-        raise
 
 
 def refuse_a_busy_machine():
@@ -65,26 +48,8 @@ def resolve(rev, scratch):
         sys.exit(f"{rev} does not descend from {OLDEST}, the oldest revision the tool supports.")
     if rev != ".":
         return commit[:10], commit, None
-    # A throwaway index and object folder, so the repository's own are not written.
-    objects = REPO / git("rev-parse", "--git-path", "objects", text=True).strip()
-    (scratch / "objects").mkdir(exist_ok=True)
-    env = dict(os.environ, GIT_INDEX_FILE=str(scratch / "index"), GIT_OBJECT_DIRECTORY=str(scratch / "objects"),
-               GIT_ALTERNATE_OBJECT_DIRECTORIES=str(objects))
-    git("read-tree", "HEAD", env=env)
-    git("add", "-A", env=env)
-    tree = git("write-tree", env=env, text=True).strip()
+    tree, env = working_tree(scratch)
     return "tree_" + tree[:10], tree, env
-
-
-def export(tree, env, folder):
-    if folder.exists():
-        return
-    partial = folder.with_name(folder.name + ".partial")
-    shutil.rmtree(partial, ignore_errors=True)
-    partial.mkdir(parents=True)
-    subprocess.run(["tar", "-x", "-C", str(partial)], input=git("archive", tree, env=env), check=True)
-    shutil.copy(REPO / "Manifest.toml", partial)
-    partial.rename(folder)
 
 
 def measure(part, plan, work, results, julia, env, smoke):
@@ -182,33 +147,28 @@ def main():
         sys.exit(__doc__)
     if "--anyway" not in flags:
         refuse_a_busy_machine()
-    if not (REPO / "Manifest.toml").exists():
-        sys.exit(f"{REPO} has no Manifest.toml. Resolve the project, or copy the main checkout's.")
+    need_manifest()
     for stop in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(stop, lambda *_: sys.exit("stopped"))
     subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
 
-    # The binary itself, since juliaup's launcher would stand between it and a kill.
-    julia, version = subprocess.check_output(["julia", "--startup-file=no", "-e",
-        "println(joinpath(Sys.BINDIR, \"julia\")); print(VERSION)"], text=True).splitlines()
+    julia, version = julia_binary()
     # Results hold for one set of scripts, one manifest and one Julia, so the folder's name carries all three.
     setup = hashlib.sha256(version.encode())
-    for file in [*sorted(HERE.glob("*.jl")), HERE / "compare.py", REPO / "Manifest.toml"]:
+    for file in [*sorted(HERE.glob("*.jl")), HERE / "compare.py", HERE.parent / "trees.py", REPO / "Manifest.toml"]:
         setup.update(file.read_bytes())
 
-    cache = pathlib.Path(os.environ.get("XDG_CACHE_HOME", pathlib.Path.home() / ".cache")) / "redstone-bench"
     with tempfile.TemporaryDirectory() as scratch:
         resolved = [resolve(rev, pathlib.Path(scratch)) for rev in words[:2]]
-        work = cache / "-".join([name for name, _, _ in resolved] + [setup.hexdigest()[:8]])
+        work = CACHE / "redstone-bench" / "-".join([name for name, _, _ in resolved] + [setup.hexdigest()[:8]])
         for tree, (_, source, env) in zip(TREES, resolved):
-            export(source, env, work / tree)
+            if not (work / tree).exists():
+                export(source, env, work / tree)
     print(f"old {words[0]}, new {words[1]}, in {work}", flush=True)
     results = work / ("smoke" if "--smoke" in flags else "results")
     results.mkdir(exist_ok=True)
 
-    env = {k: v for k, v in os.environ.items() if not k.startswith("JULIA_")}
-    depot = os.environ.get("JULIA_DEPOT_PATH", str(pathlib.Path.home() / ".julia") + ":")
-    env.update(JULIA_DEPOT_PATH=f"{work / 'depot'}:{depot}", JULIA_LOAD_PATH="@", JULIA_PKG_OFFLINE="true")
+    env = julia_env(work / "depot")
     for tree in TREES:
         code, out = run([julia, "--startup-file=no", f"--project={work / tree / 'examples'}", "-e", "using Redstone, RedstoneExamples"], env, 900)
         if code:

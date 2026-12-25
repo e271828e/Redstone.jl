@@ -19,7 +19,7 @@ spec change obliges the code to conform. Nothing deviates silently.
 | explanations, walkthroughs, the library inventory | `design/companions/`; the spec wins over them |
 | one folder per unit of work: its notes, and in the older ones a brief or the prototype's patch | `design/increments/`; the live roadmaps sit at its top |
 | investigations, audits, frozen charters | `design/reports/`, dated |
-| the check tools, the performance comparison and the PDF build | `design/tools/` |
+| the check tools, the performance comparison, the mutant runner and the PDF build | `design/tools/` |
 | the inspector's design records, roadmap, work order and increments | `RedstoneInspector.jl/design/`, the separate repo, with its own `AGENTS.md` |
 
 Older records cite paths and names since moved or renamed; `git log -- <path>`

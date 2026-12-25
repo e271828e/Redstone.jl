@@ -13,3 +13,4 @@ docs/src/descriptor.json
 .zed/
 design/**/*.pdf
 node_modules/
+__pycache__/
