@@ -291,9 +291,9 @@ _chunks(entries::Vector, buffers::Buffers, chunk_size::Int) =
 # and in up to 70 ns at one that meets several. So each chunk of a walk has its
 # own site, and each walk its own copy of them, inlined.
 const CALL_SITES = 32
-@generated _run_chunks(chunks::Vector{Chunk}, first::Int) =
-    _unrolled(i -> :(first + $i > length(chunks) && return nothing;
-                     _run_chunk(chunks[first + $i])::Nothing), CALL_SITES)
+@generated _run_chunks(chunks::Vector{Chunk}, chunk_offset::Int) =
+    _unrolled(i -> :(chunk_offset + $i > length(chunks) && return nothing;
+                     _run_chunk(chunks[chunk_offset + $i])::Nothing), CALL_SITES)
 
 # Design: §9.7, D-289.
 # No type above a chunk names a model's entries, so the loop compiles once for
@@ -301,8 +301,8 @@ const CALL_SITES = 32
 # the cursor.
 """Run every entry of `chunks` in order."""
 @inline function _walk(chunks::Vector{Chunk})
-    for first in 0:CALL_SITES:length(chunks)-1
-        _run_chunks(chunks, first)
+    for chunk_offset in 0:CALL_SITES:length(chunks)-1
+        _run_chunks(chunks, chunk_offset)
     end
 end
 @noinline _run_chunk(chunk::Chunk) = _run_entries(chunk.entries, chunk.buffers)

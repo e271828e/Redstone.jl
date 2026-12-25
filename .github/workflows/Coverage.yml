@@ -1,3 +1,6 @@
+# The suite under coverage, uploaded to Codecov. It is kept apart from CI.yml so
+# that a failure under instrumentation, such as an allocation the compiler adds,
+# leaves the gate and its badge green.
 name: Coverage
 on:
   push:
@@ -29,6 +32,10 @@ jobs:
       # test_precompile.jl pins what a fresh process compiles beside it.
       - name: Build the package without coverage
         run: JULIA_LOAD_PATH="@" julia --startup-file=no --check-bounds=yes --project=test -e 'using Redstone'
+      # Julia tracks one path, and the repository root holds both `src/` and
+      # `ext/`. `test/` is instrumented with them, and the upload reads `src` and
+      # `ext` alone. Each worker writes its own `.cov` files, which CoverageTools
+      # sums line by line.
       - name: Run the suite under coverage
         run: >-
           JULIA_LOAD_PATH="@" julia -t auto --startup-file=no --check-bounds=yes

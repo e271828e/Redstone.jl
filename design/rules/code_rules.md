@@ -23,8 +23,10 @@ performance is held. What the code still owes the spec is `pending.md`.
   components' allocation checks included, and `test_library.jl` keeps the
   library-wide sweeps.
 - **Correctness is checked against analytically integrated references with
-  a tolerance, never `==` (D-163)**, except the frame-top stamps, asserted
-  bitwise against the indexed grid time because that is the claim.
+  a tolerance, never `==`**, and so are any two floats that separately
+  compiled code computed (D-163). A test compares bitwise only where that is
+  the claim: a clock's value, by the caveat under "Tests", or two runs of the
+  same compiled code, such as a replay and its recording.
 - **Every testset name states its property and cites the section it answers
   to.** Why a test asserts what it does is carried by the suite itself.
 - **A docstring of an exported name follows `docstring_rules.md`**, whether
@@ -47,7 +49,8 @@ Traps the code does not warn about, each hit more than once while building.
 - **extending a declaration without importing it creates a local generic**,
   and Julia raises nothing. `DeclarationShadowed` catches it at the build
   (D-246), off a foreign binding of a D-220 name in the component's module.
-  The local-scope case above is the one it cannot reach;
+  The local-scope case above is the one it cannot reach. A declaration new
+  to the package says whether it joins that §8.1 family;
 - **bareness is read off a `Keyed`'s field `bare`**, never off its names or
   a name list of length one. A bare `y_types` and a named
   `(y = T,)` have the same names and values, so a test of `length(names) == 1`
@@ -104,18 +107,10 @@ Traps the code does not warn about, each hit more than once while building.
   untyped, or reads the instance from an entry's field.
   Code the executor runs stays specialized (§9.7, D-289);
 - **a generator whose statements read a type parameter builds them in a
-  `for` loop.** A comprehension or a `map` there is a closure that captures
-  the type, and a closure is a type per type it captures, so the `collect`
-  over it compiles again for every type the function is generated for.
-  Two generators of the staging shim, gone since, paid about 10 ms each per
-  batch type
-  (`design/increments/20261221_drain_compile/notes_drain_compile.md`). A
-  comprehension that captures no type pays nothing. A helper
-  that a generator calls on a type takes it with `@nospecialize`, not through
-  `where {P}`, and walks its fields by index, since `fieldtypes` returns a
-  tuple and a loop over one compiles per length. The expression builders of
-  `leaves.jl` paid 120 ms on a small model and 1.2 s on one of 64
-  state and port types
+  `for` loop.** A comprehension or a `map` that captures the type is compiled
+  again for every type. A helper that a generator calls on a type takes it
+  with `@nospecialize`, not through `where {P}`, and walks its fields by
+  index, since a loop over `fieldtypes` compiles per length
   (`design/reports/20261221_generator_compile/report.md`);
 - assert a store's type on the `Ref` — `(v[ci]::Base.RefValue{S})[]` — never
   after `[]`, which boxes 16 bytes;
@@ -223,6 +218,19 @@ Traps the code does not warn about, each hit more than once while building.
   the vector helper. Pick values that separate the expressions, and assert
   against the scalar form or probed literals. Sample times sit on the step
   grid, since `step!` rounds up to the next frame;
+- **a mutant dies only if it changes a result.** A pin on a rate-limited or
+  filtered signal may be unable to fail, so pin upstream of the limiter. Ask of
+  every new pin which mutant turns it red;
+- **a "tracks" or "bumpless" claim is probed in the transient**, not only at
+  steady state, and stated with numbers. A window that opens inside a
+  transient pins the noise, not the claim. Sweep the step over a few tick
+  alignments and open the window where every alignment reads the same;
+- **a handler is pinned from a state where no other event repairs its work.** A
+  reset onto a limit, pinned from a free start, lets the hit event clamp it,
+  and the handler's own mutants survive. A component that gains a form, such as
+  a policy or a reset, runs every existing policy of that form, the
+  non-localized arm included;
+- **a new port is probed by building its component alone as a root** (D-210);
 - **whatever a device calls at every boundary takes an allocation check too**,
   since garbage made on its task pauses the loop as the loop's own does;
 - **a warmed-up measurement hides first-time costs.** A claim about compiling
@@ -235,7 +243,15 @@ Traps the code does not warn about, each hit more than once while building.
   method's specializations sit on its body function, out of its reach;
 - **a new zero-argument fixture joins `test_build.jl`'s `Dual` sweep**, so
   it must build at `ProbeDual`. A concrete one that cannot takes an
-  argument and raises the sweep's pinned skipped count;
+  argument and raises the sweep's pinned skipped count. A parametric fixture
+  is a `UnionAll`, which the sweep never sees, so it changes no count;
+- **a type name new to `test/` is grepped there first.** The suite is one
+  module, so a second type of the same name silently rebinds the first;
+- **a library component's allocation test reads its model at both scalars**:
+  `bodies_allocate_nothing` on the simulation, then on
+  `Model(sim.model.deployment, ServiceDual)`. A `Dual` model freezes the
+  discrete tier and compiles events out, so the second read covers the
+  continuous stages alone;
 - a store counter reads `N + 1` after `N` steps, since the `t₀` boundary
   runs the first tick.
 - **a device's snapshot is its handle's own**, rewritten at the handle's next
@@ -271,7 +287,9 @@ open. The spec carries the design and the log its reasons.
   for a return shape the signature hides, whether a check collects or
   throws, or an argument whose name does not say what it holds. A type
   usually needs one. The docstring is one sentence with no citation, and
-  what concerns the body is a trap comment;
+  what concerns the body is a trap comment. A diagnostic kind's docstring
+  keeps its sentences, whatever their number, until the exported-name audit
+  rules on the kinds, and only its citations leave it;
 - **an edit that makes a comment false corrects or removes it** in the same
   commit. `design/tools/comment_check.jl` prints every comment and
   docstring over these limits.
@@ -279,7 +297,7 @@ open. The spec carries the design and the log its reasons.
 ## Naming
 
 Rules for locals, parameters, fields and package functions, applied to new
-and touched code and cited by every stage brief and the cold review. The
+and touched code and checked by the cold review. The
 rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
 
 - **a local names what it holds**, with the noun the spec uses for the
@@ -335,10 +353,10 @@ rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
   prefixed twin appends its target like any helper (`report_cell!`, never
   `_report!` beside `report!`), the one exception being a keyword-to-positional
   shim (`reads`/`_reads`), one function in two calling conventions;
-- **no local shares a name with a function** its module sees, defined there
-  or imported, or with a Base function the package calls anywhere in `src/`
-  (`pairs`, `count`, `max`, `values`, `only`, `bind`; a Base name the package
-  never calls, such as `run` or `schedule`, is free). A package function is
+- **no local shares a name with a package function** its module sees, defined
+  there or imported, or with a Base function that the same file calls
+  (`pairs`, `count`, `max`, `values`, `only`). A Base name that only other
+  files call is free. A package function is
   free likewise in a module that never imports it: `Redstone.Library.held`
   binds no name in `Redstone`, as a user's component file would not. Where
   the natural noun is taken, the local takes a qualifier or a role name. Two
@@ -375,12 +393,9 @@ frees up: the named files in the order given, or all of `FILES`
 the file completes, then the suite's total and the five slowest files. The
 run exits nonzero if a file failed or errored. A file whose worker died
 counts as one error, by name, and a fresh worker takes the rest of the queue.
-The driver prints the dead process's exit status, `ProcessExited` with its
-code or `ProcessSignaled` with its signal. On Windows a crash that Julia
-catches prints a report and exits with 1, as does a worker that lost its link
-to the driver. A raw NTSTATUS code means that the process died before Julia's
-handler ran. With no output, 3221225477 (`0xC0000005`) is most likely the
-Julia bug of `design/reports/20261217_windows_throw_crash/report.md`.
+The driver prints the dead process's exit status. Section 2 of
+`design/reports/20261217_windows_throw_crash/report.md` says how to read one
+from Windows.
 
 The suite is the one `RedstoneTests` module in `test/RedstoneTests.jl`: the
 includes, the `import Redstone:` list (`imports.jl`), the file list
@@ -396,8 +411,9 @@ one root `Manifest.toml`, never committed, resolves both.
 The full run takes minutes, so run it only where the rules below call for
 it. Each worker pays about a minute loading the suite, once, and a named set
 no larger than the worker count takes that minute and its costliest file, so
-name a generous set rather than a minimal one. `build` takes about 100 s
-in a worker and sets the floor of the full run. The package's
+name a generous set rather than a minimal one. The costliest files, `build`
+and `show`, take 60 to 115 s each in a CI worker, and the costliest sets the
+floor of the full run. The package's
 precompile runs the workload in `src/precompile.jl`, which costs about 12 s
 more.
 Which files a change reaches is read off this table, the last row being the
@@ -406,9 +422,9 @@ override:
 | touched in `src/` | run |
 | --- | --- |
 | `declare`, `assembly`, `structure`, `build`, or a new kind in `diagnostics.jl` | `declare assembly build diagnostics leaves show descriptor`; a change in `build.jl`'s `compile` half adds the next row |
-| `executor`, `stepper`, `frame` | `executor stepper continuous discrete events localization failures` |
+| `executor`, `stepper`, `frame` | `executor stepper adaptive lattices continuous discrete events localization failures` |
 | `dataplane`, `roster`, `bindings`, `control`, `devices`, `trace` | `dataplane roster bindings devices trace lifecycle log` |
-| `checkpoint` | the row above, plus `discrete events linearize` |
+| `checkpoint` | the row above, plus `stepper adaptive lattices discrete events linearize` |
 | `readers`, `conditions`, `trim`, `linearize` | `readers conditions trim linearize` |
 | the extension under `ext/` | `linearize show`, since `test_linearize.jl` loads ComponentArrays at its head and `test_show.jl`'s `Linearization` testset calls `labeled` |
 | a new `AbstractComponent` fixture in any test file | add `build`, since `test_build.jl`'s Dual-activation sweep pins the skipped count |
@@ -429,7 +445,8 @@ for redundant tests is planned (`design/increments/roadmap_test_suite.md`,
 R2 and R30).
 
 A diagnostic's message text is asserted only in `test_diagnostics.jl`'s
-rendering testset, and the build tests assert kind and payload. A new
+rendering testset, and the build tests assert kind and payload. Where two
+raisers share a diagnostic, every sentence is checked against each. A new
 warning-severity kind joins that file's `warning_kinds`.
 
 **The gate** is the full suite, run twice. The first run takes Julia's default
@@ -446,42 +463,30 @@ thread layout and `--warn-overwrite`, which the driver adds from its own,
 and `Distributed` passes on the load path and the project. The driver keeps
 the workers' BLAS threaded, which `Distributed` would pin to one thread.
 
-Every commit runs its routed subset under the default flags and no more, a
-stage commit inside an increment and a loose fix outside one alike. A row
-that reads all of it is the full suite under those flags. The gate runs once per
-increment, by the cold reviewer, and again by the fixer after a review fix. And
-it runs before every push, on the tip to be pushed, unless that tip has already
-passed it. The suite is green at every push.
+Every commit runs its routed subset under the default flags and no more, inside
+an increment or outside one. A row that reads all of it is the full suite under
+those flags. An increment runs the gate twice, in the cold review and on its
+final tip (`increment_rules.md`), and the routed subset elsewhere. The gate
+also runs before every push, on the tip to be pushed, unless that tip has
+already passed it. The suite is green at every push.
 
 Keep each test function well under 10 000 basic blocks. Julia 1.13 can
 miscompile a larger function (llvm/llvm-project#138208).
 
 CI (`.github/workflows/CI.yml`) runs the gate, each run a job, on Linux
 and Windows for every push to master and every pull request, and skips
-changes that touch only `docs/`, `design/` and Markdown files. A separate workflow
-(`.github/workflows/Coverage.yml`) runs the suite on Linux under
-`--check-bounds=yes` and `--code-coverage=@.` on the same triggers and uploads the result to
-Codecov. Julia tracks one path, and the repository root is the one that holds
-both `src/` and `ext/`. `test/` is instrumented with them, and the upload reads
-`src` and `ext` alone. Each worker writes `.cov` files of its own, and
-CoverageTools sums them line by line. The workflow is kept apart so that a
-failure under instrumentation, such as an allocation the compiler adds,
-leaves the gate and its badge green.
+changes that touch only `docs/`, `design/` and Markdown files. `Coverage.yml`
+beside it runs the suite under instrumentation, and its comments say how.
 
-A one-liner returning a constant can run and still read as a miss. Julia
-writes `-` for its line in the `.cov` file, and CoverageTools turns a `-` inside
-a function into `0`. Such a line carries a trailing `# COV_EXCL_LINE`, and
-`src/precompile.jl` sits between `# COV_EXCL_START` and `# COV_EXCL_STOP`, since
-its workload runs in the precompile process and in no process under coverage.
-CoverageTools matches these words as text on the line and drops the line from
-the totals. So a comment quoting one excludes its own line, and a marked line
-that stops running shows nothing. A line takes a marker only once the gate is
-shown to run it, by a test that calls it directly or a recording override. A
-line the gate does not run takes a test.
+A one-liner that returns a constant can run and still read as a miss in the
+coverage report. Such a line carries a trailing `# COV_EXCL_LINE`, but only
+once a test is shown to run it, since a marked line that stops running shows
+nothing. `src/precompile.jl` is excluded whole, because its workload runs in
+the precompile process. The markers match as text, so no comment quotes one.
 
 The examples are a second package, `examples/`, a member of the root
 workspace that reaches `Redstone` by a `[sources]` path
-(`companions/examples_inventory.md`, which is also their register). Their
+(`companions/examples_inventory.md`, which also lists them). Their
 tests run from the repository root with
 
     julia --project=examples -e 'using Pkg; Pkg.test()'
@@ -495,15 +500,12 @@ dependencies, which is why the package is separate. A change under
 `examples/` runs that runner; so does a commit in the table's last row, and
 any change to a name the examples import.
 
-`--project=test` alone leaves three ambient sources on the load path that
-can satisfy a dependency the suite never declared, `startup.jl`, the default
-environment and the stdlib directory, and each has already masked one. The
-load path `@` and the startup flag remove them, as `Pkg.test()`'s sandbox
-does. `Pkg.test()` adds no bounds checks of its own (on 1.13 the test process
-inherits the parent's setting). Run `julia --project=. -e 'using Pkg; Pkg.test()'`
+The load path `@` and `--startup-file=no` keep `startup.jl`, the default
+environment and the stdlib directory from standing in for a dependency that
+the suite never declared. Run `julia --project=. -e 'using Pkg; Pkg.test()'`
 only after a change to `Project.toml`, `test/Project.toml` or the workspace
-stanza: it proves the conventional entry point still resolves, and nothing
-else the gate does not.
+stanza. It proves that the conventional entry point still resolves, and
+nothing else that the gate does not.
 
 `-t auto` makes the gate run multi-threaded whatever `JULIA_NUM_THREADS`
 says, in every worker, since each takes the driver's thread layout whole.

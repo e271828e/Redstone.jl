@@ -1,7 +1,7 @@
 # Spec style guide
 
 The rules `spec.md` is written to. Consulted before editing the spec
-so its register stays consistent across sessions: **rigorous but pedagogical,
+so its style stays consistent across sessions: **rigorous but pedagogical,
 economical but not terse**. Growth in word count is acceptable; a norm buried
 in pedagogy is not.
 
@@ -20,7 +20,7 @@ in pedagogy is not.
   - Good: "An `Absolute` entry detaches its child from the enclosing scope's
     grid."
 - **No possessive citations.** Spell out what the cited section provides when
-  the dependency is load-bearing; a bare "([§12.7][s12-7])" is fine as a
+  the sentence depends on it; a bare "([§12.7][s12-7])" is fine as a
   pointer.
   - Bad: "The arity distinction that carries it into the phase-body surface —
     zero-arg interior, tick-indexed boundary — is §12.7's."
