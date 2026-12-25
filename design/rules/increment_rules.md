@@ -44,13 +44,14 @@ pipeline, which the rest of this file describes.
    change under the alternative. Work too large for one prototype is split
    into increments, in a roadmap.
 3. **The coordinator's rulings.** The coordinator rules on those choices
-   without the user. Each ruling enters the notes with its reason, the
-   rejected alternative and what a reversal would touch. The checks and
-   changes a round of rulings asks for go to the prototyper in one message,
-   resumed with its context intact, and come back as a verdict and a figure
-   each, never a log. The coordinator checks nothing itself beyond a grep and
-   never edits the code. The performance comparison of `code_rules.md` runs
-   here, since it can still change the shape.
+   without the user, except where "When to interrupt the user" below says to
+   stop. Each ruling enters the notes with its reason, the rejected
+   alternative and what a reversal would touch. The checks and changes a
+   round of rulings asks for go to the prototyper in one message, resumed
+   with its context intact, and come back as a verdict and a figure each,
+   never a log. The coordinator checks nothing itself beyond a grep and never
+   edits the code. The performance comparison of `code_rules.md` runs here,
+   since it can still change the shape.
 4. **The cold review.** An independent high-tier agent reviews the whole
    increment, with an open mind, its probe scripts outside the tree, and
    "empty is acceptable". It checks what the increment changes against the
@@ -192,6 +193,12 @@ coordinator alone.
 
 ## Context limits
 
+- **The coordinator keeps its context for decisions.** It gives sub-agents,
+  as it sees fit, the work that would fill it: reading across many files,
+  looking into a finding, reading long logs, drafting the docs of step 6. A
+  sub-agent returns its conclusion with the files and lines it rests on,
+  never the material itself. The coordinator opens those lines where a ruling
+  depends on them.
 - **The ceiling is 500k tokens and the stopping point 450k**, for the
   coordinator and for every long agent, as a whole-increment prototype or
   review is.
