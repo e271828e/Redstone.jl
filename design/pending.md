@@ -12,6 +12,18 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **Other packages discard the image** (§9.7, D-289). A package that adds a
+  method to a Base function discarded most of the precompiled code, which cost
+  a first session 3 to 6 s. Stage reached: prototyped, measured and
+  committed to the branch `precompile-invalidation`, with the cold review next.
+  The record is
+  `design/increments/20261225_precompile_invalidation/notes_precompile_invalidation.md`.
+- **The precompile workload's gaps** (§9.7, D-289). A first session still
+  compiles what the workload never calls. The largest known are the
+  descriptor, `Discretized` with the discrete blocks, the LQR trackers,
+  `StateSpace`, and the first error as the REPL prints it. The item settles
+  with it when an increment must add to the workload, with 100 ms proposed as
+  the threshold. It follows the bullet above. Not started.
 - **A diagnostic for a device hook that fails in the shutdown** (§11.8,
   §12.4, §13.6, Appendix C). A throw of `shutdown!` or `unblock!`, and an
   interrupt that cuts a `shutdown!`, leave one `@warn` and no more, so
@@ -108,6 +120,13 @@ item changes what the spec says, the spec edit is part of the item.
     what waits on it.
   - The signature-and-link pass follows the audit's renames, since a rename
     costs a signature line and the Documenter build catches a stale link.
+- **A tool that counts what other packages discard** (§9.7, D-289). It loads
+  each package of a fixed list beside Redstone in a fresh process and counts the
+  compiled functions that Redstone loses. It lives in `design/tools` and runs
+  before each release, since packages change and the suite's stand-ins cover only
+  the kinds of loss already seen. The probes `real.jl` and `final_count.sh` of
+  `design/increments/20261225_precompile_invalidation/` do it today, tied to
+  scratch folders. The item picks the list. Not started.
 - **The first release.** Registration in General, the tag, the inspector's
   registration, and the announcement, in that order. Registration is quiet and the announcement
   is the public moment, so the announcement waits for everything above.
