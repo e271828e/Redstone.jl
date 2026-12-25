@@ -254,14 +254,14 @@ closed(run::Run) = run.termination !== nothing
 ## Procedure and review
 
 47. **A pass over many docstrings takes one agent per large source file, the
-    small files grouped by word count, with this sheet as the brief's rule
+    small files grouped by word count, with this sheet as the prompt's rule
     set.** Each agent reports every finding from the rules instead of
     resolving it. A cold review follows.
 48. **The examples pass leaves out a call with an open item in the friction
     list** of `design/increments/roadmap_api_audit.md`. A sentence a block
     makes redundant is a finding, reported and left in place.
 49. **The reviewer's checklist is the numbered headlines, read in order.** A
-    rule is its headline, so the list cannot drift from the rules, and a brief
+    rule is its headline, so the list cannot drift from the rules, and a prompt
     cites a rule by its number.
 
 ## The battery

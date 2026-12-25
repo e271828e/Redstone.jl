@@ -15,9 +15,9 @@ spec change obliges the code to conform. Nothing deviates silently.
 | the normative design | `design/spec.md`, read by section through its heading outline, never whole |
 | settled decisions and the alternatives they rejected | `design/log.md`; the log lags the spec, the spec wins, and the latest entry outranks an older one |
 | what the code owes the spec, the work order, open questions, deviations | `design/pending.md`, first bullet next; the state of an open task lives on its bullet, an increment's detail in its notes file |
-| the rules each kind of file is written to | `design/rules/`: `spec_rules.md`, `log_rules.md`, `code_rules.md`, `docstring_rules.md`, `increment_rules.md`, `brief_rules.md` |
+| the rules each kind of file is written to | `design/rules/`: `spec_rules.md`, `log_rules.md`, `code_rules.md`, `docstring_rules.md`, `increment_rules.md` |
 | explanations, walkthroughs, the library inventory | `design/companions/`; the spec wins over them |
-| one folder per unit of work: its brief, notes and prototype patch | `design/increments/`; the live roadmaps sit at its top |
+| one folder per unit of work: its notes and prototype patch, and a brief in the older ones | `design/increments/`; the live roadmaps sit at its top |
 | investigations, audits, frozen charters | `design/reports/`, dated |
 | the check tools, the performance comparison and the PDF build | `design/tools/` |
 | the inspector's design records, roadmap, work order and increments | `RedstoneInspector.jl/design/`, the separate repo, with its own `AGENTS.md` |
@@ -36,12 +36,11 @@ never a restatement.
   rejected. Implementation or process policy earns no entry.
 - The reason an alternative lost: the log.
 - A trap, a naming rule, how the suite runs: `design/rules/code_rules.md`.
-- A lesson on writing briefs or running the pipeline:
-  `design/rules/brief_rules.md` or `design/rules/increment_rules.md`.
+- A lesson on running the pipeline: `design/rules/increment_rules.md`.
 - The state of work in progress: its `pending.md` bullet. For an
   increment in flight the bullet names the stage reached and the notes
-  file, which holds the detail. A ruling the spec, the log and the brief
-  do not carry: that notes file.
+  file, which holds the detail. A ruling the spec and the log do not
+  carry: that notes file.
 - What an investigation found: a dated report.
 - Anything about the user's machine or tools: the user's own
   instructions, never this repo.
@@ -57,8 +56,7 @@ never a restatement.
   ruling by either.
 - `src/` or `test/`: read `design/rules/code_rules.md` whole first. The
   docstring of an exported name: `design/rules/docstring_rules.md`.
-- A brief: `design/rules/brief_rules.md`. An increment:
-  `design/rules/increment_rules.md`.
+- An increment: `design/rules/increment_rules.md`.
 
 ## Conventions
 
@@ -74,7 +72,7 @@ never a restatement.
   breaking release an inspector release before the announcement
   (`RedstoneInspector.jl/CONTRIBUTING.md`, "The pin").
 - A loose local fix lands directly as its own small commit: source, test,
-  retired bullet; no brief, no ruling.
+  retired bullet; no record, no ruling.
 - Reports and the increments' records stay untouched until the first
   release, except for path sweeps.
 - A local, unversioned post-commit hook rebuilds the PDFs

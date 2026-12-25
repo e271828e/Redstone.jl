@@ -3,11 +3,10 @@
 How a unit of work on this repo is built, from prototype to push: an
 increment of the code, a docs sweep or an audit alike. A coordinating
 session runs the pipeline; the agents it launches do the large builds and
-every review. Stages run back to back with no review between them. The
-pipeline stops for the user three times: at the readings round, at the
-record before anything lands, and at the diff check before the push. It
-stops elsewhere only for a design decision. The brief's rules are
-`brief_rules.md`; the code's are `code_rules.md`.
+every review. The pipeline stops for the user three times: at the readings
+round, at the record before anything lands, and at the diff check before the
+push. It stops elsewhere only for a design decision. The code's rules are
+`code_rules.md`.
 
 ## The pipeline
 
@@ -24,33 +23,25 @@ stops elsewhere only for a design decision. The brief's rules are
    the worktree and runs the gate again. The coordinator checks nothing
    itself beyond a grep and never edits the prototype. Each ruling enters
    the increment's notes file as it is made, with its reason.
-3. **The record, once.** When the prototype is the implementation, the
-   notes file is the increment's record and no brief is written. Beside
-   its rulings it takes the shape built, the measurements, what the tests
-   pin with the mutant that turns each pin red, the bookkeeping, what is
-   out of scope, and the cold review's charter. A multi-stage increment
-   takes a brief as well, drafted from the settled prototype, since its
-   builders start from it. The coordinator shows the record to the user
-   before anything lands, and commits it to the increment's folder under
-   `design/increments/` with the prototype's patch. The folder is named
+3. **The record, once.** The notes file is the increment's record. Beside its
+   rulings it takes the shape built, the measurements, what the tests pin
+   with the mutant that turns each pin red, the bookkeeping, what is out of
+   scope, and the cold review's charter. The coordinator shows the record to
+   the user before anything lands, and commits it to the increment's folder
+   under `design/increments/` with the prototype's patch. The folder is named
    `<yyyymmdd>_<name>`, by the day it is created.
-4. **Who builds depends on size.** When the prototype is the
-   implementation, the coordinator applies its patch to the real tree, runs
-   the routed runners and commits, whatever its size. A multi-stage
-   increment takes one fresh high-tier agent per stage, each prompt
-   carrying the brief's path, the predecessors' handoff notes and the tip
-   hash; one commit per stage, suite green. An agent that stopped on a
-   design conflict having edited nothing is resumed with the ruling, its
-   context intact, never replaced.
+4. **The coordinator lands the prototype.** It applies the patch to the real
+   tree, runs the routed runners and commits, whatever the size. Work too
+   large for one prototype is split into increments, in a roadmap.
 5. **One cold review** by an independent high-tier agent over the whole
-   increment, whoever built it: an open-mind stance, probe scripts outside
-   the tree, and "empty is acceptable". It runs the gate on the Julia floor
-   `Project.toml` declares, and reverts each fix alone on a scratch copy to
-   show a test goes red; a surviving mutant is a missing test, or an
-   acceptable survivor named with its reason.
+   increment: an open-mind stance, probe scripts outside the tree, and "empty
+   is acceptable". It runs the gate on the Julia floor `Project.toml`
+   declares, and reverts each fix alone on a scratch copy to show a test goes
+   red; a surviving mutant is a missing test, or an acceptable survivor named
+   with its reason.
 6. **The coordinator adjudicates and a fixer lands the fixes** as one
-   "Fix the <name> increment's review findings" commit, whoever built the
-   increment, a docstring-sized fix excepted. A fixer that stops on a
+   "Fix the <name> increment's review findings" commit, a
+   docstring-sized fix excepted. A fixer that stops on a
    survivor is resumed with a ruling.
    A fix of a few lines is reviewed as any other, with its tests' stand-ins
    checked against the real thing.
@@ -74,7 +65,7 @@ stops elsewhere only for a design decision. The brief's rules are
 - A library component lands as a companion plus its inventory rows, one docs
   commit.
 - The notes file is a `notes_*.md` in the increment's folder. It takes
-  every ruling the spec, the log and the brief do not carry, with its
+  every ruling the spec and the log do not carry, with its
   reason: the user's as they are made, and the coordinator's own when the
   user delegates overnight. Nothing is pushed overnight.
 
@@ -88,8 +79,8 @@ stops elsewhere only for a design decision. The brief's rules are
   runs there unchanged, the worktree's `git diff` is the increment's patch,
   applied with `git apply` once the docs commit lands, and every pin and
   figure in the record comes from the prototype. The worktree carries the
-  previous increment's patch when the next prototype needs it, and the
-  brief's reference file names which hunks are its own.
+  previous increment's patch when the next prototype needs it, and the notes
+  name which hunks are its own.
 - Probe read-only against the real tree only while no agent runs on it, in
   a `module` under `Main` with `test/repl.jl` and `test/utils.jl`, the second
   after `using Test`. A probe of a device paces its run, since a short run
@@ -111,12 +102,34 @@ stops elsewhere only for a design decision. The brief's rules are
   that reads a file at expansion (`artifact"name"`) fails at load when the
   entry is missing: probe the load, not only the call.
 
+## Scope and counts
+
+- Before renaming a function, grep the spec for it as a bare name, since a
+  name the spec uses is a ruling. The quick start of `README.md` is a component
+  file, so a change to the declaration surface reaches it too.
+- When a ruling states a principle, the same increment greps for its other
+  instances, and the review's charter names the sweep. A `@nospecialize`
+  ruling follows the value into every callee that takes it.
+- Every count and every claim about runtime is checked against the tree or a
+  REPL before it enters a record or an entry. None is derived from a signature
+  or a roadmap.
+- A design procedure that a companion states, signs included, is checked
+  numerically before the docs commit. An event design is probed first against
+  the shapes that section 2 of `companions/library_inventory.md` lists as
+  failed.
+
 ## Running agents
 
-- A stage prompt names the routed runner subset and the files to commit,
-  checked against the brief's bookkeeping, since an omitted file silently
-  defers the item. It cites `code_rules.md` by path and restates nothing
-  from it.
+- A prompt names the routed runners and the files to commit, checked against
+  the record's bookkeeping, since an omitted file silently defers the item. It
+  cites `code_rules.md` by path, restates nothing from it and overrides no
+  ruling.
+- A mid-tier agent reads a list of examples as exhaustive. State the principle
+  and say "every instance".
+- The prompt that the agents of a sweep or an audit share is a file in its
+  folder.
+- An agent that stopped on a design conflict is resumed with the ruling, its
+  context intact, never replaced.
 - While an agent runs its gate on the real tree, nobody edits there.
 - A mid-tier agent reads a frozen copy (`git show <tip>:file`) of
   any file the coordinator is editing.
@@ -124,10 +137,7 @@ stops elsewhere only for a design decision. The brief's rules are
   launching, run arcs that touch the same files serially, and stage
   explicit paths only, so that a peer's uncommitted hunk is neither
   committed nor reverted.
-- If a stage stops without a report, check `git stash list`.
-- A frontend increment larger than one builder's run splits by concern
-  into two fresh agents in one worktree, the second starting from the
-  first's notes.
+- If an agent stops without a report, check `git stash list`.
 
 ## Context limits
 

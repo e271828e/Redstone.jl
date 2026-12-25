@@ -49,7 +49,8 @@ Traps the code does not warn about, each hit more than once while building.
 - **extending a declaration without importing it creates a local generic**,
   and Julia raises nothing. `DeclarationShadowed` catches it at the build
   (D-246), off a foreign binding of a D-220 name in the component's module.
-  The local-scope case above is the one it cannot reach;
+  The local-scope case above is the one it cannot reach. A declaration new
+  to the package says whether it joins that §8.1 family;
 - **bareness is read off a `Keyed`'s field `bare`**, never off its names or
   a name list of length one. A bare `y_types` and a named
   `(y = T,)` have the same names and values, so a test of `length(names) == 1`
@@ -211,6 +212,19 @@ Traps the code does not warn about, each hit more than once while building.
   the vector helper. Pick values that separate the expressions, and assert
   against the scalar form or probed literals. Sample times sit on the step
   grid, since `step!` rounds up to the next frame;
+- **a mutant dies only if it changes a result.** A pin on a rate-limited or
+  filtered signal may be unable to fail, so pin upstream of the limiter. Ask of
+  every new pin which mutant turns it red;
+- **a "tracks" or "bumpless" claim is probed in the transient**, not only at
+  steady state, and stated with numbers. A window that opens inside a
+  transient pins the noise, not the claim. Sweep the step over a few tick
+  alignments and open the window where every alignment reads the same;
+- **a handler is pinned from a state where no other event repairs its work.** A
+  reset onto a limit, pinned from a free start, lets the hit event clamp it,
+  and the handler's own mutants survive. A component that gains a form, such as
+  a policy or a reset, runs every existing policy of that form, the
+  non-localized arm included;
+- **a new port is probed by building its component alone as a root** (D-210);
 - **whatever a device calls at every boundary takes an allocation check too**,
   since garbage made on its task pauses the loop as the loop's own does;
 - **a warmed-up measurement hides first-time costs.** A claim about compiling
@@ -223,7 +237,15 @@ Traps the code does not warn about, each hit more than once while building.
   method's specializations sit on its body function, out of its reach;
 - **a new zero-argument fixture joins `test_build.jl`'s `Dual` sweep**, so
   it must build at `ProbeDual`. A concrete one that cannot takes an
-  argument and raises the sweep's pinned skipped count;
+  argument and raises the sweep's pinned skipped count. A parametric fixture
+  is a `UnionAll`, which the sweep never sees, so it changes no count;
+- **a type name new to `test/` is grepped there first.** The suite is one
+  module, so a second type of the same name silently rebinds the first;
+- **a library component's allocation test reads its model at both scalars**:
+  `bodies_allocate_nothing` on the simulation, then on
+  `Model(sim.model.deployment, ServiceDual)`. A `Dual` model freezes the
+  discrete tier and compiles events out, so the second read covers the
+  continuous stages alone;
 - a store counter reads `N + 1` after `N` steps, since the `t₀` boundary
   runs the first tick.
 - **a device's snapshot is its handle's own**, rewritten at the handle's next
@@ -269,7 +291,7 @@ open. The spec carries the design and the log its reasons.
 ## Naming
 
 Rules for locals, parameters, fields and package functions, applied to new
-and touched code and cited by every stage brief and the cold review. The
+and touched code and checked by the cold review. The
 rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
 
 - **a local names what it holds**, with the noun the spec uses for the
@@ -417,7 +439,8 @@ for redundant tests is planned (`design/increments/roadmap_test_suite.md`,
 R2 and R30).
 
 A diagnostic's message text is asserted only in `test_diagnostics.jl`'s
-rendering testset, and the build tests assert kind and payload. A new
+rendering testset, and the build tests assert kind and payload. Where two
+raisers share a diagnostic, every sentence is checked against each. A new
 warning-severity kind joins that file's `warning_kinds`.
 
 **The gate** is the full suite, run twice. The first run takes Julia's default
@@ -434,8 +457,8 @@ thread layout and `--warn-overwrite`, which the driver adds from its own,
 and `Distributed` passes on the load path and the project. The driver keeps
 the workers' BLAS threaded, which `Distributed` would pin to one thread.
 
-Every commit runs its routed subset under the default flags and no more, a
-stage commit inside an increment and a loose fix outside one alike. A row
+Every commit runs its routed subset under the default flags and no more,
+inside an increment or outside one. A row
 that reads all of it is the full suite under those flags. An increment runs the
 gate on its prototype, again when a ruling changes the prototype, in the cold
 review, and after a review fix, by the fixer or else by the reviewer
