@@ -5,7 +5,7 @@ converted the log's retired table form into entries; consulted whenever an
 entry is added, amended or rewritten. The counterpart of `spec_rules.md`, which
 governs the spec.
 
-The log's purpose sets its register: each entry records a **settled decision**
+The log's purpose sets its style: each entry records a **settled decision**
 and — the reason the file exists — the alternatives considered and rejected,
 with the reasoning that rejected them. Entries state the *current* position;
 history lives in git.
@@ -42,7 +42,7 @@ external tool's behavior (Simulink/MATLAB/Modelica does X; we do Y; because Z).
 - **Title.** Short (up to ~15 words — prefer fewer, but never at the cost of
   clarity), imperative where the decision is an action ("Reject algebraic loops
   at build"), a plain noun phrase where it isn't ("Aggregation mechanism").
-  Distinctive enough to identify the entry in an index of ~200. No terminal
+  Distinctive enough to identify the entry in an index of over 500. No terminal
   period. For superseded entries, title the *topic*, not the dead position.
 - **Status.** `ratified`, or `superseded → D-0NN` when a later entry replaced
   it. Nothing else; no dates.
@@ -112,11 +112,11 @@ external tool's behavior (Simulink/MATLAB/Modelica does X; we do Y; because Z).
    compares every entry's multiset of code spans, inline math, citations and
    named identifiers against a git revision — losing one is fatal. Rewording an
    entry is licensed by that check, not by care.
-8. **Do not expand the terse early entries.** 71 entries — 37% of the log —
-   have `Recorded only through the rejections below.` for a Rationale, because
-   the original table rows recorded nothing else and the reasoning survives
-   only as the rejections. Writing one today means sourcing rationale that was
-   never written, out of the cited spec sections (which state mechanism, not
+8. **Do not expand the terse early entries.** 71 entries have `Recorded only
+   through the rejections below.` for a Rationale, because the original table
+   rows recorded nothing else and the reasoning survives only as the
+   rejections. Writing one today means sourcing rationale that was never
+   written, out of the cited spec sections (which state mechanism, not
    reasoning) or out of `framework_design.md`'s git history: historical
    reconstruction, not prose work, and retrofitting under rule 1. If ever
    revisited, first survey which entries have a real documented source; do not

@@ -117,7 +117,7 @@ closed(run::Run) = run.termination !== nothing
 
 ## Elaboration
 
-20. **Short paragraphs in the spec's register.** `spec_rules.md`'s sentence
+20. **Short paragraphs in the spec's style.** `spec_rules.md`'s sentence
     rules carry over: one burden per sentence, active voice, topic sentences
     that state the paragraph's content, no em-dashes, no colon as a
     mid-sentence connector, at most one parenthetical.
@@ -191,9 +191,10 @@ closed(run::Run) = run.termination !== nothing
     sentence is replaced by its correction.
 33. **Every citation moves to the `# Design:` line**, which lists the
     sections and entries the docstring cited. No prose follows it.
-34. **The check is mechanical.** The set of `§` and `D-` citations before the
-    edit equals the set after it, the comment counted. A citation that vanished
-    is a finding.
+34. **An edit of form alone keeps every citation.** The set of `§` and `D-`
+    citations before it equals the set after it, the comment counted, and one
+    that vanished is a finding. An edit that follows a change of behaviour or
+    of the design updates the citations too.
 
 ## Examples
 
@@ -252,17 +253,13 @@ closed(run::Run) = run.termination !== nothing
 
 ## Procedure and review
 
-47. **A sweep is staffed one large source file per agent, the small files
-    grouped by word count, this sheet as the brief's rule set, after a pilot
-    file** on the stable core, whose lessons land here first. Each agent
-    rewrites every docstring in scope in its files and reports every finding
-    from the rules instead of resolving it. A cold review follows.
-48. **The examples pass opens on a pilot of six to eight blocks of different
-    kinds, whose lessons land here first.** The pilot avoids a call with an
-    open item in the friction list of
-    `design/increments/roadmap_api_audit.md`. It breaks one block of a library
-    component on purpose, to show that the build fails on it. A sentence a
-    block makes redundant is a finding, reported and left in place.
+47. **A pass over many docstrings takes one agent per large source file, the
+    small files grouped by word count, with this sheet as the brief's rule
+    set.** Each agent reports every finding from the rules instead of
+    resolving it. A cold review follows.
+48. **The examples pass leaves out a call with an open item in the friction
+    list** of `design/increments/roadmap_api_audit.md`. A sentence a block
+    makes redundant is a finding, reported and left in place.
 49. **The reviewer's checklist is the numbered headlines, read in order.** A
     rule is its headline, so the list cannot drift from the rules, and a brief
     cites a rule by its number.
@@ -278,9 +275,10 @@ closed(run::Run) = run.termination !== nothing
     the whole run as one test, so a pass does not say how many blocks ran.
 51. **The mechanical checks are the second test, over the API page's
     docstrings.** `§`, `D-[0-9]`, a predecessor's name and a companion pointer
-    come back empty, and no summary reaches twenty words. After a rewrite,
-    each file's citation set is unchanged with its comments counted, and its
-    AST with the docstrings stripped matches the base.
+    come back empty, and no summary reaches twenty words. After a pass
+    that changes form alone, each file's citation set is unchanged with its
+    comments counted, and its AST with the docstrings stripped matches the
+    base.
     `design/tools/docstring_roster.jl` lists the docstrings and runs the token
     and summary checks, `design/tools/docstring_signatures.jl` prints
     signature and keyword candidates for a reader, and `ast_check.jl` in

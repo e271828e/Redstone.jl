@@ -3,8 +3,10 @@
 How a unit of work on this repo is built, from prototype to push: an
 increment of the code, a docs sweep or an audit alike. A coordinating
 session runs the pipeline; the agents it launches do the large builds and
-every review. Stages run back to back with no review between them, and
-the pipeline stops only for a design decision. The brief's rules are
+every review. Stages run back to back with no review between them. The
+pipeline stops for the user three times: at the readings round, at the
+record before anything lands, and at the diff check before the push. It
+stops elsewhere only for a design decision. The brief's rules are
 `brief_rules.md`; the code's are `code_rules.md`.
 
 ## The pipeline
@@ -30,7 +32,8 @@ the pipeline stops only for a design decision. The brief's rules are
    takes a brief as well, drafted from the settled prototype, since its
    builders start from it. The coordinator shows the record to the user
    before anything lands, and commits it to the increment's folder under
-   `design/increments/` with the prototype's patch.
+   `design/increments/` with the prototype's patch. The folder is named
+   `<yyyymmdd>_<name>`, by the day it is created.
 4. **Who builds depends on size.** When the prototype is the
    implementation, the coordinator applies its patch to the real tree, runs
    the routed runners and commits, whatever its size. A multi-stage
@@ -46,7 +49,7 @@ the pipeline stops only for a design decision. The brief's rules are
    show a test goes red; a surviving mutant is a missing test, or an
    acceptable survivor named with its reason.
 6. **The coordinator adjudicates and a fixer lands the fixes** as one
-   "Fix increment N's review findings" commit, whoever built the
+   "Fix the <name> increment's review findings" commit, whoever built the
    increment, a docstring-sized fix excepted. A fixer that stops on a
    survivor is resumed with a ruling.
    A fix of a few lines is reviewed as any other, with its tests' stand-ins

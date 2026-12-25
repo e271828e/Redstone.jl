@@ -113,10 +113,10 @@ below, written to these rules.
 ## The template
 
 The sections below, in this order; a section that does not apply is
-omitted, not left empty. The latest landed brief shows the register.
+omitted, not left empty. The latest landed brief shows the style.
 
 ```markdown
-# Brief: increment N, <title>
+# Brief: <title>
 
 <The commits the arc makes. Drafted on <date> at <tip>, after the docs
 commit <hash>. Who prototyped, in which worktree, and the patch file

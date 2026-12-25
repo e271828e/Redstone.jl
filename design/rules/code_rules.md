@@ -23,8 +23,10 @@ performance is held. What the code still owes the spec is `pending.md`.
   components' allocation checks included, and `test_library.jl` keeps the
   library-wide sweeps.
 - **Correctness is checked against analytically integrated references with
-  a tolerance, never `==` (D-163)**, except the frame-top stamps, asserted
-  bitwise against the indexed grid time because that is the claim.
+  a tolerance, never `==`**, and so are any two floats that separately
+  compiled code computed (D-163). A test compares bitwise only where that is
+  the claim: a clock's value, by the caveat under "Tests", or two runs of the
+  same compiled code, such as a replay and its recording.
 - **Every testset name states its property and cites the section it answers
   to.** Why a test asserts what it does is carried by the suite itself.
 - **A docstring of an exported name follows `docstring_rules.md`**, whether
@@ -265,7 +267,9 @@ open. The spec carries the design and the log its reasons.
   for a return shape the signature hides, whether a check collects or
   throws, or an argument whose name does not say what it holds. A type
   usually needs one. The docstring is one sentence with no citation, and
-  what concerns the body is a trap comment;
+  what concerns the body is a trap comment. A diagnostic kind's docstring
+  keeps its sentences, whatever their number, until the exported-name audit
+  rules on the kinds, and only its citations leave it;
 - **an edit that makes a comment false corrects or removes it** in the same
   commit. `design/tools/comment_check.jl` prints every comment and
   docstring over these limits.
@@ -390,8 +394,9 @@ one root `Manifest.toml`, never committed, resolves both.
 The full run takes minutes, so run it only where the rules below call for
 it. Each worker pays about a minute loading the suite, once, and a named set
 no larger than the worker count takes that minute and its costliest file, so
-name a generous set rather than a minimal one. `build` takes about 100 s
-in a worker and sets the floor of the full run. The package's
+name a generous set rather than a minimal one. The costliest files, `build`
+and `show`, take 60 to 115 s each in a CI worker, and the costliest sets the
+floor of the full run. The package's
 precompile runs the workload in `src/precompile.jl`, which costs about 12 s
 more.
 Which files a change reaches is read off this table, the last row being the
@@ -400,9 +405,9 @@ override:
 | touched in `src/` | run |
 | --- | --- |
 | `declare`, `assembly`, `structure`, `build`, or a new kind in `diagnostics.jl` | `declare assembly build diagnostics leaves show descriptor`; a change in `build.jl`'s `compile` half adds the next row |
-| `executor`, `stepper`, `frame` | `executor stepper continuous discrete events localization failures` |
+| `executor`, `stepper`, `frame` | `executor stepper adaptive lattices continuous discrete events localization failures` |
 | `dataplane`, `roster`, `bindings`, `control`, `devices`, `trace` | `dataplane roster bindings devices trace lifecycle log` |
-| `checkpoint` | the row above, plus `discrete events linearize` |
+| `checkpoint` | the row above, plus `stepper adaptive lattices discrete events linearize` |
 | `readers`, `conditions`, `trim`, `linearize` | `readers conditions trim linearize` |
 | the extension under `ext/` | `linearize show`, since `test_linearize.jl` loads ComponentArrays at its head and `test_show.jl`'s `Linearization` testset calls `labeled` |
 | a new `AbstractComponent` fixture in any test file | add `build`, since `test_build.jl`'s Dual-activation sweep pins the skipped count |
@@ -442,10 +447,11 @@ the workers' BLAS threaded, which `Distributed` would pin to one thread.
 
 Every commit runs its routed subset under the default flags and no more, a
 stage commit inside an increment and a loose fix outside one alike. A row
-that reads all of it is the full suite under those flags. The gate runs once per
-increment, by the cold reviewer, and again by the fixer after a review fix. And
-it runs before every push, on the tip to be pushed, unless that tip has already
-passed it. The suite is green at every push.
+that reads all of it is the full suite under those flags. An increment runs the
+gate on its prototype, again when a ruling changes the prototype, in the cold
+review, and after a review fix, by the fixer or else by the reviewer
+(`increment_rules.md`). And it runs before every push, on the tip to be pushed,
+unless that tip has already passed it. The suite is green at every push.
 
 Keep each test function well under 10 000 basic blocks. Julia 1.13 can
 miscompile a larger function (llvm/llvm-project#138208).
@@ -475,7 +481,7 @@ line the gate does not run takes a test.
 
 The examples are a second package, `examples/`, a member of the root
 workspace that reaches `Redstone` by a `[sources]` path
-(`companions/examples_inventory.md`, which is also their register). Their
+(`companions/examples_inventory.md`, which also lists them). Their
 tests run from the repository root with
 
     julia --project=examples -e 'using Pkg; Pkg.test()'

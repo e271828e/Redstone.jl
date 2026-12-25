@@ -95,7 +95,7 @@ item changes what the spec says, the spec edit is part of the item.
   the comment rules of `design/rules/code_rules.md`.
   - The examples pass gives each docstring that earns one a `jldoctest`
     block under rules 35 to 46. The rules were settled on 2026-12-15, ahead
-    of the order, and the pilot of rule 48 is done. Eight blocks exist, on
+    of the order, and the pilot is done. Eight blocks exist, on
     `Group`'s constructor (D-473), `signal`, `set`, `get_state`,
     `AbstractComponent`, `Fn`, `SumJunction` and `input_passthrough`, whose
     block calls `output_passthrough` too. The rest of the pass is next. One
