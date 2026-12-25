@@ -57,14 +57,14 @@ stops elsewhere only for a design decision. The brief's rules are
 7. **The reviewer verifies the delta**, resumed with its context intact,
    and runs the gate again unless the fixer did. The user diff-verifies the
    arc once; then the push.
-8. **The coordinator clears the scratch** once the push is done. The user
-   works on several machines, and `../Redstone.jl-worktrees/` exists on one.
-   What the record still rests on, such as a probe, a mutant script or a
-   figure, is first committed to the increment's folder, and the record
-   cites it there. Then the unit's worktrees go by `git worktree remove`,
-   never `--force` before reading what is uncommitted, and its branches,
-   probes, logs and agents' notes are deleted by explicit path. Another
-   unit's scratch stays. The unit is closed when none of its own is left.
+8. **The coordinator clears the scratch** once the push is done. The worktree
+   folder is not in the repository. So what the record still rests on, such
+   as a probe, a mutant script or a figure, is first committed to the
+   increment's folder, and the record cites it there. Then the unit's
+   worktrees go by `git worktree remove`, never `--force` before reading what
+   is uncommitted, and its branches, probes, logs and agents' notes are
+   deleted by explicit path. Another unit's scratch stays. The unit is closed
+   when none of its own is left.
 
 ## Docs and code
 
@@ -81,16 +81,15 @@ stops elsewhere only for a design decision. The brief's rules are
 ## The prototype and its probes
 
 - The worktree is a scratch `git worktree` under `../Redstone.jl-worktrees/`,
-  beside the repository, with its probes and the prototyper's notes beside
-  it there, never in a session's scratch directory, which the user cannot
-  track and a reboot clears. The root `Manifest.toml` is
-  copied in: a worktree lacks that untracked file, and the `examples/test`
-  environment needs one `Pkg.instantiate()`. The gate runs there
-  unchanged, the worktree's `git diff` is the increment's patch, applied
-  with `git apply` once the docs commit lands, and every pin and figure in
-  the record comes from the prototype. The worktree carries the previous
-  increment's patch when the next prototype needs it, and the brief's
-  reference file names which hunks are its own.
+  beside the repository, with its probes and the prototyper's notes beside it
+  there, never in a session's temporary directory, which does not last. The
+  root `Manifest.toml` is copied in: a worktree lacks that untracked file,
+  and the `examples/test` environment needs one `Pkg.instantiate()`. The gate
+  runs there unchanged, the worktree's `git diff` is the increment's patch,
+  applied with `git apply` once the docs commit lands, and every pin and
+  figure in the record comes from the prototype. The worktree carries the
+  previous increment's patch when the next prototype needs it, and the
+  brief's reference file names which hunks are its own.
 - Probe read-only against the real tree only while no agent runs on it, in
   a `module` under `Main` with `test/repl.jl` and `test/utils.jl`, the second
   after `using Test`. A probe of a device paces its run, since a short run
@@ -129,33 +128,31 @@ stops elsewhere only for a design decision. The brief's rules are
 - A frontend increment larger than one builder's run splits by concern
   into two fresh agents in one worktree, the second starting from the
   first's notes.
-- **Long agents.** A whole-increment prototype or review runs hundreds of
-  turns. Its launch prompt states a context ceiling and a stopping point
-  below it (500k and 450k tokens today), at which the agent writes its
-  notes, lists the rest as handed on and reports; a successor continues
-  from the worktree and the notes. The prompt also says: read with grep
-  and line ranges, never whole files; test output through `tail`; a notes
-  file outside the tree, appended at each milestone; the costly probes
-  last. The coordinator watches the agent's context and sends it its
-  reading as it nears the stop, since the agent cannot see its own. Flat
-  context with near-zero output per turn means stuck.
 
-## The coordinator's context
+## Context limits
 
-- The ceiling is 500k tokens and the stopping point 450k, for the
-  coordinator as for a long agent. The coordinator reads its own context
-  at every agent report, every round of rulings and every commit.
-- The record's commit is a planned check, and on a multi-stage increment
-  the last stage's commit is another: no agent is resumed across either.
-  Past 400k there, a fresh session lands the increment.
-- Elsewhere the coordinator hands over at 450k, once every running agent
-  has reported. An agent answers only the session that launched it, so a
-  handover between the review and the delta check costs a fresh reviewer,
-  launched from the review's record and the fix commit.
-- The handover is the notes file, brought up to date: the state at the
-  tip, where each ruling lives, the rulings recorded nowhere else, what
-  is open, and the worktrees, logs and agents' notes by absolute path.
-  The coordinator commits it, puts the stage reached on the `pending.md`
-  bullet, and gives the user the successor's first prompt: the notes, the
-  brief where there is one, the bullet and the tip hash.
-- The successor reads those and the rules, never the old transcript.
+- **The ceiling is 500k tokens and the stopping point 450k**, for the
+  coordinator and for every long agent, as a whole-increment prototype or
+  review is.
+- A long agent's prompt states both figures. At the stopping point the agent
+  writes its notes, lists the rest as handed on and reports, and a successor
+  continues from the worktree and the notes. The prompt also says to read
+  with grep and line ranges, to send test output through `tail`, to append to
+  a notes file outside the tree at each milestone, and to run the costly
+  probes last.
+- An agent cannot see its own context, so the coordinator sends it its reading
+  as it nears the stop. Flat context with near-zero output per turn means
+  stuck.
+- The coordinator reads its own context at every agent report, round of
+  rulings and commit. Past 400k at the record's commit, a fresh session lands
+  the increment, and no agent is resumed across that commit. Elsewhere the
+  coordinator hands over at 450k, once every running agent has reported.
+- An agent answers only the session that launched it. A handover between the
+  review and the delta check therefore costs a fresh reviewer, launched from
+  the review's record and the fix commit.
+- The handover is the notes file, brought up to date and committed: the state
+  at the tip, where each ruling lives, the rulings recorded nowhere else, what
+  is open, and the worktrees, logs and agents' notes by absolute path. The
+  `pending.md` bullet takes the stage reached. The user gets the successor's
+  first prompt, which names the notes, the bullet and the tip hash. The
+  successor reads those and the rules, never the old transcript.

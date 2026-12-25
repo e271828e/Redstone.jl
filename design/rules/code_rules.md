@@ -106,18 +106,10 @@ Traps the code does not warn about, each hit more than once while building.
   untyped, or reads the instance from an entry's field.
   Code the executor runs stays specialized (§9.7, D-289);
 - **a generator whose statements read a type parameter builds them in a
-  `for` loop.** A comprehension or a `map` there is a closure that captures
-  the type, and a closure is a type per type it captures, so the `collect`
-  over it compiles again for every type the function is generated for.
-  Two generators of the staging shim, gone since, paid about 10 ms each per
-  batch type
-  (`design/increments/20261221_drain_compile/notes_drain_compile.md`). A
-  comprehension that captures no type pays nothing. A helper
-  that a generator calls on a type takes it with `@nospecialize`, not through
-  `where {P}`, and walks its fields by index, since `fieldtypes` returns a
-  tuple and a loop over one compiles per length. The expression builders of
-  `leaves.jl` paid 120 ms on a small model and 1.2 s on one of 64
-  state and port types
+  `for` loop.** A comprehension or a `map` that captures the type is compiled
+  again for every type. A helper that a generator calls on a type takes it
+  with `@nospecialize`, not through `where {P}`, and walks its fields by
+  index, since a loop over `fieldtypes` compiles per length
   (`design/reports/20261221_generator_compile/report.md`);
 - assert a store's type on the `Ref` — `(v[ci]::Base.RefValue{S})[]` — never
   after `[]`, which boxes 16 bytes;
@@ -373,12 +365,9 @@ frees up: the named files in the order given, or all of `FILES`
 the file completes, then the suite's total and the five slowest files. The
 run exits nonzero if a file failed or errored. A file whose worker died
 counts as one error, by name, and a fresh worker takes the rest of the queue.
-The driver prints the dead process's exit status, `ProcessExited` with its
-code or `ProcessSignaled` with its signal. On Windows a crash that Julia
-catches prints a report and exits with 1, as does a worker that lost its link
-to the driver. A raw NTSTATUS code means that the process died before Julia's
-handler ran. With no output, 3221225477 (`0xC0000005`) is most likely the
-Julia bug of `design/reports/20261217_windows_throw_crash/report.md`.
+The driver prints the dead process's exit status. Section 2 of
+`design/reports/20261217_windows_throw_crash/report.md` says how to read one
+from Windows.
 
 The suite is the one `RedstoneTests` module in `test/RedstoneTests.jl`: the
 includes, the `import Redstone:` list (`imports.jl`), the file list
@@ -458,26 +447,14 @@ miscompile a larger function (llvm/llvm-project#138208).
 
 CI (`.github/workflows/CI.yml`) runs the gate, each run a job, on Linux
 and Windows for every push to master and every pull request, and skips
-changes that touch only `docs/`, `design/` and Markdown files. A separate workflow
-(`.github/workflows/Coverage.yml`) runs the suite on Linux under
-`--check-bounds=yes` and `--code-coverage=@.` on the same triggers and uploads the result to
-Codecov. Julia tracks one path, and the repository root is the one that holds
-both `src/` and `ext/`. `test/` is instrumented with them, and the upload reads
-`src` and `ext` alone. Each worker writes `.cov` files of its own, and
-CoverageTools sums them line by line. The workflow is kept apart so that a
-failure under instrumentation, such as an allocation the compiler adds,
-leaves the gate and its badge green.
+changes that touch only `docs/`, `design/` and Markdown files. `Coverage.yml`
+beside it runs the suite under instrumentation, and its comments say how.
 
-A one-liner returning a constant can run and still read as a miss. Julia
-writes `-` for its line in the `.cov` file, and CoverageTools turns a `-` inside
-a function into `0`. Such a line carries a trailing `# COV_EXCL_LINE`, and
-`src/precompile.jl` sits between `# COV_EXCL_START` and `# COV_EXCL_STOP`, since
-its workload runs in the precompile process and in no process under coverage.
-CoverageTools matches these words as text on the line and drops the line from
-the totals. So a comment quoting one excludes its own line, and a marked line
-that stops running shows nothing. A line takes a marker only once the gate is
-shown to run it, by a test that calls it directly or a recording override. A
-line the gate does not run takes a test.
+A one-liner that returns a constant can run and still read as a miss in the
+coverage report. Such a line carries a trailing `# COV_EXCL_LINE`, but only
+once a test is shown to run it, since a marked line that stops running shows
+nothing. `src/precompile.jl` is excluded whole, because its workload runs in
+the precompile process. The markers match as text, so no comment quotes one.
 
 The examples are a second package, `examples/`, a member of the root
 workspace that reaches `Redstone` by a `[sources]` path
@@ -495,15 +472,12 @@ dependencies, which is why the package is separate. A change under
 `examples/` runs that runner; so does a commit in the table's last row, and
 any change to a name the examples import.
 
-`--project=test` alone leaves three ambient sources on the load path that
-can satisfy a dependency the suite never declared, `startup.jl`, the default
-environment and the stdlib directory, and each has already masked one. The
-load path `@` and the startup flag remove them, as `Pkg.test()`'s sandbox
-does. `Pkg.test()` adds no bounds checks of its own (on 1.13 the test process
-inherits the parent's setting). Run `julia --project=. -e 'using Pkg; Pkg.test()'`
+The load path `@` and `--startup-file=no` keep `startup.jl`, the default
+environment and the stdlib directory from standing in for a dependency that
+the suite never declared. Run `julia --project=. -e 'using Pkg; Pkg.test()'`
 only after a change to `Project.toml`, `test/Project.toml` or the workspace
-stanza: it proves the conventional entry point still resolves, and nothing
-else the gate does not.
+stanza. It proves that the conventional entry point still resolves, and
+nothing else that the gate does not.
 
 `-t auto` makes the gate run multi-threaded whatever `JULIA_NUM_THREADS`
 says, in every worker, since each takes the driver's thread layout whole.
