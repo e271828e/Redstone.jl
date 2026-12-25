@@ -72,7 +72,8 @@ never a restatement.
   breaking release an inspector release before the announcement
   (`RedstoneInspector.jl/CONTRIBUTING.md`, "The pin").
 - A loose local fix lands directly as its own small commit: source, test,
-  retired bullet; no record, no ruling.
+  retired bullet; no record, no ruling. A change that needs a ruling but no
+  prototype takes the light path of `design/rules/increment_rules.md`.
 - Reports and the increments' records stay untouched until the first
   release, except for path sweeps.
 - A local, unversioned post-commit hook rebuilds the PDFs

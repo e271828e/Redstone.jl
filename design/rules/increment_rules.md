@@ -8,6 +8,26 @@ round, at the record before anything lands, and at the diff check before the
 push. It stops elsewhere only for a design decision. The code's rules are
 `code_rules.md`.
 
+A change takes one of three routes, by what it needs. A loose local fix needs
+no ruling and lands as its own small commit. A change that needs a ruling but
+no prototype takes the light path. Anything else is an increment and takes the
+pipeline, which the rest of this file describes.
+
+## The light path
+
+- **It is for a change that needs a ruling of the user or touches the spec, and
+  whose shape needs no prototype to settle.**
+- Once the user has ruled, the spec, the log, the code and the tests land as
+  one commit, after the routed tests and the docs battery pass. It takes no
+  worktree, no folder and no notes file. The log entry carries the ruling, or
+  the commit message where the ruling earns no entry.
+- A cold review follows where the change touches the public API, the run loop
+  or more than one layer. It reads the commit as step 5 of the pipeline says,
+  the gate included, and its fixes land as step 6 says.
+- The change becomes an increment when an open design question turns up on the
+  way, or when it could worsen one of the four figures of `code_rules.md`'s
+  "Performance".
+
 ## The pipeline
 
 1. **Prototype first.** A high-tier agent prototypes the whole increment
@@ -59,7 +79,7 @@ push. It stops elsewhere only for a design decision. The code's rules are
 
 ## Docs and code
 
-- A doc amendment lands as its own commit first, and the increment
+- A doc amendment of an increment lands as its own commit first, and the code
   conforms to it. The readings the user ratifies land as a docs commit
   before the code commit.
 - A library component lands as a companion plus its inventory rows, one docs
