@@ -1,3 +1,4 @@
+# Kept for its list of edits, with mutate_review.py, whose list it reads. Both ran in scratch folders since cleared.
 # reverts one fix at a time on a copy of the worktree. mutate.py check | test <names> | matrix <names>
 import subprocess, shutil, os, sys, re, time
 from concurrent.futures import ThreadPoolExecutor

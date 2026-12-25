@@ -15,8 +15,8 @@ item changes what the spec says, the spec edit is part of the item.
 - **Other packages discard the image** (§9.7, D-289). A package that adds a
   method to a Base function discarded most of the precompiled code, which cost
   a first session 3 to 6 s. Stage reached: on the branch
-  `precompile-invalidation`, reviewed and its findings fixed, with the reviewer's
-  check of the fixes next.
+  `precompile-invalidation`, reviewed, and its findings fixed and
+  checked, with the user's reading next.
   The record is
   `design/increments/20261225_precompile_invalidation/notes_precompile_invalidation.md`.
 - **The precompile workload's gaps** (§9.7, D-289). A first session still

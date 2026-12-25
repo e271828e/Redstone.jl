@@ -9,8 +9,9 @@ entry.
 
 Stage reached: reviewed, and the review's findings fixed. On the branch
 `precompile-invalidation`, over `704ddb74`: this record (`73869544`), the code
-(`46ed91e1`), the rule (`535dc32f`) and the fixes (`e27d2823`). The reviewer's
-check of the fixes follows, then the user's reading. Nothing is merged or pushed.
+(`46ed91e1`), the rule (`535dc32f`) and the fixes (`e27d2823`). The reviewer
+has checked the fixes and found nothing to change in `src/`. The user's reading
+follows. Nothing is merged or pushed.
 
 ## The problem
 
@@ -100,7 +101,9 @@ ComponentArrays, where a session with no package compiles for 0.29 s.
 | all 26 one-site edits undone | 97 | 56 | 4.81 s |
 
 Six of the 26 do most of the work: `_n_parts`, `_array_dims`, `_accepts`,
-`initial_blocks`, `_compare!` and `_typespell`.
+`initial_blocks`, `_compare!` and `_typespell`. With them and eight assertions
+kept, and the other one-site edits undone, 9 packages lose 100 functions or more
+and not 56 (`probes/versions.out`).
 
 ## Measurements
 
@@ -110,8 +113,8 @@ Apple M4, Julia 1.13.5.
   function (`probes/packages_final.out`). Eight discard more than 55: GeometryTypes
   670, MultiFloats 519, Intervals 497, SaferIntegers 359, SymPyPythonCall 240,
   CategoricalArrays 216, and Symbolics and ModelingToolkit 61 each.
-- **Sessions on the final source.** A session compiles for 0.04 to 0.66 s more
-  than the 0.29 s it takes alone, beside nine common packages
+- **Sessions on the final source.** Beside nine common packages a session
+  compiles for 0.04 to 0.66 s more than it did on `46ed91e1`, and for 0.29 s alone
   (`probes/sessions_final.out`). They were timed before `dense!` went back. A
   repeat after it, on a busier machine, showed the same differences within 0.1 s.
 - The bullets and the table below were measured on `46ed91e1` or before it.
@@ -157,9 +160,12 @@ On the final source:
   `_initial_block` undone, each alone.
 - Each kept edit was undone alone (`probes/mutants_final.out`). Three of the 15
   that R6 names survive: `_exact`, `RKStepper` and `_name_column`. Their loss
-  falls inside `workload`, which compiles again anyway. The assertions in
+  falls inside `workload`, which compiles again anyway. The edits
   `series_lines`, `slot_bytes`, `walk_scope` and the `output_wires` faces lost
   their guard too. All are accepted, since a loss there costs compile time alone.
+- Six more edits have no guard, as in the review: the `isfinite` half of the
+  tolerance check, `Ns::Tuple` in `gather_group`, `S::Int` in `attempt!`, `String[…]`
+  in `_fixed_part`, `comp::AbstractComponent` in `_walk!` and the face in `_wire!`.
 - The `input_wires` faces have no guard. A stand-in for `push!` would need three
   assertions more, in `_field_names`, `defined_names` and `foreign_declarations`,
   against a method that no package tried has.

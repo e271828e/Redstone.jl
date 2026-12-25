@@ -74,3 +74,5 @@ key_sets             RED   failed 1 errors 0
 tolerance_names      RED   failed 1 errors 0
 report_tolerances    RED   failed 2 errors 0
 diagnostic_macro     RED   failed 2 errors 0
+n_parts              RED   failed 3 errors 0
+initial_block        RED   failed 3 errors 0
