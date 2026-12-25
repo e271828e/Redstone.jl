@@ -7,12 +7,13 @@ entry.
 
 ## State, 2026-12-25
 
-Stage reached: reviewed, and the review's findings fixed. On the branch
-`precompile-invalidation`, over `704ddb74`: this record (`73869544`), the code
+Closed. The increment was built on the branch `precompile-invalidation`, over
+`704ddb74`: this record (`73869544`), the code
 (`46ed91e1`), the rule (`535dc32f`) and the fixes (`e27d2823`). The reviewer
 has checked them and found nothing to change in `src/`. `9f42fe46` is a small edit
 after that check, with `show` and `precompile` run on it and the same losses
-beside 11 packages. The user's reading follows. Nothing is merged or pushed.
+beside 11 packages. The user
+has read it and cleared the merge and the push.
 
 ## The problem
 
