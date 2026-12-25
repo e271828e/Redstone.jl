@@ -10,8 +10,9 @@ entry.
 Stage reached: reviewed, and the review's findings fixed. On the branch
 `precompile-invalidation`, over `704ddb74`: this record (`73869544`), the code
 (`46ed91e1`), the rule (`535dc32f`) and the fixes (`e27d2823`). The reviewer
-has checked the fixes and found nothing to change in `src/`. The user's reading
-follows. Nothing is merged or pushed.
+has checked them and found nothing to change in `src/`. `9f42fe46` is a small edit
+after that check, with `show` and `precompile` run on it and the same losses
+beside 11 packages. The user's reading follows. Nothing is merged or pushed.
 
 ## The problem
 
@@ -50,8 +51,9 @@ The caller of an exposed call goes, and then every compiled caller above it.
   a session, never a result.
   - A type assertion and a call through `invokelatest` are patterns that repeat,
     so a reader pays for each once. A reshaped expression is a surprise of its own.
-  - All 13 `invokelatest` sites stay, with `_name_column` and the two named locals
-    of `_accepts`. The other 11 reshaped expressions went back to their old text.
+  - All 13 `invokelatest` sites stay, with the two named locals of `_accepts`. The
+    other 12 reshaped expressions went back. `_name_column` was the last, in
+    `9f42fe46`, since its inner vector typed as `String[…]` loses no more.
   - `dense!` and three `(layout::Layout)` went back too. The first had changed
     what a stepper may store, and nothing showed that the second protected a call.
 
@@ -73,7 +75,7 @@ The caller of an exposed call goes, and then every compiled caller above it.
 
 ## The shape built
 
-The code is `46ed91e1` and `e27d2823`. `patches/prototype.patch` is the first
+The code is `46ed91e1`, `e27d2823` and `9f42fe46`. `patches/prototype.patch` is the first
 alone, with the rule, so it no longer matches the tree.
 
 - A value whose type inference lost gets it back by an assertion, a typed
@@ -150,7 +152,7 @@ Apple M4, Julia 1.13.5.
 
 ## Tests
 
-On the final source:
+On `e27d2823`:
 
 - The gate passes with 14 515 assertions in 37 files, under the default flags and
   under `--check-bounds=yes`, and the examples with 344. Julia 1.13.5.
