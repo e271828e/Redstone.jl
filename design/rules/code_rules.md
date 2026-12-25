@@ -147,14 +147,14 @@ Traps the code does not warn about, each hit more than once while building.
   and a guard's in `_commit!`);
 - **compiled code never calls a function that others extend on a value of
   unknown type.** A method that a user or a package adds to it throws the code
-  away, with all its callers. This covers the declarations, the device methods
-  and Base's own functions, such as `convert`, `==`, `print` or `1:n`, even
-  where Base calls them inside `union` or `ntuple`. Give the value its type
-  first, as in `String(nameof(fn))::String`. `Base.@nospecializeinfer` is not
-  enough. Where the type cannot be known, call through `invokelatest`, assert
-  the result and point to `_as_type`'s comment. Never do so in a frame, since
-  the call is slow and can box. For the same reason the package adds no method
-  to a Base function on a type of types, such as `show(::IO, ::Type{Marker})`;
+  away, with all its callers. This covers declarations, device methods and Base
+  functions. Assert the value's type, as in `String(nameof(fn))::String`. Where
+  it cannot be known, call through `invokelatest`, assert the result and point
+  to `_as_type`'s comment, but never in a frame, since the call is slow and can
+  box. The package adds no method to a Base function on a type of types either.
+  Do not reshape an expression to avoid a small loss. Some package will always
+  get through, and a loss costs compile time once a session, never a result.
+  `test_precompile.jl` guards the large ones;
 - **a dynamic call slows down where one call site meets many types.** The walk
   over the chunks therefore spreads its calls over several sites. A change
   there is timed up to 300 distinct component types, since 64 show nothing;
