@@ -284,7 +284,7 @@ y_types(::Fields{V}) where {V} = NamedTuple{fieldnames(V)}(fieldtypes(V))
 y_feedthrough(::Fields{V}, (; u)) where {V} =
     NamedTuple{fieldnames(V)}(ntuple(i -> getfield(u, i), Val(fieldcount(V))))
 
-# Design: §2.3, §5.3, D-179, D-437.
+# Design: §2.3, §5.3, D-365, D-437.
 """
     Switch{V}() -> Switch{V}
 
@@ -324,7 +324,7 @@ y_feedthrough(::Switch, (; u)) = ifelse(u.select, u.in1, u.in2)
     chain
 end
 
-# Design: §2.3, §4.3, §5.3, §14.10, D-179, D-308, D-437.
+# Design: §2.3, §4.3, §5.3, §14.10, D-308, D-365, D-437.
 # The data inputs come first in `instances(K)` order, `select` last, so the
 # data input of instance `i` is the bundle's field `i`.
 """

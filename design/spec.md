@@ -445,7 +445,7 @@ and where a run ends. They never change what a step computes ([§12.1][s12-1],
 
 **Events have two detection policies** ([D-001][d-001]). Both policies share
 one declaration, a [guard](#g-guard) (the declared function an event's
-detection evaluates) plus a handler ([D-179][d-179]). Only detection differs.
+detection evaluates), a handler and the policy ([D-566][d-566]). Only detection differs.
 This section first states what fires an event under either policy, then the
 laws that hold only for a localized event.
 
@@ -467,9 +467,9 @@ a threshold and clears as it falls back below it. [D-180][d-180] records a
 per-event `direction` keyword as a [guarded addition](#g-guarded-addition) (a capability the design
 admits but does not build).
 
-The predicate's form fixes its policy. A Boolean predicate is
-[non-localized](#g-non-localized), and a sign-form predicate is
-[localized](#g-localized) ([D-179][d-179], [D-448][d-448]). [§10.4][s10-4] gives the
+Each event declares its policy, and the policy fixes its predicate's form. A
+[non-localized](#g-non-localized) event has a Boolean predicate, and a
+[localized](#g-localized) event has a sign-form one ([D-566][d-566], [D-448][d-448]). [§10.4][s10-4] gives the
 exactness result that motivates the Boolean form, and the gate idiom for
 localizing mixed predicates. The two policies follow.
 
@@ -484,7 +484,7 @@ localizing mixed predicates. The two policies follow.
   precision genuinely matters. [§10.4][s10-4] gives the mechanics.
 
 The two-policy arrangement gives step-boundary logic *well-defined semantics*. The
-crossing defines the transition ([D-179][d-179]). The policy is part of the
+crossing defines the transition ([D-082][d-082]). The policy is part of the
 model, and it fixes the resolution at which the crossing is observed. It never
 depends on real-time [pacing](#g-pacing) (the waits that hold a run to
 wall-clock time, [§10.7][s10-7], [D-080][d-080]).
@@ -500,7 +500,7 @@ Time events and state events differ in how their instants are found. **The
 discrete [tier](#g-tier)'s [ticks](#g-tick) are [time events](#g-time-event)** ([D-220][d-220], [D-361][d-361]). A tier is one side of the
 hybrid formalism, continuous or discrete. Ticks are declared by `sample_times`.
 Their instants are known in advance and scheduled ([§6.3][s6-3]). Everything declared
-through `StateEvent(guard, handler)` is a [state event](#g-state-event). Its instant is unknown and
+through `StateEvent(guard, handler; localized)` is a [state event](#g-state-event). Its instant is unknown and
 must be detected, by boundary check or by localization. The criterion is detection
 versus scheduling, not which fields a guard reads. A guard over an input is
 still a state event.
@@ -2887,18 +2887,18 @@ end
 
 x_deriv(eng::Engine, (; x, y, u)) = (ω = (y.M_shaft - u.M_load) / eng.J,)
 
-#events: ordered and named — order matters (§5.3, §10.6); detection policy by the guard's return type (§10.4)
+#events: ordered and named — order matters (§5.3, §10.6); each declares its detection policy (§10.4)
 state_events(::Engine) = (
-    start    = StateEvent(start_guard, start_handler),        # non-localized: Bool guard
-    ignition = StateEvent(ignition_guard, ignition_handler),  # non-localized: Bool guard
-    flameout = StateEvent(flameout_guard, flameout_handler))  # localized: sign-form guard
+    start    = StateEvent(start_guard, start_handler; localized = false),        # Bool guard
+    ignition = StateEvent(ignition_guard, ignition_handler; localized = false),  # Bool guard
+    flameout = StateEvent(flameout_guard, flameout_handler; localized = true))   # sign-form guard
 start_guard(::Engine, (; m, u)) =                        #manual trigger: an input (§12.5)
     m.phase === off && u.starter
 start_handler(::Engine, _) = (; m = (; phase = starting))          #no `x` key: no reset
 ignition_guard(eng::Engine, (; x, m, u)) =                #predicate form
     m.phase === starting && x.ω > eng.ω_idle && u.fuel_available
 ignition_handler(::Engine, _) = (; m = (; phase = running))
-flameout_guard(eng::Engine, (; x)) = eng.ω_min - x.ω      #continuous form: localizable
+flameout_guard(eng::Engine, (; x)) = eng.ω_min - x.ω      #sign form, as a localized event asks
 flameout_handler(::Engine, _) = (; m = (; phase = off))
 ```
 
@@ -3660,12 +3660,17 @@ y_feedthrough(atm, args) = (; … = atmospheric_field(atm; T_sl = …, p_sl = �
 #### Events: `state_events`
 
 `state_events` declares an ordered, named collection of [guard](#g-guard)/handler pairs (a
-guard is the declared function defining an event's predicate). A pair is spelled
-`StateEvent(guard, handler)`, with no detection keyword. Detection policy is
-declared by the guard's return type instead ([D-179][d-179]). A `Bool` guard makes the
-event [non-localized](#g-non-localized), checked for edges at step boundaries only, with no
-root-finding. A guard returning the nominal scalar makes it [localized](#g-localized), with
-the crossing instant bracketed by root-finding over trial sweeps ([§10.4][s10-4]).
+guard is the declared function defining an event's predicate), each with its
+detection policy. An entry is spelled `StateEvent(guard, handler; localized)`
+([D-566][d-566]). Under `localized = false` the event is
+[non-localized](#g-non-localized), checked for edges at step boundaries only, with no
+root-finding, and its guard returns a `Bool`. Under `localized = true` it is
+[localized](#g-localized), with the crossing instant bracketed by root-finding over
+trial sweeps, and its guard returns the nominal scalar ([§10.4][s10-4]).
+
+The keyword has no default. An event that leaves it out throws as
+`state_events` is evaluated, and the build reports the throw as a
+`UserCodeFraming` ([D-566][d-566]).
 
 Order is semantics. It is the declaration order used by [§5.3][s5-3] and the
 priority order, with re-decision, used by [§10.6][s10-6]. Nothing here is
@@ -6428,20 +6433,22 @@ lives in per-field stores where a partial merge is the natural write. A bare
 
 The guard check is form-aware rather than a flat `isa Bool`
 ([D-053][d-053]). The reason is that guards have two admissible forms
-([§2.3][s2-3]). A `Bool`-form guard's probed return is `Bool`, and a
-sign-form guard's is the nominal scalar. Guards run only at the nominal
+([§2.3][s2-3]), and the event's declared policy says which one it takes
+([§10.4][s10-4]). A non-localized event's guard returns `Bool`, and a localized
+event's returns the nominal scalar. Guards run only at the nominal
 activation ([D-052][d-052]), so no parametrized-leaf case arises here. Any
-other probed return type is a `GuardForm` error naming both admissible forms.
+other probed return type is a `GuardForm` error naming the declared policy
+([D-566][d-566]).
 
-The probed form *is* the detection policy ([§10.4][s10-4], [D-179][d-179]), so
-no form/policy mismatch can be declared. A later branch can still return
-another type. The guard `x.q > a && x.q - b` probes as `Bool`, and returns a
-number once `x.q` passes `a`.
+The probe sees one branch, and a later one can still return another type. The
+guard `x.q > a && x.q - b` returns `false` while `x.q` is below `a`, and a
+number once `x.q` passes it. Under `localized = true` the probe refuses it at
+`false`. Under `localized = false` it passes the probe.
 
 Such a return is a `GuardForm` error at run time, raised before the event is
 judged ([D-053][d-053]). The check runs wherever a guard does, a trial
 evaluation of localization included ([§10.4][s10-4]). It is one test against
-the probed type, and it folds away when the return type is inferred.
+the type the policy asks for, and it folds away when the return type is inferred.
 
 #### The failure payload
 
@@ -7373,33 +7380,36 @@ before tₙ₊₁.
 
 #### Detection policy
 
-**The guard's return type declares its detection policy** ([D-179][d-179]). No
-flag is involved.
+**Every event declares its detection policy, and its guard returns the type the
+policy asks for** ([D-566][d-566]). The declaration is the required keyword
+`localized` of `StateEvent(guard, handler; localized)` ([§8.2][s8-2]).
 
-- A guard returning `Bool` is [non-localized](#g-non-localized). The framework checks it for
-  edges at step boundaries only and never root-finds it.
-- A guard returning the nominal scalar, the continuous sign form, is localized.
-  The framework brackets the crossing instant by root-finding over trial
-  evaluations.
+- Under `localized = false` the event is [non-localized](#g-non-localized). Its guard
+  returns `Bool`. The framework checks it for edges at step boundaries only
+  and never root-finds it.
+- Under `localized = true` the event is localized. Its guard returns the
+  nominal scalar, the continuous sign form. The framework brackets the
+  crossing instant by root-finding over trial evaluations.
 
-The build reads the policy off the [probe](#g-probe) it already runs ([§9.3][s9-3], nominal
-[activation](#g-activation)). `StateEvent(guard, handler)` therefore carries no detection keyword
-([D-179][d-179]). A later return of another type is refused, and never changes
-the policy ([§9.5][s9-5]).
+The policy states the author's intent, and the guard's return is held to it.
+The build checks the return at the [probe](#g-probe) it already runs ([§9.3][s9-3], nominal
+[activation](#g-activation)), and the run checks every later one. Another type is refused as
+`GuardForm`, and never changes the policy ([§9.5][s9-5]).
 
-Localization brackets a root, and only the sign form offers one. Because the
-form is the policy, a localized `Bool` guard cannot be written at all. It needs
-no diagnostic.
+Localization brackets a root, and only the sign form offers one. A localized
+event with a `Bool` guard is therefore refused. A non-localized event with a
+sign-form guard would have a meaning, the predicate `σ ≥ 0`, and is refused
+all the same, since a `Bool` flag published as a number would pass for one.
 
-A localized guard becomes non-localized with a one-line rewrite, at no
-semantic cost ([D-179][d-179]). Return the predicate `σ ≥ 0` instead of the
-sign-form value `σ`. That cast is the definition of the predicate
-([§2.3][s2-3]). The predicate and its edges stay the same. Only the resolution
-at which they are observed changes.
+A localized event becomes non-localized with two edits on its declaration and
+its guard, at no semantic cost ([D-566][d-566]). Declare `localized = false`,
+and return the predicate `σ ≥ 0` instead of the sign-form value `σ`. That cast
+is the definition of the predicate ([§2.3][s2-3]). The predicate and its edges
+stay the same. Only the resolution at which they are observed changes.
 
 **For a guard whose value within a step depends only on modes, root inputs
-and held discrete outputs, non-localized detection is exact** ([D-179][d-179],
-[D-365][d-365]). Such a predicate is constant between boundaries. Root inputs
+and held discrete outputs, non-localized detection is exact**
+([D-365][d-365]). Such a predicate is constant between boundaries. Root inputs
 change only at the frame-top [drain](#g-drain) (the swap that publishes staged
 device writes into the root inputs, [§11.4][s11-4]). Held discrete outputs
 change only at ticks, which fall on boundaries ([§6.3][s6-3]), and `m`
@@ -7419,7 +7429,7 @@ engine whose modes include `starting` and `running`. Its `starting → running`
 transition fires on `ω > ω_idle && fuel_available`.
 
 **When such a transition should localize, write it in the gate form
-`(gate) ? σ : -one(σ)`** ([D-179][d-179], [D-290][d-290]). The `Bool` factors go in the branch
+`(gate) ? σ : -one(σ)`** ([D-290][d-290]). The `Bool` factors go in the branch
 condition and the continuous factor in the value.
 
 The gate idiom is sound rather than a way around the policy check. Trial
@@ -7549,7 +7559,7 @@ This path costs one interior sweep. It never pays for ẋₙ₊₁ or an interpo
 and it consumes no `localization_budget` (see "The localization budget" below).
 It also warns nothing. Input timing is a frame fact, by the same doctrine that
 forbids draining at `t*` below, and non-localized detection is exact for an edge
-the drain causes (above; [D-179][d-179], [D-365][d-365]). Boundary firing is therefore the
+the drain causes (above; [D-365][d-365]). Boundary firing is therefore the
 correct semantics, not a degradation. This is the left-end mirror of the
 `t* = tₙ₊₁` degeneracy below.
 
@@ -16321,7 +16331,7 @@ For component authors:
   re-sweeps outputs to [quiescence](#g-quiescence) after handlers, so a continuous edge-reset
   is same-boundary by construction.
 - **Undeclared modes** ([§3.1][s3-1], [§2.3][s2-3]; [D-345][d-345],
-  [D-179][d-179]). A branch in the flow that switches on a
+  [D-365][d-365]). A branch in the flow that switches on a
   continuous quantity, such as an integrator that stops accumulating once its
   output reaches a limit, is a mode change with no declared event. It
   switches inside a step, at no boundary and against no
@@ -16332,9 +16342,9 @@ For component authors:
 - **Guard predicates, edges and priors** ([§2.3][s2-3], [§10.4][s10-4],
   [§10.6][s10-6]; [D-365][d-365]). A guard
   defines a [predicate](#g-predicate), either as a `Bool` or as a sign value
-  `σ`, which holds when `σ ≥ 0`. The form chosen *is* the detection policy. A
-  `Bool` guard is [non-localized](#g-non-localized), a sign guard is
-  localized. Non-localized detection is exact for a guard whose
+  `σ`, which holds when `σ ≥ 0`. The event declares its detection policy, and
+  the policy fixes the form. A [non-localized](#g-non-localized) event takes a
+  `Bool` guard, a localized one a sign guard ([D-566][d-566]). Non-localized detection is exact for a guard whose
   value within a step depends only on modes, [root inputs](#g-root-input) and
   held discrete outputs. A guard that reads an input fed by continuous state
   or by time can cross inside a step. Events fire on
@@ -16591,7 +16601,7 @@ What a [component](#g-component) or [assembly](#g-assembly) defines ([§8.2][s8-
   and `state_events`. Its [stages](#g-stage-function) are
   `y_state` and `y_feedthrough`, its update law `x_deriv`, and its event
   functions [guard](#g-guard)/handler pairs
-  ([`StateEvent(guard, handler)`](#g-state-event)) and `x_projection`.
+  ([`StateEvent(guard, handler; localized)`](#g-state-event)) and `x_projection`.
 - Discrete primitive. `s_init` (by value, in the same two forms), `ws_init(::C, ::Type{T})` and
   `u_types`/`y_types`, with `NoFeedthrough{P}` as on the continuous tier. Its
   stages are `y_state` and `y_feedthrough`, and its update law `s_update`.
@@ -17426,8 +17436,8 @@ activation):
   `:mode`. The activation scalar rides for the pin hint. Simulation time rides the runtime carrier ([D-249][d-249]).
 - **`GuardForm`** ([§9.5][s9-5]). Error · build, at probe; runtime
   thereafter · fail-fast, a `StepError` species at runtime. Component path,
-  event name, observed return type, and at runtime the type the probe
-  returned; the message names both admissible forms.
+  event name, declared policy and observed return type; the message names the
+  type the policy asks for.
 - **`BundleFieldError`** ([§5.2][s5-2], [§13.2][s13-2]). Error · build, at
   probe; runtime thereafter · fail-fast, a `StepError` species at runtime.
   Component path, function family, the primitive's tier, requested field, the
@@ -18357,9 +18367,9 @@ the [descriptor](#g-descriptor) carries it as data ([§9.2][s9-2],
 
 <a id="g-guard"></a>**guard** — the declared function that defines an event's
 [predicate](#g-predicate). It pairs with a handler in the ordered, named `state_events`
-collection ([§8.2][s8-2]). Its return type declares its detection policy. A
-`Bool` guard is [non-localized](#g-non-localized), and a guard returning the [nominal](#g-nominal) scalar is
-[localized](#g-localized) ([§10.4][s10-4]).
+collection ([§8.2][s8-2]). Its event's detection policy fixes its return type. The
+guard of a [non-localized](#g-non-localized) event returns a `Bool`, and that of a
+[localized](#g-localized) event the [nominal](#g-nominal) scalar ([§10.4][s10-4]).
 
 <a id="g-harmonic-grid"></a>**harmonic grid** — the rule that every discrete
 period is an integer multiple of `Δt_base`. [Ticks](#g-tick) land only on
@@ -18381,11 +18391,11 @@ they sweep from it. It is built only after the θ = 0 validation confirms an
 in-[frame](#g-frame) crossing, and invalidated at `t*`, where the handlers have made it
 a lie ([§10.4][s10-4]).
 
-<a id="g-localized"></a>**localized** — the detection policy a sign-form [guard](#g-guard) declares. The
+<a id="g-localized"></a>**localized** — the detection policy an event declares by `localized = true`. The
 crossing instant is bracketed by derivative-free root-finding over trial
 [sweeps](#g-sweep) of interpolated states, to a bracket narrower than
-`localization_tol · Δt_frame` (a [deployment](#g-deployment) keyword, default `1e-6`). Only the sign
-form can declare it, since the `Bool` form offers no root to bracket. It
+`localization_tol · Δt_frame` (a [deployment](#g-deployment) keyword, default `1e-6`). Its
+[guard](#g-guard) is in the sign form, since the `Bool` form offers no root to bracket. It
 runs identically paced or unpaced ([§10.7][s10-7], [§10.4][s10-4]).
 
 <a id="g-mandatory-instant"></a>**mandatory instant** — a [frame](#g-frame) top or a
@@ -18394,8 +18404,8 @@ from one mandatory instant to the next. A fixed-step method takes a span in
 the fewest equal steps no longer than the deployment's bound `h_max`, and in
 one step when it sets none ([§2.1][s2-1], [§2.2][s2-2], [§10.5][s10-5]).
 
-<a id="g-non-localized"></a>**non-localized** — the detection policy a
-`Bool`-returning [guard](#g-guard) declares. Both it and the [localized](#g-localized) policy detect at
+<a id="g-non-localized"></a>**non-localized** — the detection policy an
+event declares by `localized = false`, with a `Bool`-returning [guard](#g-guard). Both it and the [localized](#g-localized) policy detect at
 [boundaries](#g-boundary). This one does not locate the crossing instant ([D-448][d-448]). The
 framework checks the guard for a not-holding → holding edge at boundaries
 only and never root-finds it ([§2.3][s2-3]). The policy is exact for guards over
@@ -18448,7 +18458,7 @@ single source of truth for `Δt`, and the substrate of the hyperperiod chart ([�
 [D-261][d-261]).
 
 <a id="g-state-event"></a>**state event** — an event whose instant is unknown in advance and must be
-detected, declared as a `StateEvent(guard, handler)` pair under
+detected, declared as a `StateEvent(guard, handler; localized)` entry under
 `state_events`. The criterion is detection versus scheduling, not which
 fields the [guard](#g-guard) reads, so a guard over an input is a state event too. It is
 either [non-localized](#g-non-localized) or [localized](#g-localized) ([§2.3][s2-3], [§8.2][s8-2]).
@@ -19371,7 +19381,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-176]: log.md#d-176--unify-trace-retention-on-one-sparse-record-format
 [d-177]: log.md#d-177--re-found-the-periphery-on-mandatory-roots-plus-declared-traits
 [d-178]: log.md#d-178--reaffirm-component-side-rejections-against-the-peripherys-new-idiom
-[d-179]: log.md#d-179--derive-detection-policy-from-the-guards-return-type
 [d-180]: log.md#d-180--bank-per-event-direction-as-an-unbuilt-guarded-addition
 [d-181]: log.md#d-181--replace-once-per-boundary-firing-with-budgeted-re-firing
 [d-182]: log.md#d-182--add-a-θ0-validation-probe-to-the-localization-trigger
@@ -19692,6 +19701,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-563]: log.md#d-563--write-a-refusals-text-where-its-check-fails-and-print-a-group-a-model-and-a-runs-records-compactly
 [d-564]: log.md#d-564--leave-the-joins-their-time-when-an-interrupt-cuts-an-unblock
 [d-565]: log.md#d-565--open-a-component-that-a-primitive-holds-in-the-parameter-summary
+[d-566]: log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

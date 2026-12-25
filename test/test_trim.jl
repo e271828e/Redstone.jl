@@ -91,7 +91,7 @@ y_state(::Snapback, (; x)) = (θ = x.θ, ω = x.ω)
 x_deriv(::Snapback, (; x, u)) = (θ = x.ω, ω = -PEND_G_L * sin(x.θ) - PEND_C * x.ω + u.u)
 snapback_guard(c::Snapback, (; x)) = x.θ > c.level
 snapback_handler(::Snapback, (; x)) = (x = (θ = 0.0, ω = x.ω),)
-state_events(::Snapback) = (snap = StateEvent(snapback_guard, snapback_handler),)
+state_events(::Snapback) = (snap = StateEvent(snapback_guard, snapback_handler; localized = false),)
 condition(::Snapback; θ = 0.0, ω = 0.0) = set(x = (θ = θ, ω = ω))
 
 snap_decide_u(d) = combine(at("c", condition(Snapback(0.3); θ = 0.5)),
@@ -158,7 +158,7 @@ y_state(::Kick, (; x)) = (v = x.v,)
 x_deriv(::Kick, (; x)) = (v = x.v - 1,)
 kick_guard(::Kick, (; x)) = x.v < 2
 kick_handler(::Kick, (; x)) = (x = (v = 5.0,),)
-state_events(::Kick) = (kick = StateEvent(kick_guard, kick_handler),)
+state_events(::Kick) = (kick = StateEvent(kick_guard, kick_handler; localized = false),)
 
 root_problem(guess; residuals = (r, d) -> (rate = r.v̇,),
              condition = d -> at("c", set(x = (v = d.v,)))) =

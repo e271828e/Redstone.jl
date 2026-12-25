@@ -22,8 +22,8 @@ y_types(::LateTrip) = (n = Int,)
 y_state(::LateTrip, (; m)) = (n = m.n,)
 x_deriv(::LateTrip, _) = (q = 1.0,)
 late_trip(_, (; x, m)) = (x = (q = x.q - 10.0,), m = (n = m.n + 1,))
-state_events(::LateTrip{Bool}) = (trip = StateEvent((_, (; x)) -> x.q >= 0.0, late_trip),)
-state_events(::LateTrip{Float64}) = (trip = StateEvent((_, (; x)) -> x.q, late_trip),)
+state_events(::LateTrip{Bool}) = (trip = StateEvent((_, (; x)) -> x.q >= 0.0, late_trip; localized = false),)
+state_events(::LateTrip{Float64}) = (trip = StateEvent((_, (; x)) -> x.q, late_trip; localized = true),)
 
 function test_executor()
     @testset "the allocation read keeps the call's result (§9.8)" begin

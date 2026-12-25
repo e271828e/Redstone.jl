@@ -61,7 +61,7 @@ y_state(::BareLatch, (; x, m)) = (y = x[1], latched = m)
 x_deriv(::BareLatch, (; x)) = SVector(x[2], 0.0)
 latch_guard(::BareLatch, (; x)) = x[1] - 1.0
 latch_handler(::BareLatch, (; x)) = (x = SVector(1.0, -x[2]), m = true)
-state_events(::BareLatch) = (latch = StateEvent(latch_guard, latch_handler),)
+state_events(::BareLatch) = (latch = StateEvent(latch_guard, latch_handler; localized = true),)
 
 "A stateless leaf, `x_init` marked `nothing`."
 struct Negator <: AbstractComponent end
@@ -168,7 +168,7 @@ x_deriv(c::Motor, (; x, y, u)) = (ω = (y.M_shaft - u.M_load) / c.J,)
 
 motor_start_guard(::Motor, (; m, t)) = !m.running && t ≥ 0.1
 motor_start_handler(::Motor, (; m)) = (m = (running = true,),)
-state_events(::Motor) = (start = StateEvent(motor_start_guard, motor_start_handler),)
+state_events(::Motor) = (start = StateEvent(motor_start_guard, motor_start_handler; localized = false),)
 
 """
 `Plant` exposing its whole state vector as one stage-1 port: `q` is declared as
@@ -447,7 +447,7 @@ y_state(::Trigger, (; m)) = (on = m.state === FIRED,)
 
 trigger_guard(c::Trigger, (; u)) = u.sig ≥ c.level
 trigger_handler(::Trigger, (; m)) = (m = (state = FIRED, count = m.count + 1),)
-state_events(::Trigger) = (fire = StateEvent(trigger_guard, trigger_handler),)
+state_events(::Trigger) = (fire = StateEvent(trigger_guard, trigger_handler; localized = false),)
 
 """
 Cascade follower: goes `IDLE → ON` on the rising edge of its `Bool` input. A
@@ -465,12 +465,12 @@ y_state(::Follower, (; m)) = (on = m.state === ON,)
 
 follower_guard(::Follower, (; u)) = u.go
 follower_handler(::Follower, (; m)) = (m = (state = ON,),)
-state_events(::Follower) = (engage = StateEvent(follower_guard, follower_handler),)
+state_events(::Follower) = (engage = StateEvent(follower_guard, follower_handler; localized = false),)
 
 """
 Sawtooth: `q̇ = rate`, and a **sign-form** guard `q − 1` whose handler carries
-the overshoot across the reset, `q ← q − 1`. The sign form declares the event
-localized (§10.4, D-179) — and the carrying handler makes the *trajectory*
+the overshoot across the reset, `q ← q − 1`. The event is declared localized
+(§10.4, D-566) — and the carrying handler makes the *trajectory*
 invariant to where the firing lands, `q(t) = rate·t − #wraps` either way, so
 the non-localized recursion stays its exact reference. What localization
 changes here is only the timing resolution `Bouncer` makes observable.
@@ -487,7 +487,7 @@ x_deriv(c::Sawtooth, (; x)) = (q = c.rate,)
 
 sawtooth_guard(::Sawtooth, (; x)) = x.q - 1.0
 sawtooth_handler(::Sawtooth, (; x)) = (x = (q = x.q - 1.0,),)
-state_events(::Sawtooth) = (wrap = StateEvent(sawtooth_guard, sawtooth_handler),)
+state_events(::Sawtooth) = (wrap = StateEvent(sawtooth_guard, sawtooth_handler; localized = true),)
 
 """
     sawtooth_bank()
@@ -534,8 +534,8 @@ y_state(::Chatterer, (; m)) = (v = m.v,)
 chatter_up(::Chatterer, (; m)) = !m.v
 chatter_down(::Chatterer, (; m)) = m.v
 chatter_flip(::Chatterer, (; m)) = (m = (v = !m.v, flips = m.flips + 1),)
-state_events(::Chatterer) = (up = StateEvent(chatter_up, chatter_flip),
-                       down = StateEvent(chatter_down, chatter_flip))
+state_events(::Chatterer) = (up = StateEvent(chatter_up, chatter_flip; localized = false),
+                       down = StateEvent(chatter_down, chatter_flip; localized = false))
 
 """
 Two events on one predicate: both edges rise in the same round, the first fires
@@ -554,8 +554,8 @@ y_state(::TwoShot, (; m)) = (a = m.a,)
 twoshot_guard(::TwoShot, (; u)) = u.sig ≥ 1.0
 twoshot_a(::TwoShot, (; m)) = (m = (; a = true),)
 twoshot_b(::TwoShot, (; m)) = (m = (; b = true),)
-state_events(::TwoShot) = (first = StateEvent(twoshot_guard, twoshot_a),
-                     second = StateEvent(twoshot_guard, twoshot_b))
+state_events(::TwoShot) = (first = StateEvent(twoshot_guard, twoshot_a; localized = false),
+                     second = StateEvent(twoshot_guard, twoshot_b; localized = false))
 
 """
 The blocked-then-falsified variant: the second event's premise includes the
@@ -576,8 +576,8 @@ preempted_guard_a(::Preempted, (; u)) = u.sig ≥ 1.0
 preempted_guard_b(::Preempted, (; u, m)) = u.sig ≥ 1.0 && !m.a
 preempted_a(::Preempted, (; m)) = (m = (; a = true),)
 preempted_b(::Preempted, (; m)) = (m = (; b = true),)
-state_events(::Preempted) = (first = StateEvent(preempted_guard_a, preempted_a),
-                       second = StateEvent(preempted_guard_b, preempted_b))
+state_events(::Preempted) = (first = StateEvent(preempted_guard_a, preempted_a; localized = false),
+                       second = StateEvent(preempted_guard_b, preempted_b; localized = false))
 
 # --- the localization coverage set (§10.4) --------------------------------------
 
@@ -602,13 +602,13 @@ y_state(::Stamper, (; m)) = (armed = m.count == 0,)
 
 stamper_guard(c::Stamper, (; u)) = u.sig - c.level
 stamper_handler(::Stamper, (; m, t)) = (m = (t_fired = t, count = m.count + 1),)
-state_events(::Stamper) = (cross = StateEvent(stamper_guard, stamper_handler),)
+state_events(::Stamper) = (cross = StateEvent(stamper_guard, stamper_handler; localized = true),)
 
 """
 The gate idiom (§10.4): a mixed predicate in its blessed spelling,
 `(gate) ? σ : -one(σ)` — the `Bool` factor rides the branch, the continuous
 factor rides the value, and the guard's return type stays the nominal scalar,
-so the event is localized. Trial evaluations vary only θ, with `u` fixed
+as a localized event asks. Trial evaluations vary only θ, with `u` fixed
 through a localization, so the gate is constant over the bracket and σ
 restricted to it is the continuous atom.
 """
@@ -628,7 +628,7 @@ function gated_stamper_guard(c::GatedStamper, (; u))
     u.gate ? σ : -one(σ)
 end
 gated_stamper_handler(::GatedStamper, (; m, t)) = (m = (t_fired = t, count = m.count + 1),)
-state_events(::GatedStamper) = (cross = StateEvent(gated_stamper_guard, gated_stamper_handler),)
+state_events(::GatedStamper) = (cross = StateEvent(gated_stamper_guard, gated_stamper_handler; localized = true),)
 
 """
 Resetting ramp: `q̇ = rate` against a sign guard at `level`, and a handler that
@@ -651,7 +651,7 @@ x_deriv(c::Bouncer, (; x)) = (q = c.rate,)
 
 bouncer_guard(c::Bouncer, (; x)) = x.q - c.level
 bouncer_handler(::Bouncer, (; x, m)) = (x = (q = 0.0,), m = (count = m.count + 1,))
-state_events(::Bouncer) = (reset = StateEvent(bouncer_guard, bouncer_handler),)
+state_events(::Bouncer) = (reset = StateEvent(bouncer_guard, bouncer_handler; localized = true),)
 
 """
 Relaxation chatterer: `q̇ = rate` against a sign guard at `level`, re-armed by
@@ -676,14 +676,14 @@ x_deriv(c::Relaxer, (; x)) = (q = c.rate,)
 relaxer_guard(c::Relaxer, (; x)) = x.q - c.level
 relaxer_handler(c::Relaxer, (; x, m)) =
     (x = (q = c.level - c.drop,), m = (count = m.count + 1,))
-state_events(::Relaxer) = (pop = StateEvent(relaxer_guard, relaxer_handler),)
+state_events(::Relaxer) = (pop = StateEvent(relaxer_guard, relaxer_handler; localized = true),)
 
 # --- the termination coverage set (§13.5, §13.6) -------------------------------
 
 """
 Overload monitor: §13.5's touchdown archetype — a **sign-form** guard on its
 input against a level, a handler that latches `m.tripped`, and the sticky
-`Bool` output a stop request is fed from. The sign form declares the event
+`Bool` output a stop request is fed from. The event is declared
 localized, so a run stopped on `tripped` ends at the crossing's `t*` boundary
 with the crossing state as the terminal snapshot.
 """
@@ -700,7 +700,7 @@ y_state(::Overload, (; m)) = (tripped = m.tripped,)
 
 overload_guard(c::Overload, (; u)) = u.sig - c.level
 overload_handler(::Overload, (; m)) = (m = (tripped = true,),)
-state_events(::Overload) = (trip = StateEvent(overload_guard, overload_handler),)
+state_events(::Overload) = (trip = StateEvent(overload_guard, overload_handler; localized = true),)
 
 """
     overloaded()
@@ -811,7 +811,7 @@ y_state(::Mine, (; m)) = (blown = m.blown,)
 
 mine_guard(::Mine, (; u)) = u.sig
 mine_handler(::Mine, (; u, m)) = u.sig ? throw(Detonated()) : (m = (blown = true,),)
-state_events(::Mine) = (blow = StateEvent(mine_guard, mine_handler),)
+state_events(::Mine) = (blow = StateEvent(mine_guard, mine_handler; localized = false),)
 
 """
 Landmine: a `Bouncer` whose sign-form guard throws `Detonated` when `t` is off
@@ -837,7 +837,7 @@ function landmine_guard(c::Landmine, (; x, t))
     x.q - c.level
 end
 landmine_handler(::Landmine, (; x, m)) = (x = (q = 0.0,), m = (count = m.count + 1,))
-state_events(::Landmine) = (blow = StateEvent(landmine_guard, landmine_handler),)
+state_events(::Landmine) = (blow = StateEvent(landmine_guard, landmine_handler; localized = true),)
 
 """
 Sapper: the discrete-tier mine — `s_update` throws `Detonated` when its input is set,
@@ -1044,7 +1044,7 @@ x_deriv(c::LateDiverger, (; m)) = (q = m.blown ? NaN : c.rate,)
 
 late_diverger_guard(c::LateDiverger, (; x)) = x.q - c.level
 late_diverger_handler(::LateDiverger, (; m)) = (m = (blown = true,),)
-state_events(::LateDiverger) = (blow = StateEvent(late_diverger_guard, late_diverger_handler),)
+state_events(::LateDiverger) = (blow = StateEvent(late_diverger_guard, late_diverger_handler; localized = true),)
 
 # --- the algebraic-cycle coverage set (§5.5, §13.8) ----------------------------
 # A member whose stage 2 does not route one of its inputs, so that a loop
@@ -1304,7 +1304,7 @@ x_deriv(c::FreshSawtooth, (; x)) = (q = c.rate,)
 fresh_sawtooth_guard(::FreshSawtooth, (; x)) = x.q - 1.0
 fresh_sawtooth_handler(::FreshSawtooth, (; x)) = (x = (q = x.q - 1.0,),)
 state_events(::FreshSawtooth) =
-    (wrap = StateEvent(fresh_sawtooth_guard, fresh_sawtooth_handler),)
+    (wrap = StateEvent(fresh_sawtooth_guard, fresh_sawtooth_handler; localized = true),)
 
 """
     FreshWidth{N}(rate)

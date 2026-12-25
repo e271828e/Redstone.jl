@@ -573,20 +573,20 @@ sample_times(::Any) = (;)
 
 # --- state events (§2.3, §8.2) -------------------------------------------------
 
-# Design: §5.2, §10.4, D-090, D-179.
+# Design: §5.2, §10.4, D-090, D-566.
 """
-    StateEvent(guard, handler) -> StateEvent
+    StateEvent(guard, handler; localized) -> StateEvent
 
 One [state event](@ref g-state-event) of a [`state_events`](@ref) declaration, a
-[guard](@ref g-guard) and its handler and nothing else.
+[guard](@ref g-guard), its handler and a detection policy.
 
 The guard and the handler both take the [component](@ref g-component) and its
 [bundle](@ref g-bundle). The bundle may carry `x`, `m`, `y`, `u`, `t` and `ws`.
 
-There is no detection keyword, because the guard's return type declares the
-policy. A `Bool` guard is [non-localized](@ref g-non-localized). A guard
-returning a `Float64` is [localized](@ref g-localized), and its event holds
-where the value is `≥ 0`. The guard returns the same type at every call.
+The policy fixes what the guard returns, at every call. The guard of a
+[localized](@ref g-localized) event returns a `Float64`, and the event holds
+where the value is `≥ 0`. The guard of a
+[non-localized](@ref g-non-localized) event returns a `Bool`.
 
 The handler returns a `NamedTuple` of the [stores](@ref g-store) it writes, such
 as `(; m = (; phase = running))`. A present `x` replaces the whole continuous
@@ -594,15 +594,23 @@ state, and a present `m` merges into the modes. Against a
 [bare](@ref g-bare-store) mode store, `m` is one value at its type and replaces
 it whole.
 
-The build refuses a guard that returns neither form as `GuardForm`, a missing
-guard or handler method as `EventHalfMissing`, and a handler key that names no
-store of the component as `HandlerReturnKey`. A later return with such a key
-ends the run with the same diagnostic. A guard's later return of another type
-ends it as `GuardForm`.
+The build refuses a guard that returns another type than its policy asks for as
+`GuardForm`, a missing guard or handler method as `EventHalfMissing`, and a
+handler key that names no store of the component as `HandlerReturnKey`. A later
+return of such a type or with such a key ends the run with the same diagnostic.
+
+# Keywords
+
+- `localized`: required, `true` to locate the crossing inside the step and end
+  the step there, `false` to check the guard at step
+  [boundaries](@ref g-boundary) only.
 """
-struct StateEvent{G,H}
-    guard::G
-    handler::H
+struct StateEvent
+    # Untyped, since a type per event compiles the constructor for each.
+    guard::Any
+    handler::Any
+    localized::Bool
+    StateEvent(@nospecialize(guard), @nospecialize(handler); localized::Bool) = new(guard, handler, localized)
 end
 
 # Design: §5.2, §8.2, §10.6.
@@ -613,7 +621,7 @@ Return the [component](@ref g-component)'s [events](@ref g-state-event), a
 `NamedTuple` of name => [`StateEvent`](@ref), in priority order.
 
 A continuous [primitive](@ref g-primitive) declares its events as named entries,
-`state_events(::Engine) = (start = StateEvent(start_guard, start_handler),)`.
+`state_events(::Engine) = (start = StateEvent(start_guard, start_handler; localized = false),)`.
 Nothing here is inferred. The default declares no events.
 
 The order of the entries decides which event fires. At a

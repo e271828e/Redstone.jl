@@ -8,7 +8,7 @@ y_types(::HalfEvent) = (o = Float64,)
 y_state(::HalfEvent, (; m)) = (o = 1.0,)
 halfevent_guard(::HalfEvent, (; m)) = m.s === IDLE
 function halfevent_handler end                   # a name with no method: the missing half
-state_events(::HalfEvent) = (go = StateEvent(halfevent_guard, halfevent_handler),)
+state_events(::HalfEvent) = (go = StateEvent(halfevent_guard, halfevent_handler; localized = false),)
 
 struct NotAnEvent <: AbstractComponent end
 m_init(::NotAnEvent) = (s = IDLE,)
@@ -26,6 +26,11 @@ shaped_guard(::ShapedEvents, (; x)) = x > 0.15
 shaped_handler(::ShapedEvents, (; x)) = (x = 0.0,)
 state_events(c::ShapedEvents) = c.declared
 
+struct PolicyUndeclared <: AbstractComponent end   # an event with no `localized`
+x_init(::PolicyUndeclared) = 0.0
+x_deriv(::PolicyUndeclared, (; x)) = one(x)
+state_events(::PolicyUndeclared) = (go = StateEvent(shaped_guard, shaped_handler),)
+
 struct BadGuardForm <: AbstractComponent end
 m_init(::BadGuardForm) = (s = IDLE,)
 x_init(::BadGuardForm) = nothing
@@ -33,7 +38,7 @@ y_types(::BadGuardForm) = (o = Float64,)
 y_state(::BadGuardForm, (; m)) = (o = 1.0,)
 badguard_guard(::BadGuardForm, (; m)) = "high"
 badguard_handler(::BadGuardForm, (; m)) = (m = (; s = ON),)
-state_events(::BadGuardForm) = (go = StateEvent(badguard_guard, badguard_handler),)
+state_events(::BadGuardForm) = (go = StateEvent(badguard_guard, badguard_handler; localized = false),)
 
 struct BadHandlerKey <: AbstractComponent end    # writes `x`, owns only modes
 m_init(::BadHandlerKey) = (s = IDLE,)
@@ -42,7 +47,7 @@ y_types(::BadHandlerKey) = (o = Float64,)
 y_state(::BadHandlerKey, (; m)) = (o = 1.0,)
 badkey_guard(::BadHandlerKey, (; m)) = m.s === IDLE
 badkey_handler(::BadHandlerKey, (; m)) = (x = (q = 1.0,),)
-state_events(::BadHandlerKey) = (go = StateEvent(badkey_guard, badkey_handler),)
+state_events(::BadHandlerKey) = (go = StateEvent(badkey_guard, badkey_handler; localized = false),)
 
 struct PartialX <: AbstractComponent end         # an incomplete `x` write-back
 x_init(::PartialX) = (a = 0.0, b = 0.0)
@@ -51,7 +56,7 @@ y_state(::PartialX, (; x)) = (a = x.a,)
 x_deriv(::PartialX, (; x)) = (a = 1.0, b = 1.0)
 partialx_guard(::PartialX, (; x)) = x.a ≥ 1.0
 partialx_handler(::PartialX, (; x)) = (x = (; a = 0.0),)
-state_events(::PartialX) = (reset = StateEvent(partialx_guard, partialx_handler),)
+state_events(::PartialX) = (reset = StateEvent(partialx_guard, partialx_handler; localized = false),)
 
 struct EventsOnDiscrete <: AbstractComponent end # `state_events` is continuous-only
 s_init(::EventsOnDiscrete) = (n = 0,)
@@ -60,7 +65,7 @@ y_state(::EventsOnDiscrete, (; s)) = (n = s.n,)
 s_update(::EventsOnDiscrete, (; s)) = (n = s.n + 1,)
 eod_guard(::EventsOnDiscrete, (; s)) = s.n > 0
 eod_handler(::EventsOnDiscrete, (; s)) = (;)
-state_events(::EventsOnDiscrete) = (go = StateEvent(eod_guard, eod_handler),)
+state_events(::EventsOnDiscrete) = (go = StateEvent(eod_guard, eod_handler; localized = false),)
 
 struct ProjectOnDiscrete <: AbstractComponent end
 s_init(::ProjectOnDiscrete) = (n = 0,)
@@ -90,26 +95,26 @@ x_init(::TypedBundleEvent) = 0.0
 x_deriv(::TypedBundleEvent, (; x)) = one(x)
 typed_bundle_guard(::TypedBundleEvent, bundle::TYPED_EVENT_BUNDLE) = bundle.x > 0.15
 typed_bundle_handler(::TypedBundleEvent, ::TYPED_EVENT_BUNDLE) = (x = 0.0,)
-state_events(::TypedBundleEvent) = (go = StateEvent(typed_bundle_guard, typed_bundle_handler),)
+state_events(::TypedBundleEvent) = (go = StateEvent(typed_bundle_guard, typed_bundle_handler; localized = false),)
 
 struct MistypedGuard <: AbstractComponent end       # a method the bundle never matches
 x_init(::MistypedGuard) = 0.0
 x_deriv(::MistypedGuard, (; x)) = one(x)
 mistyped_guard(::MistypedGuard, ::Int) = true
 mistyped_guard_handler(::MistypedGuard, (; x)) = (x = x,)
-state_events(::MistypedGuard) = (go = StateEvent(mistyped_guard, mistyped_guard_handler),)
+state_events(::MistypedGuard) = (go = StateEvent(mistyped_guard, mistyped_guard_handler; localized = false),)
 
 struct MistypedHandler <: AbstractComponent end
 x_init(::MistypedHandler) = 0.0
 x_deriv(::MistypedHandler, (; x)) = one(x)
 mistyped_handler_guard(::MistypedHandler, (; x)) = x > 0.15
 mistyped_handler(::MistypedHandler, ::Int) = (x = 0.0,)
-state_events(::MistypedHandler) = (go = StateEvent(mistyped_handler_guard, mistyped_handler),)
+state_events(::MistypedHandler) = (go = StateEvent(mistyped_handler_guard, mistyped_handler; localized = false),)
 
 struct MisaddressedEvent <: AbstractComponent end   # the halves' methods are another type's
 x_init(::MisaddressedEvent) = 0.0
 x_deriv(::MisaddressedEvent, (; x)) = one(x)
-state_events(::MisaddressedEvent) = (go = StateEvent(typed_bundle_guard, typed_bundle_handler),)
+state_events(::MisaddressedEvent) = (go = StateEvent(typed_bundle_guard, typed_bundle_handler; localized = false),)
 
 # Projections typed on the state, each a clamp the lookup must find. The field
 # keeps the `Float64` one out of the `Dual` sweep, which it cannot pass (§7.2).
@@ -154,8 +159,8 @@ projected_reset_guard(::ProjectedReset, (; x)) = x.q ≥ 0.25
 projected_reset_handler(::ProjectedReset, (; x, m)) = (x = (q = 2.0,), m = (; m..., resets = m.resets + 1))
 projected_leak_guard(::ProjectedReset, (; x)) = x.q > 1.0
 projected_leak_handler(::ProjectedReset, (; m)) = (m = (; m..., leaks = m.leaks + 1),)
-state_events(::ProjectedReset) = (reset = StateEvent(projected_reset_guard, projected_reset_handler),
-                                  leak = StateEvent(projected_leak_guard, projected_leak_handler))
+state_events(::ProjectedReset) = (reset = StateEvent(projected_reset_guard, projected_reset_handler; localized = false),
+                                  leak = StateEvent(projected_leak_guard, projected_leak_handler; localized = false))
 
 function test_events()
     @testset "the declaration layer and probe reject malformed events (§8.2, §9.3)" begin
@@ -165,7 +170,7 @@ function test_events()
         d = only(diagnostics(failure(() -> build(single(NotAnEvent())))))
         @test d isa EventHalfMissing && d.event === :go && d.reason === :not_an_event &&
               d.found == "Int64"
-        event = StateEvent(shaped_guard, shaped_handler)
+        event = StateEvent(shaped_guard, shaped_handler; localized = false)
         for declared in (nothing, 5, event, (event,))   # a return that names no event
             d = only(diagnostics(failure(() -> build(single(ShapedEvents(declared))))))
             @test d isa EventHalfMissing && d.path == "c" && d.event === nothing &&
@@ -176,7 +181,7 @@ function test_events()
         end
 
         d = carried(@test_throws DiagnosticError{GuardForm} build(single(BadGuardForm())))
-        @test d.event === :go && d.observed === String && d.probed === nothing
+        @test d.event === :go && d.observed === String && !d.localized
 
         err = failure(() -> build(single(BadHandlerKey())))
         d = only(diagnostics(err))
@@ -256,10 +261,30 @@ function test_events()
         @test d isa DeclarationOnWrongTier && d.reason === :no_manifold
     end
 
-    @testset "the guard's form is the declared policy (§2.3, §10.4, D-179)" begin
+    @testset "an event declares its policy, and the build holds its guard to it (§2.3, §8.2, §9.5, §10.4, D-566)" begin
         @test build(fed(Trigger(0.5), "sig")).events.components[1].policies === (fire = :non_localized,)
         @test build(single(Sawtooth(0.3))).events.components[1].policies === (wrap = :localized,)
         @test build(single(Rotor())).events.components[1].policies === NamedTuple()
+
+        # The policy has no default, so an event that leaves it out is refused.
+        d = diagnostic(failure(() -> build(single(PolicyUndeclared()))))
+        @test d isa UserCodeFraming && d.path == "c" && d.fn == "state_events" &&
+              d.cause isa UndefKeywordError && d.cause.var === :localized
+
+        guarded(guard, localized) =
+            single(ShapedEvents((go = StateEvent((_, (; x)) -> guard(x), shaped_handler; localized),)))
+        for (guard, localized, observed) in (
+                (x -> x > 0.15, true, Bool), (x -> x - 0.15, false, Float64),
+                (x -> 0.0, false, Float64),          # a flag held as a number, `σ ≥ 0` at zero
+                (x -> x > 0.1 && x - 0.15, true, Bool),   # the probe sees the branch at `x = 0`
+                (x -> 1, true, Int), (x -> 1, false, Int), (x -> nothing, true, Nothing))
+            d = diagnostic(failure(() -> build(guarded(guard, localized))))
+            @test d == GuardForm(; path = "c", event = :go, localized, observed)
+        end
+        for (guard, localized) in ((x -> x - 0.15, true), (x -> x > 0.15, false))
+            events = build(guarded(guard, localized)).events
+            @test only(events.components).policies === (go = localized ? :localized : :non_localized,)
+        end
     end
 
     @testset "the events product carries the policies and the bundle names (§9.1, D-253)" begin

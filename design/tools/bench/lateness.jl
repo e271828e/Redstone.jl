@@ -5,6 +5,10 @@ import Redstone: AbstractComponent, x_init, m_init, u_types, y_types, y_state, y
     Group, Simulation, init!, run!, set, signal, latest, status_series,
     AbstractDevice, loop, running, wait_next_snapshot, stage!, attach!,
     AbstractBinding, is_input, claims
+# The trees before D-566 read the policy off the guard's return type and take no keyword.
+state_event(guard, handler; localized) =
+    hasfield(StateEvent, :localized) ? StateEvent(guard, handler; localized) : StateEvent(guard, handler)
+
 const HZ = 1000
 const row, seconds = ARGS[1], parse(Float64, ARGS[2])
 
@@ -58,8 +62,8 @@ y_types(::Tripper) = (n = Int,)
 y_state(::Tripper, (; m)) = (n = m.n,)
 x_deriv(::Tripper, _) = (q = 1.0,)
 tripped(_, (; x, m)) = (x = (q = x.q - 0.01,), m = (n = m.n + 1,))
-state_events(::Tripper{Bool}) = (trip = StateEvent((_, (; x)) -> x.q >= 0.0, tripped),)
-state_events(::Tripper{Float64}) = (trip = StateEvent((_, (; x)) -> x.q, tripped),)
+state_events(::Tripper{Bool}) = (trip = state_event((_, (; x)) -> x.q >= 0.0, tripped; localized = false),)
+state_events(::Tripper{Float64}) = (trip = state_event((_, (; x)) -> x.q, tripped; localized = true),)
 
 # --- the devices ---
 

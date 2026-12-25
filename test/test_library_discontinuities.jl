@@ -127,7 +127,7 @@ function test_library_discontinuities()
         @test isempty(writer_status(latest(vector_sim), "loop").recent)
     end
 
-    @testset "the comparator switches at its threshold, holds between `lower` and `upper`, and starts below (§10.4, §10.6, D-179)" begin
+    @testset "the comparator switches at its threshold, holds between `lower` and `upper`, and starts below (§10.4, §10.6, D-566)" begin
         @test y_types(Comparator(threshold = 0.0)) == Pinned{Bool}    # D-312
         h = 1//10
         for localized in (true, false)
@@ -163,7 +163,7 @@ function test_library_discontinuities()
         end
     end
 
-    @testset "an infinite input reaches an infinite threshold (§10.4, D-179)" begin
+    @testset "an infinite input reaches an infinite threshold (§10.4, D-566)" begin
         for threshold in (Inf, -Inf), localized in (true, false)
             sim = Simulation(Comparator(; threshold, localized); Δt_frame = 1//10)
             init!(sim, set(u = (u = threshold,)))
@@ -171,7 +171,7 @@ function test_library_discontinuities()
         end
     end
 
-    @testset "a comparator feeding a switch lands the jump on its own event, localized or at the boundary (§2.3, §10.4, §13.7, D-179)" begin
+    @testset "a comparator feeding a switch lands the jump on its own event, localized or at the boundary (§2.3, §10.4, §13.7, D-566)" begin
         h = 1//10
         localized_sim = Simulation(comparator_switch_model(true); Δt_frame = h)
         init!(localized_sim, set())
@@ -191,7 +191,7 @@ function test_library_discontinuities()
         end
     end
 
-    @testset "the vector comparator switches each component on its own thresholds (§10.4, §10.6, D-179)" begin
+    @testset "the vector comparator switches each component on its own thresholds (§10.4, §10.6, D-566)" begin
         @test y_types(Comparator(threshold = SVector(0.0, 1.0))) == Pinned{SVector{2, Bool}}    # D-312
         h = 1//10
         # A vector input exactly on a plain threshold reads above in every

@@ -64,7 +64,7 @@ y_state(::Recharger, (; x)) = (q = x.q,)
 x_deriv(::Recharger, (; x)) = (q = 1.0 - x.q,)
 recharger_guard(::Recharger, (; x)) = x.q - 0.6
 recharger_handler(::Recharger, (; m)) = (x = (q = 0.0,), m = (count = m.count + 1,))
-state_events(::Recharger) = (reset = StateEvent(recharger_guard, recharger_handler),)
+state_events(::Recharger) = (reset = StateEvent(recharger_guard, recharger_handler; localized = true),)
 
 # An orbit of eccentricity 0.8 from pericentre, μ = a = 1. At the start the
 # speed is 3 and the acceleration 25, so the first stage is hand-computable.

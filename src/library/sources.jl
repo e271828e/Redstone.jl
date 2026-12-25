@@ -71,7 +71,7 @@ y_state(c::Source, (; t)) = c.f(ForwardDiff.value(t))
 
 # --- the step (§2.3, §10.4, D-313) ----------------------------------------------
 
-# Design: §2.3, §10.6, D-179, D-312, D-437, D-438.
+# Design: §2.3, §10.6, D-312, D-437, D-438, D-566.
 """
     Step(; t_step, before = 0.0, after = 1.0, localized::Bool = true) -> Step
 
@@ -123,9 +123,9 @@ y_state(c::Step, (; m)) = m ? c.after : c.before
 step_guard(c::Step{V, true}, (; t)) where {V} = t - c.t_step     # sign form: localized
 step_guard(c::Step{V, false}, (; t)) where {V} = t >= c.t_step   # Bool form: non-localized
 step_handler(::Step, _) = (m = true,)
-state_events(::Step) = (fire = StateEvent(step_guard, step_handler),)
+state_events(::Step{V, L}) where {V, L} = (fire = StateEvent(step_guard, step_handler; localized = L),)
 
-# Design: §2.3, §10.4, §10.6, D-179, D-312, D-362, D-437, D-438.
+# Design: §2.3, §10.4, §10.6, D-312, D-362, D-437, D-438, D-566.
 """
     Sequence(; times, values, localized::Bool = true) -> Sequence
 
@@ -192,7 +192,7 @@ advance_guard(c::Sequence{V, false}, (; t, m)) where {V} = m < length(c.times) &
 # at one boundary would strand the count: the guard keeps holding, so the next
 # round shows no fresh edge.
 advance_handler(c::Sequence, (; t)) = (m = searchsortedlast(c.times, t),)
-state_events(::Sequence) = (advance = StateEvent(advance_guard, advance_handler),)
+state_events(::Sequence{V, L}) where {V, L} = (advance = StateEvent(advance_guard, advance_handler; localized = L),)
 
 # --- the noise source (§7.3, §2.5, D-231, D-313) --------------------------------
 

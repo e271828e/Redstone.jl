@@ -102,12 +102,15 @@ end
 _typed_entry(FN, @nospecialize(XT::Type), @nospecialize(BN::Tuple), fields::Vector{Any}) =
     _new(Entry{FN,XT,BN,Any[typeof(fields[i]) for i in (1:5..., 7:9...)]...}, fields)
 
-"""A guard's `out`: its event, and in `S` the type its probe returned."""
+"""The type the guard of an event declared `localized` returns."""
+_guard_type(localized::Bool) = localized ? Float64 : Bool
+
+"""A guard's `out`: its event, and in `S` the type its policy asks for."""
 struct GuardOut{S}
     index::Int      # the global event index into the register vectors
     event::Symbol
 end
-_probed_type(::GuardOut{S}) where {S} = S
+_guard_type(::GuardOut{S}) where {S} = S
 
 """A handler's `out`: its event, and the component's projection entry or `nothing`."""
 struct HandlerOut{P}
@@ -172,7 +175,7 @@ end
     _store_successor!(entry.sstore, s⁺, entry.path, :s_update)
 @inline function _commit!(entry::Entry{FN_GUARD}, σ, buffers::Buffers)
     (; index, event) = entry.out
-    S = _probed_type(entry.out)     # a constant, so the check folds away where `σ` is inferred
+    S = _guard_type(entry.out)      # a constant, so the check folds away where `σ` is inferred
     σ isa S || _refuse_guard(entry.path, event, S, typeof(σ))
     buffers.now[index] = _holding(σ)
     # The numeric sample, for the localization brackets (§10.4).
@@ -190,9 +193,9 @@ end
     nothing
 end
 
-# Design: §9.5, §10.4, D-053, D-179.
-@noinline _refuse_guard(path::String, event::Symbol, probed::Type, observed::Type) =
-    refuse(GuardForm(; path, event, observed, probed))
+# Design: §9.5, §10.4, D-053, D-566.
+@noinline _refuse_guard(path::String, event::Symbol, declared::Type, observed::Type) =
+    refuse(GuardForm(; path, event, localized = declared === _guard_type(true), observed))
 
 # Design: §9.3, §9.5.
 @noinline _refuse_handler_return(path::String, event::Symbol, observed::Type) =

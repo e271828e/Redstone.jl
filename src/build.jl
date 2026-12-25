@@ -502,10 +502,9 @@ Each entry holds these fields.
 
 - `path`: the component's path.
 - `policies`: a `NamedTuple` from each event name, in declaration order, to the
-  detection policy its [guard](@ref g-guard)'s return form fixes,
-  `:non_localized` for a `Bool` guard checked at step
-  [boundaries](@ref g-boundary) only, or `:localized` for a guard returning a
-  `Float64`, whose crossing is located in time.
+  detection policy its [`StateEvent`](@ref) declares, `:non_localized` for a
+  [guard](@ref g-guard) checked at step [boundaries](@ref g-boundary) only, or
+  `:localized` for one whose crossing is located in time.
 - `bundle`: the field names of the event bundle, `()` where the component
   declares no events.
 """
@@ -950,7 +949,7 @@ function probe_stage2(structure::Structure, decls::Vector{Decls},
     products
 end
 
-# Design: §5.2, §9.1, §9.3, §9.4, §10.4, D-052, D-179, D-253.
+# Design: §5.2, §9.1, §9.3, §9.4, §10.4, D-052, D-253, D-566.
 """Probe every guard and handler at the nominal activation and return the `Events`."""
 function probe_events(structure::Structure, act::Activation{Float64})
     decls, layout, products = act.decls, act.layout, act.products
@@ -968,12 +967,12 @@ function probe_events(structure::Structure, act::Activation{Float64})
             event_policies = Any[]
             for (name, event) in pairs(declared_events)
                 σ = invoke_probed(event.guard, :guard, entry, bundle)
-                policy = σ isa Bool ? :non_localized :
-                         σ isa Float64 ? :localized :
-                         refuse(GuardForm(path = path, event = name, observed = typeof(σ)))
+                (; localized) = event
+                σ isa _guard_type(localized) ||
+                    refuse(GuardForm(; path, event = name, localized, observed = typeof(σ)))
                 _check_handler(entry, name,
                                invoke_probed(event.handler, :handler, entry, bundle))
-                push!(event_policies, policy)
+                push!(event_policies, localized ? :localized : :non_localized)
             end
             spelled_value(Keyed(declared_events.names, event_policies, false)), bundle_fields
         end
@@ -1163,7 +1162,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
             localized = policies[name] === :localized
             push!(guard_entries, compiled(FN_GUARD, declared_events[name].guard, ci, bundle,
                                           input_addrs, output_addrs,
-                                          GuardOut{localized ? Float64 : Bool}(index, name)))
+                                          GuardOut{_guard_type(localized)}(index, name)))
             push!(handler_entries, compiled(FN_HANDLER, declared_events[name].handler, ci, bundle,
                                             input_addrs, output_addrs,
                                             HandlerOut(index, name, projection)))

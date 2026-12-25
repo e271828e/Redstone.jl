@@ -566,7 +566,7 @@ function test_library_continuous()
         end
     end
 
-    @testset "the limited integrator's departures follow `localized`, and its arrivals are localized (§2.3, §10.4, D-179)" begin
+    @testset "the limited integrator's departures follow `localized`, and its arrivals are localized (§2.3, §10.4, D-566)" begin
         @test limited_events(limited_model(true)).policies ===
               (hit_upper = :localized, hit_lower = :localized, leave_upper = :localized, leave_lower = :localized)
         @test limited_events(limited_model(false)).policies ===
@@ -793,7 +793,7 @@ function test_library_continuous()
         @test build(vector_double_limited_model(true); activations = (Float64, ServiceDual)) isa Build
     end
 
-    @testset "the limited double integrator's departures follow `localized`, and its arrivals are localized (§2.3, §10.4, D-179)" begin
+    @testset "the limited double integrator's departures follow `localized`, and its arrivals are localized (§2.3, §10.4, D-566)" begin
         @test limited_events(double_limited_model(true)).policies ===
               (hit_upper = :localized, hit_lower = :localized, leave_upper = :localized, leave_lower = :localized)
         @test limited_events(double_limited_model(false)).policies ===

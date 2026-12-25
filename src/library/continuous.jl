@@ -59,7 +59,7 @@ y_types(::Integrator{V}) where {V} = V
 y_state(::Integrator, (; x)) = x
 x_deriv(::Integrator, (; u)) = data_input(u)
 reset_handler(c::Integrator, _) = (x = c.x0,)
-state_events(::Integrator{V, true}) where {V} = (reset = StateEvent(reset_guard, reset_handler),)
+state_events(::Integrator{V, true}) where {V} = (reset = StateEvent(reset_guard, reset_handler; localized = false),)
 
 # Design: §7.2, D-313, D-437.
 """
@@ -121,13 +121,13 @@ limit(c, side) = side == 1 ? c.upper : c.lower
 function leave_law(side, localized)
     guard(_, (; m, u), i) = (v = side * data_input(u)[i]; m[i] == side && v < 0 ? -v : -one(v))
     handler(_, (; m), i) = (m = set_channel(m, 0, i),)
-    (guard_form(guard, localized), handler)
+    (guard, handler, localized)
 end
 limit_events(::Type{V}, hit_law, localized) where {V} =
     channel_events(V, (hit_upper = hit_law(1), hit_lower = hit_law(-1),
                        leave_upper = leave_law(1, localized), leave_lower = leave_law(-1, localized)))
 
-# Design: §2.3, §10.4, §10.6, D-179, D-437, D-438,
+# Design: §2.3, §10.4, §10.6, D-437, D-438, D-566,
 # `limited_integrator_variants.md`.
 """
     LimitedIntegrator(; lower, upper, x0 = zero(lower), localized::Bool = true, reset::Bool = false) -> LimitedIntegrator
@@ -224,7 +224,7 @@ x_deriv(::LimitedIntegrator, (; u, m)) = (v = data_input(u); ifelse.(m .== 0, v,
 function integrator_hit_law(side)
     guard(c, (; x, u), i) = first_nonzero(side * (x[i] - limit(c, side)[i]), side * data_input(u)[i])
     handler(c, (; x, m), i) = (x = set_channel(x, limit(c, side)[i], i), m = set_channel(m, side, i))
-    (guard, handler)
+    (guard, handler, true)
 end
 # Clamped, with the code it earns: a reset onto a limit whose hit guard already
 # holds would otherwise leave `x` beyond it, free.
@@ -232,10 +232,10 @@ reset_handler(c::LimitedIntegrator, _) =
     (x = clamp.(c.x0, c.lower, c.upper), m = saturation_code.(c.x0, c.lower, c.upper))
 function state_events(::LimitedIntegrator{V, L, R}) where {V, L, R}
     events = limit_events(V, integrator_hit_law, L)
-    R ? (; events..., reset = StateEvent(reset_guard, reset_handler)) : events
+    R ? (; events..., reset = StateEvent(reset_guard, reset_handler; localized = false)) : events
 end
 
-# Design: §2.3, §10.4, §10.6, D-179, D-437, D-438,
+# Design: §2.3, §10.4, §10.6, D-437, D-438, D-566,
 # `limited_integrator_variants.md`.
 """
     LimitedDoubleIntegrator(; lower, upper, q0 = zero(lower), v0 = zero(lower), localized::Bool = true) -> LimitedDoubleIntegrator
@@ -334,6 +334,6 @@ function double_integrator_hit_law(side)
     guard(c, (; x, u), i) = first_nonzero(side * (x.q[i] - limit(c, side)[i]), side * x.v[i], side * u[i])
     handler(c, (; x, m), i) = (x = (q = set_channel(x.q, limit(c, side)[i], i), v = set_channel(x.v, 0, i)),
                                m = set_channel(m, side, i))
-    (guard, handler)
+    (guard, handler, true)
 end
 state_events(::LimitedDoubleIntegrator{V, L}) where {V, L} = limit_events(V, double_integrator_hit_law, L)

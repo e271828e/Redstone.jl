@@ -4,6 +4,10 @@ import Redstone: AbstractComponent, x_init, s_init, m_init, u_types, y_types, y_
     x_deriv, s_update, x_projection, state_events, StateEvent, Group, Absolute, Simulation, Model,
     build, init!, run!, frame!, set
 
+# The trees before D-566 read the policy off the guard's return type and take no keyword.
+state_event(guard, handler; localized) =
+    hasfield(StateEvent, :localized) ? StateEvent(guard, handler; localized) : StateEvent(guard, handler)
+
 const V3 = SVector{3,Float64}
 const M3 = SMatrix{3,3,Float64,9}
 
@@ -129,7 +133,7 @@ y_state(::Saw, (; x)) = (q = x.q,)
 x_deriv(s::Saw, _) = (q = s.rate,)
 saw_guard(::Saw, (; x)) = x.q - 1.0
 saw_handler(::Saw, (; x)) = (x = (q = x.q - 1.0,),)
-state_events(::Saw) = (wrap = StateEvent(saw_guard, saw_handler),)
+state_events(::Saw) = (wrap = state_event(saw_guard, saw_handler; localized = true),)
 struct Watch <: AbstractComponent; level::Float64; end
 x_init(::Watch) = nothing
 m_init(::Watch) = (n = 0, t = 0.0)
@@ -138,5 +142,5 @@ y_types(::Watch) = (n = Int,)
 y_state(::Watch, (; m)) = (n = m.n,)
 watch_guard(w::Watch, (; u)) = u.sig ≥ w.level
 watch_handler(::Watch, (; m, t)) = (m = (n = m.n + 1, t = t),)
-state_events(::Watch) = (cross = StateEvent(watch_guard, watch_handler),)
+state_events(::Watch) = (cross = state_event(watch_guard, watch_handler; localized = false),)
 event_units(n) = Group((; (Symbol(:u, i) => Group((saw = Saw(1.0 + i / 7), w = Watch(0.5)); local_wires = ("saw/q" => "w/sig",)) for i in 1:n)...))

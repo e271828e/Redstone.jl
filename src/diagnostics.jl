@@ -548,10 +548,10 @@ end
 message(d::EventHalfMissing) =
     d.reason === :not_a_namedtuple ?
     "$(_at_path(d.path)): `state_events` returned a `$(d.found)` — it returns a NamedTuple of " *
-    "name => `StateEvent(guard, handler)`, and `(;)` for none (§8.2)" :
+    "name => `StateEvent(guard, handler; localized)`, and `(;)` for none (§8.2)" :
     d.reason === :not_an_event ?
     "$(_at_path(d.path)): `state_events` entry `$(d.event)` is a `$(d.found)` — an entry is " *
-    "`StateEvent(guard, handler)`, with no detection keyword (§8.2)" :
+    "`StateEvent(guard, handler; localized)` (§8.2)" :
     "$(_at_path(d.path)): event `$(d.event)`'s $(d.reason) has no method for `$(d.found)` — an " *
     "event needs both halves (§8.2)"
 
@@ -1260,24 +1260,24 @@ function message(d::ConformanceFailure)
     "$(d.declared)" * _pin(d)
 end
 
-# Design: §9.5, D-053, D-179.
+# Design: §9.5, D-053, D-566.
 """
-A guard returning neither of the two admissible forms, at the probe, or at run
-time a type other than the one its probe returned.
+A guard returning a type other than the one its event's declared policy asks
+for, at the probe or at run time.
 """
 Base.@kwdef struct GuardForm <: Diagnostic
     path::String
     event::Symbol
+    localized::Bool                          # the declared policy
     observed::Any
-    probed::Any = nothing                    # the type the probe returned; nothing at the probe itself
 end
 message(d::GuardForm) =
-    "$(_at_path(d.path)): event `$(d.event)`'s guard returns $(d.observed)" *
-    (d.probed === nothing ? "" : ", and at the build's probe it returned $(d.probed)") *
-    " — a guard is `Bool`-valued (non-localized) or returns the continuous sign value " *
-    "(localized)" * (d.probed === nothing ? "" : ", and every branch returns the same type, " *
-                                                  "`-1.0` and not `-1` beside a `Float64`") *
-    " (§2.3, §10.4)"
+    "$(_at_path(d.path)): event `$(d.event)` is declared `localized = $(d.localized)`, and its " *
+    "guard returns $(d.observed) — " *
+    (d.localized ? "a localized event's guard returns the continuous sign value, a `Float64` in " *
+                   "every branch, `-1.0` and not `-1`" :
+                   "a non-localized event's guard returns a `Bool` in every branch") *
+    " (§9.5, §10.4)"
 
 # Design: §5.2, §8.2, §13.2, D-500.
 """

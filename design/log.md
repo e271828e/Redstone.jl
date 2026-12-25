@@ -203,7 +203,7 @@ were derived.
 | [D-176][d-176] | Unify trace retention on one sparse record format | ratified |
 | [D-177][d-177] | Re-found the periphery on mandatory roots plus declared traits | ratified |
 | [D-178][d-178] | Reaffirm component-side rejections against the periphery's new idiom | ratified |
-| [D-179][d-179] | Derive detection policy from the guard's return type | ratified |
+| [D-179][d-179] | Derive detection policy from the guard's return type | superseded → [D-566][d-566] |
 | [D-180][d-180] | Bank per-event `direction` as an unbuilt guarded addition | ratified |
 | [D-181][d-181] | Replace once-per-boundary firing with budgeted re-firing | ratified |
 | [D-182][d-182] | Add a θ=0 validation probe to the localization trigger | ratified |
@@ -562,6 +562,7 @@ were derived.
 | [D-563][d-563] | Write a refusal's text where its check fails, and print a group, a model and a run's records compactly | ratified |
 | [D-564][d-564] | Leave the joins their time when an interrupt cuts an `unblock!` | ratified |
 | [D-565][d-565] | Open a component that a primitive holds in the parameter summary | ratified |
+| [D-566][d-566] | Declare an event's detection policy, and hold its guard to it | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -1416,6 +1417,9 @@ and an event carries no `localize` flag, since the guard's return type declares
 its detection policy. The three declaration conventions and derived stage
 membership stand.
 
+Annotation (2026-12-25): amended by [D-566][d-566], which supersedes [D-179][d-179]. An event
+declares its policy again, by the required keyword `localized`.
+
 Annotation (2026-11-26): [D-437][d-437] admits a bare contract, one type in place of the
 NamedTuple whose one port takes the default face `u` or `y`, [§4.3][s4-3].
 
@@ -2016,6 +2020,9 @@ type, per [D-235][d-235].
 
 Annotation (2026-10-02): amended by [D-249][d-249]. The payload carries no simulation
 time; the `StepError` carrier's frame holds the boundary time.
+
+Annotation (2026-12-25): amended by [D-566][d-566]. A guard is held to the one form its
+event's declared policy asks for, and the error names that policy.
 
 **Rejected.**
 - *Field-assignment `convert` semantics:* `Float64 → Dual` silently zeroes
@@ -7584,7 +7591,7 @@ boilerplate-on-every-leaf outcome [D-039][d-039], [D-173][d-173] and this row al
 
 ### D-179 — Derive detection policy from the guard's return type
 
-**Status.** ratified
+**Status.** superseded → [D-566][d-566]
 
 **Position.** Detection policy is declared by the guard's return type — `Bool`
 ⇒ boundary-detected, nominal scalar ⇒ localized — and `Event(guard, handler)`
@@ -19920,6 +19927,9 @@ integration step a boundary, so a localized event's trigger is read at a
 boundary too, and "detected at a boundary" no longer tells the two
 policies apart.
 
+Annotation (2026-12-25): amended by [D-566][d-566]. The event declares the policy, by
+`localized = false`, and its guard returns a `Bool` for it. The names stand.
+
 **Rejected.**
 - *Keeping "boundary-detected":* it names what both policies do.
 
@@ -28530,6 +28540,63 @@ an entry keeps its shape.
   a second type that is no component, and
   `Discretized(TransferFunction(…))` would lose its spelling.
 
+### D-566 — Declare an event's detection policy, and hold its guard to it
+
+**Status.** ratified
+
+**Position.** Every event declares its detection policy, and its guard returns
+the type that policy asks for.
+
+- The declaration is the keyword `localized` of
+  `StateEvent(guard, handler; localized)`. It is required and has no default.
+- A localized event's guard returns the nominal scalar, the sign form. A
+  non-localized event's guard returns `Bool`. Any other return is `GuardForm`,
+  at the probe and at run time alike, and its payload carries the declared
+  policy.
+- A localized event becomes non-localized by declaring it so and casting the
+  guard to its predicate, `σ ≥ 0`, which leaves the predicate and its edges as
+  they were.
+
+Supersedes [D-179][d-179]. Amends [D-033][d-033], [D-053][d-053] and [D-448][d-448].
+
+**Spec.** [§2.3][s2-3], [§8.2][s8-2], [§9.5][s9-5], [§10.4][s10-4], [Appendix A][sA], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** A guard makes two choices, the form of its predicate and whether
+its crossing is located. [D-179][d-179] let the first decide the second, so the build had
+no statement of the author's intent to check the guard against. Two mistakes
+passed in silence. `h ≤ 0` for `-h` moved the event to the end of its step. The
+guard `m.armed && σ` returns `false` or a number, so the probe read a policy off
+the initial mode, and the same component was localized when it started armed and
+non-localized when it did not.
+
+[D-179][d-179] dropped the keyword as redundant with the probed form. The redundancy is
+what lets the build check one against the other, as a contract is checked
+against what a stage returns. It also counted the second site a change of
+policy touches. Such a change is rare in an event's life, the two sites are
+adjacent, and the build names the one that was missed. The library had restored
+the declaration on its own, as the `localized` keyword of its `Step`,
+`Sequence`, `Comparator` and limited integrators.
+
+Of [D-179][d-179]'s doctrine, the exactness of non-localized detection is [D-365][d-365]'s and the
+gate idiom is [D-290][d-290]'s. Both stand.
+
+**Rejected.**
+- *Superseded position — the guard's return type declares the policy ([D-179][d-179]):* it
+  leaves the intent unstated, so nothing can contradict it.
+- *A default for `localized`:* it makes the choice silent again for every event
+  that omits it.
+- *Accept the sign form under `localized = false` and apply `σ ≥ 0` in the
+  framework:* a change of policy would touch one site, and the library would
+  lose its cast. But a `Bool` flag published as a number would pass, and `0.0 ≥ 0`
+  holds, so the event would fire with the flag off.
+- *Two nominal types, `LocalizedEvent` and `NonLocalizedEvent`:* the same
+  information and the same checks under one more exported name, and a component
+  that forwards the policy would have to choose a constructor.
+- *Mark the guard's form, `StateEvent(Crossing(guard), handler)`:* it declares the
+  form and leaves the policy to follow from it.
+- *Two declarations, one per policy:* declaration order is the priority over all
+  of a component's events, and two lists have no order between them.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -29068,6 +29135,7 @@ an entry keeps its shape.
 [d-563]: #d-563--write-a-refusals-text-where-its-check-fails-and-print-a-group-a-model-and-a-runs-records-compactly
 [d-564]: #d-564--leave-the-joins-their-time-when-an-interrupt-cuts-an-unblock
 [d-565]: #d-565--open-a-component-that-a-primitive-holds-in-the-parameter-summary
+[d-566]: #d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

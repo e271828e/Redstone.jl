@@ -78,16 +78,18 @@ set_channel(x::Real, value, _) = oftype(x, value)
 set_channel(x::StaticArray, value, i) = Base.setindex(x, value, i)
 
 """
-The state events of the `(guard, handler)` pairs `laws`, one per channel of `V`
-passed as each half's last argument, their names ending in it over an array.
+The state events of the `(guard, handler, localized)` triples `laws`, one per
+channel of `V` passed as each half's last argument, their names ending in it over an array.
 """
 channel_events(::Type{V}, laws) where {V <: Real} = map(law -> channel_event(law, 1), laws)
 channel_events(::Type{V}, laws) where {V <: StaticArray} =
     (; (Symbol(name, :_, i) => channel_event(law, i) for (name, law) in pairs(laws) for i in 1:length(V))...)
-channel_event((guard, handler), i) =
-    StateEvent((c, bundle) -> guard(c, bundle, i), (c, bundle) -> handler(c, bundle, i))
+function channel_event((guard, handler, localized), i)
+    form = guard_form(guard, localized)
+    StateEvent((c, bundle) -> form(c, bundle, i), (c, bundle) -> handler(c, bundle, i); localized)
+end
 
-"""The sign-form `guard`, or its `Bool` form, which is not localized."""
+"""The sign-form `guard`, or its `Bool` form for an event that is not `localized`."""
 guard_form(guard, localized) = localized ? guard : (c, bundle, i) -> guard(c, bundle, i) >= 0
 
 include("library/junctions.jl")

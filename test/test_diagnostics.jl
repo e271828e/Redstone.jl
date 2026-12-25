@@ -604,8 +604,8 @@ function diagnostics_kind_set()
                                field = :s, observed = Float64, declared = Int),
             ConformanceFailure(path = "a/b", what = "handler", event = :e, reason = :field_type,
                                shape = :mode, field = :m, observed = Int, declared = Bool),
-            GuardForm(path = "a/b", event = :snap, observed = Int),
-            GuardForm(path = "a/b", event = :snap, observed = Float64, probed = Bool),
+            GuardForm(path = "a/b", event = :snap, localized = true, observed = Int),
+            GuardForm(path = "a/b", event = :snap, localized = false, observed = Float64),
             BundleFieldError(path = "a/b", family = "y_state", tier = :continuous,
                              field = :m, legal = [:x, :t], reason = :undeclared),
             HandlerReturnKey(path = "a/b", event = :snap, key = :s, stores = [:x, :m]),
@@ -1029,15 +1029,14 @@ function diagnostics_kind_set()
               "`sample_times` at `g`, key `a`: Dₛ = 0, and Dₛ ≥ 1 (§6.3)"
         @test message(RatesViolation(path = "g", reason = :phase, key = :a, value = 5)) ==
               "`sample_times` at `g`, key `a`: Φₛ = 5, and 0 ≤ Φₛ < Dₛ (§6.3)"
-        # A guard's runtime occurrence names the probe's type beside the return's (§9.5).
-        @test message(GuardForm(path = "a", event = :e, observed = Float64, probed = Bool)) ==
-              "`a`: event `e`'s guard returns Float64, and at the build's probe it returned Bool " *
-              "— a guard is `Bool`-valued (non-localized) or returns the continuous sign value " *
-              "(localized), and every branch returns the same type, `-1.0` and not `-1` beside a `Float64` " *
-              "(§2.3, §10.4)"
-        @test message(GuardForm(path = "a", event = :e, observed = Int)) ==
-              "`a`: event `e`'s guard returns Int64 — a guard is `Bool`-valued (non-localized) or " *
-              "returns the continuous sign value (localized) (§2.3, §10.4)"
+        # A guard's refusal names the declared policy beside the return (§9.5).
+        @test message(GuardForm(path = "a", event = :e, localized = false, observed = Float64)) ==
+              "`a`: event `e` is declared `localized = false`, and its guard returns Float64 — " *
+              "a non-localized event's guard returns a `Bool` in every branch (§9.5, §10.4)"
+        @test message(GuardForm(path = "a", event = :e, localized = true, observed = Int)) ==
+              "`a`: event `e` is declared `localized = true`, and its guard returns Int64 — " *
+              "a localized event's guard returns the continuous sign value, a `Float64` in every " *
+              "branch, `-1.0` and not `-1` (§9.5, §10.4)"
         # An `Absolute` entry's constraints read in its own letters (§6.3, D-478).
         @test message(RatesViolation(path = "g", reason = :period, key = :a, value = 0//1)) ==
               "`sample_times` at `g`, key `a`: period 0//1, and Δt > 0 (§6.3)"
@@ -1389,7 +1388,7 @@ function diagnostics_kind_set()
                   failed(reason = :field_type, shape = :mode, field = :m, observed = Int, declared = Bool),
                   failed(reason = :field_type, shape = :x_init, field = :q, observed = Int, declared = Bool),
                   failed(reason = :field_type, shape = :s_init, field = :q, observed = Int, declared = Bool),
-                  GuardForm(path = "", event = :snap, observed = Int),
+                  GuardForm(path = "", event = :snap, localized = true, observed = Int),
                   HandlerReturnKey(path = "", event = :snap, key = :s),
                   ChatteringBudget("", :snap, 1.0, 8, 9), FiringBudget("", :snap, 1.0, 4, 5))
             @test startswith(message(d), "the root component")

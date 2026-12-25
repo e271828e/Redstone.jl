@@ -34,14 +34,16 @@ the aircraft reaches the ground, and `y_state` publishes it as an output.
 The mode changes at a [state event](@ref g-state-event), an event whose
 instant is not known in advance and must be detected. [`state_events`](@ref)
 declares a component's events by name, each a [`StateEvent`](@ref) of two
-functions. The [guard](@ref g-guard) watches the model, and the handler
-returns the new modes when the guard fires.
+functions and the keyword `localized`. The [guard](@ref g-guard) watches the
+model, and the handler returns the new modes when the guard fires.
 
-A guard returns a `Bool` or a number. A `Bool` guard is checked at the end of
-each step, so its event lands at the first [boundary](@ref g-boundary) after
-the crossing. A guard that returns a number fires when the number rises
-through zero, and it is [localized](@ref g-localized). The framework finds the
-instant of the crossing inside the step and ends the step there. This guard returns
+`localized` says how precisely the event is timed. With `localized = false` the
+guard returns a `Bool`, checked at the end of each step, so the event lands at
+the first [boundary](@ref g-boundary) after the crossing. With
+`localized = true` the event is [localized](@ref g-localized). The guard
+returns a number, and the event fires when the number rises through zero. The
+framework finds the instant of the crossing inside the step and ends the step
+there. The build refuses a guard that returns the other type. This guard returns
 `h_ground - h`, which is negative in flight and positive below the ground.
 
 ```@example approach
@@ -57,9 +59,9 @@ m_init(::GroundContact) = (contact = false,)
 u_types(::GroundContact) = (h = Float64,)
 y_types(::GroundContact) = (contact = Bool,)
 y_state(::GroundContact, (; m)) = (contact = m.contact,)
-contact_guard(gear::GroundContact, (; u)) = gear.h_ground - u.h     # sign form: localized
+contact_guard(gear::GroundContact, (; u)) = gear.h_ground - u.h
 contact_handler(::GroundContact, _) = (m = (contact = true,),)
-state_events(::GroundContact) = (touchdown = StateEvent(contact_guard, contact_handler),)
+state_events(::GroundContact) = (touchdown = StateEvent(contact_guard, contact_handler; localized = true),)
 
 (above = contact_guard(GroundContact(), (; u = (h = 2.0,))),
  below = contact_guard(GroundContact(), (; u = (h = -1.0,))))
@@ -210,8 +212,8 @@ t_stop = termination(flight).t
 
 The stop falls between two tops of [frames](@ref g-frame), 1.8 ms into a frame
 of 2.5 ms. The localized event ended the step at the crossing, and the
-crossing is the run's last boundary. A `Bool` guard would have fired at the
-frame top after it, with the aircraft below the ground.
+crossing is the run's last boundary. A non-localized event would have fired at
+the frame top after it, with the aircraft below the ground.
 
 ## The descent
 

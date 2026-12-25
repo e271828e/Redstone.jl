@@ -16,8 +16,8 @@ switch_off_guard(c, (; m, u), i) = m[i] == 1 ? prevfloat(c.lower[i]) - u[i] : -o
 switch_on_handler(_, (; m), i) = (m = set_channel(m, 1, i),)
 switch_off_handler(_, (; m), i) = (m = set_channel(m, 0, i),)
 hysteresis_events(::Type{V}, localized) where {V} =
-    channel_events(V, (switch_on = (guard_form(switch_on_guard, localized), switch_on_handler),
-                       switch_off = (guard_form(switch_off_guard, localized), switch_off_handler)))
+    channel_events(V, (switch_on = (switch_on_guard, switch_on_handler, localized),
+                       switch_off = (switch_off_guard, switch_off_handler, localized)))
 
 # Design: §5.3, §10.4, §10.6, D-312, D-437, D-438.
 """
@@ -79,7 +79,7 @@ y_types(::Relay{V}) where {V} = Pinned{V}
 y_state(c::Relay, (; m)) = ifelse.(m .== 1, c.on, c.off)
 state_events(::Relay{V}) where {V} = hysteresis_events(V, true)
 
-# Design: §2.3, §3.1, §10.4, §10.6, D-179, D-312, D-437, D-438.
+# Design: §2.3, §3.1, §10.4, §10.6, D-312, D-437, D-438, D-566.
 """
     Comparator(; threshold = nothing, lower = nothing, upper = nothing,
                localized::Bool = true) -> Comparator

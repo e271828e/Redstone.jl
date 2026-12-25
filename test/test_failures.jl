@@ -38,7 +38,7 @@ x_deriv(::TopInterrupter, (; x)) = (q = one(x.q),)
 top_guard(::TopInterrupter, (; x)) = x.q ≥ 0.15
 top_handler(::TopInterrupter, (; x)) =
     x.q ≥ 0.15 ? throw(InterruptException()) : (x = (q = x.q,),)
-state_events(::TopInterrupter) = (cut = StateEvent(top_guard, top_handler),)
+state_events(::TopInterrupter) = (cut = StateEvent(top_guard, top_handler; localized = false),)
 
 # Hooks whose `settled!` raises an `InterruptException`: a throw after the
 # boundary settled and before the caller saw it, in a frame or a restore.
@@ -169,7 +169,7 @@ x_deriv(::DetonatedOnReset, (; x)) = (q = one(x.q),)
 x_projection(::DetonatedOnReset, x) = x.q > 1.0 ? throw(Detonated()) : (q = x.q,)
 detonated_reset_guard(::DetonatedOnReset, (; x)) = x.q ≥ 0.25
 detonated_reset_handler(::DetonatedOnReset, (; x)) = (x = (q = 2.0,),)
-state_events(::DetonatedOnReset) = (reset = StateEvent(detonated_reset_guard, detonated_reset_handler),)
+state_events(::DetonatedOnReset) = (reset = StateEvent(detonated_reset_guard, detonated_reset_handler; localized = false),)
 
 # The lawful late `Float64`: the constant branch under a `Dual` activation, which
 # the write embeds as a zero-partial rather than refusing (§9.5, D-235).
@@ -193,7 +193,7 @@ y_types(::LateMode) = (k = Int,)
 y_state(::LateMode, (; m)) = (k = m.k,)
 late_mode_guard(::LateMode, (; m, t)) = t - 0.05 * (m.k + 1)
 late_mode_handler(::LateMode, (; m)) = m.k == 0 ? (m = (k = m.k + 1,),) : (m = (k = 1.5,),)
-state_events(::LateMode) = (fire = StateEvent(late_mode_guard, late_mode_handler),)
+state_events(::LateMode) = (fire = StateEvent(late_mode_guard, late_mode_handler; localized = true),)
 
 # The probe sees the first firing; the second writes `m` as a scalar, not a NamedTuple.
 struct LateModeScalar <: AbstractComponent end
@@ -203,7 +203,7 @@ y_types(::LateModeScalar) = (k = Int,)
 y_state(::LateModeScalar, (; m)) = (k = m.k,)
 late_mode_guard(::LateModeScalar, (; m, t)) = t - 0.05 * (m.k + 1)
 late_mode_scalar_handler(::LateModeScalar, (; m)) = m.k == 0 ? (m = (k = m.k + 1,),) : (m = 5,)
-state_events(::LateModeScalar) = (fire = StateEvent(late_mode_guard, late_mode_scalar_handler),)
+state_events(::LateModeScalar) = (fire = StateEvent(late_mode_guard, late_mode_scalar_handler; localized = true),)
 
 # A handler that returns no `NamedTuple` on the second firing.
 struct LateHandlerReturn <: AbstractComponent end
@@ -213,7 +213,7 @@ y_types(::LateHandlerReturn) = (k = Int,)
 y_state(::LateHandlerReturn, (; m)) = (k = m.k,)
 late_mode_guard(::LateHandlerReturn, (; m, t)) = t - 0.05 * (m.k + 1)
 late_return_handler(::LateHandlerReturn, (; m)) = m.k == 0 ? (m = (k = m.k + 1,),) : nothing
-state_events(::LateHandlerReturn) = (fire = StateEvent(late_mode_guard, late_return_handler),)
+state_events(::LateHandlerReturn) = (fire = StateEvent(late_mode_guard, late_return_handler; localized = true),)
 
 # The probe sees the first firing; the second returns `late`, whose keys the test picks.
 struct LateHandlerKey{R<:NamedTuple} <: AbstractComponent
@@ -225,7 +225,7 @@ y_types(::LateHandlerKey) = (k = Int,)
 y_state(::LateHandlerKey, (; m)) = (k = m.k,)
 late_mode_guard(::LateHandlerKey, (; m, t)) = t - 0.05 * (m.k + 1)
 late_key_handler(c::LateHandlerKey, (; m)) = m.k == 0 ? (m = (k = m.k + 1,),) : c.late
-state_events(::LateHandlerKey) = (fire = StateEvent(late_mode_guard, late_key_handler),)
+state_events(::LateHandlerKey) = (fire = StateEvent(late_mode_guard, late_key_handler; localized = true),)
 
 # A handler that writes the modes of a component that has none, on the second firing.
 struct LateUndeclaredMode <: AbstractComponent end
@@ -235,12 +235,14 @@ y_state(::LateUndeclaredMode, (; x)) = (q = x.q,)
 x_deriv(::LateUndeclaredMode, _) = (q = 1.0,)
 late_undeclared_guard(::LateUndeclaredMode, (; x)) = x.q - 0.05
 late_undeclared_handler(::LateUndeclaredMode, (; t)) = t < 0.07 ? (x = (q = 0.0,),) : (m = (k = 1,),)
-state_events(::LateUndeclaredMode) = (fire = StateEvent(late_undeclared_guard, late_undeclared_handler),)
+state_events(::LateUndeclaredMode) = (fire = StateEvent(late_undeclared_guard, late_undeclared_handler; localized = true),)
 
 # A ramp `q = t` whose guard the test picks, a function of `q` and the input
-# `arm`. The probe calls it at `(0.0, false)`. A firing counts and records `q`.
+# `arm`, with its policy. The probe calls it at `(0.0, false)`. A firing counts
+# and records `q`.
 struct ShiftingGuard{G} <: AbstractComponent
     guard::G
+    localized::Bool
 end
 x_init(::ShiftingGuard) = (q = 0.0,)
 m_init(::ShiftingGuard) = (k = 0, at = 0.0)
@@ -250,7 +252,7 @@ y_state(::ShiftingGuard, (; x)) = (q = x.q,)
 x_deriv(::ShiftingGuard, _) = (q = 1.0,)
 shifting_guard(c::ShiftingGuard, (; x, u)) = c.guard(x.q, u.arm)
 shifting_handler(::ShiftingGuard, (; x, m)) = (m = (k = m.k + 1, at = x.q),)
-state_events(::ShiftingGuard) = (fire = StateEvent(shifting_guard, shifting_handler),)
+state_events(c::ShiftingGuard) = (fire = StateEvent(shifting_guard, shifting_handler; c.localized),)
 
 function failures_runtime()
     @testset "the cursor names the last phase and no component after a quiet frame (§13.4, D-502)" begin
@@ -1233,26 +1235,26 @@ function failures_conformance()
         end
     end
 
-    @testset "a guard whose return leaves the form the build probed is refused before its event is judged (§9.5, §10.4, D-179)" begin
+    @testset "a guard whose return leaves the form its policy asks for is refused before its event is judged (§9.5, §10.4, D-566)" begin
         nonlocalized(late) = (q, arm) -> q < 0.25 ? false : late
         localized(late) = (q, arm) -> q < 0.25 ? q - 0.53 : late
         trial(late) = (q, arm) -> 0.51 < q < 0.59 ? late : q - 0.53      # inside one step alone
-        for (guard, probed, observed, phase) in (
-                # `armed && margin`, the slip that would leave the crossing unlocalized
-                ((q, arm) -> q > 0.25 && q - 0.53, Bool, Float64, :round),
-                (nonlocalized(0), Bool, Int, :round), (nonlocalized("no"), Bool, String, :round),
-                (nonlocalized(nothing), Bool, Nothing, :round),
-                (nonlocalized(missing), Bool, Missing, :round),
-                (localized(true), Float64, Bool, :arrival), (localized(false), Float64, Bool, :arrival),
-                (localized(1), Float64, Int, :arrival), (localized("no"), Float64, String, :arrival),
-                (localized(nothing), Float64, Nothing, :arrival),
-                (localized(missing), Float64, Missing, :arrival),
-                (trial(true), Float64, Bool, :trial), (trial(false), Float64, Bool, :trial))
-            sim = Simulation(fed(ShiftingGuard(guard), "arm"); Δt_frame = 1//10)
+        for (guard, policy, observed, phase) in (
+                # `armed && margin`, whose first branch passes the probe
+                ((q, arm) -> q > 0.25 && q - 0.53, false, Float64, :round),
+                (nonlocalized(0), false, Int, :round), (nonlocalized("no"), false, String, :round),
+                (nonlocalized(nothing), false, Nothing, :round),
+                (nonlocalized(missing), false, Missing, :round),
+                (localized(true), true, Bool, :arrival), (localized(false), true, Bool, :arrival),
+                (localized(1), true, Int, :arrival), (localized("no"), true, String, :arrival),
+                (localized(nothing), true, Nothing, :arrival),
+                (localized(missing), true, Missing, :arrival),
+                (trial(true), true, Bool, :trial), (trial(false), true, Bool, :trial))
+            sim = Simulation(fed(ShiftingGuard(guard, policy), "arm"); Δt_frame = 1//10)
             init!(sim, set(u = (in = false,)))
             err = failure(() -> run!(sim; t_end = 1.0))
             @test err isa StepError{GuardForm}
-            @test err.cause == GuardForm(; path = "c", event = :fire, observed, probed)
+            @test err.cause == GuardForm(; path = "c", event = :fire, localized = policy, observed)
             @test err.cursor.path == "c" && err.cursor.fn === :guard && err.cursor.phase === phase
             @test lifecycle(sim) === :errored
             @test modes(sim, "c").k == 0
@@ -1260,25 +1262,25 @@ function failures_conformance()
     end
 
     @testset "a guard's form is held at boundary zero, at the θ = 0 validation and in replay (§9.5, §10.4, §14.5)" begin
-        for (guard, probed, observed) in (((q, arm) -> arm ? q - 0.53 : false, Bool, Float64),
-                                          ((q, arm) -> arm ? true : q - 0.53, Float64, Bool))
-            sim = Simulation(fed(ShiftingGuard(guard), "arm"); Δt_frame = 1//10)
+        for (guard, policy, observed) in (((q, arm) -> arm ? q - 0.53 : false, false, Float64),
+                                          ((q, arm) -> arm ? true : q - 0.53, true, Bool))
+            sim = Simulation(fed(ShiftingGuard(guard, policy), "arm"); Δt_frame = 1//10)
             err = failure(() -> init!(sim, set(u = (in = true,))))
             @test err isa StepError{GuardForm} && err.host === :boundary_zero
-            @test err.cause.probed === probed && err.cause.observed === observed
-            err = reproduction(fed(ShiftingGuard(guard), "arm"), 2)
+            @test err.cause.localized === policy && err.cause.observed === observed
+            err = reproduction(fed(ShiftingGuard(guard, policy), "arm"), 2)
             @test err isa StepError{GuardForm} && err.host === :loop
         end
         # The input drained at the top of frame 6 changes the form at the step's start alone.
         validation(q, arm) = arm && q < 0.55 ? false : q - 0.53
-        err = reproduction(fed(ShiftingGuard(validation), "arm"), 5)
+        err = reproduction(fed(ShiftingGuard(validation, true), "arm"), 5)
         @test err isa StepError{GuardForm} && err.cursor.phase === :validation
     end
 
     @testset "a guard whose branches share one form runs under either policy (§9.5, §10.4)" begin
-        for (guard, at) in (((q, arm) -> q > 0.25 && q ≥ 0.53, 0.6),
-                            ((q, arm) -> q > 0.25 ? q - 0.53 : -1.0, 0.53))
-            sim = Simulation(fed(ShiftingGuard(guard), "arm"); Δt_frame = 1//10)
+        for (guard, policy, at) in (((q, arm) -> q > 0.25 && q ≥ 0.53, false, 0.6),
+                                    ((q, arm) -> q > 0.25 ? q - 0.53 : -1.0, true, 0.53))
+            sim = Simulation(fed(ShiftingGuard(guard, policy), "arm"); Δt_frame = 1//10)
             init!(sim, set(u = (in = false,)))
             run!(sim; t_end = 1.0)
             @test lifecycle(sim) === :stopped

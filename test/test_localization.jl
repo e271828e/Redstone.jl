@@ -27,7 +27,7 @@ y_state(::ShortDomain, (; x)) = (q = x.q,)
 x_deriv(::ShortDomain, (; x, t)) = x.q > 0.2 ? throw(DomainError(x.q)) : (q = 1.0 + 40t,)
 short_domain_guard(::ShortDomain, (; x, u)) = x.q - u.level
 short_domain_handler(::ShortDomain, (; m)) = (x = (q = 0.0,), m = (count = m.count + 1,))
-state_events(::ShortDomain) = (hit = StateEvent(short_domain_guard, short_domain_handler),)
+state_events(::ShortDomain) = (hit = StateEvent(short_domain_guard, short_domain_handler; localized = true),)
 
 function test_localization()
     @testset "a localized event fires at t*, within tol of the true crossing (§10.4)" begin

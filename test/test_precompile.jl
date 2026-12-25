@@ -33,7 +33,7 @@ u_types(::Crossings) = Float64
 y_types(::Crossings) = (count = Int,)
 y_state(::Crossings, (; m)) = (count = m.count,)
 state_events(::Crossings) =
-    (cross = StateEvent((_, (; u)) -> u - 0.02, (_, (; m)) -> (m = (count = m.count + 1,),)),)
+    (cross = StateEvent((_, (; u)) -> u - 0.02, (_, (; m)) -> (m = (count = m.count + 1,),); localized = true),)
 
 struct Attitude <: AbstractComponent end
 x_init(::Attitude) = SVector(1.0, 0.0)

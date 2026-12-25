@@ -187,7 +187,7 @@ function test_library_sources()
         end
     end
 
-    @testset "the localized step jumps at the crossing (§2.3, §10.4, D-179)" begin
+    @testset "the localized step jumps at the crossing (§2.3, §10.4, D-566)" begin
         sim = Simulation(step_model(Step(t_step = 0.25)); Δt_frame = 1//10)
         init!(sim, set())
         step!(sim; t_plus = 0.2)
@@ -199,7 +199,7 @@ function test_library_sources()
         @test step_events(step_model(Step(t_step = 0.25))).policies === (fire = :localized,)
     end
 
-    @testset "the non-localized step jumps at the first boundary at or after `t_step` (§2.3, §10.4, D-179)" begin
+    @testset "the non-localized step jumps at the first boundary at or after `t_step` (§2.3, §10.4, D-566)" begin
         sim = Simulation(step_model(Step(t_step = 0.25, localized = false)); Δt_frame = 1//10)
         init!(sim, set())
         step!(sim; t_plus = 0.2)
@@ -232,7 +232,7 @@ function test_library_sources()
         @test build(step_model(Step(t_step = 0.25)); activations = (Float64, ServiceDual)) isa Build
     end
 
-    @testset "the sequence publishes its values between its breakpoints, each jump at its crossing or at the next boundary (§2.3, §10.4, D-179)" begin
+    @testset "the sequence publishes its values between its breakpoints, each jump at its crossing or at the next boundary (§2.3, §10.4, D-566)" begin
         @test y_types(Sequence(times = (0.25,), values = (0.0, 1.0))) == Pinned{Float64}    # D-312
         h = 1//10
         bracket_width = Simulation(step_model(Step(t_step = 0.25)); Δt_frame = h).model.deployment.localization_tol * h    # in time (§10.4)

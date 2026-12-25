@@ -92,9 +92,9 @@ m_init(::GroundContact) = (contact = false,)
 u_types(::GroundContact) = (h = Float64,)
 y_types(::GroundContact) = (contact = Bool,)
 y_state(::GroundContact, (; m)) = (contact = m.contact,)
-contact_guard(gear::GroundContact, (; u)) = gear.h_ground - u.h     # sign form: localized
+contact_guard(gear::GroundContact, (; u)) = gear.h_ground - u.h     # sign form
 contact_handler(::GroundContact, _) = (m = (contact = true,),)
-state_events(::GroundContact) = (touchdown = StateEvent(contact_guard, contact_handler),)
+state_events(::GroundContact) = (touchdown = StateEvent(contact_guard, contact_handler; localized = true),)
 
 """
     level_flight(; V = 50.0, h = 1000.0)

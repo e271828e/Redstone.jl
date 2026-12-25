@@ -1517,17 +1517,17 @@ y_state(::ThrowingGuard, (; x)) = (p = x.a,)
 x_deriv(::ThrowingGuard, (; x)) = (; a = 0.0)
 throwing_guard(::ThrowingGuard, (; x)) = error("guard boom")
 throwing_guard_handler(::ThrowingGuard, (; x)) = (x = (; a = 0.0),)
-state_events(::ThrowingGuard) = (e = StateEvent(throwing_guard, throwing_guard_handler),)
+state_events(::ThrowingGuard) = (e = StateEvent(throwing_guard, throwing_guard_handler; localized = false),)
 
 struct ThrowingHandler <: AbstractComponent end
 x_init(::ThrowingHandler) = (; a = 0.0)
 y_types(::ThrowingHandler) = (p = Float64,)
 y_state(::ThrowingHandler, (; x)) = (p = x.a,)
 x_deriv(::ThrowingHandler, (; x)) = (; a = 0.0)
-# A sign-form guard, so the probe reaches the handler with a policy in hand.
+# A guard its policy admits, so the probe reaches the handler.
 throwing_handler_guard(::ThrowingHandler, (; x)) = x.a - 1.0
 throwing_handler(::ThrowingHandler, (; x)) = error("handler boom")
-state_events(::ThrowingHandler) = (e = StateEvent(throwing_handler_guard, throwing_handler),)
+state_events(::ThrowingHandler) = (e = StateEvent(throwing_handler_guard, throwing_handler; localized = true),)
 
 struct ThrowingProjection <: AbstractComponent end
 x_init(::ThrowingProjection) = (; a = 0.0)
@@ -1611,7 +1611,7 @@ y_state(::GuardReadsS, (; x)) = (p = x.a,)
 x_deriv(::GuardReadsS, (; x)) = (; a = 0.0)
 guard_reads_s(::GuardReadsS, (; s)) = s.n > 0
 guard_reads_s_handler(::GuardReadsS, (; x)) = (x = (; a = 0.0),)
-state_events(::GuardReadsS) = (e = StateEvent(guard_reads_s, guard_reads_s_handler),)
+state_events(::GuardReadsS) = (e = StateEvent(guard_reads_s, guard_reads_s_handler; localized = false),)
 
 # The type match's negative: a `FieldError` on the author's own struct inside
 # a stage is not a bundle miss, and frames as the plain frame with the
@@ -2160,7 +2160,7 @@ m_init(::BareWrongModes) = false
 x_deriv(::BareWrongModes, _) = 1.0
 bare_wrong_guard(::BareWrongModes, (; x)) = x - 0.5
 bare_wrong_handler(::BareWrongModes, _) = (x = (q = 0.0,), m = 1)
-state_events(::BareWrongModes) = (flip = StateEvent(bare_wrong_guard, bare_wrong_handler),)
+state_events(::BareWrongModes) = (flip = StateEvent(bare_wrong_guard, bare_wrong_handler; localized = true),)
 
 # `(;)`, the retired spelling of the empty store, one per store. `TupleModes`
 # carries a vocabulary fault in its other store: the only finding is still the
@@ -3029,7 +3029,7 @@ y_feedthrough(::JumpMarkedReader, (; x, u)) = x.q > 5 ? u.a + u.b : u.a
 x_deriv(::JumpMarkedReader, _) = (q = 1.0,)
 marked_jump_guard(::JumpMarkedReader, (; x)) = x.q - 0.25
 marked_jump_handler(::JumpMarkedReader, _) = (x = (q = 10.0,),)
-state_events(::JumpMarkedReader) = (jump = StateEvent(marked_jump_guard, marked_jump_handler),)
+state_events(::JumpMarkedReader) = (jump = StateEvent(marked_jump_guard, marked_jump_handler; localized = true),)
 # Reads the reason does not name: `u` where no input is declared, and a field
 # named like the marked face off the author's own tuple, at the probe and past it.
 struct InputlessReader <: AbstractComponent end

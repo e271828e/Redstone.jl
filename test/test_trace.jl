@@ -1549,7 +1549,7 @@ ramp_low(::GuardedRamp, (; x)) = x.q ≥ 0.25
 ramp_high(::GuardedRamp, (; x)) = x.q ≥ 10.0
 ramp_count(::GuardedRamp, (; m)) = (m = (n = m.n + 1,),)
 state_events(::GuardedRamp{names}) where {names} =
-    NamedTuple{names}(Tuple(StateEvent(name === :low ? ramp_low : ramp_high, ramp_count)
+    NamedTuple{names}(Tuple(StateEvent(name === :low ? ramp_low : ramp_high, ramp_count; localized = false)
                             for name in names))
 
 # A tick that raises an `InterruptException` when armed: a synchronous throw from
