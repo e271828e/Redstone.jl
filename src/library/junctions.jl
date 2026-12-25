@@ -8,7 +8,7 @@
 # allocate at every sweep.
 """The names `P` stands for, a count's numbered under `prefix`."""
 @generated resolve_names(::Val{prefix}, ::Val{P}) where {prefix, P} =
-    QuoteNode(P isa Int ? ntuple(i -> Symbol(prefix, i), P) : P)
+    QuoteNode(P isa Int ? ntuple(i -> Symbol(prefix::Symbol, i), P) : P)
 
 """Throw an `ArgumentError` unless `ports` is a positive count or distinct names."""
 check_ports(owner, kind, n::Int) = n ≥ 1 ||

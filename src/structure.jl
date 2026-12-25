@@ -333,10 +333,10 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
                 check_contract_names(path, declared, diags)
             end
             # A refused primitive's `CONTINUOUS` is read by nothing: the walk's
-            # diagnostics throw first.
+            # diagnostics throw first. The closure holds its captures untyped (see `_as_type`).
             push!(structure.components,
-                  ComponentEntry(path, comp, declared, something(tier, CONTINUOUS),
-                                 _extend(chain, link), scope))
+                  ComponentEntry(path::String, comp::AbstractComponent, declared,
+                                 something(tier, CONTINUOUS), _extend(chain, link), scope::Timing))
             structure.component_index[path] = length(structure.components)
             WALK_FACES[][comp] = (String.(keys(declared.ins)), String.(keys(declared.outs)))
             # A root's `u_types` keys are its root inputs (§8.6, §11.3, D-208).
@@ -402,12 +402,12 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
             endpoints = _endpoints(inner)
             isempty(endpoints) &&                 # an entry declared empty (D-210)
                 push!(diags, UnknownPort(entry = String(entry), endpoint = :connection,
-                                        path = path, port = Symbol(face)))
-            isempty(path) && push!(structure.root_inputs, Symbol(face))
+                                        path = path, port = Symbol(face)::Symbol))
+            isempty(path) && push!(structure.root_inputs, Symbol(face)::Symbol)
             for endpoint in endpoints
                 consumer = resolve_endpoint(structure, entry, level, endpoint, :consumer, diags)
                 consumer === nothing ||
-                    _wire!(structure, level.wires, wired, (path, Symbol(face)), consumer, entry,
+                    _wire!(structure, level.wires, wired, (path, Symbol(face)::Symbol), consumer, entry,
                            diags)
             end
         end
@@ -417,8 +417,8 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
             producer = resolve_endpoint(structure, entry, level, source, :producer, diags)
             producer === nothing && continue
             # A face declared twice is refused by its name alone, above.
-            push!(level.wires, producer => (path, Symbol(face)))
-            structure.feeds[(path, Symbol(face))] = producer
+            push!(level.wires, producer => (path, Symbol(face)::Symbol))
+            structure.feeds[(path, Symbol(face)::Symbol)] = producer
         end
     end
     nothing
@@ -494,7 +494,7 @@ function _well_formed(declaration::Symbol, @nospecialize(entry::Pair))
 end
 
 function _spelled(@nospecialize(value))
-    text = repr(value; context = :limit => true)
+    text = invokelatest(repr, value; context = :limit => true)::String    # (see `_as_type`)
     length(text) > 80 ? first(text, 80) * "…" : text
 end
 

@@ -171,13 +171,18 @@ reads(b::AbstractBinding) = _refuse_binding(typeof(b), :reads_missing,
     refuse(BindingContractMismatch(binding = _typename(binding_type), reason = reason,
                                    observed = observed, text = _typename(binding_type) * fault))
 
+# `which` prints on its error path, where it names the candidates of an ambiguous
+# call, and a package's method of `print` would invalidate it (see `_as_type`).
+"""The method `fn` runs on arguments of `types`."""
+_method(@nospecialize(fn), types::Type...) = invokelatest(which, fn, Tuple{types...})::Method
+
 # Design: §11.6.
 """Throw `BindingContractMismatch` where a binding's traits disagree with its methods."""
 function check_binding(b::AbstractBinding)
     binding_type = typeof(b)
     input_side, output_side, greedy = is_input(b), is_output(b), is_greedy(b)
-    claims_drifted = which(claims, Tuple{binding_type}) !== which(claims, Tuple{AbstractBinding})
-    reads_drifted = which(reads, Tuple{binding_type}) !== which(reads, Tuple{AbstractBinding})
+    claims_drifted = _method(claims, binding_type) !== _method(claims, AbstractBinding)
+    reads_drifted = _method(reads, binding_type) !== _method(reads, AbstractBinding)
     greedy && !input_side && _refuse_binding(binding_type, :greedy_without_input,
         " declares `is_greedy` without `is_input` — greediness is a claim source within " *
         "the input side, and a source without its side is meaningless (§11.6)")
@@ -204,8 +209,8 @@ function check_device(dev::AbstractDevice, b::AbstractBinding)
     # type: a `loop(::device_type, ::DeviceHandle)` is a method, one narrowed on
     # the binding is too, and `Tuple{device_type,Any}` would see neither
     handle_type = DeviceHandle{typeof(b)}
-    which(loop, Tuple{device_type,handle_type}) ===
-        which(loop, Tuple{AbstractDevice,handle_type}) &&
+    _method(loop, device_type, handle_type) ===
+        _method(loop, AbstractDevice, handle_type) &&
         _refuse_device(_typename(device_type), :no_loop,
             " defines no `loop` method for its handle — the task body is the " *
             "authoring contract's one mandatory function, and a `loop` may narrow its " *

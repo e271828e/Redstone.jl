@@ -140,10 +140,16 @@ Traps the code does not warn about, each hit more than once while building.
   can change its type or its keys with the state, and the probe sees one. The
   check is on the type, so it folds away in a frame (`_check_handler_keys`,
   and a guard's in `_commit!`);
-- **a function that users extend is called through `invokelatest`** wherever
-  the image holds its caller. Otherwise the user's first method throws that
-  compiled code away. For the same reason the package adds no method to a Base
-  function on a type of types, such as `show(::IO, ::Type{Marker})`;
+- **compiled code never calls a function that others extend on a value of
+  unknown type.** A method that a user or a package adds to it throws the code
+  away, with all its callers. This covers declarations, device methods and Base
+  functions. Assert the value's type, as in `String(nameof(fn))::String`. Where
+  it cannot be known, call through `invokelatest`, assert the result and point
+  to `_as_type`'s comment, but never in a frame, since the call is slow and can
+  box. The package adds no method to a Base function on a type of types either.
+  Do not reshape an expression to avoid a small loss. Some package will always
+  get through, and a loss costs compile time once a session, never a result.
+  `test_precompile.jl` guards the large ones;
 - **a dynamic call slows down where one call site meets many types.** The walk
   over the chunks therefore spreads its calls over several sites. A change
   there is timed up to 300 distinct component types, since 64 show nothing;

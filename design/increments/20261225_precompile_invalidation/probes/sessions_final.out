@@ -1,0 +1,24 @@
+# ms compiled by repl.jl. "before": 46ed91e1. "after": its 11 reshaped expressions undone, dense! not yet. The two ran side by side.
+package before after
+plain 285 285
+ComponentArrays 292 603
+CairoMakie 298 774
+DataFrames 296 575
+CSV 292 332
+Unitful 295 448
+ControlSystemsBase 303 439
+OrdinaryDiffEq 295 555
+Plots 294 402
+Symbolics 301 962
+all_26_undone_beside_ComponentArrays - 4808
+# e27d2823, one run each on a busier machine
+plain 354
+ComponentArrays 696
+CairoMakie 821
+DataFrames 639
+CSV 371
+Unitful 499
+ControlSystemsBase 501
+OrdinaryDiffEq 709
+Plots 535
+Symbolics 1001

@@ -2,6 +2,10 @@
 struct QuietValue end
 Base.show(::IO, ::QuietValue) = nothing
 
+# A value whose `string` is itself, no `String`, as a fixed-width string type's (§13.2).
+struct SelfSpelled end
+Base.string(value::SelfSpelled) = value
+
 # --- the diagnostic channel and the framework status (§11.8; increments 13–14) --
 # report! from the author's loop body, the per-writer single-writer cells with
 # their ring-plus-counts bound, the frame-top fold beside the staging drain,
@@ -879,6 +883,16 @@ function diagnostics_kind_set()
     # state the fix, show the list in hand. Nothing outside this testset may
     # `occursin` on a rendered diagnostic; a wording change is free everywhere else
     # and lands here.
+    @testset "a refusal shows a value whose `string` returns no `String` (§13.2)" begin
+        for (refused_call, parameter) in ((() -> deployed(; firing_budget = SelfSpelled()), :firing_budget),
+                                          (() -> step!(opened(); frames = SelfSpelled()), :frames))
+            d = only(refusals(refused_call))
+            @test d.reason === :range && d.value === SelfSpelled()
+            @test (d isa DeploymentInvalid ? d.parameter : d.argument) === parameter
+            @test occursin("got ", message(d)) && occursin("SelfSpelled()", message(d))
+        end
+    end
+
     @testset "rendering: the carrier compiler-style, the didactic style (§13.1, §13.2)" begin
         # Two kinds × two paths: groups in first-appearance order, paths sorted
         # within a group, the kind name leading each line, the count line above.

@@ -80,7 +80,7 @@ such as [`init!`](@ref), [`frame!`](@ref), [`restore!`](@ref),
 See also [`Deployment`](@ref), [`Simulation`](@ref), [`init!`](@ref),
 [`frame!`](@ref).
 """
-mutable struct Model{T,E,S}
+mutable struct Model{T,E<:Executor{T},S}
     const deployment::Deployment
     const exec::E
     const stepper::S   # the seam's backend (§10.2), `nothing` on a service's scratch
@@ -245,7 +245,7 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     exec = model.exec
     nominal = _scratch(model, Float64)
     nominal_exec = nominal.exec
-    nominal_exec.xbuf .= _drop_partials.(exec.xbuf)
+    map!(_drop_partials, nominal_exec.xbuf, exec.xbuf)
     _write_stores!(nominal_exec, _held_values(exec))
     for face in build.structure.root_inputs
         addr = nominal_exec.act.layout.addr[("", face)]

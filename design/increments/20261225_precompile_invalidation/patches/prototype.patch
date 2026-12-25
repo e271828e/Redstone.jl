@@ -1,0 +1,1655 @@
+diff --git a/design/rules/code_rules.md b/design/rules/code_rules.md
+index 0727e4c1..4ad8db92 100644
+--- a/design/rules/code_rules.md
++++ b/design/rules/code_rules.md
+@@ -145,10 +145,16 @@ Traps the code does not warn about, each hit more than once while building.
+   can change its type or its keys with the state, and the probe sees one. The
+   check is on the type, so it folds away in a frame (`_check_handler_keys`,
+   and a guard's in `_commit!`);
+-- **a function that users extend is called through `invokelatest`** wherever
+-  the image holds its caller. Otherwise the user's first method throws that
+-  compiled code away. For the same reason the package adds no method to a Base
+-  function on a type of types, such as `show(::IO, ::Type{Marker})`;
++- **compiled code never calls a function that others extend on a value of
++  unknown type.** A method that a user or a package adds to it throws the code
++  away, with all its callers. This covers the declarations, the device methods
++  and Base's own functions, such as `convert`, `==`, `print` or `1:n`, even
++  where Base calls them inside `union` or `ntuple`. Give the value its type
++  first, as in `String(nameof(fn))::String`. `Base.@nospecializeinfer` is not
++  enough. Where the type cannot be known, call through `invokelatest`, assert
++  the result and point to `_as_type`'s comment. Never do so in a frame, since
++  the call is slow and can box. For the same reason the package adds no method
++  to a Base function on a type of types, such as `show(::IO, ::Type{Marker})`;
+ - **a dynamic call slows down where one call site meets many types.** The walk
+   over the chunks therefore spreads its calls over several sites. A change
+   there is timed up to 300 distinct component types, since 64 show nothing;
+diff --git a/src/assembly.jl b/src/assembly.jl
+index e1a932bd..8aafb3af 100644
+--- a/src/assembly.jl
++++ b/src/assembly.jl
+@@ -108,25 +108,26 @@ function _children(path::String, @nospecialize(comp))
+             # sugar keys on it (§8.7).
+             _named_child!(diags, path, name, name) || continue
+             for (key, element) in zip(element_keys, elements)
++                key_name = string(key)::String
+                 key isa Symbol && !_named_child!(diags, path, name, key) && continue
+                 contributor = "$(bare ? "name-transparent " : "")container field `$name`, element `$key`"
+                 # Neither collision is a duplicate child name, so
+                 # `_check_child_names` cannot see it (§8.5, D-211, D-212).
+                 hit = false
+-                if bare && string(key) == string(name)
+-                    push!(diags, ChildNameCollision(path = path, name = string(key),
++                if bare && key_name == string(name)
++                    push!(diags, ChildNameCollision(path = path, name = key_name,
+                                                    reason = :sample_times_sugar,
+                                                    declarations = [contributor], field = name))
+                     hit = true
+                 end
+-                if bare && string(key) in shadowable
+-                    push!(diags, ChildNameCollision(path = path, name = string(key),
++                if bare && key_name in shadowable
++                    push!(diags, ChildNameCollision(path = path, name = key_name,
+                                                    reason = :sibling_field,
+                                                    declarations = [contributor]))
+                     hit = true
+                 end
+                 hit && continue
+-                push!(kids, Child(bare ? string(key) : string(name, "/", key), name, element))
++                push!(kids, Child(bare ? key_name : string(name, "/", key_name), name, element))
+                 push!(contributors, contributor)
+             end
+         end
+@@ -189,7 +190,7 @@ _bears_component(@nospecialize(v)) = (v isa NamedTuple || v isa Tuple) &&
+ # `ContainerMixed` before `TransparentContainerUnknown`.
+ function _check_transparent(path::String, @nospecialize(comp), transparent_field, diags::Vector{Diagnostic})
+     transparent_field === nothing && return nothing
+-    container = transparent_field in fieldnames(typeof(comp)) &&
++    container = any(name -> name === transparent_field, fieldnames(typeof(comp))) &&
+                 _is_container(getfield(comp, transparent_field))
+     container && getfield(comp, transparent_field) isa NamedTuple && return nothing
+     push!(diags, TransparentContainerUnknown(path = path, field = transparent_field,
+@@ -229,7 +230,7 @@ where `path` names the child alone, or `nothing` with the refusal in `diags`.
+ """
+ function resolve_terminal(entry::Union{String,WireEntry}, base::String, kids::Vector{Child},
+                           path::AbstractString, diags::Vector{Diagnostic}; from_body::Bool = false)
+-    segments = String.(split(path, '/'))
++    segments = String.(split(String(path)::String, '/'))
+     if isempty(last(segments))
+         push!(diags, PathResolution(path = from_body ? COMPONENT_PATH[] : base,
+                                    entry = String(entry), spelling = String(path),
+diff --git a/src/build.jl b/src/build.jl
+index 1664847e..7e1c67e7 100644
+--- a/src/build.jl
++++ b/src/build.jl
+@@ -292,7 +292,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+             return false
+         end
+         eltypes = leaf_eltypes(P)
+-        addr[(path, name)] = CellAddr{P,length(eltypes)}(Tuple(get(offsets, L, 0) for L in eltypes))
++        addr[(path, name)] = CellAddr{P}(Tuple(get(offsets, L, 0) for L in eltypes))
+         for L in eltypes
+             offsets[L::DataType] = get(offsets, L, 0) + count(==(L), cell_types(P))
+         end
+@@ -373,8 +373,8 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
+         isempty(flag_ports) && continue
+         reason = at_component(() -> invoke_declaration(stop_reason, entry.instance), entry.path)
+         for port_name in flag_ports
+-            requesters[addr[(entry.path, port_name)].offsets[1] + 1] =
+-                Requester(entry.path, port_name, reason)
++            requesters[addr[(entry.path, port_name)].offsets[1]::Int + 1] =
++                Requester(entry.path, port_name, _as_type(String, reason))
+         end
+     end
+     all(i -> isassigned(requesters, i), eachindex(requesters)) ||
+@@ -869,7 +869,7 @@ Probe stage 2 in execution order, then the update laws and `x_projection`, and
+ return the complete products, a frozen component's taken from `carry`.
+ """
+ function probe_stage2(structure::Structure, decls::Vector{Decls},
+-                      stage1, order::Vector{Int}, layout::Layout,
++                      stage1::Vector{Keyed}, order::Vector{Int}, layout::Layout,
+                       workspaces::Vector, carry, ::Type{T}) where {T}
+     # A product is read by name, never sliced for a name list, which the
+     # `Outputs` holds.
+@@ -976,7 +976,7 @@ function probe_events(structure::Structure, act::Activation{Float64})
+             end
+             spelled_value(Keyed(declared_events.names, event_policies, false)), bundle_fields
+         end
+-        push!(rows, ComponentEvents(path, policies, bundle_fields))
++        push!(rows, ComponentEvents(path, policies, bundle_fields::Tuple))
+     end
+     Events(rows)
+ end
+@@ -1056,7 +1056,9 @@ end
+ # Design: §9.7, D-518.
+ initial_blocks(sizes::Vector{Pair{DataType,Int}}) =
+     NamedTuple{tuple((_cell_key(L) for (L, _) in sizes)...)}(
+-        tuple((L <: Enum ? fill(first(instances(L)), n) : zeros(L, n) for (L, n) in sizes)...))
++        tuple((invokelatest(_initial_block, L, n) for (L, n) in sizes)...))    # (see `_as_type`)
++_initial_block(::Type{L}, n::Int) where {L} = zeros(L, n)
++_initial_block(::Type{L}, n::Int) where {L<:Enum} = fill(first(instances(L)), n)
+ 
+ # Design: §10.6, §12.7.
+ """The `(path, event)` of every event in the global order, which the priors are indexed by."""
+diff --git a/src/checkpoint.jl b/src/checkpoint.jl
+index 14b56fb3..71611b4d 100644
+--- a/src/checkpoint.jl
++++ b/src/checkpoint.jl
+@@ -129,7 +129,7 @@ _detach(cp::Checkpoint) = Checkpoint(_detach(cp.state), cp.frame, cp.boundary)
+ """Collect into `diags` a `CheckpointMismatch` when `expected` and `found` differ."""
+ _compare!(diags::Vector{Diagnostic}, what::Symbol, path::String, name::Union{Nothing,Symbol},
+           expected, found) =
+-    expected == found ? nothing :
++    invokelatest(==, expected, found)::Bool ? nothing :      # (see `_as_type`)
+     push!(diags, CheckpointMismatch(; what, path, name, expected, found))
+ 
+ # Design: §11.5, §12.6, §12.7, D-274.
+@@ -177,11 +177,12 @@ Collect into `diags` one `CheckpointMismatch` per table address that differs
+ between the `recorded` and `target` layouts.
+ """
+ function _check_addresses!(diags::Vector{Diagnostic}, recorded::Layout, target::Layout)
+-    places(layout) = Dict(key => (_port_type(addr), addr.offsets) for (key, addr) in layout.addr)
++    places(layout) = Dict{Tuple{String,Symbol},Any}(key => (_port_type(addr), addr.offsets)
++                                                    for (key, addr) in layout.addr)
+     recorded_addrs, target_addrs = places(recorded), places(target)
+     port_keys = sort!(collect(union(keys(recorded_addrs), keys(target_addrs))))
+     reported = length(diags)
+-    for differs in (((a, b) -> a === nothing || b === nothing || a[1] != b[1]), !=)
++    for differs in (((a, b) -> a === nothing || b === nothing || a[1] !== b[1]), !==)
+         for key in port_keys
+             expected, found = get(recorded_addrs, key, nothing), get(target_addrs, key, nothing)
+             differs(expected, found) &&
+diff --git a/src/conditions.jl b/src/conditions.jl
+index 35d777c4..3e513f14 100644
+--- a/src/conditions.jl
++++ b/src/conditions.jl
+@@ -342,7 +342,8 @@ function _flat(node::Override, path::String, @nospecialize(level), origin::Strin
+     layered = CEntry[]
+     for (i, layer) in enumerate(node.layers)
+         label = i == 1 ? "override[base]" : "override[patch $(i - 1)]"
+-        layer_entries = _flat(layer, path, level, _step(origin, label), structure, decls, diags)
++        layer_entries = _flat(layer, path, level, _step(origin, label), structure, decls,
++                              diags)::Vector{CEntry}
+         _check_duplicates!(layer_entries, diags)
+         for entry in layer_entries
+             overridden = findfirst(a -> _key(a) == _key(entry), layered)
+@@ -397,7 +398,7 @@ function resolve_condition(node::ConditionNode, build::Build, ::Type{T} = Float6
+     nominal = activation(build, Float64)   # the declared types, which a constant converts to
+     decls, layout = act.decls, act.layout
+     diags = Diagnostic[]
+-    entries = _flat(node, "", first(structure.levels).instance, "", structure, decls, diags)
++    entries = _flat(node, "", first(structure.levels).instance, "", structure, decls, diags)::Vector{CEntry}
+     _check_duplicates!(entries, diags)
+ 
+     xs = Tuple{Int,Any}[]
+diff --git a/src/dataplane.jl b/src/dataplane.jl
+index 2ef8f2a6..b4d685b7 100644
+--- a/src/dataplane.jl
++++ b/src/dataplane.jl
+@@ -376,14 +376,14 @@ before it reports the other findings.
+     findings = Diagnostic[]
+     for write in writes
+         (key, value) = write
+-        face = Symbol(key)
++        face = Symbol(key)::Symbol
+         face_position = findfirst(==(face), writer.faces)
+         if face_position === nothing && writer.is_device
+             push!(findings, OutOfClaimEntry(face, value, writer.faces,
+                                             face_incumbent(claimed_by, face)))
+             continue
+-        elseif face_position === nothing && !any(r -> first(r) === face, layout.root_inputs)
+-            root_faces = Symbol[f for (f, _) in layout.root_inputs]
++        elseif face_position === nothing && !any(r -> first(r) === face, (layout::Layout).root_inputs)
++            root_faces = Symbol[f for (f, _) in (layout::Layout).root_inputs]
+             push!(findings, ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
+                 argument = face, value = value, related = root_faces, text =
+                 "`stage!` writes root inputs, and `$face` is no root input face — the root's " *
+@@ -392,7 +392,7 @@ before it reports the other findings.
+         end
+         # A harness face off the surface is a root input still, and its value is
+         # checked against the declared type before the roster is read (D-494).
+-        declared = face_position === nothing ? _port_type(layout.addr[("", face)]) :
++        declared = face_position === nothing ? _port_type((layout::Layout).addr[("", face)]) :
+                                                writer.types[face_position]
+         if fieldtype(typeof(write), 2) !== declared    # `_typed_position`'s comparison
+             push!(findings, writer.is_device ? EntryTypeMismatch(face, value, declared) :
+@@ -731,7 +731,7 @@ _keep_logs_mapped() = (LOG_EXITING[] = true; nothing)
+ # nothing. Only the collector unmaps, so a reader holding a log never meets
+ # unmapped memory. The counts fall in a finalizer, which may not lock.
+ """A zeroed array of `dims` mapped for a log or a trace."""
+-function _reserved(::Type{A}, dims::Tuple) where {A<:Array}
++function _reserved(::Type{A}, dims::Dims) where {A<:Array}
+     n_elements = *(dims...)   # never `prod`, which a package's `mapreduce` method would invalidate
+     n_elements == 0 && return A(undef, dims)
+     # `elsize`, since an array's stride passes `sizeof` for a real of 3, 5, 6 or 7 bytes
+@@ -810,7 +810,7 @@ function _slot_bytes(signals::Bool, status::Bool, ranges::NamedTuple, blocks::Na
+     bytes = sizeof(LogStamp)
+     if signals
+         for (kept, block) in zip(values(ranges), values(blocks))
+-            bytes += Base.elsize(typeof(block)) * sum(length, kept; init = 0)
++            bytes += Base.elsize(typeof(block))::Int * sum(length, kept; init = 0)::Int
+         end
+     end
+     status ? bytes + sizeof(PacerStatus) + n_writers * sizeof(WriterRow) : bytes
+@@ -973,7 +973,7 @@ function _logged_addr(addr::CellAddr{P,K}, ranges::NamedTuple) where {P,K}
+         end
+         found || return nothing
+     end
+-    CellAddr{P,K}(Tuple(offsets))
++    CellAddr{P}(Tuple(offsets))::CellAddr{P,K}
+ end
+ 
+ # Design: §11.2.
+diff --git a/src/declare.jl b/src/declare.jl
+index 3a41e346..75727d20 100644
+--- a/src/declare.jl
++++ b/src/declare.jl
+@@ -828,12 +828,13 @@ _declares(fn, @nospecialize(comp), extra...) =
+ 
+ _declares_workspace(@nospecialize(comp)) = _declares(ws_init, comp, Type{Float64})
+ 
+-# A loop, because a comprehension's closure would capture `comp` (see `_walk!`).
++# A loop, because a comprehension's closure would capture `comp` (see `_walk!`), and
++# `===`, because `in` compares by `==`, which a package's callable may extend.
+ """The names of the functions of `family` that `comp` defines, in the family's order."""
+ function defined_names(family::Vector{Function}, @nospecialize(comp))
+     found = Symbol[]
+     for fn in family
+-        (fn in STAGE_FAMILY ? has_stage(fn, comp) :
++        (any(member -> member === fn, STAGE_FAMILY) ? has_stage(fn, comp) :
+          fn === ws_init ? _declares_workspace(comp) : _declares(fn, comp)) &&
+             push!(found, nameof(fn))
+     end
+@@ -985,7 +986,7 @@ const LEGAL_BUNDLE = Dict(
+     (:handler, CONTINUOUS)          => (:x, :m, :y, :u, :t, :ws))
+ 
+ _tier_names(tier::Tier) =
+-    union((fields for ((_, set_tier), fields) in LEGAL_BUNDLE if set_tier === tier)...)
++    unique!(Symbol[name for ((_, set_tier), fields) in LEGAL_BUNDLE if set_tier === tier for name in fields])
+ 
+ # Design: §5.2, D-195.
+ """The class of a bundle field the component's bundle lacks."""
+@@ -1088,7 +1089,7 @@ end
+ function invoke_probed(fn, family::Symbol, entry, @nospecialize(bundle::NamedTuple))
+     path, tier = entry.path, entry.tier
+     try
+-        fn(entry.instance, bundle)
++        invokelatest(fn, entry.instance, bundle)    # (see `invoke_declaration`)
+     catch err
+         _passes_frame(err) && rethrow()
+         withheld = withheld_faces(entry.declared)
+diff --git a/src/deployment.jl b/src/deployment.jl
+index 5ed5f023..5b93f9c3 100644
+--- a/src/deployment.jl
++++ b/src/deployment.jl
+@@ -12,7 +12,8 @@ Return `value` as a `Rational{Int}`, or record its refusal in `diags` and return
+ """
+ function _exact(name::Symbol, value::Union{Integer,Rational{<:Integer}},
+                 diags::Vector{Diagnostic})
+-    exact = _exact_or_nothing(() -> Rational{Int}(value))
++    # (see `_as_type`)
++    exact = _exact_or_nothing(() -> invokelatest(Rational{Int}, value)::Rational{Int})
+     exact === nothing && push!(diags, _not_positive_finite(name, value))
+     exact
+ end
+@@ -35,10 +36,11 @@ _not_positive_finite(parameter::Symbol, value) = _parameter_range(parameter, val
+     "must be positive and finite in `Rational{Int}`",
+     parameter === :h_min ? "§10.2" : parameter === :h_max ? "§10.5" : "§9.2")
+ 
++# The value is shown through `invokelatest` (see `_as_type`).
+ """A `DeploymentInvalid` `:range` for `value`, `must` saying what `parameter` takes."""
+ @noinline _parameter_range(parameter::Symbol, @nospecialize(value), must::String, citation::String) =
+     DeploymentInvalid(parameter = parameter, reason = :range, value = value,
+-                      text = "`$parameter` $must, got $value ($citation)")
++                      text = "`$parameter` $must, got $(invokelatest(string, value)::String) ($citation)")
+ 
+ # --- the typed schedule (§6.3, §8.7, §9.2, D-254) -------------------------------
+ 
+@@ -521,7 +523,9 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
+     _is_count(firing_budget) ||
+         push!(diags, _parameter_range(:firing_budget, firing_budget,
+             "must be an integer ≥ 1 within `Int`", "§10.6"))
+-    localization_tol isa Real && localization_tol > 0 && isfinite(localization_tol) ||
++    # (see `_as_type`)
++    localization_tol isa Real && invokelatest(>, localization_tol, 0)::Bool &&
++            invokelatest(isfinite, localization_tol)::Bool ||
+         push!(diags, _parameter_range(:localization_tol, localization_tol,
+             "must be a positive and finite real", "§10.4"))
+     _is_count(localization_budget) ||
+@@ -544,7 +548,7 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
+ end
+ 
+ # Design: §9.2, D-254.
+-Deployment(root::AbstractComponent; kw...) = Deployment(build(root); kw...)
++Deployment(root::AbstractComponent; kw...) = Deployment(build(root); values(kw)...)
+ 
+ # Design: §12.7, D-442, D-449, D-454.
+ # The build is not compared, since a what-if replay re-drives a recording
+diff --git a/src/devices.jl b/src/devices.jl
+index 6dd62047..3ff14481 100644
+--- a/src/devices.jl
++++ b/src/devices.jl
+@@ -569,7 +569,7 @@ end
+ 
+ """Whether `dev` has an `unblock!` method of its own."""
+ _unblocks(dev::AbstractDevice) =
+-    which(unblock!, Tuple{typeof(dev)}) !== which(unblock!, Tuple{AbstractDevice})
++    _method(unblock!, typeof(dev)) !== _method(unblock!, AbstractDevice)
+ 
+ # Design: §11.6, §11.8, §12.2, §12.4.
+ """
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index c973661e..2642be13 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -22,6 +22,26 @@ abstract type Diagnostic end
+ """The kinds of warning severity, logged or accounted and never thrown."""
+ abstract type Warning <: Diagnostic end
+ 
++# A Base function called on a value inference has no type for ties the compiled
++# caller to that function's method table, and a package's new method then throws
++# the caller away. `invokelatest` leaves no such edge.
++"""`value` as an `F`, by `convert` where it is not one."""
++_as_type(::Type{F}, @nospecialize(value)) where {F} =
++    value isa F ? value : invokelatest(convert, F, value)::F
++
++# The call sites hand over untyped values, which a struct's own constructor would
++# `convert` in the open (see `_as_type`).
++"""`Base.@kwdef` for a kind, whose constructor takes each field through `_as_type`."""
++macro diagnostic(definition)
++    head, body = definition.args[2], definition.args[3]
++    kind = Meta.isexpr(head, :(<:)) ? head.args[1] : head
++    declared = [Meta.isexpr(line, :(=)) ? line.args[1] : line for line in body.args if line isa Expr]
++    names = Symbol[field.args[1] for field in declared]
++    values = [:(_as_type($(field.args[2]), $(field.args[1]))) for field in declared]
++    push!(body.args, __source__, :($kind($(names...)) = new($(values...))))
++    esc(:(Base.@kwdef $definition))
++end
++
+ # Use `nameof`, never the type itself. Interpolating a type qualifies it by its
+ # module unless that module is the printing context, and some of these names
+ # ride a trace header (§11.5) matched on replay.
+@@ -31,11 +51,12 @@ _typename(type::Type) =
+                      string(nameof(type))
+ 
+ # Design: §13.2.
++# A parameter is spelled through `invokelatest` (see `_as_type`).
+ """A type spelled with its parameters, each unqualified, for the two container kinds."""
+ _typespell(type::Type) =
+     !(type isa DataType) || isempty(type.parameters) ? _typename(type) :
+     _typename(type) * "{" *
+-    join((p isa Type ? _typespell(p) : string(p) for p in type.parameters), ", ") * "}"
++    join(String[p isa Type ? _typespell(p) : invokelatest(string, p)::String for p in type.parameters], ", ") * "}"
+ 
+ # Design: §13.2, D-214.
+ severity(::Diagnostic) = :error  # COV_EXCL_LINE
+@@ -296,7 +317,7 @@ not the innocent downstream one the NaN would reach next. Thrown as a fail-fast
+ `DiagnosticError`, and the frame loop's catch site makes it a `StepError`
+ species.
+ """
+-Base.@kwdef struct NonfiniteState <: Diagnostic
++@diagnostic struct NonfiniteState <: Diagnostic
+     path::String
+     leaf::String     # the leaf's dotted spelling within the state, `"q"`, `"v[2]"`, `"x"` for a bare scalar (D-438)
+     value::Any       # the offending value: NaN, Inf or -Inf
+@@ -326,7 +347,7 @@ Base.showerror(io::IO, invariant::InternalInvariant) =
+ 
+ # Design: §8.4 w1, Appendix C.
+ """A wire end naming no port of the endpoint it resolved to, with that end's port list."""
+-Base.@kwdef struct UnknownPort <: Diagnostic
++@diagnostic struct UnknownPort <: Diagnostic
+     entry::String                            # the declaring method and entry
+     endpoint::Symbol                         # :source | :destination | :connection (D-210)
+     path::String = ""                        # the component that end resolved to
+@@ -353,7 +374,7 @@ end
+ 
+ # Design: §6.1, §8.4 w2.
+ """An input no local wire and no `input_wires` chain feeds."""
+-Base.@kwdef struct UnconnectedInput <: Diagnostic
++@diagnostic struct UnconnectedInput <: Diagnostic
+     path::String
+     face::Symbol
+     declared::Any                            # the declared entry type, at nominal
+@@ -371,7 +392,7 @@ message(d::UnconnectedInput) =
+ 
+ # Design: §6.1, §8.8.
+ """An input claimed twice, both producers named with their declarations."""
+-Base.@kwdef struct TwoProducers <: Diagnostic
++@diagnostic struct TwoProducers <: Diagnostic
+     path::String                             # the destination terminal's component
+     port::Symbol                             # the destination terminal's port
+     incumbent::String                        # the entry that claimed it first
+@@ -389,7 +410,7 @@ message(d::TwoProducers) =
+ A wire whose producer's declaration at `Float64` is not `<:` the consumer's
+ entry at `Float64`.
+ """
+-Base.@kwdef struct WireTypeMismatch <: Diagnostic
++@diagnostic struct WireTypeMismatch <: Diagnostic
+     path::String                             # the consumer
+     face::Symbol
+     declared::Any                            # the declared entry type
+@@ -408,7 +429,7 @@ message(d::WireTypeMismatch) =
+ A walking producer leaf feeding a pinned entry leaf of a continuous consumer, or
+ a producer that does not follow the scalar feeding an abstract entry that walks.
+ """
+-Base.@kwdef struct WalkingFaceAtFrozenEntry <: Diagnostic
++@diagnostic struct WalkingFaceAtFrozenEntry <: Diagnostic
+     path::String                             # the consumer
+     face::Symbol                             # its entry
+     producer_path::String
+@@ -447,7 +468,7 @@ end
+ 
+ # Design: §8.2.
+ """A root input whose consumers all declare abstract entries, so no type determines it."""
+-Base.@kwdef struct AbstractAtRoot <: Diagnostic
++@diagnostic struct AbstractAtRoot <: Diagnostic
+     face::Symbol
+     paths::Vector{String}                    # the consuming leaves
+     declared::Vector{Any}                    # their abstract entries
+@@ -474,7 +495,7 @@ comparison runs in the structure step's wire pass over the *concrete* entries
+ alone; an abstract co-consumer names no type to conflict with, and is checked
+ against the one the concrete entries fixed by the bound clause.
+ """
+-Base.@kwdef struct RootInputTypeConflict <: Diagnostic
++@diagnostic struct RootInputTypeConflict <: Diagnostic
+     face::Symbol                             # the root input face
+     paths::Vector{String}                    # the consuming components
+     declared::Vector{Any}                    # their entry declarations at nominal
+@@ -488,7 +509,7 @@ message(d::RootInputTypeConflict) =
+ 
+ # Design: §6.1, §13.3.
+ """A path that resolves to nothing, or reaches past the one level its client admits."""
+-Base.@kwdef struct PathResolution <: Diagnostic
++@diagnostic struct PathResolution <: Diagnostic
+     path::String                             # the level whose children were searched
+     entry::String                            # the condition or wiring entry
+     spelling::String                         # the path as written
+@@ -526,7 +547,7 @@ end
+ A declared store, `x_init` or `s_init`, on a primitive that defines neither
+ `x_deriv` nor `s_update`.
+ """
+-Base.@kwdef struct StoreWithoutUpdate <: Diagnostic
++@diagnostic struct StoreWithoutUpdate <: Diagnostic
+     path::String
+     store::Symbol                            # :x_init | :s_init
+ end
+@@ -539,7 +560,7 @@ message(d::StoreWithoutUpdate) =
+ An event declared with one half, a `state_events` entry that is not a
+ `StateEvent`, or a `state_events` that is no `NamedTuple` of them.
+ """
+-Base.@kwdef struct EventHalfMissing <: Diagnostic
++@diagnostic struct EventHalfMissing <: Diagnostic
+     path::String
+     event::Union{Nothing,Symbol} = nothing   # `nothing` under :not_a_namedtuple
+     reason::Symbol                           # :guard | :handler | :not_an_event | :not_a_namedtuple
+@@ -560,7 +581,7 @@ message(d::EventHalfMissing) =
+ A family name the component's module binds to a function of its own — the
+ forgotten import.
+ """
+-Base.@kwdef struct DeclarationShadowed <: Diagnostic
++@diagnostic struct DeclarationShadowed <: Diagnostic
+     path::String
+     parent_module::String                    # the parent module, `string(M)`
+     names::Vector{Symbol}                    # the foreign names, family order
+@@ -576,7 +597,7 @@ message(d::DeclarationShadowed) =
+ A component declaring neither family, so its class cannot be read off
+ declaration shape.
+ """
+-Base.@kwdef struct ClassUnreadable <: Diagnostic
++@diagnostic struct ClassUnreadable <: Diagnostic
+     path::String
+     type::String                             # the component type's name
+     found::Vector{Symbol}                    # the `DECLARATION_FAMILY` names it does declare, family order
+@@ -594,7 +615,7 @@ message(d::ClassUnreadable) =
+ 
+ # Design: §8.5.
+ """A component declaring both families — an assembly owns no state and no contract."""
+-Base.@kwdef struct ClassMixed <: Diagnostic
++@diagnostic struct ClassMixed <: Diagnostic
+     path::String
+     declarations::Vector{Symbol}             # the offending leaf declarations
+ end
+@@ -605,7 +626,7 @@ message(d::ClassMixed) =
+ 
+ # Design: §8.5.
+ """A container field mixing components with plain data."""
+-Base.@kwdef struct ContainerMixed <: Diagnostic
++@diagnostic struct ContainerMixed <: Diagnostic
+     path::String
+     field::Symbol
+     keys::Vector{Any}                        # the non-component element keys or indices
+@@ -621,7 +642,7 @@ message(d::ContainerMixed) =
+ A container whose element is itself a component-bearing container — deeper
+ grouping is what assemblies are for.
+ """
+-Base.@kwdef struct ContainerNested <: Diagnostic
++@diagnostic struct ContainerNested <: Diagnostic
+     path::String
+     field::Symbol
+     keys::Vector{Any}                        # the offending element keys or indices
+@@ -637,7 +658,7 @@ message(d::ContainerNested) =
+ A declaration written in the other tier's form, a `Pinned` entry on a discrete
+ leaf, or `x_projection` on a stateless one.
+ """
+-Base.@kwdef struct DeclarationOnWrongTier <: Diagnostic
++@diagnostic struct DeclarationOnWrongTier <: Diagnostic
+     path::String
+     declaration::Symbol                      # the offending declaration
+     reason::Symbol                           # :tier_form | :pinned_entry | :no_manifold
+@@ -660,7 +681,7 @@ message(d::DeclarationOnWrongTier) =
+ A declared name that is no Julia identifier — a child name, a face, a contract
+ or store key, or a field of a value the leaf walk opens.
+ """
+-Base.@kwdef struct IllegalName <: Diagnostic
++@diagnostic struct IllegalName <: Diagnostic
+     path::String
+     site::Symbol                             # :child | :face | :contract | :store | :field
+     name::String                             # the name refused
+@@ -706,7 +727,7 @@ end
+ One face name declared twice — across an assembly's two methods, or at a
+ primitive root.
+ """
+-Base.@kwdef struct FaceNameCollision <: Diagnostic
++@diagnostic struct FaceNameCollision <: Diagnostic
+     path::String
+     faces::Vector{String}
+     site::Symbol                             # :assembly | :root
+@@ -722,7 +743,7 @@ message(d::FaceNameCollision) =
+ 
+ # Design: §8.6, D-477.
+ """A wire declaration whose value is no collection of pairs, a bare `Pair` included."""
+-Base.@kwdef struct IllegalWireEntry <: Diagnostic
++@diagnostic struct IllegalWireEntry <: Diagnostic
+     path::String
+     declaration::Symbol                      # :local_wires | :input_wires | :output_wires
+     reason::Symbol                           # :bare_pair | :not_a_pair | :malformed | :not_a_collection
+@@ -747,7 +768,7 @@ end
+ 
+ # Design: §8.6.
+ """An entry whose endpoint resolves to a port of the opposite direction."""
+-Base.@kwdef struct FaceDirectionConflict <: Diagnostic
++@diagnostic struct FaceDirectionConflict <: Diagnostic
+     entry::String                            # the declaring method and entry
+     path::String                             # the child the endpoint resolved to
+     spelling::String                         # the endpoint path as written
+@@ -764,7 +785,7 @@ message(d::FaceDirectionConflict) =
+ A passthrough filter naming faces the child does not have, or giving more than
+ one selector.
+ """
+-Base.@kwdef struct UnknownFaceSelection <: Diagnostic
++@diagnostic struct UnknownFaceSelection <: Diagnostic
+     who::String                              # the calling helper
+     path::String                             # the child's full path
+     reason::Symbol                           # :multiple_selectors | :unknown_names
+@@ -781,7 +802,7 @@ message(d::UnknownFaceSelection) =
+ 
+ # Design: §8.8, D-251.
+ """A passthrough selector that kept no face of the child."""
+-Base.@kwdef struct EmptyFaceSelection <: Warning
++@diagnostic struct EmptyFaceSelection <: Warning
+     who::String                              # the calling helper
+     path::String                             # the child's full path
+     # `:only` is in the vocabulary but never constructed by the helper: a
+@@ -808,7 +829,7 @@ end
+ A `sample_times` declaration outside the value vocabulary, the residue bounds or
+ the key rule.
+ """
+-Base.@kwdef struct RatesViolation <: Diagnostic
++@diagnostic struct RatesViolation <: Diagnostic
+     path::String
+     reason::Symbol   # :declaration_shape|:value_vocabulary|:multiplier|:phase|:range|:period|:offset|:unknown_child|:continuous_child
+     key::Union{Nothing,Symbol} = nothing     # the offending key
+@@ -849,7 +870,7 @@ A root input whose declared type the synthesis chain cannot value, built by
+ it. `:no_method` is a struct no `probe_value` method values; `:wrong_type` a
+ value of another type, out of a `probe_value` method or a `zero`.
+ """
+-Base.@kwdef struct MissingProbeValue <: Diagnostic
++@diagnostic struct MissingProbeValue <: Diagnostic
+     face::Symbol                               # the root input face
+     declared::Any                              # the face's declared type
+     reason::Symbol                             # :no_method | :wrong_type
+@@ -877,7 +898,7 @@ end
+ Two children under one name — a bare container key against the sugar, a sibling
+ field, or a plain duplicate.
+ """
+-Base.@kwdef struct ChildNameCollision <: Diagnostic
++@diagnostic struct ChildNameCollision <: Diagnostic
+     path::String
+     name::String                             # the colliding child name
+     reason::Symbol                           # :sample_times_sugar | :sibling_field | :two_children
+@@ -910,7 +931,7 @@ message(d::ChildNameCollision) =
+ `transparent_container` returning anything but `nothing` or the name of a
+ `NamedTuple` container field.
+ """
+-Base.@kwdef struct TransparentContainerUnknown <: Diagnostic
++@diagnostic struct TransparentContainerUnknown <: Diagnostic
+     path::String
+     field::Any                               # what the declaration returns, a `Symbol` or not
+     component::String                        # the declaring type, as a string
+@@ -932,7 +953,7 @@ message(d::TransparentContainerUnknown) =
+ A primitive declaring neither `x_init` nor `s_init`, the store every leaf
+ declares its tier by.
+ """
+-Base.@kwdef struct TierUnreadable <: Diagnostic
++@diagnostic struct TierUnreadable <: Diagnostic
+     path::String
+     type::String                             # the component type's name
+     declarations::Vector{Symbol} = Symbol[]  # the leaf declarations found
+@@ -947,7 +968,7 @@ message(d::TierUnreadable) =
+ A leaf with an empty store and no `y_types`, which produces nothing and stores
+ nothing.
+ """
+-Base.@kwdef struct StatelessWithoutOutputs <: Diagnostic
++@diagnostic struct StatelessWithoutOutputs <: Diagnostic
+     path::String
+     type::String                             # the component type's name
+     declarations::Vector{Symbol} = Symbol[]  # the leaf declarations found
+@@ -1001,7 +1022,7 @@ scalar, a `Pinned` or `NoFeedthrough` marker below the top of an entry, or
+ `NoFeedthrough` on an output port; a `StopFlag` nested in another port type or
+ at a root input; or an entry that is no type at all.
+ """
+-Base.@kwdef struct IllegalPortType <: Diagnostic
++@diagnostic struct IllegalPortType <: Diagnostic
+     path::String
+     site::Symbol                             # :port | :face | :root_input
+     name::Symbol
+@@ -1059,7 +1080,7 @@ end
+ 
+ # Design: §8.2.
+ """A store declared `(;)`, a retired spelling of the empty store."""
+-Base.@kwdef struct EmptyStore <: Diagnostic
++@diagnostic struct EmptyStore <: Diagnostic
+     path::String
+     store::Symbol                            # :x_init | :s_init | :m_init
+ end
+@@ -1074,7 +1095,7 @@ An `x_init` field, or a bare `x_init` value, outside the closed vocabulary — a
+ mode value, a real off the common eltype, a nested `NamedTuple`, or a wrapper
+ type.
+ """
+-Base.@kwdef struct IllegalStateLeaf <: Diagnostic
++@diagnostic struct IllegalStateLeaf <: Diagnostic
+     path::String
+     name::Symbol                             # the field, `x` for a bare value (D-438)
+     declared::Any                            # the offending field type
+@@ -1097,7 +1118,7 @@ end
+ 
+ # Design: §7.3, §8.2, D-231, D-518, D-519.
+ """A store field, or a bare store value, that a cause refusing a port type refuses."""
+-Base.@kwdef struct IllegalStoreField <: Diagnostic
++@diagnostic struct IllegalStoreField <: Diagnostic
+     path::String
+     store::Symbol                            # :s_init | :m_init
+     name::Symbol                             # the field, `s` or `m` for a bare value (D-438)
+@@ -1122,7 +1143,7 @@ component paths in walk order and `wires` the cluster's own wires as
+ `(producer, port) => (consumer, face)`, in the same order. It carries no verdict on
+ the cycle.
+ """
+-Base.@kwdef struct AlgebraicCycle <: Diagnostic
++@diagnostic struct AlgebraicCycle <: Diagnostic
+     members::Vector{String}
+     wires::Vector{Pair{Tuple{String,Symbol},Tuple{String,Symbol}}}
+ end
+@@ -1141,7 +1162,7 @@ message(d::AlgebraicCycle) =
+ 
+ # Design: §8.3.
+ """One port written by both stages."""
+-Base.@kwdef struct ProducedByTwoStages <: Diagnostic
++@diagnostic struct ProducedByTwoStages <: Diagnostic
+     path::String
+     ports::Vector{Symbol}
+ end
+@@ -1153,7 +1174,7 @@ message(d::ProducedByTwoStages) =
+ 
+ # Design: §8.3.
+ """A declared port no stage writes — a cell no one fills, reading as a silent zero."""
+-Base.@kwdef struct DeclaredNotProduced <: Diagnostic
++@diagnostic struct DeclaredNotProduced <: Diagnostic
+     path::String
+     ports::Vector{Symbol}
+     products::Vector{Symbol} = Symbol[]      # the stage-product list
+@@ -1166,7 +1187,7 @@ message(d::DeclaredNotProduced) =
+ 
+ # Design: §8.3, §8.4 w5.
+ """A stage returning a field `y_types` does not declare."""
+-Base.@kwdef struct UndeclaredReturnField <: Diagnostic
++@diagnostic struct UndeclaredReturnField <: Diagnostic
+     path::String
+     stage::String
+     name::Symbol
+@@ -1178,7 +1199,7 @@ message(d::UndeclaredReturnField) =
+ 
+ # Design: §5.2, §9.3.
+ """A stage method that returned bare `(;)`, producing no ports."""
+-Base.@kwdef struct DeadStage <: Diagnostic
++@diagnostic struct DeadStage <: Diagnostic
+     path::String
+     stage::String                            # "y_state" | "y_feedthrough"
+ end
+@@ -1195,7 +1216,7 @@ one field's type. `event` is the event name on a handler's occurrence, at the
+ probe and at run time alike; the simulation time of a runtime occurrence rides
+ the `StepError` carrier, never the diagnostic.
+ """
+-Base.@kwdef struct ConformanceFailure <: Diagnostic
++@diagnostic struct ConformanceFailure <: Diagnostic
+     path::String
+     what::String                             # the function or stage at fault
+     reason::Symbol                           # :return_type | :field_set | :field_type
+@@ -1265,7 +1286,7 @@ end
+ A guard returning a type other than the one its event's declared policy asks
+ for, at the probe or at run time.
+ """
+-Base.@kwdef struct GuardForm <: Diagnostic
++@diagnostic struct GuardForm <: Diagnostic
+     path::String
+     event::Symbol
+     localized::Bool                          # the declared policy
+@@ -1285,7 +1306,7 @@ A bundle field a component function destructured that its bundle does not carry,
+ classified against the legal sets, or an input face a `NoFeedthrough` mark
+ withholds from `y_feedthrough`.
+ """
+-Base.@kwdef struct BundleFieldError <: Diagnostic
++@diagnostic struct BundleFieldError <: Diagnostic
+     path::String
+     family::String                           # "y_state" | "y_feedthrough" | "x_deriv" | "s_update" | "guard" | "handler"
+     tier::Symbol                             # :continuous | :discrete
+@@ -1325,7 +1346,7 @@ end
+ 
+ # Design: §5.2, §9.5.
+ """A handler key naming no store the component declares."""
+-Base.@kwdef struct HandlerReturnKey <: Diagnostic
++@diagnostic struct HandlerReturnKey <: Diagnostic
+     path::String
+     event::Symbol
+     key::Symbol
+@@ -1338,7 +1359,7 @@ message(d::HandlerReturnKey) =
+ 
+ # Design: §13.2, D-248.
+ """A throw out of a user-authored method the build invoked, framed with where it ran."""
+-Base.@kwdef struct UserCodeFraming <: Diagnostic
++@diagnostic struct UserCodeFraming <: Diagnostic
+     path::String = ""                        # `COMPONENT_PATH` where a declaration or the chain ran
+     fn::String                               # the method's name
+     bundle::Vector{Symbol} = Symbol[]        # the bundle's field names; empty for a declaration
+@@ -1406,7 +1427,7 @@ const ROSTER_LEGAL = (:built, :stopped)
+ 
+ # Design: §11.3, §14.
+ """A service call against a lifecycle status that does not admit it."""
+-Base.@kwdef struct ServiceLifecycle <: Diagnostic
++@diagnostic struct ServiceLifecycle <: Diagnostic
+     op::Symbol
+     status::Symbol
+     legal::Vector{Symbol}                    # the statuses that admit the operation
+@@ -1449,7 +1470,7 @@ message(d::ServiceLifecycle) =
+ 
+ # Design: §13.5.
+ """An `ignore_stop_requests` path that names no stop requester."""
+-Base.@kwdef struct StopRequestInvalid <: Diagnostic
++@diagnostic struct StopRequestInvalid <: Diagnostic
+     path::String                             # the path as given
+     site::Symbol                             # :run! | :step!, the advance (D-316)
+     candidates::Vector{String}               # the roster's requester paths, in roster order
+@@ -1500,7 +1521,7 @@ end
+ # Deployment parameters alone. The other keywords validate under
+ # `ArgumentInvalid`.
+ """A deployment parameter outside its constraint, or a grid that does not close."""
+-Base.@kwdef struct DeploymentInvalid <: Diagnostic
++@diagnostic struct DeploymentInvalid <: Diagnostic
+     parameter::Symbol
+     reason::Symbol   # :range|:inexact|:not_a_quantity|:missing|:unanchored|:anchor_period|:anchor_offset
+     value::Any = nothing
+@@ -1552,7 +1573,7 @@ end
+ 
+ # Design: §11.3.
+ """A claim naming no root input face."""
+-Base.@kwdef struct AttachUnknownFace <: Diagnostic
++@diagnostic struct AttachUnknownFace <: Diagnostic
+     device::String                           # the device type, admission not yet reached
+     binding::String                          # the binding type, as a string
+     face::Symbol
+@@ -1564,7 +1585,7 @@ message(d::AttachUnknownFace) =
+ 
+ # Design: §11.3.
+ """The same device instance offered to `attach!` twice."""
+-Base.@kwdef struct AlreadyAttached <: Diagnostic
++@diagnostic struct AlreadyAttached <: Diagnostic
+     device::String                           # the candidate's type, as a string
+     incumbent::String                        # the existing roster entry's device id
+     binding::String                          # the incumbent's binding type
+@@ -1575,7 +1596,7 @@ message(d::AlreadyAttached) =
+ 
+ # Design: §11.3.
+ """One root input face claimed by two devices."""
+-Base.@kwdef struct ClaimConflict <: Diagnostic
++@diagnostic struct ClaimConflict <: Diagnostic
+     face::Symbol
+     device::String
+     incumbent::String
+@@ -1586,7 +1607,7 @@ message(d::ClaimConflict) =
+ 
+ # Design: §11.3, §11.6.
+ """A greedy binding whose computed complement was empty — every face already claimed."""
+-Base.@kwdef struct EmptyGreedyClaim <: Warning
++@diagnostic struct EmptyGreedyClaim <: Warning
+     device::String
+     binding::String
+ end
+@@ -1856,7 +1877,7 @@ message(d::ReplayDiscardedStaging) =
+ 
+ # Design: §11.6.
+ """A binding whose traits and whose methods disagree, in either direction."""
+-Base.@kwdef struct BindingContractMismatch <: Diagnostic
++@diagnostic struct BindingContractMismatch <: Diagnostic
+     binding::String                          # the binding type, by name (§13.2)
+     reason::Symbol   # :claims_missing|:reads_missing|:greedy_without_input|:neither_side|
+                      # :greedy_with_claims|:claims_without_input|:reads_without_output|
+@@ -1870,7 +1891,7 @@ end
+ The device twin of `BindingContractMismatch` — no `loop` method, `gather`
+ against a binding with no output side, or a write through a detached handle.
+ """
+-Base.@kwdef struct DeviceContractMismatch <: Diagnostic
++@diagnostic struct DeviceContractMismatch <: Diagnostic
+     device::String                           # the device type, or the roster id where that is what the site holds
+     reason::Symbol                           # :no_loop | :no_output_side | :detached
+     text::String
+@@ -1881,7 +1902,7 @@ end
+ A read selector that does not resolve against this build, or a value read that
+ does not.
+ """
+-Base.@kwdef struct ReadResolution <: Diagnostic
++@diagnostic struct ReadResolution <: Diagnostic
+     label::Union{Nothing,Symbol} = nothing   # the read's label in the set; `nothing` for a lone read (D-488)
+     selector::String                         # the selector as authored, or the value read's call
+     mount::String = ""                       # the joined mount path it was authored at (D-277)
+@@ -2002,7 +2023,7 @@ end
+ 
+ # Design: §14.2, §14.3.
+ """A condition leaf that does not resolve against this build."""
+-Base.@kwdef struct ConditionResolution <: Diagnostic
++@diagnostic struct ConditionResolution <: Diagnostic
+     path::String = ""
+     store::Symbol = :input                   # :x | :s | :m | :input
+     field::Union{Nothing,Symbol}             # `nothing` for a bare payload no bare declaration takes
+@@ -2091,7 +2112,7 @@ end
+ 
+ # Design: §14.2.
+ """One leaf written by two fragments of a `combine` — collision-intolerant by design."""
+-Base.@kwdef struct DuplicateConditionLeaf <: Diagnostic
++@diagnostic struct DuplicateConditionLeaf <: Diagnostic
+     path::String = ""
+     store::Symbol = :input
+     field::Symbol
+@@ -2110,7 +2131,7 @@ message(d::DuplicateConditionLeaf) =
+ A value handed to a condition combinator that is not a condition node, or an
+ empty `at` prefix.
+ """
+-Base.@kwdef struct ConditionNodeMisuse <: Diagnostic
++@diagnostic struct ConditionNodeMisuse <: Diagnostic
+     observed::Any                            # the offending argument's type
+     reason::Symbol = :not_a_node             # :not_a_node | :set_payload | :empty_prefix
+     payload::Union{Nothing,Symbol} = nothing # which `set` payload, for :set_payload
+@@ -2120,7 +2141,7 @@ end
+ 
+ # Design: §14.6.
+ """An application whose condition leaves a root input with no value — nothing is written."""
+-Base.@kwdef struct UninitializedInputs <: Diagnostic
++@diagnostic struct UninitializedInputs <: Diagnostic
+     op::Symbol
+     faces::Vector{Symbol}                    # every uncovered root face, in declaration order
+ end
+@@ -2130,7 +2151,7 @@ message(d::UninitializedInputs) =
+ 
+ # Design: §14.10.
+ """A tap the tap set itself refuses, beside the reads' `ReadResolution` values."""
+-Base.@kwdef struct TapResolution <: Diagnostic
++@diagnostic struct TapResolution <: Diagnostic
+     label::Symbol                            # the read's label in the set
+     selector::String                         # the selector as authored
+     mount::String = ""                       # the joined mount path it was authored at (D-277)
+@@ -2266,7 +2287,7 @@ end
+ 
+ # Design: §14.7, §14.8.
+ """A `TrimProblem` field that does not meet the problem's closed shape."""
+-Base.@kwdef struct TrimProblemInvalid <: Diagnostic
++@diagnostic struct TrimProblemInvalid <: Diagnostic
+     field::Symbol
+     reason::Symbol   # :not_a_namedtuple|:key_set|:field_types|:inverted_box|
+                      # :nonpositive_tolerance|:not_a_read_set
+@@ -2341,7 +2362,7 @@ end
+ Boundary zero fired events at the commit, moving the committed stores off the
+ solved point.
+ """
+-Base.@kwdef struct TrimCommitEvents <: Warning
++@diagnostic struct TrimCommitEvents <: Warning
+     events::Vector{Tuple{String,Symbol}}     # component path and event name
+ end
+ message(d::TrimCommitEvents) =
+@@ -2352,7 +2373,7 @@ message(d::TrimCommitEvents) =
+ 
+ # Design: §14.8, D-262.
+ """A converged solve whose committed-state residuals leave the box."""
+-Base.@kwdef struct TrimCommitResiduals <: Warning
++@diagnostic struct TrimCommitResiduals <: Warning
+     residuals::Vector{Tuple{Symbol,Float64,Float64}}   # name, committed value, tolerance
+ end
+ message(d::TrimCommitResiduals) =
+@@ -2364,7 +2385,7 @@ message(d::TrimCommitResiduals) =
+ 
+ # Design: §14.8.
+ """A converged solve whose committed-state checks leave their tolerances."""
+-Base.@kwdef struct TrimCommitChecks <: Warning
++@diagnostic struct TrimCommitChecks <: Warning
+     checks::Vector{Tuple{Symbol,Float64,Float64}}   # name, committed value, tolerance
+ end
+ message(d::TrimCommitChecks) =
+@@ -2379,7 +2400,7 @@ message(d::TrimCommitChecks) =
+ An argument outside its constraint — `DeploymentInvalid`'s twin off the
+ deployment surface.
+ """
+-Base.@kwdef struct ArgumentInvalid <: Diagnostic
++@diagnostic struct ArgumentInvalid <: Diagnostic
+     call::Symbol                             # the function or the type called
+     reason::Symbol
+     argument::Union{Nothing,Symbol} = nothing
+@@ -2407,7 +2428,7 @@ A non-selector in a read set or a tap list, a tap list that is no NamedTuple, a
+ non-`Reads` where one is expected, an empty `at` prefix on a read set, or a read
+ `series` is given under a `Series` field's name — `ConditionNodeMisuse`'s twin.
+ """
+-Base.@kwdef struct ReadSetMisuse <: Diagnostic
++@diagnostic struct ReadSetMisuse <: Diagnostic
+     observed::Any                            # the offending argument's type
+     reason::Symbol = :not_a_read_set         # :not_a_selector | :not_a_read_set | :tap_set | :not_a_tap_list | :empty_prefix | :reserved_label
+     label::Union{Nothing,Symbol} = nothing   # the read's label, or the tap list's (`x`/`u`/`y`)
+@@ -2417,7 +2438,7 @@ end
+ 
+ # Design: §11.3, D-215.
+ """`detach!` offered a device the roster does not hold — `AlreadyAttached`'s mirror."""
+-Base.@kwdef struct NotAttached <: Diagnostic
++@diagnostic struct NotAttached <: Diagnostic
+     device::String
+     roster::Vector{String} = String[]        # the roster's device ids
+ end
+@@ -2433,7 +2454,7 @@ message(d::NotAttached) =
+ A checkpoint, a trace's header included, disagrees with the target build, its
+ scalar or its deployment binding.
+ """
+-Base.@kwdef struct CheckpointMismatch <: Diagnostic
++@diagnostic struct CheckpointMismatch <: Diagnostic
+     what::Symbol                             # :layout | :port | :root_input | :deployment | :schedule
+                                              # | :scope | :scalar | :frame | :clock
+     path::String = ""                        # the component path: the per-component :layout arms, a
+@@ -2526,7 +2547,7 @@ message(d::CheckpointMismatch) =
+ forms, not at the rest a frame top leaves — the state a stop before a frame top
+ leaves, or a state read off the grid.
+ """
+-Base.@kwdef struct CheckpointMidFrame <: Diagnostic
++@diagnostic struct CheckpointMidFrame <: Diagnostic
+     t::Float64                               # the clock
+     t_frame::Float64                         # the top of the frame it stands in
+     frame::Int                               # the frame index
+@@ -2542,7 +2563,7 @@ message(d::CheckpointMidFrame) =
+ 
+ # Design: §11.5, §12.7.
+ """A recorded writer schema naming faces the target model does not export as root inputs."""
+-Base.@kwdef struct ReplaySchemaMismatch <: Diagnostic
++@diagnostic struct ReplaySchemaMismatch <: Diagnostic
+     writer::String                           # the trace's writer tag (§11.8's own name)
+     schema::Vector{Symbol}                   # the recorded face-name → position schema
+     unknown::Vector{Symbol}                  # the disagreeing names
+@@ -2557,7 +2578,7 @@ message(d::ReplaySchemaMismatch) =
+ 
+ # Design: §12.7.
+ """A record position past the writer's recorded schema, so it resolves to no face."""
+-Base.@kwdef struct ReplayUnknownFace <: Diagnostic
++@diagnostic struct ReplayUnknownFace <: Diagnostic
+     position::Int
+     frame::Int                               # the frame ordinal the record replays at
+     writer::String                           # the trace's writer tag
+diff --git a/src/executor.jl b/src/executor.jl
+index cfeadc78..2aacc9a2 100644
+--- a/src/executor.jl
++++ b/src/executor.jl
+@@ -126,7 +126,7 @@ end
+ @generated function make_bundle(entry::Entry{FN,XT,BN}, buffers::Buffers) where {FN,XT,BN}
+     gather = FN in (FN_S_UPDATE, FN_HANDLER) ? :gather_input_barrier : :gather_input
+     args = Expr[]
+-    for field in BN    # a loop, not a closure over `XT` (code_rules.md, "Source")
++    for field in BN::Tuple{Vararg{Symbol}}    # a loop, not a closure over `XT` (code_rules.md, "Source")
+         push!(args,
+               field === :x   ? :(reconstruct($XT, buffers.xbuf, entry.x_off)) :
+               field === :s   ? :(entry.sstore[]) :
+diff --git a/src/leaves.jl b/src/leaves.jl
+index 759d5121..7fb8c808 100644
+--- a/src/leaves.jl
++++ b/src/leaves.jl
+@@ -59,12 +59,15 @@ end
+ # The walks that spell an address open an `SArray` by index, the builders by its
+ # one tuple field. The leaves agree, since the tuple holds the elements in index
+ # order.
+-_n_parts(@nospecialize(P::Type)) = P <: SArray ? length(P) : fieldcount(P)
++_n_parts(@nospecialize(P::Type)) = P <: SArray ? invokelatest(length, P)::Int : fieldcount(P)    # (see `_as_type`)
+ _part_type(@nospecialize(P::Type), i::Int) = P <: SArray ? eltype(P) : fieldtype(P, i)
+ _part_step(@nospecialize(P::Type), i::Int) =
+-    P <: SArray ? string("[", join(Tuple(CartesianIndices(size(P))[i]), ","), "]") :
++    P <: SArray ? string("[", join(Tuple(CartesianIndices(_array_dims(P))[i]), ","), "]") :
+     P <: Tuple ? "[$i]" : string(fieldname(P, i))
+ 
++# `P` is untyped here (see `_as_type`).
++_array_dims(@nospecialize(P::Type)) = invokelatest(size, P)::Dims
++
+ _joined(prefix::String, step::String) =
+     isempty(prefix) || isempty(step) || startswith(step, "[") ? prefix * step : string(prefix, ".", step)
+ 
+@@ -352,10 +355,11 @@ Base.@nospecializeinfer function _accepts(@nospecialize(P::Type), @nospecialize(
+                                           @nospecialize(T::Type))
+     P === V && return true
+     V === Float64 && P === T && return true          # the one embedding
+-    (P isa DataType && V isa DataType && P.name === V.name &&
+-     length(P.parameters) == length(V.parameters)) || return false
+-    for i in 1:length(P.parameters)
+-        declared, observed = P.parameters[i], V.parameters[i]
++    P isa DataType && V isa DataType && P.name === V.name || return false
++    declared_parameters, observed_parameters = (P::DataType).parameters, (V::DataType).parameters
++    length(declared_parameters) == length(observed_parameters) || return false
++    for i in 1:length(declared_parameters)
++        declared, observed = declared_parameters[i], observed_parameters[i]
+         (declared isa Type && observed isa Type ? _accepts(declared, observed, T) :
+                                                   declared === observed) || return false
+     end
+diff --git a/src/library/junctions.jl b/src/library/junctions.jl
+index c617fec1..269dc489 100644
+--- a/src/library/junctions.jl
++++ b/src/library/junctions.jl
+@@ -8,7 +8,7 @@
+ # allocate at every sweep.
+ """The names `P` stands for, a count's numbered under `prefix`."""
+ @generated resolve_names(::Val{prefix}, ::Val{P}) where {prefix, P} =
+-    QuoteNode(P isa Int ? ntuple(i -> Symbol(prefix, i), P) : P)
++    QuoteNode(P isa Int ? ntuple(i -> Symbol(prefix::Symbol, i), P) : P)
+ 
+ """Throw an `ArgumentError` unless `ports` is a positive count or distinct names."""
+ check_ports(owner, kind, n::Int) = n ≥ 1 ||
+diff --git a/src/library/linear.jl b/src/library/linear.jl
+index ca75d8bd..1907900b 100644
+--- a/src/library/linear.jl
++++ b/src/library/linear.jl
+@@ -134,8 +134,10 @@ function realize(num, den)
+     direct = padded[1]
+     num_tail = padded[2:end] .- direct .* monic[2:end]    # b̃_{n-1} … b̃_0, the direct term subtracted
+     den_tail = monic[2:end]                                # a_{n-1} … a_0
+-    A = SMatrix{order, order, Float64}([zeros(order - 1) I(order - 1); -reverse(den_tail)'])
+-    B = SMatrix{order, 1, Float64}([zeros(order - 1); 1])
++    # ones above the diagonal over a last row of the denominator's tail
++    A = SMatrix{order, order, Float64}([i < order ? Float64(j == i + 1) : -den_tail[order+1-j]
++                                        for i in 1:order, j in 1:order])
++    B = SMatrix{order, 1, Float64}(push!(zeros(order - 1), 1))
+     C = SMatrix{1, order, Float64}(reverse(num_tail)')
+     D = SMatrix{1, 1, Float64}(direct)
+     (; A, B, C, D)
+diff --git a/src/linearize.jl b/src/linearize.jl
+index 8774591b..628c2cf6 100644
+--- a/src/linearize.jl
++++ b/src/linearize.jl
+@@ -463,7 +463,7 @@ function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
+     while holder > 0 && landed(P, holder) <: Union{Tuple,NamedTuple,SArray}
+         holder -= 1
+     end
+-    (declared = landed(P, holder), step = join(_step_string(step) for step in chain[holder+1:k]))
++    (declared = landed(P, holder), step = join(String[_step_string(step) for step in chain[holder+1:k]]))
+ end
+ 
+ function _seeded_tap(::Val{:y}, entry::CellRead, read::MountedRead, ::Build, act::Activation,
+diff --git a/src/model.jl b/src/model.jl
+index 32629df5..d21389d4 100644
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -80,7 +80,7 @@ such as [`init!`](@ref), [`frame!`](@ref), [`restore!`](@ref),
+ See also [`Deployment`](@ref), [`Simulation`](@ref), [`init!`](@ref),
+ [`frame!`](@ref).
+ """
+-mutable struct Model{T,E,S}
++mutable struct Model{T,E<:Executor{T},S}
+     const deployment::Deployment
+     const exec::E
+     const stepper::S   # the seam's backend (§10.2), `nothing` on a service's scratch
+@@ -245,7 +245,7 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
+     exec = model.exec
+     nominal = _scratch(model, Float64)
+     nominal_exec = nominal.exec
+-    nominal_exec.xbuf .= _drop_partials.(exec.xbuf)
++    map!(_drop_partials, nominal_exec.xbuf, exec.xbuf)
+     _write_stores!(nominal_exec, _held_values(exec))
+     for face in build.structure.root_inputs
+         addr = nominal_exec.act.layout.addr[("", face)]
+@@ -648,7 +648,7 @@ _frames_fit(t::Real, t₀::Real, Δt_frame::Float64, last_frame::Int) =
+ """Whole frames from the origin `t₀` until the frame top first reaches the bound `t`."""
+ function _frames_to(t::Real, t₀::Real, Δt_frame::Float64)
+     isinf(t) && return typemax(Int)
+-    count = (t - t₀) / Δt_frame - _frame_slack(t, t₀, Δt_frame)
++    count = _seconds((t - t₀) / Δt_frame - _frame_slack(t, t₀, Δt_frame))::Float64
+     count ≤ 0 ? 0 : ceil(Int, count)
+ end
+ """The last frame top at or before `t`."""
+diff --git a/src/readers.jl b/src/readers.jl
+index 47a28c66..dd1559c8 100644
+--- a/src/readers.jl
++++ b/src/readers.jl
+@@ -273,7 +273,7 @@ LeafRefusal(reason::Symbol, step::AbstractString, declared = nothing) =
+     LeafRefusal(reason, String(step), declared, Symbol[])
+ 
+ _step_string(name::Symbol) = ".$name"
+-_step_string(index::Tuple{Vararg{Int}}) = "[" * join(index, ",") * "]"
++_step_string(index::Tuple{Vararg{Int}}) = "[" * join(String[string(i) for i in index], ",") * "]"
+ 
+ _name_end(leaf::String, start::Int) =
+     something(findnext(c -> c == '.' || c == '[', leaf, start), ncodeunits(leaf) + 1)
+@@ -374,7 +374,7 @@ function _location(@nospecialize(addr::CellAddr), @nospecialize(chain::Tuple))
+     cell_eltypes = leaf_eltypes(P)
+     offsets = Tuple(addr.offsets[findfirst(==(L), cell_eltypes)] + count(==(L), before)
+                     for L in leaf_eltypes(sub_type))
+-    CellAddr{sub_type,length(offsets)}(offsets)
++    CellAddr{sub_type}(offsets)
+ end
+ 
+ function _location(offset::Int, @nospecialize(P::Type), @nospecialize(chain::Tuple))
+@@ -390,13 +390,13 @@ function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
+     in_hand, before = P, Type[]
+     for step in chain
+         if in_hand <: SArray
+-            k = LinearIndices(size(in_hand))[step...]
++            k = LinearIndices(_array_dims(in_hand))[step...]::Int
+             for _ in 1:k-1
+                 append!(before, cell_types(eltype(in_hand)))
+             end
+             in_hand = eltype(in_hand)
+         else
+-            k = step isa Symbol ? Base.fieldindex(in_hand, step) : only(step)
++            k = (step isa Symbol ? Base.fieldindex(in_hand, step) : only(step))::Int
+             for i in 1:k-1
+                 append!(before, cell_types(fieldtype(in_hand, i)))
+             end
+diff --git a/src/roster.jl b/src/roster.jl
+index c3f3252b..b1d0d897 100644
+--- a/src/roster.jl
++++ b/src/roster.jl
+@@ -171,13 +171,18 @@ reads(b::AbstractBinding) = _refuse_binding(typeof(b), :reads_missing,
+     refuse(BindingContractMismatch(binding = _typename(binding_type), reason = reason,
+                                    observed = observed, text = _typename(binding_type) * fault))
+ 
++# Asked by signature, since `which(fn, types)` prints on its error path and a
++# package's method of `print` or `string` would invalidate it (see `_as_type`).
++"""The method `fn` runs on arguments of `types`."""
++_method(@nospecialize(fn), types::Type...) = which(Tuple{typeof(fn),types...})
++
+ # Design: §11.6.
+ """Throw `BindingContractMismatch` where a binding's traits disagree with its methods."""
+ function check_binding(b::AbstractBinding)
+     binding_type = typeof(b)
+     input_side, output_side, greedy = is_input(b), is_output(b), is_greedy(b)
+-    claims_drifted = which(claims, Tuple{binding_type}) !== which(claims, Tuple{AbstractBinding})
+-    reads_drifted = which(reads, Tuple{binding_type}) !== which(reads, Tuple{AbstractBinding})
++    claims_drifted = _method(claims, binding_type) !== _method(claims, AbstractBinding)
++    reads_drifted = _method(reads, binding_type) !== _method(reads, AbstractBinding)
+     greedy && !input_side && _refuse_binding(binding_type, :greedy_without_input,
+         " declares `is_greedy` without `is_input` — greediness is a claim source within " *
+         "the input side, and a source without its side is meaningless (§11.6)")
+@@ -204,8 +209,8 @@ function check_device(dev::AbstractDevice, b::AbstractBinding)
+     # type: a `loop(::device_type, ::DeviceHandle)` is a method, one narrowed on
+     # the binding is too, and `Tuple{device_type,Any}` would see neither
+     handle_type = DeviceHandle{typeof(b)}
+-    which(loop, Tuple{device_type,handle_type}) ===
+-        which(loop, Tuple{AbstractDevice,handle_type}) &&
++    _method(loop, device_type, handle_type) ===
++        _method(loop, AbstractDevice, handle_type) &&
+         _refuse_device(_typename(device_type), :no_loop,
+             " defines no `loop` method for its handle — the task body is the " *
+             "authoring contract's one mandatory function, and a `loop` may narrow its " *
+diff --git a/src/show.jl b/src/show.jl
+index 7a200335..906688a4 100644
+--- a/src/show.jl
++++ b/src/show.jl
+@@ -29,11 +29,11 @@ _names_label(name_list) = isempty(name_list) ? "—" : join(name_list, ", ")
+ """The aligned lines of a table, `header` first, each under `indent`."""
+ function _table(indent::String, header::Vector{String}, rows::Vector{Vector{String}})
+     widths = [maximum(textwidth(line[j]) for line in (header, rows...)) for j in eachindex(header)]
+-    [rstrip(indent * join((rpad(cell, width) for (cell, width) in zip(line, widths)), "  "))
++    String[rstrip(indent * join((rpad(cell, width) for (cell, width) in zip(line, widths)), "  "))
+      for line in (header, rows...)]
+ end
+ 
+-_indented(lines::Vector{<:AbstractString}) = ["  " * line for line in lines]
++_indented(lines::Vector{<:AbstractString}) = String["  " * String(line)::String for line in lines]
+ 
+ _warning_lines(warning_list::Vector{Diagnostic}) =
+     isempty(warning_list) ? ["warnings: none"] :
+@@ -67,8 +67,8 @@ function _route_lines(heading::String, structure::Structure, faces::Vector{Symbo
+     labels = [_route_label(face, route) for (face, route) in routes]
+     width = maximum(textwidth, labels)
+     vcat(["  " * heading],
+-         [rstrip("    " * rpad(label, width) * "  " * get(marks, last(route), ""))
+-          for (label, (_, route)) in zip(labels, routes)])
++         String[rstrip("    " * rpad(label, width) * "  " * get(marks, last(route), ""))
++                for (label, (_, route)) in zip(labels, routes)])
+ end
+ 
+ # Design: §13.7, D-468.
+@@ -135,8 +135,8 @@ Base.show(io::IO, events::Events) = print(io, "Events(", _events_counts(events),
+ 
+ function _lines(events::Events)
+     rows = [[_path_label(row.path),
+-             join(("$name => $policy" for (name, policy) in pairs(row.policies)), ", "),
+-             isempty(row.bundle) ? "—" : "(" * join(row.bundle, ", ") * ")"]
++             join(String["$(name::Symbol) => $(policy::Symbol)" for (name, policy) in pairs(row.policies)], ", "),
++             isempty(row.bundle) ? "—" : "(" * join(String[String(name::Symbol) for name in row.bundle], ", ") * ")"]
+             for row in events.components if !isempty(row.policies)]
+     lines = ["Events: " * _events_counts(events)]
+     isempty(rows) || append!(lines, _table("  ", ["component", "events", "bundle"], rows))
+@@ -348,8 +348,8 @@ function _schedule_lines(deployment::Deployment)
+     if !isempty(schedule.scopes)
+         push!(lines, "  rate scopes:")
+         append!(lines, _table("    ", ["path", "key", "anchor", "Dₐ", "Φₐ", "D₀", "Φ₀", "Δt", "τ"],
+-                              Vector{String}[[_path_label(row.path); string(row.key);
+-                                              timing_cells(scope.timing, row.D, row.Φ)]
++                              Vector{String}[pushfirst!(timing_cells(scope.timing, row.D, row.Φ),
++                                                        _path_label(row.path), string(row.key))
+                                              for (row, scope) in zip(schedule.scopes, structure.scopes)]))
+     end
+     append!(lines, _indented(_chart_lines(deployment)))
+@@ -487,7 +487,7 @@ _source_detail(source::ControlRequestedStop) = ", by $(source.issuer)"
+ _source_detail(source::LoopError) = ", $(nameof(typeof(source.exception)))"
+ 
+ function _termination_label(record::TerminationRecord)
+-    label = "$(nameof(typeof(record.source))) at t = $(record.t)" * _source_detail(record.source)
++    label = "$(nameof(typeof(record.source))) at t = $(record.t)" * _source_detail(record.source)::String
+     isempty(record.residue) ? label : label * ", " * _count(length(record.residue), "residue record")
+ end
+ 
+@@ -554,7 +554,8 @@ _lines(log_series::Series) =
+     vcat(["Series: " * _series_counts(log_series)],
+          isempty(log_series.columns) ? String[] :
+          _table("  ", ["column", "eltype"],
+-                [[String(label), string(eltype(column))] for (label, column) in pairs(log_series.columns)]))
++                Vector{String}[String[String(label), string(eltype(column))::String]
++                               for (label, column) in pairs(log_series.columns)]))
+ 
+ Base.show(io::IO, statuses::StatusSeries) =
+     print(io, "StatusSeries(", _series_counts(statuses), ")")
+@@ -568,21 +569,22 @@ _verdict_label(report::TrimReport) =
+ Base.show(io::IO, report::TrimReport) =
+     print(io, "TrimReport(", _verdict_label(report), ", ", _count(report.n_iterations, "iteration"), ")")
+ 
+-_name_column(header::String, name_list) = [header; [String(name) for name in name_list]]
++_name_column(header::String, name_list) = pushfirst!(String[String(name) for name in name_list], header)
+ 
+ _number_column(header::String, labeled_values::NamedTuple) =
+     _number_column(header, String[_value_label(value) for value in labeled_values])
+ 
+ function _lines(report::TrimReport)
+     bounds = Dict(report.saturated)
+-    bound_marks = [""; [haskey(bounds, name) ? "at the $(bounds[name]) bound" : ""
+-                        for name in keys(report.solution)]]
++    bound_marks = pushfirst!(String[haskey(bounds, name) ? "at the $(bounds[name]) bound" : ""
++                                    for name in keys(report.solution)], "")
+     committed = report.committed_residuals
+     residual_columns = [_name_column("residual", keys(report.residuals)),
+                         _number_column("value", report.residuals),
+                         _number_column("tolerance", report.tolerances[keys(report.residuals)])]
+     # In the common case the commit moves nothing, and the two columns are one.
+-    committed === nothing || committed == report.residuals ||
++    # (see `_as_type`)
++    committed === nothing || invokelatest(==, committed, report.residuals)::Bool ||
+         push!(residual_columns, _number_column("committed", committed[keys(report.residuals)]))
+     checks = report.committed_checks
+     vcat(["TrimReport: " * _verdict_label(report),
+@@ -610,21 +612,23 @@ Base.show(io::IO, linearization::Linearization) =
+ # Read by integer index, so a plain and a labeled value print alike.
+ function _matrix_lines(heading::String, matrix::AbstractMatrix{Float64},
+                        row_labels::Tuple{Vararg{Symbol}}, column_labels::Tuple{Vararg{Symbol}})
+-    isempty(matrix) && return String[]
++    (isempty(row_labels) || isempty(column_labels)) && return String[]
+     vcat([heading * ":"],
+-         _column_table("  ", [[_name_column("", row_labels)];
+-                              [_number_column(String(column_labels[j]),
+-                                              [_value_label(matrix[i, j]) for i in eachindex(row_labels)])
+-                               for j in eachindex(column_labels)]]))
++         _column_table("  ", pushfirst!(
++             Vector{String}[_number_column(String(column_labels[j]),
++                                           String[_value_label(matrix[i, j]) for i in eachindex(row_labels)])
++                            for j in eachindex(column_labels)],
++             _name_column("", row_labels))))
+ end
+ 
+ """One list's operating point under `labels`, `columns` holding `header => values` pairs."""
+ function _point_lines(heading::String, labels::Tuple{Vararg{Symbol}}, columns::Vector)
+     isempty(labels) && return String[]
+     vcat([heading * ":"],
+-         _column_table("  ", [[_name_column("", labels)];
+-                              [_number_column(header, [_value_label(point[i]) for i in eachindex(labels)])
+-                               for (header, point) in columns]]))
++         _column_table("  ", pushfirst!(
++             Vector{String}[_number_column(header, String[_value_label(point[i]) for i in eachindex(labels)])
++                            for (header, point) in columns],
++             _name_column("", labels))))
+ end
+ 
+ function _lines(linearization::Linearization)
+diff --git a/src/sim.jl b/src/sim.jl
+index bf57979a..abae0b02 100644
+--- a/src/sim.jl
++++ b/src/sim.jl
+@@ -599,7 +599,8 @@ function _selected_ranges(layout::Layout, blocks::NamedTuple{K}, entries::Vector
+         cell = cell_at[(_cell_key(first(leaf_eltypes(leaf_type))), leaf.offsets[1] + 1)]
+         P = typeof(cell).parameters[1]
+         for (k, L) in enumerate(leaf_eltypes(P))
+-            push!(wanted[_cell_key(L)], cell.offsets[k] .+ (1:count(==(L), cell_types(P))))
++            offset, n_cells = cell.offsets[k]::Int, count(==(L), cell_types(P))::Int
++            push!(wanted[_cell_key(L)], offset+1:offset+n_cells)
+         end
+     end
+     NamedTuple{K}(Tuple(_merged(wanted[key]) for key in K))
+@@ -1790,7 +1791,7 @@ end
+          "t_to must be a finite real whose frame top lies between the simulation's own and the " *
+          "last the run may take — the instant spelling — got " :
+          "t_plus must be a finite real > 0 whose end frame the run may take — the duration " *
+-         "spelling — got ") * "$value (§12.6)"))
++         "spelling — got ") * invokelatest(string, value)::String * " (§12.6)"))    # (see `_as_type`)
+ 
+ # Design: §12.1, §12.4, §12.4(2), D-203, D-522.
+ """
+diff --git a/src/stepper.jl b/src/stepper.jl
+index df2a47a1..a7934269 100644
+--- a/src/stepper.jl
++++ b/src/stepper.jl
+@@ -117,8 +117,10 @@ struct RKStepper{A,T,S,C<:Union{Nothing,StepController}} <: AbstractStepper
+ end
+ function RKStepper{A}(::Type{T}, n_x::Int, control) where {A,T}
+     S = length(_tableau(A).c)
+-    RKStepper{A,T,S,typeof(control)}(zeros(T, n_x), ntuple(_ -> zeros(T, n_x), S), zeros(T, n_x),
+-                                     control)
++    stepper_type = RKStepper{A,T,S,typeof(control)}
++    # `S` is unknown where `A` is (see `_as_type`)
++    invokelatest(stepper_type, zeros(T, n_x), ntuple(_ -> zeros(T, n_x), S), zeros(T, n_x),
++                 control)::stepper_type
+ end
+ bind_stepper(::A, ::Type{T}, n_x::Int) where {A<:Union{RK4,Heun},T} = RKStepper{A}(T, n_x, nothing)
+ bind_stepper(algorithm::BS3, ::Type{T}, n_x::Int) where {T} =
+@@ -166,7 +168,7 @@ end
+ @generated function attempt!(stepper::RKStepper{A,T,S}, model::Model, h) where {A,T,S}
+     (; c, a, b, scale, e) = _tableau(A)
+     stages = Expr[]
+-    for s in 2:S
++    for s in 2:S::Int
+         push!(stages, _combined(:x, a[s], :h))
+         a[s] == b && push!(stages, :(copyto!(xnext, x)))     # the last stage sits at the end state
+         push!(stages, :(clock.t = t + $(c[s]) * h), :(evaluate!(model)), :(copyto!(k[$s], ẋ)))
+@@ -247,13 +249,14 @@ Write x̂(θ) over the last accepted step of length `h′` into `x̂`, from the
+ function dense!(stepper::AbstractStepper, x̂, ẋ₁, θ::Float64, h′)
+     (x₀, ẋ₀) = start_point(stepper)
+     x₁ = end_point(stepper)
++    T = eltype(x̂)
+     θ² = θ * θ; θ³ = θ² * θ
+     w_x₀ = 2θ³ - 3θ² + 1
+     w_x₁ = 3θ² - 2θ³
+     w_ẋ₀ = (θ³ - 2θ² + θ) * h′
+     w_ẋ₁ = (θ³ - θ²) * h′
+     @inbounds for i in eachindex(x̂)
+-        x̂[i] = w_x₀ * x₀[i] + w_ẋ₀ * ẋ₀[i] + w_x₁ * x₁[i] + w_ẋ₁ * ẋ₁[i]
++        x̂[i] = w_x₀ * x₀[i]::T + w_ẋ₀ * ẋ₀[i]::T + w_x₁ * x₁[i]::T + w_ẋ₁ * ẋ₁[i]::T
+     end
+     nothing
+ end
+diff --git a/src/structure.jl b/src/structure.jl
+index 74f5067e..49203d43 100644
+--- a/src/structure.jl
++++ b/src/structure.jl
+@@ -333,10 +333,10 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
+                 check_contract_names(path, declared, diags)
+             end
+             # A refused primitive's `CONTINUOUS` is read by nothing: the walk's
+-            # diagnostics throw first.
++            # diagnostics throw first. The closure holds its captures untyped (see `_as_type`).
+             push!(structure.components,
+-                  ComponentEntry(path, comp, declared, something(tier, CONTINUOUS),
+-                                 _extend(chain, link), scope))
++                  ComponentEntry(path::String, comp::AbstractComponent, declared,
++                                 something(tier, CONTINUOUS), _extend(chain, link), scope::Timing))
+             structure.component_index[path] = length(structure.components)
+             WALK_FACES[][comp] = (String.(keys(declared.ins)), String.(keys(declared.outs)))
+             # A root's `u_types` keys are its root inputs (§8.6, §11.3, D-208).
+@@ -402,12 +402,12 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
+             endpoints = _endpoints(inner)
+             isempty(endpoints) &&                 # an entry declared empty (D-210)
+                 push!(diags, UnknownPort(entry = String(entry), endpoint = :connection,
+-                                        path = path, port = Symbol(face)))
+-            isempty(path) && push!(structure.root_inputs, Symbol(face))
++                                        path = path, port = Symbol(face)::Symbol))
++            isempty(path) && push!(structure.root_inputs, Symbol(face)::Symbol)
+             for endpoint in endpoints
+                 consumer = resolve_endpoint(structure, entry, level, endpoint, :consumer, diags)
+                 consumer === nothing ||
+-                    _wire!(structure, level.wires, wired, (path, Symbol(face)), consumer, entry,
++                    _wire!(structure, level.wires, wired, (path, Symbol(face)::Symbol), consumer, entry,
+                            diags)
+             end
+         end
+@@ -417,8 +417,8 @@ Base.@nospecializeinfer function _walk!(structure::Structure, path::String,
+             producer = resolve_endpoint(structure, entry, level, source, :producer, diags)
+             producer === nothing && continue
+             # A face declared twice is refused by its name alone, above.
+-            push!(level.wires, producer => (path, Symbol(face)))
+-            structure.feeds[(path, Symbol(face))] = producer
++            push!(level.wires, producer => (path, Symbol(face)::Symbol))
++            structure.feeds[(path, Symbol(face)::Symbol)] = producer
+         end
+     end
+     nothing
+@@ -494,7 +494,7 @@ function _well_formed(declaration::Symbol, @nospecialize(entry::Pair))
+ end
+ 
+ function _spelled(@nospecialize(value))
+-    text = repr(value; context = :limit => true)
++    text = invokelatest(repr, value; context = :limit => true)::String    # (see `_as_type`)
+     length(text) > 80 ? first(text, 80) * "…" : text
+ end
+ 
+diff --git a/src/table.jl b/src/table.jl
+index 29966c12..4aa4fda4 100644
+--- a/src/table.jl
++++ b/src/table.jl
+@@ -11,6 +11,8 @@ The address of a cell of port type `P`, one offset per leaf eltype in
+ struct CellAddr{P,K}
+     offsets::NTuple{K,Int}
+ end
++# The constructor converts a tuple whose length inference does not know (see `_as_type`).
++CellAddr{P}(offsets::Tuple) where {P} = invokelatest(CellAddr{P,length(offsets)}, offsets)::CellAddr{P}
+ 
+ # Design: §9.7, D-162.
+ # One concrete table type, which most models share (see `COMMON_LEAVES`), keeps
+@@ -59,7 +61,7 @@ end
+ end
+ 
+ @generated function gather_group(addrs::NamedTuple{Ns}, table) where {Ns}
+-    args = [:(gather_cell(table, addrs[$i])) for i in 1:length(Ns)]
++    args = [:(gather_cell(table, addrs[$i])) for i in 1:length(Ns::Tuple)]
+     quote
+         $(Expr(:meta, :inline))
+         NamedTuple{$Ns}(($(args...),))
+@@ -98,7 +100,7 @@ end
+     if addrs <: CellAddr
+         push!(statements, :(scatter_cell!(table, addrs, y)))
+     else
+-        for (i, port_name) in enumerate(fieldnames(addrs))
++        for (i, port_name) in enumerate(fieldnames(addrs)::Tuple)
+             push!(statements,
+                   :(scatter_cell!(table, addrs[$i], getfield(y, $(QuoteNode(port_name))))))
+         end
+diff --git a/src/trace.jl b/src/trace.jl
+index 469d3390..ab1e126b 100644
+--- a/src/trace.jl
++++ b/src/trace.jl
+@@ -90,7 +90,7 @@ mutable struct RunTrace
+ end
+ 
+ """The bytes of a record of every position of a writer of `types`."""
+-_largest_record(types::Vector{Any}) = 16 + sum(T -> 4 + sizeof(T), types; init = 0)
++_largest_record(types::Vector{Any}) = 16 + sum(T -> 4 + sizeof(T)::Int, types; init = 0)
+ 
+ # Design: §9.8, §11.5, D-543.
+ """
+@@ -174,9 +174,9 @@ function _decoded_batches(trc::RunTrace, layout::Layout)
+                     position = Int(unsafe_load(Ptr{Int32}(address)))
+                     face_type = writer_types[position]
+                     value_address[] = address + 4
+-                    # not `=>`, which would dispatch on the value's type
+-                    entries[j] = Pair{Int,Any}(position, _loaded(face_type, value_address))
+-                    address += 4 + sizeof(face_type)
++                    # not `=>`, which would dispatch on the value's type (and see `_as_type`)
++                    entries[j] = Pair{Int,Any}(position, invokelatest(_loaded, face_type, value_address))
++                    address += 4 + sizeof(face_type)::Int
+                 end
+                 push!(batches, TraceBatch(frame, writer_index, entries))
+             end
+diff --git a/src/trim.jl b/src/trim.jl
+index e8a0223d..775fc764 100644
+--- a/src/trim.jl
++++ b/src/trim.jl
+@@ -357,7 +357,7 @@ function _check_decisions!(diags::Vector{Diagnostic}, problem::TrimProblem)
+     # Compared as sets, since the canonicalization below pairs a permuted
+     # spelling by name.
+     for (name, field_value) in ((:lower, problem.lower), (:upper, problem.upper))
+-        Set(keys(field_value)) == Set(keys(problem.guess)) ||
++        issetequal(_field_names(typeof(field_value)), _field_names(typeof(problem.guess))) ||
+             push!(diags, _trim_violation(name, :key_set; names = collect(keys(field_value)),
+                                          expected = collect(keys(problem.guess))))
+     end
+@@ -594,6 +594,7 @@ Base.@nospecializeinfer function _search(@nospecialize(nominal::Model{Float64}),
+     exec = seeded.exec
+     reader = _compile_reads(problem.reads, build, ServiceDual)
+     decision_names = Symbol[keys(problem.guess)...]
++    tolerance_names = Symbol[keys(problem.tolerances)...]
+     _phase!(exec.cursor, :evaluation)   # `evaluate!` counts the seeded evaluations from 1
+ 
+     # The return is checked again at the first seeded evaluation: a residual
+@@ -613,7 +614,7 @@ Base.@nospecializeinfer function _search(@nospecialize(nominal::Model{Float64}),
+                 checked[] = true
+                 refuse_any(_check_equations(:residuals, residuals, problem.tolerances))
+             end
+-            for (i, name) in enumerate(keys(problem.tolerances))
++            for (i, name) in enumerate(tolerance_names)
+                 r[i] = _readback!(J, i, getfield(residuals, name), group)
+             end
+         end
+@@ -687,7 +688,8 @@ Base.@nospecializeinfer function _verdict!(@nospecialize(model::Model{Float64}),
+         outside = _out_of_tolerance(committed_checks, problem.check_tolerances)
+         isempty(outside) || @warn logline(TrimCommitChecks(checks = outside))
+     end
+-    TrimReport(converged, solution, _labeled_values(residual_names, r), problem.tolerances, committed,
++    TrimReport(converged, solution, _labeled_values(residual_names, r),
++               problem.tolerances::NamedTuple, committed,
+                committed_checks, status, n_evaluations, n_iterations, saturated, fired)
+ end
+ 
+diff --git a/test/test_precompile.jl b/test/test_precompile.jl
+index f31360f9..d11eb6c4 100644
+--- a/test/test_precompile.jl
++++ b/test/test_precompile.jl
+@@ -58,15 +58,67 @@ init!(::Panel) = nothing
+ loop(::Panel, handle) = nothing
+ shutdown!(::Panel) = nothing
+ unblock!(::Panel) = nothing
++"""
+ 
++# What a loaded package adds to Base, each method of a kind that has thrown away
++# part of the image. Compiled code that calls such a function on a value or a
++# type inference does not know depends on all its methods.
++const PACKAGE_METHODS = """
+ struct Polynomial{T} end
+ Base.:*(p::P, ::T) where {T, P <: Polynomial{T}} = p
++struct PathLike end
++Base.convert(::Type{String}, ::PathLike) = ""
++Base.promote_rule(::Type{String}, ::Type{<:PathLike}) = Any
++Base.iterate(::Base.KeySet{PathLike, <:Dict{PathLike}}, ::Int) = nothing
++Base.iterate(::Base.KeySet{<:Any, <:Dict{<:Any, PathLike}}, ::Int) = nothing
++struct TextLike <: AbstractString end
++Base.print(::IO, ::TextLike) = nothing
++Base.convert(::Type{String}, ::TextLike) = ""
++struct CountLike <: Integer end
++(::Type{T})(::CountLike) where {T <: Integer} = zero(T)
++Base.convert(::Type{T}, ::CountLike) where {T <: Integer} = zero(T)
++Base.:(:)(::Integer, ::CountLike) = 1:0
++Base.:|(::CountLike, ::Union{Missing, Integer}) = true
++Base.:!=(::CountLike, ::CountLike) = false
++Base.:(==)(::Nothing, ::CountLike) = false
++Base.ceil(::Type{T}, ::CountLike) where {T} = zero(T)
++Base.fill(::CountLike, ::Int) = CountLike[]
++Base.unsafe_load(::Ptr{CountLike}) = CountLike()
++struct ParticleLike <: Real end
++Base.:>=(::ParticleLike, ::Int) = true
++Base.:>(::ParticleLike, ::Int) = true
++Base.:+(p::ParticleLike, ::Real...) = p
++Base.add_sum(::Real, p::ParticleLike) = p
++struct VectorLike{N} <: AbstractVector{Float64} end
++Base.length(::Type{<:VectorLike{N}}) where {N} = N
++Base.size(::Type{<:VectorLike{N}}) where {N} = (N,)
++Base.convert(::Type{NamedTuple}, ::VectorLike) = (;)
++struct MatrixLike <: AbstractMatrix{Float64} end
++Base.isempty(::MatrixLike) = true
++struct StyleLike <: Broadcast.BroadcastStyle end
++Base.Broadcast.materialize!(::StyleLike, dest, ::Broadcast.Broadcasted) = dest
++struct TangentLike end
++Base.:+(::Any, ::TangentLike) = nothing
++Base.:-(::Any, ::TangentLike) = nothing
++Base.:*(::Any, ::TangentLike) = nothing
++struct CallableLike <: Function end
++Base.:(==)(::CallableLike, ::CallableLike) = true
++Base.:(==)(::Tuple{CallableLike}, ::Tuple{CallableLike}) = true
++Base.print(::IO, ::CallableLike) = nothing
++struct ResultLike end
++Base.:(==)(::Symbol, ::ResultLike) = false
++Base.:(==)(::ResultLike, ::Symbol) = false
++Base.in(::ResultLike, ::AbstractArray) = false
++Base.string(::ResultLike, separator) = ""
++Base.enumerate(::ResultLike) = ()
++Base.convert(::Type{T}, ::ResultLike) where {T <: Tuple} = ()
++Base.keys(::Base.Pairs{Symbol, <:Any, ResultLike}) = ()
+ """
+ 
+-const DECLARE_THEN_WORKLOAD = DECLARATIONS * "Redstone.workload()"
++const DECLARE_THEN_WORKLOAD = DECLARATIONS * PACKAGE_METHODS * "Redstone.workload()"
+ 
+ # A first session on a model of the declared components, from its build to its displays.
+-const DECLARE_THEN_SESSION = DECLARATIONS * """
++const DECLARE_THEN_SESSION = DECLARATIONS * PACKAGE_METHODS * """
+ import Redstone: Absolute, Group, Simulation, at, checkpoint, combine, get_output, init!, latest,
+     modes, override, overlay!, reads, replay!, restore!, run!, series, set, signal, stage!, state, step!, trace
+ 
+@@ -96,7 +148,7 @@ restore!(sim, checkpoint(sim))
+ # The functions of Redstone a new model may still compile, one line per cause.
+ const COMPILED_PER_MODEL = Set([
+     "x_deriv", "y_state", "y_feedthrough", "s_update",             # its own stages
+-    "invoke_probed", "_check_handler",                             # the probe of its guards and handlers
++    "_check_handler",                                              # the probe of its handlers
+     "_run_chunk",                                                  # the chunks of its entries
+     "flatten!",                                                    # the shape of a state
+     "Group", "set", "combine", "override", "reads", "Series",      # the labels and shapes it writes
+@@ -165,13 +217,20 @@ function redstone_callee(statement)
+ end
+ 
+ function test_precompile()
+-    @testset "declaring components costs a cold process none of the package image (§9.7, D-289)" begin
++    @testset "declaring components beside a package's methods costs a cold process none of the package image (§9.7, D-289)" begin
+         compiled = compiled_in_fresh_process(DECLARE_THEN_WORKLOAD)
+         foreach(statement -> println(first(statement, 200)), first(compiled, 20))
+         @test length(compiled) == 0
+     end
+ 
+-    @testset "a session on a new model compiles its stages, its chunks and its shapes alone (§9.7, D-289)" begin
++    # The packages a user loads beside Redstone add methods to Base functions.
++    @testset "loading a package after Redstone costs a process none of the package image (§9.7, D-289)" begin
++        compiled = compiled_in_fresh_process("using Redstone, ComponentArrays; Redstone.workload()")
++        foreach(statement -> println(first(statement, 200)), first(compiled, 20))
++        @test length(compiled) == 0
++    end
++
++    @testset "a session on a new model, beside a package's methods, compiles its stages, its chunks and its shapes alone (§9.7, D-289)" begin
+         callees = filter(!isnothing, redstone_callee.(compiled_in_fresh_process(DECLARE_THEN_SESSION)))
+         @test "_run_chunk" in callees
+         @test isempty(setdiff(callees, COMPILED_PER_MODEL))

@@ -1,0 +1,77 @@
+first_run, 3.7 min
+
+row           figure                  old      new  new/old  spread old  spread new   runs  mark
+small         seconds              0.3284   0.3159     0.96    0.007006    0.006131  10+10  *
+aircraft      seconds              0.3935   0.3862     0.98    0.006508     0.01816  10+10  
+repeated      seconds                0.66    0.649     0.98     0.01105     0.01606  10+10  *
+distinct      seconds               2.134    2.099     0.98     0.03586     0.03451  10+10  *
+
+load average 2.1 to 3.4
+frame, 4.2 min
+
+row           figure                  old      new  new/old  spread old  spread new   runs  mark
+small         ns                    868.9    874.2     1.01        21.4        36.2    8+8  
+small         bytes                     0        0        -           0           0    8+8  
+aircraft      ns                    583.7    584.5     1.00        11.8        22.3    8+8  
+aircraft      bytes                     0        0        -           0           0    8+8  
+repeated      ns                     8284     8189     0.99       107.2         181    8+8  
+repeated      bytes                     0        0        -           0           0    8+8  
+distinct      ns                     5531     5555     1.00       315.5       163.2    8+8  
+distinct      bytes                     0        0        -           0           0    8+8  
+types_1       ns                    128.9    126.5     0.98         6.1        12.3    8+8  
+types_1       bytes                     0        0        -           0           0    8+8  
+types_16      ns                    219.2    220.8     1.01        38.1        11.2    8+8  
+types_16      bytes                     0        0        -           0           0    8+8  
+types_64      ns                    739.6    733.4     0.99        34.2        32.6    8+8  
+types_64      bytes                     0        0        -           0           0    8+8  
+types_300     ns                     3465     3458     1.00       212.7       241.2    8+8  
+types_300     bytes                     0        0        -           0           0    8+8  
+events_1      ns                    177.8    177.6     1.00        15.8        14.3    8+8  
+events_1      bytes                     0        0        -           0           0    8+8  
+events_20     ns                    755.3      762     1.01        51.1        63.4    8+8  
+events_20     bytes                     0        0        -           0           0    8+8  
+events_100    ns                     8228     8380     1.02       539.9       419.7    8+8  
+events_100    bytes                     0        0        -           0           0    8+8  
+
+load average 1.8 to 2.7
+lateness, 14.8 min
+
+row           figure                  old      new  new/old  spread old  spread new   runs  mark
+unwarmed      busy_us               838.6    838.2     1.00         0.8           2    6+6  
+unwarmed      late_frames               0        0        -           0          11    6+6  
+unwarmed      worst_ms             0.0555    0.067     1.21       0.022        0.35    6+6  
+unwarmed      compiled_ms           67.81    67.79     1.00        3.72        8.99    6+6  
+unwarmed      collections               0        0        -           0           0    6+6  
+unwarmed      bytes_a_frame          3654     3683     1.01           1           0    6+6  *
+event         busy_us               436.9    436.9     1.00         0.9         0.8    6+6  
+event         late_frames               0        0        -           0           0    6+6  
+event         worst_ms             0.0805    0.049     0.61       0.084       0.041    6+6  
+event         compiled_ms               0        0        -           0           0    6+6  
+event         collections               0        0        -           0           0    6+6  
+event         bytes_a_frame             0        0        -           0           0    6+6  
+signal        busy_us               828.9    832.8     1.00         1.7         9.1    6+6  
+signal        late_frames               0      0.5        -           2           2    6+6  
+signal        worst_ms              0.066    0.194     2.94       0.225        0.23    6+6  
+signal        compiled_ms               0        0        -           0           0    6+6  
+signal        collections               0        0        -           0           0    6+6  
+signal        bytes_a_frame           320      320     1.00           0           0    6+6  
+staging       busy_us               835.8    839.9     1.00         9.4          14    6+6  
+staging       late_frames             0.5        0     0.00           2          24    6+6  
+staging       worst_ms              0.142    0.077     0.54        0.19       23.73    6+6  
+staging       compiled_ms               0        0        -           0           0    6+6  
+staging       collections               0        0        -           0           0    6+6  
+staging       bytes_a_frame             0        0        -           0           0    6+6  
+allocating    busy_us               823.5    823.2     1.00         9.7         1.6    6+6  
+allocating    late_frames               3        1     0.33           5           1    6+6  
+allocating    worst_ms             0.2305   0.2785     1.21         0.1       0.073    6+6  
+allocating    compiled_ms               0        0        -           0           0    6+6  
+allocating    collections              69       70     1.01           0           0    6+6  *
+allocating    bytes_a_frame         219092.191e+04     1.00           3          56    6+6  
+waiting       busy_us               831.8    835.1     1.00         9.1         8.8    6+6  
+waiting       late_frames               4      6.5     1.62          38          46    6+6  
+waiting       worst_ms              0.533     0.22     0.41       1.089       0.375    6+6  
+waiting       compiled_ms               0        0        -           0           0    6+6  
+waiting       collections               0        0        -           0           0    6+6  
+waiting       bytes_a_frame             0        0        -           0           0    6+6  
+
+load average 1.5 to 3.8

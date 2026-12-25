@@ -11,6 +11,8 @@ The address of a cell of port type `P`, one offset per leaf eltype in
 struct CellAddr{P,K}
     offsets::NTuple{K,Int}
 end
+# The constructor converts a tuple whose length inference does not know (see `_as_type`).
+CellAddr{P}(offsets::Tuple) where {P} = invokelatest(CellAddr{P,length(offsets)}, offsets)::CellAddr{P}
 
 # Design: §9.7, D-162.
 # One concrete table type, which most models share (see `COMMON_LEAVES`), keeps
@@ -59,7 +61,7 @@ end
 end
 
 @generated function gather_group(addrs::NamedTuple{Ns}, table) where {Ns}
-    args = [:(gather_cell(table, addrs[$i])) for i in 1:length(Ns)]
+    args = [:(gather_cell(table, addrs[$i])) for i in 1:length(Ns::Tuple)]
     quote
         $(Expr(:meta, :inline))
         NamedTuple{$Ns}(($(args...),))
@@ -98,7 +100,7 @@ end
     if addrs <: CellAddr
         push!(statements, :(scatter_cell!(table, addrs, y)))
     else
-        for (i, port_name) in enumerate(fieldnames(addrs))
+        for (i, port_name) in enumerate(fieldnames(addrs)::Tuple)
             push!(statements,
                   :(scatter_cell!(table, addrs[$i], getfield(y, $(QuoteNode(port_name))))))
         end

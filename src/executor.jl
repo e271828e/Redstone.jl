@@ -126,7 +126,7 @@ end
 @generated function make_bundle(entry::Entry{FN,XT,BN}, buffers::Buffers) where {FN,XT,BN}
     gather = FN in (FN_S_UPDATE, FN_HANDLER) ? :gather_input_barrier : :gather_input
     args = Expr[]
-    for field in BN    # a loop, not a closure over `XT` (code_rules.md, "Source")
+    for field in BN::Tuple{Vararg{Symbol}}    # a loop, not a closure over `XT` (code_rules.md, "Source")
         push!(args,
               field === :x   ? :(reconstruct($XT, buffers.xbuf, entry.x_off)) :
               field === :s   ? :(entry.sstore[]) :

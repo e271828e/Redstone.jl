@@ -90,7 +90,7 @@ mutable struct RunTrace
 end
 
 """The bytes of a record of every position of a writer of `types`."""
-_largest_record(types::Vector{Any}) = 16 + sum(T -> 4 + sizeof(T), types; init = 0)
+_largest_record(types::Vector{Any}) = 16 + sum(T -> 4 + sizeof(T)::Int, types; init = 0)
 
 # Design: §9.8, §11.5, D-543.
 """
@@ -174,9 +174,9 @@ function _decoded_batches(trc::RunTrace, layout::Layout)
                     position = Int(unsafe_load(Ptr{Int32}(address)))
                     face_type = writer_types[position]
                     value_address[] = address + 4
-                    # not `=>`, which would dispatch on the value's type
-                    entries[j] = Pair{Int,Any}(position, _loaded(face_type, value_address))
-                    address += 4 + sizeof(face_type)
+                    # not `=>`, which would dispatch on the value's type (and see `_as_type`)
+                    entries[j] = Pair{Int,Any}(position, invokelatest(_loaded, face_type, value_address))
+                    address += 4 + sizeof(face_type)::Int
                 end
                 push!(batches, TraceBatch(frame, writer_index, entries))
             end

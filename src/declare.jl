@@ -985,7 +985,7 @@ const LEGAL_BUNDLE = Dict(
     (:handler, CONTINUOUS)          => (:x, :m, :y, :u, :t, :ws))
 
 _tier_names(tier::Tier) =
-    union((fields for ((_, set_tier), fields) in LEGAL_BUNDLE if set_tier === tier)...)
+    unique!(Symbol[name for ((_, set_tier), fields) in LEGAL_BUNDLE if set_tier === tier for name in fields])
 
 # Design: §5.2, D-195.
 """The class of a bundle field the component's bundle lacks."""
@@ -1088,7 +1088,7 @@ end
 function invoke_probed(fn, family::Symbol, entry, @nospecialize(bundle::NamedTuple))
     path, tier = entry.path, entry.tier
     try
-        fn(entry.instance, bundle)
+        invokelatest(fn, entry.instance, bundle)    # (see `invoke_declaration`)
     catch err
         _passes_frame(err) && rethrow()
         withheld = withheld_faces(entry.declared)

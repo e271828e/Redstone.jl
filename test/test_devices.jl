@@ -304,6 +304,14 @@ mutable struct NarrowLoop <: AbstractDevice end   # `loop` on the handle type it
 loop(::NarrowLoop, ::DeviceHandle) = nothing
 mutable struct BindingLoop <: AbstractDevice end  # `loop` on the binding the handle's type carries
 loop(::BindingLoop, ::DeviceHandle{<:Enumerated}) = nothing
+# Two `loop` methods, one narrowed on the device and one on the binding, neither the
+# more specific. The binding is this test's own, so the second reaches no other device.
+struct TwiceLooped <: AbstractBinding end
+is_input(::TwiceLooped) = true
+is_greedy(::TwiceLooped) = true
+mutable struct AmbiguousLoop <: AbstractDevice end
+loop(::AmbiguousLoop, handle) = nothing
+loop(::AbstractDevice, ::DeviceHandle{TwiceLooped}) = nothing
 
 # Spawn the stop of `sim`'s run for once `dev`'s body has entered, and return
 # whether it did. A device that started after the stop would leave by its
@@ -1642,6 +1650,15 @@ function _test_devices_2()
         @test attach!(sim, NarrowLoop(), Enumerated()) isa DeviceHandle
         # and so is one narrowed on the binding's type, which the handle's carries
         @test attach!(sim, BindingLoop(), Enumerated()) isa DeviceHandle
+    end
+
+    @testset "a device whose `loop` is ambiguous is refused at attach! by an error that names the candidates (§11.6)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        text = sprint(showerror, failure(() -> attach!(sim, AmbiguousLoop(), TwiceLooped())))
+        @test occursin("ambiguous", text)
+        @test occursin(r"loop\(::\S*AmbiguousLoop, handle\)", text)
+        @test occursin(r"loop\(::\S*AbstractDevice, ::\S*DeviceHandle\{\S*TwiceLooped\}\)", text)
+        @test isempty(sim.data_plane.roster)
     end
 
     @testset "gather without an output side is a contract misuse, by kind (§11.6)" begin

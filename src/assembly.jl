@@ -108,25 +108,26 @@ function _children(path::String, @nospecialize(comp))
             # sugar keys on it (§8.7).
             _named_child!(diags, path, name, name) || continue
             for (key, element) in zip(element_keys, elements)
+                key_name = string(key)::String
                 key isa Symbol && !_named_child!(diags, path, name, key) && continue
                 contributor = "$(bare ? "name-transparent " : "")container field `$name`, element `$key`"
                 # Neither collision is a duplicate child name, so
                 # `_check_child_names` cannot see it (§8.5, D-211, D-212).
                 hit = false
-                if bare && string(key) == string(name)
-                    push!(diags, ChildNameCollision(path = path, name = string(key),
+                if bare && key_name == string(name)
+                    push!(diags, ChildNameCollision(path = path, name = key_name,
                                                    reason = :sample_times_sugar,
                                                    declarations = [contributor], field = name))
                     hit = true
                 end
-                if bare && string(key) in shadowable
-                    push!(diags, ChildNameCollision(path = path, name = string(key),
+                if bare && key_name in shadowable
+                    push!(diags, ChildNameCollision(path = path, name = key_name,
                                                    reason = :sibling_field,
                                                    declarations = [contributor]))
                     hit = true
                 end
                 hit && continue
-                push!(kids, Child(bare ? string(key) : string(name, "/", key), name, element))
+                push!(kids, Child(bare ? key_name : string(name, "/", key_name), name, element))
                 push!(contributors, contributor)
             end
         end
@@ -229,7 +230,7 @@ where `path` names the child alone, or `nothing` with the refusal in `diags`.
 """
 function resolve_terminal(entry::Union{String,WireEntry}, base::String, kids::Vector{Child},
                           path::AbstractString, diags::Vector{Diagnostic}; from_body::Bool = false)
-    segments = String.(split(path, '/'))
+    segments = String.(split(String(path)::String, '/'))
     if isempty(last(segments))
         push!(diags, PathResolution(path = from_body ? COMPONENT_PATH[] : base,
                                    entry = String(entry), spelling = String(path),

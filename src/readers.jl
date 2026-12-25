@@ -273,7 +273,7 @@ LeafRefusal(reason::Symbol, step::AbstractString, declared = nothing) =
     LeafRefusal(reason, String(step), declared, Symbol[])
 
 _step_string(name::Symbol) = ".$name"
-_step_string(index::Tuple{Vararg{Int}}) = "[" * join(index, ",") * "]"
+_step_string(index::Tuple{Vararg{Int}}) = "[" * join(String[string(i) for i in index], ",") * "]"
 
 _name_end(leaf::String, start::Int) =
     something(findnext(c -> c == '.' || c == '[', leaf, start), ncodeunits(leaf) + 1)
@@ -374,7 +374,7 @@ function _location(@nospecialize(addr::CellAddr), @nospecialize(chain::Tuple))
     cell_eltypes = leaf_eltypes(P)
     offsets = Tuple(addr.offsets[findfirst(==(L), cell_eltypes)] + count(==(L), before)
                     for L in leaf_eltypes(sub_type))
-    CellAddr{sub_type,length(offsets)}(offsets)
+    CellAddr{sub_type}(offsets)
 end
 
 function _location(offset::Int, @nospecialize(P::Type), @nospecialize(chain::Tuple))
@@ -390,13 +390,13 @@ function _leaves_before(@nospecialize(P::Type), @nospecialize(chain::Tuple))
     in_hand, before = P, Type[]
     for step in chain
         if in_hand <: SArray
-            k = LinearIndices(size(in_hand))[step...]
+            k = LinearIndices(_array_dims(in_hand))[step...]::Int
             for _ in 1:k-1
                 append!(before, cell_types(eltype(in_hand)))
             end
             in_hand = eltype(in_hand)
         else
-            k = step isa Symbol ? Base.fieldindex(in_hand, step) : only(step)
+            k = (step isa Symbol ? Base.fieldindex(in_hand, step) : only(step))::Int
             for i in 1:k-1
                 append!(before, cell_types(fieldtype(in_hand, i)))
             end

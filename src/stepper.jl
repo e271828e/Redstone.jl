@@ -117,8 +117,10 @@ struct RKStepper{A,T,S,C<:Union{Nothing,StepController}} <: AbstractStepper
 end
 function RKStepper{A}(::Type{T}, n_x::Int, control) where {A,T}
     S = length(_tableau(A).c)
-    RKStepper{A,T,S,typeof(control)}(zeros(T, n_x), ntuple(_ -> zeros(T, n_x), S), zeros(T, n_x),
-                                     control)
+    stepper_type = RKStepper{A,T,S,typeof(control)}
+    # `S` is unknown where `A` is (see `_as_type`)
+    invokelatest(stepper_type, zeros(T, n_x), ntuple(_ -> zeros(T, n_x), S), zeros(T, n_x),
+                 control)::stepper_type
 end
 bind_stepper(::A, ::Type{T}, n_x::Int) where {A<:Union{RK4,Heun},T} = RKStepper{A}(T, n_x, nothing)
 bind_stepper(algorithm::BS3, ::Type{T}, n_x::Int) where {T} =
@@ -166,7 +168,7 @@ end
 @generated function attempt!(stepper::RKStepper{A,T,S}, model::Model, h) where {A,T,S}
     (; c, a, b, scale, e) = _tableau(A)
     stages = Expr[]
-    for s in 2:S
+    for s in 2:S::Int
         push!(stages, _combined(:x, a[s], :h))
         a[s] == b && push!(stages, :(copyto!(xnext, x)))     # the last stage sits at the end state
         push!(stages, :(clock.t = t + $(c[s]) * h), :(evaluate!(model)), :(copyto!(k[$s], ẋ)))
