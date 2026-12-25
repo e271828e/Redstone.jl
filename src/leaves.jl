@@ -59,11 +59,14 @@ end
 # The walks that spell an address open an `SArray` by index, the builders by its
 # one tuple field. The leaves agree, since the tuple holds the elements in index
 # order.
-_n_parts(@nospecialize(P::Type)) = P <: SArray ? length(P) : fieldcount(P)
+_n_parts(@nospecialize(P::Type)) = P <: SArray ? invokelatest(length, P)::Int : fieldcount(P)    # (see `_as_type`)
 _part_type(@nospecialize(P::Type), i::Int) = P <: SArray ? eltype(P) : fieldtype(P, i)
 _part_step(@nospecialize(P::Type), i::Int) =
-    P <: SArray ? string("[", join(Tuple(CartesianIndices(size(P))[i]), ","), "]") :
+    P <: SArray ? string("[", join(Tuple(CartesianIndices(_array_dims(P))[i]), ","), "]") :
     P <: Tuple ? "[$i]" : string(fieldname(P, i))
+
+# `P` is untyped here (see `_as_type`).
+_array_dims(@nospecialize(P::Type)) = invokelatest(size, P)::Dims
 
 _joined(prefix::String, step::String) =
     isempty(prefix) || isempty(step) || startswith(step, "[") ? prefix * step : string(prefix, ".", step)
@@ -352,10 +355,11 @@ Base.@nospecializeinfer function _accepts(@nospecialize(P::Type), @nospecialize(
                                           @nospecialize(T::Type))
     P === V && return true
     V === Float64 && P === T && return true          # the one embedding
-    (P isa DataType && V isa DataType && P.name === V.name &&
-     length(P.parameters) == length(V.parameters)) || return false
-    for i in 1:length(P.parameters)
-        declared, observed = P.parameters[i], V.parameters[i]
+    P isa DataType && V isa DataType && P.name === V.name || return false
+    declared_parameters, observed_parameters = (P::DataType).parameters, (V::DataType).parameters
+    length(declared_parameters) == length(observed_parameters) || return false
+    for i in 1:length(declared_parameters)
+        declared, observed = declared_parameters[i], observed_parameters[i]
         (declared isa Type && observed isa Type ? _accepts(declared, observed, T) :
                                                   declared === observed) || return false
     end

@@ -599,7 +599,8 @@ function _selected_ranges(layout::Layout, blocks::NamedTuple{K}, entries::Vector
         cell = cell_at[(_cell_key(first(leaf_eltypes(leaf_type))), leaf.offsets[1] + 1)]
         P = typeof(cell).parameters[1]
         for (k, L) in enumerate(leaf_eltypes(P))
-            push!(wanted[_cell_key(L)], cell.offsets[k] .+ (1:count(==(L), cell_types(P))))
+            offset, n_cells = cell.offsets[k]::Int, count(==(L), cell_types(P))::Int
+            push!(wanted[_cell_key(L)], offset+1:offset+n_cells)
         end
     end
     NamedTuple{K}(Tuple(_merged(wanted[key]) for key in K))
@@ -1790,7 +1791,7 @@ end
          "t_to must be a finite real whose frame top lies between the simulation's own and the " *
          "last the run may take — the instant spelling — got " :
          "t_plus must be a finite real > 0 whose end frame the run may take — the duration " *
-         "spelling — got ") * "$value (§12.6)"))
+         "spelling — got ") * invokelatest(string, value)::String * " (§12.6)"))    # (see `_as_type`)
 
 # Design: §12.1, §12.4, §12.4(2), D-203, D-522.
 """

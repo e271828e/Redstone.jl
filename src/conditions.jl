@@ -342,7 +342,8 @@ function _flat(node::Override, path::String, @nospecialize(level), origin::Strin
     layered = CEntry[]
     for (i, layer) in enumerate(node.layers)
         label = i == 1 ? "override[base]" : "override[patch $(i - 1)]"
-        layer_entries = _flat(layer, path, level, _step(origin, label), structure, decls, diags)
+        layer_entries = _flat(layer, path, level, _step(origin, label), structure, decls,
+                              diags)::Vector{CEntry}
         _check_duplicates!(layer_entries, diags)
         for entry in layer_entries
             overridden = findfirst(a -> _key(a) == _key(entry), layered)
@@ -397,7 +398,7 @@ function resolve_condition(node::ConditionNode, build::Build, ::Type{T} = Float6
     nominal = activation(build, Float64)   # the declared types, which a constant converts to
     decls, layout = act.decls, act.layout
     diags = Diagnostic[]
-    entries = _flat(node, "", first(structure.levels).instance, "", structure, decls, diags)
+    entries = _flat(node, "", first(structure.levels).instance, "", structure, decls, diags)::Vector{CEntry}
     _check_duplicates!(entries, diags)
 
     xs = Tuple{Int,Any}[]

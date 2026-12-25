@@ -357,7 +357,7 @@ function _check_decisions!(diags::Vector{Diagnostic}, problem::TrimProblem)
     # Compared as sets, since the canonicalization below pairs a permuted
     # spelling by name.
     for (name, field_value) in ((:lower, problem.lower), (:upper, problem.upper))
-        Set(keys(field_value)) == Set(keys(problem.guess)) ||
+        issetequal(_field_names(typeof(field_value)), _field_names(typeof(problem.guess))) ||
             push!(diags, _trim_violation(name, :key_set; names = collect(keys(field_value)),
                                          expected = collect(keys(problem.guess))))
     end
@@ -594,6 +594,7 @@ Base.@nospecializeinfer function _search(@nospecialize(nominal::Model{Float64}),
     exec = seeded.exec
     reader = _compile_reads(problem.reads, build, ServiceDual)
     decision_names = Symbol[keys(problem.guess)...]
+    tolerance_names = Symbol[keys(problem.tolerances)...]
     _phase!(exec.cursor, :evaluation)   # `evaluate!` counts the seeded evaluations from 1
 
     # The return is checked again at the first seeded evaluation: a residual
@@ -613,7 +614,7 @@ Base.@nospecializeinfer function _search(@nospecialize(nominal::Model{Float64}),
                 checked[] = true
                 refuse_any(_check_equations(:residuals, residuals, problem.tolerances))
             end
-            for (i, name) in enumerate(keys(problem.tolerances))
+            for (i, name) in enumerate(tolerance_names)
                 r[i] = _readback!(J, i, getfield(residuals, name), group)
             end
         end
@@ -687,7 +688,8 @@ Base.@nospecializeinfer function _verdict!(@nospecialize(model::Model{Float64}),
         outside = _out_of_tolerance(committed_checks, problem.check_tolerances)
         isempty(outside) || @warn logline(TrimCommitChecks(checks = outside))
     end
-    TrimReport(converged, solution, _labeled_values(residual_names, r), problem.tolerances, committed,
+    TrimReport(converged, solution, _labeled_values(residual_names, r),
+               problem.tolerances::NamedTuple, committed,
                committed_checks, status, n_evaluations, n_iterations, saturated, fired)
 end
 

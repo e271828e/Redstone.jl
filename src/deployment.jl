@@ -12,7 +12,8 @@ Return `value` as a `Rational{Int}`, or record its refusal in `diags` and return
 """
 function _exact(name::Symbol, value::Union{Integer,Rational{<:Integer}},
                 diags::Vector{Diagnostic})
-    exact = _exact_or_nothing(() -> Rational{Int}(value))
+    # (see `_as_type`)
+    exact = _exact_or_nothing(() -> invokelatest(Rational{Int}, value)::Rational{Int})
     exact === nothing && push!(diags, _not_positive_finite(name, value))
     exact
 end
@@ -35,10 +36,11 @@ _not_positive_finite(parameter::Symbol, value) = _parameter_range(parameter, val
     "must be positive and finite in `Rational{Int}`",
     parameter === :h_min ? "§10.2" : parameter === :h_max ? "§10.5" : "§9.2")
 
+# The value is shown through `invokelatest` (see `_as_type`).
 """A `DeploymentInvalid` `:range` for `value`, `must` saying what `parameter` takes."""
 @noinline _parameter_range(parameter::Symbol, @nospecialize(value), must::String, citation::String) =
     DeploymentInvalid(parameter = parameter, reason = :range, value = value,
-                      text = "`$parameter` $must, got $value ($citation)")
+                      text = "`$parameter` $must, got $(invokelatest(string, value)::String) ($citation)")
 
 # --- the typed schedule (§6.3, §8.7, §9.2, D-254) -------------------------------
 
@@ -521,7 +523,9 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
     _is_count(firing_budget) ||
         push!(diags, _parameter_range(:firing_budget, firing_budget,
             "must be an integer ≥ 1 within `Int`", "§10.6"))
-    localization_tol isa Real && localization_tol > 0 && isfinite(localization_tol) ||
+    # (see `_as_type`)
+    localization_tol isa Real && invokelatest(>, localization_tol, 0)::Bool &&
+            invokelatest(isfinite, localization_tol)::Bool ||
         push!(diags, _parameter_range(:localization_tol, localization_tol,
             "must be a positive and finite real", "§10.4"))
     _is_count(localization_budget) ||
@@ -544,7 +548,7 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
 end
 
 # Design: §9.2, D-254.
-Deployment(root::AbstractComponent; kw...) = Deployment(build(root); kw...)
+Deployment(root::AbstractComponent; kw...) = Deployment(build(root); values(kw)...)
 
 # Design: §12.7, D-442, D-449, D-454.
 # The build is not compared, since a what-if replay re-drives a recording

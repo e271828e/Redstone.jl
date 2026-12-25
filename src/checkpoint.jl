@@ -129,7 +129,7 @@ _detach(cp::Checkpoint) = Checkpoint(_detach(cp.state), cp.frame, cp.boundary)
 """Collect into `diags` a `CheckpointMismatch` when `expected` and `found` differ."""
 _compare!(diags::Vector{Diagnostic}, what::Symbol, path::String, name::Union{Nothing,Symbol},
           expected, found) =
-    expected == found ? nothing :
+    invokelatest(==, expected, found)::Bool ? nothing :      # (see `_as_type`)
     push!(diags, CheckpointMismatch(; what, path, name, expected, found))
 
 # Design: §11.5, §12.6, §12.7, D-274.
@@ -177,11 +177,12 @@ Collect into `diags` one `CheckpointMismatch` per table address that differs
 between the `recorded` and `target` layouts.
 """
 function _check_addresses!(diags::Vector{Diagnostic}, recorded::Layout, target::Layout)
-    places(layout) = Dict(key => (_port_type(addr), addr.offsets) for (key, addr) in layout.addr)
+    places(layout) = Dict{Tuple{String,Symbol},Any}(key => (_port_type(addr), addr.offsets)
+                                                    for (key, addr) in layout.addr)
     recorded_addrs, target_addrs = places(recorded), places(target)
     port_keys = sort!(collect(union(keys(recorded_addrs), keys(target_addrs))))
     reported = length(diags)
-    for differs in (((a, b) -> a === nothing || b === nothing || a[1] != b[1]), !=)
+    for differs in (((a, b) -> a === nothing || b === nothing || a[1] !== b[1]), !==)
         for key in port_keys
             expected, found = get(recorded_addrs, key, nothing), get(target_addrs, key, nothing)
             differs(expected, found) &&

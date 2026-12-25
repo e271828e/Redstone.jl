@@ -828,12 +828,13 @@ _declares(fn, @nospecialize(comp), extra...) =
 
 _declares_workspace(@nospecialize(comp)) = _declares(ws_init, comp, Type{Float64})
 
-# A loop, because a comprehension's closure would capture `comp` (see `_walk!`).
+# A loop, because a comprehension's closure would capture `comp` (see `_walk!`), and
+# `===`, because `in` compares by `==`, which a package's callable may extend.
 """The names of the functions of `family` that `comp` defines, in the family's order."""
 function defined_names(family::Vector{Function}, @nospecialize(comp))
     found = Symbol[]
     for fn in family
-        (fn in STAGE_FAMILY ? has_stage(fn, comp) :
+        (any(member -> member === fn, STAGE_FAMILY) ? has_stage(fn, comp) :
          fn === ws_init ? _declares_workspace(comp) : _declares(fn, comp)) &&
             push!(found, nameof(fn))
     end
@@ -985,7 +986,7 @@ const LEGAL_BUNDLE = Dict(
     (:handler, CONTINUOUS)          => (:x, :m, :y, :u, :t, :ws))
 
 _tier_names(tier::Tier) =
-    union((fields for ((_, set_tier), fields) in LEGAL_BUNDLE if set_tier === tier)...)
+    unique!(Symbol[name for ((_, set_tier), fields) in LEGAL_BUNDLE if set_tier === tier for name in fields])
 
 # Design: §5.2, D-195.
 """The class of a bundle field the component's bundle lacks."""
@@ -1088,7 +1089,7 @@ end
 function invoke_probed(fn, family::Symbol, entry, @nospecialize(bundle::NamedTuple))
     path, tier = entry.path, entry.tier
     try
-        fn(entry.instance, bundle)
+        invokelatest(fn, entry.instance, bundle)    # (see `invoke_declaration`)
     catch err
         _passes_frame(err) && rethrow()
         withheld = withheld_faces(entry.declared)

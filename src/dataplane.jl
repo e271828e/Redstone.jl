@@ -376,14 +376,14 @@ before it reports the other findings.
     findings = Diagnostic[]
     for write in writes
         (key, value) = write
-        face = Symbol(key)
+        face = Symbol(key)::Symbol
         face_position = findfirst(==(face), writer.faces)
         if face_position === nothing && writer.is_device
             push!(findings, OutOfClaimEntry(face, value, writer.faces,
                                             face_incumbent(claimed_by, face)))
             continue
-        elseif face_position === nothing && !any(r -> first(r) === face, layout.root_inputs)
-            root_faces = Symbol[f for (f, _) in layout.root_inputs]
+        elseif face_position === nothing && !any(r -> first(r) === face, (layout::Layout).root_inputs)
+            root_faces = Symbol[f for (f, _) in (layout::Layout).root_inputs]
             push!(findings, ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
                 argument = face, value = value, related = root_faces, text =
                 "`stage!` writes root inputs, and `$face` is no root input face — the root's " *
@@ -392,7 +392,7 @@ before it reports the other findings.
         end
         # A harness face off the surface is a root input still, and its value is
         # checked against the declared type before the roster is read (D-494).
-        declared = face_position === nothing ? _port_type(layout.addr[("", face)]) :
+        declared = face_position === nothing ? _port_type((layout::Layout).addr[("", face)]) :
                                                writer.types[face_position]
         if fieldtype(typeof(write), 2) !== declared    # `_typed_position`'s comparison
             push!(findings, writer.is_device ? EntryTypeMismatch(face, value, declared) :
@@ -731,7 +731,7 @@ _keep_logs_mapped() = (LOG_EXITING[] = true; nothing)
 # nothing. Only the collector unmaps, so a reader holding a log never meets
 # unmapped memory. The counts fall in a finalizer, which may not lock.
 """A zeroed array of `dims` mapped for a log or a trace."""
-function _reserved(::Type{A}, dims::Tuple) where {A<:Array}
+function _reserved(::Type{A}, dims::Dims) where {A<:Array}
     n_elements = *(dims...)   # never `prod`, which a package's `mapreduce` method would invalidate
     n_elements == 0 && return A(undef, dims)
     # `elsize`, since an array's stride passes `sizeof` for a real of 3, 5, 6 or 7 bytes
@@ -810,7 +810,7 @@ function _slot_bytes(signals::Bool, status::Bool, ranges::NamedTuple, blocks::Na
     bytes = sizeof(LogStamp)
     if signals
         for (kept, block) in zip(values(ranges), values(blocks))
-            bytes += Base.elsize(typeof(block)) * sum(length, kept; init = 0)
+            bytes += Base.elsize(typeof(block))::Int * sum(length, kept; init = 0)::Int
         end
     end
     status ? bytes + sizeof(PacerStatus) + n_writers * sizeof(WriterRow) : bytes
@@ -973,7 +973,7 @@ function _logged_addr(addr::CellAddr{P,K}, ranges::NamedTuple) where {P,K}
         end
         found || return nothing
     end
-    CellAddr{P,K}(Tuple(offsets))
+    CellAddr{P}(Tuple(offsets))::CellAddr{P,K}
 end
 
 # Design: §11.2.

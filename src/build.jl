@@ -292,7 +292,7 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
             return false
         end
         eltypes = leaf_eltypes(P)
-        addr[(path, name)] = CellAddr{P,length(eltypes)}(Tuple(get(offsets, L, 0) for L in eltypes))
+        addr[(path, name)] = CellAddr{P}(Tuple(get(offsets, L, 0) for L in eltypes))
         for L in eltypes
             offsets[L::DataType] = get(offsets, L, 0) + count(==(L), cell_types(P))
         end
@@ -373,8 +373,8 @@ function cell_layout(structure::Structure, decls::Vector{Decls}, ::Type{T}) wher
         isempty(flag_ports) && continue
         reason = at_component(() -> invoke_declaration(stop_reason, entry.instance), entry.path)
         for port_name in flag_ports
-            requesters[addr[(entry.path, port_name)].offsets[1] + 1] =
-                Requester(entry.path, port_name, reason)
+            requesters[addr[(entry.path, port_name)].offsets[1]::Int + 1] =
+                Requester(entry.path, port_name, _as_type(String, reason))
         end
     end
     all(i -> isassigned(requesters, i), eachindex(requesters)) ||
@@ -869,7 +869,7 @@ Probe stage 2 in execution order, then the update laws and `x_projection`, and
 return the complete products, a frozen component's taken from `carry`.
 """
 function probe_stage2(structure::Structure, decls::Vector{Decls},
-                      stage1, order::Vector{Int}, layout::Layout,
+                      stage1::Vector{Keyed}, order::Vector{Int}, layout::Layout,
                       workspaces::Vector, carry, ::Type{T}) where {T}
     # A product is read by name, never sliced for a name list, which the
     # `Outputs` holds.
@@ -976,7 +976,7 @@ function probe_events(structure::Structure, act::Activation{Float64})
             end
             spelled_value(Keyed(declared_events.names, event_policies, false)), bundle_fields
         end
-        push!(rows, ComponentEvents(path, policies, bundle_fields))
+        push!(rows, ComponentEvents(path, policies, bundle_fields::Tuple))
     end
     Events(rows)
 end
@@ -1056,7 +1056,9 @@ end
 # Design: §9.7, D-518.
 initial_blocks(sizes::Vector{Pair{DataType,Int}}) =
     NamedTuple{tuple((_cell_key(L) for (L, _) in sizes)...)}(
-        tuple((L <: Enum ? fill(first(instances(L)), n) : zeros(L, n) for (L, n) in sizes)...))
+        tuple((invokelatest(_initial_block, L, n) for (L, n) in sizes)...))    # (see `_as_type`)
+_initial_block(::Type{L}, n::Int) where {L} = zeros(L, n)
+_initial_block(::Type{L}, n::Int) where {L<:Enum} = fill(first(instances(L)), n)
 
 # Design: §10.6, §12.7.
 """The `(path, event)` of every event in the global order, which the priors are indexed by."""

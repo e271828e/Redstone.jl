@@ -569,7 +569,7 @@ end
 
 """Whether `dev` has an `unblock!` method of its own."""
 _unblocks(dev::AbstractDevice) =
-    which(unblock!, Tuple{typeof(dev)}) !== which(unblock!, Tuple{AbstractDevice})
+    _method(unblock!, typeof(dev)) !== _method(unblock!, AbstractDevice)
 
 # Design: §11.6, §11.8, §12.2, §12.4.
 """

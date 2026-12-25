@@ -58,15 +58,67 @@ init!(::Panel) = nothing
 loop(::Panel, handle) = nothing
 shutdown!(::Panel) = nothing
 unblock!(::Panel) = nothing
-
-struct Polynomial{T} end
-Base.:*(p::P, ::T) where {T, P <: Polynomial{T}} = p
 """
 
-const DECLARE_THEN_WORKLOAD = DECLARATIONS * "Redstone.workload()"
+# What a loaded package adds to Base, each method of a kind that has thrown away
+# part of the image. Compiled code that calls such a function on a value or a
+# type inference does not know depends on all its methods.
+const PACKAGE_METHODS = """
+struct Polynomial{T} end
+Base.:*(p::P, ::T) where {T, P <: Polynomial{T}} = p
+struct PathLike end
+Base.convert(::Type{String}, ::PathLike) = ""
+Base.promote_rule(::Type{String}, ::Type{<:PathLike}) = Any
+Base.iterate(::Base.KeySet{PathLike, <:Dict{PathLike}}, ::Int) = nothing
+Base.iterate(::Base.KeySet{<:Any, <:Dict{<:Any, PathLike}}, ::Int) = nothing
+struct TextLike <: AbstractString end
+Base.print(::IO, ::TextLike) = nothing
+Base.convert(::Type{String}, ::TextLike) = ""
+struct CountLike <: Integer end
+(::Type{T})(::CountLike) where {T <: Integer} = zero(T)
+Base.convert(::Type{T}, ::CountLike) where {T <: Integer} = zero(T)
+Base.:(:)(::Integer, ::CountLike) = 1:0
+Base.:|(::CountLike, ::Union{Missing, Integer}) = true
+Base.:!=(::CountLike, ::CountLike) = false
+Base.:(==)(::Nothing, ::CountLike) = false
+Base.ceil(::Type{T}, ::CountLike) where {T} = zero(T)
+Base.fill(::CountLike, ::Int) = CountLike[]
+Base.unsafe_load(::Ptr{CountLike}) = CountLike()
+struct ParticleLike <: Real end
+Base.:>=(::ParticleLike, ::Int) = true
+Base.:>(::ParticleLike, ::Int) = true
+Base.:+(p::ParticleLike, ::Real...) = p
+Base.add_sum(::Real, p::ParticleLike) = p
+struct VectorLike{N} <: AbstractVector{Float64} end
+Base.length(::Type{<:VectorLike{N}}) where {N} = N
+Base.size(::Type{<:VectorLike{N}}) where {N} = (N,)
+Base.convert(::Type{NamedTuple}, ::VectorLike) = (;)
+struct MatrixLike <: AbstractMatrix{Float64} end
+Base.isempty(::MatrixLike) = true
+struct StyleLike <: Broadcast.BroadcastStyle end
+Base.Broadcast.materialize!(::StyleLike, dest, ::Broadcast.Broadcasted) = dest
+struct TangentLike end
+Base.:+(::Any, ::TangentLike) = nothing
+Base.:-(::Any, ::TangentLike) = nothing
+Base.:*(::Any, ::TangentLike) = nothing
+struct CallableLike <: Function end
+Base.:(==)(::CallableLike, ::CallableLike) = true
+Base.:(==)(::Tuple{CallableLike}, ::Tuple{CallableLike}) = true
+Base.print(::IO, ::CallableLike) = nothing
+struct ResultLike end
+Base.:(==)(::Symbol, ::ResultLike) = false
+Base.:(==)(::ResultLike, ::Symbol) = false
+Base.in(::ResultLike, ::AbstractArray) = false
+Base.string(::ResultLike, separator) = ""
+Base.enumerate(::ResultLike) = ()
+Base.convert(::Type{T}, ::ResultLike) where {T <: Tuple} = ()
+Base.keys(::Base.Pairs{Symbol, <:Any, ResultLike}) = ()
+"""
+
+const DECLARE_THEN_WORKLOAD = DECLARATIONS * PACKAGE_METHODS * "Redstone.workload()"
 
 # A first session on a model of the declared components, from its build to its displays.
-const DECLARE_THEN_SESSION = DECLARATIONS * """
+const DECLARE_THEN_SESSION = DECLARATIONS * PACKAGE_METHODS * """
 import Redstone: Absolute, Group, Simulation, at, checkpoint, combine, get_output, init!, latest,
     modes, override, overlay!, reads, replay!, restore!, run!, series, set, signal, stage!, state, step!, trace
 
@@ -96,7 +148,7 @@ restore!(sim, checkpoint(sim))
 # The functions of Redstone a new model may still compile, one line per cause.
 const COMPILED_PER_MODEL = Set([
     "x_deriv", "y_state", "y_feedthrough", "s_update",             # its own stages
-    "invoke_probed", "_check_handler",                             # the probe of its guards and handlers
+    "_check_handler",                                              # the probe of its handlers
     "_run_chunk",                                                  # the chunks of its entries
     "flatten!",                                                    # the shape of a state
     "Group", "set", "combine", "override", "reads", "Series",      # the labels and shapes it writes
@@ -165,13 +217,20 @@ function redstone_callee(statement)
 end
 
 function test_precompile()
-    @testset "declaring components costs a cold process none of the package image (§9.7, D-289)" begin
+    @testset "declaring components beside a package's methods costs a cold process none of the package image (§9.7, D-289)" begin
         compiled = compiled_in_fresh_process(DECLARE_THEN_WORKLOAD)
         foreach(statement -> println(first(statement, 200)), first(compiled, 20))
         @test length(compiled) == 0
     end
 
-    @testset "a session on a new model compiles its stages, its chunks and its shapes alone (§9.7, D-289)" begin
+    # The packages a user loads beside Redstone add methods to Base functions.
+    @testset "loading a package after Redstone costs a process none of the package image (§9.7, D-289)" begin
+        compiled = compiled_in_fresh_process("using Redstone, ComponentArrays; Redstone.workload()")
+        foreach(statement -> println(first(statement, 200)), first(compiled, 20))
+        @test length(compiled) == 0
+    end
+
+    @testset "a session on a new model, beside a package's methods, compiles its stages, its chunks and its shapes alone (§9.7, D-289)" begin
         callees = filter(!isnothing, redstone_callee.(compiled_in_fresh_process(DECLARE_THEN_SESSION)))
         @test "_run_chunk" in callees
         @test isempty(setdiff(callees, COMPILED_PER_MODEL))

@@ -463,7 +463,7 @@ function _fixed_part(::Type{P}, ::Type{S}, chain::Tuple) where {P,S}
     while holder > 0 && landed(P, holder) <: Union{Tuple,NamedTuple,SArray}
         holder -= 1
     end
-    (declared = landed(P, holder), step = join(_step_string(step) for step in chain[holder+1:k]))
+    (declared = landed(P, holder), step = join(String[_step_string(step) for step in chain[holder+1:k]]))
 end
 
 function _seeded_tap(::Val{:y}, entry::CellRead, read::MountedRead, ::Build, act::Activation,

@@ -117,8 +117,10 @@ struct RKStepper{A,T,S,C<:Union{Nothing,StepController}} <: AbstractStepper
 end
 function RKStepper{A}(::Type{T}, n_x::Int, control) where {A,T}
     S = length(_tableau(A).c)
-    RKStepper{A,T,S,typeof(control)}(zeros(T, n_x), ntuple(_ -> zeros(T, n_x), S), zeros(T, n_x),
-                                     control)
+    stepper_type = RKStepper{A,T,S,typeof(control)}
+    # `S` is unknown where `A` is (see `_as_type`)
+    invokelatest(stepper_type, zeros(T, n_x), ntuple(_ -> zeros(T, n_x), S), zeros(T, n_x),
+                 control)::stepper_type
 end
 bind_stepper(::A, ::Type{T}, n_x::Int) where {A<:Union{RK4,Heun},T} = RKStepper{A}(T, n_x, nothing)
 bind_stepper(algorithm::BS3, ::Type{T}, n_x::Int) where {T} =
@@ -166,7 +168,7 @@ end
 @generated function attempt!(stepper::RKStepper{A,T,S}, model::Model, h) where {A,T,S}
     (; c, a, b, scale, e) = _tableau(A)
     stages = Expr[]
-    for s in 2:S
+    for s in 2:S::Int
         push!(stages, _combined(:x, a[s], :h))
         a[s] == b && push!(stages, :(copyto!(xnext, x)))     # the last stage sits at the end state
         push!(stages, :(clock.t = t + $(c[s]) * h), :(evaluate!(model)), :(copyto!(k[$s], ẋ)))
@@ -247,13 +249,14 @@ Write x̂(θ) over the last accepted step of length `h′` into `x̂`, from the 
 function dense!(stepper::AbstractStepper, x̂, ẋ₁, θ::Float64, h′)
     (x₀, ẋ₀) = start_point(stepper)
     x₁ = end_point(stepper)
+    T = eltype(x̂)
     θ² = θ * θ; θ³ = θ² * θ
     w_x₀ = 2θ³ - 3θ² + 1
     w_x₁ = 3θ² - 2θ³
     w_ẋ₀ = (θ³ - 2θ² + θ) * h′
     w_ẋ₁ = (θ³ - θ²) * h′
     @inbounds for i in eachindex(x̂)
-        x̂[i] = w_x₀ * x₀[i] + w_ẋ₀ * ẋ₀[i] + w_x₁ * x₁[i] + w_ẋ₁ * ẋ₁[i]
+        x̂[i] = w_x₀ * x₀[i]::T + w_ẋ₀ * ẋ₀[i]::T + w_x₁ * x₁[i]::T + w_ẋ₁ * ẋ₁[i]::T
     end
     nothing
 end

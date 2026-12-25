@@ -134,8 +134,10 @@ function realize(num, den)
     direct = padded[1]
     num_tail = padded[2:end] .- direct .* monic[2:end]    # b̃_{n-1} … b̃_0, the direct term subtracted
     den_tail = monic[2:end]                                # a_{n-1} … a_0
-    A = SMatrix{order, order, Float64}([zeros(order - 1) I(order - 1); -reverse(den_tail)'])
-    B = SMatrix{order, 1, Float64}([zeros(order - 1); 1])
+    # ones above the diagonal over a last row of the denominator's tail
+    A = SMatrix{order, order, Float64}([i < order ? Float64(j == i + 1) : -den_tail[order+1-j]
+                                        for i in 1:order, j in 1:order])
+    B = SMatrix{order, 1, Float64}(push!(zeros(order - 1), 1))
     C = SMatrix{1, order, Float64}(reverse(num_tail)')
     D = SMatrix{1, 1, Float64}(direct)
     (; A, B, C, D)

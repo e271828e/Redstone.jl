@@ -29,11 +29,11 @@ _names_label(name_list) = isempty(name_list) ? "—" : join(name_list, ", ")
 """The aligned lines of a table, `header` first, each under `indent`."""
 function _table(indent::String, header::Vector{String}, rows::Vector{Vector{String}})
     widths = [maximum(textwidth(line[j]) for line in (header, rows...)) for j in eachindex(header)]
-    [rstrip(indent * join((rpad(cell, width) for (cell, width) in zip(line, widths)), "  "))
+    String[rstrip(indent * join((rpad(cell, width) for (cell, width) in zip(line, widths)), "  "))
      for line in (header, rows...)]
 end
 
-_indented(lines::Vector{<:AbstractString}) = ["  " * line for line in lines]
+_indented(lines::Vector{<:AbstractString}) = String["  " * String(line)::String for line in lines]
 
 _warning_lines(warning_list::Vector{Diagnostic}) =
     isempty(warning_list) ? ["warnings: none"] :
@@ -67,8 +67,8 @@ function _route_lines(heading::String, structure::Structure, faces::Vector{Symbo
     labels = [_route_label(face, route) for (face, route) in routes]
     width = maximum(textwidth, labels)
     vcat(["  " * heading],
-         [rstrip("    " * rpad(label, width) * "  " * get(marks, last(route), ""))
-          for (label, (_, route)) in zip(labels, routes)])
+         String[rstrip("    " * rpad(label, width) * "  " * get(marks, last(route), ""))
+                for (label, (_, route)) in zip(labels, routes)])
 end
 
 # Design: §13.7, D-468.
@@ -135,8 +135,8 @@ Base.show(io::IO, events::Events) = print(io, "Events(", _events_counts(events),
 
 function _lines(events::Events)
     rows = [[_path_label(row.path),
-             join(("$name => $policy" for (name, policy) in pairs(row.policies)), ", "),
-             isempty(row.bundle) ? "—" : "(" * join(row.bundle, ", ") * ")"]
+             join(String["$(name::Symbol) => $(policy::Symbol)" for (name, policy) in pairs(row.policies)], ", "),
+             isempty(row.bundle) ? "—" : "(" * join(String[String(name::Symbol) for name in row.bundle], ", ") * ")"]
             for row in events.components if !isempty(row.policies)]
     lines = ["Events: " * _events_counts(events)]
     isempty(rows) || append!(lines, _table("  ", ["component", "events", "bundle"], rows))
@@ -348,8 +348,8 @@ function _schedule_lines(deployment::Deployment)
     if !isempty(schedule.scopes)
         push!(lines, "  rate scopes:")
         append!(lines, _table("    ", ["path", "key", "anchor", "Dₐ", "Φₐ", "D₀", "Φ₀", "Δt", "τ"],
-                              Vector{String}[[_path_label(row.path); string(row.key);
-                                              timing_cells(scope.timing, row.D, row.Φ)]
+                              Vector{String}[pushfirst!(timing_cells(scope.timing, row.D, row.Φ),
+                                                        _path_label(row.path), string(row.key))
                                              for (row, scope) in zip(schedule.scopes, structure.scopes)]))
     end
     append!(lines, _indented(_chart_lines(deployment)))
@@ -487,7 +487,7 @@ _source_detail(source::ControlRequestedStop) = ", by $(source.issuer)"
 _source_detail(source::LoopError) = ", $(nameof(typeof(source.exception)))"
 
 function _termination_label(record::TerminationRecord)
-    label = "$(nameof(typeof(record.source))) at t = $(record.t)" * _source_detail(record.source)
+    label = "$(nameof(typeof(record.source))) at t = $(record.t)" * _source_detail(record.source)::String
     isempty(record.residue) ? label : label * ", " * _count(length(record.residue), "residue record")
 end
 
@@ -554,7 +554,8 @@ _lines(log_series::Series) =
     vcat(["Series: " * _series_counts(log_series)],
          isempty(log_series.columns) ? String[] :
          _table("  ", ["column", "eltype"],
-                [[String(label), string(eltype(column))] for (label, column) in pairs(log_series.columns)]))
+                Vector{String}[String[String(label), string(eltype(column))::String]
+                               for (label, column) in pairs(log_series.columns)]))
 
 Base.show(io::IO, statuses::StatusSeries) =
     print(io, "StatusSeries(", _series_counts(statuses), ")")
@@ -568,21 +569,22 @@ _verdict_label(report::TrimReport) =
 Base.show(io::IO, report::TrimReport) =
     print(io, "TrimReport(", _verdict_label(report), ", ", _count(report.n_iterations, "iteration"), ")")
 
-_name_column(header::String, name_list) = [header; [String(name) for name in name_list]]
+_name_column(header::String, name_list) = pushfirst!(String[String(name) for name in name_list], header)
 
 _number_column(header::String, labeled_values::NamedTuple) =
     _number_column(header, String[_value_label(value) for value in labeled_values])
 
 function _lines(report::TrimReport)
     bounds = Dict(report.saturated)
-    bound_marks = [""; [haskey(bounds, name) ? "at the $(bounds[name]) bound" : ""
-                        for name in keys(report.solution)]]
+    bound_marks = pushfirst!(String[haskey(bounds, name) ? "at the $(bounds[name]) bound" : ""
+                                    for name in keys(report.solution)], "")
     committed = report.committed_residuals
     residual_columns = [_name_column("residual", keys(report.residuals)),
                         _number_column("value", report.residuals),
                         _number_column("tolerance", report.tolerances[keys(report.residuals)])]
     # In the common case the commit moves nothing, and the two columns are one.
-    committed === nothing || committed == report.residuals ||
+    # (see `_as_type`)
+    committed === nothing || invokelatest(==, committed, report.residuals)::Bool ||
         push!(residual_columns, _number_column("committed", committed[keys(report.residuals)]))
     checks = report.committed_checks
     vcat(["TrimReport: " * _verdict_label(report),
@@ -610,21 +612,23 @@ Base.show(io::IO, linearization::Linearization) =
 # Read by integer index, so a plain and a labeled value print alike.
 function _matrix_lines(heading::String, matrix::AbstractMatrix{Float64},
                        row_labels::Tuple{Vararg{Symbol}}, column_labels::Tuple{Vararg{Symbol}})
-    isempty(matrix) && return String[]
+    (isempty(row_labels) || isempty(column_labels)) && return String[]
     vcat([heading * ":"],
-         _column_table("  ", [[_name_column("", row_labels)];
-                              [_number_column(String(column_labels[j]),
-                                              [_value_label(matrix[i, j]) for i in eachindex(row_labels)])
-                               for j in eachindex(column_labels)]]))
+         _column_table("  ", pushfirst!(
+             Vector{String}[_number_column(String(column_labels[j]),
+                                           String[_value_label(matrix[i, j]) for i in eachindex(row_labels)])
+                            for j in eachindex(column_labels)],
+             _name_column("", row_labels))))
 end
 
 """One list's operating point under `labels`, `columns` holding `header => values` pairs."""
 function _point_lines(heading::String, labels::Tuple{Vararg{Symbol}}, columns::Vector)
     isempty(labels) && return String[]
     vcat([heading * ":"],
-         _column_table("  ", [[_name_column("", labels)];
-                              [_number_column(header, [_value_label(point[i]) for i in eachindex(labels)])
-                               for (header, point) in columns]]))
+         _column_table("  ", pushfirst!(
+             Vector{String}[_number_column(header, String[_value_label(point[i]) for i in eachindex(labels)])
+                            for (header, point) in columns],
+             _name_column("", labels))))
 end
 
 function _lines(linearization::Linearization)
