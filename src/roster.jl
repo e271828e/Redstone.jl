@@ -171,10 +171,10 @@ reads(b::AbstractBinding) = _refuse_binding(typeof(b), :reads_missing,
     refuse(BindingContractMismatch(binding = _typename(binding_type), reason = reason,
                                    observed = observed, text = _typename(binding_type) * fault))
 
-# Asked by signature, since `which(fn, types)` prints on its error path and a
-# package's method of `print` or `string` would invalidate it (see `_as_type`).
+# `which` prints on its error path, where it names the candidates of an ambiguous
+# call, and a package's method of `print` would invalidate it (see `_as_type`).
 """The method `fn` runs on arguments of `types`."""
-_method(@nospecialize(fn), types::Type...) = which(Tuple{typeof(fn),types...})
+_method(@nospecialize(fn), types::Type...) = invokelatest(which, fn, Tuple{types...})::Method
 
 # Design: §11.6.
 """Throw `BindingContractMismatch` where a binding's traits disagree with its methods."""

@@ -648,7 +648,7 @@ _frames_fit(t::Real, t₀::Real, Δt_frame::Float64, last_frame::Int) =
 """Whole frames from the origin `t₀` until the frame top first reaches the bound `t`."""
 function _frames_to(t::Real, t₀::Real, Δt_frame::Float64)
     isinf(t) && return typemax(Int)
-    count = _seconds((t - t₀) / Δt_frame - _frame_slack(t, t₀, Δt_frame))::Float64
+    count = (t - t₀) / Δt_frame - _frame_slack(t, t₀, Δt_frame)
     count ≤ 0 ? 0 : ceil(Int, count)
 end
 """The last frame top at or before `t`."""

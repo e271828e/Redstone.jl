@@ -190,7 +190,7 @@ _bears_component(@nospecialize(v)) = (v isa NamedTuple || v isa Tuple) &&
 # `ContainerMixed` before `TransparentContainerUnknown`.
 function _check_transparent(path::String, @nospecialize(comp), transparent_field, diags::Vector{Diagnostic})
     transparent_field === nothing && return nothing
-    container = any(name -> name === transparent_field, fieldnames(typeof(comp))) &&
+    container = transparent_field in fieldnames(typeof(comp)) &&
                 _is_container(getfield(comp, transparent_field))
     container && getfield(comp, transparent_field) isa NamedTuple && return nothing
     push!(diags, TransparentContainerUnknown(path = path, field = transparent_field,

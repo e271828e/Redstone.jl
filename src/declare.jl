@@ -828,13 +828,12 @@ _declares(fn, @nospecialize(comp), extra...) =
 
 _declares_workspace(@nospecialize(comp)) = _declares(ws_init, comp, Type{Float64})
 
-# A loop, because a comprehension's closure would capture `comp` (see `_walk!`), and
-# `===`, because `in` compares by `==`, which a package's callable may extend.
+# A loop, because a comprehension's closure would capture `comp` (see `_walk!`).
 """The names of the functions of `family` that `comp` defines, in the family's order."""
 function defined_names(family::Vector{Function}, @nospecialize(comp))
     found = Symbol[]
     for fn in family
-        (any(member -> member === fn, STAGE_FAMILY) ? has_stage(fn, comp) :
+        (fn in STAGE_FAMILY ? has_stage(fn, comp) :
          fn === ws_init ? _declares_workspace(comp) : _declares(fn, comp)) &&
             push!(found, nameof(fn))
     end

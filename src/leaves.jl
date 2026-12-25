@@ -356,6 +356,8 @@ Base.@nospecializeinfer function _accepts(@nospecialize(P::Type), @nospecialize(
     P === V && return true
     V === Float64 && P === T && return true          # the one embedding
     P isa DataType && V isa DataType && P.name === V.name || return false
+    # Asserted, since inference forgets the test above, and `length` and the range
+    # below are open on an untyped value (see `_as_type`).
     declared_parameters, observed_parameters = (P::DataType).parameters, (V::DataType).parameters
     length(declared_parameters) == length(observed_parameters) || return false
     for i in 1:length(declared_parameters)

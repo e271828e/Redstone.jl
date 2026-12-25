@@ -40,7 +40,7 @@ _not_positive_finite(parameter::Symbol, value) = _parameter_range(parameter, val
 """A `DeploymentInvalid` `:range` for `value`, `must` saying what `parameter` takes."""
 @noinline _parameter_range(parameter::Symbol, @nospecialize(value), must::String, citation::String) =
     DeploymentInvalid(parameter = parameter, reason = :range, value = value,
-                      text = "`$parameter` $must, got $(invokelatest(string, value)::String) ($citation)")
+                      text = "`$parameter` $must, got $(invokelatest(sprint, print, value)::String) ($citation)")
 
 # --- the typed schedule (§6.3, §8.7, §9.2, D-254) -------------------------------
 
@@ -548,7 +548,7 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
 end
 
 # Design: §9.2, D-254.
-Deployment(root::AbstractComponent; kw...) = Deployment(build(root); values(kw)...)
+Deployment(root::AbstractComponent; kw...) = Deployment(build(root); kw...)
 
 # Design: §12.7, D-442, D-449, D-454.
 # The build is not compared, since a what-if replay re-drives a recording

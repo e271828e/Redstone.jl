@@ -1791,7 +1791,7 @@ end
          "t_to must be a finite real whose frame top lies between the simulation's own and the " *
          "last the run may take — the instant spelling — got " :
          "t_plus must be a finite real > 0 whose end frame the run may take — the duration " *
-         "spelling — got ") * invokelatest(string, value)::String * " (§12.6)"))    # (see `_as_type`)
+         "spelling — got ") * invokelatest(sprint, print, value)::String * " (§12.6)"))    # (see `_as_type`)
 
 # Design: §12.1, §12.4, §12.4(2), D-203, D-522.
 """

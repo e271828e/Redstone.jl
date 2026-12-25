@@ -56,7 +56,7 @@ _typename(type::Type) =
 _typespell(type::Type) =
     !(type isa DataType) || isempty(type.parameters) ? _typename(type) :
     _typename(type) * "{" *
-    join(String[p isa Type ? _typespell(p) : invokelatest(string, p)::String for p in type.parameters], ", ") * "}"
+    join(String[p isa Type ? _typespell(p) : invokelatest(sprint, print, p)::String for p in type.parameters], ", ") * "}"
 
 # Design: §13.2, D-214.
 severity(::Diagnostic) = :error  # COV_EXCL_LINE

@@ -382,8 +382,8 @@ before it reports the other findings.
             push!(findings, OutOfClaimEntry(face, value, writer.faces,
                                             face_incumbent(claimed_by, face)))
             continue
-        elseif face_position === nothing && !any(r -> first(r) === face, (layout::Layout).root_inputs)
-            root_faces = Symbol[f for (f, _) in (layout::Layout).root_inputs]
+        elseif face_position === nothing && !any(r -> first(r) === face, layout.root_inputs)
+            root_faces = Symbol[f for (f, _) in layout.root_inputs]
             push!(findings, ArgumentInvalid(call = :stage!, reason = :unknown_root_input,
                 argument = face, value = value, related = root_faces, text =
                 "`stage!` writes root inputs, and `$face` is no root input face — the root's " *
@@ -392,7 +392,7 @@ before it reports the other findings.
         end
         # A harness face off the surface is a root input still, and its value is
         # checked against the declared type before the roster is read (D-494).
-        declared = face_position === nothing ? _port_type((layout::Layout).addr[("", face)]) :
+        declared = face_position === nothing ? _port_type(layout.addr[("", face)]) :
                                                writer.types[face_position]
         if fieldtype(typeof(write), 2) !== declared    # `_typed_position`'s comparison
             push!(findings, writer.is_device ? EntryTypeMismatch(face, value, declared) :

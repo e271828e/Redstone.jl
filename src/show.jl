@@ -348,8 +348,8 @@ function _schedule_lines(deployment::Deployment)
     if !isempty(schedule.scopes)
         push!(lines, "  rate scopes:")
         append!(lines, _table("    ", ["path", "key", "anchor", "Dₐ", "Φₐ", "D₀", "Φ₀", "Δt", "τ"],
-                              Vector{String}[pushfirst!(timing_cells(scope.timing, row.D, row.Φ),
-                                                        _path_label(row.path), string(row.key))
+                              Vector{String}[[_path_label(row.path); string(row.key);
+                                              timing_cells(scope.timing, row.D, row.Φ)]
                                              for (row, scope) in zip(schedule.scopes, structure.scopes)]))
     end
     append!(lines, _indented(_chart_lines(deployment)))
@@ -569,6 +569,8 @@ _verdict_label(report::TrimReport) =
 Base.show(io::IO, report::TrimReport) =
     print(io, "TrimReport(", _verdict_label(report), ", ", _count(report.n_iterations, "iteration"), ")")
 
+# Not `[header; [String(name) for …]]`, whose vector has no inferred type and whose
+# `vcat` a package's methods can reach (see `_as_type`).
 _name_column(header::String, name_list) = pushfirst!(String[String(name) for name in name_list], header)
 
 _number_column(header::String, labeled_values::NamedTuple) =
@@ -576,8 +578,8 @@ _number_column(header::String, labeled_values::NamedTuple) =
 
 function _lines(report::TrimReport)
     bounds = Dict(report.saturated)
-    bound_marks = pushfirst!(String[haskey(bounds, name) ? "at the $(bounds[name]) bound" : ""
-                                    for name in keys(report.solution)], "")
+    bound_marks = [""; [haskey(bounds, name) ? "at the $(bounds[name]) bound" : ""
+                        for name in keys(report.solution)]]
     committed = report.committed_residuals
     residual_columns = [_name_column("residual", keys(report.residuals)),
                         _number_column("value", report.residuals),
@@ -612,23 +614,21 @@ Base.show(io::IO, linearization::Linearization) =
 # Read by integer index, so a plain and a labeled value print alike.
 function _matrix_lines(heading::String, matrix::AbstractMatrix{Float64},
                        row_labels::Tuple{Vararg{Symbol}}, column_labels::Tuple{Vararg{Symbol}})
-    (isempty(row_labels) || isempty(column_labels)) && return String[]
+    isempty(matrix) && return String[]
     vcat([heading * ":"],
-         _column_table("  ", pushfirst!(
-             Vector{String}[_number_column(String(column_labels[j]),
-                                           String[_value_label(matrix[i, j]) for i in eachindex(row_labels)])
-                            for j in eachindex(column_labels)],
-             _name_column("", row_labels))))
+         _column_table("  ", [[_name_column("", row_labels)];
+                              [_number_column(String(column_labels[j]),
+                                              [_value_label(matrix[i, j]) for i in eachindex(row_labels)])
+                               for j in eachindex(column_labels)]]))
 end
 
 """One list's operating point under `labels`, `columns` holding `header => values` pairs."""
 function _point_lines(heading::String, labels::Tuple{Vararg{Symbol}}, columns::Vector)
     isempty(labels) && return String[]
     vcat([heading * ":"],
-         _column_table("  ", pushfirst!(
-             Vector{String}[_number_column(header, String[_value_label(point[i]) for i in eachindex(labels)])
-                            for (header, point) in columns],
-             _name_column("", labels))))
+         _column_table("  ", [[_name_column("", labels)];
+                              [_number_column(header, [_value_label(point[i]) for i in eachindex(labels)])
+                               for (header, point) in columns]]))
 end
 
 function _lines(linearization::Linearization)

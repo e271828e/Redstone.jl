@@ -249,14 +249,13 @@ Write x̂(θ) over the last accepted step of length `h′` into `x̂`, from the 
 function dense!(stepper::AbstractStepper, x̂, ẋ₁, θ::Float64, h′)
     (x₀, ẋ₀) = start_point(stepper)
     x₁ = end_point(stepper)
-    T = eltype(x̂)
     θ² = θ * θ; θ³ = θ² * θ
     w_x₀ = 2θ³ - 3θ² + 1
     w_x₁ = 3θ² - 2θ³
     w_ẋ₀ = (θ³ - 2θ² + θ) * h′
     w_ẋ₁ = (θ³ - θ²) * h′
     @inbounds for i in eachindex(x̂)
-        x̂[i] = w_x₀ * x₀[i]::T + w_ẋ₀ * ẋ₀[i]::T + w_x₁ * x₁[i]::T + w_ẋ₁ * ẋ₁[i]::T
+        x̂[i] = w_x₀ * x₀[i] + w_ẋ₀ * ẋ₀[i] + w_x₁ * x₁[i] + w_ẋ₁ * ẋ₁[i]
     end
     nothing
 end
