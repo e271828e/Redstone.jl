@@ -1,0 +1,146 @@
+# Functions of e27d2823 that each package discards. The 44 marked * discard none even with every one-site edit undone, and were not counted again.
+AbstractAlgebra: 18 lost
+AbstractFFTs: 0 lost *
+AbstractTrees: 0 lost *
+Accessors: 0 lost *
+ArrayLayouts: 8 lost
+Arrow: 21 lost
+AxisArrays: 8 lost
+AxisKeys: 23 lost
+BandedMatrices: 8 lost
+BenchmarkTools: 0 lost *
+BFloat16s: 8 lost
+BitIntegers: 16 lost
+BlockArrays: 21 lost
+CairoMakie: 51 lost
+CategoricalArrays: 216 lost
+ChainRulesCore: 16 lost
+CImGui: 16 lost
+CircularArrays: 0 lost *
+Colors: 8 lost
+ComponentArrays: 21 lost
+ControlSystems: 21 lost
+ControlSystemsBase: 16 lost
+CoordinateTransformations: 0 lost
+CSV: 8 lost
+Cthulhu: 0 lost *
+CUDA: 21 lost
+DataFrames: 21 lost
+DataStructures: 0 lost
+Dates: 0 lost *
+DelimitedFiles: 0 lost *
+DescriptorSystems: 13 lost
+Dictionaries: 0 lost *
+DiffEqCallbacks: 0 lost
+DifferentiationInterface: 0 lost *
+DimensionalData: 16 lost
+Distributed: 0 lost *
+Distributions: 13 lost
+Documenter: 0 lost *
+DoubleFloats: 22 lost
+DualNumbers: 28 lost
+DynamicPolynomials: 13 lost
+DynamicQuantities: 25 lost
+EnzymeCore: 0 lost *
+FilePathsBase: 11 lost
+FillArrays: 8 lost
+FixedPointNumbers: 8 lost
+Flux: 42 lost
+GeometryBasics: 16 lost
+GeometryTypes: 670 lost
+GLFW: 0 lost *
+GPUArrays: 10 lost
+HDF5: 0 lost
+HTTP: 0 lost *
+HybridArrays: 8 lost
+ImageCore: 18 lost
+Infiltrator: 0 lost *
+InfiniteArrays: 23 lost
+InlineStrings: 8 lost
+Interpolations: 16 lost
+IntervalArithmetic: 16 lost
+Intervals: 497 lost
+IntervalSets: 8 lost
+JLD2: 0 lost *
+JSON: 0 lost *
+JSON3: 0 lost *
+JuliaFormatter: 0 lost
+JuMP: 13 lost
+KernelAbstractions: 0 lost
+Latexify: 0 lost *
+LaTeXStrings: 0 lost *
+Lazy: 16 lost
+LazyArrays: 21 lost
+LinearMaps: 0 lost *
+LinearSolve: 21 lost
+LogarithmicNumbers: 8 lost
+LoopVectorization: 30 lost
+Manifolds: 23 lost
+MappedArrays: 0 lost *
+MAT: 6 lost
+Measurements: 18 lost
+Meshes: 55 lost
+MLStyle: 0 lost *
+ModelingToolkit: 61 lost
+MonteCarloMeasurements: 45 lost
+Moshi: 0 lost *
+MultiFloats: 519 lost
+NamedDims: 23 lost
+Nemo: 25 lost
+NLopt: 29 lost
+NonlinearSolve: 21 lost
+OffsetArrays: 0 lost *
+OhMyREPL: 0 lost
+Optim: 13 lost
+OrderedCollections: 0 lost *
+OrdinaryDiffEq: 21 lost
+PaddedViews: 0 lost *
+Pkg: 0 lost *
+Plots: 22 lost
+Polynomials: 13 lost
+PooledArrays: 0 lost *
+PrettyTables: 0 lost
+Primes: 0 lost *
+Profile: 0 lost *
+Quaternions: 8 lost
+RecursiveArrayTools: 0 lost
+REPL: 0 lost *
+ReverseDiff: 25 lost
+Revise: 0 lost *
+RobustAndOptimalControl: 45 lost
+Roots: 0 lost *
+Rotations: 8 lost
+SaferIntegers: 359 lost
+SatelliteToolbox: 8 lost
+SentinelArrays: 21 lost
+SharedArrays: 0 lost *
+SIMD: 9 lost
+SparseArrays: 6 lost
+SpecialFunctions: 0 lost *
+Static: 16 lost
+StaticArrayInterface: 21 lost
+StaticNumbers: 21 lost
+StaticStrings: 8 lost
+Statistics: 0 lost *
+StatsBase: 6 lost
+Strided: 16 lost
+StructArrays: 0 lost *
+StructTypes: 0 lost *
+SumTypes: 0 lost *
+Symbolics: 61 lost
+SymPyPythonCall: 240 lost
+Tables: 0 lost *
+TaylorSeries: 22 lost
+TensorOperations: 16 lost
+Term: 0 lost
+Test: 0 lost *
+TimeZones: 8 lost
+Tracker: 46 lost
+TropicalNumbers: 8 lost
+Turing: 43 lost
+TypedTables: 0 lost *
+UnicodePlots: 13 lost
+Unitful: 25 lost
+UnitfulAngles: 25 lost
+WeakRefStrings: 8 lost
+Zygote: 16 lost

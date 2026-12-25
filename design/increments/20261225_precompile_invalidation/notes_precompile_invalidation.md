@@ -7,10 +7,10 @@ entry.
 
 ## State, 2026-12-25
 
-Stage reached: the prototype is finished and measured on `704ddb74`, and the user
-has read this record. It is committed to the branch `precompile-invalidation`,
-this record first and the code after it. The cold review follows. Nothing is
-merged or pushed.
+Stage reached: reviewed, and the review's findings fixed. On the branch
+`precompile-invalidation`, over `704ddb74`: this record (`73869544`), the code
+(`46ed91e1`), the rule (`535dc32f`) and the fixes (`e27d2823`). The reviewer's
+check of the fixes follows, then the user's reading. Nothing is merged or pushed.
 
 ## The problem
 
@@ -40,12 +40,25 @@ The caller of an exposed call goes, and then every compiled caller above it.
   cost.** It was shortened before the commit, on the user's word. It no longer
   says when `Base.@nospecializeinfer` does protect a call, which is where more
   than three methods match what Julia still knows, nor that an assertion
-  protects the calls that use a value and not the one that makes it.
+  protects the calls that use a value and not the one that makes it. `535dc32f`
+  rewrote it to R6.
+
+- **R6. An expression keeps its natural shape where the loss is small.** Ruled
+  after the review, on the figures of "What the reshaped code bought" below. The
+  code cannot be protected from every package, and a loss costs compile time once
+  a session, never a result.
+  - A type assertion and a call through `invokelatest` are patterns that repeat,
+    so a reader pays for each once. A reshaped expression is a surprise of its own.
+  - All 13 `invokelatest` sites stay, with `_name_column` and the two named locals
+    of `_accepts`. The other 11 reshaped expressions went back to their old text.
+  - `dense!` and three `(layout::Layout)` went back too. The first had changed
+    what a stepper may store, and nothing showed that the second protected a call.
 
 ## The coordinator's readings, open to change
 
 - The wider count found six more packages with small losses. Their causes are of
   the same kind, and they are fixed here too.
+- After R6, no more packages are searched for causes to fix.
 - The diagnostics convert in their constructor, through the macro `@diagnostic`.
   Rejected: assertions at the call sites, which a new call can forget.
 - `Model` bounds its executor's type, `E<:Executor{T}`. Rejected: assertions
@@ -59,26 +72,52 @@ The caller of an exposed call goes, and then every compiled caller above it.
 
 ## The shape built
 
-`patches/prototype.patch`, 26 files, on `704ddb74`.
+The code is `46ed91e1` and `e27d2823`. `patches/prototype.patch` is the first
+alone, with the rule, so it no longer matches the tree.
 
 - A value whose type inference lost gets it back by an assertion, a typed
   comprehension or a typed argument.
 - A call on a value whose type cannot be known goes through `invokelatest`, with
   its result asserted.
 - New helpers: `_as_type` and `@diagnostic` (`diagnostics.jl`), `_method`
-  (`roster.jl`) for `which` by signature, `_initial_block` (`build.jl`),
+  (`roster.jl`) for a `which` that leaves no edge, `_initial_block` (`build.jl`),
   `_array_dims` (`leaves.jl`) and the constructor `CellAddr{P}(offsets)`
   (`table.jl`).
 - A trap met on the way: `dense!` and `_stage_findings!` keep their loose
   signatures. A typed one made a stepper's own `dense!` ambiguous, and
   `_stage_findings!` is called with no layout.
 
+## What the reshaped code bought
+
+Each version was counted beside the packages that could lose anything, 101 of
+145. The cost is what the workload's statements compile one by one beside
+ComponentArrays, where a session with no package compiles for 0.29 s.
+
+| version | packages that lose code | that lose 100 functions or more | cost |
+|---|---|---|---|
+| `46ed91e1` | 18 | 6 | 0.29 s |
+| 11 reshaped expressions undone, as ruled | 91 | 6 | 0.60 s |
+| all 26 one-site edits undone | 97 | 56 | 4.81 s |
+
+Six of the 26 do most of the work: `_n_parts`, `_array_dims`, `_accepts`,
+`initial_blocks`, `_compare!` and `_typespell`.
+
 ## Measurements
 
 Apple M4, Julia 1.13.5.
 
-- **Losses.** 71 packages were tried on the final source, and none of them
-  discards a Redstone function (`probes/packages.out`). Seven tuned the first
+- **Losses on the final source, `e27d2823`.** Of 145 packages, 91 discard a
+  function (`probes/packages_final.out`). Eight discard more than 55: GeometryTypes
+  670, MultiFloats 519, Intervals 497, SaferIntegers 359, SymPyPythonCall 240,
+  CategoricalArrays 216, and Symbolics and ModelingToolkit 61 each.
+- **Sessions on the final source.** A session compiles for 0.04 to 0.66 s more
+  than the 0.29 s it takes alone, beside nine common packages
+  (`probes/sessions_final.out`). They were timed before `dense!` went back. A
+  repeat after it, on a busier machine, showed the same differences within 0.1 s.
+- The bullets and the table below were measured on `46ed91e1` or before it.
+- **Losses on `46ed91e1`.** 71 packages were tried, and none of them discards a
+  Redstone function (`probes/packages.out`). The review tried 74 more, and 18 of
+  those do (`probes/packages_review.out`). Seven tuned the first
   version, 52 were on the machine and 12 were downloaded. Of those 64, 49
   discard between 5 and 828 functions on `c200f374`
   (`probes/packages_base.out`). PythonCall did not load and is not counted.
@@ -89,7 +128,7 @@ Apple M4, Julia 1.13.5.
 - **Sessions.** The workload's statements one by one compile for 0.28 to 0.42 s
   beside every package timed, and 0.29 s alone. Most were timed on an earlier
   state.
-- **The four figures**, `704ddb74` against the final source (`probes/bench.out`).
+- **The four figures**, `704ddb74` against `46ed91e1` (`probes/bench.out`).
 
 | figure | result |
 |---|---|
@@ -101,17 +140,37 @@ Apple M4, Julia 1.13.5.
 - Two marks remain in `lateness`. The first run of a process allocates 145 kB
   more, once. Its bytes a frame halve as the run doubles, on both trees. The
   `allocating` row collects 70 times and not 69, with the same bytes a frame.
-- One `staging` run of the final source had 24 late frames and a delay of 23.8 ms.
+- One `staging` run of `46ed91e1` had 24 late frames and a delay of 23.8 ms.
   Its other five had none above 0.3 ms.
 - A first lateness pass is discarded, since the display woke during it. One of
   its runs had a delay of 137 ms. A later run in which the display woke had 92 ms.
 
 ## Tests
 
+On the final source:
+
+- The gate passes with 14 515 assertions in 37 files, under the default flags and
+  under `--check-bounds=yes`, and the examples with 344. Julia 1.13.5.
+- The stand-ins that also reached the restored expressions are gone, or stand in
+  the session's testset alone. Beside ComponentArrays only `workload` itself may
+  compile again. That testset goes red with `_n_parts`, `_accepts` or
+  `_initial_block` undone, each alone.
+- Each kept edit was undone alone (`probes/mutants_final.out`). Three of the 15
+  that R6 names survive: `_exact`, `RKStepper` and `_name_column`. Their loss
+  falls inside `workload`, which compiles again anyway. The assertions in
+  `series_lines`, `slot_bytes`, `walk_scope` and the `output_wires` faces lost
+  their guard too. All are accepted, since a loss there costs compile time alone.
+- The `input_wires` faces have no guard. A stand-in for `push!` would need three
+  assertions more, in `_field_names`, `defined_names` and `foreign_declarations`,
+  against a method that no package tried has.
+- New tests pin the two errors that the review found worse.
+
+On `46ed91e1`:
+
 - `test_precompile.jl` defines one stand-in for each kind of method that has
   discarded code, and runs the workload and a session on a new model beside them.
   A third testset loads ComponentArrays itself.
-- The final source passes the suite with 14 505 assertions in 37 files, under the
+- It passes the suite with 14 505 assertions in 37 files, under the
   default flags and under `--check-bounds=yes`, and the examples with 344.
 - `kinds.jl` builds every diagnostic from exact, loose and wrong values. The mix
   matched `c200f374` line by line. On `704ddb74` only `GuardForm` differs, whose
@@ -136,19 +195,16 @@ Apple M4, Julia 1.13.5.
   (`probes/edges.jl`). A miss costs compile time once a session and never a
   result.
 
-## The cold review's charter
+## The cold review, of `46ed91e1`
 
-- Read the patch cold, with an open mind. An empty list of findings is
-  acceptable.
-- Run the gate on the Julia floor of `Project.toml`.
-- Revert each fix alone. `probes/mutants.py` covers the 22 later ones. The mix's
-  own were reverted by group on `c200f374`, under stand-ins since merged into one
-  list, so recheck those one by one.
-- Look for a changed behaviour: an assertion that a legal user value fails, an
-  error whose type or text moved, and a call through `invokelatest` that a frame
-  reaches.
-- Check `dense!` in `stepper.jl` by name. Its default method now asserts that
-  what a stepper stores has the element type of `x̂`, where the assignment
-  converted before. Settle whether a stepper that a user may legally write, one
-  that stores `Float32` for example, fails there. It was not tested.
-- Try packages this record does not name.
+Both gate passes and the examples were green. 74 of 86 reversions went red.
+
+| finding | outcome |
+|---|---|
+| A refused value whose `string` is no `String`, such as an InlineStrings value, raised a `TypeError` | fixed at three sites with `sprint` and `print`, tested at two |
+| An ambiguous `loop`, `claims`, `reads` or `unblock!` no longer named its candidates | fixed in `_method`, tested |
+| `dense!` refused a stepper that stores another element type | undone |
+| `realize`'s matrix and the `input_wires` faces had no guard | the first undone, the second accepted |
+| Two locals in `@diagnostic` broke the naming rule | none: the rule was narrowed on `master` the same day |
+| `probes/mutants.out` lacks the row of `tier_names`, which goes red | noted here |
+| 18 of 74 further packages discard code | a limit, by R6 |
