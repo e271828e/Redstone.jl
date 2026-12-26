@@ -373,7 +373,7 @@ What it lets go, for the prototype:
 
 - `_last_frame`, `_frames_fit`, `_refuse_frame` and `_max_frame`, and the `max_frame` and
   `reach` of the `Lattice`.
-- The refusals built on them, in `t_end`, `step!`'s keywords, `to_time` and the origin.
+- The refusals built on them, in `t_end`, `step!`'s keywords and the origin.
 - `_clock_integers`, and the operators that `_instant` takes for its sake.
 - The end of the build's trial binding, which reads `_max_frame`.
 - D-450 whole, most of §10.5's "Clock resolution and the last frame", and the tests that
