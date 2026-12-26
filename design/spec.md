@@ -11172,8 +11172,8 @@ device's `loop` and then its `shutdown!`, on the same device object, and may hol
 hardware. **A `run!` leaves out a device while a task of an earlier run holds it**
 ([D-571][d-571]). It calls no `init!` and spawns no task for the device, whose claims
 stay. It reports the absence as `DeviceUnavailable` ([Appendix C][sC]) in the device's
-diagnostic cell, and logs it before the first frame. The run then goes on or stops by
-`required`, as after a failed `init!` (below). Meanwhile the device's handle acts on no
+diagnostic cell, and logs it as it logs a failed `init!` (below). The run then goes on or
+stops by `required`, as after that failure. Meanwhile the device's handle acts on no
 run ([§11.6][s11-6]), and the old task's exit writes no departure. An operator interrupt
 that lands in the old task still stops the run in progress.
 

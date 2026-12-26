@@ -12,7 +12,8 @@ default. The second deals with a device task that outlives the `join_timeout`.
   are fixed in `f1a4ff4a`. The closing check found no defect in the code, and its five
   small findings are fixed too.
 - **Change 2 is on master as `65c0ae9f`**, D-571, on the light path. The cold review found
-  the mechanism sound, and its findings are fixed. One was older than the change. A join
+  the mechanism sound, and its findings are fixed in `ee0c1f0b`, whose closing check
+  passed. One was older than the change. A join
   with under 1 ms left threw out of the tail, and the device was not held. The frame's
   removal and the first-step estimate wait for it. `frame-removal-opus-2` asks for a
   message once the last commit to `sim.jl`, `control.jl` and `devices.jl` is in.
@@ -193,6 +194,11 @@ outlives a run and that `shutdown!` has released every resource.
   old one.
 - A fresh instance may find the port still held. Its `init!` then fails as any other.
 - A call of the old task can pass the handle's check just before the abandonment and write
-  after it. The review reproduced it with a loop that never checks `running`. A `stage!`
-  reached the `step!` after a replay's halt in 6 of 4000 tries, and a `report!` the next
-  run's account in 3 of 3000. A door empties the staging cell, so no other stage leaks.
+  after it. The review reproduced it with a loop that never checks `running`. After a
+  replay's halt a `stage!` reached the `step!` that followed in 6 of 4000 tries, and the
+  `run!` in 21 of 8000. A `report!` reached the next run's account in 3 of 3000. `stop!`
+  has the same shape and was not reproduced. A door empties the staging cell, so a stage
+  leaks only where none comes between. The user accepted this limit.
+- An old loop that stages before it checks `running` takes the refusal, and an escape is
+  logged as `DeviceCrash`. The user kept that. To log nothing would hide a loop that never
+  checks `running`.

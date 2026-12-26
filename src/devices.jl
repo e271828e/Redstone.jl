@@ -43,7 +43,8 @@ either. `running` then reads `false`, `wait_next_snapshot` returns at once, and
 `stage!`, `report!` and `stop!` are refused as `DeviceContractMismatch`. The
 other reads stay legal. An abandoned device's handle acts again once the task
 has ended. An abandoned `loop` that wakes and stages before it checks `running` takes
-the refusal, which is logged as `DeviceCrash` if it escapes and touches no run.
+the refusal. One that escapes touches no run, and is logged as `DeviceCrash` unless the
+device overrides [`unblock!`](@ref).
 """
 mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,BindingReader},ST<:SignalTable}
     const b::B
