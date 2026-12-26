@@ -4,12 +4,111 @@ The rulings come from a design discussion with the user on 2026-12-26. They cove
 two changes, in this order. The first renames `should_abort` and turns it on by
 default. The second deals with a device task that outlives the `join_timeout`.
 
-## State, 2026-12-26
+## State, 2026-12-26, at the handover
 
-- Every ruling below is the user's. Nothing is left open in the design.
-- Change 1 is built, as D-569 and D-570. Its mutants are `mutants_required.py`.
-- Change 2 follows it. Not started.
-- The code was read at `1a6526fb`.
+- Every ruling under "Change 1" and "Change 2" is the user's. Nothing is left open
+  in the design.
+- **Change 1 is on master as `01cc6345`, not pushed.** It is D-569 and D-570. The cold
+  review is in, and none of its findings is fixed. They are the next step, below.
+- **Change 2 is not started.** The user has settled its design and has not been asked
+  for the go-ahead since. Their last word is "Before change 2, I think a handover would
+  be a good idea."
+- No push is approved. Master is ahead of origin by more than this work, since the
+  frame removal's notes commit there too.
+- The code was read at `1a6526fb`, before change 1.
+
+## Next: the review's findings on change 1
+
+The reviewer read `01cc6345` cold. The line numbers are that commit's. The views are the
+coordinator's, taken from the report and not tested. The fixes land as one commit, "Fix
+the required device's review findings", with the full suite before it, and a fresh agent
+gives the closing check.
+
+1. **A `stop!` issued in a replay's tail is lost if a required device left first**
+   (`src/devices.jl:636`, `src/control.jl:188`, `src/sim.jl:1296`). The departure holds
+   the stop word, the `stop!` loses the compare-and-swap, and the run's end then clears
+   the word. `probes/lost_stop.jl` shows it. It breaks D-570's own "a requested stop
+   stays", so it is a defect and needs no ruling.
+   - The reviewer's fix is to write no departure once `stopped` is set, with
+     `_drop_departure!` kept. A small window stays. The reviewer tried it in a copy,
+     and `devices trace lifecycle roster` passed.
+   - A view that closes the window: the wrapper checks `stopped` and writes under the
+     lock on `wake`, as `_report_failure!` does, and `_finish!` sets `stopped` and
+     clears a departure under the same lock. The run's source is read before the tail,
+     so the record loses nothing. The init bracket writes ahead of `stopped = false`
+     and must not check it. `_drop_departure!` at the run's end then goes. Not built.
+   - §12.1's "a required one writes the word then too" and D-570's third bullet and
+     Rationale change with it. The test needs two devices.
+2. **Three `Pad`s are still required beside runs they can stop**: `test_roster.jl:146`,
+   `test_devices.jl:2026` and `test_devices.jl:1326`. The first two missed 1 run in 5000
+   (`probes/test_site_races.jl`, which takes a checkout's path). They need
+   `required = false`. "Such a site shows on one thread", under "Change 1" below, is
+   wrong for them and is to be corrected.
+3. **Sentences the change made false.** All accepted.
+   - `flight_case_studies.md:346` and `:362`, a joystick attached with no keyword whose
+     run goes on; `inbound_periphery_walkthrough.md:107`.
+   - `src/diagnostics.jl:1859`, the `UnboundedRun` message, which leaves out a required
+     device. `test_diagnostics.jl` pins the text.
+   - The spec: `:10707` and `:10725`, the stop and "its issuer"; `:11019` and `:11037`,
+     what starts a shutdown; `:12087`, what ends a replaying run early; `:13234`, "a
+     pending control stop"; `:9221` and the glossary at `:18881`, orphaned claims, which
+     need "where the device is not required".
+4. **Four behaviours have no test**, and `mutants_review.py` holds the mutants that
+   survive: a required device's departure and its failed `init!` in a replay, a
+   departure that ends a paused run, and `run!` clearing an earlier `stop!`. The code is
+   right in the first three (`probes/departure_paths.jl`). A fifth survivor,
+   `interrupt_names_itself`, is older and worth a test if one is cheap.
+5. **Wording.** `src/devices.jl:87` and `:173`, "goes on without any other", is
+   ambiguous; `src/sim.jl:1883` is a double negative; the header at `src/control.jl:3`
+   wants wrapping; `# Design:` tags lack D-569 or D-570 on `TerminationSource`, `run!`,
+   `init!`, `loop` and `_wrap`; D-567 wants an annotation.
+6. **An abandoned required device that leaves late still ends a later `step!`.** Change 2
+   covers it. The fix of 1 already does for `step!`, not for a later `run!`.
+
+The reviewer found the rest sound: the masked clearing, `how` on each path, the init
+bracket, and 0 bytes a frame.
+
+## What was run, and what was not
+
+- The gate passed on `01cc6345`, 14576 assertions under each of its two sets of flags, on
+  Julia 1.13.5. The floor is 1.13, and juliaup holds no older patch.
+- So did the examples, the docs build and the battery. `mutants_required.py` caught all
+  of its ten, and `mutants_review.py` 7 of 12.
+- The comparison of `design/tools/bench` was not run.
+- The gate has to pass again on the tip to be pushed, once the findings are fixed.
+
+## Decisions the user has not seen
+
+- Change 1 was built in a worktree, against the light path's rule, because two other
+  sessions share the checkout. It landed by a fast-forward.
+- The termination sources moved from `sim.jl` to `control.jl`, since the stop word holds
+  one.
+- Change 2 was called a light path to the user. It adds a read to `stage!`, so whoever
+  builds it checks that against the light path's last rule and "Performance" in
+  `code_rules.md`.
+
+## Traps and neighbours
+
+- The sessions `frame-removal-opus-2` and `first-step-estimation-opus` commit to master
+  in the same checkout. Stage explicit paths, and never touch the frame removal's files.
+  Nothing was promised to either.
+- At the handover the first of them had `design/pending.md` uncommitted, moving the
+  abandoned device's bullet below the first-step estimate. This session did not ask for
+  that move. Read the order there, and ask the user if it is in doubt. The bullet does
+  not say yet that the review's findings are open.
+- A commit that touches the spec or the log runs a hook that builds PDFs for about a
+  minute, in a worktree too.
+- D-569 and D-570 are the last log entries. The frame removal will take numbers too.
+
+## Scratch
+
+- The worktree `/Users/miguel/.julia/dev/Redstone.jl-worktrees/required_devices`, branch
+  `required-devices`, stands clean at `01cc6345`. It can take the fixes, after a
+  fast-forward to master, and goes when change 1 closes.
+- `/private/tmp/claude-501/s/794583818319/scratchpad` holds logs and two copies of the
+  tree. Nothing there is needed.
+- `tutorial_baseline`, `streamline-handover` and the `tutorial_*` logs beside the
+  worktree belong to other work.
 
 ## What the code does today
 
