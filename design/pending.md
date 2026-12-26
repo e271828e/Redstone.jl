@@ -12,14 +12,25 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **An abandoned device's hold on later runs** (§11.1, §11.6, §12.4, D-244). A
+  device task that outlives the `join_timeout` keeps its handle. Once another run
+  is open it goes on in it, stages into it, stops it, and closes what that run's
+  `init!` opened. The next `run!` is to leave the device out while its old task
+  lives, and its handle is to act on no run until then, nor after a `detach!`. The
+  item corrects the spec where it says that no task survives a stop. The finding is
+  F-03 of `design/reports/20260915_audit/report.md`. The design is settled with the
+  user, and the build is not started. The change it builds on, devices required by
+  default, is `01cc6345`, whose review findings are open and come first. They and the
+  rulings, "Change 2", are in
+  `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 - **The frame's removal** (§2.1, §9.2, §10.1, §10.4, §10.5, D-445, D-446,
   D-449, D-460). `Δt_frame` goes. What is tied to the frame top moves to the end
   of a step, one pass of the loop, never longer than the substep that opens it.
-  Pacing moves to the wall clock. It comes before the
-  first-step estimate and Dormand–Prince below, which build on the step control it
-  changes. Stage reached:
-  in design with the user, not prototyped. Every item is settled. The
-  inspector's update follows at once. All of it is in
+  Pacing moves to the wall clock. It comes before the first-step estimate and
+  Dormand–Prince below, which build on the step control it changes. It lands in four
+  parts, the clock's limit, pacing, the removal and the inspector's update. Stage
+  reached: designed with the user, no part started. The parts and their state are in
+  `design/increments/roadmap_frame_removal.md`, and the rulings in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`.
 - **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461).
   `init!` leaves the first proposal infinite, so the first attempt takes what
@@ -32,17 +43,6 @@ item changes what the spec says, the spec edit is part of the item.
   are to be read again without the frame. At rest the estimate takes the longest step
   allowed, which the required `h_max` keeps finite. `BS3`'s root moves from `cbrt` to a
   power in the same item, so its figures change once.
-- **An abandoned device's hold on later runs** (§11.1, §11.6, §12.4, D-244). A
-  device task that outlives the `join_timeout` keeps its handle. Once another run
-  is open it goes on in it, stages into it, stops it, and closes what that run's
-  `init!` opened. The next `run!` is to leave the device out while its old task
-  lives, and its handle is to act on no run until then, nor after a `detach!`. The
-  item corrects the spec where it says that no task survives a stop. The finding is
-  F-03 of `design/reports/20260915_audit/report.md`. The design is settled with the
-  user, and the build is not started. The change it builds on, devices required by
-  default, is `01cc6345`, whose review findings are open and come first. They and the
-  rulings, "Change 2", are in
-  `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 - **What a shortened step teaches the controller** (§10.2, D-460, D-461). The loop
   shortens a proposed step to meet a due instant or a bound, and `BS3`'s controller
   reads the small error at face value. It then proposes too little for the steps that

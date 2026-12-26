@@ -8,6 +8,7 @@ and they stay fixed as items settle.
 
 - In design. Every item of the checklist and every row of the table is settled, with
   the terms step and substep.
+- The work is split in four parts, in `design/increments/roadmap_frame_removal.md`.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal/report.md`, was left unread
