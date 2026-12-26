@@ -6,8 +6,8 @@ and they stay fixed as items settle.
 
 ## State, 2026-12-26
 
-- In design. Items 4, 5, 6, 11, 17, 20, 21, 22 and 26 are settled, with the terms
-  step and substep. Items 7, 9, 12, 13 and 16 are open.
+- In design. Items 4 to 7, 11, 17, 20 to 22 and 26 are settled, with the terms step
+  and substep. Items 9, 12, 13 and 16 are open.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -44,7 +44,7 @@ user's rulings.
 | 4 | `t_end` check | a stop at `t_end` itself | settled |
 | 5 | `step!(frames = n)` | `step!(steps = n)` | settled |
 | 6 | `step!` with `t_plus` or `t_to` | a step's end | settled |
-| 7 | Checkpoint, restore, `linearize`'s operating point | the step's end | open |
+| 7 | Checkpoint, restore, `linearize`'s operating point | wherever a run stops, a `t*` included | settled |
 | 8 | `StepError`'s pointer and `t_entry` | the start of the failing step | less to run again |
 | 9 | Trace ordinal | the time of the step's end | open |
 | 10 | `frame` in `Snapshot`, `Series`, `Checkpoint` | none, `boundary` and `t` remain | drop |
@@ -82,11 +82,7 @@ Reports and tolerances:
 
 The model's position:
 
-- [ ] **7, checkpoint, restore and `linearize`.** Which boundaries can a
-  checkpoint rest on, and what must it store to resume within a span? Is a run
-  stopped at a `t*` still refused? Does a `Checkpoint` carry the run's stops, as
-  it carries the origin? Proposed for the stops: yes, so that a restored run goes
-  on as the original would.
+- [x] **7, checkpoint, restore and `linearize`.** Settled, see below.
 - [ ] **16, `frame!(model, k)`.** What replaces it, and where does the model
   keep its position once no caller passes `k`?
 
@@ -231,6 +227,36 @@ before the run.
 | `t_upto = t` | an instant | the last step's end at or before it |
 
 `t_upto` says that the call never passes the instant, which `t_to` hides.
+
+**7. A checkpoint rests wherever a run stops, and it stores no position.** The next
+due instant, the step's index in its span and the next stop are each the first one
+after the clock, so a restore recovers them from the clock. A stop request honoured at
+a `t*` ends the step there, so a run stopped at a `t*` can be checkpointed, restored
+and linearized. `CheckpointMidFrame` retires, with the checks for a clock off the
+frame tops.
+
+- The clocks of two steps' ends never tie or swap (D-450), so comparing clocks is
+  exact.
+- Under an adaptive method the clock and the stepper's carried state suffice, as
+  today.
+- A run restored at a `t*` opens a new step there, with its drain. Under an adaptive
+  method it can then take other substeps than a run that ignored the request, whose
+  step's end still bound it. A fixed-step method keeps its planned ends.
+- D-274 refused the checkpoint at a `t*` because the loop integrated whole frames and
+  no use was known. The state at a touchdown or a crash is the use.
+- The stops travel with the run:
+
+| Call | Stops |
+|---|---|
+| `init!(sim, condition; land_at)` | the keyword's, none by default |
+| `restore!(sim, checkpoint; land_at)` | the checkpoint's, unless the keyword replaces them |
+| `restore!(sim, model_state; land_at)` | the keyword's, since a bare state has no run |
+| `overlay!(sim, condition)` | the run's own |
+| `replay!(sim, trace)` | the recording's, with no keyword |
+
+Rejected:
+
+- *The position in the checkpoint, as a tick and an index.* It restates the clock.
 
 **17. `h_max` is required under a fixed-step method and optional under an adaptive
 one,** which requires `h_min`, as today. An adaptive run with no `h_max`, no stop
@@ -383,6 +409,10 @@ under equal division the run's second. OrdinaryDiffEqCore cuts too, by the lesse
 the proposed step and the distance to the `tstop` (`integrator_utils.jl`,
 `modify_dt_for_tstops!`).
 
+`probes/position.jl` recovers a fixed-step run's position from its clock, for three
+schedules from three origins, one of them a wall-clock time. All 1 986 312 positions
+came back right, half of them inside a step.
+
 `probes/fold.jl` measures the quiet take and the flood of item 11, on four
 threads.
 
@@ -390,6 +420,6 @@ threads.
 
 - `design/increments/20261222_dp5/notes_dp5.md`. Its R8 and R9 rest on the frame
   as the period of supervision.
-- D-081, D-132, D-133, D-443, D-445, D-446, D-449, D-460 and D-561, at least.
+- D-081, D-132, D-133, D-274, D-441, D-443, D-445, D-446, D-449, D-460 and D-561, at least.
 - §2.4, on what fixes a trajectory, which gains the stops, and on how a run ends.
 - The inspector, through the descriptor's `dt_frame`, with a pin bump.
