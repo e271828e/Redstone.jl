@@ -6,8 +6,8 @@ and they stay fixed as items settle.
 
 ## State, 2026-12-26
 
-- In design. Items 4, 6, 11, 17, 20, 21 and 22 are settled, and the loop unit and
-  the run's stops with them. Items 5, 7, 9, 12, 13, 16 and 26 are open.
+- In design. Items 4, 5, 6, 11, 17, 20, 21, 22 and 26 are settled, with the terms
+  step and substep. Items 7, 9, 12, 13 and 16 are open.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -19,16 +19,17 @@ and they stay fixed as items settle.
 The frame dates from the time when the integration step was fixed and
 predefined. It provides three things today.
 
-1. A ceiling, since no step crosses a frame top. `h_max` provides it already.
-2. A coarser grouping of steps for the exchange with the outside.
+1. A ceiling, since no integration step crosses a frame top. `h_max` provides it
+   already.
+2. A coarser grouping of integration steps for the exchange with the outside.
 3. A regular grid that does not depend on the state. Under a fixed-step method
    the schedule and `h_max` provide one too. Under `BS3` only the frame does,
    apart from the due instants.
 
-An element tied to the frame top moves to the end of the loop unit defined
-below. An element tied to the frame length moves to that unit where it can, never
-to the length of a step, which a `t*` can leave tiny. Pacing and yielding move to
-the wall clock.
+An element tied to the frame top moves to the end of the step, as defined below.
+An element tied to the frame length moves to the step's length where it can, never
+to a substep's, which a `t*` can leave tiny. Pacing and yielding move to the wall
+clock.
 
 ## The elements tied to the frame
 
@@ -38,31 +39,31 @@ user's rulings.
 | # | Element | New home | Verdict |
 |---|---|---|---|
 | 1 | Forced step end at a frame top | none, only due instants remain | no steps cut short by the frame grid |
-| 2 | Drain of root inputs | the unit's end, never a `t*` | inputs still hold within a step |
-| 3 | Stop and pause reads | the unit's end | more responsive |
+| 2 | Drain of root inputs | the step's end | inputs still hold within a step |
+| 3 | Stop and pause reads | the step's end | more responsive |
 | 4 | `t_end` check | a stop at `t_end` itself | settled |
-| 5 | `step!(frames = n)` | a count | open |
-| 6 | `step!` with `t_plus` or `t_to` | a unit's end | settled |
-| 7 | Checkpoint, restore, `linearize`'s operating point | the unit's end | open |
-| 8 | `StepError`'s pointer and `t_entry` | the start of the failing unit | less to run again |
-| 9 | Trace ordinal | the time of the unit's end | open |
+| 5 | `step!(frames = n)` | `step!(steps = n)` | settled |
+| 6 | `step!` with `t_plus` or `t_to` | a step's end | settled |
+| 7 | Checkpoint, restore, `linearize`'s operating point | the step's end | open |
+| 8 | `StepError`'s pointer and `t_entry` | the start of the failing step | less to run again |
+| 9 | Trace ordinal | the time of the step's end | open |
 | 10 | `frame` in `Snapshot`, `Series`, `Checkpoint` | none, `boundary` and `t` remain | drop |
-| 11 | Diagnostics fold | the unit's end | settled |
+| 11 | Diagnostics fold | the step's end | settled |
 | 12 | Pacer deadline | the wall clock | open |
 | 13 | Yield with devices attached | the wall clock | open |
-| 14 | Table freshness, and the notice after a drain that wrote | the unit's start | one rule for every step after an advance's first |
-| 15 | `frame_top!` hook | a hook at the unit's start | same role |
+| 14 | Table freshness, and the notice after a drain that wrote | the step's start | one rule for every substep after an advance's first |
+| 15 | `frame_top!` hook | a hook at the step's start | same role |
 | 16 | `frame!(model, k)` | a call without `k` | open |
 | 17 | Default and cap of `h_max` | none, required under a fixed step alone | settled |
 | 18 | `Δt_unit = gcd(Δt_frame, Δt_base)` | `Δt_base`, or `h_max` with nothing discrete under a fixed step | simpler |
-| 19 | Last frame and clock resolution limit | the last position on that unit | simpler |
-| 20 | `localization_tol · Δt_frame` | a fraction of the unit's length, or seconds | settled |
-| 21 | `localization_budget` per frame | per loop unit | settled |
+| 19 | Last frame and clock resolution limit | the last position on `Δt_unit` | simpler |
+| 20 | `localization_tol · Δt_frame` | a fraction of the step's length, or seconds | settled |
+| 21 | `localization_budget` per frame | per step | settled |
 | 22 | One `StepFloor` report per frame, one `ChatteringBudget` per event per frame | one per episode | settled |
 | 23 | Debt threshold `5·Δt_frame/p` | a wall-clock constant | goes with 12 |
 | 24 | Steps-per-frame line and chart row in `show` | dropped or restated | cosmetic |
 | 25 | `dt_frame` in the descriptor | dropped | breaks the inspector's format |
-| 26 | Instants that no step crosses, as the frame tops are | the run's stops, optional | settled but for the keyword's name |
+| 26 | Instants that no step crosses, as the frame tops are | the run's stops, `land_at`, optional | settled |
 
 Row 26 is new. It is the run's stops, which take over the frame's role of setting
 instants that no step crosses.
@@ -91,19 +92,16 @@ The model's position:
 
 Advancing and halting:
 
-- [ ] **5, `step!(frames = n)`.** What does it count? A loop unit spans no fixed
-  duration under `BS3`.
+- [x] **5, `step!(frames = n)`.** Settled, see below.
 - [x] **6, `t_plus` and `t_to`.** Settled, see below.
 - [x] **4, `t_end`.** Settled, see below.
 - [x] **17, whether `h_max` is required.** Settled, see below.
-- [ ] **26, the name of the stops' keyword.** "Stop" already means the end of a run
-  in `stop!` and the stop requests. Proposed: `land_at`, as in
-  `init!(sim, condition; land_at = 0:1:120)`.
+- [x] **26, the run's stops and their keyword.** Settled, see below.
 
 The outside:
 
 - [ ] **9, the trace's key.** Proposed: each batch keeps the time of its drain,
-  and a replay applies it at the first unit's end at or after that time. The
+  and a replay applies it at the first step's end at or after that time. The
   identical build matches exactly. An ordinal would fail a what-if replay under
   `BS3`, whose steps change with the model. The trace's frame count, the bound of a
   replay, then becomes a time.
@@ -115,37 +113,63 @@ The outside:
 
 ## Decisions
 
-**The loop unit is bounded.** A loop unit runs from one boundary that is not a
-`t*` to the next. The step that opens it fixes its latest end, that step's own
-end. After a `t*` inside the unit, no step may pass that end. The unit closes at
-the first step end that is not a `t*`. It is therefore never longer than the
-step that opened it, nor than `h_max` where one is set. The drain and the control
-reads run where a unit ends, never at a `t*`.
+**Step and substep.** A step is one pass of the loop, a drain and the stretch it
+integrates, and it runs from one boundary that is not a `t*` to the next. A substep
+is what the integrator advances in one accepted attempt. A step is one substep
+unless a localized event divides it.
 
-- Under a fixed-step method a unit is one step, its remainders included.
-- Under a proposing method the controller is still asked for a length after a
-  `t*`, as D-460 rules. Only the reach of the next step changes, from the next
-  mandatory instant to the unit's end.
-
-```julia
-unit_end = t + h                              # set by the step that opens the unit
-h = _shaped(model, propose(stepper), t★, unit_end)   # after a t* inside it
+```
+step:       |----------------------|-----------|
+substep:    |--------|-------------|-----------|
+                     t*
 ```
 
-The reason is a proposing method under frequent events. Its `t*` ends the step
-and the next step is shaped afresh, so without the bound a unit may never close.
-A relay that switched every 0.6 s kept one unit open for a whole run of 10 s. No
-input would have landed and no stop would have been read.
+- A `t*` ends a substep and never a step. The drain, the control reads and the take
+  of the diagnostic cells therefore run at every step's end, with no exception for a
+  `t*`.
+- Without localized events the two coincide, so most users meet one word.
+- "Substep" is unused in the spec, `src/` and `docs/` today. The spec's "step" often
+  means the substep, in §10.2 and §10.4 above all. D-460's "a `t*` ends its step"
+  becomes "ends its substep".
 
 Rejected:
 
-- *A unit with no fixed end.* It is the case above.
-- *A drain at a `t*`.* A fixed-step method splits a step there, and the inputs
-  must hold across both pieces.
+- *"Step" for the integrator's piece, and another word for the pass, such as
+  "cycle".* `steps = 10` would then count something the docs do not call a step, and
+  "cycle" already names an algebraic loop.
 
-**The run's stops.** A run takes an optional set of instants that no step crosses,
-its stops. `init!` takes them, and the `Run` owns them. A step that would cross the
-next stop is cut there. The stop is a boundary and closes the unit.
+**The step is bounded.** The substep that opens a step fixes the step's latest end,
+that substep's own end. After a `t*`, no substep may pass that end. The step closes at
+the first substep's end that is not a `t*`. It is therefore never longer than the
+substep that opened it, nor than `h_max` where one is set.
+
+- Under a fixed-step method a step is one planned length, cut into substeps by its
+  `t*` alone.
+- Under a proposing method the controller is still asked for a length after a
+  `t*`, as D-460 rules. Only the reach of the next substep changes, from the next
+  mandatory instant to the step's end.
+
+```julia
+step_end = t + h                              # set by the substep that opens the step
+h = _shaped(model, propose(stepper), t★, step_end)   # after a t* inside it
+```
+
+The reason is a proposing method under frequent events. Its `t*` ends the substep
+and the next one is shaped afresh, so without the bound a step may never close. A
+relay that switched every 0.6 s kept one step open for a whole run of 10 s. No input
+would have landed and no stop would have been read.
+
+Rejected:
+
+- *A step with no fixed end.* It is the case above.
+- *A drain at a `t*`.* A fixed-step method splits its planned length there, and the
+  inputs must hold across both pieces.
+
+**26. The run's stops.** A run takes an optional set of instants that no step
+crosses, its stops, as in `init!(sim, condition; land_at = 0:1:120)`. The `Run` owns
+them. A substep that would cross the next stop is cut there. The stop is a boundary
+and ends the step. The keyword avoids "stop", which `stop!` and the stop requests use
+for the end of a run.
 
 ```julia
 target = proposal === nothing ?
@@ -182,17 +206,22 @@ acts as a stop that ends the run. It relies on no `h_max`. Where it cuts a step,
 run adds it to its recorded stops, so a replay that names no end reproduces the last
 step.
 
-- A step end within a few ulps of `t_end` counts as `t_end`, so no sliver appears.
+- A step's end within a few ulps of `t_end` counts as `t_end`, so no sliver appears.
 - A stopped run is a prefix of the unstopped one but for its last point. §2.4 is
   amended to say so.
 - A run ended at `t_end`, restored from its checkpoint and continued no longer
   matches a single run bit for bit where `t_end` cut a step. A fixed-step method
   keeps the later step ends.
 
-**6. `t_plus` and `t_to` halt at a unit's end and never cut a step.** They halt at the
+**5. `step!(sim; steps = n)` advances `n` steps and returns the count advanced,** one
+by default. A step that a `t*` divides counts once, and one that a stop cuts counts as
+two. Under an adaptive method a count spans no fixed duration.
+
+**6. `t_plus` and `t_to` halt at a step's end and never cut one.** They halt at the
 instant asked for where a step ends there, as at a declared stop. So splitting a run
 across calls still leaves its trajectory bit-identical (§2.4). The rounding of each
-stays as D-561 has it.
+stays as D-561 has it. `land_at` replaces neither, since a stop never returns control
+to the caller, and its instants are fixed before the run.
 
 **17. `h_max` is required under a fixed-step method and optional under an adaptive
 one,** which requires `h_min`, as today. An adaptive run with no `h_max`, no stop
@@ -204,55 +233,54 @@ Rejected:
 - *`h_max` required under every method.* The user does not want it imposed, and
   neither the localization nor the end time needs it.
 
-**21. `localization_budget` counts the `t*` of one loop unit, and the count
-resets when the unit closes.** The unit already carries the drain and the control
-reads, so the budget takes no window of its own. The count is zero wherever a
-unit ends, so a checkpoint that rests there stores nothing for it.
+**21. `localization_budget` counts the `t*` of one step, and the count resets when
+the step closes.** The step already carries the drain and the control reads, so the
+budget takes no window of its own. The count is zero wherever a step ends, so a
+checkpoint that rests there stores nothing for it.
 
-- D-446 rejected a budget per step for two reasons. A `t*` ends its step under a
-  proposing method, which would leave such a budget empty, and the unit outlives
-  its `t*`. The bound on one frame's localizations would grow with its steps,
-  which no longer applies.
-- The bound per second of simulated time loosens as steps get shorter. A unit
-  under a fixed step costs at most `localization_budget + 1` pieces.
-- A model with more events than the budget in one unit still exhausts it, as one
+- D-446 rejected a budget per integration step, today's substep, for two reasons. A
+  `t*` ends the substep under a proposing method, which would leave such a budget
+  empty, and the step outlives its `t*`. The bound on one frame's localizations would
+  grow with its integration steps, which no longer applies.
+- The bound per second of simulated time loosens as steps get shorter. Under a
+  fixed-step method a step takes at most `localization_budget + 1` substeps.
+- A model with more events than the budget in one step still exhausts it, as one
   with more events than the budget in a frame does today. The user sets a shorter
   `h_max` or raises the budget.
 
 Rejected:
 
 - *A moving window of `h_max`.* It needs an `h_max` in every deployment. It adds a
-  second notion of exposure beside the unit, and its state would enter the
-  checkpoint. It also leaves the unit unbounded, so the relay's inputs would still
+  second notion of exposure beside the step, and its state would enter the
+  checkpoint. It also leaves the step unbounded, so the relay's inputs would still
   never land.
-- *A count of consecutive localized steps, reset by a quiet step.* The relay
-  switched 18 times with no quiet step between, so a budget of 8 would condemn
+- *A count of consecutive localized substeps, reset by a quiet one.* The relay
+  switched 18 times with no quiet substep between, so a budget of 8 would condemn
   it. D-446 already rejects it.
 
 **22. `ChatteringBudget`, `StepFloor` and `FiringBudget` report once per
-episode.** An episode opens at the first unit with the fault, which files the
-report. It lasts through every following unit with the fault, and the first clean
-unit ends it.
-`ChatteringBudget` keeps an episode per event, whose fault is a crossing that the
+episode.** An episode opens at the first step with the fault, which files the report.
+It lasts through every following step with the fault, and the first clean step ends
+it. `ChatteringBudget` keeps an episode per event, whose fault is a crossing that the
 spent budget left unlocalized. `FiringBudget` keeps one per event too, whose fault
 is a boundary at which the event spent its firing budget. `StepFloor` keeps one for
-the model, whose fault is a step taken at the floor. The report gives no duration.
+the model, whose fault is a substep taken at the floor. The report gives no duration.
 The status's cumulative counts then count episodes of these kinds, not
 occurrences.
 
-The reason is steady trouble. A unit can be one step long, so a report per unit
-would file one at almost every step.
+The reason is steady trouble. A report per step would repeat at every step while it
+lasts.
 
 Rejected:
 
-- *One report per unit, as per frame today.* It is the flood above.
+- *One report per step, as per frame today.* It is the flood above.
 - *The episode's duration in the report.* The user needs none, and it would delay
   the report to the episode's end or take a second one.
 - *`FiringBudget` left at one report per event per boundary.* It is the loop's
   other warning that repeats under steady trouble. The episode costs the count of
   the boundaries it touched.
 
-**11. The loop takes the diagnostic cells at every unit's end, and the mechanism
+**11. The loop takes the diagnostic cells at every step's end, and the mechanism
 stays as it is.** A cell keeps the first 16 values since the last take, then the
 first of each kind it lacks, and counts the rest. The cap is per take.
 
@@ -261,7 +289,7 @@ first of each kind it lacks, and counts the rest. The cap is per take.
 - An unpaced run of a small model already takes that often, since its frame lasts
   a few microseconds.
 - A paced run stays protected if item 12 settles as proposed. The loop runs a
-  burst of units and waits, and a flood during the wait lands in one take.
+  burst of steps and waits, and a flood during the wait lands in one take.
 - A quiet take costs about 9 ns per cell.
 
 Rejected:
@@ -269,13 +297,13 @@ Rejected:
 - *A take on a wall-clock timer.* It is a second schedule in the loop, and a
   report could reach the snapshots well after the event it describes.
 
-**20. The localization tolerance is a fraction of the unit's length, or a width in
+**20. The localization tolerance is a fraction of the step's length, or a width in
 seconds.** `localization_reltol`, `1e-6` by default, stops the bracket at that
-fraction of the length of the unit the crossing lies in. `localization_abstol`
+fraction of the length of the step the crossing lies in. `localization_abstol`
 stops it at a width in seconds, and replaces the relative one where it is given. A
 deployment that passes both is refused. `localization_tol` retires.
 
-- The step that opens the unit fixes the length, so a `t*` late in it does not
+- The substep that opens the step fixes the length, so a `t*` late in it does not
   shrink the scale. That was D-446's reason against the length of the piece being
   localized.
 - Under a proposing method the width follows the controller, D-446's other reason.
@@ -283,7 +311,7 @@ deployment that passes both is refused. `localization_tol` retires.
   Under `BS3` at its default tolerances the oscillator's first two crossings lie
   0.5 ms and 2.2 ms from a tight reference at every width from 1e-4 s to 1e-9 s.
 - A relative bracket takes at most about 21 trials at the default.
-- A fixed-step run whose units equal today's frames keeps its trajectory.
+- A fixed-step run whose steps equal today's frames keeps its trajectory.
 
 Rejected:
 
@@ -295,12 +323,13 @@ Rejected:
 
 ## Figures
 
-`probes/unit.jl` redefines `_frame_steps!` in its own session and compares the
-unit with and without the fixed end. The method is `BS3` with `h_max = 1` and
+`probes/unit.jl` redefines `_frame_steps!` in its own session and compares the step
+with and without the fixed end. It calls a step a unit, the discussion's first name
+for it. The method is `BS3` with `h_max = 1` and
 the localization budget lifted. One 1000 s frame stands for no frame. The relays
 run for 10 s and the oscillator for 60 s.
 
-| Model | Unit | Steps | `t*` | Most `t*` in a unit | Longest unit |
+| Model | Step | Substeps | `t*` | Most `t*` in a step | Longest step |
 |---|---|---|---|---|---|
 | Relay, every 0.6 s | no fixed end | 18 | 18 | 18 | 10.5 s |
 | | bounded | 28 | 18 | 2 | 1.0 s |
@@ -333,14 +362,14 @@ seconds of a 6 s run. Without frames it published at none and ended at 6.038 s.
 `probes/stops.jl` compares a step cut at a stop with equal division toward it. The
 method is `BS3` on the oscillator, over 60 s.
 
-| Stop every | Steps, cut | Steps, equal division |
+| Stop every | Substeps, cut | Substeps, equal division |
 |---|---|---|
 | none | 686 | 686 |
 | 10 s | 687 | 716 |
 | 1 s | 813 | 884 |
 | 0.5 s | 931 | 990 |
 
-The first step that differs from the run with no stops is the one a stop cuts, and
+The first substep that differs from the run with no stops is the one a stop cuts, and
 under equal division the run's second. OrdinaryDiffEqCore cuts too, by the lesser of
 the proposed step and the distance to the `tstop` (`integrator_utils.jl`,
 `modify_dt_for_tstops!`).
