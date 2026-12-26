@@ -24,10 +24,12 @@ bullet at the top of `design/pending.md`. The user's own instructions ask for a 
 stepwise discussion with concrete examples, and for a proposal before any edit.
 
 **The user's rulings** are the "Decisions" section and "Found on the way". Items were
-settled one at a time in discussion. The user named `land_at`, `steps` and the wish to
-keep `h_max` optional and out of the answer for `t_end`. Rejected by the user: `h_max`
-required under every method. The verdicts of table rows 1, 8, 10, 14, 18, 19, 24 and 25
-were shown and never ruled on.
+settled one at a time in discussion. From the user came the run's stops and the `Run`
+as their owner, the two forms of the localization tolerance, and the wish to keep
+`h_max` optional and out of the answer for `t_end`. This session proposed the names,
+`land_at`, `steps`, `t_until` and step/substep, and the user accepted them. Rejected by
+the user: `h_max` required under every method. The verdicts of table rows 1, 8, 10, 14,
+18, 19, 24 and 25 were shown and never ruled on.
 
 **Asked and not answered.** The last message put items 12, 13 and 23 to the user as
 the checklist now states them, and asked "Do you agree with these?". The handover came
