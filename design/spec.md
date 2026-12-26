@@ -8482,7 +8482,7 @@ out.
 
 **Device tasks are run-scoped** ([D-093][d-093]). `run!` spawns one task per entry of the
 [roster](#g-roster) (the list of attached device entries) after device `init!`, and [§12.4][s12-4]
-joins them all at every stop ([§12.6][s12-6]). `attach!` never spawns. It registers, in a
+joins them at every stop, each up to a timeout ([§12.6][s12-6]). `attach!` never spawns. It registers, in a
 [stopped-sim](#g-stopped-sim) state only ([§11.3][s11-3]), and the task appears at the next `run!`.
 
 **The loop runs on the calling task** ([D-310][d-310]). This is what the synchronous
@@ -8497,7 +8497,8 @@ writing to the `Build`. `run!` blocks its caller until the run ends.
 
 Which devices get a task is decided after initialization, from the frozen roster
 and the outcomes of device `init!`, never from `run!`'s keywords ([D-310][d-310], [D-138][d-138]).
-A device whose `init!` failed gets no task ([§12.4][s12-4], [D-138][d-138]).
+A device whose `init!` failed gets no task ([§12.4][s12-4], [D-138][d-138]). Neither
+does one that a task of an earlier run still holds ([§12.4][s12-4], [D-571][d-571]).
 
 **Spawn-inside-`run!` is the start gate** ([D-093][d-093], [D-367][d-367]). A task exists only
 once the run it serves exists. Any first-boundary synchronization a device needs
@@ -9838,19 +9839,25 @@ type the compiler knows, and a `gather` on one allocates nothing. A `loop` metho
 narrowed on the binding's type still applies.
 
 Each attached device has a [roster](#g-roster) entry (its record in the list of attached
-devices). **A handle outlives its roster entry as an object only** ([D-244][d-244]).
-`detach!` retires the roster entry and the writer behind it, but the
-caller may still hold the handle `attach!` returned. Its two write primitives,
-`stage!` and `report!`, then refuse by name (`DeviceContractMismatch`,
-[Appendix C][sC]). A [batch](#g-batch) staged there would land in a [staging cell](#g-staging-cell) that no [drain](#g-drain)
-reads. A report would land in a [diagnostic cell](#g-diagnostic-cell) that no [frame](#g-frame) top folds. A batch
-is a device's staged set of writes. A staging cell is the per-device holding
-place where a pending batch waits between drains. The drain is the frame-top
-swap that applies staged writes to the root inputs. A diagnostic cell is
-each writer's bounded ring of diagnostics and its [heartbeat](#g-heartbeat). A frame is one
-iteration of the loop. Silence is the hidden-bug class this section tolerates
-nowhere. The read primitives stay legal, since they read the simulation's shared
-state and nothing of the roster entry's ([D-244][d-244]).
+devices). **A handle acts on a run only while its device is on the roster and no
+task of an earlier run holds the device** ([D-244][d-244], [D-571][d-571]).
+`detach!` retires the roster entry for good, though the caller may still hold the
+handle `attach!` returned. A task that outlived its join keeps the handle too, and
+[§12.4][s12-4] says how a run treats its device. On such a handle the calls behave so.
+
+- `running` returns `false`, and `wait_next_snapshot` returns at once.
+- `stage!`, `report!` and `stop!` refuse by name (`DeviceContractMismatch`,
+  [Appendix C][sC]), whichever task calls them.
+- `latest` and `gather` stay legal, since they read the simulation's shared state and
+  nothing of the roster entry's.
+
+A write must not vanish. A [batch](#g-batch) (a device's staged set of writes) staged
+after a `detach!` would land in a [staging cell](#g-staging-cell) (where a pending batch
+waits) that no [drain](#g-drain) (the frame-top swap that applies staged writes) reads. A
+report would land in a [diagnostic cell](#g-diagnostic-cell) (each writer's bounded ring of
+diagnostics and its [heartbeat](#g-heartbeat)) that no [frame](#g-frame) (one iteration of the
+loop) folds at its top. The handle of an old task asks whether that task has ended, so it
+acts again by itself once the task has.
 
 #### The authoring contract
 
@@ -10037,7 +10044,8 @@ per-attachment, never a device property** ([D-381][d-381]). The same joystick is
 advisory in one deployment and decisive in another. The departure of a required
 device stops the run ([§12.4][s12-4]). With `required = false` the departure is
 reported and the run continues without the device. A departure is the loop body
-returning, a crash, or a failed `init!`.
+returning, a crash, a failed `init!`, or the absence of a device that an old task
+holds ([D-571][d-571]).
 
 The default is the loud one. A device wrongly required costs a visible stop,
 whose record names the device, and one keyword. A device wrongly optional can
@@ -10463,7 +10471,7 @@ The diagnostics are written in these places.
 - The device tasks write `MalformedDatum`, from the author's loop body via
   `report!(handle, …)` ([§11.6][s11-6]).
 - The framework writes a device's failures, `DeviceCrash` and
-  `DeviceHookFailure`, into that device's cell. It does so from the device's
+  `DeviceHookFailure`, and its absence, `DeviceUnavailable`, into that device's cell. It does so from the device's
   task, or from the task that called `run!` ([§12.4][s12-4]).
 - The loop itself writes `DebtReanchor` and `UnboundedRun`.
 - The [frame](#g-frame) (one iteration of the loop) that the loop runs writes
@@ -10911,8 +10919,8 @@ mysteriously frozen physics ([D-310][d-310]).
 **`task_state` has three values** ([D-270][d-270]). Outside a run every device
 reads `:none`. Inside a run a device reads `:running` while its task lives and
 `:done` once that task has ended, whether the body returned or the wrapper
-caught its crash ([§11.6][s11-6]). A device whose `init!` threw, and so
-spawned no task, reads `:done` as well. The record's crash count tells a crash
+caught its crash ([§11.6][s11-6]). A device whose `init!` threw, or that the
+run left out, has no task in it and reads `:done` as well. The record's crash count tells a crash
 from a return. `orphaned` on a record is exactly `:done` ([§11.7][s11-7],
 [D-270][d-270]).
 
@@ -11151,22 +11159,43 @@ on the `Deployment` ([D-256][d-256]).
 
 #### What survives the tail
 
-After (5) the task set is empty, since device tasks are per-run artifacts
-([§11.1][s11-1], [D-093][d-093]). `shutdown!` has also released each
+After (5) every device task that joined is gone, since device tasks are per-run
+artifacts ([§11.1][s11-1], [D-093][d-093]), and its `shutdown!` has released the
 device's OS resources. What survives a stop is the roster entry, with its
-binding, claims and stable device id ([§11.3][s11-3]). A task never
-survives, and neither does a live resource. That holds for a device whose
+binding, claims and stable device id ([§11.3][s11-3]). That holds for a device whose
 task died mid-run too. Its roster entry is indistinguishable at this point
 from any other's. Once stopped, `detach!` can remove a roster entry and
 release its claims ([D-106][d-106]).
 
-The next run re-acquires everything. The next `run!` re-runs device
+One thing more can survive, a task that exceeded the `join_timeout`. It still runs the
+device's `loop` and then its `shutdown!`, on the same device object, and may hold the
+hardware. **A `run!` leaves out a device while a task of an earlier run holds it**
+([D-571][d-571]). It calls no `init!` and spawns no task for the device, whose claims
+stay. It reports the absence as `DeviceUnavailable` ([Appendix C][sC]) in the device's
+diagnostic cell, and logs it before the first frame. The run then goes on or stops by
+`required`, as after a failed `init!` (below). Meanwhile the device's handle acts on no
+run ([§11.6][s11-6]), and the old task's exit writes no departure. An operator interrupt
+that lands in the old task still stops the run in progress.
+
+**The old task is found by the device's instance** ([D-571][d-571]), so a `detach!` and a
+new `attach!` do not hide it. The device takes part again in the first `run!` that starts
+after the task has ended. Four cases stay out of the framework's reach.
+
+- A task that a device's own `loop` starts and leaves running. The framework knows only
+  the task it spawned.
+- The same instance attached to a second simulation.
+- Two immutable devices with equal fields, which are one device ([§11.3][s11-3]). A new
+  one counts as the old one.
+- A new instance on hardware that the old task still holds. Its `init!` fails as any
+  other does.
+
+The next run re-acquires everything else. The next `run!` re-runs device
 `init!`, since resource acquisition is per-run ([D-093][d-093]). A
 network device, for instance, opens a new socket at each `init!`. The next
 `run!` also spawns fresh tasks against the
 [§12.3][s12-3] counter, which is never re-armed. Each task reads its
-`last_seen` off the counter at spawn ([D-403][d-403]). While stopped there are no device
-tasks at all, so voluntary exit and the [§12.2][s12-2] liveness [heartbeat](#g-heartbeat) are
+`last_seen` off the counter at spawn ([D-403][d-403]). While stopped no device has a
+task of a run, so voluntary exit and the [§12.2][s12-2] liveness [heartbeat](#g-heartbeat) are
 run-scoped observables ([D-389][d-389]). A device unplugged while stopped surfaces as the
 next run's `init!` failure, disposed of by the initialization bracket below.
 
@@ -11179,6 +11208,11 @@ roster entry, in attachment order, on the [calling task](#g-calling-task)
 
 ```julia
 for entry in roster                       # attachment order, calling task
+    if held_by_an_old_task(entry)         # no `init!` and no task (above)
+        report!(entry, DeviceUnavailable(entry.required))
+        entry.required && _request_stop!(control, DeviceDeparted(who, :unavailable))
+        continue
+    end
     push!(live, entry)                    # listed for release before `init!` begins
     try
         init!(entry.dev)
@@ -11968,7 +12002,8 @@ attachment is orthogonal to the run lifecycle ([§11.3][s11-3]). Persistence mea
 Binding, [claims](#g-claim) (the set of faces a device may write) and device id survive.
 Tasks and OS resources do not, the per-run topology being specified in [§11.1][s11-1] and
 the teardown in [§12.4][s12-4]. Each `run!` re-initializes every rostered device and
-spawns a task for each whose `init!` succeeds ([§11.1][s11-1], [D-093][d-093]). `attach!` while
+spawns a task for each whose `init!` succeeds ([§11.1][s11-1], [D-093][d-093]). It leaves
+out a device that a task of an earlier run still holds ([§12.4][s12-4], [D-571][d-571]). `attach!` while
 stopped only registers, and the task appears at the next `run!`.
 
 Which devices get a task at each `run!` is decided as [§11.1][s11-1]
@@ -12676,6 +12711,8 @@ The committed runtime warnings, in one place, are these.
 - `DeviceHookFailure`, a device's `shutdown!` or `unblock!` that failed
   ([§12.4][s12-4], [D-567][d-567]). The device's resources may leak, or its loop may
   stay blocked until the join timeout.
+- `DeviceUnavailable`, a device that a run leaves out ([§12.4][s12-4], [D-571][d-571]). A
+  task that an earlier run abandoned still holds it.
 - `UnboundedRun`, an unbounded run ([§13.5][s13-5]). It lands in the loop's own diagnostic
   cell, because `run!` mutates state ([D-255][d-255]).
 
@@ -13297,8 +13334,9 @@ diagnostic convention, so its type is its identity and its payload is plain data
 - `DeviceDeparted` means a [`required`](#g-required) device (one the run needs, as
   by default) left the run ([§12.4][s12-4]). **A departure is a source of its
   own** ([D-570][d-570]), since nobody requested a stop. The payload is the
-  device and how it left, `:returned`, `:crashed` or `:init_failed`. The cause of
-  the last two is in the device's `DeviceCrash`. A device that calls `stop!` and
+  device and how it left, `:returned`, `:crashed`, `:init_failed` or `:unavailable`, the
+  last for a device that an old task held out of the run ([D-571][d-571]). The cause of a
+  crash or a failed `init!` is in the device's `DeviceCrash`. A device that calls `stop!` and
   then returns is recorded as the `ControlRequestedStop` it issued first.
 - `LoopError` means the abnormal entry of [§13.6][s13-6]. The payload is the
   propagated cause. A throw inside the frame reaches the record with the
@@ -16549,7 +16587,8 @@ For periphery authors and consumers:
   blocks on your socket, and `unblock!` closes it. Boundary-driven calls
   `wait_next_snapshot`, gathers and sends. A forgotten predicate check
   surfaces as `DeviceJoinTimeout` with your device's name. A stall surfaces as
-  a stale [heartbeat](#g-heartbeat).
+  a stale [heartbeat](#g-heartbeat). End every task that your `loop` starts before it
+  returns, since the framework knows only its own ([§12.4][s12-4], [D-571][d-571]).
 - **What `shutdown!` tolerates** ([§11.6][s11-6], [§12.4][s12-4];
   [D-268][d-268]). `shutdown!` closes only what is open. The framework runs `shutdown!` on every exit path,
   including your own `init!`'s failure. A throw half-way through acquisition
@@ -16974,7 +17013,8 @@ Authoring list above carries it.
   ([§12.3][s12-3]), `running(handle)`, `stage!(handle, writes::Pair...)`,
   `binding(handle)`, `gather(handle, snapshot)`, `report!(handle, occurrence)`
   ([§11.6][s11-6]), and `stop!(handle)`, which requests a stop
-  ([§11.6][s11-6], [D-268][d-268]). `latest(handle)` and `wait_next_snapshot(handle)`
+  ([§11.6][s11-6], [D-268][d-268]). `stage!`, `report!` and `stop!` refuse on a handle that
+  acts on no run ([D-571][d-571]). `latest(handle)` and `wait_next_snapshot(handle)`
   return `nothing` before the first publication.
 - The panel kit ([§11.7][s11-7]). `port_views(handle)`, the baked table of port
   views; `incumbent_status(view, snapshot)`, with `orphaned(record)` and `stale(record; now = time())`
@@ -17638,10 +17678,10 @@ activation):
   ([D-563][d-563]).
 - **`DeviceContractMismatch`** ([§11.6][s11-6]). Error · service · fail-fast.
   The device, and what the contract lacks: the `loop` method, the output
-  side `gather` needs from a binding that declares none, or the roster entry
-  a detached handle's `stage!`/`report!` no longer has ([D-244][d-244]). A
-  `reason` tells the cases apart: `:no_loop`, `:no_output_side` and
-  `:detached`. It carries its `text` ([D-563][d-563]). The device twin of
+  side `gather` needs from a binding that declares none, or a run for a handle's
+  `stage!`, `report!` or `stop!` to act on, after a `detach!` or while an old task
+  holds the device ([D-244][d-244], [D-571][d-571]). A `reason` tells the cases apart:
+  `:no_loop`, `:no_output_side`, `:detached` and `:abandoned`. It carries its `text` ([D-563][d-563]). The device twin of
   `BindingContractMismatch`.
 - **`ConditionResolution`** ([§14.1][s14-1], [§14.2][s14-2], [§14.3][s14-3], [§14.9][s14-9], [§14.10][s14-10]). Error · service
   · collected. Entry path, store and field (or the root-input face the entry
@@ -17930,6 +17970,10 @@ activation):
   `:shutdown!` or `:unblock!`, and the original exception as `cause`, an
   `InterruptException` where an interrupt cut a `shutdown!`. Logged as it
   happens, except in the tail, whose residue logs it.
+- **`DeviceUnavailable`** ([§12.4][s12-4], [§11.6][s11-6], [D-571][d-571]). Warning ·
+  runtime · at most once per device and run, in the device's diagnostic cell. Whether the
+  device is required. Logged before the first frame, or from the residue where the
+  device is required and no frame runs.
 - **`ReplayDiscardedStaging`** ([§12.7][s12-7]). Warning · runtime ·
   rate-limited, a repeating source ([§11.8][s11-8]). The discarded batch's
   face names, frame ordinal.
@@ -18896,8 +18940,8 @@ on its own surface ([§11][s11], [§12][s12]).
 
 <a id="g-required"></a>**`required`** — the per-attachment failure policy, an
 `attach!` keyword, `true` by default. The departure of a required
-[device](#g-device) (loop body returning, crash, or a failed `init!`) stops the
-run. With `required = false` the run continues with the device absent and its
+[device](#g-device) (loop body returning, crash, a failed `init!`, or an old task that
+still holds it) stops the run. With `required = false` the run continues with the device absent and its
 [claims](#g-claim) held to run end. It is never a device property
 ([§11.6][s11-6], [§12.4][s12-4], [D-381][d-381], [D-569][d-569]).
 
@@ -19810,6 +19854,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-568]: log.md#d-568--keep-the-first-diagnostic-of-each-kind-past-a-full-ring
 [d-569]: log.md#d-569--require-every-attached-device-unless-its-attachment-says-otherwise
 [d-570]: log.md#d-570--record-the-departure-of-a-required-device-as-a-termination-source-of-its-own
+[d-571]: log.md#d-571--leave-out-of-a-run-a-device-that-an-earlier-runs-task-still-holds
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

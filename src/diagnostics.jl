@@ -1778,6 +1778,15 @@ struct DeviceHookFailure <: Warning
     cause::Any
 end
 
+# Design: §11.6, §12.4, Appendix C, D-571.
+"""
+A device that a run leaves out, since a task that an earlier run abandoned still holds
+it. `required` is the attachment's.
+"""
+struct DeviceUnavailable <: Warning
+    required::Bool
+end
+
 # Design: §12.4(5), Appendix C, D-203.
 """
 A join-timeout abandonment, written to the loop's own cell at the tail and
@@ -1882,6 +1891,12 @@ message(d::DeviceHookFailure) =
                              "out of its safe state (§11.6, §12.4)" :
      ", so a loop still blocked can end only through the join timeout (§12.4)") *
     "\n  cause: " * sprint(showerror, d.cause)
+message(d::DeviceUnavailable) =
+    "the device's task from an earlier run is still alive and may hold its hardware, so this " *
+    "run leaves the device out" *
+    (d.required ? ", and the run requires the device" :
+                  ", and the root inputs it claims keep the values the run started with") *
+    " (§11.6, §12.4)"
 message(d::DeviceJoinTimeout) =
     "$(d.who) did not join within $(d.timeout)s at t = $(d.t) (boundary $(d.boundary)) — " *
     "abandoned by name rather than hanging the shutdown tail (§12.4)"
@@ -1902,14 +1917,15 @@ message(d::ReplayDiscardedStaging) =
     text::String
 end
 
-# Design: §11.6, D-244, D-538.
+# Design: §11.6, D-244, D-538, D-571.
 """
 The device twin of `BindingContractMismatch` — no `loop` method, `gather`
-against a binding with no output side, or a write through a detached handle.
+against a binding with no output side, or a write or a stop through a handle
+that acts on no run.
 """
 @diagnostic struct DeviceContractMismatch <: Diagnostic
     device::String                           # the device type, or the roster id where that is what the site holds
-    reason::Symbol                           # :no_loop | :no_output_side | :detached
+    reason::Symbol                           # :no_loop | :no_output_side | :detached | :abandoned
     text::String
 end
 

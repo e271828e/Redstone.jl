@@ -11,7 +11,7 @@ MUTANTS = [
     dict(name="any_failed_init_stops", tests=["devices"],
          edits=[("src/sim.jl", "elseif entry.required\n", "elseif true\n")]),
     dict(name="departure_as_requested_stop", tests=["devices"],
-         edits=[("src/devices.jl", "DeviceDeparted(_who(entry), how)", "ControlRequestedStop(_who(entry))")]),
+         edits=[("src/devices.jl", "DeviceDeparted(handle.writer.who, how)", "ControlRequestedStop(handle.writer.who)")]),
     dict(name="crash_flag_flipped", tests=["devices"],
          edits=[("src/devices.jl", "DeviceCrash(err, entry.required)", "DeviceCrash(err, !entry.required)")]),
     dict(name="label_without_the_device", tests=["show"],

@@ -4,7 +4,8 @@
 # is control.jl's (§12.3), and the run bracket around the spawn is sim.jl's
 # (§12.4). Nothing here names a `Simulation`, so the file precedes sim.jl.
 
-# Design: §11.2, §11.6, §11.7, §12.3, §12.4, D-244, D-261, D-270, D-537, D-540.
+# Design: §11.2, §11.6, §11.7, §12.3, §12.4, D-244, D-261, D-270, D-537, D-540,
+# D-571.
 # `B` makes `binding(handle)` type-stable, `G` the gather, and `ST` the
 # snapshot `latest` and `wait_next_snapshot` fill. One task at a time takes on a
 # handle, since a take rewrites `snapshot`.
@@ -36,10 +37,12 @@ commands.
 The handle's reads rewrite its one snapshot, so they are called from one task
 at a time. A device that reads on a second task hands it `copy(snapshot)`.
 
-After [`detach!`](@ref) ends the [roster](@ref g-roster) entry, the handle still
-exists and its reads stay legal. Its two write calls, `stage!` and `report!`,
-are refused as `DeviceContractMismatch` instead of landing where nothing reads
-them.
+A handle acts on no run while a task of its device is left over from an earlier
+run, one the `join_timeout` abandoned. It acts on none after [`detach!`](@ref)
+either. `running` then reads `false`, `wait_next_snapshot` returns at once, and
+`stage!`, `report!` and `stop!` are refused as `DeviceContractMismatch`. The
+other reads stay legal. An abandoned device's handle acts again once the task
+has ended.
 """
 mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,BindingReader},ST<:SignalTable}
     const b::B
@@ -53,14 +56,35 @@ mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,BindingReader},S
     const structure::Structure                  # the build's rows, for the panel kit's bake (§11.7, D-270)
     const layout::Layout                        # the nominal activation's addresses, likewise
     last_seen::Int
-    @atomic detached::Bool                      # set by detach! (D-244), read by the write primitives
+    @atomic detached::Bool                      # set by detach! (D-244)
+    @atomic abandoned::Union{Nothing,Task}      # the task a join timeout left behind, done or not
 end
 
-# Design: D-244.
-_assert_attached(handle::DeviceHandle) =
+# Design: §11.6, §12.4, D-571.
+# The task's own state answers, so nothing resets the field.
+"""Whether a task of an earlier run still holds the handle's device."""
+function _abandoned(handle::DeviceHandle)
+    task = @atomic :acquire handle.abandoned
+    task !== nothing && !istaskdone(task)
+end
+
+# Design: §11.6, §12.4, D-244, D-571.
+# `stopped` is read first. The run that abandons a task names it in the handle ahead
+# of the next run's `stopped = false`, so an old task that reads that finds its name.
+"""Whether the handle acts on no run, its own being over or itself revoked."""
+_ended(handle::DeviceHandle) =
+    (@atomic handle.control.stopped) || (@atomic :acquire handle.detached) || _abandoned(handle)
+
+# Design: §11.6, D-244, D-571.
+function _assert_effective(handle::DeviceHandle)
     (@atomic :acquire handle.detached) && _refuse_device(handle.writer.who, :detached,
-        " was detached — its handle's `stage!` and `report!` have no " *
-        "roster entry to reach, and rebinding is spelled `attach!` (§11.6, D-244)")
+        " was detached — its handle acts on no run, and rebinding is spelled `attach!` " *
+        "(§11.6, D-244)")
+    _abandoned(handle) && _refuse_device(handle.writer.who, :abandoned,
+        " has a task from an earlier run still alive — its handle acts on no run until " *
+        "that task ends (§11.6, §12.4)")
+    nothing
+end
 
 # --- the authoring contract (§11.6) --------------------------------------------
 
@@ -135,7 +159,7 @@ is a crash. A throw inside `unblock!` itself is reported as `DeviceHookFailure`
 into the device's [diagnostic cell](@ref g-diagnostic-cell) and logged as a
 warning. A loop still blocked then holds the shutdown until the `join_timeout`
 of its [`Simulation`](@ref). The simulation then abandons the task and reports
-`DeviceJoinTimeout`.
+`DeviceJoinTimeout`. While that task lives, [`run!`](@ref) leaves the device out.
 """
 unblock!(::AbstractDevice) = nothing
 
@@ -174,6 +198,9 @@ end of the body, by return or by throw, also stops the run of a device attached 
 [`required`](@ref g-required), as by default. With `required = false` the run goes
 on without the device.
 
+The framework knows only the task it spawned. A task that the body starts of its own
+must end before the body does, since one left running can reach a later run.
+
 A throw is reported as `DeviceCrash` into the device's
 [diagnostic cell](@ref g-diagnostic-cell) and logged as a warning once `shutdown!`
 has run. A device that overrides `unblock!` may throw once `running` reads `false`,
@@ -204,7 +231,8 @@ stops, and `false` otherwise.
 A device's [`loop`](@ref) checks `running(handle)` between its blocking calls,
 and returns once it reads `false`. It turns `false` only after the run's final
 [snapshot](@ref g-snapshot) is published, so a loop that reads `false` may still
-read a complete final snapshot.
+read a complete final snapshot. It reads `false` too on a handle that acts on no run
+(see [`DeviceHandle`](@ref)).
 
 Each call refreshes the device's [heartbeat](@ref g-heartbeat), as
 [`latest`](@ref), [`stage!`](@ref), [`gather`](@ref), [`report!`](@ref) and
@@ -212,7 +240,7 @@ Each call refreshes the device's [heartbeat](@ref g-heartbeat), as
 liveness signal.
 """
 running(handle::DeviceHandle) =
-    (_beat!(handle.writer.diag); !(@atomic handle.control.stopped))
+    (_beat!(handle.writer.diag); !_ended(handle))
 
 # Design: §11.6, §12.1, §12.4, D-203, D-539.
 """
@@ -231,10 +259,11 @@ with `stop!(sim)`.
 
 The first issuer wins, so a later stop changes nothing. On a `stopped`
 simulation `stop!` has no effect. A stop issued while `initialized` ends the
-next `step!` at once, and `run!` drops it.
+next `step!` at once, and `run!` drops it. On a handle that acts on no run (see
+[`DeviceHandle`](@ref)), the call is refused as `DeviceContractMismatch`.
 """
 stop!(handle::DeviceHandle) =
-    (GC.safepoint(); _request_stop!(handle.control, ControlRequestedStop(handle.writer.who)))
+    (GC.safepoint(); _assert_effective(handle); _request_stop!(handle.control, ControlRequestedStop(handle.writer.who)))
 
 # Design: §11.6, D-539.
 """
@@ -305,10 +334,11 @@ A face outside the claim is discarded as `OutOfClaimEntry`, which names the
 device that claims it, if any. A pair that does not name its face's type is
 discarded as `EntryTypeMismatch`. The rest of the batch stands. The findings
 go to the device's [diagnostic cell](@ref g-diagnostic-cell), not to the caller.
-After [`detach!`](@ref), the call is refused as `DeviceContractMismatch`.
+On a handle that acts on no run (see [`DeviceHandle`](@ref)), the call is refused as
+`DeviceContractMismatch`.
 """
 function stage!(handle::DeviceHandle, writes::Vararg{Pair,N}) where {N}
-    _assert_attached(handle)
+    _assert_effective(handle)
     _beat!(handle.writer.diag)
     stage_writes!(handle.writer, writes, handle.claimedby, nothing)
     nothing
@@ -360,20 +390,21 @@ counts the rest by kind.
 `report!` is not a general diagnostics channel. [`MalformedDatum`](@ref) is the
 one kind a device may report. Any other exception the loop lets escape reaches
 the framework as a `DeviceCrash`, apart from the cases [`loop`](@ref) lists.
-After [`detach!`](@ref), the call is refused as `DeviceContractMismatch`.
+On a handle that acts on no run (see [`DeviceHandle`](@ref)), the call is refused as
+`DeviceContractMismatch`.
 """
 report!(handle::DeviceHandle, occurrence::MalformedDatum) =
-    (_assert_attached(handle); _beat!(handle.writer.diag);
+    (_assert_effective(handle); _beat!(handle.writer.diag);
      report_cell!(handle.writer.diag, occurrence))
 
 # Design: §12.4.
 # No attachment check and no heartbeat. The device did not run or has just
 # died, and a beat would claim life.
-report!(entry::RosterEntry, occurrence::Union{DeviceCrash,DeviceHookFailure}) =
+report!(entry::RosterEntry, occurrence::Union{DeviceCrash,DeviceHookFailure,DeviceUnavailable}) =
     report_cell!(_handle(entry).writer.diag, occurrence)
 
 # Design: §12.3, D-540.
-# The predicate re-tests `stopped` at every wake. Shutdown relies on it, since
+# The predicate re-tests `_ended` at every wake. Shutdown relies on it, since
 # its tail step (2) wakes every waiter.
 """
     wait_next_snapshot(handle::DeviceHandle) -> Snapshot or nothing
@@ -395,7 +426,7 @@ function wait_next_snapshot(handle::DeviceHandle)
     control = handle.control
     lock(control.wake)
     try
-        while control.counter <= handle.last_seen && !(@atomic control.stopped)
+        while control.counter <= handle.last_seen && !_ended(handle)
             wait(control.wake)
         end
         handle.last_seen = control.counter
@@ -522,8 +553,8 @@ end
 Return `true` when the record's [device](@ref g-device) has no live task inside
 `run!`.
 
-A device is orphaned when its loop returned or crashed, or its [`init!`](@ref)
-threw. A later record's `DeviceCrash` count tells a crash from a return, since
+A device is orphaned when its loop returned or crashed, its [`init!`](@ref) threw, or
+the run left it out because a task of an earlier run still held it. A later record's `DeviceCrash` count tells a crash from a return, since
 the count lands at the next [frame top](@ref g-frame). Outside `run!` a
 device has no task and is not orphaned. The records of the
 [harness writer](@ref g-harness-writer) and of the loop are never orphaned.
@@ -597,18 +628,28 @@ function _report_failure!(to_log, entry::RosterEntry, caught, last_take::Ref{Boo
 end
 
 # Design: §11.8, §12.4, D-567.
-"""Log a failure with its backtrace, dropping a backend's throw, which must not end a run."""
-function _log_failure(entry::RosterEntry, failure, backtrace)
+"""Log a failure, dropping a backend's throw, which must not end a run."""
+function _log_failure(entry::RosterEntry, failure; details...)
     try
-        @warn "$(nameof(typeof(failure))) from $(_who(entry)): $(message(failure))" #=
-            =# exception = (failure.cause, backtrace)
+        @warn "$(nameof(typeof(failure))) from $(_who(entry)): $(message(failure))" details...
     catch err
         err isa InterruptException && rethrow()
     end
     nothing
 end
 
-# Design: §11.6, §11.8, §12.2, §12.4, D-567, D-569, D-570.
+# Design: §12.1, §12.4, D-570, D-571.
+# `_finish!` sets `stopped` and clears a departure under the same lock, so none
+# enters the word of a run that has ended. `_ended` turns an old task's away too.
+"""Write the device's departure into an empty stop word unless its run is over."""
+function _request_departure!(handle::DeviceHandle, how::Symbol)
+    control = handle.control
+    @lock control.wake _ended(handle) ||
+        _request_stop!(control, DeviceDeparted(handle.writer.who, how))
+    nothing
+end
+
+# Design: §11.6, §11.8, §12.2, §12.4, D-567, D-569, D-570, D-571.
 # The log comes last, since a logging backend can hang. `last_take` turns true as
 # the run takes the diagnostic cells for the last time (see `_report_failure!`).
 """
@@ -627,7 +668,7 @@ function _wrap(entry::RosterEntry, last_take::Ref{Bool})
         else
             how = :crashed
             # A throw an override of `unblock!` provoked is shutdown (§12.4(3)).
-            unblocked = (@atomic entry.handle.control.stopped) && _unblocks(entry.dev)
+            unblocked = _ended(entry.handle) && _unblocks(entry.dev)
             crash = (DeviceCrash(err, entry.required), catch_backtrace())
             unblocked || _report_failure!(to_log, entry, crash, last_take)
         end
@@ -635,8 +676,10 @@ function _wrap(entry::RosterEntry, last_take::Ref{Bool})
         Base.sigatomic_begin()
         caught = _shutdown!(entry)
         caught === nothing || _report_failure!(to_log, entry, caught, last_take)
-        entry.required && _request_departure!(entry.handle.control, DeviceDeparted(_who(entry), how))
-        foreach(caught -> _log_failure(entry, caught...), to_log)
+        entry.required && _request_departure!(entry.handle, how)
+        foreach(to_log) do (failure, backtrace)
+            _log_failure(entry, failure; exception = (failure.cause, backtrace))
+        end
         Base.sigatomic_end()
     end
     nothing

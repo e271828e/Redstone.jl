@@ -256,6 +256,7 @@ mutable struct DataPlane{ST<:SignalTable}
     inspected::Union{Nothing,Snapshot{ST}}  # the copy `latest(sim)` last returned
     claimedby::ClaimIndex           # face → incumbent: the exclusivity index, with the roster's lock
     next_id::Int
+    const abandoned::Vector{Tuple{AbstractDevice,Task}}   # tasks past their join, kept past a `detach!`
 end
 
 function DataPlane{ST}(exec::Executor) where {ST}
@@ -263,7 +264,14 @@ function DataPlane{ST}(exec::Executor) where {ST}
                Writer(exec, "loop", Symbol[])]
     sim_hazard = HazardSlot{ST}(nothing)
     DataPlane{ST}(RosterEntry[], writers, Published{ST}(nothing), Snapshot{ST}[], 0, sim_hazard,
-                  [sim_hazard], ReentrantLock(), nothing, ClaimIndex(), 1)
+                  [sim_hazard], ReentrantLock(), nothing, ClaimIndex(), 1, Tuple{AbstractDevice,Task}[])
+end
+
+# Design: §11.6, §12.4, D-571.
+"""The task of an earlier run that still holds `dev`, or `nothing`."""
+function _old_task(plane::DataPlane, dev::AbstractDevice)
+    slot = findfirst(((held, task),) -> held === dev && !istaskdone(task), plane.abandoned)
+    slot === nothing ? nothing : last(plane.abandoned[slot])
 end
 
 _harness_writer(plane::DataPlane) = plane.writers[end-1]

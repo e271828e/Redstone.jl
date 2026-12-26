@@ -11,12 +11,11 @@ default. The second deals with a device task that outlives the `join_timeout`.
 - **Change 1 is on master as `01cc6345`**, D-569 and D-570. The cold review's findings
   are fixed in `f1a4ff4a`. The closing check found no defect in the code, and its five
   small findings are fixed too.
-- **Change 2 comes next, on the light path**, as the user approved. The user ruled that it lands ahead of the
-  frame's removal and the first-step estimate, whose sessions wait for it.
-  `frame-removal-opus-2` asks for a message once the last commit to `sim.jl`,
-  `control.jl` and `devices.jl` is in.
+- **Change 2 is built, on the light path**, D-571. Its cold review is due. The frame's
+  removal and the first-step estimate wait for it. `frame-removal-opus-2` asks for a
+  message once the last commit to `sim.jl`, `control.jl` and `devices.jl` is in.
 - No push is approved. Master is ahead of origin by more than this work.
-- The code was read at `1a6526fb`, before change 1.
+- "What the code does today" was read at `1a6526fb`, before change 1.
 
 ## The review's findings on change 1
 
@@ -44,7 +43,13 @@ default. The second deals with a device task that outlives the `join_timeout`.
   of its ten, and `mutants_review.py` 7 of 12.
 - The gate passed on `f1a4ff4a` too, 14597 assertions under each set of flags, with the
   examples, the docs build and the battery.
-- The comparison of `design/tools/bench` was not run.
+- For change 2 the comparison of `design/tools/bench` ran `first_run` and `frame`, the
+  latter twice. The first run did not change. The `aircraft` row took 14 to 18 ns a frame
+  more, about 2.5%, marked both times. Master with the new kind alone took 15 ns more, so
+  the kind's counter is the cause. No other mark stood in both. A `stage!` takes
+  about 1.5 ns more. The user accepted both, and the light path with them. `lateness` was
+  not run.
+- `mutants_abandoned.py` holds change 2's 13 mutants, all caught.
 - The gate has to pass again on the tip to be pushed.
 
 ## Decisions the user has not seen
@@ -53,9 +58,11 @@ default. The second deals with a device task that outlives the `join_timeout`.
   sessions share the checkout. It landed by a fast-forward.
 - The termination sources moved from `sim.jl` to `control.jl`, since the stop word holds
   one.
-- Change 2 was called a light path to the user. It adds a read to `stage!`, so whoever
-  builds it checks that against the light path's last rule and "Performance" in
-  `code_rules.md`.
+- `_request_departure!` takes the handle and lives in `devices.jl`. It asks for an old
+  task inside the lock, after `stopped`, so one paused between runs cannot slip a
+  departure in.
+- A late throw of an old task whose device overrides `unblock!` counts as shutdown, not
+  as a crash, in a later run too.
 
 ## Traps and neighbours
 

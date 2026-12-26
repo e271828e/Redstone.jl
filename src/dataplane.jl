@@ -17,6 +17,7 @@ const KINDS = (malformed = MalformedDatum, out_of_claim = OutOfClaimEntry,
                chattering = ChatteringBudget, firing = FiringBudget, step_floor = StepFloor,
                reanchor = DebtReanchor, unbounded = UnboundedRun, thread_budget = ThreadBudget,
                crash = DeviceCrash, hook_failure = DeviceHookFailure,
+               unavailable = DeviceUnavailable,
                join_timeout = DeviceJoinTimeout,
                replay_discarded = ReplayDiscardedStaging, empty_greedy = EmptyGreedyClaim,
                log_memory = LogMemory)

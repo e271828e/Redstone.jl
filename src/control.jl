@@ -88,7 +88,7 @@ struct ControlRequestedStop <: TerminationSource
     issuer::Union{Symbol,String}
 end
 
-# Design: §11.6, §12.1, §12.4, §13.5, D-569, D-570.
+# Design: §11.6, §12.1, §12.4, §13.5, D-569, D-570, D-571.
 """
     DeviceDeparted
 
@@ -103,12 +103,13 @@ A source holds these fields.
 
 - `device`: the device's [roster](@ref g-roster) label, such as `"device 1 (Pad)"`.
 - `how`: `:returned` when its [`loop`](@ref) returned, `:crashed` when `loop` threw,
-  or `:init_failed` when its [`init!`](@ref) threw. The error of the last two is in
-  the `DeviceCrash` diagnostic the device reported.
+  `:init_failed` when its [`init!`](@ref) threw, or `:unavailable` when the run left it
+  out, its task from an earlier run being still alive. The error of a crash or a failed
+  `init!` is in the `DeviceCrash` diagnostic the device reported.
 """
 struct DeviceDeparted <: TerminationSource
     device::String
-    how::Symbol        # :returned | :crashed | :init_failed
+    how::Symbol        # :returned | :crashed | :init_failed | :unavailable
 end
 
 # Design: §12.4, §13.4, §13.5, §13.6, Appendix B, D-203.
@@ -179,15 +180,6 @@ function _request_stop!(control::Control, source::Union{ControlRequestedStop,Dev
     finally
         unlock(control.wake)
     end
-    nothing
-end
-
-# Design: §12.1, §12.4, D-570.
-# `_finish!` sets `stopped` and clears a departure under the same lock, so none
-# enters the word of a run that has ended.
-"""Write a device's departure into an empty stop word unless the run has stopped."""
-function _request_departure!(control::Control, source::DeviceDeparted)
-    @lock control.wake (@atomic control.stopped) || _request_stop!(control, source)
     nothing
 end
 

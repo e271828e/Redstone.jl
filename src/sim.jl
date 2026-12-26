@@ -1149,7 +1149,9 @@ ends the run at the first frame top at or past it, in whole frames from `t₀`.
 `run!` initializes each [rostered](@ref g-roster) [device](@ref g-device) as the
 run starts and, unless its `init!` throws, gives it a task of its own. `run!`
 shuts each one down once its loop has returned or thrown, or once its `init!`
-has thrown. The loop itself runs on the [calling task](@ref g-calling-task). The
+has thrown. It leaves out a device whose task an earlier run abandoned at the
+`join_timeout`, for as long as that task lives, and reports it as
+`DeviceUnavailable`. The loop itself runs on the [calling task](@ref g-calling-task). The
 run leaves the simulation `stopped`, with the record that says why readable
 through [`termination`](@ref).
 
@@ -1325,12 +1327,30 @@ _register_tasks!(entries::Vector{RosterEntry}, tasks::Vector{Task}) =
 
 # --- §12.4's run bracket: the init bracket, the tail and the sweep -----------
 
-# Design: §11.1, §11.6, §12.4, D-268, D-567, D-569, D-570.
+# Design: §11.6, §12.4, D-567, D-571.
+# Entered unmasked. An interrupt waits for the report and the stop, as at a failed `init!`.
+"""Report a device that an earlier run's task still holds, and stop a run that requires it."""
+function _leave_out!(sim::Simulation, entry::RosterEntry)
+    Base.sigatomic_begin()
+    absence = DeviceUnavailable(entry.required)
+    report!(entry, absence)
+    entry.required && _request_stop!(sim.control, DeviceDeparted(_who(entry), :unavailable))
+    # with a stop pending no frame takes it, and the run's end logs it
+    (@atomic sim.control.stop_source) === nothing && _log_failure(entry, absence)
+    Base.sigatomic_end()
+    nothing
+end
+
+# Design: §11.1, §11.6, §12.4, D-268, D-567, D-569, D-570, D-571.
 # Each entry joins `live` before its `init!` and leaves it once released, so an
 # escaping interrupt leaves in `live` exactly the entries `_tail!` releases.
-"""Run each entry's `init!` in roster order, and fill `live` with the entries to spawn."""
+"""
+Run in roster order the `init!` of each entry that no old task holds, and fill `live` with
+the entries to spawn.
+"""
 function _init_devices!(sim::Simulation, roster, live)
     for entry in roster
+        _abandoned(_handle(entry)) && (_leave_out!(sim, entry); continue)
         push!(live, entry)
         try
             invokelatest(init!, entry.dev)    # (see `invoke_declaration`)
@@ -1350,8 +1370,9 @@ function _init_devices!(sim::Simulation, roster, live)
                 _request_stop!(sim.control, DeviceDeparted(_who(entry), :init_failed))
             end
             # with a stop pending no frame takes them, and the run's end logs them
-            (@atomic sim.control.stop_source) === nothing &&
-                foreach(caught -> _log_failure(entry, caught...), to_log)
+            (@atomic sim.control.stop_source) === nothing && foreach(to_log) do (failure, backtrace)
+                _log_failure(entry, failure; exception = (failure.cause, backtrace))
+            end
             Base.sigatomic_end()
         end
     end
@@ -1398,7 +1419,7 @@ function _tail!(sim::Simulation, entries, tasks::Union{Nothing,Vector{Task}})
                 released = tasks === nothing || _join(tasks[i], deadline)
                 Base.sigatomic_begin()          # settled as one with its release or report, so neither repeats
                 tasks === nothing && _release!(entries[i])
-                released || _report_join_timeout!(sim, entries[i])
+                released || _abandon!(sim, entries[i], tasks[i])
                 settled = i
                 Base.sigatomic_end()
             end
@@ -1424,8 +1445,14 @@ function _join(task::Task, deadline::Float64)
          timedwait(() -> istaskdone(task), remaining; pollint = min(0.01, remaining)) === :ok)
 end
 
-# Design: D-203.
-function _report_join_timeout!(sim::Simulation, entry::RosterEntry)
+# Design: §11.6, §12.4, D-203, D-571.
+# No lock on `plane.abandoned`, since `attach!` is refused while a run is open.
+"""Report `task` as past its join, and revoke its device's handle while it lives."""
+function _abandon!(sim::Simulation, entry::RosterEntry, task::Task)
+    abandoned = sim.data_plane.abandoned
+    filter!(((_, old),) -> !istaskdone(old), abandoned)
+    push!(abandoned, (entry.dev, task))
+    @atomic :release _handle(entry).abandoned = task
     snapshot = _published(sim)                  # after init!, never nothing (§14.5)
     report_cell!(_loop_writer(sim.data_plane).diag,
                  DeviceJoinTimeout(_who(entry), sim.control.join_timeout,
@@ -1878,10 +1905,15 @@ writes and control the run. The device's `loop` receives the same handle.
 
 The run needs the device unless `required = false`. A
 [`required`](@ref g-required) device that leaves stops the run, which ends with a
-[`DeviceDeparted`](@ref) source. It leaves when its loop returns or crashes, or when
-its `init!` fails. With `required = false` the run continues without the device, whose
+[`DeviceDeparted`](@ref) source. It leaves when its loop returns or crashes, when
+its `init!` fails, or when the run has to leave it out. With `required = false` the run continues without the device, whose
 claim holds until [`detach!`](@ref). A device that does its work and returns
 early, such as one that stages a single value, is attached with `required = false`.
+
+A device whose task an earlier run abandoned at the `join_timeout` may be attached
+again. Until that task ends, the new handle acts on no run and [`run!`](@ref) leaves
+the device out. The framework finds the task by the device's instance. It does not see
+one of another simulation, nor hardware that a fresh instance finds still held.
 
 `attach!` is refused as `ServiceLifecycle` while `initialized` or `running`, and
 once `errored`, since no run follows an errored simulation. A binding or device
@@ -1927,13 +1959,14 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
     handle = DeviceHandle(new_binding, writer, plane.claimedby, sim.control, plane.published, hazard,
                           _blank_snapshot(sim.model.exec.table, sim.model.deployment.build, 0),
                           gatherer, sim.model.deployment.build.structure,
-                          sim.model.exec.act.layout, sim.control.counter, false)
+                          sim.model.exec.act.layout, sim.control.counter, false, nothing)
     entry = RosterEntry(dev, device_id, required, handle)
     # Gated again, since a run may have opened while `claims` or `reads` ran.
     @lock plane.claimedby.lock begin
         _assert_lifecycle(sim, :attach!, ROSTER_LEGAL)
         reclaim!(plane, sim.model.exec, RosterEntry[plane.roster; entry])
         push!(plane.hazards, hazard)
+        @atomic :release handle.abandoned = _old_task(plane, dev)
         plane.next_id += 1                 # a rejected attach consumes no id
     end
     if is_greedy(new_binding) && isempty(claim)
@@ -1959,8 +1992,8 @@ may write. A [batch](@ref g-batch) the device staged and the loop has not yet
 applied is discarded. The [root inputs](@ref g-root-input) it fed keep their
 last applied values. The device's id retires with its entry and is never reused.
 
-The handle [`attach!`](@ref) returned stays valid for reads and for `stop!`. Its
-`stage!` and `report!` are refused as `DeviceContractMismatch` from here on.
+The handle [`attach!`](@ref) returned stays valid for reads and acts on no run from
+here on (see [`DeviceHandle`](@ref)).
 
 `detach!` is refused as `ServiceLifecycle` while `initialized` or `running`, and
 once `errored`, as `attach!` is. A device not on the roster is refused as

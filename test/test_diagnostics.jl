@@ -824,6 +824,7 @@ function diagnostics_kind_set()
             DeviceCrash(ArgumentError("bad"), false),
             DeviceHookFailure(:shutdown!, ArgumentError("bad")),
             DeviceHookFailure(:unblock!, ArgumentError("bad")),
+            DeviceUnavailable(false),
             DeviceJoinTimeout("device 1 (Pad)", 5.0, 1.0, 10),
             ReplayDiscardedStaging([:a, :b], 3),
         ]
@@ -840,7 +841,7 @@ function diagnostics_kind_set()
                                       MalformedDatum, OutOfClaimEntry, ClaimedFaceEntry,
                                       EntryTypeMismatch, ChatteringBudget, FiringBudget, StepFloor,
                                       DebtReanchor, UnboundedRun, ThreadBudget, DeviceCrash,
-                                      DeviceHookFailure, DeviceJoinTimeout,
+                                      DeviceHookFailure, DeviceUnavailable, DeviceJoinTimeout,
                                       ReplayDiscardedStaging, LogMemory])
         for d in occurrences
             @test severity(d) === (typeof(d) in warning_kinds ? :warning : :error)
@@ -1045,6 +1046,10 @@ function diagnostics_kind_set()
         @test message(DeviceHookFailure(:unblock!, ErrorException("bus error"))) ==
               "`unblock!` threw, so a loop still blocked can end only through the join timeout " *
               "(§12.4)\n  cause: bus error"
+        # A device left out says whether the run goes on.
+        @test endswith(message(DeviceUnavailable(true)), "and the run requires the device (§11.6, §12.4)")
+        @test endswith(message(DeviceUnavailable(false)),
+                       "the root inputs it claims keep the values the run started with (§11.6, §12.4)")
         @test refusal(() -> deployed(; Δt_frame = big(2)^70)) ==
               "`Δt_frame` must be positive and finite in `Rational{Int}`, got " *
               "1180591620717411303424 (§9.2)"

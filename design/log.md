@@ -567,6 +567,7 @@ were derived.
 | [D-568][d-568] | Keep the first diagnostic of each kind past a full ring | ratified |
 | [D-569][d-569] | Require every attached device unless its attachment says otherwise | ratified |
 | [D-570][d-570] | Record the departure of a required device as a termination source of its own | ratified |
+| [D-571][d-571] | Leave out of a run a device that an earlier run's task still holds | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -3420,6 +3421,9 @@ parallel batch sweeps); `run!` blocks its caller either way. Stepping sessions
 are deviceless by construction (`attach!` registers only, tasks appear at the
 next `run!`); the write/read paths while stepping are [D-096][d-096]'s harness writer;
 `init!` discards staged batches along with trace and log.
+
+Annotation (2026-12-26): amended by [D-571][d-571]. A task that exceeds the join timeout
+survives the stop, and `run!` leaves its device out while it lives.
 
 Annotation (2026-10-13): since [D-310][d-310] every rostered device, the GUI included,
 runs on a spawned task, so the GUI-without-task clause and the movable loop
@@ -10630,6 +10634,9 @@ the throw inside its own wrapper, which is honest for an abandoned task. The
 cost is one flag on the handle, set at `detach!` and loaded once per stage;
 `stage!` scans no roster. The reads touch the simulation's published state
 and nothing of the entry's, so nothing is lost through them.
+
+Annotation (2026-12-26): amended by [D-571][d-571]. `stop!` is refused on a detached
+handle too, and `running` is `false` on it.
 
 **Rejected.**
 - *A kind of its own, `HandleDetached`:* the handle's misuse family is one
@@ -28792,6 +28799,8 @@ door and `run!` clear the word, but a replay's halt leaves the simulation
 run therefore advanced no frame and ended it. A departure that comes once the run has
 stopped can end nothing, so it is not written.
 
+Annotation (2026-12-26): amended by [D-571][d-571]. `how` can be `:unavailable` too.
+
 **Rejected.**
 - *A field on `ControlRequestedStop` saying how the device left:* it means nothing for
   `:code` and `:interrupt`.
@@ -28801,6 +28810,60 @@ stopped can end nothing, so it is not written.
   issued for the next `step!`.
 - *Write every departure and clear it after the joins:* a departure at a replay's halt
   held the word, so a `stop!` issued behind it was lost with it.
+
+### D-571 — Leave out of a run a device that an earlier run's task still holds
+
+**Status.** ratified
+
+**Position.** While a device task that outlived its `join_timeout` lives, `run!` leaves
+its device out, and the device's handle acts on no run.
+
+- The run calls no `init!` and spawns no task for the device. It reports the absence as
+  `DeviceUnavailable`, and stops before its first frame if the device is required, with
+  `DeviceDeparted` and `how = :unavailable`.
+- On such a handle `running` is `false`, `wait_next_snapshot` returns at once, and
+  `stage!`, `report!` and `stop!` refuse with `DeviceContractMismatch`, reason
+  `:abandoned`. `latest` and `gather` stay legal.
+- The handle asks whether the task has ended, so nothing is reset.
+- A detached handle follows the same rule for good. `stop!` is refused on it too, with
+  the reason `:detached`.
+- The old task's exit writes no departure. An operator interrupt that lands in it still
+  stops the run in progress.
+- The old task is remembered by device instance, past a `detach!`. A handle that
+  `attach!` makes for the same instance acts on no run until the task ends.
+
+Amends [D-093][d-093], [D-244][d-244] and [D-570][d-570].
+
+**Spec.** [§11.1][s11-1], [§11.6][s11-6], [§11.8][s11-8], [§12.2][s12-2], [§12.4][s12-4], [§12.6][s12-6], [§13.2][s13-2], [§13.5][s13-5], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** The spec held that no task survives a stop, and a task abandoned at the
+join did. It read `running` as `true` once the next run opened, went on beside the new
+task on one handle, staged into that run and could stop it. Its `shutdown!` then closed
+what the new run's `init!` had opened on the same device object. That call never passes
+through the handle, so only keeping the device out of the run prevents it.
+
+A device that is absent is what `required` already rules on ([D-569][d-569]), so a run
+answers it as it answers a failed `init!`. The task's own state says when the device is
+free again, and no flag can be left set.
+
+The new kind adds a counter to each writer's status. A light model's frame takes about
+15 ns more for it, and a `stage!` about 1.5 ns for its check. Both were accepted.
+
+**Rejected.**
+- *Refuse the run while the old task lives:* a device hung for good would block the
+  simulation, and a replay's halt leaves it `initialized`, where `detach!` is refused. It
+  also ignores the answer that `required` gives.
+- *Refuse only for a required device:* the flag would mean another thing than for a
+  failed `init!`.
+- *A handle for each run:* it separates the two tasks' authority and leaves them the same
+  device object. `attach!` would no longer return the handle that `loop` receives.
+- *A flag set at the timeout and cleared by a later `run!`:* it needs a reset that the
+  task's own state makes unnecessary.
+- *`stop!` as a silent no-op on such a handle:* calling code may hold the handle as its
+  stop button.
+- *`attach!` refuses the instance:* the old task may end before `run!`.
+- *Report the absence as `DeviceCrash`:* nothing threw, so its cause would be made up, and
+  the status would count a crash of a device never started.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -29345,6 +29408,7 @@ stopped can end nothing, so it is not written.
 [d-568]: #d-568--keep-the-first-diagnostic-of-each-kind-past-a-full-ring
 [d-569]: #d-569--require-every-attached-device-unless-its-attachment-says-otherwise
 [d-570]: #d-570--record-the-departure-of-a-required-device-as-a-termination-source-of-its-own
+[d-571]: #d-571--leave-out-of-a-run-a-device-that-an-earlier-runs-task-still-holds
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

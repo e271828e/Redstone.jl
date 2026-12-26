@@ -12,16 +12,8 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **An abandoned device's hold on later runs** (§11.1, §11.6, §12.4, D-244). A
-  device task that outlives the `join_timeout` keeps its handle. Once another run
-  is open it goes on in it, stages into it, stops it, and closes what that run's
-  `init!` opened. The next `run!` is to leave the device out while its old task
-  lives, and its handle is to act on no run until then, nor after a `detach!`. The
-  item corrects the spec where it says that no task survives a stop. The finding is
-  F-03 of `design/reports/20260915_audit/report.md`. The design is settled with the
-  user, and the build is not started. The change it builds on, devices required by
-  default, is `01cc6345`, reviewed and closed.
-  The rulings are "Change 2" in
+- **An abandoned device's hold on later runs** (§11.6, §12.4, D-571). Built on the
+  light path. Its cold review is due, and the bullet goes with it. The notes are
   `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 - **The frame's removal** (§2.1, §9.2, §10.1, §10.4, §10.5, D-445, D-446,
   D-449, D-460). `Δt_frame` goes. What is tied to the frame top moves to the end
@@ -270,6 +262,13 @@ breaking user code, and each may benefit from user feedback first.
   wrapper steps without allocating, and what trim and linearization need
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
+
+- **A cheaper quiet publication** (§11.2, §11.8). Each writer's status holds two sets of
+  counts, a counter per kind in each, and every publication copies and compares them with
+  nothing to report. One more kind took about 15 ns a frame of a light model. The loop
+  could skip the counts where nothing was reported. Not started, and it needs its own
+  design and measurement. The figures are in
+  `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 
 ## Deviations
 
