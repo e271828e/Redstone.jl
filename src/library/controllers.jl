@@ -446,7 +446,7 @@ real passes for the `CHANNEL_PARAMETERS`.
 """
 function check_shapes(types, given)
     for name in keys(types)
-        value, shape = given[name], size(types[name])
+        value, shape = given[name], invokelatest(size, types[name])::Dims    # (see `_as_type`)
         value === AsPort() || name === :v && value === nothing || value isa Real && name in CHANNEL_PARAMETERS ||
             value isa AbstractArray && size(value) == shape || throw(ArgumentError(
                 "`$name` is $(value isa AbstractArray ? join(size(value), '×') : "a scalar") " *

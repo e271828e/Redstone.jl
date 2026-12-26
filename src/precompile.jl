@@ -24,10 +24,12 @@ workload_loop() = Group((
 """What the REPL prints for `artifact`."""
 _displayed(@nospecialize(artifact)) = sprint(show, MIME"text/plain"(), artifact)
 
-# A flat loop under each stepper, its log read back, and a one-decision trim.
+# A flat loop described, run under each stepper and read back, a one-decision
+# trim, a linearization, and the model without its simulation.
 function loop_workload()
     loop_build = build(workload_loop())
     _displayed(loop_build)
+    descriptor(loop_build)
     sim = Simulation(loop_build; Δt_frame = 1//1000)
     init!(sim, set(u = (disturbance = 0.0,)))
     stage!(sim, "disturbance" => 0.1)
@@ -45,6 +47,7 @@ function loop_workload()
     end
     # The other common grid keywords, and one node of each kind in the condition.
     trim_sim = Simulation(loop_build; Δt_frame = 1//1000, Δt_base = 1//1000)
+    descriptor(trim_sim.model.deployment)    # its absolute rate gives the schedule an anchor
     init!(trim_sim, override(combine(set(u = (disturbance = 0.0,)), at("actuator", set(x = 0.0))),
                              set(u = (disturbance = 0.1,))))
     trim!(trim_sim, TrimProblem(
@@ -53,9 +56,15 @@ function loop_workload()
         reads = reads(q̇₂ = get_deriv("plant", "[2]")),
         residuals = (derivatives, d) -> (q̇₂ = derivatives.q̇₂,),
         tolerances = (q̇₂ = 1e-9,)); baseline = set(u = (disturbance = 0.0,)))
-    linearize(trim_sim, taps(
+    linearization_taps = taps(
         x = (q₁ = get_state("plant", "[1]"), q₂ = get_state("plant", "[2]")),
-        u = (d = get_input("", :disturbance),), y = (y = get_output("plant"),)))
+        u = (d = get_input("", :disturbance),), y = (y = get_output("plant"),))
+    linearize(trim_sim, linearization_taps)
+    linearize(trim_sim, linearization_taps; about = set(u = (disturbance = 0.1,)))
+    model = Model(loop_build; Δt_frame = 1//1000)
+    init!(model, set(u = (disturbance = 0.0,)))
+    frame!(model, 1)
+    _displayed(model)
     nothing
 end
 
@@ -173,7 +182,20 @@ function primitive_workload()
     nothing
 end
 
-workload() = (loop_workload(); recording_workload(); primitive_workload())
+# The library's costliest constructors that the models above leave out.
+function library_workload()
+    build(Group((continuous = Library.StateSpace(A = [0.0 1.0; -1.0 -1.0], B = [0.0; 1.0;;], C = [1.0 0.0]),
+                 integrator = Library.Integrator(),
+                 discrete = Library.Discretized(Library.TransferFunction(num = (1.0,), den = (1.0, 1.0))),
+                 accumulator = Library.DiscreteIntegrator(), delay = Library.Delay(K = 3));
+        input_wires = ("u" => ("continuous/u", "integrator/u", "discrete/u", "accumulator/u", "delay/u"),),
+        sample_times = (discrete = Absolute(1//50), accumulator = Absolute(1//50), delay = Absolute(1//50))))
+    Library.LQRTracker(K_fbk = [1.0 0.5], K_fwd = [1.0;;])
+    Library.DiscreteLQRTracker(K_fbk = [1.0 0.5], K_fwd = [1.0;;])
+    nothing
+end
+
+workload() = (loop_workload(); recording_workload(); primitive_workload(); library_workload())
 
 @setup_workload begin
     @compile_workload begin

@@ -280,7 +280,7 @@ end
 function _kind_marker(@nospecialize(face_type::Type))
     face_type <: Bool && return (kind = "boolean",)
     face_type <: Enum && isconcretetype(face_type) &&
-        return (kind = "enum", values = [string(v) for v in instances(face_type)])
+        return (kind = "enum", values = String[string(v)::String for v in instances(face_type)])
     (face_type <: Function || isconcretetype(face_type) && !isbitstype(face_type)) &&
         return (kind = "refused",)
     face_type <: Integer && return (kind = "integer",)
@@ -312,7 +312,7 @@ end
 """The field names the leaf walk opens in an isbits type with fields, or `nothing`."""
 function _struct_fields(@nospecialize(face_type::Type))
     face_type isa DataType && isbitstype(face_type) && fieldcount(face_type) > 0 || return nothing
-    [string(name) for name in fieldnames(face_type)]
+    String[string(name)::String for name in fieldnames(face_type)]
 end
 
 # --- type identity and the instance context -------------------------------------
@@ -367,7 +367,7 @@ _type_string(@nospecialize(printed_type::Type)) = string(printed_type)
 function _parameters(@nospecialize(instance), child_fields = Symbol[])
     parameters = NamedTuple[]
     for name in fieldnames(typeof(instance))
-        name in child_fields && continue
+        name::Symbol in child_fields && continue
         _summarize!(parameters, String(name), getfield(instance, name))
     end
     parameters
@@ -414,7 +414,9 @@ function _docstring(@nospecialize(component_type::Type))
     haskey(meta, doc_binding) || return nothing
     multidoc = meta[doc_binding]
     signature = haskey(multidoc.docs, Union{}) ? Union{} : first(multidoc.order)
-    text = join(multidoc.docs[signature].text)    # an interpolated docstring holds the values among its parts
+    # An interpolated docstring holds the values among its parts, and `join` alone
+    # returns no `String` where one of them is annotated.
+    text = sprint(join, multidoc.docs[signature].text)
     replace(text, r"\[`([^`]+)`\]\(@ref\)" => link -> _targeted_link(link, type_module))
 end
 
@@ -447,7 +449,7 @@ function _locations(@nospecialize(instance))
     rows = NamedTuple[]
     for fn in LOCATED_DECLARATIONS
         _declares(fn, instance) || continue
-        method = which(fn, Tuple{typeof(instance)})
+        method = _method(fn, typeof(instance))
         push!(rows, (var"function" = String(nameof(fn)), file = String(method.file), line = Int(method.line)))
     end
     rows
@@ -469,5 +471,5 @@ _events_section(events::Events) =
     (components = [(path = row.path,
                     events = NamedTuple[(name = String(name), policy = String(policy))
                                         for (name, policy) in pairs(row.policies)],
-                    bundle = String[String(field) for field in row.bundle])
+                    bundle = String[String(field::Symbol) for field in row.bundle])
                    for row in events.components],)

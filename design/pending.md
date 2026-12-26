@@ -12,15 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The precompile workload's gaps** (§9.7, D-289). A first session still
-  compiles what the workload never calls. The largest known are the
-  descriptor, `Discretized` with the discrete blocks, the LQR trackers,
-  `StateSpace`, and the first error as the REPL prints it. The item settles
-  with it when an increment must add to the workload, with 100 ms proposed as
-  the threshold. A trial patch and first timings, with `descriptor(build)` the
-  largest at 0.9 s, are in `../Redstone.jl-worktrees/precompile-handover/`. They
-  predate the increment that keeps other packages from discarding the image, so
-  time the gaps again before choosing what to add. Not started.
 - **A diagnostic for a device hook that fails in the shutdown** (§11.8,
   §12.4, §13.6, Appendix C). A throw of `shutdown!` or `unblock!`, and an
   interrupt that cuts a `shutdown!`, leave one `@warn` and no more, so

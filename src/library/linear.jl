@@ -100,7 +100,7 @@ StateSpace(A::SMatrix{NX, NX, Float64}, B::SMatrix{NX, NU, Float64}, C::SMatrix{
     StateSpace{NX, NU, NY, !iszero(D), NX * NX, NX * NU, NY * NX, NY * NU}(A, B, C, D, x0)
 StateSpace(; A::AbstractMatrix, B::AbstractMatrix, C::AbstractMatrix,
            D::AbstractMatrix = zeros(size(C, 1), size(B, 2)), x0 = zeros(size(A, 1))) =
-    StateSpace(static_system(A, B, C, D, x0)...)
+    invokelatest(StateSpace, static_system(A, B, C, D, x0)...)::StateSpace    # (see `_as_type`)
 
 """
 Check the matrices and the initial state against each other and return them

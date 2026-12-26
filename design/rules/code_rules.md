@@ -416,7 +416,7 @@ Each worker takes about 10 s to load, once, and a change in `src/` adds about
 that and its costliest file, so name a generous set rather than a minimal one.
 The costliest files, `build` and `show`, take 60 to 115 s each in a CI worker,
 and the costliest sets the floor of the full run. The package's precompile runs
-the workload in `src/precompile.jl`, which costs about 12 s more.
+the workload in `src/precompile.jl`, which costs about 20 s more.
 Which files a change reaches is read off this table, the last row being the
 override:
 
@@ -541,3 +541,11 @@ machine. A difference counts when the tool marks it and a repeat marks it again.
 
 Before a release, all three are compared against the previous release too, since
 small losses that no increment shows add up.
+
+**A change that adds something a user calls in a first session is timed with
+`design/tools/bench/first_session.jl`**, on a row it adds there. The script times
+each call on two models. What the first compiles and the second does not is code
+the package image could hold. Where that passes 100 ms, the call joins the
+workload of `src/precompile.jl`, or the notes or the commit message say why not.
+The cold review checks it. Every addition makes loading the package slower for
+all users, so a cheaper call stays out.

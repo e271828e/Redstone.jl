@@ -19,6 +19,8 @@ checkout's `Manifest.toml` into both trees. It refuses to start on battery, or
 while another Julia process runs, an editor's language server included.
 `--anyway` overrides both.
 
+`first_session.jl` is no part of the comparison. The section on it is below.
+
 Leave the machine alone during a run. `lateness` turns the display off, waits
 150 s, and turns it on again at its end. Stop a run with Ctrl-C. The same
 command goes on from there and reuses what it has measured. Trees, compiled code
@@ -87,3 +89,17 @@ As an example and not a limit, both trees at `8b190684` on an Apple M4 with Juli
 | 1, 20, 100 event units | frame, ns | 180, 763, 8 278 | 26, 81, 322 |
 | the rows of `lateness` but `event` | busy time, µs | 823 to 844 | 21 |
 | `event` | busy time, µs | 437 | 7 |
+
+## What a first call compiles
+
+    julia -t 2 --startup-file=no --project=test design/tools/bench/first_session.jl
+
+It runs from the repository root in a few seconds, on the working tree. It makes
+each call a first session is likely to make on a model, then on a second model of
+other types, and prints the compile time of both. `shared` is the difference, the
+code that the workload of `src/precompile.jl` could put into the package image. A
+`*` marks a call past the 100 ms of `code_rules.md`.
+
+The rows run in order in one process, so a row does not count what an earlier one
+compiled. A call that throws ends the script. To time a new call, add a row to
+`CALLS`.
