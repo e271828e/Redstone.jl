@@ -7,8 +7,8 @@ and they stay fixed as items settle.
 ## State, 2026-12-26
 
 - In design. Every item of the checklist is settled, with the terms step and
-  substep, and so are rows 18 and 19 of the table. The verdicts of rows 1, 8, 10, 14,
-  24 and 25 were shown to the user and not ruled on.
+  substep, and so are the rows of the table but 14 and 25, whose verdicts were shown
+  to the user and not ruled on.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -39,16 +39,16 @@ user's rulings.
 
 | # | Element | New home | Verdict |
 |---|---|---|---|
-| 1 | Forced step end at a frame top | none, only due instants remain | no steps cut short by the frame grid |
+| 1 | Forced step end at a frame top | none, only due instants remain | settled |
 | 2 | Drain of root inputs | the step's end | inputs still hold within a step |
 | 3 | Stop and pause reads | the step's end | more responsive |
 | 4 | `t_end` check | a stop at `t_end` itself | settled |
 | 5 | `step!(frames = n)` | `step!(steps = n)` | settled |
 | 6 | `step!` with `t_plus` or `t_to` | a step's end | settled |
 | 7 | Checkpoint, restore, `linearize`'s operating point | wherever a run stops, a `t*` included | settled |
-| 8 | `StepError`'s pointer and `t_entry` | the start of the failing step | less to run again |
+| 8 | `StepError`'s pointer and `t_entry` | the start of the failing step | settled |
 | 9 | Trace ordinal | the time of the drain | settled |
-| 10 | `frame` in `Snapshot`, `Series`, `Checkpoint` | none, `boundary` and `t` remain | drop |
+| 10 | `frame` in `Snapshot`, `Series`, `Checkpoint` | none, `boundary` and `t` remain | settled |
 | 11 | Diagnostics fold | the step's end | settled |
 | 12 | Pacer deadline | the wall clock | settled |
 | 13 | Yield with devices attached | the wall clock | settled |
@@ -62,7 +62,7 @@ user's rulings.
 | 21 | `localization_budget` per frame | per step | settled |
 | 22 | One `StepFloor` report per frame, one `ChatteringBudget` per event per frame | one per episode | settled |
 | 23 | Debt threshold `5·Δt_frame/p` | a wall-clock constant | settled |
-| 24 | Steps-per-frame line and chart row in `show` | dropped or restated | cosmetic |
+| 24 | Steps-per-frame line and chart row in `show` | none, both dropped | settled |
 | 25 | `dt_frame` in the descriptor | dropped | breaks the inspector's format |
 | 26 | Instants that no step crosses, as the frame tops are | the run's stops, `land_at`, optional | settled |
 
@@ -411,6 +411,20 @@ Rejected:
 - *A distant instant in place of none.* The rounding shows. Toward one at 1e15 s a
   proposal of 0.1 s gives a step of 0.10000000000000006 s.
 
+**1, 8, 10 and 24. What follows from the rest.**
+
+- **1.** A step ends early at a due instant, a stop or a `t*` alone. Schedules that the
+  frame grid lined up with keep their trajectories to the bit, and the others move.
+- **8.** `t_entry` is the start of the failing step, before any `t*` inside it, so the
+  event replays with the step.
+- **10.** `Snapshot`, the log's stamps, `Series`, `StatusSeries` and `Checkpoint` lose
+  `frame` and keep `t` and `boundary`. No step count takes its place, since nothing needs
+  one. Replay checks the checkpoint it starts from by its time.
+- **24.** `show(deployment)` loses the steps per frame and the chart's row of frame tops.
+  Its chart is then `show(::Schedule)`'s, one column per base tick over one hyperperiod,
+  so the two share one function. It amends D-471. A count of steps between ticks is not
+  added, since it differs from one span to the next and `h_max` is printed.
+
 **21. `localization_budget` counts the `t*` of one step, and the count resets when
 the step closes.** The step already carries the drain and the control reads, so the
 budget takes no window of its own. The count is zero wherever a step ends, so a
@@ -745,7 +759,7 @@ threads.
 
 - `design/increments/20261222_dp5/notes_dp5.md`. Its R8 and R9 rest on the frame
   as the period of supervision.
-- D-081, D-132, D-133, D-274, D-441, D-443, D-445, D-446, D-449, D-450, D-460 and
-  D-561, at least.
+- D-081, D-132, D-133, D-274, D-441, D-443, D-445, D-446, D-449, D-450, D-460, D-471
+  and D-561, at least.
 - §2.4, on what fixes a trajectory, which gains the stops, and on how a run ends.
 - The inspector, through the descriptor's `dt_frame`, with a pin bump.
