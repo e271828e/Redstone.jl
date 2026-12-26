@@ -6,8 +6,8 @@ and they stay fixed as items settle.
 
 ## State, 2026-12-26
 
-- In design. Items 21 and 22 are settled, and the loop unit with them. The rest
-  of the checklist is open.
+- In design. Items 11, 21 and 22 are settled, and the loop unit with them. The
+  rest of the checklist is open.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -48,7 +48,7 @@ user's rulings.
 | 8 | `StepError`'s pointer and `t_entry` | the start of the failing unit | less to run again |
 | 9 | Trace ordinal | the time of the unit's end | open |
 | 10 | `frame` in `Snapshot`, `Series`, `Checkpoint` | none, `boundary` and `t` remain | drop |
-| 11 | Diagnostics fold | the unit's end | open |
+| 11 | Diagnostics fold | the unit's end | settled |
 | 12 | Pacer deadline | the wall clock | open |
 | 13 | Yield with devices attached | the wall clock | open |
 | 14 | Table freshness, and the notice after a drain that wrote | the unit's start | one rule for every step after an advance's first |
@@ -73,9 +73,7 @@ Reports and tolerances:
 
 - [x] **21, `localization_budget`.** Settled, see below.
 - [x] **22, the `StepFloor` and `ChatteringBudget` reports.** Settled, see below.
-- [ ] **11, the diagnostics fold.** A cell keeps 16 values per fold, then the
-  first of each new kind. Does that cap still limit anything when every unit
-  folds?
+- [x] **11, the diagnostics fold.** Settled, see below.
 - [ ] **20, `localization_tol`.** Is `h_max` the right scale? It tightens the
   tolerance of every deployment whose `h_max` is below its frame today. D-446's
   annotation of 2026-12-22 rejected it while the frame existed.
@@ -168,12 +166,16 @@ Rejected:
   switched 18 times with no quiet step between, so a budget of 8 would condemn
   it. D-446 already rejects it.
 
-**22. `ChatteringBudget` and `StepFloor` report once per episode.** An episode
-opens at the first unit with the fault, which files the report. It lasts through
+**22. `ChatteringBudget`, `StepFloor` and `FiringBudget` report once per
+episode.** An episode opens at the first unit with the fault, which files the
+report. It lasts through
 every following unit with the fault, and the first clean unit ends it.
 `ChatteringBudget` keeps an episode per event, whose fault is a crossing that the
-spent budget left unlocalized. `StepFloor` keeps one for the model, whose fault is
-a step taken at the floor. The report gives no duration.
+spent budget left unlocalized. `FiringBudget` keeps one per event too, whose fault
+is a boundary at which the event spent its firing budget. `StepFloor` keeps one for
+the model, whose fault is a step taken at the floor. The report gives no duration.
+The status's cumulative counts then count episodes of these kinds, not
+occurrences.
 
 The reason is steady trouble. A unit can be one step long, so a report per unit
 would file one at almost every step.
@@ -183,6 +185,26 @@ Rejected:
 - *One report per unit, as per frame today.* It is the flood above.
 - *The episode's duration in the report.* The user needs none, and it would delay
   the report to the episode's end or take a second one.
+- *`FiringBudget` left at one report per event per boundary.* It is the loop's
+  other warning that repeats under steady trouble. The count of the boundaries it
+  touched is lost.
+
+**11. The loop takes the diagnostic cells at every unit's end, and the mechanism
+stays as it is.** A cell keeps the first 16 values since the last take, then the
+first of each kind it lacks, and counts the rest. The cap is per take.
+
+- Under frequent takes the cap limits nothing. A 10 kHz flood kept 720 of 10074
+  values in 1 s with a take every 20 ms, and all 9991 with one every 5 µs.
+- An unpaced run of a small model already takes that often, since its frame lasts
+  a few microseconds.
+- A paced run stays protected if item 12 settles as proposed. The loop runs a
+  burst of units and waits, and a flood during the wait lands in one take.
+- A quiet take costs about 9 ns per cell.
+
+Rejected:
+
+- *A take on a wall-clock timer.* It is a second schedule in the loop, and a
+  report could reach the snapshots well after the event it describes.
 
 ## Figures
 
@@ -217,6 +239,9 @@ under `RK4` for 6 s.
 The two harmonic schedules keep their trajectories, and the others take fewer
 steps. Under `BS3` with a 1 s frame the oscillator published at all six whole
 seconds of a 6 s run. Without frames it published at none and ended at 6.038 s.
+
+`probes/fold.jl` measures the quiet take and the flood of item 11, on four
+threads.
 
 ## What it touches beyond these notes
 
