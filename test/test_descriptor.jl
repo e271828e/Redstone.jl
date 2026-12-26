@@ -372,6 +372,9 @@ function client_schedule(body)
     lines, (heading = "chart, " * extent * ":", rows = chart_rows)
 end
 
+@enum WingMode CLEAN FLAPS
+Base.string(mode::WingMode) = SubString(mode === CLEAN ? "clean wing" : "flaps out", 1, 5)
+
 function test_descriptor()
     @testset "every fixture's descriptor validates after the round trip and mirrors the artifacts (§13.9)" begin
         for model in (Plant(), fed(PinnedGain(), "e"), Vehicle(), FannedLoops(2), MultiRate(),
@@ -618,6 +621,9 @@ function test_descriptor()
         @test marker("mat", "y") == (kind = "vector", shape = [2, 2], element = (kind = "float",))
         @test marker("nt", "y") == (kind = "struct", fields = ["a", "b"])
         @test marker("g", "gear") == (kind = "enum", values = ["up", "down"])
+        # an enum whose `string` returns no `String` still gives strings
+        @test Redstone._kind_marker(WingMode) == (kind = "enum", values = ["clean", "flaps"])
+        @test Redstone._kind_marker(WingMode).values isa Vector{String}
         @test marker("g", "y") == (kind = "float",)
         @test marker("tick", "even") == (kind = "boolean",)
         @test marker("stub", "y") == (kind = "struct", fields = ["h0"])   # a parametric field

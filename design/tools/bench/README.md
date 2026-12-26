@@ -96,10 +96,13 @@ As an example and not a limit, both trees at `8b190684` on an Apple M4 with Juli
 
 It runs from the repository root in a few seconds, on the working tree. It makes
 each call a first session is likely to make on a model, then on a second model of
-other types, and prints the compile time of both. `shared` is the difference, the
-code that the workload of `src/precompile.jl` could put into the package image. A
-`*` marks a call past the 100 ms of `code_rules.md`.
+other types, sizes and labels, and prints the compile time of both. `shared` is the
+difference, the code that the workload of `src/precompile.jl` could put into the
+package image. A `*` marks a call past the 100 ms of `code_rules.md`. What reads
+under `second` is paid for every new type, size or label, and no workload saves it.
 
 The rows run in order in one process, so a row does not count what an earlier one
-compiled. A call that throws ends the script. To time a new call, add a row to
-`CALLS`.
+compiled. A larger size compiles for longer, and the second model has the larger, so
+a row with a size in it reads low. A call that throws ends the script. To time a new call, add a row to
+`CALLS`, with a `%` in each label and size a user chooses. The first error's display
+has no row, since almost all it compiles is Julia's own.

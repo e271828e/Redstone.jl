@@ -6732,11 +6732,11 @@ chunks whose content changed. The figures are the nominal activation's.
 - The package's precompile workload bakes the generic machinery into the
   package image, the loop included. While the package precompiles, the workload
   runs a first session with each method of integration, nested groups, a
-  device, a replay, an overlay, the displays, the descriptors, a failed build,
-  a trim, a linearization and a bare `Model`. It also builds a state space, the
-  discrete blocks and the LQR trackers of the library. A component package's
-  workload does the same for its types. That turns the time to first
-  execution from a session tax into a CI artifact.
+  device, a replay, an overlay, the displays, the descriptors of a build and of
+  a deployment, a failed build, a trim, a linearization and a bare `Model`. It
+  also builds a state space, the discrete blocks and the LQR trackers of the
+  library. A component package's workload does the same for its types. That
+  turns the time to first execution from a session tax into a CI artifact.
 - The optimization level is a knob for an iteration session. In 2026-10 `-O0`
   about halved the compile, for a loop 2.3 to 2.8 times slower, and the
   allocation invariant ([§9.8][s9-8]) held. Its trajectories can differ from `-O2`'s by

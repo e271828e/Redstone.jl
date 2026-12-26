@@ -186,10 +186,15 @@ end
 function library_workload()
     build(Group((continuous = Library.StateSpace(A = [0.0 1.0; -1.0 -1.0], B = [0.0; 1.0;;], C = [1.0 0.0]),
                  integrator = Library.Integrator(),
-                 discrete = Library.Discretized(Library.TransferFunction(num = (1.0,), den = (1.0, 1.0))),
+                 # The third order is there for the higher ones, which share much of its code.
+                 first_order = Library.Discretized(Library.TransferFunction(num = (1.0,), den = (1.0, 1.0))),
+                 second_order = Library.Discretized(Library.TransferFunction(num = (1.0,), den = (1.0, 1.0, 1.0))),
+                 third_order = Library.Discretized(Library.TransferFunction(num = (1.0,), den = (1.0, 1.0, 1.0, 1.0))),
                  accumulator = Library.DiscreteIntegrator(), delay = Library.Delay(K = 3));
-        input_wires = ("u" => ("continuous/u", "integrator/u", "discrete/u", "accumulator/u", "delay/u"),),
-        sample_times = (discrete = Absolute(1//50), accumulator = Absolute(1//50), delay = Absolute(1//50))))
+        input_wires = ("u" => ("continuous/u", "integrator/u", "first_order/u", "second_order/u", "third_order/u",
+                               "accumulator/u", "delay/u"),),
+        sample_times = (first_order = Absolute(1//50), second_order = Absolute(1//50), third_order = Absolute(1//50),
+                        accumulator = Absolute(1//50), delay = Absolute(1//50))))
     Library.LQRTracker(K_fbk = [1.0 0.5], K_fwd = [1.0;;])
     Library.DiscreteLQRTracker(K_fbk = [1.0 0.5], K_fwd = [1.0;;])
     nothing

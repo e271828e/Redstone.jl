@@ -416,7 +416,7 @@ Each worker takes about 10 s to load, once, and a change in `src/` adds about
 that and its costliest file, so name a generous set rather than a minimal one.
 The costliest files, `build` and `show`, take 60 to 115 s each in a CI worker,
 and the costliest sets the floor of the full run. The package's precompile runs
-the workload in `src/precompile.jl`, which costs about 20 s more.
+the workload in `src/precompile.jl`, which is about 17 s of those 20.
 Which files a change reaches is read off this table, the last row being the
 override:
 

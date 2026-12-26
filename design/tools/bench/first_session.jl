@@ -1,13 +1,15 @@
 # first_session.jl: what a session's first call of each kind compiles that the package image could hold.
-# Each call runs on a model, then on a second one of other types. The second compiles what its own
-# types need, so the difference is code the two share.
+# Each call runs on a model, then on a second one of other types, sizes and labels. The second compiles
+# what these need, so the difference is code the two share.
 using Redstone, StaticArrays
 
 const LIMIT = 100    # ms, from `design/rules/code_rules.md`
 
-# Evaluated in two modules, which gives the two models types of their own.
+# Evaluated in two modules, which gives the two models types of their own. A `%` in the code here and
+# below stands for 3 in the first and 4 in the second, in a label or as a size. Neither is a size of
+# the workload's, which would read as free.
 const SETUP = raw"""
-using Redstone, StaticArrays
+using LinearAlgebra, Redstone, StaticArrays
 import Redstone: AbstractBinding, AbstractComponent, AbstractDevice, Absolute, BS3, Deployment, Group, Heun, Library,
     Model, Simulation, StateEvent, TrimProblem, at, attach!, binding, build, checkpoint, claims, combine, descriptor,
     detach!, frame!, gather, get_deriv, get_input, get_mode, get_output, get_state, init!, input_wires, is_input,
@@ -48,11 +50,11 @@ x_deriv(::Diverging, (; t)) = (q = t > 0.05 ? NaN : 1.0,)
 struct Panel <: AbstractDevice end
 struct Staging <: AbstractBinding end
 is_input(::Staging) = true
-claims(::Staging) = ("reference",)
-map_input(value::Float64, ::Staging) = (reference = value,)
+claims(::Staging) = ("reference%",)
+map_input(value::Float64, ::Staging) = (reference% = value,)
 struct Watching <: AbstractBinding end
 is_output(::Watching) = true
-Redstone.reads(::Watching) = (position = get_output("body/oscillator"), count = get_output("body/crossings", :count))
+Redstone.reads(::Watching) = (position% = get_output("body/oscillator"), count% = get_output("body/crossings", :count))
 map_output(data, ::Watching) = data
 const SEEN = Ref{Any}(0)
 function loop(::Panel, handle)
@@ -66,14 +68,14 @@ function loop(::Panel, handle)
 end
 
 model() = Group((regulator = Regulator(), body = Group((oscillator = Oscillator(1.0), crossings = Crossings());
-        input_wires = ("force" => "oscillator/u",), local_wires = ("oscillator/y" => "crossings/u",),
+        input_wires = ("force%" => "oscillator/u",), local_wires = ("oscillator/y" => "crossings/u",),
         output_wires = ("oscillator/y" => "position",)));
-    input_wires = ("reference" => "regulator/r",),
-    local_wires = ("regulator/u" => "body/force", "body/position" => "regulator/y"),
+    input_wires = ("reference%" => "regulator/r",),
+    local_wires = ("regulator/u" => "body/force%", "body/position" => "regulator/y"),
     output_wires = ("body/position" => "position",), sample_times = (regulator = Absolute(1//50),))
 simulation(; keywords...) = Simulation(model(); Δt_frame = 1//100, keywords...)
-condition() = set(u = (reference = 0.2,))
-position() = reads(p = get_output("body/oscillator"))
+condition() = set(u = (reference% = 0.2,))
+position() = reads(p% = get_output("body/oscillator"))
 shown(artifact) = (sprint(show, MIME"text/plain"(), artifact); nothing)
 function failing(fn)
     failure = try fn(); nothing catch err; err end
@@ -87,14 +89,14 @@ init!(sim, condition())
 run!(sim; t_end = 0.5)
 
 chain = Simulation(Group((first = Oscillator(1.0), second = Oscillator(2.0));
-    input_wires = ("force" => "first/u",), local_wires = ("first/y" => "second/u",)); Δt_frame = 1//100)
-init!(chain, set(u = (force = 0.2,)))
+    input_wires = ("force%" => "first/u",), local_wires = ("first/y" => "second/u",)); Δt_frame = 1//100)
+init!(chain, set(u = (force% = 0.2,)))
 run!(chain; t_end = 0.5)
 """
 
 const CALLS = [
     "a session the workload covers" => raw"""s = simulation(); shown(s); init!(s, condition()); step!(s)
-        stage!(s, "reference" => 0.1); run!(s; t_end = 0.3); shown(s); shown(series(s, position()))""",
+        stage!(s, "reference%" => 0.1); run!(s; t_end = 0.3); shown(s); shown(series(s, position()))""",
     "paced run" => "init!(sim, condition()); run!(sim; pace = 1, t_end = 0.05)",
     "pause, resume, pace" => raw"""init!(sim, condition()); task = Threads.@spawn run!(sim; pace = 1); sleep(0.05)
         pause!(sim); sleep(0.02); resume!(sim); pace!(sim, 2); sleep(0.05); stop!(sim); wait(task)""",
@@ -103,15 +105,15 @@ const CALLS = [
     "detach!" => "s = simulation(); panel = Panel(); attach!(s, panel, Staging()); detach!(s, panel)",
     "selected log" => raw"""init!(sim, condition(); log_signals = position(), log_every = 2); run!(sim; t_end = 0.3)
         series(sim, position())""",
-    "gather" => raw"""gather(sim, reads(p = get_output("body/oscillator"), x = get_state("body/oscillator", "[1]"),
-        n = get_mode("body/crossings", :count)))""",
-    "trim!" => raw"""shown(trim!(chain, TrimProblem(guess = (r = 0.1,), lower = (r = -1.0,), upper = (r = 1.0,),
-        condition = d -> combine(set(u = (force = d.r,)), at("first", set(x = SVector(d.r, 0.0)))),
-        reads = reads(a = get_deriv("first", "[2]")), residuals = (v, d) -> (a = v.a - 0.1,), tolerances = (a = 1e-9,))))""",
-    "linearize" => raw"""shown(linearize(chain, taps(x = (q = get_state("first", "[1]"), v = get_state("first", "[2]")),
-        u = (f = get_input("", :force),), y = (p = get_output("first"),))))""",
-    "linearize about a condition" => raw"""linearize(chain, taps(x = (q = get_state("first", "[1]"),),
-        u = (f = get_input("", :force),), y = (p = get_output("second"),)); about = set(u = (force = 0.1,)))""",
+    "gather" => raw"""gather(sim, reads(p% = get_output("body/oscillator"), x% = get_state("body/oscillator", "[1]"),
+        n% = get_mode("body/crossings", :count)))""",
+    "trim!" => raw"""shown(trim!(chain, TrimProblem(guess = (r% = 0.1,), lower = (r% = -1.0,), upper = (r% = 1.0,),
+        condition = d -> combine(set(u = (force% = d.r%,)), at("first", set(x = SVector(d.r%, 0.0)))),
+        reads = reads(a% = get_deriv("first", "[2]")), residuals = (v, d) -> (a% = v.a% - 0.1,), tolerances = (a% = 1e-9,))))""",
+    "linearize" => raw"""shown(linearize(chain, taps(x = (q% = get_state("first", "[1]"), v% = get_state("first", "[2]")),
+        u = (f% = get_input("", :force%),), y = (p% = get_output("first"),))))""",
+    "linearize about a condition" => raw"""linearize(chain, taps(x = (q% = get_state("first", "[1]"),),
+        u = (f% = get_input("", :force%),), y = (p% = get_output("second"),)); about = set(u = (force% = 0.1,)))""",
     "Model and frame!" => "m = Model(model(); Δt_frame = 1//100); init!(m, condition()); frame!(m, 1); shown(m)",
     "Deployment, shown" => "d = Deployment(model(); Δt_frame = 1//100); shown(d); warnings(d)",
     "descriptor of a build" => "descriptor(build(model()))",
@@ -126,44 +128,48 @@ const CALLS = [
         b = Library.SumJunction{Float64, 1}()); local_wires = ("a/y" => "b/in1", "b/y" => "a/in1"))))""",
     "error: no input value" => "failing(() -> init!(simulation()))",
     "error: unknown path" => raw"""failing(() -> signal(sim, "body/oscilator"))""",
-    "error: unknown read" => raw"""failing(() -> series(sim, reads(p = get_output("body/oscilator"))))""",
+    "error: unknown read" => raw"""failing(() -> series(sim, reads(p% = get_output("body/oscilator"))))""",
     "error: non-finite state" => raw"""s = Simulation(Group((diverging = Diverging(),)); Δt_frame = 1//100); init!(s)
         failing(() -> run!(s; t_end = 0.3))""",
-    "library: StateSpace" => raw"""build(Library.StateSpace(A = [0.0 1.0; -1.0 -1.0], B = [0.0; 1.0;;], C = [1.0 0.0]))""",
-    "library: DiscreteStateSpace" => raw"""build(Library.DiscreteStateSpace(A = [0.0 1.0; -0.1 0.1], B = [0.0; 1.0;;], C = [1.0 0.0]))""",
-    "library: Integrator, Source" => raw"""build(Group((source = Library.Source(sin), integrator = Library.Integrator());
-        local_wires = ("source/y" => "integrator/u",)))""",
-    "library: discrete blocks" => raw"""build(Group((a = Library.DiscreteIntegrator(), b = Library.Delay(K = 3),
-        c = Library.Discretized(Library.TransferFunction(num = (1.0,), den = (1.0, 1.0))));
-        input_wires = ("u" => ("a/u", "b/u", "c/u"),),
-        sample_times = (a = Absolute(1//50), b = Absolute(1//50), c = Absolute(1//50))))""",
-    "library: LQR trackers" => raw"""Library.LQRTracker(K_fbk = [1.0 0.5], K_fwd = [1.0;;])
-        Library.DiscreteLQRTracker(K_fbk = [1.0 0.5], K_fwd = [1.0;;])""",
-    "library: Pack, Unpack, Fn" => raw"""build(Group((p = Library.Pack{Float64, 2}(), q = Library.Unpack{Float64, 2}(),
-        f = Library.Fn{Float64}(abs)); local_wires = ("p/y" => "q/u",), input_wires = ("u" => ("p/in1", "p/in2", "f/u"),)))""",
+    "library: StateSpace" => raw"""build(Library.StateSpace(A = -Matrix(1.0I, %, %), B = ones(%, 2), C = ones(1, %)))""",
+    "library: DiscreteStateSpace" => raw"""build(Library.DiscreteStateSpace(A = Matrix(0.5I, %, %), B = ones(%, 2), C = ones(1, %)))""",
+    "library: Integrator, Source" => raw"""build(Group((source% = Library.Source(t -> sin(%t)), integrator% = Library.Integrator());
+        local_wires = ("source%/y" => "integrator%/u",)))""",
+    "library: discrete blocks" => raw"""build(Group((a% = Library.DiscreteIntegrator(), b% = Library.Delay(K = % + 1),
+        c% = Library.Discretized(Library.TransferFunction(num = (1.0,), den = (ntuple(_ -> 1.0, % + 1)..., 1.0))));
+        input_wires = ("u" => ("a%/u", "b%/u", "c%/u"),),
+        sample_times = (a% = Absolute(1//50), b% = Absolute(1//50), c% = Absolute(1//50))))""",
+    "library: LQR trackers" => raw"""Library.LQRTracker(K_fbk = ones(2, %), K_fwd = ones(2, 2))
+        Library.DiscreteLQRTracker(K_fbk = ones(2, %), K_fwd = ones(2, 2))""",
+    "library: Pack, Unpack, Fn" => raw"""build(Group((p% = Library.Pack{Float64, %}(), q% = Library.Unpack{Float64, %}(),
+        f% = Library.Fn{Float64}(abs)); local_wires = ("p%/y" => "q%/u",),
+        input_wires = ("u" => (ntuple(i -> "p%/in$i", %)..., "f%/u"),)))""",
 ]
 
 module First end
 module Second end
 
-"""Milliseconds spent compiling while `code` runs in `scope`. A call that throws ends the script."""
-function compile_ms(scope::Module, code::String)
+"""
+Milliseconds spent compiling while `code` runs in `scope`, with `id` for each `%`. A call that throws
+ends the script.
+"""
+function compile_ms(scope::Module, id::Int, code::String)
     before = Base.cumulative_compile_time_ns()[1]
-    Base.include_string(scope, code)
+    Base.include_string(scope, replace(code, "%" => id))
     (Base.cumulative_compile_time_ns()[1] - before) / 1e6
 end
 
 function main()
     println(rpad("call, ms compiling", 32), lpad("first", 7), lpad("second", 8), lpad("shared", 8))
     total = 0.0
-    for (name, code) in ["the setup" => SETUP; CALLS]
-        first_ms, second_ms = compile_ms(First, code), compile_ms(Second, code)
+    for (name, code) in ["setup, first build to first run" => SETUP; CALLS]
+        first_ms, second_ms = compile_ms(First, 3, code), compile_ms(Second, 4, code)
         shared = max(0.0, first_ms - second_ms)
-        name == "the setup" || (total += shared)
+        total += shared
         println(rpad(name, 32), lpad(round(Int, first_ms), 7), lpad(round(Int, second_ms), 8), lpad(round(Int, shared), 8),
-                shared > LIMIT && name != "the setup" ? " *" : "")
+                shared > LIMIT ? " *" : "")
     end
-    println(rpad("total shared, without the setup", 47), lpad(round(Int, total), 8))
+    println(rpad("total shared", 47), lpad(round(Int, total), 8))
 end
 
 Base.cumulative_compile_timing(true)

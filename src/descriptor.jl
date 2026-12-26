@@ -280,7 +280,7 @@ end
 function _kind_marker(@nospecialize(face_type::Type))
     face_type <: Bool && return (kind = "boolean",)
     face_type <: Enum && isconcretetype(face_type) &&
-        return (kind = "enum", values = String[string(v)::String for v in instances(face_type)])
+        return (kind = "enum", values = String[_as_type(String, string(v)) for v in instances(face_type)])
     (face_type <: Function || isconcretetype(face_type) && !isbitstype(face_type)) &&
         return (kind = "refused",)
     face_type <: Integer && return (kind = "integer",)
