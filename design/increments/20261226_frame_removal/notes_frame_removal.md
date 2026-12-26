@@ -10,7 +10,10 @@ and they stay fixed as items settle.
   the terms step and substep.
 - The work is split in four parts, in `design/increments/roadmap_frame_removal.md`.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
-- The code was read at `eb613bd7`.
+- The code was read at `eb613bd7`. `01cc6345` has reworked the run loop and the control
+  plane since, so each part checks these notes against the master it starts from.
+- No figure here comes from the package's own suite. The probes run or override the loop
+  in their own session, on small models.
 - An earlier report, `design/reports/20261223_frame_removal/report.md`, was left unread
   until every item was settled. "Against the earlier report" below compares the two.
 
@@ -33,14 +36,13 @@ clock.
 
 ## The elements tied to the frame
 
-The verdicts are the analysis's proposals. Only the decisions below are the
-user's rulings.
+Every row is settled with the user. "Decisions" below holds the rulings.
 
 | # | Element | New home | Verdict |
 |---|---|---|---|
 | 1 | Forced step end at a frame top | none, only due instants remain | settled |
-| 2 | Drain of root inputs | the step's end | inputs still hold within a step |
-| 3 | Stop and pause reads | the step's end | more responsive |
+| 2 | Drain of root inputs | the step's end | settled, under "Step and substep" |
+| 3 | Stop and pause reads | the step's end | settled, under "Step and substep" |
 | 4 | `t_end` check | a stop at `t_end` itself | settled |
 | 5 | `step!(frames = n)` | `step!(steps = n)` | settled |
 | 6 | `step!` with `t_plus` or `t_to` | a step's end | settled |
@@ -52,7 +54,7 @@ user's rulings.
 | 12 | Pacer deadline | the wall clock | settled |
 | 13 | Yield with devices attached | the wall clock | settled |
 | 14 | Table freshness, and the notice after a drain that wrote | the step's start | settled |
-| 15 | `frame_top!` hook | `step_start!`, at the step's start | same role |
+| 15 | `frame_top!` hook | `step_start!`, at the step's start | settled, under 16 |
 | 16 | `frame!(model, k)` | `step!(model)` | settled |
 | 17 | Default and cap of `h_max` | none, required under every method | settled |
 | 18 | `Δt_unit = gcd(Δt_frame, Δt_base)` | `Δt_base`, or `h_max` with nothing discrete under a fixed step | settled |
@@ -132,7 +134,7 @@ Rejected:
 **The step is bounded.** The substep that opens a step fixes the step's latest end,
 that substep's own end. After a `t*`, no substep may pass that end. The step closes at
 the first substep's end that is not a `t*`. It is therefore never longer than the
-substep that opened it, nor than `h_max` where one is set.
+substep that opened it, nor than `h_max`.
 
 - Under a fixed-step method a step is one planned length, cut into substeps by its
   `t*` alone.
@@ -357,7 +359,7 @@ t_next > t || refuse(...)     # the clock cannot resolve this step
   would be skipped. It makes the same check.
 - The unit counts the instants known in advance. It is `Δt_base` with discrete
   components. With none it is `h_max` under a fixed-step method, and an adaptive method
-  has no unit, whether `h_max` is given or not. The guard above applies only where
+  has no unit, since it reads `h_max` as a bound and never counts by it. The guard above applies only where
   something is counted.
 
 Rejected:
@@ -470,7 +472,7 @@ checkpoint that rests there stores nothing for it.
 
 Rejected:
 
-- *A moving window of `h_max`.* It needs an `h_max` in every deployment. It adds a
+- *A moving window of `h_max`.* It adds a
   second notion of exposure beside the step, and its state would enter the
   checkpoint. It also leaves the step unbounded, so the relay's inputs would still
   never land.
@@ -497,8 +499,9 @@ Rejected:
 - *One report per step, as per frame today.* It is the flood above.
 - *The episode's duration in the report.* The user needs none, and it would delay
   the report to the episode's end or take a second one.
-- *`FiringBudget` left at one report per event per boundary.* It is the loop's
-  other warning that repeats under steady trouble. The episode costs the count of
+- *`FiringBudget` left at one report per event per boundary.* It too
+  repeats under steady trouble. `DebtReanchor` does as well, and item 23 says why it
+  takes no episode. The episode costs the count of
   the boundaries it touched.
 
 **9. The trace is keyed by time.** Each batch keeps the clock of its drain, the start
@@ -561,8 +564,7 @@ deployment that passes both is refused. `localization_tol` retires.
 
 Rejected:
 
-- *A fraction of `h_max`.* It needs an `h_max` in every deployment, and it locates
-  coarsely under a long bound.
+- *A fraction of `h_max`.* It locates coarsely under a long bound.
 - *An absolute width alone.* No default suits every model, as D-446 says.
 - *Both widths at once, the larger one winning,* as an integrator's tolerances
   combine. A user who sets a tight absolute width would see no effect.
@@ -781,7 +783,9 @@ for items 12 and 23. Today's rule is the first row, and each run is one sample.
 | 20 ms | `lead` of 10 ms | 5.7% | 149 | 20 ms |
 | 20 ms | `lead` of 20 ms | 2.5% | 74 | 40 ms |
 
-Its `lead` is item 12's first form, measured against the wall clock. The cost of a
+These runs shared the machine with other work. The largest lateness of some reached 8 ms
+and is unexplained, so part 2 measures again on a quiet machine and with a device. Its
+`lead` is item 12's first form, measured against the wall clock. The cost of a
 yield is D-535's figure and was not measured again.
 
 `probes/pacing_schedule.jl` compares that form with the settled one, for a `lead` of

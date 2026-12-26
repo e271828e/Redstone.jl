@@ -24,9 +24,11 @@ and a trajectory that moves without a reason of its own is a mistake.
 
 - **Nothing opens before the abandoned device's work has landed.** The user ruled so on
   2026-12-26. That work changes `src/sim.jl`, `src/control.jl` and `src/devices.jl`,
-  which hold the loop and the pacer. The notes were read against older code, so each
-  part starts from the master of its day.
-- Parts 1 and 2 do not depend on each other. Each is an increment of its own by
+  which hold the loop and the pacer. It has landed when its bullet is gone from
+  `../pending.md`, with nothing of it uncommitted. The notes were read against older
+  code, so each part starts from the master of its day.
+- Part 1 opens first, since nothing in it hangs on a timing. Parts 1 and 2 do not depend
+  on each other. Each is an increment of its own by
   `../rules/increment_rules.md`, with its own report, clearance and push.
 - Parts 3 and 4 are reported together, and one clearance covers both pushes.
 
@@ -82,5 +84,7 @@ format is final. Item 25 says what changes and in what order the two are pushed.
 
 ## After it
 
-The first-step estimate comes next, then the other items of `../pending.md` that build on
+The first-step estimate comes next. A session of its own, `first-step-estimation-opus`,
+was open on 2026-12-26, so the user may have ruled there on something newer than the
+estimate's bullet. Ask before opening it. Then come the other items of `../pending.md` that build on
 the step control.
