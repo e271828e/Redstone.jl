@@ -217,11 +217,20 @@ step.
 by default. A step that a `t*` divides counts once, and one that a stop cuts counts as
 two. Under an adaptive method a count spans no fixed duration.
 
-**6. `t_plus` and `t_to` halt at a step's end and never cut one.** They halt at the
-instant asked for where a step ends there, as at a declared stop. So splitting a run
-across calls still leaves its trajectory bit-identical (§2.4). The rounding of each
-stays as D-561 has it. `land_at` replaces neither, since a stop never returns control
-to the caller, and its instants are fixed before the run.
+**6. `t_plus` and `t_upto` halt at a step's end and never cut one.** `t_upto` is
+today's `t_to`, renamed. They halt at the instant asked for where a step ends there,
+as at a declared stop. So splitting a run across calls still leaves its trajectory
+bit-identical (§2.4). The rounding of each stays as D-561 has it. `land_at` replaces
+neither, since a stop never returns control to the caller, and its instants are fixed
+before the run.
+
+| Keyword | Value | Halts at |
+|---|---|---|
+| `steps = n` | a count | the end of the `n`-th step |
+| `t_plus = Δ` | a duration from the clock | the first step's end that covers it |
+| `t_upto = t` | an instant | the last step's end at or before it |
+
+`t_upto` says that the call never passes the instant, which `t_to` hides.
 
 **17. `h_max` is required under a fixed-step method and optional under an adaptive
 one,** which requires `h_min`, as today. An adaptive run with no `h_max`, no stop
