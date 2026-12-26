@@ -7,12 +7,72 @@ and they stay fixed as items settle.
 ## State, 2026-12-26
 
 - In design. Items 4 to 7, 9, 11, 16, 17, 20 to 22 and 26 are settled, with the
-  terms step and substep. Items 12 and 13 are open.
+  terms step and substep. Items 12, 13 and 23 are proposed and not ruled.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
   the user's request, so that this analysis stands on its own. It is to be
   compared with these notes before the prototype.
+
+## Handover, 2026-12-26
+
+The session `frame-removal-opus` led this design and hands it over here. Its successor
+deletes this section once it has taken over.
+
+**Read first**, in this order: this file, `design/rules/increment_rules.md`, and the
+bullet at the top of `design/pending.md`. The user's own instructions ask for a slow,
+stepwise discussion with concrete examples, and for a proposal before any edit.
+
+**The user's rulings** are the "Decisions" section and "Found on the way". Items were
+settled one at a time in discussion. The user named `land_at`, `steps` and the wish to
+keep `h_max` optional and out of the answer for `t_end`. Rejected by the user: `h_max`
+required under every method. The verdicts of table rows 1, 8, 10, 14, 18, 19, 24 and 25
+were shown and never ruled on.
+
+**Asked and not answered.** The last message put items 12, 13 and 23 to the user as
+the checklist now states them, and asked "Do you agree with these?". The handover came
+in reply, so nothing is approved.
+
+**Next.**
+
+1. Get the answer on 12, 13 and 23, and record it.
+2. Go through the unruled rows and the open points below.
+3. Ask whether to read `design/reports/20261223_frame_removal`. The user asked for it to
+   stay unread, for an unbiased view. That it be compared with these notes before the
+   prototype is this session's idea, and the user has not approved the reading.
+4. The opening of the increment, by `increment_rules.md`: the branch, its worktree and
+   the prototype. None exists.
+
+**Open points this session noticed and did not raise with the user.**
+
+- A stop within a few ulps of a due instant or of another stop. `t_end` has a slack
+  rule, and `land_at` has none written.
+- Whether `Pacer`'s overruns count steps at which the debt grew, as they count frames.
+- What refuses an origin or bounds a run (row 19) under an adaptive method with nothing
+  discrete, which has no lattice. `h_min` is the likely gap.
+- `ReplayDiscardedStaging` names a frame today. It would name a time.
+- Whether `StepFloor` is renamed, since the floor is a substep's.
+
+**Not tested.** Nothing ran in the suite, since nothing in `src/` changed. Every figure
+comes from a probe that overrides the loop in its own session, on an oscillator and a
+relay. The pacing figures are single 3 s runs on a machine in use, with no device. The
+largest lateness of some of them, up to 8 ms, is unexplained. The cost of a yield is
+D-535's figure and was not measured again.
+
+**Other sessions.** `scaled-step` holds the shortened-step item, in
+`design/increments/20261226_shortened_step/`, and committed `f17bc900`. Its measure with
+real ticks, 946 attempts for 1365, is the better one for a tick every 0.1 s than the
+table under "Found on the way". `abandoned-device` was idle and holds nothing here.
+Nothing was promised to either. They share this working tree, so stage explicit paths.
+
+**Unpushed.** Everything since `eb613bd7` is on local master and not pushed, `f17bc900`
+of `scaled-step` included. The user has not asked for a push.
+
+**Scratch.** In `/private/tmp/claude-501/s/113552466414/scratchpad`, this session's are
+`probe/`, `arm.jl`, `arm2.jl`, `cutctl.jl`, `duecost.jl`, `poscost.jl`, `stops.jl`,
+`fold.jl`, `f.out` and `u.out`. What the notes rest on is in `probes/`, so they can go.
+The other files there are not this session's. The worktree
+`Redstone.jl-worktrees/tutorial_baseline` belongs to other work.
 
 ## Why
 
@@ -96,11 +156,15 @@ Advancing and halting:
 The outside:
 
 - [x] **9, the trace's key.** Settled, see below.
-- [ ] **12, the pacer's deadline, with 23.** How far may the loop run ahead of
-  the wall clock before it waits, and is that a constant or a keyword? A wait at
-  every 1 ms step would fall below the 3 ms margin and spin a core.
-- [ ] **13, the yield with devices attached.** At which wall-clock interval?
-  D-535 yields every 10 ms without devices.
+- [ ] **12, the pacer's deadline.** Proposed: at a step's start the loop waits for its
+  deadline only where it is more than `lead` ahead of the wall clock. `lead` is a
+  keyword of `run!` beside `margin`, in seconds of wall time, 10 ms by default. It
+  bounds how stale an input can be, which `Δt_frame` sets today.
+- [ ] **13, the yield with devices attached.** Proposed: D-535's rule, with an interval
+  of 1 ms where devices are attached and 10 ms where none is.
+- [ ] **23, the debt threshold.** Proposed: a constant 100 ms of wall time, five of
+  today's 20 ms frames. A single late step of about a second is then forgiven, where
+  today it is repaid.
 
 ## Decisions
 
@@ -505,6 +569,21 @@ came back right, half of them inside a step.
 `probes/position_cost.jl` measures the lookup and the recovery of item 16, unoptimized.
 
 `probes/end_time.jl` prints the attempts around an end time declared late, for item 9.
+
+`probes/pacing.jl` runs a small model for 3 s at pace 1 on one thread, with no device,
+for items 12 and 23. Today's rule is the first row, and each run is one sample.
+
+| Steps | Rule | CPU | Waits | Farthest ahead |
+|---|---|---|---|---|
+| 1 ms, in a 20 ms frame | a wait at every frame top | 4.9% | 149 | 20 ms |
+| 1 ms | a wait at every step | 98.3% | 2975 | 1 ms |
+| 1 ms | `lead` of 5 ms | 23.8% | 492 | 6 ms |
+| 1 ms | `lead` of 10 ms | 9.7% | 272 | 11 ms |
+| 1 ms | `lead` of 20 ms | 4.9% | 142 | 21 ms |
+| 20 ms | `lead` of 10 ms | 5.7% | 149 | 20 ms |
+| 20 ms | `lead` of 20 ms | 2.5% | 74 | 40 ms |
+
+A step as long as the lead waits every second step, since the test is strict.
 
 `probes/fold.jl` measures the quiet take and the flood of item 11, on four
 threads.

@@ -14,10 +14,11 @@ item changes what the spec says, the spec edit is part of the item.
 
 - **The frame's removal** (§2.1, §9.2, §10.1, §10.4, §10.5, D-445, D-446,
   D-449, D-460). `Δt_frame` goes. What is tied to the frame top moves to the end
-  of a loop unit never longer than the step that opens it, and pacing moves to
-  the wall clock. It comes before the floor start and Dormand–Prince below, which
-  build on the step control it changes. Stage reached: in design with the user,
-  not prototyped. The checklist of open items and the decisions so far are
+  of a step, one pass of the loop, never longer than the substep that opens it.
+  Pacing moves to the wall clock. It comes before the floor start and
+  Dormand–Prince below, which build on the step control it changes. Stage reached:
+  in design with the user, not prototyped, its three pacing items proposed and
+  unruled. The checklist, the decisions and the handover are in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`.
 - **An abandoned device's hold on later runs** (§11.1, §11.6, §12.4, D-244). A
   device task that outlives the `join_timeout` keeps its handle. Once another run
