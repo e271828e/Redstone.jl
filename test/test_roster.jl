@@ -141,7 +141,7 @@ function test_roster()
     @testset "the computed claim is the complement at the attach instant (§11.3, §11.6)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev, greedy = Pad("d1"), Pad("gui")
-        attach!(sim, dev, Enumerated("a"))
+        attach!(sim, dev, Enumerated("a"); required = false)
         # greedy last: exactly what is left
         greedy_handle = attach!(sim, greedy, Greedy())
         @test sim.data_plane.roster[2].handle.writer.faces == [:b]

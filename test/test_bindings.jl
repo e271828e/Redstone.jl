@@ -194,10 +194,10 @@ function test_bindings()
         stage!(reference, "a" => reference_value, "b" => 0.7)
         run!(reference; t_end = sim.run.frame * Float64(sim.model.deployment.Δt_frame))
         @test signal(sim, "s", :e) === signal(reference, "s", :e)
-        # An unknown channel in a real loop body crashes the device by name, the
-        # run continuing (§11.6: any non-datum exception propagates to the wrapper).
+        # An unknown channel in a real loop body crashes the device by name, a run
+        # that does not require it continuing (§11.6: any non-datum exception propagates to the wrapper).
         sim2 = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        attach!(sim2, Poller((; wheel = 0.1)), TableBinding(stick = (face = "a",)))
+        attach!(sim2, Poller((; wheel = 0.1)), TableBinding(stick = (face = "a",)); required = false)
         init!(sim2, set(u = (a = 0.0, b = 0.0)))
         logs, _ = Test.collect_test_logs() do
             run!(sim2; t_end = 0.2)
@@ -285,7 +285,7 @@ function test_bindings()
 
     @testset "a bidirectional binding composes both halves (§11.6)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        handle = attach!(sim, Pad("p"), Duplex())
+        handle = attach!(sim, Pad("p"), Duplex(); required = false)
         @test sim.data_plane.roster[1].handle.writer.faces == [:a]   # the input half: the claim staked
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle, "a" => 0.4)

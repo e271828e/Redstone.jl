@@ -109,7 +109,7 @@ function diagnostics_channel()
 
     @testset "the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        handle = attach!(sim, Pad("p"), Enumerated("a"))
+        handle = attach!(sim, Pad("p"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         for k in 1:20                                # one frame's flood, pending in the cell
             report!(handle, MalformedDatum("datum $k"))
@@ -137,7 +137,7 @@ function diagnostics_channel()
 
     @testset "the status: the delta rides one snapshot, totals ride every one (§11.8, §11.2)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        handle = attach!(sim, Pad("p"), Enumerated("a"))
+        handle = attach!(sim, Pad("p"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         # Boundary zero's status: the writers in the drain's order — devices in
         # attachment order, the harness writer, the loop — every account zero,
@@ -208,7 +208,7 @@ function diagnostics_channel()
 
     @testset "totals count since the run began: `run!` after `step!` keeps the account (§11.8)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        handle = attach!(sim, Pad("p"), Enumerated("a"))
+        handle = attach!(sim, Pad("p"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         report!(handle, MalformedDatum("early"))
         step!(sim; frames = 2)                       # the first frame top folds the cell
@@ -1035,7 +1035,7 @@ function diagnostics_kind_set()
         @test message(DeviceCrash(ErrorException("lost link"), false)) ==
               "the device task failed, and the simulation continues without it (§12.4)\n  cause: lost link"
         @test message(DeviceCrash(ErrorException("lost link"), true)) ==
-              "the device task failed and `should_abort` was set (§12.4)\n  cause: lost link"
+              "the device task failed, and the run requires the device (§12.4)\n  cause: lost link"
         # A failed hook says which one, and whether it threw or was cut.
         @test message(DeviceHookFailure(:shutdown!, ErrorException("bus error"))) ==
               "`shutdown!` threw, so the device's resources may leak and its hardware may be out " *

@@ -612,7 +612,7 @@ function trace_entry_pass()
         # run's, and each record resolves through its own (D-524): `b` is position
         # 2 of the first set's harness and position 1 of the second's.
         session = Simulation(three_root_inputs(); Δt_frame = 1//10)
-        attach!(session, Pad("d"), Enumerated("a"))
+        attach!(session, Pad("d"), Enumerated("a"); required = false)
         replay!(session, trc)
         run!(session)
         stage!(session, "b" => 2.0)
@@ -637,7 +637,7 @@ function trace_entry_pass()
         # A replay from the simulation's own state inherits the recording's schemas
         # too, so the trace it leaves replays under any roster.
         joined = Simulation(three_root_inputs(); Δt_frame = 1//10)
-        attach!(joined, Pad("d"), Enumerated("a"))
+        attach!(joined, Pad("d"), Enumerated("a"); required = false)
         init!(joined, set(u = (a = 0.0, b = 0.0, c = 0.0)))
         replay!(joined, trc; from = checkpoint(joined))
         run!(joined)
@@ -724,7 +724,7 @@ function trace_replay_loop()
         sim = Simulation(Group((; s = SumJunction{SVector{11,Float64},2}());
                                input_wires = ("a" => "s/in1", "b" => "s/in2")); Δt_frame = 1//10)
         level = zero(SVector{11,Float64})
-        attach!(sim, Pad("d"), Enumerated("a"))
+        attach!(sim, Pad("d"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = level, b = level)))
         recording = Trace(trace(sim).header, ["other" => [:b, :a]],
                           [TraceBatch(1, 1, Pair{Int,Any}[1 => level .+ 1.0]),
@@ -827,7 +827,7 @@ function trace_replay_loop()
 
     @testset "a device's recorded batches replay on a deviceless twin (§12.7)" begin
         sim = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        attach!(sim, Nudge("rate", 3.0), Enumerated("rate"))
+        attach!(sim, Nudge("rate", 3.0), Enumerated("rate"); required = false)
         init!(sim, set(u = (ref = 1.0, rate = 0.0)))
         stage!(sim, "ref" => 2.0)      # the harness surface is {ref}: the device holds {rate}
         run!(sim; t_end = 2.0)
@@ -1174,7 +1174,7 @@ function trace_discarded_staging()
         (sim, trc) = recorded_run()
         sim2 = built_twin()
         dev = Nudge("rate", 99.0)                   # a value that would move the trajectory
-        attach!(sim2, dev, Enumerated("rate"))
+        attach!(sim2, dev, Enumerated("rate"); required = false)
         logs, _ = Test.collect_test_logs() do
             replay!(sim2, trc)
             run!(sim2)                      # devices are readers: they init and spawn
@@ -1232,6 +1232,27 @@ function trace_discarded_late_staging()
         batch_count = length(trace(sim2).batches)
         step!(sim2)
         @test length(trace(sim2).batches) == batch_count
+    end
+end
+
+# It asks for a stop on its way out, so past the run it left.
+struct ExitStopper <: AbstractDevice end
+loop(::ExitStopper, handle) = (while running(handle); wait_next_snapshot(handle); end; stop!(handle))
+
+function trace_departure_past_halt()
+    @testset "a departure at a replay's halt leaves the next step! alone, and a stop! ends it (§12.1, §12.4, §12.7)" begin
+        (_, trc) = recorded_run()
+        for (dev, frames, source) in ((TailProbe(), 3, nothing),
+                                      (ExitStopper(), 0, ControlRequestedStop("device 1 (ExitStopper)")))
+            sim = built_twin()
+            attach!(sim, dev, Enumerated())
+            replay!(sim, trc)
+            run!(sim)
+            @test lifecycle(sim) === :initialized && mode(sim) === :live
+            @test step!(sim; frames = 3) == frames
+            record = termination(sim)
+            @test (record === nothing ? nothing : record.source) === source
+        end
     end
 end
 
@@ -2190,6 +2211,7 @@ function test_trace()
     trace_replay_loop()
     trace_discarded_staging()
     trace_discarded_late_staging()
+    trace_departure_past_halt()
     trace_discarded_stepped_staging()
     trace_discarded_inflight_staging()
     trace_discarded_harness()

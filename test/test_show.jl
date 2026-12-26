@@ -631,7 +631,7 @@ function test_show()
         # A live status renders the same way: the occurrence in full on the
         # snapshot whose delta carries it, its count line on every later one.
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        handle = attach!(sim, Pad("p"), Enumerated("a"))
+        handle = attach!(sim, Pad("p"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         report!(handle, MalformedDatum("one"))       # folded at frame 1's top
         run!(sim; t_end = 0.5)
@@ -676,6 +676,8 @@ function test_show()
         with_residue = TerminationRecord(record.t, record.policy, record.source,
                                          [quiet_record("loop"), quiet_record("device 1")])
         @test compact(with_residue) == "TerminationRecord(EndTimeReached at t = 0.5, 2 residue records)"
+        departed = TerminationRecord(record.t, record.policy, DeviceDeparted("device 1 (Pad)", :crashed), [])
+        @test compact(departed) == "TerminationRecord(DeviceDeparted at t = 0.5, device 1 (Pad) crashed)"
         replayed = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
         replay!(replayed, trace(ended))
         step!(replayed; frames = 2)

@@ -914,7 +914,7 @@ function _test_lifecycle_2()
         # calling task (§11.1).
         for dev in (TailProbe(), Pad("p"))
             sim = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
-            attach!(sim, dev, NoClaim())
+            attach!(sim, dev, NoClaim(); required = false)
             init!(sim, set(u = (in = false,)))
             stage!(sim, "in" => true)                    # armed: frame 1 throws
             logs, _ = Test.collect_test_logs() do

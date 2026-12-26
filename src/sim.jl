@@ -3,113 +3,6 @@
 # staging, drain and publication. The stepper seam (§10.2) and the phase-body
 # accessor (§9.7) are model.jl's.
 
-# Design: §11.6, §12.4, §13.4, §13.5, §13.6, Appendix B, Appendix C, D-203,
-# D-268, D-316.
-"""
-    TerminationSource
-
-The abstract type of the typed source that ended a run.
-
-A [`TerminationRecord`](@ref), which [`termination`](@ref) returns, holds one
-in its `source` field. Each source is a struct whose fields say how the run
-ended, and there are four.
-
-- [`EndTimeReached`](@ref): the run stood at or past its `t_end` at a
-  [frame](@ref g-frame) top.
-- [`ModelRequestedStop`](@ref): an honoured [stop request](@ref g-stop-request)
-  ended the run, and the source names the requester.
-- [`ControlRequestedStop`](@ref): the calling code, a [device](@ref g-device) or
-  Ctrl-C stopped the run, and the source names the issuer.
-- [`LoopError`](@ref): a failure inside the loop aborted the run, and the
-  source holds the failure.
-
-A caller tells them apart by type, as in
-`termination(sim).source isa EndTimeReached`.
-"""
-abstract type TerminationSource end
-
-# Design: §13.5, D-203.
-"""
-    EndTimeReached
-
-The termination source of a run that stood at or past its `t_end` at a
-[frame](@ref g-frame) top.
-
-It carries no fields. The
-[termination record](@ref g-termination-record)'s own `t` is the time reached,
-and the bound is the record's `policy.t_end`. Read the record with
-[`termination`](@ref).
-"""
-struct EndTimeReached <: TerminationSource end
-
-# Design: §13.5, D-203, D-316.
-"""
-    ModelRequestedStop
-
-The termination source of a run ended by an honoured
-[stop request](@ref g-stop-request).
-
-When several honoured requests hold at once, the source names the first in the
-build's order of requesters. Read the record with [`termination`](@ref).
-
-A source holds these fields.
-
-- `path`: the path of the requester's [component](@ref g-component).
-- `port`: the name of the requester's [port](@ref g-port).
-- `reason`: the requester's reason.
-"""
-struct ModelRequestedStop <: TerminationSource
-    path::String
-    port::Symbol
-    reason::String
-end
-ModelRequestedStop(requester::Requester) =
-    ModelRequestedStop(requester.path, requester.port, requester.reason)
-
-# Design: §12.1, §12.4, §13.5, D-203, D-268.
-"""
-    ControlRequestedStop
-
-The termination source of a run stopped by the calling code, a
-[device](@ref g-device) or Ctrl-C.
-
-It carries the stop's `issuer`. The issuer is `:code` from `stop!(sim)`, the
-requesting device's [roster](@ref g-roster) label from `stop!(handle)`, such as
-`"device 1 (Pad)"`, or `:interrupt` for Ctrl-C. The first issuer wins, so an
-earlier stop keeps its issuer. Read the record with [`termination`](@ref).
-"""
-struct ControlRequestedStop <: TerminationSource
-    issuer::Union{Symbol,String}
-end
-
-# Design: §12.4, §13.4, §13.5, §13.6, Appendix B, D-203.
-"""
-    LoopError
-
-The termination source of a run aborted by a failure inside the loop.
-
-`LoopError` is the abnormal source. A run ends with it when the loop fails. A
-throw inside a [frame](@ref g-frame), whatever it throws, leaves the simulation
-`errored`, and the previous [snapshot](@ref g-snapshot) is the run's final one.
-A fault outside the frame, such as [`frame!`](@ref)'s refusal of a frame past
-the last the run may take, leaves it `stopped` at its last settled
-[boundary](@ref g-boundary). A single Ctrl-C never lands inside a frame, so it ends the run as a
-stop. The throw Julia forces after repeated Ctrl-C can cut a frame, and that
-frame ends the run with a `LoopError` that wraps the `InterruptException`.
-
-`exception` holds the failure as the loop caught it. From inside a frame it is a
-wrapper whose `cause` is the raw error or the failed check's diagnostic, beside
-the time and the place in the frame where it was thrown. From outside the frame
-it is the raw exception.
-
-By the time a caller can read the source, the [tail](@ref g-tail) has already
-run. [`run!`](@ref) says how a failed run ends, and [`termination`](@ref) how
-its record is read.
-"""
-struct LoopError <: TerminationSource
-    exception::Any
-end
-
 # Design: §12.1, §13.5, D-255, D-260, D-261, D-316.
 """The clock bound and the ignored requester paths one advance declares."""
 struct StopPolicy
@@ -728,7 +621,7 @@ function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::R
         _take!(_loop_writer(plane).diag)     # a replaced log's advisory, which no frame drained
         _report_log_memory!(plane, run_log, Sys.total_memory())
         foreach(_reset!, plane.writers)
-        @atomic sim.control.stop_issuer = nothing
+        @atomic sim.control.stop_source = nothing
         settle(LoopHooks(sim, nothing, NONE_IGNORED))
         # taken after the settling, so a throw inside it leaves no header
         run_trace === nothing || (run_trace.header = _checkpoint(sim))
@@ -1244,11 +1137,12 @@ ends the run.
 at its top, integrates one step and settles every [boundary](@ref g-boundary) it
 reaches. It publishes a [snapshot](@ref g-snapshot) at each.
 
-The run ends when one of three sources fires. The first is `t_end`, when the
+The run ends when one of four sources fires. The first is `t_end`, when the
 frame that reaches it completes. The second is an honoured
 [stop request](@ref g-stop-request) holding in a published snapshot. The third
-is a stop through the [control plane](@ref g-control-plane), seen at a frame
-top. A stop request ends the run at the boundary that published it, an event
+is a stop through the [control plane](@ref g-control-plane), and the fourth the
+departure of a [`required`](@ref g-required) device, both seen at a frame top. A
+stop request ends the run at the boundary that published it, an event
 boundary inside a frame included, and that snapshot is the final one. `t_end`
 ends the run at the first frame top at or past it, in whole frames from `t₀`.
 
@@ -1280,8 +1174,8 @@ run.
 `t_end` and `ignore_stop_requests` declare this call's
 [stop policy](@ref g-stop-policy) alone, validated per call. The default
 `ignore_stop_requests = ()` honours every request. A live run with `t_end = Inf`
-and no honoured request ends only through the control plane, Ctrl-C included. It
-is allowed, and the loop reports `UnboundedRun` into its own
+and no honoured request ends only through the control plane, Ctrl-C included, or
+as a required device leaves. It is allowed, and the loop reports `UnboundedRun` into its own
 [diagnostic cell](@ref g-diagnostic-cell).
 
 The pace inserts wall time between frames and nothing else, so a paced run is
@@ -1318,7 +1212,7 @@ function run!(sim::Simulation; pace = Inf, margin = 0.003, t_end = Inf,
     requesters = sim.model.exec.act.layout.requesters
     mode(sim) === :live && isinf(policy.t_end) && all(r -> r.path in policy.ignored, requesters) &&
         report_cell!(_loop_writer(sim.data_plane).diag, UnboundedRun(policy.t_end, copy(policy.ignored)))
-    @atomic sim.control.stop_issuer = nothing
+    @atomic sim.control.stop_source = nothing
     @atomic sim.control.pace = p
     @atomic sim.control.margin = margin_seconds
     # unbounded, since a live run ends only by a §13.5 source; `_run_body!`
@@ -1399,6 +1293,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, pacer::Union
             ends && _tail!(sim, live, tasks)
         finally                               # whatever the tail throws, the run ends
             _discard_late_staging!(sim)       # §12.7: a replay's staging past its last top
+            _drop_departure!(control)         # past the joins, so every device in time has left
             stepped || @lock control.wake (last_take[] = true)
             residue = ends ? _sweep_tail!(sim) : nothing   # the run's last take (§11.8)
             foreach(writer -> writer.task = nothing, plane.writers)
@@ -1444,19 +1339,19 @@ function _init_devices!(sim::Simulation, roster, live)
             Base.sigatomic_begin()            # released and unlisted as one, so none is released twice
             to_log = Tuple{DiagValue,Vector}[]
             err isa InterruptException ||
-                push!(to_log, (DeviceCrash(err, entry.should_abort), catch_backtrace()))
+                push!(to_log, (DeviceCrash(err, entry.required), catch_backtrace()))
             unreleased = _shutdown!(entry)
             pop!(live)
             unreleased === nothing || push!(to_log, unreleased)
             # addressed by the entry: no task holds a handle yet (§12.4)
             foreach(caught -> report!(entry, first(caught)), to_log)
             if err isa InterruptException
-                _request_stop!(entry.handle.control, :interrupt)   # the operator's stop (§12.4, D-268)
-            elseif entry.should_abort
-                stop!(entry.handle)
+                _request_stop!(sim.control, ControlRequestedStop(:interrupt))   # the operator's stop (§12.4, D-268)
+            elseif entry.required
+                _request_stop!(sim.control, DeviceDeparted(_who(entry), :init_failed))
             end
             # with a stop pending no frame takes them, and the run's end logs them
-            (@atomic sim.control.stop_issuer) === nothing &&
+            (@atomic sim.control.stop_source) === nothing &&
                 foreach(caught -> _log_failure(entry, caught...), to_log)
             Base.sigatomic_end()
         end
@@ -1660,8 +1555,8 @@ function _advance!(sim::Simulation, ignored::Vector{String}, upto::Int,
         parked = wait_resume!(control)        # the pause block: an unmask point (§12.4)
         pacer === nothing || !parked || isinf(pacer.pace) ||   # un-pause re-anchors (§10.7)
             reanchor!(pacer, _seconds(clock.t), @atomic control.pace)
-        issuer = @atomic control.stop_issuer
-        issuer === nothing || return ControlRequestedStop(issuer)
+        source = @atomic control.stop_source
+        source === nothing || return source
         run.frame < t_end_frame || return EndTimeReached()
         run.frame < upto || return nothing
         if rostered || time_ns() - last_yield ≥ YIELD_INTERVAL_NS
@@ -1686,13 +1581,13 @@ end
 # Design: §12.4, §13.5, D-268.
 """
 The source an interrupted advance records, a request holding in the latest snapshot
-first and else the stop word, set to `:interrupt` unless an issuer holds it.
+first and else the stop word, set to the interrupt's stop unless another source holds it.
 """
 function _interrupt_source(sim::Simulation, ignored::Vector{String})
     requester = _stop_hit(sim, ignored)
     requester === nothing || return ModelRequestedStop(requester)
-    _request_stop!(sim.control, :interrupt)
-    ControlRequestedStop(something(@atomic sim.control.stop_issuer))
+    _request_stop!(sim.control, ControlRequestedStop(:interrupt))
+    something(@atomic sim.control.stop_source)
 end
 
 # Design: §11.4, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6, D-218, D-255,
@@ -1832,7 +1727,7 @@ with 0 frames advanced and the simulation `stopped`, since `step!` never clears
 the word. Calling `stop!(sim)` and then `step!(sim)` therefore closes an open run
 without advancing it.
 """
-stop!(sim::Simulation) = _request_stop!(sim.control, :code)
+stop!(sim::Simulation) = _request_stop!(sim.control, ControlRequestedStop(:code))
 
 # Design: §12.1, D-268.
 """
@@ -1944,10 +1839,10 @@ margin(sim::Simulation) = @atomic sim.control.margin
 # --- the roster (§11.3): stopped-sim configuration -----------------------------
 
 # Design: §11.1, §11.2, §11.3, §11.4, §11.6, §11.8, §12.4(6), §14.4, D-232,
-# D-250, D-522.
+# D-250, D-522, D-569.
 """
     attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBinding;
-            should_abort::Bool = false) -> DeviceHandle
+            required::Bool = true) -> DeviceHandle
 
 Add a [device](@ref g-device) to the [roster](@ref g-roster) under a
 [binding](@ref g-binding), and return the device's handle.
@@ -1982,9 +1877,12 @@ The returned [`DeviceHandle`](@ref) is named by the device's stable id, and
 carries what the device may do. It may read [snapshots](@ref g-snapshot), stage
 writes and control the run. The device's `loop` receives the same handle.
 
-With [`should_abort`](@ref g-should_abort) set, the device's loop returning, a
-crash or a failed `init!` requests a stop. With it clear, the run continues
-without the device's task, and its claim holds until [`detach!`](@ref).
+The run needs the device unless `required = false`. A
+[`required`](@ref g-required) device that leaves stops the run, which ends with a
+[`DeviceDeparted`](@ref) source. It leaves when its loop returns or crashes, or when
+its `init!` fails. Without a device that is not required, the run continues, and the
+device's claim holds until [`detach!`](@ref). A device that does its work and returns
+early, such as one that stages a single value, is attached with `required = false`.
 
 `attach!` is refused as `ServiceLifecycle` while `initialized` or `running`, and
 once `errored`, since no run follows an errored simulation. A binding or device
@@ -1999,11 +1897,10 @@ does not resolve as `ReadResolution`.
 
 # Keywords
 
-- `should_abort`: whether the device's departure also
-  stops the run.
+- `required`: whether the run needs the device, and so stops when it leaves.
 """
 function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBinding;
-                 should_abort::Bool = false)
+                 required::Bool = true)
     plane = sim.data_plane
     _assert_lifecycle(sim, :attach!, ROSTER_LEGAL)
     check_binding(new_binding)
@@ -2032,7 +1929,7 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
                           _blank_snapshot(sim.model.exec.table, sim.model.deployment.build, 0),
                           gatherer, sim.model.deployment.build.structure,
                           sim.model.exec.act.layout, sim.control.counter, false)
-    entry = RosterEntry(dev, device_id, should_abort, handle)
+    entry = RosterEntry(dev, device_id, required, handle)
     # Gated again, since a run may have opened while `claims` or `reads` ran.
     @lock plane.claimedby.lock begin
         _assert_lifecycle(sim, :attach!, ROSTER_LEGAL)

@@ -511,17 +511,16 @@ function test_devices()
 end
 
 function _test_devices_1()
-    @testset "a device stages through its handle from its own task, and departure consults should_abort (§11.6, §12.4)" begin
+    @testset "a device stages through its handle from its own task, and its stop! comes ahead of its departure (§11.6, §12.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = OneShot(0.7)
-        handle = attach!(sim, dev, Enumerated("a"); should_abort = true)
+        handle = attach!(sim, dev, Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         run_to_device_stop!(sim)                         # ends by the device's stop
         @test dev.log[1:3] == [:init, :loop, :shutdown]
         # the sticky status, read off the handle
         @test !running(handle)
-        # The record names the channel and its issuer (§13.5, D-203): the stop
-        # rode the departing device's should_abort, so the device is the issuer.
+        # The body called `stop!` and then returned, and the first source stands.
         @test termination(sim).source === ControlRequestedStop("device 1 (OneShot)")
         # The staged batch was applied by a drain the stop did not beat, or still
         # pends in the cell — exactly one of the two, timing's choice — and init!
@@ -606,7 +605,7 @@ function _test_devices_1()
 
     @testset "a wait allocates nothing once the counter passes the boxed-Int cache (§12.3, D-537)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//1000)
-        handle = attach!(sim, Pad("a"), Enumerated("a"))
+        handle = attach!(sim, Pad("a"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         run!(sim; t_end = 0.6)                   # 601 publications
         # Stopped, the wait returns at once, and it records a count past 511.
@@ -636,7 +635,7 @@ function _test_devices_1()
 
     @testset "stop! from any task ends the run at a frame top (§12.1, §12.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        attach!(sim, Pad("p"), Enumerated("a"))  # a rostered device keeps the loop yielding (§12.2)
+        attach!(sim, Pad("p"), Enumerated("a"); required = false)  # a rostered device keeps the loop yielding (§12.2)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stopper = Threads.@spawn (sleep(0.05); stop!(sim))
         run!(sim; t_end = 1.0e6)
@@ -654,7 +653,7 @@ function _test_devices_1()
 
     @testset "pause! from another task parks the loop at a frame top, and resume! lets it advance (§12.1)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        attach!(sim, Pad("p"), Enumerated("a"))  # a rostered device keeps the loop yielding (§12.2)
+        attach!(sim, Pad("p"), Enumerated("a"); required = false)  # a rostered device keeps the loop yielding (§12.2)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         loop_task = current_task()               # a rostered device keeps the loop here (§11.1)
         observer = Threads.@spawn begin
@@ -687,7 +686,7 @@ function _test_devices_1()
 
     @testset "a stop issued while paused ends the run at that frame top, with no further frame (§12.1, §12.4(2))" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        handle = attach!(sim, Pad("p"), Enumerated("a"))
+        handle = attach!(sim, Pad("p"), Enumerated("a"); required = false)
         loop_task = current_task()               # a rostered device keeps the loop here (§11.1)
         for (request, issuer) in ((() -> stop!(sim), :code), (() -> stop!(handle), "device 1 (Pad)"))
             init!(sim, set(u = (a = 0.0, b = 0.0)))
@@ -709,7 +708,7 @@ function _test_devices_1()
 
     @testset "pause! before run! starts the run paused at its first frame top, and the tail clears the flag (§12.1)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        attach!(sim, Pad("p"), Enumerated("a"))
+        attach!(sim, Pad("p"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         pause!(sim)
         loop_task = current_task()               # a rostered device keeps the loop here (§11.1)
@@ -758,7 +757,7 @@ function _test_devices_1()
         # exercises the frame top's interrupt arm. A real signal's delivery
         # into the pause is covered by the review's probe, not here.
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        attach!(sim, Pad("p"), Enumerated("a"))
+        attach!(sim, Pad("p"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         pause!(sim)                              # the run parks at its first frame top
         loop_task = current_task()               # a rostered device keeps the loop here (§11.1)
@@ -1086,7 +1085,7 @@ function _test_devices_1()
     @testset "a crash is caught, shutdown! runs, the run continues, claims persist (§12.4(6))" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = Crasher()
-        attach!(sim, dev, Enumerated("a"))
+        attach!(sim, dev, Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         logs, _ = Test.collect_test_logs() do
             run!(sim; t_end = 0.5)
@@ -1100,21 +1099,37 @@ function _test_devices_1()
         @test entry isa ClaimedFaceEntry && entry.incumbent == "device 1 (Crasher)"
     end
 
-    @testset "a crash under should_abort requests the stop (§12.4(6))" begin
+    @testset "a required device that returns stops the run, and any other leaves it running (§11.6, §12.4(6))" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        attach!(sim, Crasher(), Enumerated("a"); should_abort = true)
+        dev = Pad("p")
+        attach!(sim, dev, Enumerated("a"))       # required by default
         init!(sim, set(u = (a = 0.0, b = 0.0)))
+        run_to_device_stop!(sim)
+        @test lifecycle(sim) === :stopped
+        @test termination(sim).source === DeviceDeparted("device 1 (Pad)", :returned)
+        detach!(sim, dev)
+        attach!(sim, dev, Enumerated("a"); required = false)
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        run!(sim; t_end = 0.5)
+        @test sim.run.frame == 5 && termination(sim).source === EndTimeReached()
+    end
+
+    @testset "a required device that crashes stops the run (§12.4(6))" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        attach!(sim, Crasher(), Enumerated("a"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = Inf)
         logs, _ = Test.collect_test_logs() do
             run_to_device_stop!(sim)
         end
-        @test termination(sim).source === ControlRequestedStop("device 1 (Crasher)")
+        @test termination(sim).source === DeviceDeparted("device 1 (Crasher)", :crashed)
+        @test only(reported_by(sim, "device 1 (Crasher)", DeviceCrash)).required
         @test crash_accounted(sim, logs, "device 1 (Crasher)")
     end
 
     @testset "a mid-run crash and a failed shutdown! are published, and logged as they happen (§11.8, §12.4, D-567)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         who = "device 1 (CrashingUnsafe)"
-        attach!(sim, CrashingUnsafe(), Enumerated())
+        attach!(sim, CrashingUnsafe(), Enumerated(); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = Inf)
         # The run ends once a snapshot carries both, so neither is in the residue.
         observer = Threads.@spawn begin
@@ -1140,19 +1155,19 @@ function _test_devices_1()
         @test all(l -> !isempty(last(l.kwargs[:exception])), lines)
     end
 
-    @testset "a wrapper logs a crash after shutdown! and the abort request (§12.4, D-567)" begin
+    @testset "a wrapper logs a crash after shutdown! and the stop it requests (§12.4, D-567)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         who = "device 1 (Crasher)"
         dev = Crasher()
-        attach!(sim, dev, Enumerated(); should_abort = true)
+        attach!(sim, dev, Enumerated())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         seen = []                                # what held as the wrapper logged
         backend = CallingBackend() do text
             startswith(text, "DeviceCrash from $who: ") &&
-                push!(seen, (copy(dev.log), @atomic sim.control.stop_issuer))
+                push!(seen, (copy(dev.log), @atomic sim.control.stop_source))
         end
         Base.CoreLogging.with_logger(() -> run_to_device_stop!(sim), backend)
-        @test seen == [([:loop, :shutdown], who)]
+        @test seen == [([:loop, :shutdown], DeviceDeparted(who, :crashed))]
     end
 
     @testset "the run's last take waits for a report under way, and a later one is only logged (§11.8, D-567)" begin
@@ -1241,12 +1256,12 @@ function _test_devices_2()
     @testset "a failed init! is bracketed: shutdown!, no task, claims persist (§12.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = BadInit()
-        attach!(sim, dev, Enumerated("a"))
+        attach!(sim, dev, Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         logs, _ = Test.collect_test_logs(() -> run!(sim; t_end = 0.5))
         @test warning_counts(logs, "DeviceCrash", "device 1 (BadInit)") == (1, 0)   # as it happens (D-567)
         @test dev.log == [:init, :shutdown]      # loop never ran: no task was spawned
-        @test sim.run.frame == 5               # flag clear: the run proceeds without it
+        @test sim.run.frame == 5               # not required: the run proceeds without it
         # The report was written pre-spawn, addressed by the entry (§12.4), so it
         # deterministically makes the first frame top's fold: the first frame's
         # snapshot carries the delta, the terminal status the totals.
@@ -1254,18 +1269,18 @@ function _test_devices_2()
         @test status.totals.crash == 1
         crash = only(writer_status(status_series(sim).status[2], "device 1 (BadInit)").recent)
         @test crash isa DeviceCrash && crash.cause isa ErrorException &&
-              crash.abort === false
+              crash.required === false
         # Dead from boundary zero, with no marking machinery (§12.4): the cell was
         # never heartbeated — stale against any clock — and with no task of its
         # own inside the run it reads `:done` (§12.2).
         @test stale(status) && status.task_state === :done
         stage!(sim, "a" => 9.0)                  # claims persist: death is not detach
         @test only((@atomic harness(sim).diag.batch).ring) isa ClaimedFaceEntry
-        # With should_abort set the stop is already pending at the loop's start:
+        # Where the device is required the stop is already pending at the loop's start:
         # the run advances zero frames and ends through the same tail — no frame
         # top ever folds the report, so only the run's-end sweep can present it.
         sim2 = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        attach!(sim2, BadInit(), Enumerated("a"); should_abort = true)
+        attach!(sim2, BadInit(), Enumerated("a"))
         init!(sim2, set(u = (a = 0.0, b = 0.0)))
         logs, _ = Test.collect_test_logs() do
             run!(sim2; t_end = 0.5)
@@ -1273,9 +1288,9 @@ function _test_devices_2()
         @test sim2.run.frame == 0
         @test warning_counts(logs, "DeviceCrash", "device 1 (BadInit)") == (0, 1)   # once
         # The same crash is recorded, not just presented (D-203): the residue
-        # carries the device's record, and the abort's stop names it as issuer.
+        # carries the device's record, and the source names it.
         record = termination(sim2)
-        @test record.source === ControlRequestedStop("device 1 (BadInit)")
+        @test record.source === DeviceDeparted("device 1 (BadInit)", :init_failed)
         writer_residue = only(residue for residue in record.residue
                               if residue.who == "device 1 (BadInit)")
         @test only(writer_residue.recent) isa DeviceCrash
@@ -1284,7 +1299,7 @@ function _test_devices_2()
     @testset "a failed init! whose shutdown! fails too reports and logs both, the cause first (§12.4, D-567)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         who = "device 1 (UnsafeInit)"
-        attach!(sim, UnsafeInit(), Enumerated())
+        attach!(sim, UnsafeInit(), Enumerated(); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         logs, _ = Test.collect_test_logs(() -> run!(sim; t_end = 0.3))
         totals = writer_status(latest(sim), who).totals
@@ -1297,7 +1312,7 @@ function _test_devices_2()
     @testset "a logging backend that throws at a failed init! does not end the run (§12.4, D-567)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         probe = TailProbe()
-        foreach(dev -> attach!(sim, dev, Enumerated()), (BadInit(), probe))
+        foreach(dev -> attach!(sim, dev, Enumerated(); required = false), (BadInit(), probe))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         backend = RaisingBackend("DeviceCrash from", ErrorException("the log is full"))
         Base.CoreLogging.with_logger(() -> run!(sim; t_end = 0.3), backend)
@@ -1307,7 +1322,7 @@ function _test_devices_2()
 
     @testset "report! by roster entry files a crash in that entry's cell alone, with no beat (§12.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
-        attach!(sim, Pad("p"), Enumerated("a"))
+        attach!(sim, Pad("p"), Enumerated("a"); required = false)
         attach!(sim, Pad("q"), Enumerated("b"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         run!(sim; t_end = 0.2)
@@ -1316,7 +1331,7 @@ function _test_devices_2()
         heartbeat = _heartbeat(entry.handle.writer.diag)
         report!(entry, DeviceCrash(ErrorException("x"), false))
         crash = only((@atomic entry.handle.writer.diag.batch).ring)
-        @test crash isa DeviceCrash && crash.cause isa ErrorException && crash.abort === false
+        @test crash isa DeviceCrash && crash.cause isa ErrorException && crash.required === false
         @test _heartbeat(entry.handle.writer.diag) == heartbeat   # a beat would claim life
         @test (@atomic bystander.handle.writer.diag.batch) === EMPTY_DIAG
         # The framework files a crash and a failed hook by entry, and nothing else.
@@ -1733,7 +1748,7 @@ function _test_devices_2()
         # tail that drops the time returns ahead of it and names the device.
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
         cut, slow = CutUnblock(), Blocked(0.5)
-        foreach(dev -> attach!(sim, dev, Enumerated()), (cut, slow))
+        foreach(dev -> attach!(sim, dev, Enumerated(); required = false), (cut, slow))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         put!(cut.release, 1)                     # its body returns, so only `slow` is waited for
         @test quiet_run!(sim; t_end = 0.3) === nothing
@@ -1783,8 +1798,8 @@ function _test_devices_2()
     @testset "a throwing hook is reported by name, and the tail goes on to the devices after it (§13.6, D-567)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
         dev = Blocked()
-        attach!(sim, ThrowingHooks(), Enumerated(); should_abort = true)
-        attach!(sim, dev, Enumerated())
+        attach!(sim, ThrowingHooks(), Enumerated())
+        attach!(sim, dev, Enumerated(); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = Inf)
         logs, _ = Test.collect_test_logs(() -> run!(sim; t_end = 1.0e6))
         who = "device 1 (ThrowingHooks)"
@@ -1794,18 +1809,18 @@ function _test_devices_2()
                          occursin("`unblock!` threw", string(l.message)), logs) == 1
         @test count(l -> occursin("`unblock!` threw", string(l.message)), logs) == 1
         @test !isopen(dev.ch) && dev.log == [:shutdown]
-        # the wrapper went on past the throw to its abort check
+        # the wrapper went on past the throw to its stop
         @test lifecycle(sim) === :stopped
-        @test termination(sim).source === ControlRequestedStop("device 1 (ThrowingHooks)")
+        @test termination(sim).source === DeviceDeparted("device 1 (ThrowingHooks)", :returned)
         @test !any(d isa DeviceJoinTimeout for r in termination(sim).residue for d in r.recent)
 
-        # The warnings themselves throw, the wrapper's after its abort check and the
+        # The warnings themselves throw, the wrapper's after its stop and the
         # residue's after the record.
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         backend = RaisingBackend("DeviceHookFailure from", ErrorException("the log is full"))
         @test_throws ErrorException Base.CoreLogging.with_logger(() -> run!(sim; t_end = 1.0e6), backend)
         @test lifecycle(sim) === :stopped
-        @test termination(sim).source === ControlRequestedStop("device 1 (ThrowingHooks)")
+        @test termination(sim).source === DeviceDeparted("device 1 (ThrowingHooks)", :returned)
     end
 
     @testset "a device's stop! ends a paused step! through the tail, its task never spawned (§12.1, §12.6)" begin
@@ -1875,10 +1890,10 @@ function _test_devices_2()
         @test !any(occursin("DeviceCrash", string(l.message)) for l in logs)
         @test isempty(termination(sim).residue)
         @test dev.log == [:loop, :shutdown]      # shutdown! on this exit path too
-        # No should_abort consultation: the interrupt already holds the stop word,
-        # and the abort's later request loses the first-writer CAS (§11.6).
+        # The interrupt already holds the stop word, and the departure's later
+        # request loses the first-writer CAS (§11.6).
         sim2 = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
-        attach!(sim2, Interrupting(), Enumerated(); should_abort = true)
+        attach!(sim2, Interrupting(), Enumerated())
         init!(sim2, set(u = (a = 0.0, b = 0.0)))
         run_to_device_stop!(sim2)
         @test termination(sim2).source === ControlRequestedStop(:interrupt)
@@ -1945,7 +1960,7 @@ function _test_devices_2()
         @test err isa DiagnosticError && d isa ArgumentInvalid && d.argument === :join_timeout
         trajectories = map((5.0, 0.01)) do cap
             sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = cap)
-            attach!(sim, Pad("p"), Enumerated("a"))
+            attach!(sim, Pad("p"), Enumerated("a"); required = false)
             init!(sim, set(u = (a = 0.0, b = 0.0)))
             run!(sim; t_end = 0.5)
             signal(sim, "s", :e)
@@ -2009,7 +2024,7 @@ function _test_devices_2()
     @testset "a device's staged write sits in its own cell until the drain, and a view's source reads the snapshot (§11.4, §11.7)" begin
         sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
         enumerated_handle = attach!(sim, Pad("a"), Enumerated("in"))
-        greedy_handle = attach!(sim, Pad("b"), Greedy())
+        greedy_handle = attach!(sim, Pad("b"), Greedy(); required = false)
         init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
         views = port_views(enumerated_handle)
         stage!(enumerated_handle, "in" => 3.0)
@@ -2024,7 +2039,7 @@ function _test_devices_2()
 
     @testset "a write staged while paused waits in the cell, and reaches the snapshot after the un-pause drain (§11.4, §12.1)" begin
         sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        handle = attach!(sim, Pad("a"), Enumerated("in"))
+        handle = attach!(sim, Pad("a"), Enumerated("in"); required = false)
         init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
         view = port_views(handle)[("ctl", :e)]
         loop_task = current_task()               # a rostered device keeps the loop here (§11.1)
@@ -2070,12 +2085,12 @@ function _test_devices_2()
         harness_record = incumbent_status(port_views(alone_handle)[("inner/g", :e)], latest(alone_sim))
         @test harness_record.who == "harness" && !orphaned(harness_record)
 
-        # During a run: the Pad's loop returns at once, the Crasher's throws. The
-        # wrapper catches the crash, so both tasks end `:done`, and the crash
-        # count tells them apart.
+        # During a run that requires neither device: the Pad's loop returns at
+        # once, the Crasher's throws. The wrapper catches the crash, so both tasks
+        # end `:done`, and the crash count tells them apart.
         run_sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        run_handle = attach!(run_sim, Pad("a"), Enumerated("in"))
-        attach!(run_sim, Crasher(), Enumerated("gain_in"))
+        run_handle = attach!(run_sim, Pad("a"), Enumerated("in"); required = false)
+        attach!(run_sim, Crasher(), Enumerated("gain_in"); required = false)
         init!(run_sim, set(u = (in = 1.0, gain_in = 2.0)))
         run_views = port_views(run_handle)
         observer = Threads.@spawn begin
@@ -2107,8 +2122,8 @@ function _test_devices_2()
         # task is spawned. `run!` returns only when the loop ends, so the
         # observer stops the sim.
         dead_sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        dead_handle = attach!(dead_sim, Pad("p"), Enumerated("in"))
-        attach!(dead_sim, BadInit(), Enumerated("gain_in"))
+        dead_handle = attach!(dead_sim, Pad("p"), Enumerated("in"); required = false)
+        attach!(dead_sim, BadInit(), Enumerated("gain_in"); required = false)
         init!(dead_sim, set(u = (in = 1.0, gain_in = 2.0)))
         dead_views = port_views(dead_handle)
         observer = Threads.@spawn begin

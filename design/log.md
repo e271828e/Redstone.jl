@@ -565,6 +565,8 @@ were derived.
 | [D-566][d-566] | Declare an event's detection policy, and hold its guard to it | ratified |
 | [D-567][d-567] | Report a device hook that fails, and log device failures as they happen | ratified |
 | [D-568][d-568] | Keep the first diagnostic of each kind past a full ring | ratified |
+| [D-569][d-569] | Require every attached device unless its attachment says otherwise | ratified |
+| [D-570][d-570] | Record the departure of a required device as a termination source of its own | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -5495,6 +5497,10 @@ keeps its last beat, so after a failed `init!` it reads stale only once that
 beat is more than 2 s behind wall clock. Its `task_state` reads `:done` from
 the run's first publication either way ([§12.2][s12-2]).
 
+Annotation (2026-12-26): amended by [D-569][d-569]. `should_abort` is `required`, and it
+defaults to `true`, which the Rejected list refuses below. The failure's stop is
+recorded as `DeviceDeparted` ([D-570][d-570]).
+
 **Rejected.**
 - *Requiring `init!` to clean up after itself on failure:* an unenforced burden
   duplicated in every device, and unenforceable in exactly the half-built cases
@@ -7535,6 +7541,9 @@ no reflection class.
 Annotation (2026-10-13): [§11.6][s11-6] names the three rejections in one sentence
 citing this entry; the answer lives here.
 
+Annotation (2026-12-26): amended by [D-569][d-569]. The Position's `should_abort = false`
+is `required = true`.
+
 **Rejected.**
 - *Presence-only probing, the prior design of record:* silent partial
   degradation of a shadowed bidirectional binding, and `hasmethod` is the rarer
@@ -8642,6 +8651,9 @@ Annotation (2026-11-26): the first source in that order is the first met in
 time. A boundary's publication precedes the frame top that follows it, so a
 request holding at a boundary is recorded over a control stop or `t_end` met
 there ([§13.5][s13-5], [D-268][d-268]).
+
+Annotation (2026-12-26): amended by [D-570][d-570]. The stop word holds the source
+itself, and `DeviceDeparted` is a fifth one.
 
 **Rejected.**
 - *Superseded position — presentation-only disposal ([D-201][d-201]):* honest but
@@ -16863,6 +16875,9 @@ shows it in the signature, but neither says it is never a device property.
 The owner ratified [§11.6][s11-6]'s sentence as written on 2026-10-14, after chapter
 11's rewrite found no entry behind it.
 
+Annotation (2026-12-26): amended by [D-569][d-569]. The keyword is `required`, `true` by
+default. It is still an attachment fact.
+
 **Rejected.** None beyond [D-138][d-138]'s list.
 
 ### D-382 — Keep binding side traits trivial and the mappings the loop's own
@@ -17378,6 +17393,9 @@ annotation reads it. The source's orphaned slots are root inputs since
 
 Annotation (2026-12-26): amended by [D-567][d-567]. The failure is logged as it happens,
 beside the report.
+
+Annotation (2026-12-26): amended by [D-569][d-569] and [D-570][d-570]. The flag is `required`,
+set by default, and the run's source is `DeviceDeparted`.
 
 **Rejected.**
 - *A dedicated init-failure diagnostic kind:* `DeviceCrash`'s payload and
@@ -28699,6 +28717,85 @@ device's `unblock!` and `shutdown!` both fail in the tail, the second is counted
 - *Log a hook's failure from the tail where the ring is full:* a second path for one
   report, and the record still lacks the cause.
 
+### D-569 — Require every attached device unless its attachment says otherwise
+
+**Status.** ratified
+
+**Position.** The `attach!` keyword `should_abort` becomes `required`, and it
+defaults to `true`.
+
+- The departure of a required device stops the run. A departure is the loop body
+  returning, a crash or a failed `init!`.
+- With `required = false` the departure is reported and the run continues without
+  the device.
+- Replay is no exception. A required device that leaves stops a replaying run too.
+
+Amends [D-138][d-138], [D-177][d-177], [D-381][d-381] and [D-396][d-396].
+
+**Spec.** [§11.6][s11-6], [§12.4][s12-4], [§13.2][s13-2], [§13.4][s13-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** A clear flag could mean that the run can do without the device, or
+that nobody thought about it. The framework read both as consent. The two mistakes
+do not cost the same. A device wrongly required costs a stop that names it, and one
+keyword. A device wrongly optional can cost a batch of runs without it, each with a
+warning that nobody reads.
+
+[D-138][d-138] refused the default because a dead peripheral would kill a session. The run
+ends `stopped` at a frame top, with its log and trace, and `checkpoint` then
+`restore!` continues it. The argument also had a joystick in mind, and a plant
+interface or an autopilot's link is the opposite case.
+
+`should_abort` named a mechanism, and nothing aborts. `required` states the fact that
+only the user knows.
+
+**Rejected.**
+- *Superseded position — the flag clear by default ([D-138][d-138]):* it takes silence for
+  consent.
+- *Count a crash and a failed `init!` alone as departures:* a loop that returns
+  early by mistake would leave the run going without its device, which is the quiet
+  loss the default is to end. A device that does its work and returns says
+  `required = false`.
+- *Exempt a replaying run, which discards what a device stages:* a second rule for
+  one flag, where `required = false` or a `detach!` says the same.
+
+### D-570 — Record the departure of a required device as a termination source of its own
+
+**Status.** ratified
+
+**Position.** A run that a required device leaves ends with
+`DeviceDeparted(device, how)`, `how` being `:returned`, `:crashed` or
+`:init_failed`.
+
+- `stop!(handle)` stays a `ControlRequestedStop`, and the first of the two to reach
+  the stop word stands.
+- The stop word holds the source itself, in place of the issuer.
+- The run's end clears a `DeviceDeparted` from the word, after the joins. A requested
+  stop stays.
+
+Amends [D-203][d-203].
+
+**Spec.** [§12.1][s12-1], [§12.4][s12-4], [§13.5][s13-5], [Appendix B][sB], [Appendix D][sD]
+
+**Rationale.** A departure was recorded as a stop that the device had requested, so
+an author whose loop returned read that the device had called `stop!`. With devices
+required by default ([D-569][d-569]) that is the ordinary case. A crash leaves a
+`DeviceCrash` beside the source, and a plain return leaves nothing else, so the
+source says how the device left. The cause of a crash keeps its one home in the
+diagnostic.
+
+Every device leaves as its run ends, and the wrapper wrote the stop word then too. A
+door and `run!` clear the word, but a replay's halt leaves the simulation
+`initialized` and `step!` clears nothing ([D-522][d-522]). The `step!` that continued the
+run therefore advanced no frame and ended it.
+
+**Rejected.**
+- *A field on `ControlRequestedStop` saying how the device left:* it means nothing for
+  `:code` and `:interrupt`.
+- *No new source, as [D-203][d-203] ruled for the operator interrupt:* an interrupt is still a
+  requested stop, and a departure is not.
+- *Clear the word whole at the run's end:* it would drop a `stop!` that calling code
+  issued for the next `step!`.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -29240,6 +29337,8 @@ device's `unblock!` and `shutdown!` both fail in the tail, the second is counted
 [d-566]: #d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
 [d-567]: #d-567--report-a-device-hook-that-fails-and-log-device-failures-as-they-happen
 [d-568]: #d-568--keep-the-first-diagnostic-of-each-kind-past-a-full-ring
+[d-569]: #d-569--require-every-attached-device-unless-its-attachment-says-otherwise
+[d-570]: #d-570--record-the-departure-of-a-required-device-as-a-termination-source-of-its-own
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

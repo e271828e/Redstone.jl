@@ -1712,7 +1712,8 @@ stub with equal fields would be egal to its twin, and two same-named `Pad`s
 are meant to be two devices. Its loop body returns at once — §12.4(6)'s
 voluntary exit, honest for a stub with nothing to wait on — so a rostered
 `Pad` in a run is an identity holding a claim, its task already departed and
-its staging cell writable from any task through the handle.
+its staging cell writable from any task through the handle. A run beside one
+attaches it with `required = false`, or its departure stops the run.
 """
 mutable struct Pad <: AbstractDevice
     name::String

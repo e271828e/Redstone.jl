@@ -182,6 +182,7 @@ TerminationSource
 EndTimeReached
 ModelRequestedStop
 ControlRequestedStop
+DeviceDeparted
 LoopError
 StopFlag
 reads

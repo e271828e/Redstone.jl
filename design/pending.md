@@ -21,14 +21,6 @@ item changes what the spec says, the spec edit is part of the item.
   in design with the user, not prototyped. The checklist is settled, and a few table
   rows are not. All of it is in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`.
-- **A device is required by default** (§11.6, §12.1, §12.4, §13.5, D-138, D-203,
-  D-381, D-396). `should_abort` becomes `required`, `true` by default, and a device
-  that leaves is recorded as `DeviceDeparted`, a termination source of its own. The
-  item also cures a stop request that outlives its run. The stop of a `should_abort`
-  device that leaves at a replay's halt ends the `step!` that continues it. The user
-  approved it on 2026-12-26 to land now, by the light path. It comes before the item
-  below, which builds on it. Not started. The rulings are "Change 1" of
-  `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 - **An abandoned device's hold on later runs** (§11.1, §11.6, §12.4, D-244). A
   device task that outlives the `join_timeout` keeps its handle. Once another run
   is open it goes on in it, stages into it, stops it, and closes what that run's

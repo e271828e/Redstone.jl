@@ -9858,11 +9858,11 @@ it buys is `attach!`'s dispatch gate ([D-177][d-177]).
 
 ```julia
 attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBinding;
-        should_abort::Bool = false)
+        required::Bool = true)
 ```
 
 `attach!` takes the device with its [binding](#g-binding) (the value that makes a device
-framework-legible, described below). Its keyword [`should_abort`](#g-should_abort) (the
+framework-legible, described below). Its keyword [`required`](#g-required) (the
 per-attachment failure policy) is covered after the loop bodies below.
 
 The framework asks for four functions.
@@ -9896,11 +9896,13 @@ init!(dev)                                   # its own bracket, pre-spawn (§12.
 task = Threads.@spawn try
     loop(dev, handle)
 catch e
-    report!(entry, DeviceCrash(e, entry.should_abort))   # §12.4(6): sim continues, device absent
+    report!(entry, DeviceCrash(e, entry.required))
 finally
     _shutdown!(entry)                        # any exit path: OS resources released, a throw
                                              # out of shutdown! reported (DeviceHookFailure)
-                                             # last, both failures logged (§12.4)
+                                             # then a required device's departure stops
+                                             # the run (§12.4(6)), and last, both
+                                             # failures logged (§12.4)
                                              # no dead-marking: task_state shows the end,
                                              # claims stay, §11.3
 end
@@ -9942,8 +9944,8 @@ The wrapper spares two raises a crash report. One is the raise a device's
 other is the operator interrupt. **An `InterruptException` is never a
 `DeviceCrash`** ([D-132][d-132]). The operator interrupt is a control-plane stop, not a
 failure ([D-132][d-132]). The wrapper forwards the control-plane stop. There is no crash
-report for what is not a crash, and no `should_abort` consultation, since a stop
-is already requested.
+report for what is not a crash. The departure that follows changes nothing,
+since a stop is already requested.
 
 #### The author-owned loop body
 
@@ -10016,7 +10018,8 @@ The simulation's two reads that a script may poll beside a run, `latest` and
 
 **A device's voluntary exit is its loop body returning** ([D-102][d-102], [D-373][d-373]). A peer's EOT,
 or any other end a device reaches by itself, is such an exit, which is [§12.4][s12-4](6)'s case. The wrapper's
-exit path releases the device's OS resources and consults `should_abort`.
+exit path releases the device's OS resources, and stops the run if the device is
+[`required`](#g-required).
 Nothing marks the device dead beyond its record. The task has ended,
 `task_state` ([§11.8][s11-8]) says so at the next publication, and its heartbeat goes
 stale ([§12.2][s12-2]). A device's [claim](#g-claim) is the set of [faces](#g-face) (the names ports wear on
@@ -10025,13 +10028,20 @@ to run end (the freeze, [§11.3][s11-3], [D-106][d-106], [D-374][d-374]).
 
 #### The failure policy
 
-**`should_abort` is an `attach!` keyword**, defaulting to `false` ([D-138][d-138],
-[D-177][d-177]). **It is per-attachment, never a device property** ([D-381][d-381]). The same joystick is
-advisory in one deployment and decisive in another. With `should_abort` clear, a
-device's departure is reported and the run continues without it. With it set,
-that departure also requests a sim stop ([§12.4][s12-4]). A departure is the loop body
-returning, a crash, or a failed `init!`. A hardware-in-the-loop rig attaches its
-plant interface with it set, since a run without that device is meaningless.
+**A run needs each attached device unless its attachment says otherwise**
+([D-569][d-569]). `required` is an `attach!` keyword, `true` by default. **It is
+per-attachment, never a device property** ([D-381][d-381]). The same joystick is
+advisory in one deployment and decisive in another. The departure of a required
+device stops the run ([§12.4][s12-4]). With `required = false` the departure is
+reported and the run continues without the device. A departure is the loop body
+returning, a crash, or a failed `init!`.
+
+The default is the loud one. A device wrongly required costs a visible stop,
+whose record names the device, and one keyword. A device wrongly optional can
+cost a batch of runs that nobody meant to fly without it. A hardware-in-the-loop
+rig needs no keyword for its plant interface, since a run without that device is
+meaningless. A device that stages one value and returns is attached with
+`required = false`.
 
 #### Bad datum versus bug: two classes, two fates
 
@@ -10713,13 +10723,16 @@ point involved ([§12.4][s12-4], [D-132][d-132]). The loop catches it at one of 
 points, where a deferred Ctrl-C is raised ([§12.4][s12-4]).
 
 **The [stop word](#g-stop-word) carries its issuer** ([D-203][d-203]). The stop word is the control
-plane's stop command, one atomic word holding its issuer. Each issuing site
-writes its identity (the device's name, `:code`, or `:interrupt`) by
-compare-and-swap from empty, and the first writer wins. The loop's frame-top
-read consults the word for non-empty, so the recorded issuer is the request that
-actually initiated the [tail](#g-tail), the ordered shutdown sequence of [§12.4][s12-4]. The issuer
-lands in the [termination record](#g-termination-record) (the stopped-sim value naming how the run ended)
-as its `ControlRequestedStop`'s payload ([§13.5][s13-5], [D-203][d-203]).
+plane's stop command, one atomic word holding the source the run is to end with.
+A requested stop is a `ControlRequestedStop` whose payload is the issuer (the
+device's name, `:code`, or `:interrupt`). A [`required`](#g-required) device that
+leaves (one the run needs, as by default) writes a `DeviceDeparted`
+([§13.5][s13-5], [D-570][d-570]). Each site writes by compare-and-swap from
+empty, and the first writer wins. The loop's frame-top read consults the word for
+non-empty, so the recorded source is the one that actually initiated the
+[tail](#g-tail), the ordered shutdown sequence of [§12.4][s12-4]. It lands in the
+[termination record](#g-termination-record) (the stopped-sim value naming how the run ended)
+as it stands.
 
 **`ControlRequestedStop` sits outside the stop policy** ([D-255][d-255]). The
 policy is what the caller declares for one advance ([§12.6][s12-6]). The stop
@@ -10731,6 +10744,12 @@ issued between two `step!` calls therefore reaches the next one, which enters
 the tail at its first frame top and leaves the simulation `stopped`
 ([§12.4][s12-4], [§12.6][s12-6]). `stop!(sim)` followed by `step!(sim)` is how
 calling code closes an open run without advancing it ([§11.3][s11-3]).
+
+**A departure ends no run but its own** ([D-570][d-570]). Every device leaves as
+its run ends, and a required one writes the word then too. The run's end
+therefore clears a `DeviceDeparted` from the word, once the devices have joined. A
+replay that halts `initialized` would otherwise leave it for the `step!` that
+continues the run ([§12.7][s12-7]). A requested stop stays.
 
 **The pause is two verbs on the simulation** ([D-268][d-268]). `pause!(sim)`
 sets the pause flag and `resume!(sim)` clears it, from any task and in any
@@ -11057,8 +11076,9 @@ device task or the loop itself ends first.
    snapshot preceding the join ([D-201][d-201], [D-203][d-203]).
 6. Device-initiated paths. A device exits voluntarily when its loop body
    returns, at a peer's EOT, for instance. The return alone signals the exit ([§11.6][s11-6]).
-   With [`should_abort`](#g-should_abort) (the per-attachment failure policy, an `attach!` keyword)
-   set, the wrapper's exit path also requests a sim stop. Otherwise the sim
+   Where the device is [`required`](#g-required) (the per-attachment failure policy, an
+   `attach!` keyword, `true` by default), the wrapper's exit path also stops the
+   run, as a `DeviceDeparted` ([§13.5][s13-5]). Otherwise the sim
    continues with the device's *task* absent. Its [staging cell](#g-staging-cell) (where the
    device's pending write batch waits between drains) stops filling, and the
    loop is structurally indifferent. Its [roster](#g-roster) entry and its [claims](#g-claim) persist to
@@ -11162,11 +11182,12 @@ for entry in roster                       # attachment order, calling task
                                           # it is reported, an interrupt sets the stop word
         pop!(live)                        # released, so unlisted
         if e isa InterruptException       # the operator's stop, never a crash (below)
-            _request_stop!(control, :interrupt)   # the stop word, issuer :interrupt; an earlier issuer keeps it
+            # the stop word; an earlier source keeps it
+            _request_stop!(control, ControlRequestedStop(:interrupt))
         else
             # pre-spawn: the entry is the address, no task holds a handle yet
-            report!(entry, DeviceCrash(e, entry.should_abort))
-            entry.should_abort && stop!(entry.handle)
+            report!(entry, DeviceCrash(e, entry.required))
+            entry.required && _request_stop!(control, DeviceDeparted(who, :init_failed))
         end
                                           # no dead-marking: no task is spawned (§12.2)
     end
@@ -11191,7 +11212,7 @@ tolerates ([§11.6][s11-6]).
 **The report is the ordinary `DeviceCrash`, not a kind of its own**
 ([D-138][d-138], [D-396][d-396], [Appendix C][sC]). Its [payload](#g-payload) (the
 structured data a diagnostic carries beside its kind) already carries the
-cause exception and whether `should_abort` was set. The diagnostic cell it
+cause exception and whether the device is required. The diagnostic cell it
 is written to names the device. That is everything an init-time failure has
 to say. The name is honest. A device that cannot acquire its resources has
 crashed before it lived.
@@ -11214,15 +11235,15 @@ the run started with. Those values are well-defined by [root-input totality](#g-
 rule that every root input must hold a value ([§14.6][s14-6]). An orphan of (6) holds a
 last drained batch instead.
 
-**The run's disposition splits on `should_abort`, uniformly with (6)**
-([D-138][d-138], [D-396][d-396]). With the flag clear, which is the default
+**The run's disposition splits on `required`, uniformly with (6)**
+([D-138][d-138], [D-396][d-396]). With `required = false`
 ([§11.6][s11-6]), the remaining roster entries initialize, the run starts,
 and the sim runs with that device absent from the run's first frame. That
 is (6)'s "the sim continues with the device's *task* absent", shifted to the
 run's start.
 
-With the flag set, the failure requests a control-plane stop, and that stop is
-simply *already pending* at the run's first frame top. The loop reads it there,
+Where the device is required, as by default, the failure writes the stop word,
+and that stop is simply *already pending* at the run's first frame top. The loop reads it there,
 before any frame, so the run advances no frame. This protocol already has that
 path, so no new exit protocol is needed. The remaining roster entries still
 initialize, every rostered device getting its `init!`/`shutdown!` pair
@@ -11239,8 +11260,8 @@ device is back, `init!` re-runs the simulation, and `checkpoint` then
 that device's crash** ([D-268][d-268]). The bracket releases the device through
 `shutdown!` as for any throw and spawns no task for it. In place of the
 `DeviceCrash` report it sets the `:interrupt` stop through the stop word (the
-control plane's stop command, one atomic word holding its issuer). The run's
-`should_abort` split above therefore does not arise. The remaining roster
+control plane's stop command, one atomic word holding the run's source). The
+split on `required` above therefore does not arise. The remaining roster
 entries still initialize, and the run ends at its first frame top with zero
 frames advanced, through the pending-stop path above. The device wrapper makes
 the same discrimination for a raise inside a loop body ([§11.6][s11-6]).
@@ -11271,7 +11292,7 @@ its backtrace, beside the report. A device fails a few times a run at most, so
 these lines cannot flood the log. A warning that can repeat at every frame stays
 in the status ([§11.8][s11-8]). The log keeps to these rules.
 
-- The wrapper logs last, after `shutdown!` and the `should_abort` request, so a
+- The wrapper logs last, after `shutdown!` and the stop of a required device, so a
   logging backend that hangs costs neither. A crash whose `shutdown!` then hangs
   is therefore logged only once that `shutdown!` returns. Until then the status
   holds the crash, and a join timeout names the device.
@@ -12644,9 +12665,9 @@ The committed runtime warnings, in one place, are these.
   presented through the logging backend, never carried into a status ([D-201][d-201],
   [D-203][d-203]).
 - `DeviceCrash`, a device crash ([§12.4][s12-4], [§13.4][s13-4]). The framework wrapper catches a
-  device task's failure, and the run goes on without the device unless its
-  attachment set [`should_abort`](#g-should_abort) (the per-attachment failure policy, an `attach!`
-  keyword) ([§11.6][s11-6]).
+  device task's failure, and the run stops if the device is
+  [`required`](#g-required) (the per-attachment failure policy, an `attach!`
+  keyword, `true` by default) ([§11.6][s11-6]).
 - `DeviceHookFailure`, a device's `shutdown!` or `unblock!` that failed
   ([§12.4][s12-4], [D-567][d-567]). The device's resources may leak, or its loop may
   stay blocked until the join timeout.
@@ -13053,9 +13074,9 @@ Under domain separation, device-side user code fails in the
 device's own domain, because loop bodies and mappings run on the device task
 ([§11.4][s11-4], [§11.6][s11-6]). It fails in two classes ([D-105][d-105]).
 A genuine bug takes the per-device crash path. The wrapper reports
-`DeviceCrash`, and the run goes on without the device unless its attachment
-set [`should_abort`](#g-should_abort) (the per-attachment failure policy, an
-`attach!` keyword) ([§11.6][s11-6]). A `shutdown!` or an `unblock!` that throws is
+`DeviceCrash`, and the run stops if the device is [`required`](#g-required) (the
+per-attachment failure policy, an `attach!` keyword, `true` by default)
+([§11.6][s11-6]). A `shutdown!` or an `unblock!` that throws is
 reported as `DeviceHookFailure` ([§12.4][s12-4]). The liveness [heartbeat](#g-heartbeat) is how a hang
 shows instead ([§12.2][s12-2]). An unmappable datum is not a failure at all.
 The loop body tolerates and reports it as `MalformedDatum` ([§11.6][s11-6]).
@@ -13257,7 +13278,7 @@ diagnostics the run's-end sweep folds in). [§11.8][s11-8] specifies that sweep.
 is always present**, because boundary zero precedes every record and a throw
 inside boundary zero writes none ([§12.6][s12-6], [D-233][d-233]). The source follows the
 diagnostic convention, so its type is its identity and its payload is plain data
-([§13.2][s13-2], [D-203][d-203]). There are four source types.
+([§13.2][s13-2], [D-203][d-203]). There are five source types.
 
 - `EndTimeReached` means `t_end`'s frame completed. It has no payload. The
   record's own `t` is the fact, and the bound that was configured is in the
@@ -13268,6 +13289,12 @@ diagnostic convention, so its type is its identity and its payload is plain data
   requester roster order ([D-316][d-316]).
 - `ControlRequestedStop` means a control-plane stop. The payload is its
   issuer, the requesting device, `:code` or `:interrupt` ([§12.1][s12-1]).
+- `DeviceDeparted` means a [`required`](#g-required) device (one the run needs, as
+  by default) left the run ([§12.4][s12-4]). **A departure is a source of its
+  own** ([D-570][d-570]), since nobody requested a stop. The payload is the
+  device and how it left, `:returned`, `:crashed` or `:init_failed`. The cause of
+  the last two is in the device's `DeviceCrash`. A device that calls `stop!` and
+  then returns is recorded as the `ControlRequestedStop` it issued first.
 - `LoopError` means the abnormal entry of [§13.6][s13-6]. The payload is the
   propagated cause. A throw inside the frame reaches the record with the
   `Model` already marked not consistent by its own catch, and the simulation
@@ -16897,7 +16924,7 @@ Authoring list above carries it.
   They take the `Model` and `Simulation` keywords above, the last two the
   deployment keywords as well ([D-317][d-317]).
 - `attach!(sim, dev::AbstractDevice, new_binding::AbstractBinding;
-  should_abort = false) → DeviceHandle`. A stopped-sim operation that adds a
+  required = true) → DeviceHandle`. A stopped-sim operation that adds a
   [device](#g-device) and its [binding](#g-binding) to the
   [roster](#g-roster) and returns the device's handle ([§11.3][s11-3],
   [§11.6][s11-6]). It is legal while `built` or `stopped`. It is
@@ -16910,7 +16937,7 @@ Authoring list above carries it.
   |---|---|---|---|
   | `dev::AbstractDevice` | — | the device instance; the root type is mandatory | [§11.6][s11-6] |
   | `new_binding::AbstractBinding` | — | the binding value; the root type is mandatory | [§11.6][s11-6] |
-  | [`should_abort`](#g-should_abort) | `false` | the per-attachment failure policy. Set, a departure also requests a sim stop | [§11.6][s11-6], [§12.4][s12-4] |
+  | [`required`](#g-required) | `true` | the per-attachment failure policy. The departure of a required device stops the run | [§11.6][s11-6], [§12.4][s12-4] |
 
   Sides are declared by the binding's Bool traits, and each declared side
   carries its own methods:
@@ -17097,9 +17124,9 @@ Authoring list above carries it.
   ([§13.5][s13-5]).
 - `termination(sim)`. The current run's
   [termination record](#g-termination-record), whose source is a typed value,
-  `EndTimeReached`, `ModelRequestedStop`, `ControlRequestedStop` or
-  `LoopError` ([§13.5][s13-5], [D-203][d-203]). `LoopError` is the abnormal end of [§13.6][s13-6],
-  and `TerminationSource` is the four sources' abstract parent. The record
+  `EndTimeReached`, `ModelRequestedStop`, `ControlRequestedStop`,
+  `DeviceDeparted` or `LoopError` ([§13.5][s13-5], [D-203][d-203], [D-570][d-570]). `LoopError` is the abnormal end of [§13.6][s13-6],
+  and `TerminationSource` is the five sources' abstract parent. The record
   is `nothing` until the run ends.
 - `reads(; selectors...)` and `reads(selectors::NamedTuple)`. Builds a read set, the
   value `series` takes, `log_signals` takes and `at` mounts ([§11.2][s11-2], [D-407][d-407], [D-553][d-553]).
@@ -17890,7 +17917,7 @@ activation):
   shutdown.
 - **`DeviceCrash`** ([§12.4][s12-4], [§11.6][s11-6], [§13.4][s13-4]). Warning
   · runtime · rate-limited. The original exception as `cause`, whether
-  `should_abort` was set. Also the init-time failure, reported pre-spawn from
+  the device is required. Also the init-time failure, reported pre-spawn from
   the initialization bracket after its `shutdown!`. Logged as it happens
   ([D-567][d-567]).
 - **`DeviceHookFailure`** ([§12.4][s12-4], [§13.6][s13-6], [D-567][d-567]). Warning ·
@@ -18861,6 +18888,13 @@ widget's source label. Recovery is between runs ([§11.3][s11-3]).
 model binding them: staged writes inbound, [snapshot](#g-snapshot) reads outbound, control
 on its own surface ([§11][s11], [§12][s12]).
 
+<a id="g-required"></a>**`required`** — the per-attachment failure policy, an
+`attach!` keyword, `true` by default. The departure of a required
+[device](#g-device) (loop body returning, crash, or a failed `init!`) stops the
+run. With `required = false` the run continues with the device absent and its
+[claims](#g-claim) held to run end. It is never a device property
+([§11.6][s11-6], [§12.4][s12-4], [D-381][d-381], [D-569][d-569]).
+
 <a id="g-roster"></a>**roster** — the list of attached [device](#g-device) entries ([binding](#g-binding), [claims](#g-claim), stable
 device id, attachment order). It is a plain immutable value the loop reads
 once at `run!`, since `attach!`/`detach!` are [stopped-sim](#g-stopped-sim) operations
@@ -18880,13 +18914,6 @@ mutation doctrine: an ordinary [periodic discrete component](#g-periodic-discret
 synchronously in the loop, deterministic paced or unpaced and replayed by
 recomputation. The clock is the criterion. Wall-clock interactions are
 [devices](#g-device) ([§12.5][s12-5]).
-
-<a id="g-should_abort"></a>**`should_abort`** — the per-attachment failure
-policy, an `attach!` keyword defaulting to `false`. Set, a [device's](#g-device) departure
-(loop body returning, crash, or a failed `init!`) also requests a control-plane
-stop. Clear, the run continues with the device absent and its [claims](#g-claim) held to run
-end. It is never a device property ([§11.6][s11-6], [§12.4][s12-4],
-[D-381][d-381]).
 
 <a id="g-snapshot"></a>**snapshot** — the per-[boundary](#g-boundary) publication:
 boundary-consistent [signal table](#g-signal-table) ([root inputs](#g-root-input) included), `t`, [frame](#g-frame) index,
@@ -18908,7 +18935,7 @@ the [termination record](#g-termination-record) keeps it. A stop through the
 [§13.5][s13-5], [D-255][d-255], [D-260][d-260], [D-316][d-316]).
 
 <a id="g-stop-word"></a>**stop word** — the [control plane's](#g-control-plane) stop command, one
-atomic word holding its issuer ([§12.1][s12-1]). Not to be confused with a [stop
+atomic word holding the source the run is to end with ([§12.1][s12-1]). Not to be confused with a [stop
 request](#g-stop-request), which the model publishes.
 
 <a id="g-tail"></a>**tail** — the ordered shutdown sequence every stop takes.
@@ -19775,6 +19802,8 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-566]: log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
 [d-567]: log.md#d-567--report-a-device-hook-that-fails-and-log-device-failures-as-they-happen
 [d-568]: log.md#d-568--keep-the-first-diagnostic-of-each-kind-past-a-full-ring
+[d-569]: log.md#d-569--require-every-attached-device-unless-its-attachment-says-otherwise
+[d-570]: log.md#d-570--record-the-departure-of-a-required-device-as-a-termination-source-of-its-own
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

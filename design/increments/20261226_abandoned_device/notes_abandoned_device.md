@@ -7,8 +7,7 @@ default. The second deals with a device task that outlives the `join_timeout`.
 ## State, 2026-12-26
 
 - Every ruling below is the user's. Nothing is left open in the design.
-- Change 1 is approved to land on master by the light path, as one commit. Not
-  started.
+- Change 1 is built, as D-569 and D-570. Its mutants are `mutants_required.py`.
 - Change 2 follows it. Not started.
 - The code was read at `1a6526fb`.
 
@@ -57,8 +56,9 @@ follows then advances 0 frames and ends the run with
   That is the cure of the third defect. A `stop!` from the calling code stays, since
   it is documented to end the next `step!`.
 
-It owes a log entry that overturns D-138's rejection and amends D-203, D-381 and
-D-396, and a test that reproduces the third defect.
+A test beside a device whose `loop` returns or throws mid-run attaches it with
+`required = false`. Without it the run may still pass, since the departure races the
+run's end. Such a site shows on one thread, or by what the device's loop does.
 
 ## Change 2: the abandoned device
 

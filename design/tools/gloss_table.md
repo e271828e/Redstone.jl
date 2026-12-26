@@ -180,10 +180,10 @@ the `mandatory instant` row was counted then, when D-449 added the entry.
 | orphaned claims | g-orphaned-claims | 1 | A | the claims of a device whose task died mid-run |
 | peek | g-peek | 6 | A | showing a widget's own pending write, else the snapshot value |
 | periphery | g-periphery | 13 | B | everything outside the loop that exchanges data with it |
+| `required` | g-required | 1 | B | whether a device's departure stops the run |
 | roster | g-roster | 15 | B | the list of attached device entries, read once at `run!` |
 | `Run` | g-run | 1 | A | the state one run owns: log, trace, `feed`, `termination` and counters |
 | scenario component | g-scenario-component | 4 | A | an ordinary periodic discrete component holding a sim-time script |
-| `should_abort` | g-should_abort | 1 | B | whether a device's departure also requests a stop |
 | snapshot | g-snapshot | 30 | B | the per-boundary publication of the signal table and status |
 | stage-on-interaction | g-stage-on-interaction | 2 | A | widgets stage on edit or activation, never per render pass |
 | `StopPolicy` | g-stop-policy | 1 | A | the immutable `t_end`-plus-ignored-requesters value one advance declares |

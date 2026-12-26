@@ -82,9 +82,9 @@ that.
 
 A throw inside `init!` is reported as `DeviceCrash` into the device's
 [diagnostic cell](@ref g-diagnostic-cell) and logged as a warning. `shutdown!`
-runs on the partially initialized device. The run goes on without the device. If
-its attachment set [`should_abort`](@ref g-should_abort), the failure also
-requests a stop.
+runs on the partially initialized device. A device attached as
+[`required`](@ref g-required), as by default, then stops the run before its first
+[frame](@ref g-frame). The run goes on without any other.
 """
 init!(::AbstractDevice) = nothing
 
@@ -168,13 +168,13 @@ that makes no call on the handle, and neither allocates nor waits, may
 therefore delay every collection in the process by its length. A loop that
 calls `running` in every pass never holds a collection back for good.
 
-Whenever the body returns or throws, the framework runs [`shutdown!`](@ref). If
-the attachment set [`should_abort`](@ref g-should_abort), the body's end, by
-return or by throw, also requests a stop.
+Whenever the body returns or throws, the framework runs [`shutdown!`](@ref). The
+end of the body, by return or by throw, also stops the run of a device attached as
+[`required`](@ref g-required), as by default. The run goes on without any other.
 
 A throw is reported as `DeviceCrash` into the device's
 [diagnostic cell](@ref g-diagnostic-cell) and logged as a warning once `shutdown!`
-has run. The run goes on without the device's task. A device that overrides `unblock!` may throw once `running` reads `false`,
+has run. A device that overrides `unblock!` may throw once `running` reads `false`,
 and that throw counts as shutdown, not a crash. An
 [interrupt](@ref g-operator-interrupt) inside the body is a stop, not a crash.
 
@@ -231,7 +231,8 @@ The first issuer wins, so a later stop changes nothing. On a `stopped`
 simulation `stop!` has no effect. A stop issued while `initialized` ends the
 next `step!` at once, and `run!` drops it.
 """
-stop!(handle::DeviceHandle) = (GC.safepoint(); _request_stop!(handle.control, handle.writer.who))
+stop!(handle::DeviceHandle) =
+    (GC.safepoint(); _request_stop!(handle.control, ControlRequestedStop(handle.writer.who)))
 
 # Design: §11.6, D-539.
 """
@@ -551,7 +552,7 @@ function _shutdown!(entry::RosterEntry)
     catch err
         caught = (DeviceHookFailure(:shutdown!, err), catch_backtrace())
         if err isa InterruptException
-            _request_stop!(entry.handle.control, :interrupt)
+            _request_stop!(entry.handle.control, ControlRequestedStop(:interrupt))
             begun[] == 0 && return _shutdown!(entry)
         end
         caught
@@ -610,27 +611,29 @@ end
 # the run takes the diagnostic cells for the last time (see `_report_failure!`).
 """
 Run the entry's `loop`, report a crash as `DeviceCrash` instead of throwing,
-and run `shutdown!` and the abort check on every exit.
+and run `shutdown!` on every exit, then stop the run that requires the device.
 """
 function _wrap(entry::RosterEntry, last_take::Ref{Bool})
     to_log = Tuple{DiagValue,Vector}[]
+    how = :returned
     try
         invokelatest(loop, entry.dev, entry.handle)
     catch err
         if err isa InterruptException
             # The operator's stop, forwarded and never a crash (§11.6, D-132).
-            _request_stop!(entry.handle.control, :interrupt)
+            _request_stop!(entry.handle.control, ControlRequestedStop(:interrupt))
         else
+            how = :crashed
             # A throw an override of `unblock!` provoked is shutdown (§12.4(3)).
             unblocked = (@atomic entry.handle.control.stopped) && _unblocks(entry.dev)
-            crash = (DeviceCrash(err, entry.should_abort), catch_backtrace())
+            crash = (DeviceCrash(err, entry.required), catch_backtrace())
             unblocked || _report_failure!(to_log, entry, crash, last_take)
         end
     finally
         Base.sigatomic_begin()
         caught = _shutdown!(entry)
         caught === nothing || _report_failure!(to_log, entry, caught, last_take)
-        entry.should_abort && stop!(entry.handle)
+        entry.required && _request_stop!(entry.handle.control, DeviceDeparted(_who(entry), how))
         foreach(caught -> _log_failure(entry, caught...), to_log)
         Base.sigatomic_end()
     end

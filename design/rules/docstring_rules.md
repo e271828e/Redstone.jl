@@ -159,7 +159,7 @@ closed(run::Run) = run.termination !== nothing
     `TrimProblem` and `at` take [`Model`](@ref) and the like, never a glossary
     link, and prose "build", "deployment", "model", "run" and "schedule" take
     none. A
-    code-named entry with no API link, such as `should_abort` or `t*`, keeps
+    code-named entry with no API link, such as `required` or `t*`, keeps
     its glossary link.
 28. **Primitive or assembly names the class, continuous or discrete the
     tier.** "Library component" means only that the standard library ships the

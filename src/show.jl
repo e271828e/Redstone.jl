@@ -484,6 +484,7 @@ _source_detail(::TerminationSource) = ""
 _source_detail(source::ModelRequestedStop) =
     ", by $(_named(source.path, source.port, "/")), reason \"$(source.reason)\""
 _source_detail(source::ControlRequestedStop) = ", by $(source.issuer)"
+_source_detail(source::DeviceDeparted) = ", $(source.device) $(source.how)"
 _source_detail(source::LoopError) = ", $(nameof(typeof(source.exception)))"
 
 function _termination_label(record::TerminationRecord)

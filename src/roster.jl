@@ -229,7 +229,7 @@ end
 struct RosterEntry
     dev::AbstractDevice
     id::Int
-    should_abort::Bool              # the per-attachment failure policy (§11.6, §12.4)
+    required::Bool                  # the per-attachment failure policy (§11.6, §12.4)
     handle::Any                     # the DeviceHandle; `Any` for include order only
 end
 

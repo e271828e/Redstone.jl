@@ -1760,12 +1760,12 @@ end
 
 # Design: §12.4.
 """
-Device failure — the wrapper's catch, or the init bracket's; `abort` is the
-attachment's `should_abort`.
+Device failure — the wrapper's catch, or the init bracket's; `required` is the
+attachment's.
 """
 struct DeviceCrash <: Warning
     cause::Any
-    abort::Bool
+    required::Bool
 end
 
 # Design: §12.4, §13.6, Appendix C, D-567.
@@ -1874,7 +1874,7 @@ message(d::LogMemory) =
     "or `log_status = false` (§11.2, §9.8)"
 message(d::DeviceCrash) =
     "the device task failed" *
-    (d.abort ? " and `should_abort` was set" : ", and the simulation continues without it") *
+    (d.required ? ", and the run requires the device" : ", and the simulation continues without it") *
     " (§12.4)\n  cause: " * sprint(showerror, d.cause)
 message(d::DeviceHookFailure) =
     "`$(d.hook)` " * (d.cause isa InterruptException ? "was interrupted" : "threw") *

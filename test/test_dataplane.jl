@@ -394,7 +394,7 @@ function dataplane_pool()
 
     @testset "a device's snapshot is one object across takes, whole at each (§11.2, §11.6, D-540)" begin
         sim = Simulation(chain3(); Δt_frame = 1//10)
-        handle = attach!(sim, Pad("p"), Readout(y = get_output("p", :y)))
+        handle = attach!(sim, Pad("p"), Readout(y = get_output("p", :y)); required = false)
         @test latest(handle) === nothing                     # nothing published yet
         init!(sim, set(u = (u = 1.0,)))
         first_take = latest(handle)

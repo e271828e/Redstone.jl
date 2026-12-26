@@ -20,7 +20,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     DeclarationOnWrongTier, DeclarationShadowed, Declared, DeclaredNotProduced,
     Deployment, DeploymentInvalid, DeviceContractMismatch, DeviceCrash, DeviceHandle,
     DeviceHookFailure,
-    DebtReanchor, DeviceJoinTimeout, DiagCell, Diagnostic, DiagnosticError,
+    DebtReanchor, DeviceDeparted, DeviceJoinTimeout, DiagCell, Diagnostic, DiagnosticError,
     DuplicateConditionLeaf, EMPTY_DIAG, EmptyFaceSelection, EmptyGreedyClaim, LogMemory, EmptyStore,
     EndTimeReached, EntryTypeMismatch, EventHalfMissing, Events, Entry,
     Executor, FaceDirectionConflict, FaceNameCollision, IllegalName,

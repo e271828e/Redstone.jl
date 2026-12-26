@@ -65,7 +65,7 @@ struct RosterEntry
     dev::AbstractDevice       # the device instance
     id::Int                   # stable across runs — trace tag
     drain::Function           # this device's compiled take-and-scatter (section 4)
-    should_abort::Bool        # whether the device's departure stops the run
+    required::Bool            # whether the device's departure stops the run
     account::WriterAccount    # the loop's diagnostic account
     handle::Any               # the device's handle: binding, claims, schema, mailbox (section 3)
 end
