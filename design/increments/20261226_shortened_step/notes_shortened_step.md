@@ -75,6 +75,13 @@ gain is largest across slivers. Two components that tick every 0.5 s, 1e-7 s apa
 took 2295 attempts today and 990 scaled (`probes/slivers.jl`). There the growth limit
 makes the controller climb back from each sliver by tens.
 
+**The aircraft's gain is the frame's doing.** The model is continuous and nothing in it
+is due, but a frame top is a mandatory instant, so equal division shortens nearly every
+step. In 1 s frames the proposal is typically 1.24 times the length tried. In one frame
+of 1000 s it is 1.0004 times, and the two rules agree, at 2512 attempts and 2520
+(`probes/frames.jl`). Once the frame is removed, the rule serves models with ticks or
+stops, and a continuous one without stops gains nothing.
+
 ## What it is worth at equal accuracy
 
 Today's rule is timid after a shortened step, so it often beats its tolerance by
@@ -108,21 +115,24 @@ costs a rejection when a longer span opens.
 ## What moves
 
 The suite's `adaptive`, `stepper` and `diagnostics` files and the examples' tests ran
-with the rule switched on by `probes/rule.jl`. The rest of the suite did not run.
+with the rule switched on by `probes/rule.jl`. The rest of the suite did not run. The
+runs were made with the frame in place.
 
 - `test/test_adaptive.jl`, lines 223 and 227. Their helpers `elementary` and
   `proportional_integral` compute the proposal from the length tried. They are to scale
   as the rule does, which needs the proposal before the attempt in the `Watched`
   record.
-- `examples/test/test_longitudinal.jl`, lines 317, 318 and 328. The flight takes 338
-  steps where it took 418, its gap is 1.07e-3 m/s against a pin of 1e-3, and some steps
-  reach 0.5 s.
-- `docs/src/tutorial/linearize.md` quotes the 418 steps and the 4e-4 m/s, and compares
-  them with a fixed step of a third of a second. The comparison has to be made again.
+- The tutorial's flight, but only while the frame stands. `examples/test/test_longitudinal.jl`
+  pins it at lines 317, 318 and 328, and `docs/src/tutorial/linearize.md` quotes its 418
+  steps and 4e-4 m/s. Under the scaled rule it takes 338 steps, its gap is 1.07e-3 m/s
+  against a pin of 1e-3, and some steps reach 0.5 s.
 - The allocation test of the attempt loop passes.
 
-The floor start moves the same figures. Landing the two together moves the tutorial
-once.
+The frame's removal comes first in the work order, and it moves the flight's figures
+itself. After it nothing shortens the flight's steps, so this rule should barely touch
+them. The exception is a chapter that declares stops with `land_at`, to compare flights
+at whole seconds, since a stop shortens a step. The tutorial is therefore no reason to
+land this item with another.
 
 A test worth writing states the principle. With an error that follows the cube exactly,
 an accepted step cut to any fraction above the limit leaves the same proposal and the
