@@ -6,8 +6,8 @@ and they stay fixed as items settle.
 
 ## State, 2026-12-26
 
-- In design. Items 4 to 7, 11, 16, 17, 20 to 22 and 26 are settled, with the terms
-  step and substep. Items 9, 12 and 13 are open.
+- In design. Items 4, 5, 7, 9, 11, 16, 17, 20 to 22 and 26 are settled, with the
+  terms step and substep. Item 6 is reopened, and items 12 and 13 are open.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -43,10 +43,10 @@ user's rulings.
 | 3 | Stop and pause reads | the step's end | more responsive |
 | 4 | `t_end` check | a stop at `t_end` itself | settled |
 | 5 | `step!(frames = n)` | `step!(steps = n)` | settled |
-| 6 | `step!` with `t_plus` or `t_to` | a step's end | settled |
+| 6 | `step!` with `t_plus` or `t_to` | a step's end | reopened |
 | 7 | Checkpoint, restore, `linearize`'s operating point | wherever a run stops, a `t*` included | settled |
 | 8 | `StepError`'s pointer and `t_entry` | the start of the failing step | less to run again |
-| 9 | Trace ordinal | the time of the step's end | open |
+| 9 | Trace ordinal | the time of the drain | settled |
 | 10 | `frame` in `Snapshot`, `Series`, `Checkpoint` | none, `boundary` and `t` remain | drop |
 | 11 | Diagnostics fold | the step's end | settled |
 | 12 | Pacer deadline | the wall clock | open |
@@ -88,18 +88,18 @@ The model's position:
 Advancing and halting:
 
 - [x] **5, `step!(frames = n)`.** Settled, see below.
-- [x] **6, `t_plus` and `t_to`.** Settled, see below.
+- [ ] **6, `t_plus` and `t_to`.** Reopened on 2026-12-26. An adaptive method learns
+  where a step ends only by taking it, so a call cannot halt at the last end at or
+  before an instant. The proposal does not tell either, since the attempt may be
+  rejected and end earlier. Halting short would also break the reproduction of an
+  error, which halts at `t_entry` exactly.
 - [x] **4, `t_end`.** Settled, see below.
 - [x] **17, whether `h_max` is required.** Settled, see below.
 - [x] **26, the run's stops and their keyword.** Settled, see below.
 
 The outside:
 
-- [ ] **9, the trace's key.** Proposed: each batch keeps the time of its drain,
-  and a replay applies it at the first step's end at or after that time. The
-  identical build matches exactly. An ordinal would fail a what-if replay under
-  `BS3`, whose steps change with the model. The trace's frame count, the bound of a
-  replay, then becomes a time.
+- [x] **9, the trace's key.** Settled, see below.
 - [ ] **12, the pacer's deadline, with 23.** How far may the loop run ahead of
   the wall clock before it waits, and is that a constant or a keyword? A wait at
   every 1 ms step would fall below the 3 ms margin and spin a core.
@@ -197,9 +197,8 @@ Rejected:
   and each tick clears `BS3`'s memory.
 
 **4. A run ends at `t_end` exactly.** `t_end` stays a keyword of the advance, and it
-acts as a stop that ends the run. It relies on no `h_max`. Where it cuts a step, the
-run adds it to its recorded stops, so a replay that names no end reproduces the last
-step.
+acts as a stop that ends the run. It relies on no `h_max`. The trace records it, as
+item 9 says, so a replay that names no end reproduces the last step.
 
 - A step's end within a few ulps of `t_end` counts as `t_end`, so no sliver appears.
 - A stopped run is a prefix of the unstopped one but for its last point. §2.4 is
@@ -340,6 +339,29 @@ Rejected:
   other warning that repeats under steady trouble. The episode costs the count of
   the boundaries it touched.
 
+**9. The trace is keyed by time.** Each batch keeps the clock of its drain, the start
+of a step. A replay applies, at each step's start, every record whose time has been
+reached, in order. It halts after the step that starts at the last recorded drain.
+The trace also records each advance's `t_end` with the clock at which that advance
+began, one entry where it differs from the last, and a replay applies it from that
+clock on.
+
+- The identical build takes the same steps, so every record matches exactly.
+- A modified model under a fixed-step method matches too, since its steps do not
+  depend on the state. Under an adaptive method a batch lands less than one step late.
+- The clock beside `t_end` keeps the replay bit-identical under an adaptive method. An
+  attempt that crossed the end time before it was declared ran whole and was rejected.
+  Cut in the replay, it would fail with another length and lead to another retry. On
+  the oscillator the two runs parted one step before the end, and such end times
+  covered 2.9% of the run.
+- The declared stops need no such clock, since they hold from the run's first step.
+
+Rejected:
+
+- *A count of steps as the key.* A what-if under an adaptive method takes other steps,
+  so a count falls at another time.
+- *`t_end` recorded as one more stop.* It is the case above.
+
 **11. The loop takes the diagnostic cells at every step's end, and the mechanism
 stays as it is.** A cell keeps the first 16 values since the last take, then the
 first of each kind it lacks, and counts the rest. The cap is per take.
@@ -380,6 +402,39 @@ Rejected:
 - *An absolute width alone.* No default suits every model, as D-446 says.
 - *Both widths at once, the larger one winning,* as an integrator's tolerances
   combine. A user who sets a tight absolute width would see no effect.
+
+## Found on the way: what a shortened step teaches the controller
+
+The loop shortens a proposed step to meet a due instant, a stop or `h_max`. The
+rejection of a shortened step is about the tolerance, as any other. Its acceptance
+misleads `BS3`'s controller, which sets its next proposal from the length tried, at
+most ten times it, and keeps the small error as its memory. **Ruled: an accepted
+shortened step leaves the controller as if the proposed step had been taken.** The
+controller scales the error to the proposed length by the method's order and then
+updates from that length.
+
+```julia
+error *= (proposal / h)^3      # BS3's estimate grows as h³
+h = proposal
+```
+
+Below a tenth of the proposal the probe leaves the controller alone. That limit is a
+choice left to the prototype. `probes/cut_control.jl` ran the oscillator for 60 s:
+
+| Shortened by | Steps, today | Steps, ignored | Steps, scaled |
+|---|---|---|---|
+| nothing | 662 | 16964 | 662 |
+| stops every 1 s | 787 | 16982 | 693 |
+| stops every 0.1 s | 1598 | 2308 | 916 |
+| ticks every 0.1 s, equal division | 1529 | 2309 | 912 |
+
+*Ignored* leaves the controller unchanged after an accepted shortened step. Equal
+division shortens nearly every step a little, so the controller then never updates.
+OrdinaryDiffEqCore restores the length it had before the cut and does not scale the
+error (`integrator_utils.jl`, `_loopfooter!`).
+
+The item stands on its own in `pending.md`, since ticks shorten steps today. It amends
+D-461.
 
 ## Figures
 
@@ -439,6 +494,8 @@ schedules from three origins, one of them a wall-clock time. All 1 986 312 posit
 came back right, half of them inside a step.
 
 `probes/position_cost.jl` measures the lookup and the recovery of item 16, unoptimized.
+
+`probes/end_time.jl` prints the attempts around an end time declared late, for item 9.
 
 `probes/fold.jl` measures the quiet take and the flood of item 11, on four
 threads.

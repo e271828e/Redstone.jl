@@ -38,10 +38,17 @@ item changes what the spec says, the spec edit is part of the item.
   the start's cost comes before the ruling. The rulings so far and the
   probe's questions are
   `design/increments/20261222_floor_start/notes_floor_start.md`.
+- **What a shortened step teaches the controller** (§10.2, D-460, D-461). The loop
+  shortens a proposed step to meet a due instant or a bound, and `BS3`'s controller
+  reads the small error at face value. It then proposes too little for the steps that
+  follow. An accepted shortened step is to scale its error to the proposed length and
+  leave the controller as if that step had been taken. On one oscillator with a tick
+  every 0.1 s that takes 912 steps for 1529. Not started. The ruling and the figures
+  are in `design/increments/20261226_frame_removal/notes_frame_removal.md`.
 - **Dormand–Prince 5(4)** (§10.2, §10.4, D-018, D-461, D-534). `DP5`, a
   second adaptive backend for offline studies of smooth models, with its
   own dense output and a step controller it shares with `BS3`. It builds on
-  the bullet above. Not started. The rulings so far are
+  the two bullets above. Not started. The rulings so far are
   `design/increments/20261222_dp5/notes_dp5.md`.
 - **Where a paced run's loop runs** (§12.2, §12.6). Beside 6 busy processes
   a loop called through `Threads.@spawn` started 14% of its frames late, and
