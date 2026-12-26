@@ -21,16 +21,23 @@ item changes what the spec says, the spec edit is part of the item.
   in design with the user, not prototyped. The checklist is settled, and a few table
   rows and open points are not. All of it is in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`.
+- **A device is required by default** (§11.6, §12.1, §12.4, §13.5, D-138, D-203,
+  D-381, D-396). `should_abort` becomes `required`, `true` by default, and a device
+  that leaves is recorded as `DeviceDeparted`, a termination source of its own. The
+  item also cures a stop request that outlives its run. The stop of a `should_abort`
+  device that leaves at a replay's halt ends the `step!` that continues it. The user
+  approved it on 2026-12-26 to land now, by the light path. It comes before the item
+  below, which builds on it. Not started. The rulings are "Change 1" of
+  `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 - **An abandoned device's hold on later runs** (§11.1, §11.6, §12.4, D-244). A
   device task that outlives the `join_timeout` keeps its handle. Once another run
-  is open it can stage into it, report into its account, and stop it, by its own
-  `stop!` or by the `should_abort` request as it ends. `detach!` revokes `stage!`
-  and `report!` alone, and leaves both stops. A crash or a failed `shutdown!` of
-  such a task no longer reaches the next run (D-567). The item revokes the handle
-  at the timeout. It also rules whether a new run may open while an abandoned task
-  lives, since the old task and a fresh `init!` share the device's hardware, and
-  it corrects §12.4's claim that no task survives a stop. The finding is F-03 of
-  `design/reports/20260915_audit/report.md`, with a probe beside it. Not started.
+  is open it goes on in it, stages into it, stops it, and closes what that run's
+  `init!` opened. The next `run!` is to leave the device out while its old task
+  lives, and its handle is to act on no run until then, nor after a `detach!`. The
+  item corrects the spec where it says that no task survives a stop. The finding is
+  F-03 of `design/reports/20260915_audit/report.md`. The design is settled with the
+  user, and the build is not started. The rulings are "Change 2" of
+  `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 - **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461).
   `init!` leaves the first proposal infinite, so the first attempt takes what
   `h_max` allows. An estimator, Hairer's or another, is to size it. `h_max` is
