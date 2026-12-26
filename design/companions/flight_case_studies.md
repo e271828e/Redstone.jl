@@ -343,7 +343,8 @@ The demo, line by line:
   attach against the actual contract**. An aircraft substitution
   that breaks the binding therefore fails at attach, not with silent garbage
   UDP. That is a new, cheap [§11.2][s11-2] obligation.
-- `attach!(sim, joystick, T16000MBinding())`. The binding is a declarative
+- `attach!(sim, joystick, T16000MBinding(); required = false)`, since the flight
+  can go on without it. The binding is a declarative
   table from axis or button to face name plus conditioning parameters
   (`stick_y = (face = "aircraft.pilot.elevator_axis", expo = 1.0, deadzone =
   0.05)`, `button_3 = (face = "aircraft.pilot.flaps_up_count", as = :count)`).

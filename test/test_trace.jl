@@ -1239,6 +1239,18 @@ end
 struct ExitStopper <: AbstractDevice end
 loop(::ExitStopper, handle) = (while running(handle); wait_next_snapshot(handle); end; stop!(handle))
 
+# It asks for a stop once the device behind `ahead` has left, at the run's end too.
+struct LastStopper <: AbstractDevice
+    ahead::DeviceHandle
+end
+function loop(dev::LastStopper, handle)
+    while running(handle)
+        wait_next_snapshot(handle)
+    end
+    timedwait(() -> istaskdone(dev.ahead.writer.task), 10.0) === :ok && stop!(handle)
+    nothing
+end
+
 function trace_departure_past_halt()
     @testset "a departure at a replay's halt leaves the next step! alone, and a stop! ends it (§12.1, §12.4, §12.7)" begin
         (_, trc) = recorded_run()
@@ -1253,6 +1265,34 @@ function trace_departure_past_halt()
             record = termination(sim)
             @test (record === nothing ? nothing : record.source) === source
         end
+    end
+
+    # Paused, so the departure lands ahead of the recording's end on every layout.
+    @testset "a required device that leaves or fails its init! ends a replay (§12.4, §12.7, D-569)" begin
+        (_, trc) = recorded_run()
+        for (dev, how) in ((Pad("p"), :returned), (BadInit(), :init_failed))
+            sim = built_twin()
+            attach!(sim, dev, Enumerated())
+            replay!(sim, trc)
+            pause!(sim)
+            _, ended = Test.collect_test_logs(() -> ends_while_paused!(sim))
+            @test ended
+            @test lifecycle(sim) === :stopped && mode(sim) === :replay
+            @test sim.run.frame == trc.header.frame
+            @test termination(sim).source === DeviceDeparted("device 1 ($(nameof(typeof(dev))))", how)
+        end
+    end
+
+    @testset "a stop! issued at a replay's halt stands though a required device left first (§12.1, §12.7, D-570)" begin
+        (_, trc) = recorded_run()
+        sim = built_twin()
+        ahead = attach!(sim, TailProbe(), Enumerated())
+        attach!(sim, LastStopper(ahead), Enumerated())
+        replay!(sim, trc)
+        run!(sim)
+        @test lifecycle(sim) === :initialized && mode(sim) === :live
+        @test step!(sim; frames = 3) == 0
+        @test termination(sim).source === ControlRequestedStop("device 2 (LastStopper)")
     end
 end
 

@@ -143,7 +143,7 @@ function test_roster()
         dev, greedy = Pad("d1"), Pad("gui")
         attach!(sim, dev, Enumerated("a"); required = false)
         # greedy last: exactly what is left
-        greedy_handle = attach!(sim, greedy, Greedy())
+        greedy_handle = attach!(sim, greedy, Greedy(); required = false)
         @test sim.data_plane.roster[2].handle.writer.faces == [:b]
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(greedy_handle, "b" => 5.0)

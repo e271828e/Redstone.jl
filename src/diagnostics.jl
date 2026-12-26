@@ -1857,7 +1857,7 @@ message(d::UnboundedRun) =
     (isempty(d.ignored) ? "the model publishes no stop request" :
      "ignores every stop request the model publishes, $(_faceset(d.ignored))") *
     " — nothing in the model or the clock can end it, so it runs until a " *
-    "control-plane stop: `stop!(sim)`, a device's stop button, or the operator " *
+    "stop: `stop!(sim)`, a device's stop button, a required device leaving, or the operator " *
     "interrupt, which is the sanctioned escape from this configuration. Give " *
     "`run!` a finite `t_end`, or " *
     (isempty(d.ignored) ? "the model a `StopFlag` port, such as a `StopRequest`," :

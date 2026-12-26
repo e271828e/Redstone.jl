@@ -106,9 +106,10 @@ printable fact of the run — who writes what, decided before the first frame.
 One consequence is deliberate and worth stating early: **device death is not
 detach**. A task that crashes, returns voluntarily, or loses its hardware
 mid-run simply stops filling its cell; the [§12.2][s12-2] heartbeat reports the death
-by name, and the entry — claims included — persists to run end. The orphaned
-root inputs hold their last-drained values, and the GUI renders the fact where the
-user is looking ("claimed by `T16000M` — task dead", [§11.7][s11-7]). Recovery is
+by name, and the entry — claims included — persists to run end. A device attached
+as `required`, as by default, stops the run there. With `required = false` the run
+goes on. The orphaned root inputs hold their last-drained values, and the GUI
+renders the fact where the user is looking ("claimed by `T16000M` — task dead", [§11.7][s11-7]). Recovery is
 between runs: stop, `detach!`, then `init!` for a fresh trajectory or
 `replay!`-to-end + `run!` to continue the interrupted one ([§12.7][s12-7]).
 

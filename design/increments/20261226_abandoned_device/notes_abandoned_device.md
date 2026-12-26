@@ -4,69 +4,37 @@ The rulings come from a design discussion with the user on 2026-12-26. They cove
 two changes, in this order. The first renames `should_abort` and turns it on by
 default. The second deals with a device task that outlives the `join_timeout`.
 
-## State, 2026-12-26, at the handover
+## State, 2026-12-26
 
 - Every ruling under "Change 1" and "Change 2" is the user's. Nothing is left open
   in the design.
-- **Change 1 is on master as `01cc6345`, not pushed.** It is D-569 and D-570. The cold
-  review is in, and none of its findings is fixed. They are the next step, below.
-- **Change 2 is not started.** The user has settled its design and has not been asked
-  for the go-ahead since. Their last word is "Before change 2, I think a handover would
-  be a good idea."
-- No push is approved. Master is ahead of origin by more than this work, since the
-  frame removal's notes commit there too.
+- **Change 1 is on master as `01cc6345`**, D-569 and D-570. The cold review's findings
+  are fixed in "Fix the required device's review findings". A fresh agent's closing check
+  of that commit is due.
+- **Change 2 is not started and comes next.** The user ruled that it lands ahead of the
+  frame's removal and the first-step estimate, whose sessions wait for it.
+  `frame-removal-opus-2` asks for a message once the last commit to `sim.jl`,
+  `control.jl` and `devices.jl` is in.
+- No push is approved. Master is ahead of origin by more than this work.
 - The code was read at `1a6526fb`, before change 1.
 
-## Next: the review's findings on change 1
+## The review's findings on change 1
 
-The reviewer read `01cc6345` cold. The line numbers are that commit's. The views are the
-coordinator's, taken from the report and not tested. The fixes land as one commit, "Fix
-the required device's review findings", with the full suite before it, and a fresh agent
-gives the closing check.
-
-1. **A `stop!` issued in a replay's tail is lost if a required device left first**
-   (`src/devices.jl:636`, `src/control.jl:188`, `src/sim.jl:1296`). The departure holds
-   the stop word, the `stop!` loses the compare-and-swap, and the run's end then clears
-   the word. `probes/lost_stop.jl` shows it. It breaks D-570's own "a requested stop
-   stays", so it is a defect and needs no ruling.
-   - The reviewer's fix is to write no departure once `stopped` is set, with
-     `_drop_departure!` kept. A small window stays. The reviewer tried it in a copy,
-     and `devices trace lifecycle roster` passed.
-   - A view that closes the window: the wrapper checks `stopped` and writes under the
-     lock on `wake`, as `_report_failure!` does, and `_finish!` sets `stopped` and
-     clears a departure under the same lock. The run's source is read before the tail,
-     so the record loses nothing. The init bracket writes ahead of `stopped = false`
-     and must not check it. `_drop_departure!` at the run's end then goes. Not built.
-   - §12.1's "a required one writes the word then too" and D-570's third bullet and
-     Rationale change with it. The test needs two devices.
-2. **Three `Pad`s are still required beside runs they can stop**: `test_roster.jl:146`,
-   `test_devices.jl:2026` and `test_devices.jl:1326`. The first two missed 1 run in 5000
-   (`probes/test_site_races.jl`, which takes a checkout's path). They need
-   `required = false`. "Such a site shows on one thread", under "Change 1" below, is
-   wrong for them and is to be corrected.
-3. **Sentences the change made false.** All accepted.
-   - `flight_case_studies.md:346` and `:362`, a joystick attached with no keyword whose
-     run goes on; `inbound_periphery_walkthrough.md:107`.
-   - `src/diagnostics.jl:1859`, the `UnboundedRun` message, which leaves out a required
-     device. `test_diagnostics.jl` pins the text.
-   - The spec: `:10707` and `:10725`, the stop and "its issuer"; `:11019` and `:11037`,
-     what starts a shutdown; `:12087`, what ends a replaying run early; `:13234`, "a
-     pending control stop"; `:9221` and the glossary at `:18881`, orphaned claims, which
-     need "where the device is not required".
-4. **Four behaviours have no test**, and `mutants_review.py` holds the mutants that
-   survive: a required device's departure and its failed `init!` in a replay, a
-   departure that ends a paused run, and `run!` clearing an earlier `stop!`. The code is
-   right in the first three (`probes/departure_paths.jl`). A fifth survivor,
-   `interrupt_names_itself`, is older and worth a test if one is cheap.
-5. **Wording.** `src/devices.jl:87` and `:173`, "goes on without any other", is
-   ambiguous; `src/sim.jl:1883` is a double negative; the header at `src/control.jl:3`
-   wants wrapping; `# Design:` tags lack D-569 or D-570 on `TerminationSource`, `run!`,
-   `init!`, `loop` and `_wrap`; D-567 wants an annotation.
-6. **An abandoned required device that leaves late still ends a later `step!`.** Change 2
-   covers it. The fix of 1 already does for `step!`, not for a later `run!`.
-
-The reviewer found the rest sound: the masked clearing, `how` on each path, the init
-bracket, and 0 bytes a frame.
+- **A `stop!` issued at a replay's halt was lost behind a required device's departure**
+  (`probes/lost_stop.jl`). A departure now enters the word only while `stopped` is false,
+  under the lock on `wake`, and `_finish!` sets `stopped` and clears a departure under the
+  same lock. The init bracket writes ahead of `stopped = false` and does not check it.
+  Rejected: the check without the lock, with the clearing kept after the joins. It leaves
+  a second gap, between the check and the write.
+- **A gap remains, accepted by the user.** It runs from the loop's last read of the word
+  to `_finish!`. A `stop!` is lost there only at a replay's halt, only behind a departure
+  that is not a reaction to the halt, and only for a `step!` that follows. That `step!`
+  then advances. `_finish!` could hand back the departure it clears, and the halting
+  replay would end `stopped`. It is not worth its way out through `_tail!`.
+- **An abandoned required device that leaves late no longer ends a later `step!`.** It
+  still ends a later `run!`, which change 2 covers.
+- The mutants of the fix are `mutants_fixes.py`. The three that edited the old clearing
+  left the other sets. Every mutant of the three sets is caught.
 
 ## What was run, and what was not
 
@@ -75,7 +43,7 @@ bracket, and 0 bytes a frame.
 - So did the examples, the docs build and the battery. `mutants_required.py` caught all
   of its ten, and `mutants_review.py` 7 of 12.
 - The comparison of `design/tools/bench` was not run.
-- The gate has to pass again on the tip to be pushed, once the findings are fixed.
+- The gate has to pass again on the tip to be pushed.
 
 ## Decisions the user has not seen
 
@@ -92,9 +60,6 @@ bracket, and 0 bytes a frame.
 - The sessions `frame-removal-opus-2` and `first-step-estimation-opus` commit to master
   in the same checkout. Stage explicit paths, and never touch the frame removal's files.
   Nothing was promised to either.
-- `077ec79a`, the first one's commit, moved the first-step estimate up to second in the
-  work order, ahead of the abandoned device. In this session the user spoke of change 2
-  as the next thing. Ask the user which comes first once the findings are fixed.
 - A commit that touches the spec or the log runs a hook that builds PDFs for about a
   minute, in a worktree too.
 - D-569 and D-570 are the last log entries. The frame removal will take numbers too.
@@ -150,13 +115,14 @@ follows then advances 0 frames and ends the run with
   source for Ctrl-C, which is still a requested stop. Nobody requests a departure.
   The cause of a crash stays in `DeviceCrash` alone.
 - **The stop word holds the source itself** in place of the issuer.
-- **The run's end, after the joins, clears a `DeviceDeparted` from the stop word.**
-  That is the cure of the third defect. A `stop!` from the calling code stays, since
+- **A departure enters the stop word only while the run has not stopped, and the run
+  clears it as it sets the stopped status.** That is the cure of the third defect. A `stop!` from the calling code stays, since
   it is documented to end the next `step!`.
 
 A test beside a device whose `loop` returns or throws mid-run attaches it with
 `required = false`. Without it the run may still pass, since the departure races the
-run's end. Such a site shows on one thread, or by what the device's loop does.
+run's end. One thread does not show every such site. Two missed 1 run in 5000
+(`probes/test_site_races.jl`), so a site is found by what the device's loop does.
 
 ## Change 2: the abandoned device
 

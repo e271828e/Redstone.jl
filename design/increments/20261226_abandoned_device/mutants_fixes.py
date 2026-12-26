@@ -1,0 +1,15 @@
+MUTANTS = [
+    dict(name="departure_past_the_stop", tests=["trace"],
+         edits=[("src/control.jl", "@lock control.wake (@atomic control.stopped) || _request_stop!(control, source)",
+                 "_request_stop!(control, source)")]),
+    dict(name="stop_keeps_departure", tests=["devices"],
+         edits=[("src/sim.jl", "        source isa DeviceDeparted && @atomicreplace control.stop_source source => nothing\n", "")]),
+    dict(name="stop_clears_every_source", tests=["devices"],
+         edits=[("src/sim.jl", "        source isa DeviceDeparted && @atomicreplace", "        source === nothing || @atomicreplace")]),
+    dict(name="failed_init_checks_stopped", tests=["devices"],
+         edits=[("src/sim.jl", "_request_stop!(sim.control, DeviceDeparted(_who(entry), :init_failed))",
+                 "_request_departure!(sim.control, DeviceDeparted(_who(entry), :init_failed))")]),
+    dict(name="log_ahead_of_departure", tests=["devices"],
+         edits=[("src/devices.jl", "        entry.required && _request_departure!(entry.handle.control, DeviceDeparted(_who(entry), how))\n        foreach(caught -> _log_failure(entry, caught...), to_log)\n",
+                 "        foreach(caught -> _log_failure(entry, caught...), to_log)\n        entry.required && _request_departure!(entry.handle.control, DeviceDeparted(_who(entry), how))\n")]),
+]

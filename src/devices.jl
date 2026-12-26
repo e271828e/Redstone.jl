@@ -64,7 +64,7 @@ _assert_attached(handle::DeviceHandle) =
 
 # --- the authoring contract (§11.6) --------------------------------------------
 
-# Design: §11.6, §12.4, §12.4(3), Appendix C, D-366, D-567.
+# Design: §11.6, §12.4, §12.4(3), Appendix C, D-366, D-567, D-569.
 """
     init!(dev::AbstractDevice) -> Nothing
 
@@ -84,7 +84,7 @@ A throw inside `init!` is reported as `DeviceCrash` into the device's
 [diagnostic cell](@ref g-diagnostic-cell) and logged as a warning. `shutdown!`
 runs on the partially initialized device. A device attached as
 [`required`](@ref g-required), as by default, then stops the run before its first
-[frame](@ref g-frame). The run goes on without any other.
+[frame](@ref g-frame). With `required = false` the run goes on without the device.
 """
 init!(::AbstractDevice) = nothing
 
@@ -139,7 +139,8 @@ of its [`Simulation`](@ref). The simulation then abandons the task and reports
 """
 unblock!(::AbstractDevice) = nothing
 
-# Design: §11.6, §12.4, Appendix C, D-102, D-366, D-538, D-539, D-540, D-567.
+# Design: §11.6, §12.4, Appendix C, D-102, D-366, D-538, D-539, D-540, D-567,
+# D-569.
 # This fallback is unreachable, but `check_device` (roster.jl) compares with it
 # through `which` to find a device with no `loop` method of its own.
 """
@@ -170,7 +171,8 @@ calls `running` in every pass never holds a collection back for good.
 
 Whenever the body returns or throws, the framework runs [`shutdown!`](@ref). The
 end of the body, by return or by throw, also stops the run of a device attached as
-[`required`](@ref g-required), as by default. The run goes on without any other.
+[`required`](@ref g-required), as by default. With `required = false` the run goes
+on without the device.
 
 A throw is reported as `DeviceCrash` into the device's
 [diagnostic cell](@ref g-diagnostic-cell) and logged as a warning once `shutdown!`
@@ -606,7 +608,7 @@ function _log_failure(entry::RosterEntry, failure, backtrace)
     nothing
 end
 
-# Design: §11.6, §11.8, §12.2, §12.4, D-567.
+# Design: §11.6, §11.8, §12.2, §12.4, D-567, D-569, D-570.
 # The log comes last, since a logging backend can hang. `last_take` turns true as
 # the run takes the diagnostic cells for the last time (see `_report_failure!`).
 """
@@ -633,7 +635,7 @@ function _wrap(entry::RosterEntry, last_take::Ref{Bool})
         Base.sigatomic_begin()
         caught = _shutdown!(entry)
         caught === nothing || _report_failure!(to_log, entry, caught, last_take)
-        entry.required && _request_stop!(entry.handle.control, DeviceDeparted(_who(entry), how))
+        entry.required && _request_departure!(entry.handle.control, DeviceDeparted(_who(entry), how))
         foreach(caught -> _log_failure(entry, caught...), to_log)
         Base.sigatomic_end()
     end

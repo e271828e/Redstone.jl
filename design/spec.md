@@ -9221,8 +9221,10 @@ does not hold is an error (`NotAttached`, [D-215][d-215]).
 **Device death does not detach** ([D-106][d-106], [D-374][d-374]). A mid-run crash, voluntary exit
 or unplug ([§11.6][s11-6], [§12.4][s12-4]) ends the device's *task*. The staging cell stops
 filling, the heartbeat ([§12.2][s12-2]) shows the death by name, and the roster entry,
-claims included, persists to the end of the run. The [orphaned claims](#g-orphaned-claims) (the claims
-of a device whose task died mid-run) are the accepted cost of the freeze. The
+claims included, persists to the end of the run. Where the device is
+[`required`](#g-required) (one the run needs, as by default), the run stops there.
+Where it is not, the run goes on. The [orphaned claims](#g-orphaned-claims) (the claims
+of a device whose task died mid-run) are then the accepted cost of the freeze. The
 device's root inputs hold their last-drained values and no other writer inherits
 them. The read-only widgets render the orphan visibly, never mysteriously
 ([§11.7][s11-7]). Recovery is between runs. It takes a stop, a `detach!`, and either
@@ -10704,7 +10706,7 @@ deadlock by construction. Riding outside the path through the drain and the
 because [§10.7][s10-7] put [pacing](#g-pacing) (the pacer's wall-clock waits) outside the semantics
 ([D-021][d-021]). Control changes *when* [frames](#g-frame) (iterations of the loop) execute, never
 what they compute, and stop merely truncates the trajectory. This section
-covers, in order, when the loop reads the plane, the stop and its issuer, the
+covers, in order, when the loop reads the plane, the stop and its source, the
 pause, pace and `margin`, and the fields of `Control`, the periphery's own type
 that holds the control plane ([D-256][d-256]).
 
@@ -10722,8 +10724,8 @@ read as a control-plane stop) sets exactly this stop, with no separate entry
 point involved ([§12.4][s12-4], [D-132][d-132]). The loop catches it at one of its unmask
 points, where a deferred Ctrl-C is raised ([§12.4][s12-4]).
 
-**The [stop word](#g-stop-word) carries its issuer** ([D-203][d-203]). The stop word is the control
-plane's stop command, one atomic word holding the source the run is to end with.
+**The [stop word](#g-stop-word) carries the run's source** ([D-203][d-203], [D-570][d-570]). The stop
+word is the control plane's stop command, one atomic word holding the source the run is to end with.
 A requested stop is a `ControlRequestedStop` whose payload is the issuer (the
 device's name, `:code`, or `:interrupt`). A [`required`](#g-required) device that
 leaves (one the run needs, as by default) writes a `DeviceDeparted`
@@ -10746,10 +10748,11 @@ the tail at its first frame top and leaves the simulation `stopped`
 calling code closes an open run without advancing it ([§11.3][s11-3]).
 
 **A departure ends no run but its own** ([D-570][d-570]). Every device leaves as
-its run ends, and a required one writes the word then too. The run's end
-therefore clears a `DeviceDeparted` from the word, once the devices have joined. A
-replay that halts `initialized` would otherwise leave it for the `step!` that
-continues the run ([§12.7][s12-7]). A requested stop stays.
+its run ends, and a replay that halts `initialized` would leave that departure for
+the `step!` that continues the run ([§12.7][s12-7]). A required device therefore
+writes the word only while its run has not stopped. The run clears a
+`DeviceDeparted` from the word as it sets the stopped status. A requested stop
+stays.
 
 **The pause is two verbs on the simulation** ([D-268][d-268]). `pause!(sim)`
 sets the pause flag and `resume!(sim)` clears it, from any task and in any
@@ -11016,9 +11019,10 @@ each render.
 
 ### 12.4 Shutdown protocol
 
-A run ends when its time is up, when someone stops it, or when the model
-itself says so. Whatever the cause, the same work has to happen. The loop
-has to stop on a [boundary](#g-boundary) (a published consistency point).
+A run ends when its time is up, when someone stops it, when a device it needs
+leaves, or when the model itself says so. Whatever the cause, the same work has
+to happen. The loop has to stop on a [boundary](#g-boundary) (a published
+consistency point).
 The task each [device](#g-device) (any attached participant in the
 periphery) runs on has to be woken out of whatever it was blocked on. Every
 resource acquired for the run has to be released before `run!` returns.
@@ -11034,14 +11038,15 @@ interactive session), which enters the tail rather than bypassing it.
 initiated it ([D-030][d-030]). Steps (6) and (7) specify what happens when a
 device task or the loop itself ends first.
 
-1. Initiation. Three events start a shutdown. Either `t_end` is reached, or a
+1. Initiation. Four events start a shutdown. Either `t_end` is reached, or a
+   [`required`](#g-required) device (one the run needs, as by default) leaves, or a
    stop is issued on the [control plane](#g-control-plane) (the separate atomic surface carrying
    pause, pace and stop), or a [stop request](#g-stop-request) the advance honours reads
    `STOP_REQUESTED` in the just-published [snapshot](#g-snapshot) ([D-316][d-316]). A stop request is an
    output port of the framework enum `StopFlag`, and a snapshot is the
    per-boundary publication. The control-plane stop's issuers are a front end
    ([D-310][d-310]), a device handle, code, or an operator interrupt (Ctrl-C, treated
-   below). The third event is model-detected termination ([§13.5][s13-5]). The loop never
+   below). The last event is model-detected termination ([§13.5][s13-5]). The loop never
    stops mid-boundary. It always completes the [boundary sequence](#g-boundary-sequence) in progress,
    which a stop at [`t*`](#g-t) (the localized event time) places inside a [frame](#g-frame), one
    iteration of the loop. The loop then publishes the final snapshot. Only then
@@ -11076,9 +11081,8 @@ device task or the loop itself ends first.
    snapshot preceding the join ([D-201][d-201], [D-203][d-203]).
 6. Device-initiated paths. A device exits voluntarily when its loop body
    returns, at a peer's EOT, for instance. The return alone signals the exit ([§11.6][s11-6]).
-   Where the device is [`required`](#g-required) (the per-attachment failure policy, an
-   `attach!` keyword, `true` by default), the wrapper's exit path also stops the
-   run, as a `DeviceDeparted` ([§13.5][s13-5]). Otherwise the sim
+   Where the device is `required` (an `attach!` keyword, `true` by default),
+   the wrapper's exit path also stops the run, as a `DeviceDeparted` ([§13.5][s13-5]). Otherwise the sim
    continues with the device's *task* absent. Its [staging cell](#g-staging-cell) (where the
    device's pending write batch waits between drains) stops filling, and the
    loop is structurally indifferent. Its [roster](#g-roster) entry and its [claims](#g-claim) persist to
@@ -12084,9 +12088,9 @@ the trace header records no policy. So a replay of a live run that ignored some
 must pass the same `ignore_stop_requests`.
 
 One halt is not available. Devices run under `run!` alone, and a `run!` that ends
-before the recording does so by `t_end`, a stop request or `stop!`, which closes
-its run. A paced replay with devices therefore cannot halt midway and stay open
-([D-561][d-561]).
+before the recording does so by `t_end`, a stop request, `stop!` or a required
+device's departure, which closes its run. A paced replay with devices therefore
+cannot halt midway and stay open ([D-561][d-561]).
 
 The halt flips the mode only at the recording's end. A frame budget that runs
 out halts the loop at a frame top, leaving the simulation `initialized`
@@ -13231,10 +13235,10 @@ authored [condition](#g-condition) (the path-addressed sparse overlay that sets 
 already terminal ends the run at `t₀` with that snapshot final, integrating
 nothing. A run that starts later ends where it started, advancing no frame.
 
-**The sources are consulted in a fixed order** ([D-203][d-203]). The loop checks a pending
-control stop at frame top, then `t_end`, then the stop requests at each
+**The sources are consulted in a fixed order** ([D-203][d-203]). The loop checks the
+stop word at frame top, then `t_end`, then the stop requests at each
 publication. A boundary's publication precedes the frame top that follows it, so
-a request holding at a boundary is recorded over a control stop or a `t_end` met
+a request holding at a boundary is recorded over a stop word or a `t_end` met
 there ([D-268][d-268], [D-413][d-413]).
 
 Authors are taught that stop requests are sampled at completed boundaries, and
@@ -18878,7 +18882,8 @@ wait or pause-block unmask point. The run then takes the ordinary graceful
 Ctrl-C can cut a frame, and that frame is a failure ([§13.4][s13-4]). Outside
 the REPL, SIGINT still kills the process ([§12.4][s12-4], [§12.1][s12-1]).
 
-<a id="g-orphaned-claims"></a>**orphaned claims** — the [claims](#g-claim) of a [device](#g-device) whose task died mid-run. Death
+<a id="g-orphaned-claims"></a>**orphaned claims** — the [claims](#g-claim) of a [device](#g-device) whose task died mid-run,
+in a run that goes on because the device is not [required](#g-required). Death
 is not detach. The [roster](#g-roster) entry and claims persist to run end, the [root
 inputs](#g-root-input) hold their last-drained values, and the GUI renders the fact in the
 widget's source label. Recovery is between runs ([§11.3][s11-3]).

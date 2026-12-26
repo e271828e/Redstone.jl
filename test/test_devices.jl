@@ -423,6 +423,20 @@ function stop_while_paused(sim, request)
     ended
 end
 
+# Run a paused simulation and return whether it ended with no `resume!` (§12.1).
+# A departure holds the stop word, so a watchdog's `stop!` would not free a run
+# that ignores it. A `resume!` does, and `t_end` ends the run a frame later.
+function ends_while_paused!(sim)
+    returned = Threads.Atomic{Bool}(false)
+    watchdog = Threads.@spawn timedwait(() -> returned[], 10.0) === :ok || (resume!(sim); false)
+    try
+        run!(sim; t_end = 0.1)
+    finally
+        returned[] = true
+    end
+    fetch(watchdog)
+end
+
 # One `pause!`/`resume!` round, the flag read back through `paused` after each.
 pause_round(sim) = (pause!(sim); was_paused = paused(sim); resume!(sim); (was_paused, paused(sim)))
 
@@ -1114,6 +1128,25 @@ function _test_devices_1()
         @test sim.run.frame == 5 && termination(sim).source === EndTimeReached()
     end
 
+    @testset "a required device that leaves ends a paused run at that frame top (§12.1, §12.4(6))" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        attach!(sim, Pad("p"), Enumerated("a"))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        pause!(sim)
+        @test ends_while_paused!(sim)
+        @test sim.run.frame == 0 && !paused(sim)
+        @test termination(sim).source === DeviceDeparted("device 1 (Pad)", :returned)
+    end
+
+    @testset "run! drops a stop! issued before it, and an interrupt keeps one already pending (§12.1, §12.4)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        stop!(sim)
+        @test _interrupt_source(sim, String[]) === ControlRequestedStop(:code)
+        run!(sim; t_end = 0.3)
+        @test sim.run.frame == 3 && termination(sim).source === EndTimeReached()
+    end
+
     @testset "a required device that crashes stops the run (§12.4(6))" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Crasher(), Enumerated("a"))
@@ -1164,10 +1197,27 @@ function _test_devices_1()
         seen = []                                # what held as the wrapper logged
         backend = CallingBackend() do text
             startswith(text, "DeviceCrash from $who: ") &&
-                push!(seen, (copy(dev.log), @atomic sim.control.stop_source))
+                push!(seen, (copy(dev.log), (@atomic sim.control.stop_source) !== nothing ||
+                                            @atomic sim.control.stopped))
         end
         Base.CoreLogging.with_logger(() -> run_to_device_stop!(sim), backend)
-        @test seen == [([:loop, :shutdown], DeviceDeparted(who, :crashed))]
+        @test seen == [([:loop, :shutdown], true)]
+        @test termination(sim).source === DeviceDeparted(who, :crashed)
+    end
+
+    @testset "a run's stop clears a departure from the stop word and lets none in after it (§12.1, §12.4, D-570)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        control, departure = sim.control, DeviceDeparted("device 1 (Pad)", :returned)
+        @atomic control.stopped = false          # as inside a run
+        _request_departure!(control, departure)
+        @test (@atomic control.stop_source) === departure
+        _finish!(sim)
+        @test (@atomic control.stop_source) === nothing
+        _request_departure!(control, departure)
+        @test (@atomic control.stop_source) === nothing
+        stop!(sim)
+        _finish!(sim)                            # an interrupted tail repeats it
+        @test (@atomic control.stop_source) === ControlRequestedStop(:code)
     end
 
     @testset "the run's last take waits for a report under way, and a later one is only logged (§11.8, D-567)" begin
@@ -1323,7 +1373,7 @@ function _test_devices_2()
     @testset "report! by roster entry files a crash in that entry's cell alone, with no beat (§12.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), Enumerated("a"); required = false)
-        attach!(sim, Pad("q"), Enumerated("b"))
+        attach!(sim, Pad("q"), Enumerated("b"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         run!(sim; t_end = 0.2)
         @test lifecycle(sim) === :stopped
@@ -2023,7 +2073,7 @@ function _test_devices_2()
 
     @testset "a device's staged write sits in its own cell until the drain, and a view's source reads the snapshot (§11.4, §11.7)" begin
         sim = Simulation(panel_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        enumerated_handle = attach!(sim, Pad("a"), Enumerated("in"))
+        enumerated_handle = attach!(sim, Pad("a"), Enumerated("in"); required = false)
         greedy_handle = attach!(sim, Pad("b"), Greedy(); required = false)
         init!(sim, set(u = (in = 1.0, gain_in = 2.0)))
         views = port_views(enumerated_handle)

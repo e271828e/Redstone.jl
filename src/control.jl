@@ -1,10 +1,11 @@
 # The termination sources (§13.5), the control plane (§12.1) and the pacer
 # (§10.7). The control plane holds the atomic words any task may write, the
-# publication wait (§12.3) and the join cap (§12.4). The pacer waits by a hybrid sleep-then-spin (§12.2). sim.jl
-# defines the verbs over both, and `PacerStatus` lives in dataplane.jl.
+# publication wait (§12.3) and the join cap (§12.4). The pacer waits by a hybrid
+# sleep-then-spin (§12.2). sim.jl defines the verbs over both, and `PacerStatus`
+# lives in dataplane.jl.
 
 # Design: §11.6, §12.4, §13.4, §13.5, §13.6, Appendix B, Appendix C, D-203,
-# D-268, D-316.
+# D-268, D-316, D-570.
 """
     TerminationSource
 
@@ -182,12 +183,11 @@ function _request_stop!(control::Control, source::Union{ControlRequestedStop,Dev
 end
 
 # Design: §12.1, §12.4, D-570.
-# A halted replay stays `initialized`, and the `step!` that continues it reads the
-# word a run left. A `stop!` is kept for that `step!`.
-"""Clear the stop word of a departure, which ends no run but its own."""
-function _drop_departure!(control::Control)
-    source = @atomic control.stop_source
-    source isa DeviceDeparted && @atomicreplace control.stop_source source => nothing
+# `_finish!` sets `stopped` and clears a departure under the same lock, so none
+# enters the word of a run that has ended.
+"""Write a device's departure into an empty stop word unless the run has stopped."""
+function _request_departure!(control::Control, source::DeviceDeparted)
+    @lock control.wake (@atomic control.stopped) || _request_stop!(control, source)
     nothing
 end
 

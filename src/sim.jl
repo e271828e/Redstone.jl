@@ -1125,7 +1125,7 @@ end
 
 # Design: §10.3, §10.4, §10.7, §11.1, §11.2, §11.3, §11.8, §12.1, §12.2, §12.4,
 # §12.6, §13.4, §13.5, §13.6, D-218, D-255, D-260, D-268, D-269, D-310, D-316,
-# D-317, D-445, D-449.
+# D-317, D-445, D-449, D-570.
 """
     run!(sim::Simulation; pace = Inf, margin = 0.003, t_end = Inf,
          ignore_stop_requests = ()) -> Nothing
@@ -1293,7 +1293,6 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, pacer::Union
             ends && _tail!(sim, live, tasks)
         finally                               # whatever the tail throws, the run ends
             _discard_late_staging!(sim)       # §12.7: a replay's staging past its last top
-            _drop_departure!(control)         # past the joins, so every device in time has left
             stepped || @lock control.wake (last_take[] = true)
             residue = ends ? _sweep_tail!(sim) : nothing   # the run's last take (§11.8)
             foreach(writer -> writer.task = nothing, plane.writers)
@@ -1359,17 +1358,17 @@ function _init_devices!(sim::Simulation, roster, live)
     nothing
 end
 
-# Design: §12.1, §12.3, §12.4, §13.6, D-268.
-"""Set the sticky status, clear the pause and wake every waiter, idempotently."""
+# Design: §12.1, §12.3, §12.4, §13.6, D-268, D-570.
+"""Set the sticky status, clear the pause and a departure, and wake every waiter, idempotently."""
 function _finish!(sim::Simulation)
     control = sim.control
-    @atomic control.stopped = true
-    @atomic control.paused = false
-    lock(control.wake)
-    try
+    @lock control.wake begin
+        @atomic control.stopped = true
+        @atomic control.paused = false
+        # A departure ends no run but its own, and a halted replay's `step!` reads the word.
+        source = @atomic control.stop_source
+        source isa DeviceDeparted && @atomicreplace control.stop_source source => nothing
         notify(control.wake)
-    finally
-        unlock(control.wake)
     end
     nothing
 end
@@ -1880,8 +1879,8 @@ writes and control the run. The device's `loop` receives the same handle.
 The run needs the device unless `required = false`. A
 [`required`](@ref g-required) device that leaves stops the run, which ends with a
 [`DeviceDeparted`](@ref) source. It leaves when its loop returns or crashes, or when
-its `init!` fails. Without a device that is not required, the run continues, and the
-device's claim holds until [`detach!`](@ref). A device that does its work and returns
+its `init!` fails. With `required = false` the run continues without the device, whose
+claim holds until [`detach!`](@ref). A device that does its work and returns
 early, such as one that stages a single value, is attached with `required = false`.
 
 `attach!` is refused as `ServiceLifecycle` while `initialized` or `running`, and
