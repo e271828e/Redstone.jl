@@ -6,8 +6,8 @@ and they stay fixed as items settle.
 
 ## State, 2026-12-26
 
-- In design. Item 21 is settled, and the loop unit with it. The rest of the
-  checklist is open.
+- In design. Items 21 and 22 are settled, and the loop unit with them. The rest
+  of the checklist is open.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -59,7 +59,7 @@ user's rulings.
 | 19 | Last frame and clock resolution limit | the last position on that unit | simpler |
 | 20 | `localization_tol · Δt_frame` | `localization_tol · h_max` | open |
 | 21 | `localization_budget` per frame | per loop unit | settled |
-| 22 | One `StepFloor` report per frame, one `ChatteringBudget` per event per frame | the loop unit | open |
+| 22 | One `StepFloor` report per frame, one `ChatteringBudget` per event per frame | one per episode | settled |
 | 23 | Debt threshold `5·Δt_frame/p` | a wall-clock constant | goes with 12 |
 | 24 | Steps-per-frame line and chart row in `show` | dropped or restated | cosmetic |
 | 25 | `dt_frame` in the descriptor | dropped | breaks the inspector's format |
@@ -72,10 +72,7 @@ the next section.
 Reports and tolerances:
 
 - [x] **21, `localization_budget`.** Settled, see below.
-- [ ] **22, the `StepFloor` and `ChatteringBudget` reports.** When does each
-  report, and when may it report again? One per unit floods under steady
-  chatter. Proposed: report when an event first exhausts the budget, and again
-  only after a unit in which it did not.
+- [x] **22, the `StepFloor` and `ChatteringBudget` reports.** Settled, see below.
 - [ ] **11, the diagnostics fold.** A cell keeps 16 values per fold, then the
   first of each new kind. Does that cap still limit anything when every unit
   folds?
@@ -170,6 +167,22 @@ Rejected:
 - *A count of consecutive localized steps, reset by a quiet step.* The relay
   switched 18 times with no quiet step between, so a budget of 8 would condemn
   it. D-446 already rejects it.
+
+**22. `ChatteringBudget` and `StepFloor` report once per episode.** An episode
+opens at the first unit with the fault, which files the report. It lasts through
+every following unit with the fault, and the first clean unit ends it.
+`ChatteringBudget` keeps an episode per event, whose fault is a crossing that the
+spent budget left unlocalized. `StepFloor` keeps one for the model, whose fault is
+a step taken at the floor. The report gives no duration.
+
+The reason is steady trouble. A unit can be one step long, so a report per unit
+would file one at almost every step.
+
+Rejected:
+
+- *One report per unit, as per frame today.* It is the flood above.
+- *The episode's duration in the report.* The user needs none, and it would delay
+  the report to the episode's end or take a second one.
 
 ## Figures
 
