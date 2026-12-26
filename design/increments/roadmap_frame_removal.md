@@ -17,7 +17,7 @@ and a trajectory that moves without a reason of its own is a mistake.
 
 | Part | Items | State |
 |---|---|---|
-| 1. The clock's limit | 18 and 19 | not started |
+| 1. The clock's limit | 18 and 19 | open since 2026-12-27, on the branch `clock_limit` |
 | 2. Pacing | 12, 13 and 23 | not started |
 | 3. The removal | all the others | not started |
 | 4. The inspector | 25, in `RedstoneInspector.jl` | not started |
