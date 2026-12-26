@@ -7,8 +7,8 @@ and they stay fixed as items settle.
 ## State, 2026-12-26
 
 - In design. Every item of the checklist is settled, with the terms step and
-  substep, and so are the rows of the table but 14 and 25, whose verdicts were shown
-  to the user and not ruled on.
+  substep, and so are the rows of the table but 25, whose verdict was shown to the user
+  and not ruled on.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -52,7 +52,7 @@ user's rulings.
 | 11 | Diagnostics fold | the step's end | settled |
 | 12 | Pacer deadline | the wall clock | settled |
 | 13 | Yield with devices attached | the wall clock | settled |
-| 14 | Table freshness, and the notice after a drain that wrote | the step's start | one rule for every substep after an advance's first |
+| 14 | Table freshness, and the notice after a drain that wrote | the step's start | settled |
 | 15 | `frame_top!` hook | `step_start!`, at the step's start | same role |
 | 16 | `frame!(model, k)` | `step!(model)` | settled |
 | 17 | Default and cap of `h_max` | none, required under every method for now | settled |
@@ -425,6 +425,35 @@ Rejected:
   so the two share one function. It amends D-471. A count of steps between ticks is not
   added, since it differs from one span to the next and `h_max` is printed.
 
+**14. The rules on the table and on the notice move from the frame to the step.** The
+first stage of a substep reuses the table that the last boundary settled, unless the
+step's start says otherwise.
+
+| Before the substep | Table | Notice |
+|---|---|---|
+| a boundary, with nothing drained | reused | none |
+| a drain that wrote | swept | raised |
+| the start of a call | swept | none |
+| a `t*` inside the step | reused | the handler's, already raised |
+| a stop that cut the step | reused | none |
+
+- The first step of a call sweeps, since the loop cannot vouch for the table. A restore
+  leaves it stale, and so can an internal such as `apply!`. The sweep changes no value.
+- That step raises no notice. Every public write between calls raises its own, by the
+  drain or by `overlay!`, and a restore raises none on purpose. A call's start is not
+  part of the trajectory, and a notice there would move it. `BS3` took 1337 boundaries
+  for 1529 with one at each of 600 calls.
+- `step_start!` returns whether it wrote, as `frame_top!` does, and `settled!` writes
+  nothing.
+- A loop over `step!(model)` sweeps at every step, where it did at every frame. That
+  costs 5% to 7% on oscillators, and at most a quarter under `RK4` and a half under
+  `Heun`, with one sweep per boundary.
+
+Rejected:
+
+- *A keyword by which the caller of `step!(model)` vouches for the table.* A wrong claim
+  gives wrong values in silence, and `step!(sim; steps = n)` reuses the table already.
+
 **21. `localization_budget` counts the `t*` of one step, and the count resets when
 the step closes.** The step already carries the drain and the control reads, so the
 budget takes no window of its own. The count is zero wherever a step ends, so a
@@ -751,6 +780,19 @@ at 1 s ended the run at 5 s.
 `probes/clock_integers.jl` measures the arithmetic of items 18 and 19, and
 `probes/nothing_ahead.jl` runs today's shaping rule toward an infinite distance. The
 origin's clock came out the same under three units.
+
+`probes/freshness.jl` times a step of item 14 with its table reused and swept again.
+
+| Method | Oscillators | Reused | Swept again |
+|---|---|---|---|
+| `RK4` | 1 | 160 ns | 169 ns |
+| `RK4` | 20 | 486 ns | 510 ns |
+| `Heun` | 1 | 114 ns | 121 ns |
+| `Heun` | 20 | 344 ns | 368 ns |
+
+The same probe raises a notice at every step of the `BS3` oscillator, which then takes
+540 steps for 662. The accuracy was not compared. `probes/split_notice.jl` raises one at
+each call of a split run. As today the split run matches the whole one to the bit.
 
 `probes/fold.jl` measures the quiet take and the flood of item 11, on four
 threads.
