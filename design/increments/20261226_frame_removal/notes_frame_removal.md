@@ -622,7 +622,7 @@ forgiven, where today it can be repaid.
   most ten a second, and each names time that was lost.
 - `overruns` counts the steps at which the debt grew, as it counts frames today.
 
-**25. The descriptor's format goes to 6.0, and the inspector follows later.** The
+**25. The descriptor's format goes to 6.0, and the inspector follows at once.** The
 deployment's body loses `dt_frame`. `localization_tol` goes too, for
 `localization_reltol` or `localization_abstol`, whichever the deployment holds (item 20).
 
