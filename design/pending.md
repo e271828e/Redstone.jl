@@ -17,8 +17,8 @@ item changes what the spec says, the spec edit is part of the item.
   of a step, one pass of the loop, never longer than the substep that opens it.
   Pacing moves to the wall clock. It comes before the floor start and
   Dormand–Prince below, which build on the step control it changes. Stage reached:
-  in design with the user, not prototyped, its three pacing items proposed and
-  unruled. The checklist, the decisions and the handover are in
+  in design with the user, not prototyped. The checklist is settled, and a few table
+  rows and open points are not. All of it is in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`.
 - **An abandoned device's hold on later runs** (§11.1, §11.6, §12.4, D-244). A
   device task that outlives the `join_timeout` keeps its handle. Once another run
@@ -170,6 +170,12 @@ item changes what the spec says, the spec edit is part of the item.
   to take on one task at a time. The ruling and its evidence are in
   `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`,
   section 3.
+  It owes two notes from the frame's removal, whose rulings are items 12 and 17 of
+  `design/increments/20261226_frame_removal/notes_frame_removal.md`. A
+  hardware-in-the-loop run sets `lead = 0` and sizes its step for the loop's
+  bandwidth, since the time between two waits sets the phase error. A paced run or
+  one with devices sets `h_max` under an adaptive method, since no input lands
+  until a step ends.
 
 ## Unordered
 

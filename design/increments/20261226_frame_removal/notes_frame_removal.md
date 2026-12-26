@@ -6,75 +6,25 @@ and they stay fixed as items settle.
 
 ## State, 2026-12-26
 
-- In design. Items 4 to 7, 9, 11, 16, 17, 20 to 22 and 26 are settled, with the
-  terms step and substep. Items 12, 13 and 23 are proposed and not ruled.
+- In design. Every item of the checklist is settled, with the terms step and
+  substep. The verdicts of table rows 1, 8, 10, 14, 18, 19, 24 and 25 were shown to
+  the user and not ruled on.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
-  the user's request, so that this analysis stands on its own. It is to be
-  compared with these notes before the prototype.
+  the user's request, so that this analysis stands on its own. Whether to compare it
+  with these notes before the prototype is the user's to say.
 
-## Handover, 2026-12-26
+## Open points
 
-The session `frame-removal-opus` led this design and hands it over here. Its successor
-deletes this section once it has taken over.
-
-**Read first**, in this order: this file, `design/rules/increment_rules.md`, and the
-bullet at the top of `design/pending.md`. The user's own instructions ask for a slow,
-stepwise discussion with concrete examples, and for a proposal before any edit.
-
-**The user's rulings** are the "Decisions" section and "Found on the way". Items were
-settled one at a time in discussion. From the user came the run's stops and the `Run`
-as their owner, the two forms of the localization tolerance, and the wish to keep
-`h_max` optional and out of the answer for `t_end`. This session proposed the names,
-`land_at`, `steps`, `t_until` and step/substep, and the user accepted them. Rejected by
-the user: `h_max` required under every method. The verdicts of table rows 1, 8, 10, 14,
-18, 19, 24 and 25 were shown and never ruled on.
-
-**Asked and not answered.** The last message put items 12, 13 and 23 to the user as
-the checklist now states them, and asked "Do you agree with these?". The handover came
-in reply, so nothing is approved.
-
-**Next.**
-
-1. Get the answer on 12, 13 and 23, and record it.
-2. Go through the unruled rows and the open points below.
-3. Ask whether to read `design/reports/20261223_frame_removal`. The user asked for it to
-   stay unread, for an unbiased view. That it be compared with these notes before the
-   prototype is this session's idea, and the user has not approved the reading.
-4. The opening of the increment, by `increment_rules.md`: the branch, its worktree and
-   the prototype. None exists.
-
-**Open points this session noticed and did not raise with the user.**
+Not yet discussed with the user.
 
 - A stop within a few ulps of a due instant or of another stop. `t_end` has a slack
   rule, and `land_at` has none written.
-- Whether `Pacer`'s overruns count steps at which the debt grew, as they count frames.
 - What refuses an origin or bounds a run (row 19) under an adaptive method with nothing
   discrete, which has no lattice. `h_min` is the likely gap.
 - `ReplayDiscardedStaging` names a frame today. It would name a time.
 - Whether `StepFloor` is renamed, since the floor is a substep's.
-
-**Not tested.** Nothing ran in the suite, since nothing in `src/` changed. Every figure
-comes from a probe that overrides the loop in its own session, on an oscillator and a
-relay. The pacing figures are single 3 s runs on a machine in use, with no device. The
-largest lateness of some of them, up to 8 ms, is unexplained. The cost of a yield is
-D-535's figure and was not measured again.
-
-**Other sessions.** `scaled-step` holds the shortened-step item, in
-`design/increments/20261226_shortened_step/`, and committed `f17bc900`. Its measure with
-real ticks, 946 attempts for 1365, is the better one for a tick every 0.1 s than the
-table under "Found on the way". `abandoned-device` was idle and holds nothing here.
-Nothing was promised to either. They share this working tree, so stage explicit paths.
-
-**Unpushed.** Everything since `eb613bd7` is on local master and not pushed, `f17bc900`
-of `scaled-step` included. The user has not asked for a push.
-
-**Scratch.** In `/private/tmp/claude-501/s/113552466414/scratchpad`, this session's are
-`probe/`, `arm.jl`, `arm2.jl`, `cutctl.jl`, `duecost.jl`, `poscost.jl`, `stops.jl`,
-`fold.jl`, `f.out` and `u.out`. What the notes rest on is in `probes/`, so they can go.
-The other files there are not this session's. The worktree
-`Redstone.jl-worktrees/tutorial_baseline` belongs to other work.
 
 ## Why
 
@@ -111,8 +61,8 @@ user's rulings.
 | 9 | Trace ordinal | the time of the drain | settled |
 | 10 | `frame` in `Snapshot`, `Series`, `Checkpoint` | none, `boundary` and `t` remain | drop |
 | 11 | Diagnostics fold | the step's end | settled |
-| 12 | Pacer deadline | the wall clock | open |
-| 13 | Yield with devices attached | the wall clock | open |
+| 12 | Pacer deadline | the wall clock | settled |
+| 13 | Yield with devices attached | the wall clock | settled |
 | 14 | Table freshness, and the notice after a drain that wrote | the step's start | one rule for every substep after an advance's first |
 | 15 | `frame_top!` hook | `step_start!`, at the step's start | same role |
 | 16 | `frame!(model, k)` | `step!(model)` | settled |
@@ -122,7 +72,7 @@ user's rulings.
 | 20 | `localization_tol · Δt_frame` | a fraction of the step's length, or seconds | settled |
 | 21 | `localization_budget` per frame | per step | settled |
 | 22 | One `StepFloor` report per frame, one `ChatteringBudget` per event per frame | one per episode | settled |
-| 23 | Debt threshold `5·Δt_frame/p` | a wall-clock constant | goes with 12 |
+| 23 | Debt threshold `5·Δt_frame/p` | a wall-clock constant | settled |
 | 24 | Steps-per-frame line and chart row in `show` | dropped or restated | cosmetic |
 | 25 | `dt_frame` in the descriptor | dropped | breaks the inspector's format |
 | 26 | Instants that no step crosses, as the frame tops are | the run's stops, `land_at`, optional | settled |
@@ -158,15 +108,9 @@ Advancing and halting:
 The outside:
 
 - [x] **9, the trace's key.** Settled, see below.
-- [ ] **12, the pacer's deadline.** Proposed: at a step's start the loop waits for its
-  deadline only where it is more than `lead` ahead of the wall clock. `lead` is a
-  keyword of `run!` beside `margin`, in seconds of wall time, 10 ms by default. It
-  bounds how stale an input can be, which `Δt_frame` sets today.
-- [ ] **13, the yield with devices attached.** Proposed: D-535's rule, with an interval
-  of 1 ms where devices are attached and 10 ms where none is.
-- [ ] **23, the debt threshold.** Proposed: a constant 100 ms of wall time, five of
-  today's 20 ms frames. A single late step of about a second is then forgiven, where
-  today it is repaid.
+- [x] **12, the pacer's deadline.** Settled, see below.
+- [x] **13, the yield with devices attached.** Settled, see below.
+- [x] **23, the debt threshold.** Settled, see below.
 
 ## Decisions
 
@@ -445,7 +389,7 @@ first of each kind it lacks, and counts the rest. The cap is per take.
   values in 1 s with a take every 20 ms, and all 9991 with one every 5 µs.
 - An unpaced run of a small model already takes that often, since its frame lasts
   a few microseconds.
-- A paced run stays protected if item 12 settles as proposed. The loop runs a
+- A paced run stays protected under item 12. The loop runs a
   burst of steps and waits, and a flood during the wait lands in one take.
 - A quiet take costs about 9 ns per cell.
 
@@ -477,6 +421,62 @@ Rejected:
 - *An absolute width alone.* No default suits every model, as D-446 says.
 - *Both widths at once, the larger one winning,* as an integrator's tolerances
   combine. A user who sets a tight absolute width would see no effect.
+
+**12. A paced run computes its steps in bursts, and `lead` sets a burst's length.** At
+a step's start the loop waits for that step's deadline once `lead` has passed on the
+schedule since the burst opened. A burst opens at the deadline last waited for or last
+missed, and at an anchor. `lead` is a keyword beside `margin`, in seconds of wall time,
+10 ms by default. It has no live setter.
+
+```julia
+deadline - mark >= lead || return     # the burst goes on, with a slack for rounding
+```
+
+- The loop waits every `lead`, rounded up to whole steps. That is the longest an input
+  can sit unread, the role `Δt_frame` has today. `lead = 0` waits at every step.
+- The rule compares deadlines alone, so the time a step takes to compute does not enter.
+- A wait costs about 1 ms of a core, most of it the spin of `margin`. Steps of 1 ms
+  with a wait at each take a whole core.
+- The trajectory does not depend on `lead`, except through when the inputs land.
+
+**In a hardware-in-the-loop run the time between waits, `L`, sets the phase error.** A
+burst publishes its outputs early and holds its inputs, so the delay round the loop
+differs from the real one by up to about `L/2`, in either direction. That is a phase of
+`ω · L/2` at the crossover frequency `ω`, 2.9° at 10 rad/s with 10 ms. An error that
+flatters the controller is the worse one. An interface that holds each output until its
+own time turns the error into a loss of about `L/2`. A controller that samples faster
+than `L` sees the plant stand still and then jump. Such a run sets `lead = 0` and sizes
+its step for the loop's bandwidth. The spec states what `lead` bounds, in §10.7. The
+advice goes to the user guide, whose bullet in `pending.md` owes it.
+
+Rejected:
+
+- *A wait where the loop is more than `lead` ahead of the wall clock,* this item's first
+  form. The time spent computing makes a step of `lead` fall just short, so the loop
+  waits every second step and an input can be `2·lead` old. A test that admits equality
+  does the same.
+- *A wait at every step.* Steps of 1 ms take 98% of a core.
+
+**13. With devices attached, the loop yields at the first step's start 1 ms of wall time
+after its last yield.** Without devices the interval stays at the 10 ms of D-535. Both
+are constants. A yield costs about 12 µs, and a small model's step can take less than
+one, so a yield at every step would dominate the run. At 1 ms it takes about 1.2%. A
+step that takes longer than 1 ms still yields each time.
+
+Rejected:
+
+- *A yield at every step,* as at every frame today. It is the cost above.
+
+**23. Debt past 100 ms of wall time is forgiven.** The constant replaces `5·Δt_frame/p`,
+and equals it for 20 ms frames at pace 1. A single late step of about a second is
+forgiven, where today it can be repaid.
+
+- A run whose stalls exceed 100 ms falls behind for good, even where it could catch up,
+  as with a controller that takes 250 ms once a second. Frames of 20 ms do that today.
+- `DebtReanchor` repeats under steady trouble and takes no episode, unlike the warnings
+  of item 22. The debt grows no faster than the wall clock, so the constant allows at
+  most ten a second, and each names time that was lost.
+- `overruns` counts the steps at which the debt grew, as it counts frames today.
 
 ## Found on the way: what a shortened step teaches the controller
 
@@ -585,7 +585,35 @@ for items 12 and 23. Today's rule is the first row, and each run is one sample.
 | 20 ms | `lead` of 10 ms | 5.7% | 149 | 20 ms |
 | 20 ms | `lead` of 20 ms | 2.5% | 74 | 40 ms |
 
-A step as long as the lead waits every second step, since the test is strict.
+Its `lead` is item 12's first form, measured against the wall clock. The cost of a
+yield is D-535's figure and was not measured again.
+
+`probes/pacing_schedule.jl` compares that form with the settled one, for a `lead` of
+10 ms. Each run is one sample of 2 s, with no device.
+
+| Steps | Waits, by the clock | Farthest ahead | Waits, by the schedule | Farthest ahead |
+|---|---|---|---|---|
+| 1 ms | 181 | 11 ms | 199 | 10 ms |
+| 3 ms | 166 | 12 ms | 166 | 12 ms |
+| 5 ms | 133 | 15 ms | 199 | 10 ms |
+| 10 ms | 99 | 20 ms | 199 | 10 ms |
+| 20 ms | 99 | 20 ms | 99 | 20 ms |
+
+The settled form takes 5% to 11% of a core.
+
+`probes/pacing_overload.jl` runs today's pacer with a controller too slow for its pace,
+for item 23. A tick of 150 ms every 0.1 s gave 29 `DebtReanchor` in 6.9 s.
+
+`probes/hil_delay.py` computes the delay round a hardware-in-the-loop run, for item 12.
+It is a timing model and not a Redstone run. The controller answers the newest snapshot
+of each burst.
+
+| Time between waits | Controller takes 3 ms | Controller takes 12 ms |
+|---|---|---|
+| 1 ms | 2.1 ms | 11.1 ms |
+| 5 ms | 2.1 ms | 12.1 ms |
+| 10 ms | 4.6 ms | 14.6 ms |
+| 20 ms | 9.6 ms | 9.6 ms |
 
 `probes/fold.jl` measures the quiet take and the flood of item 11, on four
 threads.
