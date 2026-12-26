@@ -9,9 +9,9 @@ default. The second deals with a device task that outlives the `join_timeout`.
 - Every ruling under "Change 1" and "Change 2" is the user's. Nothing is left open
   in the design.
 - **Change 1 is on master as `01cc6345`**, D-569 and D-570. The cold review's findings
-  are fixed in "Fix the required device's review findings". A fresh agent's closing check
-  of that commit is due.
-- **Change 2 is not started and comes next.** The user ruled that it lands ahead of the
+  are fixed in `f1a4ff4a`. The closing check found no defect in the code, and its five
+  small findings are fixed too.
+- **Change 2 comes next, on the light path**, as the user approved. The user ruled that it lands ahead of the
   frame's removal and the first-step estimate, whose sessions wait for it.
   `frame-removal-opus-2` asks for a message once the last commit to `sim.jl`,
   `control.jl` and `devices.jl` is in.
@@ -42,6 +42,8 @@ default. The second deals with a device task that outlives the `join_timeout`.
   Julia 1.13.5. The floor is 1.13, and juliaup holds no older patch.
 - So did the examples, the docs build and the battery. `mutants_required.py` caught all
   of its ten, and `mutants_review.py` 7 of 12.
+- The gate passed on `f1a4ff4a` too, 14597 assertions under each set of flags, with the
+  examples, the docs build and the battery.
 - The comparison of `design/tools/bench` was not run.
 - The gate has to pass again on the tip to be pushed.
 
@@ -67,8 +69,7 @@ default. The second deals with a device task that outlives the `join_timeout`.
 ## Scratch
 
 - The worktree `/Users/miguel/.julia/dev/Redstone.jl-worktrees/required_devices`, branch
-  `required-devices`, stands clean at `01cc6345`. It can take the fixes, after a
-  fast-forward to master, and goes when change 1 closes.
+  `required-devices`, is where change 2 is built. It goes when that closes.
 - `/private/tmp/claude-501/s/794583818319/scratchpad` holds logs and two copies of the
   tree. Nothing there is needed.
 - `tutorial_baseline`, `streamline-handover` and the `tutorial_*` logs beside the

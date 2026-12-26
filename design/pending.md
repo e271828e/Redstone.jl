@@ -20,7 +20,7 @@ item changes what the spec says, the spec edit is part of the item.
   item corrects the spec where it says that no task survives a stop. The finding is
   F-03 of `design/reports/20260915_audit/report.md`. The design is settled with the
   user, and the build is not started. The change it builds on, devices required by
-  default, is `01cc6345`, with its review findings fixed and their closing check due.
+  default, is `01cc6345`, reviewed and closed.
   The rulings are "Change 2" in
   `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 - **The frame's removal** (§2.1, §9.2, §10.1, §10.4, §10.5, D-445, D-446,

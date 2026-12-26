@@ -1325,7 +1325,7 @@ _register_tasks!(entries::Vector{RosterEntry}, tasks::Vector{Task}) =
 
 # --- §12.4's run bracket: the init bracket, the tail and the sweep -----------
 
-# Design: §11.1, §11.6, §12.4, D-268, D-567.
+# Design: §11.1, §11.6, §12.4, D-268, D-567, D-569, D-570.
 # Each entry joins `live` before its `init!` and leaves it once released, so an
 # escaping interrupt leaves in `live` exactly the entries `_tail!` releases.
 """Run each entry's `init!` in roster order, and fill `live` with the entries to spawn."""

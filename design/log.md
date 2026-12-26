@@ -28733,7 +28733,7 @@ defaults to `true`.
   the device.
 - Replay is no exception. A required device that leaves stops a replaying run too.
 
-Amends [D-138][d-138], [D-177][d-177], [D-381][d-381] and [D-396][d-396].
+Amends [D-138][d-138], [D-177][d-177], [D-381][d-381], [D-396][d-396] and [D-567][d-567].
 
 **Spec.** [§11.6][s11-6], [§12.4][s12-4], [§13.2][s13-2], [§13.4][s13-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
 

@@ -1220,6 +1220,32 @@ function _test_devices_1()
         @test (@atomic control.stop_source) === ControlRequestedStop(:code)
     end
 
+    @testset "a departure and the run's stop wait for each other, and none stays in the word (§12.1, §12.4, D-570)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        control, departure = sim.control, DeviceDeparted("device 1 (Pad)", :returned)
+        wake = control.wake
+        # The departure parks on the lock and finds the run stopped.
+        @atomic control.stopped = false
+        lock(wake)
+        leaver = Threads.@spawn _request_departure!(control, departure)
+        leaver_parked = timedwait(() -> parked_in(leaver, wake.lock.cond_wait), 10.0) === :ok
+        @atomic control.stopped = true
+        unlock(wake)
+        wait(leaver)
+        @test leaver_parked && (@atomic control.stop_source) === nothing
+        # The stop parks on it, and clears the departure written meanwhile.
+        @atomic control.stopped = false
+        lock(wake)
+        finisher = Threads.@spawn _finish!(sim)
+        finisher_parked = timedwait(() -> parked_in(finisher, wake.lock.cond_wait), 10.0) === :ok
+        _request_departure!(control, departure)
+        written = @atomic control.stop_source
+        unlock(wake)
+        wait(finisher)
+        @test finisher_parked && written === departure
+        @test (@atomic control.stop_source) === nothing
+    end
+
     @testset "the run's last take waits for a report under way, and a later one is only logged (§11.8, D-567)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), Enumerated("a"))

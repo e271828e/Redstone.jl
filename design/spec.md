@@ -633,7 +633,8 @@ A failure ends it otherwise ([§13.6][s13-6]).
   fixed period of the run, [§12.1][s12-1], [D-269][d-269]).
   The frame in progress completes and publishes first, so a stopped run's
   trajectory is a prefix of the unstopped one ([§12.4][s12-4],
-  [D-132][d-132]).
+  [D-132][d-132]). The departure of a device the run needs takes effect the same
+  way ([§13.5][s13-5], [D-570][d-570]).
 
 #### What fixes a trajectory
 
