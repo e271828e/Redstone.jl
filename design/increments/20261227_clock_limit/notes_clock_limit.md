@@ -6,10 +6,13 @@ place. That file holds the design and its reasons, and this one what the part ad
 
 ## State, 2026-12-27
 
-- Open on the branch `clock_limit`, from the master of that day. The user settled the
-  opening. The prototype is next.
-- Part 2, pacing, may open beside it. Both touch `src/sim.jl`, so whichever lands second
-  merges master and runs the gate again.
+- On the branch `clock_limit`, from `84f6c0f8`. The user settled the opening. The
+  prototype is `be945739`, and the coordinator has ruled on its choices, below.
+- **The user has asked that part 2 start from this branch's tip once the report is
+  ready, before the merge.** The session `frame-removal-part2` waits for that message. It
+  asks for the tip, whether the gate passed on it, any open finding, what changed in
+  `_advance!`, `run!`, `wait_deadline!`, §10.7 and §12.2, and whether the machine must
+  stay quiet. After it, that session is told before any commit is added here.
 
 ## Decisions of the opening
 
@@ -52,19 +55,44 @@ place. That file holds the design and its reasons, and this one what the part ad
   the clock's own difference would cure it and would move trajectories, so it goes to the
   items on the step control.
 
+- **The recipe of a `StepError` can overshoot at the same clocks.** It says to advance to
+  `t_entry`, and the slack of `_frame_at` can carry that call into the failing frame. Part
+  3 removes this conversion too.
+
 ## Out of scope
 
 - The conversions between times and frames, the shaping rule with nothing due ahead and
   the check of a restore on the first instant after its clock. All three are part 3's. A
   restore here takes its position from the frame index, so it skips nothing.
 
-## Left to the prototype
+## Rulings on the prototype's choices
 
-- Where the last position is stored, and how a frame compares with it at least cost.
-- Whether a fixed step's loop has to run by its index. With several steps in a span, a
-  step before the last can round onto the span's end, and the loop then leaves without
-  the tie of the last one. Decision 2 judges it: every tie is refused.
-- What stays of the `Lattice`.
+The user has not seen these.
+
+1. **The clock stores the limit, `last_position`, computed where its origin is set.** A
+   frame compares its end with it, widened, since `frame!` does not check its `k`.
+   Rejected: computing it at every frame, a division in 128 bits. A reversal touches
+   `Clock`, `_last_position` and `run_frame!`.
+2. **A fixed-step span ends by its index, and a due tick runs only there.** By the clock,
+   an earlier step that rounds onto the span's end hides the ties after it and runs the
+   tick a step early. A proposed step still ends the span by the clock. A reversal touches
+   the loop of `_frame_steps!`.
+3. **The `Lattice` keeps `unit`, `frame`, `base` and `bound`.** Its check on one frame and
+   one period is a line of `_lattice`. Part 3 decides whether the type stays.
+4. **`ClockLimit` carries the unreachable instant exact, as a `Rational{BigInt}`.** At a
+   tie its float is the clock's own and would hide how short the step was. It is built
+   only where the throw is.
+5. **`:range` is refused before the drain,** so the frame index stays at the last frame
+   completed and no staged input is applied by a frame that cannot run.
+6. **A fixed step is checked before it integrates and a proposed one after its attempt.**
+   One check after both would run model code over a step of no length.
+7. **One check of the origin serves `init!`, `trim!`, `linearize` and `restore!`.** It
+   refuses only where the integers cannot count one frame, so it admits origins that
+   master refused, such as `1//typemax(Int)` with frames of 10^5 s. An origin so large
+   that its first frame ties is admitted and fails in the run.
+8. **A state built by hand, with a clock past the integers' last frame, is refused as
+   `CheckpointMidFrame`.** Its message calls the clock short of the frame's top, which is
+   wrong there. No door makes such a state, and part 3 retires the kind.
 
 ## How it is judged
 
