@@ -6,8 +6,8 @@ and they stay fixed as items settle.
 
 ## State, 2026-12-26
 
-- In design. Items 11, 20, 21 and 22 are settled, and the loop unit with them. The
-  rest of the checklist is open, item 17 reopened among it.
+- In design. Items 4, 6, 11, 17, 20, 21 and 22 are settled, and the loop unit and
+  the run's stops with them. Items 5, 7, 9, 12, 13, 16 and 26 are open.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -40,9 +40,9 @@ user's rulings.
 | 1 | Forced step end at a frame top | none, only due instants remain | no steps cut short by the frame grid |
 | 2 | Drain of root inputs | the unit's end, never a `t*` | inputs still hold within a step |
 | 3 | Stop and pause reads | the unit's end | more responsive |
-| 4 | `t_end` check | the unit's end | open |
+| 4 | `t_end` check | a stop at `t_end` itself | settled |
 | 5 | `step!(frames = n)` | a count | open |
-| 6 | `step!` with `t_plus` or `t_to` | a unit's end | open |
+| 6 | `step!` with `t_plus` or `t_to` | a unit's end | settled |
 | 7 | Checkpoint, restore, `linearize`'s operating point | the unit's end | open |
 | 8 | `StepError`'s pointer and `t_entry` | the start of the failing unit | less to run again |
 | 9 | Trace ordinal | the time of the unit's end | open |
@@ -53,8 +53,8 @@ user's rulings.
 | 14 | Table freshness, and the notice after a drain that wrote | the unit's start | one rule for every step after an advance's first |
 | 15 | `frame_top!` hook | a hook at the unit's start | same role |
 | 16 | `frame!(model, k)` | a call without `k` | open |
-| 17 | Default and cap of `h_max` | none | open, whether `h_max` is required |
-| 18 | `Δt_unit = gcd(Δt_frame, Δt_base)` | `Δt_base`, or `h_max` with nothing discrete under a fixed step | simpler, follows 17 |
+| 17 | Default and cap of `h_max` | none, required under a fixed step alone | settled |
+| 18 | `Δt_unit = gcd(Δt_frame, Δt_base)` | `Δt_base`, or `h_max` with nothing discrete under a fixed step | simpler |
 | 19 | Last frame and clock resolution limit | the last position on that unit | simpler |
 | 20 | `localization_tol · Δt_frame` | a fraction of the unit's length, or seconds | settled |
 | 21 | `localization_budget` per frame | per loop unit | settled |
@@ -62,6 +62,10 @@ user's rulings.
 | 23 | Debt threshold `5·Δt_frame/p` | a wall-clock constant | goes with 12 |
 | 24 | Steps-per-frame line and chart row in `show` | dropped or restated | cosmetic |
 | 25 | `dt_frame` in the descriptor | dropped | breaks the inspector's format |
+| 26 | Instants that no step crosses, as the frame tops are | the run's stops, optional | settled but for the keyword's name |
+
+Row 26 is new. It is the run's stops, which take over the frame's role of setting
+instants that no step crosses.
 
 ## Checklist
 
@@ -79,7 +83,9 @@ The model's position:
 
 - [ ] **7, checkpoint, restore and `linearize`.** Which boundaries can a
   checkpoint rest on, and what must it store to resume within a span? Is a run
-  stopped at a `t*` still refused?
+  stopped at a `t*` still refused? Does a `Checkpoint` carry the run's stops, as
+  it carries the origin? Proposed for the stops: yes, so that a restored run goes
+  on as the original would.
 - [ ] **16, `frame!(model, k)`.** What replaces it, and where does the model
   keep its position once no caller passes `k`?
 
@@ -87,32 +93,20 @@ Advancing and halting:
 
 - [ ] **5, `step!(frames = n)`.** What does it count? A loop unit spans no fixed
   duration under `BS3`.
-- [ ] **6, `t_plus` and `t_to`.** At which unit's end do they halt, and is an
-  irregular instant acceptable under `BS3`?
-- [ ] **4, `t_end`.** How does a run honour its end time? The answer must not rely
-  on `h_max` (the user, 2026-12-26). An adaptive step on an easy problem has no
-  other limit where nothing discrete is due. With an end at 60 s, a state of
-  constant slope took one step of 1e6 s, the whole frame that stood for no frame.
-- [ ] **17, whether `h_max` is required.** The user does not want it imposed on
-  every deployment. Proposed: a fixed-step method requires `h_max`, and an adaptive
-  one requires `h_min`, as today, and takes `h_max` as an option. It goes with
-  item 4.
-
-Items 4 to 6 share one decision, whether a sampler answers the need for regular
-instants under an adaptive method. A sampler is a discrete component at an
-`Absolute` rate, whose ticks force step ends. It costs an edit of the model, and
-each tick clears `BS3`'s memory. A halt that forces a step end is weighed against
-two rules of §2.4. Splitting a run across calls leaves its trajectory
-bit-identical, which bears on `t_plus` and `t_to`, whose run goes on. A stopped
-run's trajectory is a prefix of the unstopped one, which bears on `t_end`, whose
-run closes.
+- [x] **6, `t_plus` and `t_to`.** Settled, see below.
+- [x] **4, `t_end`.** Settled, see below.
+- [x] **17, whether `h_max` is required.** Settled, see below.
+- [ ] **26, the name of the stops' keyword.** "Stop" already means the end of a run
+  in `stop!` and the stop requests. Proposed: `land_at`, as in
+  `init!(sim, condition; land_at = 0:1:120)`.
 
 The outside:
 
 - [ ] **9, the trace's key.** Proposed: each batch keeps the time of its drain,
   and a replay applies it at the first unit's end at or after that time. The
   identical build matches exactly. An ordinal would fail a what-if replay under
-  `BS3`, whose steps change with the model.
+  `BS3`, whose steps change with the model. The trace's frame count, the bound of a
+  replay, then becomes a time.
 - [ ] **12, the pacer's deadline, with 23.** How far may the loop run ahead of
   the wall clock before it waits, and is that a constant or a keyword? A wait at
   every 1 ms step would fall below the 3 ms margin and spin a core.
@@ -148,6 +142,67 @@ Rejected:
 - *A unit with no fixed end.* It is the case above.
 - *A drain at a `t*`.* A fixed-step method splits a step there, and the inputs
   must hold across both pieces.
+
+**The run's stops.** A run takes an optional set of instants that no step crosses,
+its stops. `init!` takes them, and the `Run` owns them. A step that would cross the
+next stop is cut there. The stop is a boundary and closes the unit.
+
+```julia
+target = proposal === nothing ?
+    instant(span, i) :                 # fixed: the i-th end, from its index
+    t + shaped(proposal, t, limit)     # proposing: from the clock
+t_end = min(target, stop)
+clock.t == target && (i += 1)          # the index moves once its end is reached
+```
+
+- The shaping rule never sees a stop, so nothing before the first stop moves. Equal
+  division holds toward the due instants alone.
+- The step after a stop needs no rule of its own. A fixed-step method takes its
+  ends from an index, so it finishes the step that was cut, and every later end
+  stays in place. A proposing method is asked again from the stop.
+- The loop passes the model the next stop alone. The model never holds the set.
+- The stops move the trajectory, and the `Run` still owns them, as the origin does.
+  Both are instants on one run's clock, recorded in the trace and restored by a
+  replay, never compared. D-443 kept the frame off the `Simulation` because a replay
+  could accept another one, which the recording rules out here.
+- A set such as `0:1:120` gives regular instants under an adaptive method, so
+  results compare at common times.
+
+Rejected:
+
+- *A stop as a due instant, reached by equal division.* It moves every step from the
+  start of the run, and it takes more steps.
+- *The stops on the `Deployment`.* It holds periods, and it does not know the origin.
+- *The stops on the `Model`.* It can be stepped without a run.
+- *A sampler component whose ticks force step ends.* It costs an edit of the model,
+  and each tick clears `BS3`'s memory.
+
+**4. A run ends at `t_end` exactly.** `t_end` stays a keyword of the advance, and it
+acts as a stop that ends the run. It relies on no `h_max`. Where it cuts a step, the
+run adds it to its recorded stops, so a replay that names no end reproduces the last
+step.
+
+- A step end within a few ulps of `t_end` counts as `t_end`, so no sliver appears.
+- A stopped run is a prefix of the unstopped one but for its last point. §2.4 is
+  amended to say so.
+- A run ended at `t_end`, restored from its checkpoint and continued no longer
+  matches a single run bit for bit where `t_end` cut a step. A fixed-step method
+  keeps the later step ends.
+
+**6. `t_plus` and `t_to` halt at a unit's end and never cut a step.** They halt at the
+instant asked for where a step ends there, as at a declared stop. So splitting a run
+across calls still leaves its trajectory bit-identical (§2.4). The rounding of each
+stays as D-561 has it.
+
+**17. `h_max` is required under a fixed-step method and optional under an adaptive
+one,** which requires `h_min`, as today. An adaptive run with no `h_max`, no stop
+and nothing discrete can take a very long step on an easy problem, and no input lands
+until it ends. The user guide says so for paced runs and runs with devices.
+
+Rejected:
+
+- *`h_max` required under every method.* The user does not want it imposed, and
+  neither the localization nor the end time needs it.
 
 **21. `localization_budget` counts the `t*` of one loop unit, and the count
 resets when the unit closes.** The unit already carries the drain and the control
@@ -275,6 +330,21 @@ seconds of a 6 s run. Without frames it published at none and ended at 6.038 s.
 `probes/tolerance.jl` measures the crossings of item 20 against a `BS3` run at
 `reltol = 1e-9`, and the adaptive runs with no `h_max` of item 4.
 
+`probes/stops.jl` compares a step cut at a stop with equal division toward it. The
+method is `BS3` on the oscillator, over 60 s.
+
+| Stop every | Steps, cut | Steps, equal division |
+|---|---|---|
+| none | 686 | 686 |
+| 10 s | 687 | 716 |
+| 1 s | 813 | 884 |
+| 0.5 s | 931 | 990 |
+
+The first step that differs from the run with no stops is the one a stop cuts, and
+under equal division the run's second. OrdinaryDiffEqCore cuts too, by the lesser of
+the proposed step and the distance to the `tstop` (`integrator_utils.jl`,
+`modify_dt_for_tstops!`).
+
 `probes/fold.jl` measures the quiet take and the flood of item 11, on four
 threads.
 
@@ -282,5 +352,6 @@ threads.
 
 - `design/increments/20261222_dp5/notes_dp5.md`. Its R8 and R9 rest on the frame
   as the period of supervision.
-- D-081, D-443, D-445, D-446, D-449, D-460 and D-561, at least.
+- D-081, D-132, D-133, D-443, D-445, D-446, D-449, D-460 and D-561, at least.
+- §2.4, on what fixes a trajectory, which gains the stops, and on how a run ends.
 - The inspector, through the descriptor's `dt_frame`, with a pin bump.
