@@ -11,7 +11,9 @@ default. The second deals with a device task that outlives the `join_timeout`.
 - **Change 1 is on master as `01cc6345`**, D-569 and D-570. The cold review's findings
   are fixed in `f1a4ff4a`. The closing check found no defect in the code, and its five
   small findings are fixed too.
-- **Change 2 is built, on the light path**, D-571. Its cold review is due. The frame's
+- **Change 2 is on master as `65c0ae9f`**, D-571, on the light path. The cold review found
+  the mechanism sound, and its findings are fixed. One was older than the change. A join
+  with under 1 ms left threw out of the tail, and the device was not held. The frame's
   removal and the first-step estimate wait for it. `frame-removal-opus-2` asks for a
   message once the last commit to `sim.jl`, `control.jl` and `devices.jl` is in.
 - No push is approved. Master is ahead of origin by more than this work.
@@ -49,7 +51,8 @@ default. The second deals with a device task that outlives the `join_timeout`.
   the kind's counter is the cause. No other mark stood in both. A `stage!` takes
   about 1.5 ns more. The user accepted both, and the light path with them. `lateness` was
   not run.
-- `mutants_abandoned.py` holds change 2's 13 mutants, all caught.
+- The gate passed on `65c0ae9f`, 14639 assertions under each set of flags.
+- `mutants_abandoned.py` holds change 2's 18 mutants, all caught.
 - The gate has to pass again on the tip to be pushed.
 
 ## Decisions the user has not seen
@@ -71,7 +74,7 @@ default. The second deals with a device task that outlives the `join_timeout`.
   Nothing was promised to either.
 - A commit that touches the spec or the log runs a hook that builds PDFs for about a
   minute, in a worktree too.
-- D-569 and D-570 are the last log entries. The frame removal will take numbers too.
+- D-571 is the last log entry. The frame removal will take numbers too.
 
 ## Scratch
 
@@ -189,3 +192,7 @@ outlives a run and that `shutdown!` has released every resource.
 - Two immutable devices with equal fields are one device, so a new one counts as the
   old one.
 - A fresh instance may find the port still held. Its `init!` then fails as any other.
+- A call of the old task can pass the handle's check just before the abandonment and write
+  after it. The review reproduced it with a loop that never checks `running`. A `stage!`
+  reached the `step!` after a replay's halt in 6 of 4000 tries, and a `report!` the next
+  run's account in 3 of 3000. A door empties the staging cell, so no other stage leaks.

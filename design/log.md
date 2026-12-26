@@ -3422,9 +3422,6 @@ are deviceless by construction (`attach!` registers only, tasks appear at the
 next `run!`); the write/read paths while stepping are [D-096][d-096]'s harness writer;
 `init!` discards staged batches along with trace and log.
 
-Annotation (2026-12-26): amended by [D-571][d-571]. A task that exceeds the join timeout
-survives the stop, and `run!` leaves its device out while it lives.
-
 Annotation (2026-10-13): since [D-310][d-310] every rostered device, the GUI included,
 runs on a spawned task, so the GUI-without-task clause and the movable loop
 are historical.
@@ -3434,6 +3431,9 @@ argument that the item *GUI as a genuinely spawned task pinned to thread 1*
 cites. That argument came from the GUI running on the calling task, which
 [D-310][d-310] withdrew. [§12.2][s12-2]'s thread budget rests on two grounds now. The loop yields
 every frame, and nothing couples a stall to anyone else.
+
+Annotation (2026-12-26): amended by [D-571][d-571]. A task that exceeds the join timeout
+survives the stop, and `run!` leaves its device out while it lives.
 
 **Rejected.**
 - *`Event` start gate "as today":* [§12.3][s12-3]'s rejected primitive — the `io_start`

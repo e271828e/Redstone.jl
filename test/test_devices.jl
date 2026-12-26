@@ -90,8 +90,8 @@ loop(dev::Straggler, handle) = (take!(dev.release); push!(dev.log, dev.act(handl
 
 # A simulation whose first run abandoned `dev`, at the door of a second, with the
 # handle and the task left behind.
-function abandoned_session(dev; required = false, others = ())
-    sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 0.1)
+function abandoned_session(dev; required = false, others = (), join_timeout = 0.5)
+    sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout)
     handle = attach!(sim, dev, Enumerated("a"); required)
     foreach(other -> attach!(sim, other, Enumerated()), others)
     init!(sim, set(u = (a = 0.0, b = 0.0)))
@@ -100,6 +100,15 @@ function abandoned_session(dev; required = false, others = ())
     (sim, handle, @atomic handle.abandoned)
 end
 release!(dev::Straggler, task) = (put!(dev.release, 1); timedwait(() -> istaskdone(task), 10.0) === :ok)
+
+# Whether a wait on `handle` returns, where a run is open and nothing is published.
+# The stop frees a wait that parked, so a regression fails rather than hangs.
+function wait_returns(sim, handle)
+    waiter = Threads.@spawn wait_next_snapshot(handle)
+    returned = timedwait(() -> istaskdone(waiter), 10.0) === :ok
+    returned || _finish!(sim)
+    returned
+end
 
 # The reason `call` is refused for, or what it returned.
 refusal_reason(call) =
@@ -1666,7 +1675,7 @@ function _test_devices_2()
             backend = CallingBackend(text -> put!(lines, text))
             # the task keeps the logger of the run that spawned it
             (sim, handle, task) = Base.CoreLogging.with_logger(() -> abandoned_session(dev), backend)
-            attach_probe = Threads.@spawn begin
+            releaser = Threads.@spawn begin
                 opened = timedwait(() -> lifecycle(sim) === :running && !(@atomic sim.control.stopped), 10.0) === :ok
                 ended = release!(dev, task)
                 still_open = lifecycle(sim) === :running
@@ -1674,13 +1683,46 @@ function _test_devices_2()
                 opened && ended && still_open
             end
             Test.collect_test_logs(() -> run!(sim; t_end = 1.0e9))
-            @test fetch(attach_probe)
+            @test fetch(releaser)
             @test termination(sim).source === ControlRequestedStop(:code)
             @test signal(sim, "", :a) === 0.0
             @test dev.log == (seen === nothing ? [:shutdown] : [seen, :shutdown])
             close(lines)
             @test !any(startswith("DeviceCrash"), collect(lines))
         end
+    end
+
+    @testset "an interrupt that lands in an old task stops the run in progress (§12.4, D-571)" begin
+        dev = Straggler()
+        (sim, handle, task) = abandoned_session(dev)
+        interrupter = Threads.@spawn begin
+            opened = timedwait(() -> lifecycle(sim) === :running && !(@atomic sim.control.stopped), 10.0) === :ok
+            opened && interrupt_parked(task, dev.release.cond_take)
+        end
+        Test.collect_test_logs(() -> run_to_device_stop!(sim; limit = 20.0))
+        @test fetch(interrupter)
+        @test termination(sim).source === ControlRequestedStop(:interrupt)
+        @test timedwait(() -> istaskdone(task), 10.0) === :ok && dev.log == [:shutdown]
+    end
+
+    @testset "a cap below the join's shortest poll still names and holds the device (§12.4(5), D-571)" begin
+        dev = Straggler()
+        (sim, handle, task) = abandoned_session(dev; join_timeout = 0.0005)
+        @test task isa Task && refusal_reason(() -> stop!(handle)) === :abandoned
+        @test release!(dev, task)
+    end
+
+    @testset "two devices abandoned by one run are each held by their own task, attached again too (§11.6, D-571)" begin
+        devs = (Straggler(), Straggler())
+        (sim, _, first_task) = abandoned_session(devs[1]; others = devs[2:2])
+        second_task = @atomic sim.data_plane.roster[2].handle.abandoned
+        stop!(sim); step!(sim)                        # closes the run (§12.1)
+        foreach(dev -> detach!(sim, dev), devs)
+        handles = [attach!(sim, dev, Enumerated()) for dev in devs]
+        reasons() = [refusal_reason(() -> stop!(handle)) for handle in handles]
+        @test reasons() == [:abandoned, :abandoned]
+        @test release!(devs[1], first_task) && reasons() == [nothing, :abandoned]
+        @test release!(devs[2], second_task) && reasons() == [nothing, nothing]
     end
 
     @testset "a device attached again keeps its old task, by instance, until that ends (§11.6, D-571)" begin
@@ -1697,7 +1739,7 @@ function _test_devices_2()
         @test refusal_reason(() -> stage!(old_handle, "a" => 1.0)) === :detached
     end
 
-    @testset "a departure of a device that an old task holds stays out of the stop word (§12.1, §12.4, D-571)" begin
+    @testset "a device that an old task holds writes no departure and parks in no wait (§11.6, §12.1, §12.4, D-571)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         handle = attach!(sim, Pad("p"), Enumerated())
         release = Channel{Int}(1)
@@ -1705,6 +1747,7 @@ function _test_devices_2()
         @atomic sim.control.stopped = false           # as inside a later run
         _request_departure!(handle, :returned)
         @test (@atomic sim.control.stop_source) === nothing
+        @test wait_returns(sim, handle)               # no publication, so nothing unseen
         put!(release, 1)
         wait(@atomic handle.abandoned)
         _request_departure!(handle, :returned)
@@ -2143,6 +2186,7 @@ function _test_devices_2()
         # as inside a later run
         @atomic sim.control.stopped = false
         @test running(handle) === false && wait_next_snapshot(handle) === latest(handle)
+        @test wait_returns(sim, handle)          # with nothing left unseen
         @atomic sim.control.stopped = true
         # A fresh attachment is a fresh handle; the retired one stays refused.
         handle2 = attach!(sim, dev, Enumerated("a"))

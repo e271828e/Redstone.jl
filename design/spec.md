@@ -8482,7 +8482,7 @@ out.
 
 **Device tasks are run-scoped** ([D-093][d-093]). `run!` spawns one task per entry of the
 [roster](#g-roster) (the list of attached device entries) after device `init!`, and [§12.4][s12-4]
-joins them at every stop, each up to a timeout ([§12.6][s12-6]). `attach!` never spawns. It registers, in a
+joins them at every stop, up to one shared timeout ([§12.6][s12-6]). `attach!` never spawns. It registers, in a
 [stopped-sim](#g-stopped-sim) state only ([§11.3][s11-3]), and the task appears at the next `run!`.
 
 **The loop runs on the calling task** ([D-310][d-310]). This is what the synchronous
@@ -11285,8 +11285,8 @@ Where the device is required, as by default, the failure writes the stop word,
 and that stop is simply *already pending* at the run's first frame top. The loop reads it there,
 before any frame, so the run advances no frame. This protocol already has that
 path, so no new exit protocol is needed. The remaining roster entries still
-initialize, every rostered device getting its `init!`/`shutdown!` pair
-uniformly. The run ends `stopped` where it started, through this same tail, with
+initialize, every device that the run does not leave out getting its
+`init!`/`shutdown!` pair uniformly. The run ends `stopped` where it started, through this same tail, with
 its termination record naming the device ([§13.5][s13-5]). What the operator is left with
 is an ordinary stopped simulation, whose terminal snapshot is the one the run
 started from and whose termination record's tail residue (the diagnostics the
@@ -11339,8 +11339,9 @@ in the status ([§11.8][s11-8]). The log keeps to these rules.
   the run's end logs without a backtrace. Where the device's ring is full and
   both hooks fail, the second is only counted ([§11.8][s11-8], [D-568][d-568]).
 - A device whose `init!` failed is logged by its bracket, before the first frame.
-  Where a stop is already pending the tail residue logs it instead.
-- A failure that no frame top takes before the run stops may be logged twice, as
+  Where a stop is already pending the tail residue logs it instead. A device that
+  the run leaves out is logged by the same rule, without a backtrace.
+- A failure or an absence that no frame top takes before the run stops may be logged twice, as
   it happens and from the tail residue. A crash while the run is paused is one,
   if the run is then stopped.
 - What a logging backend throws at a line logged as the failure happens is
@@ -17972,8 +17973,7 @@ activation):
   happens, except in the tail, whose residue logs it.
 - **`DeviceUnavailable`** ([§12.4][s12-4], [§11.6][s11-6], [D-571][d-571]). Warning ·
   runtime · at most once per device and run, in the device's diagnostic cell. Whether the
-  device is required. Logged before the first frame, or from the residue where the
-  device is required and no frame runs.
+  device is required. Logged as a failed `init!` is.
 - **`ReplayDiscardedStaging`** ([§12.7][s12-7]). Warning · runtime ·
   rate-limited, a repeating source ([§11.8][s11-8]). The discarded batch's
   face names, frame ordinal.

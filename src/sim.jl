@@ -1437,12 +1437,13 @@ function _release!(entry::RosterEntry)
     nothing
 end
 
+# `timedwait` refuses a `pollint` under 1 ms.
 """Whether `task` is done by `deadline`, a `time()`, waiting for it until then."""
 function _join(task::Task, deadline::Float64)
     remaining = deadline - time()
     istaskdone(task) ||
         (remaining > 0 &&
-         timedwait(() -> istaskdone(task), remaining; pollint = min(0.01, remaining)) === :ok)
+         timedwait(() -> istaskdone(task), remaining; pollint = clamp(remaining, 0.001, 0.01)) === :ok)
 end
 
 # Design: §11.6, §12.4, D-203, D-571.
@@ -1906,9 +1907,10 @@ writes and control the run. The device's `loop` receives the same handle.
 The run needs the device unless `required = false`. A
 [`required`](@ref g-required) device that leaves stops the run, which ends with a
 [`DeviceDeparted`](@ref) source. It leaves when its loop returns or crashes, when
-its `init!` fails, or when the run has to leave it out. With `required = false` the run continues without the device, whose
-claim holds until [`detach!`](@ref). A device that does its work and returns
-early, such as one that stages a single value, is attached with `required = false`.
+its `init!` fails, or when the run has to leave it out. With `required = false` the
+run continues without the device, whose claim holds until [`detach!`](@ref). A device
+that does its work and returns early, such as one that stages a single value, is
+attached with `required = false`.
 
 A device whose task an earlier run abandoned at the `join_timeout` may be attached
 again. Until that task ends, the new handle acts on no run and [`run!`](@ref) leaves

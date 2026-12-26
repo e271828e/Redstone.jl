@@ -42,7 +42,8 @@ run, one the `join_timeout` abandoned. It acts on none after [`detach!`](@ref)
 either. `running` then reads `false`, `wait_next_snapshot` returns at once, and
 `stage!`, `report!` and `stop!` are refused as `DeviceContractMismatch`. The
 other reads stay legal. An abandoned device's handle acts again once the task
-has ended.
+has ended. An abandoned `loop` that wakes and stages before it checks `running` takes
+the refusal, which is logged as `DeviceCrash` if it escapes and touches no run.
 """
 mutable struct DeviceHandle{B<:AbstractBinding,G<:Union{Nothing,BindingReader},ST<:SignalTable}
     const b::B
@@ -100,7 +101,8 @@ and [`unblock!`](@ref). The default does nothing, so a device that holds no
 resources defines no method.
 
 [`run!`](@ref) calls it once per attached device, in attachment order, before
-any device's [`loop`](@ref) starts. It acquires what the run needs, such as a
+any device's [`loop`](@ref) starts. It skips a device that it leaves out, one that a
+task of an earlier run still holds. `init!` acquires what the run needs, such as a
 socket or a file. It need not clean up after a throw, since `shutdown!` does
 that.
 
@@ -175,7 +177,7 @@ function every device must define.
 
 A device type defines `loop(dev::MyDevice, handle)`. Each `run!` calls it once, on
 a task of its own, after every device's [`init!`](@ref) has finished, except for
-a device whose `init!` threw. The call passes the [`DeviceHandle`](@ref) that
+a device whose `init!` threw or that the run leaves out. The call passes the [`DeviceHandle`](@ref) that
 [`attach!`](@ref) returned.
 
 The body reads, waits and stages through the handle. It loops while
@@ -554,8 +556,9 @@ Return `true` when the record's [device](@ref g-device) has no live task inside
 `run!`.
 
 A device is orphaned when its loop returned or crashed, its [`init!`](@ref) threw, or
-the run left it out because a task of an earlier run still held it. A later record's `DeviceCrash` count tells a crash from a return, since
-the count lands at the next [frame top](@ref g-frame). Outside `run!` a
+the run left it out because a task of an earlier run still held it. A later record's
+`DeviceCrash` count tells a crash from a return, since the count lands at the next
+[frame top](@ref g-frame). Outside `run!` a
 device has no task and is not orphaned. The records of the
 [harness writer](@ref g-harness-writer) and of the loop are never orphaned.
 """

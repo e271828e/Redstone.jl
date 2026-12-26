@@ -12,9 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **An abandoned device's hold on later runs** (§11.6, §12.4, D-571). Built on the
-  light path. Its cold review is due, and the bullet goes with it. The notes are
-  `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 - **The frame's removal** (§2.1, §9.2, §10.1, §10.4, §10.5, D-445, D-446,
   D-449, D-460). `Δt_frame` goes. What is tied to the frame top moves to the end
   of a step, one pass of the loop, never longer than the substep that opens it.
