@@ -6,8 +6,8 @@ and they stay fixed as items settle.
 
 ## State, 2026-12-26
 
-- In design. Items 11, 21 and 22 are settled, and the loop unit with them. The
-  rest of the checklist is open.
+- In design. Items 11, 20, 21 and 22 are settled, and the loop unit with them. The
+  rest of the checklist is open, item 17 reopened among it.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -25,11 +25,10 @@ predefined. It provides three things today.
    the schedule and `h_max` provide one too. Under `BS3` only the frame does,
    apart from the due instants.
 
-Without the frame, `h_max` replaces `Δt_frame` as the one required time keyword.
 An element tied to the frame top moves to the end of the loop unit defined
-below. An element tied to the frame length moves to `h_max`, never to a step's
-actual length, which varies and can be tiny. Pacing and yielding move to the
-wall clock.
+below. An element tied to the frame length moves to that unit where it can, never
+to the length of a step, which a `t*` can leave tiny. Pacing and yielding move to
+the wall clock.
 
 ## The elements tied to the frame
 
@@ -54,10 +53,10 @@ user's rulings.
 | 14 | Table freshness, and the notice after a drain that wrote | the unit's start | one rule for every step after an advance's first |
 | 15 | `frame_top!` hook | a hook at the unit's start | same role |
 | 16 | `frame!(model, k)` | a call without `k` | open |
-| 17 | Default and cap of `h_max` | none, `h_max` is required | simpler |
-| 18 | `Δt_unit = gcd(Δt_frame, Δt_base)` | `Δt_base`, or `h_max` with nothing discrete | simpler |
+| 17 | Default and cap of `h_max` | none | open, whether `h_max` is required |
+| 18 | `Δt_unit = gcd(Δt_frame, Δt_base)` | `Δt_base`, or `h_max` with nothing discrete under a fixed step | simpler, follows 17 |
 | 19 | Last frame and clock resolution limit | the last position on that unit | simpler |
-| 20 | `localization_tol · Δt_frame` | `localization_tol · h_max` | open |
+| 20 | `localization_tol · Δt_frame` | a fraction of the unit's length, or seconds | settled |
 | 21 | `localization_budget` per frame | per loop unit | settled |
 | 22 | One `StepFloor` report per frame, one `ChatteringBudget` per event per frame | one per episode | settled |
 | 23 | Debt threshold `5·Δt_frame/p` | a wall-clock constant | goes with 12 |
@@ -74,9 +73,7 @@ Reports and tolerances:
 - [x] **21, `localization_budget`.** Settled, see below.
 - [x] **22, the `StepFloor` and `ChatteringBudget` reports.** Settled, see below.
 - [x] **11, the diagnostics fold.** Settled, see below.
-- [ ] **20, `localization_tol`.** Is `h_max` the right scale? It tightens the
-  tolerance of every deployment whose `h_max` is below its frame today. D-446's
-  annotation of 2026-12-22 rejected it while the frame existed.
+- [x] **20, `localization_tol`.** Settled, see below.
 
 The model's position:
 
@@ -92,13 +89,23 @@ Advancing and halting:
   duration under `BS3`.
 - [ ] **6, `t_plus` and `t_to`.** At which unit's end do they halt, and is an
   irregular instant acceptable under `BS3`?
-- [ ] **4, `t_end`.** The same question, with an overshoot of up to `h_max`.
+- [ ] **4, `t_end`.** How does a run honour its end time? The answer must not rely
+  on `h_max` (the user, 2026-12-26). An adaptive step on an easy problem has no
+  other limit where nothing discrete is due. With an end at 60 s, a state of
+  constant slope took one step of 1e6 s, the whole frame that stood for no frame.
+- [ ] **17, whether `h_max` is required.** The user does not want it imposed on
+  every deployment. Proposed: a fixed-step method requires `h_max`, and an adaptive
+  one requires `h_min`, as today, and takes `h_max` as an option. It goes with
+  item 4.
 
 Items 4 to 6 share one decision, whether a sampler answers the need for regular
 instants under an adaptive method. A sampler is a discrete component at an
 `Absolute` rate, whose ticks force step ends. It costs an edit of the model, and
-each tick clears `BS3`'s memory. An end time that forces a step end is no answer,
-since the trajectory would then depend on how calls split a run (§2.4).
+each tick clears `BS3`'s memory. A halt that forces a step end is weighed against
+two rules of §2.4. Splitting a run across calls leaves its trajectory
+bit-identical, which bears on `t_plus` and `t_to`, whose run goes on. A stopped
+run's trajectory is a prefix of the unstopped one, which bears on `t_end`, whose
+run closes.
 
 The outside:
 
@@ -117,9 +124,9 @@ The outside:
 **The loop unit is bounded.** A loop unit runs from one boundary that is not a
 `t*` to the next. The step that opens it fixes its latest end, that step's own
 end. After a `t*` inside the unit, no step may pass that end. The unit closes at
-the first step end that is not a `t*`. It is therefore never longer than `h_max`
-under any method. The drain and the control reads run where a unit ends, never
-at a `t*`.
+the first step end that is not a `t*`. It is therefore never longer than the
+step that opened it, nor than `h_max` where one is set. The drain and the control
+reads run where a unit ends, never at a `t*`.
 
 - Under a fixed-step method a unit is one step, its remainders included.
 - Under a proposing method the controller is still asked for a length after a
@@ -153,23 +160,24 @@ unit ends, so a checkpoint that rests there stores nothing for it.
   which no longer applies.
 - The bound per second of simulated time loosens as steps get shorter. A unit
   under a fixed step costs at most `localization_budget + 1` pieces.
-- A model with more events than the budget in one `h_max` still exhausts it, as
-  one with more events than the budget in a frame does today. The user lowers
+- A model with more events than the budget in one unit still exhausts it, as one
+  with more events than the budget in a frame does today. The user sets a shorter
   `h_max` or raises the budget.
 
 Rejected:
 
-- *A moving window of `h_max`.* It adds a second notion of exposure beside the
-  unit, and its state would enter the checkpoint. It also leaves the unit
-  unbounded, so the relay's inputs would still never land.
+- *A moving window of `h_max`.* It needs an `h_max` in every deployment. It adds a
+  second notion of exposure beside the unit, and its state would enter the
+  checkpoint. It also leaves the unit unbounded, so the relay's inputs would still
+  never land.
 - *A count of consecutive localized steps, reset by a quiet step.* The relay
   switched 18 times with no quiet step between, so a budget of 8 would condemn
   it. D-446 already rejects it.
 
 **22. `ChatteringBudget`, `StepFloor` and `FiringBudget` report once per
 episode.** An episode opens at the first unit with the fault, which files the
-report. It lasts through
-every following unit with the fault, and the first clean unit ends it.
+report. It lasts through every following unit with the fault, and the first clean
+unit ends it.
 `ChatteringBudget` keeps an episode per event, whose fault is a crossing that the
 spent budget left unlocalized. `FiringBudget` keeps one per event too, whose fault
 is a boundary at which the event spent its firing budget. `StepFloor` keeps one for
@@ -186,8 +194,8 @@ Rejected:
 - *The episode's duration in the report.* The user needs none, and it would delay
   the report to the episode's end or take a second one.
 - *`FiringBudget` left at one report per event per boundary.* It is the loop's
-  other warning that repeats under steady trouble. The count of the boundaries it
-  touched is lost.
+  other warning that repeats under steady trouble. The episode costs the count of
+  the boundaries it touched.
 
 **11. The loop takes the diagnostic cells at every unit's end, and the mechanism
 stays as it is.** A cell keeps the first 16 values since the last take, then the
@@ -205,6 +213,30 @@ Rejected:
 
 - *A take on a wall-clock timer.* It is a second schedule in the loop, and a
   report could reach the snapshots well after the event it describes.
+
+**20. The localization tolerance is a fraction of the unit's length, or a width in
+seconds.** `localization_reltol`, `1e-6` by default, stops the bracket at that
+fraction of the length of the unit the crossing lies in. `localization_abstol`
+stops it at a width in seconds, and replaces the relative one where it is given. A
+deployment that passes both is refused. `localization_tol` retires.
+
+- The step that opens the unit fixes the length, so a `t*` late in it does not
+  shrink the scale. That was D-446's reason against the length of the piece being
+  localized.
+- Under a proposing method the width follows the controller, D-446's other reason.
+  It costs no precision that matters, since the integration error is far larger.
+  Under `BS3` at its default tolerances the oscillator's first two crossings lie
+  0.5 ms and 2.2 ms from a tight reference at every width from 1e-4 s to 1e-9 s.
+- A relative bracket takes at most about 21 trials at the default.
+- A fixed-step run whose units equal today's frames keeps its trajectory.
+
+Rejected:
+
+- *A fraction of `h_max`.* It needs an `h_max` in every deployment, and it locates
+  coarsely under a long bound.
+- *An absolute width alone.* No default suits every model, as D-446 says.
+- *Both widths at once, the larger one winning,* as an integrator's tolerances
+  combine. A user who sets a tight absolute width would see no effect.
 
 ## Figures
 
@@ -239,6 +271,9 @@ under `RK4` for 6 s.
 The two harmonic schedules keep their trajectories, and the others take fewer
 steps. Under `BS3` with a 1 s frame the oscillator published at all six whole
 seconds of a 6 s run. Without frames it published at none and ended at 6.038 s.
+
+`probes/tolerance.jl` measures the crossings of item 20 against a `BS3` run at
+`reltol = 1e-9`, and the adaptive runs with no `h_max` of item 4.
 
 `probes/fold.jl` measures the quiet take and the flood of item 11, on four
 threads.
