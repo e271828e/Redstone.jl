@@ -19,8 +19,6 @@ and they stay fixed as items settle.
 
 Not yet discussed with the user.
 
-- A stop within a few ulps of a due instant or of another stop. `t_end` has a slack
-  rule, and `land_at` has none written.
 - `ReplayDiscardedStaging` names a frame today. It would name a time.
 - Whether `StepFloor` is renamed, since the floor is a substep's.
 
@@ -190,11 +188,29 @@ clock.t == target && (i += 1)          # the index moves once its end is reached
   could accept another one, which the recording rules out here.
 - A set such as `0:1:120` gives regular instants under an adaptive method, so
   results compare at common times.
+- **A stop is passed once the clock is within 4 ulps of it or beyond it.** The loop cuts
+  a step only at a stop not yet passed, and only where the step's end lies more than 4
+  ulps past it. The end keeps its own clock, since a tick and a fixed step's end must
+  not move. Stops that nearly coincide therefore merge, the last one and `t_end`
+  included, and a stop at or before the origin is passed and never refused.
+- Such stops come from rounding. `k * 0.1` misses the clock of a tick at `k//10` by an
+  ulp at 432 of the first 1200, and each miss would take a step of one ulp more.
+- A wider gap is real and gets its step. A sum such as `t += 0.1` drifts by hundreds of
+  ulps, which no width tells from a real gap. The docstring of `land_at` recommends a
+  range.
+- The ulp is that of the larger of the clock and the origin, as in `_frame_slack`. The
+  4 came in with `15135ba7`, which gives no reason beyond "a few ulps". It holds twice
+  the worst miss measured, 2 ulps, over six ways to write `t₀ + k·Δt`. The loop, the
+  halts of item 6 and the shaping rule read it from one definition.
 
 Rejected:
 
 - *A stop as a due instant, reached by equal division.* It moves every step from the
   start of the run, and it takes more steps.
+- *Every stop taken as written.* `BS3` then takes 3305 steps for 1362 under stops at
+  `k * 0.1`, since a tiny step makes its controller propose tiny ones.
+- *A stop before the origin refused.* A restore passes stops by, so a set would be legal
+  at one door and not at the other.
 - *The stops on the `Deployment`.* It holds periods, and it does not know the origin.
 - *The stops on the `Model`.* It can be stepped without a run.
 - *A sampler component whose ticks force step ends.* It costs an edit of the model,
@@ -204,7 +220,8 @@ Rejected:
 acts as a stop that ends the run. It relies on no `h_max`. The trace records it, as
 item 9 says, so a replay that names no end reproduces the last step.
 
-- A step's end within a few ulps of `t_end` counts as `t_end`, so no sliver appears.
+- A step's end within 4 ulps of `t_end` counts as `t_end`, as item 26 says of a stop, so
+  no sliver appears.
 - A stopped run is a prefix of the unstopped one but for its last point. §2.4 is
   amended to say so.
 - A run ended at `t_end`, restored from its checkpoint and continued no longer
@@ -218,7 +235,9 @@ two. Under an adaptive method a count spans no fixed duration.
 **6. `t_plus` and `t_until` halt at the first step's end that reaches their instant,
 and they never cut a step.** `t_until` replaces today's `t_to`. The call takes steps
 until the clock reaches the instant, so it halts there exactly where a step ends there,
-as at a declared stop or at an error's `t_entry`. Splitting a run across calls still
+as at a declared stop or at an error's `t_entry`. An end within 4 ulps of the instant
+reaches it, as item 26 says of a stop, or `t_until = 3 * 0.1` would pass over a tick at
+0.3. Splitting a run across calls still
 leaves its trajectory bit-identical (§2.4). `land_at` replaces neither, since a stop
 never returns control to the caller, and its instants are fixed before the run.
 
@@ -603,6 +622,18 @@ The first substep that differs from the run with no stops is the one a stop cuts
 under equal division the run's second. OrdinaryDiffEqCore cuts too, by the lesser of
 the proposed step and the distance to the `tstop` (`integrator_utils.jl`,
 `modify_dt_for_tstops!`).
+
+`probes/near_stops.jl` declares stops beside ticks every 0.1 s, over 60 s. Under the 4
+ulps the first two rows end in the same state to the bit as the run with no stops.
+
+| Stops | `RK4`, as written | `RK4`, 4 ulps | `BS3`, as written | `BS3`, 4 ulps |
+|---|---|---|---|---|
+| none, or `k / 10` | 609 | 609 | 1362 | 1362 |
+| `k * 0.1` | 826 | 609 | 3305 | 1362 |
+| `t += 0.1` | 1194 | 1131 | 6437 | 5879 |
+
+`probes/instant_rounding.jl` measures the misses of item 26, over 13 periods, 7 origins
+and 3000 instants each.
 
 `probes/position.jl` recovers a fixed-step run's position from its clock, for three
 schedules from three origins, one of them a wall-clock time. All 1 986 312 positions
