@@ -18,22 +18,20 @@ item changes what the spec says, the spec edit is part of the item.
   Pacing moves to the wall clock. It comes before the
   first-step estimate and Dormand–Prince below, which build on the step control it
   changes. Stage reached:
-  in design with the user, not prototyped. Every item is settled. All of it is in
+  in design with the user, not prototyped. Every item is settled. The
+  inspector's update follows at once. All of it is in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`.
 - **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461).
   `init!` leaves the first proposal infinite, so the first attempt takes what
-  `h_max` allows. An estimator, Hairer's or another, is to size it. `h_max` is
-  required under every method until this lands. It may then become optional under
-  an adaptive one, with a refusal of a finite pace where nothing bounds the step.
-  `BS3`'s root moves from `cbrt` to a power in the same item, so its figures change
-  once. It replaces the floor start, withdrawn, whose notes give the objections it
-  has to answer:
-  `design/increments/20261222_floor_start/notes_floor_start.md`. The ruling on
-  `h_max` is item 17 of
-  `design/increments/20261226_frame_removal/notes_frame_removal.md`. The
-  inspector's update for the descriptor's format 6.0 waits for this item and lands with
-  it, or goes ahead alone if the item is put off. Item 25 of the same notes says what it
-  changes. Not started.
+  `h_max` allows. Hairer's rule, from two evaluations inside the proposal, is to size
+  it. It replaces the floor start of
+  `design/increments/20261222_floor_start/notes_floor_start.md`. Stage reached: ruled
+  and prototyped on 2026-12-23, then withdrawn the same day to wait for the frame's
+  removal. The notes, the probes and the patch are in the folder
+  `20261223_starting_estimate` at `f098380d^`, and the log entry is in `67464f3a`. They
+  are to be read again without the frame. At rest the estimate takes the longest step
+  allowed, which the required `h_max` keeps finite. `BS3`'s root moves from `cbrt` to a
+  power in the same item, so its figures change once.
 - **An abandoned device's hold on later runs** (§11.1, §11.6, §12.4, D-244). A
   device task that outlives the `join_timeout` keeps its handle. Once another run
   is open it goes on in it, stages into it, stops it, and closes what that run's

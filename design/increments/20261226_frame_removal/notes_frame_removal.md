@@ -10,9 +10,8 @@ and they stay fixed as items settle.
   the terms step and substep.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
-- An earlier report, `design/reports/20261223_frame_removal`, was left unread at
-  the user's request, so that this analysis stands on its own. Whether to compare it
-  with these notes before the prototype is the user's to say.
+- An earlier report, `design/reports/20261223_frame_removal/report.md`, was left unread
+  until every item was settled. "Against the earlier report" below compares the two.
 
 ## Why
 
@@ -54,7 +53,7 @@ user's rulings.
 | 14 | Table freshness, and the notice after a drain that wrote | the step's start | settled |
 | 15 | `frame_top!` hook | `step_start!`, at the step's start | same role |
 | 16 | `frame!(model, k)` | `step!(model)` | settled |
-| 17 | Default and cap of `h_max` | none, required under every method for now | settled |
+| 17 | Default and cap of `h_max` | none, required under every method | settled |
 | 18 | `Δt_unit = gcd(Δt_frame, Δt_base)` | `Δt_base`, or `h_max` with nothing discrete under a fixed step | settled |
 | 19 | Last frame and clock resolution limit | none, a step the clock cannot resolve is refused | settled |
 | 20 | `localization_tol · Δt_frame` | a fraction of the step's length, or seconds | settled |
@@ -64,9 +63,11 @@ user's rulings.
 | 24 | Steps-per-frame line and chart row in `show` | none, both dropped | settled |
 | 25 | `dt_frame` in the descriptor | none, with a major bump of the format | settled |
 | 26 | Instants that no step crosses, as the frame tops are | the run's stops, `land_at`, optional | settled |
+| 27 | Input epochs, the test that tells an edge an input caused from a crossing (§10.4, D-182) | the step's start | follows from 2 |
+| 28 | The panel's echo of an edit (§11.7) | the end of the step whose drain took it | follows from 2 |
 
 Row 26 is new. It is the run's stops, which take over the frame's role of setting
-instants that no step crosses.
+instants that no step crosses. Rows 27 and 28 come from the earlier report.
 
 ## Checklist
 
@@ -310,20 +311,19 @@ Rejected:
   instant takes 1.8 ns and 14 ns. A two-state model's whole frame takes 134 ns.
 - *The position held by the caller.* It is `k` again.
 
-**17. `h_max` is required under every method for now.** An adaptive one requires
-`h_min` too, as today. The user gives `h_max` where they give `Δt_frame` today, so the
-burden is the same.
+**17. `h_max` is required under every method.** An adaptive one requires `h_min` too, as
+today. The user gives `h_max` where they give `Δt_frame` today, so the burden is the same.
 
 - It closes two gaps. `BS3` proposes an infinite first step, which `h_max` caps. And a
   run at rest has no error to hold its step down. With no bound, a paced one computes a
   very long step at once and then waits for the clock, reading no input and no `stop!`.
-- It may become optional under an adaptive method once two things exist, the estimate
-  of the first step that the work order carries, and a refusal by `run!` and `pace!` of
-  a finite pace where nothing bounds the step. The estimate alone does not suffice,
-  since at rest the step still grows up to ten times at each step. Relaxing a required
-  keyword breaks no user.
 - The user guide says how to choose it for paced runs and runs with devices, since no
   input lands until a step ends.
+- An optional `h_max` under an adaptive method is speculative and not planned. It would
+  take an estimate of the first step, a finite length for that estimate at rest, where
+  the prototyped one takes the longest step allowed, and a refusal by `run!` and `pace!`
+  of a finite pace where nothing bounds the step. Relaxing a required keyword breaks no
+  user, so the question can wait.
 
 Rejected:
 
@@ -403,7 +403,6 @@ t_end = min(t + h, next_stop)       # `Inf` where there is none
   and never shapes it (item 26). A run to 10 s would otherwise part from one to 20 s
   almost at its first step.
 - After a `t*` the rest of a step is divided toward that step's end, which always exists.
-- The rule covers an absent `h_max` later, as long as the first proposal is finite.
 
 Rejected:
 
@@ -627,16 +626,40 @@ forgiven, where today it can be repaid.
 deployment's body loses `dt_frame`. `localization_tol` goes too, for
 `localization_reltol` or `localization_abstol`, whichever the deployment holds (item 20).
 
-- The inspector is not updated with this increment. The first-step estimate comes right
-  after it and is likely to make `h_max` optional, which changes the format again. One
-  update and one pin bump then serve both. Nobody uses the framework yet, so `inspect`
-  may break for the days between.
-- The bump stands here all the same. An inspector that reads 5.0 then refuses the file,
-  where it would otherwise draw it wrong.
+- The inspector follows at once, as its rule on the pin says. Its change is built on a
+  branch of its own repository against the local branch here, once the format is final.
+  Both are reported together, so one clearance covers both pushes. Redstone goes first,
+  and the inspector is then pinned to that commit and released.
 - The update takes out the steps per frame, the chart's frame lines and the joint period
   of the timing tab, and it shows the new tolerances in the events tab, where the old one
   reads as a fraction of `Δt_frame`. The help, the fixtures and the tests follow.
-- If the estimate is put off, the inspector's update goes ahead without it.
+
+Rejected:
+
+- *One update of the inspector for this increment and the first-step estimate.* It rested
+  on an `h_max` made optional there, which is not planned.
+
+## Against the earlier report
+
+`design/reports/20261223_frame_removal/report.md` reached nearly the same design on its
+own. It reads the tolerance and the budget against the step in which a crossing is first
+found, cuts the last step at `t_end`, moves the outside to the step's end, and limits
+`StepFloor` as item 22 does. Three things differ or add.
+
+- *Exact instants on the `Deployment`, shaped toward.* The report held that a cut may only
+  end a run, since a cut step and its rest give another state than the whole step, and a
+  run split into calls would differ. `land_at` is fixed for the whole run, so splitting
+  calls moves nothing. Item 26 stands.
+- *A crossing past the window's end.* The report's window outlives a later step that
+  passes it. The bounded step leaves no such case.
+- *The loop's work per step.* The control reads, the drain, the interrupt mask and the
+  hosted `try` run once a frame today. Once a step they add 80 to 90 ns to a step that a
+  frame divides, 29% with one oscillator and 4% with a hundred. A deployment that sets
+  `Δt_frame` alone pays it already. It is accepted, and `probes/loop_overhead.jl` measures
+  it.
+
+The report leaves for later a budget per event, since one chattering event spends the
+whole budget, and a sampling of the guards inside a step. Both stay out of scope here.
 
 ## Found on the way: what a shortened step teaches the controller
 
@@ -818,4 +841,4 @@ threads.
 - D-081, D-132, D-133, D-274, D-441, D-443, D-445, D-446, D-449, D-450, D-460, D-471
   and D-561, at least.
 - §2.4, on what fixes a trajectory, which gains the stops, and on how a run ends.
-- The inspector, through the descriptor's format, later (item 25).
+- The inspector, through the descriptor's format, right after (item 25).

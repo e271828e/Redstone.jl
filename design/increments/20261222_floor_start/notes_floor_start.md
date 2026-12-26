@@ -9,9 +9,9 @@ the other builds on it.
 
 - Withdrawn before its prototype. The user prefers an estimate of the first step, by
   Hairer's rule or another, and that item takes this one's place in `design/pending.md`.
-  The rest of this file stands as background. An estimate has to answer the two
-  objections under "What lost", the evaluations it needs before the first step and its
-  fallback at rest.
+  The rest of this file stands as background. "What lost" rejects Hairer's estimate for
+  its evaluations before the first step and its default at rest. The estimate of
+  2026-12-23 answers both, and the item's bullet says where it is.
 
 ## State, 2026-12-22
 
