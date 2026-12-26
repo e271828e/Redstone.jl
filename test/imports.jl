@@ -6,7 +6,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     reset_stepper!, restore_stepper!, start_point, end_point, dense!, proposes, BS3, RKStepper,
     StepFloor, _at_floor, _seed, _shaped,
     _established, _establish_condition!, _flat, _gather_entries, _lifted, _rebase,
-    _resolve_address, _resolve_read, _resolve_reads, _search, _trim!, _verdict!,
+    _report_failure!, _resolve_address, _resolve_read, _resolve_reads, _search, _trim!, _verdict!,
     AbstractDevice, AlgebraicCycle, AlreadyAttached, Anchor, ArgumentInvalid,
     AbstractAtRoot, AttachUnknownFace, BUILD_WARNINGS, BindingContractMismatch,
     Build, BundleFieldError,

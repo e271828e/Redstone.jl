@@ -10983,6 +10983,9 @@ holds the facts its warnings report, and `trim!` logs `TrimCommitEvents`,
 Annotation (2026-11-28): `GridUtilization` retires ([D-485][d-485]). A deployment
 warning still lives on the `Deployment`'s list, which is empty today.
 
+Annotation (2026-12-26): amended by [D-567][d-567]. A device's failure after the run's
+last take is only logged, since no status is left to hold it.
+
 **Rejected.**
 - *The logger as the home:* a CI run, a test and a second session read the
   artifact, never the log; a warning that lives only in a log line is lost
@@ -28621,19 +28624,20 @@ happens.
   `InterruptException` as its cause. One that cuts an `unblock!` is not.
 - `DeviceCrash` and `DeviceHookFailure` are logged as they happen, with the
   backtrace, beside the report. The wrapper logs last, after `shutdown!` and the
-  `should_abort` request. The tail logs nothing itself, since the run's end logs
-  its residue.
+  `should_abort` request, and what a logging backend throws is dropped. The tail
+  logs nothing itself, since the run's end logs its residue, without a backtrace.
 - A failure after the run's last take, on a task abandoned at the join timeout,
   is logged and never written to a diagnostic cell.
 
-Amends [D-201][d-201] and [D-396][d-396].
+Amends [D-201][d-201], [D-250][d-250] and [D-396][d-396].
 
 **Spec.** [§11.6][s11-6], [§11.8][s11-8], [§12.4][s12-4], [§13.2][s13-2], [§13.4][s13-4], [§13.6][s13-6], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** A failed hook left one line in the log and no record, so nothing in
 the simulation said that a device might be out of its safe state. A `DeviceCrash`
 had the opposite fault. It was in the status and, mid-run, in no log, so a run
-could lose a device at its start and print nothing. A device fails a few times a
+could lose a device at its start and print nothing. The fault remains for a crash
+whose `shutdown!` then hangs, since releasing the hardware comes before the log. A device fails a few times a
 run at most, so logging each failure cannot flood the log, and it reaches the
 operator while there is time to act.
 

@@ -575,33 +575,43 @@ _unblocks(dev::AbstractDevice) =
     _method(unblock!, typeof(dev)) !== _method(unblock!, AbstractDevice)
 
 # Design: §11.8, §12.4, D-567.
-# `stopped` is read ahead of the report, so a failure that a frame top takes is
-# always logged. One reported as the run stops can be logged twice.
+# The run's end sets `last_take` under the same lock, so its last take finds what is
+# reported here. `stopped` is read ahead of the report, so what a frame top takes is
+# always logged. What none takes before the stop can be logged twice.
 """
-Report a failure caught with its backtrace, and add it to `to_log` where the run's end will
-not log it. One past the run's last take is not reported, since the next run would count it.
+Report a failure unless `last_take` is set, and add it to `to_log` where the run's end will
+not log it.
 """
-function _report_failure!(to_log, entry::RosterEntry, caught, last_take::Threads.Atomic{Bool})
-    stopped = @atomic entry.handle.control.stopped
-    late = last_take[]
-    late || report!(entry, first(caught))
-    stopped && !late || push!(to_log, caught)
+function _report_failure!(to_log, entry::RosterEntry, caught, last_take::Ref{Bool})
+    control = entry.handle.control
+    @lock control.wake begin
+        stopped = @atomic control.stopped
+        last_take[] || report!(entry, first(caught))
+        stopped && !last_take[] || push!(to_log, caught)
+    end
     nothing
 end
 
 # Design: §11.8, §12.4, D-567.
-_log_failure(entry::RosterEntry, failure, backtrace) =
-    @warn "$(nameof(typeof(failure))) from $(_who(entry)): $(message(failure))" #=
-        =# exception = (failure.cause, backtrace)
+"""Log a failure with its backtrace, dropping a logging backend's throw, which must not end a run."""
+function _log_failure(entry::RosterEntry, failure, backtrace)
+    try
+        @warn "$(nameof(typeof(failure))) from $(_who(entry)): $(message(failure))" #=
+            =# exception = (failure.cause, backtrace)
+    catch err
+        err isa InterruptException && rethrow()
+    end
+    nothing
+end
 
 # Design: §11.6, §11.8, §12.2, §12.4, D-567.
-# The log comes last, since a logging backend can throw or hang. `last_take` turns
-# true as the run takes the diagnostic cells for the last time.
+# The log comes last, since a logging backend can hang. `last_take` turns true as
+# the run takes the diagnostic cells for the last time (see `_report_failure!`).
 """
 Run the entry's `loop`, report a crash as `DeviceCrash` instead of throwing,
 and run `shutdown!` and the abort check on every exit.
 """
-function _wrap(entry::RosterEntry, last_take::Threads.Atomic{Bool})
+function _wrap(entry::RosterEntry, last_take::Ref{Bool})
     to_log = Tuple{DiagValue,Vector}[]
     try
         invokelatest(loop, entry.dev, entry.handle)
@@ -630,7 +640,7 @@ end
 # `last_seen` is refreshed before the spawn, so a run's first wait observes that
 # run's boundaries.
 """Spawn one task per entry running `_wrap`, and return the tasks."""
-function _spawn!(entries::Vector{RosterEntry}, last_take::Threads.Atomic{Bool})
+function _spawn!(entries::Vector{RosterEntry}, last_take::Ref{Bool})
     for entry in entries
         entry.handle.last_seen = entry.handle.control.counter
     end

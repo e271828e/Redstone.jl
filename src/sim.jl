@@ -1366,8 +1366,8 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, pacer::Union
     live, tasks = stepped ? () : RosterEntry[], nothing   # to release, with tasks once spawned
     source, cause = nothing, nothing          # what ended the run: a stop, or the loop's throw
     logged_cause = nothing                    # `cause` and its backtrace, when not rethrown
-    # read by an abandoned task (see `_report_failure!`), so a stepped run allocates none
-    last_take = stepped ? nothing : Threads.Atomic{Bool}(false)
+    # for the device tasks (see `_report_failure!`), and unallocated where there are none
+    last_take = stepped ? nothing : Ref(false)
     Base.sigatomic_begin()
     @atomic :release control.running = true   # the freeze
     try
@@ -1399,7 +1399,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, pacer::Union
             ends && _tail!(sim, live, tasks)
         finally                               # whatever the tail throws, the run ends
             _discard_late_staging!(sim)       # §12.7: a replay's staging past its last top
-            stepped || (last_take[] = true)
+            stepped || @lock control.wake (last_take[] = true)
             residue = ends ? _sweep_tail!(sim) : nothing   # the run's last take (§11.8)
             foreach(writer -> writer.task = nothing, plane.writers)
             cause === nothing ? _settle_mode!(sim) : (source = LoopError(cause))
@@ -1455,7 +1455,7 @@ function _init_devices!(sim::Simulation, roster, live)
             elseif entry.should_abort
                 stop!(entry.handle)
             end
-            # with a stop pending no frame runs, and the run's end logs them
+            # with a stop pending no frame takes them, and the run's end logs them
             (@atomic sim.control.stop_issuer) === nothing &&
                 foreach(caught -> _log_failure(entry, caught...), to_log)
             Base.sigatomic_end()

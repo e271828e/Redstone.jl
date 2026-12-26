@@ -57,6 +57,12 @@ init!(dev::BadInit) = (push!(dev.log, :init); error("no hardware"))
 shutdown!(dev::BadInit) = (push!(dev.log, :shutdown); nothing)
 loop(dev::BadInit, handle) = (push!(dev.log, :loop); nothing)
 
+# The same with a release that fails too (D-567).
+struct UnsafeInit <: AbstractDevice end
+init!(::UnsafeInit) = error("no hardware")
+shutdown!(::UnsafeInit) = error("the motor did not disarm")
+loop(::UnsafeInit, handle) = nothing
+
 # The taught obligation violated: no running check, a blocking call with no
 # unblock! override — the join-timeout path's customer. It blocks until the
 # test releases it.
@@ -81,6 +87,16 @@ Base.CoreLogging.shouldlog(::RaisingBackend, args...) = true
 Base.CoreLogging.catch_exceptions(::RaisingBackend) = false
 Base.CoreLogging.handle_message(backend::RaisingBackend, level, text, args...; kw...) =
     occursin(backend.text, string(text)) && throw(backend.err)
+
+# A logging backend that calls `fn` on each message, on the task that logs it.
+struct CallingBackend <: Base.CoreLogging.AbstractLogger
+    fn::Any
+end
+Base.CoreLogging.min_enabled_level(::CallingBackend) = Base.CoreLogging.Debug
+Base.CoreLogging.shouldlog(::CallingBackend, args...) = true
+Base.CoreLogging.catch_exceptions(::CallingBackend) = false
+Base.CoreLogging.handle_message(backend::CallingBackend, level, text, args...; kw...) =
+    (backend.fn(string(text)); nothing)
 
 # The obligation met: a blocking wait made interruptible by unblock! (§12.4(3)).
 # `entered` says the body is past its `running` check, so its `take!` will
@@ -1091,6 +1107,39 @@ function _test_devices_1()
         @test all(l -> !isempty(last(l.kwargs[:exception])), lines)
     end
 
+    @testset "a wrapper logs a crash after shutdown! and the abort request (§12.4, D-567)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        who = "device 1 (Crasher)"
+        dev = Crasher()
+        attach!(sim, dev, Enumerated(); should_abort = true)
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        seen = []                                # what held as the wrapper logged
+        backend = CallingBackend() do text
+            startswith(text, "DeviceCrash from $who: ") &&
+                push!(seen, (copy(dev.log), @atomic sim.control.stop_issuer))
+        end
+        Base.CoreLogging.with_logger(() -> run_to_device_stop!(sim), backend)
+        @test seen == [([:loop, :shutdown], who)]
+    end
+
+    @testset "the run's last take waits for a report under way, and a later one is only logged (§11.8, D-567)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        attach!(sim, Pad("p"), Enumerated("a"))
+        entry = only(sim.data_plane.roster)
+        crash = (DeviceCrash(ErrorException("x"), false), [])
+        wake, last_take, to_log = sim.control.wake, Ref(false), []
+        # The report parks on the lock the run's end holds, and finds the flag set.
+        lock(wake)
+        reporter = Threads.@spawn _report_failure!(to_log, entry, crash, last_take)
+        parked = timedwait(() -> parked_in(reporter, wake.lock.cond_wait), 10.0) === :ok
+        last_take[] = true
+        unlock(wake)
+        wait(reporter)
+        @test parked
+        @test (@atomic entry.handle.writer.diag.batch) === EMPTY_DIAG
+        @test only(to_log) === crash
+    end
+
     @testset "a failure after an abandoned join is logged, and the next run does not count it (§11.8, §12.4, D-567)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 0.2)
         who = "device 1 (LateUnsafe)"
@@ -1125,7 +1174,7 @@ function _test_devices_1()
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, CutShutdown(), Enumerated())
         init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = Inf)
-        run_to_device_stop!(sim)
+        Test.collect_test_logs(() -> run_to_device_stop!(sim))
         @test termination(sim).source === ControlRequestedStop(:interrupt)
         failure = only(reported_by(sim, "device 1 (CutShutdown)", DeviceHookFailure))
         @test failure.hook === :shutdown! && failure.cause isa InterruptException
@@ -1174,6 +1223,30 @@ function _test_devices_2()
         writer_residue = only(residue for residue in record.residue
                               if residue.who == "device 1 (BadInit)")
         @test only(writer_residue.recent) isa DeviceCrash
+    end
+
+    @testset "a failed init! whose shutdown! fails too reports and logs both, the cause first (§12.4, D-567)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        who = "device 1 (UnsafeInit)"
+        attach!(sim, UnsafeInit(), Enumerated())
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        logs, _ = Test.collect_test_logs(() -> run!(sim; t_end = 0.3))
+        totals = writer_status(latest(sim), who).totals
+        @test totals.crash == totals.hook_failure == 1 && sum(totals) == 2
+        lines = filter(l -> occursin(who, string(l.message)), logs)
+        @test [first(l.kwargs[:exception]).msg for l in lines] == ["no hardware", "the motor did not disarm"]
+        @test all(l -> !isempty(last(l.kwargs[:exception])), lines)
+    end
+
+    @testset "a logging backend that throws at a failed init! does not end the run (§12.4, D-567)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        probe = TailProbe()
+        foreach(dev -> attach!(sim, dev, Enumerated()), (BadInit(), probe))
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        backend = RaisingBackend("DeviceCrash from", ErrorException("the log is full"))
+        Base.CoreLogging.with_logger(() -> run!(sim; t_end = 0.3), backend)
+        @test sim.run.frame == 3 && termination(sim).source === EndTimeReached()
+        @test probe.log == [:init, :shutdown]
     end
 
     @testset "report! by roster entry files a crash in that entry's cell alone, with no beat (§12.4)" begin
