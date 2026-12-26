@@ -19,7 +19,7 @@ item changes what the spec says, the spec edit is part of the item.
   first-step estimate and Dormand–Prince below, which build on the step control it
   changes. Stage reached:
   in design with the user, not prototyped. The checklist is settled, and a few table
-  rows and open points are not. All of it is in
+  rows are not. All of it is in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`.
 - **A device is required by default** (§11.6, §12.1, §12.4, §13.5, D-138, D-203,
   D-381, D-396). `should_abort` becomes `required`, `true` by default, and a device

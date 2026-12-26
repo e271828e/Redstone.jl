@@ -15,13 +15,6 @@ and they stay fixed as items settle.
   the user's request, so that this analysis stands on its own. Whether to compare it
   with these notes before the prototype is the user's to say.
 
-## Open points
-
-Not yet discussed with the user.
-
-- `ReplayDiscardedStaging` names a frame today. It would name a time.
-- Whether `StepFloor` is renamed, since the floor is a substep's.
-
 ## Why
 
 The frame dates from the time when the integration step was fixed and
@@ -355,13 +348,17 @@ t_next > t || refuse(...)     # the clock cannot resolve this step
   10 ms.
 - The refusal comes during the run. For a realistic model it does not come at all, since
   a day into a run the clock resolves 0.015 ns, and at today's Unix time 0.24 µs.
-- The schedule still counts in an `Int`, which the last frame also kept in range. The
-  step that advances the position checks it for overflow. How the clock's own integers
-  stay in range without a last frame is left to the prototype.
+- The last frame also kept the clock's `Int128` arithmetic and the count of base ticks
+  in range. Setting the origin computes instead, once, the last position the integers
+  can hold, and each step that advances a position compares it with that. An origin that
+  leaves no room is refused at the door. Of four origins tried, the nearest limit lies
+  290 000 years away.
 - A restore takes the first instant after the clock, so one that ties with the clock
   would be skipped. It makes the same check.
-- `Δt_unit` is `Δt_base`. A fixed-step method with nothing discrete counts steps of
-  `h_max`, and an adaptive one with nothing discrete counts nothing.
+- The unit counts the instants known in advance. It is `Δt_base` with discrete
+  components. With none it is `h_max` under a fixed-step method, and an adaptive method
+  has no unit, whether `h_max` is given or not. The guard above applies only where
+  something is counted.
 
 Rejected:
 
@@ -369,6 +366,50 @@ Rejected:
 - *The least gap as a keyword with a default, such as 1 µs.* It protects nothing unless
   the deployment refuses every `Δt_base` and `h_min` below it, which ties a third
   parameter to the same two.
+- *Checked arithmetic at every step.* A clock costs 33 ns for 2 ns from an origin of 0,
+  and 43 ns for 12 ns from one at Unix time.
+
+What it lets go, for the prototype:
+
+- `_last_frame`, `_frames_fit`, `_refuse_frame` and `_max_frame`, and the `max_frame` and
+  `reach` of the `Lattice`.
+- The refusals built on them, in `t_end`, `step!`'s keywords, `to_time` and the origin.
+- `_clock_integers`, and the operators that `_instant` takes for its sake.
+- The end of the build's trial binding, which reads `_max_frame`.
+- D-450 whole, most of §10.5's "Clock resolution and the last frame", and the tests that
+  pin the last frame.
+
+The conversions between times and frames go with `Δt_frame`. The `Lattice` may then hold
+too little to stay a type, which the prototype settles.
+
+What stays, since it never served the limit:
+
+- The exact origin and the correctly rounded clock (D-456 to D-458), which make a tick
+  read the decimal its user types.
+- `h_min` at most half of `h_max`, which comes from the shaping near the floor.
+- The checks that a schedule's periods count in an `Int`.
+
+**The shaping rule needs a case for no due instant ahead.** It divides the distance to
+the next due instant, and a frame top always gave it one. An adaptive run with nothing
+discrete has none. Its step is then the proposal, kept between `h_min` and `h_max`, and
+the floor's length is `h_min`. Today's formulas give a step of `NaN` there, and the
+floor's test never accepts.
+
+```julia
+h     = due_ahead ? divided(proposal, distance) : clamp(proposal, h_min, h_max)
+t_end = min(t + h, next_stop)       # `Inf` where there is none
+```
+
+- A stop or a finite `t_end` ahead does not change the case, since a stop cuts a step
+  and never shapes it (item 26). A run to 10 s would otherwise part from one to 20 s
+  almost at its first step.
+- After a `t*` the rest of a step is divided toward that step's end, which always exists.
+- The rule covers an absent `h_max` later, as long as the first proposal is finite.
+
+Rejected:
+
+- *A distant instant in place of none.* The rounding shows. Toward one at 1e15 s a
+  proposal of 0.1 s gives a step of 0.10000000000000006 s.
 
 **21. `localization_budget` counts the `t*` of one step, and the count resets when
 the step closes.** The step already carries the drain and the control reads, so the
@@ -403,7 +444,8 @@ spent budget left unlocalized. `FiringBudget` keeps one per event too, whose fau
 is a boundary at which the event spent its firing budget. `StepFloor` keeps one for
 the model, whose fault is a substep taken at the floor. The report gives no duration.
 The status's cumulative counts then count episodes of these kinds, not
-occurrences.
+occurrences. `StepFloor` keeps its name, although the floor is a substep's, since a user
+without localized events never meets that word.
 
 The reason is steady trouble. A report per step would repeat at every step while it
 lasts.
@@ -433,6 +475,8 @@ clock on.
   the oscillator the two runs parted one step before the end, and such end times
   covered 2.9% of the run.
 - The declared stops need no such clock, since they hold from the run's first step.
+- `ReplayDiscardedStaging` keeps its name and gives the time of the drain in place of the
+  frame.
 
 Rejected:
 
@@ -689,6 +733,10 @@ of each burst.
 `probes/at_rest.jl` runs a model at rest under `BS3` with nothing to bound its step, for
 item 17. It crossed a frame of 1e8 s in one step. In a paced run of 5 s steps, a `stop!`
 at 1 s ended the run at 5 s.
+
+`probes/clock_integers.jl` measures the arithmetic of items 18 and 19, and
+`probes/nothing_ahead.jl` runs today's shaping rule toward an infinite distance. The
+origin's clock came out the same under three units.
 
 `probes/fold.jl` measures the quiet take and the flood of item 11, on four
 threads.
