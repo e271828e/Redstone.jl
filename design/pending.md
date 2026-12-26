@@ -18,18 +18,8 @@ item changes what the spec says, the spec edit is part of the item.
   Pacing moves to the wall clock. It comes before the
   first-step estimate and Dormand–Prince below, which build on the step control it
   changes. Stage reached:
-  in design with the user, not prototyped. The checklist is settled, and a few table
-  rows are not. All of it is in
+  in design with the user, not prototyped. Every item is settled. All of it is in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`.
-- **An abandoned device's hold on later runs** (§11.1, §11.6, §12.4, D-244). A
-  device task that outlives the `join_timeout` keeps its handle. Once another run
-  is open it goes on in it, stages into it, stops it, and closes what that run's
-  `init!` opened. The next `run!` is to leave the device out while its old task
-  lives, and its handle is to act on no run until then, nor after a `detach!`. The
-  item corrects the spec where it says that no task survives a stop. The finding is
-  F-03 of `design/reports/20260915_audit/report.md`. The design is settled with the
-  user, and the build is not started. The rulings are "Change 2" of
-  `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 - **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461).
   `init!` leaves the first proposal infinite, so the first attempt takes what
   `h_max` allows. An estimator, Hairer's or another, is to size it. `h_max` is
@@ -40,7 +30,19 @@ item changes what the spec says, the spec edit is part of the item.
   has to answer:
   `design/increments/20261222_floor_start/notes_floor_start.md`. The ruling on
   `h_max` is item 17 of
-  `design/increments/20261226_frame_removal/notes_frame_removal.md`. Not started.
+  `design/increments/20261226_frame_removal/notes_frame_removal.md`. The
+  inspector's update for the descriptor's format 6.0 waits for this item and lands with
+  it, or goes ahead alone if the item is put off. Item 25 of the same notes says what it
+  changes. Not started.
+- **An abandoned device's hold on later runs** (§11.1, §11.6, §12.4, D-244). A
+  device task that outlives the `join_timeout` keeps its handle. Once another run
+  is open it goes on in it, stages into it, stops it, and closes what that run's
+  `init!` opened. The next `run!` is to leave the device out while its old task
+  lives, and its handle is to act on no run until then, nor after a `detach!`. The
+  item corrects the spec where it says that no task survives a stop. The finding is
+  F-03 of `design/reports/20260915_audit/report.md`. The design is settled with the
+  user, and the build is not started. The rulings are "Change 2" of
+  `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 - **What a shortened step teaches the controller** (§10.2, D-460, D-461). The loop
   shortens a proposed step to meet a due instant or a bound, and `BS3`'s controller
   reads the small error at face value. It then proposes too little for the steps that

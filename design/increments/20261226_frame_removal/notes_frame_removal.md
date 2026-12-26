@@ -6,9 +6,8 @@ and they stay fixed as items settle.
 
 ## State, 2026-12-26
 
-- In design. Every item of the checklist is settled, with the terms step and
-  substep, and so are the rows of the table but 25, whose verdict was shown to the user
-  and not ruled on.
+- In design. Every item of the checklist and every row of the table is settled, with
+  the terms step and substep.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -63,7 +62,7 @@ user's rulings.
 | 22 | One `StepFloor` report per frame, one `ChatteringBudget` per event per frame | one per episode | settled |
 | 23 | Debt threshold `5·Δt_frame/p` | a wall-clock constant | settled |
 | 24 | Steps-per-frame line and chart row in `show` | none, both dropped | settled |
-| 25 | `dt_frame` in the descriptor | dropped | breaks the inspector's format |
+| 25 | `dt_frame` in the descriptor | none, with a major bump of the format | settled |
 | 26 | Instants that no step crosses, as the frame tops are | the run's stops, `land_at`, optional | settled |
 
 Row 26 is new. It is the run's stops, which take over the frame's role of setting
@@ -624,6 +623,21 @@ forgiven, where today it can be repaid.
   most ten a second, and each names time that was lost.
 - `overruns` counts the steps at which the debt grew, as it counts frames today.
 
+**25. The descriptor's format goes to 6.0, and the inspector follows later.** The
+deployment's body loses `dt_frame`. `localization_tol` goes too, for
+`localization_reltol` or `localization_abstol`, whichever the deployment holds (item 20).
+
+- The inspector is not updated with this increment. The first-step estimate comes right
+  after it and is likely to make `h_max` optional, which changes the format again. One
+  update and one pin bump then serve both. Nobody uses the framework yet, so `inspect`
+  may break for the days between.
+- The bump stands here all the same. An inspector that reads 5.0 then refuses the file,
+  where it would otherwise draw it wrong.
+- The update takes out the steps per frame, the chart's frame lines and the joint period
+  of the timing tab, and it shows the new tolerances in the events tab, where the old one
+  reads as a fraction of `Δt_frame`. The help, the fixtures and the tests follow.
+- If the estimate is put off, the inspector's update goes ahead without it.
+
 ## Found on the way: what a shortened step teaches the controller
 
 The loop shortens a proposed step to meet a due instant, a stop or `h_max`. The
@@ -804,4 +818,4 @@ threads.
 - D-081, D-132, D-133, D-274, D-441, D-443, D-445, D-446, D-449, D-450, D-460, D-471
   and D-561, at least.
 - §2.4, on what fixes a trajectory, which gains the stops, and on how a run ends.
-- The inspector, through the descriptor's `dt_frame`, with a pin bump.
+- The inspector, through the descriptor's format, later (item 25).
