@@ -237,7 +237,7 @@ end
 diagnostic(carrier::StepError{<:Diagnostic}) = carrier.cause
 
 # Design: §13.4, D-452.
-# An `:integrate` frame at index 0 is the nonfinite sweep, not a stage.
+# An `:integrate` frame at index 0 is one of the framework's own checks, not a stage.
 _phase_text(cursor::CursorFrame) =
     cursor.phase === :integrate  ? string(cursor.index == 0 ? "integration" :
                                                          "integration stage $(cursor.index)",
@@ -330,6 +330,30 @@ message(d::NonfiniteState) = string(
     d.value, " at t = ", d.t, ", the end of a step in the frame from boundary ",
     d.boundary, " — the model diverged; replay to ",
     d.boundary, " and step! to inspect the frame")
+
+# Design: §10.5, §13.4.
+"""
+A boundary that the run's clock cannot reach. Either the `Float64` nearest it is
+the one the clock already holds, a tie, or it lies past the last position that
+the clock's exact integers can hold. Thrown as a fail-fast `DiagnosticError`
+inside a frame, and the frame loop's catch site makes it a `StepError` species.
+"""
+@diagnostic struct ClockLimit <: Diagnostic
+    reason::Symbol             # :resolution, the tie, or :range, the integers
+    t::Float64                 # the clock
+    instant::Rational{BigInt}  # the boundary's instant, exact, since a tie's `Float64` is `t`
+end
+
+message(d::ClockLimit) =
+    d.reason === :resolution ?
+    "the clock stands at t = $(d.t), and the next boundary, " *
+    "$(Float64(abs(d.instant - Rational{BigInt}(d.t)))) s from it, would take the same " *
+    "clock, since a `Float64` there moves in steps of $(eps(d.t)) s — an origin nearer 0, or " *
+    "longer steps, would keep the two apart (§10.5)" :
+    "the clock stands at t = $(d.t), and the frame that ends at t = $(Float64(d.instant)) " *
+    "passes the last instant that the clock's exact integers can count from the origin — an " *
+    "origin with a smaller denominator, or periods with a coarser common divisor, would " *
+    "move it further (§10.5)"
 
 # Design: D-215.
 # Its own type keeps the assertions outside the acceptance-test contract.
@@ -2442,7 +2466,7 @@ deployment surface.
 end
 
 """Whether `value` is an integer count in `1:high`, a `Bool` being none."""
-_is_count(value, high::Int = typemax(Int)) =
+_is_count(value, high::Real = typemax(Int)) =
     value isa Integer && !(value isa Bool) && 1 ≤ value ≤ high
 
 """

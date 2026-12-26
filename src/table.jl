@@ -148,29 +148,22 @@ mutable struct Clock{T}
     origin::Int128      # `t₀` over the common denominator
     unit::Int128        # the lattice's unit over it
     scale::Int128       # the common denominator
+    last_position::Int  # the last position, in units from `t₀`, the integers can hold
 end
-Clock{T}() where {T} = Clock{T}(zero(T), 0//1, Int128(0), Int128(0), Int128(1))
+Clock{T}() where {T} = Clock{T}(zero(T), 0//1, Int128(0), Int128(0), Int128(1), 0)
 
 # Design: D-457.
-# The doors refuse an overflowing origin before they write (`_clock_integers`).
+# Each product is of two factors within `Int`, so none passes `2^126`.
 """
 The origin and the unit over their common denominator, and that denominator, as
-`Int128`s, throwing `OverflowError` past `Int128`.
+`Int128`s.
 """
 function _grid_integers(t₀::Rational{Int}, unit::Rational{Int})
     scale = lcm(Int128(denominator(t₀)), Int128(denominator(unit)))
-    Base.Checked.checked_mul(Int128(numerator(t₀)), div(scale, denominator(t₀))),
-        Base.Checked.checked_mul(Int128(numerator(unit)), div(scale, denominator(unit))), scale
+    numerator(t₀) * div(scale, denominator(t₀)), numerator(unit) * div(scale, denominator(unit)),
+        scale
 end
 
-# Design: D-458.
-# Boundary zero's clock goes through `_instant` (see `_origin_clock`).
-function _set_origin!(clock::Clock{T}, t₀::Rational{Int}, unit::Rational{Int}) where {T}
-    (clock.origin, clock.unit, clock.scale) = _grid_integers(t₀, unit)
-    clock.t₀ = t₀
-    clock.t = T(_instant(clock, 0))
-    nothing
-end
 # Design: D-458.
 # Never `Float64(t₀)`, which divides the two rounded parts and sits an ulp off
 # for some origins whose parts pass `2^53`.
@@ -178,17 +171,23 @@ end
 _origin_clock(t₀::Rational{Int}) = _nearest(Int128(numerator(t₀)), Int128(denominator(t₀)))
 _origin_clock(t::Float64) = t
 # Design: D-456, D-457, D-458.
-# `count` stays below `2^127`, so it never wraps. `mul` and `add` are the plain
-# operators in the loop and the checked ones at the door (`_clock_integers`).
+# Unchecked, since no position the loop reads passes the clock's `last_position`.
 """
 The float nearest the instant `t₀ + (position + i·units/steps)·unit`, `i` of
 `steps` equal steps across a span of `units` past `position`.
 """
-@inline function _instant(origin::Int128, unit::Int128, scale::Int128, position::Int,
-                          i::Int = 0, units::Int = 0, steps::Int = 1, mul = *, add = +)
+@inline function _instant(clock::Clock, position::Int, i::Int = 0, units::Int = 0, steps::Int = 1)
     count = Int128(position) * steps + Int128(i) * units
-    _nearest(add(mul(origin, steps), mul(unit, count)), mul(scale, steps))
+    _nearest(clock.origin * steps + clock.unit * count, clock.scale * steps)
 end
+
+# Design: §10.5.
+"""The instant that `_instant` rounds, exact, at a position past `last_position` too."""
+@noinline _exact_instant(clock::Clock, position::Integer, i::Int = 0, units::Int = 0, steps::Int = 1) =
+    (big(clock.origin) + clock.unit * (position + big(i) * units // steps)) // clock.scale
+"""The instant `h` past `t`, exact."""
+@noinline _exact_sum(t::Real, h::Real) =
+    Rational{BigInt}(_seconds(t)) + Rational{BigInt}(_seconds(h))
 
 const MAX_EXACT_INTEGER = Int128(2)^53
 # Design: D-458.
@@ -214,5 +213,3 @@ const MAX_EXACT_INTEGER = Int128(2)^53
     magnitude = ldexp(Float64(quotient | (remainder != 0)), exponent)
     dividend < 0 ? -magnitude : magnitude
 end
-@inline _instant(clock::Clock, position::Int, i::Int = 0, units::Int = 0, steps::Int = 1) =
-    _instant(clock.origin, clock.unit, clock.scale, position, i, units, steps)

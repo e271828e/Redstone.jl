@@ -525,8 +525,8 @@ function _check_root_faces(declared::Declared, diags::Vector{Diagnostic})
 end
 
 # --- the grid arithmetic (§9.2, D-465) ------------------------------------------
-# Shared by the trial binding and deployment.jl's `bind_schedule` and
-# `_lattice`, so the two cannot drift apart.
+# Shared by the trial binding and deployment.jl's `bind_schedule`, so the two
+# cannot drift apart.
 
 """`value` as an `Int` where it is whole and fits, else `nothing`."""
 _as_int(value::Rational) =
@@ -635,29 +635,20 @@ function _timing_counts(timing::Timing, D_anchors::Vector{Int}, Φ_anchors::Vect
      Base.Checked.checked_add(Φ_anchor, Base.Checked.checked_mul(timing.Φ, D_anchor)))
 end
 
-# Design: §10.5, D-445.
-"""
-The last frame index whose positions fit an `Int`, below 1 where no frame fits,
-from the frame and the base tick in `Δt_unit` and the components' divisors.
-"""
-_max_frame(frame::Int128, base::Int128, tick_divisors) =
-    fld(Int128(typemax(Int)) - maximum(Int128, tick_divisors; init = Int128(0)) * base, frame)
-
 # Design: §9.2, D-465.
 # The count runs in `Int128`, each factor at most `typemax(Int)`.
 """
-The link of `chain` that composed a count past `limit`, the anchor's own entry
-or the first `Relative` link below the anchor.
+The first `Relative` link of `chain` below its anchor that composes a count past
+`Int`.
 """
-function _composing_link(chain::Vector{RateLink}, D_anchor::Int, limit::Int)
+function _composing_link(chain::Vector{RateLink}, D_anchor::Int)
     anchor_index = something(findlast(link -> link.entry isa Absolute, chain), 0)
     running = Int128(D_anchor)
-    anchor_index > 0 && running > limit && return chain[anchor_index]
     for link in chain[anchor_index+1:end]
         running *= link.entry.D
-        running > limit && return link
+        running > typemax(Int) && return link
     end
-    throw(InternalInvariant("no link of the chain composes a count past $limit"))
+    throw(InternalInvariant("no link of the chain composes a count past `Int`"))
 end
 
 # Design: §9.1, §9.2, D-465.
@@ -665,7 +656,7 @@ end
 # anchor, a zero period among them.
 """
 Collect into `diags` a `:range` violation on each entry whose count leaves `Int`
-when the structure binds at `Δt_frame = Δt_base = gcd(pool)`.
+when the structure binds at `Δt_base = gcd(pool)`.
 """
 function _check_trial_binding(structure::Structure, diags::Vector{Diagnostic})
     any(d -> d isa RatesViolation, diags) && return nothing
@@ -697,27 +688,17 @@ function _check_trial_binding(structure::Structure, diags::Vector{Diagnostic})
         formed || flag(anchor_link(anchor))
         push!(D_anchors, something(D, 1)); push!(Φ_anchors, something(Φ, 0)); push!(counted, formed)
     end
-    # A row's divisor, or `nothing` where it leaves `Int` or its anchor did. The
-    # count of a sound composition keeps `Φ₀ < D₀`, so only a divisor overflows.
-    function tick_divisor(timing::Timing, chain::Vector{RateLink})
+    # The count of a sound composition keeps `Φ₀ < D₀`, so only a divisor overflows.
+    function check_counts(timing::Timing, chain::Vector{RateLink})
         counted[timing.anchor + 1] || return nothing
-        counts = _exact_or_nothing(() -> _timing_counts(timing, D_anchors, Φ_anchors))
-        counts === nothing && flag(_composing_link(chain, D_anchors[timing.anchor + 1], typemax(Int)))
-        counts === nothing ? nothing : first(counts)
+        _exact_or_nothing(() -> _timing_counts(timing, D_anchors, Φ_anchors)) === nothing &&
+            flag(_composing_link(chain, D_anchors[timing.anchor + 1]))
+        nothing
     end
-    discrete = filter(entry -> entry.tier === DISCRETE, structure.components)
-    tick_divisors = [tick_divisor(entry.timing, entry.rates) for entry in discrete]
-    scope_divisors = [tick_divisor(scope.timing, scope.rates) for scope in structure.scopes]
-    all(counted) && !any(isnothing, tick_divisors) && !any(isnothing, scope_divisors) ||
-        return nothing
-    # The frame margin at one unit each, over the components' divisors alone, as
-    # `_lattice` reads it.
-    _max_frame(Int128(1), Int128(1), tick_divisors) ≥ 1 && return nothing
-    largest = maximum(tick_divisors)
-    for (entry, D) in zip(discrete, tick_divisors)
-        D == largest || continue
-        flag(_composing_link(entry.rates, D_anchors[entry.timing.anchor + 1], largest - 1))
+    for entry in structure.components
+        entry.tier === DISCRETE && check_counts(entry.timing, entry.rates)
     end
+    foreach(scope -> check_counts(scope.timing, scope.rates), structure.scopes)
     nothing
 end
 

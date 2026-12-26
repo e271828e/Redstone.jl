@@ -1,4 +1,4 @@
-# --- the lattices and the step bound (§2.1, §10.5, D-445, D-449, D-450) ---------
+# --- the lattices, the step bound and the clock's limit (§2.1, §10.5, D-445, D-449) ---
 # The frame tops and the base ticks stand in no required ratio. A span runs
 # from one mandatory instant, a frame top or a due instant, to the next, and a
 # fixed-step method takes it in the fewest equal steps `h_max` allows. Every
@@ -73,7 +73,7 @@ three_stampers() = Group((; src = Sawtooth(1.0), s1 = Stamper(0.31), s2 = Stampe
 overflow_rig() = Group((; c = TickCounter()); sample_times = (; c = Relative(10^16)))
 
 # A counter whose period is a thousand units short of `typemax(Int)`, at a unit
-# of one second: only frames 1 to 1000 keep its next due index inside `Int`,
+# of one second: only positions up to 1000 keep its next due index inside `Int`,
 # long before the clock's resolution ends.
 long_period_rig() = Group((; c = TickCounter()); sample_times = (; c = Relative(typemax(Int) - 1000)))
 
@@ -374,133 +374,188 @@ function test_lattices()
         @test d.frame == 4 && d.t_frame === 0.4
     end
 
-    @testset "a frame whose positions leave `Int` is refused, and an unbounded run stops before it (§10.5, §12.6, D-445)" begin
-        deployment = Deployment(build(long_period_rig()); Δt_frame = 1, Δt_base = 1)
-        @test deployment.lattice.max_frame == 1000
+    @testset "the integers' last position ends a run: a frame past it throws `ClockLimit`, and nothing refuses it in advance (§10.5, §12.6, §13.4)" begin
+        deployment = Deployment(build(long_period_rig()); Δt_frame = 2, Δt_base = 1)
         model = Model(deployment)
         init!(model)
-        @test _last_frame(model) == 1000              # the clock resolves far past it
-        # A bound fits where the frame it lands on runs: the last frame's top
-        # within its slack, not the frame after it.
-        @test _frames_fit(model, 999.0) && _frames_fit(model, 1000.0) &&
-              _frames_fit(model, nextfloat(1000.0))
-        @test !_frames_fit(model, 1000.5) && !_frames_fit(model, 1001.0)
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} frame!(model, 1001))
-        @test d.call === :frame! && d.reason === :range && d.argument === :k && d.value == 1001 &&
-              d.related == 1000
-        @test model.consistent && model.exec.clock.t == 0.0
+        # The next due index past a position stays inside `Int` up to 1000.
+        @test model.exec.clock.last_position == 1000
         # The last frame runs, its due index next to `typemax(Int)`.
-        @test frame!(model, 1000) === false
+        @test frame!(model, 500) === false
         @test model.exec.clock.t === 1000.0 && state(model, "c").n == 1
-        # A finite bound past the last frame is refused at the door.
+        err = failure(() -> frame!(model, 501))
+        @test err isa StepError{ClockLimit} && err.host === :loop
+        @test err.cause.reason === :range && err.cause.t === 1000.0 && err.cause.instant == 1002
+        @test err.boundary == 500 && err.t === err.t_entry === 1000.0
+        @test err.cursor == CursorFrame(nothing, :none, :integrate, 0, 0)
+        # It is a failure like any other: the state is no longer one to take.
+        @test !model.consistent
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(model))
+        @test d.op === :checkpoint
+        # A frame whose position leaves `Int` is refused too, never wrapped back in.
+        init!(model)
+        k = typemax(Int) ÷ 2 + 2
+        @test k * 2 < 0
+        cause = failure(() -> frame!(model, k)).cause
+        @test cause isa ClockLimit && cause.reason === :range && cause.instant == big(2) * k
+        # An unbounded run reaches the last frame's top, and the frame after it
+        # throws before its drain, so the run's frame stays the last.
         sim = Simulation(deployment)
         init!(sim; log_signals = false, log_status = false)
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} run!(sim; t_end = 1001.0))
-        @test d.argument === :t_end
-        # So is a frame count past it, before any frame runs.
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim; frames = 1001))
-        @test d.call === :step! && d.argument === :frames && d.value == 1001
-        @test sim.run.frame == 0 && lifecycle(sim) === :initialized
-        @test step!(sim; frames = 10) == 10
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim; frames = 991))
-        @test d.value == 991 && sim.run.frame == 10
-        # An unbounded run reaches frame 1000's top and throws the frame's
-        # refusal: the stores stay a settled boundary, so the model is
-        # consistent, the lifecycle `:stopped` and the record a loop error.
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} run!(sim))
-        @test d.call === :frame! && d.value == 1001 && d.related == 1000
-        @test lifecycle(sim) === :stopped && sim.model.consistent
-        @test sim.run.frame == 1000 && sim.model.exec.clock.t === 1000.0
-        @test termination(sim).source isa LoopError
+        err = failure(() -> run!(sim))
+        @test err isa StepError{ClockLimit} && err.cause.reason === :range
+        @test lifecycle(sim) === :errored && !sim.model.consistent
+        @test sim.run.frame == 500 && latest(sim).t === 1000.0
+        @test termination(sim).source isa LoopError && termination(sim).source.exception === err
+        d = carried(@test_throws DiagnosticError{ServiceLifecycle} step!(sim))
+        @test d.op === :step! && d.status === :errored
         # With a device the run returns under the error log, the device shut down.
         sim = Simulation(deployment)
         probe = TailProbe()
         attach!(sim, probe, NoClaim())
         init!(sim; log_signals = false, log_status = false)
         @test_logs (:error, r"the run ended on a loop error") match_mode = :any run!(sim)
-        @test probe.log == [:init, :shutdown] && lifecycle(sim) === :stopped
-        @test termination(sim).source.exception isa DiagnosticError{ArgumentInvalid}
-        # A `t_end` at the last frame's top is admitted, and the run ends there.
+        @test probe.log == [:init, :shutdown] && lifecycle(sim) === :errored
+        @test termination(sim).source.exception isa StepError{ClockLimit}
+        # A bound at the last frame's top is met first.
         sim = Simulation(deployment)
         init!(sim; log_signals = false, log_status = false)
         run!(sim; t_end = 1000.0)
-        @test sim.run.frame == 1000 && sim.model.exec.clock.t === 1000.0
-        # A duration inside the bound's slack still runs a frame, the one past
-        # the last: refused at the door, the simulation as it was.
-        sim = Simulation(deployment)
-        init!(sim; log_signals = false, log_status = false)
-        @test step!(sim; frames = 1000) == 1000
-        before = lifecycle(sim)
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim; t_plus = 1e-13))
-        @test d.call === :step! && d.argument === :t_plus
-        @test sim.run.frame == 1000 && lifecycle(sim) === before
+        @test termination(sim).source === EndTimeReached()
+        @test sim.run.frame == 500 && checkpoint(sim).frame == 500
+        # A state restored at the limit meets it at its next frame.
+        restored = Model(deployment)
+        restore!(restored, checkpoint(sim).state)
+        @test restored.exec.clock.last_position == 1000
+        @test failure(() -> frame!(restored, 501)) isa StepError{ClockLimit}
     end
 
-    @testset "the clock's resolution sets the last frame from the gap between boundaries and the origin (§10.5, D-450)" begin
-        # `|t₀| + 2·(t − t₀) < 2^50·g`, with `g` the unit, or half the bound when
-        # the bound splits a span; dyadic periods keep the counts exact.
-        feedback_build = build(feedback_model())
-        unbounded = Deployment(feedback_build; Δt_frame = 1//64)
-        @test _last_frame(unbounded, 0.0) == 2^49 - 1             # g = 1//64
-        @test _last_frame(Deployment(feedback_build; Δt_frame = 1//64, h_max = 1//256), 0.0) ==
-              2^46 - 1                                             # g = 1//512
-        @test _last_frame(Deployment(feedback_build; Δt_frame = 1//64, h_max = 3//256), 0.0) ==
-              3 * 2^46 - 1                                         # g = 3//512
-        # A bound at or above the frame splits nothing, and `g` stays the unit.
-        @test _last_frame(Deployment(feedback_build; Δt_frame = 1//64, h_max = 1//32), 0.0) ==
-              2^49 - 1
-        # The origin spends the same room: 2^50 units leave none.
-        @test _last_frame(unbounded, 2.0^50 / 64 - 20 / 64) == 9
-        @test _last_frame(unbounded, 2.0^50 / 64) == 0
-        # The run under it: the lattice's `Int` range is far off, the clock's is not.
-        @test unbounded.lattice.max_frame == typemax(Int)
+    @testset "a frame at the limit of the clock's `Int128` arithmetic writes the nearest floats, and the frame after it throws `ClockLimit` (§10.5, D-457, D-458)" begin
+        # Four steps to a frame of 2^62 s, from an origin over the largest
+        # denominator `Int` holds: the arithmetic fits one frame and not two.
+        t₀ = 1//typemax(Int)
+        model = Model(Group((; c = TickCounter())); Δt_frame = 2^62, Δt_base = 2^62, h_max = 2^60)
+        init!(model; t0 = t₀)
+        @test model.exec.clock.last_position == 1
+        clocks = Float64[]
+        frame!(model, 1, RecordingHooks(model, 0, clocks, false))
+        @test clocks == [Float64(big(t₀) + big(i) * 2^60) for i in 1:4]
+        cause = failure(() -> frame!(model, 2)).cause
+        @test cause isa ClockLimit && cause.reason === :range && cause.instant == big(t₀) + big(2)^63
+        # The limit is the last position whose clock at the most steps fits, and
+        # the clocks up to it are the nearest floats. The origin's own size counts
+        # against the room above it, and never adds to it.
+        for t₀ in (1//typemax(Int), typemax(Int)//3, -typemax(Int)//1, typemin(Int)//(2^61 - 1)),
+            h_max in (100_000, 7//3, 1//1000)
+            model = Model(feedback_model(); Δt_frame = 100_000, h_max)
+            init!(model, set(u = (ref = 0.0,)); t0 = t₀)
+            clock, lattice = model.exec.clock, model.deployment.lattice
+            steps = Int(cld(100_000, Rational{BigInt}(h_max)))
+            most(position) = (max(big(clock.origin), 0) + clock.unit * big(position)) * steps
+            @test most(clock.last_position) ≤ typemax(Int128)
+            @test clock.last_position == typemax(Int) ||
+                  most(big(clock.last_position) + 1) > typemax(Int128)
+            start = clock.last_position - lattice.frame
+            instant(i) = big(t₀) + (start + big(i) // steps) * big(100_000)
+            @test all(i -> _instant(clock, start, i, lattice.frame, steps) === Float64(instant(i)),
+                      unique((0, 1, steps ÷ 2, steps)))
+        end
     end
 
-    @testset "a run the clock cannot resolve is refused at every door (§10.5, §12.6, §12.7, §14.5, D-450)" begin
-        # From this origin the last frame the clock resolves is 9, at a 10 ms
-        # frame whose unit is the gap: `|t₀| + 2·9·Δt_frame < 2^50·Δt_frame`.
-        Δt_frame = 1//100
-        t0 = 2.0^50 / 100 - 0.19
-        deployment = Deployment(build(fed(Plant(), "u")); Δt_frame)
-        @test _last_frame(deployment, t0) == 9
-        # The origin: one whose first frame is already past the resolution.
-        model = Model(deployment)
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(model, set(u = (in = 0.0,));
-                                                                       t0 = 2.0^50 / 100))
-        @test d.call === :init! && d.argument === :t0
+    # An origin whose `Float64` moves in steps of 1/8 s.
+    far = 1e15
+
+    @testset "a mandatory instant that would take the clock of the one before it is refused, a due tick among them, and none runs in silence (§10.5, §13.4)" begin
+        # Frame tops at 0.1, 0.2 and 0.3 past the origin read 1/8, 1/4 and 1/4.
+        model = Model(feedback_model(); Δt_frame = 1//10)
+        init!(model, set(u = (ref = 0.7,)); t0 = far)
+        clocks = Float64[]
+        hooks = RecordingHooks(model, 0, clocks, false)
+        frame!(model, 1, hooks)
+        frame!(model, 2, hooks)
+        @test clocks == far .+ [1/8, 1/4]
+        err = failure(() -> frame!(model, 3, hooks))
+        @test err isa StepError{ClockLimit} && err.host === :loop && err.boundary == 2
+        @test err.cause.reason === :resolution && err.cause.t === far + 1/4 &&
+              err.cause.instant == 10^15 + 3//10
+        @test err.cursor == CursorFrame(nothing, :none, :integrate, 0, 0)
+        @test length(clocks) == 2 && !model.consistent
+        # Ticks inside one frame, at the same instants: the third is refused at its
+        # span's opening, after boundary zero's and two more.
+        ticks = Model(unit_rig(); Δt_frame = 1, Δt_base = 1//10)
+        init!(ticks; t0 = far)
+        clocks = Float64[]
+        err = failure(() -> frame!(ticks, 1, RecordingHooks(ticks, 0, clocks, false)))
+        @test err isa StepError{ClockLimit} && err.boundary == 0
+        @test err.cause.reason === :resolution && err.cause.t === far + 1/4 &&
+              err.cause.instant == 10^15 + 3//10
+        @test clocks == far .+ [1/8, 1/4] && state(ticks, "c").n == 3
+        # A `Dual` model meets the tie at the same instant.
+        dual = Model(feedback_model(), D8; Δt_frame = 1//10)
+        init!(dual, set(u = (ref = D8(0.7),)); t0 = far)
+        frames!(dual, 2)
+        cause = failure(() -> frame!(dual, 3)).cause
+        @test cause isa ClockLimit && cause.t === far + 1/4
+        # A simulation reaches the tie from an unbounded run and is `:errored`,
+        # its last boundary the final snapshot.
+        sim = Simulation(feedback_model(); Δt_frame = 1//10)
+        init!(sim, set(u = (ref = 0.7,)); t0 = far)
+        err = failure(() -> run!(sim))
+        @test err isa StepError{ClockLimit} && err.cause.reason === :resolution
+        @test lifecycle(sim) === :errored && latest(sim).t === far + 1/4
+        @test termination(sim).source isa LoopError
+        # Periods that the clock resolves run from the same origin.
+        coarse = Model(unit_rig(); Δt_frame = 1, Δt_base = 1//8)
+        init!(coarse; t0 = far)
+        frames!(coarse, 20)
+        @test state(coarse, "c").n == 161 && coarse.exec.clock.t === far + 20
+    end
+
+    @testset "a fixed step that would end at the clock of its start is refused, the last of its span included (§10.5, §13.4)" begin
+        # Ten steps of 0.1 s to a 1 s frame: the third would end where the second did.
+        model = Model(fed(Plant(), "u"); Δt_frame = 1, h_max = 1//10, algorithm = Recorder())
+        init!(model, set(u = (in = 0.0,)); t0 = far)
+        clocks = Float64[]
+        err = failure(() -> frame!(model, 1, RecordingHooks(model, 0, clocks, false)))
+        @test err isa StepError{ClockLimit} && err.boundary == 0
+        @test err.cause.reason === :resolution && err.cause.t === far + 1/4 &&
+              err.cause.instant == 10^15 + 3//10
+        @test err.cursor == CursorFrame(nothing, :none, :integrate, 0, 0)
+        # Refused ahead of the step, which integrates nothing.
+        @test clocks == far .+ [1/8, 1/4] && model.stepper.lengths == [1/8, 1/8]
+        # Two steps of 0.075 s to a 0.15 s frame: the first already reads the
+        # frame top's clock, and the second is refused, not skipped. The tick due
+        # at the top does not run at the first.
+        rig = Group((; c = Plant(), a = TickCounter()); input_wires = ("in" => "c/u",))
+        model = Model(rig; Δt_frame = 3//20, Δt_base = 3//20, h_max = 3//40)
+        init!(model, set(u = (in = 0.0,)); t0 = far)
+        clocks = Float64[]
+        err = failure(() -> frame!(model, 1, RecordingHooks(model, 0, clocks, false)))
+        @test err isa StepError{ClockLimit} && err.cause.t === far + 1/8 &&
+              err.cause.instant == 10^15 + 3//20
+        @test clocks == [far + 1/8] && state(model, "a").n == 1
+    end
+
+    @testset "a proposed step that would end at the clock of its start is refused, and one as long as the clock resolves goes on (§10.2, §10.5, §13.4)" begin
+        unix = 1.798e9                          # an ulp of 2^-22 s, about 0.24 µs
+        proposing(h) = Model(Group((; r = BareRamp())); Δt_frame = 1//100, h_min = 1//10^9,
+                             algorithm = Scheduled(h))
+        model = proposing(1e-8)
+        init!(model; t0 = unix)
+        clocks = Float64[]
+        err = failure(() -> frame!(model, 1, RecordingHooks(model, 0, clocks, false)))
+        @test err isa StepError{ClockLimit} && err.boundary == 0 && isempty(clocks)
+        @test err.cause.reason === :resolution && err.cause.t === unix
+        # The instant is exact: the clock and the length of the attempt taken.
+        @test model.stepper.attempts == 1
+        @test err.cause.instant - big(Rational{Int}(unix)) == Rational{BigInt}(only(model.stepper.lengths))
+        @test err.cursor == CursorFrame(nothing, :none, :integrate, 0, 0)
         @test !model.consistent
-        # One whose first frame is the last the run may take is admitted.
-        t0_last = 2.0^50 / 100 - 0.03
-        @test _last_frame(deployment, t0_last) == 1
-        init!(model, set(u = (in = 0.0,)); t0 = t0_last)
-        @test model.consistent
-        # `frame!`, with the last frame as the bound it names.
-        init!(model, set(u = (in = 0.0,)); t0)
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} frame!(model, 10))
-        @test d.call === :frame! && d.argument === :k && d.value == 10 && d.related == 9
-        @test frame!(model, 9) === false && model.consistent
-        # The advances' doors, each refused before a frame runs.
-        sim = Simulation(deployment)
-        init!(sim, set(u = (in = 0.0,)); t0)
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} run!(sim; t_end = t0 + 0.2))
-        @test d.argument === :t_end
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim; frames = 10))
-        @test d.argument === :frames && d.value == 10
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim; t_plus = 0.2))
-        @test d.argument === :t_plus
-        @test sim.run.frame == 0
-        @test step!(sim; frames = 5) == 5
-        # The instant spelling, counted from the origin.
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim; t_to = t0 + 0.2))
-        @test d.call === :step! && d.argument === :t_to
-        # An unbounded run ends on `frame!`'s refusal at frame 10, as at the end
-        # of the `Int` range.
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} run!(sim))
-        @test d.call === :frame! && d.value == 10 && d.related == 9
-        @test sim.run.frame == 9 && lifecycle(sim) === :stopped
-        # The clocks it wrote are strictly increasing.
-        clocks = series(sim, reads()).t
-        @test issorted(clocks; lt = ≤) && length(clocks) == 10
+        # The same floor under a proposal the clock resolves runs its frames.
+        model = proposing(1e-3)
+        init!(model; t0 = unix)
+        frames!(model, 100)
+        @test model.exec.clock.t === unix + 1 && model.stepper.attempts == 1000
     end
 
     @testset "a lattice whose exact unit or bound cannot count one frame in an `Int` is refused at deployment (§9.2, §10.5, D-445, D-449)" begin
@@ -509,7 +564,9 @@ function test_lattices()
         refused(rig, Δt_base; kw...) = diagnostics(failure(() -> deploy(rig, Δt_base; kw...)))
         # A frame of 2^62 units with one unit of period past its top: one frame
         # fits, and only one.
-        @test deploy(unit_rig(), 1//2^62).lattice.max_frame == 1
+        model = Model(deploy(unit_rig(), 1//2^62))
+        init!(model)
+        @test 2^62 ≤ model.exec.clock.last_position < 2^63 - 1
         # A frame of `typemax(Int)` units leaves no room for the period past its
         # top: a refusal, never an `OverflowError`.
         d = only(refused(unit_rig(), 1//typemax(Int)))

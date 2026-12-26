@@ -535,22 +535,39 @@ function test_adaptive()
         @test d.name === :attempt_budget && d.expected == 7 && d.found == 3
     end
 
-    @testset "the floor enters the clock's resolution: a run whose clock cannot resolve h_min is refused at its doors (§10.5, D-450, D-460)" begin
-        # At a 10 ms frame a floor of 1e-17 s resolves no frame from t₀ = 0,
-        # while the same deployment under RK4, whose floor is unused, does.
-        rig = feedback_model()
-        adaptive = Model(rig; Δt_frame = 1//100, h_min = 1//10^17, algorithm = BS3())
-        err = failure(() -> init!(adaptive, set(u = (ref = 0.7,))))
-        @test err isa DiagnosticError && diagnostic(err) isa ArgumentInvalid &&
-              diagnostic(err).argument === :t0
-        fixed = Model(rig; Δt_frame = 1//100, h_min = 1//10^17)
-        init!(fixed, set(u = (ref = 0.7,)))
-        @test fixed.deployment.lattice.reach > adaptive.deployment.lattice.reach ==
-              exp2(50) * 1e-17
-        # A unit finer than the floor is the least gap: frames of 1/8 s and a
-        # base tick of 3/320 s meet on 1/320 s, below the floor of 1/200 s.
-        @test Deployment(build(seam_rig()); Δt_frame = 1//8, Δt_base = 3//320, h_min = 1//200,
-                         algorithm = BS3()).lattice.reach == exp2(50) * Float64(1//320)
+    @testset "a floor finer than the clock resolves limits no run, and only a step that short is refused (§10.2, §10.5, D-460)" begin
+        # A floor of 1 ns under steps of milliseconds, from an origin whose clock
+        # moves in steps of 0.24 µs. The model reads no time, so the run takes the
+        # states of the same steps from 0, to the clock's round-off.
+        rig, point, unix = feedback_model(), set(u = (ref = 0.7,)), 1.7980000001e9
+        adaptive(; kw...) = Model(rig; Δt_frame = 1//100, h_min = 1//10^9, algorithm = BS3(; kw...))
+        model, near = adaptive(), adaptive()
+        init!(model, point; t0 = unix)
+        init!(near, point)
+        frames!(near, 200)
+        clocks = Float64[]
+        hooks = RecordingHooks(model, 0, clocks, false)
+        for k in 1:200
+            frame!(model, k, hooks)
+        end
+        @test issorted(clocks; lt = ≤) && last(clocks) === Float64(big(Rational{Int}(unix)) + 2)
+        @test model.exec.xbuf ≈ near.exec.xbuf rtol = 1e-5
+        @test checkpoint(model).t === last(clocks)
+        # A floor past what the clock resolves at 1e-17 s runs from 0 too.
+        finest = Model(rig; Δt_frame = 1//100, h_min = 1//10^17, algorithm = BS3())
+        init!(finest, point)
+        frames!(finest, 10)
+        @test finest.exec.clock.t === 0.1
+        # A tolerance that asks for steps the clock cannot resolve is refused at the
+        # first of them, no boundary having repeated a clock.
+        tight = adaptive(reltol = 1e-14, abstol = 1e-20)
+        init!(tight, point; t0 = unix)
+        clocks = Float64[tight.exec.clock.t]
+        err = failure(() -> frame!(tight, 1, RecordingHooks(tight, 0, clocks, false)))
+        @test err isa StepError{ClockLimit} && err.cause.reason === :resolution
+        @test err.cause.t === last(clocks) && Float64(err.cause.instant) === last(clocks) &&
+              err.cause.instant > last(clocks)
+        @test issorted(clocks; lt = ≤) && !tight.consistent
     end
 
     @testset "show(deployment) prints the floor, the budget and the proposed range of steps per frame (§9.2, D-460)" begin

@@ -121,8 +121,8 @@ The termination source of a run aborted by a failure inside the loop.
 `LoopError` is the abnormal source. A run ends with it when the loop fails. A
 throw inside a [frame](@ref g-frame), whatever it throws, leaves the simulation
 `errored`, and the previous [snapshot](@ref g-snapshot) is the run's final one.
-A fault outside the frame, such as [`frame!`](@ref)'s refusal of a frame past
-the last the run may take, leaves it `stopped` at its last settled
+The `ClockLimit` that [`frame!`](@ref) names is such a throw. A fault outside
+the frame leaves the simulation `stopped` at its last settled
 [boundary](@ref g-boundary). A single Ctrl-C never lands inside a frame, so it ends the run as a
 stop. The throw Julia forces after repeated Ctrl-C can cut a frame, and that
 frame ends the run with a `LoopError` that wraps the `InterruptException`.

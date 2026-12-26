@@ -119,7 +119,7 @@ A model of `deployment` at `T` with a zero origin, its stepper bound from
 function _materialize(deployment::Deployment, ::Type{T}, chunk_size::Int, algorithm) where {T}
     exec = compile(deployment.build, activation(deployment.build, T), deployment.schedule;
                    chunk_size)
-    _set_origin!(exec.clock, 0//1, deployment.lattice.unit)   # a zero origin until `init!` (D-457)
+    _set_origin!(exec.clock, 0//1, deployment)   # a zero origin until `init!` (D-457)
     stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, T, length(exec.xbuf))
     Model{T,typeof(exec),typeof(stepper)}(deployment, exec, stepper, false, false,
                                           DiagCell(EMPTY_DIAG), false, false)
@@ -190,7 +190,7 @@ A nominal scratch at `condition` and `origin` with its establishing round run,
 function _established(model::Model, @nospecialize(condition), origin::Rational{Int}, op::Symbol,
                       host::Symbol)
     nominal = _scratch(model, Float64)
-    _set_origin!(nominal.exec.clock, origin, model.deployment.lattice.unit)
+    _set_origin!(nominal.exec.clock, origin, model.deployment)
     _establish_condition!(nominal.exec, condition, model.deployment.build, op)
     _hosted(_establishment_round!, nominal, 0, host)
     nominal
@@ -213,7 +213,7 @@ function _lifted(nominal::Model{Float64})
         _copy_cell!(exec, source, ("", face))
     end
     _establish_frozen!(exec, source, build)
-    _set_origin!(exec.clock, source.clock.t₀, nominal.deployment.lattice.unit)
+    _set_origin!(exec.clock, source.clock.t₀, nominal.deployment)
     exec.clock.t = source.clock.t
     seeded
 end
@@ -252,7 +252,7 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
         value = gather_cell(exec.table, exec.act.layout.addr[("", face)])
         scatter_cell!(nominal_exec.table, addr, _embed(_port_type(addr), value, _drop_partials))
     end
-    _set_origin!(nominal_exec.clock, origin, model.deployment.lattice.unit)
+    _set_origin!(nominal_exec.clock, origin, model.deployment)
     _hosted(nominal, 0, :boundary_zero) do nominal
         # the phases boundary zero's own projection and round stand at (§13.4)
         _phase!(nominal.exec.cursor, :project)
@@ -406,7 +406,8 @@ model left not consistent.
 - `t0`: the start time, held exact: a `Rational{Int}` or an integer, or a float
   at its exact value, so `-3//10` is the decimal and `-0.3` the float nearest
   it. Refused as `ArgumentInvalid` if not finite, if `Rational{Int}` cannot hold
-  it exactly, as for `1e-4`, or if the run from it could take no frame.
+  it exactly, as for `1e-4`, or if the clock's exact integers cannot count one
+  frame from it.
 - `hooks`: the [`FrameHooks`](@ref) boundary zero settles through,
   [`NoHooks`](@ref) for a model stepped on its own.
 """
@@ -420,7 +421,7 @@ end
 function init!(model::Model{T}, plan::ConditionPlan; t0 = 0,
                hooks::FrameHooks = NoHooks()) where {T}
     _claimed_gate(model, hooks, :init!)
-    origin = _check_origin(model, :init!, t0)
+    origin = _origin(:init!, t0, model.deployment)
     exec = model.exec
     @atomic :release model.consistent = false   # the door's first write (D-527)
     establish_defaults!(exec.xbuf, exec.sstores, exec.mstores,
@@ -428,7 +429,7 @@ function init!(model::Model{T}, plan::ConditionPlan; t0 = 0,
                         activation(model.deployment.build, T).decls)   # D-063's reset
     _apply_plan!(model, plan)
     # the origin exact, and the clock the float nearest it in the model's scalar (D-260, D-457, D-458)
-    _set_origin!(exec.clock, origin, model.deployment.lattice.unit)
+    _set_origin!(exec.clock, origin, model.deployment)
     fill!(exec.events.prior, false)   # every prior not-holding (§10.6)
     # the stepper's carried state as bound, so the run is a function of the condition (D-452)
     reset_stepper!(model.stepper)
@@ -439,22 +440,10 @@ function init!(model::Model{T}, plan::ConditionPlan; t0 = 0,
     nothing
 end
 
-# Design: D-450, D-457.
-"""
-Return `t0` as an exact origin, or throw `ArgumentInvalid` where `_origin`
-refuses it or the run from it could take no frame.
-"""
-function _check_origin(model::Model, call::Symbol, t0)
-    origin = _origin(call, t0, model.deployment)
-    _last_frame(model.deployment, _origin_clock(origin)) ≥ 1 ||
-        refuse(_no_origin(call, t0))
-    origin
-end
-
 _no_origin(call::Symbol, @nospecialize(t0)) = _out_of_range(call, :t0, t0,
     "`t0` must be an exact time — an integer, a rational or a finite float at its exact " *
-    "value — from which a run may take at least its first frame, on clock integers that " *
-    "carry the run — the grid's origin — got", "§10.5, §14.5")
+    "value — from which the clock's exact integers can count at least one frame — the " *
+    "grid's origin — got", "§10.5, §14.5")
 
 # Design: D-457.
 """`t0` at its exact value as a `Rational{Int}`, or `nothing` where it has none."""
@@ -469,36 +458,24 @@ end
 _exact_origin(t0) = nothing
 """
 Return `t0` at its exact value, or throw `ArgumentInvalid` where it has none or
-the clock's integers cannot carry its run.
+the clock's integers cannot count one frame from it.
 """
 function _origin(call::Symbol, t0, deployment::Deployment)
-    origin = _exact_or_nothing() do
-        exact = _exact_origin(t0)
-        exact === nothing || _clock_integers(exact, deployment)
-        exact
-    end
-    origin === nothing && refuse(_no_origin(call, t0))
+    origin = _exact_or_nothing(() -> _exact_origin(t0))
+    origin !== nothing && _counts_a_frame(_clock_at(origin, deployment), deployment) ||
+        refuse(_no_origin(call, t0))
     origin
 end
 
-# Design: D-457.
-# The loop's clock arithmetic is unchecked. This checks it at the run's two
-# ends, the origin and one frame past the last, since every count, product and
-# sum the loop forms stays within theirs.
-"""
-Return the origin's grid integers on the deployment's lattice, or throw
-`OverflowError` where they cannot carry the run.
-"""
-function _clock_integers(t₀::Rational{Int}, deployment::Deployment)
-    lattice = deployment.lattice
-    integers = _grid_integers(t₀, lattice.unit)
-    steps = cld(lattice.frame * denominator(lattice.bound), numerator(lattice.bound))
-    last = _last_frame(deployment, _origin_clock(t₀))
-    mul, add = Base.Checked.checked_mul, Base.Checked.checked_add
-    _instant(integers..., 0, 0, lattice.frame, steps, mul, add)
-    _instant(integers..., last * lattice.frame, steps, lattice.frame, steps, mul, add)
-    integers
+# Design: §10.5, D-457.
+"""A clock at boundary zero of a run of `deployment` from `t₀`."""
+function _clock_at(t₀::Rational{Int}, deployment::Deployment)
+    clock = Clock{Float64}()
+    _set_origin!(clock, t₀, deployment)
+    clock
 end
+_counts_a_frame(clock::Clock, deployment::Deployment) =
+    deployment.lattice.frame ≤ clock.last_position
 
 # Design: §12.6, §14.1, §14.3, D-273, D-429, D-445, D-527.
 """
@@ -617,8 +594,32 @@ end
 """The `Float64` nearest frame top `k`, `t₀ + k·Δt_frame`, not yet in the clock's scalar."""
 _grid_time(model::Model, k::Int) = _instant(model.exec.clock, k * model.deployment.lattice.frame)
 
+# Design: §10.5, D-457, D-458.
+# Boundary zero's clock goes through `_instant` (see `_origin_clock`).
+"""Put `clock` at the origin `t₀` of a run of `deployment`, with the limit of its integers."""
+function _set_origin!(clock::Clock{T}, t₀::Rational{Int}, deployment::Deployment) where {T}
+    (clock.origin, clock.unit, clock.scale) = _grid_integers(t₀, deployment.lattice.unit)
+    clock.last_position = _last_position(deployment, clock.origin, clock.unit)
+    clock.t₀ = t₀
+    clock.t = T(_instant(clock, 0))
+    nothing
+end
+
+# Design: §10.5, D-457.
+# The loop's arithmetic is unchecked and rests on this limit alone. Within it no
+# sum of `_instant` passes `Int128`, at the most steps a span may take, and no
+# tick of `_next_due`, up to a period past its position, passes `Int`.
+"""The last position, in units from the origin, that a run may reach, 0 where there is none."""
+function _last_position(deployment::Deployment, origin::Int128, unit::Int128)
+    lattice = deployment.lattice
+    steps = cld(lattice.frame * denominator(lattice.bound), numerator(lattice.bound))
+    largest_period = maximum(row -> row.D, deployment.schedule.rows; init = 0) * lattice.base
+    Int(clamp(fld(div(typemax(Int128), steps) - max(origin, 0), unit),
+              0, typemax(Int) - largest_period))
+end
+
 # Design: §10.5, D-445.
-# `Lattice`'s `max_frame` keeps both results inside `Int`.
+# The clock's `last_position` keeps both results inside `Int`.
 """
 Return the first base-tick index past `position`, in units from `t₀`, that some
 row's gate admits, and its position, or `(0, typemax(Int))` with no row.
@@ -633,50 +634,28 @@ function _next_due(rows::Vector{ScheduleEntry}, base::Int, position::Int)
     (tick, tick * base)
 end
 
-# Design: §10.5, §12.4, §12.6, D-260, D-450, D-456, D-457, D-458.
+# Design: §10.5, §12.4, §12.6, D-260, D-456, D-457, D-458.
 # The slack is a few ulps at the larger of `|t|` and `|t₀|`, where `t - t₀` and
 # `t₀ + k·Δt_frame` round. `0.3/0.1` is `2.9999999999999996`, and frame 3 from
 # the float origin `-0.3` reads about `1.1e-17`, far past its own ulps.
 _frame_slack(t::Real, t₀::Real, Δt_frame::Float64) = 4 * eps(max(abs(t), abs(t₀))) / Δt_frame
-# The doors' check for `_frames_to`, its count before the conversion, so the
-# two formulas change together.
-"""Whether the bound `t` lands on a frame at most `last_frame`, an infinite `t` always."""
-_frames_fit(t::Real, t₀::Real, Δt_frame::Float64, last_frame::Int) =
-    isinf(t) || (t - t₀) / Δt_frame - _frame_slack(t, t₀, Δt_frame) ≤ last_frame
-# A bound at or before the origin is frame 0, whatever its distance, so the
-# rounding never meets a count past `Int` on that side.
+# A bound at or before the origin is frame 0, whatever its distance.
 """Whole frames from the origin `t₀` until the frame top first reaches the bound `t`."""
 function _frames_to(t::Real, t₀::Real, Δt_frame::Float64)
-    isinf(t) && return typemax(Int)
     count = (t - t₀) / Δt_frame - _frame_slack(t, t₀, Δt_frame)
-    count ≤ 0 ? 0 : ceil(Int, count)
+    count ≤ 0 ? 0 : _whole_frames(ceil, count)
 end
-"""The last frame top at or before `t`."""
+"""The last frame top at or before `t`, for `t` no earlier than the origin."""
 _frame_at(t::Real, t₀::Real, Δt_frame::Float64) =
-    floor(Int, (t - t₀) / Δt_frame + _frame_slack(t, t₀, Δt_frame))
-
-# Design: §10.5, D-445, D-450, D-458.
-# Two instants `δ` apart keep distinct clocks while `|t| < 2^52·δ`, and frame
-# `k`'s end `t` has `|t| ≤ |t₀| + 2·k·Δt_frame`. `reach` is `2^50·δ`, leaving a
-# factor 4 as the margin for the float arithmetic here.
-"""
-The last frame a run from the origin `t₀` may take, the lesser of `max_frame`
-and the last frame whose clocks the origin resolves.
-"""
-function _last_frame(deployment::Deployment, t₀::Float64)
-    lattice = deployment.lattice
-    room = (lattice.reach - abs(t₀)) / (2 * Float64(deployment.Δt_frame))   # k < room
-    min(lattice.max_frame, room ≤ 1 ? 0 : ceil(Int, room) - 1)
-end
-_last_frame(model::Model) = _last_frame(model.deployment, _origin_clock(model.exec.clock.t₀))
+    _whole_frames(floor, (t - t₀) / Δt_frame + _frame_slack(t, t₀, Δt_frame))
+# The comparison sends a `NaN` to `typemax(Int)` too, the count of an infinite
+# bound, whose slack is `NaN`.
+"""`count` rounded to an `Int`, or `typemax(Int)` past it, a frame no run reaches."""
+_whole_frames(round_to, count::Real) = count < 2.0^63 ? round_to(Int, count) : typemax(Int)
 
 # Design: §12.6, D-445.
-_frames_fit(deployment::Deployment, t::Real, t₀::Real) =
-    _frames_fit(t, _origin_clock(t₀), Float64(deployment.Δt_frame),
-                _last_frame(deployment, _origin_clock(t₀)))
 _frames_to(deployment::Deployment, t::Real, t₀::Real) =
     _frames_to(t, _origin_clock(t₀), Float64(deployment.Δt_frame))
-_frames_fit(model::Model, t::Real) = _frames_fit(model.deployment, t, model.exec.clock.t₀)
 _frames_to(model::Model, t::Real) = _frames_to(model.deployment, t, model.exec.clock.t₀)
 _frame_at(model::Model, t::Real) =
     _frame_at(t, _origin_clock(model.exec.clock.t₀), Float64(model.deployment.Δt_frame))
@@ -837,8 +816,8 @@ end
 
 # Design: §10.2, §10.5, D-460.
 # A `NaN` proposal is refused here, since the clamp would read it as the whole
-# remainder. The doors refuse a run whose clock cannot resolve `h_min`, so
-# every shaped length advances the clock.
+# remainder. A length too short to advance the clock passes, and the loop refuses
+# it at the step's end.
 """The length of a step from `t` toward `t_limit` shaped from the backend's `proposal`."""
 @inline function _shaped(model::Model, proposal::Float64, t, t_limit)
     remaining = t_limit - t
@@ -1279,20 +1258,21 @@ end
 
 # Design: §12.6, D-319.
 """
-Collect into `diags` an origin the clock's integers cannot carry or a clock off
-its frame tops, and return the frame the state's clock sits inside.
+Collect into `diags` an origin the clock's integers cannot count from or a clock
+off its frame tops, and return the frame the state's clock sits inside.
 """
 function _check_grid!(diags::Vector{Diagnostic}, model_state::ModelState)
     t, t₀, deployment = model_state.t, model_state.t₀, model_state.deployment
     # A hand-built state may carry an origin no door accepted (D-457).
-    integers = _exact_or_nothing(() -> _clock_integers(t₀, deployment))
-    if integers === nothing
+    clock = _clock_at(t₀, deployment)
+    if !_counts_a_frame(clock, deployment)
         push!(diags, _no_origin(:restore!, t₀))
         return 0
     end
-    k = _frames_to(deployment, t, t₀)
+    # nor does a run reach a clock past the integers' last frame
+    k = min(_frames_to(deployment, t, t₀), fld(clock.last_position, deployment.lattice.frame))
     # the state's own origin on its lattice, as its clock wrote it (D-456)
-    t_frame = _instant(integers..., k * deployment.lattice.frame)
+    t_frame = _instant(clock, k * deployment.lattice.frame)
     t == oftype(t, t_frame) ||
         push!(diags, CheckpointMidFrame(t = _seconds(t), t_frame = t_frame, frame = k))
     k

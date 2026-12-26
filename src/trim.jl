@@ -516,8 +516,8 @@ is. It names no evaluation and leaves the model as it was.
 - `t0`: the start time of the committing boundary zero, held exact: a
   `Rational{Int}` or an integer, or a float at its exact value.
   Refused as `ArgumentInvalid` before the search if not finite, if
-  `Rational{Int}` cannot hold it exactly, as for `1e-4`, or if the run from it
-  could take no frame.
+  `Rational{Int}` cannot hold it exactly, as for `1e-4`, or if the clock's
+  exact integers cannot count one frame from it.
 - `backend`: the solver, any value with a [`solve`](@ref) method, by default
   [`LevenbergMarquardt`](@ref).
 """
@@ -525,7 +525,7 @@ Base.@nospecializeinfer function trim!(model::Model{Float64}, problem::TrimProbl
                                        @nospecialize(baseline = set()), t0 = 0,
                                        @nospecialize(backend = LevenbergMarquardt()))
     _claimed_gate(model, NoHooks(), :trim!)   # the claim is said first: the call commits (D-318)
-    origin = _check_origin(model, :trim!, t0)
+    origin = _origin(:trim!, t0, model.deployment)
     _trim!(model, problem, baseline, origin, backend,
            condition -> init!(model, condition; t0 = origin))
 end

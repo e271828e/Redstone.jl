@@ -485,19 +485,19 @@ pause_round(sim) = (pause!(sim); was_paused = paused(sim); resume!(sim); (was_pa
 parked_in(task, waited_on) =
     (lock(waited_on); try task.queue === waited_on.waitq finally unlock(waited_on) end)
 
-# Throw the operator's interrupt into `task` once it is parked on `waited_on`,
-# as Ctrl-C lands in a blocked wait (§12.4): `true` when thrown, `false` when
+# Throw the operator's interrupt, or `thrown`, into `task` once it is parked on
+# `waited_on`, as Ctrl-C lands in a blocked wait (§12.4): `true` when thrown, `false` when
 # the task never parked. The lock held across the check and the throw is what
 # confines the throw to a parked task; no timing is involved. The check under
 # it reads the queue directly, since a task's own condition takes a
 # non-reentrant lock. The throw also reaches a masked park, which a real SIGINT
 # never does, so a probe of one tests a path the operator cannot take.
-function interrupt_parked(task, waited_on)
+function interrupt_parked(task, waited_on, thrown = InterruptException())
     timedwait(() -> parked_in(task, waited_on), 10.0) === :ok || return false
     lock(waited_on)
     try
         task.queue === waited_on.waitq || return false
-        schedule(task, InterruptException(); error = true)
+        schedule(task, thrown; error = true)
     finally
         unlock(waited_on)
     end
@@ -871,6 +871,26 @@ function _test_devices_1()
             rostered || @test source isa LoopError && source.exception === thrown
             @test count(l -> l.level == Base.CoreLogging.Error, logs) == Int(rostered)
         end
+    end
+
+    @testset "a fault of the loop outside a frame leaves the run `:stopped` at its last boundary, the fault on its record (§12.6, §13.6)" begin
+        # Thrown into the pause block, where no frame is open.
+        sim = Simulation(feedback_model(); Δt_frame = 1//10)
+        init!(sim, set(u = (ref = 0.0,)))
+        step!(sim; frames = 2)
+        pause!(sim)
+        caller = current_task()
+        fault = ErrorException("stray")
+        sender = Threads.@spawn begin
+            sent = interrupt_parked(caller, sim.control.wake, fault)
+            sent || stop!(sim)                   # a regression fails below rather than hangs
+            sent
+        end
+        @test failure(() -> run!(sim; t_end = 5.0)) === fault
+        @test fetch(sender)
+        @test lifecycle(sim) === :stopped && sim.model.consistent
+        @test sim.run.frame == 2 && checkpoint(sim).frame == 2
+        @test termination(sim).source isa LoopError && termination(sim).source.exception === fault
     end
 
     @testset "paused reads the flag in every lifecycle state, and the verbs refuse none (§12.1, D-268)" begin

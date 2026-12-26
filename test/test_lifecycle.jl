@@ -76,11 +76,11 @@ function test_lifecycle()
 end
 
 function _test_lifecycle_1()
-    @testset "an origin that is not finite, not exact, or past the frame range is refused before any write (§10.5, §14.5, Appendix C, D-450, D-457)" begin
+    @testset "an origin that is not finite or not exact is refused before any write, and no finite one for its size (§10.5, §14.5, Appendix C, D-457)" begin
         point = set(u = (ref = 0.0,))
         # `1e-4` and `big"0.1"` are floats whose exact values `Rational{Int}`
         # cannot hold, which it would rationalize.
-        for bad in (NaN, Inf, -Inf, 1e15, 1e34, big"1e400", π, 1e-4, big"0.1")
+        for bad in (NaN, Inf, -Inf, 1e34, big"1e400", π, 1e-4, big"0.1")
             model = Model(feedback_model(); Δt_frame = 1//10)
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(model, point; t0 = bad))
             @test d.call === :init! && d.reason === :range && d.argument === :t0 && d.value === bad
@@ -106,11 +106,13 @@ function _test_lifecycle_1()
             @test_throws DiagnosticError{ArgumentInvalid} init!(fresh, point; t0 = bad)
             @test lifecycle(fresh) === :built && latest(fresh) === nothing
         end
-        # The last power of ten whose first frame the clock resolves at this
-        # frame, `|t₀| + 2·Δt_frame < 2^50·Δt_frame`, a bound near 1.1e14.
+        # The largest power of ten that `Int` holds is an origin like any other,
+        # though its clock resolves no frame.
         sim = Simulation(feedback_model(); Δt_frame = 1//10)
-        init!(sim, point; t0 = 1e14)
-        @test checkpoint(sim).state.t₀ == 1e14
+        for t0 in (1e14, 1e18)
+            init!(sim, point; t0)
+            @test checkpoint(sim).state.t₀ == t0
+        end
         # An integer past `Int` is refused.
         model = Model(feedback_model(); Δt_frame = 1//10)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(model, point; t0 = big(2)^70))
@@ -128,38 +130,50 @@ function _test_lifecycle_1()
         end
     end
 
-    @testset "an origin whose run the clock's integers cannot carry is refused at the door, and at a restore (§12.6, §14.5, D-457)" begin
-        # A 10^5 s frame from an origin over the largest `Int` denominator: the
-        # grid integers fit `Int128`, but the clock at the last frame the run may
-        # take, about 5.6e14 frames on, would not, and the loop's arithmetic is
-        # unchecked.
+    @testset "an origin from which the clock's integers cannot count one frame is refused at every door, and at a restore (§12.6, §14.5, D-457)" begin
+        # Eight steps to a frame of 2^62 s, from an origin over the largest `Int`
+        # denominator: the grid integers fit `Int128`, but the clocks of the first
+        # frame's steps would not, and the loop's arithmetic is unchecked.
         point = set(u = (ref = 0.0,))
-        model = Model(feedback_model(); Δt_frame = 100_000)
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(model, point;
-                                                                          t0 = 1//typemax(Int)))
-        @test d.call === :init! && d.reason === :range && d.argument === :t0 &&
-              d.value === 1//typemax(Int)
-        @test !model.consistent
-        # A short frame takes the same origin, its run far shorter.
-        short = Model(feedback_model(); Δt_frame = 1//10)
-        init!(short, point; t0 = 1//typemax(Int))
-        @test short.exec.clock.t₀ === 1//typemax(Int)
+        origin = 1//typemax(Int)
+        wide(steps) = Model(feedback_model(); Δt_frame = 2^62, h_max = 2^62 ÷ steps)
+        model, sim = wide(8), Simulation(wide(8))
+        problem = TrimProblem(; guess = (;), lower = (;), upper = (;), condition = _ -> point,
+                              reads = reads(), residuals = _ -> (;), tolerances = (;))
+        for (call, door) in ((:init!, () -> init!(model, point; t0 = origin)),
+                             (:init!, () -> init!(sim, point; t0 = origin)),
+                             (:trim!, () -> trim!(model, problem; t0 = origin)),
+                             (:trim!, () -> trim!(sim, problem; t0 = origin)),
+                             (:linearize, () -> linearize(model, taps(); about = point, t0 = origin)))
+            d = carried(@test_throws DiagnosticError{ArgumentInvalid} door())
+            @test d.call === call && d.reason === :range && d.argument === :t0 && d.value === origin
+        end
+        @test !model.consistent && lifecycle(sim) === :built
+        # Half as many steps leave room for the frame, and the origin is taken.
+        roomy = wide(4)
+        init!(roomy, point; t0 = origin)
+        @test roomy.exec.clock.t₀ === origin && roomy.exec.clock.last_position == 1
         # A state built by hand carries the origin past `init!`'s door, and the
         # restore refuses it the same way, the target left `built`.
-        wide = Model(feedback_model(); Δt_frame = 100_000)
-        init!(wide, point)
-        taken = checkpoint(wide)
-        forged = ModelState{Float64}(taken.x, taken.s, taken.m, taken.table, taken.prior,
-                                     taken.stepper, Float64(1//typemax(Int)), 1//typemax(Int),
-                                     taken.deployment)
-        target = Model(feedback_model(); Δt_frame = 100_000)
-        d = only(diagnostics(failure(() -> restore!(target, forged))))
+        init!(model, point)
+        taken = checkpoint(model)
+        forged(t, t₀) = ModelState{Float64}(taken.x, taken.s, taken.m, taken.table, taken.prior,
+                                            taken.stepper, t, t₀, taken.deployment)
+        target = wide(8)
+        d = only(diagnostics(failure(() -> restore!(target, forged(Float64(origin), origin)))))
         @test d isa ArgumentInvalid && d.call === :restore! && d.reason === :range &&
-              d.argument === :t0 && d.value === 1//typemax(Int)
+              d.argument === :t0 && d.value === origin
         @test !target.consistent
+        # One whose clock lies past every frame is off its grid, and the frame it is
+        # refused against is one whose top the integers hold.
+        ticking = Model(Group((; c = TickCounter())); Δt_frame = 2, Δt_base = 1)
+        init!(ticking)
+        taken = checkpoint(ticking)
+        d = only(diagnostics(failure(() -> restore!(ticking, forged(1e300, 0//1)))))
+        @test d isa CheckpointMidFrame && d.t === 1e300 && d.t_frame === 2.0 * d.frame
     end
 
-    @testset "a keyword past the frame range or past `Int` is refused as out of range before any write (§11.2, §12.6, §13.5)" begin
+    @testset "a keyword that names no value of its kind is refused as out of range before any write (§11.2, §12.6, §13.5)" begin
         point = set(u = (ref = 0.0,))
         big30 = big(10)^30
         fresh() = (sim = Simulation(feedback_model(); Δt_frame = 1//10); init!(sim, point); step!(sim);
@@ -179,16 +193,19 @@ function _test_lifecycle_1()
             @test staged_batch(harness(sim)) === staged
         end
         sim = fresh()
-        for t_end in (1e300, big"1e400")   # the second converts to `Inf`: checked as given
+        for t_end in (-1.0, -Inf, "1.0")
             refused(sim, :t_end, () -> run!(sim; t_end))
             refused(sim, :t_end, () -> step!(sim; t_end))
         end
-        refused(sim, :t_plus, () -> step!(sim; t_plus = 1e300))
-        for t_to in (1e300, big"1e400", -1e300, 0.05)   # the last before the frame the simulation stands at
+        for t_plus in (NaN, 0.0, -1.0)
+            refused(sim, :t_plus, () -> step!(sim; t_plus))
+        end
+        for t_to in (NaN, -1e300, 0.05)   # the last before the frame the simulation stands at
             refused(sim, :t_to, () -> step!(sim; t_to))
         end
-        refused(sim, :frames, () -> step!(sim; frames = big(2)^70))
-        refused(sim, :frames, () -> step!(sim; frames = typemax(Int)))   # past frame 0, the sum would wrap
+        for frames in (0, -1, 1.5, -big(2)^70)
+            refused(sim, :frames, () -> step!(sim; frames))
+        end
         refused(sim, :ignore_stop_requests, () -> run!(sim; t_end = 0.3, ignore_stop_requests = :foo))
         refused(sim, :ignore_stop_requests, () -> step!(sim; ignore_stop_requests = "ctl"))
         refused(sim, :log_every, () -> init!(sim, point; log_every = big30))
@@ -204,15 +221,48 @@ function _test_lifecycle_1()
         init!(rep, point); step!(rep); stage!(rep, "ref" => 1.0)
         refused(rep, :log_max, () -> replay!(rep, trc; log_max = big30))
         @test latest(rep).frame == 1
-        # The largest count the run may take is legal, and the bound ends it.
+        # A count past `Int` is legal, and the bound ends it.
         sim = fresh()
-        @test step!(sim; frames = _last_frame(sim.model) - sim.run.frame, t_end = 0.3) == 2
+        @test step!(sim; frames = big(2)^70, t_end = 0.3) == 2
         @test lifecycle(sim) === :stopped && termination(sim).source isa EndTimeReached
         # A bound at or before a far origin is frame 0, never a rounding failure.
         sim = Simulation(feedback_model(); Δt_frame = 1//10)
         init!(sim, point; t0 = 1e14)
         run!(sim; t_end = 1.0)
         @test latest(sim).frame == 0 && termination(sim).source isa EndTimeReached
+    end
+
+    @testset "a bound past what a frame index holds means until the clock's limit (§10.5, §12.6, §13.5)" begin
+        # The clock's integers end this run at frame 1000, and each call starts
+        # past frame 0, where a sum with `typemax(Int)` would wrap.
+        sim = Simulation(long_period_rig(); Δt_frame = 1, Δt_base = 1)
+        for advance in (() -> run!(sim; t_end = 1e300), () -> run!(sim; t_end = big"1e400"),
+                        () -> run!(sim; t_end = 2.0^63), () -> run!(sim; t_end = big(2)^70),
+                        () -> run!(sim; t_end = 1001), () -> step!(sim; t_plus = 1e300),
+                        () -> step!(sim; t_plus = big"1e400"), () -> step!(sim; t_plus = 1000),
+                        () -> step!(sim; t_to = 1e300), () -> step!(sim; t_to = big"1e400"),
+                        () -> step!(sim; t_to = floatmax()), () -> step!(sim; frames = big(2)^70),
+                        () -> step!(sim; frames = typemax(UInt128)),
+                        () -> step!(sim; frames = typemax(Int)), () -> step!(sim; frames = 6))
+            init!(sim; log_signals = false, log_status = false)
+            @test step!(sim; frames = 995) == 995
+            err = failure(advance)
+            @test err isa StepError{ClockLimit} && err.cause.reason === :range
+            @test sim.run.frame == 1000 && lifecycle(sim) === :errored
+            sim = Simulation(sim.model.deployment)
+        end
+        # What is no number, and an infinite duration or instant, stay refused.
+        init!(sim; log_signals = false, log_status = false)
+        for (argument, advance) in ((:t_end, () -> run!(sim; t_end = NaN)),
+                                    (:t_plus, () -> step!(sim; t_plus = Inf)),
+                                    (:t_to, () -> step!(sim; t_to = Inf)))
+            d = carried(@test_throws DiagnosticError{ArgumentInvalid} advance())
+            @test d.argument === argument && sim.run.frame == 0
+        end
+        # An infinite bound, and one whose count is, saturate alike.
+        @test _frames_to(2.0^64, 0.0, 1.0) == _frame_at(2.0^64, 0.0, 1.0) == typemax(Int)
+        @test _frames_to(Inf, 0.0, 1.0) == _frame_at(Inf, 0.0, 1.0) == typemax(Int)
+        @test _frames_to(floatmax(), 0.0, 1e-19) == typemax(Int)
     end
 
     @testset "the five states, and the gates between them (§12.6)" begin

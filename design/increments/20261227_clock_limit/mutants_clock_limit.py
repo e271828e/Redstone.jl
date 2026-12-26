@@ -1,0 +1,92 @@
+# The clock's limit: the faults that the increment's pins should turn red.
+
+MODEL, FRAME, SIM = "src/model.jl", "src/frame.jl", "src/sim.jl"
+
+MUTANTS = [
+    # --- the last position the integers hold ----------------------------------
+    dict(name="limit_ignores_period", tests=["lattices"],
+         edits=[(MODEL, "0, typemax(Int) - largest_period))", "0, typemax(Int)))")]),
+    dict(name="limit_ignores_origin", tests=["lattices"],
+         edits=[(MODEL, "div(typemax(Int128), steps) - max(origin, 0)", "div(typemax(Int128), steps)")]),
+    dict(name="limit_adds_negative_origin", tests=["lattices"],
+         edits=[(MODEL, "div(typemax(Int128), steps) - max(origin, 0)",
+                        "div(typemax(Int128), steps) - origin")]),
+    dict(name="limit_ignores_steps", tests=["lattices"],
+         edits=[(MODEL, "fld(div(typemax(Int128), steps)", "fld(typemax(Int128)")]),
+    dict(name="limit_not_set_with_origin", tests=["lattices"],
+         edits=[(MODEL, "    clock.last_position = _last_position(deployment, clock.origin, clock.unit)\n",
+                        "    clock.last_position = typemax(Int)\n")]),
+    dict(name="deployment_keeps_no_period_room", tests=["discrete"],
+         edits=[("src/deployment.jl", "fits(frame + maximum(row -> row.D, rows; init = 0) * base)",
+                                      "fits(frame)")]),
+    # --- the frame past it ----------------------------------------------------
+    dict(name="range_unchecked", tests=["lattices"],
+         edits=[(FRAME, "widemul(k, frame) ≤ clock.last_position ||", "true ||")]),
+    dict(name="range_wraps", tests=["lattices"],
+         edits=[(FRAME, "widemul(k, frame) ≤ clock.last_position ||", "k * frame ≤ clock.last_position ||")]),
+    dict(name="range_refuses_last_frame", tests=["lattices"],
+         edits=[(FRAME, "widemul(k, frame) ≤ clock.last_position ||", "widemul(k, frame) < clock.last_position ||")]),
+    dict(name="range_after_drain", tests=["lattices"],
+         edits=[(FRAME, """        widemul(k, frame) ≤ clock.last_position ||
+            _refuse_boundary(model, :range, _exact_instant(clock, widemul(k, frame)))
+""", ""),
+                (FRAME, "        wrote = frame_top!(hooks)\n", """        wrote = frame_top!(hooks)
+        widemul(k, frame) ≤ clock.last_position ||
+            _refuse_boundary(model, :range, _exact_instant(clock, widemul(k, frame)))
+""")]),
+    # --- the ties -------------------------------------------------------------
+    dict(name="span_tie_unchecked", tests=["lattices"],
+         edits=[(FRAME, "        clock.t < t_to ||\n", "        true ||\n")]),
+    dict(name="fixed_tie_unchecked", tests=["lattices"],
+         edits=[(FRAME, "t < t_end || _refuse_boundary(model, :resolution,\n",
+                        "true || _refuse_boundary(model, :resolution,\n")]),
+    dict(name="proposed_tie_unchecked", tests=["lattices"],
+         edits=[(FRAME, "t < t_end || _refuse_boundary(model, :resolution, _exact_sum(t, h))",
+                        "nothing")]),
+    dict(name="proposed_tie_unchecked_bs3", tests=["adaptive"],
+         edits=[(FRAME, "t < t_end || _refuse_boundary(model, :resolution, _exact_sum(t, h))",
+                        "nothing")]),
+    dict(name="fixed_span_ends_by_clock", tests=["lattices"],
+         edits=[(FRAME, "ends_span = i == steps", "ends_span = t_end == t_to")]),
+    dict(name="tick_due_by_clock", tests=["lattices"],
+         edits=[(FRAME, "is_due && spanned ? due", "is_due && clock.t == t_to ? due")]),
+    dict(name="refusal_keeps_phase", tests=["lattices"],
+         edits=[(FRAME, "    _phase!(model.exec.cursor, :integrate)\n    refuse(ClockLimit",
+                        "    refuse(ClockLimit")]),
+    dict(name="instant_ignores_step", tests=["lattices"],
+         edits=[("src/table.jl", "(position + big(i) * units // steps)", "(position + big(0) * units // steps)")]),
+    dict(name="instant_ignores_length", tests=["lattices"],
+         edits=[("src/table.jl", "Rational{BigInt}(_seconds(t)) + Rational{BigInt}(_seconds(h))",
+                                 "Rational{BigInt}(_seconds(t))")]),
+    # --- the doors ------------------------------------------------------------
+    dict(name="origin_door_open", tests=["lifecycle"],
+         edits=[(MODEL, "origin !== nothing && _counts_a_frame(_clock_at(origin, deployment), deployment) ||",
+                        "origin !== nothing ||")]),
+    dict(name="restore_door_open", tests=["lifecycle"],
+         edits=[(MODEL, "if !_counts_a_frame(clock, deployment)", "if false")]),
+    dict(name="restore_position_wraps", tests=["lifecycle"],
+         edits=[(MODEL, "k = min(_frames_to(deployment, t, t₀), fld(clock.last_position, deployment.lattice.frame))",
+                        "k = _frames_to(deployment, t, t₀)")]),
+    # --- the bounds that saturate ---------------------------------------------
+    dict(name="conversion_throws", tests=["lifecycle"],
+         edits=[(MODEL, "count < 2.0^63 ? round_to(Int, count) : typemax(Int)", "round_to(Int, count)")]),
+    dict(name="conversion_throws_on_nan", tests=["lifecycle"],
+         edits=[(MODEL, "count < 2.0^63 ? round_to(Int, count) : typemax(Int)",
+                        "count ≥ 2.0^63 ? typemax(Int) : round_to(Int, count)")]),
+    dict(name="count_sum_wraps", tests=["lifecycle"],
+         edits=[(SIM, "min(frame_count, typemax(Int) - frame)", "min(frame_count, typemax(Int))")]),
+    dict(name="count_past_int_refused", tests=["lifecycle"],
+         edits=[(SIM, "_is_count(frame_count, Inf)", "_is_count(frame_count)")]),
+    dict(name="nan_t_end_taken", tests=["lifecycle"],
+         edits=[(SIM, "(t_end isa Real && t_end ≥ 0)", "(t_end isa Real && !(t_end < 0))")]),
+    dict(name="infinite_t_plus_taken", tests=["lifecycle"],
+         edits=[(SIM, "t_plus isa Real && isfinite(t_plus) && t_plus > 0", "t_plus isa Real && t_plus > 0")]),
+    dict(name="infinite_t_to_taken", tests=["lifecycle"],
+         edits=[(SIM, "t_to isa Real && isfinite(t_to) && t_to ≥", "t_to isa Real && t_to ≥")]),
+    # --- the kind -------------------------------------------------------------
+    dict(name="kind_is_a_warning", tests=["diagnostics"],
+         edits=[("src/diagnostics.jl", "struct ClockLimit <: Diagnostic", "struct ClockLimit <: Warning")]),
+    dict(name="reasons_swapped", tests=["diagnostics"],
+         edits=[("src/diagnostics.jl", "    d.reason === :resolution ?\n    \"the clock stands",
+                                       "    d.reason === :range ?\n    \"the clock stands")]),
+]

@@ -106,7 +106,7 @@ function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T
     copyto!(exec.events.last, model_state.prior)
     clock = exec.clock
     # the state's origin on its own lattice, which its door checked (D-457)
-    _set_origin!(clock, model_state.t₀, model_state.deployment.lattice.unit)
+    _set_origin!(clock, model_state.t₀, model_state.deployment)
     clock.t = model_state.t
     nothing
 end

@@ -220,14 +220,12 @@ Simulation(root::AbstractComponent; kw...) = Simulation(build(root); kw...)
 warnings(sim::Simulation) = warnings(sim.model)
 
 # Design: §13.5, D-255, D-256.
-# A finite bound is checked before the conversion, so one past the frame range
-# is refused rather than rounded to `Inf`.
 """`t_end` as a `Float64`, or a thrown `ArgumentInvalid` that names `call`."""
 _t_bound(sim::Simulation, t_end, call::Symbol) =
-    (t_end isa Real && t_end ≥ 0 && _frames_fit(sim.model, t_end)) ? Float64(t_end) :
+    (t_end isa Real && t_end ≥ 0) ? Float64(t_end) :
     refuse(_out_of_range(call, :t_end, t_end,
-        "`t_end` must be a real ≥ 0 whose frame top from `t₀` the run may take — the run's " *
-        "clock bound, taken to the nearest frame top, Inf the unbounded default — got", "§13.5"))
+        "`t_end` must be a real ≥ 0 — the run's clock bound, met at the first frame top at " *
+        "or past it, Inf the unbounded default — got", "§13.5"))
 
 # Design: §12.1, D-269.
 """`p` as a `Float64`, or a thrown `ArgumentInvalid` that names `call`."""
@@ -723,7 +721,8 @@ simulation `built`. The last run's log is gone by then, and [`series`](@ref) and
 - `t0`: the start time, held exact: a `Rational{Int}` or an integer, or a float
   at its exact value, so `-3//10` is the decimal and `-0.3` the float nearest
   it. Refused as `ArgumentInvalid` if not finite, if `Rational{Int}` cannot hold
-  it exactly, as for `1e-4`, or if the run from it could take no frame.
+  it exactly, as for `1e-4`, or if the clock's exact integers cannot count one
+  frame from it.
 - `trace`: record the input trace of this run.
 - `log_signals`: the signals the log keeps, `true` for every
   [cell](@ref g-signal-table), `false` for none, or a [read set](@ref g-read-set)
@@ -739,7 +738,7 @@ function init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
                @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
     _assert_lifecycle(sim, :init!, STOPPED_SIM_LEGAL)
     recording = _recording(sim, :init!, trace, log_signals, log_status, log_every, log_max)
-    _check_origin(sim.model, :init!, t0)
+    _origin(:init!, t0, sim.model.deployment)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64)   # both refusals precede every write
     assert_total(plan, sim.model.deployment.build.structure, :init!)
     _open!(hooks -> init!(sim.model, plan; t0, hooks), sim, :init!, recording, 0, 0)
@@ -939,7 +938,7 @@ Base.@nospecializeinfer function trim!(sim::Simulation, problem::TrimProblem;
                                        @nospecialize(baseline = set()), t0 = 0,
                                        @nospecialize(backend = LevenbergMarquardt()))
     _assert_lifecycle(sim, :trim!, STOPPED_SIM_LEGAL)
-    origin = _check_origin(sim.model, :trim!, t0)
+    origin = _origin(:trim!, t0, sim.model.deployment)
     _trim!(sim.model, problem, baseline, origin, backend,
            condition -> init!(sim, condition; t0 = origin))
 end
@@ -1199,8 +1198,8 @@ names no requester as `StopRequestInvalid`.
 - `pace`: simulated seconds per wall-clock second, a positive real.
 - `margin`: the seconds of each pacing wait spent spinning rather than sleeping,
   a non-negative real.
-- `t_end`: the time at which this advance ends the run, a non-negative real
-  within the frame range from `t₀`, or `Inf`.
+- `t_end`: the time at which this advance ends the run, a non-negative real, or
+  `Inf`.
 - `ignore_stop_requests`: the stop requests this advance does not honour, `:all`
   or an iterable of the requesting [components](@ref g-component)' paths.
 """
@@ -1666,13 +1665,12 @@ as `ArgumentInvalid`, and an ignored path that names no requester as
 
 # Keywords
 
-- `frames`: the number of frames to advance, an integer of at least 1 that keeps
-  the frame index within the last frame the run may take.
-- `t_plus`: the duration to advance, a positive finite real within the frame
-  range, in whole frames until the boundary time first covers it.
-- `t_to`: the instant to advance to, a finite real within the frame range, at
-  the last frame top at or before it. The current frame top advances nothing,
-  and an instant before it is out of range.
+- `frames`: the number of frames to advance, an integer of at least 1.
+- `t_plus`: the duration to advance, a positive finite real, in whole frames
+  until the boundary time first covers it.
+- `t_to`: the instant to advance to, a finite real, at the last frame top at or
+  before it. The current frame top advances nothing, and an instant before it is
+  out of range.
 - `t_end`, `ignore_stop_requests`: this advance's
   [stop policy](@ref g-stop-policy), as for [`run!`](@ref), with the same
   defaults, validated per call.
@@ -1690,47 +1688,38 @@ function step!(sim::Simulation; frames = nothing, t_plus = nothing, t_to = nothi
     if t_to !== nothing
         # Floored, where `t_plus` and `t_end` reach or exceed, so that a halt
         # before an event stands before it (D-561).
-        t_to isa Real && isfinite(t_to) && t_to ≥ _origin_clock(sim.model.exec.clock.t₀) &&
-            _frames_fit(sim.model, t_to) ||
+        t_to isa Real && isfinite(t_to) && t_to ≥ _origin_clock(sim.model.exec.clock.t₀) ||
             _refuse_step(:t_to, t_to)
         upto = _frame_at(sim.model, Float64(t_to))
         upto ≥ first_frame || _refuse_step(:t_to, t_to)
     elseif t_plus === nothing
-        # bounded by the last frame the run may take, so the sum below never
-        # wraps (§12.6, D-445, D-450)
         frame_count = frames === nothing ? 1 : frames
-        _is_count(frame_count, _last_frame(sim.model) - first_frame) ||
-            _refuse_step(:frames, frame_count)
-        upto = first_frame + Int(frame_count)
+        _is_count(frame_count, Inf) || _refuse_step(:frames, frame_count)
+        upto = _frames_past(first_frame, frame_count)
     else
-        # Checked as the frame index it lands on before the conversion, then as
-        # the frames it runs, which count from the clock under their own slack
-        # and can pass the bound's frame (§12.6, D-450).
         t = sim.model.exec.clock.t                  # the frame top the duration counts from
-        t_plus isa Real && isfinite(t_plus) && t_plus > 0 &&
-            _frames_fit(sim.model, t + t_plus) ||
-            _refuse_step(:t_plus, t_plus)
+        t_plus isa Real && isfinite(t_plus) && t_plus > 0 || _refuse_step(:t_plus, t_plus)
         frame_count = max(1, _frames_to(sim.model.deployment, t + Float64(t_plus), t))
-        frame_count ≤ _last_frame(sim.model) - first_frame ||
-            _refuse_step(:t_plus, t_plus)
-        upto = first_frame + frame_count
+        upto = _frames_past(first_frame, frame_count)
     end
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :step!)
     _run_body!(sim, policy, upto, nothing)
     sim.run.frame - first_frame
 end
 
+"""The frame `frame_count` frames past `frame`, or `typemax(Int)` where it leaves `Int`."""
+_frames_past(frame::Int, frame_count::Integer) =
+    frame + Int(min(frame_count, typemax(Int) - frame))
+
 # The two print the value plain, where `_out_of_range` prints its `repr`.
 @noinline _refuse_step(argument::Symbol, @nospecialize(value)) =
     refuse(ArgumentInvalid(call = :step!, reason = :range, argument = argument, value = value, text =
         (argument === :frames ?
-         "frames must be an integer ≥ 1 that keeps the frame index within the last frame " *
-         "the run may take, got " :
+         "frames must be an integer ≥ 1, got " :
          argument === :t_to ?
-         "t_to must be a finite real whose frame top lies between the simulation's own and the " *
-         "last the run may take — the instant spelling — got " :
-         "t_plus must be a finite real > 0 whose end frame the run may take — the duration " *
-         "spelling — got ") * invokelatest(sprint, print, value)::String * " (§12.6)"))    # (see `_as_type`)
+         "t_to must be a finite real whose frame top is the simulation's own or a later one — " *
+         "the instant spelling — got " :
+         "t_plus must be a finite real > 0 — the duration spelling — got ") * invokelatest(sprint, print, value)::String * " (§12.6)"))    # (see `_as_type`)
 
 # Design: §12.1, §12.4, §12.4(2), D-203, D-522.
 """

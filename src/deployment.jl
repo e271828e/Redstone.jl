@@ -120,15 +120,13 @@ end
 
 # --- the lattices (§2.1, §10.5, D-445, D-449) -----------------------------------
 
-# Design: §2.1, §10.5, D-445, D-449, D-450, D-479, D-484.
+# Design: §2.1, §10.5, D-445, D-449, D-479, D-484.
 """The index-to-time map of a deployment's lattices, counted in its exact `unit`."""
 struct Lattice
     unit::Rational{Int}
     frame::Int              # the frame period in units
     base::Int               # the base tick in units, 0 with nothing discrete
     bound::Rational{Int}    # the step bound as a ratio to the unit
-    max_frame::Int          # the last frame whose positions all fit `Int`
-    reach::Float64          # `2^50·δ` in seconds, δ the least boundary gap
 end
 
 # Design: §9.2, D-229, D-457.
@@ -138,16 +136,16 @@ end
 Return the `Lattice`, or `:Δt_base` or `:h_max` for the parameter under which a
 count leaves `Int`.
 """
-function _lattice(Δt_frame::Rational{Int}, Δt_base::Union{Nothing,Rational{Int}}, h_max::Rational{Int},
-                  h_min::Union{Nothing,Rational{Int}}, rows::Vector{ScheduleEntry})
+function _lattice(Δt_frame::Rational{Int}, Δt_base::Union{Nothing,Rational{Int}},
+                  h_max::Rational{Int}, rows::Vector{ScheduleEntry})
     wide(value) = Rational{Int128}(value)
     fits(value) = value ≤ typemax(Int)
     unit = isempty(rows) ? wide(Δt_frame) : gcd(wide(Δt_frame), wide(Δt_base))
     frame = numerator(wide(Δt_frame) / unit)
     base = isempty(rows) ? Int128(0) : numerator(wide(Δt_base) / unit)
     (fits(denominator(unit)) && fits(frame) && fits(base)) || return :Δt_base
-    max_frame = _max_frame(frame, base, (row.D for row in rows))   # structure.jl's, the trial's too
-    max_frame ≥ 1 || return :Δt_base
+    # room for one frame and the largest period past it, which `_next_due` reaches
+    fits(frame + maximum(row -> row.D, rows; init = 0) * base) || return :Δt_base
     bound = wide(h_max) / unit
     (fits(numerator(bound)) && fits(denominator(bound)) &&
      fits(frame * denominator(bound))) || return :h_max
@@ -155,13 +153,7 @@ function _lattice(Δt_frame::Rational{Int}, Δt_base::Union{Nothing,Rational{Int
     # This check keeps the clock's products `scale·steps` and `origin·steps` in
     # `_instant` (table.jl) below `2^126` from any `Rational{Int}` origin.
     fits(frame_steps * denominator(unit)) || return :h_max
-    # The least gap between two boundaries (D-450, D-460). It holds while a span
-    # splits into equal steps each over `h_max / 2`, none when the bound is the
-    # frame, and the shaping rule cuts no step below `h_min`.
-    gap = h_min !== nothing ? min(unit, wide(h_min)) :
-          frame_steps == 1 ? unit : min(unit, wide(h_max) / 2)
-    Lattice(Rational{Int}(unit), Int(frame), Int(base), Rational{Int}(bound), Int(max_frame),
-            exp2(50) * Float64(gap))
+    Lattice(Rational{Int}(unit), Int(frame), Int(base), Rational{Int}(bound))
 end
 
 # Design: §9.2, D-229, D-445.
@@ -278,7 +270,7 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     # A schedule past `Int` is the lattices' `:Δt_base`, since `Φ₀ < D₀` puts a
     # period in units past it too.
     lattice = schedule === nothing ? :Δt_base :
-              _lattice(Δt_frame_r, Δt_r, h_max_r, proposing ? h_min_r : nothing, schedule.rows)
+              _lattice(Δt_frame_r, Δt_r, h_max_r, schedule.rows)
     if lattice === :Δt_base
         # Under a derived base tick, the refusal names the frame, the one
         # keyword that repairs it (D-465, D-486).

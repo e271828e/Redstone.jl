@@ -346,7 +346,7 @@ function argument_refusals()
     [() -> Simulation(deployment; join_timeout = 0), () -> Simulation(consistent),
      () -> Simulation(sim.model), () -> init!(sim.model, initial), () -> frame!(sim.model, 1),
      () -> apply!(sim.model, resolve_condition(initial, root)),
-     () -> restore!(sim.model, checkpoint(consistent)), () -> frame!(consistent, typemax(Int)),
+     () -> restore!(sim.model, checkpoint(consistent)),
      () -> Model(deployment, Float32), () -> Model(deployment; chunk_size = 0),
      () -> init!(consistent, initial; t0 = NaN),
      () -> trim!(pendulum, u_problem(); baseline = pend_base(), t0 = NaN),
@@ -804,9 +804,11 @@ function diagnostics_kind_set()
             ReplaySchemaMismatch(writer = "harness", schema = [:a, :z], unknown = [:z],
                                  faces = [:a, :b]),
             ReplayUnknownFace(position = 7, frame = 1, writer = "harness"),
-            # §13.4's runtime species, the one kind a `StepError` carries as its cause
+            # §13.4's runtime species, the kinds a `StepError` carries as its cause
             NonfiniteState(path = "a/b", leaf = "v[2]", value = NaN, t = 0.14, boundary = 6),
             NonfiniteState(path = "a/b", leaf = "x", value = NaN, t = 0.14, boundary = 6),
+            ClockLimit(reason = :resolution, t = 1e15, instant = 10^15 + 1//20),
+            ClockLimit(reason = :range, t = 0.0, instant = big(2)^63),
             # the runtime stream's nine, re-parented (§11.8)
             MalformedDatum(ArgumentError("bad")),
             OutOfClaimEntry(:a, 1.0, [:b], "device 1 (Pad)"),
@@ -968,15 +970,19 @@ function diagnostics_kind_set()
         @test startswith(refusal(() -> deployed(; h_max = 1//2^62, Δt_frame = 4)),
                          "the step bound h_max = 1//4611686018427387904 is too fine to count " *
                          "the steps of one frame of Δt_frame = 4//1 in an `Int`")
-        # A frame past the run's last is named against that last frame, for either
-        # cause (§10.5, D-445, D-450).
+        # The clock's limit names the clock, then how far the boundary lies and what
+        # the clock resolves there, or the end of the frame it cannot count (§10.5).
+        @test startswith(message(ClockLimit(reason = :resolution, t = 1e15,
+                                            instant = 10^15 + 1//20)),
+                         "the clock stands at t = 1.0e15, and the next boundary, 0.05 s from it, " *
+                         "would take the same clock, since a `Float64` there moves in steps of " *
+                         "0.125 s")
+        @test startswith(message(ClockLimit(reason = :range, t = 1000.0, instant = 1002)),
+                         "the clock stands at t = 1000.0, and the frame that ends at t = 1002.0 " *
+                         "passes the last instant that the clock's exact integers can count from " *
+                         "the origin")
         standalone = Model(two_root_inputs(); Δt_frame = 1//10)
         init!(standalone, set(u = (a = 0.0, b = 0.0)))
-        last_frame = _last_frame(standalone.deployment, 0.0)
-        @test startswith(refusal(() -> frame!(standalone, last_frame + 1)),
-                         "frame $(last_frame + 1) is past frame $last_frame, the last a run of this deployment " *
-                         "from this origin may take: past it the frame's positions, counted " *
-                         "in Δt_unit")
         # A value a time door cannot hold names the door and the value (§8.7).
         @test refusal(() -> Absolute(50.0)) ==
               "a period is an exact Rational in seconds — write `Absolute(1//50)` for 50 Hz, " *

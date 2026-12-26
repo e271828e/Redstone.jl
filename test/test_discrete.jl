@@ -893,7 +893,7 @@ function discrete_deployment()
     end
 
     # --- the build's trial binding (§9.1, §9.2, D-465) -----------------------------
-    # The build binds once at `Δt_frame = Δt_base = gcd(pool)`, where every count is
+    # The build binds once at `Δt_base = gcd(pool)`, where every count is
     # least, and refuses a count past `Int` there on the entry that composed it.
     # Each case is pinned from both sides: the refused tree, and its neighbour
     # across the frontier, which builds and deploys at the gcd, typed here as a
@@ -979,30 +979,21 @@ function discrete_deployment()
               [1000, D * 1000]
     end
 
-    @testset "a largest divisor that leaves no frame in an `Int` at the gcd is refused at the build on the entry where its count reaches it (§9.2, §10.5, D-465)" begin
-        nest(leaf, rates...) =
-            foldr((rate, inner) -> Group((; n = inner); sample_times = (; n = rate)), rates;
-                  init = leaf)
-        refusals(root) = [(d isa RatesViolation && d.reason === :range, d.path, d.key, d.value)
-                          for d in diagnostics(failure(() -> build(root)))]
-        # The frame loop indexes one frame past the largest divisor, so at one unit
-        # each `typemax(Int) - 1` leaves frame 1, and `typemax(Int)` none.
-        @test refusals(nest(TickCounter(), Relative(typemax(Int)))) ==
-              [(true, "", :n, Relative(typemax(Int)))]
-        @test Deployment(build(nest(TickCounter(), Relative(typemax(Int) - 1)));
-                         Δt_frame = 1, Δt_base = 1).lattice.max_frame == 1
-        # An anchor's own count at the largest divisor: its entry is refused.
-        @test refusals(nest(TickCounter(), Absolute(typemax(Int), 1))) ==
-              [(true, "", :n, Absolute(typemax(Int), 1))]
-        @test Deployment(build(nest(TickCounter(), Absolute(typemax(Int) - 1, 1)));
-                         Δt_frame = 1, Δt_base = 1).lattice.max_frame == 1
-        # Only the components at the largest divisor are refused.
-        pair = Group((; a = TickCounter(), b = TickCounter());
-                     sample_times = (; a = Relative(typemax(Int)), b = Relative(2)))
-        @test refusals(pair) == [(true, "", :a, Relative(typemax(Int)))]
-        # A rate scope's divisor takes no part in the margin, as in `_lattice`.
-        @test Deployment(build(nest(Group((; s = Sawtooth(1.0))), Relative(typemax(Int))));
-                         Δt_frame = 1, Δt_base = 1) isa Deployment
+    @testset "a largest divisor that leaves no frame in an `Int` builds, and every deployment refuses it (§9.1, §9.2, §10.5, D-465)" begin
+        nest(leaf, rate) = Group((; n = leaf); sample_times = (; n = rate))
+        deployed(root) = Deployment(build(root); Δt_frame = 1, Δt_base = 1)
+        # The loop reads one frame and the largest period past a position, so at one
+        # unit each `typemax(Int) - 1` leaves frame 1, and `typemax(Int)` none.
+        for rate in (Relative, D -> Absolute(D, 1))
+            model = Model(deployed(nest(TickCounter(), rate(typemax(Int) - 1))))
+            init!(model)
+            @test model.exec.clock.last_position == 1
+            d = only(diagnostics(failure(() -> deployed(nest(TickCounter(), rate(typemax(Int)))))))
+            @test d isa DeploymentInvalid && d.parameter === :Δt_base && d.reason === :range
+        end
+        # A rate scope's divisor takes no part in the margin.
+        scope_only = nest(Group((; s = Sawtooth(1.0))), Relative(typemax(Int)))
+        @test deployed(scope_only) isa Deployment
     end
 
     @testset "the trial's premise is a fold that recorded no violation, and its refusals join the walk's in one throw (§9.1, §13.1, D-229, D-465)" begin
@@ -1019,8 +1010,9 @@ function discrete_deployment()
               [(RatesViolation, :period)]
         # The trial runs ahead of the walk's barrier, so an unfed input and an
         # unbindable count are one throw.
-        unfed = Group((; g = Gain(1.0), c = TickCounter());
-                      sample_times = (; c = Relative(typemax(Int))))
+        unfed = Group((; g = Gain(1.0),
+                         c = Group((; n = TickCounter()); sample_times = (; n = Relative(2))));
+                      sample_times = (; c = Absolute(1, 1//typemax(Int))))
         @test Set((typeof(d), d.reason) for d in diagnostics(failure(() -> build(unfed)))
                   if d isa RatesViolation) == Set([(RatesViolation, :range)])
         @test any(d -> d isa UnconnectedInput, diagnostics(failure(() -> build(unfed))))

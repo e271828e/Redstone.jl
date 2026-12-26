@@ -37,19 +37,23 @@ A model that is not consistent is refused as `ServiceLifecycle` before
 `frame_top!(hooks)` runs. [`init!`](@ref) or [`restore!`](@ref) makes it
 consistent, and a throw inside a frame or a door undoes that.
 
-A model claimed by a [`Simulation`](@ref) is refused as `ArgumentInvalid`, and
-so is a `k` past the last frame the run may take. That is the last frame whose
-positions the deployment's lattices index in an `Int` and whose clocks the
-origin resolves in order. A throw inside the frame leaves the model not consistent
-and arrives as a `StepError` with host `:loop`, an `InterruptException` included.
-Its `boundary` is `k - 1`, the boundary the frame started from.
+A model claimed by a [`Simulation`](@ref) is refused as `ArgumentInvalid`. A
+throw inside the frame leaves the model not consistent and arrives as a
+`StepError` with host `:loop`, an `InterruptException` included. Its `boundary`
+is `k - 1`, the boundary the frame started from.
+
+The clock limits how far a run goes, and only the frame that meets the limit
+throws, with a `ClockLimit` as its cause. One reason is `:resolution`, a step so
+short at the clock's magnitude that its end would read the same `Float64` as its
+start. The other is `:range`, a frame past the last instant that the clock's
+exact integers can count from the origin.
 """
 frame!(model::Model, k::Int, hooks::FrameHooks = NoHooks()) = run_frame!(model, k, hooks, false)
 
 # Design: §10.3, §12.6, §13.4, D-447, D-452, D-526.
 # Only the loop that runs the frames can pass `continued`, and `frame!` never
-# does. The two gates and the index bound run before `_hosted`, so their refusals
-# arrive bare and never as a `StepError` that marks the model not consistent.
+# does. The two gates run before `_hosted`, so their refusals arrive bare and
+# never as a `StepError` that marks the model not consistent.
 """
 Run frame `k` as `frame!` does, where `continued` says that nothing wrote the
 model since the last frame's top boundary.
@@ -57,9 +61,11 @@ model since the last frame's top boundary.
 function run_frame!(model::Model, k::Int, hooks::FrameHooks, continued::Bool)
     _claimed_gate(model, hooks, :frame!)
     _assert_consistent(model, :frame!)
-    last_frame = _last_frame(model)
-    k ≤ last_frame || _refuse_frame(k, last_frame)
     _hosted(model, k - 1, :loop) do model
+        clock, frame = model.exec.clock, model.deployment.lattice.frame
+        # before the drain, and widened, since the caller's `k` is unchecked
+        widemul(k, frame) ≤ clock.last_position ||
+            _refuse_boundary(model, :range, _exact_instant(clock, widemul(k, frame)))
         _phase!(model.exec.cursor, :drain)
         wrote = frame_top!(hooks)
         wrote && discontinuity!(model.stepper)
@@ -68,13 +74,12 @@ function run_frame!(model::Model, k::Int, hooks::FrameHooks, continued::Bool)
     end
 end
 
-@noinline _refuse_frame(k::Int, last_frame::Int) =
-    refuse(ArgumentInvalid(call = :frame!, reason = :range, argument = :k, value = k,
-        related = last_frame, text =
-        "frame $k is past frame $last_frame, the last a run of this " *
-        "deployment from this origin may take: past it the frame's positions, counted " *
-        "in Δt_unit, would leave `Int`, or two of its boundaries " *
-        "could take clocks out of order (§10.5)"))
+# Design: §10.5, §13.4.
+"""Throw the `ClockLimit` of a boundary at the exact `instant` that the clock cannot reach."""
+@noinline function _refuse_boundary(model::Model, reason::Symbol, instant)
+    _phase!(model.exec.cursor, :integrate)
+    refuse(ClockLimit(reason = reason, t = _seconds(model.exec.clock.t), instant = instant))
+end
 
 # Design: §10.4, §10.5, D-445, D-446, D-449, D-452, D-455, D-456, D-460.
 # A fixed step ends at its count's clock, never accumulated, and integrates by
@@ -96,24 +101,34 @@ function _frame_steps!(model::Model, k::Int, hooks::FrameHooks)
         target = min(lattice.frame, due_at - origin)
         is_due = target == due_at - origin
         t_to = oftype(clock.t, _instant(clock, origin + target))
+        clock.t < t_to ||
+            _refuse_boundary(model, :resolution, _exact_instant(clock, origin + target))
         units = target - position
         steps = cld(units * denominator(lattice.bound), numerator(lattice.bound))
         i = 1
-        while clock.t != t_to
+        spanned = false
+        while !spanned
             t = clock.t
             # a model with no continuous state attempts no step and asks no proposal (D-156)
             proposal = isempty(exec.xbuf) ? nothing : propose(model.stepper)
             if proposal === nothing
                 t_end = oftype(t, _instant(clock, origin + position, i, units, steps))
+                t < t_end || _refuse_boundary(model, :resolution,
+                    _exact_instant(clock, origin + position, i, units, steps))
                 h = integrate_step!(model, t_end - t, t_to, k)
+                # never by the clock, which an earlier step can round onto `t_to`,
+                # and the ties of the steps after it would pass unseen
+                ends_span = i == steps
             else
                 # a rejection may take a shorter step than the one offered (D-452)
                 h = integrate_step!(model, _shaped(model, proposal, t, t_to), t_to, k)
                 t_end = h == t_to - t ? t_to : t + h
+                t < t_end || _refuse_boundary(model, :resolution, _exact_sum(t, h))
+                ends_span = t_end == t_to
             end
             clock.t = exec.has_localized ? _localize!(model, t, h, t_end, localizations) : t_end
-            clock.t == t_end ? (i += 1) : (localizations += 1)
-            boundary!(model, is_due && clock.t == t_to ? due : OFF_TICK)
+            clock.t == t_end ? (i += 1; spanned = ends_span) : (localizations += 1)
+            boundary!(model, is_due && spanned ? due : OFF_TICK)
             # Every settled boundary may end the frame (§13.5, D-261, D-317).
             settled!(hooks) && return true
             model.fresh = true
