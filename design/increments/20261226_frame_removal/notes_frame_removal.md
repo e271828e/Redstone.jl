@@ -7,8 +7,8 @@ and they stay fixed as items settle.
 ## State, 2026-12-26
 
 - In design. Every item of the checklist is settled, with the terms step and
-  substep. The verdicts of table rows 1, 8, 10, 14, 18, 19, 24 and 25 were shown to
-  the user and not ruled on.
+  substep, and so are rows 18 and 19 of the table. The verdicts of rows 1, 8, 10, 14,
+  24 and 25 were shown to the user and not ruled on.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -21,8 +21,6 @@ Not yet discussed with the user.
 
 - A stop within a few ulps of a due instant or of another stop. `t_end` has a slack
   rule, and `land_at` has none written.
-- What refuses an origin or bounds a run (row 19) under an adaptive method with nothing
-  discrete, which has no lattice. `h_min` is the likely gap.
 - `ReplayDiscardedStaging` names a frame today. It would name a time.
 - Whether `StepFloor` is renamed, since the floor is a substep's.
 
@@ -66,9 +64,9 @@ user's rulings.
 | 14 | Table freshness, and the notice after a drain that wrote | the step's start | one rule for every substep after an advance's first |
 | 15 | `frame_top!` hook | `step_start!`, at the step's start | same role |
 | 16 | `frame!(model, k)` | `step!(model)` | settled |
-| 17 | Default and cap of `h_max` | none, required under a fixed step alone | settled |
-| 18 | `Δt_unit = gcd(Δt_frame, Δt_base)` | `Δt_base`, or `h_max` with nothing discrete under a fixed step | simpler |
-| 19 | Last frame and clock resolution limit | the last position on `Δt_unit` | simpler |
+| 17 | Default and cap of `h_max` | none, required under every method for now | settled |
+| 18 | `Δt_unit = gcd(Δt_frame, Δt_base)` | `Δt_base`, or `h_max` with nothing discrete under a fixed step | settled |
+| 19 | Last frame and clock resolution limit | none, a step the clock cannot resolve is refused | settled |
 | 20 | `localization_tol · Δt_frame` | a fraction of the step's length, or seconds | settled |
 | 21 | `localization_budget` per frame | per step | settled |
 | 22 | One `StepFloor` report per frame, one `ChatteringBudget` per event per frame | one per episode | settled |
@@ -252,7 +250,7 @@ a `t*` ends the step there, so a run stopped at a `t*` can be checkpointed, rest
 and linearized. `CheckpointMidFrame` retires, with the checks for a clock off the
 frame tops.
 
-- The clocks of two steps' ends never tie or swap (D-450), so comparing clocks is
+- The clocks of two steps' ends never tie or swap (item 19), so comparing clocks is
   exact.
 - Under an adaptive method the clock and the stepper's carried state suffice, as
   today.
@@ -301,15 +299,57 @@ Rejected:
   instant takes 1.8 ns and 14 ns. A two-state model's whole frame takes 134 ns.
 - *The position held by the caller.* It is `k` again.
 
-**17. `h_max` is required under a fixed-step method and optional under an adaptive
-one,** which requires `h_min`, as today. An adaptive run with no `h_max`, no stop
-and nothing discrete can take a very long step on an easy problem, and no input lands
-until it ends. The user guide says so for paced runs and runs with devices.
+**17. `h_max` is required under every method for now.** An adaptive one requires
+`h_min` too, as today. The user gives `h_max` where they give `Δt_frame` today, so the
+burden is the same.
+
+- It closes two gaps. `BS3` proposes an infinite first step, which `h_max` caps. And a
+  run at rest has no error to hold its step down. With no bound, a paced one computes a
+  very long step at once and then waits for the clock, reading no input and no `stop!`.
+- It may become optional under an adaptive method once two things exist, the estimate
+  of the first step that the work order carries, and a refusal by `run!` and `pace!` of
+  a finite pace where nothing bounds the step. The estimate alone does not suffice,
+  since at rest the step still grows up to ten times at each step. Relaxing a required
+  keyword breaks no user.
+- The user guide says how to choose it for paced runs and runs with devices, since no
+  input lands until a step ends.
 
 Rejected:
 
-- *`h_max` required under every method.* The user does not want it imposed, and
-  neither the localization nor the end time needs it.
+- *`h_max` optional under an adaptive method from the start,* the first form of this
+  item. It leaves the two gaps open.
+
+**18 and 19. Nothing limits a run in advance, and a step that the clock cannot resolve
+is refused.** The step throws where its end would take the clock of its start. The last
+frame retires, and with it the refusals of an end time, a duration, a count or an origin
+for reaching too far.
+
+```julia
+t_next > t || refuse(...)     # the clock cannot resolve this step
+```
+
+- A clock known from an index is the float nearest its instant, and rounding to nearest
+  never swaps two instants. A tie is the only fault, and one comparison finds it.
+- D-450 predicts the fault from the least gap a run may take, `h_min` or half of
+  `h_max`. The user does not want the two to do that double duty. `h_min` is an
+  emergency floor, and one of 1 ns limits a run to 6.5 days even where every step is
+  10 ms.
+- The refusal comes during the run. For a realistic model it does not come at all, since
+  a day into a run the clock resolves 0.015 ns, and at today's Unix time 0.24 µs.
+- The schedule still counts in an `Int`, which the last frame also kept in range. The
+  step that advances the position checks it for overflow. How the clock's own integers
+  stay in range without a last frame is left to the prototype.
+- A restore takes the first instant after the clock, so one that ties with the clock
+  would be skipped. It makes the same check.
+- `Δt_unit` is `Δt_base`. A fixed-step method with nothing discrete counts steps of
+  `h_max`, and an adaptive one with nothing discrete counts nothing.
+
+Rejected:
+
+- *A last instant from the least gap, met as a final stop.* It keeps the double duty.
+- *The least gap as a keyword with a default, such as 1 µs.* It protects nothing unless
+  the deployment refuses every `Δt_base` and `h_min` below it, which ties a third
+  parameter to the same two.
 
 **21. `localization_budget` counts the `t*` of one step, and the count resets when
 the step closes.** The step already carries the drain and the control reads, so the
@@ -615,6 +655,10 @@ of each burst.
 | 10 ms | 4.6 ms | 14.6 ms |
 | 20 ms | 9.6 ms | 9.6 ms |
 
+`probes/at_rest.jl` runs a model at rest under `BS3` with nothing to bound its step, for
+item 17. It crossed a frame of 1e8 s in one step. In a paced run of 5 s steps, a `stop!`
+at 1 s ended the run at 5 s.
+
 `probes/fold.jl` measures the quiet take and the flood of item 11, on four
 threads.
 
@@ -622,6 +666,7 @@ threads.
 
 - `design/increments/20261222_dp5/notes_dp5.md`. Its R8 and R9 rest on the frame
   as the period of supervision.
-- D-081, D-132, D-133, D-274, D-441, D-443, D-445, D-446, D-449, D-460 and D-561, at least.
+- D-081, D-132, D-133, D-274, D-441, D-443, D-445, D-446, D-449, D-450, D-460 and
+  D-561, at least.
 - §2.4, on what fixes a trajectory, which gains the stops, and on how a run ends.
 - The inspector, through the descriptor's `dt_frame`, with a pin bump.

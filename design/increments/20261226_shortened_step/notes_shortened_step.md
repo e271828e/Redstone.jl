@@ -39,8 +39,11 @@ end
 | Shortened by a due instant, a frame top, a stop or `h_max` | above 1 | scaled |
 | Lengthened by the floor | below 1 | today's rule, on the length tried |
 | First attempt of a run, an infinite proposal today | infinite | today's rule |
-| First attempt under the floor start, a proposal of zero | 0 | today's rule |
 
+- An estimate of the first step is to replace the infinite proposal, and the floor start
+  that would have done so is withdrawn. Where `h_max` or an instant shortens the
+  estimated step, the ratio is finite and above 1, so the estimate's item rules whether
+  a first attempt is scaled.
 - The rejected branch does not change. It shrinks from the length tried.
 - The test `ratio > 1` needs no slack. The rule is continuous there, so a ratio an ulp
   above 1 changes nothing that matters.

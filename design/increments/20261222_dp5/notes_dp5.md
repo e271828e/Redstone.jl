@@ -5,6 +5,11 @@ The rulings here come from a design discussion with the user on
 `design/increments/20261222_floor_start/notes_floor_start.md`. The
 sketches below assume that item has landed.
 
+**Withdrawn on 2026-12-26: the floor start.** An estimate of the first step takes its
+place in the work order. Every mention of the floor start below is to be read again
+against that estimate once it is designed. The frame goes too, by
+`design/increments/20261226_frame_removal/notes_frame_removal.md`.
+
 ## State, 2026-12-22
 
 - Ruled in discussion as far as the list below goes. Not prototyped.

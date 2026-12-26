@@ -5,6 +5,14 @@ which began as a proposal for Dormand–Prince 5(4). That method's notes are
 `design/increments/20261222_dp5/notes_dp5.md`. This item comes first, and
 the other builds on it.
 
+## State, 2026-12-26
+
+- Withdrawn before its prototype. The user prefers an estimate of the first step, by
+  Hairer's rule or another, and that item takes this one's place in `design/pending.md`.
+  The rest of this file stands as background. An estimate has to answer the two
+  objections under "What lost", the evaluations it needs before the first step and its
+  fallback at rest.
+
 ## State, 2026-12-22
 
 - Agreed in principle. Not prototyped and not ruled. Nothing in the spec,

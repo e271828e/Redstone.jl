@@ -15,8 +15,9 @@ item changes what the spec says, the spec edit is part of the item.
 - **The frame's removal** (§2.1, §9.2, §10.1, §10.4, §10.5, D-445, D-446,
   D-449, D-460). `Δt_frame` goes. What is tied to the frame top moves to the end
   of a step, one pass of the loop, never longer than the substep that opens it.
-  Pacing moves to the wall clock. It comes before the floor start and
-  Dormand–Prince below, which build on the step control it changes. Stage reached:
+  Pacing moves to the wall clock. It comes before the
+  first-step estimate and Dormand–Prince below, which build on the step control it
+  changes. Stage reached:
   in design with the user, not prototyped. The checklist is settled, and a few table
   rows and open points are not. All of it is in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`.
@@ -30,15 +31,17 @@ item changes what the spec says, the spec edit is part of the item.
   lives, since the old task and a fresh `init!` share the device's hardware, and
   it corrects §12.4's claim that no task survives a stop. The finding is F-03 of
   `design/reports/20260915_audit/report.md`, with a probe beside it. Not started.
-- **The floor as an adaptive run's first step** (§10.2, D-452, D-460,
-  D-461). `reset_stepper!` puts back a proposal of zero, so a run that
-  `init!` opens starts at the floor and grows, and the starting bound
-  retires. The first attempt then needs no `h_max`. `BS3`'s root moves from
-  `cbrt` to a power in the same item, so its figures change once. Stage
-  reached: agreed in principle and not prototyped. The prototype's probe of
-  the start's cost comes before the ruling. The rulings so far and the
-  probe's questions are
-  `design/increments/20261222_floor_start/notes_floor_start.md`.
+- **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461).
+  `init!` leaves the first proposal infinite, so the first attempt takes what
+  `h_max` allows. An estimator, Hairer's or another, is to size it. `h_max` is
+  required under every method until this lands. It may then become optional under
+  an adaptive one, with a refusal of a finite pace where nothing bounds the step.
+  `BS3`'s root moves from `cbrt` to a power in the same item, so its figures change
+  once. It replaces the floor start, withdrawn, whose notes give the objections it
+  has to answer:
+  `design/increments/20261222_floor_start/notes_floor_start.md`. The ruling on
+  `h_max` is item 17 of
+  `design/increments/20261226_frame_removal/notes_frame_removal.md`. Not started.
 - **What a shortened step teaches the controller** (§10.2, D-460, D-461). The loop
   shortens a proposed step to meet a due instant or a bound, and `BS3`'s controller
   reads the small error at face value. It then proposes too little for the steps that
@@ -174,7 +177,7 @@ item changes what the spec says, the spec edit is part of the item.
   `design/increments/20261226_frame_removal/notes_frame_removal.md`. A
   hardware-in-the-loop run sets `lead = 0` and sizes its step for the loop's
   bandwidth, since the time between two waits sets the phase error. A paced run or
-  one with devices sets `h_max` under an adaptive method, since no input lands
+  one with devices chooses `h_max` by how long an input may wait, since none lands
   until a step ends.
 
 ## Unordered
