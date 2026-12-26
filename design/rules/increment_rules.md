@@ -59,8 +59,9 @@ pipeline, which the rest of this file describes.
    increment, with an open mind, its probe scripts outside the tree, and
    "empty is acceptable". It checks what the increment changes against the
    notes, and the rest against the spec. It runs the gate on the Julia floor
-   that `Project.toml` declares, and the mutants of its own, in a second set.
-   It reads the prototyper's set and its verdicts, and does not run it again.
+   that `Project.toml` declares, and the mutants of its own, in a second set
+   for the same tool. It reads the prototyper's set and its verdicts, and does
+   not run it again.
 5. **The fixes.** The coordinator adjudicates the findings, and the
    prototyper, resumed, lands the fixes as one "Fix the <name> increment's
    review findings" commit. A fresh agent does it where the prototyper is
