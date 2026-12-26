@@ -594,7 +594,7 @@ function _report_failure!(to_log, entry::RosterEntry, caught, last_take::Ref{Boo
 end
 
 # Design: §11.8, §12.4, D-567.
-"""Log a failure with its backtrace, dropping a logging backend's throw, which must not end a run."""
+"""Log a failure with its backtrace, dropping a backend's throw, which must not end a run."""
 function _log_failure(entry::RosterEntry, failure, backtrace)
     try
         @warn "$(nameof(typeof(failure))) from $(_who(entry)): $(message(failure))" #=

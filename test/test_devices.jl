@@ -325,6 +325,29 @@ function loop(::FloodedUnsafe, handle)
 end
 shutdown!(::FloodedUnsafe) = error("the motor did not disarm")
 
+# A device abandoned at the join timeout that holds the lock on `wake` until the
+# run's end waits for it, and reports a crash under it (§11.8, D-567).
+mutable struct LastReporter <: AbstractDevice
+    sim::Simulation
+    caller::Task                 # the task that calls `run!`
+    parked::Bool                 # whether it was found waiting for the lock
+end
+LastReporter(sim) = LastReporter(sim, current_task(), false)
+function loop(dev::LastReporter, handle)
+    while running(handle)
+        wait_next_snapshot(handle)
+    end
+    wake = dev.sim.control.wake
+    lock(wake)
+    try
+        dev.parked = timedwait(() -> parked_in(dev.caller, wake.lock.cond_wait), 5.0) === :ok
+        report!(only(dev.sim.data_plane.roster), DeviceCrash(ErrorException("the last one"), false))
+    finally
+        unlock(wake)
+    end
+    nothing
+end
+
 # The operator's Ctrl-C landing inside a `shutdown!`, which it cuts (§12.4).
 struct CutShutdown <: AbstractDevice end
 loop(::CutShutdown, handle) = nothing
@@ -1148,6 +1171,17 @@ function _test_devices_1()
         @test parked
         @test (@atomic entry.handle.writer.diag.batch) === EMPTY_DIAG
         @test only(to_log) === crash
+    end
+
+    @testset "the run's end waits for a report under way before its last take (§11.8, D-567)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 0.2)
+        dev = LastReporter(sim)
+        attach!(sim, dev, Enumerated())
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        @test quiet_run!(sim; t_end = 0.3) === nothing
+        @test dev.parked
+        kinds = Set(typeof(d) for r in termination(sim).residue for d in r.recent)
+        @test kinds == Set([DeviceJoinTimeout, DeviceCrash])
     end
 
     @testset "a failure after an abandoned join is logged, and the next run does not count it (§11.8, §12.4, D-567)" begin

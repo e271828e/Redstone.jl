@@ -10614,7 +10614,8 @@ A task abandoned at the `join_timeout` ([§12.4][s12-4]) can still fail after th
 take. **What fails after the run's last take is logged and never written to a
 diagnostic cell** ([D-567][d-567]). The next run would otherwise count it as its own.
 The termination record already names the device, in its `DeviceJoinTimeout`.
-Here alone the log is a diagnostic's only home ([§13.2][s13-2]).
+Among the runtime warnings, only such a failure has the log as its one home
+([§13.2][s13-2]).
 
 #### Allocation
 
@@ -11275,14 +11276,15 @@ in the status ([§11.8][s11-8]). The log keeps to these rules.
   is therefore logged only once that `shutdown!` returns. Until then the status
   holds the crash, and a join timeout names the device.
 - The tail logs nothing itself. What fails in it is in the tail residue, which
-  the run's end logs without a backtrace.
+  the run's end logs without a backtrace. Where the device's ring is full and
+  both hooks fail, the second is only counted ([§11.8][s11-8], [D-568][d-568]).
 - A device whose `init!` failed is logged by its bracket, before the first frame.
   Where a stop is already pending the tail residue logs it instead.
 - A failure that no frame top takes before the run stops may be logged twice, as
   it happens and from the tail residue. A crash while the run is paused is one,
   if the run is then stopped.
-- What a logging backend throws at one of these lines is dropped. It ends neither
-  the device's exit nor the run.
+- What a logging backend throws at a line logged as the failure happens is
+  dropped. It ends neither the device's exit nor the run.
 
 #### The operator interrupt
 
@@ -12559,10 +12561,12 @@ should type-matched interception prove insufficient ([D-341][d-341]).
 **A warning raised while producing an [artifact](#g-artifact) lives on that
 artifact** ([D-250][d-250]). A warning raised while mutating
 [state](#g-state-single-owner) lives in that state's status. Logging is
-presentation and never a home, but for a device's failure after the run's last
-take, which has no status left to live in ([§11.8][s11-8], [D-567][d-567]). An artifact is an immutable pure function of
+presentation and never a home. An artifact is an immutable pure function of
 its inputs. State is single-owner and mutated in place. That one criterion
-places every warning the framework raises.
+places every warning that has an artifact or a status to live in. Two have
+neither, and are only logged. One is raised by a build helper called outside any
+build ([§9.2][s9-2]). The other is a device's failure after the run's last take
+([§11.8][s11-8], [D-567][d-567]).
 
 The build produces artifacts, so its warnings live on them. [§9.2][s9-2] states which
 artifacts carry them, how `warnings(x)` reads the list, and how a step that throws
@@ -17216,9 +17220,9 @@ The policies:
   [§13.2][s13-2], carried by the per-writer diagnostic cells ([§11.8][s11-8])
   and bounded by them. Every kind reported this way is bounded per writer
   per boundary (a ring of sixteen retained values and the first of each kind
-  they lack, the excess becoming per-kind suppressed counts). The per-entry qualifiers record where that
-  bound matters (a source that can repeat within a frame) and where
-  the source itself fires once. A kind carried this way names its subjects
+  they lack, the excess becoming per-kind suppressed counts). The per-entry
+  qualifiers record where that bound matters (a source that can repeat within a
+  frame) and where the source itself fires once. A kind carried this way names its subjects
   in the payload, never its writer. The cell attributes the writer, and the
   status record's `who` and the tail residue carry that attribution
   ([D-228][d-228]). `DeviceJoinTimeout`'s device id is a subject, the

@@ -16,10 +16,11 @@ item changes what the spec says, the spec edit is part of the item.
   device task that outlives the `join_timeout` keeps its handle. Once another run
   is open it can stage into it, report into its account, and stop it, by its own
   `stop!` or by the `should_abort` request as it ends. `detach!` revokes `stage!`
-  and `report!` alone, and leaves both stops. The item revokes the handle at the
-  timeout. It also rules whether a new run may open while an abandoned task lives,
-  since the old task and a fresh `init!` share the device's hardware, and it
-  corrects §12.4's claim that no task survives a stop. The finding is F-03 of
+  and `report!` alone, and leaves both stops. A crash or a failed `shutdown!` of
+  such a task no longer reaches the next run (D-567). The item revokes the handle
+  at the timeout. It also rules whether a new run may open while an abandoned task
+  lives, since the old task and a fresh `init!` share the device's hardware, and
+  it corrects §12.4's claim that no task survives a stop. The finding is F-03 of
   `design/reports/20260915_audit/report.md`, with a probe beside it. Not started.
 - **The floor as an adaptive run's first step** (§10.2, D-452, D-460,
   D-461). `reset_stepper!` puts back a proposal of zero, so a run that

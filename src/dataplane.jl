@@ -111,17 +111,19 @@ loop.
 holds these fields.
 
 - `who`: the writer's name, as a port view's `incumbent` holds it.
-- `recent`: the diagnostics the writer reported since the previous
-  [frame top](@ref g-frame), carried by this snapshot alone. A
-  [diagnostic cell](@ref g-diagnostic-cell) keeps the first 16, then only the
-  first of each [kind](@ref g-kind) it lacks. The loop's record folds two cells.
-- `suppressed`: the counts by kind of the diagnostics that were not kept.
+- `recent`: the diagnostics kept of those the writer reported since the previous
+  [frame top](@ref g-frame), carried by this snapshot alone.
+- `suppressed`: the counts by [kind](@ref g-kind) of those that were not kept.
 - `totals`: the counts by kind since the run opened, which never decrease within
   it.
 - `heartbeat`: a rostered device's [heartbeat](@ref g-heartbeat), in seconds as
   `time()` gives them.
 - `task_state`: the state of a rostered device's task, `:none`, `:running` or
   `:done`.
+
+A [diagnostic cell](@ref g-diagnostic-cell) keeps the first 16 diagnostics of a
+frame, then only the first of each kind it lacks. The loop's record folds two
+cells.
 
 A rostered device's `who` is its roster label, such as `"device 1 (Pad)"`. The
 harness writer's is `"harness"`, and the loop's is `"loop"`.

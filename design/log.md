@@ -28641,9 +28641,9 @@ Amends [D-201][d-201], [D-250][d-250] and [D-396][d-396].
 the simulation said that a device might be out of its safe state. A `DeviceCrash`
 had the opposite fault. It was in the status and, mid-run, in no log, so a run
 could lose a device at its start and print nothing. The fault remains for a crash
-whose `shutdown!` then hangs, since releasing the hardware comes before the log. A device fails a few times a
-run at most, so logging each failure cannot flood the log, and it reaches the
-operator while there is time to act.
+whose `shutdown!` then hangs, since releasing the hardware comes before the log.
+A device fails a few times a run at most, so logging each failure cannot flood
+the log, and it reaches the operator while there is time to act.
 
 The two hooks share a payload, and `unblock!` runs in the tail alone, so a
 published count of the kind always means `shutdown!`. An interrupted `unblock!`
@@ -28652,7 +28652,8 @@ comes after a `shutdown!`.
 
 The old warning came from inside the hook's own handler. A logging backend that
 threw there lost the `should_abort` request, and the run went on without the
-device it could not do without. The wrapper therefore logs last.
+device it could not do without. One that hung there held the request back. The
+wrapper therefore drops the throw, and logs last.
 
 A crash after an abandoned join went into the diagnostic cell, and the next run
 counted it, which [D-201][d-201] rules out.
