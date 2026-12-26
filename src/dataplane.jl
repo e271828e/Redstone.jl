@@ -34,14 +34,14 @@ const KindCounts = typeof(NO_COUNTS)
 _bump(counts::KindCounts, kind::Type) = map((counted, n) -> n + (counted === kind), KINDS, counts)
 
 # Design: §11.8.
-"""The ring's capacity, which is the channel's rate limit."""
+"""The ring's capacity, past which it takes the first diagnostic of each kind alone."""
 const DIAG_RING = 16
 
 # Design: §11.8.
 # Immutable, since the CAS handoff needs value semantics. An append builds a new
 # batch, and a drained batch is never written again.
 """
-One frame's ring of diagnostics, at most `DIAG_RING`, and the per-kind counts
+One frame's ring of diagnostics, bounded by `report_cell!`, and the per-kind counts
 of what the ring could not hold.
 """
 struct DiagBatch
@@ -64,13 +64,15 @@ mutable struct DiagCell
 end
 DiagCell(batch::DiagBatch) = DiagCell(batch, 0.0)
 
-# Design: §11.8.
+# Design: §11.8, D-568.
 # A CAS, since the drain swaps the batch out from another task. A failed
 # replace means the batch was taken, so the retry appends to the fresh one.
 function report_cell!(cell::DiagCell, occurrence::DiagValue)
     while true
         current = @atomic cell.batch
-        next = length(current.ring) < DIAG_RING ?
+        kept = length(current.ring) < DIAG_RING ||
+               !any(earlier -> typeof(earlier) === typeof(occurrence), current.ring)
+        next = kept ?
             DiagBatch(push!(copy(current.ring), occurrence), current.suppressed) :
             DiagBatch(current.ring, _bump(current.suppressed, typeof(occurrence)))
         (; success) = @atomicreplace cell.batch current => next
@@ -110,11 +112,10 @@ holds these fields.
 
 - `who`: the writer's name, as a port view's `incumbent` holds it.
 - `recent`: the diagnostics the writer reported since the previous
-  [frame top](@ref g-frame), at most 16 per
-  [diagnostic cell](@ref g-diagnostic-cell), of which the loop's record folds
-  two, carried by this snapshot alone.
-- `suppressed`: the counts by [kind](@ref g-kind) of the diagnostics dropped
-  past those 16.
+  [frame top](@ref g-frame), carried by this snapshot alone. A
+  [diagnostic cell](@ref g-diagnostic-cell) keeps the first 16, then only the
+  first of each [kind](@ref g-kind) it lacks. The loop's record folds two cells.
+- `suppressed`: the counts by kind of the diagnostics that were not kept.
 - `totals`: the counts by kind since the run opened, which never decrease within
   it.
 - `heartbeat`: a rostered device's [heartbeat](@ref g-heartbeat), in seconds as

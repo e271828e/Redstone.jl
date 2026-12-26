@@ -371,7 +371,7 @@ end
 # --- FrameworkStatus (§11.8) ------------------------------------------------------
 
 # Design: §11.8.
-# Presentation only. The channel's own bound is `DIAG_RING`, and the counts
+# Presentation only. The channel's own bound is in `report_cell!`, and the counts
 # accumulate regardless.
 """
 The cumulative occurrences a writer × kind prints in full before it prints a

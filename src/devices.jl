@@ -350,8 +350,9 @@ pattern is catch, stage nothing, report, continue.
 The report lands in the device's diagnostic cell. The next
 [frame top](@ref g-frame) folds it into the
 [framework status](@ref g-framework-status), attributed to the device. The run's
-end collects whatever lands after the last frame top. The cell keeps 16 values
-per frame and counts the excess by [kind](@ref g-kind).
+end collects whatever lands after the last frame top. The cell keeps the first 16
+values of a frame, then only the first of each [kind](@ref g-kind) it lacks, and
+counts the rest by kind.
 
 `report!` is not a general diagnostics channel. [`MalformedDatum`](@ref) is the
 one kind a device may report. Any other exception the loop lets escape reaches

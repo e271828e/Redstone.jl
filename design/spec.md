@@ -10493,21 +10493,23 @@ dead. The loop's own record carries neither, for the same reason ([D-240][d-240]
 A diagnostic cell holds a bounded accumulation and one atomic liveness
 timestamp. The accumulation is a small ring of diagnostic values, capacity 16,
 plus a count per [kind](#g-kind) (a diagnostic's identity in the closed set) of what the
-ring could not hold ([D-136][d-136]). The rejected alternatives are in [D-136][d-136].
+ring did not keep ([D-136][d-136]). The rejected alternatives are in [D-136][d-136].
 
 #### The bound and the drain
 
-**The ring's bound *is* the rate limit** ([D-136][d-136], [D-369][d-369]). When a writer emits
-past the ring's capacity within one frame, the value is not stored and its
-kind's suppressed count increments. The drop policy retains the earliest in the
-frame, and the excess becomes counts. The first occurrences are the ones with
-diagnostic content, and the hundredth is noise the count already reports.
+**The ring's bound *is* the rate limit** ([D-136][d-136], [D-369][d-369]). The ring keeps the
+earliest sixteen values that a writer emits within one frame. **Past its capacity
+the ring still keeps the first value of each kind it lacks** ([D-568][d-568]). Any
+other value past the capacity is not stored, and its kind's suppressed count
+increments. The first occurrences of a kind are the ones with diagnostic content,
+and the hundredth is noise the count already reports. A flood of malformed
+datagrams therefore cannot hide the one report that a device's `shutdown!` failed.
 Rate-limiting "wherever its source can repeat" ([§13.2][s13-2]) is therefore not a policy
 layered over the stream but a structural property of the channel that carries
 it. A [chattering](#g-chattering) model (one exhausting its per-frame localization budget) or a
-peer flooding malformed datagrams costs at most sixteen retained values and one
-integer increment per kind per frame, whatever its source does. No writer can
-starve another, because the diagnostic cells are disjoint.
+peer flooding malformed datagrams costs at most sixteen retained values of its
+kind and one integer increment per kind per frame, whatever its source does. No
+writer can starve another, because the diagnostic cells are disjoint.
 
 **The diagnostic cells are taken at the same drain [§11.4][s11-4] specifies** ([D-136][d-136],
 [D-369][d-369]). The loop performs one `atomicswap` per diagnostic cell at frame top, at
@@ -10538,8 +10540,8 @@ always present, never enumerated in [Appendix C][sC].
 
 **The published framework status is a concrete frozen value** ([D-136][d-136], [D-369][d-369]).
 Per writer it carries four things beside `who`. `recent` is the ring the frame's
-drain took, carried by the first publication after that drain, at most sixteen
-values per diagnostic cell it takes. The loop's record folds two, its own and
+drain took, carried by the first publication after that drain, within the bound
+above for each diagnostic cell it takes. The loop's record folds two, its own and
 the `Model`'s ([D-317][d-317]). `suppressed` is the per-kind counts the ring refused in
 that drain. `totals` is the cumulative per-writer × per-kind counts since the
 run began, owned privately by the loop and *copied* into each status. And
@@ -10634,9 +10636,9 @@ emission. Each accepted emission copies the ring it extends, because the cell
 hands its batch to the drain by compare-and-swap, and a batch the drain may
 have taken is never written. That cost, too, lands on the writer's task. The rate
 limit is therefore an allocation bound as well. The worst
-case per diagnostic cell per frame is sixteen accepted emissions, each copying a
-ring of at most sixteen values, and everything past them is an integer
-increment. The zero-allocation invariant, scoped to the stepping
+case per diagnostic cell per frame is sixteen accepted emissions and one more for
+each kind they lack, each copying the ring so far, and everything past them is an
+integer increment. The zero-allocation invariant, scoped to the stepping
 loop ([§9.8][s9-8], [D-305][d-305]), is untouched. The diagnostic cells sit on the framework side
 of that scope with publication and logging.
 
@@ -17213,8 +17215,8 @@ The policies:
 - **rate-limited**. The per-occurrence runtime warning stream of
   [§13.2][s13-2], carried by the per-writer diagnostic cells ([§11.8][s11-8])
   and bounded by them. Every kind reported this way is bounded per writer
-  per boundary (a ring of sixteen retained values, the excess becoming
-  per-kind suppressed counts). The per-entry qualifiers record where that
+  per boundary (a ring of sixteen retained values and the first of each kind
+  they lack, the excess becoming per-kind suppressed counts). The per-entry qualifiers record where that
   bound matters (a source that can repeat within a frame) and where
   the source itself fires once. A kind carried this way names its subjects
   in the payload, never its writer. The cell attributes the writer, and the
@@ -18767,8 +18769,8 @@ device ([§11.6][s11-6]).
 
 <a id="g-diagnostic-cell"></a>**diagnostic cell** — the per-writer cell each
 rostered [device](#g-device), the [harness writer](#g-harness-writer), the loop itself and the `Model` own for
-runtime diagnostics and liveness. It holds a bounded ring (capacity 16) of
-diagnostic values, per-[kind](#g-kind) suppressed counts and an atomic
+runtime diagnostics and liveness. It holds a bounded ring (capacity 16, then the
+first of each kind it lacks) of diagnostic values, per-[kind](#g-kind) suppressed counts and an atomic
 [heartbeat](#g-heartbeat) timestamp. The loop takes it at the [frame](#g-frame)-top
 [drain](#g-drain) and freezes it into the published [framework
 status](#g-framework-status) ([§11.8][s11-8]).
@@ -19768,6 +19770,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-565]: log.md#d-565--open-a-component-that-a-primitive-holds-in-the-parameter-summary
 [d-566]: log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
 [d-567]: log.md#d-567--report-a-device-hook-that-fails-and-log-device-failures-as-they-happen
+[d-568]: log.md#d-568--keep-the-first-diagnostic-of-each-kind-past-a-full-ring
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

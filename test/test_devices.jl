@@ -315,6 +315,16 @@ struct TailUnsafe <: AbstractDevice end
 loop(::TailUnsafe, handle) = (while running(handle); wait_next_snapshot(handle) end; nothing)
 shutdown!(::TailUnsafe) = error("the motor did not disarm")
 
+# The same behind a flood of bad datums, as a broken link may cause both (D-568).
+struct FloodedUnsafe <: AbstractDevice end
+function loop(::FloodedUnsafe, handle)
+    while running(handle)
+        wait_next_snapshot(handle)
+    end
+    foreach(k -> report!(handle, MalformedDatum("datum $k")), 1:DIAG_RING+4)
+end
+shutdown!(::FloodedUnsafe) = error("the motor did not disarm")
+
 # The operator's Ctrl-C landing inside a `shutdown!`, which it cuts (§12.4).
 struct CutShutdown <: AbstractDevice end
 loop(::CutShutdown, handle) = nothing
@@ -1167,6 +1177,18 @@ function _test_devices_1()
         logs, _ = Test.collect_test_logs(() -> run!(sim; t_end = 0.3))
         failure = only(only(r for r in termination(sim).residue if r.who == who).recent)
         @test failure isa DeviceHookFailure && failure.hook === :shutdown!
+        @test warning_counts(logs, "DeviceHookFailure", who) == (0, 1)
+    end
+
+    @testset "a shutdown! that fails in the tail keeps its cause behind a full ring (§11.8, D-568)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        who = "device 1 (FloodedUnsafe)"
+        attach!(sim, FloodedUnsafe(), Enumerated())
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        logs, _ = Test.collect_test_logs(() -> run!(sim; t_end = 0.3))
+        record = only(r for r in termination(sim).residue if r.who == who)
+        @test last(record.recent).cause == ErrorException("the motor did not disarm")
+        @test record.suppressed.malformed == sum(record.suppressed) == 4
         @test warning_counts(logs, "DeviceHookFailure", who) == (0, 1)
     end
 

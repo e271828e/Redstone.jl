@@ -277,11 +277,15 @@ function diagnostics_channel()
         report_cell!(cell, MalformedDatum("late m"))
         report_cell!(cell, DeviceCrash(ErrorException("late c"), true))
         report_cell!(cell, DeviceCrash(ErrorException("later c"), true))
+        # A full ring still takes the first of a kind it lacks, and that one alone (D-568).
+        report_cell!(cell, OutOfClaimEntry(:flaps, 1.0, [:a, :b], nothing))
         batch = _take!(cell)
-        @test length(batch.ring) == DIAG_RING
-        @test all(d isa MalformedDatum for d in batch.ring)
-        @test batch.suppressed.malformed == 1 && batch.suppressed.crash == 2
-        @test sum(batch.suppressed) == 3
+        @test length(batch.ring) == DIAG_RING + 2
+        @test all(d isa MalformedDatum for d in batch.ring[1:DIAG_RING])
+        @test batch.ring[DIAG_RING+1].cause == ErrorException("late c")
+        @test batch.ring[DIAG_RING+2] isa OutOfClaimEntry
+        @test batch.suppressed.malformed == 1 && batch.suppressed.crash == 1
+        @test sum(batch.suppressed) == 2
         # The take re-arms the sentinel: the next report allocates afresh on the
         # writer's side, and the drained batch is frozen.
         @test _take!(cell) === EMPTY_DIAG
