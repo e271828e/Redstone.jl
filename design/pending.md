@@ -17,7 +17,10 @@ item changes what the spec says, the spec edit is part of the item.
   descriptor, `Discretized` with the discrete blocks, the LQR trackers,
   `StateSpace`, and the first error as the REPL prints it. The item settles
   with it when an increment must add to the workload, with 100 ms proposed as
-  the threshold. Not started.
+  the threshold. A trial patch and first timings, with `descriptor(build)` the
+  largest at 0.9 s, are in `../Redstone.jl-worktrees/precompile-handover/`. They
+  predate the increment that keeps other packages from discarding the image, so
+  time the gaps again before choosing what to add. Not started.
 - **A diagnostic for a device hook that fails in the shutdown** (§11.8,
   §12.4, §13.6, Appendix C). A throw of `shutdown!` or `unblock!`, and an
   interrupt that cuts a `shutdown!`, leave one `@warn` and no more, so
