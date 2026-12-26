@@ -279,6 +279,31 @@ unblock!(::ThrowingHooks) = error("the socket was closed already")
 shutdown!(::ThrowingHooks) = error("the port was closed already")
 loop(::ThrowingHooks, handle) = nothing
 
+# A device that fails at every step of leaving: its loop throws, and so does
+# its `shutdown!` (§12.4, D-567).
+struct CrashingUnsafe <: AbstractDevice end
+loop(::CrashingUnsafe, handle) = error("lost link")
+shutdown!(::CrashingUnsafe) = error("the motor did not disarm")
+
+# The same failures, held until the test releases the body, so past a join timeout.
+mutable struct LateUnsafe <: AbstractDevice
+    release::Channel{Int}
+    task::Union{Nothing,Task}
+end
+LateUnsafe() = LateUnsafe(Channel{Int}(1), nothing)
+loop(dev::LateUnsafe, handle) = (dev.task = current_task(); take!(dev.release); error("lost link"))
+shutdown!(::LateUnsafe) = error("the motor did not disarm")
+
+# A device that leaves at the stop, so its `shutdown!` throws in the tail.
+struct TailUnsafe <: AbstractDevice end
+loop(::TailUnsafe, handle) = (while running(handle); wait_next_snapshot(handle) end; nothing)
+shutdown!(::TailUnsafe) = error("the motor did not disarm")
+
+# The operator's Ctrl-C landing inside a `shutdown!`, which it cuts (§12.4).
+struct CutShutdown <: AbstractDevice end
+loop(::CutShutdown, handle) = nothing
+shutdown!(::CutShutdown) = throw(InterruptException())
+
 # `Exploder`'s throw held at a gate: from `t = 0.2` on, past the build's probe
 # and boundary zero, the evaluation marks `armed`, waits for the observer's
 # `go`, then throws, so the observer picks what the calling task meets on the
@@ -327,6 +352,17 @@ end
 # interrupt it lets out would pass through every testset and end the file.
 quiet_run!(sim; kw...) =
     last(Test.collect_test_logs(() -> try run!(sim; kw...); nothing catch err err end))
+
+# Every diagnostic of kind `K` that `who`'s cell reported in the run, published or
+# in the residue. The run keeps a whole log, `log_max = Inf` (§11.8).
+reported_by(sim, who, K) =
+    [d for records in ([writer_status(status, who) for status in status_series(sim).status],
+                       filter(r -> r.who == who, termination(sim).residue))
+       for record in records for d in record.recent if d isa K]
+
+# How many log lines `kind` of `who` took, at the failure and from the residue.
+warning_counts(logs, kind, who) = (count(l -> startswith(string(l.message), "$kind from $who: "), logs),
+                           count(l -> startswith(string(l.message), "$kind from $who, past"), logs))
 
 # Issue a stop against a paused run and wait for the run to leave `:running`
 # (§12.1). A stop that fails to wake the pause is followed by a `resume!`, so
@@ -967,9 +1003,7 @@ function _test_devices_1()
         @test pace(sim) == 1.0e-3
         @test all(status.pacer === PacerStatus(nothing) for status in status_series(sim).status)
     end
-end
 
-function _test_devices_2()
     @testset "the pacing keywords and verbs validate, and every lifecycle state admits the verbs (§12.1, D-269)" begin
         sim = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
         @test (pace(sim), margin(sim)) == (Inf, 0.003)   # the control plane's defaults
@@ -1028,12 +1062,84 @@ function _test_devices_2()
         @test crash_accounted(sim, logs, "device 1 (Crasher)")
     end
 
+    @testset "a mid-run crash and a failed shutdown! are published, and logged as they happen (§11.8, §12.4, D-567)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        who = "device 1 (CrashingUnsafe)"
+        attach!(sim, CrashingUnsafe(), Enumerated())
+        init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = Inf)
+        # The run ends once a snapshot carries both, so neither is in the residue.
+        observer = Threads.@spawn begin
+            published = timedwait(10.0; pollint = 0.001) do
+                snapshot = latest(sim)
+                totals = writer_status(snapshot, who).totals
+                totals.crash == 1 && totals.hook_failure == 1
+            end
+            stop!(sim)
+            published === :ok
+        end
+        logs, _ = Test.collect_test_logs(() -> run!(sim; t_end = 1.0e9))
+        @test fetch(observer)
+        @test only(reported_by(sim, who, DeviceCrash)).cause == ErrorException("lost link")
+        failure = only(reported_by(sim, who, DeviceHookFailure))
+        @test failure.hook === :shutdown! && failure.cause == ErrorException("the motor did not disarm")
+        @test isempty(termination(sim).residue)
+        @test warning_counts(logs, "DeviceCrash", who) == (1, 0)
+        @test warning_counts(logs, "DeviceHookFailure", who) == (1, 0)
+        # each with its backtrace, the cause first
+        lines = filter(l -> occursin(who, string(l.message)), logs)
+        @test [first(l.kwargs[:exception]).msg for l in lines] == ["lost link", "the motor did not disarm"]
+        @test all(l -> !isempty(last(l.kwargs[:exception])), lines)
+    end
+
+    @testset "a failure after an abandoned join is logged, and the next run does not count it (§11.8, §12.4, D-567)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 0.2)
+        who = "device 1 (LateUnsafe)"
+        dev = LateUnsafe()
+        attach!(sim, dev, Enumerated())
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        logger = Test.TestLogger()               # held, since the task logs here after the run
+        Base.CoreLogging.with_logger(() -> run!(sim; t_end = 0.3), logger)
+        @test only(only(termination(sim).residue).recent) isa DeviceJoinTimeout
+        @test timedwait(() -> dev.task !== nothing, 10.0) === :ok
+        put!(dev.release, 1)
+        @test timedwait(() -> istaskdone(dev.task), 10.0) === :ok
+        @test warning_counts(logger.logs, "DeviceCrash", who) == (1, 0)
+        @test warning_counts(logger.logs, "DeviceHookFailure", who) == (1, 0)
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        step!(sim)
+        @test sum(writer_status(latest(sim), who).totals) == 0
+    end
+
+    @testset "a shutdown! that fails in the tail is in the residue, which alone logs it (§12.4, D-567)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        who = "device 1 (TailUnsafe)"
+        attach!(sim, TailUnsafe(), Enumerated())
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        logs, _ = Test.collect_test_logs(() -> run!(sim; t_end = 0.3))
+        failure = only(only(r for r in termination(sim).residue if r.who == who).recent)
+        @test failure isa DeviceHookFailure && failure.hook === :shutdown!
+        @test warning_counts(logs, "DeviceHookFailure", who) == (0, 1)
+    end
+
+    @testset "a shutdown! that an interrupt cuts is reported with the interrupt as its cause (§12.4, D-567)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        attach!(sim, CutShutdown(), Enumerated())
+        init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = Inf)
+        run_to_device_stop!(sim)
+        @test termination(sim).source === ControlRequestedStop(:interrupt)
+        failure = only(reported_by(sim, "device 1 (CutShutdown)", DeviceHookFailure))
+        @test failure.hook === :shutdown! && failure.cause isa InterruptException
+    end
+end
+
+function _test_devices_2()
     @testset "a failed init! is bracketed: shutdown!, no task, claims persist (§12.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = BadInit()
         attach!(sim, dev, Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        run!(sim; t_end = 0.5)
+        logs, _ = Test.collect_test_logs(() -> run!(sim; t_end = 0.5))
+        @test warning_counts(logs, "DeviceCrash", "device 1 (BadInit)") == (1, 0)   # as it happens (D-567)
         @test dev.log == [:init, :shutdown]      # loop never ran: no task was spawned
         @test sim.run.frame == 5               # flag clear: the run proceeds without it
         # The report was written pre-spawn, addressed by the entry (§12.4), so it
@@ -1060,8 +1166,7 @@ function _test_devices_2()
             run!(sim2; t_end = 0.5)
         end
         @test sim2.run.frame == 0
-        @test any(occursin("DeviceCrash from device 1 (BadInit), past the final", string(l.message))
-                  for l in logs)
+        @test warning_counts(logs, "DeviceCrash", "device 1 (BadInit)") == (0, 1)   # once
         # The same crash is recorded, not just presented (D-203): the residue
         # carries the device's record, and the abort's stop names it as issuer.
         record = termination(sim2)
@@ -1085,7 +1190,7 @@ function _test_devices_2()
         @test crash isa DeviceCrash && crash.cause isa ErrorException && crash.abort === false
         @test _heartbeat(entry.handle.writer.diag) == heartbeat   # a beat would claim life
         @test (@atomic bystander.handle.writer.diag.batch) === EMPTY_DIAG
-        # DeviceCrash is the one kind the framework files by entry.
+        # The framework files a crash and a failed hook by entry, and nothing else.
         @test_throws MethodError report!(entry, MalformedDatum("x"))
     end
 
@@ -1194,7 +1299,7 @@ function _test_devices_2()
         # and a fourth the stop request that follows the cut.
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         released, cut, opening = HookedShutdown(false), HookedShutdown(true), HookedInit()
-        foreach(dev -> attach!(sim, dev, Enumerated()), (released, cut, opening))
+        foreach(dev -> attach!(sim, dev, Enumerated()), (released, cut, ThrowingHooks(), opening))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         caller = current_task()
         wake = sim.control.wake
@@ -1226,6 +1331,10 @@ function _test_devices_2()
         @test released.shutdowns == 1            # settled before the cut
         @test cut.shutdowns == 2
         @test opening.shutdowns == 1             # the bracket's own
+        # The repeat succeeded, so the cut is no failure. The throw after it is one.
+        failed = [(r.who, d.hook) for r in termination(sim).residue for d in r.recent
+                  if d isa DeviceHookFailure]
+        @test failed == [("device 3 (ThrowingHooks)", :shutdown!)]
         @test lifecycle(sim) === :stopped
         @test termination(sim).source === ControlRequestedStop(:interrupt)
     end
@@ -1542,24 +1651,29 @@ function _test_devices_2()
         end
     end
 
-    @testset "a throwing hook is logged by name, and the tail goes on to the devices after it (§13.6)" begin
+    @testset "a throwing hook is reported by name, and the tail goes on to the devices after it (§13.6, D-567)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10, join_timeout = 30.0)
         dev = Blocked()
         attach!(sim, ThrowingHooks(), Enumerated(); should_abort = true)
         attach!(sim, dev, Enumerated())
-        init!(sim, set(u = (a = 0.0, b = 0.0)))
-        @test_logs (:warn, r"unblock! of device 1 \(ThrowingHooks\) threw") #=
-            =# (:warn, r"shutdown! of device 1 \(ThrowingHooks\) threw") match_mode=:any #=
-            =# run!(sim; t_end = 1.0e6)
+        init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = Inf)
+        logs, _ = Test.collect_test_logs(() -> run!(sim; t_end = 1.0e6))
+        who = "device 1 (ThrowingHooks)"
+        @test sort([d.hook for d in reported_by(sim, who, DeviceHookFailure)]) == [:shutdown!, :unblock!]
+        # `unblock!` throws in the tail, so the residue alone logs it, after the record
+        @test count(l -> occursin("DeviceHookFailure from $who, past", string(l.message)) &&
+                         occursin("`unblock!` threw", string(l.message)), logs) == 1
+        @test count(l -> occursin("`unblock!` threw", string(l.message)), logs) == 1
         @test !isopen(dev.ch) && dev.log == [:shutdown]
         # the wrapper went on past the throw to its abort check
         @test lifecycle(sim) === :stopped
         @test termination(sim).source === ControlRequestedStop("device 1 (ThrowingHooks)")
         @test !any(d isa DeviceJoinTimeout for r in termination(sim).residue for d in r.recent)
 
-        # The warning itself throws, out of the tail: the run still ends on record.
+        # The warnings themselves throw, the wrapper's after its abort check and the
+        # residue's after the record.
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        backend = RaisingBackend("unblock! of", ErrorException("the log is full"))
+        backend = RaisingBackend("DeviceHookFailure from", ErrorException("the log is full"))
         @test_throws ErrorException Base.CoreLogging.with_logger(() -> run!(sim; t_end = 1.0e6), backend)
         @test lifecycle(sim) === :stopped
         @test termination(sim).source === ControlRequestedStop("device 1 (ThrowingHooks)")

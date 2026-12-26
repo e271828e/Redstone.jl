@@ -1366,6 +1366,8 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, pacer::Union
     live, tasks = stepped ? () : RosterEntry[], nothing   # to release, with tasks once spawned
     source, cause = nothing, nothing          # what ended the run: a stop, or the loop's throw
     logged_cause = nothing                    # `cause` and its backtrace, when not rethrown
+    # read by an abandoned task (see `_report_failure!`), so a stepped run allocates none
+    last_take = stepped ? nothing : Threads.Atomic{Bool}(false)
     Base.sigatomic_begin()
     @atomic :release control.running = true   # the freeze
     try
@@ -1377,7 +1379,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, pacer::Union
             # Masked, so a deferred interrupt raises with every task spawned and
             # registered, and the tail can join them (§12.4).
             Base.sigatomic_begin()
-            tasks = _spawn!(live)
+            tasks = _spawn!(live, last_take)
             _register_tasks!(live, tasks)
             Base.sigatomic_end()
         end
@@ -1397,6 +1399,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, pacer::Union
             ends && _tail!(sim, live, tasks)
         finally                               # whatever the tail throws, the run ends
             _discard_late_staging!(sim)       # §12.7: a replay's staging past its last top
+            stepped || (last_take[] = true)
             residue = ends ? _sweep_tail!(sim) : nothing   # the run's last take (§11.8)
             foreach(writer -> writer.task = nothing, plane.writers)
             cause === nothing ? _settle_mode!(sim) : (source = LoopError(cause))
@@ -1428,7 +1431,7 @@ _register_tasks!(entries::Vector{RosterEntry}, tasks::Vector{Task}) =
 
 # --- §12.4's run bracket: the init bracket, the tail and the sweep -----------
 
-# Design: §11.1, §11.6, §12.4, D-268.
+# Design: §11.1, §11.6, §12.4, D-268, D-567.
 # Each entry joins `live` before its `init!` and leaves it once released, so an
 # escaping interrupt leaves in `live` exactly the entries `_tail!` releases.
 """Run each entry's `init!` in roster order, and fill `live` with the entries to spawn."""
@@ -1439,15 +1442,22 @@ function _init_devices!(sim::Simulation, roster, live)
             invokelatest(init!, entry.dev)    # (see `invoke_declaration`)
         catch err
             Base.sigatomic_begin()            # released and unlisted as one, so none is released twice
-            _shutdown!(entry)
+            to_log = Tuple{DiagValue,Vector}[]
+            err isa InterruptException ||
+                push!(to_log, (DeviceCrash(err, entry.should_abort), catch_backtrace()))
+            unreleased = _shutdown!(entry)
             pop!(live)
+            unreleased === nothing || push!(to_log, unreleased)
+            # addressed by the entry: no task holds a handle yet (§12.4)
+            foreach(caught -> report!(entry, first(caught)), to_log)
             if err isa InterruptException
                 _request_stop!(entry.handle.control, :interrupt)   # the operator's stop (§12.4, D-268)
-            else
-                # addressed by the entry: no task holds a handle yet (§12.4)
-                report!(entry, DeviceCrash(err, entry.should_abort))
-                entry.should_abort && stop!(entry.handle)
+            elseif entry.should_abort
+                stop!(entry.handle)
             end
+            # with a stop pending no frame runs, and the run's end logs them
+            (@atomic sim.control.stop_issuer) === nothing &&
+                foreach(caught -> _log_failure(entry, caught...), to_log)
             Base.sigatomic_end()
         end
     end
@@ -1493,7 +1503,7 @@ function _tail!(sim::Simulation, entries, tasks::Union{Nothing,Vector{Task}})
             for i in settled+1:length(entries)
                 released = tasks === nothing || _join(tasks[i], deadline)
                 Base.sigatomic_begin()          # settled as one with its release or report, so neither repeats
-                tasks === nothing && _shutdown!(entries[i])
+                tasks === nothing && _release!(entries[i])
                 released || _report_join_timeout!(sim, entries[i])
                 settled = i
                 Base.sigatomic_end()
@@ -1503,6 +1513,13 @@ function _tail!(sim::Simulation, entries, tasks::Union{Nothing,Vector{Task}})
             err isa InterruptException || rethrow()
         end
     end
+end
+
+"""Run the `shutdown!` of a device never spawned, and report its failure."""
+function _release!(entry::RosterEntry)
+    caught = _shutdown!(entry)
+    caught === nothing || report!(entry, first(caught))
+    nothing
 end
 
 """Whether `task` is done by `deadline`, a `time()`, waiting for it until then."""

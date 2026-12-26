@@ -9898,8 +9898,9 @@ task = Threads.@spawn try
 catch e
     report!(entry, DeviceCrash(e, entry.should_abort))   # §12.4(6): sim continues, device absent
 finally
-    _shutdown!(entry)                        # any exit path: OS resources released,
-                                             # a throw out of shutdown! warned
+    _shutdown!(entry)                        # any exit path: OS resources released, a throw
+                                             # out of shutdown! reported (DeviceHookFailure)
+                                             # last, both failures logged (§12.4)
                                              # no dead-marking: task_state shows the end,
                                              # claims stay, §11.3
 end
@@ -10448,6 +10449,9 @@ The diagnostics are written in these places.
   writer refuses is thrown at its caller and written nowhere ([D-492][d-492]).
 - The device tasks write `MalformedDatum`, from the author's loop body via
   `report!(handle, …)` ([§11.6][s11-6]).
+- The framework writes a device's failures, `DeviceCrash` and
+  `DeviceHookFailure`, into that device's cell. It does so from the device's
+  task, or from the task that called `run!` ([§12.4][s12-4]).
 - The loop itself writes `DebtReanchor` and `UnboundedRun`.
 - The [frame](#g-frame) (one iteration of the loop) that the loop runs writes
   `ChatteringBudget` and `FiringBudget` ([D-317][d-317]).
@@ -10603,6 +10607,11 @@ vector of `WriterStatus`** ([D-558][d-558]), one for each writer whose final tak
 diagnostic. The take is also presented
 through the standard logging backend. It is loud *and* recorded, and still never
 published ([D-201][d-201], [D-203][d-203]).
+
+A task abandoned at the `join_timeout` ([§12.4][s12-4]) can still fail after that
+take. **What fails after the run's last take is logged and never written to a
+diagnostic cell** ([D-567][d-567]). The next run would otherwise count it as its own.
+The termination record already names the device, in its `DeviceJoinTimeout`.
 
 #### Allocation
 
@@ -11054,7 +11063,8 @@ device task or the loop itself ends first.
    set of faces a device may write. The orphaned [root inputs](#g-root-input) (the root
    component's own input faces) hold their last-drained values, visibly ([§11.7][s11-7]).
    A crashing device task is caught by the framework wrapper and follows the
-   same path, logged with the device's name (`DeviceCrash`, [Appendix C][sC]).
+   same path, reported and logged with the device's name (`DeviceCrash`,
+   [Appendix C][sC]).
 7. Loop-side failure. A failure on the loop's own side runs steps (1) through
    (5) from the catch path ([D-030][d-030]). [§13.6][s13-6] specifies that
    path, which discards the failed boundary and promotes the previous snapshot
@@ -11144,8 +11154,8 @@ for entry in roster                       # attachment order, calling task
     try
         init!(entry.dev)
     catch e
-        _shutdown!(entry)                 # release, unconditionally (§11.6): a throw out
-                                          # of it is warned, an interrupt sets the stop word
+        _shutdown!(entry)                 # release, unconditionally (§11.6): a throw out of
+                                          # it is reported, an interrupt sets the stop word
         pop!(live)                        # released, so unlisted
         if e isa InterruptException       # the operator's stop, never a crash (below)
             _request_stop!(control, :interrupt)   # the stop word, issuer :interrupt; an earlier issuer keeps it
@@ -11230,6 +11240,40 @@ control plane's stop command, one atomic word holding its issuer). The run's
 entries still initialize, and the run ends at its first frame top with zero
 frames advanced, through the pending-stop path above. The device wrapper makes
 the same discrimination for a raise inside a loop body ([§11.6][s11-6]).
+
+#### Failed hooks, and when a failure is logged
+
+A device whose `shutdown!` fails may keep its resources, and its hardware may
+stay out of its safe state. A motor that `shutdown!` did not disarm is one
+example. **A `shutdown!` or an `unblock!` that throws is reported as
+`DeviceHookFailure`** ([D-567][d-567], [Appendix C][sC]). The payload names the hook and
+carries the cause. The run, or its shutdown, goes on. A failed `init!` stays a
+`DeviceCrash`, as above.
+
+**The report goes into the device's own diagnostic cell, whichever task ran the
+hook** ([D-567][d-567]). The tail runs every `unblock!` on the calling task, and the
+`shutdown!` of a device it never spawned. The diagnostic cell names the device,
+so the payload does not.
+
+**An interrupt that cuts a `shutdown!` is reported, with the
+`InterruptException` as its cause** ([D-567][d-567]). Nothing after it would show that
+the release was left half done. Where the framework runs the `shutdown!` again,
+only the last run of it counts. An interrupt that cuts an `unblock!` is not
+reported. The join that follows shows whether it mattered, since the device
+either leaves or is named in a `DeviceJoinTimeout`.
+
+**A device's crash or failed hook is logged as it happens** ([D-567][d-567]), with
+its backtrace, beside the report. The other runtime warnings stay in the status
+alone ([§11.8][s11-8]). They can repeat at every frame, while each of these ends a
+device's part in the run. The log keeps to three rules.
+
+- The wrapper logs last, after `shutdown!` and the `should_abort` request. A
+  logging backend that throws or hangs can then cost neither.
+- The tail logs nothing itself. What fails in it is in the tail residue, which
+  the run's end logs. A failure reported just as the run stops may be logged
+  twice.
+- A device whose `init!` failed is logged by its bracket, before the first frame.
+  Where a stop is already pending no frame runs, and the tail residue logs it.
 
 #### The operator interrupt
 
@@ -12589,6 +12633,9 @@ The committed runtime warnings, in one place, are these.
   device task's failure, and the run goes on without the device unless its
   attachment set [`should_abort`](#g-should_abort) (the per-attachment failure policy, an `attach!`
   keyword) ([§11.6][s11-6]).
+- `DeviceHookFailure`, a device's `shutdown!` or `unblock!` that failed
+  ([§12.4][s12-4], [D-567][d-567]). The device's resources may leak, or its loop may
+  stay blocked until the join timeout.
 - `UnboundedRun`, an unbounded run ([§13.5][s13-5]). It lands in the loop's own diagnostic
   cell, because `run!` mutates state ([D-255][d-255]).
 
@@ -12994,7 +13041,8 @@ device's own domain, because loop bodies and mappings run on the device task
 A genuine bug takes the per-device crash path. The wrapper reports
 `DeviceCrash`, and the run goes on without the device unless its attachment
 set [`should_abort`](#g-should_abort) (the per-attachment failure policy, an
-`attach!` keyword) ([§11.6][s11-6]). The liveness [heartbeat](#g-heartbeat) is how a hang
+`attach!` keyword) ([§11.6][s11-6]). A `shutdown!` or an `unblock!` that throws is
+reported as `DeviceHookFailure` ([§12.4][s12-4]). The liveness [heartbeat](#g-heartbeat) is how a hang
 shows instead ([§12.2][s12-2]). An unmappable datum is not a failure at all.
 The loop body tolerates and reports it as `MalformedDatum` ([§11.6][s11-6]).
 Device code shares no mutable state with the model ([D-022][d-022]), so the
@@ -13322,7 +13370,7 @@ the run ended) covers this entry too. Its source is `LoopError`, and the
 payload is the propagated cause ([§13.5][s13-5], [D-203][d-203]).
 
 Tail hygiene follows from the hooks being user code too. Each is individually
-caught and logged. Shutdown therefore runs to completion even if a device's
+caught and reported as `DeviceHookFailure` ([§12.4][s12-4]). Shutdown therefore runs to completion even if a device's
 hook throws. The join timeout bounds a loop or a `shutdown!` that hangs on the
 device's task. A hook that runs on the calling task is outside that bound, and
 keeping it prompt is the author's charge. Those hooks are `unblock!` and a
@@ -16465,7 +16513,8 @@ For periphery authors and consumers:
   of its own. An [operator interrupt](#g-operator-interrupt) (Ctrl-C in an
   interactive session) can repeat a `shutdown!` call, and it can release a
   device whose `init!` never began. The same tolerance covers both calls,
-  and neither is reported.
+  and neither is reported. A throw out of `shutdown!` is reported and logged, as
+  `DeviceHookFailure` ([D-567][d-567]).
 - **[Binding](#g-binding) traits and mappings** ([§11.6][s11-6];
   [D-382][d-382]). Binding traits are declarations, and mappings are your own
   idiom. Keep
@@ -16872,7 +16921,8 @@ Authoring list above carries it.
   `loop(dev, handle)` mandatory and `init!(dev)`, `shutdown!(dev)` and
   `unblock!(dev)` optional hooks ([§11.6][s11-6], [D-366][d-366]). A throw
   in the per-run `init!(dev)` is `shutdown!` plus `DeviceCrash`
-  ([§11.6][s11-6]).
+  ([§11.6][s11-6]). A throw in either of the other two is `DeviceHookFailure`
+  ([§12.4][s12-4]).
 - The device handle, `DeviceHandle`. One type, with capabilities rather than
   a taxonomy: `latest(handle)`, `wait_next_snapshot(handle)`
   ([§12.3][s12-3]), `running(handle)`, `stage!(handle, writes::Pair...)`,
@@ -17827,7 +17877,13 @@ activation):
 - **`DeviceCrash`** ([§12.4][s12-4], [§11.6][s11-6], [§13.4][s13-4]). Warning
   · runtime · rate-limited. The original exception as `cause`, whether
   `should_abort` was set. Also the init-time failure, reported pre-spawn from
-  the initialization bracket after its `shutdown!`.
+  the initialization bracket after its `shutdown!`. Logged as it happens
+  ([D-567][d-567]).
+- **`DeviceHookFailure`** ([§12.4][s12-4], [§13.6][s13-6], [D-567][d-567]). Warning ·
+  runtime · rate-limited, in the device's diagnostic cell. The hook,
+  `:shutdown!` or `:unblock!`, and the original exception as `cause`, an
+  `InterruptException` where an interrupt cut a `shutdown!`. Logged as it
+  happens, except in the tail, whose residue logs it.
 - **`ReplayDiscardedStaging`** ([§12.7][s12-7]). Warning · runtime ·
   rate-limited, a repeating source ([§11.8][s11-8]). The discarded batch's
   face names, frame ordinal.
@@ -19703,6 +19759,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-564]: log.md#d-564--leave-the-joins-their-time-when-an-interrupt-cuts-an-unblock
 [d-565]: log.md#d-565--open-a-component-that-a-primitive-holds-in-the-parameter-summary
 [d-566]: log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
+[d-567]: log.md#d-567--report-a-device-hook-that-fails-and-log-device-failures-as-they-happen
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

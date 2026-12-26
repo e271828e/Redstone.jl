@@ -563,6 +563,7 @@ were derived.
 | [D-564][d-564] | Leave the joins their time when an interrupt cuts an `unblock!` | ratified |
 | [D-565][d-565] | Open a component that a primitive holds in the parameter summary | ratified |
 | [D-566][d-566] | Declare an event's detection policy, and hold its guard to it | ratified |
+| [D-567][d-567] | Report a device hook that fails, and log device failures as they happen | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -8495,6 +8496,10 @@ retry a compare-and-swap. The diagnostic cell's append stands.
 **Spec.** [§11.8][s11-8], [§12.4][s12-4], [§13.2][s13-2], [Appendix C][sC]
 
 **Rationale.** The tail's ordering is normative — the final snapshot is published before the sticky status precisely so consumers can flush the true final state — so a join timeout postdates the run's last publishable value by construction, and a cell entry written after the final frame-top drain has no later drain to fold it. The window cannot be closed, only disposed of honestly: the run's-end sweep guarantees a bounded, attributed presentation and a clean next run, while every published status stays exactly what [§11.8][s11-8] promises — delta plus totals as of that boundary.
+
+Annotation (2026-12-26): amended by [D-567][d-567]. A failure after the run's last take,
+on a task abandoned at the join timeout, is logged and never written to a
+diagnostic cell.
 
 **Rejected.**
 - *A post-tail terminal publication carrying the residue:* publication follows a boundary sequence ([§10.3][s10-3], [§11.2][s11-2]); a snapshot no boundary produced would be a second kind of published value, bought for a warning.
@@ -17363,6 +17368,9 @@ nothing new.
 Position does not state, read at the run's start as its 2026-10-15
 annotation reads it. The source's orphaned slots are root inputs since
 [D-206][d-206]. The entry decides nothing new.
+
+Annotation (2026-12-26): amended by [D-567][d-567]. The failure is logged as it happens,
+beside the report.
 
 **Rejected.**
 - *A dedicated init-failure diagnostic kind:* `DeviceCrash`'s payload and
@@ -28597,6 +28605,62 @@ gate idiom is [D-290][d-290]'s. Both stand.
 - *Two declarations, one per policy:* declaration order is the priority over all
   of a component's events, and two lists have no order between them.
 
+### D-567 — Report a device hook that fails, and log device failures as they happen
+
+**Status.** ratified
+
+**Position.** A device's `shutdown!` or `unblock!` that throws is reported as
+`DeviceHookFailure`, and a device's crash or failed hook is logged as it
+happens.
+
+- One kind covers both hooks. Its payload is the hook and the cause. A failed
+  `init!` stays a `DeviceCrash` ([D-138][d-138], [D-396][d-396]).
+- The report goes into the device's own diagnostic cell, whichever task ran the
+  hook.
+- An interrupt that cuts a `shutdown!` is reported, with the
+  `InterruptException` as its cause. One that cuts an `unblock!` is not.
+- `DeviceCrash` and `DeviceHookFailure` are logged as they happen, with the
+  backtrace, beside the report. The wrapper logs last, after `shutdown!` and the
+  `should_abort` request. The tail logs nothing itself, since the run's end logs
+  its residue.
+- A failure after the run's last take, on a task abandoned at the join timeout,
+  is logged and never written to a diagnostic cell.
+
+Amends [D-201][d-201] and [D-396][d-396].
+
+**Spec.** [§11.6][s11-6], [§11.8][s11-8], [§12.4][s12-4], [§13.2][s13-2], [§13.4][s13-4], [§13.6][s13-6], [Appendix A][sA], [Appendix B][sB], [Appendix C][sC]
+
+**Rationale.** A failed hook left one line in the log and no record, so nothing in
+the simulation said that a device might be out of its safe state. A `DeviceCrash`
+had the opposite fault. It was in the status and, mid-run, in no log, so a run
+could lose a device at its start and print nothing. A device fails a few times a
+run at most, so logging each failure cannot flood the log, and it reaches the
+operator while there is time to act.
+
+The two hooks share a payload, and `unblock!` runs in the tail alone, so a
+published count of the kind always means `shutdown!`. An interrupted `unblock!`
+needs no report, because the join after it shows whether the device left. Nothing
+comes after a `shutdown!`.
+
+The old warning came from inside the hook's own handler. A logging backend that
+threw there lost the `should_abort` request, and the run went on without the
+device it could not do without. The wrapper therefore logs last.
+
+A crash after an abandoned join went into the diagnostic cell, and the next run
+counted it, which [D-201][d-201] rules out.
+
+**Rejected.**
+- *A kind per hook:* the closed set pays for every addition ([D-138][d-138]), and the
+  payload already tells them apart.
+- *Report into the loop's diagnostic cell, as `DeviceJoinTimeout`:* the payload would have to
+  name the device, which the device's own cell does.
+- *Leave a mid-run failure to the status alone:* a motor that did not disarm
+  would show only to a reader who looks.
+- *Log at the run's end every device that failed:* the line comes too late to act
+  on, and the final totals hold counts and no cause.
+- *Keep the hook's own warning beside the report:* the tail would log each failure
+  twice, and call a logging backend before the termination record is written.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -29136,6 +29200,7 @@ gate idiom is [D-290][d-290]'s. Both stand.
 [d-564]: #d-564--leave-the-joins-their-time-when-an-interrupt-cuts-an-unblock
 [d-565]: #d-565--open-a-component-that-a-primitive-holds-in-the-parameter-summary
 [d-566]: #d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
+[d-567]: #d-567--report-a-device-hook-that-fails-and-log-device-failures-as-they-happen
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

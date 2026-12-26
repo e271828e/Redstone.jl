@@ -64,7 +64,7 @@ _assert_attached(handle::DeviceHandle) =
 
 # --- the authoring contract (§11.6) --------------------------------------------
 
-# Design: §11.6, §12.4, §12.4(3), Appendix C, D-366.
+# Design: §11.6, §12.4, §12.4(3), Appendix C, D-366, D-567.
 """
     init!(dev::AbstractDevice) -> Nothing
 
@@ -81,13 +81,14 @@ socket or a file. It need not clean up after a throw, since `shutdown!` does
 that.
 
 A throw inside `init!` is reported as `DeviceCrash` into the device's
-[diagnostic cell](@ref g-diagnostic-cell). `shutdown!` runs on the partially
-initialized device. The run goes on without the device. If its attachment set
-[`should_abort`](@ref g-should_abort), the failure also requests a stop.
+[diagnostic cell](@ref g-diagnostic-cell) and logged as a warning. `shutdown!`
+runs on the partially initialized device. The run goes on without the device. If
+its attachment set [`should_abort`](@ref g-should_abort), the failure also
+requests a stop.
 """
 init!(::AbstractDevice) = nothing
 
-# Design: §11.6, §12.4, D-138, D-268, D-372.
+# Design: §11.6, §12.4, D-138, D-268, D-372, D-567.
 """
     shutdown!(dev::AbstractDevice) -> Nothing
 
@@ -102,12 +103,14 @@ what is open. A `shutdown!` written that way is also safe when an
 [interrupt](@ref g-operator-interrupt) at the wrong moment calls it twice, or
 with no `init!` before it.
 
-A throw inside `shutdown!` is logged as a warning that the device's resources
-may leak, and the run's shutdown goes on.
+A throw inside `shutdown!` is reported as `DeviceHookFailure` into the device's
+[diagnostic cell](@ref g-diagnostic-cell) and logged as a warning, and so is an
+interrupt that cuts it. The device's resources may then leak, and its hardware
+may be out of its safe state. The run, or its shutdown, goes on.
 """
 shutdown!(::AbstractDevice) = nothing
 
-# Design: §11.6, §12.4, §12.4(3), D-402.
+# Design: §11.6, §12.4, §12.4(3), D-402, D-567.
 # `_unblocks` compares with this default through `which` to find an override.
 """
     unblock!(dev::AbstractDevice) -> Nothing
@@ -128,14 +131,15 @@ The `join_timeout` does not bound it, so the override must return promptly.
 A throw the override provokes in the loop, once `running` reads `false`, is
 treated as shutdown, not reported as `DeviceCrash`. A device that does not
 override `unblock!` has nothing to provoke a throw, so any throw from its loop
-is a crash. A throw inside `unblock!` itself is logged as a warning. A loop
-still blocked then holds the shutdown until the `join_timeout` of its
-[`Simulation`](@ref). The simulation then abandons the task and reports
+is a crash. A throw inside `unblock!` itself is reported as `DeviceHookFailure`
+into the device's [diagnostic cell](@ref g-diagnostic-cell) and logged as a
+warning. A loop still blocked then holds the shutdown until the `join_timeout`
+of its [`Simulation`](@ref). The simulation then abandons the task and reports
 `DeviceJoinTimeout`.
 """
 unblock!(::AbstractDevice) = nothing
 
-# Design: §11.6, §12.4, Appendix C, D-102, D-366, D-538, D-539, D-540.
+# Design: §11.6, §12.4, Appendix C, D-102, D-366, D-538, D-539, D-540, D-567.
 # This fallback is unreachable, but `check_device` (roster.jl) compares with it
 # through `which` to find a device with no `loop` method of its own.
 """
@@ -169,8 +173,8 @@ the attachment set [`should_abort`](@ref g-should_abort), the body's end, by
 return or by throw, also requests a stop.
 
 A throw is reported as `DeviceCrash` into the device's
-[diagnostic cell](@ref g-diagnostic-cell). The run goes on without the device's
-task. A device that overrides `unblock!` may throw once `running` reads `false`,
+[diagnostic cell](@ref g-diagnostic-cell) and logged as a warning once `shutdown!`
+has run. The run goes on without the device's task. A device that overrides `unblock!` may throw once `running` reads `false`,
 and that throw counts as shutdown, not a crash. An
 [interrupt](@ref g-operator-interrupt) inside the body is a stop, not a crash.
 
@@ -361,7 +365,7 @@ report!(handle::DeviceHandle, occurrence::MalformedDatum) =
 # Design: §12.4.
 # No attachment check and no heartbeat. The device did not run or has just
 # died, and a beat would claim life.
-report!(entry::RosterEntry, occurrence::DeviceCrash) =
+report!(entry::RosterEntry, occurrence::Union{DeviceCrash,DeviceHookFailure}) =
     report_cell!(_handle(entry).writer.diag, occurrence)
 
 # Design: §12.3, D-540.
@@ -534,35 +538,34 @@ _run_hook(hook, dev, begun::Ref{Int}) = (Base.sigatomic_end(); begun[] += 1; hoo
 # Design: §11.6, §12.4, D-268.
 # Entered and left masked (see `_advance!`), so the caller settles the entry
 # before another interrupt lands. One that lands ahead of the hook starts it over.
-"""Run the device's `shutdown!`, logging a throw and forwarding an interrupt as a stop."""
+"""
+Run the device's `shutdown!`, forwarding an interrupt as a stop, and return `nothing` or the
+`DeviceHookFailure` with its backtrace.
+"""
 function _shutdown!(entry::RosterEntry)
     begun = Ref(0)
     try
         invokelatest(_run_hook, shutdown!, entry.dev, begun)      # (see `invoke_declaration`)
+        nothing
     catch err
+        caught = (DeviceHookFailure(:shutdown!, err), catch_backtrace())
         if err isa InterruptException
-            begun[] == 0 ||
-                @warn "shutdown! of $(_who(entry)) was interrupted; its resources may leak (§11.6, §12.4)"
             _request_stop!(entry.handle.control, :interrupt)
-            begun[] == 0 && _shutdown!(entry)
-        else
-            @warn "shutdown! of $(_who(entry)) threw; its resources may leak (§11.6)" #=
-                =# exception = (err, catch_backtrace())
+            begun[] == 0 && return _shutdown!(entry)
         end
+        caught
     end
-    nothing
 end
 
 # Design: §12.4(3).
 # Entered and left masked, as `_shutdown!` is.
-"""Run the device's `unblock!`, counted in `begun`, logging a throw and passing an interrupt on."""
+"""Run the device's `unblock!`, counted in `begun`, reporting a throw and passing an interrupt on."""
 function _unblock!(entry::RosterEntry, begun::Ref{Int})
     try
         invokelatest(_run_hook, unblock!, entry.dev, begun)
     catch err
         err isa InterruptException && rethrow()
-        @warn "unblock! of $(_who(entry)) threw; its task can now exit only " *
-              "through the join timeout (§12.4)" exception = (err, catch_backtrace())
+        report!(entry, DeviceHookFailure(:unblock!, err))
     end
     nothing
 end
@@ -571,12 +574,35 @@ end
 _unblocks(dev::AbstractDevice) =
     _method(unblock!, typeof(dev)) !== _method(unblock!, AbstractDevice)
 
-# Design: §11.6, §11.8, §12.2, §12.4.
+# Design: §11.8, §12.4, D-567.
+# `stopped` is read ahead of the report, so a failure that a frame top takes is
+# always logged. One reported as the run stops can be logged twice.
+"""
+Report a failure caught with its backtrace, and add it to `to_log` where the run's end will
+not log it. One past the run's last take is not reported, since the next run would count it.
+"""
+function _report_failure!(to_log, entry::RosterEntry, caught, last_take::Threads.Atomic{Bool})
+    stopped = @atomic entry.handle.control.stopped
+    late = last_take[]
+    late || report!(entry, first(caught))
+    stopped && !late || push!(to_log, caught)
+    nothing
+end
+
+# Design: §11.8, §12.4, D-567.
+_log_failure(entry::RosterEntry, failure, backtrace) =
+    @warn "$(nameof(typeof(failure))) from $(_who(entry)): $(message(failure))" #=
+        =# exception = (failure.cause, backtrace)
+
+# Design: §11.6, §11.8, §12.2, §12.4, D-567.
+# The log comes last, since a logging backend can throw or hang. `last_take` turns
+# true as the run takes the diagnostic cells for the last time.
 """
 Run the entry's `loop`, report a crash as `DeviceCrash` instead of throwing,
 and run `shutdown!` and the abort check on every exit.
 """
-function _wrap(entry::RosterEntry)
+function _wrap(entry::RosterEntry, last_take::Threads.Atomic{Bool})
+    to_log = Tuple{DiagValue,Vector}[]
     try
         invokelatest(loop, entry.dev, entry.handle)
     catch err
@@ -586,12 +612,15 @@ function _wrap(entry::RosterEntry)
         else
             # A throw an override of `unblock!` provoked is shutdown (§12.4(3)).
             unblocked = (@atomic entry.handle.control.stopped) && _unblocks(entry.dev)
-            unblocked || report!(entry, DeviceCrash(err, entry.should_abort))
+            crash = (DeviceCrash(err, entry.should_abort), catch_backtrace())
+            unblocked || _report_failure!(to_log, entry, crash, last_take)
         end
     finally
         Base.sigatomic_begin()
-        _shutdown!(entry)
+        caught = _shutdown!(entry)
+        caught === nothing || _report_failure!(to_log, entry, caught, last_take)
         entry.should_abort && stop!(entry.handle)
+        foreach(caught -> _log_failure(entry, caught...), to_log)
         Base.sigatomic_end()
     end
     nothing
@@ -601,9 +630,9 @@ end
 # `last_seen` is refreshed before the spawn, so a run's first wait observes that
 # run's boundaries.
 """Spawn one task per entry running `_wrap`, and return the tasks."""
-function _spawn!(entries::Vector{RosterEntry})
+function _spawn!(entries::Vector{RosterEntry}, last_take::Threads.Atomic{Bool})
     for entry in entries
         entry.handle.last_seen = entry.handle.control.counter
     end
-    [Threads.@spawn _wrap(entry) for entry in entries]
+    [Threads.@spawn _wrap(entry, last_take) for entry in entries]
 end

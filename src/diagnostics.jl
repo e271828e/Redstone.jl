@@ -1768,6 +1768,16 @@ struct DeviceCrash <: Warning
     abort::Bool
 end
 
+# Design: §12.4, §13.6, Appendix C, D-567.
+"""
+A device's `shutdown!` or `unblock!` that threw, or a `shutdown!` that an interrupt
+cut, its `cause` then the `InterruptException`.
+"""
+struct DeviceHookFailure <: Warning
+    hook::Symbol        # :shutdown! | :unblock!
+    cause::Any
+end
+
 # Design: §12.4(5), Appendix C, D-203.
 """
 A join-timeout abandonment, written to the loop's own cell at the tail and
@@ -1866,6 +1876,12 @@ message(d::DeviceCrash) =
     "the device task failed" *
     (d.abort ? " and `should_abort` was set" : ", and the simulation continues without it") *
     " (§12.4)\n  cause: " * sprint(showerror, d.cause)
+message(d::DeviceHookFailure) =
+    "`$(d.hook)` " * (d.cause isa InterruptException ? "was interrupted" : "threw") *
+    (d.hook === :shutdown! ? ", so the device's resources may leak and its hardware may be " *
+                             "out of its safe state (§11.6, §12.4)" :
+     ", so a loop still blocked can end only through the join timeout (§12.4)") *
+    "\n  cause: " * sprint(showerror, d.cause)
 message(d::DeviceJoinTimeout) =
     "$(d.who) did not join within $(d.timeout)s at t = $(d.t) (boundary $(d.boundary)) — " *
     "abandoned by name rather than hanging the shutdown tail (§12.4)"

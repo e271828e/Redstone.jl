@@ -818,6 +818,8 @@ function diagnostics_kind_set()
             ThreadBudget(1, 2),
             LogMemory(9 * 2^30, 16 * 2^30),
             DeviceCrash(ArgumentError("bad"), false),
+            DeviceHookFailure(:shutdown!, ArgumentError("bad")),
+            DeviceHookFailure(:unblock!, ArgumentError("bad")),
             DeviceJoinTimeout("device 1 (Pad)", 5.0, 1.0, 10),
             ReplayDiscardedStaging([:a, :b], 3),
         ]
@@ -834,7 +836,8 @@ function diagnostics_kind_set()
                                       MalformedDatum, OutOfClaimEntry, ClaimedFaceEntry,
                                       EntryTypeMismatch, ChatteringBudget, FiringBudget, StepFloor,
                                       DebtReanchor, UnboundedRun, ThreadBudget, DeviceCrash,
-                                      DeviceJoinTimeout, ReplayDiscardedStaging, LogMemory])
+                                      DeviceHookFailure, DeviceJoinTimeout,
+                                      ReplayDiscardedStaging, LogMemory])
         for d in occurrences
             @test severity(d) === (typeof(d) in warning_kinds ? :warning : :error)
             @test path(d) isa String
@@ -1029,6 +1032,15 @@ function diagnostics_kind_set()
               "the device task failed, and the simulation continues without it (§12.4)\n  cause: lost link"
         @test message(DeviceCrash(ErrorException("lost link"), true)) ==
               "the device task failed and `should_abort` was set (§12.4)\n  cause: lost link"
+        # A failed hook says which one, and whether it threw or was cut.
+        @test message(DeviceHookFailure(:shutdown!, ErrorException("bus error"))) ==
+              "`shutdown!` threw, so the device's resources may leak and its hardware may be out " *
+              "of its safe state (§11.6, §12.4)\n  cause: bus error"
+        @test startswith(message(DeviceHookFailure(:shutdown!, InterruptException())),
+                         "`shutdown!` was interrupted, so the device's resources may leak")
+        @test message(DeviceHookFailure(:unblock!, ErrorException("bus error"))) ==
+              "`unblock!` threw, so a loop still blocked can end only through the join timeout " *
+              "(§12.4)\n  cause: bus error"
         @test refusal(() -> deployed(; Δt_frame = big(2)^70)) ==
               "`Δt_frame` must be positive and finite in `Rational{Int}`, got " *
               "1180591620717411303424 (§9.2)"
