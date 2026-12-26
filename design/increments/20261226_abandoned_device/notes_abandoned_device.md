@@ -92,10 +92,9 @@ bracket, and 0 bytes a frame.
 - The sessions `frame-removal-opus-2` and `first-step-estimation-opus` commit to master
   in the same checkout. Stage explicit paths, and never touch the frame removal's files.
   Nothing was promised to either.
-- At the handover the first of them had `design/pending.md` uncommitted, moving the
-  abandoned device's bullet below the first-step estimate. This session did not ask for
-  that move. Read the order there, and ask the user if it is in doubt. The bullet does
-  not say yet that the review's findings are open.
+- `077ec79a`, the first one's commit, moved the first-step estimate up to second in the
+  work order, ahead of the abandoned device. In this session the user spoke of change 2
+  as the next thing. Ask the user which comes first once the findings are fixed.
 - A commit that touches the spec or the log runs a hook that builds PDFs for about a
   minute, in a worktree too.
 - D-569 and D-570 are the last log entries. The frame removal will take numbers too.

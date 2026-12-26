@@ -41,7 +41,9 @@ item changes what the spec says, the spec edit is part of the item.
   lives, and its handle is to act on no run until then, nor after a `detach!`. The
   item corrects the spec where it says that no task survives a stop. The finding is
   F-03 of `design/reports/20260915_audit/report.md`. The design is settled with the
-  user, and the build is not started. The rulings are "Change 2" of
+  user, and the build is not started. The change it builds on, devices required by
+  default, is `01cc6345`, whose review findings are open and come first. They and the
+  rulings, "Change 2", are in
   `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
 - **What a shortened step teaches the controller** (§10.2, D-460, D-461). The loop
   shortens a proposed step to meet a due instant or a bound, and `BS3`'s controller
