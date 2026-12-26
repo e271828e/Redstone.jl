@@ -43,8 +43,10 @@ item changes what the spec says, the spec edit is part of the item.
   reads the small error at face value. It then proposes too little for the steps that
   follow. An accepted shortened step is to scale its error to the proposed length and
   leave the controller as if that step had been taken. On one oscillator with a tick
-  every 0.1 s that takes 912 steps for 1529. Not started. The ruling and the figures
-  are in `design/increments/20261226_frame_removal/notes_frame_removal.md`.
+  every 0.1 s that takes 946 attempts for 1365. Not started. The ruling is in
+  `design/increments/20261226_frame_removal/notes_frame_removal.md`. How to build it,
+  what it moves and what it is worth are in
+  `design/increments/20261226_shortened_step/notes_shortened_step.md`.
 - **Dormand–Prince 5(4)** (§10.2, §10.4, D-018, D-461, D-534). `DP5`, a
   second adaptive backend for offline studies of smooth models, with its
   own dense output and a step controller it shares with `BS3`. It builds on
