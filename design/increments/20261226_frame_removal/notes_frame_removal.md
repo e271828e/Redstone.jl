@@ -6,8 +6,8 @@ and they stay fixed as items settle.
 
 ## State, 2026-12-26
 
-- In design. Items 4, 5, 7, 9, 11, 16, 17, 20 to 22 and 26 are settled, with the
-  terms step and substep. Item 6 is reopened, and items 12 and 13 are open.
+- In design. Items 4 to 7, 9, 11, 16, 17, 20 to 22 and 26 are settled, with the
+  terms step and substep. Items 12 and 13 are open.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -43,7 +43,7 @@ user's rulings.
 | 3 | Stop and pause reads | the step's end | more responsive |
 | 4 | `t_end` check | a stop at `t_end` itself | settled |
 | 5 | `step!(frames = n)` | `step!(steps = n)` | settled |
-| 6 | `step!` with `t_plus` or `t_to` | a step's end | reopened |
+| 6 | `step!` with `t_plus` or `t_to` | a step's end | settled |
 | 7 | Checkpoint, restore, `linearize`'s operating point | wherever a run stops, a `t*` included | settled |
 | 8 | `StepError`'s pointer and `t_entry` | the start of the failing step | less to run again |
 | 9 | Trace ordinal | the time of the drain | settled |
@@ -88,11 +88,7 @@ The model's position:
 Advancing and halting:
 
 - [x] **5, `step!(frames = n)`.** Settled, see below.
-- [ ] **6, `t_plus` and `t_to`.** Reopened on 2026-12-26. An adaptive method learns
-  where a step ends only by taking it, so a call cannot halt at the last end at or
-  before an instant. The proposal does not tell either, since the attempt may be
-  rejected and end earlier. Halting short would also break the reproduction of an
-  error, which halts at `t_entry` exactly.
+- [x] **6, `t_plus` and `t_to`.** Settled, see below.
 - [x] **4, `t_end`.** Settled, see below.
 - [x] **17, whether `h_max` is required.** Settled, see below.
 - [x] **26, the run's stops and their keyword.** Settled, see below.
@@ -211,20 +207,33 @@ item 9 says, so a replay that names no end reproduces the last step.
 by default. A step that a `t*` divides counts once, and one that a stop cuts counts as
 two. Under an adaptive method a count spans no fixed duration.
 
-**6. `t_plus` and `t_upto` halt at a step's end and never cut one.** `t_upto` is
-today's `t_to`, renamed. They halt at the instant asked for where a step ends there,
-as at a declared stop. So splitting a run across calls still leaves its trajectory
-bit-identical (§2.4). The rounding of each stays as D-561 has it. `land_at` replaces
-neither, since a stop never returns control to the caller, and its instants are fixed
-before the run.
+**6. `t_plus` and `t_until` halt at the first step's end that reaches their instant,
+and they never cut a step.** `t_until` replaces today's `t_to`. The call takes steps
+until the clock reaches the instant, so it halts there exactly where a step ends there,
+as at a declared stop or at an error's `t_entry`. Splitting a run across calls still
+leaves its trajectory bit-identical (§2.4). `land_at` replaces neither, since a stop
+never returns control to the caller, and its instants are fixed before the run.
 
 | Keyword | Value | Halts at |
 |---|---|---|
 | `steps = n` | a count | the end of the `n`-th step |
 | `t_plus = Δ` | a duration from the clock | the first step's end that covers it |
-| `t_upto = t` | an instant | the last step's end at or before it |
+| `t_until = t` | an instant | the first step's end at or after it |
 
-`t_upto` says that the call never passes the instant, which `t_to` hides.
+D-561 rounds `t_to` down, so that a halt before an event stands before it. An adaptive
+method learns where a step ends only by taking it, so that rounding cannot be kept. A
+caller who must stand before an event asks for an earlier instant or declares a stop.
+
+Rejected:
+
+- *The last step's end at or before the instant,* under the name `t_upto`. It takes one
+  of the three devices below.
+- *A step undone where it passed the instant.* Its drain has run, and its events may have
+  fired and published.
+- *A halt where the proposal would pass the instant.* The attempt may be rejected and end
+  before it, so the call halts a step early, and an error no longer reproduces.
+- *A step cut at the instant, as at `t_end`.* It moves the trajectory, so an error may not
+  reproduce.
 
 **7. A checkpoint rests wherever a run stops, and it stores no position.** The next
 due instant, the step's index in its span and the next stop are each the first one
@@ -273,7 +282,7 @@ not consistent until one of the two runs.
   `integrate_step!` becomes `integrate_substep!`. `settled!` stands, at every
   boundary.
 - `StepError` loses its frame index. `t_entry`, the start of the failing step, is the
-  whole pointer. `step!(sim; t_upto = err.t_entry)` and one more `step!` reproduce it.
+  whole pointer. `step!(sim; t_until = err.t_entry)` and one more `step!` reproduce it.
 
 Rejected:
 
