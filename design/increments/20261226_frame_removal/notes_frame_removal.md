@@ -6,8 +6,8 @@ and they stay fixed as items settle.
 
 ## State, 2026-12-26
 
-- In design. Items 4 to 7, 11, 17, 20 to 22 and 26 are settled, with the terms step
-  and substep. Items 9, 12, 13 and 16 are open.
+- In design. Items 4 to 7, 11, 16, 17, 20 to 22 and 26 are settled, with the terms
+  step and substep. Items 9, 12 and 13 are open.
 - Not prototyped. Nothing in the spec, the log, `src/` or `test/` has changed.
 - The code was read at `eb613bd7`.
 - An earlier report, `design/reports/20261223_frame_removal`, was left unread at
@@ -52,8 +52,8 @@ user's rulings.
 | 12 | Pacer deadline | the wall clock | open |
 | 13 | Yield with devices attached | the wall clock | open |
 | 14 | Table freshness, and the notice after a drain that wrote | the step's start | one rule for every substep after an advance's first |
-| 15 | `frame_top!` hook | a hook at the step's start | same role |
-| 16 | `frame!(model, k)` | a call without `k` | open |
+| 15 | `frame_top!` hook | `step_start!`, at the step's start | same role |
+| 16 | `frame!(model, k)` | `step!(model)` | settled |
 | 17 | Default and cap of `h_max` | none, required under a fixed step alone | settled |
 | 18 | `Δt_unit = gcd(Δt_frame, Δt_base)` | `Δt_base`, or `h_max` with nothing discrete under a fixed step | simpler |
 | 19 | Last frame and clock resolution limit | the last position on `Δt_unit` | simpler |
@@ -83,8 +83,7 @@ Reports and tolerances:
 The model's position:
 
 - [x] **7, checkpoint, restore and `linearize`.** Settled, see below.
-- [ ] **16, `frame!(model, k)`.** What replaces it, and where does the model
-  keep its position once no caller passes `k`?
+- [x] **16, `frame!(model, k)`.** Settled, see below.
 
 Advancing and halting:
 
@@ -258,6 +257,32 @@ Rejected:
 
 - *The position in the checkpoint, as a tick and an index.* It restates the clock.
 
+**16. `step!(model, hooks = NoHooks(); land_at = Inf)` replaces `frame!`, and the
+model stores its position.** It advances one step and returns whether the hook asked
+to end the run. `land_at` is one instant here, the next that no step may cross. The
+simulation passes the lesser of the run's next stop and `t_end`. A claimed model
+refuses the call.
+
+The position is where the clock stands in the schedule. Under a fixed-step method it
+is the span between two due instants, its count of equal steps and the index of the
+next one. Under an adaptive method it is the next due instant alone. `init!` and
+`restore!` recover it from the clock and each step advances it. Nothing else sets the
+clock from outside, so nothing else can leave it stale. A failed step leaves the model
+not consistent until one of the two runs.
+
+- `FrameHooks` becomes `StepHooks`, `frame_top!` becomes `step_start!` and
+  `integrate_step!` becomes `integrate_substep!`. `settled!` stands, at every
+  boundary.
+- `StepError` loses its frame index. `t_entry`, the start of the failing step, is the
+  whole pointer. `step!(sim; t_upto = err.t_entry)` and one more `step!` reproduce it.
+
+Rejected:
+
+- *The position recovered from the clock at every step.* It takes 40 ns with one
+  discrete component and 73 ns with sixteen, where today's lookup of the next due
+  instant takes 1.8 ns and 14 ns. A two-state model's whole frame takes 134 ns.
+- *The position held by the caller.* It is `k` again.
+
 **17. `h_max` is required under a fixed-step method and optional under an adaptive
 one,** which requires `h_min`, as today. An adaptive run with no `h_max`, no stop
 and nothing discrete can take a very long step on an easy problem, and no input lands
@@ -412,6 +437,8 @@ the proposed step and the distance to the `tstop` (`integrator_utils.jl`,
 `probes/position.jl` recovers a fixed-step run's position from its clock, for three
 schedules from three origins, one of them a wall-clock time. All 1 986 312 positions
 came back right, half of them inside a step.
+
+`probes/position_cost.jl` measures the lookup and the recovery of item 16, unoptimized.
 
 `probes/fold.jl` measures the quiet take and the flood of item 11, on four
 threads.
