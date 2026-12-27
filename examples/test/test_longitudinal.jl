@@ -308,18 +308,10 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
         @test length(reference.t) - 1 == 12_000
         @test issubset(bounded.t, reference.t)
         @test airspeed_gap(bounded, reference) ≈ 4.63e-6 rtol = 0.02
-        refusal = try
-            fly_open_loop(solution; h_max = 1, algorithm = Redstone.BS3())
-            nothing
-        catch err
-            err
-        end
-        @test refusal isa DiagnosticError
-        @test only(diagnostics(refusal)) isa Redstone.DeploymentInvalid
         # The page's three tolerances, with the probe's steps and largest gaps in m/s. A reference
         # that misses an instant would be read a whole step away from it.
         flights = map(((1e-3, 303, 1.247e-3), (1e-4, 453, 4.13e-4), (1e-5, 875, 6.15e-5))) do (reltol, n_steps, gap)
-            flight = fly_open_loop(solution; h_max = 1, h_min = 1//10_000,
+            flight = fly_open_loop(solution; h_max = 1,
                                    algorithm = Redstone.BS3(; reltol, abstol = reltol / 1000))
             reference = reference_flight(solution, flight)
             @test length(flight.t) - 1 ≈ n_steps rtol = 0.02

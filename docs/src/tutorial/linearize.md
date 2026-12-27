@@ -230,19 +230,13 @@ The other way to choose the step is to let the method do it. [`BS3`](@ref) is
 an adaptive method. You give it an error tolerance, and it picks the steps that
 meet it. It estimates the error of each step, repeats a step that fails with a
 shorter one, and picks the next step's length from the estimate. You select it
-with the `algorithm` keyword, and alone it is refused.
-
-```@repl linearize
-import Redstone: BS3
-fly(h_max = 1, algorithm = BS3())
-```
-
-An adaptive method needs a [floor](@ref g-floor), `h_min`, the shortest step
-it may take. Like `h_max` it is a number of seconds that only you can choose.
-`h_max` can now be the 1 s that failed.
+with the `algorithm` keyword. `h_max` still bounds the step, and it can now be
+the 1 s that failed.
 
 ```@example linearize
-adaptive = fly(h_max = 1, algorithm = BS3(reltol = 1e-3, abstol = 1e-6), h_min = 1//10_000)
+import Redstone: BS3
+
+adaptive = fly(h_max = 1, algorithm = BS3(reltol = 1e-3, abstol = 1e-6))
 
 length(adaptive.t) - 1
 ```
@@ -272,8 +266,7 @@ out, but a step too long for it would set it off again, as the step of 1 s did.
 A tighter tolerance brings the flight closer to the reference.
 
 ```@example linearize
-[(; reltol, steps_and_gap(fly(h_max = 1, algorithm = BS3(; reltol, abstol = reltol / 1000),
-                              h_min = 1//10_000))...)
+[(; reltol, steps_and_gap(fly(h_max = 1, algorithm = BS3(; reltol, abstol = reltol / 1000)))...)
  for reltol in (1e-3, 1e-4, 1e-5)]
 ```
 

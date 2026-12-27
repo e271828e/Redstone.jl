@@ -612,13 +612,36 @@ function test_adaptive()
         @test maximum(reduce(vcat, loose)) ≤ Float64(h_max)
     end
 
-    @testset "h_min and attempt_budget are deployment parameters: h_min required by a proposing method and refused above half h_max, both compared, hashed and named (§9.2, §12.7, Appendix C, D-460, D-462, D-463)" begin
+    @testset "an absent h_min is h_max / 10^6 rounded to 1//n under a proposing method, held as if given, and nothing under a fixed-step one (§9.2, D-587)" begin
+        feedback_build = build(feedback_model())
+        deployed(; kw...) = Deployment(feedback_build; algorithm = BS3(), kw...)
+        # The exact quotient of a binary fraction leaves `Rational{Int}`, a bound of
+        # days gives a floor of 1 s, and one below 1e-13 s the finest floor there is.
+        for (h_max, h_min) in ((1//100, 1//10^8), (3, 1//333_333), (Rational(0.1), 1//10^7),
+                               (Rational(1/3), 1//(3 * 10^6)), (10^7, 1//1),
+                               (1//10^14, 1//typemax(Int)))
+            @test deployed(; h_max).h_min === h_min
+        end
+        implied, given = deployed(h_max = 1//100), deployed(h_max = 1//100, h_min = 1//10^8)
+        @test implied == given && hash(implied) == hash(given)
+        @test deployed(h_max = 1//100, h_min = 1//1000).h_min === 1//1000
+        @test deployed(h_max = 1//100, algorithm = RK4()).h_min === nothing
+        # With no sound bound there is no floor to derive, and the bound's fault stands
+        # alone. A bound under twice the finest floor is refused as any other (D-463).
+        refused(; kw...) = only(diagnostics(failure(() -> deployed(; kw...))))
+        for (h_max, reason) in ((nothing, :missing), (1e-3, :inexact), (0, :range))
+            d = refused(; h_max)
+            @test d.parameter === :h_max && d.reason === reason
+        end
+        d = refused(h_max = 1//typemax(Int))
+        @test d.parameter === :h_min && d.reason === :range && d.value === d.related === 1//typemax(Int)
+    end
+
+    @testset "h_min and attempt_budget are deployment parameters: h_min refused above half h_max, both compared, hashed and named (§9.2, §12.7, Appendix C, D-460, D-462, D-463)" begin
         feedback_build = build(feedback_model())
         refused(; kw...) = diagnostics(failure(() -> Deployment(feedback_build; h_max = 1//100, kw...)))
-        d = only(refused(algorithm = BS3()))
-        @test d isa DeploymentInvalid && d.parameter === :h_min && d.reason === :missing
         d = only(refused(algorithm = BS3(), h_min = 1e-6))
-        @test d.parameter === :h_min && d.reason === :inexact
+        @test d isa DeploymentInvalid && d.parameter === :h_min && d.reason === :inexact
         for bad in (0, -1//10^6, 1//0)
             d = only(refused(algorithm = BS3(), h_min = bad))
             @test d.parameter === :h_min && d.reason === :range && d.value == bad

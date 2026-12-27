@@ -147,8 +147,8 @@ sensing, cascade and actuator groups as they are. Rejected:
   enum says more.
 
 **R10. The deployment is taught where each quantity first matters.** (Amended on
-2026-12-27: the frame is gone, D-577, so `h_max` arrives in chapter 1, and the algorithm,
-`h_min` and the tolerance in chapter 3.) The
+2026-12-27: the frame is gone, D-577, so `h_max` arrives in chapter 1, and the algorithm
+and the tolerance in chapter 3. `h_min` has a default, D-587, and no chapter names it.) The
 frame arrives in chapter 1, since the first run cannot be written without
 it. The algorithm, `h_max` and `h_min` arrive in chapter 3, where the
 plant is still continuous and the linearization has just given the two

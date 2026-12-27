@@ -191,8 +191,15 @@ function _positive_finite(parameter::Symbol, value, diags::Vector{Diagnostic})
     nothing
 end
 
+# Design: §9.2, D-587.
+# The exact quotient can leave `Rational{Int}`, where a `1//n` cannot. `Int128`
+# holds the division.
+"""An adaptive method's floor where none is given, `h_max / 10^6` rounded to a `1//n`."""
+_default_floor(h_max::Rational{Int}) =
+    1 // Int(clamp(round(Int128, 10^6 / Rational{Int128}(h_max)), 1, typemax(Int)))
+
 # Design: §9.1, §9.2, §10.5, D-229, D-445, D-449, D-454, D-460, D-463, D-465,
-# D-484, D-578.
+# D-484, D-578, D-587.
 """
 Return the bound `(; Δt_base, h_max, h_min, schedule)`, or record every fault in
 `diags` and return `nothing`.
@@ -206,15 +213,14 @@ function bind_schedule(build::Build, Δt_base, h_max, h_min, proposing::Bool,
             "domain rate is not a framework default (§9.2)"))
     h_max_r = _positive_finite(:h_max,
         h_max === nothing ? nothing : _exact(:h_max, h_max, diags), diags)
-    # The floor (D-460, D-463). The half is taken in `Int128`, since halving a
-    # `Rational{Int}` with an odd numerator doubles its denominator, which can
+    # The floor (D-460, D-463, D-587). The half is taken in `Int128`, since halving
+    # a `Rational{Int}` with an odd numerator doubles its denominator, which can
     # leave `Int`.
-    proposing && h_min === nothing &&
-        push!(diags, DeploymentInvalid(parameter = :h_min, reason = :missing, text =
-            "an adaptive algorithm needs the step floor: `Simulation(…; h_min = 1//10^6)` " *
-            "— a domain rate is not a framework default (§9.2, §10.2)"))
-    h_min_r = _positive_finite(:h_min,
-        h_min === nothing ? nothing : _exact(:h_min, h_min, diags), diags)
+    h_min_r = if h_min !== nothing
+        _positive_finite(:h_min, _exact(:h_min, h_min, diags), diags)
+    elseif proposing && h_max_r !== nothing
+        _default_floor(h_max_r)
+    end
     h_min_r === nothing || h_max_r === nothing ||
         Rational{Int128}(h_min_r) ≤ Rational{Int128}(h_max_r) / 2 ||
         push!(diags, DeploymentInvalid(parameter = :h_min, reason = :range, value = h_min_r,
@@ -343,11 +349,11 @@ struct Heun <: AbstractAlgorithm end
 The Bogacki–Shampine method of order 3 with an embedded order-2 error
 estimate, an adaptive method.
 
-Pass it as the `algorithm` keyword of [`Deployment`](@ref), which then needs
-`h_min`, the [floor](@ref g-floor) of its steps. Each step's length is
-proposed by an error controller and shaped by the deployment's bounds
-`h_min` and `h_max`. A step passes when every state component's error estimate
-is at most `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, over the values alone.
+Pass it as the `algorithm` keyword of [`Deployment`](@ref). Each step's length is
+proposed by an error controller and shaped by the deployment's bounds, `h_max`
+and the [floor](@ref g-floor) `h_min`. A step passes when every state
+component's error estimate is at most `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, over
+the values alone.
 
 The first [attempt](@ref g-attempt) after `init!` has no error to propose
 from, so it takes all that `h_max` and the
@@ -390,8 +396,8 @@ BS3(; reltol::Real = 1e-3, abstol::Real = 1e-6) = BS3(reltol, abstol)
 
 # Design: §10.2, D-460.
 # No default. Under one, a token that forgot its method would deploy with no
-# floor if it proposes, or be refused for a floor it never reads if it does not.
-"""Whether the method proposes its steps' lengths, and so requires `h_min`."""
+# floor if it proposes, or hold a floor it never reads if it does not.
+"""Whether the method proposes its steps' lengths, and so takes a floor."""
 proposes(::RK4) = false
 proposes(::Heun) = false
 proposes(::BS3) = true
@@ -405,7 +411,7 @@ Base.show(io::IO, algorithm::BS3) =
 # --- the artifact (§9.1, §9.2, D-254) -------------------------------------------
 
 # Design: §9.1, §9.2, §10.2, §10.4, §10.5, §10.6, §12.7, D-254, D-442, D-445,
-# D-449, D-454, D-460, D-463, D-484, D-577, D-578, D-582.
+# D-449, D-454, D-460, D-463, D-484, D-577, D-578, D-582, D-587.
 """
     Deployment(build::Build; h_max, Δt_base = nothing, h_min = nothing,
                algorithm = RK4(), firing_budget = 4,
@@ -449,14 +455,20 @@ and offsets admit. A tree with no discrete component and no anchor binds no
 base tick, and the deployment's `Δt_base` is `nothing`. A given `Δt_base` is
 checked against the anchors and kept as given, whatever the tree holds.
 
+`h_min` is a safeguard that few runs meet. When absent under an adaptive method,
+such as [`BS3`](@ref), it is `h_max / 10^6`, rounded to `1//n` with `n` whole, and
+the deployment holds that value. Give a lower one to a model stable only under
+shorter steps, and a higher one to bound the work of a run that stays at the floor.
+A `StepFloor` warning can mark a jump in a derivative that no
+[localized](@ref g-localized) event declares.
+
 A keyword outside its range is refused as `DeploymentInvalid`, and so is a
 `Δt_base` that does not divide an anchor's period or offset. `Δt_base` and
 `h_max` stand in no required ratio. A `Δt_base` on which the clock's integers
 cannot count the schedule is refused as well, and so is an `h_max` whose steps
 between two [due](@ref g-due) instants they cannot count, under a fixed-step
-method. An adaptive method, such as [`BS3`](@ref), needs `h_min`, refused as
-`DeploymentInvalid` when absent or above half of `h_max`, since a step at the
-floor can be up to just under twice `h_min` long.
+method. An `h_min` above half of `h_max` is refused under every method, since a
+step at the floor can be up to just under twice `h_min` long.
 One throw reports the faults found together. Exhausting `firing_budget` warns
 `FiringBudget`, and a step taken at the floor against its error test, or after
 `attempt_budget` rejected attempts, warns `StepFloor`.
@@ -469,7 +481,7 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
 - `Δt_base`: the base tick period in seconds, taking the values `h_max` takes,
   required where a discrete component is unanchored.
 - `h_min`: the floor of an adaptive method's steps in seconds, taking the
-  values `h_max` takes. A distance to a
+  values `h_max` takes, about a millionth of `h_max` when absent. A distance to a
   [due instant](@ref g-due-instant) shorter than it is one step.
   A fixed-step method leaves it unused.
 - `algorithm`: the integration method, [`RK4`](@ref), [`Heun`](@ref) or

@@ -25,7 +25,8 @@ hangs from an `Absolute` entry, the keyword may be absent and the deployment
 derives the base tick from those entries ([§9.2][s9-2]).
 
 **`h_min` is the shortest step an adaptive method is asked to take,** and only
-such a method requires it ([§10.2][s10-2]).
+such a method reads it ([§10.2][s10-2]). It is a safeguard that few runs meet. Where the
+keyword is absent it is about a millionth of `h_max` ([D-587][d-587]).
 
 `h_max` and `Δt_base` stand in no required ratio. [D-445][d-445] gives the reason. Tying
 them together would make one quantity's choice constrain the other's.
@@ -92,7 +93,7 @@ the operator follows `lead`, so neither has to compromise for the other.
 **An adaptive method.** Here `h_max` is a ceiling and not the step.
 
 ```julia
-Simulation(Longitudinal(); h_max = 1, algorithm = BS3(), h_min = 1//1000)
+Simulation(Longitudinal(); h_max = 1, algorithm = BS3())
 ```
 
 The model is the tutorial's aircraft, let go at 55 m/s for 120 s. With nothing
@@ -160,6 +161,7 @@ The figures of sections 1, 3 and 4 are those of
 [d-577]: ../log.md#d-577--run-the-loop-by-steps-and-remove-the-frame
 [d-578]: ../log.md#d-578--require-h_max-and-count-a-run-on-the-base-tick-alone
 [d-579]: ../log.md#d-579--end-a-step-at-t_end-and-at-the-instants-of-land_at
+[d-587]: ../log.md#d-587--default-the-step-floor-to-a-millionth-of-the-step-bound
 [s10-2]: ../spec.md#102-the-stepper-seam
 [s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock
 [s10-7]: ../spec.md#107-real-time-pacing

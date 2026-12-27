@@ -44,7 +44,7 @@
       "additionalProperties": false
     },
     "DeploymentBody": {
-      "description": "The deployment's body, flat in the order of the Deployment's fields (D-467): the build body whole; the step bound `h_max` and the base tick, each exact, the base tick present only when the deployment binds one (D-484); the step floor `h_min`, present only when set; the algorithm; the localization tolerance, a fraction of the step's length or a width in seconds, whichever the deployment holds; the three budgets; the schedule; and the deployment's own warnings, each a Diagnostic, an empty array when none. A client derives the hyperperiod, and each schedule row's Δt as D times `dt_base`.",
+      "description": "The deployment's body, flat in the order of the Deployment's fields (D-467): the build body whole; the step bound `h_max` and the base tick, each exact, the base tick present only when the deployment binds one (D-484); the step floor `h_min`, present only when the deployment holds one; the algorithm; the localization tolerance, a fraction of the step's length or a width in seconds, whichever the deployment holds; the three budgets; the schedule; and the deployment's own warnings, each a Diagnostic, an empty array when none. A client derives the hyperperiod, and each schedule row's Δt as D times `dt_base`.",
       "type": "object",
       "properties": {
         "build": { "$ref": "#/definitions/BuildBody" },

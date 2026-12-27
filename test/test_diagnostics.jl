@@ -398,7 +398,7 @@ deployment_refusals() =
      () -> deployed(; algorithm = Int), () -> deployed(; h_max = 0.01),
      () -> deployed(; Δt_base = "x"), () -> Deployment(two_root_inputs()),
      () -> deployed(; h_max = -1//100), () -> deployed(; Δt_base = 0), () -> deployed(; h_min = 0),
-     () -> deployed(; algorithm = BS3()), () -> deployed(; h_min = 1//10),
+     () -> deployed(; h_min = 1//10),
      () -> deployed(TickCounter(); Δt_base = 4, h_max = 1//2^62),
      () -> deployed(half_int(); Δt_base = 1), () -> deployed(half_int()),
      () -> deployed(anchored()), () -> deployed(anchored(); Δt_base = 1//100)]
@@ -1128,9 +1128,7 @@ function diagnostics_kind_set()
         @test startswith(message(StepFloor(0.1, 0.01, 0.01, 1, :rejected)),
                          "the substep from t = 0.1 was accepted at the floor, 0.01 s against " *
                          "h_min = 0.01 s, though its error test failed in attempt 1")
-        # The floor's two refusals at the deployment (D-460, D-463).
-        @test startswith(refusal(() -> deployed(; algorithm = BS3())),
-                         "an adaptive algorithm needs the step floor")
+        # The floor's refusal at the deployment (D-463).
         @test startswith(refusal(() -> deployed(; h_max = 1//400, h_min = 1//200)),
                          "the step floor h_min = 1//200 is above half the step bound " *
                          "h_max = 1//400 — a step at the floor can be up to just under " *

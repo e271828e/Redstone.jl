@@ -5574,14 +5574,21 @@ lands and no stop is read until a step ends, so `h_max` also bounds how long
 either waits, in simulated time. The deployment holds and compares the value
 given. `companions/time_quantities.md` works the choice of each time quantity.
 
-**`h_min` is an optional exact time, the floor of a proposing method's step,
-which that method requires** ([§10.2][s10-2], [D-460][d-460]). It takes the
-values `h_max` takes. **A floor above half of `h_max` is
+**`h_min` is an optional exact time, the floor of a proposing method's
+step** ([§10.2][s10-2], [D-460][d-460]). It takes the values `h_max` takes.
+**Absent under a proposing method, it is `h_max / 10^6`, rounded to a `1//n` with
+`n` whole** ([D-587][d-587]). The count `n` is at least 1 and at most
+`typemax(Int)`, so the rounded floor fits a `Rational{Int}` where the exact
+quotient would not, as under `h_max = Rational(0.1)`. The deployment holds and
+compares the floor so derived as it does one given, and nothing announces it. An
+`h_max` that is absent or refused gives none, and its own fault is the only one
+reported. The floor is a safeguard that few runs meet. A model that is stable only
+under steps shorter than the default sets its own. **A floor above half of `h_max` is
 refused** ([D-463][d-463]). A step at the floor can be up to just under `2·h_min`
 long ([§10.2][s10-2]), and the refusal keeps that step within the bound. The
 token of an algorithm states whether its method proposes. A fixed-step method
 leaves the floor unused, as a model with no localized event leaves
-`localization_budget`, and the deployment still records and compares it.
+`localization_budget`, and the deployment still records and compares one it is given.
 `attempt_budget`, 7 by default, bounds the attempts of one substep before its
 next attempt is at the floor.
 
@@ -5667,9 +5674,8 @@ violated constraint:
   base tick is admissible there;
 - an `h_max` too fine to count the steps of one span, under a fixed-step method
   ([§10.5][s10-5], [D-449][d-449], [D-578][d-578]);
-- an `h_min` taken as `h_max` is and refused alike, one absent under a
-  proposing method, or one above half of `h_max` ([D-460][d-460],
-  [D-463][d-463]);
+- an `h_min` taken as `h_max` is and refused alike, or one above half of
+  `h_max` ([D-460][d-460], [D-463][d-463]);
 - a value that is not an algorithm;
 - **a `localization_reltol` or a `localization_abstol` that is not positive and
   finite** ([D-470][d-470], [D-582][d-582]);
@@ -7260,7 +7266,7 @@ between two due instants) in the fewest equal steps it allows
 ([§9.2][s9-2], [§10.5][s10-5]). An instance carries what the deployment fixes
 for its method alone, such as an adaptive method's tolerances. **The token
 states whether its method proposes** ([D-460][d-460]), and a proposing method
-requires the floor `h_min` ([§9.2][s9-2]). The instance
+has the floor `h_min`, given or by default ([§9.2][s9-2]). The instance
 is a token. The stepper is
 a separate runtime object, since it owns scratch sized by the state and typed
 by the scalar, and only materialization knows both. Materialization at `Model`
@@ -8308,8 +8314,8 @@ second costs what the error control demands. No shaped step is shorter than the
 [floor](#g-floor) `h_min` but one before a due instant, and no substep makes more than its attempt
 budget and one more attempts. A proposing method therefore does not suit a paced run.
 Nothing refuses or warns, so
-a paced deployment that takes one sizes `h_min` against the pace.
-What its steps spend past it turns into debt.
+a paced deployment that takes one sizes `h_min` against the pace, which the default
+floor does not ([§9.2][s9-2]). What the steps spend past the pace turns into debt.
 
 A phase stagger ([§6.3][s6-3]) is also a load-shaping tool under pacing.
 Staggered stacks never share a boundary, so the worst-case cost of one
@@ -14171,7 +14177,7 @@ subtracts where its own arrays count from 0.
 
 **The deployment body is flat, in the order of the `Deployment`'s fields**
 ([D-467][d-467]). After `build` it holds `h_max` and `dt_base`, each exact as a numerator
-and a denominator, and `h_min` when one is set. `dt_base` is absent where the
+and a denominator, and `h_min` when the deployment holds one. `dt_base` is absent where the
 deployment binds no base tick ([D-484][d-484]). `algorithm` holds the text the token's
 `show` prints and `proposes`, whether the method proposes its steps, which
 decides whether it reads `h_min`. Then come `firing_budget`,
@@ -16981,7 +16987,7 @@ Authoring list above carries it.
   | `algorithm` | `RK4()` | the integration method, `RK4()`, `Heun()` or `BS3(…)`, bound against the state buffer at [`Model`](#g-model) construction ([D-442][d-442], [D-461][d-461]) | [§10.2][s10-2] |
   | [`h_max`](#g-h_max) | — | the longest [step](#g-step) (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, required and refused as `DeploymentInvalid` when absent, in no required ratio to `Δt_base` ([D-449][d-449], [D-578][d-578]) | [§9.2][s9-2], [§10.5][s10-5] |
   | [`Δt_base`](#g-dt_base) | `nothing` | the base tick period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to `h_max` ([D-445][d-445]). When absent it is refused where an unanchored discrete component exists, derived as `gcd(pool)` where an anchor exists and none is unanchored, and unbound otherwise ([D-484][d-484]) | [§9.2][s9-2] |
-  | `h_min` | `nothing` | the step [floor](#g-floor), taking the values `h_max` takes, required by a proposing method and unused by a fixed-step one, refused above half of `h_max` ([D-460][d-460], [D-463][d-463]) | [§10.2][s10-2], [§10.5][s10-5] |
+  | `h_min` | `nothing` | the step [floor](#g-floor), taking the values `h_max` takes and refused above half of `h_max`. When absent it is `h_max / 10^6`, rounded to a `1//n`, under a proposing method, and unbound under a fixed-step one, which leaves it unused ([D-460][d-460], [D-463][d-463], [D-587][d-587]) | [§10.2][s10-2], [§10.5][s10-5] |
   | `attempt_budget` | `7` | the attempts a proposing method's substep makes before its next is at the floor, an integer ≥ 1; the floor warns `StepFloor` | [§10.2][s10-2] |
   | `localization_reltol` | `nothing` | the bracket width at which localization stops, a fraction of the length of the step the crossing lies in, `1e-6` where neither tolerance is given ([D-582][d-582]) | [§10.4][s10-4] |
   | `localization_abstol` | `nothing` | the same width in seconds, which replaces the relative one; both given are refused with the reason `:both_given` ([D-582][d-582]) | [§10.4][s10-4] |
@@ -17783,7 +17789,7 @@ activation):
   [floor](#g-floor)), algorithm, `localization_reltol`, `localization_abstol`,
   `localization_budget`, `firing_budget` or `attempt_budget`. The reasons
   are `:range`, `:inexact`, `:not_a_quantity`, `:missing` (no
-  `h_max`, [D-578][d-578], or no `h_min` under a proposing method, [D-460][d-460]) and
+  `h_max`, [D-578][d-578]) and
   `:both_given` (the two localization tolerances together, [D-582][d-582]). A
   `:range` on `h_min` with `h_max` in hand refuses a floor above half of the
   bound. `:range` covers an `h_max` or a `Δt_base` that
@@ -20011,6 +20017,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-584]: log.md#d-584--key-the-trace-by-the-time-of-the-drain-and-carry-the-last-drain-in-a-checkpoint
 [d-585]: log.md#d-585--drop-the-frame-from-the-printed-deployment-and-from-the-descriptor
 [d-586]: log.md#d-586--ask-windows-for-a-timer-of-1-ms-while-a-run-lasts
+[d-587]: log.md#d-587--default-the-step-floor-to-a-millionth-of-the-step-bound
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

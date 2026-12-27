@@ -177,11 +177,6 @@ Diagnostics and messages:
   suppressed occurrences. Some need their verb to agree too, as in "appear
   twice" and "in hand are", so a helper for the noun alone does not cover
   them. The messages pass takes it. Source P, ruling 3.
-- **F50.** The refusal of an adaptive algorithm with no floor offers
-  `Simulation(…; h_min = 1//10^6)` as its remedy and then says that "a
-  domain rate is not a framework default". The sample value can pass for
-  a recommended one. Shown by `fly(Δt_frame = 1, algorithm = BS3())`.
-  Source P, ruling 9 of chapter 3.
 
 - **F48.** A missed input takes one reason on a read and three on a
   write. A read is `:undeclared` at every level since D-517. A condition's
@@ -260,6 +255,9 @@ its own notes rule it out.
 - F45, `Deployment` took a `Build` alone, where `Model` and `Simulation`
   take a root too: `b180d421` gave it the root's form, which calls `build`
   first, by R43 of `roadmap_tutorial.md`. Source P.
+- F50, the refusal of an adaptive algorithm with no floor offered a sample
+  value that could pass for a recommended one: D-587 gives the floor a
+  default, and the refusal is gone. Source P, ruling 9 of chapter 3.
 - 2.1, no compact `show` for `Simulation`, `Series` and `TrimReport`:
   `23458b8f`.
 - 2.10, a `Linearization`'s matrices indexed by position: `23458b8f`
@@ -280,7 +278,7 @@ its own notes rule it out.
 
 The friction items on the texts of diagnostic messages are fixed together,
 in one pass over every message, kind by kind. It takes F28, F29, F31 and
-F44. F30, F32 and F50 are message texts too, and the review rules whether
+F44. F30 and F32 are message texts too, and the review rules whether
 they go with it. F48 and F49 are matters of reasons and payload names, and the
 review rules whether they are evened out there.
 
