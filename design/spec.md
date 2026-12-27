@@ -8278,9 +8278,9 @@ wait, because its deadline is the anchor itself. The run's first anchor is taken
 when its loop starts, so the first frame runs at once ([D-269][d-269]).
 
 **The deadline law is an absolute schedule with bounded debt**
-([D-021][d-021]). Frame deadlines come from the map. A frame that exceeds its
-wall budget `Δt_frame/p` leaves debt. Subsequent frames repay it by running short or
-without waiting. The long-run rate is therefore exact, and ms-scale hiccups
+([D-021][d-021]). Frame deadlines come from the map. A frame top reached past its
+deadline leaves debt. Subsequent frames repay it by taking less than their wall
+budget `Δt_frame/p`, without waiting. The long-run rate is therefore exact, and ms-scale hiccups
 from GC or the scheduler are invisible.
 
 Under an adaptive method a frame's cost is bounded by `Δt_frame/h_min`
@@ -8298,16 +8298,55 @@ Staggered stacks never share a boundary, so the worst-case cost of one
 boundary is a `max` rather than a sum. A frame's cost is a `max` too when the
 stagger is at least a frame.
 
-**Debt beyond a threshold of five frames' worth of budget, `5·Δt_frame/p`, is
-forgiven** by re-anchor plus a warning ([D-133][d-133]). As a result, long
-stalls (a debugger, laptop sleep) do not trigger catch-up bursts. Five frames'
-worth sits comfortably above the ms-scale hiccups that debt exists to absorb
-silently, and far below the seconds-to-minutes stalls that forgiveness exists
-for. Neither case lands near the threshold.
+**Debt past 100 ms of wall time is forgiven** by re-anchor plus a warning
+([D-574][d-574]). As a result, a long stall (a debugger, laptop sleep) leaves nothing to
+catch up. The limit sits above the ms-scale hiccups that debt exists to absorb
+silently, and below the seconds-to-minutes stalls that forgiveness exists for.
+It is a constant of wall time, the same at every pace and every frame period. A
+run whose stalls exceed it falls behind for good, even where it could catch up.
+It then warns at most ten times a second, since debt grows no faster than the
+wall clock.
 
 **`p = ∞` is pacer-off, not a limit value** ([D-021][d-021]). Unpaced mode is
 the explicit *absence* of deadlines. There are no waits, no debt and no
 warnings. By the invariant, it is the same execution with the waits deleted.
+
+#### The burst
+
+**A paced run computes its frames in bursts, and waits between them** ([D-573][d-573]). A
+burst is the frames computed back to back between two waits. It opens at the
+deadline last waited for or last missed, and at an anchor. At a frame top the
+loop waits for that top's deadline once `lead` has passed on the schedule since
+the burst opened:
+
+```julia
+deadline - opened >= lead || return     # the burst goes on
+```
+
+`lead` is a keyword of `run!`, in seconds of wall time, 10 ms by default. The
+loop therefore waits every `lead`, rounded up to whole frames. Frames of 1 ms
+wait at every tenth top, and frames of 10 ms or more at every top. `lead = 0`
+waits at every top. The rule compares deadlines alone, so the time a frame takes
+to compute does not enter. A slack of a thousandth of `lead` takes the rounding
+of the deadlines.
+
+A wait costs about 1 ms of a core, most of it spent spinning. Frames of 1 ms with
+a wait at each take a whole core, and bursts of 10 ms take a few percent of one.
+
+**`lead`, rounded up to whole frames, is the longest an input or a control
+change can sit unread** in a run that keeps its pace ([D-573][d-573]). Four more things
+follow from a burst:
+
+- The loop runs ahead of the wall clock by up to one burst, and a run ends ahead
+  by as much. A run shorter than `lead` never waits.
+- A [device](#g-device) (any attached participant in the periphery) that waits on
+  snapshots can miss some of those published within a burst.
+- A re-anchor in the middle of a burst gains the time the loop is ahead.
+- A burst publishes its outputs early and holds its inputs, so the delay round a
+  hardware-in-the-loop run differs from the real one by up to about half the time
+  between two waits. Such a run sets `lead = 0`.
+
+The trajectory does not depend on `lead`, except through when the inputs land.
 
 #### The wait
 
@@ -8337,7 +8376,7 @@ resolution floor is absorbed into the calibration ([D-294][d-294]). A margin bel
 primitive's granularity defeats the spin phase's purpose.
 
 **The default `margin` is 3 ms** ([D-480][d-480]), the value the measurements above
-imply. A paced frame sleeps most of its budget, so the overshoot the margin
+imply. A wait sleeps most of the time it covers, so the overshoot the margin
 has to cover is the long request's, about 2.1 ms. Anything larger merely
 spends more core in the spin phase. The knob spans the whole design space ([D-021][d-021]):
 
@@ -8350,9 +8389,9 @@ spends more core in the spin phase. The knob spans the whole design space ([D-02
   regularity at one pinned core. The "best attempt at real time" mode is the
   knob's endpoint, not a separate mechanism.
 
-When the frame budget is at or below the margin (for example `Δt_frame = 0.01` at
-`p = 5`, a 2 ms budget), the hybrid degenerates to pure spin per frame by
-construction. Rare wake-ups past the deadline are overruns, absorbed as debt.
+When the time between two waits is at or below the margin (for example `lead = 0`
+with `Δt_frame = 0.01` at `p = 5`, 2 ms apart), the hybrid degenerates to pure
+spin by construction. Rare wake-ups past the deadline are overruns, absorbed as debt.
 
 Which primitive the coarse phase uses, task-yielding `sleep` or
 thread-blocking `Libc.systemsleep`, is settled in [§12.2][s12-2]. The coarse
@@ -8374,7 +8413,7 @@ statistics are published as [framework status](#g-framework-status) (the
 frozen diagnostics value each snapshot carries beside the signal table) for
 GUI and logs. The record carries `pace`, the pace the loop's frames run
 under (`Inf` where no frame waits). It carries `debt` and `peak_debt`, in
-seconds, and `overruns`, the frames that exceeded their budget. It carries
+seconds, and `overruns`, the frame tops at which the debt grew. It carries
 `reanchors`, every re-anchor after the run's first, and `forgiven`, the
 seconds of debt those re-anchors cleared. It also carries `waits` and
 `waited`, the frames that waited and their total wall time ([D-269][d-269]).
@@ -10725,8 +10764,8 @@ that holds the control plane ([D-256][d-256]).
 
 The loop consults the control plane at frame top, the start of each frame. A
 change issued while a frame runs or waits is observed at the next frame top. While
-the run keeps pace, that is at most about one frame budget (`Δt_frame/p`, the frame
-period over the pace) later ([D-269][d-269]). The pause block, described with the
+the run keeps pace, that is at most about `lead` later (the wall time that a burst
+of frames spans), rounded up to whole frames ([§10.7][s10-7], [D-573][d-573]). The pause block, described with the
 pause verbs below, is the one wait that wakes at once.
 
 The stop's issuers are the operator's channels and, in an interactive session,
@@ -10799,7 +10838,9 @@ the control plane for the same reason `pace` does. It tunes the wait, never the
 arithmetic, so retuning the coarse/spin split mid-run is safe by construction.
 `run!` takes both as keywords and writes them when called. Both are
 declared by the advance, as `t_end` is. `pace` defaults to `Inf` and `margin` to
-3 ms ([Appendix B][sB], [D-480][d-480]). A deviceless run is the harness and CI
+3 ms ([Appendix B][sB], [D-480][d-480]). `run!` also takes `lead` ([§10.7][s10-7]), a finite
+non-negative real. It has no verb and no reader, since the run's own pacer holds
+it ([D-573][d-573]). A deviceless run is the harness and CI
 mode, and real time is `pace = 1` away ([D-269][d-269]). `step!` takes neither and never waits on the pacer. A
 stepping session is the harness mode ([§12.6][s12-6]), and its frames are bit-identical
 to `run!`'s by [§10.7][s10-7]'s invariant. `pace` is a positive real, `Inf` admitted, and
@@ -17126,14 +17167,16 @@ Authoring list above carries it.
 
 #### Running
 
-- `run!(sim; pace = Inf, margin = 0.003, t_end = Inf, ignore_stop_requests = ())`.
+- `run!(sim; pace = Inf, margin = 0.003, lead = 0.01, t_end = Inf,
+  ignore_stop_requests = ())`.
   `run!` blocks until the run ends. Deviceless, it is fully synchronous on
   the [calling task](#g-calling-task) ([§11.1][s11-1], [§12.6][s12-6]).
 
   | keyword | default | meaning | owning section |
   |---|---|---|---|
   | `pace` | `Inf` | the run's [pacing](#g-pacing) rate; `Inf` is pacer-off, `1` real time | [§10.7][s10-7] |
-  | `margin` | `0.003` | the single pacing knob, in seconds | [§10.7][s10-7] |
+  | `margin` | `0.003` | the part of each pacing wait spent spinning, in seconds | [§10.7][s10-7] |
+  | `lead` | `0.01` | the wall time between two pacing waits, in seconds; `0` waits at every frame | [§10.7][s10-7] |
   | `t_end` | `Inf` | the run's end time, declared for this advance, validated per call | [§12.6][s12-6], [§13.5][s13-5] |
   | `ignore_stop_requests` | `()` | the requesters this advance ignores, `:all` or paths in the [requester roster](#g-requester-roster) | [§13.5][s13-5] |
 
@@ -18459,7 +18502,7 @@ integer multiple of it ([§3.2][s3-2], [§9.2][s9-2]).
 
 <a id="g-dt_frame"></a>**`Δt_frame`** — the [frame](#g-frame) period, the spacing of the frame tops,
 a required [deployment](#g-deployment) keyword. Root inputs land, the [drain](#g-drain) runs and the
-pacer waits at its instants. It stands in no required ratio to `Δt_base` or
+pacer's deadlines fall at its instants. It stands in no required ratio to `Δt_base` or
 to the step bound `h_max` ([§9.2][s9-2], [§10.2][s10-2], [D-445][d-445],
 [D-449][d-449]).
 
@@ -18561,8 +18604,9 @@ modes, [root inputs](#g-root-input) and held discrete outputs alone. Those [pred
 cross between boundaries ([§10.4][s10-4]).
 
 <a id="g-pacing"></a>**pacing / pacer debt** — the pacer inserts waits between completed [frames](#g-frame)
-and never alters the [boundary sequence](#g-boundary-sequence). A frame exceeding its wall budget
-leaves **debt** that later frames repay. Excess debt is forgiven by
+and never alters the [boundary sequence](#g-boundary-sequence). The frames between two waits are a
+**burst**, whose length `lead` sets. A frame top reached past its deadline
+leaves **debt** that later frames repay. Debt past 100 ms is forgiven by
 re-anchor plus warning ([§10.7][s10-7]).
 
 <a id="g-phase"></a>**phase (`Φ`)** — a [schedule's](#g-schedule) offset in [ticks](#g-tick), the partner
@@ -19856,6 +19900,8 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-570]: log.md#d-570--record-the-departure-of-a-required-device-as-a-termination-source-of-its-own
 [d-571]: log.md#d-571--leave-out-of-a-run-a-device-that-an-earlier-runs-task-still-holds
 [d-572]: log.md#d-572--let-the-clock-alone-limit-a-run-and-refuse-the-step-it-cannot-resolve
+[d-573]: log.md#d-573--compute-a-paced-run-in-bursts-whose-length-lead-sets
+[d-574]: log.md#d-574--forgive-pacer-debt-past-100-ms-of-wall-time
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

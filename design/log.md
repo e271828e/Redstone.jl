@@ -569,6 +569,8 @@ were derived.
 | [D-570][d-570] | Record the departure of a required device as a termination source of its own | ratified |
 | [D-571][d-571] | Leave out of a run a device that an earlier run's task still holds | ratified |
 | [D-572][d-572] | Let the clock alone limit a run, and refuse the step it cannot resolve | ratified |
+| [D-573][d-573] | Compute a paced run in bursts whose length `lead` sets | ratified |
+| [D-574][d-574] | Forgive pacer debt past 100 ms of wall time | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -1055,6 +1057,9 @@ pure sleep, ∞ = pure busy-wait = FlightCore).
 **Spec.** [§10.7][s10-7], [§12.1][s12-1], [§12.2][s12-2]
 
 **Rationale.** Recorded only through the rejections below.
+
+Annotation (2026-12-27): amended by [D-573][d-573] and [D-574][d-574]. The loop waits once every `lead`
+seconds of the schedule, not at every frame, and debt past 100 ms is forgiven.
 
 **Rejected.**
 - *Relative deadlines:* permanent sim-vs-wall slip.
@@ -5099,6 +5104,9 @@ calibrated at the overshoot of the sleep a paced frame makes.
 
 Annotation (2026-11-26): `margin` is a user knob since [D-269][d-269], set by `margin!`
 and the `margin` keyword of `run!` and `replay!` ([§10.7][s10-7]).
+
+Annotation (2026-12-27): amended by [D-574][d-574]. Debt is forgiven past 100 ms of wall time, at
+every frame period and pace.
 
 **Rejected.**
 - *An absolute-in-`t` localization tolerance:* breaks scale-freedom across `h`
@@ -12676,6 +12684,10 @@ current and peak debt, forgiven-debt events and wait statistics" concrete,
 replacing a pointer at FlightCore's `SimControl` with nothing behind it
 here. Measured at the tip, `sleep(0.002)` overshoots by 1.41 ms median on
 the dev machine, the figure [§10.7][s10-7] records, so the 2 ms default stands.
+
+Annotation (2026-12-27): amended by [D-573][d-573]. `run!` takes `lead` too, with no live setter. A
+control change issued during a wait or a burst lands at the next frame top, at most `lead`
+rounded up to whole frames later.
 
 **Rejected.**
 - *`pace = 1` as the default:* every deviceless run, the suite's hundreds
@@ -28954,6 +28966,82 @@ a component's divisor of exactly `typemax(Int)` failed there and nowhere earlier
 - *A fixed-step span ended by the clock:* a step that rounds onto the span's end hides the
   ties after it, and the due tick runs a step early.
 
+### D-573 — Compute a paced run in bursts whose length `lead` sets
+
+**Status.** ratified
+
+**Position.** At a frame top a paced loop waits for that top's deadline once `lead`
+seconds of wall time have passed on the schedule since the burst opened.
+
+- A burst opens at the deadline last waited for or last missed, and at an anchor.
+- `lead` is a keyword of `run!`, 0.01 by default. It is a finite non-negative real, and
+  anything else is refused under `ArgumentInvalid`. `lead = 0` waits at every frame top.
+- It has no live setter, no reader and no field in the published record. The run's own
+  pacer holds it.
+- A slack of a thousandth of `lead` takes the rounding of the deadlines.
+
+Amends [D-021][d-021] and [D-269][d-269].
+
+**Spec.** [§10.7][s10-7], [§12.1][s12-1], [Appendix B][sB], [Appendix D][sD]
+
+**Rationale.** A wait costs about 1 ms of a core, most of it the spin of `margin`. The
+pacer waited at every frame top, so frames of 1 ms took a whole core. A longer frame was
+the only cure, and it moved everything else that is tied to the frame. `lead` sets the
+length between two waits alone. It is also the longest an input can sit unread, the
+role that `Δt_frame` had.
+
+At 10 ms, frames of 10 ms or more wait at every top as before. On a quiet machine frames
+of 1, 3, 5, 10 and 20 ms waited 199, 166, 199, 199 and 99 times in 2 s, as the rule
+gives, at 1% to 2% of a core.
+
+In a hardware-in-the-loop run the time `L` between two waits sets the phase error. A
+burst publishes its outputs early and holds its inputs, so the delay round the loop is off
+by up to about `L/2`. At a crossover of 10 rad/s, 10 ms make 2.9°. An error that flatters
+the controller is the worse one, so such a run sets `lead = 0`.
+
+A pace change or an un-pause re-anchors where the loop stands ([D-021][d-021]). In the middle of a
+burst the run gains the time it is ahead, `lead` rounded up to whole frames at most, where
+it gained one frame at most before.
+
+**Rejected.**
+- *A wait where the loop is more than `lead` ahead of the wall clock:* the time spent
+  computing makes a frame of `lead` fall just short, so the loop waits at every second
+  frame and an input can be `2·lead` old. A test that admits equality does the same.
+- *A wait at every frame:* it is the cost above.
+- *`lead = Inf`:* it never waits, which `pace = Inf` says already.
+- *A live setter:* no use is known, and the length of a burst suits a run and its devices.
+- *A fixed slack of 1 µs:* it is one constant more, and a slack that scales with `lead`
+  vanishes at `lead = 0`, where every deadline passes.
+- *An anchor that keeps the time the loop is ahead:* it amends [D-021][d-021] for a gain of one
+  burst a change.
+
+### D-574 — Forgive pacer debt past 100 ms of wall time
+
+**Status.** ratified
+
+**Position.** The pacer forgives debt past 100 ms of wall time, at every pace and every
+frame period. The constant replaces five frames' worth of budget.
+
+Amends [D-133][d-133].
+
+**Spec.** [§10.7][s10-7], [Appendix D][sD]
+
+**Rationale.** [D-133][d-133] set the limit at `5·Δt_frame/p`, which is 100 ms for frames of 20 ms
+at real time. What the limit parts are hiccups of milliseconds and stalls of seconds,
+and neither depends on the frame. Frames of 1 ms forgave a delay of 5 ms, so a run lost
+time to a hiccup it could repay. At a pace of 0.1 the same frames of 20 ms repaid a
+stall of a second.
+
+A run whose stalls exceed 100 ms falls behind for good, even where it could catch up, as
+with a controller that takes 250 ms once a second. Frames of 20 ms did that already.
+
+A short delay now shows as many late frames, since it is repaid and not forgiven. A stall
+of 38.7 ms at frames of 1 ms, with 160 µs of each frame free, made 241 late frames.
+
+**Rejected.**
+- *One `DebtReanchor` per episode of steady trouble:* the debt grows no faster than the
+  wall clock, so the limit allows at most ten a second, and each names time that was lost.
+
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
 [d-002]: #d-002--adopt-the-causal-port-based-paradigm
@@ -29499,6 +29587,8 @@ a component's divisor of exactly `typemax(Int)` failed there and nowhere earlier
 [d-570]: #d-570--record-the-departure-of-a-required-device-as-a-termination-source-of-its-own
 [d-571]: #d-571--leave-out-of-a-run-a-device-that-an-earlier-runs-task-still-holds
 [d-572]: #d-572--let-the-clock-alone-limit-a-run-and-refuse-the-step-it-cannot-resolve
+[d-573]: #d-573--compute-a-paced-run-in-bursts-whose-length-lead-sets
+[d-574]: #d-574--forgive-pacer-debt-past-100-ms-of-wall-time
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

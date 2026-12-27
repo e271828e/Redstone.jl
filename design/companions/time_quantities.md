@@ -15,7 +15,7 @@ party.
 
 **`Δt_frame` is the run's exposure to the outside.** It is the spacing of
 the frame tops, and it is required. Root inputs land at a frame top, the
-drain and the control read run there, and a paced run's pacer waits there.
+drain and the control read run there, and a paced run's deadlines fall there.
 It is also the unit `step!` counts and the trace's ordinal.
 
 **`Δt_base` is the discrete tier's schedule.** It is the tick every

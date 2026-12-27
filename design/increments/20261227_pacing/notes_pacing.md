@@ -10,7 +10,10 @@ place. That file holds the design and its reasons, and this one what the part ad
   `6db7c0bc` to `767523e7`, and the coordinator has ruled on its choices, below. The timing
   runs are done, under "Figures", and the prototyper's 21 mutants are all caught. The cold
   review is done on `b749b364`, with the gate passed under both sets of flags, and its
-  findings are ruled on under "The cold review". Its fixes are next.
+  findings are ruled on under "The cold review". Its fixes are `8a8b48f1`.
+- The spec and the log carry bursts and the debt as D-573 and D-574. The passages on the
+  yield, §12.2, its entry and the one in `code_rules.md`, wait for the question below. So do
+  the citations in the code, the closing check and the last gate.
 - **One question waits for the user:** a yield at each top that waits, under "Open".
 - The user settled the opening, and agreed that the branch starts ahead of part 1's
   clearance and push. Part 1 lands first, and a change that its clearance brings is merged
@@ -165,6 +168,27 @@ hardware-in-the-loop run is told to set `lead = 0`.
 - **Recommended:** a wait serves the devices, by its `sleep` where it has one and by a yield
   where it is all spin. The time is idle there, so the cost that item 13 avoids does not arise.
 - It adds to decision 2, so it is built and measured apart, and lands only if the user agrees.
+  It is `5dafa1f6` on the branch `pacing_yield_at_wait`, on top of `8a8b48f1`. The full suite
+  passes there under the default flags, and its two mutants are caught.
+
+At `lead = 0`, frames of 1 ms:
+
+| | Before the increment | The increment | With the option |
+|---|---|---|---|
+| Snapshots seen of 1000, one thread | 999 | 499 | 999 |
+| A turn of a device that sleeps 2 ms, threads to spare | 3 ms | 4 ms | 3 ms |
+
+- **Lateness by the benchmark, once:** no row of late frames or of the worst delay is marked.
+  `allocating` is back at 69 collections and 21 909 bytes a frame, the figures from before.
+- **At the default `lead`** the waits sleep, so both trees run the same code. With a staging
+  device, 28, 223, 39, 48, 25 and 195 frames of 20 000 were over 1 ms late without the option,
+  and 261, 185, 212, 78, 69 and 230 with it. The counts fall in two groups in both trees, and
+  the difference does not pass for proof. The worst frame was 1.24 ms late without it and
+  2.52 ms with it.
+- **A second long stall,** of 47.7 ms, came in one run of `waiting` without the option, with 527
+  late frames. That makes 2 stalls near 40 ms in 108 runs of the increment, none in 72 of the
+  tree before it and none in 36 with the option. Chance gives as much one time in three, and
+  the cause is unknown.
 
 ## The benchmark has to change with it
 
