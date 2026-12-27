@@ -1,6 +1,6 @@
 # Comparing the performance of two revisions
 
-    python3 design/tools/bench/compare.py <old> <new> [first_run] [frame] [lateness] [--smoke] [--anyway]
+    python3 design/tools/bench/compare.py <old> <new> [first_run] [step] [lateness] [--smoke] [--anyway]
 
 `<old>` and `<new>` are git revisions, or `.` for the working tree of this
 checkout with its uncommitted changes. Without a part it runs all three.
@@ -8,14 +8,16 @@ checkout with its uncommitted changes. Without a part it runs all three.
 | part | what it measures | time |
 |---|---|---|
 | `first_run` | seconds from `build` to the end of a first `run!`, each in a fresh process, for four models | 4 min |
-| `frame` | nanoseconds and bytes of a warm frame, for the same models with their log, and for the bare loop over 1 to 300 component types and 1 to 100 event units | 4 min |
-| `lateness` | paced runs at 1 kHz that wait at every frame: busy time a frame, late frames, the worst delay, time spent compiling, collections and bytes a frame | about 30 min |
+| `step` | nanoseconds and bytes of a warm step, for the same models with their log, and for the bare loop over 1 to 300 component types and 1 to 100 event units | 4 min |
+| `lateness` | paced runs at 1 kHz that wait at every step: busy time a step, late steps, the worst delay, time spent compiling, collections and bytes a step | about 30 min |
 
 `--smoke` runs each part once, in 20 to 40 seconds, to test the tool. It marks
 nothing and never reuses a result.
 
-The tool runs on a Mac. It supports revisions from `c961b321` on. It copies this
-checkout's `Manifest.toml` into both trees. It refuses to start on battery, or
+The tool runs on a Mac. It supports revisions from `c961b321` on. A tree that
+advances by frames runs frames of one step, so both sides take equal steps.
+`older_trees.jl` holds the calls that the trees spell in two ways. The tool copies
+this checkout's `Manifest.toml` into both trees. It refuses to start on battery, or
 while another Julia process runs, an editor's language server included.
 `--anyway` overrides both.
 
@@ -36,27 +38,27 @@ and exits with 1. The same command runs them again.
 
 | row | what it would show |
 |---|---|
-| `unwarmed` | the loop compiles in the first frames. The run is its process's first, with a staging device |
-| `event` | the first firing of an event compiles in its frame, a plain event at 5 s and a localized one at 10 s |
+| `unwarmed` | the loop compiles in the first steps. The run is its process's first, with a staging device |
+| `event` | the first firing of an event compiles in its step, a plain event at 5 s and a localized one at 10 s |
 | `signal` | reading four signals at every boundary makes garbage |
-| `staging` | staging, the drains, a whole log (1.6 GB) and the trace cost frames |
-| `allocating` | a device's garbage, about 22 kB a frame, delays the loop |
+| `staging` | staging, the drains, a whole log (1.6 GB) and the trace make steps late |
+| `allocating` | a device's garbage, about 22 kB a step, delays the loop |
 | `waiting` | waking two waiting devices, beside one that polls, delays the loop |
 
-`busy_us` is the time of a frame that the pacer did not spend waiting, compute
-included. In most rows about 160 µs of each frame stay free. A cost below that may
-make few frames late or none, so read `busy_us` first.
+`busy_us` is the time of a step that the pacer did not spend waiting, compute
+included. In most rows about 160 µs of each step stay free. A cost below that may
+make few steps late or none, so read `busy_us` first.
 
-A frame is late when it starts more than 200 µs after its schedule. Its start is
+A step is late when it starts more than 200 µs after its schedule. Its start is
 stamped a quarter into its compute, and the earliest stamp of the run sets the
 schedule, so a core that slows down can read as lateness too.
 `compiled_ms` holds what compiles as the run opens too, so in `unwarmed` read
 `worst_ms`.
 
 A tree whose `run!` takes `lead` repays a delay of up to 100 ms, where an older one
-forgives a delay past 5 ms at this rate. The frames start late until a delay is
-repaid, at about 160 µs a frame. One delay of 10 ms therefore makes about 60 late
-frames in the newer tree and one in the older.
+forgives a delay past 5 ms at this rate. The steps start late until a delay is
+repaid, at about 160 µs a step. One delay of 10 ms therefore makes about 60 late
+steps in the newer tree and one in the older.
 
 ## Reading a table
 
@@ -76,7 +78,7 @@ one-sided the pairs must be:
 | part | runs a tree | pairs | the most that may go the other way |
 |---|---|---|---|
 | `first_run` | 10 | 100 | 11 |
-| `frame` | 8 | 64 | 4 |
+| `step` | 8 | 64 | 4 |
 | `lateness` | 6 | 36 | 0 |
 
 With a failed run, a row of `lateness` cannot be marked until the same command has
@@ -92,9 +94,9 @@ As an example and not a limit, both trees at `8b190684` on an Apple M4 with Juli
 | row | figure | median | largest spread |
 |---|---|---|---|
 | small, aircraft, repeated, distinct | first run, s | 0.32, 0.39, 0.65, 2.09 | 0.01, 0.02, 0.02, 0.05 |
-| the same | frame, µs | 0.87, 0.59, 8.2, 5.5 | 0.02, 0.02, 0.33, 0.24 |
-| 1, 16, 64, 300 component types | frame, ns | 127, 215, 749, 3 458 | 8, 18, 66, 149 |
-| 1, 20, 100 event units | frame, ns | 180, 763, 8 278 | 26, 81, 322 |
+| the same | step, µs | 0.87, 0.59, 8.2, 5.5 | 0.02, 0.02, 0.33, 0.24 |
+| 1, 16, 64, 300 component types | step, ns | 127, 215, 749, 3 458 | 8, 18, 66, 149 |
+| 1, 20, 100 event units | step, ns | 180, 763, 8 278 | 26, 81, 322 |
 | the rows of `lateness` but `event` | busy time, µs | 823 to 844 | 21 |
 | `event` | busy time, µs | 437 | 7 |
 
