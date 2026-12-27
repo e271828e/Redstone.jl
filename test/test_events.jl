@@ -162,6 +162,26 @@ projected_leak_handler(::ProjectedReset, (; m)) = (m = (; m..., leaks = m.leaks 
 state_events(::ProjectedReset) = (reset = StateEvent(projected_reset_guard, projected_reset_handler; localized = false),
                                   leak = StateEvent(projected_leak_guard, projected_leak_handler; localized = false))
 
+# `up` and `down` re-arm each other, so a firing budget of one is spent at every
+# boundary where `q` has passed the threshold, and `advance`, blocked until then,
+# moves the threshold on. A step with the input at zero is clean.
+struct Overspender <: AbstractComponent end
+x_init(::Overspender) = (q = 0.0,)
+m_init(::Overspender) = (v = false, threshold = 0.05, spent = 0)
+u_types(::Overspender) = (rate = Float64,)
+y_types(::Overspender) = (v = Bool,)
+y_state(::Overspender, (; m)) = (v = m.v,)
+x_deriv(::Overspender, (; x, u)) = (q = u.rate * one(x.q),)
+overspender_up(::Overspender, (; x, m)) = !m.v && x.q ≥ m.threshold
+overspender_down(::Overspender, (; m)) = m.v
+overspender_flip(::Overspender, (; m)) = (m = (; m..., v = !m.v),)
+overspender_past(::Overspender, (; x, m)) = x.q ≥ m.threshold
+overspender_advance(::Overspender, (; m)) =
+    (m = (; m..., threshold = m.threshold + 0.1, spent = m.spent + 1),)
+state_events(::Overspender) = (up = StateEvent(overspender_up, overspender_flip; localized = false),
+                               down = StateEvent(overspender_down, overspender_flip; localized = false),
+                               advance = StateEvent(overspender_past, overspender_advance; localized = false))
+
 function test_events()
     @testset "the declaration layer and probe reject malformed events (§8.2, §9.3)" begin
         d = only(diagnostics(failure(() -> build(single(HalfEvent())))))
@@ -216,10 +236,10 @@ function test_events()
 
     @testset "a half has a method whatever its bundle annotation (§8.2, §13.2, D-215)" begin
         # The guard holds at the second boundary and the handler resets `x`, so
-        # three frames at `ẋ = 1` end at one step, where unfired they end at three.
-        sim = Simulation(single(TypedBundleEvent()); Δt_frame = 1 // 10)
+        # three steps at `ẋ = 1` end at one step's length, where unfired they end at three.
+        sim = Simulation(single(TypedBundleEvent()); h_max = 1 // 10)
         init!(sim)
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         @test state(sim, "c") ≈ 0.1
 
         # A method that rejects the bundle fails at the event probe, by its half.
@@ -237,10 +257,10 @@ function test_events()
     @testset "a method typed on the state declares `x_projection` (§5.3, §7.2, §8.2, D-350)" begin
         # The clamp runs at `init!` and after each step, where `q̇ = 1` leaves it.
         for comp in (TypedBareProjection(1.0), TypedNamedProjection())
-            sim = Simulation(single(comp); Δt_frame = 1 // 10)
+            sim = Simulation(single(comp); h_max = 1 // 10)
             init!(sim)
             @test only(state(sim, "c")) ≈ 1.0
-            step!(sim; frames = 2)
+            step!(sim; steps = 2)
             @test only(state(sim, "c")) ≈ 1.0
         end
 
@@ -297,12 +317,12 @@ function test_events()
     end
 
     @testset "edge semantics: a u-edge fires at its boundary, a sticky predicate once" begin
-        sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
+        sim = Simulation(fed(Trigger(0.5), "sig"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))    # authored at 0.0: not holding
         step!(sim; t_plus = 0.3)
         @test modes(sim, "c").count == 0
         stage!(sim, "in" => 1.0)                     # the input epoch seam, staged (§11.4)
-        step!(sim; t_plus = 0.3)                     # drained at the frame top: the first boundary sees the edge
+        step!(sim; t_plus = 0.3)                     # drained at the step's start: its boundary sees the edge
         @test modes(sim, "c") === (state = FIRED, count = 1)
         @test signal(sim, "c", :on) === true  # the settled sweep published the new mode
         step!(sim; t_plus = 0.9)                     # sticky: holding presents no further edge
@@ -310,7 +330,7 @@ function test_events()
 
         # Boundary zero establishes every prior as not-holding (§10.6): a predicate
         # already holding in the authored state fires at t₀ — derived, not asserted.
-        sim2 = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
+        sim2 = Simulation(fed(Trigger(0.5), "sig"); h_max = 1//10)
         init!(sim2, set(u = (in = 1.0,)))
         @test modes(sim2, "c").count == 1
         # A warm restart resets the registers from scratch: it fires again — and
@@ -321,16 +341,16 @@ function test_events()
     end
 
     @testset "the priors survive a restore: a holding guard does not fire again (§12.6, D-274)" begin
-        sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
+        sim = Simulation(fed(Trigger(0.5), "sig"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         stage!(sim, "in" => 1.0)
-        step!(sim; frames = 3)                       # fired at frame 1, holding since
+        step!(sim; steps = 3)                       # fired at step 1, holding since
         @test modes(sim, "c") === (state = FIRED, count = 1)
         cp = checkpoint(sim)
         @test cp.state.prior == [true]
 
         # The restore resets no prior, so the next boundary sees no edge.
-        twin = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
+        twin = Simulation(fed(Trigger(0.5), "sig"); h_max = 1//10)
         restore!(twin, cp)
         @test twin.model.exec.events.prior == [true] && twin.model.exec.events.last == [true]
         step!(twin)
@@ -338,7 +358,7 @@ function test_events()
 
         # `init!` from the same stores establishes the prior as not-holding, so
         # boundary zero fires the holding guard again (§10.6).
-        fresh = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
+        fresh = Simulation(fed(Trigger(0.5), "sig"); h_max = 1//10)
         init!(fresh, combine(at("c", set(m = (state = FIRED, count = 1))),
                              set(u = (in = 1.0,))))
         @test modes(fresh, "c") === (state = FIRED, count = 2)
@@ -350,7 +370,7 @@ function test_events()
                                  "f1/on" => "f2/go"),
                         input_wires = ("in" => "trig/sig",))
         for h in (1//10, 1//1000)                    # the latency is rounds, never steps
-            sim = Simulation(chain(); Δt_frame = h)
+            sim = Simulation(chain(); h_max = h)
             init!(sim, set(u = (in = 1.0,)))    # one boundary: three rounds to quiescence
             @test modes(sim, "trig").state === FIRED
             @test modes(sim, "f1").state === ON
@@ -363,13 +383,13 @@ function test_events()
         # Both events present the same edge; `first` fires by declaration order and
         # `second` is eligible but blocked — its sample is not overwritten, so the
         # standing edge fires it in the next round.
-        sim = Simulation(fed(TwoShot(), "sig"); Δt_frame = 1//10)
+        sim = Simulation(fed(TwoShot(), "sig"); h_max = 1//10)
         init!(sim, set(u = (in = 2.0,)))
         @test modes(sim, "c") === (a = true, b = true)
 
         # The premise the first transition falsifies: re-decided against the
         # post-transition sweep, `second` never fires on its stale round-1 edge.
-        preempted_sim = Simulation(fed(Preempted(), "sig"); Δt_frame = 1//10)
+        preempted_sim = Simulation(fed(Preempted(), "sig"); h_max = 1//10)
         init!(preempted_sim, set(u = (in = 2.0,)))
         @test modes(preempted_sim, "c") === (a = true, b = false)
     end
@@ -378,12 +398,12 @@ function test_events()
         # The sawtooth's wrap now genuinely localizes, but its carrying handler
         # (`q ← q − 1`) makes the *boundary states* invariant to where the firing
         # lands, so the boundary recursion stays the exact reference — and the
-        # second wrap crosses inside an *off-tick* frame under two frames per base tick, which must
+        # second wrap crosses inside an *off-tick* step under two steps per base tick, which must
         # fire it all the same.
         q_ref(n_steps) = (q = 0.0;
                           for _ in 1:n_steps; q += 0.03; q ≥ 1 && (q -= 1); end; q)
         for n_base in (1, 2)
-            sim = Simulation(single(Sawtooth(0.3)); Δt_frame = 1//10, Δt_base = n_base // 10)
+            sim = Simulation(single(Sawtooth(0.3)); h_max = 1//10, Δt_base = n_base // 10)
             init!(sim)
             step!(sim; t_plus = 6.7)                 # boundary 67: the off-tick wrap
             @test state(sim, "c").q ≈ q_ref(67) rtol = 1e-9
@@ -400,7 +420,7 @@ function test_events()
         # 0.02.
         model = Group((; saw = Sawtooth(0.3), ctl = DiscreteAccumulator(1.0));
                       local_wires = ("saw/q" => "ctl/e",))
-        sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(model; h_max = 1//10, Δt_base = 1//10)
         init!(sim)
         run!(sim; t_end = 4.0)
         q, acc = 0.0, 0.0
@@ -415,14 +435,14 @@ function test_events()
     @testset "budget exhaustion degrades, reported on the loop's cell (§10.6, §11.8)" begin
         chatty() = Group((; chat = Chatterer(), trig = Trigger(0.5));
                          input_wires = ("in" => "trig/sig",))
-        sim = Simulation(chatty(); Δt_frame = 1//10)
+        sim = Simulation(chatty(); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))            # exhaustion at boundary zero
         @test modes(sim, "chat").flips == 8         # 2 × the default budget of 4
         @test modes(sim, "trig").count == 1         # the sibling fired normally
         # The report rides the loop's own diagnostic cell (§11.8), folded at the
-        # next frame top: boundary zero's snapshot shows nothing yet.
+        # next step's start: boundary zero's snapshot shows nothing yet.
         @test writer_status(latest(sim), "loop").totals.firing == 0
-        step!(sim; t_plus = 0.1)                             # one frame: its snapshot carries the delta
+        step!(sim; t_plus = 0.1)                             # one step: its snapshot carries the delta
         loop_status = writer_status(latest(sim), "loop")
         d = only(loop_status.recent)
         @test d isa FiringBudget
@@ -432,7 +452,7 @@ function test_events()
         @test loop_status.totals.firing == 1
         step!(sim; t_plus = 0.2)                             # the exhausted boundary's samples
         @test modes(sim, "chat").flips == 8         # became honest priors: quiescent now
-        loop_status = writer_status(latest(sim), "loop")     # quiescent frames: the delta has
+        loop_status = writer_status(latest(sim), "loop")     # quiescent steps: the delta has
         @test isempty(loop_status.recent) && loop_status.totals.firing == 1    # passed, the session's totals stand
 
         # Totals count since the run began (§11.8): the warm restart re-exhausts
@@ -445,7 +465,7 @@ function test_events()
         @test writer_status(latest(sim), "loop").totals.firing == 1
 
         # The budget is a deployment keyword, validated with its siblings.
-        sim2 = Simulation(chatty(); Δt_frame = 1//10, firing_budget = 2)
+        sim2 = Simulation(chatty(); h_max = 1//10, firing_budget = 2)
         init!(sim2, set(u = (in = 1.0,)))
         @test modes(sim2, "chat").flips == 4
         run!(sim2; t_end = 0.1)
@@ -453,13 +473,36 @@ function test_events()
         @test d isa FiringBudget && d.budget == 2 &&
               d.count == 2
         for bad in (0, true, big(2)^70)
-            d = only(diagnostics(failure(() -> Simulation(chatty(); Δt_frame = 1//10, firing_budget = bad))))
+            d = only(diagnostics(failure(() -> Simulation(chatty(); h_max = 1//10, firing_budget = bad))))
             @test d isa DeploymentInvalid && d.parameter === :firing_budget && d.value === bad
         end
     end
 
+    @testset "a budget spent at every step is reported once per episode, which a clean step ends (§10.6, §11.8)" begin
+        sim = Simulation(fed(Overspender(), "rate"); h_max = 1//10, firing_budget = 1)
+        init!(sim, set(u = (in = 1.0,)))
+        firings() = writer_status(latest(sim), "loop").totals.firing
+        step!(sim; steps = 4)                       # `up` spends its budget at each
+        @test modes(sim, "c").spent == 4 && firings() == 1
+        stage!(sim, "in" => 0.0)
+        step!(sim)                                  # `q` holds, so the step is clean
+        @test modes(sim, "c").spent == 4 && firings() == 1
+        stage!(sim, "in" => 1.0)
+        step!(sim; steps = 3)                       # the fault again: a second report
+        @test modes(sim, "c").spent == 7 && firings() == 2
+        reported = [d for status in status_series(sim).status
+                    for d in writer_status(status, "loop").recent]
+        @test [(d.path, d.event) for d in reported] == [("c", :up), ("c", :up)]
+        @test [d.t for d in reported] ≈ [0.1, 0.6]
+
+        # A door starts the episodes afresh, so a restored run files its own (§12.6).
+        restore!(sim, checkpoint(sim))
+        step!(sim; steps = 3)
+        @test modes(sim, "c").spent == 10 && firings() == 1
+    end
+
     @testset "projection runs at every boundary, between write and decode (§5.3)" begin
-        sim = Simulation(single(Rotor(; ω = 2.0, r₀ = SVector(2.0, 0.0))); Δt_frame = 1//100)
+        sim = Simulation(single(Rotor(; ω = 2.0, r₀ = SVector(2.0, 0.0))); h_max = 1//100)
         init!(sim)
         # Boundary zero already projects (§14.5), and the sweep decodes the
         # projected state — a wrong order would publish c = 2.0.
@@ -472,31 +515,31 @@ function test_events()
     end
 
     @testset "each firing projects before the round's guards and sweep read the state (§5.3, §10.6)" begin
-        sim = Simulation(single(ProjectedReset()); Δt_frame = 1//10)
+        sim = Simulation(single(ProjectedReset()); h_max = 1//10)
         init!(sim)
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         @test modes(sim, "c") == (resets = 0, leaks = 0)
         @test state(sim, "c").q ≈ 0.2 atol = 1e-12
         # `q` reaches 0.3 and the handler writes 2.0. The next round's guards read
         # the projected 0.5, so `leak` stays quiet, and the sweep publishes 0.5.
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         @test modes(sim, "c") == (resets = 1, leaks = 0)
         @test state(sim, "c").q ≈ 0.5 atol = 1e-12
         @test signal(sim, "c", :q) ≈ 0.5 atol = 1e-12
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         @test modes(sim, "c") == (resets = 1, leaks = 0)     # the edge is spent, and `q` stays pinned
         @test state(sim, "c").q ≈ 0.5 atol = 1e-12
     end
 
     @testset "events compile out at a non-nominal activation (§9.4, D-052)" begin
-        dual_model = Model(fed(Trigger(0.5), "sig"), D8; Δt_frame = 1//10)
+        dual_model = Model(fed(Trigger(0.5), "sig"), D8; h_max = 1//10)
         @test isempty(dual_model.exec.events.guards) && isempty(dual_model.exec.events.handlers)
         init!(dual_model, set(u = (in = D8(1.0),)))
-        frames!(dual_model, 3)                      # `run!` to 0.3
+        steps!(dual_model, 3)                      # `run!` to 0.3
         @test modes(dual_model, "c").count == 0     # the guard never ran
 
         # Projection is continuous machinery, inside every executable set.
-        rotor_model = Model(single(Rotor(; r₀ = SVector(2.0, 0.0))), D8; Δt_frame = 1//100)
+        rotor_model = Model(single(Rotor(; r₀ = SVector(2.0, 0.0))), D8; h_max = 1//100)
         init!(rotor_model)
         @test ForwardDiff.value(state(rotor_model, "c").r[1]) ≈ 1.0 atol = 1e-15
     end
@@ -504,7 +547,7 @@ function test_events()
     @testset "gate 3: a quiet boundary with events does not allocate (§9.8)" begin
         # The first iteration round always runs, so guard evaluation is on the
         # measured path even when nothing ever fires.
-        sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
+        sim = Simulation(fed(Trigger(0.5), "sig"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         boundary!(sim.model, 1); offtick_boundary!(sim.model)
         @test allocated_bytes(boundary!, sim.model, 1) == 0
@@ -512,7 +555,7 @@ function test_events()
         integrate!(sim.model, 0.1)
         @test allocated_bytes(integrate!, sim.model, 0.1) == 0
 
-        rotor_sim = Simulation(single(Rotor()); Δt_frame = 1//100)  # projection on the measured path
+        rotor_sim = Simulation(single(Rotor()); h_max = 1//100)  # projection on the measured path
         init!(rotor_sim)
         boundary!(rotor_sim.model, 1)
         @test allocated_bytes(boundary!, rotor_sim.model, 1) == 0
@@ -524,7 +567,7 @@ function test_events()
         # by a sweep before anything is read — which is why the cell and the
         # store agree at the boundary, and why the snapshot taken there already
         # carries the flip.
-        sim = Simulation(overloaded(); Δt_frame = 1//10)
+        sim = Simulation(overloaded(); h_max = 1//10)
         init!(sim)
         @test signal(sim, "mon", :tripped) === false       # before the crossing
         run!(sim; t_end = 5.0)
@@ -538,10 +581,10 @@ function test_events()
 
     @testset "an overlay fires the guard it moves into holding, at the overlay boundary (§12.6, D-429)" begin
         # A root-input entry lifts the trigger's input over its level: the prior
-        # is kept, so that is an edge, and the handler runs before the next frame.
-        sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
+        # is kept, so that is an edge, and the handler runs before the next step.
+        sim = Simulation(fed(Trigger(0.5), "sig"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         @test modes(sim, "c") === (state = ARMED, count = 0)
         overlay!(sim, set(u = (in = 1.0,)))
         @test signal(sim, "", :in) == 1.0 && latest(sim).t == 0.2
@@ -550,10 +593,10 @@ function test_events()
         @test modes(sim, "c") === (state = FIRED, count = 1)
 
         # An overlaid `x` past the sawtooth's sign-form guard: the handler wraps
-        # it at the overlay boundary, and the next frame integrates from there.
-        saw = Simulation(single(Sawtooth(1.0)); Δt_frame = 1//10)
+        # it at the overlay boundary, and the next step integrates from there.
+        saw = Simulation(single(Sawtooth(1.0)); h_max = 1//10)
         init!(saw)
-        step!(saw; frames = 2)
+        step!(saw; steps = 2)
         overlay!(saw, at("c", set(x = (q = 1.5,))))
         @test state(saw, "c").q ≈ 0.5 && signal(saw, "c", :q) ≈ 0.5
         step!(saw)
@@ -561,10 +604,10 @@ function test_events()
     end
 
     @testset "an overlay keeps the priors and merges a partial store onto the current one (§12.6, §14.1, D-429)" begin
-        sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
+        sim = Simulation(fed(Trigger(0.5), "sig"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         stage!(sim, "in" => 1.0)
-        step!(sim; frames = 3)                       # fired at frame 1, holding since
+        step!(sim; steps = 3)                       # fired at step 1, holding since
         @test modes(sim, "c") === (state = FIRED, count = 1)
         overlay!(sim, at("c", set(m = (count = 7,))))
         @test modes(sim, "c") === (state = FIRED, count = 7)   # `state` from the current store, not `m_init`
@@ -574,7 +617,7 @@ function test_events()
     end
 
     @testset "an overlaid state off the manifold is projected before publication (§5.3, §12.6, D-429)" begin
-        sim = Simulation(single(Rotor(; ω = 2.0)); Δt_frame = 1//100)
+        sim = Simulation(single(Rotor(; ω = 2.0)); h_max = 1//100)
         init!(sim)
         step!(sim)
         overlay!(sim, at("c", set(x = (r = SVector(3.0, 0.0),))))
@@ -585,7 +628,7 @@ function test_events()
     @testset "a handler's `x` and `m` replace a bare state and a bare mode store whole (§5.2, §9.5)" begin
         # `x[1] = t` reaches 1 at `t = 1`, and the handler reflects the rate and
         # latches the mode, so `x[1] = 2 - t` after it.
-        sim = Simulation(single(BareLatch()); Δt_frame = 1//10)
+        sim = Simulation(single(BareLatch()); h_max = 1//10)
         init!(sim)
         step!(sim; t_plus = 0.5)
         @test modes(sim, "c") === false && signal(sim, "c", :latched) === false
