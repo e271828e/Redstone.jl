@@ -239,7 +239,7 @@ _margin_value(value, call::Symbol) = (value isa Real && value ≥ 0) ? Float64(v
         "`margin` must be a real ≥ 0 — the wait's spin share in seconds, 0 pure " *
         "sleep and Inf pure spin — got", "§10.7, §12.1"))
 
-# Design: §10.7.
+# Design: §10.7, D-573.
 """`lead` as a `Float64`, or a thrown `ArgumentInvalid`."""
 _lead_value(lead) = (lead isa Real && lead ≥ 0 && isfinite(Float64(lead))) ? Float64(lead) :
     refuse(_out_of_range(:run!, :lead, lead,
@@ -1131,7 +1131,7 @@ end
 
 # Design: §10.3, §10.4, §10.7, §11.1, §11.2, §11.3, §11.8, §12.1, §12.2, §12.4,
 # §12.6, §13.4, §13.5, §13.6, D-218, D-255, D-260, D-268, D-269, D-310, D-316,
-# D-317, D-445, D-449, D-570.
+# D-317, D-445, D-449, D-570, D-573, D-574.
 """
     run!(sim::Simulation; pace = Inf, margin = 0.003, lead = 0.01, t_end = Inf,
          ignore_stop_requests = ()) -> Nothing
@@ -1537,7 +1537,8 @@ settled!(hooks::LoopHooks) =
 # loop costs about 12 µs, and a frame of a small model a third of one.
 """The wall time between two yields of a loop without devices, in nanoseconds."""
 const YIELD_INTERVAL_NS = 10_000_000
-"""The same for a loop with devices, whose tasks may share its thread."""
+# Design: §12.2, D-575.
+"""The same for a loop with devices, whose tasks get a turn in each wait of the pacer too."""
 const DEVICE_YIELD_INTERVAL_NS = 1_000_000
 
 # The frame loop, shared by both advance entries (§12.6: a stepped frame is
@@ -1558,17 +1559,17 @@ const DEVICE_YIELD_INTERVAL_NS = 1_000_000
 # The frame top opens with the pause block, ahead of the stop word: the loop
 # parks there while paused, and a stop wakes it onto the word's read, so a
 # stop issued while paused ends the run with no further frame (§12.1, D-268).
-# A frame top yields once its interval has passed since the last yield (§12.2),
-# `DEVICE_YIELD_INTERVAL_NS` for the device tasks on the loop's thread, and
-# `YIELD_INTERVAL_NS` without devices, for the task that spawned the run. With
-# devices the first frame top yields too, or a run shorter than the interval
-# would end on one thread before any device's `loop` had a turn. A top that waits
-# serves the devices in its wait too (see `wait_deadline!`), which does not count
-# as a yield here.
-# The pacer (§10.7, D-269), `nothing` from `step!`, which never waits, is
+# A frame top yields once its interval has passed since the last yield (§12.2,
+# D-535, D-575), `DEVICE_YIELD_INTERVAL_NS` for the device tasks on the loop's
+# thread, and `YIELD_INTERVAL_NS` without devices, for the task that spawned the
+# run. With devices the first frame top yields too, or a run shorter than the
+# interval would end on one thread before any device's `loop` had a turn. A top
+# that waits serves the devices in its wait too (see `wait_deadline!`), which
+# does not count as a yield here.
+# The pacer (§10.7, D-269, D-573), `nothing` from `step!`, which never waits, is
 # anchored as the loop starts, re-anchored when the pause block parked (the
 # un-pause clears its debt), and waits after the yield where the frame's
-# deadline ends a burst, the coarse phase's `sleep` a further unmask point. It
+# deadline ends a burst, the wait's `sleep` or `yield` a further unmask point. It
 # reads the control plane at frame top alone, so a stop or pause issued during
 # its wait lands at the next frame top.
 #

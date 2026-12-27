@@ -204,7 +204,7 @@ function wait_resume!(control::Control)
     parked
 end
 
-# Design: §10.7, D-269.
+# Design: §10.7, D-269, D-573.
 # Passed to the loop and to each publication as an argument, never held in a
 # field (`code_rules.md`, "Source").
 """One run's pacing schedule, with its anchor pair, its debt and its counts."""
@@ -224,7 +224,7 @@ mutable struct Pacer
 end
 Pacer(lead::Float64) = Pacer(lead, Inf, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
 
-# Design: §10.7.
+# Design: §10.7, D-574.
 """The debt past which a re-anchor forgives it, in seconds of wall time."""
 const DEBT_LIMIT = 0.1
 
@@ -232,7 +232,7 @@ const DEBT_LIMIT = 0.1
 """The pacer's monotonic wall clock τ, in seconds."""
 _wall_now() = time_ns() / 1.0e9
 
-# Design: §10.7, D-269.
+# Design: §10.7, D-269, D-573.
 # The run's first anchor alone; every later one goes through `reanchor!`.
 """Anchor the schedule of pace `p` at the time `t` and the wall time `now`."""
 function anchor!(pacer::Pacer, t::Float64, p::Float64, now::Float64)
@@ -250,7 +250,7 @@ function reanchor!(pacer::Pacer, t::Float64, p::Float64, now::Float64)
     anchor!(pacer, t, p, now)
 end
 
-# Design: §10.7, D-021, D-133, D-269.
+# Design: §10.7, D-021, D-269, D-573, D-574.
 # `now` is an argument so that a test gives the wall time.
 """
 Book the frame top at `t`, reached at the wall time `now`, against its deadline, and
@@ -277,7 +277,7 @@ function book_deadline!(pacer::Pacer, loop_diag::DiagCell, t::Float64, now::Floa
     pacer.τ_burst = deadline
 end
 
-# Design: §10.7, §12.2, §12.4, D-021, D-027, D-269.
+# Design: §10.7, §12.2, §12.4, D-021, D-027, D-269, D-573, D-575.
 # With devices the wait serves their tasks, by its `sleep` or, where it is all spin,
 # by a `yield`. The spin reads the clock after either.
 function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::Float64,

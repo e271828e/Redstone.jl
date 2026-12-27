@@ -1739,7 +1739,7 @@ struct StepFloor <: Warning
     reason::Symbol      # :rejected | :budget
 end
 
-# Design: §10.7.
+# Design: §10.7, D-574.
 """Forgiveness: debt past 100 ms of wall time cleared by a re-anchor, on the loop's own cell."""
 struct DebtReanchor <: Warning
     forgiven::Float64   # seconds of debt cleared

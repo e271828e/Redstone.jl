@@ -946,7 +946,7 @@ function _test_devices_1()
 end
 
 function _test_devices_2()
-    @testset "paced and unpaced runs are bit-identical, whatever the lead (§10.7)" begin
+    @testset "paced and unpaced runs are bit-identical, whatever the lead (§10.7, D-573)" begin
         # 2 ms budgets at pace 5, five to a burst at the default lead
         runs = map(((;), (pace = 5,), (pace = 5, lead = 0))) do pacing
             sim = Simulation(feedback_model(); Δt_frame = 1//100)
@@ -987,7 +987,7 @@ function _test_devices_2()
         @test writer_status(latest(sim), "loop").totals.reanchor == 0
     end
 
-    @testset "a paced loop waits once its lead has passed on the schedule since the burst opened (§10.7)" begin
+    @testset "a paced loop waits once its lead has passed on the schedule since the burst opened (§10.7, D-573)" begin
         # A burst is the lead rounded up to whole frames, and the first top's
         # deadline is the anchor.
         @test waited_tops(0.01, 1//1000, 40) == 10:10:40
@@ -999,7 +999,7 @@ function _test_devices_2()
         @test waited_tops(0.01, 1//1000, 40; p = 2.0) == 20:20:40
     end
 
-    @testset "a burst opens at the deadline last waited for or missed, and at an anchor (§10.7)" begin
+    @testset "a burst opens at the deadline last waited for or missed, and at an anchor (§10.7, D-573)" begin
         tops(pacer, cell, ks) = [k for k in ks if book_deadline!(pacer, cell, k / 1000, τ₀) !== nothing]
         (pacer, cell) = anchored_pacer(0.01)
         @test book_deadline!(pacer, cell, 0.004, τ₀ + 0.005) === nothing   # late by 1 ms
@@ -1012,7 +1012,7 @@ function _test_devices_2()
         @test book_deadline!(pacer, cell, 0.035, τ₀) ≈ τ₀ + 0.001 + 0.03   # the deadline itself
     end
 
-    @testset "run! takes the lead, 10 ms by default (§10.7)" begin
+    @testset "run! takes the lead, 10 ms by default (§10.7, D-573)" begin
         sim = warm_staller()
         records = map(((;), (lead = 0,))) do lead
             init!(sim, set(u = (in = 0.0,)))
@@ -1056,7 +1056,7 @@ function _test_devices_2()
         @test history.status[findfirst(==(4), history.frame)].pacer.waits == 0
     end
 
-    @testset "debt past 100 ms of wall time is forgiven by a re-anchor and a warning, whatever the frame and the pace (§10.7, §11.8)" begin
+    @testset "debt past 100 ms of wall time is forgiven by a re-anchor and a warning, whatever the frame and the pace (§10.7, §11.8, D-574)" begin
         for h in (0.001, 0.02, 1.0), p in (1.0, 4.0)
             (pacer, cell) = anchored_pacer(0.01; p)
             book_deadline!(pacer, cell, h, τ₀ + h / p + 0.099)
@@ -1073,7 +1073,7 @@ function _test_devices_2()
         end
     end
 
-    @testset "with devices the loop yields at its first frame top, and then 1 ms after its last yield (§12.2)" begin
+    @testset "with devices the loop yields at its first frame top, and then 1 ms after its last yield (§12.2, D-575)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), NoClaim(); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
@@ -1087,7 +1087,7 @@ function _test_devices_2()
         @test first(turns_beside(slow; t_end = 1.0)) == 0:9
     end
 
-    @testset "with devices a frame top whose wait is all spin yields in it, whatever the time since the last yield (§12.2)" begin
+    @testset "with devices a frame top whose wait is all spin yields in it, whatever the time since the last yield (§12.2, D-575)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//1000)
         attach!(sim, Pad("p"), NoClaim(); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
@@ -1129,7 +1129,7 @@ function _test_devices_2()
     end
 
     @testset "a live pace! re-anchors and applies forward (§10.7, §12.1)" begin
-        sim = warm_staller(TailProbe())         # the loop yields every 1 ms (§12.2)
+        sim = warm_staller(TailProbe())         # the loop yields every 1 ms and in every wait (§12.2, D-575)
         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 1)
         started = timedwait(() -> latest(sim).frame ≥ 2, 10.0; pollint = 0.001) === :ok
         pace!(sim, 100)
@@ -1143,7 +1143,7 @@ function _test_devices_2()
     end
 
     @testset "a live switch to pace = Inf re-anchors and clears the debt (§10.7, D-269)" begin
-        sim = warm_staller(TailProbe())         # the loop yields every 1 ms (§12.2)
+        sim = warm_staller(TailProbe())         # the loop yields every 1 ms and in every wait (§12.2, D-575)
         # Past the switch the loop free-runs until the stop below, so the test
         # task's timing sets the run's length, and a thinned log would drop the
         # two frames read below (§11.2).
@@ -1250,7 +1250,7 @@ function _test_devices_2()
         @test all(status.pacer === PacerStatus(nothing) for status in status_series(sim).status)
     end
 
-    @testset "the pacing keywords and verbs validate, and every lifecycle state admits the verbs (§12.1, D-269)" begin
+    @testset "the pacing keywords and verbs validate, and every lifecycle state admits the verbs (§12.1, D-269, D-573)" begin
         sim = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
         @test (pace(sim), margin(sim)) == (Inf, 0.003)   # the control plane's defaults
         @test lifecycle(sim) === :built && knob_round(sim) == (2.0, 0.01)
