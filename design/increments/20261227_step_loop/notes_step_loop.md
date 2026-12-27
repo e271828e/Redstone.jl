@@ -150,6 +150,15 @@ Ruled as the tests were converted:
     cuts had favoured `BS3` there. It now takes 431 steps for a gap of 6.3e-4 m/s, and the
     fixed flight 360 for 4.7e-4, so the page's claim of equal cost goes.
 
+19. **A replay halts once it has made the last recorded drain and its clock has reached the
+    recording's last boundary.** It amends item 9, which halts it after the step that starts at
+    that drain. For an identical build the two are the same, unless the replay's own `t_end`
+    cuts it inside the recording's last step. By item 9 that replay could not be resumed: it
+    rested at 0.75 s of a recording that ran to 0.8 s. A modified model under an adaptive
+    method now covers the whole recorded span, where it could halt a part of a step short.
+    Rejected: the limit stated in the docstring, which says that such a replay goes on. The
+    recorded `t_end` halts as before, by decision 1.
+
 Accepted, for the report:
 
 - **An adaptive run with nothing discrete can take a sliver of a step at `t_end` or at a
