@@ -19,7 +19,7 @@ The chapter starts from the trim and from the shipped model of chapter 7.
 import Redstone: Simulation, trim!
 import RedstoneExamples: Longitudinal, level_flight, approach, hand_flown
 
-solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight()).solution
+solution = trim!(Simulation(Longitudinal(); h_max = 1//100), level_flight()).solution
 ```
 
 ## The flight
@@ -33,11 +33,11 @@ keyword for its sink rate, which the second approach changes.
 import Redstone: step!, stage!, lifecycle
 
 function fly_by_hand!(sim, solution)
-    step!(sim; t_to = 5)
+    step!(sim; t_until = 5)
     stage!(sim, "δe_pilot" => solution.δe - 0.02)
-    step!(sim; t_to = 7)
+    step!(sim; t_until = 7)
     stage!(sim, "δe_pilot" => solution.δe)
-    step!(sim; t_to = 30)
+    step!(sim; t_until = 30)
     stage!(sim, "engage" => true)
 end
 
@@ -59,10 +59,10 @@ left it.
 ```@example replay
 import Redstone: init!, at, checkpoint
 
-flight = Simulation(approach(solution); Δt_frame = 1//400, Δt_base = 1//200)
+flight = Simulation(approach(solution); h_max = 1//400, Δt_base = 1//200)
 init!(flight, at("vehicle", hand_flown(solution)))
 fly_by_hand!(flight, solution)
-step!(flight; t_to = 60)
+step!(flight; t_until = 60)
 descent_top = checkpoint(flight)
 descend!(flight)
 flight
@@ -85,7 +85,7 @@ what the model produced, and a replay produces it again.
 import Redstone: trace
 
 recording = trace(flight)
-(opened_at = recording.header.frame, records = length(recording.batches), last_frame = recording.frames,
+(opened_at = recording.header.state.t, records = length(recording.batches), ended_at = recording.last_boundary,
  writers = recording.schemas)
 ```
 
@@ -105,7 +105,7 @@ count is part of the state.
 ```@example replay
 import Redstone: replay!, run!
 
-replayed = Simulation(approach(solution); Δt_frame = 1//400, Δt_base = 1//200)
+replayed = Simulation(approach(solution); h_max = 1//400, Δt_base = 1//200)
 replay!(replayed, recording)
 run!(replayed)
 replayed
@@ -145,7 +145,7 @@ simulation and descend at 2 m/s.
 ```@example replay
 import Redstone: restore!
 
-second = Simulation(approach(solution); Δt_frame = 1//400, Δt_base = 1//200)
+second = Simulation(approach(solution); h_max = 1//400, Δt_base = 1//200)
 restore!(second, descent_top)
 descend!(second; sink_rate = 2.0)
 second

@@ -22,7 +22,7 @@ starts by trimming.
 import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, level_flight
 
-sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+sim = Simulation(Longitudinal(); h_max = 1//100)
 solution = trim!(sim, level_flight()).solution
 ```
 
@@ -175,18 +175,18 @@ import Redstone: init!, run!, series, reads
 function fly(; keywords...)
     sim = Simulation(Longitudinal(); keywords...)
     init!(sim, set(x = (V = 55.0, θ = solution.θ),
-                   u = (δe = solution.δe, δt = solution.δt)))
+                   u = (δe = solution.δe, δt = solution.δt)); land_at = 0:120)
     run!(sim; t_end = 120.0)
     series(sim, reads(V = get_output("", :V)))
 end
 
-reference = fly(Δt_frame = 1//100)
+reference = fly(h_max = 1//100)
 ```
 
 The flight at 10 ms is the reference. At a frame of 1 s the run fails.
 
 ```@repl linearize
-fly(Δt_frame = 1)
+fly(h_max = 1)
 ```
 
 One step per frame is now a step of 1 s, most of a short period. A step that
@@ -203,7 +203,7 @@ the bound. With `h_max = 1//10` a frame of 1 s takes ten steps, fourteen to a
 short period.
 
 ```@example linearize
-bounded = fly(Δt_frame = 1, h_max = 1//10)
+bounded = fly(h_max = 1//10)
 ```
 
 The series holds more than one boundary per frame. The end of every step is a
@@ -231,7 +231,7 @@ it is refused.
 
 ```@repl linearize
 import Redstone: BS3
-fly(Δt_frame = 1, algorithm = BS3())
+fly(h_max = 1, algorithm = BS3())
 ```
 
 An adaptive method needs a [floor](@ref g-floor), `h_min`, the shortest step
@@ -239,7 +239,7 @@ it may take. Like the frame it is a number of seconds that only you can
 choose.
 
 ```@example linearize
-adaptive = fly(Δt_frame = 1, algorithm = BS3(), h_min = 1//1000)
+adaptive = fly(h_max = 1, algorithm = BS3(), h_min = 1//1000)
 
 steps_and_gap(adaptive)
 ```
@@ -249,7 +249,7 @@ from the reference. That is a looser flight than the bounded one, so compare
 it with a fixed step of the same accuracy, a third of a second.
 
 ```@example linearize
-steps_and_gap(fly(Δt_frame = 1, h_max = 1//3))
+steps_and_gap(fly(h_max = 1//3))
 ```
 
 The two cost about the same. The difference is in what each asked of you. The

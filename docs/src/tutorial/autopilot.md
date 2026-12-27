@@ -21,7 +21,7 @@ numbers of the trim.
 import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, level_flight
 
-solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight()).solution
+solution = trim!(Simulation(Longitudinal(); h_max = 1//100), level_flight()).solution
 ```
 
 ## The cascade
@@ -246,7 +246,7 @@ The model says how its rates relate and never how long a tick is. That is for
 the deployment to say, and a deployment that does not say it is refused.
 
 ```@repl autopilot
-Simulation(autopilot(solution); Δt_frame = 1//400)
+Simulation(autopilot(solution); h_max = 1//400)
 ```
 
 The message lists the model's sixteen discrete components, which are the
@@ -269,7 +269,7 @@ and [`Deployment`](@ref) adds the time quantities and prints the
 ```@example autopilot
 import Redstone: Deployment, build
 
-deployment = Deployment(build(autopilot(solution)); Δt_frame = 1//400, Δt_base = 1//200)
+deployment = Deployment(build(autopilot(solution)); h_max = 1//400, Δt_base = 1//200)
 ```
 
 The `components` table has a row per discrete component. `D₀` is its period in
@@ -313,7 +313,7 @@ tap set of chapter 3 did.
 import Redstone: init!, run!, series, reads, get_output
 
 quiet = (q = 0.0, θ = 0.0, γ = 0.0, h = 0.0, V = 0.0)
-resting = Simulation(autopilot(solution; noise_psd = quiet); Δt_frame = 1//400, Δt_base = 1//200)
+resting = Simulation(autopilot(solution; noise_psd = quiet); h_max = 1//400, Δt_base = 1//200)
 init!(resting, cruise(solution))
 run!(resting; t_end = 60.0)
 rest = series(resting, reads(get_output("plant", (:h, :V, :θ))))
@@ -429,7 +429,7 @@ bit.
 ```@example autopilot
 import RedstoneExamples
 
-shipped = Simulation(RedstoneExamples.autopilot(solution); Δt_frame = 1//400, Δt_base = 1//200)
+shipped = Simulation(RedstoneExamples.autopilot(solution); h_max = 1//400, Δt_base = 1//200)
 init!(shipped, override(RedstoneExamples.cruise(solution), set(u = (h_ref = 1050.0,))))
 run!(shipped; t_end = 120.0)
 series(shipped, reads(h = get_output("plant", :h))).h == climb.h

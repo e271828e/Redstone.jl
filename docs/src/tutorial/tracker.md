@@ -25,7 +25,7 @@ import Redstone: Simulation, trim!, set, linearize
 import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps, sensing, cascade, actuators, feedback_wires,
                          sensor_multipliers, sensor_noise_psd, cruise
 
-aircraft = Simulation(Longitudinal(); Δt_frame = 1//100)
+aircraft = Simulation(Longitudinal(); h_max = 1//100)
 solution = trim!(aircraft, level_flight()).solution
 linearization = linearize(aircraft, longitudinal_taps())
 ```
@@ -148,7 +148,7 @@ the tracker's two integral terms. The tracker's state is a vector, and `"[1]"`
 and `"[2]"` select its entries. The inputs are the two references.
 
 ```@example tracker
-loop = Simulation(design_loop(linearization); Δt_frame = 1//100)
+loop = Simulation(design_loop(linearization); h_max = 1//100)
 init!(loop, combine(set(u = (h_ref = 1000.0, V_ref = 50.0)), at("plant", set(x = (θ = solution.θ,)))))
 closed = linearize(loop, taps(x = (; get_state("plant", (:V, :γ, :θ, :q, :h))...,
                                    q_δe = get_state("lqr", "[1]"), q_δt = get_state("lqr", "[2]")),
@@ -329,9 +329,9 @@ and the condition, and the last section calls it again.
 import Redstone: step!, stage!, run!, override, series, reads
 
 function climb(model, condition)
-    sim = Simulation(model; Δt_frame = 1//400, Δt_base = 1//200)
+    sim = Simulation(model; h_max = 1//400, Δt_base = 1//200)
     init!(sim, condition)
-    step!(sim; t_to = 5)
+    step!(sim; t_until = 5)
     stage!(sim, "h_ref" => 1050.0)
     run!(sim; t_end = 120)
     series(sim, reads(get_output("plant", (:h, :V))))
@@ -398,13 +398,13 @@ function fly_tour!(sim, solution)
               60 => "h_ref" => 1050.0, 65 => "mode" => TRACKER, 120 => "mode" => CASCADE,
               150 => "mode" => TRACKER, 180 => "mode" => MANUAL)
     for (t, write) in writes
-        step!(sim; t_to = t)
+        step!(sim; t_until = t)
         stage!(sim, write)
     end
     run!(sim; t_end = 190)
 end
 
-sim = Simulation(flight_modes(solution, linearization); Δt_frame = 1//400, Δt_base = 1//200)
+sim = Simulation(flight_modes(solution, linearization); h_max = 1//400, Δt_base = 1//200)
 init!(sim, manual(solution))
 fly_tour!(sim, solution)
 sim

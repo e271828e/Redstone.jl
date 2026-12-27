@@ -94,7 +94,7 @@ alone, so it needs none.
 ```@example trim
 import Redstone: Simulation, trim!
 
-sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+sim = Simulation(Longitudinal(); h_max = 1//100)
 report = trim!(sim, level_flight())
 ```
 
@@ -152,7 +152,7 @@ CL_slow = plant.m * g / (0.5 * plant.ρ * 20.0^2 * plant.S)
 It needs 0.44 rad, and the problem bounds the pitch angle at 0.3 rad.
 
 ```@example trim
-slow_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+slow_sim = Simulation(Longitudinal(); h_max = 1//100)
 slow = trim!(slow_sim, level_flight(V = 20.0))
 ```
 
@@ -173,7 +173,7 @@ trims to the same point.
 ```@example trim
 import RedstoneExamples
 
-shipped_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+shipped_sim = Simulation(Longitudinal(); h_max = 1//100)
 shipped = trim!(shipped_sim, RedstoneExamples.level_flight())
 shipped.solution == report.solution
 ```
