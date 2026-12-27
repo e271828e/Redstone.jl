@@ -5749,11 +5749,12 @@ A `Deployment`'s one-line form gives its time quantities and its algorithm.
   from the structure's connections and the producers' stage-2 names
   ([D-261][d-261]).
 - **`show(::Deployment)` prints its time quantities exact**, as the
-  deployment holds and compares them ([D-454][d-454]). It prints `h_max`, `Δt_base`
-  where the deployment binds one and `h_min` exact where one is set, then the
-  algorithm. The REPL heading adds `firing_budget`,
-  the localization tolerance the deployment holds, `localization_budget` and
-  `attempt_budget`. Two
+  deployment holds and compares them ([D-454][d-454]). It prints the
+  method's quantities together, which are the algorithm, `h_max`, and `h_min`
+  where one is set. `Δt_base` follows them where the deployment binds one. The
+  REPL heading adds `attempt_budget` to the method's quantities. After
+  `Δt_base` it adds the events' parameters, which are `firing_budget`, the
+  localization tolerance the deployment holds and `localization_budget`. Two
   deployments that compare unequal never print alike.
 - **`show(::Deployment)` prints the schedule under the symbols above**, in
   a block of its own under `schedule:` ([D-471][d-471]). The anchor

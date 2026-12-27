@@ -158,7 +158,7 @@ function test_show()
         activation(activated, D8)
         @test compact(activated) == "Build(4 components, activations: Float64, $(D8))"
         @test compact(deployed) ==
-              "Deployment(h_max = 1//500, Δt_base = 1//500, RK4())"
+              "Deployment(RK4(), h_max = 1//500; Δt_base = 1//500)"
         for x in (multirate.structure, multirate.outputs, multirate.events, deployed.schedule,
                   multirate, deployed)
             @test !occursin('\n', compact(x))
@@ -331,9 +331,9 @@ function test_show()
 
     @testset "Deployment: the parameters, the schedule's block and the warnings, with no grid block (§9.2, D-257, D-466, D-471)" begin
         text = plain(deployed)
-        @test startswith(text, "Deployment: h_max = 1//500, Δt_base = 1//500, " *
-                               "RK4(); firing_budget = 4, localization_reltol = 1.0e-6, " *
-                               "localization_budget = 8, attempt_budget = 7\n" *
+        @test startswith(text, "Deployment: RK4(), h_max = 1//500, attempt_budget = 7; " *
+                               "Δt_base = 1//500; firing_budget = 4, " *
+                               "localization_reltol = 1.0e-6, localization_budget = 8\n" *
                                "  build: Build(4 components, activations: Float64)\n")
         # The warnings follow the schedule directly: the grid report is the
         # structure's to print, with or without an anchor.
@@ -344,12 +344,13 @@ function test_show()
         # float `Δt` and their rate chains, are not nested in it.
         @test !occursin("Schedule:", text) && !occursin("0.002", text) && !occursin("Relative", text)
         # A width in seconds prints in the relative one's place, and an adaptive
-        # method's floor after the base tick (§10.2, §10.4).
+        # method's floor after its step bound (§10.2, §10.4).
         adaptive = Deployment(multirate; h_max = 1//500, Δt_base = 1//500, h_min = 1//10^6,
                               algorithm = BS3(), localization_abstol = 1e-9)
-        @test startswith(plain(adaptive), "Deployment: h_max = 1//500, Δt_base = 1//500, h_min = 1//1000000, " *
-                                          "BS3(reltol = 0.001, abstol = 1.0e-6); firing_budget = 4, " *
-                                          "localization_abstol = 1.0e-9, localization_budget = 8, ")
+        @test startswith(plain(adaptive), "Deployment: BS3(reltol = 0.001, abstol = 1.0e-6), " *
+                                          "h_max = 1//500, h_min = 1//1000000, attempt_budget = 7; " *
+                                          "Δt_base = 1//500; firing_budget = 4, " *
+                                          "localization_abstol = 1.0e-9, localization_budget = 8\n")
         # A derived base tick prints as a given one, and raises no warning (D-485).
         text = plain(group)
         @test endswith(text, "    hyperperiod: 150 base ticks, chart omitted\n" *
@@ -362,8 +363,8 @@ function test_show()
 
     @testset "Deployment: with no base tick the parameters omit it, and a schedule with no rows prints its heading alone (§9.2, D-484, D-496)" begin
         unbound = Deployment(build(unticked_scope()); h_max = 1//100)
-        @test compact(unbound) == "Deployment(h_max = 1//100, RK4())"
-        @test startswith(plain(unbound), "Deployment: h_max = 1//100, RK4(); ")
+        @test compact(unbound) == "Deployment(RK4(), h_max = 1//100)"
+        @test startswith(plain(unbound), "Deployment: RK4(), h_max = 1//100, attempt_budget = 7; firing_budget = 4, ")
         # A rate scope with no discrete member: nothing ticks, so the block is
         # its heading, which still counts the scope. The scope's row is the
         # `Schedule`'s own to print.
@@ -372,7 +373,7 @@ function test_show()
         # A given base tick is printed among the parameters, and the block
         # stays its heading.
         given = Deployment(build(unticked_scope()); h_max = 1//100, Δt_base = 1//300)
-        @test compact(given) == "Deployment(h_max = 1//100, Δt_base = 1//300, RK4())"
+        @test compact(given) == "Deployment(RK4(), h_max = 1//100; Δt_base = 1//300)"
         @test schedule_block(given) == ["schedule: no rows, 1 rate scope"]
         # An anchor over continuous components derives a base tick, and still
         # nothing ticks: no admissible line, no anchor table, no scope row.
@@ -380,7 +381,7 @@ function test_show()
                                           input_wires = ("in" => "s/in",),
                                           sample_times = (; s = Absolute(1//50, 1//100))));
                               h_max = 1//100)
-        @test compact(anchored) == "Deployment(h_max = 1//100, Δt_base = 1//100, RK4())"
+        @test compact(anchored) == "Deployment(RK4(), h_max = 1//100; Δt_base = 1//100)"
         @test schedule_block(anchored) == ["schedule: no rows, 1 rate scope"]
     end
 
@@ -563,7 +564,7 @@ function test_show()
     end
 
     @testset "Simulation: the state, the input mode, the deployment's compact form, the outcome, the log, the devices and the status (§9.2, §12.6, D-476, D-497)" begin
-        deployment_line = "  deployment: Deployment(h_max = 1//10, RK4())"
+        deployment_line = "  deployment: Deployment(RK4(), h_max = 1//10)"
         sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         @test plain(sim) == join(["Simulation: built", "  input mode: live", deployment_line, "  log: no boundaries, 0 bytes written, 0 bytes reserved",
                                   "  devices: none", "  warnings: none"], "\n")
@@ -583,7 +584,7 @@ function test_show()
         init!(requested)
         run!(requested; t_end = 5.0)
         # a discrete model, so its deployment binds the base tick it was given
-        ticked_line = "  deployment: Deployment(h_max = 1//10, Δt_base = 1//10, RK4())"
+        ticked_line = "  deployment: Deployment(RK4(), h_max = 1//10; Δt_base = 1//10)"
         @test plain(requested) ==
               join(["Simulation: stopped at t = 0.9", "  input mode: live", ticked_line,
                     "  termination: ModelRequestedStop at t = 0.9, by stop/y, reason \"three ticks counted\"",

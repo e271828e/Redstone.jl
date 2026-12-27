@@ -279,16 +279,18 @@ client_events(events) =
                   isempty(row["bundle"]) ? "—" : "(" * join(row["bundle"], ", ") * ")"], " "))
      for row in events["components"] if !isempty(row["events"])]
 
-# The deployment's first line: the parameters, the base tick and the floor where
-# the body holds them, and the localization tolerance under the name the body gives it.
+# The deployment's first line: the method's quantities, the base tick, then the events'
+# parameters. The floor and the base tick stand where the body holds them, and the
+# localization tolerance under the name the body gives it.
 function client_deployment(body)
     exact(key) = _rational_of(body[key])
     tolerance = only(key for key in ("localization_reltol", "localization_abstol") if haskey(body, key))
-    "Deployment: h_max = $(repr(exact("h_max"))), " *
-        (haskey(body, "dt_base") ? "Δt_base = $(repr(exact("dt_base"))), " : "") *
-        (haskey(body, "h_min") ? "h_min = $(repr(exact("h_min"))), " : "") * body["algorithm"]["text"] *
+    "Deployment: " * body["algorithm"]["text"] * ", h_max = $(repr(exact("h_max")))" *
+        (haskey(body, "h_min") ? ", h_min = $(repr(exact("h_min")))" : "") *
+        ", attempt_budget = $(body["attempt_budget"])" *
+        (haskey(body, "dt_base") ? "; Δt_base = $(repr(exact("dt_base")))" : "") *
         "; firing_budget = $(body["firing_budget"]), $tolerance = $(repr(body[tolerance])), " *
-        "localization_budget = $(body["localization_budget"]), attempt_budget = $(body["attempt_budget"])"
+        "localization_budget = $(body["localization_budget"])"
 end
 
 # The schedule's block as the deployment prints it (D-471). The tables come
