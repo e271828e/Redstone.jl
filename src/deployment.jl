@@ -145,7 +145,7 @@ function _grid(h_max::Rational{Int}, Δt_base::Union{Nothing,Rational{Int}},
     # Past that span the bound changes nothing, and held there its numerator
     # fits where the product does.
     bound = min(Rational{Int128}(h_max) / unit, Rational{Int128}(longest_span))
-    fits(longest_span * denominator(bound)) || return :h_max
+    fits(denominator(bound)) && fits(longest_span * denominator(bound)) || return :h_max
     steps = cld(longest_span * denominator(bound), numerator(bound))
     # The product keeps the clock's `scale·steps` and `origin·steps` in
     # `_instant` (table.jl) below `2^126` from any `Rational{Int}` origin.

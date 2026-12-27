@@ -6,6 +6,8 @@ MUTANTS = [
     dict(name="grid_bound_unclamped", tests=["lattices"],
          edits=[(DEPLOYMENT, "bound = min(Rational{Int128}(h_max) / unit, Rational{Int128}(longest_span))",
                              "bound = Rational{Int128}(h_max) / unit")]),
+    dict(name="grid_denominator_unchecked", tests=["lattices"],
+         edits=[(DEPLOYMENT, "fits(denominator(bound)) && fits(longest_span", "fits(longest_span")]),
     dict(name="grid_longest_period", tests=["lattices"],
          edits=[(DEPLOYMENT, "longest_span = minimum(row -> row.D, rows)",
                              "longest_span = maximum(row -> row.D, rows)")]),

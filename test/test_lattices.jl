@@ -705,6 +705,12 @@ function test_lattices()
         # about 2^30 steps.
         d = only(refused(counter_rig(1), 1//(2^33 + 1); h_max = 1//typemax(Int)))
         @test d.parameter === :h_max && d.reason === :range
+        # A bound whose denominator in units, 2^124, times the span would wrap
+        # `Int128`, to a negative count and to 0.
+        for D in (8, 16)
+            d = only(refused(counter_rig(D), 2^62//1; h_max = 1//2^62))
+            @test d.parameter === :h_max && d.reason === :range
+        end
         # The count is of the shortest period's spans, since no span is longer.
         mixed = Group((; c = TickCounter(), d = TickCounter());
                       sample_times = (; c = Relative(2^30), d = Relative(1)))
