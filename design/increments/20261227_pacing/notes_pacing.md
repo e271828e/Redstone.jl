@@ -8,7 +8,8 @@ place. That file holds the design and its reasons, and this one what the part ad
 
 - Open on the branch `pacing`, from `3e31260e`, the tip of `clock_limit`. The prototype is
   `6db7c0bc` to `767523e7`, and the coordinator has ruled on its choices, below. The timing
-  runs and the mutants are next, then the cold review.
+  runs are done, under "Figures", and the prototyper's 21 mutants are all caught. The cold
+  review is next.
 - The user settled the opening, and agreed that the branch starts ahead of part 1's
   clearance and push. Part 1 lands first, and a change that its clearance brings is merged
   into this branch.
@@ -94,6 +95,41 @@ Added at the opening:
   time off the core, or it goes to the user.
 - **The yield,** by an unpaced run of a small model with one waiting device. The frame time
   drops, and an input staged on the loop's own thread under `-t 1` still lands.
+
+## Figures
+
+Measured on 2026-12-27 on a quiet machine with its display off, `767523e7` against
+`3e31260e`. The rules above were set before the numbers.
+
+- **Waits and load.** The 15 runs waited 199, 166, 199, 199 and 99 times, exactly as
+  expected, at 0.9% to 1.8% of a core. **Two of the three runs of 1 ms frames miss the rule
+  as written,** with 5 and 4 overruns beside their 199 waits. The rule counts twice a wait
+  that wakes more than a frame late, since the next frame top is then an overrun. The debt
+  peaked at 0.09 ms.
+- **Lateness of 1 ms frames at the default `lead`.** In 120 000 frames the worst was 1.06 ms
+  late without a device and 1.23 ms with one. All 382 frames past 1 ms followed a wait that
+  overslept `margin`. About 6% of the frames, over half of the waits, were past 0.2 ms. The
+  8 ms of `probes/pacing.jl` did not come back, and its cause stays unknown.
+- **`sleep` oversleeps by 1 ms more with the display off.** The median for a request of 7 ms
+  or 17 ms is 2.05 ms with it on and 3.04 ms with it off, over 300 sleeps each. The timer
+  also rounds a request up to a whole millisecond. The two together would explain waits up to
+  1.04 ms late under a `margin` of 3 ms, an inference and not a measurement. D-480 measured
+  2.1 ms. The increment does not cause it, but a paced run of short frames now sleeps where
+  it only spun.
+- **The yield, with a waiting device under `-t 1`.** An unpaced frame of a small model takes
+  0.41 µs for 23.6 µs, and the device gets a turn every 1.03 ms.
+- **First run and frame time.** No row is worse. `types_300` is marked 8% better, which two
+  installs of one source also show (`../20261227_clock_limit/notes_clock_limit.md`).
+- **Lateness by the benchmark, run twice.** No row of late frames or of the worst delay is
+  marked, in either run. Late frames came in a few runs of both trees. In 12 runs of
+  `allocating` the median went from 0 to 1. One run of the new tree there had a stall of
+  38.7 ms, of unknown cause, and 241 late frames, which is the time decision 3 takes to
+  repay it.
+- **`unwarmed` allocates 3761 bytes a frame for 3755,** marked in both runs. The rows that
+  warm up allocate the same or less, so it is taken to be compilation.
+- **`allocating` has a quarter fewer collections and bytes,** marked in both runs. Its device
+  sleeps 2 ms and then allocates, so it goes round about a quarter less often. At frames of
+  1 ms the interval of 1 ms can pass over every second frame top.
 
 ## The benchmark has to change with it
 
