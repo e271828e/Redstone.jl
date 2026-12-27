@@ -138,14 +138,14 @@ Traps the code does not warn about, each hit more than once while building.
   comments the comment rules admit;
 - **what the build's probe checks of a return, the run checks too.** A return
   can change its type or its keys with the state, and the probe sees one. The
-  check is on the type, so it folds away in a frame (`_check_handler_keys`,
+  check is on the type, so it folds away in a step (`_check_handler_keys`,
   and a guard's in `_commit!`);
 - **compiled code never calls a function that others extend on a value of
   unknown type.** A method that a user or a package adds to it throws the code
   away, with all its callers. This covers declarations, device methods and Base
   functions. Assert the value's type, as in `String(nameof(fn))::String`. Where
   it cannot be known, call through `invokelatest`, assert the result and point
-  to `_as_type`'s comment, but never in a frame, since the call is slow and can
+  to `_as_type`'s comment, but never in a step, since the call is slow and can
   box. The package adds no method to a Base function on a type of types either.
   Do not reshape an expression to avoid a small loss. Some package will always
   get through, and a loss costs compile time once a session, never a result.
@@ -168,7 +168,7 @@ Traps the code does not warn about, each hit more than once while building.
 - **a device-ended run has no set length.** Under `run_to_device_stop!` the
   loop free-runs until the device task acts, and a slow start has taken it
   past 65,536 boundaries on a CI runner. A test over such a run asserts
-  nothing that depends on its frame count. One that reads a delta off the
+  nothing that depends on its step count. One that reads a delta off the
   log passes `log_max = Inf` to its `init!`, since a thinned log keeps
   `totals` and drops the one boundary whose status carries `recent` (§11.8);
 - a test that blocks on a read (a socket, a channel) waits through a
@@ -180,7 +180,7 @@ Traps the code does not warn about, each hit more than once while building.
   rostering `Threads.nthreads()` claimless probes, and assert the exact
   count and payload. A test of something else may count the layout's own
   `ThreadBudget` warning that way, so that it passes under `-t 1` too;
-- **an allocation check on a long run measures past 1000 frames.** A dynamic
+- **an allocation check on a long run measures past 1000 steps.** A dynamic
   read of an `Int` field, off a `@nospecialize`d or `Any` value, returns a
   boxed `Int`. Julia caches those boxes only in -512..511, so the read
   allocates 16 B from 512 on;
@@ -196,28 +196,36 @@ Traps the code does not warn about, each hit more than once while building.
   allocates its result, on the same behind a keyword, and on a clean one
   that returns a value;
 - **a test's clock value is the float nearest its exact instant**, bitwise:
-  `Float64(t₀ + k * Δt_frame)` in exact arithmetic for a frame top, and
-  likewise a due instant and a step end inside a span, the span's exact
-  start plus `i` exact steps (D-445, D-449, D-456). From an exact origin a
-  typed decimal on the lattice is that float; `k * Float64(Δt_frame)` is
-  not, and can sit an ulp off. A step's length is the difference of its two
-  clocks (D-455); a derived index takes the helper its sibling door uses;
+  `Float64(t₀ + n * Δt_base)` in exact arithmetic for a due instant, and the
+  span's exact start plus `i` exact steps for a fixed step's end inside a span
+  (D-445, D-449, D-456). With nothing discrete a fixed step's end is
+  `Float64(t₀ + k * h_max)`. From an exact origin a typed decimal at such an
+  instant is that float; `k * Float64(h_max)` is not, and can sit an ulp off.
+  An adaptive method's other ends have no exact instant, since each is a clock
+  plus a length. A `land_at` instant or a `t_end` that cuts a step is met as
+  given, and one within 4 ulps of a step's end leaves that end its own clock
+  (D-579). A substep's length is the difference of its two clocks (D-455). A
+  derived index takes the helper its sibling door uses;
 - **a test that stages a root input reads it back with `get_input("", …)`** and
   pins the snapshot where it changes: `stage!` refuses at its caller a
   misspelled face and a pair that does not name its root input's type, but
   discards a write of that type to a face a rostered device claims into the
   harness writer's diagnostic cell, never to the caller, and a write staged
-  after `step!` to a boundary reaches that boundary's tick one frame late;
-- **`checkpoint` is refused after a `t*` stop and after an abandoned
-  frame**, a stop at a step end inside a frame included. A test that
-  checkpoints a stopped run stops it at a frame top: `t_end`, a stop request
-  read at a frame top, or `stop!` (§12.6, D-274, D-445);
+  after `step!` to a boundary misses that boundary's tick, which has run. The
+  next step's start applies it, and the component's next tick is the first to
+  read it;
+- **a run continued from where a step was cut can part from the whole run**,
+  though a checkpoint is legal wherever a run rests. After a stop at a `t*` a
+  fixed-step method keeps its later step ends, and an adaptive one can take
+  other substeps (D-581). After a `t_end` inside a step neither matches the
+  whole run to the bit (D-579). A test that compares the two bitwise halts by
+  `steps`, `t_plus` or `t_until`, or declares the instant in `land_at` for both;
 - **a mutant survives a test whose parameter is an identity for the
   operation**, such as `Tt = 1` for `/ Tt` or a pole at `0.5` for `I - A`, or
   whose oracle shares the mutated code, such as a vector draw checked through
   the vector helper. Pick values that separate the expressions, and assert
-  against the scalar form or probed literals. Sample times sit on the step
-  grid, since `step!` rounds up to the next frame;
+  against the scalar form or probed literals. Sample times sit on step
+  ends, since `t_until` halts at the first one at or past its instant;
 - **a mutant dies only if it changes a result.** A pin on a rate-limited or
   filtered signal may be unable to fail, so pin upstream of the limiter. Ask of
   every new pin which mutant turns it red;
@@ -234,7 +242,7 @@ Traps the code does not warn about, each hit more than once while building.
 - **whatever a device calls at every boundary takes an allocation check too**,
   since garbage made on its task pauses the loop as the loop's own does;
 - **a warmed-up measurement hides first-time costs.** A claim about compiling
-  or lateness is checked in single frames of a fresh run, the first firing of
+  or lateness is checked in single steps of a fresh run, the first firing of
   an event among them;
 - **a stand-in keeps the defaults of what it stands for.** A test logger
   without `catch_exceptions` hid that Julia's logging catches a Ctrl-C;
@@ -252,7 +260,7 @@ Traps the code does not warn about, each hit more than once while building.
   `Model(sim.model.deployment, ServiceDual)`. A `Dual` model freezes the
   discrete tier and compiles events out, so the second read covers the
   continuous stages alone;
-- a store counter reads `N + 1` after `N` steps, since the `t₀` boundary
+- a store counter reads `N + 1` after `N` ticks past `t₀`, since the `t₀` boundary
   runs the first tick.
 - **a device's snapshot is its handle's own**, rewritten at the handle's next
   `latest` or `wait_next_snapshot`, and `latest(sim)` returns a copy (D-540).
@@ -372,7 +380,7 @@ rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
   two words never fuse in a local. A spec symbol fuses with the word for
   what holds it and takes an underscore for a subscript, counts included:
   `xbuf`, `mstores`, `xnext`; `t_seg`, `h_r`, `y_x`, `n_leaves`, `n_x`,
-  `Δt_frame`. Locals never take camelCase;
+  `Δt_base`. Locals never take camelCase;
 - the suite follows the same rules; the API's keyword names inside calls are
   not locals.
 
@@ -423,7 +431,7 @@ override:
 | touched in `src/` | run |
 | --- | --- |
 | `declare`, `assembly`, `structure`, `build`, or a new kind in `diagnostics.jl` | `declare assembly build diagnostics leaves show descriptor`; a change in `build.jl`'s `compile` half adds the next row |
-| `executor`, `stepper`, `frame` | `executor stepper adaptive lattices continuous discrete events localization failures` |
+| `executor`, `stepper`, `step` | `executor stepper adaptive lattices continuous discrete events localization failures` |
 | `dataplane`, `roster`, `bindings`, `control`, `devices`, `trace` | `dataplane roster bindings devices trace lifecycle log` |
 | `checkpoint` | the row above, plus `stepper adaptive lattices discrete events linearize` |
 | `readers`, `conditions`, `trim`, `linearize` | `readers conditions trim linearize` |
@@ -517,19 +525,19 @@ nothing else that the gate does not.
 says, in every worker, since each takes the driver's thread layout whole.
 The suite does not depend on the thread setup, and it passes under `-t 1` as
 well. There every rostered run carries §12.2's `ThreadBudget` in
-the loop writer's first-frame delta and totals, or in the tail's residue when
-no frame ran, so an assertion on that writer names its field. A loop yields
+the loop writer's first-step delta and totals, or in the tail's residue when
+no step ran, so an assertion on that writer names its field. A loop yields
 every 1 ms of wall time with devices attached, and every 10 ms without (§12.2).
 A test that spawns an advance and waits on it from its own task gets its turn
 either way, on any thread layout. One that must act early rosters a device
-first, `TailProbe` under `NoClaim()`. One that must act within a few frames
-paces the run too, since 1 ms is thousands of frames of a small model.
+first, `TailProbe` under `NoClaim()`. One that must act within a few steps
+paces the run too, since 1 ms is thousands of steps of a small model.
 
 ## Performance
 
-**Four figures do not get worse without the user's ruling**: what a frame
+**Four figures do not get worse without the user's ruling**: what a step
 allocates, the time from `build` to the end of a first `run!`, the time of a
-frame, and the lateness of a paced run. A cause that can be counted is a test.
+step, and the lateness of a paced run. A cause that can be counted is a test.
 A time never is: it is compared between the old tree and the new with
 `design/tools/bench`, once per increment, before its review, on a quiet
 machine. A difference counts when the tool marks it and a repeat on fresh
@@ -540,7 +548,7 @@ folder before the repeat, since one compiled copy can be slow by itself
 | touched | compare |
 | --- | --- |
 | the build, declarations, precompile, a type parameter above the entries | first run |
-| executor, stepper, frame, table | first run and frame time |
+| executor, stepper, step, table | first run and step time |
 | loop, publication, staging, log, trace, devices, interrupts | those two and lateness |
 
 Before a release, all three are compared against the previous release too, since

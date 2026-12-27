@@ -219,7 +219,7 @@ republishing from `s⁺` is rejected ([D-067][d-067]). The output stage is
 therefore the *only* same-tick path. Today's hand-ordering, `f_init!` before
 `f_periodic!` in one call, is that same-tick reset contract enforced by hand.
 [Appendix A][sA] carries it as the same-tick reset entry, and the
-bumpless-engage answer of section 3's *Mode engage* frame presupposes
+bumpless-engage answer of section 3's *Mode engage* step presupposes
 exactly this spelling. Engage semantics live in the FCS.
 
 One relative lives outside the FCS. The landing gear's level-triggered
@@ -270,7 +270,7 @@ item's home.
 - **Mode engage** (`mode_req` plus setpoint capture from current
   measurements). The GUI handler does `u.EAS_ref = EAS`, read from
   `vehicle.y`. This is the one place where the GUI composes writes from model
-  state. It is resolved under *Frame anatomies* below.
+  state. It is resolved under *Step anatomies* below.
 - **Vehicle-direct and environment tunables** (engine start/stop/mixture,
   payload masses, terrain surface enum, sea-level T/p, wind NED). These are
   ordinary component inputs exported to root faces. The GUI
@@ -321,9 +321,9 @@ The demo, line by line:
   avionics and systems, and re-routes it at each level below ([§6.1][s6-1]).
   Today's mapping writes flaps/brakes directly into `act`, bypassing avionics.
   That bypass becomes a declared route.
-- `Simulation(world; Δt_frame = 1//50, Δt_base = 1//50, algorithm = RK4())`.
-  A `Δt_base` equal to `Δt_frame` puts a base tick on every frame top
-  ([§9.2][s9-2]). The entire build pipeline runs here:
+- `Simulation(world; h_max = 1//50, Δt_base = 1//50, algorithm = RK4())`.
+  The avionics are due at every base tick, so each step runs from one of their
+  ticks to the next ([§9.2][s9-2], [§10.5][s10-5]). The entire build pipeline runs here:
   class resolution, path validation, face derivation (computed
   interface connections expanded, printable), the two-producers and
   unconnected checks, topological sort, probe passes, rate
@@ -371,18 +371,18 @@ The demo, line by line:
   That replay is also the state-trajectory inspector, which is
   [D-038][d-038] paying its way.
 
-### Frame anatomies
+### Step anatomies
 
-One frame each:
+One step each:
 
 - *Stick motion.* The device task polls, and the conditioning
   helper applies the binding parameters. A complete batch
-  overwrites the cell, so inter-frame polls coalesce, which
-  is ZOH-correct. The drain applies the batch and
-  traces it, and the avionics tick reads the
-  root input fresh. The worst-case stick-to-physics latency
-  is the poll interval plus `lead` rounded up to whole frames, one frame here,
-  now by stated semantics.
+  overwrites the cell, so the polls between two drains coalesce, which
+  is ZOH-correct. The drain at the step's start applies the batch and
+  traces it. The stick can sit unread for the poll interval plus `lead`
+  rounded up to whole steps, one step here, now by stated semantics. The
+  avionics sample it at the tick that ends the step, and their command moves
+  the plant from there on.
 - *Flaps click.* The button reads the counter `k`
   (the front end's own unapplied write, else the snapshot) and stages level `k+1` on
   activation. The drain applies it. The avionics compares the root-input
@@ -400,7 +400,7 @@ One frame each:
   the order-sensitivity of the latch against a sync-write on the same
   boundary. None is believed to exist, because both derive from
   the same measurements.
-- *Wind slider.* A sparse CAS merge, the uncontested-`τ` case
+- *Wind slider.* A sparse merge, the uncontested-`τ` case
   ([§11.4][s11-4]), live in the real cast.
 - *Pause/un-pause.* The control plane handles it. GUI
   edits hold in its cell, and the front end displays its own. The joystick cell coalesces,
@@ -525,6 +525,7 @@ ladder. The items below take the three claims in turn.
 [d-518]: ../log.md#d-518--require-every-leaf-of-a-port-value-and-a-store-value-to-be-isbits
 [s10-2]: ../spec.md#102-the-stepper-seam
 [s10-4]: ../spec.md#104-localization-mechanics
+[s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock
 [s11]: ../spec.md#11-runtime-periphery-the-data-plane
 [s11-2]: ../spec.md#112-outbound-snapshot-publication
 [s11-3]: ../spec.md#113-inbound-root-inputs-claims-and-the-frozen-roster

@@ -1,7 +1,7 @@
 # A model at a `Dual`: sensitivities along a trajectory
 
 *A companion explainer, not normative text. The ground truth is `spec.md`
-[§9.2][s9-2] (the `Model` at another scalar and what it computes across frames), [§9.4][s9-4]
+[§9.2][s9-2] (the `Model` at another scalar and what it computes across steps), [§9.4][s9-4]
 (the executable set of a `Dual` activation), [§8.2][s8-2] (where partials enter),
 [§10.2][s10-2] (the step sequence under a `Dual`) and [§14.10][s14-10] (the sampled-data
 extension), with decisions [D-317][d-317] (the public model at another scalar), [D-481][d-481]
@@ -14,7 +14,7 @@ output of `design/prototypes/dual_model_uses.jl`.*
 `trim!` and `linearize` differentiate the model at one instant. They build
 their own `Dual` scratch, and the caller never sees it. This note is about
 the other route. A user materializes a `Model` at a `Dual`, seeds it through
-`init!`, steps it with `frame!`, and reads the partials of a whole
+`init!`, steps it with `step!`, and reads the partials of a whole
 trajectory. Sections 1 to 3 work one model through. Section 4 lists further
 uses as sketches. Sections 5 and 6 show the limit and how to check a run
 against it.
@@ -56,17 +56,17 @@ open_loop() = Group((; c = Pendulum()); input_wires = ("τ" => "c/u",))
 ```
 
 Three directions are seeded, one each for $\theta_0$, $\omega_0$ and $\tau$.
-The model then runs 100 frames of 10 ms:
+The model then runs 100 steps of 10 ms:
 
 ```julia
 const D = ForwardDiff.Dual{UsesTag,Float64,3}
 seed(v, k) = D(v, ForwardDiff.Partials(ntuple(i -> Float64(i == k), 3)))
 point(θ, ω, τ) = combine(at("c", set(x = (θ = θ, ω = ω))), set(u = (τ = τ,)))
 
-dual = Model(open_loop(), D; Δt_frame = 1//100)
+dual = Model(open_loop(), D; h_max = 1//100)
 init!(dual, point(seed(1.0, 1), seed(0.0, 2), seed(0.5, 3)))
-for k in 1:100
-    frame!(dual, k)
+for _ in 1:100
+    step!(dual)
 end
 state(dual, "c")      # θ and ω at t = 1, each a D
 ```
@@ -87,9 +87,9 @@ The first two columns are the state transition matrix $\Phi(1, 0)$. The third
 is the response of the final state to a constant torque. The script checks
 the result three ways.
 
-- **The twin.** A `Float64` model takes the same `init!` and the same frames.
-  The `Dual` model's values equal its state at all 100 frame tops, bit for
-  bit.
+- **The twin.** A `Float64` model takes the same `init!` and the same steps.
+  The `Dual` model's values equal its state at the end of all 100 steps, bit
+  for bit.
 - **Finite differences.** Central differences of the `Float64` run, with a
   step of `1e-6` on each seed, match every entry to `3.9e-10`.
 - **Liouville's formula.** The pendulum's Jacobian has the constant trace
@@ -99,18 +99,18 @@ the result three ways.
 
 ## 3. One period: the discretized plant
 
-Run one frame from a seeded point. The partials of the state at the frame's
+Run one step from a seeded point. The partials of the state at the step's
 end are $[A_d \;\; B_d]$, the discretization of the plant over one period
 under a held input. The usual route to the same matrices is `linearize` and
 a matrix exponential:
 
 ```julia
-model = Model(open_loop(), D; Δt_frame = 1//50)
+model = Model(open_loop(), D; h_max = 1//50)
 init!(model, point(seed(θ, 1), seed(ω, 2), seed(τ, 3)))
-frame!(model, 1)
+step!(model)
 flow = jacobian_of(state(model, "c"))             # [A_d  B_d], from the flow
 
-lin = linearize(Model(open_loop(); Δt_frame = 1//50), tap_set; about = point(θ, ω, τ))
+lin = linearize(Model(open_loop(); h_max = 1//50), tap_set; about = point(θ, ω, τ))
 held = exp([lin.A lin.B; zeros(1, 3)] / 50)[1:2, :]   # the instant's A and B, exponentiated
 ```
 
@@ -123,9 +123,9 @@ The two agree at an equilibrium and differ away from one:
 
 At rest the trajectory stays at the point, so the Jacobian of the flow is the
 exponential of the Jacobian there. The `2.3e-08` left is the integration
-error of one frame. In motion the state travels during the period, and $A$
+error of one step. In motion the state travels during the period, and $A$
 changes along the way. The exponential freezes $A$ at the start of the
-period. The `Dual` model differentiates the frame as it was integrated, so
+period. The `Dual` model differentiates the step as it was integrated, so
 `flow` is the exact Jacobian of the step the simulation takes.
 
 The stretch up to the next tick is also the horizon over which a sampled law
@@ -157,8 +157,8 @@ run gives together with the residual:
 
 ```julia
 init!(dual, at("c", set(x = (θ = seed(x0[1], 1), ω = seed(x0[2], 2)))))
-for k in 1:n_frames
-    frame!(dual, k)
+for _ in 1:n_steps
+    step!(dual)
 end
 xT = state(dual, "c")
 r = values_of(xT) - x0                # the residual
@@ -172,7 +172,7 @@ read at the far end.
 **Output-error identification.** Gauss–Newton on measured data needs
 $\partial y(t_k)/\partial\theta$ at every sample, for the unknown parameters
 $\theta$. Feed the parameters as root inputs, seed one direction each, and
-read the partials of the measured outputs at each frame top with `signal`.
+read the partials of the measured outputs at each step's end with `signal`.
 
 **Second order.** The `Model` constructor accepts a `Dual` over a `Dual` at
 any depth ([D-320][d-320]). A nested seed gives the Hessian of a terminal cost for a
@@ -196,11 +196,11 @@ closed_loop() = Group((; c = Pendulum(), ctl = SampledGain(4.0));
                       local_wires = ("c/θ" => "ctl/θ", "ctl/u" => "c/u"))
 ```
 
-Both models start from $\theta_0 = 0.5$ at rest and run frames of 20 ms at a
-base tick of one frame, so the law ticks once a frame. After `init!` both hold $u = -2$, which [D-481][d-481]
+Both models start from $\theta_0 = 0.5$ at rest, on a base tick of 20 ms and
+under an `h_max` of the same length, so each step ends at a tick of the law. After `init!` both hold $u = -2$, which [D-481][d-481]
 establishes at the `Dual`. Then:
 
-| frame | $\theta$ nominal | $\theta$ at the `Dual` | difference | $u$ nominal | $u$ at the `Dual` |
+| step | $\theta$ nominal | $\theta$ at the `Dual` | difference | $u$ nominal | $u$ at the `Dual` |
 |---|---|---|---|---|---|
 | 1 | 0.498664209489 | 0.498664209489 | 0 | −1.99466 | −2.00 |
 | 2 | 0.494680216246 | 0.494679151475 | −1.1e-06 | −1.97872 | −2.00 |
@@ -209,13 +209,13 @@ establishes at the `Dual`. Then:
 | 10 | 0.375374727201 | 0.373999943494 | −1.4e-03 | −1.50150 | −2.00 |
 | 50 | −0.354446401270 | −0.767817488870 | −4.1e-01 | 1.41779 | −2.00 |
 
-The first frame is identical. At its end the nominal model runs the law's
+The first step is identical. At its end the nominal model runs the law's
 tick and the torque moves. The `Dual` model runs no tick, so it integrates
-the second frame under the old torque, and the two part from there. Nothing
+the second step under the old torque, and the two part from there. Nothing
 reports it ([§9.2][s9-2]).
 
 The `Dual` model is not wrong about what it computes. Its values equal, bit
-for bit at every frame, those of the open-loop pendulum of section 2 under a
+for bit at every step's end, those of the open-loop pendulum of section 2 under a
 constant torque of $-2$. Its partials are that held system's sensitivities.
 They are the wrong answer only to the closed-loop question, which is a
 question about the sampled-data step map of [§14.10][s14-10].
@@ -245,20 +245,20 @@ nominal = Model(deployment)
 dual = Model(deployment, D)
 init!(nominal, condition)
 init!(dual, seeded_condition)
-for k in 1:n_frames
-    frame!(nominal, k)
-    frame!(dual, k)
+for _ in 1:n_steps
+    step!(nominal)
+    step!(dual)
     # compare ForwardDiff.value of the dual's states with the nominal's
 end
 ```
 
 A skipped tick and a missed event both show as a difference in the values,
-at the first frame top after they matter. On the three models of this note
+at the first step's end after they matter. On the three models of this note
 the agreement before that point is bitwise. That is not promised in general.
 Under a `Dual`, a component's in-place math runs through Julia's generic
 fallbacks in place of BLAS ([§9.4][s9-4]), so a component with array arithmetic may
 differ from its twin in the last bits. Compare to a tolerance there. A
-difference that grows from one frame to the next is the limit of section 5,
+difference that grows from one step to the next is the limit of section 5,
 not rounding.
 
 ## 7. Where this stops

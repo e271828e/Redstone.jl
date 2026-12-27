@@ -157,8 +157,8 @@ gate's 22, so this form wins only when departures outnumber all other zero
 crossings of the input three to one. The input of a limited integrator is
 typically a tracking error, which crosses zero at every overshoot and then
 continuously under any dither, while the latched integrator sits idle. Each
-spurious firing also ends the step at the crossing ([§10.4][s10-4]), fragmenting the
-grid with boundaries every component pays for. The integrator would also stop
+spurious firing also divides the step at the crossing ([§10.4][s10-4]), and adds a
+boundary that every component pays for. The integrator would also stop
 being the modes-and-events demonstrator, and a saturation flag would become
 a `y_feedthrough` output with feedthrough from `u`.
 
@@ -179,7 +179,7 @@ leave_upper_guard(c::LimitedIntegrator{V, false}, (; m, u)) where {V} =
 
 A `Bool` predicate is strict by construction, so the exact-zero corner is
 handled without any gate trick. There is no root-finding, so a departure
-costs one guard evaluation per step and no grid split. The mode is kept, so
+costs one guard evaluation per step and never divides one. The mode is kept, so
 the derivative, the hit events and `modes(sim, …)` are unchanged. The
 departure then fires at the end of the step in which `in < 0` was first
 observed, up to one step late, and section 5 bounds what that costs.
@@ -220,12 +220,12 @@ They persist, since an integrator has no restoring dynamics, so the offset
 stays in `x` until feedback elsewhere removes it. And they are small: with
 an input slope of 1 per second, the bound is 5e-5 at `h = 0.01` and 5e-3 at
 `h = 0.1`, where the localized policy lands within the root-finder's
-tolerance, `localization_tol · Δt_frame` in time, about 1e-8 at `h = 0.01`
-and 1e-7 at `h = 0.1`.
+tolerance. That is `localization_reltol` of the step's length, `1e-6` of it by
+default, so 1e-8 s at `h = 0.01` and 1e-7 s at `h = 0.1`.
 
 | variant | cost per departure | error per departure | corner-safe | mode kept |
 |---|---|---|---|---|
-| localized, strict gate | about 22 trial sweeps and a grid split | root-finder tolerance | yes | yes |
+| localized, strict gate | about 22 trial sweeps and one more substep | root-finder tolerance | yes | yes |
 | non-localized `Bool` guard | one `Bool` per step | at most `a h² / 2`, once | yes | yes |
 | computed clamp, release localized | about 7 trial sweeps per zero crossing of the input, anywhere | root-finder tolerance | yes | no |
 | computed clamp, no release event | nothing | about `a h² θ (1 - 3θ) / 6`, once | yes | no |
@@ -291,7 +291,7 @@ Under the non-localized leave one reversal is enough: `u` is negative at the
 boundary and turns outward within the next step. On `u = (t - 0.45)(t - 0.52)` at
 `h = 0.5` with `upper = 0.02`, `x` stood 1.16 past the limit at `t = 2`. A localized
 leave observes the crossing only when `u` is negative where the step ends, which
-rules out the return, so it reaches the same state only when another event ends
+rules out the return, so it reaches the same state only when another event divides
 the step between the two.
 
 The remedy is in the hit guard, which reads `u` on the limit:

@@ -25,12 +25,11 @@ owning entry's anchor; no new entries needed.
 
 | Coinage in body | Owning entry |
 |---|---|
-| frame-top drain, un-pause drain | drain |
+| un-pause drain | drain |
 | frozen roster | roster |
 | stepper seam, backend seam | seam |
 | honest priors | prior |
 | interior sweep, boundary sweep, arrival sweep | sweep (each is bold-defined inside that one entry) |
-| frame top | frame (a sub-term of the entry) |
 | event round | quiescence (a sub-term of the entry) |
 | terminal snapshot | snapshot (a sub-term of the entry) |
 | probe chain | probe (a sub-term of the entry) |
@@ -73,13 +72,17 @@ context wants.
 | Appendix D's gap check | — | promoted by Appendix D's gap check of 2026-10-21, each a coined name used in three or more sections: auto-bubbling, bound law / walk clause, branch-shape rule, export chain, locality law / one-level rule, opaque leaf, fused idiom, hand-down, hop / dead hop, boundary sequence / macro-sequence, trial evaluation, shadowing check, door, heartbeat, inspection read / integration read, levels doctrine, tail, fingerprint, read set, stopped-sim; bucket A from here on |
 | artifact | — | D-250's criterion word; Appendix D entry `g-artifact` in D.10, bucket A |
 | state | — | D-250's other criterion word; Appendix D entry `g-state-single-owner` in D.10, bucket A |
-| step point | — | D-444's instant of the method's lattice, `j·h` after a frame top; retired with its Appendix D entry `g-step-point` when D-449 removed the step points |
-| mandatory instant | 14 | D-449's frame top or due instant, which no step crosses, with its **span**; §2.1, §2.2, §9.2, §10.1, §10.5, §10.6, Appendix D; Appendix D entry `g-mandatory-instant`, bucket A from here on |
-| attempt | — | D-452's try at a step, which the backend accepts or rejects, with the backend's **proposal**; §10.2, §13.4, Appendix D; Appendix D entry `g-attempt`, bucket A from here on |
-| discontinuity notice | — | D-452's word from the `Model` to the backend that the next step starts at a discontinuity; §10.2, §12.6, Appendix B, Appendix D; Appendix D entry `g-discontinuity-notice`, bucket A from here on |
+| step point | — | D-444's instant of the method's lattice, `j·h` into a period of the loop; retired with its Appendix D entry `g-step-point` when D-449 removed the step points |
+| mandatory instant | — | D-449's instant that no step crosses; retired with its Appendix D entry `g-mandatory-instant` when D-577 left the due instants as the only ones. The next two rows replace it |
+| due instant | — | D-577's instant at which a discrete component is scheduled to run, which no step crosses; Appendix D entry `g-due-instant`, bucket A from here on |
+| span | — | the stretch between two due instants, which a fixed-step method takes in equal steps; Appendix D entry `g-span`, bucket A from here on |
+| step, substep | — | D-577's pass of the loop, and what the integrator advances in one accepted attempt; one Appendix D entry, `g-step`, bucket A from here on |
+| episode | — | D-583's run of consecutive steps with a fault, reported once; §10.2, §10.4, §10.6, §11.8, Appendix C, and glossed at its use; no Appendix D entry yet, bucket C |
+| attempt | — | D-452's try at a substep, which the backend accepts or rejects, with the backend's **proposal**; §10.2, §13.4, Appendix D; Appendix D entry `g-attempt`, bucket A from here on |
+| discontinuity notice | — | D-452's word from the `Model` to the backend that the next substep starts at a discontinuity; §10.2, §12.6, Appendix B, Appendix D; Appendix D entry `g-discontinuity-notice`, bucket A from here on |
 | floor | 31 | D-460's shortest step the shaping rule allows a proposing method, the deployment's `h_min`, read by count; §2.4, §9.2, §10.2, §10.5, §10.7, §11.5, §12.7, Appendix B, Appendix C; Appendix D entry `g-floor`, bucket A from here on |
 | divisor (`D`) | 21 | a discrete component's period in ticks, the phase's partner, written `Dₛ`, `Dₐ` or `D₀` by its reference lattice under D-478; §6.3, §9.1, §9.2, §9.7, §10.5, §14.5, Appendix C; Appendix D entry `g-divisor`, bucket A from here on |
-| `Δt_unit` | 14 | D-479's name for the loop's exact unit, `gcd(Δt_frame, Δt_base)`, which the spec had called the lattices' unit; §9.2, §10.5, Appendix C; Appendix D entry `g-dt_unit`, bucket A from here on |
+| `Δt_unit` | — | D-479's name for the loop's exact unit; retired with its Appendix D entry `g-dt_unit` when D-578 made the unit `Δt_base`, or `h_max` with nothing discrete |
 
 The nine rows above are the pipeline redesign's coinages (D-250 through
 D-258). Each went straight to an Appendix D entry, because each names a type

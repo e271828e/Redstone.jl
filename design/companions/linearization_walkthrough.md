@@ -475,13 +475,13 @@ legibility; the default width is 8 (section 7), and the same four directions
 then occupy four of eight slots.
 
 **Step 1: the operating point.** With no `about` keyword it is
-`checkpoint(sim)`, the `Model`'s state at a frame top as one value beside the
-run's two counters. The state holds the flat buffer, the stores, the whole
+`checkpoint(sim)`, the `Model`'s state where the run rests as one value, beside
+the run's boundary ordinal, its `land_at` instants and its last drain. The state holds the flat buffer, the stores, the whole
 signal table, the guard priors and the clock ([§12.6][s12-6], [D-274][d-274]).
 For our trimmed sim it holds `x = [0.3, 0.0]` and the root-input cells
 `τ = 2.899` and `d = 0.0`. A checkpoint is not a condition, so nothing is
-resolved from it. `checkpoint` is legal in `initialized` and `stopped`, and it
-is refused mid-frame after a `t*` stop. The default form inherits both.
+resolved from it. `checkpoint` is legal in `initialized` and `stopped`, a stop
+at a `t*` included ([D-581][d-581]), and the default form inherits that.
 `about = <condition>` bypasses the checkpoint, takes `t0` beside it, and is
 legal wherever `init!` is.
 
@@ -690,6 +690,7 @@ width the build already holds an activation for adds none.
 [d-509]: ../log.md#d-509--convert-at-a-conditions-entry-only-what-the-stores-write-cannot-lift
 [d-550]: ../log.md#d-550--apply-every-condition-through-one-resolved-plan-resolved-again-at-each-trim-evaluation
 [d-551]: ../log.md#d-551--evaluate-trim-and-linearization-at-one-public-scalar-servicedual-of-eight-directions
+[d-581]: ../log.md#d-581--take-a-checkpoint-wherever-a-run-rests-and-store-no-position-in-it
 [s12-6]: ../spec.md#126-run-lifecycle-and-partial-advance
 [s13-1]: ../spec.md#131-reporting-policy-collect-the-checks-fail-the-evaluations-fast
 [s14-1]: ../spec.md#141-conditions-are-path-addressed-overlays-on-the-declared-defaults
