@@ -12,7 +12,7 @@ const LOCATED_DECLARATIONS = (u_types, y_types, x_init, s_init, m_init, sample_t
                               state_events, local_wires, input_wires, output_wires,
                               stop_reason, transparent_container)
 
-# Design: §13.9, D-432, D-434, D-467, D-468.
+# Design: §13.9, D-432, D-434, D-467, D-468, D-585.
 """
     descriptor(build::Build) -> NamedTuple
     descriptor(deployment::Deployment) -> NamedTuple
@@ -55,7 +55,7 @@ _build_body(build::Build) =
 
 # --- the deployment body (D-467) ------------------------------------------------
 
-# Design: D-484.
+# Design: D-484, D-585.
 # Flat, in the order of the `Deployment`'s fields.
 function _deployment_body(deployment::Deployment)
     body = (build = _build_body(deployment.build), h_max = _rational(deployment.h_max))

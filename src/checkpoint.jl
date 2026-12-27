@@ -3,7 +3,7 @@
 # restore into an executor and what a restore compares. model.jl holds the one
 # read and the model's restore doors, and sim.jl the simulation's.
 
-# Design: §10.2, §12.6, D-038, D-273, D-274, D-319, D-429, D-452.
+# Design: §10.2, §12.6, D-038, D-273, D-274, D-319, D-429, D-452, D-581.
 """
     ModelState{T}
 
@@ -56,7 +56,7 @@ struct ModelState{T}
     deployment::Deployment           # compared as a value at restore, and its build's layout (§12.7)
 end
 
-# Design: §12.6, D-274, D-319.
+# Design: §12.6, D-274, D-319, D-579, D-581, D-584.
 """
     Checkpoint
 

@@ -119,7 +119,7 @@ end
 
 # --- the grid (§2.1, §10.5) -------------------------------------------------------
 
-# Design: §2.1, §9.2, §10.5, D-229, D-457, D-572.
+# Design: §2.1, §9.2, §10.5, D-229, D-457, D-572, D-578.
 # Every value is formed in `Int128`, where each product of two `Int`s fits, and
 # every factor is checked against `Int` before it multiplies.
 """
@@ -190,8 +190,8 @@ function _positive_finite(parameter::Symbol, value, diags::Vector{Diagnostic})
     nothing
 end
 
-# Design: §9.1, §9.2, §10.5, D-229, D-445, D-449, D-454, D-460, D-463,
-# D-465, D-484, D-486.
+# Design: §9.1, §9.2, §10.5, D-229, D-445, D-449, D-454, D-460, D-463, D-465,
+# D-484, D-578.
 """
 Return the bound `(; Δt_base, h_max, h_min, schedule)`, or record every fault in
 `diags` and return `nothing`.
@@ -403,8 +403,8 @@ Base.show(io::IO, algorithm::BS3) =
 
 # --- the artifact (§9.1, §9.2, D-254) -------------------------------------------
 
-# Design: §9.1, §9.2, §10.2, §10.4, §10.5, §10.6, §12.7, D-254, D-442, D-443,
-# D-445, D-449, D-454, D-460, D-463, D-484.
+# Design: §9.1, §9.2, §10.2, §10.4, §10.5, §10.6, §12.7, D-254, D-442, D-445,
+# D-449, D-454, D-460, D-463, D-484, D-577, D-578, D-582.
 """
     Deployment(build::Build; h_max, Δt_base = nothing, h_min = nothing,
                algorithm = RK4(), firing_budget = 4,

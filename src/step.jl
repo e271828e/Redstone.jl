@@ -1,10 +1,10 @@
-# The model's step (§10.1, §10.2, §10.4, §10.5, D-317, D-445, D-446, D-449).
+# The model's step (§10.1, §10.2, §10.4, §10.5, D-317, D-445, D-446, D-449, D-577).
 # It holds `step!`, the pass from one boundary that is not a `t*` to the next,
 # its position in the schedule, and the localization of an event inside a
 # substep. The stepper seam begins in `stepper.jl`, and the boundary in `model.jl`.
 
 # Design: §10.3, §10.4, §10.5, §13.4, §13.5, D-261, D-268, D-317, D-444, D-445,
-# D-447, D-449, D-455, D-456, D-526, D-572.
+# D-447, D-449, D-455, D-456, D-526, D-572, D-577, D-578, D-579, D-581.
 """
     step!(model::Model, hooks::StepHooks = NoHooks(); land_at = Inf) -> Bool
 
@@ -56,14 +56,14 @@ where nothing is discrete.
 step!(model::Model, hooks::StepHooks = NoHooks(); land_at = Inf) =
     run_step!(model, hooks, _land_at_value(land_at), false)
 
-# Design: §10.5, §13.1, D-229.
+# Design: §10.5, §13.1, D-229, D-579.
 """`land_at` as a `Float64`, or a thrown `ArgumentInvalid`."""
 _land_at_value(land_at) = (land_at isa Real && !isnan(land_at)) ? Float64(land_at) :
     refuse(_out_of_range(:step!, :land_at, land_at,
         "`land_at` must be a real other than NaN — the instant the step does not cross, " *
         "Inf the default of none — got", "§10.5"))
 
-# Design: §10.3, §12.6, §13.4, D-447, D-452, D-526.
+# Design: §10.3, §12.6, §13.4, D-447, D-452, D-526, D-577, D-581.
 # Only the loop that runs the steps can pass `continued`, and `step!` never
 # does. The two gates run before `_hosted`, so their refusals arrive bare and
 # never as a `StepError` that marks the model not consistent.
@@ -96,7 +96,7 @@ end
 
 # --- the position in the schedule (§10.5) ---------------------------------------
 
-# Design: §10.5, D-445, D-572.
+# Design: §10.5, D-445, D-572, D-577, D-578.
 """Put the position at the start of the span from `start` to the next due instant."""
 function _open_span!(model::Model, start::Int)
     (; position, exec) = model
@@ -121,7 +121,7 @@ end
 @inline _step_end(clock::Clock, position::Position, i::Int = position.i) =
     _instant(clock, position.start, i, position.due - position.start, position.steps)
 
-# Design: §10.5, §12.6, D-274.
+# Design: §10.5, §12.6, D-274, D-581.
 # It finds the first instant at or past the clock and stands past it only where
 # the two are equal. An instant that ties with that one is therefore the next
 # step's to refuse, as in the run, and none is skipped.
@@ -160,7 +160,8 @@ end
 
 # --- the step (§10.2, §10.4, §10.5) ----------------------------------------------
 
-# Design: §10.4, §10.5, D-445, D-446, D-449, D-452, D-455, D-456, D-460, D-572.
+# Design: §10.4, §10.5, D-445, D-446, D-449, D-452, D-455, D-456, D-460, D-572,
+# D-577, D-578, D-579, D-582.
 # A fixed step ends at its count's clock, never accumulated, and integrates by
 # the distance between its clocks. The substep that opens the step fixes the
 # step's latest end, which no substep after a `t*` passes.
@@ -216,14 +217,14 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
     end
 end
 
-# Design: §10.4, D-446.
+# Design: §10.4, D-446, D-582.
 # Never the distance between two clocks, which a cut, a restore at a `t*` or the
 # clocks' rounding changes, and a localization takes other trials by any change.
 """The planned length in seconds of the fixed step the clock lies in."""
 @inline _fixed_length(clock::Clock, position::Position) =
     _nearest(clock.unit * (position.due - position.start), clock.scale * position.steps)
 
-# Design: §10.4, §10.5.
+# Design: §10.4, §10.5, D-579.
 """Whether a step from the clock to `t_end` crosses `land_at`, neither end within 4 ulps of it."""
 @inline function _crosses(clock::Clock, t_end, land_at::Float64)
     # an infinite instant has no ulp to compare it by
@@ -232,7 +233,7 @@ end
     !_reached(_seconds(clock.t), land_at, t₀) && !_reached(land_at, _seconds(t_end), t₀)
 end
 
-# Design: §10.4, D-261, D-317, D-446, D-452.
+# Design: §10.4, D-261, D-317, D-446, D-452, D-582, D-583.
 """
 Return the `t*` of the earliest event over the substep of length `h` from `t`, its state left
 in `xbuf`, or `t_end` where none localizes. `localizations` counts the step's earlier `t*`.
@@ -300,7 +301,7 @@ function _localize!(model::Model, t, h, t_end, step_length::Float64, localizatio
     t★
 end
 
-# Design: §10.4, §10.6.
+# Design: §10.4, §10.6, D-583.
 """
 Record a fault of event `i` in the step `step`, and return whether it opens an episode.
 `last_faults` holds each event's last step with a fault.
@@ -320,7 +321,7 @@ function _sample_guards!(model::Model)
     nothing
 end
 
-# Design: §10.4, D-018, D-446.
+# Design: §10.4, D-018, D-446, D-582.
 # The caller enters it only with σ₀ not holding and σ₁ holding.
 """
 Root-find event `i`'s crossing by ITP (Oliveira & Takahashi 2020) over trial

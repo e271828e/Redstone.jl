@@ -189,7 +189,7 @@ function _lines(schedule::Schedule)
     append!(lines, _chart_lines(schedule))
 end
 
-# Design: §9.2, D-257, D-471.
+# Design: §9.2, D-257, D-471, D-585.
 """The ticks of each row of `schedule` over one hyperperiod, a column per base tick."""
 function _chart_lines(schedule::Schedule)
     rows, hyperperiod = schedule.rows, _hyperperiod(schedule)
@@ -255,7 +255,7 @@ end
 
 # --- Deployment -------------------------------------------------------------------
 
-# Design: D-442, D-449, D-454, D-460, D-484.
+# Design: D-442, D-449, D-454, D-460, D-484, D-578.
 _deployment_parameters(deployment::Deployment) =
     "h_max = $(repr(deployment.h_max)), " *
     (deployment.Δt_base === nothing ? "" : "Δt_base = $(repr(deployment.Δt_base)), ") *

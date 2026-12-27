@@ -213,7 +213,7 @@ Base.:(==)(a::CursorFrame, b::CursorFrame) =
     a.path == b.path && a.fn === b.fn && a.phase === b.phase && a.index == b.index &&
     a.attempt == b.attempt
 
-# Design: §13.4, D-225.
+# Design: §13.4, D-225, D-577.
 # `host` tells a boundary-zero throw, the first step's and a service's apart, the
 # first two sharing `t_entry`.
 """
@@ -306,7 +306,7 @@ function Base.showerror(io::IO, carrier::StepError)
     nothing
 end
 
-# Design: §13.4, D-157.
+# Design: §13.4, D-157, D-577.
 """
 A nonfinite continuous-state leaf found by the boundary's first act: the sweep
 over `x` immediately after integrate returns, before `x_projection` and before
@@ -1695,7 +1695,7 @@ struct EntryTypeMismatch <: Warning
     declared::Any                   # the root input's declared type
 end
 
-# Design: §10.4.
+# Design: §10.4, D-583.
 """
 Localization-budget exhaustion: the event's further crossings in the step fire at
 boundary resolution. Reported once per episode, a run of steps with the fault.
@@ -1708,7 +1708,7 @@ struct ChatteringBudget <: Warning
     count::Int
 end
 
-# Design: §10.6.
+# Design: §10.6, D-583.
 """
 Firing-budget exhaustion: the event's further edges at this boundary are lost.
 Reported once per episode, a run of steps with the fault.
@@ -1721,7 +1721,7 @@ struct FiringBudget <: Warning
     count::Int
 end
 
-# Design: §10.2, D-460.
+# Design: §10.2, D-460, D-583.
 """
 The floor: a substep an adaptive method took at the floor `h_min`, accepted
 although its error test failed (`reason` `:rejected`), or reached once the substep
@@ -1823,7 +1823,7 @@ struct DeviceJoinTimeout <: Warning
     boundary::Int
 end
 
-# Design: §11.8, §12.7, D-451.
+# Design: §11.8, §12.7, D-451, D-584.
 """
 Live staging met by a replay: the trace feeds the drain, so a batch found in a
 cell is taken and dropped rather than applied. The attribution is the cell's, as
@@ -2504,7 +2504,7 @@ message(d::NotAttached) =
 
 # --- the checkpoint check and replay's entry validation (§12.6, §12.7) ----------
 
-# Design: §11.5, §12.6, §12.7.
+# Design: §11.5, §12.6, §12.7, D-584.
 """
 A checkpoint, a trace's header included, disagrees with the target build, its
 scalar or its deployment binding.
@@ -2611,7 +2611,7 @@ message(d::ReplaySchemaMismatch) =
     "own faces before the first step, because the positional records mean nothing without " *
     "it (§11.5, §12.7)"
 
-# Design: §12.7.
+# Design: §12.7, D-584.
 """A record position past the writer's recorded schema, so it resolves to no face."""
 @diagnostic struct ReplayUnknownFace <: Diagnostic
     position::Int

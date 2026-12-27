@@ -189,7 +189,7 @@ end
 @noinline _exact_sum(t::Real, h::Real) =
     Rational{BigInt}(_seconds(t)) + Rational{BigInt}(_seconds(h))
 
-# Design: §10.2, §10.4, §10.5, §13.5, D-460.
+# Design: §10.2, §10.4, §10.5, §13.5, D-460, D-579.
 # The width holds twice the worst miss of the usual ways to write `t₀ + k·Δt` in
 # floats, 2 ulps. An ulp is that of the larger argument, since a difference of
 # two clocks rounds there.

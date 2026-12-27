@@ -5,7 +5,7 @@
 # model half. Every write of a model's `consistent` lives here, in the doors and
 # in `_hosted`, which step.jl, trim.jl and linearize.jl call too.
 
-# Design: §10.5, §12.6, D-445.
+# Design: §10.5, §12.6, D-445, D-577, D-581.
 # Each step advances it, and only a door sets the clock from outside, so only
 # `init!` and `restore!` recover it (see `_place!`).
 """
@@ -286,7 +286,7 @@ end
 _drop_partials(leaf::ForwardDiff.Dual) = _drop_partials(ForwardDiff.value(leaf))
 _drop_partials(leaf) = leaf
 
-# Design: §10.2, §10.3, §10.4, §11.2, D-317, D-445, D-447, D-452.
+# Design: §10.2, §10.3, §10.4, §11.2, D-317, D-445, D-447, D-452, D-577.
 # Nothing enforces that `settled!` writes nothing into the model, and the fresh
 # table after a boundary rests on it.
 """
@@ -498,7 +498,7 @@ _counts_a_span(clock::Clock, deployment::Deployment) =
     (isempty(deployment.schedule.rows) ? 1 : _next_due(deployment.schedule.rows, 0)) ≤
         clock.last_position
 
-# Design: §10.2, §10.4, §10.6.
+# Design: §10.2, §10.4, §10.6, D-583.
 """Count the steps from 0 and forget every episode, for a door."""
 function _reset_steps!(model::Model)
     model.steps, model.floor_step = 0, NO_STEP
@@ -695,7 +695,7 @@ end
 @inline _establishment_round!(model::Model) =
     (_phase!(model.exec.cursor, :round, 1); _round!(model, ESTABLISH); nothing)
 
-# Design: §10.6, D-191, D-452.
+# Design: §10.6, D-191, D-452, D-583.
 # The first round runs even with no events, since it is the boundary sweep.
 """Run the event phase to quiescence and return whether any handler fired."""
 function event_phase!(model::Model, tick::Int)
@@ -789,7 +789,7 @@ and end. A retry is shaped toward `t_limit`.
     end
 end
 
-# Design: §10.2, §10.4, §10.5, D-460.
+# Design: §10.2, §10.4, §10.5, D-460, D-578.
 # A `NaN` proposal is refused here, since the clamp would read it as the whole
 # remainder. A length too short to advance the clock passes, and the loop refuses
 # it at the substep's end.
@@ -825,7 +825,7 @@ The step count `_shaped` divides by, as a float, `Inf` toward no limit and with 
     cap ≥ r ? 1.0 : max(1.0, min(ceil((r - slack) / cap), floor_steps))
 end
 
-# Design: D-460.
+# Design: D-460, D-578.
 # A step cut at `land_at` can be shorter than the floor's.
 """Whether no length shorter than `h` is allowed from `t` toward `t_limit`."""
 @inline function _at_floor(model::Model, h, t, t_limit)
@@ -834,7 +834,7 @@ end
     _seconds(h) ≤ (isinf(steps) ? h_min : _seconds((t_limit - t) / steps))
 end
 
-# Design: §11.8, D-460.
+# Design: §11.8, D-460, D-583.
 """
 File the floor's warning where the step opens an episode, and return `true` as
 the acceptance.
@@ -1134,7 +1134,7 @@ marking `model` not consistent. `t_entry` is the time the stretch stands at.
     end
 end
 
-# Design: §13.4, D-059.
+# Design: §13.4, D-059, D-577.
 # The only `StepError` constructor, and `_hosted` its only caller.
 """The `StepError` that `err` becomes, framed from `model`'s cursor and clock."""
 function _wrap_step(model::Model, t_entry::Float64, host::Symbol, err)
@@ -1181,7 +1181,7 @@ function _species(model::Model, err::FieldError)
                      field = err.field, legal = received, reason = :no_feedthrough)
 end
 
-# Design: §12.6, D-231, D-273, D-274, D-319, D-429, D-452.
+# Design: §12.6, D-231, D-273, D-274, D-319, D-429, D-452, D-581.
 """
     checkpoint(model::Model{T}) -> ModelState{T}
 
@@ -1228,7 +1228,7 @@ function _check_checkpoint!(diags::Vector{Diagnostic}, model::Model, model_state
     nothing
 end
 
-# Design: §12.6, D-319, D-457.
+# Design: §12.6, D-319, D-457, D-581.
 # Only a hand-built state can fail it, since a door checks its origin and a run
 # keeps its clock within the limit.
 """
@@ -1251,7 +1251,7 @@ function _check_clock!(diags::Vector{Diagnostic}, call::Symbol, model_state::Mod
             "integers can count from it — got", "§10.5, §12.6"))
 end
 
-# Design: §12.6, §12.7.
+# Design: §12.6, §12.7, D-581, D-584.
 """
 Collect into `diags`, for the door `call`, what the clock of the state of `cp` is refused
 for, or else a last drain that is no start of a step before that clock.
@@ -1312,7 +1312,7 @@ end
 restore!(::Model{T}, ::ModelState{S}; kw...) where {T,S} =
     refuse(CheckpointMismatch(what = :scalar, expected = S, found = T))
 
-# Design: D-318, D-319, D-452, D-527, D-534.
+# Design: D-318, D-319, D-452, D-527, D-534, D-581.
 # Ungated, and it trusts the state's clock, so a caller runs the door's checks
 # first. The stepper's state goes back with no discontinuity notice, so the next
 # step proposes what the original's did.

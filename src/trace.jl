@@ -3,7 +3,7 @@
 # this file. The trace's `Simulation`-facing surface, with `trace(sim)`,
 # `_compile_feed` and `replay!`, lives in sim.jl.
 
-# Design: §11.5, D-176.
+# Design: §11.5, D-176, D-584.
 """One batch drained at the time `t`, its touched positions as `position => value` pairs."""
 struct TraceBatch
     t::Float64                        # the clock of the drain, the start of a step
@@ -19,7 +19,7 @@ Base.hash(record::TraceBatch, seed::UInt) =
     hash(record.entries, hash(record.writer, hash(record.t, seed)))
 
 # Design: §11.5, §11.8, §12.6, §12.7, Appendix B, D-255, D-260, D-274, D-317,
-# D-319, D-524, D-543.
+# D-319, D-524, D-543, D-584.
 """
     Trace
 
@@ -73,7 +73,7 @@ end
 """The least bytes of one page of a run's trace."""
 const TRACE_PAGE_BYTES = 2^20
 
-# Design: §9.8, §11.5, D-274, D-524, D-543.
+# Design: §9.8, §11.5, D-274, D-524, D-543, D-584.
 # Only `_record!` and `_decoded_batches` read the pages' bytes, and
 # `_largest_record` sizes a record beside them, so the layout changes in those
 # three alone.
@@ -138,7 +138,7 @@ function _record!(trc::RunTrace, writer_index::Int, writer::Writer, t::Float64)
     nothing
 end
 
-# Design: §11.5, §12.7, §13.5.
+# Design: §11.5, §12.7, §13.5, D-584.
 """Record that `t_end` holds from the clock `t` on, where it differs from the last one."""
 function _record_end_time!(trc::RunTrace, t::Float64, t_end::Float64)
     held = isempty(trc.end_times) ? Inf : last(trc.end_times[end])
@@ -196,7 +196,7 @@ function _decoded_batches(trc::RunTrace, layout::Layout)
     batches
 end
 
-# Design: §12.7, D-101, D-218.
+# Design: §12.7, D-101, D-218, D-584.
 # The loop halts a replaying advance by it, without the `Trace`.
 """
 The recording as `_compile_feed` hands it to the loop, a writer per schema and the records in
@@ -214,7 +214,7 @@ mutable struct ReplayFeed
     drained::Bool                       # whether the state has seen a drain at `last_drain` or past it
 end
 
-# Design: §12.7, D-218.
+# Design: §12.7, D-218, D-584.
 """
 Put in force the recorded end times reached at the clock `t` of a run from `t₀`, and
 return whether the replay halts there.
@@ -241,7 +241,7 @@ function _apply_record!(feed::ReplayFeed, record::TraceBatch, trc::Union{Nothing
     _record_and_apply!(writer, trc, record.writer, t)
 end
 
-# Design: §12.7, D-447.
+# Design: §12.7, D-447, D-584.
 # A modified model under an adaptive method can start no step at a record's
 # time, so a record applies at the first start at or past it.
 """Apply the records that the clock `t` of a step's start has reached, and return whether there was one."""
@@ -274,7 +274,7 @@ function _check_schemas!(diags::Vector{Diagnostic}, faces::Vector{Symbol},
     nothing
 end
 
-# Design: §12.7, Appendix C, D-176.
+# Design: §12.7, Appendix C, D-176, D-584.
 """
 Every trace batch as `ReplayFeed` holds its records, over the schemas' `writers`, collecting
 each failure into `diags`.

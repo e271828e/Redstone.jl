@@ -41,7 +41,7 @@ struct TerminationRecord
 end
 
 # Design: §11.5, §12.6, Appendix B, D-218, D-255, D-260, D-261, D-317, D-527,
-# D-543.
+# D-543, D-579, D-584.
 """
     Run
 
@@ -248,7 +248,7 @@ _lead_value(lead) = (lead isa Real && lead ≥ 0 && isfinite(Float64(lead))) ? F
         "`lead` must be a finite real ≥ 0 — the seconds of schedule a paced run computes " *
         "between two waits, 0 a wait at every step — got", "§10.7"))
 
-# Design: §10.5, §12.6, §13.1, D-229.
+# Design: §10.5, §12.6, §13.1, D-229, D-579.
 """
 The instants of a door's `land_at`, a finite real or an iterable of them, sorted and
 without repeats, or a thrown `ArgumentInvalid` that names `call`.
@@ -623,8 +623,8 @@ end
 """The writer schemas of a run that replays no recording."""
 const NO_SCHEMAS = Pair{String,Vector{Symbol}}[]
 
-# Design: §9.8, §11.2, §11.4, §11.5, §11.8, §12.6, §12.7, D-255, D-260, D-261, D-274,
-# D-317, D-429, D-524, D-527, D-530, D-540, D-543, D-556.
+# Design: §9.8, §11.2, §11.4, §11.5, §11.8, §12.6, §12.7, D-255, D-260, D-261,
+# D-274, D-317, D-429, D-524, D-527, D-530, D-540, D-543, D-556, D-579, D-584.
 # A refused reservation leaves the old run installed with its log, and the trace's
 # comes second, so a refused log leaves no page mapped for its collection to miss.
 # `settle` is unspecialized, so the doors share one compile. The roster's lock
@@ -659,7 +659,8 @@ end
 
 # Design: §6.3, §10.5, §10.6, §11.2, §11.4, §11.5, §11.8, §12.6, §12.7, §13.4,
 # §13.5, §13.6, §14.1, §14.3, §14.5, §14.6, Appendix B, D-029, D-038, D-063,
-# D-205, D-218, D-223, D-255, D-260, D-261, D-274, D-317, D-457, D-527, D-543.
+# D-205, D-218, D-223, D-255, D-260, D-261, D-274, D-317, D-457, D-527, D-543,
+# D-579.
 """
     init!(sim::Simulation, condition = set(); t0 = 0, land_at = (),
           trace = true, log_signals = true, log_status = true, log_every = 1,
@@ -790,7 +791,7 @@ function init!(sim::Simulation, condition = set(); t0 = 0, @nospecialize(land_at
            nothing)
 end
 
-# Design: §12.4, §12.6, §13.4, D-273, D-274, D-319, D-429.
+# Design: §12.4, §12.6, §13.4, D-273, D-274, D-319, D-429, D-581, D-584.
 """
     checkpoint(sim::Simulation) -> Checkpoint
 
@@ -822,7 +823,7 @@ end
 _checkpoint(sim::Simulation) =
     Checkpoint(checkpoint(sim.model), sim.run.boundary, copy(sim.run.land_at), sim.run.last_drain)
 
-# Design: §12.6, D-223, D-261, D-273, D-429, D-527.
+# Design: §12.6, D-223, D-261, D-273, D-429, D-527, D-579.
 """
     overlay!(sim::Simulation, condition = set(); trace = true, log_signals = true,
              log_status = true, log_every = 1, log_max = 65536) -> Nothing
@@ -880,7 +881,8 @@ function overlay!(sim::Simulation, condition = set(); trace = true, @nospecializ
            sim.run.boundary - 1, sim.run.land_at, sim.run.last_drain)
 end
 
-# Design: §9.2, §12.3, §12.6, D-230, D-261, D-274, D-318, D-319.
+# Design: §9.2, §12.3, §12.6, D-230, D-261, D-274, D-318, D-319, D-579, D-581,
+# D-584.
 """
     restore!(sim::Simulation, cp::Checkpoint; land_at = nothing, trace = true,
              log_signals = true, log_status = true, log_every = 1,
@@ -956,7 +958,7 @@ function restore!(sim::Simulation, source::Union{Checkpoint,ModelState};
                        instants)
 end
 
-# Design: §12.3, §12.6, §12.7, D-230, D-274, D-317.
+# Design: §12.3, §12.6, §12.7, D-230, D-274, D-317, D-584.
 # A checkpoint is taken after its boundary's publication, so its ordinal is one
 # past that boundary's, and the step back re-publishes under the same ordinal.
 """Open a run from `cp` with the instants `land_at`, under `feed` where a recording is attached."""
@@ -1003,7 +1005,7 @@ end
 
 trim!(sim::Simulation, other; kw...) = trim!(sim.model, other; kw...)
 
-# Design: §14, §14.10, D-319.
+# Design: §14, §14.10, D-319, D-581.
 """
     linearize(sim::Simulation, tap_set::Taps; about = nothing,
               t0 = nothing) -> Linearization
@@ -1036,7 +1038,7 @@ end
 
 linearize(sim::Simulation, other; kw...) = linearize(sim.model, other; kw...)
 
-# Design: §12.7, Appendix C, D-101, D-217, D-274, D-317, D-319.
+# Design: §12.7, Appendix C, D-101, D-217, D-274, D-317, D-319, D-584.
 # The refusals of the two checkpoints throw before any record is read, since a
 # record resolved through a schema the model contradicts reports noise.
 """
@@ -1068,7 +1070,8 @@ function _compile_feed(sim::Simulation, trc::Trace, from::Checkpoint = trc.heade
                Inf, last_drain, trc.last_boundary, seen(last_drain))
 end
 
-# Design: §11.5, §12.6, §12.7, D-101, D-217, D-218, D-260, D-261, D-274, D-527.
+# Design: §11.5, §12.6, §12.7, D-101, D-217, D-218, D-260, D-261, D-274, D-527,
+# D-579, D-584.
 """
     replay!(sim::Simulation, trc::Trace; from::Checkpoint = trc.header,
             trace = true, log_signals = true, log_status = true, log_every = 1,
@@ -1202,7 +1205,7 @@ end
 
 # Design: §10.3, §10.4, §10.7, §11.1, §11.2, §11.3, §11.8, §12.1, §12.2, §12.4,
 # §12.6, §13.4, §13.5, §13.6, D-218, D-255, D-260, D-268, D-269, D-310, D-316,
-# D-317, D-445, D-449, D-570, D-573, D-574, D-576.
+# D-317, D-445, D-449, D-570, D-573, D-574, D-576, D-579.
 """
     run!(sim::Simulation; pace = Inf, margin = 0.004, lead = 0.01, t_end = Inf,
          ignore_stop_requests = ()) -> Nothing
@@ -1321,7 +1324,7 @@ function run!(sim::Simulation; pace = Inf, margin = 0.004, lead = 0.01, t_end = 
     nothing
 end
 
-# Design: §12.6, §12.7, D-218, D-260.
+# Design: §12.6, §12.7, D-218, D-260, D-584.
 # Callers skip it on an errored exit, which leaves the recording attached.
 """Detach the recording once the run has reached its end."""
 function _settle_mode!(sim::Simulation)
@@ -1333,7 +1336,8 @@ function _settle_mode!(sim::Simulation)
 end
 
 # Design: §10.7, §11.1, §11.3, §12.2, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6,
-# D-101, D-201, D-203, D-218, D-261, D-268, D-269, D-310, D-316, D-317, D-527.
+# D-101, D-201, D-203, D-218, D-261, D-268, D-269, D-310, D-316, D-317, D-527,
+# D-580.
 # The body is masked, and interrupts land only inside the two `try`s that unmask,
 # the loop's here and `_tail!`'s. Leaving either masks again (see `_advance!`),
 # so nothing between them can be cut.
@@ -1727,8 +1731,8 @@ function _interrupt_source(sim::Simulation, ignored::Vector{String})
     something(@atomic sim.control.stop_source)
 end
 
-# Design: §11.4, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6, D-218, D-255,
-# D-268, D-269, D-316, D-561.
+# Design: §11.4, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6, D-218, D-255, D-268,
+# D-269, D-316, D-561, D-577, D-579, D-580.
 """
     step!(sim::Simulation; steps = nothing, t_plus = nothing, t_until = nothing,
           t_end = Inf, ignore_stop_requests = ()) -> Int
@@ -2171,7 +2175,7 @@ function stage!(sim::Simulation, writes::Vararg{Pair,N}) where {N}
 end
 
 # Design: §10.3, §10.4, §11.3, §11.4, §11.5, §11.8, §12.6, §12.7, D-176, D-260,
-# D-274, D-317, D-447.
+# D-274, D-317, D-447, D-584.
 # Cells drain in the writers' order, so the record reads the same way every time. Under
 # a feed every cell is still tried, so nothing accumulates behind the replay.
 """
@@ -2206,7 +2210,7 @@ function _discard_staged!(writer::Writer, t::Float64, waits::Bool)
     nothing
 end
 
-# Design: §12.7, D-451.
+# Design: §12.7, D-451, D-584.
 # Callers run it after the tail's joins, which catches a device's exit path,
 # and before the mode's flip, which detaches the feed.
 """
@@ -2304,7 +2308,7 @@ end
 """The pooled snapshot `latest` holds, for code on the loop's task."""
 _published(sim::Simulation) = @atomic :acquire sim.data_plane.published.latest
 
-# Design: §11.2, Appendix B, D-407, D-474.
+# Design: §11.2, Appendix B, D-407, D-474, D-577.
 """
     Series
 
@@ -2462,7 +2466,7 @@ function _column(run_log::RunLog, slots::Vector{Int}, entry::CellRead)
     column
 end
 
-# Design: §11.2, §11.8.
+# Design: §11.2, §11.8, D-577.
 """
     StatusSeries
 
