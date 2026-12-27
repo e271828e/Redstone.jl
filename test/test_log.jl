@@ -4,13 +4,13 @@
 # publications: the switch, the stride, the bound with its progressive
 # re-decimation, and the two unconditional endpoints outside it.
 
-# The snapshots a run publishes from its boundary zero over `frames` frames,
+# The snapshots a run publishes from its boundary zero over `n` steps,
 # taken off `latest` one step at a time: the oracle the log's columns are
-# checked against, for a run with no boundary inside a frame.
-function published!(sim, frames)
+# checked against, for a run with no boundary inside a step.
+function published!(sim, n)
     snapshots = [latest(sim)]
-    for _ in 1:frames
-        step!(sim; frames = 1)
+    for _ in 1:n
+        step!(sim; steps = 1)
         push!(snapshots, latest(sim))
     end
     snapshots
@@ -108,9 +108,9 @@ end
 # simulation through the collections, since the compiler elides a local `Ref`.
 const DROPPED = Ref{Any}(nothing)
 function dropped_log()
-    DROPPED[] = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+    DROPPED[] = Simulation(fed(Plant(), "u"); h_max = 1//10)
     init!(DROPPED[], set(u = (in = 1.0,)))
-    step!(DROPPED[]; frames = 2)
+    step!(DROPPED[]; steps = 2)
     bytes = Redstone._reservation_bytes(DROPPED[].run.log)
     GC.gc(); GC.gc()
     DROPPED[] = nothing
@@ -142,9 +142,9 @@ maps_whole(address, bytes) =
 # the address and length of each array the log mapped. Its own frame, so no root
 # of the caller's keeps the log.
 @noinline function mapped_ranges()
-    DROPPED[] = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+    DROPPED[] = Simulation(fed(Plant(), "u"); h_max = 1//10)
     init!(DROPPED[], set(u = (in = 1.0,)); log_max = 2^22)
-    step!(DROPPED[]; frames = 2)
+    step!(DROPPED[]; steps = 2)
     run_log = DROPPED[].run.log
     arrays = Any[]
     for page in run_log.pages
@@ -157,15 +157,15 @@ function test_log()
     @testset "every boundary publishes: t* included, boundary-consistent (§11.2, §10.6)" begin
         model = Group((; src = Sawtooth(1.0), s = Stamper(0.315));
                       local_wires = ("src/q" => "s/sig",))
-        sim = Simulation(model; Δt_frame = 1//10)
+        sim = Simulation(model; h_max = 1//10)
         init!(sim)
         run!(sim; t_end = 0.5)
         history = series(sim, reads(armed = get_output("s", :armed)))
         t★ = modes(sim, "s").t_fired
         i = findfirst(==(t★), history.t)   # bitwise: a boundary published at t* itself
         @test i !== nothing
-        @test length(history.t) == 7               # boundary zero + 5 frame tops + one t*
-        @test history.frame == [0, 1, 2, 3, 4, 4, 5]   # t* shares its frame's ordinal
+        @test length(history.t) == 7               # boundary zero + 5 steps' ends + one t*
+        @test history.boundary == 0:6              # t* takes an ordinal of its own
         # The t* boundary is the settled one: the re-sweep after the firing
         # is what it captures, so `armed` has already dropped — while the boundary
         # before it still shows the armed value. Boundary-consistency at t*.
@@ -175,14 +175,13 @@ function test_log()
     end
 
     @testset "the log holds every boundary at full density, the latest last (§11.2)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         step!(sim; t_plus = 1.0)
         cells = logged_cells(sim)
-        @test cells.frame == collect(0:10)                   # boundary zero + every frame top
+        @test cells.boundary == collect(0:10)                # boundary zero + every step's end
         # the terminal endpoint is the latest publication, stamps and every cell
-        @test (cells.t[end], cells.frame[end], cells.boundary[end]) ===
-              (latest(sim).t, latest(sim).frame, latest(sim).boundary)
+        @test (cells.t[end], cells.boundary[end]) === (latest(sim).t, latest(sim).boundary)
         @test cells_at(cells, length(cells.t)) == gather(latest(sim), every_cell(sim))
         ys = series(sim, reads(y = get_output("c", :y))).y
         @test issorted(ys) && allunique(ys)                  # the step response, one value per boundary
@@ -192,10 +191,10 @@ function test_log()
     end
 
     @testset "the log allocates nothing beyond publication (§9.8, §11.2)" begin
-        # Equal, not zero: §11.2 builds a snapshot and a table copy per frame
+        # Equal, not zero: §11.2 builds a snapshot and a table copy per boundary
         # by design, log or no log. The log stores the box publication made.
-        # 1000 frames carry the ordinal past 511, where a dynamic `Int` read boxes.
-        sim = Simulation(feedback_model(); Δt_frame = 1//100)
+        # 1000 steps carry the ordinal past 511, where a dynamic `Int` read boxes.
+        sim = Simulation(feedback_model(); h_max = 1//100)
         authored = set(u = (ref = 0.0,))
         for logged_switch in (true, false)                   # compilation out of the number
             init!(sim, authored; log_signals = logged_switch, log_status = logged_switch)
@@ -214,7 +213,7 @@ function test_log()
     @testset "an unbounded log keeps every boundary on the stride, with its status, in order, across pages and past a restore (§11.2, §11.8)" begin
         # Pages of three slots, so a run crosses many. The oracle is
         # `retained`'s, whose bound is never met.
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         base, table = latest(sim), sim.model.exec.table
         writers = ["harness", "loop"]
@@ -227,7 +226,7 @@ function test_log()
             sketch = SketchLog(log_every, typemax(Int))
             for k in 0:40
                 b = first_boundary + k
-                Redstone.log!(run_log, Snapshot(Float64(b), b, b, b, base.table, base.build,
+                Redstone.log!(run_log, Snapshot(Float64(b), b, b, base.table, base.build,
                                                 status_at(b, writers)))
                 sketch!(sketch, k)
                 boundaries = first_boundary .+ retained(sketch)
@@ -241,42 +240,42 @@ function test_log()
         @test ok
         # Through the doors: a restored run counts its stride from its own first boundary.
         init!(sim, set(u = (in = 0.0,)); log_every = 3, log_max = Inf)
-        step!(sim; frames = 4)
-        @test series(sim, reads()).frame == [0, 3, 4]
+        step!(sim; steps = 4)
+        @test series(sim, reads()).boundary == [0, 3, 4]
         cp = checkpoint(sim)
         restore!(sim, cp; log_every = 3, log_max = Inf)
-        step!(sim; frames = 7)
-        @test series(sim, reads()).frame == [4, 7, 10, 11]
+        step!(sim; steps = 7)
+        @test series(sim, reads()).boundary == [4, 7, 10, 11]
     end
 
     @testset "log_every thins retention, never publication (§11.2)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)); log_every = 3)
-        step!(sim; frames = 1)
-        @test latest(sim).frame == 1                         # published to live readers…
-        @test series(sim, reads()).frame == [0, 1]           # …not retained: `last` alone holds it
+        step!(sim; steps = 1)
+        @test latest(sim).boundary == 1                         # published to live readers…
+        @test series(sim, reads()).boundary == [0, 1]           # …not retained: `last` alone holds it
         step!(sim; t_plus = 0.9)
-        @test series(sim, reads()).frame == [0, 3, 6, 9, 10]
+        @test series(sim, reads()).boundary == [0, 3, 6, 9, 10]
     end
 
     @testset "the endpoints are unconditional and outside the bound (§11.2)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)); log_every = 4, log_max = 2)
         run!(sim; t_end = 4.0)
-        @test series(sim, reads()).frame ==
+        @test series(sim, reads()).boundary ==
               [0, 16, 32, 40]    # two generations in
         @test sim.run.log.filled == 1 + 2                        # the bound counts the middle alone
     end
 
     @testset "re-decimation: stride doubles, coverage stays global, the bound holds continuously (§11.2, D-137)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)); log_max = 8)
         ok_bound = ok_ends = ok_sorted = true
-        for k in 1:128                                       # one frame at a time: every
-            step!(sim; frames = 1)                           # intermediate state is checked
+        for k in 1:128                                       # one step at a time: every
+            step!(sim; steps = 1)                           # intermediate state is checked
             ok_bound &= sim.run.log.filled ≤ 1 + 8
             stamps = series(sim, reads())
-            ok_ends &= stamps.frame[1] == 0 && stamps.frame[end] == k
+            ok_ends &= stamps.boundary[1] == 0 && stamps.boundary[end] == k
             ok_sorted &= issorted(stamps.t) && allunique(stamps.t)
         end
         @test ok_bound && ok_ends && ok_sorted
@@ -284,32 +283,32 @@ function test_log()
         # stride·(1..log_max) — coverage global at the effective stride, gap-free —
         # and the retained final boundary dedups against the terminal endpoint.
         @test sim.run.log.stride == 16
-        @test series(sim, reads()).frame == collect(0:16:128)
+        @test series(sim, reads()).boundary == collect(0:16:128)
 
         # The effective stride composes with the authored one: log_every · 2^k.
-        sim2 = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim2 = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim2, set(u = (in = 0.0,)); log_every = 2, log_max = 4)
         run!(sim2; t_end = 4.0)
-        @test series(sim2, reads()).frame == [0, 8, 16, 24, 32, 40]
+        @test series(sim2, reads()).boundary == [0, 8, 16, 24, 32, 40]
         @test sim2.run.log.stride == 16                          # 2 · 2³
     end
 
     @testset "both parts off retain nothing, and their readers refuse; publication is upstream of the switches (§11.2)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)); log_signals = false, log_status = false)
         run!(sim; t_end = 0.5)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} series(sim, reads()))
         @test d.call === :series && d.reason === :disabled
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} status_series(sim))
         @test d.call === :status_series && d.reason === :disabled
-        @test latest(sim).frame == 5
+        @test latest(sim).boundary == 5
     end
 
     @testset "view policies, never trajectory-determining (§11.2)" begin
         # A localized-event trajectory, so the t* machinery is in the loop too:
         # retention differing in every keyword, the trajectory bitwise the same.
         function session(; kw...)
-            sim = Simulation(single(Bouncer(1.0, 0.315)); Δt_frame = 1//10)
+            sim = Simulation(single(Bouncer(1.0, 0.315)); h_max = 1//10)
             init!(sim; kw...)
             sim
         end
@@ -325,35 +324,35 @@ function test_log()
     end
 
     @testset "a warm restart is a new trajectory: the log starts over (§11.2)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         run!(sim; t_end = 1.0)
         @test length(series(sim, reads()).t) == 11
         init!(sim, set(u = (in = 0.0,)))
-        @test series(sim, reads()).frame ==
+        @test series(sim, reads()).boundary ==
               [0]          # the new boundary zero, alone
     end
 
     @testset "a restored run counts its stride from its first endpoint (§11.2, D-274)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
-        step!(sim; frames = 4)
-        restored = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        step!(sim; steps = 4)
+        restored = Simulation(fed(Plant(), "u"); h_max = 1//10)
         restore!(restored, checkpoint(sim); log_every = 3)
-        step!(restored; frames = 9)
+        step!(restored; steps = 9)
         # the first endpoint re-publishes boundary 4, and every third past it is kept
         @test series(restored, reads()).boundary == [4, 7, 10, 13]
     end
 
     @testset "status_series is a stopped-sim read behind the §11.3 gate" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//100000)
         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                # 1 ms (§12.2), so the spin gets its turn on one thread
         init!(sim, set(u = (in = 0.0,)); log_max = 16)
         # A `t_end` no run reaches: the test's own stop ends the run, after a
-        # frame published and the check.
+        # step published and the check.
         task = Threads.@spawn run!(sim; t_end = 1.0e6)
-        while latest(sim).frame == 0 && !istaskdone(task)   # a missed start fails below, never hangs
+        while latest(sim).boundary == 0 && !istaskdone(task)   # a missed start fails below, never hangs
             yield()
         end
         err = try status_series(sim) catch err; err end
@@ -367,27 +366,26 @@ function test_log()
     end
 
     @testset "status_series stamps the boundaries series stamps, the latest status last (§11.2, §11.8)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)); log_every = 3, log_max = 2)
         run!(sim; t_end = 2.0)
         stamps, statuses = series(sim, reads(y = get_output("c", :y))), status_series(sim)
-        @test statuses.t == stamps.t && statuses.frame == stamps.frame
-        @test statuses.boundary == stamps.boundary
-        @test length(statuses.status) == length(stamps.t) && stamps.frame[[1, end]] == [0, 20]
+        @test statuses.t == stamps.t && statuses.boundary == stamps.boundary
+        @test length(statuses.status) == length(stamps.t) && stamps.boundary[[1, end]] == [0, 20]
         # The terminal status carries the run's final counters, field by field.
         fields(status) = ([(w.who, w.recent, w.suppressed, w.totals, w.heartbeat, w.task_state)
                            for w in status.writers], status.pacer)
         @test fields(statuses.status[end]) == fields(latest(sim).status)
-        # A t* boundary shares its frame's index, so the ordinals tell the two apart.
+        # A t* boundary takes an ordinal of its own in both.
         stamped = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
-                                   local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
+                                   local_wires = ("src/q" => "s/sig",)); h_max = 1//10)
         init!(stamped)
         run!(stamped; t_end = 0.5)
         @test status_series(stamped).boundary == series(stamped, reads()).boundary == 0:6
     end
 
     @testset "the retention keywords are validated with their siblings (§11.2)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         authored = set(u = (in = 0.0,))
         # View policies are the door's keywords, so they are `ArgumentInvalid`s
         # at `call = :init!` (D-261), refused before any write.
@@ -416,11 +414,11 @@ function test_log()
     @testset "the thinning keeps what §11.2's sketch keeps, at every boundary (§11.2, D-137)" begin
         ok_sketch = ok_bound = true
         for log_every in (1, 3), log_max in (1, 2, 3, 5, 7, 8)
-            sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+            sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
             init!(sim, set(u = (in = 0.0,)); log_every, log_max)
             sketch = SketchLog(log_every, log_max)
             for k in 1:100
-                step!(sim; frames = 1)
+                step!(sim; steps = 1)
                 sketch!(sketch, k)
                 ok_sketch &= series(sim, reads()).boundary == retained(sketch)
                 ok_bound &= sim.run.log.filled ≤ 1 + log_max && sim.run.log.per_page ≤ log_max + 2
@@ -431,7 +429,7 @@ function test_log()
 
     @testset "the log's count of retained boundaries, read off its counters, is its retained slots' at every boundary (§11.2, §12.6)" begin
         count_agrees(run_log) = Redstone._retained_count(run_log) == length(Redstone._retained_slots(run_log))
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         ok = count_agrees(sim.run.log)                                # before any publication
         init!(sim, set(u = (in = 0.0,)); log_signals = false, log_status = false)
         ok &= count_agrees(sim.run.log)
@@ -439,7 +437,7 @@ function test_log()
             init!(sim, set(u = (in = 0.0,)); log_every, log_max)
             ok &= count_agrees(sim.run.log)
             for _ in 1:100
-                step!(sim; frames = 1)
+                step!(sim; steps = 1)
                 n = Redstone._retained_count(sim.run.log)
                 ok &= count_agrees(sim.run.log) &&
                       startswith(Redstone._log_line(sim), "log: $n boundar")
@@ -451,7 +449,7 @@ function test_log()
     @testset "the status log gives back each retained boundary's status under thinning, quiet or noisy, every field (§11.2, §11.8)" begin
         # A slot that thinning frees, or that the newest boundary held alone, is
         # written again with another boundary's status, noisy over quiet and back.
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         base, table = latest(sim), sim.model.exec.table
         writers = ["device 1 (Pad)", "harness", "loop"]
@@ -461,7 +459,7 @@ function test_log()
                                       writers, log_every, log_max, table)
             Redstone._add_page!(run_log, table)
             for b in 0:40
-                Redstone.log!(run_log, Snapshot(Float64(b), b, b, b, base.table, base.build, status_at(b, writers)))
+                Redstone.log!(run_log, Snapshot(Float64(b), b, b, base.table, base.build, status_at(b, writers)))
                 for slot in Redstone._retained_slots(run_log)
                     boundary = Redstone._stamp_at(run_log, slot).boundary
                     ok &= same_status(Redstone._status_at(run_log, slot), status_at(boundary, writers))
@@ -473,7 +471,7 @@ function test_log()
 
     @testset "a selection logs its entries' whole cells, read as the whole log reads them (§11.2)" begin
         function posed_run(; kw...)
-            sim = Simulation(Group((; c = PoseSource(), src = Sawtooth(1.0))); Δt_frame = 1//10)
+            sim = Simulation(Group((; c = PoseSource(), src = Sawtooth(1.0))); h_max = 1//10)
             init!(sim; log_max = 6, kw...)
             run!(sim; t_end = 3.0)
             sim
@@ -483,7 +481,7 @@ function test_log()
         asked = reads(pose = get_output("c", :pose), v = get_output("c", "pose.v"),
                       m = get_output("c", "pose.m"))
         a, b = series(whole, asked), series(selected, asked)
-        @test (a.t, a.frame, a.boundary) == (b.t, b.frame, b.boundary)
+        @test (a.t, a.boundary) == (b.t, b.boundary)
         @test a.columns == b.columns && length(a.t) > 6          # thinned, and every leaf derives
         # the pose cell's seven leaves, and nothing of `src`
         kept(sim) = sum(r -> sum(length, r; init = 0), values(sim.run.log.ranges))
@@ -494,7 +492,7 @@ function test_log()
 
     @testset "a read the log does not keep is refused, every miss collected; a part off refuses its reader (§11.2)" begin
         sim = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
-                               local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
+                               local_wires = ("src/q" => "s/sig",)); h_max = 1//10)
         init!(sim; log_signals = reads(armed = get_output("s", :armed)), log_status = false)
         run!(sim; t_end = 0.5)
         @test series(sim, reads(a = get_output("s", :armed))).a ==
@@ -515,7 +513,7 @@ function test_log()
     end
 
     @testset "a refused reservation leaves the old run, its log readable (§11.2, §9.8)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 0.5)
         old_run, before = sim.run, logged_cells(sim)
@@ -535,9 +533,9 @@ function test_log()
     end
 
     @testset "each door leaves the last run's log mapped while held, and the collector unmaps it once dropped (§11.2, §12.6)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         cp = checkpoint(sim)
         doors = (() -> init!(sim, set(u = (in = 1.0,))), () -> overlay!(sim),
                  () -> restore!(sim, cp), () -> restore!(sim, cp.state),
@@ -545,7 +543,7 @@ function test_log()
                  () -> init!(sim, set(u = (in = 1.0,)); log_signals = false, log_status = false,
                              trace = false))
         for door in doors
-            step!(sim; frames = 2)
+            step!(sim; steps = 2)
             held, old_bytes = held_through_door(sim, door)
             @test held
             mapped = Redstone.LOG_MAPPED[]
@@ -572,9 +570,9 @@ function test_log()
     end
 
     @testset "a door collects after its install once the logs map a sixteenth of memory past the mark (§11.2, §9.8)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         # at the limit and below it, measured from the mark; with no collection run
         GC.enable(false)
         local below, at, mark
@@ -608,7 +606,7 @@ function test_log()
                  () -> restore!(sim, cp), () -> restore!(sim, cp.state),
                  () -> replay!(sim, trace(sim)))
         for door in doors
-            step!(sim; frames = 2)
+            step!(sim; steps = 2)
             @test collected_at_door(sim, door)
             @test settles(() -> Redstone.LOG_KEPT[] == Redstone.LOG_MAPPED[])
         end
@@ -620,7 +618,7 @@ function test_log()
         script = """
             using Redstone
             import Redstone: Simulation, init!, set, run!, lifecycle, latest
-            sim = Simulation(Redstone.workload_loop(); Δt_frame = 1//1000)
+            sim = Simulation(Redstone.workload_loop(); h_max = 1//1000)
             init!(sim, set(u = (disturbance = 0.0,)))
             Threads.@spawn run!(sim; t_end = Inf)
             while lifecycle(sim) !== :running || latest(sim).boundary < 10_000
@@ -635,9 +633,9 @@ function test_log()
 
     @testset "a door that throws after its install leaves the reads on its unopened run's log, the old log replaced (§11.2, §12.6, D-527)" begin
         # Thrown in boundary zero, before its publication: both reads are empty.
-        sim = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        sim = Simulation(fed(Mine(), "sig"); h_max = 1//10)
         init!(sim, set(u = (in = false,)))
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         old_log = sim.run.log
         @test failure(() -> init!(sim, set(u = (in = true,)))) isa StepError
         @test lifecycle(sim) === :built && !isempty(old_log.pages) && sim.run.log !== old_log
@@ -645,9 +643,9 @@ function test_log()
         # Thrown after the model's door, before the trace header: boundary zero is read.
         rig = Rigged()
         point = set(u = (ref = 0.0,))
-        sim = Simulation(Deployment(build(feedback_model()); Δt_frame = 1//50, algorithm = rig))
+        sim = Simulation(Deployment(build(feedback_model()); h_max = 1//50, algorithm = rig))
         init!(sim, point)
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         old_log = sim.run.log
         rig.at_checkpoint[] = () -> error("cut before the header")
         failure(() -> init!(sim, point))
@@ -659,7 +657,7 @@ function test_log()
     @testset "a door's recording checks compile once, whatever read set it logs (§11.2, D-407)" begin
         # The doors' keyword bodies are out of `specialization_counts`' reach; the
         # positional helpers they hand the read set to are pinned.
-        sim = Simulation(feedback_model(); Δt_frame = 1//100)
+        sim = Simulation(feedback_model(); h_max = 1//100)
         authored = set(u = (ref = 0.0,))
         init!(sim, authored; log_signals = reads(a = get_output("sum", :e)))
         helpers = (Redstone._recording, Redstone._reserve_log)
@@ -670,7 +668,7 @@ function test_log()
     end
 
     @testset "a log past half of memory is reported once into the loop's cell (§11.2, §9.8)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)); log_max = 4)
         reserved = Redstone._reservation_bytes(sim.run.log)
         Redstone._report_log_memory!(sim.data_plane, sim.run.log, 2reserved)          # at half: silent
@@ -684,7 +682,7 @@ function test_log()
     end
 
     @testset "a door drops the advisory of the log it replaces, and a report made while stopped still arrives (§11.2, §11.8)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         attach!(sim, Pad("d"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         # the first door's advisory, as past half of a small machine
@@ -698,14 +696,14 @@ function test_log()
 
     # A Windows mapping commits its whole size at once, here half of memory.
     Sys.iswindows() || @testset "a door warns of a log past half the machine's memory, once, into the loop's cell (§11.2, §9.8)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         step!(sim)
         @test writer_status(latest(sim), "loop").totals.log_memory == 0     # the default, far below
         slot_bytes, total = sim.run.log.slot_bytes, Sys.total_memory()
         log_max = cld(total ÷ 2, slot_bytes)        # `log_max + 2` boundaries pass half
         init!(sim, set(u = (in = 0.0,)); log_max)
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         @test writer_status(latest(sim), "loop").totals.log_memory == 1
         d = only(d for status in status_series(sim).status
                    for d in writer_status(status, "loop").recent if d isa LogMemory)
@@ -716,7 +714,7 @@ function test_log()
     end
 
     @testset "a selection and the whole log allocate nothing in the loop under a finite bound (§9.8, §11.2)" begin
-        sim = Simulation(feedback_model(); Δt_frame = 1//100)
+        sim = Simulation(feedback_model(); h_max = 1//100)
         authored = set(u = (ref = 0.0,))
         configs = ((;), (log_signals = reads(e = get_output("sum", :e)),),
                    (log_signals = false, log_status = false))
@@ -734,7 +732,7 @@ function test_log()
     # --- the series over the log (§11.2, D-407) --------------------------------------
 
     @testset "columns are the comprehension's values, typed by the leaf (§11.2, D-407)" begin
-        sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(VectorPlant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         snapshots = published!(sim, 10)
         columns = series(sim, reads(q = get_output("c", :q), power = get_output("c", :power))).columns
@@ -745,30 +743,29 @@ function test_log()
         @test typeof(columns.power) === Vector{Float64}
         @test series(sim, reads()).t == [snapshot.t for snapshot in snapshots]
         @test series(sim, reads()).boundary == [snapshot.boundary for snapshot in snapshots]
-        # The stamps are the boundaries' own, read on a run whose t* boundary
-        # shares its frame's ordinal, so the frame and boundary columns differ.
+        # The stamps are the boundaries' own, read on a run with a t* boundary
+        # inside a step.
         stamped = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
-                                   local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
+                                   local_wires = ("src/q" => "s/sig",)); h_max = 1//10)
         init!(stamped)
         run!(stamped; t_end = 0.5)
         t★ = modes(stamped, "s").t_fired
         stamped_series = series(stamped, reads(armed = get_output("s", :armed)))
         @test stamped_series.t == [0.0, 0.1, 0.2, 0.3, t★, 0.4, 0.5]
-        @test stamped_series.frame == [0, 1, 2, 3, 4, 4, 5]
         @test stamped_series.boundary == 0:6
         @test stamped_series.columns.armed == [true, true, true, true, false, false, false]
         @test typeof(stamped_series.columns.armed) === Vector{Bool}
     end
 
     @testset "a leaf step reads one component (§14.4, D-276, D-407)" begin
-        sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(VectorPlant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         qs = [signal(snapshot, "c", :q) for snapshot in published!(sim, 10)]
         columns = series(sim, reads(q2 = get_output("c", "q[2]"))).columns
         @test columns.q2 == getindex.(qs, 2)
         @test typeof(columns.q2) === Vector{Float64}
         # A `.name` step and a two-index step on a struct port.
-        posed = Simulation(pose_model(); Δt_frame = 1//10)
+        posed = Simulation(pose_model(); h_max = 1//10)
         init!(posed)
         poses = [signal(snapshot, "c", :pose) for snapshot in published!(posed, 5)]
         columns = series(posed, reads(v = get_output("c", "pose.v"), m12 = get_output("c", "pose.m[1,2]"))).columns
@@ -779,7 +776,7 @@ function test_log()
     end
 
     @testset "labels and order are the set's (D-407)" begin
-        sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(VectorPlant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 0.5)
         columns = series(sim, reads(power = get_output("c", :power), q = get_output("c", :q),
@@ -788,32 +785,31 @@ function test_log()
         @test columns.input == fill(1.0, 6)
     end
 
-    @testset "a column reads as a property, after the four fields (§11.2, D-474)" begin
-        sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+    @testset "a column reads as a property, after the three fields (§11.2, D-474)" begin
+        sim = Simulation(fed(VectorPlant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 0.5)
         flight = series(sim, reads(power = get_output("c", :power), q = get_output("c", :q)))
         @test flight.power === getfield(flight, :columns).power
         @test flight.q === getfield(flight, :columns).q
-        @test flight.t === getfield(flight, :t) && flight.frame === getfield(flight, :frame)
-        @test flight.boundary === getfield(flight, :boundary)
+        @test flight.t === getfield(flight, :t) && flight.boundary === getfield(flight, :boundary)
         @test flight.columns === getfield(flight, :columns)
-        @test propertynames(flight) === (:t, :frame, :boundary, :columns, :power, :q)
+        @test propertynames(flight) === (:t, :boundary, :columns, :power, :q)
         @test @inferred((x -> x.power)(flight)) isa Vector{Float64}
         @test @inferred((x -> x.t)(flight)) isa Vector{Float64}
-        # The four field names are refused as labels by `series`, a mounted set's
+        # The three field names are refused as labels by `series`, a mounted set's
         # too, and never by `reads`, since trim's read set may label a read `t`.
-        for label in (:t, :frame, :boundary, :columns)
+        for label in (:t, :boundary, :columns)
             read_set = reads(; NamedTuple{(:q, label)}((get_output("c", :q), get_output("c", :power)))...)
             d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, read_set))
             @test d.reason === :reserved_label && d.label === label && d.observed === ReadSelector
         end
-        d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, at("c", reads(frame = get_output("", :q)))))
-        @test d.reason === :reserved_label && d.label === :frame
+        d = carried(@test_throws DiagnosticError{ReadSetMisuse} series(sim, at("c", reads(boundary = get_output("", :q)))))
+        @test d.reason === :reserved_label && d.label === :boundary
     end
 
     @testset "a series called at a time returns the row that held then, past an event at a doubled instant (§11.2)" begin
-        held = Series([0.0, 0.1, 0.25, 0.25, 0.3], [0, 1, 2, 2, 3], collect(0:4),
+        held = Series([0.0, 0.1, 0.25, 0.25, 0.3], collect(0:4),
                       (h = [1.0, 2.0, 3.0, 4.0, 5.0], armed = [false, false, false, true, true]))
         @test held(0.0) === (h = 1.0, armed = false) && held(0.3) === (h = 5.0, armed = true)
         @test held(0.2) === (h = 2.0, armed = false)          # between two boundaries, the earlier one's
@@ -823,7 +819,7 @@ function test_log()
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} held(t))
             @test (d.call, d.reason, d.argument, d.related) === (:Series, :range, :t, (0.0, 0.3))
         end
-        sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(VectorPlant(), "u"); h_max = 1//10)
         read_set = reads(power = get_output("c", :power))
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} series(sim, read_set)(0.0))
         @test d.related === nothing
@@ -833,28 +829,28 @@ function test_log()
     end
 
     @testset "two series are equal where their stamps and columns are, and hash alike (§11.2)" begin
-        flown(input) = (sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10);
+        flown(input) = (sim = Simulation(fed(VectorPlant(), "u"); h_max = 1//10);
                         init!(sim, set(u = (in = input,))); run!(sim; t_end = 0.5);
                         series(sim, reads(power = get_output("c", :power))))
         a, b = flown(1.0), flown(1.0)
         @test a == b && isequal(a, b) && hash(a) == hash(b) && a !== b
         @test a != flown(2.0)
-        @test a != Series(a.t, a.frame, a.boundary, (other = a.power,))
-        @test a != Series(a.t .+ 1, a.frame, a.boundary, a.columns)
+        @test a != Series(a.t, a.boundary, (other = a.power,))
+        @test a != Series(a.t .+ 1, a.boundary, a.columns)
         @test Set([a, b]) == Set([a])
     end
 
     @testset "empty before the first init!, typed all the same (§11.2, D-407)" begin
-        sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(VectorPlant(), "u"); h_max = 1//10)
         empty_series = series(sim, reads(q = get_output("c", :q), q2 = get_output("c", "q[2]")))
-        @test length(empty_series.t) == length(empty_series.frame) == length(empty_series.boundary) == 0
+        @test length(empty_series.t) == length(empty_series.boundary) == 0
         @test typeof(empty_series.columns) ===
               @NamedTuple{q::Vector{SVector{2,Float64}}, q2::Vector{Float64}}
         @test isempty(empty_series.columns.q) && isempty(empty_series.columns.q2)
     end
 
     @testset "a mount reads what its root-authored twin reads (§14.9, D-277)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         ys = [signal(snapshot, "c", :y) for snapshot in published!(sim, 10)]
         mounted = series(sim, at("c", reads(h = get_output("", :y), p = get_output("", :power)))).columns
@@ -864,7 +860,7 @@ function test_log()
     end
 
     @testset "refusals are the resolver's, collected (§14.4, §13.1, D-406, D-407)" begin
-        sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(VectorPlant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 0.5)
         d = only(diagnostics(failure(() -> series(sim, reads(x = get_state("c", :q))))))
@@ -886,25 +882,25 @@ function test_log()
     end
 
     @testset "the stride thins the columns with the log (§11.2)" begin
-        sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(VectorPlant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)); log_every = 3)
         run!(sim; t_end = 1.0)
         thinned = series(sim, reads(q = get_output("c", :q)))
         @test length(thinned.t) == length(thinned.columns.q) == length(status_series(sim).t)
-        @test thinned.frame == [0, 3, 6, 9, 10]
+        @test thinned.boundary == [0, 3, 6, 9, 10]
     end
 
     @testset "series is a stopped-sim read behind the §11.3 gate" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//100000)
         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                # 1 ms (§12.2), so the spin gets its turn on one thread
         init!(sim, set(u = (in = 0.0,)); log_max = 16)
         read_set = reads(y = get_output("c", :y))
         reserved = reads(t = get_output("c", :y))
         # A `t_end` no run reaches: the test's own stop ends the run, after a
-        # frame published and the checks.
+        # step published and the checks.
         task = Threads.@spawn run!(sim; t_end = 1.0e6)
-        while latest(sim).frame == 0 && !istaskdone(task)   # a missed start fails below, never hangs
+        while latest(sim).boundary == 0 && !istaskdone(task)   # a missed start fails below, never hangs
             yield()
         end
         # A reserved label is refused before the lifecycle; the refusal below
@@ -925,7 +921,7 @@ function test_log()
         # `_column` once per entry type, the type of the location an address
         # resolves to. The counts are read around calls on one simulation, so
         # the snapshot type is fixed.
-        sim = Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(VectorPlant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         run!(sim; t_end = 0.5)
         series(sim, reads(q = get_output("c", :q), power = get_output("c", :power)))
