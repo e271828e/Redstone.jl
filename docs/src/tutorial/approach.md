@@ -37,14 +37,15 @@ declares a component's events by name, each a [`StateEvent`](@ref) of two
 functions and the keyword `localized`. The [guard](@ref g-guard) watches the
 model, and the handler returns the new modes when the guard fires.
 
-`localized` says how precisely the event is timed. With `localized = false` the
-guard returns a `Bool`, checked at the end of each step, so the event lands at
-the first [boundary](@ref g-boundary) after the crossing. With
+`localized` says how precisely the event is timed. With `localized = false`
+the guard returns a `Bool`, checked at the end of each step, so the event
+lands at the first [boundary](@ref g-boundary) after the crossing. With
 `localized = true` the event is [localized](@ref g-localized). The guard
 returns a number, and the event fires when the number rises through zero. The
-framework finds the instant of the crossing inside the step and ends the step
-there. The build refuses a guard that returns the other type. This guard returns
-`h_ground - h`, which is negative in flight and positive below the ground.
+framework finds the instant of the crossing inside the step and divides the
+step there. The build refuses a guard that returns the other type. This guard
+returns `h_ground - h`, which is negative in flight and positive below the
+ground.
 
 ```@example approach
 import Redstone: AbstractComponent, StateEvent, x_init, m_init, u_types, y_types, y_state, state_events
@@ -168,13 +169,14 @@ flight
 The run ended by itself. The summary names what stopped it, a request from the
 output `y` of `stop` with the reason `"touchdown"`.
 
-The summary's [log](@ref g-log) line needs a word. The run took 290 659
-frames, and the log holds 65 538 [boundaries](@ref g-boundary), with the bytes
-it has written and the bytes it reserved. A log keeps a bounded number of
-boundaries. Each time it fills, it thins itself to every other boundary and
-goes on at twice the stride. The first and the last boundary always stay.
-This flight's log ends with a boundary every 10 or 20 ms, which is enough for
-every figure below. To keep them all, pass `log_max = Inf` to `init!`.
+The summary's [log](@ref g-log) line needs a word. The run took a step every
+2.5 ms, some 290 000 in all, and the log holds 65 538
+[boundaries](@ref g-boundary), with the bytes it has written and the bytes it
+reserved. A log keeps a bounded number of boundaries. Each time it fills, it
+thins itself to every other boundary and goes on at twice the stride. The
+first and the last boundary always stay. This flight's log ends with a
+boundary every 10 or 20 ms, which is enough for every figure below. To keep
+them all, pass `log_max = Inf` to `init!`.
 
 ## The stop
 
@@ -210,10 +212,10 @@ t_stop = termination(flight).t
 (step_start = floor(400 * t_stop) / 400, stop = t_stop, planned_end = ceil(400 * t_stop) / 400)
 ```
 
-The stop falls between two tops of [frames](@ref g-frame), 1.8 ms into a frame
-of 2.5 ms. The localized event ended the step at the crossing, and the
-crossing is the run's last boundary. A non-localized event would have fired at
-the frame top after it, with the aircraft below the ground.
+The stop falls inside a step of 2.5 ms, 1.8 ms after its start. The localized
+event divided the step at the crossing, and the stop request ended the run
+there. The crossing is the run's last boundary. A non-localized event would have
+fired at the step's planned end, with the aircraft below the ground.
 
 ## The descent
 
