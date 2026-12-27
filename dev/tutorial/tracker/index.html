@@ -3,7 +3,7 @@
 import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps, sensing, cascade, actuators, feedback_wires,
                          sensor_multipliers, sensor_noise_psd, cruise
 
-aircraft = Simulation(Longitudinal(); Δt_frame = 1//100)
+aircraft = Simulation(Longitudinal(); h_max = 1//100)
 solution = trim!(aircraft, level_flight()).solution
 linearization = linearize(aircraft, longitudinal_taps())</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Linearization: 5 states, 2 inputs, 2 outputs
   states:
@@ -85,7 +85,7 @@ function design_loop(linearization)
                          &quot;plant/V&quot; =&gt; &quot;z_pack/V&quot;, &quot;x_pack/y&quot; =&gt; &quot;lqr/x&quot;, &quot;z_pack/y&quot; =&gt; &quot;lqr/z&quot;,
                          &quot;z_ref_pack/y&quot; =&gt; &quot;lqr/z_ref&quot;, &quot;lqr/u&quot; =&gt; &quot;u_unpack/u&quot;,
                          &quot;u_unpack/δe&quot; =&gt; &quot;plant/δe&quot;, &quot;u_unpack/δt&quot; =&gt; &quot;plant/δt&quot;))
-end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">design_loop (generic function with 1 method)</code></pre><p>The loop rests at the trim, with the references at the trim&#39;s altitude and airspeed. Its <a href="../../glossary/#g-taps">tap set</a> takes the aircraft&#39;s five states and adds the tracker&#39;s two integral terms. The tracker&#39;s state is a vector, and <code>&quot;[1]&quot;</code> and <code>&quot;[2]&quot;</code> select its entries. The inputs are the two references.</p><pre><code class="language-julia hljs">loop = Simulation(design_loop(linearization); Δt_frame = 1//100)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">design_loop (generic function with 1 method)</code></pre><p>The loop rests at the trim, with the references at the trim&#39;s altitude and airspeed. Its <a href="../../glossary/#g-taps">tap set</a> takes the aircraft&#39;s five states and adds the tracker&#39;s two integral terms. The tracker&#39;s state is a vector, and <code>&quot;[1]&quot;</code> and <code>&quot;[2]&quot;</code> select its entries. The inputs are the two references.</p><pre><code class="language-julia hljs">loop = Simulation(design_loop(linearization); h_max = 1//100)
 init!(loop, combine(set(u = (h_ref = 1000.0, V_ref = 50.0)), at(&quot;plant&quot;, set(x = (θ = solution.θ,)))))
 closed = linearize(loop, taps(x = (; get_state(&quot;plant&quot;, (:V, :γ, :θ, :q, :h))...,
                                    q_δe = get_state(&quot;lqr&quot;, &quot;[1]&quot;), q_δt = get_state(&quot;lqr&quot;, &quot;[2]&quot;)),
@@ -210,9 +210,9 @@ mode_selection() =
                            set(u = (δe_pilot = solution.δe, δt_pilot = solution.δt, mode = MANUAL)))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">manual (generic function with 1 method)</code></pre><h2 id="The-climb-under-each-controller"><a class="docs-heading-anchor" href="#The-climb-under-each-controller">The climb under each controller</a><a id="The-climb-under-each-controller-1"></a><a class="docs-heading-anchor-permalink" href="#The-climb-under-each-controller" title="Permalink"></a></h2><p>Now the comparison. Fly chapter 5&#39;s climb of 50 m on this model twice, once under each controller. The mode goes in the condition, so the controller is in command well before the reference steps at 5 s. The function takes the model and the condition, and the last section calls it again.</p><pre><code class="language-julia hljs">import Redstone: step!, stage!, run!, override, series, reads
 
 function climb(model, condition)
-    sim = Simulation(model; Δt_frame = 1//400, Δt_base = 1//200)
+    sim = Simulation(model; h_max = 1//400, Δt_base = 1//200)
     init!(sim, condition)
-    step!(sim; t_to = 5)
+    step!(sim; t_until = 5)
     stage!(sim, &quot;h_ref&quot; =&gt; 1050.0)
     run!(sim; t_end = 120)
     series(sim, reads(get_output(&quot;plant&quot;, (:h, :V))))
@@ -244,20 +244,20 @@ fig</code></pre><img src="aa41c176.png" alt="Example block output" width="720" h
               60 =&gt; &quot;h_ref&quot; =&gt; 1050.0, 65 =&gt; &quot;mode&quot; =&gt; TRACKER, 120 =&gt; &quot;mode&quot; =&gt; CASCADE,
               150 =&gt; &quot;mode&quot; =&gt; TRACKER, 180 =&gt; &quot;mode&quot; =&gt; MANUAL)
     for (t, write) in writes
-        step!(sim; t_to = t)
+        step!(sim; t_until = t)
         stage!(sim, write)
     end
     run!(sim; t_end = 190)
 end
 
-sim = Simulation(flight_modes(solution, linearization); Δt_frame = 1//400, Δt_base = 1//200)
+sim = Simulation(flight_modes(solution, linearization); h_max = 1//400, Δt_base = 1//200)
 init!(sim, manual(solution))
 fly_tour!(sim, solution)
-sim</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Simulation: stopped, frame 76000 at t = 190.0
+sim</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Simulation: stopped at t = 190.0
   input mode: live
-  deployment: Deployment(Δt_frame = 1//400, Δt_base = 1//200, h_max = 1//400, RK4())
+  deployment: Deployment(h_max = 1//400, Δt_base = 1//200, RK4())
   termination: EndTimeReached at t = 190.0
-  log: 65537 boundaries, 51.126 MiB written, 51.127 MiB reserved
+  log: 65537 boundaries, 50.626 MiB written, 50.627 MiB reserved
   devices: none
   status: FrameworkStatus(2 writers, no occurrences, unpaced)
   warnings: none</code></pre><p>Read the latched mode, the selected commands, the elevator behind its actuator and the altitude from the <a href="../../glossary/#g-log">log</a>. The table lists each instant where the latched mode changes, the mode from then on, and how far each selected command moves at that instant.</p><pre><code class="language-julia hljs">flight = series(sim, reads(mode = get_output(&quot;selection/latch&quot;), δe = get_output(&quot;selection/select_δe&quot;),
@@ -285,4 +285,4 @@ largest_change(column, t_from, t_to) = maximum(abs, diff(column[window(t_from, t
 
 shipped = climb(RedstoneExamples.flight_modes(solution, linearization),
                 override(RedstoneExamples.manual(solution), set(u = (mode = RedstoneExamples.TRACKER,))))
-shipped.h == by_tracker.h</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">true</code></pre><p>From here on, import the shipped names, the three modes among them.</p><pre><code class="language-julia hljs">import RedstoneExamples: flight_modes, manual, MANUAL, CASCADE, TRACKER</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../replay/">« 8. The flight, again</a><a class="docs-footer-nextpage" href="../../api/">API »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Sunday 27 December 2026 09:12">Sunday 27 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+shipped.h == by_tracker.h</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">true</code></pre><p>From here on, import the shipped names, the three modes among them.</p><pre><code class="language-julia hljs">import RedstoneExamples: flight_modes, manual, MANUAL, CASCADE, TRACKER</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../replay/">« 8. The flight, again</a><a class="docs-footer-nextpage" href="../../api/">API »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Sunday 27 December 2026 19:35">Sunday 27 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
