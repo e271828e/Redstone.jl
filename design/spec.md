@@ -282,11 +282,10 @@ integrator advances in one piece. A step is one substep unless a localized event
 
 A run starts at its origin `t₀`. The base ticks lie at `t₀ + n·Δt_base` for
 n = 0, 1, 2 and so on, and every discrete schedule falls on them
-([§6.3][s6-3]). A [due](#g-due) instant is a base tick at which some discrete
+([§6.3][s6-3]). A [due instant](#g-due-instant) is a base tick at which some discrete
 component is scheduled to run. **No step crosses a due instant**
-([D-449][d-449], [D-577][d-577]). The due instants are therefore the
-[mandatory instants](#g-mandatory-instant) of a run. A base tick at which no
-component is due is no mandatory instant.
+([D-449][d-449], [D-577][d-577]). A base tick at which no component is due
+ends no step.
 
 Each scheduled instant is computed from its own index, never accumulated
 ([§10.4][s10-4], [D-445][d-445]). The origin `t₀` is an exact
@@ -363,7 +362,7 @@ when outside values enter and what else may influence a run.
 A one-step method advances the continuous state across each step. The method
 is chosen at deployment, either a fixed-step method or an adaptive one
 ([§10.2][s10-2], [D-017][d-017], [D-442][d-442], [D-461][d-461]). **A fixed-step method takes the span between two
-consecutive [due](#g-due) instants (the instants at which some discrete
+consecutive [due instants](#g-due-instant) (the instants at which some discrete
 component is scheduled to run) in the fewest equal
 steps no longer than the deployment's step bound `h_max`** ([D-449][d-449]).
 A span of length `l` thus takes `N = ⌈l / h_max⌉` steps of `l / N`. The bound
@@ -2042,7 +2041,7 @@ component's stages and update run.
 [Frames](#g-frame) (the fixed periods of the run) are counted by the frame
 index `k`, and base ticks by the [tick index](#g-tick-index) `n`, the base
 tick at `t₀ + n·Δt_base`. The two counts are independent. A base tick at
-which some component is due is a [due](#g-due) instant. Every due instant
+which some component is [due](#g-due) is a [due instant](#g-due-instant). Every due instant
 is a boundary, and no other base tick is one ([§2.1][s2-1]). A boundary that
 is no due instant has no tick index. That covers a frame top or step end
 where nothing is due, and a boundary at a [localized](#g-localized) event
@@ -5414,11 +5413,11 @@ Simulation(world; kw...)      # calls build first
 **A `Simulation` runs a `Model{Float64}` and nothing else** ([D-317][d-317]). The
 nominal activation is the only one that runs in real time ([§9.5][s9-5]), so the
 constraint sits as a type on the one constructor that owns a loop. A `Model`
-at another scalar is written to, evaluated and stepped frame by frame, with no
+at another scalar is written to, evaluated and [stepped](#g-step), with no
 ticks and no events. A service's scratch is a `Model` too, at either scalar,
 and nothing steps it ([§14.8][s14-8]).
 
-Across frames, such a model integrates the continuous dynamics with every
+Across steps, such a model integrates the continuous dynamics with every
 discrete output held at the value `init!` established ([§9.4][s9-4],
 [D-481][d-481]). Its continuous state is the nominal model's until a tick
 changes a discrete output on the nominal model, or an event fires there.
@@ -5436,9 +5435,9 @@ constructor adopts no state, so the first [door](#g-door) (an entry point that
 builds a run) would overwrite that boundary unseen. A model that is not
 consistent holds nothing to keep, and the first door writes every part of its
 state. The model's [diagnostic cell](#g-diagnostic-cell) (a writer's own holding place for
-runtime diagnostics) is kept, so the reports of its standalone frames reach
+runtime diagnostics) is kept, so the reports of its standalone steps reach
 the simulation's first status. A simulation never shares its model, and its entry points are the
-only way in: on a claimed model a direct call of `init!`, `frame!`, `apply!` or
+only way in: on a claimed model a direct call of `init!`, `step!`, `apply!` or
 the restore door is refused as `ArgumentInvalid`, and a state prepared on a
 standalone model enters a simulation through a restore door, never through the
 constructor.
@@ -5523,20 +5522,14 @@ the activation at `T` ([§9.5][s9-5], [D-320][d-320]). Two
 `Deployment`s compare as values, which is what replay's header check reads
 ([§12.7][s12-7]).
 
-**A `Deployment` fixes three time quantities** ([D-443][d-443],
-[D-449][d-449]). The [frame period](#g-dt_frame) `Δt_frame` (the spacing of
-the loop's frame tops) fixes where root inputs land and how often the run
-meets the outside. The base tick `Δt_base` is the lattice of the discrete
-tier ([§6.3][s6-3]). The step bound `h_max` is the longest step the method
-may take, under every method ([§10.5][s10-5]). The three stand in no required
-ratio ([D-445][d-445], [D-449][d-449]). `Δt_frame` belongs to the `Deployment`
-because it moves the trajectory. The simulation owns the activities keyed to
-the frame, never the frame. `Δt_frame` has no default and is required of the
-caller, since a domain rate is not a framework default. An adaptive method
-adds a fourth, the floor `h_min`, below.
+**A `Deployment` fixes the step bound and the base tick** ([D-449][d-449],
+[D-577][d-577]), and an adaptive method adds the floor `h_min`, below. The step bound
+`h_max` is the longest step the method may take, under every method
+([§10.5][s10-5]). The base tick `Δt_base` is the lattice of the discrete tier
+([§6.3][s6-3]). The two stand in no required ratio ([D-445][d-445], [D-449][d-449]).
 
 **`Δt_base` comes from the keyword or from the structure's anchors, and
-never from `Δt_frame`** ([D-484][d-484]). The keyword takes an integer or a
+never from `h_max`** ([D-484][d-484]). The keyword takes an integer or a
 `Rational`. What its absence means depends on what the structure holds:
 
 | the structure holds | keyword absent | keyword given |
@@ -5567,41 +5560,40 @@ warning ([D-485][d-485]). `show(::Deployment)` states the value (below).
 
 **With neither, the deployment binds no base tick** ([D-484][d-484]). The structure
 then holds no discrete component. The `Deployment`'s `Δt_base` is `nothing`,
-and the loop counts in `Δt_frame` ([§10.5][s10-5]).
+and the loop counts in no base tick ([§10.5][s10-5]).
 
 **A given `Δt_base` is checked against the pool and recorded as given,
 whatever the structure holds** ([D-484][d-484]). Where no discrete component reads
 it, the deployment still records and compares it, as it does `h_min` under a
 fixed-step method.
 
-**`h_max` is an optional exact time that need divide neither period**
-([D-449][d-449]). It takes the values `Δt_frame` takes. A fixed-step method
-takes each span between two [mandatory instants](#g-mandatory-instant) (the
-frame tops and the due instants) in the fewest equal steps it allows
-([§10.5][s10-5]). Without it a span is one step. **The deployment records the
-bound resolved, the lesser of `h_max` and `Δt_frame`** ([D-449][d-449]). A
-bound at or above the frame splits no span, so an absent bound, a bound at
-the frame and one above it are one trajectory and compare as one value.
-`companions/time_quantities.md` works the choice between a shorter frame and
-a bound.
+**`h_max` is a required exact time that need divide nothing** ([D-449][d-449],
+[D-578][d-578]). An absent one is refused with the reason `:missing`, since a domain
+rate is not a framework default. A fixed-step method takes each
+[span](#g-span) (the stretch between two [due instants](#g-due-instant)) in the fewest
+equal steps it allows, and with nothing discrete each step is `h_max` long
+([§10.5][s10-5]). An adaptive method takes no step longer than it. No input
+lands and no stop is read until a step ends, so `h_max` also bounds how long
+either waits, in simulated time. The deployment holds and compares the value
+given. `companions/time_quantities.md` works the choice of each time quantity.
 
 **`h_min` is an optional exact time, the floor of a proposing method's step,
 which that method requires** ([§10.2][s10-2], [D-460][d-460]). It takes the
-values `h_max` takes. **A floor above half the resolved `h_max` is
+values `h_max` takes. **A floor above half of `h_max` is
 refused** ([D-463][d-463]). A step at the floor can be up to just under `2·h_min`
 long ([§10.2][s10-2]), and the refusal keeps that step within the bound. The
-algorithm's token states whether its method proposes. A fixed-step method
+token of an algorithm states whether its method proposes. A fixed-step method
 leaves the floor unused, as a model with no localized event leaves
 `localization_budget`, and the deployment still records and compares it.
-`attempt_budget`, 7 by default, bounds the attempts of one step before its
+`attempt_budget`, 7 by default, bounds the attempts of one substep before its
 next attempt is at the floor.
 
 **A `Deployment` holds its time quantities exact and compares them
 exact** ([D-454][d-454]). The lattices, the step counts and every coincidence
 are decided on the exact values ([§10.5][s10-5]), so the exact value is the
 one that fixes the trajectory. Two values that round to one `Float64` are
-therefore two deployments. At a 1 s frame, `h_max = 1//3` takes three steps
-a frame. `h_max = Rational(1/3)`, a binary fraction just below a third, takes
+therefore two deployments. Over a span of 1 s, `h_max = 1//3` takes three
+steps. `h_max = Rational(1/3)`, a binary fraction just below a third, takes
 four. Where the loop needs a time in seconds, it reads the `Float64` nearest
 the exact value.
 
@@ -5626,10 +5618,9 @@ Resolution is therefore one division pair per anchor and one multiply-add per
 component. `D₀(a)` and `Φ₀(a)` must both come out exact integers. Otherwise the
 result is a `DeploymentInvalid`, naming the anchor with its declaring scope
 and key from the rate-chain column. **The multiply-add runs in checked
-`Int`, and a divisor past `Int` is the lattices' refusal on `Δt_base`**
+`Int`, and a divisor past `Int` is refused on `Δt_base`**
 ([D-459][d-459]). Since `Φ₀ < D₀`, such a divisor counts a period past `Int` in base
-ticks, and so in [`Δt_unit`](#g-dt_unit) (the exact unit the loop counts in,
-[§10.5][s10-5]). The per-component
+ticks, the unit the loop counts in ([§10.5][s10-5]). The per-component
 triples are the content of the `Schedule`, which the constructor builds and
 the `Deployment` carries.
 
@@ -5651,40 +5642,42 @@ base tick serves. Every count the binding forms is least at that point:
 | the caller's choice | what it scales | least at |
 |---|---|---|
 | `Δt_base = gcd(pool)/Q` | every anchor's and component's `D₀` and `Φ₀`, by `Q` | `Q = 1` |
-| `Δt_frame` | the frame and the base tick in `Δt_unit`, each at least one unit ([§10.5][s10-5]) | `Δt_frame = Δt_base`, one unit each |
-| `h_max` | the steps of one frame | absent, one step |
+| `h_max` | the steps of one span, under a fixed-step method | the longest span or more, one step |
 
 If any choice binds, this one does, since each of its counts is no larger. If
 this one fails, every other fails on the same count. The structure step runs
 the counts as one trial and refuses a failure at the build ([§9.1][s9-1]). A
 built structure therefore has a deployment, and every `DeploymentInvalid`
-names a keyword the caller can change to repair it. A component's divisor of
-`typemax(Int)` itself is the one exception. It fits an `Int` and leaves no room for the
-one frame that the loop indexes past it, so the build takes it and every
-deployment refuses it ([D-572][d-572]).
+names a keyword the caller can change to repair it. The one exception is a
+divisor so large that the first due instant and one period past it do not fit
+an `Int` together, as a divisor above `typemax(Int) ÷ 2` at phase 0. The loop
+looks one period past the instant it stands at, so the build takes such a
+divisor and every deployment refuses it ([D-572][d-572]).
 
 **Deployment validation is collected like its declarative siblings**
 ([§13.1][s13-1], [D-229][d-229]). Violations are collected and reported as
 `DeploymentInvalid` ([Appendix C][sC]), carrying parameter, value and the
 violated constraint:
 
-- a `Δt_frame`, a `Δt_base` or an `h_max` that is not positive and finite,
+- an absent `h_max` ([D-578][d-578]);
+- an `h_max` or a `Δt_base` that is not positive and finite,
   or that `Rational{Int}` cannot hold, each checked on its own
   ([D-445][d-445], [D-449][d-449], [D-459][d-459]);
 - a non-dividing anchor period or offset;
-- a `Δt_base` under which `Δt_unit` is too fine to index one frame in an
-  `Int`, or under which a component's divisor leaves `Int`
-  ([§10.5][s10-5], [D-445][d-445], [D-459][d-459]). **Under a derived
-  `Δt_base` this refusal names `Δt_frame`**, with the derived value in hand
-  ([D-486][d-486]). No coarser base tick is admissible there, so the frame is the
-  keyword that repairs it;
-- an `h_max` too fine to count the steps of one frame in an `Int`
-  ([§10.5][s10-5], [D-449][d-449]);
+- a `Δt_base`, given or derived, on which the clock's integers cannot count the
+  schedule ([§10.5][s10-5], [D-445][d-445], [D-459][d-459], [D-578][d-578]). Under a
+  derived one the message says so and points at the anchors, since no coarser
+  base tick is admissible there;
+- an `h_max` too fine to count the steps of one span, under a fixed-step method
+  ([§10.5][s10-5], [D-449][d-449], [D-578][d-578]);
 - an `h_min` taken as `h_max` is and refused alike, one absent under a
-  proposing method, or one above half the resolved `h_max` ([D-460][d-460],
+    proposing method, or one above half of `h_max` ([D-460][d-460],
   [D-463][d-463]);
 - a value that is not an algorithm;
-- **a `localization_tol` that is not positive and finite** ([D-470][d-470]);
+- **a `localization_reltol` or a `localization_abstol` that is not positive and
+  finite** ([D-470][d-470], [D-582][d-582]);
+- both of the two given, with the reason `:both_given`, since they are two forms
+  of one width ([§10.4][s10-4], [D-582][d-582]);
 - a `localization_budget`, a `firing_budget` or an `attempt_budget` that is
   not an integer ≥ 1.
 
@@ -5758,24 +5751,12 @@ A `Deployment`'s one-line form gives its time quantities and its algorithm.
   edges between the outputs table and the events table. The edges are derived
   from the structure's connections and the producers' stage-2 names
   ([D-261][d-261]).
-- **`show(::Deployment)` states the steps per frame** a fixed-step method
-  takes in a frame no due instant falls inside, under its parameters
-  ([D-449][d-449]). It then names every discrete component whose due
-  instants fall inside frames. Such a frame splits into spans, each taken in
-  its own equal steps, so it never takes fewer. The line is how a user learns
-  that the schedule splits steps, and construction raises no warning for a
-  split. Where a component splits frames, the line calls its count the steps
-  per unsplit frame, which stays true when every frame holds a due instant.
-  It costs one check per component, since a component's ticks all
-  fall on frame tops exactly when the frame divides its period and its
-  offset. Under a proposing method the line states a range instead,
-  `N to M, as proposed`. `N` is the fixed-step count, and `M` is
-  `⌊Δt_frame / h_min⌋`, raised to `N` where it falls below ([D-460][d-460]).
-- **`show(::Deployment)` prints the three time quantities exact**, as the
-  deployment holds and compares them ([D-454][d-454]). It prints `Δt_base`
+- **`show(::Deployment)` prints its time quantities exact**, as the
+  deployment holds and compares them ([D-454][d-454]). It prints `h_max`, `Δt_base`
   where the deployment binds one and `h_min` exact where one is set, then the
   algorithm. The REPL heading adds `firing_budget`,
-  `localization_tol`, `localization_budget` and `attempt_budget`. Two
+  the localization tolerance the deployment holds, `localization_budget` and
+  `attempt_budget`. Two
   deployments that compare unequal never print alike.
 - **`show(::Deployment)` prints the schedule under the symbols above**, in
   a block of its own under `schedule:` ([D-471][d-471]). The anchor
@@ -5791,7 +5772,7 @@ A `Deployment`'s one-line form gives its time quantities and its algorithm.
   ([D-496][d-496]). The heading still counts the rate scopes. Such a schedule comes
   from a structure with no discrete component, whatever rate scopes and
   anchors its assemblies declare. Nothing ticks there. The loop reads no
-  base tick ([§10.5][s10-5]), and a rate scope frames only the discrete components
+  base tick ([§10.5][s10-5]), and a rate scope times only the discrete components
   beneath it. `show(::Structure)` prints the anchors and the rate scopes as
   declared, and `show(::Schedule)` prints each scope's counts.
 - **`show(::Deployment)` prints each `Δt` and `τ` exact**, as `D₀·Δt_base`
@@ -5817,20 +5798,10 @@ at most 100 base ticks**
 ([D-257][d-257]). Otherwise `show` prints the hyperperiod's length and
 "chart omitted".
 
-**`show(::Deployment)` draws its chart against the frame tops, one column
-per `Δt_unit`** ([D-471][d-471]). `Δt_unit` is `gcd(Δt_frame, Δt_base)`, the unit
-the loop counts in ([§10.5][s10-5]). A frame top
-can fall between two base ticks, so a column per base tick has no place for
-it. The chart spans the joint period, the least common multiple of the
-hyperperiod and `Δt_frame` taken in time. The frame tops and the ticks
-repeat together there, and over no shorter span. The first row marks the
-frame tops, in every chart, also where every column is one. A component's
-row marks each base tick as due or not due, and leaves blank a column that
-is no base tick. **The guard stays binary, at 100 columns of the joint
-period** ([D-471][d-471]). Past it `show` prints the span's length and
-"chart omitted". A deployment with no discrete component prints no chart.
-`show(::Schedule)` keeps the tick chart over one hyperperiod, since a
-`Schedule` holds neither `Δt_frame` nor `Δt_base`.
+**`show(::Deployment)` draws the chart that `show(::Schedule)` draws** ([D-585][d-585]),
+under the same guard. Its columns are the base ticks of one hyperperiod, and
+the boundaries where a step ends between two of them have no place in it. No
+line counts those steps, since the count differs from one span to the next.
 
 #### Grid diagnostics
 
@@ -7059,7 +7030,7 @@ loop changing.
 The seam contract has four clauses.
 
 - The backend advances by arbitrary `h`. The loop needs this anyway. It ends
-  a step at every [due](#g-due) instant (an instant at which a discrete
+  a step at every [due instant](#g-due-instant) (an instant at which a discrete
   component is scheduled to run), so that [ticks](#g-tick) land on
   [boundaries](#g-boundary), and it divides the span between two such
   instants into equal steps under a fixed-step method ([§10.5][s10-5],
@@ -7286,7 +7257,7 @@ no error control under the default.
 grid parameters fix) ([D-442][d-442]). **`RK4()` is the default**
 ([D-442][d-442]). **A fixed-step instance carries no step** ([D-449][d-449]).
 The longest step is the deployment's `h_max`, which bounds every method, and
-a fixed-step method takes each [span](#g-mandatory-instant) (the stretch
+a fixed-step method takes each [span](#g-span) (the stretch
 between two due instants) in the fewest equal steps it allows
 ([§9.2][s9-2], [§10.5][s10-5]). An instance carries what the deployment fixes
 for its method alone, such as an adaptive method's tolerances. **The token
@@ -7859,8 +7830,8 @@ boundary at `t₀`). It falls out of the ordinary gate at tick index 0.
 
 #### Spans, steps and the clock
 
-The [mandatory instants](#g-mandatory-instant) are the due
-instants, and a span runs from one to the next, the first from the origin ([§2.2][s2-2]). The loop
+A [span](#g-span) runs from one [due instant](#g-due-instant) to the next, the
+first from the origin ([§2.2][s2-2]). The loop
 advances from due instant to due instant by [steps](#g-step), one pass of the
 loop each. A fixed-step backend
 takes a span of exact length `l` in `N = ⌈l / h_max⌉` equal steps of `l / N`
@@ -7954,8 +7925,8 @@ write an instant, as `k * 0.1` for a tick at `k//10`. A sum such as
 halts of `step!` read the same width ([§12.6][s12-6]).
 
 **The width is no use where the steps are no longer than it** ([D-579][d-579]).
-At a Unix time 4 ulps are about a microsecond. A run of such steps can halt one
-step short of the instant asked for, an error's `t_entry` among them
+At a Unix time 4 ulps are about a microsecond. A run of such steps can halt
+short of the instant asked for, an error's `t_entry` among them
 ([§13.4][s13-4]).
 
 #### How far a run goes
@@ -9743,15 +9714,13 @@ does not have. The findings below are read under that scope.
 
 ### 11.5 Inbound: the input trace
 
-The input [trace](#g-trace) is the sequence of [drained](#g-drain), writer-tagged [batches](#g-batch) per [frame](#g-frame).
+The input [trace](#g-trace) is the sequence of [drained](#g-drain), writer-tagged [batches](#g-batch), each kept with the time of its drain.
 Each batch is tagged by the [device](#g-device) or the
 [harness writer](#g-harness-writer) that staged it. A device is any attached
 participant in the periphery, and a batch is its staged set of writes. The
-harness writer is the framework-owned write path `stage!(sim, …)`. A frame is
-one iteration of the loop, its drain followed by the boundaries it integrates
-to, each one published.
-The drain is the act that opens a step and applies staged writes to the root
-inputs. The trace extends the determinism ([§10.7][s10-7]) end-to-end. [Replay](#g-replay) re-runs the
+harness writer is the framework-owned write path `stage!(sim, …)`. The drain is
+the act that opens a [step](#g-step) (one pass of the loop) and applies staged
+writes to the root inputs. The trace extends the determinism ([§10.7][s10-7]) end-to-end. [Replay](#g-replay) re-runs the
 ordinary loop on a recorded input trace. Replaying a recorded interactive
 session reproduces the trajectory bit-identically ([§2.4][s2-4]), with staging fed from
 the recording, so no device or mapping feeds the inputs ([D-218][d-218]).
@@ -9814,19 +9783,20 @@ are.
 #### The header
 
 The [trace header](#g-trace-header) is the trace's fixed preamble. A [checkpoint](#g-checkpoint) is the `Model`'s
-state at a frame top as one value. **The header is the checkpoint `init!` takes
+state at a boundary where a run rests, as one value. **The header is the checkpoint `init!` takes
 at the end of [boundary zero](#g-boundary-zero)** (the initialization boundary at `t₀`), after the
 first snapshot is published ([D-274][d-274]). `overlay!` takes it the same way,
 after the overlaid state settles and publishes ([§12.6][s12-6], [D-429][d-429]). A checkpoint
 holds the flat buffer `x`, the `s` and `m` stores, the whole [signal table](#g-signal-table) (the collection of cells
 holding every signal), the guard [priors](#g-prior), the stepper's carried state,
-`t` and `t₀`, the frame and boundary counters, and the [deployment](#g-deployment) ([D-319][d-319], [D-452][d-452]).
+`t` and `t₀`, the boundary ordinal, the run's `land_at` instants, the time of
+the last drain the state has seen, and the [deployment](#g-deployment) ([D-319][d-319], [D-452][d-452], [D-579][d-579], [D-584][d-584]).
 The deployment is the scalar-free artifact the grid
 parameters fix, and it holds the [`Build`](#g-build) (the artifact `build(world)` produces)
 whose [fingerprint](#g-fingerprint) (its structural layout) a restore compares.
 A prior is an event's stored predicate sample from the previous
 boundary. The [executor](#g-executor)'s clock holds `t` and `t₀`, and the [`Run`](#g-run) (the state one
-run owns, a `Simulation` field) holds the frame index and the boundary ordinal
+run owns, a `Simulation` field) holds the ordinal, the instants and the last drain
 ([D-317][d-317]). The executor is the compiled form of the stage execution order. The
 header holds the stores and the cells of the [root inputs](#g-root-input) (the root component's
 own input faces) as values, never the sparse authored overlay. Replay must
@@ -9839,9 +9809,10 @@ services own root-input initialization ([§14.6][s14-6]), and the checkpoint's t
 the values they wrote. The deployment and its build's fingerprint are the parts of the
 header replay compares rather than restores ([§12.7][s12-7]).
 
-The deployment comes from [§9.2][s9-2]. It carries `Δt_frame`, `Δt_base`, the
+The deployment comes from [§9.2][s9-2]. It carries `Δt_base`, the
 step bound `h_max`, the step [floor](#g-floor) `h_min`, the algorithm with its tolerances,
-the attempt budget ([§10.2][s10-2], [D-460][d-460]), the localization tolerance, `localization_budget` ([§10.4][s10-4]) and
+the attempt budget ([§10.2][s10-2], [D-460][d-460]), the localization tolerance,
+relative or absolute, `localization_budget` ([§10.4][s10-4]) and
 `firing_budget` ([§10.6][s10-6], [D-254][d-254]). **The fingerprint is read off the build when it is
 compared, and no state stores it** ([D-557][d-557]). It is the
 component-path list, the cell-size list and the root-input faces the
@@ -9869,11 +9840,11 @@ recomputable" (below) requires.
 #### The `Trace` value
 
 **`Trace` is that fixed header, the fixed list `schemas`, the list
-`batches` and its length** ([D-524][d-524]). A trace records a `Simulation`, which runs
+`batches`, and three facts about how far the recording ran** ([D-524][d-524]). A trace records a `Simulation`, which runs
 only a `Model{Float64}`, so `Trace` takes no scalar parameter ([D-317][d-317]).
 **`trace(sim)` decodes the run's bytes into a `Trace`, an immutable value, at
-each call** ([D-543][d-543]). The run's own trace holds the same header, the same
-`schemas` and the same length beside its pages, and no reader holds it.
+each call** ([D-543][d-543]). The run's own trace holds the same header and the same
+`schemas` beside its pages, and no reader holds it.
 **`trace(sim)` is refused as `ServiceLifecycle` while the simulation runs**
 ([D-543][d-543]), as the reads of the state and of the log are ([§12.6][s12-6]). The loop
 writes the pages then, and a decode beside it could return a record half
@@ -9883,15 +9854,22 @@ value decodes to its face's declared type, which the `Build` fixes
 decode needs no writer. The
 header is written once, by the [door](#g-door) that builds the run (`init!`, `overlay!`,
 `restore!` or `replay!`, [§12.6][s12-6]), and never again, which is what makes it an artifact. The
-run's records grow at every drain. The length is the frame
-index of the last drain on the live trace ([D-217][d-217], [D-260][d-260]), frozen into the value
-`trace(sim)` hands back. It advances at the top of each drain, and the frame
-ordinal every record of that drain carries is this frame index ([D-260][d-260]). Under
-`init!` that is the number of drains since the header was taken. A trace that
-`restore!` opens starts at the checkpoint's frame, so its records keep the
-trajectory's own frame indices ([D-274][d-274]). A recording whose last frames drained
-nothing still ran them, and every advance in `:replay` is capped at the
-recording's last frame ([§12.7][s12-7], [D-218][d-218]).
+run's records grow at every drain that finds a batch.
+
+**Each record carries the clock at which its batch was drained** ([D-584][d-584]). A
+drain falls at a step's start, so that clock is the start of a step. A replay
+applies the record at the first step's start that reaches it ([§12.7][s12-7]).
+Two records of one drain stand in the order of their writers.
+
+Three more fields say how far the recording ran, and a replay halts by them
+([§12.7][s12-7], [D-584][d-584]). `last_drain` is the time of the run's last drain, whether
+or not it found a batch, and `nothing` where the run took no step.
+`last_boundary` is the time of the last published boundary, read as `trace(sim)`
+is called. `end_times` lists the end times that the run's steps ran under, each
+beside the clock from which it held. The entry matters because a step that would
+cross `t_end` ends there ([§10.5][s10-5]). One that repeats the last is left out,
+and an advance that takes no step records none. A replaying advance records the
+earlier of its own `t_end` and the recorded one in force, the one it cuts by.
 
 Each writer's face-name → position schema lives in the `schemas` list.
 Positional records are meaningless without it, and replay does not reconstruct
@@ -9929,7 +9907,7 @@ contrast, is unreproducible, permanently.
 The cost supports the default. The trace retains one small sparse record per
 drained batch (above), at drain-rate × device-count. A record takes a few
 bytes beside each value it holds. A writer that stages four `Float64` root
-inputs at every frame, at 1000 frames per second, records 230 MB per hour. A front end that stages one input at display rate
+inputs at every step, at 1000 steps per second, records 230 MB per hour. A front end that stages one input at display rate
 records a few megabytes. There is no sampling
 and no rolling window ([D-029][d-029]). The run's bytes sit outside the
 collector's accounting ([§9.8][s9-8]). A decode does not. `trace(sim)`
@@ -12969,7 +12947,7 @@ the service walk.
 
 ### 13.4 Runtime failures: one catch site, an execution cursor
 
-A runtime failure of model code is a throw inside a [frame](#g-frame) (one iteration of the
+A runtime failure of model code is a throw inside a [step](#g-step) (one pass of the
 loop), inside [boundary zero](#g-boundary-zero), inside the settling `overlay!` runs, inside a
 restore, or inside an evaluation a service runs.
 Boundary zero is the initialization [boundary](#g-boundary) (a
@@ -12982,22 +12960,22 @@ failures.
 
 #### Where a failure is caught
 
-The [`Model`](#g-model) is a deployment materialized at one scalar. **The `Model`'s `frame!`
-wraps each whole frame, every boundary it settles included, in a single `try`**, and
-its `init!` wraps boundary zero the same way ([D-317][d-317]). Inside that `try`, `frame!`
-calls the hook functions `frame_top!` before the frame touches any state and
+The [`Model`](#g-model) is a deployment materialized at one scalar. **The `Model`'s `step!`
+wraps each whole step, every boundary it settles included, in a single `try`**, and
+its `init!` wraps boundary zero the same way ([D-317][d-317]). Inside that `try`, `step!`
+calls the hook functions `step_start!` before the step touches any state and
 `settled!` at every boundary it settles ([D-317][d-317]). The code inside the `Model`'s
 `try` is the guarded sequence. A boundary's macro-sequence runs integrate →
 project → event iteration → [ticks](#g-tick) → publication. Ticks are the instants at which
 discrete primitives run their stages and update. A boundary at which no component is
-due runs no ticks block ([§10.5][s10-5], [D-445][d-445]). **`frame!` never wraps per stage or
+due runs no ticks block ([§10.5][s10-5], [D-445][d-445]). **`step!` never wraps per stage or
 per [component](#g-component)** (the unit of modeling, a primitive or an assembly of components)
-([D-059][d-059]). The loop wraps each frame in a `try` of its own, which decides the
+([D-059][d-059]). The loop runs its steps in a `try` of its own, which decides the
 failure's disposition (below) and builds no carrier ([D-317][d-317]).
 
-**The frame, the doors and the services run model code only inside a hosted
+**The step, the doors and the services run model code only inside a hosted
 stretch** ([D-482][d-482]). A stretch is a run of calls into model code that one
-catch on the `Model` wraps. The stretches are the frame, boundary zero, the
+catch on the `Model` wraps. The stretches are the step, boundary zero, the
 settling `overlay!` runs, the restore, the nominal half of `init!` at a
 non-nominal scalar ([§9.3][s9-3]), and the evaluations `trim!` and `linearize` run
 ([§14.8][s14-8], [§14.10][s14-10]). A primitive a caller runs bare, such as `evaluate!` or
@@ -13020,17 +12998,17 @@ evaluation's product, the output port names each stage produces and the
 execution order) carries. The second is which function is running, one of
 `y_state`, `y_feedthrough`, `x_deriv`, `s_update`, a [guard](#g-guard) (the declared function defining an
 event's predicate), a handler, or `x_projection`. The third is the boundary phase,
-one of the frame-top drain, integration stage *k*, the arrival [sweep](#g-sweep) (one pass
+one of the drain, integration stage *k*, the arrival [sweep](#g-sweep) (one pass
 through the execution order), the θ = 0 validation, a localization trial,
 projection, event round *r*, or the ticks. A service's evaluation outside any
 boundary stands at a phase of its own, evaluation *n*, where *n* counts the
 evaluations on the stretch's model ([D-482][d-482]). **A restore stands at a phase of
 its own too** ([D-533][d-533]), since it runs no component and enters no other
 phase. **Inside integration the cursor also
-records the [attempt](#g-attempt) (one try at a step, which the backend accepts or
-rejects), by its ordinal in the step** ([§10.2][s10-2], [D-452][d-452]). A
-rendered frame names the attempt past the first, so a step its backend accepted
-at once reads as it did before attempts existed. Maintaining the cursor costs one cheap
+records the [attempt](#g-attempt) (one try at a substep, which the backend accepts or
+rejects), by its ordinal in the substep** ([§10.2][s10-2], [D-452][d-452]). A
+rendered frame names the attempt past the first alone, so a substep accepted at
+once prints no ordinal. Maintaining the cursor costs one cheap
 store per dispatch on a single-tasked executor, with no allocation and no
 exception handlers. It covers every user-code surface uniformly, including the
 forgettable ones. Those are the evaluations of the [RHS](#g-flow) (the continuous
@@ -13069,27 +13047,24 @@ end
 
 The catch site wraps the original exception in `StepError`, the runtime
 counterpart of the `DiagnosticError` [carrier](#g-carrier-exception) (the single exception diagnostics
-travel in when thrown). A `StepError` carries six things. They are the cursor
-frame (the cursor's copy at the catch), the time, the frame-entry boundary
-index, that boundary's time, the host of the catch, and the original exception as
-`cause`. The time is
+travel in when thrown). A `StepError` carries five things. They are the cursor
+frame (the cursor's copy at the catch), the time, the time the stretch started
+from, the host of the catch, and the original exception as `cause`. The time is
 the clock at the failure, a boundary time in a boundary phase, the stage or
-trial time inside integration. **The frame-entry boundary index and its time are the
-[replay](#g-replay) pointer** ([D-561][d-561]). Replay is the ordinary loop re-driven from a recorded [trace](#g-trace).
-The trace is the primary record of a session. The pointer names the frame-top
-boundary at which the failing frame began. That frame top is a later frame top or
-boundary zero, and it is always a legal replay halt ([§12.7][s12-7]). The host names the
-call whose stretch took the throw. It is `:loop` for a throw inside a frame,
+trial time inside integration. **The start of the failing step, `t_entry`, is the
+[replay](#g-replay) pointer** ([D-561][d-561], [D-577][d-577]). Replay is the ordinary loop re-driven from a recorded [trace](#g-trace).
+The trace is the primary record of a session. A step starts at the end of the one
+before it, at boundary zero, or at a `t*` where a run halted. A `t*` inside the
+failing step never moves the pointer. A replay can always halt there ([§12.7][s12-7]). The host names the
+call whose stretch took the throw. It is `:loop` for a throw inside a step,
 `:boundary_zero` for a throw inside the boundary zero that `init!` runs, and
 `:overlay` for a throw inside the settling that `overlay!` runs ([§12.6][s12-6],
 [D-429][d-429]), and `:restore` for a throw inside the copy or the settling that
 `restore!` runs ([D-441][d-441]). **A throw inside an evaluation that `trim!` or
 `linearize` runs carries the host `:trim` or `:linearize`** ([D-482][d-482]). The host
 is thus the call that reproduces the failure, and the nominal half of
-`init!` reports `:boundary_zero`. A service's stretch has no frame, so its
-pointer is the boundary its model stands at. That is 0 for `trim!` and for
-`linearize` under `about`, and the checkpoint's frame for `linearize`'s
-default form. A `StepError`
+`init!` reports `:boundary_zero`. A service's stretch has no step, so its
+pointer is the time its model stands at. A `StepError`
 renders under the doctrine of [§13.2][s13-2]. The cursor frame and the reproduction come
 first, the cause second, and it carries paths and names, never instances.
 
@@ -13126,11 +13101,10 @@ lifecycle moves as for any throw ([D-441][d-441]).
 struct StepError{C <: Union{Diagnostic, Exception}} <: Exception
     cursor            # the cursor frame: the cursor's copy at the catch
     t::Float64        # the clock at the failure
-    boundary::Int     # the frame-entry boundary index
-    t_entry::Float64  # that boundary's time, where a replay halts
+        t_entry::Float64  # the start of the failing step, where a replay halts
     host::Symbol      # :boundary_zero under init!, :overlay under overlay!,
                       # :restore under restore!, :trim under trim!,
-                      # :linearize under linearize, :loop inside a frame
+                      # :linearize under linearize, :loop inside a step
     cause::C
 end
 ```
@@ -13138,15 +13112,15 @@ end
 #### The interrupt
 
 **The catch site wraps an `InterruptException` like any throw** ([D-441][d-441]).
-Inside the guarded sequence it is not the operator's stop. It is a cut frame
+Inside the guarded sequence it is not the operator's stop. It is a cut step
 with the stores possibly mid-boundary, and the model's flag says so. The interrupt
 means a stop at the unmask points ([§12.4][s12-4]), which the catch site never
 sees. The type then carries the disposition to the loop. A bare
 `InterruptException` reaching a loop arm is a deferred raise at an unmask
-point, a stop. A `StepError` is a cut frame, a failure. With the boundary
+point, a stop. A `StepError` is a cut step, a failure. With the boundary
 masking in force ([§12.4][s12-4]) a single interrupt never raises inside the
 guarded sequence ([D-294][d-294]). Only Julia's forced throw after repeated
-interrupts does, and that frame ends the run `errored` ([§12.4][s12-4]).
+interrupts does, and that step ends the run `errored` ([§12.4][s12-4]).
 Nothing reproduces an interrupt, so the rendered line names the door that resumes
 from the pointer or runs the cut sequence again.
 
@@ -13160,39 +13134,42 @@ discriminates the two by the [roster](#g-roster)** (the list of attached device 
 ([D-268][d-268]). With no [device](#g-device) (any attached participant in the periphery) rostered the
 run is unattended and rethrows. With one or more it logs the rendered error
 through the logging backend and returns, with `termination(sim)` retaining the
-cause. The lifecycle reads `errored` after a throw inside the frame and
+cause. The lifecycle reads `errored` after a throw inside the step and
 `stopped` after a fault outside it ([§13.5][s13-5]). `step!` is deviceless by
 construction ([§12.6][s12-6], [D-389][d-389]) and always rethrows.
 
 #### Reproduction
 
-Reproducibility holds by construction. Staged inputs are drained and recorded to
-the trace at the frame top, *before* the boundary executes. So the failing
-boundary's inputs are already in the trace when it fails. The error names the
-time `t_entry` to replay to. On a fresh simulation `replay!` opens the recording,
-and `step!(sim2; t_to = t_entry)` halts
-exactly at that frame top ([D-561][d-561]). It halts in `:replay`, the [input mode](#g-input-mode) that
-keeps the recording attached, so the failing frame's record is still ahead of
+Reproducibility holds by construction. A step drains its staged inputs and records
+them in the trace before it integrates. So the failing step's inputs are already in
+the trace when it fails. The error names the time `t_entry` to replay to. On a fresh
+simulation `replay!` opens the recording, and `step!(sim2; t_until = t_entry)` halts
+at the start of the failing step, since a step ended there ([D-561][d-561], [D-580][d-580]). It halts in `:replay`, the [input mode](#g-input-mode) that
+keeps the recording attached, so the failing step's record is still ahead of
 the simulation ([§12.7][s12-7], [D-218][d-218]). One more `step!` then applies that record and re-executes
-the failing frame under instrumentation, [localized](#g-localized) boundaries included. The
+the failing step under instrumentation, [localized](#g-localized) boundaries included. The
 rendered error spells the three calls.
 
 ```julia
-replay!(sim2, trc)               # open a run on the recording
-step!(sim2; t_to = err.t_entry)  # halt at the frame top; still :replay
-step!(sim2)                      # re-execute the failing frame, instrumented
+replay!(sim2, trc)                  # open a run on the recording
+step!(sim2; t_until = err.t_entry)  # halt at the step's start, still :replay
+step!(sim2)                         # re-execute the failing step, instrumented
 ```
+
+The recipe needs steps longer than 4 ulps of the clock ([§10.5][s10-5]). Below that the
+halt can fall short of `t_entry`, and the last call then re-executes an earlier
+step than the failing one.
 
 #### Boundary zero
 
 **Boundary zero is caught too, under the service's disposition** ([D-223][d-223]). Boundary
 zero runs inside `init!`, a [stopped-sim](#g-stopped-sim) service, not inside the loop. The
 simulation's `init!` calls `init!` on its `Model`, which runs boundary zero. Its
-macro-sequence executes the same user-code surfaces the frame's does, with the
+macro-sequence executes the same user-code surfaces the step's does, with the
 cursor maintained through them, so the `Model`'s `init!` hosts the same catch
 ([D-317][d-317]). A throw inside boundary zero arrives as a `StepError` from the one
-constructor. Its cursor frame comes from the cursor, its time is `t₀`, its pointer
-is `0`, and the species rule applies. **Any throw inside a [door](#g-door) (the entry
+constructor. Its cursor frame comes from the cursor, its time and its pointer
+are both `t₀`, and the species rule applies. **Any throw inside a [door](#g-door) (the entry
 point that builds a run) after its first write returns the simulation to
 `built`** ([D-527][d-527]). The door's first write installs its run unopened,
 and its last marks the run opened, so a throw anywhere between leaves the run
@@ -13200,9 +13177,9 @@ unopened ([§12.6][s12-6]). A refusal before the first write leaves the
 simulation as it was.
 **Every hosted stretch that fails marks its model not consistent, whatever its
 host** ([D-527][d-527]). Boundary zero, the settling `overlay!` runs and the
-copy `restore!` runs do so as a frame does. An `InterruptException` inside a door is not model code
+copy `restore!` runs do so as a step does. An `InterruptException` inside a door is not model code
 failing, and it has no stop path to take in a service. The door's catch wraps
-it like the frame's, and the carrier names where it landed.
+it like the step's, and the carrier names where it landed.
 
 The model marked is the one the stretch runs on ([D-482][d-482]). A
 service's stretch on a scratch model marks the scratch, so a throw
@@ -13212,17 +13189,16 @@ throw there is boundary zero's `StepError`, framed from the scratch's
 cursor, and the model is not consistent, since `init!` marks it so first.
 
 A throw inside boundary zero leaves no trace and no [checkpoint](#g-checkpoint) (the `Model`'s
-state at a frame top as one value). The run `init!` installed stays behind unopened, empty and
+state at a boundary where a run rests, as one value). The run `init!` installed stays behind unopened, empty and
 with no trace header, and the run before it is gone. Nothing can use it, since
 `trace(sim)` and the advances refuse a `built` simulation. `init!` takes the trace
 header only after boundary zero publishes ([§11.5][s11-5]). **The reproduction of a
 boundary-zero failure is `init!` under the same [condition](#g-condition)** (the path-addressed
-sparse overlay that sets a build's state) ([D-274][d-274]). Boundary zero is frame one's
-entry boundary too, so a frame-one failure carries the same pointer. The
+sparse overlay that sets a build's state) ([D-274][d-274]). The first step starts at boundary zero, so a failure in that step carries the same pointer. The
 carrier's `host` tells the two apart, and the rendered recipe reads it. A
-frame-one failure has a trace, and the halt-then-`step!` recipe above holds for it
-at pointer `0`. The halt restores the header and stops there, and `step!`
-re-executes frame one from the record. A throw inside the settling `overlay!`
+first-step failure has a trace, and the halt-then-`step!` recipe above holds for it
+at `t₀`. `replay!` restores the header, the halt takes no step, and `step!`
+re-executes the first step from the record. A throw inside the settling `overlay!`
 runs takes boundary zero's disposition. The simulation returns to `built`, the
 run the door installed stays behind unopened with no
 header, and the reproduction is `overlay!` under the same condition on the same
@@ -13248,8 +13224,8 @@ unstable gain) produce NaNs that defeat guards. NaN comparisons are false, so no
 declared guard will catch them. An `isfinite` pass over the flat state [buffer](#g-buffer) (the
 contiguous vector backing all continuous state), run by the model after every
 accepted attempt, fails fast as `NonfiniteState`, a `StepError`
-species naming the component, the state leaf and the frame-entry boundary. It
-catches diverging models generally, not just post-terminal ones.
+species naming the component, the state leaf, its value and the time the substep
+ended at. It catches diverging models generally, not just post-terminal ones.
 
 **The pass is the boundary's first act** ([D-157][d-157]), and that placement is the whole of
 its value. The pass runs immediately after integrate returns, before
@@ -13265,10 +13241,10 @@ quietly reintroduced at runtime. One `isfinite` pass over a flat buffer is cheap
 enough that placement, not cost, decides.
 
 **`ẋ` does not participate in the check** ([D-157][d-157]). A nonfinite
-derivative contaminates its own state block's step result within that very
-step. The `x` check at the next boundary is therefore the same detection with
+derivative contaminates its own state block's result within that very
+substep. The `x` check at the next boundary is therefore the same detection with
 identical component attribution. And `ẋ` buffers are integrator scratch. They
-are written per stage, meaningful only inside a step, and not
+are written per stage, meaningful only inside a substep, and not
 boundary-consistent in the sense the check is stated over.
 
 #### Device-side failures
@@ -13409,9 +13385,9 @@ symbol other than `:all`, is `ArgumentInvalid` too.
 Each advance builds a [`StopPolicy`](#g-stop-policy) (the immutable value of `t_end` plus the
 ignored requester paths), and **the loop reads the ignored paths as the policy
 holds them** ([D-547][d-547]). It looks a requester up among them only when that
-requester's flag reads `STOP_REQUESTED`. A `t*` hit reaches the loop
-as the return value of the `Model`'s `frame!`, a `Bool` saying whether the frame
-was abandoned, never as a field of the policy or of the [execution cursor](#g-execution-cursor) (the
+requester's flag reads `STOP_REQUESTED`. A hit at a `t*` reaches the loop
+as the return value of the `Model`'s `step!`, a `Bool` saying whether an honoured
+request holds, never as a field of the policy or of the [execution cursor](#g-execution-cursor) (the
 field recording where execution stands) ([D-261][d-261], [D-317][d-317]). The loop then reads the
 requester off the snapshot it just published.
 
@@ -13419,7 +13395,7 @@ requester off the snapshot it just published.
 
 **After *every* published boundary the loop scans the `StopFlag` block of the
 snapshot it just published**, in requester roster order ([D-316][d-316]).
-Grid boundaries, `t*` ([§10.4][s10-4]) and [boundary zero](#g-boundary-zero)
+Steps' ends, `t*` ([§10.4][s10-4]) and [boundary zero](#g-boundary-zero)
 (the initialization boundary at `t₀`) ([§14.5][s14-5]) all count. The first
 honoured request reading `STOP_REQUESTED` initiates [§12.4][s12-4] shutdown
 with *this* snapshot as the final one. The terminal snapshot is the terminal
@@ -13428,14 +13404,14 @@ That terminal snapshot's status carries the run's final cumulative diagnostic
 counters ([§11.8][s11-8]).
 
 Every advance checks the latest snapshot for an honoured request before its
-first frame ([D-413][d-413]). After `init!` that snapshot is boundary zero's, so an
+first step ([D-413][d-413]). After `init!` that snapshot is boundary zero's, so an
 authored [condition](#g-condition) (the path-addressed sparse overlay that sets a build's state)
 already terminal ends the run at `t₀` with that snapshot final, integrating
-nothing. A run that starts later ends where it started, advancing no frame.
+nothing. A run that starts later ends where it started, taking no step.
 
 **The sources are consulted in a fixed order** ([D-203][d-203]). The loop checks the
-stop word at frame top, then `t_end`, then the stop requests at each
-publication. A boundary's publication precedes the frame top that follows it, so
+stop word at the step's start, then `t_end`, then the stop requests at each
+publication. A boundary's publication precedes the step's start that follows it, so
 a request holding at a boundary is recorded over a stop word or a `t_end` met
 there ([D-268][d-268], [D-413][d-413]).
 
@@ -13461,12 +13437,12 @@ The advisory fires in `:live` only. A `run!` in `:replay` is bounded by the
 recording, whatever its policy says ([§12.7][s12-7], [D-218][d-218]).
 
 ```julia
-sim = Simulation(world; Δt_frame = 1//50)   # no policy here: the deployment has none
+sim = Simulation(world; h_max = 1//50)   # no policy here: the deployment has none
 
 init!(sim, cond); run!(sim; t_end = 60)                     # every request honoured
 init!(sim, cond); run!(sim; t_end = 60,
                         ignore_stop_requests = ("ldg/stop",))  # the gear's request ignored, by path
-init!(sim, cond); step!(sim; frames = 100)                  # Inf and (), the defaults
+init!(sim, cond); step!(sim; steps = 100)                   # Inf and (), the defaults
 init!(sim, cond); run!(sim; ignore_stop_requests = :all)    # unbounded: UnboundedRun, then fly
 ```
 
@@ -13482,9 +13458,11 @@ inside boundary zero writes none ([§12.6][s12-6], [D-233][d-233]). The source f
 diagnostic convention, so its type is its identity and its payload is plain data
 ([§13.2][s13-2], [D-203][d-203]). There are five source types.
 
-- `EndTimeReached` means `t_end`'s frame completed. It has no payload. The
-  record's own `t` is the fact, and the bound that was configured is in the
-  record's own policy.
+- `EndTimeReached` means the clock reached `t_end`. It has no payload. A step that
+  would cross `t_end` ends there ([§10.5][s10-5]), so the record's own `t` is `t_end`, or
+    the end of a step within 4 ulps of it. An advance whose clock has already
+  reached `t_end` takes no step and records its clock. The bound that was
+  configured is in the record's own policy.
 - `ModelRequestedStop` means an honoured stop request read `STOP_REQUESTED`.
   The payload is the requester's component path, its port and its reason.
   When two requests hold at one boundary, the record names the first in
@@ -13499,9 +13477,9 @@ diagnostic convention, so its type is its identity and its payload is plain data
   crash or a failed `init!` is in the device's `DeviceCrash`. A device that calls `stop!` and
   then returns is recorded as the `ControlRequestedStop` it issued first.
 - `LoopError` means the abnormal entry of [§13.6][s13-6]. The payload is the
-  propagated cause. A throw inside the frame reaches the record with the
+  propagated cause. A throw inside the step reaches the record with the
   `Model` already marked not consistent by its own catch, and the simulation
-  reads `errored`. A loop fault outside the frame, in the pacer, a yield or
+  reads `errored`. A loop fault outside the step, in the pacer, a yield or
   the [tail](#g-tail) (the ordered shutdown sequence every stop takes), closes the run as
   `stopped` with the `Model` consistent at its last settled boundary, since only the
   `Model`'s own catch sites mark it ([D-317][d-317]). The clock's limit is of the first
@@ -18566,7 +18544,7 @@ end into its own trial buffer, and the `Model` commits it only on acceptance. Af
 a rejection the `Model` puts the substep's start back and offers the backend's
 **proposal**, the length it asks for next, clamped into `[h_min, h_max]` and
 shaped by equal division over the distance to the
-[span](#g-mandatory-instant)'s end. When the backend rejects the shortest
+[span](#g-span)'s end. When the backend rejects the shortest
 substep the shaping rule allows, the `Model` commits it. A cursor frame names the attempt by its
 ordinal in the substep ([§10.2][s10-2], [§13.4][s13-4]).
 
@@ -18588,7 +18566,7 @@ sequence with an empty integrate.
 allowance of one [step](#g-step), `localization_budget`, a [deployment](#g-deployment) keyword
 defaulting to 8. Exhaustion *degrades* rather than throws. Localization
 stops for the rest of the step, and further crossings fire at the next
-[boundary](#g-boundary), under a `ChatteringBudget` warning naming the event, once per run of steps with the fault([§10.4][s10-4]).
+[boundary](#g-boundary), under a `ChatteringBudget` warning naming the event, once per run of steps with the fault ([§10.4][s10-4]).
 
 <a id="g-discontinuity-notice"></a>**discontinuity notice** — the `Model`'s
 word to the integration backend that the next [substep](#g-step) starts at a
@@ -18621,7 +18599,7 @@ to the step bound `h_max` ([§9.2][s9-2], [§10.2][s10-2], [D-445][d-445],
 [D-449][d-449]).
 
 <a id="g-dt_unit"></a>**`Δt_unit`** — the exact unit the loop counts every
-[mandatory instant](#g-mandatory-instant) in, `gcd(Δt_frame, Δt_base)`, or
+mandatory instant in, `gcd(Δt_frame, Δt_base)`, or
 [`Δt_frame`](#g-dt_frame) when no discrete component exists. The loop
 derives it, and no [deployment](#g-deployment) keyword sets it.
 [Frame](#g-frame) tops and [base ticks](#g-tick) are whole multiples of it,
@@ -18630,14 +18608,15 @@ and the least gap between two mandatory instants is one `Δt_unit`
 
 <a id="g-due"></a>**due** — a discrete [component](#g-component) is due at a [boundary](#g-boundary) when its
 `(D₀, Φ₀)` pair admits that boundary's [tick index](#g-tick-index) `n`,
-`(n − Φ₀) % D₀ == 0` ([§6.3][s6-3]). A **due instant** is a base tick at which some
-component is due. Every due instant is a
-[mandatory instant](#g-mandatory-instant), so it ends the [step](#g-step)
-that reaches it ([§2.1][s2-1]). A due component runs its stages in the [boundary sweep](#g-sweep)
+`(n − Φ₀) % D₀ == 0` ([§6.3][s6-3]). A due component runs its stages in the [boundary sweep](#g-sweep)
 and its `s_update` after [quiescence](#g-quiescence) ([§10.6][s10-6]). The due set is fixed for
 the boundary's event iteration and is given per kind of boundary
 ([§6.3][s6-3], [§10.5][s10-5]).
 
+<a id="g-due-instant"></a>**due instant** — a base [tick](#g-tick) at which some discrete
+[component](#g-component) is [due](#g-due). The schedule fixes it in advance, and no
+[step](#g-step) crosses it, so it ends the step that reaches it. A base tick at
+which nothing is due ends no step ([§2.1][s2-1], [§10.5][s10-5]).
 <a id="g-edge-semantics"></a>**edge semantics / holding** — an event fires on a transition of its
 [predicate](#g-predicate) from not-holding to holding, never on a bare sign change. The
 opposite crossing direction is declared as a second event with the negated
@@ -18652,7 +18631,7 @@ Exhaustion drops the event's further edges there under a `FiringBudget` warning
 
 <a id="g-floor"></a>**floor** — the shortest [substep](#g-step) the shaping rule allows a
 proposing method, set by the [deployment](#g-deployment)'s `h_min`. It is read by count. Over a
-distance `r` to the [span](#g-mandatory-instant)'s end, the floor's length is `r / ⌊r / h_min⌋`, or `r`
+distance `r` to the [span](#g-span)'s end, the floor's length is `r / ⌊r / h_min⌋`, or `r`
 itself when `r` is shorter than `h_min`. With nothing due ahead it is `h_min`. When the backend rejects that
 [attempt](#g-attempt), the `Model` commits it and files a `StepFloor` warning, and a substep
 that has spent its attempt budget takes its next attempt there
@@ -18679,7 +18658,7 @@ guard of a [non-localized](#g-non-localized) event returns a `Bool`, and that of
 <a id="g-h_max"></a>**`h_max`** — the longest [step](#g-step), in seconds, a
 required [deployment](#g-deployment) keyword under every method. It is exact and
 stands in no required ratio to [`Δt_base`](#g-dt_base). A fixed-step method
-takes a [span](#g-mandatory-instant) in the fewest equal steps it allows, and a
+takes a [span](#g-span) in the fewest equal steps it allows, and a
 proposing method's proposal is clamped to it. No input lands and no stop is read
 until a step ends, so it bounds how long either waits, in simulated time
 ([§9.2][s9-2], [§10.5][s10-5], [D-578][d-578]).
@@ -18711,12 +18690,6 @@ crossing instant is bracketed by derivative-free root-finding over trial
 `localization_abstol`. Its
 [guard](#g-guard) is in the sign form, since the `Bool` form offers no root to bracket. It
 runs identically paced or unpaced ([§10.7][s10-7], [§10.4][s10-4]).
-
-<a id="g-mandatory-instant"></a>**mandatory instant** — a [due](#g-due) instant, in its role as an instant
-that the schedule fixes and no [step](#g-step) crosses. A **span** runs
-from one mandatory instant to the next, the first from the origin. A fixed-step method takes a span in
-the fewest equal steps no longer than the deployment's bound [`h_max`](#g-h_max). With no
-discrete component each fixed step is a span of its own ([§2.1][s2-1], [§2.2][s2-2], [§10.5][s10-5]).
 
 <a id="g-non-localized"></a>**non-localized** — the detection policy an
 event declares by `localized = false`, with a `Bool`-returning [guard](#g-guard). Both it and the [localized](#g-localized) policy detect at
@@ -18772,6 +18745,13 @@ discrete [component](#g-component) carrying `(D₀, Φ₀, Δt)`, plus the rate-
 single source of truth for `Δt`, and the substrate of the hyperperiod chart ([§8.7][s8-7], [§9.2][s9-2], [D-258][d-258],
 [D-261][d-261]).
 
+<a id="g-span"></a>**span** — the stretch between two consecutive [due instants](#g-due-instant), the first
+from the origin. A fixed-step method takes it in the fewest equal
+[steps](#g-step) no longer than [`h_max`](#g-h_max). An adaptive method shapes each step
+over the distance left to its end. With no discrete
+[component](#g-component) a fixed step is a span of its own, and an adaptive
+method's span has no end ([§2.2][s2-2], [§10.5][s10-5]).
+
 <a id="g-state-event"></a>**state event** — an event whose instant is unknown in advance and must be
 detected, declared as a `StateEvent(guard, handler; localized)` entry under
 `state_events`. The criterion is detection versus scheduling, not which
@@ -18784,7 +18764,7 @@ either [non-localized](#g-non-localized) or [localized](#g-localized) ([§2.3][s
 that `step!` counts. A **substep** is what the integrator advances in one accepted
 [attempt](#g-attempt). A step is one substep unless a
 [localized](#g-localized) event divides it, and the substep that opens it fixes
-its latest end. A step ends at a [due](#g-due) instant, where the method
+its latest end. A step ends at a [due instant](#g-due-instant), where the method
 divides the distance to one, at an instant of the run's `land_at` or at its `t_end`
 ([§2.1][s2-1], [§10.1][s10-1], [§10.5][s10-5], [D-577][d-577]).
 
@@ -18802,7 +18782,7 @@ A **base tick** is an instant of the base grid, `t₀ + n·Δt_base`. It is a bo
 <a id="g-tick-index"></a>**tick index** — the count `n` of base [ticks](#g-tick) from `t₀`, the base tick
 at `t₀ + n·Δt_base`. It is the
 `n` the [boundary](#g-boundary) gate `(n − Φ₀) % D₀ == 0` reads, at a
-[due](#g-due) instant. A boundary at which nothing is
+[due instant](#g-due-instant). A boundary at which nothing is
 due and a `t*` boundary have none ([§6.3][s6-3]).
 
 <a id="g-tier"></a>**tier** — the continuous or discrete side of the hybrid
@@ -20039,6 +20019,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-582]: log.md#d-582--localize-to-a-fraction-of-the-step-or-a-width-in-seconds-under-a-budget-per-step
 [d-583]: log.md#d-583--report-a-budget-or-a-floor-once-per-episode
 [d-584]: log.md#d-584--key-the-trace-by-the-time-of-the-drain-and-carry-the-last-drain-in-a-checkpoint
+[d-585]: log.md#d-585--drop-the-frame-from-the-printed-deployment-and-from-the-descriptor
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

@@ -316,7 +316,7 @@ abstract type AbstractAlgorithm end
 The classical fourth-order Runge–Kutta method, the default algorithm.
 
 Pass it as the `algorithm` keyword of [`Deployment`](@ref). It takes each span
-between two [mandatory instants](@ref g-mandatory-instant) in the fewest equal
+between two [due instants](@ref g-due-instant) in the fewest equal
 steps the deployment's `h_max` allows. With no discrete
 [component](@ref g-component), every step is `h_max` long.
 
@@ -350,7 +350,7 @@ is at most `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, over the values alone.
 
 The first [attempt](@ref g-attempt) after `init!` has no error to propose
 from, so it takes all that `h_max` and the
-[span](@ref g-mandatory-instant) allow. That attempt's stages reach up to
+[span](@ref g-span) allow. That attempt's stages reach up to
 `h_max` ahead, where the model's own code may throw.
 
 The method does not suit a [paced](@ref g-pacing) run, whose work per second it
@@ -469,7 +469,7 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
   required where a discrete component is unanchored.
 - `h_min`: the floor of an adaptive method's steps in seconds, taking the
   values `h_max` takes. A distance to a
-  [mandatory instant](@ref g-mandatory-instant) shorter than it is one step.
+  [due instant](@ref g-due-instant) shorter than it is one step.
   A fixed-step method leaves it unused.
 - `algorithm`: the integration method, [`RK4`](@ref), [`Heun`](@ref) or
   [`BS3`](@ref), bound to the state [buffer](@ref g-buffer) when the `Model`
