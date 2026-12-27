@@ -7,7 +7,8 @@ place. That file holds the design and its reasons, and this one what the part ad
 ## State, 2026-12-27
 
 - On the branch `clock_limit`, from `84f6c0f8`. The user settled the opening. The
-  prototype is `be945739`, and the coordinator has ruled on its choices, below.
+  prototype is `be945739`, the coordinator has ruled on its choices, below, and its
+  mutants and the performance comparison are done. The cold review is next.
 - **The user has asked that part 2 start from this branch's tip once the report is
   ready, before the merge.** The session `frame-removal-part2` waits for that message. It
   asks for the tip, whether the gate passed on it, any open finding, what changed in
@@ -133,7 +134,28 @@ of the frame time was marked slower twice. Pooled over the three, 24 runs a tree
 | `types_300` | 3408 ns | 3519 ns | **+3.3%** |
 | `events_100` | 8390 ns | 8297 ns | -1.1% |
 
-`types_300`, the bare loop over 300 component types, was marked in the first run alone. Its
-median was slower in all three, and the pooled runs separate by a rank sum at z = 4.4. The
-rule of `code_rules.md` lets it pass. It goes to the user all the same, with its cause where
-one is found.
+**No row shows a change of the source, `types_300` included.** Its median was slower in all
+three comparisons, and the pooled runs separate at z = 4.4. But the three reused one install
+of each tree, so they compared two compiled images. `probes/installs.py` then timed two
+installs of each source, 8 runs each, in turns:
+
+| Source | The tool's install | A second copy | Difference |
+|---|---|---|---|
+| master | 3430 ns | 3660 ns | 230 ns, separated |
+| prototype | 3460 ns | 3559 ns | 100 ns, not separated |
+
+- Two installs of one source differ by twice the loss. The rule, set before the numbers,
+  was that the layout of the code is then the finding.
+- Reverting the loop's hunks one at a time recovered 36 to 69 ns, and all three together 36,
+  so no hunk explains the row.
+- The rows that read faster carry the same doubt, and nothing is claimed for them.
+- **A repeat of `design/tools/bench` from the same cache folder is no independent evidence
+  for a small mark.** It measures the same two images again. The rule of `code_rules.md` asks
+  for just such a repeat, which is for the user to weigh.
+
+### Mutants
+
+The set `mutants_clock_limit.py` holds 32, all caught. Two survived the first run and were
+missing tests, added in `0038a80d`. Two fall to a test ahead of their own pin,
+`conversion_throws` and `conversion_throws_on_nan`, since each breaks more than its pin
+covers.
