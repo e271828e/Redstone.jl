@@ -9750,7 +9750,7 @@ participant in the periphery, and a batch is its staged set of writes. The
 harness writer is the framework-owned write path `stage!(sim, …)`. A frame is
 one iteration of the loop, its drain followed by the boundaries it integrates
 to, each one published.
-The drain is the frame-top swap that applies staged writes to the root
+The drain is the act that opens a step and applies staged writes to the root
 inputs. The trace extends the determinism ([§10.7][s10-7]) end-to-end. [Replay](#g-replay) re-runs the
 ordinary loop on a recorded input trace. Replaying a recorded interactive
 session reproduces the trajectory bit-identically ([§2.4][s2-4]), with staging fed from
@@ -9841,7 +9841,7 @@ header replay compares rather than restores ([§12.7][s12-7]).
 
 The deployment comes from [§9.2][s9-2]. It carries `Δt_frame`, `Δt_base`, the
 step bound `h_max`, the step [floor](#g-floor) `h_min`, the algorithm with its tolerances,
-the attempt budget ([§10.2][s10-2], [D-460][d-460]), `localization_tol`, `localization_budget` ([§10.4][s10-4]) and
+the attempt budget ([§10.2][s10-2], [D-460][d-460]), the localization tolerance, `localization_budget` ([§10.4][s10-4]) and
 `firing_budget` ([§10.6][s10-6], [D-254][d-254]). **The fingerprint is read off the build when it is
 compared, and no state stores it** ([D-557][d-557]). It is the
 component-path list, the cell-size list and the root-input faces the
@@ -9982,7 +9982,7 @@ handle `attach!` returned. A task that outlived its join keeps the handle too, a
 
 A write must not vanish. A [batch](#g-batch) (a device's staged set of writes) staged
 after a `detach!` would land in a [staging cell](#g-staging-cell) (where a pending batch
-waits) that no [drain](#g-drain) (the frame-top swap that applies staged writes) reads. A
+waits) that no [drain](#g-drain) (the act that opens a step and applies staged writes) reads. A
 report would land in a [diagnostic cell](#g-diagnostic-cell) (each writer's bounded ring of
 diagnostics and its [heartbeat](#g-heartbeat)) that no [frame](#g-frame) (one iteration of the
 loop) folds at its top. The handle of an old task asks whether that task has ended, so it
@@ -10961,7 +10961,7 @@ diagnosable.
 scheduling window for the co-resident tasks of [devices](#g-device) (the
 attached participants in the periphery). The design already spends that slot
 twice, as the staging slot ([§10.7][s10-7]) and as what the
-[drain](#g-drain) (the frame-top swap that applies staged writes) takes
+[drain](#g-drain) (the act that opens a step and applies staged writes) takes
 ([§11.4][s11-4]).
 
 A `systemsleep` variant for dedicated-thread hard real-time deployments is a
@@ -11080,10 +11080,10 @@ how the counter differs from the other two indices, in that order.
 
 **Two artifacts provide the wait, a monotonic [boundary counter](#g-boundary-counter) plus one
 `Threads.Condition`** ([D-028][d-028]). The boundary counter is the loop's own. It counts
-*published boundaries*, that is frame tops, step ends inside a frame, `t*` and
-[boundary zero](#g-boundary-zero) (the initialization boundary at `t₀`), not frames
+*published boundaries*, that is steps' ends, `t*` and
+[boundary zero](#g-boundary-zero) (the initialization boundary at `t₀`), not steps
 ([§10.1][s10-1], [§10.4][s10-4], [D-445][d-445]). Consecutive wakes are therefore
-not necessarily `Δt_frame` apart.
+at no fixed distance.
 
 The loop's publication ends with `lock; counter += 1; notify; unlock`,
 nanoseconds of framework-only code. A parked device never blocks it, since
@@ -11095,7 +11095,7 @@ and as it wakes. `stop!` and `resume!` hold it for as long. The loop's wait is
 therefore a few instructions long, with two exceptions. The system may suspend
 the holder's thread, and another task may take the loop's thread at the yield.
 In the second case the loop resumes when that task lets go, as it does after
-the yield at a frame top ([§12.2][s12-2]).
+the yield at a step's start ([§12.2][s12-2]).
 
 The order of the two publications is normative. **The release-store of [`latest`](#g-latest),
 the atomic reference readers acquire-load ([§11.2][s11-2]), happens before the counter
@@ -11127,7 +11127,7 @@ The device side is `wait_next_snapshot(handle)`, which blocks until
 then copies the newest publication into the handle's own snapshot and returns
 that snapshot ([§11.2][s11-2], [D-540][d-540]). That
 idiom handles waiters at different paces, boundaries skipped while transmitting,
-and shutdown, all with no per-frame reset. Shutdown works because [§12.4][s12-4] wakes
+and shutdown, all with no reset at a step. Shutdown works because [§12.4][s12-4] wakes
 all waiters and each predicate then routes its owner out ([D-028][d-028]).
 
 **The wait's semantics are newest-wins, no queues** ([D-028][d-028]). A slow consumer
@@ -11144,7 +11144,7 @@ counter and `running`, live in state each waiter tests privately.
 
 Two indices number the publications, and each lives in its own place. The
 snapshot carries the trajectory's *published-boundary ordinal* with `t`.
-Boundary zero is 0, and every publication after it, frame top, step end or `t*`, counts one.
+Boundary zero is 0, and every publication after it, a step's end or a `t*`, counts one.
 Any holder of a snapshot therefore indexes it without consulting the loop,
 whether the [log](#g-log) (the retained record of published boundaries), which
 copies the ordinal into its stamps, or a post-run inspector. A new trajectory restarts the ordinal at zero, with everything else
@@ -11157,8 +11157,8 @@ is never reset because a waiter's `last_seen` must never run ahead of the
 publications made ([D-230][d-230]). `last_seen` leads the counter by one at
 most, while a publication the device has received is not yet counted. An
 error's pointer for [replay](#g-replay) (the ordinary loop
-re-driven from the trace) is a third index, the frame-entry boundary index of
-[§13.4][s13-4], a frame count that names no `t*` boundary ([D-561][d-561]).
+re-driven from the trace) is no index. It is `t_entry`, the time at which the
+failing step started ([§13.4][s13-4], [D-577][d-577]).
 
 A front end paced by its own display may skip the wait and read `latest` at
 each render.
@@ -11194,7 +11194,7 @@ device task or the loop itself ends first.
    ([D-310][d-310]), a device handle, code, or an operator interrupt (Ctrl-C, treated
    below). The last event is model-detected termination ([§13.5][s13-5]). The loop never
    stops mid-boundary. It always completes the [boundary sequence](#g-boundary-sequence) in progress,
-   which a stop at [`t*`](#g-t) (the localized event time) places inside a [frame](#g-frame), one
+   which a stop at [`t*`](#g-t) (the localized event time) places inside a [step](#g-step), one
    iteration of the loop. The loop then publishes the final snapshot. Only then
    does it set the sticky stopped status.
 2. Wake all framework waits. The waits are the [next-snapshot
@@ -11254,24 +11254,21 @@ The ordered part, in one line:
 > `finally shutdown!` → (5) join under the `join_timeout` cap → `run!`
 > returns
 
-`t_end` lands on the frame lattice. **The run ends at the first frame top whose time
-reaches or exceeds `t_end`** ([D-133][d-133]). The run takes whole frames only, never a
-shortened final frame, which grid integrity forbids ([§10.4][s10-4]). Each frame top is
-indexed, `tₖ = t₀ + k·Δt_frame`, and never accumulated ([§10.4][s10-4]). The final boundary may
-therefore overshoot `t_end` by up to `Δt_frame`. The termination record carries the
-actual final `t` ([§13.5][s13-5]). This is the `t_plus` spelling ([§12.6][s12-6]) applied to the
-run's own clock.
+**The run ends at `t_end` itself** ([D-579][d-579]). The step that would cross
+it is cut there, and one that ends within 4 ulps of it keeps its own end
+([§10.5][s10-5]). The termination record carries the
+actual final `t` ([§13.5][s13-5]).
 
-The two termination sources differ in nature. `t_end` is a frame fact,
-checked against frame-top times. Stop requests are checked at
-*every* published boundary, a step end inside a frame and `t*` included
+The two termination sources differ in nature. `t_end` is a time, checked where
+a step starts. Stop requests are checked at
+*every* published boundary, `t*` included
 ([§13.5][s13-5]).
 
 The final snapshot goes out before the status is set. Publishing first
 guarantees that output devices can flush the true final state. The status in
 that terminal snapshot carries the run's cumulative diagnostic counters
 ([§11.8][s11-8]), the warning account of a run nobody watched, complete up to
-that snapshot's own frame top. **What the tail itself produces is folded into
+that snapshot's own step, whose start took the cells. **What the tail itself produces is folded into
 the termination record and presented through the logging backend, never
 published** ([D-201][d-201], [D-203][d-203]). It comes later by construction.
 
@@ -11398,7 +11395,7 @@ entry point**, addressed by the roster entry rather than by a handle ([D-189][d-
 There is no device task to hold a handle before the spawn. The address supplies
 the device identity either way, which is why no call passes a device id ([§11.8][s11-8]).
 
-No task is spawned for a failed device, so it is dead from the run's first frame
+No task is spawned for a failed device, so it is dead from the run's first step
 top ([D-138][d-138], [D-396][d-396]). That needs no machinery. Its `task_state` reads `:done` from the
 first publication ([§12.2][s12-2]). Its diagnostic cell keeps its last beat. It reads stale
 against the [§12.2][s12-2] threshold from the start if the device has not beaten since its
@@ -11414,13 +11411,13 @@ last drained batch instead.
 **The run's disposition splits on `required`, uniformly with (6)**
 ([D-138][d-138], [D-396][d-396]). With `required = false`
 ([§11.6][s11-6]), the remaining roster entries initialize, the run starts,
-and the sim runs with that device absent from the run's first frame. That
+and the sim runs with that device absent from the run's first step. That
 is (6)'s "the sim continues with the device's *task* absent", shifted to the
 run's start.
 
 Where the device is required, as by default, the failure writes the stop word,
-and that stop is simply *already pending* at the run's first frame top. The loop reads it there,
-before any frame, so the run advances no frame. This protocol already has that
+and that stop is simply *already pending* at the run's first step's start. The loop reads it there,
+before any step, so the run advances no step. This protocol already has that
 path, so no new exit protocol is needed. The remaining roster entries still
 initialize, every device that the run does not leave out getting its
 `init!`/`shutdown!` pair uniformly. The run ends `stopped` where it started, through this same tail, with
@@ -11438,8 +11435,8 @@ that device's crash** ([D-268][d-268]). The bracket releases the device through
 `DeviceCrash` report it sets the `:interrupt` stop through the stop word (the
 control plane's stop command, one atomic word holding the run's source). The
 split on `required` above therefore does not arise. The remaining roster
-entries still initialize, and the run ends at its first frame top with zero
-frames advanced, through the pending-stop path above. The device wrapper makes
+entries still initialize, and the run ends at its first step's start with zero
+steps advanced, through the pending-stop path above. The device wrapper makes
 the same discrimination for a raise inside a loop body ([§11.6][s11-6]).
 
 #### Failed hooks, and when a failure is logged
@@ -11465,7 +11462,7 @@ either leaves or is named in a `DeviceJoinTimeout`.
 
 **A device's crash or failed hook is logged as it happens** ([D-567][d-567]), with
 its backtrace, beside the report. A device fails a few times a run at most, so
-these lines cannot flood the log. A warning that can repeat at every frame stays
+these lines cannot flood the log. A warning that can repeat at every step stays
 in the status ([§11.8][s11-8]). The log keeps to these rules.
 
 - The wrapper logs last, after `shutdown!` and the stop of a required device, so a
@@ -11475,10 +11472,10 @@ in the status ([§11.8][s11-8]). The log keeps to these rules.
 - The tail logs nothing itself. What fails in it is in the tail residue, which
   the run's end logs without a backtrace. Where the device's ring is full and
   both hooks fail, the second is only counted ([§11.8][s11-8], [D-568][d-568]).
-- A device whose `init!` failed is logged by its bracket, before the first frame.
+- A device whose `init!` failed is logged by its bracket, before the first step.
   Where a stop is already pending the tail residue logs it instead. A device that
   the run leaves out is logged by the same rule, without a backtrace.
-- A failure or an absence that no frame top takes before the run stops may be logged twice, as
+- A failure or an absence that no step's start takes before the run stops may be logged twice, as
   it happens and from the tail residue. A crash while the run is paused is one,
   if the run is then stopped.
 - What a logging backend throws at a line logged as the failure happens is
@@ -11522,30 +11519,30 @@ guarantee is exactly what the masking buys.
 The loop masks delivery across the boundary macro-sequence with Julia's
 sigatomic counter, through `Base.sigatomic_begin` and `Base.sigatomic_end`
 (the primitive under `disable_sigint`). Each increment is negligible per
-frame. It takes the deferred raise at the unmask points. They are the frame
+step. It takes the deferred raise at the unmask points. They are the step
 top, where it already consults the control plane ([§12.1][s12-1]), and
 points inside its wait and pause blocks. All of those points are
 boundary-consistent. Caught at one of them, the interrupt sets the
 control-plane stop and enters this tail. The catch site ([§13.4][s13-4])
 therefore never sees a single interrupt.
 
-**A deferred interrupt yields to the frame's own stop request**
+**A deferred interrupt yields to the step's own stop request**
 ([D-268][d-268]). Stop requests are consulted at each publication and the
-stop word at the next frame top ([§13.5][s13-5]), and the deferred raise
-lands between the two. Where the frame's publication found an honoured
+stop word at the next step's start ([§13.5][s13-5]), and the deferred raise
+lands between the two. Where the step's publication found an honoured
 request holding, that request is the recorded source and the interrupt is
 satisfied by the run ending. Where none held, the interrupt sets the stop
 word and the source is `ControlRequestedStop(:interrupt)`.
 
-**A frame that throws with an interrupt pending ends `errored`**
-([D-268][d-268], [D-398][d-398]). The frame's own throw is the disposition
+**A step that throws with an interrupt pending ends `errored`**
+([D-268][d-268], [D-398][d-398]). The step's own throw is the disposition
 ([§13.4][s13-4]). The catch wraps the cause under the mask and consumes the
 pending interrupt on its way out. The run then takes the abnormal shutdown entry
 under that `StepError` ([§13.6][s13-6]). The alternative, `stopped` over a
 half-written boundary, is what the masking exists to prevent. The interrupt
 is satisfied by the run ending.
 
-**An interrupt after a frame's throw does not displace it**
+**An interrupt after a step's throw does not displace it**
 ([D-268][d-268]). `run!` and `step!` store the loop's throw before
 an interrupt can displace it, and the masked bookkeeping below builds the
 record from that store. The run therefore ends `errored` under its
@@ -11561,18 +11558,18 @@ half-way and leave the lifecycle `running`, every service refusing. A raise
 deferred to the end of that bookkeeping propagates out of `run!` raw, the
 simulation already terminal.
 
-**A forced throw inside a frame is that frame's failure** ([D-441][d-441]). Julia stops
+**A forced throw inside a step is that step's failure** ([D-441][d-441]). Julia stops
 deferring after repeated SIGINTs in a short window, warns that it is forcing
-the throw, and raises inside the mask. Landing inside a frame, it reaches the
+the throw, and raises inside the mask. Landing inside a step, it reaches the
 catch site like any throw ([§13.4][s13-4]). The catch marks the `Model` not
 consistent and wraps the throw in a `StepError`, and the run ends `errored` under
-that carrier. What the run published is consistent, since the frame published
+that carrier. What the run published is consistent, since the step published
 nothing. The simulation is then terminal like any `errored` one ([§12.6][s12-6]).
 The [trace](#g-trace) (the primary record of a session) replays the run into
-a fresh simulation, to the boundary the cut frame started from ([§12.7][s12-7]).
-Landing outside a frame, between the mask's start and the frame's `try`, the
-forced throw is a stop like a deferred one. The run's frame index advances
-inside the frame's `try`, so a throw landing before it leaves the counter and
+a fresh simulation, to the boundary the cut step started from ([§12.7][s12-7]).
+Landing outside a step, between the mask's start and the step's `try`, the
+forced throw is a stop like a deferred one. The step's count advances
+inside the step's `try`, so a throw landing before it leaves the counter and
 the clock agreeing ([§12.6][s12-6]). Landing in the tail's bookkeeping, the
 forced throw propagates out of the call raw. The bookkeeping writes the
 termination record, where the run ended, and takes the lifecycle out of
@@ -11584,7 +11581,7 @@ writes can cut them short and leave the lifecycle `running`.
 immediately** ([D-132][d-132], [D-394][d-394]). That is (5)'s abandonment path taken at once,
 with devices still reported by name (`DeviceJoinTimeout`). The run still
 ends `stopped`. Escalation during the tail shortens it and never reclassifies
-the run. A forced throw that cuts a frame is the frame's failure, above.
+the run. A forced throw that cuts a step is the step's failure, above.
 
 **An interrupt that cuts a device's `unblock!` skips that call alone**
 ([D-564][d-564]). The tail still calls the `unblock!` of every device left, and
@@ -11700,7 +11697,7 @@ built, initialized, running, stopped or errored. A [*door*](#g-door) is an entry
 builds a run, and there are four, `init!`, `overlay!`, `restore!` and `replay!`.
 A run's
 `feed` is the recording `replay!` attached, or `nothing`. The [input mode](#g-input-mode) says
-where the next [frame](#g-frame) (one fixed period of the run, the unit of scheduling) takes its inputs
+where the next [step](#g-step) (one pass of the loop) takes its inputs
 from.
 
 #### The run and the simulation
@@ -11708,7 +11705,7 @@ from.
 **[`Run`](#g-run) is what one run owns** ([D-255][d-255], [D-260][d-260], [D-317][d-317], [D-527][d-527]). It is a mutable struct of
 seven fields. Two are `const` and last the run's whole life. One is the [log](#g-log) (the
 retained record of published boundaries). The other is the [trace](#g-trace) (the records
-of each frame's drained inputs), which is `nothing` under `trace = false`. The
+of each step's drained inputs), which is `nothing` under `trace = false`. The
 door that builds the run takes the five recording keywords, `trace`,
 `log_signals`, `log_status`, `log_every` and `log_max` ([Appendix B][sB],
 [D-261][d-261], [D-529][d-529]). A run's recording is therefore
@@ -11719,8 +11716,10 @@ The run's roster is fixed for its life as well, since `attach!` and `detach!`
 are refused while a run is open ([§11.3][s11-3], [D-522][d-522]).
 
 Five fields evolve during the run. `feed` is described above. `termination` is
-the record the loop's tail writes. `frame` and `boundary` are the trajectory's
-counters, the frame index and the boundary ordinal. `opened` says whether the
+the record the loop's tail writes. `boundary` is the trajectory's
+counter, the boundary ordinal. `last_drain` is the time of the last drain that the
+state has seen, in this run or before it. The run also holds `land_at`, the
+instants that no step crosses, which never change ([D-579][d-579]). `opened` says whether the
 door that built the run completed. The four doors construct
 a run, and nothing else rebinds it. `live!` ([§12.7][s12-7]) and the
 halt at a recording's end write `feed`. The loop's tail writes `termination`
@@ -11728,11 +11727,10 @@ once, and `closed(run)` is `termination !== nothing`. A run is constructed
 with `opened` false, and its door writes it true as the door's last write.
 Nothing writes it false. Each door sets the two
 counters as it builds the run, `init!` to zero, `overlay!` to the stopped run's,
-and `restore!` and `replay!` to those of the [checkpoint](#g-checkpoint) (the `Model`'s state at a frame top, beside the run's
-frame index and boundary ordinal), and the loop advances them ([D-317][d-317]), the
-frame index in its top hook inside the frame's guarded sequence ([D-441][d-441]).
-`restore!` of a bare state sets the frame index to the state's frame and the
-boundary ordinal to zero, as `init!` does ([D-319][d-319]).
+and `restore!` and `replay!` to those of the [checkpoint](#g-checkpoint) (the `Model`'s state where a run rests, beside the run's
+its boundary ordinal and last drain), and the loop advances them ([D-317][d-317]).
+`restore!` of a bare state sets the
+boundary ordinal to zero, as `init!` does, and knows no last drain ([D-319][d-319]).
 
 The origin `t₀` is not a run field ([D-260][d-260]). The clock of the [executor](#g-executor) (the
 compiled form of the stage execution order) holds it beside `t`. `init!` sets it
@@ -11742,7 +11740,7 @@ with the clock ([§11.5][s11-5], [D-273][d-273]). **The origin is exact**
 ([D-457][d-457]). `t0` takes the exact forms a period takes, and a float at
 its exact value, so `-3//10` is the decimal and `-0.3` the float nearest it.
 A float whose exact value `Rational{Int}` cannot hold, such as `1e-4`, is
-refused, as is an origin from which the clock's integers cannot count one frame.
+refused, as is an origin from which the clock's integers cannot count to the first due instant.
 A checkpoint and a trace header hold and compare it exact.
 
 **A `Simulation` is constructed with a placeholder run** ([D-255][d-255]). The
@@ -11770,8 +11768,8 @@ deployment's ([§9.2][s9-2]). `chunk_size` is the executor's. **The stepper is t
 `Model`'s, since the executor knows nothing of the integration method**
 ([D-534][d-534]). `join_timeout` is `Control`'s ([§12.1][s12-1]). The loop's diagnostic cell,
 its account and the published-snapshot holder ([§11.2][s11-2]) are the data plane's, and
-the frame's own diagnostic cell is the `Model`'s ([§11.8][s11-8]). The log, the trace and
-the two counters are the run's. The stop policy, with its `t_end` and ignored
+the step's own diagnostic cell is the `Model`'s ([§11.8][s11-8]). The log, the trace, the
+`land_at` instants and the boundary ordinal are the run's. The stop policy, with its `t_end` and ignored
 requesters, is the advance's argument, and the [termination record](#g-termination-record) (the
 stopped-sim value naming how the run ended) keeps the terminating one ([D-260][d-260]).
 The pacer's schedule and counters are `run!`'s own, created per call and passed
@@ -11833,7 +11831,7 @@ It tries the rows below in order and returns the first that matches
 | clear | closed | yes | stopped |
 
 `errored` therefore means that a door opened the run and a throw then cut a
-frame. A throw inside a door leaves its run unopened, and a throw inside a
+step. A throw inside a door leaves its run unopened, and a throw inside a
 service's evaluation marks only the service's [scratch](#g-scratch) model (one whose
 contents are never authoritative) ([§13.4][s13-4]).
 
@@ -11888,14 +11886,14 @@ simulation as the model's door left it. The door's last write marks
 the run opened. A throw anywhere after the install leaves the simulation
 `built`, whatever the model holds, and the next door replaces the unopened run.
 `replay!` installs its run with the feed already at its next record,
-so every run it opens applies the recording from the frame after the
-checkpoint's ([§12.7][s12-7]).
+so every run it opens applies the records past the
+checkpoint's last drain ([§12.7][s12-7]).
 
-**`frame!` steps only a consistent model** ([D-526][d-526]). On any other it is
-refused as `ServiceLifecycle`, before the frame's first hook runs and with the
-model untouched ([§14][s14]). A frame starts from a settled boundary.
+**`step!(model)` steps only a consistent model** ([D-526][d-526]). On any other it is
+refused as `ServiceLifecycle`, before the step's first hook runs and with the
+model untouched ([§14][s14]). A step starts from a settled boundary.
 A model never initialized has none, and neither does one that a throw cut inside
-a frame or an entry point. `init!` or `restore!` establishes one. The rule
+a step or an entry point. `init!` or `restore!` establishes one. The rule
 concerns a `Model` stepped on its own, since a simulation's advance already
 requires `initialized`.
 
@@ -11906,9 +11904,9 @@ loop re-driven from the trace.
 Beside the state, the run carries an input mode, `:live` or `:replay`, read as
 `mode(sim)`. **The mode is read off the run's `feed`**, `:replay` while a
 recording is attached and `:live` otherwise ([D-260][d-260]). The mode names where the
-next frame's [drain](#g-drain) takes its [batches](#g-batch) from, the [staging cells](#g-staging-cell) (where each
+next step's [drain](#g-drain) takes its [batches](#g-batch) from, the [staging cells](#g-staging-cell) (where each
 device's pending batch waits between drains) or the attached recording ([§12.7][s12-7],
-[D-218][d-218]). The drain is the frame-top swap that publishes staged device writes into
+[D-218][d-218]). The drain is the act that opens a step and publishes staged device writes into
 the root inputs, and a batch is a device's staged set of writes. State and mode
 are orthogonal. The state says whether the simulation may advance, and the mode
 says what it will advance on.
@@ -11930,7 +11928,7 @@ lives in the status ([§13.2][s13-2]), and the warnings line lists the artifacts
 warnings alone ([§9.2][s9-2]). So the status line is where a reader sees that a run
 recorded one, above a warnings line that reads `none`. The status is the last
 one a boundary published. A finding recorded while the simulation is stopped
-waits in its writer's cell, and the line counts it once the next frame top has
+waits in its writer's cell, and the line counts it once the next step's start has
 folded it. A `built` simulation prints no status line, since its run never
 opened. A running simulation prints it, since the read is `latest`'s.
 
@@ -11954,22 +11952,27 @@ Deviceless, `run!` is fully synchronous. [§11.1][s11-1] says where the loop and
 device tasks run, and defines the [unattended run](#g-unattended-run) (a run with empty staging and
 no snapshot readers).
 
-`step!(sim; frames = 1)` advances whole frames synchronously through the
-ordinary frame sequence (drain, integrate, boundaries, publication) and
+`step!(sim; steps = 1)` advances whole steps synchronously through the
+ordinary sequence of a step (drain, integrate, boundaries, publication) and
 returns ([D-088][d-088], [D-388][d-388]). A stepped simulation is bit-identical to the same
-frames under `run!` ([§2.4][s2-4]), and it never waits on the pacer, whatever
+steps under `run!` ([§2.4][s2-4]), and it never waits on the pacer, whatever
 pace the control plane holds ([D-269][d-269]). `step!(sim; t_plus = 10.0)` is
-the duration spelling ([D-390][d-390]). It advances whole frames until the boundary time
-first covers the duration.
+the duration spelling ([D-390][d-390]). It halts at the first step's end that covers
+the duration, after one step at least. A step that a `t*` divides counts once, and a fixed
+step that a `land_at` instant cuts counts as two. Under an adaptive method a
+count spans no fixed time.
 
-**`step!(sim; t_to = 100.0)` advances to an instant and keeps the run open**
-([D-561][d-561]). It halts at the last frame top at or before the instant, the frame
-`k = ⌊(t_to − t₀)/Δt_frame⌋`. The rounding is the deliberate opposite of
-`t_plus`'s and of `t_end`'s, which take the first frame top reaching or exceeding
-their bound. `t_end` bounds a run, and `t_to` positions an inspection. A caller
-halts to stand *before* an event, so a halt that stepped past it would defeat the
-call. A `t_to` is refused as `ArgumentInvalid` before any write when it is not
-finite, or lies before the origin or behind the simulation's own frame. The three spellings are mutually
+**`step!(sim; t_until = 100.0)` advances to an instant and keeps the run open**
+([D-580][d-580]). It halts at the first step's end at or past the instant, or
+within 4 ulps of it ([§10.5][s10-5]). **Neither instant cuts a step**
+([D-580][d-580]), so the split of a run into calls leaves its trajectory
+as it is. The call therefore halts at the instant itself only where a step ends
+there, as at a due instant, a `land_at` instant or an error's `t_entry`. An
+adaptive method learns where a step ends by taking it, so no call can promise to
+halt before an event. A caller who must stand before one gives an earlier
+instant or declares one in `land_at`. A `t_until` is refused as `ArgumentInvalid`
+before any write when it is not
+finite, or lies behind the simulation's clock. The three spellings are mutually
 exclusive, and passing two is `ArgumentInvalid`.
 
 Partial advance is the test-harness mode of advance, assert, advance. It is
@@ -11984,12 +11987,12 @@ there, so `attach!` and `detach!` are refused ([§11.3][s11-3], [D-522][d-522]).
 attached before the door stays rostered through the stepping, and its task
 appears at the next `run!`.
 
-The frame-top drain still runs, so `step!` frames stay bit-identical to `run!`
-frames. In a stepping session the staging cell written is the [harness cell](#g-harness-cell) (the
+The drain at each step's start still runs, so stepped steps stay bit-identical to `run!`
+steps. In a stepping session the staging cell written is the [harness cell](#g-harness-cell) (the
 always-present staging cell of the [harness writer](#g-harness-writer)). The harness write path is
 `stage!(sim, "face" => value, …)`, and [§11.3][s11-3] specifies the writer. Staged
 batches are ordinary batches. They are traced, so replay and bit-identity hold,
-and they are applied at the next frame top.
+and they are applied at the next step's start.
 
 The read half is `latest(sim)`. It hands back a copy of the publication a
 device handle takes, which nothing writes again ([§11.2][s11-2], [D-540][d-540]),
@@ -12008,11 +12011,11 @@ from the current boundary, and so may another `step!`.
 
 The stop policy is honoured throughout, as bit-identity requires. `t_end`
 reached, or a [stop request](#g-stop-request) (an output port of the framework enum `StopFlag`)
-[holding](#g-edge-semantics) (publishing `STOP_REQUESTED`) at frame 3 of `step!(sim; frames = 10)`,
+[holding](#g-edge-semantics) (publishing `STOP_REQUESTED`) at step 3 of `step!(sim; steps = 10)`,
 ends the run there through the ordinary [§12.4][s12-4] tail and leaves the simulation
-`stopped` ([D-388][d-388]). `step!` therefore returns the number of frames *actually
+`stopped` ([D-388][d-388]). `step!` therefore returns the number of steps *actually
 advanced*. That is the requested count in the ordinary case, and fewer when the
-run terminated before the call's last frame. A stop inside the last frame
+run terminated before the call's last step. A stop inside the last step
 requested returns the full count, so a harness reads `lifecycle` to detect the
 truncation.
 
@@ -12027,7 +12030,7 @@ fresh run, so the trace, the log and the termination record ([§13.5][s13-5])
 are new objects rather than cleared ones, and each clears any batches still in
 staging cells. The [recorders](#g-recorders) (the trace and the log jointly)
 restart with the run they record, and no stale batch survives to clobber the
-frame it predates.
+step it predates.
 
 `init!`, `overlay!` and `restore!` also return the input mode to `:live`, and a fresh
 `replay!` sets the mode exactly as it sets the trajectory. `live!` is the one
@@ -12048,33 +12051,38 @@ The stepper's carried state is what the backend's checkpoint pair reads,
 `BS3` it is the proposal and the controller's memory, two `Float64`s
 ([D-461][d-461]). The
 derivative buffer stays out, as every step rewrites it before reading it. It
-is legal on a consistent model with the clock on a
-frame top. A frame cut by a throw, an interrupt included, leaves the model
+is legal on a consistent model. A step cut by a throw, an interrupt included, leaves the model
 not consistent, so no state is read off it ([§13.4][s13-4], [D-441][d-441]).
-`checkpoint(sim)` wraps that state with the run's frame index and
-boundary ordinal ([D-319][d-319]). It is a stopped-sim service, legal in
+`checkpoint(sim)` wraps that state with the run's boundary ordinal, its `land_at` instants and
+the time of its last drain ([D-319][d-319]). It is a stopped-sim service, legal in
 `initialized` and `stopped` ([§14][s14]), and refused as `ServiceLifecycle` in
 any other state. **The simulation's rest is its lifecycle and the `Model`'s
-own rest** ([D-441][d-441]). A cut frame reads `errored` and is refused as
-`ServiceLifecycle`. A stop read at a `t*` boundary, or at a step end inside
-a frame, leaves the clock mid-frame with the remainder abandoned, and the
-model's test refuses it as `CheckpointMidFrame` ([Appendix C][sC]). The rest
-stays a frame top, so a checkpoint never names a boundary inside a frame.
+own rest** ([D-441][d-441]). A cut step reads `errored` and is refused as
+`ServiceLifecycle`. **A run stopped at a `t*` can be
+checkpointed like any other** ([D-581][d-581]), so the state at a touchdown can
+be saved and studied. The restored run opens a new step there. A fixed-step method keeps
+its later step ends. An adaptive one can take other substeps than a run that
+ignored the request, whose step still had its end.
+
+**A checkpoint holds no position in the schedule** ([D-581][d-581]). The next
+due instant and the steps left before it are the first ones past the clock, so
+a restore recovers them from the clock.
 
 `restore!(model, model_state)` checks the state's deployment and its build's
 fingerprint against the model's, and a mismatch is `CheckpointMismatch`. Where the
-two builds are one object, the fingerprint is not computed. It also checks that
-the state's `t` is a frame top `t₀ + k·Δt_frame` of the state's own origin and frame period,
-and a state off its grid is `CheckpointMidFrame`. Every mismatch of either kind
+two builds are one object, the fingerprint is not computed. It also checks the clock of a state built by
+hand. A time that is not finite, lies before the origin or lies past what the
+clock's integers count is refused as `ArgumentInvalid`, and so is a last drain
+that is not before the state's time. Every mismatch of either kind
 is collected into one throw before any write. The entry point then copies the
 state back, settles the restored boundary through the hooks and marks the
 model consistent last ([D-318][d-318], [D-319][d-319]). The copy hands the
 backend its carried state back and raises no
 [discontinuity notice](#g-discontinuity-notice) (the `Model`'s word that the
-next step starts at a discontinuity), so the next frame proposes what the
+next substep starts at a discontinuity), so the next step proposes what the
 original's did ([§10.2][s10-2], [D-452][d-452]). A throw inside the copy or the
 settling leaves the model not consistent and arrives as a `StepError` with host
-`:restore`, its pointer the state's frame ([§13.4][s13-4], [D-441][d-441], [D-527][d-527]).
+`:restore`, its `t_entry` the state's time ([§13.4][s13-4], [D-441][d-441], [D-527][d-527]).
 
 `restore!(sim, cp)` takes the five recording keywords `init!` takes. It checks
 the state's deployment and fingerprint against the simulation's as replay checks
@@ -12085,18 +12093,17 @@ one throw. It then installs a fresh run with the checkpoint as its trace
 header, copies the state back, publishes one snapshot at the checkpoint's
 `t`, and marks the run opened. It runs no [sweep](#g-sweep) (one pass through the execution order against
 the current state), evaluates no guard, runs no update and
-resets no prior. The next frame is the original lattice's next frame, because
+resets no prior. The next step is the original's next step, because
 the clock came with the checkpoint. The boundary ordinal continues, being the
 trajectory's ([§12.3][s12-3], [D-274][d-274]). The snapshot `restore!`
 publishes is a re-publication. It carries the ordinal of the boundary the
-checkpoint was taken at, and the next frame publishes under the next ordinal,
+checkpoint was taken at, and the next step publishes under the next ordinal,
 as it did in the original run.
 
 `restore!(sim, model_state)` is the door a state prepared on a standalone
 model takes into a simulation ([§9.2][s9-2], [D-319][d-319]). It takes the
 same keywords and makes the same check of the state's fingerprint and
-deployment, and it refuses a state whose `t` is off the grid as
-`CheckpointMidFrame`. It opens a fresh trajectory at the state's frame, and
+deployment, and its clock. It opens a fresh trajectory at the state's time, and
 the restored boundary publishes under ordinal 0, as boundary zero's does. A
 standalone model published nothing, so the trajectory has no ordinals to
 continue. A `Checkpoint` holds a `ModelState{Float64}`, so it is nominal by
@@ -12124,12 +12131,25 @@ keywords, handles the periphery as `restore!` does, and publishes one snapshot
 at the stopped run's `t` under its last ordinal, as `restore!` re-publishes.
 **The run's trace header is the checkpoint taken after the settling** ([D-429][d-429]),
 so replay reproduces the overlaid trajectory with no record of the overlay.
-The door is legal where `checkpoint` is, `initialized` or `stopped` with the
-clock on a published frame top, and refused otherwise as `ServiceLifecycle` or
-`CheckpointMidFrame` ([§14][s14]). **A throw inside the settling leaves the
+The door is legal where `checkpoint` is, `initialized` or `stopped`,
+and refused otherwise as `ServiceLifecycle` ([§14][s14]). **A throw inside the settling leaves the
 simulation `built`** ([D-429][d-429]), its stores partly written, as a throw inside
 boundary zero does ([§13.4][s13-4], [D-223][d-223]). `overlay!(model, condition; hooks)` is the
-model's form, legal on a consistent model with the clock on a frame top.
+model's form, legal on a consistent model.
+
+**The `land_at` instants travel with the run** ([D-579][d-579]):
+
+| Call | The new run's instants |
+|---|---|
+| `init!(sim, condition; land_at)` | the keyword's, none by default |
+| `restore!(sim, checkpoint; land_at)` | the checkpoint's, unless the keyword replaces them, and `()` clears them |
+| `restore!(sim, model_state; land_at)` | the keyword's, none by default |
+| `overlay!(sim, condition)` | the stopped run's |
+| `replay!(sim, trace)` | the recording's, with no keyword |
+
+A run that `t_end` ended inside a step, restored and continued, does not match
+one that never ended. A fixed-step method goes on with the rest of the step it cut, and
+an adaptive one with a step of its own choice.
 
 #### Device attachments across runs
 
@@ -12164,21 +12184,21 @@ stop requests without a rebuild.
 This section specifies [replay](#g-replay), re-running the ordinary loop on a recorded input
 [trace](#g-trace), so that a recorded session can be inspected, its errors reproduced and
 its run continued live. A trace is the primary record of a session, a fixed
-[trace header](#g-trace-header) plus the [batches](#g-batch) drained at each [frame](#g-frame). A batch is a [device](#g-device)'s
+[trace header](#g-trace-header) plus the [batches](#g-batch) drained at each [step](#g-step). A batch is a [device](#g-device)'s
 staged set of writes, and a device is any attached participant in the periphery.
-A frame is one iteration of the loop, its drain followed by the boundaries it integrates
+A step is one pass of the loop, its drain followed by the boundaries it integrates
 to, each one published. The [drain](#g-drain) is
-the frame-top swap that applies staged writes to the [root inputs](#g-root-input). The
+the act that opens a step and applies staged writes to the [root inputs](#g-root-input). The
 root inputs are the root component's own inputs, the only thing the periphery
 may write. `replay!` is the entry point the trace exists for ([§11.5][s11-5]):
 
 ```julia
-trc  = trace(sim)                     # the recorded session: header + per-frame batches
+trc  = trace(sim)                     # the recorded session: header + timed batches
 sim2 = Simulation(world)              # the same build
 replay!(sim2, trc)                    # open a run on the recording, at its header
-run!(sim2)                            # re-drive every recorded frame
-step!(sim2; t_to = 100.0)             # or re-drive a part of them, and stay open
-cp   = checkpoint(sim)                # the state at a frame-top rest
+run!(sim2)                            # re-drive the whole recording
+step!(sim2; t_until = 100.0)          # or re-drive a part of it, and stay open
+cp   = checkpoint(sim)                # the state where the run rests
 restore!(sim2, cp)                    # that state alone: a warm restart, no feed
 ```
 
@@ -12197,12 +12217,12 @@ of replay. The substitution is the drain, which reads the trace.
 
 **`replay!` opens a run on a recording and advances nothing** ([D-561][d-561]). `run!` and
 `step!` advance it, under their own keywords. A replay of a whole recording is
-therefore two calls, and `replay!` alone leaves the simulation at the frame it
+therefore two calls, and `replay!` alone leaves the simulation at the time it
 starts from.
 
 `replay!(sim2, trc)` restores the trace's [checkpoint](#g-checkpoint)
-(the `Model`'s state at a frame top, beside the run's frame index and boundary
-ordinal), the state the recording opened from. It runs no [boundary zero](#g-boundary-zero) (the
+(the `Model`'s state where a run rests, beside its boundary
+ordinal and last drain), the state the recording opened from. It runs no [boundary zero](#g-boundary-zero) (the
 initialization boundary at `t₀`). `replay!` stands in the `init!` position of
 the lifecycle ([§12.6][s12-6]) and does what `restore!` does, with the trace header as
 the checkpoint ([D-274][d-274]). There is no [condition](#g-condition) resolution, and the
@@ -12211,14 +12231,13 @@ recording's `init!` ran. A condition is the datum that says "set this build to
 this state". Whatever fired at `t₀` is part of the restored state, so nothing is
 applied twice and nothing is skipped ([D-274][d-274], [D-399][d-399]).
 
-The drain reads the trace. Each frame top applies the recording's batches for
-the time of its drain, at which a replay applies it ([D-101][d-101]). It takes
-the [staging cells](#g-staging-cell) of the [roster](#g-roster) (the list of attached device entries) and
-the harness writer's cell, and discards what they hold, applying none of it. A
-staging cell is where a device's pending write batch waits between drains. Ordinal
-keying is exact because the frame sequence is itself deterministic under replay
-(`t*` boundaries derive from state, [§10.4][s10-4]). Frame *k* of the replay *is* frame
-*k* of the recording. Recorded batches apply verbatim, with no surface re-check
+The drain reads the trace. **Each step's start applies every recorded batch whose
+time the clock has reached** ([D-584][d-584]). It takes no batch from a
+[staging cell](#g-staging-cell), where a device's pending write batch waits between drains.
+The identical build takes the same steps, so each batch lands exactly where it did (`t*`
+boundaries derive from state, [§10.4][s10-4]). A model with changed parameters takes the same
+steps under a fixed-step method, whose steps do not depend on the state. Under an adaptive
+method it takes its own, and a batch lands less than one step late. Recorded batches apply verbatim, with no surface re-check
 ([D-101][d-101]). The [write-surface](#g-write-surface) rule (the bound on the [faces](#g-face) a writer's batch entries
 may reach) ([§11.3][s11-3]) ran at recording time, and [claims](#g-claim) (the set of faces a device
 may write) are a live-roster fact of the recorded session that replay does not
@@ -12228,7 +12247,7 @@ A simulation is in one of two input modes, `:live` or `:replay`, and **the mode
 decides which source that one drain branch reads** ([D-218][d-218]). Under `:live` it
 reads the staging cells, and under `:replay` the attached recording. **`replay!`
 attaches the recording and enters `:replay`** ([D-218][d-218]). `step!` and `run!`
-consume it from there, frame by frame, exactly as the drain paragraph above
+consume it from there, step by step, exactly as the drain paragraph above
 describes. There is still one loop and one drain ([D-218][d-218]).
 
 A mode that outlives the call makes a partial replay a resumable position rather
@@ -12239,16 +12258,19 @@ replay-only spelling of `step!`.
 
 #### Halting, and the mode across halts
 
-**In `:replay` the recording is the bound** ([D-218][d-218]). Every advance's frame
-budget is capped at the recording's last frame. A `run!`, and a `step!` that asks
-for more, halt there.
+**In `:replay` the recording is the bound** ([D-218][d-218]). A `run!`, and a `step!` that asks
+for more, halt at its end. **An advance halts once it has made the recording's
+last drain and its clock has reached the recording's last boundary**
+([D-584][d-584]). It also halts at the end time in force in the recording, where it
+cuts its step as the recorded run did. A replay that takes other steps than the
+recording can pass the last boundary by part of a step where no recorded end time
+cuts it.
 
-**A partial replay is a `step!` with `t_to`** ([§12.6][s12-6], [D-561][d-561]), or with a count of
-frames. It always halts at a frame top. A
+**A partial replay is a `step!` with `t_until`** ([§12.6][s12-6], [D-561][d-561]), or with a count of
+steps. It always halts at a step's end. A
 [localized](#g-localized) `t*` boundary (the crossing instant bracketed by root-finding over trial
-sweeps) inside a frame is reproduced but not stoppable-at. The trace
-stays frame-indexed. The replay pointer an error carries is the frame-entry
-boundary index beside that boundary's time ([§13.4][s13-4]), and a [snapshot](#g-snapshot) (the
+sweeps) inside a step is reproduced but not stoppable-at.
+The pointer an error carries is `t_entry`, the time at which the failing step started ([§13.4][s13-4]), and a [snapshot](#g-snapshot) (the
 per-boundary publication) carries the published-boundary ordinal ([§10.4][s10-4], [§12.3][s12-3]).
 
 A replay may also end under the ordinary policies, since `t_end` and
@@ -12265,13 +12287,13 @@ before the recording does so by `t_end`, a stop request, `stop!` or a required
 device's departure, which closes its run. A paced replay with devices therefore
 cannot halt midway and stay open ([D-561][d-561]).
 
-The halt flips the mode only at the recording's end. A frame budget that runs
-out halts the loop at a frame top, leaving the simulation `initialized`
+The halt flips the mode only at the recording's end. A count or an instant that is
+reached halts the loop at a step's end, leaving the simulation `initialized`
 ([§12.6][s12-6]). **The mode becomes `:live` exactly when that halt lands at
-the recording's last frame**, with the records exhausted ([D-218][d-218]). It
+the recording's end** ([D-218][d-218]). It
 stays `:replay` otherwise, and the next `step!` or `run!` goes on consuming
 the recording. So no advance ever flips mid-run. A `run!` whose `t_end` lies
-past the recording halts at the last recorded frame, now `:live`, and the
+past the recording halts at the recording's end, now `:live`, and the
 *next* call is the live continuation ([D-218][d-218]).
 
 `live!` is the one call that moves the mode alone. The flip above is automatic.
@@ -12294,14 +12316,14 @@ interrupted at t = 110, and the last ten seconds are to be flown again:
 trc  = trace(sim)                     # the interrupted session, out to t = 110
 sim2 = Simulation(world)
 replay!(sim2, trc)                    # open a run at the recording's start
-step!(sim2; t_to = 100.0)             # halt at the last frame top at or before 100
+step!(sim2; t_until = 100.0)          # halt at the first step's end at or past 100
 latest(sim2)                          # inspect the boundary landed on
 live!(sim2)                           # drop the remainder; the mode is :live
 run!(sim2; t_end = 130.0)             # live from t = 100, re-recording onward
 ```
 
 The trace `sim2` leaves behind is a complete recording of *itself*, the replayed
-prefix out to t = 100 and then the frames flown live after it, since replay
+prefix out to t = 100 and then the steps flown live after it, since replay
 re-records (below).
 
 A replay's halt leaves the simulation `initialized`, never `stopped` ([D-218][d-218]).
@@ -12309,8 +12331,8 @@ That state is boundary-consistent and ready to advance, the same state `step!`
 leaves ([§12.6][s12-6]). This is what makes three promised workflows real ([D-101][d-101]).
 State-trajectory inspection asks "what was the private state at t = 37.2?", and
 answers it by replaying there and reading the live stores ([§11.2][s11-2]). Error
-reproduction replays to the frame-entry boundary the error names, then
-`step!`s the failing frame on its recorded inputs, under instrumentation
+reproduction replays to the `t_entry` the error names, then
+`step!`s the failing step on its recorded inputs, under instrumentation
 ([§13.4][s13-4]). Continuation is a live session from the
 replayed boundary. After a full replay the next `run!` or `step!` is live, the
 records exhausted at the halt. After a partial one the remainder of the recording
@@ -12334,7 +12356,7 @@ trace of *itself*, with no special stitching.
 
 **[Pacing](#g-pacing) and the [control plane](#g-control-plane) are unchanged** ([§10.7][s10-7], [§12.1][s12-1], [D-101][d-101], [D-391][d-391]). The
 control plane is the separate atomic surface carrying pause, pace and stop.
-Pacing (waits inserted between completed frames, never altering the
+Pacing (waits inserted between completed steps, never altering the
 [boundary sequence](#g-boundary-sequence)) sits outside the semantics, so paused, slow-motion or
 real-time replay is free. Paced replay with an attached visualizer *is* session
 playback, by the `pace` and `margin` of the `run!` that advances it ([§12.1][s12-1],
@@ -12351,14 +12373,13 @@ not a replay.
 
 **An advance in `:replay` takes every staging cell once more as it ends,
 on every exit, and discards what it finds** ([D-451][d-451]). A device can
-stage after the last frame top, late in its loop or from its exit path.
+stage after the last drain, late in its loop or from its exit path.
 Without the take, that batch would wait in its cell, and the live
 continuation would apply it once the mode flips. **This take waits out a
-stage in flight, where a replaying frame top only tries** ([D-545][d-545]). A
-batch that a frame top's try misses is discarded at the next frame top, under
-that frame's number ([§11.4][s11-4]). The take reports each
-discard as a frame top does. The report names the frame after the halt, the
-one the batch was staged for. The take runs after the tail joins the device
+stage in flight, where a replaying step's start only tries** ([D-545][d-545]). A
+batch that a step's try misses is discarded at the next step's start, under
+that step's time ([§11.4][s11-4]). The take reports each
+discard as a step's start does. The report names the time at which the advance halted. The take runs after the tail joins the device
 tasks ([§12.4][s12-4]). It therefore catches every device's batch except one
 from a task abandoned at `join_timeout`. A harness writer staging from
 another task can still land after the take. That batch waits for the next
@@ -12366,7 +12387,7 @@ advance, like one staged after the call returns.
 
 The take's reports reach the run's-end sweep ([§11.8][s11-8]) wherever the
 advance runs one. A `step!` that halts `initialized` runs none. Its reports wait
-in the diagnostic cells for the next advance's first frame top. A door in
+in the diagnostic cells for the next advance's first step. A door in
 between leaves those cells as they stand, so the reports surface in the next
 run's account.
 
@@ -12380,8 +12401,8 @@ compared against the target's `Build`. The fingerprint covers the component-path
 cell-size list, the root-input faces, and what a copy by position relies on
 ([§11.5][s11-5]). The trace's
 batch entries are validated against the root input-face list, and each batch's
-frame ordinal against the recording's frames, from the one after the header's to
-the last ([D-217][d-217]). Each writer's face-name → position schema, on the trace's
+time against the recording's drains, from the header's time to
+the last drain's ([D-217][d-217], [D-584][d-584]). Each writer's face-name → position schema, on the trace's
 `schemas` list ([§11.5][s11-5]), is validated in the same pass. A recorded schema that
 disagrees with the target model's own root-input faces is a replay error. The
 checks are attach-style, and a face-name failure reports [did-you-mean](#g-did-you-mean), the offending name
@@ -12390,12 +12411,12 @@ plus the list-in-hand it should have matched. The kinds are
 ([Appendix C][sC]).
 
 The same pass converts every recorded value to its root input's type, once, off
-the loop ([D-101][d-101], [D-391][d-391], [D-176][d-176]). Replay has the whole trace in hand before frame 1.
-**A replayed frame loads each of its records into the recorded writer's batch, and
+the loop ([D-101][d-101], [D-391][d-391], [D-176][d-176]). Replay has the whole trace in hand before its first step.
+**A replayed step loads each of its records into the recorded writer's batch, and
 the one function that applies a live batch applies it** ([D-558][d-558]). No face name is
-resolved per frame under replay either. The pass builds a writer for each recorded
+resolved per step under replay either. The pass builds a writer for each recorded
 schema, and with it compiles the writes its records call for ([§11.4][s11-4]), so no
-replayed frame compiles one.
+replayed step compiles one.
 
 *Structural* mismatch is an error. *Parametric* difference is not
 ([D-101][d-101], [D-391][d-391]).
@@ -12404,10 +12425,9 @@ replayed frame compiles one.
 The checkpoint carries the recorded run's `Deployment`, the target
 simulation's `Model` carries its own, and the check is their comparison, on
 the *structural* side of that line. The value covers the
-trajectory-determining parameters, `Δt_frame`, `Δt_base` and the step bound
-`h_max`, each compared exact ([§9.2][s9-2], [D-454][d-454]), the [floor](#g-floor) `h_min`, the
+trajectory-determining parameters, the step bound `h_max` and the base tick `Δt_base`, each compared exact ([§9.2][s9-2], [D-454][d-454]), the [floor](#g-floor) `h_min`, the
 algorithm, the attempt budget ([D-460][d-460]),
-`localization_tol`, `localization_budget` ([§10.4][s10-4]) and
+the localization tolerance, `localization_budget` ([§10.4][s10-4]) and
 `firing_budget` ([§10.6][s10-6], [D-133][d-133]). It also covers the
 [schedule](#g-schedule) (the typed per-component `(D₀, Φ₀, Δt)` tick table) with
 every column, the anchor and rate-chain columns included. A rate re-declared
@@ -12419,7 +12439,7 @@ deployment-parameter discriminator, never a what-if ([D-127][d-127]). **The
 algorithm is compared as one value and named field by field** ([D-462][d-462]).
 Two tokens of one type that differ name each differing field, as
 `algorithm.reltol`, and tokens of two types name the whole value. A
-deployment change moves the times at which the frame-ordinal batches apply.
+deployment change moves the steps, and so the times at which the batches apply.
 That is different inputs, not a modified model. The event trio (the
 localization pair and `firing_budget`) is compared for exactly the same reason
 the grid parameters are. It moves the trajectory, so a run that differs in it
@@ -12437,7 +12457,7 @@ The dispositions, by trace content:
 | trace content | disposition |
 |---|---|
 | the fingerprint of the checkpoint's build: component-path list, cell-size list, root-input faces, and what a copy by position relies on | compared against the target's `Build` |
-| the recorded `Deployment`, carrying `Δt_frame`, `Δt_base`, `h_max`, `h_min`, the algorithm, `attempt_budget`, `localization_tol`, `localization_budget`, `firing_budget` | compared as a value against the deployment the target simulation's `Model` carries |
+| the recorded `Deployment`, carrying `h_max`, `Δt_base`, `h_min`, the algorithm, `attempt_budget`, `localization_tol`, `localization_budget`, `firing_budget` | compared as a value against the deployment the target simulation's `Model` carries |
 | each writer's face-name → position schema (on the trace's `schemas` list) | validated against the target model's root-input faces: disagreement is a replay error |
 | the checkpoint's state | restored, unless `from` names another; no boundary zero |
 | the clock | restored with the state, `replay!` takes no `t0`; the origin of a `from` checkpoint equals the recording's |
@@ -12456,11 +12476,15 @@ promises determinism, never reproduction.
 
 **`from` is the checkpoint a replay starts from, the trace's header by default**
 ([D-561][d-561]). Another checkpoint is checked as the header is, its deployment and its
-fingerprint, and its clock must stand at a frame top. It must also lie on the recording, with the
-recording's origin and a frame from the header's to the recording's last. One off
+fingerprint, and its clock. It must also lie on the recording, with the
+recording's origin and a time from the header's to the recording's last boundary. One off
 the recording's clock is refused before any write as `CheckpointMismatch`, its
-clock arm. One grid is thus an invariant of every replay. The drain applies the
-records from the frame after the checkpoint's own.
+clock arm. One grid is thus an invariant of every replay. **The drain applies the
+records past the last drain that the checkpoint's state has seen**
+([D-584][d-584]). Under an adaptive method a `t_end` of the replay's own can cut a
+step that passes over recorded drains. A replay resumed from the checkpoint taken there
+applies those batches, as the same replay does when it goes on. A
+checkpoint that knows of no drain takes the records from its own time on.
 
 `replay!` is a [door](#g-door), an entry point that builds a run ([§12.6][s12-6]), and it is legal
 where `init!` is. It builds a fresh run under the recording keywords and publishes
@@ -12485,7 +12509,7 @@ can be asked to do. [§13][s13] is the error discipline. It fixes which failures
 are collected and which fail fast, and the diagnostic value both produce. It
 fixes the build primitives and how path resolution is scoped by client, the
 single runtime catch site, and the execution cursor that locates a failure
-inside a frame. It explains why graceful termination is model state rather
+inside a step. It explains why graceful termination is model state rather
 than an exception, and fixes abnormal shutdown as one [tail](#g-tail) (the ordered shutdown
 sequence every stop takes) with two entries. It ends with the tooling and
 component library that follow, and with how a rejected cycle is diagnosed. [§14][s14]
@@ -12814,7 +12838,7 @@ The committed runtime warnings, in one place, are these.
 - `DebtReanchor`, a forgiven-debt re-anchor ([§10.7][s10-7]). The pacer
   abandons its accumulated debt and re-anchors its schedule.
 - The write-surface and batch-entry violations ([§11.3][s11-3], [§11.4][s11-4]), all raised at
-  staging. The [drain](#g-drain) (the frame-top swap that applies staged writes) checks
+  staging. The [drain](#g-drain) (the act that opens a step and applies staged writes) checks
   nothing. `OutOfClaimEntry` ([§11.3][s11-3]) is a
   device's name with no position in its writer's schema. `ClaimedFaceEntry` ([§11.3][s11-3],
   [§11.4][s11-4]) is a harness write to a face claimed in the run's frozen partition, and
@@ -20010,8 +20034,11 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-577]: log.md#d-577--run-the-loop-by-steps-and-remove-the-frame
 [d-578]: log.md#d-578--require-h_max-and-count-a-run-on-the-base-tick-alone
 [d-579]: log.md#d-579--end-a-step-at-t_end-and-at-the-instants-of-land_at
+[d-580]: log.md#d-580--advance-by-steps-t_plus-or-t_until-and-cut-no-step
+[d-581]: log.md#d-581--take-a-checkpoint-wherever-a-run-rests-and-store-no-position-in-it
 [d-582]: log.md#d-582--localize-to-a-fraction-of-the-step-or-a-width-in-seconds-under-a-budget-per-step
 [d-583]: log.md#d-583--report-a-budget-or-a-floor-once-per-episode
+[d-584]: log.md#d-584--key-the-trace-by-the-time-of-the-drain-and-carry-the-last-drain-in-a-checkpoint
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
