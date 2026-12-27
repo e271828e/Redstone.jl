@@ -168,7 +168,9 @@ example's 350 assertions pass. None of them runs `DP5`.
 | 1e-5 | 875, 6.15e-5 m/s | 287, 1.820e-7 m/s |
 
 The short period bounds `DP5`'s steps, not the tolerance. A `reltol` of 1e-2 still takes 197
-(`probes/chapter3.jl`).
+(`probes/chapter3.jl`). By `probes/stability.jl` a step over 0.623 s makes that mode grow under
+`DP5`, and the median step after 10 s is 0.607 s. The limit is 0.482 s under `RK4` and 0.457 s under
+`BS3`. Single steps are longer, one of them 1 s, and the error test shortens the next ones.
 
 The workload's `DP5` run, six repeats a tree. It adds 1.9 s to the 20 s of the package's
 precompile and 5.9 MB to its image of 57 MB. Without it a user's first `DP5` run compiles for
