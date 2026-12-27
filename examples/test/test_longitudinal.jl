@@ -9,7 +9,7 @@ import Redstone.Library: LQRTracker, Pack, Unpack, Delay
 
 # The aircraft trimmed at level flight, the simulation left at the commit.
 function trimmed_aircraft()
-    sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+    sim = Simulation(Longitudinal(); h_max = 1//100)
     report = trim!(sim, level_flight(); baseline = set(u = (δe = 0.0, δt = 0.5)))
     (sim, report)
 end
@@ -18,10 +18,10 @@ end
 at_trim(solution, x) = set(; x, u = (δe = solution.δe, δt = solution.δt))
 
 # Chapter 3's flight: chapter 1's open loop from 55 m/s at the trim controls under the deployment
-# keywords given, its airspeed logged.
+# keywords given, every whole second a step's end and its airspeed logged.
 function fly_open_loop(solution; deployment...)
     sim = Simulation(Longitudinal(); deployment...)
-    init!(sim, at_trim(solution, (V = 55.0, θ = solution.θ)))
+    init!(sim, at_trim(solution, (V = 55.0, θ = solution.θ)); land_at = 0:120)
     run!(sim; t_end = 120.0)
     series(sim, reads(V = get_output("", :V)))
 end
@@ -33,7 +33,7 @@ airspeed_gap(flight, reference) =
 # Chapter 4's loop at the trim, on either tier, its integral term holding the trim elevator: the
 # continuous PID's state or the discrete one's store. The reference starts `θ_step` above the trim.
 function pitch_hold_at_trim(solution; discrete = false, θ_step = 0.0)
-    sim = Simulation(pitch_hold(; discrete); Δt_frame = 1//200)
+    sim = Simulation(pitch_hold(; discrete); h_max = 1//200)
     integral = discrete ? set(s = (u_int = solution.δe,)) : set(x = (u_int = solution.δe,))
     init!(sim, combine(set(u = (θ_ref = solution.θ + θ_step, δt = solution.δt)),
                        at("plant", set(x = (θ = solution.θ,))), at("θ_ctl", integral)))
@@ -50,10 +50,9 @@ pitch_hold_taps() = taps(x = (; get_state("plant", (:V, :γ, :θ, :q))..., u_int
 pitch_loop_parts(linearization) = (A = linearization.A[1:4, 1:4], b = linearization.B[1:4, 1], c = [0 0 1 0],
                                    Kp = -2.0, Ki = -1.0)
 
-# The deployment of chapters 5 to 8: the frame, the plant's step, at 2.5 ms and the base tick at
-# 5 ms. The models state no seconds, so the base tick sets every rate: without it the deployment
-# is refused.
-loop_deployment = (Δt_frame = 1//400, Δt_base = 1//200)
+# The deployment of chapters 5 to 8: the plant's step at 2.5 ms and the base tick at 5 ms. The
+# models state no seconds, so the base tick sets every rate: without it the deployment is refused.
+loop_deployment = (h_max = 1//400, Δt_base = 1//200)
 
 # Every sensor's noise off.
 quiet = (q = 0.0, θ = 0.0, γ = 0.0, h = 0.0, V = 0.0)
@@ -66,20 +65,20 @@ function fly_autopilot(solution; h_step = 50.0, noise_psd = sensor_noise_psd, t_
     sim
 end
 
-# The scenarios below stage each write while stopped at its nominal time. It applies at the top of
-# the next frame, and a discrete component reads it at its next tick.
+# The scenarios below stage each write while stopped at its nominal time. It applies at the start
+# of the next step, and a discrete component reads it at its next tick.
 
 # Chapter 6's flight, on `piloted` or nested in `approach`: the pilot holds the trim, pulls the
 # elevator 0.02 rad over [5, 7) s and, unless `engage` is false, engages the autopilot at 30 s, and
 # the simulation stops at `until`.
 function fly_by_hand!(sim, solution; until = 60.0, engage = true)
-    step!(sim; t_to = 5)
+    step!(sim; t_until = 5)
     stage!(sim, "δe_pilot" => solution.δe - 0.02)
-    step!(sim; t_to = 7)
+    step!(sim; t_until = 7)
     stage!(sim, "δe_pilot" => solution.δe)
-    step!(sim; t_to = 30)
+    step!(sim; t_until = 30)
     engage && stage!(sim, "engage" => true)
-    step!(sim; t_to = until)
+    step!(sim; t_until = until)
 end
 
 # The approach's reference, staged by the run from 1000 m down at `sink_rate`, one write per tick of
@@ -144,7 +143,7 @@ function fly_modes(solution, linearization, mode; noise_psd = sensor_noise_psd, 
                    model = flight_modes(solution, linearization; noise_psd))
     sim = Simulation(model; loop_deployment...)
     init!(sim, override(manual(solution), set(u = (mode = mode,))))
-    step!(sim; t_to = 5)
+    step!(sim; t_until = 5)
     stage!(sim, "h_ref" => 1000.0 + h_step)
     run!(sim; t_end)
     sim
@@ -178,7 +177,7 @@ function fly_tour(solution, linearization)
     writes = sort([(5.0, "δe_pilot" => solution.δe - 0.02), (7.0, "δe_pilot" => solution.δe),
                    (60.0, "h_ref" => 1050.0), ((t => ("mode" => mode) for (t, mode) in tour_modes)...)]; by = first)
     for (t, write) in writes
-        step!(sim; t_to = t)
+        step!(sim; t_until = t)
         stage!(sim, write)
     end
     run!(sim; t_end = 190.0)
@@ -226,7 +225,7 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
     end
 
     @testset "the open loop from 55 m/s crosses the trim airspeed every half phugoid period (§10.2)" begin
-        open_loop = Simulation(Longitudinal(); Δt_frame = 1//100)
+        open_loop = Simulation(Longitudinal(); h_max = 1//100)
         init!(open_loop, at_trim(solution, (V = 55.0, θ = solution.θ)))
         run!(open_loop; t_end = 120.0)
         times = logged_times(open_loop)
@@ -246,7 +245,7 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
         @test ẋ.q ≈ 1.020833 atol = 1e-6
         @test ẋ.θ == 0.0
         @test ẋ.h == 0.0
-        page = Simulation(Longitudinal(); Δt_frame = 1//100)
+        page = Simulation(Longitudinal(); h_max = 1//100)
         init!(page, set(x = (V = 55.0, θ = 0.019930), u = (δe = 0.025058, δt = 0.37234)))
         run!(page; t_end = 120.0)
         times = logged_times(page)
@@ -262,14 +261,14 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
     end
 
     @testset "chapter 2: an empty baseline trims to the same point, the aircraft rests on the committed trim, and at 20 m/s the trim stalls on the pitch bound and commits nothing (§14.8)" begin
-        resting = Simulation(Longitudinal(); Δt_frame = 1//100)
+        resting = Simulation(Longitudinal(); h_max = 1//100)
         unbased = trim!(resting, level_flight())
         @test unbased.n_iterations == 3
         @test all(name -> isapprox(unbased.solution[name], solution[name]; atol = 1e-12), keys(solution))
         run!(resting; t_end = 120.0)
         @test maximum(abs, logged_signal(resting, "", :V) .- 50.0) < 1e-8
         @test maximum(abs, logged_signal(resting, "", :h) .- 1000.0) < 1e-7
-        slow_sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+        slow_sim = Simulation(Longitudinal(); h_max = 1//100)
         slow = trim!(slow_sim, level_flight(V = 20.0))
         @test slow.status == :stalled
         @test slow.saturated == [(:θ, :upper)]
@@ -293,39 +292,40 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
         A_fd = reduce(hcat, [(f(x₀ + ε * e) - f(x₀ - ε * e)) / 2ε for e in eachcol(I(5))])
         @test maximum(abs, A_fd - A) < 1e-8
         diverged = try
-            fly_open_loop(solution; Δt_frame = 1)
+            fly_open_loop(solution; h_max = 1)
             nothing
         catch err
             err
         end
         @test diverged isa Redstone.StepError{Redstone.NonfiniteState}
-        reference = fly_open_loop(solution; Δt_frame = 1//100)
-        bounded = fly_open_loop(solution; Δt_frame = 1, h_max = 1//10)
+        reference = fly_open_loop(solution; h_max = 1//100)
+        bounded = fly_open_loop(solution; h_max = 1//10)
         @test length(bounded.t) - 1 == 1200
         # The probe's largest gap: 9.30e-7 m/s.
         @test airspeed_gap(bounded, reference) < 2e-6
         refusal = try
-            fly_open_loop(solution; Δt_frame = 1, algorithm = Redstone.BS3())
+            fly_open_loop(solution; h_max = 1, algorithm = Redstone.BS3())
             nothing
         catch err
             err
         end
         @test refusal isa DiagnosticError
         @test only(diagnostics(refusal)) isa Redstone.DeploymentInvalid
-        # The probe's adaptive run: 418 steps, a largest gap of 4.29e-4 m/s.
-        adaptive = fly_open_loop(solution; Δt_frame = 1, algorithm = Redstone.BS3(), h_min = 1//1000)
+        # The probe's adaptive run: 431 steps, a largest gap of 6.34e-4 m/s.
+        adaptive = fly_open_loop(solution; h_max = 1, algorithm = Redstone.BS3(), h_min = 1//1000)
         @test 380 <= length(adaptive.t) - 1 <= 460
+        @test issubset(0:120, adaptive.t)
         @test airspeed_gap(adaptive, reference) < 1e-3
         # The probe's fixed run at the adaptive one's accuracy: a largest gap of 4.72e-4 m/s.
-        coarse = fly_open_loop(solution; Δt_frame = 1, h_max = 1//3)
+        coarse = fly_open_loop(solution; h_max = 1//3)
         @test length(coarse.t) - 1 == 360
         @test airspeed_gap(coarse, reference) < 1e-3
-        # The page's figure. The probe's steps: at most 0.0375 s before 0.25 s, and from 1/5 to
-        # 1/3 s between 3 and 10 s.
+        # The page's figure. The probe's steps: at most 0.0354 s before 0.25 s, and from 0.041
+        # to 0.545 s between 3 and 10 s, the shorter ones cut at a whole second.
         step_lengths = diff(adaptive.t)
         step_starts = adaptive.t[1:end-1]
         @test maximum(step_lengths[step_starts .< 0.25]) < 0.05
-        @test all(h -> 0.19 < h < 0.34, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
+        @test all(h -> 0.04 < h < 0.56, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
     end
 end
 
@@ -393,11 +393,11 @@ _test_longitudinal_pitch_hold(solution, linearization) = @testset "chapter 4: th
     end
 
     @testset "chapter 4: the discrete pitch hold takes its base tick from its one anchor, refuses its integral term as a state, and moves the elevator only at its 50 Hz ticks (§6.3, §9.2, §14.3)" begin
-        @test Redstone.Deployment(build(pitch_hold(discrete = true)); Δt_frame = 1//200).Δt_base == 1//50
+        @test Redstone.Deployment(build(pitch_hold(discrete = true)); h_max = 1//200).Δt_base == 1//50
         misplaced = combine(set(u = (θ_ref = solution.θ, δt = solution.δt)), at("plant", set(x = (θ = solution.θ,))),
                             at("θ_ctl", set(x = (u_int = solution.δe,))))
         refusal = try
-            init!(Simulation(pitch_hold(discrete = true); Δt_frame = 1//200), misplaced)
+            init!(Simulation(pitch_hold(discrete = true); h_max = 1//200), misplaced)
             nothing
         catch err
             err
@@ -491,7 +491,7 @@ _test_longitudinal_autopilot(solution, linearization) = @testset "chapter 5: the
             @test all(row -> row.anchor == 0 && row.Φ == 0, rows)
         end
         # The deployment gives the seconds: the same divisors at a base tick of 10 ms.
-        slower = Simulation(piloted(solution); Δt_frame = 1//400, Δt_base = 1//100).model.deployment.schedule.rows
+        slower = Simulation(piloted(solution); h_max = 1//400, Δt_base = 1//100).model.deployment.schedule.rows
         @test Dict(row.path => row.D for row in slower) == divisors
         @test Dict(row.path => row.Δt for row in slower)["cascade/h_ctl"] == 0.2
     end
@@ -549,7 +549,7 @@ _test_longitudinal_autopilot(solution, linearization) = @testset "chapter 5: the
 
     @testset "chapter 5: the autopilot without a base tick is refused, naming its sixteen unanchored discrete components (§9.2)" begin
         refusal = try
-            Simulation(autopilot(solution); Δt_frame = 1//400)
+            Simulation(autopilot(solution); h_max = 1//400)
             nothing
         catch err
             err
@@ -590,8 +590,8 @@ _test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by h
     run!(hand; t_end = 90.0)
 
     @testset "chapter 6: the pilot's staged commands and the engage land on their ticks (§11.3)" begin
-        # Logged boundary k + 1 is the frame top t = k h, and a write staged at t applies from the
-        # frame after it, so the pull shows at boundary 2002, its release at 2802 and the engage
+        # Logged boundary k + 1 is the step's end t = k h, and a write staged at t applies from the
+        # step after it, so the pull shows at boundary 2002, its release at 2802 and the engage
         # at 12002.
         staged = series(hand, reads(δe = get_input("", "δe_pilot"), engage = get_input("", "engage")))
         @test findfirst(!=(solution.δe), staged.δe) == 2002
@@ -691,8 +691,8 @@ _test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by h
         # -1.5 / 50, at the probe's 50.0034 m/s.
         @test state(flight, "vehicle/plant").γ ≈ -0.0303 atol = 1e-3
         @test state(flight, "vehicle/plant").V ≈ 50.0 atol = 0.03
-        # The localized event ends the run inside a frame, not at a frame top: the probe's stop
-        # falls 0.72 of the way through frame 290 659.
+        # The localized event ends the run inside a step, not at its planned end: the probe's
+        # stop falls 0.72 of the way through step 290 659.
         @test !isinteger(400 * record.t)
         # The log keeps at most `log_max` boundaries between its two ends, so the 290 660 the flight
         # publishes thin to 65 538.
@@ -710,9 +710,11 @@ _test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by h
         # The trace opens at the initial checkpoint and holds every staged batch: three by hand and
         # the descent's 6667, from the harness writer over the five root inputs.
         recording = trace(flight)
-        @test recording.header.frame == 0
+        @test recording.header.state.t == 0.0
         @test length(recording.batches) == 3 + n_writes
-        @test recording.frames == ceil(Int, 400 * termination(flight).t)
+        # The last drain opens step 290 659, the one the touchdown cuts.
+        @test recording.last_drain == floor(400 * termination(flight).t) / 400
+        @test recording.last_boundary == termination(flight).t
         @test recording.schemas == ["harness" => [:h_ref, :V_ref, :δe_pilot, :δt_pilot, :engage]]
         replayed = Simulation(approach(solution); loop_deployment...)
         replay!(replayed, trace(flight))
@@ -725,9 +727,8 @@ _test_longitudinal_approach(solution) = @testset "chapters 6 to 8: a flight by h
     end
 
     @testset "chapter 8: a checkpoint at the top of the descent flies a second approach (§12.6)" begin
-        # The checkpoint is the state at the top of frame 24 000, 60 s, after boundary 24 001.
+        # The checkpoint is the state at the end of step 24 000, 60 s, ahead of boundary 24 001.
         @test descent_top.state.t == 60.0
-        @test descent_top.frame == 24000
         @test descent_top.boundary == 24001
         second = Simulation(approach(solution); loop_deployment...)
         restore!(second, descent_top)
@@ -794,7 +795,7 @@ _test_longitudinal_tracker_design(solution, linearization) = @testset "chapter 9
     end
 
     @testset "chapter 9: the continuous tracker on the aircraft linearizes to the design's closed-loop eigenvalues, with unit DC gain from the references and none to its integral terms (§14.10)" begin
-        loop = Simulation(design_loop(linearization); Δt_frame = 1//100)
+        loop = Simulation(design_loop(linearization); h_max = 1//100)
         init!(loop, combine(set(u = (h_ref = 1000.0, V_ref = 50.0)), at("plant", set(x = (θ = solution.θ,)))))
         closed = linearize(loop, design_taps())
         # The loop rests at the trim: the probe's largest derivative, 4.6e-12.
