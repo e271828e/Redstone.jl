@@ -628,9 +628,8 @@ const NO_SCHEMAS = Pair{String,Vector{Symbol}}[]
 # `settle` is unspecialized, so the doors share one compile. The roster's lock
 # holds off a roster change until the run reads as open (see `attach!`).
 """
-Install the run the door `op` opens at `boundary` with the instants `land_at`, then call
-`settle` with its hooks to write the model and publish, `inherited` and `feed` an attached
-recording's schemas and records.
+Install the run the door `op` opens at `boundary`, then call `settle` with its hooks to write
+the model and publish, `inherited` and `feed` an attached recording's schemas and records.
 """
 function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::Recording,
                 boundary::Int, land_at::Vector{Float64}, inherited = NO_SCHEMAS, feed = nothing)
@@ -1320,9 +1319,8 @@ end
 # `attach!`), so the loop and the tail read `plane.roster` and `plane.writers`
 # as the door found them, and take no roster lock.
 """
-Advance from the freeze to the terminal store, `step!` with no `pacer` and so no
-devices. It halts after `steps` steps, or at the first step's end that reaches
-`t_halt`. A loop failure is rethrown when no device runs and logged otherwise.
+Advance from the freeze to the terminal store, at most `steps` steps or to `t_halt`, `step!`
+with no `pacer` and no devices. A loop failure is logged if a device runs, else rethrown.
 """
 function _run_body!(sim::Simulation, policy::StopPolicy, steps::Int, t_halt::Float64,
                     pacer::Union{Nothing,Pacer})

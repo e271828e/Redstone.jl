@@ -152,9 +152,8 @@ end
 
 # Design: §10.4, §10.5, D-445, D-446, D-449, D-452, D-455, D-456, D-460, D-572.
 # A fixed step ends at its count's clock, never accumulated, and integrates by
-# the distance between its clocks. A proposed substep's end is its start plus its
-# length. The substep that opens the step fixes the step's latest end, which no
-# substep after a `t*` passes.
+# the distance between its clocks. The substep that opens the step fixes the
+# step's latest end, which no substep after a `t*` passes.
 """Take the substeps of one step, and return whether `settled!` asked to end the run."""
 function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
     (; exec, position) = model
@@ -221,9 +220,8 @@ end
 
 # Design: §10.4, D-261, D-317, D-446, D-452.
 """
-Return the `t*` of the earliest event over the substep of length `h` from `t`, its
-state left in `xbuf`, or `t_end` where none localizes. `localizations` counts the
-`t*` before it in the step, and `step_length` is the step's.
+Return the `t*` of the earliest event over the substep of length `h` from `t`, its state left
+in `xbuf`, or `t_end` where none localizes. `localizations` counts the step's earlier `t*`.
 """
 function _localize!(model::Model, t, h, t_end, step_length::Float64, localizations::Int)
     exec, stepper, events = model.exec, model.stepper, model.exec.events
@@ -290,9 +288,8 @@ end
 
 # Design: §10.4, §10.6.
 """
-Record a fault of event `i` in the step `step`, and return whether it opens an
-episode, the step before it having had none. `last_faults` holds each event's
-last step with a fault.
+Record a fault of event `i` in the step `step`, and return whether it opens an episode.
+`last_faults` holds each event's last step with a fault.
 """
 function _opens_episode!(last_faults::Vector{Int}, i::Int, step::Int)
     opens = last_faults[i] < step - 1

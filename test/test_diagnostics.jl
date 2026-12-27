@@ -950,15 +950,16 @@ function diagnostics_kind_set()
               "`h_max` must be exact — an integer or a Rational (`h_max = 1//100`): " *
               "a span's step count is exact arithmetic, ill-defined over floats " *
               "(§9.2, §10.5)"
-        # A base tick too fine to count a period names itself (§10.5, D-445, D-459).
+        # A base tick on which the schedule cannot be counted names itself (§10.5, D-445, D-459).
         @test refusal(() -> deployed(half_int(); Δt_base = 1)) ==
-              "the base tick Δt_base = 1//1 is too fine to count a component's period in an " *
-              "`Int` — coarsen `Δt_base` (§9.2, §10.5)"
+              "the clock's integers cannot count the schedule on the base tick Δt_base = 1//1 — " *
+              "coarsen `Δt_base` or shorten the longest period (§9.2, §10.5)"
         # Under a derived base tick the same refusal says so, and the repair is the
         # anchors' (§9.2, D-486).
         @test refusal(() -> deployed(half_int())) ==
-              "the base tick Δt_base = 1//1, which the anchors derive, is too fine to count a " *
-              "component's period in an `Int` — coarsen the anchors' common divisor (§9.2, §10.5)"
+              "the clock's integers cannot count the schedule on the base tick Δt_base = 1//1, " *
+              "which the anchors derive — coarsen the anchors' common divisor or shorten the " *
+              "longest period (§9.2, §10.5)"
         # An unanchored component's period is a multiple of the base tick, so the
         # deployment states it, or the author anchors the scope (§9.2, D-478, D-484).
         unanchored = Group((; a = Group((; b = TickCounter())), c = TickCounter()))
@@ -967,12 +968,12 @@ function diagnostics_kind_set()
               "`Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, " *
               "`Simulation(…; Δt_base = …)`, or anchor the scope that holds them with " *
               "`Absolute` (§9.2)"
-        # A bound too fine to count the steps between two due instants names itself
+        # A bound whose steps between two due instants cannot be counted names itself
         # and the base tick (§10.5, D-449).
         @test refusal(() -> deployed(TickCounter(); Δt_base = 4, h_max = 1//2^62)) ==
-              "the step bound h_max = 1//4611686018427387904 is too fine to count the steps " *
-              "between two due instants on the base tick Δt_base = 4//1 in an `Int` — coarsen " *
-              "`h_max` (§9.2, §10.5)"
+              "the clock's integers cannot count the steps of the bound h_max = " *
+              "1//4611686018427387904 between two due instants on the base tick Δt_base = 4//1 — " *
+              "coarsen `h_max` (§9.2, §10.5)"
         # The clock's limit names the clock, then how far the boundary lies and what
         # the clock resolves there, or the due instant it cannot count (§10.5).
         @test startswith(message(ClockLimit(reason = :resolution, t = 1e15,

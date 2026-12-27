@@ -123,15 +123,12 @@ end
 # Every value is formed in `Int128`, where each product of two `Int`s fits, and
 # every factor is checked against `Int` before it multiplies.
 """
-What a run counts its instants by, `(; unit, bound, steps, period)`, or `:Δt_base`
-or `:h_max` for the parameter under which a count leaves `Int`. `unit` is the
-base tick where a component is discrete, `h_max` otherwise, and `0//1` for an
-adaptive method, which then counts nothing. `bound` is `h_max` in units, or the
-longest span where that is less, `steps` the most steps of one span and `period`
-the longest period in units.
+What a run counts its instants by, `(; unit, bound, steps, period)`, or the parameter,
+`:Δt_base` or `:h_max`, on which the clock's integers cannot count them.
 """
 function _grid(h_max::Rational{Int}, Δt_base::Union{Nothing,Rational{Int}},
                rows::Vector{ScheduleEntry}, proposing::Bool)
+    # an adaptive method with nothing discrete counts nothing
     isempty(rows) && return (unit = proposing ? 0//1 : h_max, bound = 1//1, steps = 1, period = 1)
     fits(value) = value ≤ typemax(Int)
     unit, period = Δt_base::Rational{Int}, maximum(row -> row.D, rows)
@@ -146,7 +143,7 @@ function _grid(h_max::Rational{Int}, Δt_base::Union{Nothing,Rational{Int}},
     # fits where the product does.
     bound = min(Rational{Int128}(h_max) / unit, Rational{Int128}(longest_span))
     fits(denominator(bound)) && fits(longest_span * denominator(bound)) || return :h_max
-    steps = cld(longest_span * denominator(bound), numerator(bound))
+    steps = cld(longest_span * denominator(bound), numerator(bound))      # the most of one span
     # The product keeps the clock's `scale·steps` and `origin·steps` in
     # `_instant` (table.jl) below `2^126` from any `Rational{Int}` origin.
     fits(steps * denominator(unit)) && counts_a_span(Int(steps)) || return :h_max
@@ -292,13 +289,13 @@ function bind_schedule(build::Build, Δt_base, h_max, h_min, proposing::Bool,
     grid_counts = schedule === nothing ? :Δt_base : _grid(h_max_r, Δt_r, schedule.rows, proposing)
     grid_counts === :Δt_base && push!(diags, DeploymentInvalid(parameter = :Δt_base, reason = :range,
         value = Δt_r, text =
-        "the base tick Δt_base = $Δt_r" * (Δt_base === nothing ? ", which the anchors derive," : "") *
-        " is too fine to count a component's period in an `Int` — coarsen " *
-        (Δt_base === nothing ? "the anchors' common divisor" : "`Δt_base`") * " (§9.2, §10.5)"))
+        "the clock's integers cannot count the schedule on the base tick Δt_base = $Δt_r" *
+        (Δt_base === nothing ? ", which the anchors derive — coarsen the anchors' common divisor" :
+         " — coarsen `Δt_base`") * " or shorten the longest period (§9.2, §10.5)"))
     grid_counts === :h_max && push!(diags, DeploymentInvalid(parameter = :h_max, reason = :range,
         value = h_max_r, related = Δt_r, text =
-        "the step bound h_max = $h_max_r is too fine to count the steps between two due " *
-        "instants on the base tick Δt_base = $Δt_r in an `Int` — coarsen `h_max` (§9.2, §10.5)"))
+        "the clock's integers cannot count the steps of the bound h_max = $h_max_r between two " *
+        "due instants on the base tick Δt_base = $Δt_r — coarsen `h_max` (§9.2, §10.5)"))
     grid_counts isa Symbol && return nothing
     (Δt_base = Δt_r, h_max = h_max_r, h_min = h_min_r, schedule = schedule)
 end
@@ -453,13 +450,12 @@ checked against the anchors and kept as given, whatever the tree holds.
 
 A keyword outside its range is refused as `DeploymentInvalid`, and so is a
 `Δt_base` that does not divide an anchor's period or offset. `Δt_base` and
-`h_max` stand in no required ratio. A `Δt_base` too fine to count a component's
-period in an `Int` is refused as well, and so is an `h_max` too fine to count a
-fixed-step method's steps between two [due](@ref g-due) instants in one. An
-adaptive method, such as [`BS3`](@ref),
-needs `h_min`, refused as `DeploymentInvalid` when absent or above half of
-`h_max`, since a step at the floor can be up to just under twice `h_min`
-long.
+`h_max` stand in no required ratio. A `Δt_base` on which the clock's integers
+cannot count the schedule is refused as well, and so is an `h_max` whose steps
+between two [due](@ref g-due) instants they cannot count, under a fixed-step
+method. An adaptive method, such as [`BS3`](@ref), needs `h_min`, refused as
+`DeploymentInvalid` when absent or above half of `h_max`, since a step at the
+floor can be up to just under twice `h_min` long.
 One throw reports the faults found together. Exhausting `firing_budget` warns
 `FiringBudget`, and a step taken at the floor against its error test, or after
 `attempt_budget` rejected attempts, warns `StepFloor`.

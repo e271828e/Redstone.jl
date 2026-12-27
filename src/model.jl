@@ -9,17 +9,15 @@
 # Each step advances it, and only a door sets the clock from outside, so only
 # `init!` and `restore!` recover it (see `_place!`).
 """
-Where the clock stands in the schedule: the span between the due instants
-`start` and `due`, in units from the origin, cut into `steps` equal steps, of
-which the `i`-th ends next. The span has ended once `i` passes `steps`. An
-adaptive span is one step long and reads its end off `t_due`.
+Where the clock stands in the schedule, in a span between two due instants, which has ended
+once `i` passes `steps`.
 """
 mutable struct Position
     const bound::Rational{Int}   # `h_max` in units, or the longest span (see `_grid`)
-    start::Int
+    start::Int                   # the span's ends, in units from the origin
     due::Int
-    steps::Int
-    i::Int
+    steps::Int                   # its equal steps, 1 under an adaptive method
+    i::Int                       # the step that ends next
     t_due::Float64               # an adaptive method's alone, `Inf` with nothing due
 end
 
@@ -751,9 +749,8 @@ end
 # The attempt after the budget's last takes the floor's length, which
 # `_at_floor` accepts, so a substep makes at most `attempt_budget + 1` attempts.
 """
-Take a substep from the clock, offered the length `h` to `t_end` first, and return
-the length and the end of the accepted attempt. A retry is shaped toward
-`t_limit` and cut at `land_at`.
+Take a substep from the clock, first of length `h` to `t_end`, and return the accepted length
+and end. A retry is shaped toward `t_limit` and cut at `land_at`.
 """
 @inline function integrate_substep!(model::Model, h, t_end, t_limit, land_at::Float64)
     exec = model.exec
