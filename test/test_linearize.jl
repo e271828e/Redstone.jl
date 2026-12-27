@@ -28,7 +28,7 @@ lin_taps() = taps(x = (θ = get_state("c", :θ), ω = get_state("c", :ω)),
 
 # The same model initialized at its trim point, for the refusals that need a
 # legal call around them.
-lin_pend_sim() = (sim = Simulation(lin_pend(); Δt_frame = 1//10); init!(sim, lin_point()); sim)
+lin_pend_sim() = (sim = Simulation(lin_pend(); h_max = 1//10); init!(sim, lin_point()); sim)
 
 # A vector state, a vector root input and a vector face, closed through
 # `u = -k·qin₁`.
@@ -279,29 +279,29 @@ shy_last_taps() = taps(x = (; (Symbol(:q, i) => get_state("bank/s$i", :q) for i 
 function test_linearize()
     @testset "a throw of model code in the round or a pass is a `StepError` under host `:linearize` (§13.4, §14.10)" begin
         at_lag(v) = combine(set(u = (in = 0.0,)), at("lag", set(x = (v = v,))))
-        for (v, frame) in ((-20.0, CursorFrame("lag", :y_state, :round, 1)),
-                           (-1.0, CursorFrame("lag", :x_deriv, :evaluation, 1)))
-            model = Model(shy_world(); Δt_frame = 1//10)
+        for (v, cursor) in ((-20.0, CursorFrame("lag", :y_state, :round, 1)),
+                            (-1.0, CursorFrame("lag", :x_deriv, :evaluation, 1)))
+            model = Model(shy_world(); h_max = 1//10)
             err = failure(() -> linearize(model, shy_taps(); about = at_lag(v), t0 = 1//4))
             @test err isa StepError{DomainError}
-            @test err.host === :linearize && err.boundary == 0 && err.t == 0.25
-            @test err.cursor == frame
+            @test err.host === :linearize && err.t_entry == 0.25 && err.t == 0.25
+            @test err.cursor == cursor
             @test !model.consistent
         end
-        # The default form names the checkpoint's frame, counts the passes, and
+        # The default form names the checkpoint's time, counts the passes, and
         # leaves the model as it was.
-        model = Model(shy_world(); Δt_frame = 1//10)
+        model = Model(shy_world(); h_max = 1//10)
         init!(model, at_lag(1.0))
-        frames!(model, 2)
+        steps!(model, 2)
         before = checkpoint(model)
         err = failure(() -> linearize(model, shy_last_taps()))
         @test err isa StepError{InterruptException}
-        @test err.host === :linearize && err.boundary == 2 && err.t == 0.2
+        @test err.host === :linearize && err.t_entry == 0.2 && err.t == 0.2
         @test err.cursor == CursorFrame("shy", :x_deriv, :evaluation, 2)
         @test model.consistent
         after = checkpoint(model)
         @test after.x == before.x && after.t == before.t && same_table(after.table, before.table)
-        sim = Simulation(shy_world(); Δt_frame = 1//10)
+        sim = Simulation(shy_world(); h_max = 1//10)
         init!(sim, at_lag(1.0))
         @test failure(() -> linearize(sim, shy_last_taps())) isa StepError{InterruptException}
         @test lifecycle(sim) === :initialized
@@ -311,7 +311,7 @@ function test_linearize()
     end
 
     @testset "the pendulum linearizes to its closed form, exact to round-off (§14.10)" begin
-        sim = Simulation(lin_pend(); Δt_frame = 1//10)
+        sim = Simulation(lin_pend(); h_max = 1//10)
         init!(sim, lin_point())
         linearization = linearize(sim, lin_taps())
         @test isapprox(linearization.A, lin_closed_A(); atol = 1e-12)
@@ -337,7 +337,7 @@ function test_linearize()
         # point's. The quotient's truncation error is h²/6·g_l ≈ 1.6e-10 on that
         # entry and zero on the rest, which are linear; its round-off is about
         # ε·|ẋ₀|/h ≈ 1e-10. A sign or a seeding error moves an entry by O(1).
-        sim = Simulation(lin_pend(); Δt_frame = 1//10)
+        sim = Simulation(lin_pend(); h_max = 1//10)
         x₀, u₀ = [0.3, 0.2], [0.4, 0.1]
         linearized_at(x, u) = linearize(sim, lin_taps(); about = lin_point_at(x, u))
         linearization = linearized_at(x₀, u₀)
@@ -355,7 +355,7 @@ function test_linearize()
     end
 
     @testset "the default operating point is the checkpoint, and the sim is untouched (§14.10, D-274)" begin
-        sim = Simulation(lin_pend(); Δt_frame = 1//10)
+        sim = Simulation(lin_pend(); h_max = 1//10)
         init!(sim, lin_point())
         run!(sim; t_end = 0.3)
         before, snapshot = checkpoint(sim), latest(sim)
@@ -370,14 +370,14 @@ function test_linearize()
         after = checkpoint(sim)
         @test after.state.x == before.state.x && after.state.s == before.state.s && after.state.m == before.state.m &&
               after.state.prior == before.state.prior && same_table(after.state.table, before.state.table)
-        @test (after.state.t, after.frame, after.boundary, after.state.t₀) ==
-              (before.state.t, before.frame, before.boundary, before.state.t₀)
+        @test (after.state.t, after.boundary, after.state.t₀) ==
+              (before.state.t, before.boundary, before.state.t₀)
         @test after.state.deployment === before.state.deployment
         @test latest(sim) === snapshot && lifecycle(sim) === :stopped
     end
 
     @testset "`linearize` on a standalone model reads its own checkpoint (§14.10, D-319)" begin
-        model = Model(lin_pend(); Δt_frame = 1//10)
+        model = Model(lin_pend(); h_max = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} linearize(model, lin_taps()))
         @test d.op === :linearize && d.status === :inconsistent && d.legal == [:consistent]
         @test linearize(model, lin_taps(); about = lin_point()) isa Linearization
@@ -389,9 +389,9 @@ function test_linearize()
         @test isapprox(linearization.C, [1 0; 0 0]; atol = 1e-12)
         @test isapprox(linearization.D, [0 0; 1 -1]; atol = 1e-12)
 
-        # Three frames on, the default point is the model's own checkpoint, and
+        # Three steps on, the default point is the model's own checkpoint, and
         # the query leaves it as it was.
-        frames!(model, 3)
+        steps!(model, 3)
         before = checkpoint(model)
         at_rest = combine(at("c", set(x = state(model, "c"))),
                           set(u = (τ = signal(model, "", :τ), d = signal(model, "", :d))))
@@ -404,16 +404,16 @@ function test_linearize()
         @test after.deployment === before.deployment
 
         # The query is a read, so a model a simulation has claimed still answers.
-        claimed = Model(lin_pend(); Δt_frame = 1//10)
+        claimed = Model(lin_pend(); h_max = 1//10)
         sim = Simulation(claimed)
         @test linearize(claimed, lin_taps(); about = lin_point()) isa Linearization
         @test lifecycle(sim) === :built
     end
 
     @testset "the default form's frozen cells are the checkpoint's held cells (§14.10, D-213, D-274)" begin
-        sim = Simulation(lin_sampled(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(lin_sampled(); h_max = 1//10, Δt_base = 1//10)
         init!(sim, resume_condition())
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         # at rest the store is one tick ahead of the cell it publishes (D-273)
         @test state(sim, "ctl").acc != signal(sim, "ctl", :u)
         linearization = linearize(sim, taps(x = (θ = get_state("c", :θ), ω = get_state("c", :ω)),
@@ -422,17 +422,17 @@ function test_linearize()
     end
 
     @testset "the default form linearizes at the checkpoint's own time (§14.10, D-274)" begin
-        sim = Simulation(fed(TimedDecay(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(TimedDecay(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)); t0 = 0.2)
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         t, q = sim.model.exec.clock.t, state(sim, "c").q
         @test t ≈ 0.5
         linearization = linearize(sim, taps(x = (q = get_state("c", :q),)))
         @test linearization.ẋ₀[1] ≈ -t * q^2 && linearization.A ≈ [-2t * q;;]
     end
 
-    @testset "`about` is legal in built and mid-frame, where the default form is refused (§14, D-274)" begin
-        sim = Simulation(lin_pend(); Δt_frame = 1//10)
+    @testset "`about` is legal in built, where the default form is refused, and both are at a `t*` stop (§14, D-274)" begin
+        sim = Simulation(lin_pend(); h_max = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} linearize(sim, lin_taps()))
         @test d.op === :linearize && d.status === :built && d.legal == [:initialized, :stopped]
 
@@ -449,7 +449,7 @@ function test_linearize()
 
         # `running` is the §11.3 freeze for both forms, as in test_trim. Both ends
         # of the run are test-controlled.
-        running_sim = Simulation(armed(); Δt_frame = 1//100)
+        running_sim = Simulation(armed(); h_max = 1//100)
         attach!(running_sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                 # 1 ms (§12.2), so the spin gets its turn on one thread
         init!(running_sim, set(u = (in = 0.0,)))
@@ -465,19 +465,23 @@ function test_linearize()
               by_default.legal == [:initialized, :stopped]
         @test by_about.status === :running && by_about.legal == [:built, :initialized, :stopped]
 
-        # A `t*` stop leaves the clock inside the frame: the default form inherits
-        # `checkpoint`'s refusal, and `about` is legal there as anywhere `init!` is.
-        tripped = Simulation(overloaded(); Δt_frame = 1//10)
+        # A stop at a `t*` rests there: the default form linearizes about the state
+        # at the crossing, as `about` does from the same values.
+        tripped = Simulation(overloaded(); h_max = 1//10)
         init!(tripped)
         run!(tripped; t_end = 5.0)
-        d = carried(@test_throws DiagnosticError{CheckpointMidFrame} linearize(tripped, taps()))
-        @test d.t_frame == 0.4 && d.frame == 4
-        @test linearize(tripped, taps(); about = set()) isa Linearization
+        t★ = latest(tripped).t
+        @test t★ ≈ 0.315 && t★ < 0.4
+        at_crossing = combine(at("src", set(x = state(tripped, "src"))), at("mon", set(m = modes(tripped, "mon"))))
+        saw_taps = taps(x = (q = get_state("src", :q),), y = (q = get_output("src", :q),))
+        linearization = linearize(tripped, saw_taps)
+        @test linearization.x₀ == [state(tripped, "src").q]
+        @test same_linearization(linearization, linearize(tripped, saw_taps; about = at_crossing, t0 = t★))
     end
 
     @testset "an `about` time that is not exact is refused before any evaluation, as `init!` refuses it (§14.10, D-457)" begin
         # `1e-4` is a float whose exact value `Rational{Int}` cannot hold.
-        sim = Simulation(lin_pend(); Δt_frame = 1//10)
+        sim = Simulation(lin_pend(); h_max = 1//10)
         for bad in (π, 1e-4, "0.3", NaN)
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} linearize(
                 sim, lin_taps(); about = lin_point(), t0 = bad))
@@ -493,7 +497,7 @@ function test_linearize()
         # since a partial is the same arithmetic whatever slot it rides in.
         ids = ntuple(i -> "c$i", 5)
         sim = Simulation(Group(NamedTuple{Symbol.(ids)}(ntuple(_ -> Pendulum(), 5));
-                               input_wires = Tuple("in_$id" => "$id/u" for id in ids)); Δt_frame = 1//10)
+                               input_wires = Tuple("in_$id" => "$id/u" for id in ids)); h_max = 1//10)
         init!(sim, combine((combine(at(ids[i], set(x = (θ = 0.1i, ω = 0.0))),
                                     set(u = (; Symbol(:in_, ids[i]) => 0.5i))) for i in 1:5)...))
         state_taps(id) = (; Symbol(id, :θ) => get_state(id, :θ), Symbol(id, :ω) => get_state(id, :ω))
@@ -517,7 +521,7 @@ function test_linearize()
     @testset "indexed taps on vector leaves, on both sides (§14.10, D-276)" begin
         # ω = 2, ζ = 0.1, k = 2: `u = -k·qin₁ = -1`, `power = u·q₂`, so
         # ∂power/∂q₂ = u and ∂power/∂qin₁ = -k·q₂.
-        sim = Simulation(lin_vector(); Δt_frame = 1//10)
+        sim = Simulation(lin_vector(); h_max = 1//10)
         init!(sim, lin_vector_point())
         linearization = linearize(sim, taps(x = (q1 = get_state("p", "q[1]"), q2 = get_state("p", "q[2]")),
                                 u = (qin1 = get_input("", "qin[1]"), qin2 = get_input("", "qin[2]")),
@@ -533,7 +537,7 @@ function test_linearize()
     end
 
     @testset "a matrix leaf's `[k,l]` tap seeds the entry its linear `[k]` names (§14.10, D-276)" begin
-        sim = Simulation(single(MatrixDecay()); Δt_frame = 1//10)
+        sim = Simulation(single(MatrixDecay()); h_max = 1//10)
         init!(sim)
         by_indices = linearize(sim, taps(x = (m11 = get_state("c", "m[1,1]"), m21 = get_state("c", "m[2,1]"),
                                               m12 = get_state("c", "m[1,2]"), m22 = get_state("c", "m[2,2]"))))
@@ -550,7 +554,7 @@ function test_linearize()
     end
 
     @testset "a matrix root input's `[k,l]` and linear `[k]` taps name one seed site (§14.10, D-276)" begin
-        sim = Simulation(fed(MatrixConsumer(), "w"); Δt_frame = 1//10)
+        sim = Simulation(fed(MatrixConsumer(), "w"); h_max = 1//10)
         about = set(u = (in = SMatrix{2,2}(1.0, 2.0, 3.0, 4.0),))
         state_taps = (q = get_state("c", :q),)
         d = only(diagnostics(failure(() -> linearize(sim, taps(
@@ -569,7 +573,7 @@ function test_linearize()
                          u = (v2 = get_input("", "in.pose.v[2]"), m12 = get_input("", "in.pose.m[1,2]"),
                               t2 = get_input("", "in.t[2]"), b = get_input("", "in.nt.b"),
                               a = get_input("", "in.fv.a")))
-        sim = Simulation(fed(DeepConsumer(), "deep"); Δt_frame = 1//10)
+        sim = Simulation(fed(DeepConsumer(), "deep"); h_max = 1//10)
         init!(sim, set(u = (in = deep_input(),)))
         DUAL_CONSTRUCTIONS[] = 0
         for linearization in (linearize(sim, deep_taps),
@@ -583,7 +587,7 @@ function test_linearize()
 
     @testset "a seed is one store into one slot and runs no constructor: a `FieldVector` by field, a normalizing one in either order (§14.10, D-507)" begin
         # `ẋ = b - a·x` at `x = 1`: the columns are -1 and 1.
-        sim = Simulation(fed(Drifting{CountedPair{Float64}}(), :k); Δt_frame = 1//10)
+        sim = Simulation(fed(Drifting{CountedPair{Float64}}(), :k); h_max = 1//10)
         init!(sim, set(u = (in = CountedPair(2.0, 0.5),)))
         DUAL_CONSTRUCTIONS[] = 0
         linearization = linearize(sim, taps(x = (x = get_state("c", :x),),
@@ -593,7 +597,7 @@ function test_linearize()
         # A seed perturbs one stored component and nothing restores the invariant,
         # so a pass-through of a normalizing type reads the identity, whatever
         # the order of the taps.
-        sim = Simulation(fed(TripleReader(), :v); Δt_frame = 1//10)
+        sim = Simulation(fed(TripleReader(), :v); h_max = 1//10)
         init!(sim, set(u = (in = UnitTriple(0.6, 0.8, 0.0),)))
         y_taps = (a = get_output("c", :a), b = get_output("c", :b), c = get_output("c", :c))
         forward = linearize(sim, taps(u = (a = get_input("", "in.a"), b = get_input("", "in.b")), y = y_taps))
@@ -605,7 +609,7 @@ function test_linearize()
     @testset "a leaf that does not follow the scalar is refused naming the type that fixes it, as are a real of another type and a sub-value that is no scalar (§14.10, D-510)" begin
         # `FixedField{T}` fixes `c` at `Float64`, so the seeded cell's `c` stays
         # `Float64` and the refusal names the step into it; `v` follows and seeds.
-        sim = Simulation(fed(HeldReader{FixedField{Float64}}(), :h); Δt_frame = 1//10)
+        sim = Simulation(fed(HeldReader{FixedField{Float64}}(), :h); h_max = 1//10)
         init!(sim, set(u = (in = FixedField(1.0, 2.0, 3.0f0),)))
         state_taps = (q = get_state("c", :q),)
         linearization = linearize(sim, taps(x = state_taps, u = (v = get_input("", "in.v"),)))
@@ -624,7 +628,7 @@ function test_linearize()
         # A tuple, a `NamedTuple` and an `SArray` fix nothing, so a slot fixed in
         # one names the struct that holds it and the steps from that struct; a
         # part fixed in the middle of a chain names its own holder and step.
-        sim = Simulation(fed(HeldReader{FixedInside{Float64}}(), :h); Δt_frame = 1//10)
+        sim = Simulation(fed(HeldReader{FixedInside{Float64}}(), :h); h_max = 1//10)
         inside = FixedInside((1.0, 2.0), (a = 3.0, b = 4.0), SVector((5.0, 6.0), (7.0, 8.0)),
                              FixedMiddle(FixedField(9.0, 10.0, 11.0f0), 12.0))
         init!(sim, set(u = (in = inside,)))
@@ -643,7 +647,7 @@ function test_linearize()
         @test by_label[:arr].declared === FixedInside{Float64} && by_label[:arr].step == ".arr[1][2]"
         @test by_label[:pv].declared === FixedMiddle{Float64} && by_label[:pv].step == ".p"
         # No type parameter carries `UnitFV`'s fields, so its whole cell keeps its type.
-        sim = Simulation(fed(HeldReader{UnitFV}(), :h); Δt_frame = 1//10)
+        sim = Simulation(fed(HeldReader{UnitFV}(), :h); h_max = 1//10)
         init!(sim, set(u = (in = UnitFV(),)))
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = state_taps, u = (x = get_input("", "in.x"),))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :in &&
@@ -654,7 +658,7 @@ function test_linearize()
         # `LeafPose` has no `convert` between its scalar instantiations, and
         # none is needed: the checkpoint's value enters the seeded cell as the
         # layout's lift enters a probe value.
-        pose_sim = Simulation(fed(PoseConsumer(), "pose"); Δt_frame = 1//10)
+        pose_sim = Simulation(fed(PoseConsumer(), "pose"); h_max = 1//10)
         pose = LeafPose(SVector(0.75, 0.0, 0.0), SMatrix{2,2}(1.0, 0.0, 0.0, 1.0))
         init!(pose_sim, set(u = (in = pose,)))
         state_taps = (q = get_state("c", :q),)
@@ -662,7 +666,7 @@ function test_linearize()
         @test linearization.ẋ₀ ≈ [0.75] && linearization.A ≈ [-1.0;;]
         # A `FieldVector` root input is lifted with no call of its constructor
         # at the `Dual`.
-        sim = Simulation(fed(Drifting{CountedPair{Float64}}(), :k); Δt_frame = 1//10)
+        sim = Simulation(fed(Drifting{CountedPair{Float64}}(), :k); h_max = 1//10)
         init!(sim, set(u = (in = CountedPair(2.0, 0.5),)))
         DUAL_CONSTRUCTIONS[] = 0
         linearization = linearize(sim, taps(x = (x = get_state("c", :x),)))
@@ -672,11 +676,11 @@ function test_linearize()
 
     @testset "under `about` a constant enters the seeded cell through the store's lift, or its declared type's conversion (§14.10, §14.3, D-509, D-507)" begin
         # The constant is the cell's declared type: written as it is and lifted.
-        pose_sim = Simulation(fed(PoseConsumer(), "pose"); Δt_frame = 1//10)
+        pose_sim = Simulation(fed(PoseConsumer(), "pose"); h_max = 1//10)
         pose = LeafPose(SVector(0.75, 0.0, 0.0), SMatrix{2,2}(1.0, 0.0, 0.0, 1.0))
         linearization = linearize(pose_sim, taps(x = (q = get_state("c", :q),)); about = set(u = (in = pose,)))
         @test linearization.ẋ₀ ≈ [0.75] && linearization.A ≈ [-1.0;;]
-        sim = Simulation(fed(Drifting{CountedPair{Float64}}(), :k); Δt_frame = 1//10)
+        sim = Simulation(fed(Drifting{CountedPair{Float64}}(), :k); h_max = 1//10)
         DUAL_CONSTRUCTIONS[] = 0
         linearization = linearize(sim, taps(x = (x = get_state("c", :x),));
                                   about = set(u = (in = CountedPair(2.0, 0.5),)))
@@ -685,7 +689,7 @@ function test_linearize()
         # A constant of another type, an `SVector` or a `Vector`, converts at the
         # declared `Float64` type, which a constructor typed on its scalar takes.
         for k in (SVector(2.0, 0.5), [2.0, 0.5])
-            strict_sim = Simulation(fed(Drifting{StrictPair{Float64}}(), :k); Δt_frame = 1//10)
+            strict_sim = Simulation(fed(Drifting{StrictPair{Float64}}(), :k); h_max = 1//10)
             linearization = linearize(strict_sim, taps(x = (x = get_state("c", :x),));
                                       about = set(u = (in = k,)))
             @test linearization.ẋ₀ ≈ [0.5 - 2.0] && linearization.A ≈ [-2.0;;]
@@ -693,7 +697,7 @@ function test_linearize()
     end
 
     @testset "the frozen discrete tier holds, and its cell is the established one (§14.10, D-213, D-197)" begin
-        sim = Simulation(lin_sampled(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(lin_sampled(); h_max = 1//10, Δt_base = 1//10)
         state_taps = (θ = get_state("c", :θ), ω = get_state("c", :ω))
         linearization = linearize(sim, taps(x = state_taps); about = lin_sampled_point())
         @test linearization.x_labels == (:θ, :ω)
@@ -715,21 +719,21 @@ function test_linearize()
     end
 
     @testset "the pinned root input is refused naming its consumer and its pinned entry, a `NoFeedthrough` over it stripped (§8.2, §14.10, D-168, D-263)" begin
-        sim = Simulation(lin_pinned(); Δt_frame = 1//10)
+        sim = Simulation(lin_pinned(); h_max = 1//10)
         d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input("", :τ),)); about = set(u = (τ = 0.0,))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ && d.tap === :u
         @test d.pinning == [("g", :continuous, Pinned{Float64})] && d.declared === Float64
         # The consumers named are the refused root input's own, here the second's.
         second_pinned = Group((; h = Gain(1.0), g = PinnedGain(), c = Pendulum());
                               local_wires = ("g/out" => "c/u",), input_wires = ("free" => "h/e", "τ" => "g/e"))
-        sim = Simulation(second_pinned; Δt_frame = 1//10)
+        sim = Simulation(second_pinned; h_max = 1//10)
         d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input("", :τ),));
                                                      about = set(u = (free = 0.0, τ = 0.0))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&
               d.pinning == [("g", :continuous, Pinned{Float64})]
         # A `NoFeedthrough` over the pin is no part of the pinning, so the
         # refusal names the entry below it (§8.2).
-        sim = Simulation(lin_marked_pinned(); Δt_frame = 1//10)
+        sim = Simulation(lin_marked_pinned(); h_max = 1//10)
         d = only(diagnostics(failure(() -> linearize(sim, taps(u = (τ = get_input("", :τ),));
                                                      about = set(u = (free = 0.0, τ = 0.0))))))
         @test d isa TapResolution && d.reason === :unseedable && d.field === :τ &&
@@ -737,7 +741,7 @@ function test_linearize()
         # A `FieldVector` root input is a struct (§14.4, D-507): its component takes a
         # `.name` step and no index step, and a pinned one is refused by field
         # naming its consumer (D-506).
-        sim = Simulation(fed(Decaying{BoundedPair{Float64}}(), :k); Δt_frame = 1//10)
+        sim = Simulation(fed(Decaying{BoundedPair{Float64}}(), :k); h_max = 1//10)
         init!(sim, set(u = (in = BoundedPair(1.0, 0.0),)))
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("c", :x),),
                                                                u = (in = get_input("", "in.v"),))))))
@@ -750,7 +754,7 @@ function test_linearize()
     end
 
     @testset "resolution collects every tap violation into one refusal (§14.10, §13.1)" begin
-        sim = Simulation(lin_vector(); Δt_frame = 1//10)
+        sim = Simulation(lin_vector(); h_max = 1//10)
         init!(sim, lin_vector_point())
         err = failure(() -> linearize(sim, taps(x = (a = get_state("p", :q), b = get_deriv("p", "q[1]")),
                                                 u = (c = get_output("", "q[1]"), d = get_input("", :nope)),
@@ -787,7 +791,7 @@ function test_linearize()
               by_label[:again].tap === :u
 
         # A vector leaf's site is its component: two components are two sites.
-        vector_sim = Simulation(lin_vector(); Δt_frame = 1//10)
+        vector_sim = Simulation(lin_vector(); h_max = 1//10)
         init!(vector_sim, lin_vector_point())
         d = only(diagnostics(failure(() -> linearize(vector_sim, taps(
             x = (q1 = get_state("p", "q[1]"), q2 = get_state("p", "q[2]"), again = get_state("p", "q[1]")))))))
@@ -795,7 +799,7 @@ function test_linearize()
 
         # A root input's leaf has one slot, whatever spells it: the key is the
         # location, never the spelling (§14.10, D-272).
-        deep_sim = Simulation(fed(DeepConsumer(), "deep"); Δt_frame = 1//10)
+        deep_sim = Simulation(fed(DeepConsumer(), "deep"); h_max = 1//10)
         init!(deep_sim, set(u = (in = deep_input(),)))
         d = only(diagnostics(failure(() -> linearize(deep_sim, taps(
             x = (q = get_state("c", :q),),
@@ -810,7 +814,7 @@ function test_linearize()
     end
 
     @testset "a `y` tap on a leaf that is not a `Float64` reads as a float (§14.10, D-475)" begin
-        sim = Simulation(lin_tank(); Δt_frame = 1//100)
+        sim = Simulation(lin_tank(); h_max = 1//100)
         init!(sim, set())
         @test signal(sim, "c", :y) === true
         linearization = linearize(sim, taps(x = (level = get_state("i"),),
@@ -822,7 +826,7 @@ function test_linearize()
 
     @testset "a `y` tap reads its leaf at the seeded activation's location, where the port's leaf eltypes differ from the nominal ones (§14.10, D-510)" begin
         # At `q = 0.5`, `u = 2`: the fixed leaves read their values with zero rows.
-        sim = Simulation(fed(MixEmitter()); Δt_frame = 1//10)
+        sim = Simulation(fed(MixEmitter()); h_max = 1//10)
         init!(sim, set(u = (in = 2.0,)))
         linearization = linearize(sim, taps(x = (q = get_state("c", :q),), u = (u = get_input("", :in),),
                                             y = (v = get_output("c", "o.v"), c = get_output("c", "o.c"),
@@ -852,13 +856,13 @@ function test_linearize()
 
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} linearize(lin_pend_sim(), (x = (;),)))
         @test d.call === :linearize && d.reason === :not_a_tap_set && d.argument === :taps
-        dual = Model(lin_pend(), D8; Δt_frame = 1//10)
+        dual = Model(lin_pend(), D8; h_max = 1//10)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} linearize(dual, lin_taps()))
         @test d.call === :linearize && d.reason === :non_nominal && startswith(d.value, "Model{")
     end
 
     @testset "the two table selectors read a component through the leaf address (§14.4, D-276)" begin
-        sim = Simulation(lin_vector(); Δt_frame = 1//10)
+        sim = Simulation(lin_vector(); h_max = 1//10)
         init!(sim, lin_vector_point())
         reader = _compile_reads(reads(a = get_input("", "qin[2]"), b = get_output("", "q[1]")), sim.model.deployment.build)
         @test gather_reads(reader, sim.model.exec) === (a = 0.0, b = 0.1)
@@ -875,17 +879,17 @@ function test_linearize()
     end
 
     @testset "a mounted tap set linearizes what the flat world does (§14.10, D-277)" begin
-        flat = linearize(Simulation(lin_pend(); Δt_frame = 1//10), lin_taps(); about = lin_point())
-        mounted = linearize(Simulation(rig_lin_pend(); Δt_frame = 1//10), at("rig", lin_taps());
+        flat = linearize(Simulation(lin_pend(); h_max = 1//10), lin_taps(); about = lin_point())
+        mounted = linearize(Simulation(rig_lin_pend(); h_max = 1//10), at("rig", lin_taps());
                             about = at("rig", lin_point()))
         @test same_linearization(mounted, flat)                  # the labels included
     end
 
     @testset "a `u` tap takes `get_input` at any path: one whose chain lands on a root input seeds it, one a component feeds is refused (§14.10, D-516, D-517)" begin
-        flat = linearize(Simulation(lin_pend(); Δt_frame = 1//10), lin_taps(); about = lin_point())
+        flat = linearize(Simulation(lin_pend(); h_max = 1//10), lin_taps(); about = lin_point())
         # The sum's ports by path land on the root inputs `τ` and `d`, and the
         # `y` list reads the producers by path.
-        by_port = linearize(Simulation(lin_pend(); Δt_frame = 1//10),
+        by_port = linearize(Simulation(lin_pend(); h_max = 1//10),
                             taps(x = (θ = get_state("c", :θ), ω = get_state("c", :ω)),
                                  u = (τ = get_input("s", :a), d = get_input("s", :b)),
                                  y = (θ = get_output("c", :θ), u_eff = get_output("s", :e)));
@@ -893,7 +897,7 @@ function test_linearize()
         @test same_linearization(by_port, flat)
         # An assembly's faces by path, below the root: the rig's inputs land on
         # the root inputs `torque` and `gust`.
-        by_face = linearize(Simulation(rig_lin_pend(); Δt_frame = 1//10),
+        by_face = linearize(Simulation(rig_lin_pend(); h_max = 1//10),
                             taps(x = (θ = get_state("rig/c", :θ), ω = get_state("rig/c", :ω)),
                                  u = (τ = get_input("rig", :τ), d = get_input("rig", :d)),
                                  y = (θ = get_output("rig", :θ), u_eff = get_output("rig", :u_eff)));
@@ -908,7 +912,7 @@ function test_linearize()
     @testset "the tap refusals at a mount: the pinning meet, the wired face, the kind (§14.10, D-277, D-516)" begin
         # The meet sees the root input the chain landed on, and the consumer it
         # names is the mount itself.
-        sim = Simulation(lin_pinned(); Δt_frame = 1//10)
+        sim = Simulation(lin_pinned(); h_max = 1//10)
         d = only(diagnostics(failure(() -> linearize(sim, at("g", taps(u = (e = get_input("", :e),)));
                                                      about = set(u = (τ = 0.0,))))))
         @test d isa TapResolution && d.reason === :unseedable && d.mount == "g"
@@ -927,7 +931,7 @@ function test_linearize()
 
     @testset "a bare discrete consumer pins a root input by the meet, read in its declared shape (§14.10, D-437)" begin
         pair = Group((; int = Integrator(), del = UnitDelay(0.0)); input_wires = ("u" => ("int/u", "del/u"),))
-        sim = Simulation(pair; Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(pair; h_max = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (u = 0.0,)))
         d = only(diagnostics(failure(() -> linearize(sim, taps(x = (x = get_state("int"),),
                                                               u = (u = get_input("", :u),))))))
@@ -939,7 +943,7 @@ function test_linearize()
         # `q̇ = -t·q² + u` at `q = 1` and `u = 0` reads `-t`. The origin's parts
         # pass `2^53`, where `Float64(t₀)` lands an ulp off the nearest float.
         t₀ = 684943219091290305//514823562239077262
-        model = Model(fed(TimedDecay()); Δt_frame = 1//10)
+        model = Model(fed(TimedDecay()); h_max = 1//10)
         linearization = linearize(model, taps(x = (q = get_state("c", :q),));
                                   about = set(u = (in = 0.0,)), t0 = t₀)
         init!(model, set(u = (in = 0.0,)); t0 = t₀)
@@ -949,7 +953,7 @@ function test_linearize()
         # takes its frozen cells from there (D-213): a stamp of the clock reads
         # the nominal half's clock, the same float.
         stamped = Model(Group((; c = TimedDecay(), s = ClockStamp()); input_wires = ("in" => "c/u",),
-                              output_wires = ("s/stamp" => "stamp",)); Δt_frame = 1//10, Δt_base = 1//10)
+                              output_wires = ("s/stamp" => "stamp",)); h_max = 1//10, Δt_base = 1//10)
         linearization = linearize(stamped, taps(x = (q = get_state("c", :q),),
                                                 y = (stamp = get_output("", :stamp),));
                                   about = set(u = (in = 0.0,)), t0 = t₀)
@@ -957,7 +961,7 @@ function test_linearize()
     end
 
     @testset "the labeled form holds the same arrays under the tap labels (§14.10, D-475)" begin
-        sim = Simulation(lin_pend(); Δt_frame = 1//10)
+        sim = Simulation(lin_pend(); h_max = 1//10)
         init!(sim, lin_point())
         plain = linearize(sim, lin_taps())
         linearization = labeled(plain)

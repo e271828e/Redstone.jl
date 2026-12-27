@@ -68,7 +68,7 @@ function build_probe_refusals()
         @test d isa ConformanceFailure && d.what == "x_deriv" &&
               d.reason === :field_type && d.observed === Int64 && d.declared === Float64
         @test failure(() -> build(single(ScrambledDerivative()))) === nothing
-        sim = Simulation(single(ScrambledDerivative()); Δt_frame = 1//100)
+        sim = Simulation(single(ScrambledDerivative()); h_max = 1//100)
         @test failure(() -> (init!(sim); run!(sim; t_end = 0.05))) === nothing
         d = only(diagnostics(failure(() -> build(single(NoFlow())))))
         @test d isa StoreWithoutUpdate && d.store === :x_init
@@ -100,7 +100,7 @@ x_deriv(::SwappedPorts, (; x)) = (p = -x.p, q = -x.q)
 
 function build_schedule()
     @testset "the schedule follows the feedthrough graph (§5.3)" begin
-        sim = Simulation(feedback_model(); Δt_frame = 1//1000)
+        sim = Simulation(feedback_model(); h_max = 1//1000)
         # sum first (both its inputs are loop-breaking), then ctl, then plant
         order = [e.comp isa Sum ? :sum : e.comp isa Gain ? :ctl : :plant
                  for e in walked(sim.model.exec.bodies.sweep_2)]
@@ -120,7 +120,7 @@ function build_schedule()
         names = Tuple(Symbol(:unit, i) for i in 1:16)
         root = Group(NamedTuple{names}(Tuple(unit() for _ in names));
                      input_wires = "in" => Tuple("$name/in" for name in names))
-        entries = walked(Simulation(root; Δt_frame = 1//10).model.exec.bodies.sweep_2)
+        entries = walked(Simulation(root; h_max = 1//10).model.exec.bodies.sweep_2)
         @test [entry.ci for entry in entries] == [1:5:80; [ci for ci in 1:80 if ci % 5 != 1]]
         @test length(unique(map(typeof, chunk) for chunk in Iterators.partition(entries, 16))) == 2
     end
@@ -376,14 +376,14 @@ function build_root_input_type()
         # consumer still walks downstream of its own frozen read (D-168, D-236).
         for model in (_fanned_root(RealEntry(), PinnedEntry()),
                       _fanned_root(PinnedEntry(), RealEntry()))
-            dual_model = Model(build(model), D8; Δt_frame = 1//100)
+            dual_model = Model(build(model), D8; h_max = 1//100)
             @test signal(dual_model, "", :in) isa Float64
             @test signal(dual_model, "a", :y) isa D8
         end
 
         # With every consumer tolerant the root input follows the scalar.
         tolerant_model = Model(build(_fanned_root(RealEntry(), RealEntry())),
-                               D8; Δt_frame = 1//100)
+                               D8; h_max = 1//100)
         @test signal(tolerant_model, "", :in) isa D8
     end
 end
@@ -519,16 +519,16 @@ function build_wire_clauses()
             model = Group((; s = src, r = FieldReader()); local_wires = ("s/fld" => "r/f",))
             field_build = build(model)
             @test field_build isa Build
-            sim = Simulation(field_build; Δt_frame = 1//100)
+            sim = Simulation(field_build; h_max = 1//100)
             init!(sim)
             run!(sim; t_end = 0.02)
             # the bundle field carried the concrete type, not the bound
             @test signal(sim, "r", :out) == want
-            # and likewise at the walking activation, two frames standing for
+            # and likewise at the walking activation, two steps standing for
             # `run!` to `0.02` at `h = 1//100`
-            dual_model = Model(field_build, D8; Δt_frame = 1//100)
+            dual_model = Model(field_build, D8; h_max = 1//100)
             init!(dual_model)
-            frames!(dual_model, 2)
+            steps!(dual_model, 2)
             @test signal(dual_model, "r", :out) == want
         end
 
@@ -537,14 +537,14 @@ function build_wire_clauses()
         real_build = build(Group((; src = NomSource(), r = RealReader());
                                  local_wires = ("src/val" => "r/u",)))
         @test real_build isa Build
-        @test signal(Model(real_build, D8; Δt_frame = 1//100), "r", :out) isa D8
+        @test signal(Model(real_build, D8; h_max = 1//100), "r", :out) isa D8
 
         # An abstract container entry: the walking producer matches as declared,
         # the pinned one through the lifted candidate. Its `Float64` sum embeds at
         # the write into a cell declared `T` (D-235).
         for src in (VecSource(), PinnedVecSource())
             model = Group((; s = src, r = VecReader()); local_wires = ("s/v" => "r/v",))
-            dual_model = Model(build(model), D8; Δt_frame = 1//100)
+            dual_model = Model(build(model), D8; h_max = 1//100)
             @test signal(dual_model, "r", :n) isa D8
         end
 
@@ -553,7 +553,7 @@ function build_wire_clauses()
         variadic_build = build(Group((; s = TupleOut(), r = VariadicReader());
                                      local_wires = ("s/out" => "r/pair",)))
         @test variadic_build isa Build
-        @test signal(Model(variadic_build, D8; Δt_frame = 1//100), "r", :n) isa D8
+        @test signal(Model(variadic_build, D8; h_max = 1//100), "r", :n) isa D8
     end
 
     @testset "a root input with no concrete entry is refused (§8.2, D-236)" begin
@@ -577,11 +577,11 @@ function build_wire_clauses()
         # it and takes part in the meet, so no `RootInputTypeConflict`.
         vec_build = build(_fanned_v(VecReader(), SVecEntry()))
         @test vec_build isa Build
-        @test signal(Model(vec_build, D8; Δt_frame = 1//100), "", :in) isa SVector{3,D8}
+        @test signal(Model(vec_build, D8; h_max = 1//100), "", :in) isa SVector{3,D8}
 
         # Beside a pinning co-consumer the whole root input pins (D-168's meet).
         pinned_model = Model(build(_fanned_v(VecReader(), PinnedSVecEntry())),
-                             D8; Δt_frame = 1//100)
+                             D8; h_max = 1//100)
         @test signal(pinned_model, "", :in) isa SVector{3,Float64}
 
         # An abstract co-consumer whose bound fails is the bound clause's, named
@@ -633,7 +633,7 @@ function build_wire_clauses()
         for src in (PinnedOffsetSource(), DiscreteOffsetSource())
             frozen_build = build(offset_model(src))
             @test frozen_build isa Build
-            frozen_model = Model(frozen_build, D8; Δt_frame = 1//100, Δt_base = 1//100)
+            frozen_model = Model(frozen_build, D8; h_max = 1//100, Δt_base = 1//100)
             @test signal(frozen_model, "src", :terrain) isa OffsetField{Float64}
             @test signal(frozen_model, "q", :h) isa D8
         end
@@ -643,7 +643,7 @@ function build_wire_clauses()
         walked_build = build(Group((; src = NomSource(), c = RealEntry());
                                    local_wires = ("src/val" => "c/u",)))
         @test walked_build isa Build
-        @test signal(Model(walked_build, D8; Δt_frame = 1//100), "c", :y) isa D8
+        @test signal(Model(walked_build, D8; h_max = 1//100), "c", :y) isa D8
 
         # D-263's tier scope: a discrete consumer takes the bound clause alone, so
         # a continuous producer feeding a pinned discrete entry stays legal.
@@ -1393,7 +1393,7 @@ function build_port_type_refusals()
     @testset "a struct built from literals is lifted at a `Dual` activation as any value is (§4.4, §9.5, D-518)" begin
         # Built at `T`, the field's cell follows the activation and the query
         # carries partials.
-        dual_model = Model(offset_model(OffsetAtT()), D8; Δt_frame = 1//10)
+        dual_model = Model(offset_model(OffsetAtT()), D8; h_max = 1//10)
         init!(dual_model)
         @test signal(dual_model, "src", :terrain) isa OffsetField{D8}
         @test signal(dual_model, "q", :h) isa D8
@@ -1401,10 +1401,10 @@ function build_port_type_refusals()
         # Built from a literal, the field is lifted into its walked cell: a store
         # and a wire accept by one relation.
         model = offset_model(OffsetAtLiteral())
-        sim = Simulation(model; Δt_frame = 1//10)
+        sim = Simulation(model; h_max = 1//10)
         init!(sim)
         @test signal(sim, "q", :h) == 2.0
-        dual_model = Model(model, D8; Δt_frame = 1//10)
+        dual_model = Model(model, D8; h_max = 1//10)
         init!(dual_model)
         @test signal(dual_model, "src", :terrain) === OffsetField(D8(1.0), 0.5)
         @test signal(dual_model, "q", :h) === D8(2.0)
@@ -1419,7 +1419,7 @@ function build_port_type_refusals()
             @test _port_type(activation(dual_build, ProbeDual).layout.addr[("a", :o)]) ===
                   retype(ProbeDual, P)
             @test leaf_types(retype(ProbeDual, P)) == Type[ProbeDual, ProbeDual]
-            sim = Simulation(model; Δt_frame = 1//10)
+            sim = Simulation(model; h_max = 1//10)
             init!(sim)
             lin = linearize(sim, taps(x = (x = get_state("b", :x),), y = (s = get_output("b", :s),)))
             @test lin.A ≈ [-1.0;;] && lin.C ≈ [1.0;;]
@@ -1639,7 +1639,7 @@ x_deriv(::InterruptInside, (; x)) = (; a = 0.0)
 
 # The lateness pair for the runtime arm (§13.4, exercised in `test_failures.jl`):
 # the probe only ever takes the early branch, so the build passes and the miss
-# surfaces at the frame loop.
+# surfaces at the step loop.
 
 # A destructure the probe never sees: `m` is read only past t = 0.05.
 struct LateRead <: AbstractComponent end
@@ -1897,7 +1897,7 @@ function build_label_ports()
         model = Group((; sel = GearSelector(), rd = GearReader());
                       local_wires = ("sel/gear" => "rd/gear",), input_wires = ("x" => "rd/x",))
         gear_build = build(model)
-        sim = Simulation(gear_build; Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(gear_build; h_max = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (x = 1.0,)))
         @test signal(sim, "sel", :gear) === up
         @test signal(sim, "rd", :code) == 1
@@ -1908,7 +1908,7 @@ function build_label_ports()
         # At the walking activation the real walks and the enum pins; the
         # discrete producer is outside that activation's executable set (D-052),
         # so its cell holds the nominal probe's product.
-        dual_model = Model(gear_build, D8; Δt_frame = 1//10, Δt_base = 1//10)
+        dual_model = Model(gear_build, D8; h_max = 1//10, Δt_base = 1//10)
         init!(dual_model, set(u = (x = 1.0,)))
         @test signal(dual_model, "rd", :drag) isa D8
         @test signal(dual_model, "sel", :gear) === up
@@ -1921,7 +1921,7 @@ function build_label_ports()
                   index_of(gear_root_build.structure, "rd")][:code] == 1
         # Probe values are probe-scoped: the run's value is the one the fragment
         # authored, and an enum converts through the condition apply as itself.
-        sim = Simulation(gear_root_build; Δt_frame = 1//10)
+        sim = Simulation(gear_root_build; h_max = 1//10)
         init!(sim, set(u = (gear = down, x = 1.0)))
         @test signal(sim, "", :gear) === down
         @test signal(sim, "rd", :code) == 2
@@ -1934,7 +1934,7 @@ function build_label_ports()
         nominal, dual = (activation(gear_mode_build, T).products[ci] for T in (Float64, D8))
         @test (nominal[:gear], nominal[:y]) === (up, 0.0)
         @test haskey(dual, :gear) && haskey(dual, :y)
-        dual_model = Model(gear_mode_build, D8; Δt_frame = 1//10)
+        dual_model = Model(gear_mode_build, D8; h_max = 1//10)
         @test signal(dual_model, "c", :gear) === up
     end
 
@@ -2088,8 +2088,8 @@ function build_tier()
         @test counter_build isa Build
         d = only(diagnostics(failure(() -> Simulation(counter_build; Δt_base = 1//10))))
         @test d isa DeploymentInvalid
-        @test d.parameter === :Δt_frame && d.reason === :missing
-        @test Simulation(counter_build; Δt_frame = 1//10, Δt_base = 1//10) isa Simulation
+        @test d.parameter === :h_max && d.reason === :missing
+        @test Simulation(counter_build; h_max = 1//10, Δt_base = 1//10) isa Simulation
     end
 end
 
@@ -2274,7 +2274,7 @@ function build_bare_contracts()
             @test keys(act.products[index_of(structure, "plant/loop/flow")]) == [:y]
         end
         # The run: `ẋ = -2x` from 1, the summer counting `u` per tick.
-        sim = Simulation(built; Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(built; h_max = 1//100, Δt_base = 1//100)
         init!(sim, set(u = (u = 0.5,)))
         run!(sim; t_end = 1.0)
         @test signal(sim, "plant/loop/flow") ≈ exp(-2.0) rtol = 1e-8
@@ -2468,7 +2468,7 @@ function build_embed_accept()
         # Both ports return literal `Float64`s at a `Dual` activation — the scalar
         # through a branch not taken, the `SVector` wholesale.
         dual_model = Model(Group((; c = ConstantBranch()); input_wires = ("in" => "c/in",)),
-                           D8; Δt_frame = 1//100)
+                           D8; h_max = 1//100)
         init!(dual_model, set(u = (in = 0.0,)))
         # What the table holds is the cell's type, the constant embedded into it.
         @test signal(dual_model, "c", :out) isa D8
@@ -2530,7 +2530,7 @@ function build_activations()
         # The frozen reader's cells hold what the *nominal* probe computed from its
         # real upstream value — 2·(3.0 + 0.0) — not a value synthesized off its
         # declaration. Its cell pins while its producer's walks.
-        dual_model = Model(pair_build, D8; Δt_frame = 1//100, Δt_base = 1//100)
+        dual_model = Model(pair_build, D8; h_max = 1//100, Δt_base = 1//100)
         @test signal(dual_model, "src", :val) isa D8
         @test signal(dual_model, "rd", :out) === 6.0
 
@@ -2538,7 +2538,7 @@ function build_activations()
         # executable set): `t` in a discrete bundle is lawful, because it is a
         # `Float64` whenever the stage actually runs — so this must not detonate
         # as a `Dual` arriving at a pinned declaration.
-        stamp_model = Model(single(ClockStamp()), D8; Δt_frame = 1//100, Δt_base = 1//100)
+        stamp_model = Model(single(ClockStamp()), D8; h_max = 1//100, Δt_base = 1//100)
         @test signal(stamp_model, "c", :stamp) === 0.0
 
         # The same world holds for scratch: a discrete allocator receives
@@ -2672,7 +2672,7 @@ function build_specializations()
     end
 
     @testset "nor does a new state or port type compile the probe bundle or the expression builders again (§9.7, D-289)" begin
-        # The first width compiles what the functions compile once. The frame
+        # The first width compiles what the functions compile once. The step
         # after the build runs the gathers and scatters the build does not.
         # `_atom` is off the list, since walks compiled per type infer it too.
         layer = (Redstone.Keyed, Redstone._keyed, Redstone.spelled_value, Redstone._new, Redstone._bundle,
@@ -2680,14 +2680,14 @@ function build_specializations()
                  _leaf_values, refused_position, Redstone.misnamed_position, _accepts_wire,
                  _reconstruct_expr, Redstone._rebuild_expr, _flatten_expr, Redstone._buffer_leaves,
                  _block_leaves, Redstone._mismatches, Redstone._field_names, Redstone._side_type)
-        function first_frame(N)
-            sim = Simulation(build_opaque(FreshWidth{N}(1.0)); Δt_frame = 1//10)
+        function first_step(N)
+            sim = Simulation(build_opaque(FreshWidth{N}(1.0)); h_max = 1//10)
             init!(sim)
             step!(sim)
         end
-        first_frame(41)
+        first_step(41)
         counts = specialization_counts(layer)
-        first_frame(43)
+        first_step(43)
         @test specialization_counts(layer) == counts
     end
 end
@@ -2950,7 +2950,7 @@ function build_warnings()
         # raises nothing, though the offset drives the grid twice as fine as the
         # one discrete child's own period.
         sim = @test_logs (:warn, r"^EmptyFaceSelection") Simulation(
-            EmptySelectionRated(Gain(2.0), Gain(3.0), TickCounter()); Δt_frame = 1//500)
+            EmptySelectionRated(Gain(2.0), Gain(3.0), TickCounter()); h_max = 1//500)
         @test only(warnings(sim.model.deployment.build)) isa EmptyFaceSelection
         @test warnings(sim.model.deployment) == Diagnostic[]
         @test [typeof(w) for w in warnings(sim)] == [EmptyFaceSelection]
@@ -3085,7 +3085,7 @@ function build_input_mark()
 
     @testset "`y_feedthrough` receives the unmarked faces and the update every face, this instant's (§5.2, §8.2)" begin
         # `b = 0.5 y + 1` and `y = x + 2`, so `ẋ = 0.5 x + 2` from 0: `x = 4 (e^{t/2} - 1)`.
-        sim = Simulation(marked_loop(); Δt_frame = 1//100)
+        sim = Simulation(marked_loop(); h_max = 1//100)
         init!(sim)
         run!(sim; t_end = 1)
         @test signal(sim, "sum") ≈ 4 * (exp(0.5) - 1) + 2 atol = 1e-8
@@ -3101,24 +3101,24 @@ function build_input_mark()
         @test d isa BundleFieldError && d.reason === :no_feedthrough && d.field === :b && d.legal == [:a]
         d = diagnostic(failure(() -> build(BareMarkedReader())))
         @test d isa BundleFieldError && d.reason === :no_feedthrough && d.field === :u
-        sim = Simulation(LateMarkedReader(); Δt_frame = 1//100)
+        sim = Simulation(LateMarkedReader(); h_max = 1//100)
         init!(sim, set(u = (a = 1.0, b = 2.0)))
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{BundleFieldError}
         @test err.cause.reason === :no_feedthrough && err.cause.field === :b && err.cause.legal == [:a]
         # A bare marked contract read whole past the probe: the bundle has no `u`.
-        sim = Simulation(LateBareMarkedReader(); Δt_frame = 1//100)
+        sim = Simulation(LateBareMarkedReader(); h_max = 1//100)
         init!(sim, set(u = 2.0))
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{BundleFieldError}
         @test err.cause.reason === :no_feedthrough && err.cause.field === :u && err.cause.legal == [:x, :t]
         # Past the probe on the discrete tier, and in the sweep after a handler.
-        sim = Simulation(LateDiscreteMarkedReader(); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(LateDiscreteMarkedReader(); h_max = 1//100, Δt_base = 1//100)
         init!(sim, set(u = (a = 1.0, b = 2.0)))
         err = failure(() -> run!(sim; t_end = 1))
         @test err isa StepError{BundleFieldError} && err.cursor == CursorFrame("", :y_feedthrough, :round, 1)
         @test err.cause.reason === :no_feedthrough && err.cause.field === :b && err.cause.legal == [:a]
-        sim = Simulation(JumpMarkedReader(); Δt_frame = 1//100)
+        sim = Simulation(JumpMarkedReader(); h_max = 1//100)
         init!(sim, set(u = (a = 1.0, b = 2.0)))
         err = failure(() -> run!(sim; t_end = 1))
         @test err isa StepError{BundleFieldError} && err.cursor == CursorFrame("", :y_feedthrough, :round, 2)
@@ -3129,7 +3129,7 @@ function build_input_mark()
         d = diagnostic(failure(() -> build(InputlessReader())))
         @test d isa BundleFieldError && d.reason === :undeclared
         @test diagnostic(failure(() -> build(OwnTupleReader()))) isa UserCodeFraming
-        sim = Simulation(LateOwnTupleReader(); Δt_frame = 1//100)
+        sim = Simulation(LateOwnTupleReader(); h_max = 1//100)
         init!(sim, set(u = (a = 1.0, b = 2.0)))
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError && err.cause isa FieldError

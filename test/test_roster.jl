@@ -35,7 +35,7 @@ is_input(::GatedClaims) = true
 claims(b::GatedClaims) = (put!(b.entered, nothing); take!(b.release); ("u",))
 
 # Empties the roster from its loop body and reports one datum, then stops the
-# run once a frame top has drained the report. The write reaches past §11.3's
+# run once a step's start has drained the report. The write reaches past §11.3's
 # gate, which refuses `detach!` while running; `shutdown!` is logged.
 mutable struct RosterEmptier <: AbstractDevice
     sim::Simulation
@@ -46,7 +46,7 @@ shutdown!(dev::RosterEmptier) = (push!(dev.log, :shutdown); nothing)
 function loop(dev::RosterEmptier, handle)
     empty!(dev.sim.data_plane.roster)
     report!(handle, MalformedDatum("past the gate"))
-    # the third publication from here is past a frame top that followed the report
+    # the third publication from here is past a step's start that followed the report
     for _ in 1:3
         wait_next_snapshot(handle)
     end
@@ -56,7 +56,7 @@ end
 
 function test_roster()
     @testset "the binding conformance check names every drift at the attach point (§11.6)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = Pad("d")
         for (b, reason) in ((NoSides(), :neither_side),
                             (NoEnum(), :claims_missing),
@@ -75,7 +75,7 @@ function test_roster()
     end
 
     @testset "admission is three checks in spec order (§11.3)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = Pad("d1")
         attach!(sim, dev, Enumerated("a"))
         @test sim.data_plane.roster[end].id == 1
@@ -98,7 +98,7 @@ function test_roster()
     end
 
     @testset "a device writes inside its claim, every check at its own staging (§11.3, §11.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev_a, dev_b = Pad("da"), Pad("db")
         handle_a = attach!(sim, dev_a, Enumerated("a"))           # the handle is the write capability (§11.6)
         handle_b = attach!(sim, dev_b, Enumerated("b"))
@@ -106,19 +106,19 @@ function test_roster()
         stage!(handle_a, "a" => 1.0)
         stage!(handle_b, "b" => 2.0)
         @test signal(sim, "", :a) === 0.0                  # staged is pending, never applied (§11.1)
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         @test signal(sim, "", :a) === 1.0
         @test signal(sim, "", :b) === 2.0
         # Out-of-claim is always OutOfClaimEntry for a device — naming the incumbent
         # when the face is claimed elsewhere — and the rest of the batch stands.
         # The rejection lands in the *staging* device's own cell (§11.8), folded
-        # into its record at the next frame top.
+        # into its record at the next step's start.
         stage!(handle_a, "b" => 9.0, "a" => 3.0)
         stage!(handle_a, "flaps" => 1.0)
         # A device has no caller to refuse, so its value of another type is
         # recorded the same way, as `EntryTypeMismatch` (§11.4).
         stage!(handle_a, "a" => "high")
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         @test signal(sim, "", :a) === 3.0
         @test signal(sim, "", :b) === 2.0
         status = writer_status(latest(sim), "device 1 (Pad)")
@@ -139,7 +139,7 @@ function test_roster()
     end
 
     @testset "the computed claim is the complement at the attach instant (§11.3, §11.6)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev, greedy = Pad("d1"), Pad("gui")
         attach!(sim, dev, Enumerated("a"); required = false)
         # greedy last: exactly what is left
@@ -172,12 +172,12 @@ function test_roster()
         # cell (§11.8, D-250), so the next run's status carries it.
         @test only((@atomic sim.data_plane.roster[3].handle.writer.diag.batch).ring) isa EmptyGreedyClaim
         init!(sim, set(u = (a = 0.0, b = 0.0)))   # cells survive a fresh trajectory
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         @test writer_status(latest(sim), "device 3 (Pad)").totals.empty_greedy == 1
     end
 
     @testset "the harness surface is the unclaimed complement, recomputed at roster changes (§11.3)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         @test harness(sim).faces == [:a, :b]        # the empty roster's complement
         dev = Pad("d")
         attach!(sim, dev, Enumerated("a"))
@@ -186,7 +186,7 @@ function test_roster()
         # The claimed face is rejected into the harness cell, and the rest of
         # its call stands.
         stage!(sim, "a" => 1.0, "b" => 2.0)
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         @test signal(sim, "", :a) === 0.0
         @test signal(sim, "", :b) === 2.0
         entry = only(writer_status(latest(sim), "harness").recent)
@@ -198,12 +198,12 @@ function test_roster()
         @test harness(sim).faces == [:a, :b]
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(sim, "a" => 3.0)
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         @test signal(sim, "", :a) === 3.0
     end
 
     @testset "a claimed face beside a refused one is neither staged nor recorded (§11.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         attach!(sim, Pad("d"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         # A claimed face is a fact of the roster and a face no root input names a
@@ -219,7 +219,7 @@ function test_roster()
     end
 
     @testset "the harness writer checks a value against its root input's type before the roster (§11.4, D-494)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         attach!(sim, Pad("d"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         # A value of the wrong type is a fact of the build under any roster, so
@@ -243,12 +243,12 @@ function test_roster()
         entry = only((@atomic harness(sim).diag.batch).ring)
         @test entry isa ClaimedFaceEntry && entry.face === :a && entry.value === 1.0 &&
               entry.incumbent == "device 1 (Pad)"
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         @test signal(sim, "", :a) === 0.0 && signal(sim, "", :b) === 2.0
     end
 
     @testset "the harness writer stages under the roster's lock, which a roster change waits for (§11.3, D-498)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = Pad("d")
         attach!(sim, dev, Enumerated("a"))
         roster_lock = sim.data_plane.claimedby.lock
@@ -299,7 +299,7 @@ function test_roster()
     end
 
     @testset "a roster change drops a pending harness batch (§11.4, D-525)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         pending_batch() = staged_batch(harness(sim))
         dev = Pad("d")
         # The whole batch goes, the write to the face still unclaimed too, and
@@ -315,7 +315,7 @@ function test_roster()
     end
 
     @testset "device ids are monotonic per Simulation and never reused (§11.3)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = Pad("d1")
         attach!(sim, dev, Enumerated("a"))
         @test sim.data_plane.roster[end].id == 1
@@ -329,7 +329,7 @@ function test_roster()
     end
 
     @testset "the roster is fixed from a run's door to its end: attach and detach are refused while it is open (§11.3, D-522)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//100000)
+        sim = Simulation(chain3(); h_max = 1//100000)
         dev = Pad("d")
         attach!(sim, dev, Enumerated("u"))
         @test sim.data_plane.roster[end].id == 1
@@ -365,7 +365,7 @@ function test_roster()
 
     @testset "a run that opens while `claims` waits refuses the attachment and keeps its writers (§11.3, D-522)" begin
         binding = GatedClaims(Channel{Nothing}(1), Channel{Nothing}(1))
-        sim = Simulation(chain3(); Δt_frame = 1//100)
+        sim = Simulation(chain3(); h_max = 1//100)
         attached = Threads.@spawn failure(() -> attach!(sim, Pad("d"), binding))
         take!(binding.entered)                 # past the first gate, at `built`
         init!(sim, set(u = (u = 0.0,)))
@@ -384,24 +384,24 @@ function test_roster()
 
     @testset "stop! then step! closes an open run, and restore! carries the session over a roster change (§11.3, §12.1, D-522)" begin
         start!(sim) = (init!(sim, set(u = (ref = 1.0, rate = 0.5))); sim)
-        whole = start!(Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10))
-        step!(whole; frames = 9)
-        sim = start!(Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10))
-        step!(sim; frames = 4)
+        whole = start!(Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10))
+        step!(whole; steps = 9)
+        sim = start!(Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10))
+        step!(sim; steps = 4)
         cp = checkpoint(sim)
         boundary = latest(sim).boundary
         stop!(sim)
         @test step!(sim) == 0 && lifecycle(sim) === :stopped
         @test termination(sim).source === ControlRequestedStop(:code)
-        @test sim.run.frame == 4 && latest(sim).boundary == boundary   # no frame, no publication
+        @test sim.model.steps == 4 && latest(sim).boundary == boundary   # no step, no publication
         attach!(sim, Pad("d"), Enumerated("rate"))
         restore!(sim, cp)
-        step!(sim; frames = 5)
-        @test latest(sim).frame == 9 && snap_cells(latest(sim)) == snap_cells(latest(whole))
+        step!(sim; steps = 5)
+        @test latest(sim).boundary == latest(whole).boundary && snap_cells(latest(sim)) == snap_cells(latest(whole))
     end
 
     @testset "the run drains and reports the roster it read at run!, not the plane's (§11.3)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//100)
+        sim = Simulation(chain3(); h_max = 1//100)
         emptier = RosterEmptier(sim)
         rostered = [attach!(sim, emptier, NoClaim()).writer.who, attach!(sim, TailProbe(), NoClaim()).writer.who]
         init!(sim, set(u = (u = 0.0,)))
@@ -418,8 +418,8 @@ function test_roster()
         @test writer_status(latest(sim), rostered[1]).totals.malformed == 1   # drained
     end
 
-    @testset "the frame's outcome is a pure function of the drained batches, whoever staged them (§11.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+    @testset "the step's outcome is a pure function of the drained batches, whoever staged them (§11.4)" begin
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev_a, dev_b = Pad("da"), Pad("db")
         handle_a = attach!(sim, dev_a, Enumerated("a"))
         handle_b = attach!(sim, dev_b, Enumerated("b"))
@@ -428,7 +428,7 @@ function test_roster()
         stage!(handle_a, "a" => 0.7)
         stage!(handle_b, "b" => -1.3)
         step!(sim; t_plus = 0.5)
-        reference = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        reference = Simulation(two_root_inputs(); h_max = 1//10)
         init!(reference, set(u = (a = 0.0, b = 0.0)))
         step!(reference; t_plus = 0.3)
         # the counterfactual, under the data plane
@@ -439,7 +439,7 @@ function test_roster()
     end
 
     @testset "an empty drain stays free with a populated roster (§11.1, §11.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         attach!(sim, Pad("da"), Enumerated("a"))
         attach!(sim, Pad("gui"), Greedy())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
@@ -447,7 +447,7 @@ function test_roster()
     end
 
     @testset "a populated device drain is as free as an empty one (§11.4, D-558)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle_a = attach!(sim, Pad("da"), Enumerated("a"))
         greedy_handle = attach!(sim, Pad("gui"), Greedy())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
@@ -459,7 +459,7 @@ function test_roster()
         @test allocated_bytes(drain!, sim) == 0
     end
 
-    @testset "a writer compiles each port type's write as it is built, once for every model, and the run's frames compile none (§11.4, D-558)" begin
+    @testset "a writer compiles each port type's write as it is built, once for every model, and the run's steps compile none (§11.4, D-558)" begin
         # Two port types no other test feeds, each to a writer of its own.
         model(; extra...) = Group((; s = SumJunction{SVector{7,Float64},2}(),
                                    t = SumJunction{SVector{9,Float64},2}(), extra...);
@@ -469,18 +469,18 @@ function test_roster()
         point = set(u = (a = zeros7, b = zeros7, c = zeros9, d = zeros9))
         compiled() = last.(specialization_counts((Redstone._write_input!,)))
         counts = compiled()
-        sim = Simulation(model(); Δt_frame = 1//10)
+        sim = Simulation(model(); h_max = 1//10)
         @test compiled() == counts .+ 2
         counts = compiled()
         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
         for trace in (true, false)
             init!(sim, point; trace)
             stage!(handle, "b" => zeros7 .+ 1.0); stage!(sim, "c" => zeros9 .+ 2.0)
-            step!(sim; frames = 2)
+            step!(sim; steps = 2)
             @test signal(sim, "", :b) === zeros7 .+ 1.0 && signal(sim, "", :c) === zeros9 .+ 2.0
         end
         # a table with a block of a leaf type no other holds leaves the write's type as it was
-        other = Simulation(model(m = Constant(Int16(1))); Δt_frame = 1//10)
+        other = Simulation(model(m = Constant(Int16(1))); h_max = 1//10)
         @test typeof(other.model.exec.table) !== typeof(sim.model.exec.table) && compiled() == counts
     end
 end

@@ -23,7 +23,7 @@ compact(x) = sprint(show, x)
 function anchored_group()
     comp = Group((; a = TickCounter(), b = TickCounter());
                  sample_times = (; a = Absolute(1//500), b = Absolute(1//10, 1//150)))
-    @test_logs Deployment(build(comp); Δt_frame = 1//1500)
+    @test_logs Deployment(build(comp); h_max = 1//1500)
 end
 
 # The framework status built by hand (§11.8), no run needed: a counter record
@@ -105,7 +105,7 @@ Schedule: 3 rows, 1 rate scope, hyperperiod 10 base ticks
     gnss       ●·········"""
 
 # The schedule's block of the same deployment's own form (D-471): the four
-# frames' symbols, the seconds exact, and the chart under its frame tops.
+# frames' symbols, the seconds exact, and the `Schedule`'s chart.
 const MULTIRATE_DEPLOYED_SCHEDULE = """
 schedule: 3 rows, 1 rate scope, hyperperiod 10 base ticks
   Δt_base: 1//500, the coarsest admissible 1//50 divided by 10
@@ -121,12 +121,11 @@ schedule: 3 rows, 1 rate scope, hyperperiod 10 base ticks
   rate scopes:
     path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt      τ
     fcs   fcs  A₀      1   0   1   0   1//500  0//1
-  chart, 10 columns of 1//500 s over 10 base ticks and 10 frames:
-                0
-    frame tops  ││││││││││
-    fcs/inner   ●●●●●●●●●●
-    fcs/outer   ··●····●··
-    gnss        ●·········"""
+  hyperperiod chart, 10 base ticks:
+               0
+    fcs/inner  ●●●●●●●●●●
+    fcs/outer  ··●····●··
+    gnss       ●·········"""
 
 # The schedule's block of a deployment's REPL form, from its heading to the
 # line before the warnings, without the two spaces it is nested by.
@@ -139,9 +138,9 @@ end
 
 function test_show()
     multirate = build(MultiRate())
-    deployed = Deployment(multirate; Δt_frame = 1//500, Δt_base = 1//500)
+    deployed = Deployment(multirate; h_max = 1//500, Δt_base = 1//500)
     pendulum = build(Pendulum())
-    pendulum_deployed = Deployment(pendulum; Δt_frame = 1//100)
+    pendulum_deployed = Deployment(pendulum; h_max = 1//100)
     group = anchored_group()
 
     @testset "the compact forms are one line with the counts (§9.2, D-257)" begin
@@ -159,7 +158,7 @@ function test_show()
         activation(activated, D8)
         @test compact(activated) == "Build(4 components, activations: Float64, $(D8))"
         @test compact(deployed) ==
-              "Deployment(Δt_frame = 1//500, Δt_base = 1//500, h_max = 1//500, RK4())"
+              "Deployment(h_max = 1//500, Δt_base = 1//500, RK4())"
         for x in (multirate.structure, multirate.outputs, multirate.events, deployed.schedule,
                   multirate, deployed)
             @test !occursin('\n', compact(x))
@@ -292,7 +291,7 @@ function test_show()
         coprime = Deployment(build(Group((; a = TickCounter(), b = TickCounter());
                                          sample_times = (; a = Relative(2^40 + 15),
                                                            b = Relative(2^40 + 61))));
-                             Δt_frame = 1, Δt_base = 1)
+                             h_max = 1, Δt_base = 1)
         hyperperiod = lcm(big(2^40 + 15), big(2^40 + 61))
         @test hyperperiod > typemax(Int)
         @test compact(coprime.schedule) == "Schedule(2 rows, hyperperiod $hyperperiod base ticks)"
@@ -300,13 +299,12 @@ function test_show()
                        "\n  hyperperiod: $hyperperiod base ticks, chart omitted")
         @test occursin("\n  schedule: 2 rows, hyperperiod $hyperperiod base ticks\n", plain(coprime))
         @test last(schedule_block(coprime)) ==
-              "  chart omitted: $hyperperiod columns of 1//1 s over $hyperperiod base ticks " *
-              "and $hyperperiod frames"
+              "  hyperperiod: $hyperperiod base ticks, chart omitted"
         # No rows: the heading alone, no chart line at all.
         @test plain(pendulum_deployed.schedule) == "Schedule: no rows"
         # A hyperperiod of one base tick takes the singular, in both forms and
         # on the chart's heading.
-        single_tick = Deployment(build(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
+        single_tick = Deployment(build(TickCounter()); h_max = 1//10, Δt_base = 1//10)
         @test compact(single_tick.schedule) == "Schedule(1 row, hyperperiod 1 base tick)"
         @test split(plain(single_tick.schedule), '\n')[[1, 4]] ==
               ["Schedule: 1 row, hyperperiod 1 base tick", "  hyperperiod chart, 1 base tick:"]
@@ -333,10 +331,9 @@ function test_show()
 
     @testset "Deployment: the parameters, the schedule's block and the warnings, with no grid block (§9.2, D-257, D-466, D-471)" begin
         text = plain(deployed)
-        @test startswith(text, "Deployment: Δt_frame = 1//500, Δt_base = 1//500, h_max = 1//500, " *
-                               "RK4(); firing_budget = 4, localization_tol = 1.0e-6, " *
+        @test startswith(text, "Deployment: h_max = 1//500, Δt_base = 1//500, " *
+                               "RK4(); firing_budget = 4, localization_reltol = 1.0e-6, " *
                                "localization_budget = 8, attempt_budget = 7\n" *
-                               "  steps per frame: 1\n" *
                                "  build: Build(4 components, activations: Float64)\n")
         # The warnings follow the schedule directly: the grid report is the
         # structure's to print, with or without an anchor.
@@ -346,9 +343,16 @@ function test_show()
         # The block is the deployment's own: the `Schedule`'s lines, with their
         # float `Δt` and their rate chains, are not nested in it.
         @test !occursin("Schedule:", text) && !occursin("0.002", text) && !occursin("Relative", text)
+        # A width in seconds prints in the relative one's place, and an adaptive
+        # method's floor after the base tick (§10.2, §10.4).
+        adaptive = Deployment(multirate; h_max = 1//500, Δt_base = 1//500, h_min = 1//10^6,
+                              algorithm = BS3(), localization_abstol = 1e-9)
+        @test startswith(plain(adaptive), "Deployment: h_max = 1//500, Δt_base = 1//500, h_min = 1//1000000, " *
+                                          "BS3(reltol = 0.001, abstol = 1.0e-6); firing_budget = 4, " *
+                                          "localization_abstol = 1.0e-9, localization_budget = 8, ")
         # A derived base tick prints as a given one, and raises no warning (D-485).
         text = plain(group)
-        @test endswith(text, "    chart omitted: 150 columns of 1//1500 s over 150 base ticks and 150 frames\n" *
+        @test endswith(text, "    hyperperiod: 150 base ticks, chart omitted\n" *
                              "  warnings: none")
         @test !occursin("\n  grid:", text)
         text = plain(pendulum_deployed)
@@ -357,9 +361,9 @@ function test_show()
     end
 
     @testset "Deployment: with no base tick the parameters omit it, and a schedule with no rows prints its heading alone (§9.2, D-484, D-496)" begin
-        unbound = Deployment(build(unticked_scope()); Δt_frame = 1//100)
-        @test compact(unbound) == "Deployment(Δt_frame = 1//100, h_max = 1//100, RK4())"
-        @test startswith(plain(unbound), "Deployment: Δt_frame = 1//100, h_max = 1//100, RK4(); ")
+        unbound = Deployment(build(unticked_scope()); h_max = 1//100)
+        @test compact(unbound) == "Deployment(h_max = 1//100, RK4())"
+        @test startswith(plain(unbound), "Deployment: h_max = 1//100, RK4(); ")
         # A rate scope with no discrete member: nothing ticks, so the block is
         # its heading, which still counts the scope. The scope's row is the
         # `Schedule`'s own to print.
@@ -367,16 +371,16 @@ function test_show()
         @test endswith(plain(unbound.schedule), "\n    path  key  anchor  D₀  Φ₀\n    s     s    A₀      2   1")
         # A given base tick is printed among the parameters, and the block
         # stays its heading.
-        given = Deployment(build(unticked_scope()); Δt_frame = 1//100, Δt_base = 1//300)
-        @test startswith(compact(given), "Deployment(Δt_frame = 1//100, Δt_base = 1//300, h_max")
+        given = Deployment(build(unticked_scope()); h_max = 1//100, Δt_base = 1//300)
+        @test compact(given) == "Deployment(h_max = 1//100, Δt_base = 1//300, RK4())"
         @test schedule_block(given) == ["schedule: no rows, 1 rate scope"]
         # An anchor over continuous components derives a base tick, and still
         # nothing ticks: no admissible line, no anchor table, no scope row.
         anchored = Deployment(build(Group((; s = Group((; g = Gain(1.0)); input_wires = ("in" => "g/e",)));
                                           input_wires = ("in" => "s/in",),
                                           sample_times = (; s = Absolute(1//50, 1//100))));
-                              Δt_frame = 1//100)
-        @test startswith(compact(anchored), "Deployment(Δt_frame = 1//100, Δt_base = 1//100, h_max")
+                              h_max = 1//100)
+        @test compact(anchored) == "Deployment(h_max = 1//100, Δt_base = 1//100, RK4())"
         @test schedule_block(anchored) == ["schedule: no rows, 1 rate scope"]
     end
 
@@ -386,7 +390,7 @@ function test_show()
         nested = build(Group((; g = Group((; a = TickCounter(), b = TickCounter());
                                           sample_times = (; a = Relative(3, 1), b = Relative(2))));
                              sample_times = (; g = Absolute(1//50, 1//100))))
-        block = schedule_block(Deployment(nested; Δt_frame = 1//100, Δt_base = 1//200))
+        block = schedule_block(Deployment(nested; h_max = 1//100, Δt_base = 1//200))
         @test block[1:12] == ["schedule: 2 rows, 1 rate scope, hyperperiod 24 base ticks",
                               "  Δt_base: 1//200, the coarsest admissible 1//100 divided by 2",
                               "  anchors:",
@@ -412,12 +416,12 @@ function test_show()
         # Three base ticks of 1//10: the deployment prints the period exact,
         # where the schedule's row prints the float nearest it (D-454).
         thirds = Deployment(build(Group((; a = TickCounter()); sample_times = (; a = Relative(3))));
-                            Δt_frame = 1//10, Δt_base = 1//10)
+                            h_max = 1//10, Δt_base = 1//10)
         @test schedule_block(thirds)[7] == "    a     A₀      3   0   3   0   3//10  0//1"
         @test occursin("\n  a     A₀      3   0   0.3  a = Relative(3, 0)\n", plain(thirds.schedule))
-        # A base tick coarser than the frame: the anchors' counts are in base
-        # ticks, never in `Δt_unit`.
-        coarse = schedule_block(Deployment(multirate; Δt_frame = 1//500, Δt_base = 1//100))
+        # A base tick coarser than the step: the anchors' counts are in base
+        # ticks, never in steps.
+        coarse = schedule_block(Deployment(multirate; h_max = 1//500, Δt_base = 1//100))
         @test coarse[2] == "  Δt_base: 1//100, the coarsest admissible 1//50 divided by 2"
         @test coarse[5:6] == ["    A₀      1//100  0//1  1   0", "    A₁      1//50   0//1  2   0"]
         @test coarse[9:11] == ["    fcs/inner  A₀      1   0   1   0   1//100  0//1",
@@ -428,25 +432,24 @@ function test_show()
         two = build(Group((; g = Group((; a = TickCounter()); sample_times = (; a = Relative(2))),
                              h = Group((; b = TickCounter()); sample_times = (; b = Relative(1))));
                           sample_times = (; g = Relative(3, 1), h = Absolute(1//25, 1//50))))
-        @test schedule_block(Deployment(two; Δt_frame = 1//100, Δt_base = 1//100))[12:14] ==
+        @test schedule_block(Deployment(two; h_max = 1//100, Δt_base = 1//100))[12:14] ==
               ["    path  key  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt      τ",
                "    g     g    A₀      3   1   3   1   3//100  1//100",
                "    h     h    A₁      1   0   4   2   1//25   1//50"]
         # A period whose seconds leave `Int`: the product is taken wide.
         wide = Deployment(build(Group((; a = TickCounter()); sample_times = (; a = Relative(2^40 + 15))));
-                          Δt_frame = (2^31 - 1)//2^31, Δt_base = (2^31 - 1)//2^31)
+                          h_max = 2^31 - 1, Δt_base = (2^31 - 1)//2^31)
         @test split(schedule_block(wide)[7])[7] == repr(big(2^40 + 15) * ((2^31 - 1)//2^31))
         @test_throws OverflowError (2^40 + 15) * ((2^31 - 1)//2^31)
         # A discrete primitive at the root reads `root`, in the table and on
-        # the chart, whose one column is a base tick and a frame top.
-        @test schedule_block(Deployment(build(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10))[5:end] ==
+        # the chart, whose one column is a base tick.
+        @test schedule_block(Deployment(build(TickCounter()); h_max = 1//10, Δt_base = 1//10))[5:end] ==
               ["  components:",
                "    path  anchor  Dₐ  Φₐ  D₀  Φ₀  Δt     τ",
                "    root  A₀      1   0   1   0   1//10  0//1",
-               "  chart, 1 column of 1//10 s over 1 base tick and 1 frame:",
-               "                0",
-               "    frame tops  │",
-               "    root        ●"]
+               "  hyperperiod chart, 1 base tick:",
+               "          0",
+               "    root  ●"]
     end
 
     @testset "Deployment: the base tick against the coarsest admissible one, where the structure has anchors (§9.2, D-466, D-471)" begin
@@ -455,129 +458,47 @@ function test_show()
         @test admissible(deployed) == "  Δt_base: 1//500, the coarsest admissible 1//50 divided by 10"
         @test occursin("admissible: gcd(pool)/Q, coarsest 1//50", plain(multirate.structure))
         # The coarsest itself drops the clause, given or derived.
-        @test admissible(Deployment(multirate; Δt_frame = 1//50, Δt_base = 1//50)) ==
+        @test admissible(Deployment(multirate; h_max = 1//50, Δt_base = 1//50)) ==
               "  Δt_base: 1//50, the coarsest admissible"
         @test admissible(group) == "  Δt_base: 1//1500, the coarsest admissible"
         # An offset sets the coarsest below every period: `gcd(1//50, 1//100)`.
         nested = build(Group((; g = Group((; a = TickCounter()); sample_times = (; a = Relative(2))));
                              sample_times = (; g = Absolute(1//50, 1//100))))
-        @test admissible(Deployment(nested; Δt_frame = 1//100, Δt_base = 1//300)) ==
+        @test admissible(Deployment(nested; h_max = 1//100, Δt_base = 1//300)) ==
               "  Δt_base: 1//300, the coarsest admissible 1//100 divided by 3"
         # No anchors: every base tick is admissible, and the block has no line.
         thirds = Deployment(build(Group((; a = TickCounter()); sample_times = (; a = Relative(3))));
-                            Δt_frame = 1//10, Δt_base = 1//10)
+                            h_max = 1//10, Δt_base = 1//10)
         @test admissible(thirds) == "  anchors:"
         @test !occursin("coarsest admissible", plain(thirds))
     end
 
-    @testset "Deployment: the chart against the frame tops, one column per Δt_unit over the joint period (§9.2, §10.5, D-471)" begin
+    @testset "Deployment: the chart is its `Schedule`'s, one column per base tick over one hyperperiod, whatever the step (§9.2, D-471)" begin
         chart(deployment) = (block = schedule_block(deployment);
-                             block[findfirst(startswith("  chart"), block):end])
-        # A frame of five base ticks: a column is a base tick, and the frame
-        # tops' row marks every fifth.
-        @test chart(Deployment(multirate; Δt_frame = 1//100, Δt_base = 1//500)) ==
-              ["  chart, 10 columns of 1//500 s over 10 base ticks and 2 frames:",
-               "                0",
-               "    frame tops  │    │",
-               "    fcs/inner   ●●●●●●●●●●",
-               "    fcs/outer   ··●····●··",
-               "    gnss        ●·········"]
-        # Frame tops between base ticks: the unit is 1 ms, a base tick is two
-        # columns and a frame three, and the pattern closes at 60 columns, six
-        # hyperperiods and twenty frames.
-        between = Deployment(multirate; Δt_frame = 3//1000, Δt_base = 1//500)
-        lines = chart(between)
-        @test lines[1] == "  chart, 60 columns of 1//1000 s over 30 base ticks and 20 frames:"
-        @test lines[2] == "                0         10        20        30        40        50"
-        # A row's 60 marks after its label, the blanks `show` strips restored.
-        marks(line, label) = collect(rpad(chopprefix(line, "    " * rpad(label, 10) * "  "), 60))
-        @test [k for k in 0:59 if marks(lines[3], "frame tops")[k+1] == '│'] == collect(0:3:57)
-        @test all(mark in ('│', ' ') for mark in marks(lines[3], "frame tops"))
-        # The gate, computed here: `●` at a base tick where `(n − Φ₀) % D₀ == 0`,
-        # `·` at every other base tick, blank off the base grid.
-        for (row, line) in zip(between.schedule.rows, lines[4:6])
-            cells = marks(line, row.path)
-            @test [k for k in 0:59 if cells[k+1] == '●'] ==
-                  [k for k in 0:2:59 if (k ÷ 2 - row.Φ) % row.D == 0]
-            @test [k for k in 0:59 if cells[k+1] == ' '] == collect(1:2:59)
+                             block[findfirst(startswith("  hyperperiod"), block):end])
+        # Steps longer than a base tick, off its multiples and shorter.
+        for (h_max, Δt_base) in ((1//100, 1//500), (3//1000, 1//500), (1//500, 1//100))
+            deployment = Deployment(multirate; h_max, Δt_base)
+            @test chart(deployment) == split(plain(deployment.schedule), '\n')[end-length(chart(deployment))+1:end]
         end
-        # A base tick coarser than the frame: every column is a frame top, and
-        # a base tick falls on every fifth.
-        @test chart(Deployment(multirate; Δt_frame = 1//500, Δt_base = 1//100)) ==
-              ["  chart, 50 columns of 1//500 s over 10 base ticks and 50 frames:",
-               "                0         10        20        30        40",
-               "    frame tops  " * "│"^50,
-               "    fcs/inner   ●    ●    ●    ●    ●    ●    ●    ●    ●    ●",
-               "    fcs/outer   ·    ·    ●    ·    ·    ·    ·    ●    ·    ·",
-               "    gnss        ●    ·    ●    ·    ●    ·    ●    ·    ●    ·"]
+        @test chart(Deployment(multirate; h_max = 3//1000, Δt_base = 1//500)) ==
+              split(MULTIRATE_SCHEDULE, '\n')[end-4:end]
         # The guard is binary, at 100 columns: the chart prints whole at 100
         # and its place holds one line at 101.
         ticking(D) = build(Group((; a = TickCounter()); sample_times = (; a = Relative(D))))
-        @test chart(Deployment(ticking(100); Δt_frame = 1, Δt_base = 1)) ==
-              ["  chart, 100 columns of 1//1 s over 100 base ticks and 100 frames:",
-               "                " * join(rpad(string(k), 10) for k in 0:10:80) * "90",
-               "    frame tops  " * "│"^100,
-               "    a           ●" * "·"^99]
-        @test chart(Deployment(ticking(101); Δt_frame = 1, Δt_base = 1)) ==
-              ["  chart omitted: 101 columns of 1//1 s over 101 base ticks and 101 frames"]
-        # The guard counts the joint period's columns, not the hyperperiod's
-        # base ticks: one base tick, and a frame of 150.
-        @test chart(Deployment(ticking(1); Δt_frame = 3//2, Δt_base = 1//100)) ==
-              ["  chart omitted: 150 columns of 1//100 s over 150 base ticks and 1 frame"]
-        # Nor the joint period's base ticks: 51 of them, on 102 columns.
-        @test chart(Deployment(ticking(51); Δt_frame = 1//2, Δt_base = 1)) ==
-              ["  chart omitted: 102 columns of 1//2 s over 51 base ticks and 102 frames"]
-        # A label wider than the frame tops' sets the chart's first column.
+        @test chart(Deployment(ticking(100); h_max = 1, Δt_base = 1)) ==
+              ["  hyperperiod chart, 100 base ticks:",
+               "       " * join(rpad(string(k), 10) for k in 0:10:80) * "90",
+               "    a  ●" * "·"^99]
+        @test chart(Deployment(ticking(101); h_max = 1, Δt_base = 1)) ==
+              ["  hyperperiod: 101 base ticks, chart omitted"]
+        # The widest label sets the chart's first column.
         long = build(Group((; a_very_long_name = TickCounter());
                            sample_times = (; a_very_long_name = Relative(2))))
-        @test chart(Deployment(long; Δt_frame = 1//50, Δt_base = 1//100)) ==
-              ["  chart, 2 columns of 1//100 s over 2 base ticks and 1 frame:",
+        @test chart(Deployment(long; h_max = 1//50, Δt_base = 1//100)) ==
+              ["  hyperperiod chart, 2 base ticks:",
                "                      0",
-               "    frame tops        │",
                "    a_very_long_name  ●·"]
-        # The `Schedule`'s own chart stays the tick chart over one hyperperiod,
-        # whatever the frame.
-        @test split(plain(between.schedule), '\n')[end-4:end] ==
-              split(MULTIRATE_SCHEDULE, '\n')[end-4:end]
-    end
-
-    @testset "Deployment: the steps of an unsplit frame, and the components that split frames (§9.2, §10.5, D-449)" begin
-        steps_line(deployment) = split(plain(deployment), '\n')[2]
-        # A counter at 0.07 s in 0.1 s frames under a 25 ms bound: an unsplit
-        # frame takes 4 steps, and the counter's ticks fall inside frames.
-        rig = build(Group((; c = Plant(), a = TickCounter()); input_wires = ("in" => "c/u",),
-                          sample_times = (; a = Absolute(7//100))))
-        @test steps_line(Deployment(rig; Δt_frame = 1//10, Δt_base = 1//100, h_max = 1//40)) ==
-              "  steps per unsplit frame: 4; due instants of a split frames"
-        # No bound: one step per unsplit frame.
-        @test steps_line(Deployment(rig; Δt_frame = 1//10, Δt_base = 1//100)) ==
-              "  steps per unsplit frame: 1; due instants of a split frames"
-        # No discrete component: a bound that divides the frame, then one that
-        # divides nothing, ⌈0.01/0.003⌉ = 4.
-        @test steps_line(Deployment(pendulum; Δt_frame = 1//100, h_max = 1//400)) ==
-              "  steps per frame: 4"
-        @test steps_line(Deployment(pendulum; Δt_frame = 1//100, h_max = 3//1000)) ==
-              "  steps per frame: 4"
-        @test steps_line(pendulum_deployed) == "  steps per frame: 1"
-        # Two components at the frame period, one offset by half a frame: only
-        # the offset one splits, by its phase alone.
-        offset = build(Group((; a = TickCounter(), b = TickCounter());
-                             sample_times = (; a = Absolute(1//10, 1//20),
-                                               b = Absolute(1//10))))
-        @test steps_line(Deployment(offset; Δt_frame = 1//10, Δt_base = 1//20)) ==
-              "  steps per unsplit frame: 1; due instants of a split frames"
-        # Periods of 0.1 s and 0.10001 s in 20 ms frames: only the second splits,
-        # by its period alone. With both offset, both are named in row order.
-        long = build(Group((; a = TickCounter(), b = TickCounter());
-                           sample_times = (; a = Absolute(1//10),
-                                             b = Absolute(10001//100000))))
-        @test steps_line(Deployment(long; Δt_frame = 1//50, Δt_base = 1//100000)) ==
-              "  steps per unsplit frame: 1; due instants of b split frames"
-        both = build(Group((; a = TickCounter(), b = TickCounter());
-                           sample_times = (; a = Absolute(1//10, 1//100),
-                                             b = Absolute(1//10, 1//100))))
-        @test steps_line(Deployment(both; Δt_frame = 1//50, Δt_base = 1//100)) ==
-              "  steps per unsplit frame: 1; due instants of a, b split frames"
     end
 
     @testset "the status's compact form is one line with the counts (§11.8, D-257)" begin
@@ -630,20 +551,20 @@ function test_show()
 
         # A live status renders the same way: the occurrence in full on the
         # snapshot whose delta carries it, its count line on every later one.
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("p"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        report!(handle, MalformedDatum("one"))       # folded at frame 1's top
+        report!(handle, MalformedDatum("one"))       # folded at step 1's start
         run!(sim; t_end = 0.5)
-        first_frame, final = plain(status_series(sim).status[2]), plain(latest(sim).status)
+        first_step, final = plain(status_series(sim).status[2]), plain(latest(sim).status)
         rendered = logline(MalformedDatum("one"))
-        @test occursin("\n    MalformedDatum: 1 occurrence\n      $rendered\n", first_frame)
+        @test occursin("\n    MalformedDatum: 1 occurrence\n      $rendered\n", first_step)
         @test occursin("\n    MalformedDatum: 1 occurrence\n", final) && !occursin(rendered, final)
     end
 
     @testset "Simulation: the state, the input mode, the deployment's compact form, the outcome, the log, the devices and the status (§9.2, §12.6, D-476, D-497)" begin
-        deployment_line = "  deployment: Deployment(Δt_frame = 1//10, h_max = 1//10, RK4())"
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        deployment_line = "  deployment: Deployment(h_max = 1//10, RK4())"
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         @test plain(sim) == join(["Simulation: built", "  input mode: live", deployment_line, "  log: no boundaries, 0 bytes written, 0 bytes reserved",
                                   "  devices: none", "  warnings: none"], "\n")
         @test compact(sim) == "Simulation(built)"
@@ -651,24 +572,24 @@ function test_show()
         init!(sim, set(u = (in = 1.0,)); log_signals = false, log_status = false)
         # The status is the last published one, boundary zero's here: a built
         # simulation has none to print.
-        @test plain(sim) == join(["Simulation: initialized, frame 0 at t = 0.0", "  input mode: live", deployment_line,
+        @test plain(sim) == join(["Simulation: initialized at t = 0.0", "  input mode: live", deployment_line,
                                   "  log: off", "  devices: device 1 (TailProbe)",
                                   "  status: FrameworkStatus(3 writers, no occurrences, unpaced)",
                                   "  warnings: none"], "\n")
         quiet_line = "  status: FrameworkStatus(2 writers, no occurrences, unpaced)"
         # Each termination source with what it holds; `HookedRamp` and `Tripwire`
         # are test_failures.jl's.
-        requested = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
+        requested = Simulation(tick_alarmed(); h_max = 1//10, Δt_base = 1//10)
         init!(requested)
         run!(requested; t_end = 5.0)
         # a discrete model, so its deployment binds the base tick it was given
-        ticked_line = "  deployment: Deployment(Δt_frame = 1//10, Δt_base = 1//10, h_max = 1//10, RK4())"
+        ticked_line = "  deployment: Deployment(h_max = 1//10, Δt_base = 1//10, RK4())"
         @test plain(requested) ==
-              join(["Simulation: stopped, frame 9 at t = 0.9", "  input mode: live", ticked_line,
+              join(["Simulation: stopped at t = 0.9", "  input mode: live", ticked_line,
                     "  termination: ModelRequestedStop at t = 0.9, by stop/y, reason \"three ticks counted\"",
                     "  log: 10 boundaries, " * log_bytes(requested, 10), "  devices: none", quiet_line, "  warnings: none"], "\n")
-        @test compact(requested) == "Simulation(stopped, frame 9 at t = 0.9)"
-        ended = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        @test compact(requested) == "Simulation(stopped at t = 0.9)"
+        ended = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(ended, set(u = (in = 1.0,)))
         run!(ended; t_end = 0.5)
         @test occursin("\n  termination: EndTimeReached at t = 0.5\n  log: 6 boundaries, " * log_bytes(ended, 6) * "\n", plain(ended))
@@ -678,23 +599,23 @@ function test_show()
         @test compact(with_residue) == "TerminationRecord(EndTimeReached at t = 0.5, 2 residue records)"
         departed = TerminationRecord(record.t, record.policy, DeviceDeparted("device 1 (Pad)", :crashed), [])
         @test compact(departed) == "TerminationRecord(DeviceDeparted at t = 0.5, device 1 (Pad) crashed)"
-        replayed = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        replayed = Simulation(fed(Plant(), "u"); h_max = 1//10)
         replay!(replayed, trace(ended))
-        step!(replayed; frames = 2)
-        @test compact(replayed) == "Simulation(initialized, frame 2 at t = 0.2)"
-        @test startswith(plain(replayed), "Simulation: initialized, frame 2 at t = 0.2\n  input mode: replay\n")
+        step!(replayed; steps = 2)
+        @test compact(replayed) == "Simulation(initialized at t = 0.2)"
+        @test startswith(plain(replayed), "Simulation: initialized at t = 0.2\n  input mode: replay\n")
         ramp = HookedRamp()
-        stopped = Simulation(hooked_ramp(ramp); Δt_frame = 1//10)
+        stopped = Simulation(hooked_ramp(ramp); h_max = 1//10)
         ramp.hook[] = () -> stop!(stopped)
         init!(stopped)
         run!(stopped; t_end = 5.0)
         @test occursin("\n  termination: ControlRequestedStop at t = 0.3, by code\n", plain(stopped))
-        errored = Simulation(fed(Tripwire(0.05), "arm"); Δt_frame = 1//10)
+        errored = Simulation(fed(Tripwire(0.05), "arm"); h_max = 1//10)
         init!(errored, set(u = (in = true,)))
         failure(() -> run!(errored; t_end = 5.0))
         # A running loop's log goes unread; a rostered device makes the loop yield
         # every 1 ms, as in test_log.jl's gate.
-        racing = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
+        racing = Simulation(fed(Plant(), "u"); h_max = 1//100000)
         attach!(racing, TailProbe(), NoClaim())
         init!(racing, set(u = (in = 0.0,)); log_max = 16)
         # A `t_end` no run reaches: the test's own stop ends the run, after the read.
@@ -705,31 +626,31 @@ function test_show()
         text = plain(racing)
         stop!(racing)
         wait(task)
-        @test startswith(text, "Simulation: running, frame ") && !occursin("\n  log:", text)
+        @test startswith(text, "Simulation: running at t = ") && !occursin("\n  log:", text)
         # The status is read as any task reads it, so a running simulation prints
-        # the last one published, boundary zero's or a frame's.
+        # the last one published, boundary zero's or a step's.
         @test occursin("\n  devices: device 1 (TailProbe)\n  status: FrameworkStatus(", text)
-        # The clock where the frame threw, past the record's last published boundary.
-        @test startswith(plain(errored), "Simulation: errored, frame 1 at t = 0.05\n")
+        # The clock where the step threw, past the record's last published boundary.
+        @test startswith(plain(errored), "Simulation: errored at t = 0.05\n")
         @test occursin("\n  termination: LoopError at t = 0.0, StepError\n  log: 1 boundary, " * log_bytes(errored, 1) * "\n", plain(errored))
         # A runtime warning lives in the status, never in the artifacts' lists
         # (§13.2): a claimed face written through the harness writer is counted
         # on the status line, above `warnings: none`. `step!` spawns no task, so
         # the count holds on every thread layout.
-        claimed = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        claimed = Simulation(two_root_inputs(); h_max = 1//10)
         attach!(claimed, Pad("d"), Enumerated("a"))
         init!(claimed, set(u = (a = 0.0, b = 0.0)))
         stage!(claimed, "a" => 1.0)
         @test occursin("\n  status: FrameworkStatus(3 writers, no occurrences, unpaced)\n", plain(claimed))
-        step!(claimed; frames = 1)
+        step!(claimed; steps = 1)
         @test endswith(plain(claimed), "\n  devices: device 1 (Pad)\n" *
                                        "  status: FrameworkStatus(3 writers, 1 occurrence, unpaced)\n" *
                                        "  warnings: none")
         # A door that throws at boundary zero leaves the simulation built, and
         # the earlier run's status off its display; `Mine` is fixtures.jl's.
-        warm = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        warm = Simulation(fed(Mine(), "sig"); h_max = 1//10)
         init!(warm, set(u = (in = false,)))
-        step!(warm; frames = 1)
+        step!(warm; steps = 1)
         failure(() -> init!(warm, set(u = (in = true,))))
         @test lifecycle(warm) === :built && latest(warm) !== nothing
         @test !occursin("status:", plain(warm))
@@ -740,7 +661,7 @@ function test_show()
         @test compact(tree) == plain(tree) == "Group(c)"
         @test compact(Group((;))) == "Group(—)"
         @test compact(Group((; rig = tree, legs = (Plant(), Plant())))) == "Group(rig, legs)"
-        model = Model(tree; Δt_frame = 1//10)
+        model = Model(tree; h_max = 1//10)
         @test compact(model) == "Model(1 component at Float64, not consistent)"
         init!(model, set(u = (in = 1.0,)))
         @test compact(model) == "Model(1 component at Float64, consistent at t = 0.0)"
@@ -750,22 +671,22 @@ function test_show()
                     "  deployment: " * compact(model.deployment)], "\n")
         @test compact(checkpoint(model)) == "ModelState(t = 0.0)"
         # A `Dual`'s clock prints its value.
-        dual = Model(tree, D8; Δt_frame = 1//10)
+        dual = Model(tree, D8; h_max = 1//10)
         init!(dual, set(u = (in = 1.0,)); t0 = 1//2)
         @test compact(dual) == "Model(1 component at $(D8), consistent at t = 0.5)"
-        sim = Simulation(tree; Δt_frame = 1//10)
+        sim = Simulation(tree; h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)); t0 = 1)
         step!(sim)
         stage!(sim, "in" => 2.0)
         run!(sim; t_end = 1.3)
-        @test compact(checkpoint(sim)) == plain(checkpoint(sim)) == "Checkpoint(frame 3 at t = 1.3)"
-        @test compact(trace(sim)) == "Trace(3 frames from t = 1.0, 1 batch)"
+        @test compact(checkpoint(sim)) == plain(checkpoint(sim)) == "Checkpoint(boundary 3 at t = 1.3)"
+        @test compact(trace(sim)) == "Trace(t = 1.0 to 1.3, 1 batch)"
         @test compact(termination(sim)) == "TerminationRecord(EndTimeReached at t = 1.3)"
         @test occursin("\n  termination: EndTimeReached at t = 1.3\n", plain(sim))
     end
 
     @testset "Series: the boundaries' span and each column's element type (§11.2, D-476)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         read_set = reads(y = get_output("c", :y), input = get_input("", :in))
         @test plain(series(sim, read_set)) ==
               join(["Series: no boundaries", "  column  eltype", "  y       Float64", "  input   Float64"], "\n")
@@ -786,7 +707,7 @@ function test_show()
         @test compact(series(sim, reads())) == "Series(6 of 11 boundaries, t = 0.0 to 1.0; —)"
         @test plain(status_series(sim)) == "StatusSeries: 6 of 11 boundaries, t = 0.0 to 1.0"
         stamped = Simulation(Group((; src = Sawtooth(1.0), s = Stamper(0.315));
-                                   local_wires = ("src/q" => "s/sig",)); Δt_frame = 1//10)
+                                   local_wires = ("src/q" => "s/sig",)); h_max = 1//10)
         init!(stamped)
         run!(stamped; t_end = 0.5)
         @test endswith(plain(series(stamped, reads(armed = get_output("s", :armed)))), "\n  armed   Bool")
@@ -834,7 +755,7 @@ function test_show()
                            :converged, 5, 4, Tuple{Symbol,Symbol}[], Tuple{String,Symbol}[])
         @test endswith(plain(mixed), join(["  check  committed", "  armed  true", "  count    12", "  level  1234.5"], "\n"))
         # A real solve prints through the same method.
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         @test startswith(plain(trim!(sim, u_problem(); baseline = pend_base(), t0 = 0.25)),
                          "TrimReport: converged, committed\n  solver: status converged, ")
     end
@@ -875,10 +796,6 @@ function test_show()
         for x in (multirate.structure, multirate.outputs, multirate.events, deployed.schedule,
                   multirate, deployed, pendulum.structure, pendulum_deployed.schedule, pendulum,
                   pendulum_deployed, group.schedule, group, build(Motor(1.0)).events,
-                  # blank columns at a row's end: frame tops between base ticks,
-                  # and a base tick coarser than the frame
-                  Deployment(multirate; Δt_frame = 3//1000, Δt_base = 1//500),
-                  Deployment(multirate; Δt_frame = 1//500, Δt_base = 1//100),
                   hand_status(malformed_record(0, 0, 0)), hand_status(malformed_record(30, 10, 0)),
                   hand_status(malformed_record(1482, 16, 100)))
             text = plain(x)

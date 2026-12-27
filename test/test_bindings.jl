@@ -100,7 +100,7 @@ function test_bindings()
         @test sort(claims(b)) == ["a", "b"]
         # Two channels onto one face collapse to one claim, like any enumeration's
         # duplicates (§11.3).
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         attach!(sim, Pad("p"), TableBinding(x = (face = "a",), y = (face = "a",)))
         @test sim.data_plane.roster[1].handle.writer.faces == [:a]
     end
@@ -171,7 +171,7 @@ function test_bindings()
     end
 
     @testset "the loop idiom end to end: poll → map_input(binding(handle)) → stage! (§11.6)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = Poller((; stick = 0.55, thr = 0.7))
         handle = attach!(sim, dev, TableBinding(stick = (face = "a", deadzone = 0.1),
                                                 thr   = (face = "b",)))
@@ -187,27 +187,27 @@ function test_bindings()
         @test signal(sim, "", :b) === 0.7          # pass-through, bitwise
         # The device-staged trajectory is the directly-staged one: conditioning ran
         # upstream, so the model consumed post-conditioning levels (§11.4).
-        reference = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        reference = Simulation(two_root_inputs(); h_max = 1//10)
         init!(reference, set(u = (a = 0.0, b = 0.0)))
         reference_value = last(only(map_input(
             (; stick = 0.55), TableBinding(stick = (face = "a", deadzone = 0.1)))))
         stage!(reference, "a" => reference_value, "b" => 0.7)
-        run!(reference; t_end = sim.run.frame * Float64(sim.model.deployment.Δt_frame))
+        run!(reference; t_end = latest(sim).t)
         @test signal(sim, "s", :e) === signal(reference, "s", :e)
         # An unknown channel in a real loop body crashes the device by name, a run
         # that does not require it continuing (§11.6: any non-datum exception propagates to the wrapper).
-        sim2 = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim2 = Simulation(two_root_inputs(); h_max = 1//10)
         attach!(sim2, Poller((; wheel = 0.1)), TableBinding(stick = (face = "a",)); required = false)
         init!(sim2, set(u = (a = 0.0, b = 0.0)))
         logs, _ = Test.collect_test_logs() do
             run!(sim2; t_end = 0.2)
         end
-        @test sim2.run.frame == 2              # the crash is the device's alone
+        @test sim2.model.steps == 2            # the crash is the device's alone
         @test crash_accounted(sim2, logs, "device 1 (Poller)")
     end
 
     @testset "the output side completes the conformance check, both directions (§11.6)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         d = carried(@test_throws DiagnosticError{BindingContractMismatch} attach!(sim, Pad("p"), NoReads()))
         @test d.reason === :reads_missing
         d = carried(@test_throws DiagnosticError{BindingContractMismatch} attach!(sim, Pad("p"), ReadsUndeclared()))
@@ -220,7 +220,7 @@ function test_bindings()
     end
 
     @testset "reads resolve at attach: binding drift fails there, never on the wire (§11.2, §14.4)" begin
-        sim = Simulation(outfaced(); Δt_frame = 1//10)
+        sim = Simulation(outfaced(); h_max = 1//10)
         # An unknown path is the path walk's refusal, the children in hand (§13.3).
         d = only(diagnostics(failure(() -> attach!(sim, Pad("t"), Readout(alt = get_output("q", "y"))))))
         @test d isa PathResolution && d.reason === :unknown_child && d.segment == "q" &&
@@ -253,7 +253,7 @@ function test_bindings()
     end
 
     @testset "the compiled gather: wait → gather → map_output on the device task (§11.2, §12.3)" begin
-        sim = Simulation(outfaced(); Δt_frame = 1//10)
+        sim = Simulation(outfaced(); h_max = 1//10)
         dev = Telemetry()
         handle = attach!(sim, dev, Readout(alt = get_output("", "y"),
                                            raw = get_output("p", "y"),
@@ -276,7 +276,7 @@ function test_bindings()
     end
 
     @testset "gather without an output side is a contract misuse, by name (§11.6)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("p"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         d = carried(@test_throws DiagnosticError{DeviceContractMismatch} gather(handle, latest(sim)))
@@ -284,7 +284,7 @@ function test_bindings()
     end
 
     @testset "a bidirectional binding composes both halves (§11.6)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("p"), Duplex(); required = false)
         @test sim.data_plane.roster[1].handle.writer.faces == [:a]   # the input half: the claim staked
         init!(sim, set(u = (a = 0.0, b = 0.0)))

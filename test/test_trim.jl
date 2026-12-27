@@ -180,25 +180,25 @@ function _test_trim_1()
                  (RootLag(), 0.0, -1.0, DomainError, CursorFrame("c", :x_deriv, :evaluation, 1)),
                  (RootLag(), -1.0, 1.0, DomainError, CursorFrame("c", :x_deriv, :evaluation, 2)),
                  (CutLag(), -1.0, 1.0, InterruptException, CursorFrame("c", :x_deriv, :evaluation, 2)))
-        for (comp, u, guess, cause, frame) in cases
+        for (comp, u, guess, cause, cursor) in cases
             # A model at rest stays as it was: the search writes only scratch.
-            model = Model(fed(comp, :u); Δt_frame = 1//10)
+            model = Model(fed(comp, :u); h_max = 1//10)
             init!(model, root_base(0.5))
-            frames!(model, 2)
+            steps!(model, 2)
             before = checkpoint(model)
             err = failure(() -> trim!(model, root_problem(guess); baseline = root_base(u), t0 = 1//4))
             @test err isa StepError{cause}
-            @test err.host === :trim && err.boundary == 0 && err.t == 0.25
-            @test err.cursor == frame
+            @test err.host === :trim && err.t_entry == 0.25 && err.t == 0.25
+            @test err.cursor == cursor
             @test model.consistent
             after = checkpoint(model)
             @test after.x == before.x && after.t == before.t && same_table(after.table, before.table)
             # …and a fresh one stays not consistent, a simulation `initialized`.
-            fresh = Model(fed(comp, :u); Δt_frame = 1//10)
+            fresh = Model(fed(comp, :u); h_max = 1//10)
             @test failure(() -> trim!(fresh, root_problem(guess); baseline = root_base(u))) isa
                   StepError{cause}
             @test !fresh.consistent
-            sim = Simulation(fed(comp, :u); Δt_frame = 1//10)
+            sim = Simulation(fed(comp, :u); h_max = 1//10)
             init!(sim, root_base(0.5))
             @test failure(() -> trim!(sim, root_problem(guess); baseline = root_base(u))) isa
                   StepError{cause}
@@ -209,13 +209,13 @@ function _test_trim_1()
     @testset "a throw in the committed-state evaluation is a `StepError` under host `:trim`, the commit in place (§13.4, §14.8, D-482)" begin
         # The evaluation runs on the nominal scratch, its second after the
         # guess derivative, so the model stays consistent at the commit.
-        model = Model(single(FlipLag()); Δt_frame = 1//10)
+        model = Model(single(FlipLag()); h_max = 1//10)
         err = failure(() -> trim!(model, root_problem(1.0); t0 = 1//4))
         @test err isa StepError{DomainError}
-        @test err.host === :trim && err.boundary == 0 && err.t == 0.25
+        @test err.host === :trim && err.t_entry == 0.25 && err.t == 0.25
         @test err.cursor == CursorFrame("c", :x_deriv, :evaluation, 2)
         @test model.consistent && state(model, "c") === (v = -1.0,)   # committed, then cut
-        sim = Simulation(single(FlipLag()); Δt_frame = 1//10)
+        sim = Simulation(single(FlipLag()); h_max = 1//10)
         @test failure(() -> trim!(sim, root_problem(1.0))) isa StepError{DomainError}
         @test lifecycle(sim) === :initialized && state(sim, "c") === (v = -1.0,)
     end
@@ -232,7 +232,7 @@ function _test_trim_1()
                  (root_problem(1.0; condition = d -> d.v < 0 ? error("no negative v") :
                                                      at("c", set(x = (v = d.v,)))), ErrorException))
         for (problem, kind) in cases
-            model = Model(fed(RootLag(), :u); Δt_frame = 1//10)
+            model = Model(fed(RootLag(), :u); h_max = 1//10)
             init!(model, root_base(0.5))
             err = failure(() -> trim!(model, problem; baseline = root_base(-1.0)))
             @test err isa kind && !(err isa StepError)
@@ -242,19 +242,19 @@ function _test_trim_1()
         # the commit in place.
         kick_problem = root_problem(1.0; residuals = (r, d) -> r.v̇ > 2 ? error("past the kick") :
                                                                (rate = r.v̇,))
-        model = Model(single(Kick()); Δt_frame = 1//10)
+        model = Model(single(Kick()); h_max = 1//10)
         err = @test_logs (:warn, r"^TrimCommitEvents") failure(() ->
             trim!(model, kick_problem))
         @test err isa ErrorException
         @test model.consistent && state(model, "c") === (v = 5.0,)
-        sim = Simulation(single(Kick()); Δt_frame = 1//10)
+        sim = Simulation(single(Kick()); h_max = 1//10)
         @test (@test_logs (:warn, r"^TrimCommitEvents") failure(() ->
             trim!(sim, kick_problem))) isa ErrorException
         @test lifecycle(sim) === :initialized && state(sim, "c") === (v = 5.0,)
     end
 
     @testset "a one-step linear problem solves, commits and reads back (§14.7, §14.8)" begin
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         report = trim!(sim, u_problem(); baseline = pend_base(), t0 = 0.25)
 
         # The equilibrium torque at θ = 0.5 with ω = 0, which is the whole problem.
@@ -290,7 +290,7 @@ function _test_trim_1()
         problem = TrimProblem(guess = (re = 0.0,), lower = (re = -Inf,), upper = (re = Inf,),
                               condition = decide_re, reads = reads(ẋ = get_deriv("c", :x)),
                               residuals = (r, d) -> (hold = r.ẋ,), tolerances = (hold = 1e-12,))
-        sim = Simulation(knob_lag(); Δt_frame = 1//10)
+        sim = Simulation(knob_lag(); h_max = 1//10)
         report = trim!(sim, problem; baseline = set(u = (in = (z = 0.0im, gear = up),)))
         @test report.converged && report.solution.re ≈ 0.3
         @test read_knob(sim.model) === (knob = (z = complex(report.solution.re, 0.0), gear = down),
@@ -298,7 +298,7 @@ function _test_trim_1()
     end
 
     @testset "an iterative nonlinear problem converges, the box picking the branch (§14.7)" begin
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         report = trim!(sim, θ_problem(); baseline = pend_base())
 
         # −(g/l)·sin θ + u = 0 has two branches in [0, π]; the box admits one.
@@ -323,8 +323,8 @@ function _test_trim_1()
                                upper = (u = Inf, θ = π/2), condition = decide_both,
                                reads = both_reads(), residuals = both_residuals,
                                tolerances = (hold = 1e-9, torque = 1e-9))
-        declared_report = trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), declared; baseline = pend_base())
-        permuted_report = trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), permuted; baseline = pend_base())
+        declared_report = trim!(Simulation(fed(Pendulum(), :u); h_max = 1//10), declared; baseline = pend_base())
+        permuted_report = trim!(Simulation(fed(Pendulum(), :u); h_max = 1//10), permuted; baseline = pend_base())
 
         @test declared_report.converged && permuted_report.converged
         # Not to the last bit, since the tolerances' order is the solver's row order.
@@ -345,7 +345,7 @@ function _test_trim_1()
             reads = torque_reads(), residuals = torque_only, tolerances = (torque = 1e-9,))
 
         # On a never-initialized simulation: it stays `built`, and `run!` still says so.
-        fresh = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        fresh = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         report = trim!(fresh, infeasible; baseline = pend_base())
         @test !report.converged
         @test report.status isa Symbol                   # recorded verbatim, decisive of nothing
@@ -356,7 +356,7 @@ function _test_trim_1()
         @test failure(() -> run!(fresh; t_end = 0.1)) isa DiagnosticError
 
         # On an initialized one: every buffer equals its pre-call copy.
-        live = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        live = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         init!(live, combine(at("c", condition(Pendulum(); θ = 0.2)),
                             set(u = (in = 1.0,))))
         before = world(live)
@@ -491,7 +491,7 @@ function _test_trim_1()
                                    reads = both_reads(), residuals = both_residuals,
                                    tolerances = (hold = 1e-6, torque = 1e-6))
         for problem in (kinked, not_a_number)
-            sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+            sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
             report = trim!(sim, problem; baseline = pend_base())
             @test report.status === :stalled && !report.converged
             @test report.committed_residuals === nothing
@@ -506,22 +506,22 @@ function _test_trim_1()
                                 reads = reads(q̇ = get_deriv("c", :q)),
                                 residuals = (r, d) -> (b = r.q̇,), tolerances = (b = 1e-9,))
         # Each form commits with no `TrimCommitResiduals`.
-        model = Model(fed(TimedDecay()); Δt_frame = 1//10)
+        model = Model(fed(TimedDecay()); h_max = 1//10)
         report = @test_logs trim!(model, problem(); t0 = 2.0)
         @test report.converged && isapprox(report.solution.u, 2.0; atol = 1e-9)
         @test abs(report.committed_residuals.b) ≤ 1e-9
         @test model.exec.clock.t₀ == 2.0
-        sim = Simulation(fed(TimedDecay()); Δt_frame = 1//10)
+        sim = Simulation(fed(TimedDecay()); h_max = 1//10)
         report = @test_logs trim!(sim, problem(); t0 = 2.0)
         @test report.converged && isapprox(report.solution.u, 2.0; atol = 1e-9)
         @test abs(report.committed_residuals.b) ≤ 1e-9
         # The default stays at 0, where `u = 0` holds.
-        @test trim!(Model(fed(TimedDecay()); Δt_frame = 1//10), problem()).solution.u ≈ 0.0 atol = 1e-9
+        @test trim!(Model(fed(TimedDecay()); h_max = 1//10), problem()).solution.u ≈ 0.0 atol = 1e-9
         # A decimal origin is committed as the rational given, in both forms.
-        model = Model(fed(TimedDecay()); Δt_frame = 1//10)
+        model = Model(fed(TimedDecay()); h_max = 1//10)
         trim!(model, problem(); t0 = 2//5)
         @test model.exec.clock.t₀ === 2//5 && model.exec.clock.t === 0.4
-        sim = Simulation(fed(TimedDecay()); Δt_frame = 1//10)
+        sim = Simulation(fed(TimedDecay()); h_max = 1//10)
         trim!(sim, problem(); t0 = 2//5)
         @test sim.model.exec.clock.t₀ === 2//5 && sim.model.exec.clock.t === 0.4
         # From an origin whose parts pass `2^53`, both halves search at the
@@ -536,7 +536,7 @@ function _test_trim_1()
                                                                   ForwardDiff.value(r.q̇)));
                                                      (b = r.q̇,)),
                               tolerances = (b = 1e-9,))
-        model = Model(fed(TimedDecay()); Δt_frame = 1//10)
+        model = Model(fed(TimedDecay()); h_max = 1//10)
         trim!(model, clocked; t0 = t₀)
         @test model.exec.clock.t === 1.330442639634298 != Float64(t₀)
         @test first(seen) == (true, -1.330442639634298)
@@ -546,7 +546,7 @@ function _test_trim_1()
         empty_problem = TrimProblem(guess = (;), lower = (;), upper = (;), condition = d -> set(),
                                     reads = reads(q̇ = get_deriv("c", :q)),
                                     residuals = (r, d) -> (b = r.q̇,), tolerances = (b = 1e-9,))
-        report = trim!(Model(fed(TimedDecay()); Δt_frame = 1//10), empty_problem;
+        report = trim!(Model(fed(TimedDecay()); h_max = 1//10), empty_problem;
                        baseline = set(u = (in = 2.0,)), t0 = 2.0)
         @test report.status === :bypassed && report.converged
     end
@@ -559,12 +559,12 @@ function _test_trim_1()
                               condition = d -> (evaluated[] += 1; decide_u(d)), reads = torque_reads(),
                               residuals = torque_only, tolerances = (torque = 1e-9,))
         for bad in (NaN, Inf, -Inf, 1e34)
-            model = Model(fed(Pendulum(), :u); Δt_frame = 1//10)
+            model = Model(fed(Pendulum(), :u); h_max = 1//10)
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} trim!(model, counted; baseline = pend_base(),
                                                                             t0 = bad, backend = short))
             @test d.call === :trim! && d.reason === :range && d.argument === :t0 && d.value === bad
             @test !model.consistent
-            sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+            sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} trim!(sim, counted; baseline = pend_base(),
                                                                             t0 = bad, backend = short))
             @test d.call === :trim! && d.reason === :range && d.argument === :t0 && d.value === bad
@@ -584,7 +584,7 @@ function _test_trim_1()
         @test met.status === :converged && met.n_iterations == 1
 
         # The service records the status verbatim, and an exhausted budget commits nothing.
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         report = trim!(sim, u_problem(); baseline = pend_base(), backend = budget)
         @test report.status === :maxiter && !report.converged
         @test report.committed_residuals === nothing
@@ -598,7 +598,7 @@ function _test_trim_1()
         saturating = TrimProblem(guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = 4.0,),
                                  condition = decide_u, reads = torque_reads(),
                                  residuals = torque_only, tolerances = (torque = 1.0,))
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         report = trim!(sim, saturating; baseline = pend_base())
 
         @test report.converged
@@ -608,7 +608,7 @@ function _test_trim_1()
         @test signal(sim, "", :in) === 4.0                 # and it committed, at the bound
 
         # An unsaturated solve of the same shape names nothing.
-        unbounded = trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), u_problem();
+        unbounded = trim!(Simulation(fed(Pendulum(), :u); h_max = 1//10), u_problem();
                           baseline = pend_base())
         @test unbounded.converged && isempty(unbounded.saturated)
     end
@@ -623,7 +623,7 @@ function _test_trim_1()
 
         # θ = 0, ω = 0, u = 0 is an equilibrium: nothing to pack, no seeded
         # activation, no backend call — the establishment round is the evaluation.
-        at_rest = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        at_rest = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         yes = trim!(at_rest, probe(0.0); baseline = pend_base())
         @test yes.converged && yes.status === :bypassed
         @test yes.n_evaluations == 1 && yes.n_iterations == 0
@@ -633,7 +633,7 @@ function _test_trim_1()
 
         # And the same probe on a baseline that is not an equilibrium answers no,
         # by the ordinary box test, leaving the simulation untouched.
-        forced = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        forced = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         no = trim!(forced, probe(1.0); baseline = pend_base())
         @test !no.converged && no.status === :bypassed
         @test no.residuals.torque ≈ 1.0 && no.committed_residuals === nothing
@@ -658,7 +658,7 @@ function _test_trim_1()
             tolerances = (torque = number(1),), checks = torque_only,
             check_tolerances = (torque = number(2),))
         @test posed(Int) == posed(Float64)
-        solved(number) = trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), posed(number);
+        solved(number) = trim!(Simulation(fed(Pendulum(), :u); h_max = 1//10), posed(number);
                                baseline = pend_base())
         report = solved(Int)
         @test report.converged && report.solution === solved(Float64).solution
@@ -666,7 +666,7 @@ function _test_trim_1()
     end
 
     @testset "a malformed problem is a collected `TrimProblemInvalid` (§14.7, §13.1)" begin
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         before = world(sim)
 
         # A bounds key-set mismatch, a `Bool` guess field and an unresolvable
@@ -787,7 +787,7 @@ function _test_trim_1()
     end
 
     @testset "a field or a return that is no `NamedTuple` is named as such (§14.7, §13.1)" begin
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         before = world(sim)
 
         err = failure(() -> trim!(sim, TrimProblem(
@@ -825,7 +825,7 @@ function _test_trim_1()
         outside = TrimProblem(guess = (u = 100.0,), lower = (u = -1.0,), upper = (u = 1.0,),
                               condition = decide_u, reads = torque_reads(),
                               residuals = torque_only, tolerances = (torque = 10.0,))
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         report = trim!(sim, outside; baseline = pend_base())
 
         @test report.converged                            # the box point meets the loose tolerance
@@ -839,7 +839,7 @@ function _test_trim_1()
         degenerate = TrimProblem(guess = (u = 0.0,), lower = (u = 2.0,), upper = (u = 2.0,),
                                  condition = decide_u, reads = torque_reads(),
                                  residuals = torque_only, tolerances = (torque = 10.0,))
-        pinned = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        pinned = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         degenerate_report = trim!(pinned, degenerate; baseline = pend_base())
         @test degenerate_report.converged && degenerate_report.solution.u === 2.0
         @test degenerate_report.saturated == [(:u, :lower)]
@@ -851,7 +851,7 @@ function _test_trim_1()
         # that branches on the scalar answers a different key set at the seeded
         # activation, and that is the problem being malformed rather than the bare
         # `ErrorException` the reorder to `tolerances`' order would raise.
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         before = world(sim)
         err = failure(() -> trim!(sim, TrimProblem(
             guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,),
@@ -867,7 +867,7 @@ function _test_trim_1()
         # Setup's own application to the scratch stores is one of §14.6's three
         # sites, and its coverage is a plan-level fact: the check runs before any
         # evaluation, not merely before any write.
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         before = world(sim)
         d = carried(@test_throws DiagnosticError{UninitializedInputs} trim!(sim, TrimProblem(
             guess = (θ = 0.1,), lower = (θ = -1.0,), upper = (θ = 1.0,),
@@ -886,7 +886,7 @@ function _test_trim_2()
         # nominal half's establishment round: `asin(4/g_l)` is reachable exactly
         # when it holds the authored `s`'s output, and the probe's synthesized zero
         # would put the solution at 0 instead.
-        sim = Simulation(sampled_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(sampled_pend(); h_max = 1//10, Δt_base = 1//10)
         report = trim!(sim, θ_alone_problem(); baseline = sampled_base(4.0))
         @test report.converged
         @test report.solution.θ ≈ asin(4.0 / PEND_G_L)
@@ -895,7 +895,7 @@ function _test_trim_2()
 
         # The same model with a *different* authored `s` moves the solution with it,
         # which is what makes the copy decisive rather than incidental.
-        other = Simulation(sampled_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+        other = Simulation(sampled_pend(); h_max = 1//10, Δt_base = 1//10)
         @test trim!(other, θ_alone_problem(); baseline = sampled_base(2.0)).solution.θ ≈
               asin(2.0 / PEND_G_L)
 
@@ -903,7 +903,7 @@ function _test_trim_2()
         # resolution, by the seeded half's own `ConditionResolution` — the tier
         # cannot carry partials, and the refusal says so rather than folding into
         # the problem's kind.
-        refused = Simulation(sampled_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+        refused = Simulation(sampled_pend(); h_max = 1//10, Δt_base = 1//10)
         err = failure(() -> trim!(refused, TrimProblem(
             guess = (θ = 0.1, acc = 4.0), lower = (θ = -π/2, acc = -Inf),
             upper = (θ = π/2, acc = Inf),
@@ -921,7 +921,7 @@ function _test_trim_2()
     @testset "the commit is an ordinary boundary zero: fired events are reported (§14.5)" begin
         # A guard the solved attitude already holds fires at `t₀` — derived, not
         # asserted (D-067) — and the report carries the list beside the warning.
-        sim = Simulation(triggered_pend(); Δt_frame = 1//10)
+        sim = Simulation(triggered_pend(); h_max = 1//10)
         report = @test_logs (:warn, r"^TrimCommitEvents") trim!(sim, u_problem();
                                                                 baseline = pend_base())
         @test report.converged
@@ -937,7 +937,7 @@ function _test_trim_2()
         # sit where the reported solution never described. Both warnings fire, in
         # order, and the numbers that describe where the simulation actually *is*
         # are the committed ones — the verdict is not re-litigated (D-150).
-        sim = Simulation(fed(Snapback(0.3), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Snapback(0.3), :u); h_max = 1//10)
         problem = TrimProblem(guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,),
                               condition = snap_decide_u, reads = torque_reads(),
                               residuals = torque_only, tolerances = (torque = 1e-9,))
@@ -957,7 +957,7 @@ function _test_trim_2()
     @testset "a check inside its tolerance is reported and raises nothing (§14.7, §14.8, D-262)" begin
         # The check reads the attitude through the problem's one read set and
         # compares it with the decision: the committed state is the solved one.
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         problem = TrimProblem(guess = (θ = 0.1,), lower = (θ = -π/2,), upper = (θ = π/2,),
                               condition = decide_θ, reads = both_reads(),
                               residuals = torque_only, tolerances = (torque = 1e-9,),
@@ -973,7 +973,7 @@ function _test_trim_2()
         # The condition pins θ = 0.5, the world side; the request says 0.3, the
         # params side. The torque balance holds at the committed state, so the
         # residuals sit inside the box, and only the check sees the mismatch.
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         problem = TrimProblem(guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,),
                               condition = decide_u, reads = both_reads(),
                               residuals = torque_only, tolerances = (torque = 1e-9,),
@@ -990,7 +990,7 @@ function _test_trim_2()
     @testset "a check reads the committed state, not the guess (§14.8, D-262)" begin
         # The attitude problem starts at θ = 0.1 and solves g/l·sin θ = 4, so a
         # check that returns θ itself tells the committed state from the guess.
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         problem = TrimProblem(guess = (θ = 0.1,), lower = (θ = -π/2,), upper = (θ = π/2,),
                               condition = decide_θ, reads = both_reads(),
                               residuals = torque_only, tolerances = (torque = 1e-9,),
@@ -1004,7 +1004,7 @@ function _test_trim_2()
     @testset "a mover at the commit shows in the committed-state checks (§14.8, D-262)" begin
         # The handler resets the solved θ = 0.5 to 0 at boundary zero, and the
         # checks read the moved point: `θ` returns it and `hold` fails on it.
-        sim = Simulation(fed(Snapback(0.3), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Snapback(0.3), :u); h_max = 1//10)
         problem = TrimProblem(guess = (u = 0.0,), lower = (u = -Inf,), upper = (u = Inf,),
                               condition = snap_decide_u, reads = both_reads(),
                               residuals = torque_only, tolerances = (torque = 1e-9,),
@@ -1019,8 +1019,8 @@ function _test_trim_2()
     end
 
     @testset "the commit is literally an `init!` over the same composite (§14.8, §14.9)" begin
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
-        twin = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
+        twin = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         report = trim!(sim, u_problem(); baseline = pend_base(), t0 = 0.75)
 
         # The hand-written spelling of what `trim!` ran: the same composite over the
@@ -1032,18 +1032,18 @@ function _test_trim_2()
     end
 
     @testset "a stopped simulation trims from an authored baseline at a new anchor (§14.8, §12.6)" begin
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         init!(sim, combine(at("c", condition(Pendulum(); θ = 0.2)),
                            set(u = (in = 1.0,))))
         run!(sim; t_end = 0.4)
-        @test lifecycle(sim) === :stopped && sim.run.frame == 4
+        @test lifecycle(sim) === :stopped && latest(sim).boundary == 4
 
         # The commit is an `init!`: `t0` re-anchors the clock and the origin
-        # together, and the frame count starts over.
+        # together, and the boundary count starts over.
         report = trim!(sim, u_problem(); baseline = pend_base(), t0 = 0.4)
         @test report.converged && report.committed_residuals !== nothing
         @test lifecycle(sim) === :initialized
-        @test sim.model.exec.clock.t === 0.4 && sim.model.exec.clock.t₀ === Rational(0.4) && sim.run.frame == 0
+        @test sim.model.exec.clock.t === 0.4 && sim.model.exec.clock.t₀ === Rational(0.4) && latest(sim).boundary == 0
         @test state(sim, "c") === (θ = 0.5, ω = 0.0)      # the problem's condition won
         @test signal(sim, "", :in) === report.solution.u
     end
@@ -1060,7 +1060,7 @@ function _test_trim_2()
             reads = reads(θ = get_state("c", :θ), ω = get_state("c", :ω), ω̇ = get_deriv("c", :ω)),
             residuals = (r, d) -> (push!(evaluated, map(ForwardDiff.value, r)); (torque = r.ω̇,)),
             tolerances = (torque = 1e-9,))
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         report = trim!(sim, problem)
         @test report.converged && report.solution.u ≈ PEND_G_L * sin(0.5)
         @test evaluated[1].ω === 2.0 && evaluated[end].ω === 0.0
@@ -1070,7 +1070,7 @@ function _test_trim_2()
     end
 
     @testset "a condition that drops a root input at a later iterate is refused there (§14.6, §14.8)" begin
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         before = world(sim)
         d = carried(@test_throws DiagnosticError{UninitializedInputs} trim!(sim, TrimProblem(
             guess = (θ = 0.1,), lower = (θ = -1.0,), upper = (θ = 1.0,),
@@ -1083,7 +1083,7 @@ function _test_trim_2()
     @testset "a seeded evaluation yields the residual and its derivative together (§14.7)" begin
         # One evaluation is `r` and the columns of `J` beside it.
         probe = JacobianProbe(Float64[], Float64[])
-        trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), θ_problem();
+        trim!(Simulation(fed(Pendulum(), :u); h_max = 1//10), θ_problem();
               baseline = pend_base(), backend = probe)
         @test only(probe.r) ≈ -PEND_G_L * sin(0.1) + 4.0
         @test only(probe.J) ≈ -PEND_G_L * cos(0.1)
@@ -1104,7 +1104,7 @@ function _test_trim_2()
             reads = reads(; (id => get_deriv("$id", :ω) for id in ids)...),
             residuals = (r, d) -> r, tolerances = decisions(1e-9))
         probe = JacobianProbe(Float64[], Float64[])
-        sim = Simulation(world; Δt_frame = 1//10)
+        sim = Simulation(world; h_max = 1//10)
         trim!(sim, problem; backend = probe)
         @test reshape(probe.J, 10, 10) == [Float64(i == j) for i in 1:10, j in 1:10]
         report = trim!(sim, problem)
@@ -1119,7 +1119,7 @@ function _test_trim_2()
             condition = d -> combine(at("c", set(x = (θ = 0.5, ω = 0.0))), set(u = (in = d[decision],))),
             reads = reads(; equation => get_deriv("c", :ω)),
             residuals = (r, d) -> (; equation => r[equation]), tolerances = (; equation => 1e-9))
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         layer = (_trim!, _search, _verdict!, _established, _lifted, _establish_condition!,
                  resolve_condition, _flat, _resolve_reads)
         @test trim!(sim, problem(:first_torque, :first_balance); baseline = pend_base()).converged
@@ -1133,19 +1133,19 @@ function _test_trim_2()
         materialized = build(fed(Pendulum(), :u); activations = (Float64, ServiceDual))
         before = Set(keys(materialized.activations))
         @test ServiceDual in before
-        sim = Simulation(materialized; Δt_frame = 1//10)
+        sim = Simulation(materialized; h_max = 1//10)
         @test trim!(sim, u_problem(); baseline = pend_base()).converged
         linearize(sim, taps(x = (θ = get_state("c", :θ),), u = (u = get_input("", :in),)))
         @test Set(keys(materialized.activations)) == before    # no activation at either call
     end
 
     @testset "`trim!` is a stopped-sim service on a nominal deployment (§14.8, §12.6)" begin
-        dual = Model(fed(Pendulum(), :u), D8; Δt_frame = 1//10)
+        dual = Model(fed(Pendulum(), :u), D8; h_max = 1//10)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} trim!(dual, u_problem(); baseline = pend_base()))
         @test d.call === :trim! && d.reason === :non_nominal && startswith(d.value, "Model{")
 
         # And a value that is not a problem is a directive, not a `MethodError`.
-        plain = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        plain = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} trim!(plain, (guess = (u = 0.0,),); baseline = pend_base()))
         @test d.call === :trim! &&
               d.reason === :not_a_problem && d.argument === :problem &&
@@ -1153,7 +1153,7 @@ function _test_trim_2()
 
         # `running` is the §11.3 freeze, as for every other §14 service. Both ends
         # of the run are test-controlled, exactly as in test_lifecycle.
-        live = Simulation(armed(); Δt_frame = 1//100)
+        live = Simulation(armed(); h_max = 1//100)
         attach!(live, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                 # 1 ms (§12.2), so the spin gets its turn on one thread
         init!(live, set(u = (in = 0.0,)))
@@ -1170,7 +1170,7 @@ function _test_trim_2()
     end
 
     @testset "`trim!` on a standalone model commits through the model's `init!` (§14.8, D-319)" begin
-        model = Model(fed(Pendulum(), :u); Δt_frame = 1//10)
+        model = Model(fed(Pendulum(), :u); h_max = 1//10)
         report = trim!(model, u_problem(); baseline = pend_base(), t0 = 0.25)
         @test report.converged
         @test report.solution.u ≈ PEND_G_L * sin(0.5)
@@ -1186,14 +1186,14 @@ function _test_trim_2()
             condition = d -> combine(at("c", set(x = (θ = d.θ, ω = 0.0))),
                                      set(u = (in = 2 * PEND_G_L,))),
             reads = torque_reads(), residuals = torque_only, tolerances = (torque = 1e-9,))
-        fresh = Model(fed(Pendulum(), :u); Δt_frame = 1//10)
+        fresh = Model(fed(Pendulum(), :u); h_max = 1//10)
         fresh_report = trim!(fresh, infeasible; baseline = pend_base())
         @test !fresh_report.converged && fresh_report.committed_residuals === nothing
         @test !fresh.consistent
 
         # A claimed model refuses the call before every evaluation: the
         # infeasible problem would return a report if the solve ran first.
-        claimed = Model(fed(Pendulum(), :u); Δt_frame = 1//10)
+        claimed = Model(fed(Pendulum(), :u); h_max = 1//10)
         sim = Simulation(claimed)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} trim!(claimed, u_problem(); baseline = pend_base()))
         @test d.reason === :claimed && d.call === :trim! && lifecycle(sim) === :built
@@ -1204,9 +1204,9 @@ function _test_trim_2()
     @testset "a mounted problem solves what the flat world solves (§14.9, D-277)" begin
         # The decision's `u` entry reaches the root input through `rig`'s
         # face, and the read's path is joined below the mount.
-        flat = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        flat = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         flat_report = trim!(flat, θ_problem(); baseline = pend_base())
-        wrapped = Simulation(rig_pend(); Δt_frame = 1//10)
+        wrapped = Simulation(rig_pend(); h_max = 1//10)
         wrapped_report = trim!(wrapped, at("rig", θ_problem()); baseline = rig_base())
         @test flat_report.converged
         for f in (:converged, :solution, :residuals, :status, :n_evaluations, :n_iterations)
@@ -1215,7 +1215,7 @@ function _test_trim_2()
         @test state(wrapped, "rig/c") == state(flat, "c")
 
         # Mounted twice, the chain walked a level at a time.
-        deep = Simulation(outer_pend(); Δt_frame = 1//10)
+        deep = Simulation(outer_pend(); h_max = 1//10)
         deep_report = trim!(deep, at("outer", at("rig", θ_problem())); baseline = outer_base())
         for f in (:converged, :solution, :residuals, :status, :n_evaluations, :n_iterations)
             @test getfield(deep_report, f) == getfield(flat_report, f)
@@ -1232,9 +1232,9 @@ function _test_trim_2()
         mounted_problem = at("rig", problem)
         @test mounted_problem.checks === problem.checks &&
               mounted_problem.check_tolerances === problem.check_tolerances
-        flat_report = @test_logs trim!(Simulation(fed(Pendulum(), :u); Δt_frame = 1//10), problem;
+        flat_report = @test_logs trim!(Simulation(fed(Pendulum(), :u); h_max = 1//10), problem;
                                        baseline = pend_base())
-        wrapped_report = @test_logs trim!(Simulation(rig_pend(); Δt_frame = 1//10), mounted_problem;
+        wrapped_report = @test_logs trim!(Simulation(rig_pend(); h_max = 1//10), mounted_problem;
                                           baseline = rig_base())
         @test wrapped_report.converged
         @test wrapped_report.committed_checks == flat_report.committed_checks
@@ -1248,14 +1248,14 @@ function _test_trim_2()
 
     @testset "a face the world computes is untrimmable from outside (§14.9)" begin
         # Mounted where its input face is a root input's, the problem solves.
-        sim = Simulation(fed(Pendulum(), :u); Δt_frame = 1//10)
+        sim = Simulation(fed(Pendulum(), :u); h_max = 1//10)
         report = trim!(sim, at("c", pendulum_problem()); baseline = pend_base())
         @test report.converged && report.solution.u ≈ PEND_G_L * sin(0.5)
         @test signal(sim, "", :in) === report.solution.u
 
         # Mounted where a discrete producer feeds that face, the condition's entry
         # is refused naming the producer, and nothing is written.
-        refused = Simulation(sampled_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+        refused = Simulation(sampled_pend(); h_max = 1//10, Δt_base = 1//10)
         err = failure(() -> trim!(refused, at("c", pendulum_problem()); baseline = sampled_base()))
         d = only(diagnostics(err))
         @test err isa DiagnosticError && d isa ConditionResolution && d.reason === :internally_wired
@@ -1269,7 +1269,7 @@ function _test_trim_2()
                               tolerances = (torque = 1e-9,))
         mounted_problem = at("rig", problem)                  # the lift never raises
         @test mounted_problem.reads === (;)
-        err = failure(() -> trim!(Simulation(rig_pend(); Δt_frame = 1//10), mounted_problem;
+        err = failure(() -> trim!(Simulation(rig_pend(); h_max = 1//10), mounted_problem;
                                   baseline = rig_base()))
         d = only(diagnostics(err))
         @test err isa DiagnosticError && d isa TrimProblemInvalid && d.reason === :not_a_read_set
@@ -1285,7 +1285,7 @@ function _test_trim_2()
                                          reads = reads(ẋ = get_deriv("c", :x)), residuals,
                                          tolerances = (rate = 1e-9,))
         for P in (CountedPair{Float64}, StrictPair{Float64})
-            sim = Simulation(fed(Drifting{P}(), :k); Δt_frame = 1//10)
+            sim = Simulation(fed(Drifting{P}(), :k); h_max = 1//10)
             report = trim!(sim, problem((r, d) -> (rate = r.ẋ,));
                            baseline = set(u = (in = SVector(0.0, 0.0),)))
             @test report.converged && report.solution.a ≈ 1.0
@@ -1293,7 +1293,7 @@ function _test_trim_2()
         end
         # A constructor that validates takes the guess and refuses a later
         # iterate: the root `a = −1` lies past it, and the search's step meets it.
-        sim = Simulation(fed(Drifting{GuardedPair{Float64}}(), :k); Δt_frame = 1//10)
+        sim = Simulation(fed(Drifting{GuardedPair{Float64}}(), :k); h_max = 1//10)
         err = failure(() -> trim!(sim, problem((r, d) -> (rate = r.ẋ - 2.0,));
                                   baseline = set(u = (in = SVector(0.0, 0.0),))))
         @test err isa DiagnosticError{UserCodeFraming}
