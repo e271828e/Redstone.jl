@@ -11376,7 +11376,7 @@ There is no device task to hold a handle before the spawn. The address supplies
 the device identity either way, which is why no call passes a device id ([§11.8][s11-8]).
 
 No task is spawned for a failed device, so it is dead from the run's first step
-top ([D-138][d-138], [D-396][d-396]). That needs no machinery. Its `task_state` reads `:done` from the
+([D-138][d-138], [D-396][d-396]). That needs no machinery. Its `task_state` reads `:done` from the
 first publication ([§12.2][s12-2]). Its diagnostic cell keeps its last beat. It reads stale
 against the [§12.2][s12-2] threshold from the start if the device has not beaten since its
 attach, and otherwise once that beat is more than 2 s old ([D-138][d-138]).
@@ -11499,8 +11499,8 @@ guarantee is exactly what the masking buys.
 The loop masks delivery across the boundary macro-sequence with Julia's
 sigatomic counter, through `Base.sigatomic_begin` and `Base.sigatomic_end`
 (the primitive under `disable_sigint`). Each increment is negligible per
-step. It takes the deferred raise at the unmask points. They are the step
-top, where it already consults the control plane ([§12.1][s12-1]), and
+step. It takes the deferred raise at the unmask points. They are the step's
+start, where it already consults the control plane ([§12.1][s12-1]), and
 points inside its wait and pause blocks. All of those points are
 boundary-consistent. Caught at one of them, the interrupt sets the
 control-plane stop and enters this tail. The catch site ([§13.4][s13-4])
@@ -12792,7 +12792,7 @@ The runtime mutates state, so its warnings live in that state's status. These
 warnings form a per-occurrence stream. The per-writer diagnostic cells carry it
 ([§11.8][s11-8], [D-136][d-136]). The rate limit lives in the diagnostic cells, as a structural
 bound rather than a policy layered over the stream. The bound is a bounded ring
-plus per-kind suppressed counts, drained at frame top. So "rate-limited wherever
+plus per-kind suppressed counts, drained at each step's start. So "rate-limited wherever
 its source can repeat" holds of every kind below without any kind arranging it.
 The stream surfaces through the published [framework status](#g-framework-status) (the frozen value
 each snapshot carries beside the signal table) ([§11.2][s11-2], [D-369][d-369]). The liveness
@@ -12804,16 +12804,17 @@ collected, since there is no collection to join. Nothing in the argument of
 The committed runtime warnings, in one place, are these.
 
 - `ChatteringBudget`, for [chattering](#g-chattering) or localization-budget exhaustion ([§10.4][s10-4]). A
-  [localized](#g-localized) event's crossing instant is bracketed by root-finding. The frame's
-  localization budget, counted across all its steps, runs out. The event's
-  further crossings that frame fire at the [boundary](#g-boundary) (a published consistency
-  point) that ends their step.
+  [localized](#g-localized) event's crossing instant is bracketed by root-finding. The
+  [step](#g-step)'s localization budget runs out. The event's
+  further crossings in that step fire at the [boundary](#g-boundary) (a published consistency
+  point) that ends it. This kind and the two below come once per episode, an
+  unbroken run of steps with the fault ([§11.8][s11-8], [D-583][d-583]).
 - `FiringBudget`, firing-budget exhaustion ([§10.6][s10-6]). An event has
   spent its `firing_budget` at a boundary, and its further edges there are
   dropped.
-- `StepFloor`, a step taken at the [floor](#g-floor) (the shortest step a
+- `StepFloor`, a substep taken at the [floor](#g-floor) (the shortest one a
   proposing method takes) ([§10.2][s10-2], [D-460][d-460]). A proposing
-  method's step is accepted at the floor `h_min` although its error test
+  method's substep is accepted at the floor `h_min` although its error test
   failed, or taken there once it has spent its `attempt_budget`.
 - `DebtReanchor`, a forgiven-debt re-anchor ([§10.7][s10-7]). The pacer
   abandons its accumulated debt and re-anchors its schedule.
@@ -13600,7 +13601,7 @@ keeping it prompt is the author's charge. Those hooks are `unblock!` and a
 `shutdown!` released with no task spawned ([§12.4][s12-4]). A hanging
 `unblock!` holds `run!` until an interrupt releases it.
 
-What is lost is quarantined. A throw inside the frame leaves the [stores](#g-store) (the
+What is lost is quarantined. A throw inside the step leaves the [stores](#g-store) (the
 framework-owned homes of a component's `x`, `s` and `m`) possibly holding
 mid-boundary values, such as a half-written `m` or integration intermediates.
 They are retained on the errored simulation for post-mortem inspection. An
@@ -14029,7 +14030,7 @@ as the projection still conforms. The writer lives in the core, beside the
 artifacts, so the core's own suite catches a refactor that would break it.
 
 **Every descriptor is one object with a header and one body** ([D-432][d-432]). The
-header holds `format_version`, an object `{"major": 5, "minor": 0}`
+header holds `format_version`, an object `{"major": 6, "minor": 0}`
 independent of Redstone's version; `redstone_version`, a string for
 information only; `kind`, `"build"`, `"deployment"` or `"failure"`
 ([D-434][d-434]); and optionally `name`, a label for the model that a writer outside
@@ -14045,10 +14046,13 @@ as of that release, and the two bump rules bind from then. The released page
 is the first reader that a commit to the core cannot keep in step. Until
 then the schema requires each section the format gains, and a reader keeps
 no path for an older file. That release has been made, and the rules bind.
-**The format stands at version 5.0, which replaces the `opaque` kind
-marker by `abstract` and `refused` and drops the `symbol` kind** ([D-518][d-518]). A
+**The format stands at version 6.0, which drops the deployment's `dt_frame` and
+carries its localization tolerance under the form it holds** ([D-585][d-585]). A reader of
+version 5.0 requires `dt_frame` and `localization_tol`, so the bump is major. Version
+5.0 replaced the `opaque` kind marker by `abstract` and `refused` and dropped the
+`symbol` kind ([D-518][d-518]). A
 reader of version 4.0 knows neither new kind. It would accept the file and
-could not read either, so the bump is major. Version 4.0 gave a tuple a kind
+could not read either. Version 4.0 gave a tuple a kind
 marker of its own ([D-512][d-512]). A reader of version 3.0 would read a tuple as an
 opaque value. Version 3.0 added `no_feedthrough` to a primitive's input face
 ([D-500][d-500]). A reader of version 2.0 derives the feedthrough edges from
@@ -14059,10 +14063,9 @@ dropped the cycle's verdict, its dead hops and its tracing modes
 **The descriptor carries every fact `show` prints of a `Build` or a
 `Deployment`, or the facts from which a client derives it exactly, and no
 internals** ([D-467][d-467]). The second clause covers what a client computes
-from the file: the routes, the feedthrough edges, the hyperperiod, the steps
-per frame, each schedule row's exact seconds, and the deployment's chart over
-the joint period (the span after which the frame tops and the ticks repeat
-together, [§9.2][s9-2]). One printed thing stays out, the
+from the file: the routes, the feedthrough edges, the hyperperiod, each
+schedule row's exact seconds, and the chart of the ticks over one hyperperiod
+([§9.2][s9-2]). One printed thing stays out, the
 build's list of [activations](#g-activation) (the build's typed products at
 a given scalar type), which is the state of a cache ([§9.4][s9-4]). The build
 body has three sections, each the projection of one [artifact](#g-artifact)
@@ -14158,14 +14161,13 @@ position in `pool`. The format names no client's language, and a reader
 subtracts where its own arrays count from 0.
 
 **The deployment body is flat, in the order of the `Deployment`'s fields**
-([D-467][d-467]). After `build` it holds `dt_frame`, `dt_base` and `h_max`,
+([D-467][d-467]). After `build` it holds `h_max` and `dt_base`,
 each exact as a numerator and a denominator, and `h_min` when one is set.
 `dt_base` is absent where the deployment binds no base tick ([D-484][d-484]).
-`h_max` is the resolved bound ([§9.2][s9-2]). `algorithm` holds the text the
-token's `show` prints and `proposes`, whether the method proposes its steps,
-which decides whether a client states the steps per frame as a count or as a
-range. Then come `firing_budget`, `localization_tol`, `localization_budget`
-and `attempt_budget`, the `schedule` section, and `warnings`, the
+`algorithm` holds the text the token's `show` prints and `proposes`, whether the
+method proposes its steps, which decides whether it reads `h_min`. Then come
+`firing_budget`, `localization_reltol` or `localization_abstol`, whichever the
+deployment holds ([D-585][d-585]), `localization_budget` and `attempt_budget`, the `schedule` section, and `warnings`, the
 deployment's own, encoded as the build's are.
 
 `schedule` projects the [`Schedule`](#g-schedule) (the typed per-component
