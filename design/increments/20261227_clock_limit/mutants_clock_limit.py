@@ -69,7 +69,8 @@ MUTANTS = [
                         "k = _frames_to(deployment, t, t₀)")]),
     # --- the bounds that saturate ---------------------------------------------
     dict(name="conversion_throws", tests=["lifecycle"],
-         edits=[(MODEL, "count < 2.0^63 ? round_to(Int, count) : typemax(Int)", "round_to(Int, count)")]),
+         edits=[(MODEL, "count < 2.0^63 ? round_to(Int, count) : typemax(Int)",
+                        "isnan(count) ? typemax(Int) : round_to(Int, count)")]),
     dict(name="conversion_throws_on_nan", tests=["lifecycle"],
          edits=[(MODEL, "count < 2.0^63 ? round_to(Int, count) : typemax(Int)",
                         "count ≥ 2.0^63 ? typemax(Int) : round_to(Int, count)")]),
@@ -83,6 +84,10 @@ MUTANTS = [
          edits=[(SIM, "t_plus isa Real && isfinite(t_plus) && t_plus > 0", "t_plus isa Real && t_plus > 0")]),
     dict(name="infinite_t_to_taken", tests=["lifecycle"],
          edits=[(SIM, "t_to isa Real && isfinite(t_to) && t_to ≥", "t_to isa Real && t_to ≥")]),
+    # --- a fault outside a frame ----------------------------------------------
+    dict(name="outer_fault_spoils_model", tests=["devices"],
+         edits=[(SIM, "            cause = err\n",
+                      "            cause = err\n            @atomic :release sim.model.consistent = false\n")]),
     # --- the kind -------------------------------------------------------------
     dict(name="kind_is_a_warning", tests=["diagnostics"],
          edits=[("src/diagnostics.jl", "struct ClockLimit <: Diagnostic", "struct ClockLimit <: Warning")]),

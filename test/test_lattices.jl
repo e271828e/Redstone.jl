@@ -445,7 +445,8 @@ function test_lattices()
         # The limit is the last position whose clock at the most steps fits, and
         # the clocks up to it are the nearest floats. The origin's own size counts
         # against the room above it, and never adds to it.
-        for t₀ in (1//typemax(Int), typemax(Int)//3, -typemax(Int)//1, typemin(Int)//(2^61 - 1)),
+        for t₀ in (1//typemax(Int), typemax(Int)//3, -typemax(Int)//1, typemin(Int)//(2^61 - 1),
+                   typemax(Int)//(2^40 + 1), -typemax(Int)//(2^40 + 1)),
             h_max in (100_000, 7//3, 1//1000)
             model = Model(feedback_model(); Δt_frame = 100_000, h_max)
             init!(model, set(u = (ref = 0.0,)); t0 = t₀)
@@ -490,6 +491,15 @@ function test_lattices()
         @test err.cause.reason === :resolution && err.cause.t === far + 1/4 &&
               err.cause.instant == 10^15 + 3//10
         @test clocks == far .+ [1/8, 1/4] && state(ticks, "c").n == 3
+        # A proposing method is refused at the span's opening too, ahead of any
+        # attempt over a span of no length.
+        proposing = Model(Group((; r = BareRamp())); Δt_frame = 1//10, h_min = 1//100,
+                          algorithm = Scheduled(1.0))
+        init!(proposing; t0 = far)
+        frames!(proposing, 2)
+        cause = failure(() -> frame!(proposing, 3)).cause
+        @test cause isa ClockLimit && cause.instant == 10^15 + 3//10
+        @test proposing.stepper.lengths == [1/8, 1/8]
         # A `Dual` model meets the tie at the same instant.
         dual = Model(feedback_model(), D8; Δt_frame = 1//10)
         init!(dual, set(u = (ref = D8(0.7),)); t0 = far)
