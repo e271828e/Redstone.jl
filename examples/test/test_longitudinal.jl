@@ -26,9 +26,12 @@ function fly_open_loop(solution; land_at = (), deployment...)
     series(sim, reads(V = get_output("", :V)))
 end
 
-# The largest airspeed gap between two flights at the whole seconds of chapter 3's comparison.
+# Chapter 3's reference for a flight, which lands on every boundary of it.
+reference_flight(solution, flight) = fly_open_loop(solution; h_max = 1//100, land_at = flight.t)
+
+# The largest airspeed gap between a flight and its reference over the flight's boundaries.
 airspeed_gap(flight, reference) =
-    maximum(t -> abs(flight(t).V - reference(t).V), 0:120)
+    maximum(t -> abs(flight(t).V - reference(t).V), flight.t)
 
 # Chapter 4's loop at the trim, on either tier, its integral term holding the trim elevator: the
 # continuous PID's state or the discrete one's store. The reference starts `θ_step` above the trim.
@@ -298,11 +301,13 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
             err
         end
         @test diverged isa Redstone.StepError{Redstone.NonfiniteState}
-        reference = fly_open_loop(solution; h_max = 1//100)
         bounded = fly_open_loop(solution; h_max = 1//10)
         @test length(bounded.t) - 1 == 1200
-        # The probe's largest gap: 9.30e-7 m/s.
-        @test airspeed_gap(bounded, reference) < 2e-6
+        # The probe's largest gap: 4.63e-6 m/s.
+        reference = reference_flight(solution, bounded)
+        @test length(reference.t) - 1 == 12_000
+        @test issubset(bounded.t, reference.t)
+        @test airspeed_gap(bounded, reference) ≈ 4.63e-6 rtol = 0.02
         refusal = try
             fly_open_loop(solution; h_max = 1, algorithm = Redstone.BS3())
             nothing
@@ -311,25 +316,25 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
         end
         @test refusal isa DiagnosticError
         @test only(diagnostics(refusal)) isa Redstone.DeploymentInvalid
-        # The page's figure, at the default tolerance and with no `land_at`. The probe takes 303 steps:
-        # the first of 2.14 ms, from 0.258 to 0.575 s between 3 and 10 s, and none over 0.660 s.
-        adaptive = fly_open_loop(solution; h_max = 1, h_min = 1//10_000,
-                                 algorithm = Redstone.BS3(reltol = 1e-3, abstol = 1e-6))
-        step_lengths = diff(adaptive.t)
-        step_starts = adaptive.t[1:end-1]
-        @test length(step_lengths) ≈ 303 rtol = 0.02
+        # The page's three tolerances, with the probe's steps and largest gaps in m/s. A reference
+        # that misses an instant would be read a whole step away from it.
+        flights = map(((1e-3, 303, 1.247e-3), (1e-4, 453, 4.13e-4), (1e-5, 875, 6.15e-5))) do (reltol, n_steps, gap)
+            flight = fly_open_loop(solution; h_max = 1, h_min = 1//10_000,
+                                   algorithm = Redstone.BS3(; reltol, abstol = reltol / 1000))
+            reference = reference_flight(solution, flight)
+            @test length(flight.t) - 1 ≈ n_steps rtol = 0.02
+            @test issubset(flight.t, reference.t)
+            @test airspeed_gap(flight, reference) ≈ gap rtol = 0.05
+            flight
+        end
+        # The page's figure, at the default tolerance. The probe's steps: the first of 2.14 ms, from
+        # 0.258 to 0.575 s between 3 and 10 s, and none over 0.660 s.
+        default = first(flights)
+        step_lengths = diff(default.t)
+        step_starts = default.t[1:end-1]
         @test first(step_lengths) ≈ 2.14e-3 rtol = 0.02
         @test all(h -> 0.25 < h < 0.6, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
         @test maximum(step_lengths) < 0.7
-        # The page's three tolerances, with the probe's steps and largest gaps in m/s. A change of
-        # `abstol` in its last bit moves a gap by 10%, hence the wide `rtol`.
-        for (reltol, n_steps, gap) in ((1e-3, 431, 6.34e-4), (1e-4, 672, 1.65e-4), (1e-5, 1125, 3.72e-5))
-            flight = fly_open_loop(solution; h_max = 1, h_min = 1//10_000, land_at = 0:120,
-                                   algorithm = Redstone.BS3(; reltol, abstol = reltol / 1000))
-            @test issubset(0:120, flight.t)
-            @test length(flight.t) - 1 ≈ n_steps rtol = 0.02
-            @test airspeed_gap(flight, reference) ≈ gap rtol = 0.25
-        end
     end
 end
 

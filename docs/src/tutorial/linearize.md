@@ -167,8 +167,7 @@ second. The phugoid would be well drawn with one per second, so try a step of
 
 The flight is the one of chapter 1, started 5 m/s fast at the trim's controls.
 A function flies it and returns the airspeed. Its keyword `land_at` goes to
-[`init!`](@ref), and the next section uses it. The other keywords go to
-`Simulation`.
+[`init!`](@ref), and the others go to `Simulation`.
 
 ```@example linearize
 import Redstone: init!, run!, series, reads
@@ -181,10 +180,10 @@ function fly(; land_at = (), keywords...)
     series(sim, reads(V = get_output("", :V)))
 end
 
-reference = fly(h_max = 1//100)
+fly(h_max = 1//100)
 ```
 
-The flight at 10 ms is the reference. At a step of 1 s the run fails.
+At a step of 10 ms the flight reaches its end. At a step of 1 s the run fails.
 
 ```@repl linearize
 fly(h_max = 1)
@@ -206,18 +205,24 @@ bounded = fly(h_max = 1//10)
 
 The end of every step is a [boundary](@ref g-boundary), an instant at which the
 simulation publishes, so the count of boundaries after the first is the count
-of steps. To compare a flight with the reference, take the largest difference
-in airspeed over the whole seconds, which both flights publish. A series called
-at a time returns the values that held then, under their labels.
+of steps. The reference is the flight at 10 ms. To compare another flight with
+it, take the largest difference in airspeed over that flight's boundaries. The
+reference must publish there too. `land_at` gives a run instants that no step
+crosses. A step that would pass one ends there. The reference is so accurate
+that these cuts do not matter. A series called at a time returns the values that
+held then, under their labels.
 
 ```@example linearize
-gap(flight) = maximum(abs(flight(t).V - reference(t).V) for t in 0:120)
+function gap(flight)
+    reference = fly(h_max = 1//100, land_at = flight.t)
+    maximum(abs(flight(t).V - reference(t).V) for t in flight.t)
+end
 steps_and_gap(flight) = (steps = length(flight.t) - 1, gap = gap(flight))
 
 steps_and_gap(bounded)
 ```
 
-A tenth of the reference's steps gives the same airspeed to 1e-6 m/s.
+A tenth of the reference's steps gives the same airspeed to 5e-6 m/s.
 
 ## Adaptive steps
 
@@ -264,19 +269,17 @@ seconds they are between a quarter and six tenths of a second. They grow no
 further, although only the phugoid is left to see. The short period has died
 out, but a step too long for it would set it off again, as the step of 1 s did.
 
-A tighter tolerance brings the flight closer to the reference. To measure it,
-the flight must publish the whole seconds that `gap` compares. `land_at` gives a
-run instants that no step crosses. A step that would pass one ends there.
+A tighter tolerance brings the flight closer to the reference.
 
 ```@example linearize
 [(; reltol, steps_and_gap(fly(h_max = 1, algorithm = BS3(; reltol, abstol = reltol / 1000),
-                              h_min = 1//10_000, land_at = 0:120))...)
+                              h_min = 1//10_000))...)
  for reltol in (1e-3, 1e-4, 1e-5)]
 ```
 
-The first row is the default tolerance, and each row below it is ten times
-tighter. The method takes more steps, and the gap falls from 6e-4 to 4e-5 m/s.
-The tolerance holds the estimated error of each step, and the gap results from
+The first row is the flight of the figure, and each row below it has a tolerance
+ten times tighter. The method takes more steps, and the gap falls from 1.2e-3 to
+6e-5 m/s. The tolerance holds the estimated error of each step, and the gap results from
 all of them. It shrinks with the tolerance and does not equal it.
 
 With a fixed step you choose the step, and the accuracy follows from it. With
