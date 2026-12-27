@@ -24,6 +24,8 @@ MUTANTS = [
          edits=[(TRACE, "    feed.drained && _reached(t, feed.last_boundary, t₀) ||", "    feed.drained ||")]),
     dict(name="last_boundary_halts_alone", tests=["trace"],
          edits=[(TRACE, "    feed.drained && _reached(t, feed.last_boundary, t₀) ||", "    _reached(t, feed.last_boundary, t₀) ||")]),
+    dict(name="last_boundary_without_slack", tests=["trace"],
+         edits=[(TRACE, "    feed.drained && _reached(t, feed.last_boundary, t₀) ||", "    feed.drained && t ≥ feed.last_boundary ||")]),
     dict(name="last_boundary_passed_strictly", tests=["trace"],
          edits=[(TRACE, "    feed.drained && _reached(t, feed.last_boundary, t₀) ||", "    feed.drained && t > feed.last_boundary ||")]),
     # the keyword of the doors

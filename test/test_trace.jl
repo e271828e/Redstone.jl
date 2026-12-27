@@ -2472,6 +2472,16 @@ function trace_end_times()
         end
     end
 
+    @testset "a replay whose clock stands within 4 ulps of the recording's last boundary has reached it (§12.7, D-218)" begin
+        sim = timed_model(RK4())
+        init!(sim, set(u = (ref = 1.0, rate = 0.0)))
+        step!(sim; steps = 8)
+        trc = trace(sim)
+        later(ulps) = Trace(trc.header, trc.schemas, trc.batches, trc.end_times, trc.last_drain,
+                            trc.last_boundary + ulps * eps(trc.last_boundary))
+        @test [replayed!(timed_model(RK4()), later(ulps)).model.steps for ulps in (0, 4, 5)] == [8, 8, 9]
+    end
+
     @testset "a modified model covers the recording to its last boundary, however short the step that makes the last drain (§12.7, D-218)" begin
         # Recorded in steps of 1 s, the last from 2 s, and replayed in short ones.
         for t_end in (3.0, 2.5)
