@@ -448,7 +448,7 @@ were derived.
 | [D-447][d-447] | Run a step's first stage over a fresh table as the flow alone | ratified |
 | [D-448][d-448] | Name the detection policy of a `Bool` guard non-localized | ratified |
 | [D-449][d-449] | Bound the step by `h_max` and take each span in equal steps | ratified |
-| [D-450][d-450] | Refuse a run whose clock cannot order its boundaries | ratified |
+| [D-450][d-450] | Refuse a run whose clock cannot order its boundaries | superseded → [D-572][d-572] |
 | [D-451][d-451] | Discard a replaying advance's late staging at its halt | ratified |
 | [D-452][d-452] | Split each step between a proposing backend and a shaping Model | ratified |
 | [D-453][d-453] | Retire the term block for the library's components | ratified |
@@ -568,6 +568,7 @@ were derived.
 | [D-569][d-569] | Require every attached device unless its attachment says otherwise | ratified |
 | [D-570][d-570] | Record the departure of a required device as a termination source of its own | ratified |
 | [D-571][d-571] | Leave out of a run a device that an earlier run's task still holds | ratified |
+| [D-572][d-572] | Let the clock alone limit a run, and refuse the step it cannot resolve | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -19814,6 +19815,9 @@ Annotation (2026-11-12): amended by [D-456][d-456]. Each instant is still comput
 its own index, never accumulated, and its clock is the `Float64` nearest the
 exact instant rather than `t₀ + k·Δt_frame` in floats.
 
+Annotation (2026-12-27): amended by [D-572][d-572]. A run goes on to the frame that
+meets the clock's limit, and no end time or count is refused for reaching past it.
+
 **Rejected.**
 - *Every base tick a boundary:* a finer base grid, the price [§6.3][s6-3] names for
   an offset, would add boundaries and snapshots where nothing runs, and the
@@ -20066,7 +20070,7 @@ by an ulp of the clock.
 
 ### D-450 — Refuse a run whose clock cannot order its boundaries
 
-**Status.** ratified
+**Status.** superseded → [D-572][d-572]
 
 **Position.** A run is refused where two distinct boundaries could take
 clocks that are equal or out of order. The bundled rulings:
@@ -20129,6 +20133,10 @@ below the floor ([D-460][d-460]).
 
 Annotation (2026-12-24): amended by [D-561][d-561]. The instant that a replay's `to_time`
 gave is `step!`'s `t_to`, refused past the same last frame.
+
+Annotation (2026-12-27): superseded by [D-572][d-572]. Nothing is refused in advance.
+The bound asked more of `h_min` than an emergency floor should carry. A floor
+of 1 ns limited a run to 6.5 days even where every step took 10 ms.
 
 ### D-451 — Discard a replaying advance's late staging at its halt
 
@@ -20581,6 +20589,10 @@ cannot hold, as this entry's door does, each under its own diagnostic.
 Annotation (2026-11-20): amended by [D-469][d-469]. `Period` retires, so `t0` takes a
 `Rational`, an integer, or a float at its exact value.
 
+Annotation (2026-12-27): amended by [D-572][d-572]. The door computes the last position the
+integers can hold in place of checking the clock at the run's two ends, and
+refuses an origin only where that leaves no room for one frame.
+
 **Rejected.**
 - *A float origin, as before ([D-260][d-260]):* the clock cannot be the float nearest
   an instant whose origin is already rounded.
@@ -20909,6 +20921,9 @@ Annotation (2026-11-15): refined by [D-463][d-463]. A floor above half the resol
 `h_max` is refused, where the first bullet refuses one above the bound. A
 step at the floor can be up to just under `2·h_min` long, and the tighter
 door keeps it within `h_max`.
+
+Annotation (2026-12-27): amended by [D-572][d-572]. The least gap between two boundaries
+limits nothing any more, and a step too short for the clock is refused as it ends.
 
 **Rejected.**
 - *`h_min` on the algorithm instance, as the controller's floor:* the
@@ -21280,6 +21295,10 @@ questions), and the session on the grid report's part ruled it on
 
 Annotation (2026-11-24): the base tick is written `gcd(pool)/Q`, and the counts
 it scales `D₀(a)`, `Φ₀(a)`, `D₀` and `Φ₀` ([D-478][d-478], [D-479][d-479]).
+
+Annotation (2026-12-27): amended by [D-572][d-572]. The trial no longer checks the room for one
+frame past the largest divisor. A divisor of `typemax(Int)` therefore builds, and
+every deployment refuses it.
 
 **Rejected.**
 - *The refusal left at the deployment ([D-459][d-459]'s fourth bullet):* a tree no
@@ -28434,6 +28453,9 @@ forgets the second sees no error. And a paced replay with devices can no longer
 stop midway and stay open, since devices run under `run!` alone and a `t_end`
 closes the run.
 
+Annotation (2026-12-27): amended by [D-572][d-572]. A `t_to` past any frame an `Int` counts
+is taken, and the advance goes on to the clock's limit.
+
 **Rejected.**
 - *Superseded position — `replay!` as an advance, halted by `to_boundary` or
   `to_time` ([D-128][d-128], [D-219][d-219]):* a second advance with the first one's keywords.
@@ -28864,6 +28886,70 @@ The new kind adds a counter to each writer's status. A light model's frame takes
 - *`attach!` refuses the instance:* the old task may end before `run!`.
 - *Report the absence as `DeviceCrash`:* nothing threw, so its cause would be made up, and
   the status would count a crash of a device never started.
+
+### D-572 — Let the clock alone limit a run, and refuse the step it cannot resolve
+
+**Status.** ratified
+
+**Position.** Nothing limits a run in advance. The frame that meets the clock's limit
+throws `ClockLimit`.
+
+- A step whose end would take the clock of its start is refused, with the reason
+  `:resolution`. The check stands where a span opens, between its two mandatory
+  instants, and at each step's end. Every tie is refused, and none is folded into its
+  neighbour.
+- A fixed-step span ends at its last step's index, never by the clock.
+- The clock's integers have a last position, computed once where the origin is set. A
+  frame that would end past it is refused before its drain, with the reason `:range`.
+  An origin that leaves no room for one frame is refused at the door.
+- `ClockLimit` arrives as a `StepError` and leaves the `Model` not consistent. It
+  carries the clock and the exact instant that the clock could not reach.
+- An end time, a duration, an instant or a count past the frames an `Int` counts is
+  taken, and means the clock's limit.
+- The deployment still refuses a schedule that leaves no room for one frame and one
+  period in an `Int`. The build no longer does.
+
+Supersedes [D-450][d-450]. Amends [D-445][d-445], [D-457][d-457], [D-460][d-460], [D-465][d-465] and [D-561][d-561].
+
+**Spec.** [§2.1][s2-1], [§9.1][s9-1], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [§11.5][s11-5], [§12.6][s12-6], [§13.5][s13-5], [§14.5][s14-5], [Appendix B][sB], [Appendix C][sC]
+
+**Rationale.** Each clock written from an index is the float nearest its instant, and
+rounding to nearest never swaps two instants ([D-458][d-458]). A tie is then the only fault, and one
+comparison finds it. [D-450][d-450] predicted the fault from the least gap a run might take, `h_min` or
+half of `h_max`. The two then served as the measure of a run's length too, which is not
+what a user sets them for.
+
+A tie passes in silence where nothing checks it. From an origin of 1e15 s with a tick
+every 0.1 s, 9 ticks ran of the 11 due. An adaptive run can take step after step with its clock
+unmoved. So the check stands at the span too, whose loop would run no step.
+
+The refusal comes during the run, where [D-450][d-450]'s came before it. A realistic model never
+meets it, since a day into a run the clock resolves 0.015 ns. The price is that the state
+at the limit cannot be checkpointed. An adaptive method learns of the tie only after its
+attempt, so a refusal ahead of the frame would not cover every case.
+
+[D-450][d-450]'s margin also kept two float effects small, and both now show close to the limit. A
+proposed step moves the clock by the rounded `t + h`, which can differ from `h` by as much
+as `h`. The conversion of a time to a frame allows 4 ulps, which can pass a whole
+frame. Integrating by the clock's own difference would cure the first and would move
+trajectories.
+
+The trial binding of [D-465][d-465] ended with the room for one frame past the largest divisor. Only
+a divisor of exactly `typemax(Int)` failed there and nowhere earlier.
+
+**Rejected.**
+- *A last instant from the least gap, met as a final stop:* it keeps the double duty of
+  `h_min` and `h_max`.
+- *The least gap as a keyword with a default, such as 1 µs:* it protects nothing unless
+  the deployment refuses every `Δt_base` and `h_min` below it, which ties a third
+  parameter to the same two.
+- *Checked arithmetic at every step:* a clock costs 33 ns for 2 ns from an origin of 0, and
+  43 ns for 12 ns from one at a Unix time.
+- *`ArgumentInvalid` on `frame!`'s `k`, as before:* no argument is at fault.
+- *A refusal before the frame, which leaves the `Model` consistent:* it cannot cover a
+  proposed step.
+- *A fixed-step span ended by the clock:* a step that rounds onto the span's end hides the
+  ties after it, and the due tick runs a step early.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -29409,6 +29495,7 @@ The new kind adds a counter to each writer's status. A light model's frame takes
 [d-569]: #d-569--require-every-attached-device-unless-its-attachment-says-otherwise
 [d-570]: #d-570--record-the-departure-of-a-required-device-as-a-termination-source-of-its-own
 [d-571]: #d-571--leave-out-of-a-run-a-device-that-an-earlier-runs-task-still-holds
+[d-572]: #d-572--let-the-clock-alone-limit-a-run-and-refuse-the-step-it-cannot-resolve
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

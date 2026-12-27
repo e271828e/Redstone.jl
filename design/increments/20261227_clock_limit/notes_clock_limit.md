@@ -7,8 +7,9 @@ place. That file holds the design and its reasons, and this one what the part ad
 ## State, 2026-12-27
 
 - On the branch `clock_limit`, from `84f6c0f8`. The user settled the opening. The
-  prototype is `be945739`, the coordinator has ruled on its choices, below, and its
-  mutants and the performance comparison are done. The cold review is next.
+  prototype is `be945739`, the coordinator has ruled on its choices, below, and the cold
+  review is done. The spec and the log carry the result as D-572. The closing check and
+  the user's clearance are left.
 - **The user has asked that part 2 start from this branch's tip once the report is
   ready, before the merge.** The session `frame-removal-part2` waits for that message. It
   asks for the tip, whether the gate passed on it, any open finding, what changed in
@@ -59,6 +60,16 @@ place. That file holds the design and its reasons, and this one what the part ad
 - **The recipe of a `StepError` can overshoot at the same clocks.** It says to advance to
   `t_entry`, and the slack of `_frame_at` can carry that call into the failing frame. Part
   3 removes this conversion too.
+
+- **`t_end`, `t_plus` and `t_to` can halt up to 4 ulps of the clock from their instant,**
+  a whole frame or more where a frame is no longer than that. The cold review reproduced it.
+  From 1e15 with frames of 0.25 s, ten frames asked for by each came out as 8, 8 and 12.
+  Nothing is thrown. The 4 ulps are the width that item 6 of the frame's removal gives
+  an instant to be reached, so the miss is within that ruling. Master refused such runs.
+  At a Unix time it takes frames under 1 µs.
+- **`frame!` with a `k` that is not the next frame gets a `ClockLimit` whose text is
+  false.** The docstring says that `k` is unchecked. On master such a call could fail to
+  return. Part 3 removes `k`.
 
 ## Out of scope
 
@@ -159,3 +170,27 @@ The set `mutants_clock_limit.py` holds 32, all caught. Two survived the first ru
 missing tests, added in `0038a80d`. Two fall to a test ahead of their own pin,
 `conversion_throws` and `conversion_throws_on_nan`, since each breaks more than its pin
 covers.
+
+## The cold review
+
+It read `2dd6c734` and found no wrong trajectory, no silent tie and no fault in the
+integers' limit.
+
+- The gate passed on that tip, 14784 assertions under each of its two sets of flags, on
+  Julia 1.13.5. So did the examples, 344, and the docs build.
+- It compared the limit with `BigInt` over 57 099 random deployments and 338 000 origins.
+  The limit was the largest safe one each time.
+- It ran 3000 random cases more of "no trajectory moves", with origins up to master's own
+  limit. Master admitted 2445 of them, and none differs.
+- Its set `mutants_review.py` holds 20. Seven showed missing tests, among them the base tick in
+  the limit's period and a property that a retired test took with it, that `t_plus` runs at
+  least one frame. All seven are added. `proposed_span_ends_by_length` and
+  `duration_saturates_at_first_frame` survive and are accepted, since the slack makes the
+  first equal and no run reaches the second.
+
+## Found on the way
+
+- **`test_lifecycle.jl:1248` may be flaky.** It failed once under the mutant runner, where
+  its child process exited early. It then passed on its own with the same mutant.
+- **The excerpt of `_frame_steps!` in `companions/frame_walkthrough.md` is out of date,** and was
+  before this work. Part 3 rewrites the function, so its docs stage takes it.

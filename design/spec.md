@@ -341,10 +341,10 @@ t₁  frame top             s   a step end inside a span
 t*  a localized event     t₂  frame top
 ```
 
-Distinct boundaries other than a `t*` take strictly increasing clock values.
-A run whose clock cannot keep two of them apart is refused rather than run
-([§10.5][s10-5], [D-450][d-450]). A `t*` lies on no lattice, and the refusal
-does not cover it.
+The boundaries of a run take strictly increasing clock values. A step whose
+end the clock cannot tell from its start is refused, and the run ends there
+([§10.5][s10-5], [D-572][d-572]). Nothing else limits how far a run goes but the range
+of the integers that count its instants.
 
 Everything discrete happens at boundaries. Discrete components
 [tick](#g-tick) (run their stages and update) only at boundaries
@@ -5279,11 +5279,11 @@ Everything except binding `Δt_base`, which is deployment's, happens in the
 structure step. [§9.2][s9-2] states why final divisors wait for that
 binding.
 
-**The structure step refuses a structure that no deployment binds** ([D-465][d-465]).
-After the fold it binds the triples once, at the coarsest base tick the
-anchors admit and with the frame period equal to it. It runs the arithmetic
-the `Deployment` constructor runs ([§9.2][s9-2]). No other base tick and frame
-period form a smaller count, so this one trial decides for all of them. A
+**The structure step refuses a structure whose counts fit no deployment** ([D-465][d-465]).
+After the fold it counts the triples once, at the coarsest base tick the
+anchors admit. It runs the arithmetic
+the `Deployment` constructor runs ([§9.2][s9-2]). No other base tick
+forms a smaller count, so this one trial decides for all of them. A
 count that leaves `Int` there is a `RatesViolation` `:range` on the entry
 that composed it. That entry is the `Absolute` entry of an anchor whose own
 count leaves `Int`, or the `Relative` entry beneath an anchor at which a
@@ -5637,8 +5637,8 @@ fixes the lattice. Under an anchor other than `A₀` the build already knows a
 component's seconds pair. Under `A₀` it is a multiple of `Δt_base` until the
 deployment binds.
 
-**A structure admits a deployment exactly when it binds at
-`Δt_frame = Δt_base = gcd(pool)`** ([D-465][d-465]). Where the pool is empty, any
+**A structure admits a deployment when its counts fit an `Int` at
+`Δt_base = gcd(pool)`** ([D-465][d-465]). Where the pool is empty, any
 base tick serves. Every count the binding forms is least at that point:
 
 | the caller's choice | what it scales | least at |
@@ -5647,13 +5647,14 @@ base tick serves. Every count the binding forms is least at that point:
 | `Δt_frame` | the frame and the base tick in `Δt_unit`, each at least one unit ([§10.5][s10-5]) | `Δt_frame = Δt_base`, one unit each |
 | `h_max` | the steps of one frame | absent, one step |
 
-The frame loop indexes one frame past the largest divisor, so that divisor
-must leave room for one frame in an `Int`. If any choice binds, this one
-does, since each of its counts is no larger. If this one fails, every other
-fails on the same count. The structure step runs it as one trial and refuses
-a failure at the build ([§9.1][s9-1]). A built structure therefore has a deployment,
-and every `DeploymentInvalid` names a keyword the caller can change to
-repair it.
+If any choice binds, this one does, since each of its counts is no larger. If
+this one fails, every other fails on the same count. The structure step runs
+the counts as one trial and refuses a failure at the build ([§9.1][s9-1]). A
+built structure therefore has a deployment, and every `DeploymentInvalid`
+names a keyword the caller can change to repair it. One divisor is the
+exception, `typemax(Int)` itself. It fits an `Int` and leaves no room for the
+one frame that the loop indexes past it, so the build takes it and every
+deployment refuses it ([D-572][d-572]).
 
 **Deployment validation is collected like its declarative siblings**
 ([§13.1][s13-1], [D-229][d-229]). Violations are collected and reported as
@@ -7122,8 +7123,8 @@ remainder is a fixed-step method's, so its trajectories keep their steps.
 Only a backend's bug produces one, so the refusal is an internal invariant,
 since no user can fix it. A proposal below `h_min`, zero and negative ones
 among them, is clamped up to the [floor](#g-floor) (the shortest step the shaping rule allows),
-and the doors refuse a run whose clock cannot resolve the floor
-([§10.5][s10-5]). So no shaped length fails to advance the clock.
+and a length too short to advance the clock is refused at the step's end
+([§10.5][s10-5], [D-572][d-572]). So every step taken advances the clock.
 
 The backend takes each step in [attempts](#g-attempt) (tries at the step, each
 of which it accepts or rejects). **An attempt writes the step's end into a trial
@@ -7776,8 +7777,8 @@ through the same localization outcomes.
 published consistency point), and that their outputs hold between their own
 [ticks](#g-tick). This section states how the loop delivers that schedule.
 It covers the two sweep variants, the due set at run time, the spans, steps
-and clock between mandatory instants, the clock's resolution and the run's
-last frame, and a worked example of the step counts.
+and clock between mandatory instants, how far a run goes, and a worked
+example of the step counts.
 
 #### The two sweep variants
 
@@ -7899,44 +7900,47 @@ The split follows the schedule, not the state. A `Model` at a `Dual` takes
 the steps the `Float64` model takes, though its discrete tier is frozen
 ([§2.2][s2-2], [§9.4][s9-4], [D-444][d-444]).
 
-#### Clock resolution and the last frame
+#### How far a run goes
 
-The loop's positions are `Int`s, so a run is refused whose positions,
-counted in `Δt_unit`, would leave `Int`. The clock bounds a
-run more tightly. The positions are exact and ordered, but the clock has the
-resolution of a `Float64`, and each boundary's clock is rounded from its own
-formula. **A run is refused where two distinct boundaries could take clocks
-that are equal or out of order** ([D-450][d-450]). Every clock the loop
-writes from an index is the float nearest its instant `t`, within half an
-ulp of it. Rounding to nearest keeps order, so two such clocks are never out
-of order, and two stay distinct while an ulp of `t` is below the gap between
-them. Two consecutive boundaries lie at least a gap `δ` apart. The gap is
-`Δt_unit` between two mandatory instants, and more than `h_max / 2` between
-two equal steps, since a span of length `l > h_max` takes
-`N = ⌈l / h_max⌉ < l / h_max + 1` of them. Under a proposing method it is the
-lesser of `Δt_unit` and `h_min`, since no shaped step is shorter than the
-floor ([D-460][d-460]). So a run
-from `t₀` may reach an instant `t` only while
+**Nothing limits a run in advance** ([D-572][d-572]). An end time, a duration, an
+instant to halt at and a count of frames are taken however far they lie. One
+past the frames that an `Int` counts means the clock's limit. Two limits then
+end a run, and each is met by the frame that reaches it.
 
-```
-|t₀| + 2·(t − t₀) < 2⁵⁰·δ
-```
+**A step whose end would take the clock of its start is refused** ([D-572][d-572]).
+A clock written from an index is the float nearest its instant, and rounding to nearest
+keeps order ([D-458][d-458]). Two such instants can share a clock and can never
+swap, so one comparison finds the only fault. The `Model` makes it at two places:
 
-The left side bounds `|t|`, and the clocks stay distinct while it is below
-`2⁵²·δ`. The bound keeps a factor of 4 inside that, as margin for the float
-arithmetic that computes the last frame ([D-458][d-458]). With a `Δt_unit` of 1 µs and no
-finer bound, a run from `t₀ = 0` resolves about 18 years. A base tick of
-`1e-17` seconds leaves no 10 ms frame resolved at all. The refusal does not
-cover a `t*` boundary, which lies on no lattice and is located only to
-`localization_tol·Δt_frame` ([§10.4][s10-4]).
+- where a span opens, between its two mandatory instants, since a span of no
+  length would run no step and lose the tick due at its end;
+- at each step's end, before a fixed-step method integrates and after a
+  proposing method's attempt, which is what fixes the length.
 
-The two bounds give one last frame, the lesser of the last frame the
-lattices index in an `Int` and the last frame the origin's clock resolves. An
-advance that names a run past it refuses it, by its end time or by its frame
-count ([§12.4][s12-4], [§12.6][s12-6]). `frame!` refuses such a frame as
-well, and `init!` refuses an origin whose first frame is already past it
-([§14.5][s14-5]). An unbounded run therefore ends at the last frame top, with
-that refusal as its loop error ([§13.6][s13-6]).
+A fixed-step span therefore ends at its last step's index, and not where the
+clock first reads the span's end. An earlier step can round onto that clock,
+and the ties of the steps after it would pass unseen.
+
+A realistic run never meets this limit. One day from `t₀ = 0` a `Float64`
+clock resolves 0.015 ns, and at today's Unix time 0.24 µs. A run comes close
+where its steps are a few times that long, and two effects show before it
+ends. A proposed step integrates by its length `h`, and the clock moves by the
+rounded `t + h`, which can differ from `h` by as much as `h` itself. A time is
+converted to a frame within 4 ulps of the clock, so where a frame is no longer
+than that, an advance can halt that far from its bound and a checkpoint is
+refused as off the frame top.
+
+**The integers that count a run's instants set the second limit**
+([D-572][d-572]). A position is an `Int`, and the clock's arithmetic on it runs
+unchecked in `Int128` ([D-457][d-457]). Where the origin is set, the `Model`
+computes the last position from which neither can overflow, with the largest
+period past it and the most steps a span may take. A frame that would end past
+it is refused before its drain. An origin from which not even one frame can be
+counted is refused at the door ([§14.5][s14-5]).
+
+**Both limits are raised as `ClockLimit`** ([D-572][d-572]), a failure inside the
+frame like any other. It reaches the caller as the cause of a `StepError` and
+leaves the `Model` not consistent ([§13.4][s13-4]).
 
 #### A worked example
 
@@ -11605,7 +11609,7 @@ with the clock ([§11.5][s11-5], [D-273][d-273]). **The origin is exact**
 ([D-457][d-457]). `t0` takes the exact forms a period takes, and a float at
 its exact value, so `-3//10` is the decimal and `-0.3` the float nearest it.
 A float whose exact value `Rational{Int}` cannot hold, such as `1e-4`, is
-refused, as is an origin whose run the clock's integers cannot carry.
+refused, as is an origin from which the clock's integers cannot count one frame.
 A checkpoint and a trace header hold and compare it exact.
 
 **A `Simulation` is constructed with a placeholder run** ([D-255][d-255]). The
@@ -11832,8 +11836,7 @@ first covers the duration.
 their bound. `t_end` bounds a run, and `t_to` positions an inspection. A caller
 halts to stand *before* an event, so a halt that stepped past it would defeat the
 call. A `t_to` is refused as `ArgumentInvalid` before any write when it is not
-finite, lies before the origin or behind the simulation's own frame, or names a
-frame past the last one a run may take ([§10.5][s10-5]). The three spellings are mutually
+finite, or lies before the origin or behind the simulation's own frame. The three spellings are mutually
 exclusive, and passing two is `ArgumentInvalid`.
 
 Partial advance is the test-harness mode of advance, assert, advance. It is
@@ -13345,9 +13348,8 @@ diagnostic convention, so its type is its identity and its payload is plain data
   reads `errored`. A loop fault outside the frame, in the pacer, a yield or
   the [tail](#g-tail) (the ordered shutdown sequence every stop takes), closes the run as
   `stopped` with the `Model` consistent at its last settled boundary, since only the
-  `Model`'s own catch sites mark it ([D-317][d-317]). `frame!`'s refusal of a frame
-  past the lattices' range is such a fault, since it precedes the frame
-  ([§10.5][s10-5]). The record covers both exactly alike.
+  `Model`'s own catch sites mark it ([D-317][d-317]). The clock's limit is of the first
+  kind ([§10.5][s10-5]). The record covers both exactly alike.
 
 A `stopped` simulation therefore answers "why did it stop?" without its
 consumer reconstructing the answer from the clock. It answers "how did the
@@ -15127,10 +15129,8 @@ boundary, the ordinary macro-sequence with an empty integrate) means for trim.
   commits through the matching `init!`, the model's or the simulation's
   ([§14.8][s14-8]). Conditions are time-free. Nothing after boundary zero
   sets the origin. A `t0` that is not finite, that no exact `Rational{Int}`
-  holds, whose run the clock's integers cannot carry, or so large that its
-  rounding slack
-  in frames passes the last frame a run from it may take, the clock's
-  resolution included ([§10.5][s10-5], [D-450][d-450]), is refused as
+  holds, or from which the clock's integers cannot count one frame
+  ([§10.5][s10-5], [D-572][d-572]) is refused as
   `ArgumentInvalid` before any write, and
   `trim!` refuses it before its search. A restore inherits the clock and takes no `t0`
   ([D-273][d-273]).
@@ -16876,8 +16876,9 @@ Authoring list above carries it.
     ([§10.5][s10-5], [§13.4][s13-4], [D-445][d-445]). It returns
     `true` when a hook abandoned the frame's remainder ([§13.5][s13-5],
     [D-317][d-317]). On a model that is not consistent it is
-    `ServiceLifecycle` ([§12.6][s12-6], [D-526][d-526]). A `k` whose
-    positions on the lattices leave `Int` is refused as `ArgumentInvalid` with reason `:range`. `FrameHooks` is the hooks' type. `frame_top!(hooks) → Bool` runs
+    `ServiceLifecycle` ([§12.6][s12-6], [D-526][d-526]). A frame that
+    meets the clock's limit throws a `StepError` whose cause is
+    `ClockLimit` ([§10.5][s10-5], [D-572][d-572]). `FrameHooks` is the hooks' type. `frame_top!(hooks) → Bool` runs
     before the frame touches any state. It returns whether it wrote a value
     into the model. A value written raises the stepper's
     [discontinuity notice](#g-discontinuity-notice), and the frame's first
@@ -17852,11 +17853,7 @@ activation):
   ([D-461][d-461]). `Model` refuses a `chunk_size` that is not an integer
   of at least 1 as `:range`. A `Bool` counts as no integer here, and neither does a
   number past `Int`. A `Series` refuses a time outside its span as `:range`
-  ([D-553][d-553]). A `:range`
-  refusal of
-  `frame!`'s `k` also carries the last frame the run may take, the lesser of
-  the last the lattices index in an `Int` and the last the origin's clock
-  resolves ([§10.5][s10-5], [D-445][d-445], [D-450][d-450]). A `TableBinding`
+  ([D-553][d-553]). A `TableBinding`
   refusal also carries the entry key, and one with reason `:vocabulary` the
   offending key and the legal entry vocabulary. A `TableBinding` entry that
   is no NamedTuple is `:entry_shape`, one with no `face` is `:no_face`, and a face
@@ -17882,7 +17879,7 @@ activation):
   ([D-420][d-420]), and a second argument that is no tap set as `:not_a_tap_set`.
   `trim!` refuses a second argument that is no `TrimProblem` as
   `:not_a_problem`. A `t0` handed to `init!`, `trim!` or `linearize` that is
-  not exact, or whose run the clock's integers cannot carry, is `:range`
+  not exact, or from which the clock's integers cannot count one frame, is `:range`
   ([D-457][d-457]). `restore!` refuses a state whose origin fails the same
   check as `:range` on `t0`, collected beside the mismatches
   ([D-457][d-457]). `Model(deployment, T)` at a scalar other than
@@ -17921,6 +17918,11 @@ activation):
   Component path, the offending state leaf (a bare leaf by its letter,
   [D-438][d-438]) and its value, the time the step ended at, and the
   frame-entry boundary index of the frame the step lies in.
+- **`ClockLimit`** ([§10.5][s10-5]). Error · runtime · fail-fast. The clock,
+  the exact instant that it could not reach, and a `reason`. It is
+  `:resolution` where the float nearest that instant is the clock itself, and
+  `:range` where the instant lies past what the clock's integers can count
+  ([D-572][d-572]).
 - **`ChatteringBudget`** ([§10.4][s10-4]). Warning · runtime · rate-limited.
   Component path, event name, boundary time, the exhausted
   `localization_budget` and the frame's localization count.
@@ -19745,7 +19747,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-447]: log.md#d-447--run-a-steps-first-stage-over-a-fresh-table-as-the-flow-alone
 [d-448]: log.md#d-448--name-the-detection-policy-of-a-bool-guard-non-localized
 [d-449]: log.md#d-449--bound-the-step-by-h_max-and-take-each-span-in-equal-steps
-[d-450]: log.md#d-450--refuse-a-run-whose-clock-cannot-order-its-boundaries
 [d-451]: log.md#d-451--discard-a-replaying-advances-late-staging-at-its-halt
 [d-452]: log.md#d-452--split-each-step-between-a-proposing-backend-and-a-shaping-model
 [d-453]: log.md#d-453--retire-the-term-block-for-the-librarys-components
@@ -19855,6 +19856,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-569]: log.md#d-569--require-every-attached-device-unless-its-attachment-says-otherwise
 [d-570]: log.md#d-570--record-the-departure-of-a-required-device-as-a-termination-source-of-its-own
 [d-571]: log.md#d-571--leave-out-of-a-run-a-device-that-an-earlier-runs-task-still-holds
+[d-572]: log.md#d-572--let-the-clock-alone-limit-a-run-and-refuse-the-step-it-cannot-resolve
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop
