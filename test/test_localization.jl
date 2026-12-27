@@ -222,8 +222,7 @@ function test_localization()
             (modes(sim, "s1").t_fired, modes(sim, "s2").t_fired)
         end
         # A thousandth of the step is that width under a longer bound too, and
-        # under a proposing method: the length is the step's and not `h_max`,
-        # which would fold s1 as well.
+        # under a proposing method.
         adaptive = (; h_max = 1, h_min = 1//10^6, algorithm = BS3())
         for (root, kw) in ((rig(), (; h_max = 1//10, localization_reltol = 1e-3)),
                            (ticked, (; h_max = 1, localization_reltol = 1e-3)),
@@ -249,6 +248,14 @@ function test_localization()
         end
         # The holding end of the bracket lies within the width past the crossing.
         @test 1e-8 < relative - absolute ≤ 0.1 * 0.4
+        # The fraction is of the step and not of `h_max`: a tenth of a 4 s bound is
+        # the whole step, which would leave the crossing at its end.
+        bounded = Simulation(Group((; src = Rotor(; ω = 1.0, r₀ = SVector(-1.0, 0.0)), s = Stamper(-0.95),
+                                    a = TickCounter()); local_wires = ("src/c" => "s/sig",),
+                                   sample_times = (; a = Absolute(4//10))); h_max = 4, localization_reltol = 1e-1)
+        init!(bounded)
+        step!(bounded; t_until = 0.4)
+        @test modes(bounded, "s").t_fired ≈ relative atol = 1e-12
     end
 
     @testset "budget exhaustion degrades to boundary granularity, reported (§10.4, §11.8)" begin

@@ -474,6 +474,13 @@ function test_seam_protocol()
         # Boundary zero's, the drain's, and the handler's at the `t*`, once.
         crossing = count(start -> first(start) < 0.63, notice.starts)
         @test notice.notices == [0, 4, crossing]
+        # Replayed in one call, the drain that wrote falls inside it, and its step
+        # sweeps beside others that reuse the table.
+        replay!(sims[1], trace(sims[1]))
+        before = length(table.fresh)
+        step!(sims[1]; t_until = 0.8)
+        replayed = table.fresh[(before + 1):end]
+        @test replayed[1:5] == [false, true, true, true, false] && all(replayed[6:end])
         # The step that lands and the one after it, in one call: the cut leaves the
         # table to reuse and raises nothing.
         for (sim, algorithm) in zip(sims, (:Recorder, :Scheduled))
