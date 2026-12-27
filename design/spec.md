@@ -14363,8 +14363,8 @@ which together cover the trim service in full, and [§14.10][s14-10] linearizati
 
 **Every service requires a non-running simulation** ([D-560][d-560]). While the simulation is
 `running`, the loop owns the [stores](#g-store) (the framework-owned homes of components'
-`x`, `s` and `m` state). It owns them between [drains](#g-drain) (the frame-top swap that
-publishes staged device writes into the root inputs), and a service reading or
+`x`, `s` and `m` state). It owns them between [drains](#g-drain) (the swap at a step's start that
+applies staged device writes to the root inputs), and a service reading or
 writing them would race it. Pause is no exception, by the doctrine that freezes
 the [roster](#g-roster) (the list of attached devices, read once at `run!`). Pause is a state
 *inside* a run, carried by the [control plane](#g-control-plane) (the separate atomic surface for
@@ -14376,12 +14376,12 @@ paused ([§11.3][s11-3], [§12.1][s12-1]).
 
 | service | `built` | `initialized` | `stopped` | its inputs |
 |---|---|---|---|---|
-| `checkpoint` | error | legal | legal | a frame-top rest; refused after a `t*` stop and after an abandoned frame |
+| `checkpoint` | error | legal | legal | the [boundary](#g-boundary) where the run rests, a `t*` included ([§12.6][s12-6], [D-581][d-581]) |
 | `init!` | legal | legal | legal | authored conditions |
-| `overlay!` | error | legal | legal | a condition over a frame-top rest; refused after a `t*` stop and after an abandoned frame ([§12.6][s12-6]) |
-| `restore!`, `replay!` | legal | legal | legal | a checkpoint whose deployment and whose build's [fingerprint](#g-fingerprint) (its structural layout) match the simulation's and whose `t` sits on its grid ([§12.6][s12-6]), and for `replay!` a trace that covers it ([§12.7][s12-7]) |
+| `overlay!` | error | legal | legal | a condition over the boundary where the run rests ([§12.6][s12-6]) |
+| `restore!`, `replay!` | legal | legal | legal | a checkpoint whose deployment and whose build's [fingerprint](#g-fingerprint) (its structural layout) match the simulation's and whose clock the integers can count ([§12.6][s12-6]), and for `replay!` a trace that covers it ([§12.7][s12-7]) |
 | `trim!` | legal | legal | legal | authored conditions; the scratch world is `override(baseline, condition(guess))` ([§14.8][s14-8]), never the sim's stores |
-| `linearize`, operating point defaulted to `checkpoint(sim)` | error | legal | legal | inherits `checkpoint`'s precondition, its refusals included |
+| `linearize`, operating point defaulted to `checkpoint(sim)` | error | legal | legal | inherits `checkpoint`'s precondition |
 | `linearize`, explicit `about` ([§14.10][s14-10]) | legal | legal | legal | inherits `init!`'s legality, legal wherever `init!` is |
 
 No service accepts an `errored` simulation ([§12.6][s12-6], [D-560][d-560]).
@@ -14395,9 +14395,7 @@ payload is the operation, the current status and the legal statuses ([D-415][d-4
 is the same kind `attach!`/`detach!` raise while a run is open ([§11.3][s11-3]), and the
 advances and the recordings raise it where no run is open ([§12.6][s12-6]). So there
 is one error form for "this operation is illegal in the current lifecycle
-state." At `built` its message names `init!`. The
-`checkpoint` and `overlay!` rows' two refusals, after a `t*` stop and after an
-abandoned frame, are `CheckpointMidFrame` ([§12.6][s12-6], [Appendix C][sC]).
+state." At `built` its message names `init!`.
 
 **Each row's service also has a form on a [`Model`](#g-model)** (a deployment materialized at
 one scalar type), gated by whether the model is consistent rather than by the
@@ -14449,7 +14447,7 @@ bare store's entry replaces it ([§14.3][s14-3]). **A condition describes a star
 ([D-273][d-273], [D-429][d-429]). Under `init!` it is the initial condition, and under
 `overlay!` it is the state a stopped run continues from. A simulation's state
 past its initial instant is a [checkpoint](#g-checkpoint) (the `Model`'s state
-at a frame top as one value), not a condition. It enters no condition
+at a boundary where a run rests, as one value), not a condition. It enters no condition
 expression and yields none ([D-274][d-274]).
 
 Addressing conditions by path does not reopen the observation-by-path
@@ -15153,7 +15151,7 @@ What a read returns follows it. Before a model's first `init!` its
 stores hold their declared initial values, and its table holds the build
 probe's values, which mean nothing once the build finishes ([§9.3][s9-3], [D-051][d-051]).
 While the model is consistent they hold a settled boundary. Otherwise they hold what a
-throw left, and reading them explains a failed `init!` or a failed frame
+throw left, and reading them explains a failed `init!` or a failed step
 ([§13.4][s13-4]).
 
 The two surfaces divide by what they return and when. A selector
@@ -15178,7 +15176,7 @@ current state, and a guard is the declared function that decides when an event
 fires. A due component is a discrete component scheduled to run here, and a
 snapshot is the publication that closes the sequence. After the first
 snapshot `init!` takes the [trace header](#g-trace-header), the [checkpoint](#g-checkpoint) (the `Model`'s state at
-a frame top as one value) of the state the sequence leaves ([§11.5][s11-5], [D-274][d-274]). The
+a boundary where a run rests, as one value) of the state the sequence leaves ([§11.5][s11-5], [D-274][d-274]). The
 parity with an ordinary [boundary](#g-boundary) is exact, not approximate. The pieces follow
 one by one, in run order. [Projection](#g-projection) (the optional per-component hook
 `x ← x_projection(x)`), the sweep, events and the due `s_update` calls come
@@ -15267,7 +15265,7 @@ boundary, the ordinary macro-sequence with an empty integrate) means for trim.
   commits through the matching `init!`, the model's or the simulation's
   ([§14.8][s14-8]). Conditions are time-free. Nothing after boundary zero
   sets the origin. A `t0` that is not finite, that no exact `Rational{Int}`
-  holds, or from which the clock's integers cannot count one frame
+    holds, or from which the clock's integers cannot count the first span
   ([§10.5][s10-5], [D-572][d-572]) is refused as
   `ArgumentInvalid` before any write, and
   `trim!` refuses it before its search. A restore inherits the clock and takes no `t0`
@@ -15334,7 +15332,7 @@ input gets a condition value or the application errors, with no third branch.
 synthesizes. The [trace header](#g-trace-header) (the trace's fixed preamble) holds every
 root-input cell as boundary zero left it, and with totality enforced that record
 is complete by construction. That discharges the requirement that a root input
-no device feeds hold a defined value from the first frame ([§11.3][s11-3]).
+no device feeds hold a defined value from the first step ([§11.3][s11-3]).
 
 **Baselines are aircraft-shipped condition functions**, layered by `override`
 ([D-068][d-068]). Nobody hand-writes a value for every root input in every
@@ -15824,8 +15822,8 @@ device's pending write batch waits between drains) are cleared.
 A fresh recording that starts at its own anchor is the natural shape of an
 [unattended run](#g-unattended-run) (a run with empty staging and no snapshot readers). Trim is not
 offered at a point reached by flying. It takes an authored baseline.
-Fly-then-retrim is spelled as a [checkpoint](#g-checkpoint) (the `Model`'s state at a frame top as
-one value) of the flight, then a trim baseline authored from what the checkpoint
+Fly-then-retrim is spelled as a [checkpoint](#g-checkpoint) (the `Model`'s state at a boundary where
+a run rests, as one value) of the flight, then a trim baseline authored from what the checkpoint
 shows ([D-273][d-273]).
 
 #### The report
@@ -16237,17 +16235,19 @@ The simulation therefore needs no restoring after a linearization.
 **A throw of model code inside the query arrives as a `StepError` with host
 `:linearize`** ([D-482][d-482], [§13.4][s13-4]). The query's evaluations are the round it runs
 under `about` and each seeded pass. They run on scratch models, so the model
-is left as it was. The pointer is the checkpoint's frame in the default form
-and 0 under `about`. An interrupt inside an evaluation is wrapped the same
+is left as it was. The pointer is the operating point's time, the checkpoint's in
+the default form and `t0` under `about`. An interrupt inside an evaluation is wrapped the same
 way.
 
 **The default operating point is the [checkpoint](#g-checkpoint)** of the simulation or the [`Model`](#g-model) (a
 deployment materialized at one scalar type) as it stands ([D-274][d-274], [D-319][d-319]). A
-checkpoint is the `Model`'s state at a frame top as one value. The default point
+checkpoint is the `Model`'s state at a boundary where a run rests, as one value. The default point
 is `checkpoint(sim)` on a simulation and `checkpoint(model)` on a `Model`, each
 restored into the scratch world with no boundary zero ([§12.6][s12-6], [D-274][d-274], [D-319][d-319]). The
 frozen tier's [cells](#g-cell) (the typed entries of the signal table) are the checkpoint's
-held cells. The seeded half takes each root input's checkpoint value lifted
+held cells. A run that a [stop request](#g-stop-request) ended at a `t*`, such as
+a touchdown, is therefore linearized there with no other step ([D-581][d-581]). The seeded
+half takes each root input's checkpoint value lifted
 to the seeded cell leaf by leaf, as the build lifts a probe value ([§9.3][s9-3]).
 **The lift calls no constructor of the root input's type and refuses
 nothing** ([D-507][d-507]). After a
@@ -16778,13 +16778,13 @@ For periphery authors and consumers:
   path inside an owned subtree is idiomatic rather than machine-checked. As
   authoring guidance, an equilibrium equation meant to survive substitution at a generic
   [seam](#g-seam) (a narrow, named interface) reads a face.
-- **Publications, not frames** ([§12.3][s12-3], [§10.4][s10-4];
+- **Publications, not steps** ([§12.3][s12-3], [§10.4][s10-4];
   [D-028][d-028], [D-230][d-230]). The
   [boundary counter](#g-boundary-counter) behind the
   [next-snapshot wait](#g-next-snapshot-wait) counts published boundaries,
-  that is frame tops, step ends inside a frame, [`t*`](#g-t) (an event's crossing instant inside a step) and boundary
-  zero, not [frames](#g-frame). Consecutive wakes are therefore not
-  necessarily `Δt_frame` apart. A slow consumer skips boundaries and always receives
+  that is [steps'](#g-step) ends, [`t*`](#g-t) (an event's crossing instant inside a step) and boundary
+  zero. A step can therefore wake a device more than once, and consecutive
+  wakes are not evenly spaced. A slow consumer skips boundaries and always receives
   the current world. A snapshot carries the trajectory's published-boundary
   ordinal with `t`, so any holder of a snapshot indexes it without consulting
   the loop. A new trajectory restarts the ordinal at zero. The counter is
