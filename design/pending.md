@@ -27,14 +27,15 @@ item changes what the spec says, the spec edit is part of the item.
   `h_max` allows. Hairer's rule, from two evaluations inside the proposal, is to size
   it. It replaces the floor start of
   `design/increments/20261222_floor_start/notes_floor_start.md`. Stage reached: ruled
-  and prototyped on 2026-12-23, then withdrawn the same day to wait for the frame's
-  removal. The notes, the probes and the patch are in the folder
+  and prototyped on 2026-12-23, then withdrawn the same day to wait for the loop of
+  steps (D-577). The notes, the probes and the patch are in the folder
   `20261223_starting_estimate` at `f098380d^`, and the log entry is in `67464f3a`. They
-  are to be read again without the frame. At rest the estimate takes the longest step
+  are to be read again against that loop. At rest the estimate takes the longest step
   allowed, which the required `h_max` keeps finite. `BS3`'s root moves from `cbrt` to a
   power in the same item, so its figures change once.
 - **What a shortened step teaches the controller** (§10.2, D-460, D-461). The loop
-  shortens a proposed step to meet a due instant or a bound, and `BS3`'s controller
+  shortens a proposed step to meet a due instant or a bound, or cuts it at `t_end` or
+  at a `land_at` instant (D-579), and `BS3`'s controller
   reads the small error at face value. It then proposes too little for the steps that
   follow. An accepted shortened step is to scale its error to the proposed length and
   leave the controller as if that step had been taken. On one oscillator with a tick
@@ -48,7 +49,7 @@ item changes what the spec says, the spec edit is part of the item.
   the two bullets above. Not started. The rulings so far are
   `design/increments/20261222_dp5/notes_dp5.md`.
 - **Where a paced run's loop runs** (§12.2, §12.6). Beside 6 busy processes
-  a loop called through `Threads.@spawn` started 14% of its frames late, and
+  a loop called through `Threads.@spawn` started 14% of its steps late, and
   one called from the root task 0.4%. Julia gives the root task a thread of
   its own pool, and `Threads.@spawn` puts the loop among the device tasks. On
   a quiet machine no clear difference was seen. The example of §12.6 spawns a
@@ -164,7 +165,7 @@ item changes what the spec says, the spec edit is part of the item.
   to take on one task at a time. The ruling and its evidence are in
   `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`,
   section 3.
-  It owes two notes from the frame's removal, whose rulings are items 12 and 17 of
+  It owes two notes on the loop of steps, whose rulings are items 12 and 17 of
   `design/increments/20261226_frame_removal/notes_frame_removal.md`. A
   hardware-in-the-loop run sets `lead = 0` and sizes its step for the loop's
   bandwidth, since the time between two waits sets the phase error. A paced run or
@@ -178,8 +179,9 @@ first release, but each is low priority, additive, and lands without
 breaking user code, and each may benefit from user feedback first.
 
 - **Diagnostic records allocate** (§11.8, D-317). A report copies its
-  writer's ring, so a diagnostic reported at every frame allocates a record a
-  frame, as a run held at the step floor does through `StepFloor`. The log
+  writer's ring, so a diagnostic reported at every step allocates a record a
+  step. The budgets and the floor no longer do so, since they report once per
+  episode (D-583). What is left is a writer whose every batch is at fault. The log
   also keeps the records of each boundary that has any on the heap, in
   `RunLog`'s `noisy`, the pattern that lengthened the trace's pauses (D-543).
   Only a run already degraded pays it, and a cure touches §11.8's design, so
@@ -273,11 +275,11 @@ breaking user code, and each may benefit from user feedback first.
   `oversleep_ci.out` and `oversleep_pc.out`.
 - **How late a wait ends** (§10.7). The pacer's record does not show it. The deadline is
   booked before the wait, `waited` mixes the lateness in, and `overruns` moves only where it
-  reaches the next frame top. So nobody can tell from a run that its `margin` is too small.
+  reaches the next step's deadline. So nobody can tell from a run that its `margin` is too small.
   Not started, and it needs a ruling on what the record gains.
 - **A cheaper quiet publication** (§11.2, §11.8). Each writer's status holds two sets of
   counts, a counter per kind in each, and every publication copies and compares them with
-  nothing to report. One more kind took about 15 ns a frame of a light model. The loop
+  nothing to report. One more kind took about 15 ns a step of a light model. The loop
   could skip the counts where nothing was reported. Not started, and it needs its own
   design and measurement. The figures are in
   `design/increments/20261226_abandoned_device/notes_abandoned_device.md`.
