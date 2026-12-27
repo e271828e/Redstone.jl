@@ -17449,6 +17449,9 @@ Annotation (2026-12-24): amended by [D-564][d-564]. An interrupt in the tail col
 the joins only where it lands in them. One that lands ahead of them, in a
 device's `unblock!` for instance, leaves them their time.
 
+Annotation (2026-12-27): the clause on process-global state reads for signals alone. A run
+on Windows opts its process out of a power rule by [D-586][d-586].
+
 ### D-395 — Keep heartbeat staleness loose, the heartbeat advisory
 
 **Status.** ratified
@@ -29730,8 +29733,10 @@ base ticks. With no frame tops the two charts are one, and one function draws bo
 on every way out.
 
 - It first opts the process out of the rule by which Windows 11 ignores that request while
-  the window is minimized. The process stays opted out.
+  the window is minimized or wholly covered. The process stays opted out, and keeps its
+  other power settings.
 - A refusal of either call is logged as a warning, once a session, and the run goes on.
+  Before Windows 11 there is no such rule, and a refused opt-out is not reported.
 - `step!` makes no request.
 
 **Spec.** [§10.7][s10-7]
@@ -29743,8 +29748,8 @@ slept would have ended late. Under the request the worst of 1800 sleeps was 2.76
 With the window minimized the request returned success and changed nothing. All 900 sleeps
 overshot by more than 4 ms. With the opt-out ahead of it the worst of 900 was 2.37 ms, on the
 same build of Windows as a run without it that still failed. In paced runs there the waits
-ended up to 14.2 ms late without the two calls. With them none ended more than 0.01 ms late,
-the window minimized or not. The outputs are `oversleep_pc.out` and `paced_windows.out` in
+ended up to 14.2 ms late without the request. With both calls none ended more than 0.01 ms
+late, the window minimized or not. The outputs are `oversleep_pc.out` and `paced_windows.out` in
 `design/increments/20261227_pacing/probes/`.
 
 Windows counts the requests of a process, so two runs at once do not disturb each other. It
@@ -29756,7 +29761,7 @@ wait ends would show that, which is an open item of `pending.md`.
 
 **Rejected.**
 - *A larger `margin` on Windows:* one that covers 16 ms spins through every wait at the
-  default `lead`, which takes a whole core.
+  default `lead` where steps are no longer than that, which takes a whole core.
 - *A request for paced runs alone:* `pace!` can pace a run that starts unpaced.
 - *A diagnostic kind in the loop's cell for the refusal:* each kind costs every publication
   on every system, and nobody sees the cell who does not read the status.

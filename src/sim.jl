@@ -1283,7 +1283,9 @@ One that rounds up to two steps or more in under 10 ms takes more processor
 time than the default, up to a whole core, and still runs steps early.
 
 `margin` covers how late the system wakes a sleeping thread, and its default
-suits nearly every run. A larger one takes more processor time.
+suits nearly every run. A larger one takes more processor time. On Windows a run
+asks for a timer of 1 ms while it lasts. It also has Windows honour such a timer
+while the window is minimized or covered, which stays so for the process.
 
 With fewer threads than rostered devices plus one, the loop reports
 `ThreadBudget` into its cell.
@@ -1363,11 +1365,11 @@ function _run_body!(sim::Simulation, policy::StopPolicy, steps::Int, t_halt::Flo
     Base.sigatomic_begin()
     @atomic :release control.running = true   # the freeze
     # every `run!`, since `pace!` can pace one that starts unpaced (§10.7)
-    granted, honoured_minimized = stepped ? (true, true) : _request_fine_timer()
+    granted, honoured_hidden = stepped ? (false, true) : _request_fine_timer()
     try
         Base.sigatomic_end()
         if !stepped
-            _warn_coarse_timer(granted, honoured_minimized)
+            _warn_coarse_timer(granted, honoured_hidden)
             report_thread_budget!(plane, Threads.nthreads())
             _init_devices!(sim, roster, live)
             @atomic control.stopped = false
@@ -1393,7 +1395,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, steps::Int, t_halt::Flo
         try
             ends && _tail!(sim, live, tasks)
         finally                               # whatever the tail throws, the run ends
-            !stepped && granted && _release_fine_timer()
+            granted && _release_fine_timer()
             _discard_late_staging!(sim)       # §12.7: a replay's staging past its last drain
             stepped || @lock control.wake (last_take[] = true)
             residue = ends ? _sweep_tail!(sim) : nothing   # the run's last take (§11.8)

@@ -8411,13 +8411,16 @@ stalls. The knob spans the whole design space ([D-021][d-021]):
   knob's endpoint, not a separate mechanism.
 
 **On Windows a run asks for a timer of 1 ms as it starts, and releases it on every
-way out** ([D-586][d-586]). By default a Windows `sleep` overshoots by 8 to 16 ms, which the
-default `margin` does not cover, and by about 3 ms at most under the request. Windows 11
-ignores the request of a process whose window is minimized, so the run first opts the
-process out of that. The process stays opted out, since Windows does not count that
-call and another run may still rest on it. Every `run!` makes the request, for `pace!`
-can pace one that starts unpaced. `step!` never waits and makes none. Where Windows
-refuses either call, the run logs a warning once a session and goes on.
+way out** ([D-586][d-586]). On a Windows 11 PC `sleep` overshot by 8 to 16 ms by default,
+which the default `margin` does not cover, and by less than 3 ms under the request.
+**The run first opts the process out of the rule by which Windows 11 ignores that
+request** ([D-586][d-586]) while the window is minimized or wholly covered. The process
+stays opted out, since Windows does not count that call and another run may still rest
+on it. Its other power settings are kept. Every `run!` makes the request, for `pace!`
+can pace one that starts unpaced. **`step!` makes none** ([D-586][d-586]), since it never
+waits. **A refusal is logged as a warning, once a session, and the run goes on**
+([D-586][d-586]). Before Windows 11 there is no such rule, and a refused opt-out is not
+reported.
 
 When the time between two waits is at or below the margin (for example `lead = 0`
 with steps of 10 ms at `p = 5`, 2 ms apart), the hybrid degenerates to pure
@@ -11486,7 +11489,7 @@ framework knows.
 
 The interrupt's scope is the interactive session. Outside the REPL, Julia's
 default (`exit_on_sigint(true)`) kills the process on SIGINT before any of
-this machinery runs. The framework flips nothing process-global
+this machinery runs. The framework changes no process-wide signal setting
 ([D-132][d-132], [D-394][d-394]). [Unattended runs](#g-unattended-run), those with empty
 staging and no snapshot readers, rely on `t_end` and stop requests, as they
 already must.

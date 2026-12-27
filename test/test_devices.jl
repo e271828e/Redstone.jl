@@ -572,14 +572,30 @@ end
 
 # The requests for a timer of 1 ms that the process holds open. Windows alone counts them,
 # and refuses to end one more than there are. Each is ended to count it, then made again.
+begin_fine_timer() = ccall((:timeBeginPeriod, "winmm"), stdcall, UInt32, (UInt32,), 1)
+end_fine_timer() = ccall((:timeEndPeriod, "winmm"), stdcall, UInt32, (UInt32,), 1)
 function open_fine_timers()
     Sys.iswindows() || return 0
-    count = 0
-    while ccall((:timeEndPeriod, "winmm"), stdcall, UInt32, (UInt32,), 1) == 0
-        count += 1
+    held = 0
+    while held < 100 && end_fine_timer() == 0     # bounded, should Windows never refuse
+        held += 1
     end
-    foreach(_ -> ccall((:timeBeginPeriod, "winmm"), stdcall, UInt32, (UInt32,), 1), 1:count)
-    count
+    foreach(_ -> begin_fine_timer(), 1:held)
+    held
+end
+# The power flags that the process controls on Windows, and those of them that are on.
+function power_flags()
+    flags = Ref((UInt32(1), UInt32(0), UInt32(0)))
+    process = ccall((:GetCurrentProcess, "kernel32"), stdcall, Ptr{Cvoid}, ())
+    ccall((:GetProcessInformation, "kernel32"), stdcall, Cint,
+          (Ptr{Cvoid}, Cint, Ptr{Cvoid}, UInt32), process, 4, flags, 12)
+    Int.(flags[][2:3])
+end
+function power_flags!(controlled, on)
+    flags = Ref((UInt32(1), UInt32(controlled), UInt32(on)))
+    process = ccall((:GetCurrentProcess, "kernel32"), stdcall, Ptr{Cvoid}, ())
+    ccall((:SetProcessInformation, "kernel32"), stdcall, Cint,
+          (Ptr{Cvoid}, Cint, Ptr{Cvoid}, UInt32), process, 4, flags, 12) != 0
 end
 const FINE_TIMERS_SEEN = Ref(0)
 watch_fine_timers(u) = (FINE_TIMERS_SEEN[] = open_fine_timers(); u)   # a stage inside the run
@@ -1266,7 +1282,9 @@ function _test_devices_2()
     end
 
     @testset "on Windows a run holds one request for a timer of 1 ms, and releases it on every way out (§10.7, D-586)" begin
-        before, held = open_fine_timers(), Int(Sys.iswindows())   # elsewhere nothing is requested
+        # A request of the test's own, so that a release too many shows. Elsewhere none is made.
+        Sys.iswindows() && begin_fine_timer()
+        before, held = open_fine_timers(), Int(Sys.iswindows())
         sim = Simulation(fed(Fn{Float64}(watch_fine_timers)); h_max = 1//10)
         for (advance!, expected) in ((() -> run!(sim; t_end = 0.2), held),
                                      (() -> run!(sim; t_end = 0.2, pace = 10), held),
@@ -1288,6 +1306,22 @@ function _test_devices_2()
             @test termination(interrupted).source === ControlRequestedStop(:interrupt)
             @test open_fine_timers() == before
         end
+        Sys.iswindows() && end_fine_timer()
+    end
+
+    # Windows 11 brought the flag in with its first build.
+    Sys.iswindows() && Sys.windows_version() >= v"10.0.22000" &&
+    @testset "a run has Windows honour its timer with the window hidden, and keeps the process's other power flag (§10.7, D-586)" begin
+        found = power_flags()
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
+        # Flag 4 ignores requests for a timer, and flag 1 slows the process down.
+        for (set_before, after) in (((0, 0), (4, 0)), ((4, 4), (4, 0)), ((1, 0), (5, 0)), ((1, 1), (5, 1)))
+            @test power_flags!(set_before...)
+            init!(sim, set(u = (a = 0.0, b = 0.0)))
+            run!(sim; t_end = 0.1)
+            @test power_flags() == after
+        end
+        power_flags!(found...)
     end
 
     @testset "a timer of 1 ms that Windows refuses or can ignore is warned of (§10.7, D-586)" begin
