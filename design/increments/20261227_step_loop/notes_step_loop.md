@@ -7,13 +7,15 @@ numbers are used below. This file holds what the part adds.
 
 ## State, 2026-12-27
 
-- **The code and the docs are done,** and the companions and the tutorial are merged. The closing
-  check is next (`design/rules/increment_rules.md`, step 7), then part 4. Nothing is pushed.
+- **The code and the docs are done, and the closing check has read them.** It found no fault that a
+  shipped method reaches. Its corrections are in one commit, and the gate runs once more on the
+  tip that is pushed. Part 4 is on the branch `step_loop` of `RedstoneInspector.jl`. Nothing is
+  pushed.
 - The code's tip is `9249f83f` on the branch `step_loop`, in the worktree
   `../Redstone.jl-worktrees/step_loop`. The
   branch starts at `5b2d27b6`.
 - The whole suite passes there under the default flags, 16328 assertions for 14893 on the old
-  tree. The examples pass, 345, and the docs build with their doctests. `--check-bounds=yes`
+  tree. The examples pass, 352, and the docs build with their doctests. `--check-bounds=yes`
   last ran at `abd7f510`, in the review.
 - **The first session handed over here,** at its context limit. This file holds its rulings.
 - Part 4, the inspector, is built against this branch once the review's fixes are in. The two
@@ -275,6 +277,15 @@ Two more refusals landed with the user's ruling 1. A hand-built state with `t₀
   `BS3` flight there is cut. Cuts at whole seconds halved the error they were to measure. It
   amends ruling 18 and replaces the figures of chapter 3 below: 303, 453 and 875 steps with gaps
   of 1.2e-3, 4.1e-4 and 6.2e-5 m/s at `reltol` 1e-3, 1e-4 and 1e-5.
+
+**Ruled at the closing check:**
+
+- **A backend never answers a rejection with a longer step** (D-579). The retries are not cut at
+  `land_at`, so a longer one would cross it. `BS3` always shortens. The rule is written in §10.2
+  and at `propose`, and the code guards nothing. Rejected: the cut restored in the retries, a
+  second one that no shipped method needs.
+- **Three figures of one probe differ by its size.** D-584 gives 568 replays of `matches.jl` in 600
+  cases, and the figures here 2012 in 2000.
 
 ## How it is judged
 
