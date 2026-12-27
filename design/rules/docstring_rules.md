@@ -24,7 +24,7 @@ are examples of what a docstring must not contain.
     of a public function takes no docstring, since it would render under the
     public name with a type the reader cannot construct. A sentence the user
     needs joins the docstring of the public type it concerns, as the
-    simulation's frame hooks join `FrameHooks`. No comment sits between the
+    simulation's step hooks join `StepHooks`. No comment sits between the
     closing quotes and the definition, since Julia attaches a docstring only
     to the expression that immediately follows it.
 
@@ -77,7 +77,7 @@ closed(run::Run) = run.termination !== nothing
     return nothing narrower is true of.
 9. **A fallback users extend names its argument**, as in
     `init!(dev::AbstractDevice) -> Nothing`, also where the prose refers to it.
-    Otherwise the line keeps the method's form, `frame_top!(::NoHooks) -> Nothing`.
+    Otherwise the line keeps the method's form, `step_start!(::NoHooks) -> Bool`.
 10. **A library component with a keyword constructor shows the keyword form only,
     and so does `Group`.**
     The positional constructor the struct keeps gets no line, as
@@ -93,9 +93,9 @@ closed(run::Run) = run.termination !== nothing
     no signature line.** One sentence of prose states its refusal or its role,
     as `trim!`'s does for a second argument that is not a `TrimProblem`.
 14. **A sentinel default that exists only to raise a diagnostic is shown as
-    required.** `Deployment`'s `Δt_frame = nothing` makes a missing `Δt_frame`
+    required.** `Deployment`'s `h_max = nothing` makes a missing `h_max`
     `DeploymentInvalid` rather than a `MethodError`; the line writes
-    `Δt_frame` with no default, and the keyword list says it is required.
+    `h_max` with no default, and the keyword list says it is required.
 15. **A default that is an unexported constant is written as its value**,
     `λ₀ = 1e-16` for a constant that holds it. A default with no literal value,
     such as `_no_checks`, is left off the line and stated in the prose.
@@ -243,7 +243,7 @@ closed(run::Run) = run.termination !== nothing
     authoring is the subject.** Never the examples package, which changes
     shape on its own schedule and rots any doctest that imports it.
 45. **At most ten prompts, the imports not counted, and a run of a few
-    frames.** The call the docstring documents is the last prompt or the one
+    steps.** The call the docstring documents is the last prompt or the one
     before it.
 46. **A block adds to the docstring and changes no prose.** An inline sketch
     stays, since it anchors its sentence where the reader meets it. A block

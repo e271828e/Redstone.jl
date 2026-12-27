@@ -20,6 +20,9 @@ became the `library component` row on 2026-11-12 and was recounted then, when
 D-453 retired the term. The `step point` row, added on 2026-11-11 by the
 review of increment 91, was removed the same day with its entry (D-449), and
 the `mandatory instant` row was counted then, when D-449 added the entry.
+On 2026-12-27 D-577 and D-578 took out the `frame`, `frame ordinal` and
+`mandatory instant` rows with their entries. They added `due instant`, `h_max`,
+`span` and `step / substep`, whose *n* is not counted yet.
 
 ## D.1 Component model and declaration layer
 
@@ -84,7 +87,6 @@ the `mandatory instant` row was counted then, when D-449 added the entry.
 | algebraic loop | g-algebraic-loop | 2 | B | a genuine cycle in the instantaneous dependency graph |
 | execution order | g-execution-order | 17 | B | the order in which the stage functions run, fixed at build time from the feedthrough graph |
 | flow / RHS | g-flow | 11 | B | `x_deriv`, the continuous derivative function, `f` in the formulas |
-| frame | g-frame | 7 | A | one iteration of the loop: drain, integrate, boundary, publication |
 | fused idiom | g-fused-idiom | 3 | A | compute a law once in a stage, then copy it from `y` |
 | hand-down | g-hand-down | 4 | A | the component's own stage-1 ports, as `y_feedthrough` receives them |
 | hop / dead hop | g-hop | 2 | A | a cycle step through one member, from face to port |
@@ -99,25 +101,28 @@ the `mandatory instant` row was counted then, when D-449 added the entry.
 | boundary | g-boundary | 39 | B | a published consistency point where a snapshot goes out |
 | boundary sequence / macro-sequence | g-boundary-sequence | 23 | B | integrate, project, iterate events to quiescence, then due updates |
 | non-localized | g-non-localized | 8 | A | checked for edges at step boundaries only, no root-finding |
-| chattering / localization budget | g-chattering | 4 | A | the bounded per-frame localization allowance, exhaustion degrading rather than throwing |
+| chattering / localization budget | g-chattering | 4 | A | the bounded localization allowance of one step, exhaustion degrading rather than throwing |
 | trial evaluation | g-trial-evaluation | 3 | A | a guard's value at one instant inside the step |
-| `Δt_base` | g-dt_base | 1 | A | the base tick period, an integer multiple `n·h` |
+| `Δt_base` | g-dt_base | 1 | A | the base tick period, the step of the lattice all discrete rates share |
 | due | g-due | 5 | A | admitted at this boundary by its compiled `(D, Φ)` pair |
+| due instant | g-due-instant | — | A | an instant at which some discrete component is scheduled to run |
 | edge semantics / holding | g-edge-semantics | 7 | A | firing on not-holding → holding transitions, never bare sign changes |
 | firing budget | g-firing-budget | 2 | A | the per-boundary cap on how often each event fires |
 | grid report | g-grid-report | 2 | A | which base ticks the anchors admit, with each constraint's share |
 | guard | g-guard | 29 | B | the declared function defining an event's predicate |
+| `h_max` | g-h_max | — | A | the longest step a run may take, required under every method |
 | harmonic grid | g-harmonic-grid | 3 | A | every discrete period an integer multiple of `Δt_base` |
-| input epoch | g-input-epoch | 3 | A | a maximal span of constant `u`, delimited by frame-top drains |
-| interpolant | g-interpolant | 1 | A | the cubic Hermite continuous extension over the last completed step |
+| input epoch | g-input-epoch | 3 | A | a maximal span of constant `u`, delimited by the drains that open the steps |
+| interpolant | g-interpolant | 1 | A | the cubic Hermite continuous extension over the last completed substep |
 | localized | g-localized | 8 | A | the crossing instant bracketed by root-finding over trial sweeps |
-| mandatory instant | g-mandatory-instant | 7 | A | a frame top or a due instant, which no integration step crosses |
-| pacing / pacer debt | g-pacing | 8 | A | waits inserted between completed frames, never altering the boundary sequence |
+| pacing / pacer debt | g-pacing | 8 | A | waits inserted between completed steps, never altering the boundary sequence |
 | phase (`Φ`) | g-phase | 3 | A | a schedule's offset against its grid, compiled to base ticks |
 | predicate | g-predicate | 7 | B | what a guard defines: a `Bool` form or a sign |
 | prior | g-prior | 6 | A | the event's stored predicate sample from the previous boundary |
 | quiescence | g-quiescence | 5 | A | the fixed point where a round of handlers fires nothing |
-| remainder step | g-remainder-step | 1 | A | the integration from `t*` to the original grid target |
+| remainder substep | g-remainder-substep | 1 | A | the integration from `t*` to the end of the substep it interrupted |
+| span | g-span | — | A | the stretch between two due instants |
+| step / substep | g-step | — | A | one pass of the loop, and what the integrator advances in one accepted attempt |
 | schedule / `Schedule` | g-schedule | 3 | A | the typed per-component `(D, Φ, Δt)` table the `Deployment` carries |
 | state event | g-state-event | 1 | B | an event whose instant is unknown in advance and must be detected |
 | `t*` | g-t | 0 | — | the localized event time, structurally strictly later than `tₙ` |
@@ -166,7 +171,7 @@ the `mandatory instant` row was counted then, when D-449 added the entry.
 | device | g-device | 35 | B | any attached participant in the periphery |
 | diagnostic cell | g-diagnostic-cell | 9 | A | the single-writer ring each writer owns for diagnostics and heartbeat |
 | door | g-door | 5 | A | an entry point that builds a run |
-| drain | g-drain | 20 | A | the frame-top swap that applies staged writes to the root inputs |
+| drain | g-drain | 20 | A | the act that opens a step and applies staged writes to the root inputs |
 | framework status | g-framework-status | 5 | A | the frozen diagnostics value each snapshot carries beside the table |
 | greedy claim | g-greedy-claim | 3 | A | the unclaimed complement, computed by the framework instead of returned |
 | harness cell | g-harness-cell | 4 | A | the always-present staging cell of the harness writer |
@@ -195,15 +200,14 @@ the `mandatory instant` row was counted then, when D-449 added the entry.
 
 | term | anchor | n | class | gloss |
 |---|---|---|---|---|
-| checkpoint | g-checkpoint | 11 | A | the `Model`'s state at a frame top, as one value |
+| checkpoint | g-checkpoint | 11 | A | the `Model`'s state where a run rests, as one value |
 | decimation | g-decimation | 2 | A | the log's keep-every-kth retention policy |
 | fingerprint | g-fingerprint | 4 | A | the structural layout a checkpoint carries and replay checks |
-| frame ordinal | g-frame-ordinal | 1 | A | the trace's key, the frame index a batch replays at |
 | log | g-log | 1 | B | the retained sequence of published snapshots |
 | recorders | g-recorders | 2 | B | the trace and the log jointly |
 | replay | g-replay | 23 | B | the ordinary loop re-driven from the trace |
 | run metadata | g-run-metadata | 1 | B | the trace header's `Deployment` and `t₀`, carrying no stop policy |
-| trace | g-trace | 27 | B | the primary record: drained, writer-tagged batches per frame |
+| trace | g-trace | 27 | B | the primary record: drained, writer-tagged batches, each at its drain's time |
 | trace header | g-trace-header | 10 | B | the trace's fixed preamble: the checkpoint the run's door writes once |
 | trace record | g-trace-record | 0 | — | the retained form of a drained batch |
 | what-if replay | g-what-if-replay | 2 | A | replaying a trace against the same structure with changed parameters |
@@ -294,7 +298,6 @@ Appendix D grouping above.
 | field handle | §7.5, §11.2 |
 | staging cell | §12.7, §14.8 |
 | value-level constructor | §14.1 |
-| frame | §11.1 |
 | anchor | §9.1 |
 | boundary-detected | §2.2, §10.4, §12.5, §8.2, §16 |
 | `Δt_base` | §5.5 |
@@ -331,7 +334,6 @@ Appendix D grouping above.
 | write surface | §11.3, §8.6 |
 | checkpoint | §10.6, §11.2, §11.5, §12.6, §12.7, §13.4, §14, §14.1, §14.5, §14.8, §14.10 |
 | decimation | §11.8 |
-| frame ordinal | §12.7 |
 | what-if replay | §11.5, §12.7 |
 | boundary zero | §10.4, §10.5, §12.4, §12.6, §12.7, §13.4, §14.4, §14.6, §14.8, §14.9, §14.10, §16 |
 | condition | §8.2, §13.3, §13.5, §14.4, §14.5 |
@@ -350,7 +352,7 @@ either defined copularly at its owning section and used bare thereafter, or
 carrying only a differently-worded expansion: `at`/`Scoped`, bad datum,
 blessed, chattering, container children, derived liveness, executable set,
 harness writer, input epoch, measurement seam, one home per datum, operator
-interrupt, orphaned claims, probe value, remainder step, the freeze,
+interrupt, orphaned claims, probe value, remainder substep, the freeze,
 walked/pinned/exempt.
 
 Appendix D's rewrite (2026-10-21) added twenty entries and applied 38 glosses

@@ -31,8 +31,8 @@ in pedagogy is not.
 ## Terms
 
 - **First use per section: gloss + glossary link; bare term afterward.** The
-  gloss is 5–10 words, parenthesized: "the [drain][g-drain] (the frame-top
-  swap that publishes staged device writes into the root inputs)". Every
+  gloss is 5–10 words, parenthesized: "the [drain][g-drain] (the act
+  that opens a step and publishes staged device writes into the root inputs)". Every
   section must be locally re-readable by a reader arriving cold. A term takes
   one glossary link per section, tables included. So does a glossary anchor:
   where an entry bolds several names, as *sweep* bolds interior sweep and
