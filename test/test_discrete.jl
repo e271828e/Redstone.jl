@@ -646,6 +646,12 @@ function discrete_deployment()
                                                       Δt_base = 4))))
         @test d isa DeploymentInvalid && d.parameter === :h_max && d.reason === :range &&
               d.value === 1//2^62 && d.related === 4//1
+        # So is one whose steps an `Int` counts and whose clock's integers do not.
+        far = build(Group((; a = TickCounter()); sample_times = (; a = Relative(2^60))))
+        d = only(diagnostics(failure(() -> Deployment(far; h_max = 2^10, Δt_base = 2^10))))
+        @test d isa DeploymentInvalid && d.parameter === :h_max && d.reason === :range &&
+              d.value === 2^10//1 && d.related === 2^10//1
+        @test Deployment(far; h_max = 2^60, Δt_base = 2^10) isa Deployment
 
         # Cross-validation: one `DeploymentInvalid` per refused deployment, the
         # parameter and the failed relation on the payload.
