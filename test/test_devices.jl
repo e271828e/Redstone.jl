@@ -539,7 +539,7 @@ loop_reanchors(sim) =
 # hold one give every wall time themselves, so no count of theirs rests on the clock.
 # `τ₀` is no round number, so the deadlines round as a run's do.
 const τ₀ = 1.0e5 + 1/3
-function anchored(lead; p = 1.0)
+function anchored_pacer(lead; p = 1.0)
     pacer = Pacer(lead)
     anchor!(pacer, 0.0, p, τ₀)
     pacer, DiagCell(EMPTY_DIAG)
@@ -548,7 +548,7 @@ end
 # The tops among the first `n` of `Δt`-second frames whose deadline is waited for, where
 # the loop is never late.
 function waited_tops(lead, Δt, n; p = 1.0)
-    pacer, cell = anchored(lead; p)
+    pacer, cell = anchored_pacer(lead; p)
     [k for k in 0:n if book_deadline!(pacer, cell, Float64(k * Δt), τ₀) !== nothing]
 end
 
@@ -1001,11 +1001,11 @@ function _test_devices_2()
 
     @testset "a burst opens at the deadline last waited for or missed, and at an anchor (§10.7)" begin
         tops(pacer, cell, ks) = [k for k in ks if book_deadline!(pacer, cell, k / 1000, τ₀) !== nothing]
-        (pacer, cell) = anchored(0.01)
+        (pacer, cell) = anchored_pacer(0.01)
         @test book_deadline!(pacer, cell, 0.004, τ₀ + 0.005) === nothing   # late by 1 ms
         @test pacer.overruns == 1
         @test tops(pacer, cell, 5:30) == [14, 24]
-        (pacer, cell) = anchored(0.01)
+        (pacer, cell) = anchored_pacer(0.01)
         @test isempty(tops(pacer, cell, 1:4))
         reanchor!(pacer, 0.005, 1.0, τ₀ + 0.001)
         @test tops(pacer, cell, 5:30) == [15, 25]
@@ -1026,7 +1026,7 @@ function _test_devices_2()
     end
 
     @testset "an overrun leaves debt that later frames repay (§10.7)" begin
-        (pacer, cell) = anchored(0.01)
+        (pacer, cell) = anchored_pacer(0.01)
         h = 0.02
         book_deadline!(pacer, cell, h, τ₀ + 3h)      # frame 1 took 3h against an h budget
         @test pacer.overruns == 1 && pacer.debt ≈ 2h
@@ -1042,7 +1042,7 @@ function _test_devices_2()
 
     @testset "debt past 100 ms of wall time is forgiven by a re-anchor and a warning, whatever the frame and the pace (§10.7, §11.8)" begin
         for h in (0.001, 0.02, 1.0), p in (1.0, 4.0)
-            (pacer, cell) = anchored(0.01; p)
+            (pacer, cell) = anchored_pacer(0.01; p)
             book_deadline!(pacer, cell, h, τ₀ + h / p + 0.099)
             @test pacer.reanchors == 0 && pacer.debt ≈ 0.099 && isempty(_take!(cell).ring)
             now = τ₀ + 2h / p + 0.101
@@ -1136,7 +1136,7 @@ function _test_devices_2()
 
     # The switch with debt outstanding, which the spawned run above cannot time.
     @testset "the switch to pace = Inf forgives outstanding debt, counted (§10.7, D-269)" begin
-        (pacer, cell) = anchored(0.01)
+        (pacer, cell) = anchored_pacer(0.01)
         control, h = Control(5.0), 0.02
         book_deadline!(pacer, cell, h, τ₀ + 3h)       # frame 1 took 3h against an h budget
         @test pacer.overruns == 1 && pacer.debt ≈ 2h && pacer.forgiven == 0
