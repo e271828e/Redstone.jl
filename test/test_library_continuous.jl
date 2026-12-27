@@ -38,7 +38,7 @@ vector_lag_model() =
 
 # A component's one-state linearization through the root input `in`.
 component_linearization(comp) =
-    (sim = Simulation(fed(comp); Δt_frame = 1//100);
+    (sim = Simulation(fed(comp); h_max = 1//100);
      init!(sim, set(u = (in = 0.0,)));
      linearize(sim, taps(x = (q = get_state("c"),), u = (in = get_input("", :in),))))
 
@@ -227,7 +227,7 @@ function test_library_continuous()
                                (Integrator(x0 = SVector(0.5, 0.5), reset = true), SVector(1.0, -1.0)),
                                (LimitedIntegrator(; vector_limits..., reset = true), SVector(1.0, -1.0)),
                                (LimitedIntegrator(; vector_limits..., reset = true, localized = false), SVector(1.0, -1.0)))
-            sim = Simulation(pulse_reset_model(localized; integrator = integrator, input = input); Δt_frame = 1//10)
+            sim = Simulation(pulse_reset_model(localized; integrator = integrator, input = input); h_max = 1//10)
             bodies_allocate_nothing(sim)
             bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
@@ -237,7 +237,7 @@ function test_library_continuous()
     @testset "the lag models' phase bodies, at Float64 and at ServiceDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (lag_model(SVector(1.0, -1.0)), vector_lag_model())
             @test build(model; activations = (Float64, ServiceDual)) isa Build
-            sim = Simulation(model; Δt_frame = 1//100)
+            sim = Simulation(model; h_max = 1//100)
             bodies_allocate_nothing(sim)
             bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
@@ -250,7 +250,7 @@ function test_library_continuous()
                       vector_double_limited_model(false), lower_double_limited_model(true),
                       lower_double_limited_model(false), vector_lower_double_limited_model(true),
                       vector_lower_double_limited_model(false))
-            sim = Simulation(model; Δt_frame = 1//10)
+            sim = Simulation(model; h_max = 1//10)
             bodies_allocate_nothing(sim)
             bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
@@ -258,12 +258,12 @@ function test_library_continuous()
     end
 
     @testset "the integrator integrates its input, scalar or vector, and linearizes to A = 0, B = 1 (§13.7, §7.2)" begin
-        sim = Simulation(integrator_model(1.0, 2.0); Δt_frame = 1//100)
+        sim = Simulation(integrator_model(1.0, 2.0); h_max = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 0.5)
         @test state(sim, "i") ≈ 2.0 atol = 1e-12
         @test signal(sim, "i") == state(sim, "i")
-        vector_sim = Simulation(integrator_model(SVector(0.0, 1.0), SVector(1.0, -1.0)); Δt_frame = 1//100)
+        vector_sim = Simulation(integrator_model(SVector(0.0, 1.0), SVector(1.0, -1.0)); h_max = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 0.5)
         @test isapprox(state(vector_sim, "i"), SVector(0.5, 0.5); atol = 1e-12)
@@ -289,12 +289,12 @@ function test_library_continuous()
 
     @testset "a rising `reset` writes `x0` once, on the boundary the step's event makes, and again at the next rise (§3.1, §5.3, §10.6, D-141)" begin
         h = 1//10
-        bracket_width = Simulation(pulse_reset_model(true); Δt_frame = h).model.deployment.localization_tol * h    # in time (§10.4)
+        bracket_width = Simulation(pulse_reset_model(true); h_max = h).model.deployment.localization_reltol * h    # in time (§10.4)
         # At t = 0.2, 0.3, 0.5, 0.8 and 1.0: the localized steps reset at 0.25
         # and 0.85, the non-localized ones at the boundaries 0.3 and 0.9.
         for (localized, expected, atol) in ((true, (0.7, 0.55, 0.75, 1.05, 0.65), bracket_width),
                                             (false, (0.7, 0.5, 0.7, 1.0, 0.6), 1e-12))
-            sim = Simulation(pulse_reset_model(localized); Δt_frame = h)
+            sim = Simulation(pulse_reset_model(localized); h_max = h)
             init!(sim, set())
             for (t_plus, x) in zip((2h, h, 2h, 3h, 2h), expected)
                 step!(sim; t_plus = t_plus)
@@ -304,7 +304,7 @@ function test_library_continuous()
         # A `reset` holding at t₀ fires at boundary zero, over the condition's
         # state, and only there.
         held = Simulation(Group((; k = Constant(1.0), r = Constant(true), i = Integrator(x0 = 0.5, reset = true));
-                                local_wires = ("k/y" => "i/u", "r/y" => "i/reset")); Δt_frame = h)
+                                local_wires = ("k/y" => "i/u", "r/y" => "i/reset")); h_max = h)
         init!(held, at("i", set(x = 2.0)))
         @test state(held, "i") === 0.5
         step!(held; t_plus = 3h)
@@ -312,7 +312,7 @@ function test_library_continuous()
     end
 
     @testset "the reset form linearizes as the plain one about a held `reset`, which no tap can seed (§14.10, D-168)" begin
-        sim = Simulation(reset_root_model(); Δt_frame = 1//100)
+        sim = Simulation(reset_root_model(); h_max = 1//100)
         init!(sim, set(u = (in = 0.0, reset = false)))
         linearization = linearize(sim, taps(x = (q = get_state("c"),), u = (in = get_input("", :in),)))
         @test isapprox(linearization.A, [0.0;;]; atol = 1e-12)
@@ -328,7 +328,7 @@ function test_library_continuous()
         policies = only(row for row in build(pulse_reset_model(true; integrator = integrator)).events.components if row.path == "i").policies
         @test length(policies) == 5 && policies.reset === :non_localized
         h = 1//10
-        bracket_width = Simulation(pulse_reset_model(true; integrator = integrator); Δt_frame = h).model.deployment.localization_tol * h
+        bracket_width = Simulation(pulse_reset_model(true; integrator = integrator); h_max = h).model.deployment.localization_reltol * h
         # At t = 0.2, 0.3, 0.5, 0.8 and 1.0: the resets land as the integrator's,
         # the integrator saturates at 0.8, and the second reset frees it from
         # the limit.
@@ -336,7 +336,7 @@ function test_library_continuous()
                                             (false, (0.7, 0.5, 0.7, 1.0, 0.6), 1e-12)),
             leaves_localized in (true, false)
             limited = LimitedIntegrator(lower = 0, upper = 1, x0 = 0.5, reset = true, localized = leaves_localized)
-            sim = Simulation(pulse_reset_model(localized; integrator = limited); Δt_frame = h)
+            sim = Simulation(pulse_reset_model(localized; integrator = limited); h_max = h)
             init!(sim, set())
             for (t_plus, x, code) in zip((2h, h, 2h, 3h, 2h), expected, (0, 0, 0, 1, 0))
                 step!(sim; t_plus = t_plus)
@@ -347,7 +347,7 @@ function test_library_continuous()
         # A reset onto the limit, and one beyond it, land clamped and saturated
         # over the condition's state, and stay there under an outward input.
         for x0 in (1.0, 2.0)
-            held = Simulation(held_reset_model(LimitedIntegrator(lower = 0, upper = 1, x0 = x0, reset = true), 1.0); Δt_frame = h)
+            held = Simulation(held_reset_model(LimitedIntegrator(lower = 0, upper = 1, x0 = x0, reset = true), 1.0); h_max = h)
             init!(held, at("i", set(x = 0.2)))
             @test state(held, "i") === 1.0 && modes(held, "i") === Int8(1)
             step!(held; t_plus = 3h)
@@ -357,7 +357,7 @@ function test_library_continuous()
         # `x0` clamped with its code: no hit event follows to repair either,
         # since the hit guard held already.
         for x0 in (1.0, 2.0)
-            saturated = Simulation(pulse_reset_model(true; integrator = LimitedIntegrator(lower = 0, upper = 1, x0 = x0, reset = true)); Δt_frame = h)
+            saturated = Simulation(pulse_reset_model(true; integrator = LimitedIntegrator(lower = 0, upper = 1, x0 = x0, reset = true)); h_max = h)
             init!(saturated, set())
             step!(saturated; t_plus = 3h)
             @test state(saturated, "i") === 1.0 && modes(saturated, "i") === Int8(1)
@@ -367,13 +367,13 @@ function test_library_continuous()
                                              reset = true, localized = leaves_localized)
             @test build(held_reset_model(vector_integrator, SVector(1.0, 1.0)); activations = (Float64, ServiceDual, ProbeDual)) isa Build
             # Component 2 lands on its limit under an outward input, so it stays there.
-            vector_sim = Simulation(held_reset_model(vector_integrator, SVector(1.0, 1.0)); Δt_frame = h)
+            vector_sim = Simulation(held_reset_model(vector_integrator, SVector(1.0, 1.0)); h_max = h)
             init!(vector_sim, at("i", set(x = SVector(0.2, 0.2))))
             @test state(vector_sim, "i") === SVector(0.5, 1.0) && modes(vector_sim, "i") === SVector{2, Int8}(0, 1)
             step!(vector_sim; t_plus = h)
             @test isapprox(state(vector_sim, "i"), SVector(0.6, 1.0); atol = 1e-12) && modes(vector_sim, "i") === SVector{2, Int8}(0, 1)
             # An inward input frees the component its reset landed on the limit.
-            inward = Simulation(held_reset_model(vector_integrator, SVector(1.0, -1.0)); Δt_frame = h)
+            inward = Simulation(held_reset_model(vector_integrator, SVector(1.0, -1.0)); h_max = h)
             init!(inward, at("i", set(x = SVector(0.2, 0.2))))
             @test modes(inward, "i") === SVector{2, Int8}(0, 0)
         end
@@ -385,17 +385,17 @@ function test_library_continuous()
     end
 
     @testset "the lag relaxes to its input at 1/τ, and linearizes to A = -1/τ, B = 1/τ (§13.7, §7.2)" begin
-        sim = Simulation(lag_model(1.0); Δt_frame = 1//100)
+        sim = Simulation(lag_model(1.0); h_max = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 1.0)
         @test state(sim, "l") ≈ 1 - exp(-2) rtol = 1e-7
         @test signal(sim, "l") == state(sim, "l")
-        vector_sim = Simulation(lag_model(SVector(1.0, -2.0)); Δt_frame = 1//100)
+        vector_sim = Simulation(lag_model(SVector(1.0, -2.0)); h_max = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1.0)
         @test isapprox(state(vector_sim, "l"), (1 - exp(-2)) * SVector(1.0, -2.0); rtol = 1e-7)
         # `τ` broadcasts with `x0`, so each component relaxes at its own rate.
-        rates_sim = Simulation(vector_lag_model(); Δt_frame = 1//100)
+        rates_sim = Simulation(vector_lag_model(); h_max = 1//100)
         init!(rates_sim, set())
         step!(rates_sim; t_plus = 1.0)
         @test isapprox(state(rates_sim, "l"), SVector(1 - exp(-2), -2 * (1 - exp(-4))); rtol = 1e-7)
@@ -411,13 +411,13 @@ function test_library_continuous()
         # The step's jump carries its own boundary, so the non-localized
         # departure fires there too.
         for localized in (true, false)
-            sim = Simulation(limited_model(localized); Δt_frame = 1//10)
+            sim = Simulation(limited_model(localized); h_max = 1//10)
             init!(sim, set())
             step!(sim; t_plus = 0.7)
             @test state(sim, "li") == 0.5 && modes(sim, "li") === Int8(1)
             @test signal(sim, "li", :saturation) === modes(sim, "li")
             step!(sim; t_plus = 1.3)
-            bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time (§10.4)
+            bracket_width = sim.model.deployment.localization_reltol * sim.model.deployment.h_max    # in time (§10.4)
             @test state(sim, "li") ≈ -0.45 atol = bracket_width
             @test modes(sim, "li") === Int8(0)
             @test signal(sim, "li", :saturation) === modes(sim, "li")
@@ -427,17 +427,17 @@ function test_library_continuous()
         end
         # The derivative reads the mode, so the Jacobian does too.
         @test isapprox(component_linearization(LimitedIntegrator(lower = -1.0, upper = 0.5)).B, [1.0;;]; atol = 1e-12)
-        rig = Simulation(fed(LimitedIntegrator(lower = -1.0, upper = 0.5)); Δt_frame = 1//10)
+        rig = Simulation(fed(LimitedIntegrator(lower = -1.0, upper = 0.5)); h_max = 1//10)
         init!(rig, set(u = (in = 1.0,)))
         step!(rig; t_plus = 0.7)
         @test state(rig, "c") == 0.5 && modes(rig, "c") === Int8(1)
         linearization = linearize(rig, taps(x = (q = get_state("c"),), u = (in = get_input("", :in),)))
         @test isapprox(linearization.B, [0.0;;]; atol = 1e-12)
         # An `x0` outside the limits is clamped at boundary zero (§10.6).
-        clamped = Simulation(fed(LimitedIntegrator(x0 = 2.0, lower = -1.0, upper = 0.5)); Δt_frame = 1//10)
+        clamped = Simulation(fed(LimitedIntegrator(x0 = 2.0, lower = -1.0, upper = 0.5)); h_max = 1//10)
         init!(clamped, set(u = (in = 1.0,)))
         @test state(clamped, "c") == 0.5 && modes(clamped, "c") === Int8(1)
-        clamped_lower = Simulation(fed(LimitedIntegrator(x0 = -2.0, lower = -1.0, upper = 0.5)); Δt_frame = 1//10)
+        clamped_lower = Simulation(fed(LimitedIntegrator(x0 = -2.0, lower = -1.0, upper = 0.5)); h_max = 1//10)
         init!(clamped_lower, set(u = (in = -1.0,)))
         @test state(clamped_lower, "c") == -1.0 && modes(clamped_lower, "c") === Int8(-1)
         @test LimitedIntegrator(lower = -1, upper = 0.5) isa LimitedIntegrator{Float64}
@@ -449,7 +449,7 @@ function test_library_continuous()
         for (level, lower, upper, limit, saturation) in ((1.0, -1.0, 0.5, 0.5, Int8(1)),
                                                          (-1.0, -0.5, 1.0, -0.5, Int8(-1))),
             localized in (true, false)
-            sim = Simulation(zero_input_model(level, lower, upper, localized); Δt_frame = 1//10)
+            sim = Simulation(zero_input_model(level, lower, upper, localized); h_max = 1//10)
             init!(sim, set())
             step!(sim; t_plus = 3.0)
             @test state(sim, "li") == limit && modes(sim, "li") === saturation
@@ -463,7 +463,7 @@ function test_library_continuous()
         # from 1.05 component 2's input is exactly zero, which tells a leave
         # guard reading its own component from one reading the first.
         for localized in (true, false)
-            sim = Simulation(vector_limited_model(localized); Δt_frame = 1//10)
+            sim = Simulation(vector_limited_model(localized); h_max = 1//10)
             init!(sim, set())
             step!(sim; t_plus = 0.4)
             @test state(sim, "li")[1] ≈ 0.4 atol = 1e-12
@@ -475,7 +475,7 @@ function test_library_continuous()
             @test modes(sim, "li") == SVector{2, Int8}(1, 1)
             @test signal(sim, "li", :saturation) === modes(sim, "li")
             step!(sim; t_plus = 1.3)
-            bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time (§10.4)
+            bracket_width = sim.model.deployment.localization_reltol * sim.model.deployment.h_max    # in time (§10.4)
             @test state(sim, "li")[1] ≈ -0.45 atol = bracket_width
             @test state(sim, "li")[2] == 0.8
             @test modes(sim, "li") == SVector{2, Int8}(0, 1)
@@ -492,7 +492,7 @@ function test_library_continuous()
 
     @testset "the vector limited integrator linearizes each component by its own mode (§7.2, §14.10, D-276, D-313)" begin
         # At 0.7 component 1 is clamped at its upper limit and component 2 is free.
-        rig = Simulation(fed(LimitedIntegrator(lower = SVector(-1.0, -1.0), upper = SVector(0.5, 0.8))); Δt_frame = 1//10)
+        rig = Simulation(fed(LimitedIntegrator(lower = SVector(-1.0, -1.0), upper = SVector(0.5, 0.8))); h_max = 1//10)
         init!(rig, set(u = (in = SVector(1.0, 0.0),)))
         step!(rig; t_plus = 0.7)
         linearization = linearize(rig, taps(x = (q1 = get_state("c", "[1]"), q2 = get_state("c", "[2]")),
@@ -506,21 +506,21 @@ function test_library_continuous()
             limit = side * 0.02
             code = Int8(side)
             for model in (dip_across_boundary_model(side, localized), dip_across_boundary_model(side, localized; reset = true))
-                sim = Simulation(model; Δt_frame = 1//2)
+                sim = Simulation(model; h_max = 1//2)
                 init!(sim, set())
                 step!(sim; t_plus = 1.0)
                 @test state(sim, "li") === limit && modes(sim, "li") === code
                 step!(sim; t_plus = 1.0)
                 @test state(sim, "li") === limit && modes(sim, "li") === code
             end
-            split = Simulation(dip_in_split_step_model(side, localized); Δt_frame = 1//1)
+            split = Simulation(dip_in_split_step_model(side, localized); h_max = 1//1)
             init!(split, set())
             step!(split; t_plus = 1.0)
             @test state(split, "li") === limit && modes(split, "li") === code
             # Over a vector, each guard reads its own component.
             for index in (1, 2)
                 other = 3 - index
-                vector_sim = Simulation(vector_dip_model(side, index, localized); Δt_frame = 1//2)
+                vector_sim = Simulation(vector_dip_model(side, index, localized); h_max = 1//2)
                 init!(vector_sim, set())
                 step!(vector_sim; t_plus = 0.5)
                 # The non-localized leave frees it on the limit at the boundary,
@@ -535,16 +535,16 @@ function test_library_continuous()
             # A component freed from its limit stays free and leaves it.
             for index in (1, 2)
                 other = 3 - index
-                leaving = Simulation(vector_leave_model(side, index, localized); Δt_frame = 1//10)
+                leaving = Simulation(vector_leave_model(side, index, localized); h_max = 1//10)
                 init!(leaving, set())
                 step!(leaving; t_plus = 2.0)
-                bracket_width = leaving.model.deployment.localization_tol * leaving.model.deployment.Δt_frame    # in time (§10.4)
+                bracket_width = leaving.model.deployment.localization_reltol * leaving.model.deployment.h_max    # in time (§10.4)
                 @test state(leaving, "li")[index] ≈ side * (0.02 - 0.95) atol = bracket_width
                 @test state(leaving, "li")[other] ≈ side * 2.0 atol = bracket_width
                 @test modes(leaving, "li") == SVector{2, Int8}(0, 0)
             end
             # A slow departure: `x` rounds back onto the limit and keeps leaving.
-            slow = Simulation(slow_single_departure_model(side, localized); Δt_frame = 1//1000)
+            slow = Simulation(slow_single_departure_model(side, localized); h_max = 1//1000)
             init!(slow, set())
             step!(slow; t_plus = 2.0)
             @test state(slow, "li") - side * 1.0 ≈ -side * 1e-10 / 2 atol = 1e-13
@@ -556,7 +556,7 @@ function test_library_continuous()
         for localized in (true, false), (limit, lower, upper, code) in ((0.5, -1.0, 0.5, Int8(1)), (-1.0, -1.0, 0.5, Int8(-1)))
             side = Float64(code)
             start(input) = begin
-                rig = Simulation(fed(LimitedIntegrator(x0 = limit, lower = lower, upper = upper, localized = localized)); Δt_frame = 1//10)
+                rig = Simulation(fed(LimitedIntegrator(x0 = limit, lower = lower, upper = upper, localized = localized)); h_max = 1//10)
                 init!(rig, set(u = (in = input,)))
                 (state(rig, "c"), modes(rig, "c"))
             end
@@ -586,12 +586,12 @@ function test_library_continuous()
         # The integrator reaches 0.4 at t = 0.5 and leaves it at the input's
         # zero, 1.05, or at the boundary 1.1: θ = 0.5 and a = 1, so the offset
         # is a h² (1 - θ)² / 2 = 0.00125.
-        localized_sim = Simulation(ramp_limited_model(true); Δt_frame = 1//10)
+        localized_sim = Simulation(ramp_limited_model(true); h_max = 1//10)
         init!(localized_sim, set())
         step!(localized_sim; t_plus = 3.0)
-        bracket_width = localized_sim.model.deployment.localization_tol * localized_sim.model.deployment.Δt_frame    # in time (§10.4)
+        bracket_width = localized_sim.model.deployment.localization_reltol * localized_sim.model.deployment.h_max    # in time (§10.4)
         @test state(localized_sim, "li") ≈ 0.4 - 1.95^2 / 2 atol = bracket_width
-        non_localized_sim = Simulation(ramp_limited_model(false); Δt_frame = 1//10)
+        non_localized_sim = Simulation(ramp_limited_model(false); h_max = 1//10)
         init!(non_localized_sim, set())
         step!(non_localized_sim; t_plus = 3.0)
         @test state(non_localized_sim, "li") ≈ -1.5 atol = 1e-12    # RK4 is exact on the quadratic
@@ -604,14 +604,14 @@ function test_library_continuous()
         # The step's jump carries its own boundary, so both policies leave at
         # 1.05: q = 0.5 - (t - 1.05)² / 2 and v = -(t - 1.05) from there.
         for localized in (true, false)
-            sim = Simulation(double_limited_model(localized); Δt_frame = 1//10)
+            sim = Simulation(double_limited_model(localized); h_max = 1//10)
             init!(sim, set())
             step!(sim; t_plus = 1.0)
             @test state(sim, "li") === (q = 0.5, v = 0.0) && modes(sim, "li") === Int8(1)
             @test signal(sim, "li", :velocity) === 0.0
             @test signal(sim, "li", :saturation) === modes(sim, "li")
             step!(sim; t_plus = 1.0)
-            bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time (§10.4)
+            bracket_width = sim.model.deployment.localization_reltol * sim.model.deployment.h_max    # in time (§10.4)
             @test state(sim, "li").q ≈ 0.5 - 0.95^2 / 2 atol = bracket_width
             @test state(sim, "li").v ≈ -0.95 atol = bracket_width
             @test modes(sim, "li") === Int8(0)
@@ -622,12 +622,12 @@ function test_library_continuous()
         end
         # The derivative reads the mode, so the Jacobian does too.
         double_taps = taps(x = (q = get_state("c", "q"), v = get_state("c", "v")), u = (in = get_input("", :in),))
-        free_rig = Simulation(fed(LimitedDoubleIntegrator(lower = -1.0, upper = 0.5)); Δt_frame = 1//10)
+        free_rig = Simulation(fed(LimitedDoubleIntegrator(lower = -1.0, upper = 0.5)); h_max = 1//10)
         init!(free_rig, set(u = (in = 0.0,)))
         free_linearization = linearize(free_rig, double_taps)
         @test isapprox(free_linearization.A, [0.0 1.0; 0.0 0.0]; atol = 1e-12)
         @test isapprox(free_linearization.B, [0.0; 1.0;;]; atol = 1e-12)
-        rig = Simulation(fed(LimitedDoubleIntegrator(lower = -1.0, upper = 0.5)); Δt_frame = 1//10)
+        rig = Simulation(fed(LimitedDoubleIntegrator(lower = -1.0, upper = 0.5)); h_max = 1//10)
         init!(rig, set(u = (in = 1.0,)))
         step!(rig; t_plus = 1.5)
         @test state(rig, "c") === (q = 0.5, v = 0.0) && modes(rig, "c") === Int8(1)
@@ -635,10 +635,10 @@ function test_library_continuous()
         @test isapprox(saturated_linearization.A, zeros(2, 2); atol = 1e-12)
         @test isapprox(saturated_linearization.B, zeros(2, 1); atol = 1e-12)
         # A `q0` outside the limits is clamped at boundary zero, `v0` zeroed (§10.6).
-        clamped = Simulation(fed(LimitedDoubleIntegrator(q0 = 2.0, v0 = 3.0, lower = -1.0, upper = 0.5)); Δt_frame = 1//10)
+        clamped = Simulation(fed(LimitedDoubleIntegrator(q0 = 2.0, v0 = 3.0, lower = -1.0, upper = 0.5)); h_max = 1//10)
         init!(clamped, set(u = (in = 1.0,)))
         @test state(clamped, "c") === (q = 0.5, v = 0.0) && modes(clamped, "c") === Int8(1)
-        clamped_lower = Simulation(fed(LimitedDoubleIntegrator(q0 = -2.0, v0 = -3.0, lower = -1.0, upper = 0.5)); Δt_frame = 1//10)
+        clamped_lower = Simulation(fed(LimitedDoubleIntegrator(q0 = -2.0, v0 = -3.0, lower = -1.0, upper = 0.5)); h_max = 1//10)
         init!(clamped_lower, set(u = (in = -1.0,)))
         @test state(clamped_lower, "c") === (q = -1.0, v = 0.0) && modes(clamped_lower, "c") === Int8(-1)
     end
@@ -647,7 +647,7 @@ function test_library_continuous()
         for localized in (true, false), side in (1, -1)
             limit = side * CASCADE_LIMIT
             code = Int8(side)
-            sim = Simulation(cascade_return_model(side, localized); Δt_frame = 1//10)
+            sim = Simulation(cascade_return_model(side, localized); h_max = 1//10)
             init!(sim, set())
             step!(sim; t_plus = 0.6)
             @test state(sim, "li") === (q = limit, v = 0.0) && modes(sim, "li") === code
@@ -656,7 +656,7 @@ function test_library_continuous()
             # Over a vector, each guard reads its own component.
             for index in (1, 2)
                 other = 3 - index
-                vector_sim = Simulation(vector_cascade_return_model(side, index, localized); Δt_frame = 1//10)
+                vector_sim = Simulation(vector_cascade_return_model(side, index, localized); h_max = 1//10)
                 init!(vector_sim, set())
                 step!(vector_sim; t_plus = 1.0)
                 @test state(vector_sim, "li").q[index] === limit && state(vector_sim, "li").v[index] === 0.0
@@ -665,7 +665,7 @@ function test_library_continuous()
                 @test modes(vector_sim, "li")[index] === code && modes(vector_sim, "li")[other] === Int8(0)
             end
             # A slow departure: `q` rounds back onto the limit, and `v` keeps growing.
-            slow = Simulation(slow_departure_model(side, localized); Δt_frame = 1//1000)
+            slow = Simulation(slow_departure_model(side, localized); h_max = 1//1000)
             init!(slow, set())
             step!(slow; t_plus = 2.0)
             @test state(slow, "li").v ≈ -side * 5e-11 atol = 1e-13
@@ -677,7 +677,7 @@ function test_library_continuous()
         for localized in (true, false), (limit, lower, upper, code) in ((0.5, -1.0, 0.5, Int8(1)), (-1.0, -1.0, 0.5, Int8(-1)))
             side = Float64(code)
             start(v0, input) = begin
-                rig = Simulation(fed(LimitedDoubleIntegrator(q0 = limit, v0 = v0, lower = lower, upper = upper, localized = localized)); Δt_frame = 1//10)
+                rig = Simulation(fed(LimitedDoubleIntegrator(q0 = limit, v0 = v0, lower = lower, upper = upper, localized = localized)); h_max = 1//10)
                 init!(rig, set(u = (in = input,)))
                 (state(rig, "c"), modes(rig, "c"))
             end
@@ -695,12 +695,12 @@ function test_library_continuous()
         # Both policies leave at 1.05: q = -0.5 + (t - 1.05)² / 2 and
         # v = t - 1.05 from there.
         for localized in (true, false)
-            sim = Simulation(lower_double_limited_model(localized); Δt_frame = 1//10)
+            sim = Simulation(lower_double_limited_model(localized); h_max = 1//10)
             init!(sim, set())
             step!(sim; t_plus = 1.0)
             @test state(sim, "li") === (q = -0.5, v = 0.0) && modes(sim, "li") === Int8(-1)
             step!(sim; t_plus = 1.0)
-            bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time (§10.4)
+            bracket_width = sim.model.deployment.localization_reltol * sim.model.deployment.h_max    # in time (§10.4)
             @test state(sim, "li").q ≈ -0.5 + 0.95^2 / 2 atol = bracket_width
             @test state(sim, "li").v ≈ 0.95 atol = bracket_width
             @test modes(sim, "li") === Int8(0)
@@ -712,10 +712,10 @@ function test_library_continuous()
         # fires in one round and the leave in the next, so the integrator leaves
         # the limit from rest, q = 0.5 - (t - 2 + √3)² / 2.
         for localized in (true, false)
-            rig = Simulation(fed(LimitedDoubleIntegrator(v0 = 2.0, lower = -1.0, upper = 0.5, localized = localized)); Δt_frame = 1//10)
+            rig = Simulation(fed(LimitedDoubleIntegrator(v0 = 2.0, lower = -1.0, upper = 0.5, localized = localized)); h_max = 1//10)
             init!(rig, set(u = (in = -1.0,)))
             step!(rig; t_plus = 1.0)
-            bracket_width = rig.model.deployment.localization_tol * rig.model.deployment.Δt_frame    # in time (§10.4)
+            bracket_width = rig.model.deployment.localization_reltol * rig.model.deployment.h_max    # in time (§10.4)
             @test modes(rig, "c") === Int8(0)
             @test state(rig, "c").q ≈ 0.5 - (sqrt(3) - 1)^2 / 2 atol = bracket_width
             @test state(rig, "c").v ≈ 1 - sqrt(3) atol = bracket_width
@@ -727,7 +727,7 @@ function test_library_continuous()
         for (level, lower, upper, limit, saturation) in ((1.0, -1.0, 0.5, 0.5, Int8(1)),
                                                          (-1.0, -0.5, 1.0, -0.5, Int8(-1))),
             localized in (true, false)
-            sim = Simulation(zero_input_double_model(level, lower, upper, localized); Δt_frame = 1//10)
+            sim = Simulation(zero_input_double_model(level, lower, upper, localized); h_max = 1//10)
             init!(sim, set())
             step!(sim; t_plus = 3.0)
             @test state(sim, "li") === (q = limit, v = 0.0) && modes(sim, "li") === saturation
@@ -740,7 +740,7 @@ function test_library_continuous()
         # is exactly zero, which tells a leave guard reading its own component
         # from one reading the first.
         for localized in (true, false)
-            sim = Simulation(vector_double_limited_model(localized); Δt_frame = 1//10)
+            sim = Simulation(vector_double_limited_model(localized); h_max = 1//10)
             init!(sim, set())
             step!(sim; t_plus = 0.9)
             @test state(sim, "li").q[1] ≈ 0.405 atol = 1e-12
@@ -752,7 +752,7 @@ function test_library_continuous()
             @test state(sim, "li") === (q = SVector(0.5, 0.8), v = SVector(0.0, 0.0))
             @test modes(sim, "li") == SVector{2, Int8}(1, 1)
             step!(sim; t_plus = 1.0)
-            bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time (§10.4)
+            bracket_width = sim.model.deployment.localization_reltol * sim.model.deployment.h_max    # in time (§10.4)
             @test state(sim, "li").q[1] ≈ 0.5 - 0.95^2 / 2 atol = bracket_width
             @test state(sim, "li").v[1] ≈ -0.95 atol = bracket_width
             @test state(sim, "li").q[2] == 0.8 && state(sim, "li").v[2] == 0.0
@@ -766,7 +766,7 @@ function test_library_continuous()
         # At 0.9 only component 2 is clamped, at its lower limit, while
         # component 1 is free and checked.
         for localized in (true, false)
-            sim = Simulation(vector_lower_double_limited_model(localized); Δt_frame = 1//10)
+            sim = Simulation(vector_lower_double_limited_model(localized); h_max = 1//10)
             init!(sim, set())
             step!(sim; t_plus = 0.9)
             @test state(sim, "li").q[1] ≈ 0.405 atol = 1e-12
@@ -777,7 +777,7 @@ function test_library_continuous()
             @test state(sim, "li") === (q = SVector(0.5, -0.8), v = SVector(0.0, 0.0))
             @test modes(sim, "li") == SVector{2, Int8}(1, -1)
             step!(sim; t_plus = 1.0)
-            bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time (§10.4)
+            bracket_width = sim.model.deployment.localization_reltol * sim.model.deployment.h_max    # in time (§10.4)
             @test state(sim, "li").q[1] ≈ 0.5 - 0.95^2 / 2 atol = bracket_width
             @test state(sim, "li").v[1] ≈ -0.95 atol = bracket_width
             @test state(sim, "li").q[2] ≈ -0.34875 atol = bracket_width
@@ -813,13 +813,13 @@ function test_library_continuous()
         # non-localized leave fires δ = (1 - θ) h = 0.05 later. Exact from
         # t_c, v = -a τ² / 2 and q = 0.15 - a τ³ / 6, τ = t - t_c; freed at δ,
         # v = -a (τ² - δ²) / 2, and q integrates the constant offset.
-        localized_sim = Simulation(ramp_double_limited_model(true); Δt_frame = 1//10)
+        localized_sim = Simulation(ramp_double_limited_model(true); h_max = 1//10)
         init!(localized_sim, set())
         step!(localized_sim; t_plus = 3.0)
-        bracket_width = localized_sim.model.deployment.localization_tol * localized_sim.model.deployment.Δt_frame    # in time (§10.4)
+        bracket_width = localized_sim.model.deployment.localization_reltol * localized_sim.model.deployment.h_max    # in time (§10.4)
         @test state(localized_sim, "li").q ≈ 0.15 - 1.95^3 / 6 atol = bracket_width
         @test state(localized_sim, "li").v ≈ -1.95^2 / 2 atol = bracket_width
-        non_localized_sim = Simulation(ramp_double_limited_model(false); Δt_frame = 1//10)
+        non_localized_sim = Simulation(ramp_double_limited_model(false); h_max = 1//10)
         init!(non_localized_sim, set())
         step!(non_localized_sim; t_plus = 3.0)
         δ, τ = 0.05, 1.95
@@ -830,7 +830,7 @@ function test_library_continuous()
 
     @testset "the servo loop saturates its controller, leaves the limit and settles on its reference (§13.7)" begin
         @test build(servo_loop(true); activations = (Float64, ServiceDual)) isa Build
-        sim = Simulation(servo_loop(true); Δt_frame = 1//100)
+        sim = Simulation(servo_loop(true); h_max = 1//100)
         init!(sim, set())
         # To t = 1, 2, 2.5, 4, 5, 10 and 40: the controller hits its upper limit
         # near t = 2.04 and leaves it near t = 3.15.
@@ -842,7 +842,7 @@ function test_library_continuous()
         end
         @test signal(sim, "plant") ≈ 1.0 atol = 1e-3
         # Non-localized, the departure moves by up to one step.
-        non_localized_sim = Simulation(servo_loop(false); Δt_frame = 1//100)
+        non_localized_sim = Simulation(servo_loop(false); h_max = 1//100)
         init!(non_localized_sim, set())
         step!(non_localized_sim; t_plus = 40.0)
         @test signal(non_localized_sim, "plant") ≈ 1.0 atol = 1e-3

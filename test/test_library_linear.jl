@@ -64,7 +64,7 @@ function test_library_linear()
                       fed_by(Constant(1.0), DiscreteTransferFunction(num = (0.5,), den = (1, -0.5))),
                       fed_by(Constant(1.0), DiscreteTransferFunction(num = (1, -0.9), den = (1, -0.5))))
             @test build(model; activations = (Float64, ServiceDual)) isa Build
-            sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
+            sim = Simulation(model; h_max = 1//10, Δt_base = 1//10)
             bodies_allocate_nothing(sim)
             bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
@@ -77,7 +77,7 @@ function test_library_linear()
                       feedback_loop(0.0), fed_by(Constant(1.0), StateSpace(; scalar_direct()...)),
                       fed_by(Constant(1.0), lag_form()), lead_lag_loop())
             @test build(model; activations = (Float64, ServiceDual)) isa Build
-            sim = Simulation(model; Δt_frame = 1//100)
+            sim = Simulation(model; h_max = 1//100)
             bodies_allocate_nothing(sim)
             bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
@@ -85,7 +85,7 @@ function test_library_linear()
     end
 
     @testset "the state space linearizes to its own matrices at any operating point, over scalar or vector ports (§13.7, §14.10, D-313)" begin
-        sim = Simulation(linear_root_model(two_state_system()); Δt_frame = 1//100)
+        sim = Simulation(linear_root_model(two_state_system()); h_max = 1//100)
         init!(sim, set(u = (in = SVector(1.0, -1.0),)))
         step!(sim; t_plus = 0.3)
         linearization = linearize(sim, taps(x = (q1 = get_state("c", "[1]"), q2 = get_state("c", "[2]")),
@@ -103,7 +103,7 @@ function test_library_linear()
               (linearization.A, linearization.B, linearization.C, linearization.D)
         # The state is an `SVector` at every size, so a scalar system's tap
         # takes an index step.
-        scalar_sim = Simulation(fed(StateSpace(A = [-2.0;;], B = [3.0;;], C = [1.0;;])); Δt_frame = 1//100)
+        scalar_sim = Simulation(fed(StateSpace(A = [-2.0;;], B = [3.0;;], C = [1.0;;])); h_max = 1//100)
         init!(scalar_sim, set(u = (in = 0.0,)))
         scalar_linearization = linearize(scalar_sim, taps(x = (q = get_state("c", "[1]"),),
                                                           u = (in = get_input("", :in),)))
@@ -130,7 +130,7 @@ function test_library_linear()
 
     @testset "the state space runs from `x0` and walks under `Dual` (§7.2, §13.7)" begin
         scalar_model = fed_by(Constant(1.0), StateSpace(A = [-1.0;;], B = [1.0;;], C = [1.0;;], x0 = 2))
-        sim = Simulation(scalar_model; Δt_frame = 1//100)
+        sim = Simulation(scalar_model; h_max = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 1.0)
         @test state(sim, "c")[1] ≈ 1 + exp(-1) rtol = 1e-7
@@ -157,7 +157,7 @@ function test_library_linear()
     end
 
     @testset "the transfer function of the lag matches `FirstOrderLag` (§13.7)" begin
-        sim = Simulation(lag_pair_model(); Δt_frame = 1//100)
+        sim = Simulation(lag_pair_model(); h_max = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 0.3)
         @test signal(sim, "tf") ≈ signal(sim, "l") rtol = 1e-12
@@ -169,7 +169,7 @@ function test_library_linear()
     end
 
     @testset "the lead-lag and the second-order system linearize to their transfer functions (§14.10, D-313)" begin
-        sim = Simulation(linear_root_model(lead_lag()); Δt_frame = 1//100)
+        sim = Simulation(linear_root_model(lead_lag()); h_max = 1//100)
         init!(sim, set(u = (in = 0.0,)))
         linearization = linearize(sim, taps(x = (q = get_state("c", "[1]"),), u = (in = get_input("", :in),),
                                             y = (out = get_output("", :out),)))
@@ -177,7 +177,7 @@ function test_library_linear()
         @test isapprox(linearization.B, [1.0;;]; atol = 1e-12)
         @test isapprox(linearization.C, [-3.0;;]; atol = 1e-12)
         @test isapprox(linearization.D, [1.0;;]; atol = 1e-12)
-        second_sim = Simulation(linear_root_model(second_order()); Δt_frame = 1//100)
+        second_sim = Simulation(linear_root_model(second_order()); h_max = 1//100)
         init!(second_sim, set(u = (in = 0.0,)))
         (; A, B, C, D) = linearize(second_sim, taps(x = (q1 = get_state("c", "[1]"), q2 = get_state("c", "[2]")),
                                                     u = (in = get_input("", :in),), y = (out = get_output("", :out),)))
@@ -188,7 +188,7 @@ function test_library_linear()
     end
 
     @testset "the transfer function starts at rest or at the steady state for `u0`, and refuses an improper function or an origin pole with `u0` (§13.7)" begin
-        sim = Simulation(linear_root_model(TransferFunction(num = (1,), den = (0.5, 1), u0 = 3.0)); Δt_frame = 1//100)
+        sim = Simulation(linear_root_model(TransferFunction(num = (1,), den = (0.5, 1), u0 = 3.0)); h_max = 1//100)
         init!(sim, set(u = (in = 3.0,)))
         @test signal(sim, "c") == 3.0
         step!(sim; t_plus = 1.0)
@@ -196,7 +196,7 @@ function test_library_linear()
         # A pole at the origin starts at rest.
         origin_pole = TransferFunction(num = (1,), den = (1, 0))
         @test origin_pole isa TransferFunction{1, false}
-        origin_sim = Simulation(fed_by(Constant(1.0), origin_pole); Δt_frame = 1//100)
+        origin_sim = Simulation(fed_by(Constant(1.0), origin_pole); h_max = 1//100)
         init!(origin_sim, set())
         step!(origin_sim; t_plus = 1.0)
         @test signal(origin_sim, "c") ≈ 1.0 rtol = 1e-12
@@ -223,7 +223,7 @@ function test_library_linear()
         # The gain scales the numerator alone, vectors qualify, and `u0` reaches `G(0) u0`.
         scaled = TransferFunction(zeros = [-1], poles = [-2, -3], gain = 6, u0 = 2.0)
         @test scaled.num == (6.0, 6.0) && scaled.den == (1.0, 5.0, 6.0)
-        sim = Simulation(linear_root_model(scaled); Δt_frame = 1//100)
+        sim = Simulation(linear_root_model(scaled); h_max = 1//100)
         init!(sim, set(u = (in = 2.0,)))
         @test signal(sim, "c") ≈ 2.0 rtol = 1e-12
         # The discrete twin takes the same spelling, the roots in `z`.
@@ -264,7 +264,7 @@ function test_library_linear()
     @testset "the pair in `z` mirrors the continuous pair over `AbstractDiscreteLinearSystem`, with `D` picking the stage (§13.7, §5.3, D-313)" begin
         system = DiscreteStateSpace(A = [0.5;;], B = [1.0;;], C = [1.0;;])
         @test typeof(system) === DiscreteStateSpace{1, 1, 1, false, 1, 1, 1, 1}
-        sim = Simulation(fed_by(Constant(1.0), system); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(fed_by(Constant(1.0), system); h_max = 1//100, Δt_base = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 5//100)
         @test signal(sim, "c") == 2(1 - 0.5^5)
@@ -281,7 +281,7 @@ function test_library_linear()
         two_state = DiscreteStateSpace(A = [0.5 0.1; 0 0.8], B = [1 0; 0 1], C = [1 0; 0 1])
         @test u_types(two_state) == SVector{2, Float64} && y_types(two_state) == SVector{2, Float64}
         two_state_model = fed_by(Constant(SVector(1.0, 1.0)), two_state)
-        two_state_sim = Simulation(two_state_model; Δt_frame = 1//100, Δt_base = 1//100)
+        two_state_sim = Simulation(two_state_model; h_max = 1//100, Δt_base = 1//100)
         init!(two_state_sim, set())
         step!(two_state_sim; t_plus = 3//100)
         @test isapprox(signal(two_state_sim, "c"), SVector(1.98, 2.44); atol = 1e-12)
@@ -293,7 +293,7 @@ function test_library_linear()
         system = Redstone.Library.held(strict)
         @test system.A == [0.5;;] && system.B == [1.0;;] && system.C == [0.5;;] && system.D == [0.0;;]
         @test typeof(strict) === DiscreteTransferFunction{1, false, 1, 2, 1}
-        sim = Simulation(fed_by(Constant(1.0), strict); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(fed_by(Constant(1.0), strict); h_max = 1//100, Δt_base = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 5//100)
         @test signal(sim, "c") == 0.96875
@@ -301,7 +301,7 @@ function test_library_linear()
         # The steady state solves `(I - A) q = B u0`, so `out` starts at `G(1) u0`.
         steady = DiscreteTransferFunction(num = (0.5,), den = (1, -0.5), u0 = 2.0)
         @test Redstone.Library.held(steady).s0 == SVector(4.0)
-        steady_sim = Simulation(fed_by(Constant(2.0), steady); Δt_frame = 1//100, Δt_base = 1//100)
+        steady_sim = Simulation(fed_by(Constant(2.0), steady); h_max = 1//100, Δt_base = 1//100)
         init!(steady_sim, set())
         @test signal(steady_sim, "c") == 2.0
         step!(steady_sim; t_plus = 1)
@@ -309,7 +309,7 @@ function test_library_linear()
         # At this pole `I - A` differs from `A`, which the pole at 0.5 cannot show.
         slow = DiscreteTransferFunction(num = (0.2,), den = (1, -0.8), u0 = 2.0)
         @test isapprox(Redstone.Library.held(slow).s0, SVector(10.0); atol = 1e-12)
-        slow_sim = Simulation(fed_by(Constant(2.0), slow); Δt_frame = 1//100, Δt_base = 1//100)
+        slow_sim = Simulation(fed_by(Constant(2.0), slow); h_max = 1//100, Δt_base = 1//100)
         init!(slow_sim, set())
         @test signal(slow_sim, "c") ≈ 2.0 atol = 1e-12
         proper = DiscreteTransferFunction(num = (1, -0.9), den = (1, -0.5))
@@ -325,12 +325,12 @@ function test_library_linear()
 
     @testset "the zero-order hold reproduces the exact solution at every period and keeps the class (§6.3, §8.7, §13.7, D-313)" begin
         for sample_times in ((;), (c = Relative(2),))
-            sim = Simulation(fed_by(Constant(1.0), scalar_hold(); sample_times); Δt_frame = 1//100, Δt_base = 1//100)
+            sim = Simulation(fed_by(Constant(1.0), scalar_hold(); sample_times); h_max = 1//100, Δt_base = 1//100)
             init!(sim, set())
             step!(sim; t_plus = 1)
             @test signal(sim, "c") ≈ 1 - exp(-1) atol = 1e-12
         end
-        from_x0 = Simulation(fed_by(Constant(1.0), scalar_hold(x0 = 2.0)); Δt_frame = 1//100, Δt_base = 1//100)
+        from_x0 = Simulation(fed_by(Constant(1.0), scalar_hold(x0 = 2.0)); h_max = 1//100, Δt_base = 1//100)
         init!(from_x0, set())
         step!(from_x0; t_plus = 1)
         @test signal(from_x0, "c") ≈ 1 + exp(-1) atol = 1e-12
@@ -339,30 +339,30 @@ function test_library_linear()
         # The two-state hold against the continuous system it wraps, RK4 at the
         # same h.
         hold_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)), Discretized(two_state_system()));
-                              Δt_frame = 1//100, Δt_base = 1//100)
-        continuous_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)), two_state_system()); Δt_frame = 1//100)
+                              h_max = 1//100, Δt_base = 1//100)
+        continuous_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)), two_state_system()); h_max = 1//100)
         for sim in (hold_sim, continuous_sim)
             init!(sim, set())
             step!(sim; t_plus = 3//10)
         end
         @test isapprox(signal(hold_sim, "c"), signal(continuous_sim, "c"); atol = 1e-8)
-        lag_sim = Simulation(hold_pair_model((1,), (0.5, 1), FirstOrderLag(τ = 0.5)); Δt_frame = 1//100, Δt_base = 1//100)
+        lag_sim = Simulation(hold_pair_model((1,), (0.5, 1), FirstOrderLag(τ = 0.5)); h_max = 1//100, Δt_base = 1//100)
         init!(lag_sim, set())
         step!(lag_sim; t_plus = 1)
         @test signal(lag_sim, "d") ≈ 1 - exp(-2) atol = 1e-12
         @test signal(lag_sim, "d") ≈ signal(lag_sim, "c") atol = 1e-8
         slow_sim = Simulation(hold_pair_model((1,), (0.5, 1), FirstOrderLag(τ = 0.5);
-                                              sample_times = (d = Relative(5),)); Δt_frame = 1//100, Δt_base = 1//100)
+                                              sample_times = (d = Relative(5),)); h_max = 1//100, Δt_base = 1//100)
         init!(slow_sim, set())
         step!(slow_sim; t_plus = 1)
         @test signal(slow_sim, "d") ≈ 1 - exp(-2) atol = 1e-12
         steady_sim = Simulation(fed_by(Constant(3.0), Discretized(TransferFunction(num = (1,), den = (0.5, 1), u0 = 3.0)));
-                                Δt_frame = 1//100, Δt_base = 1//100)
+                                h_max = 1//100, Δt_base = 1//100)
         init!(steady_sim, set())
         @test signal(steady_sim, "c") == 3.0
         step!(steady_sim; t_plus = 1)
         @test signal(steady_sim, "c") ≈ 3.0 rtol = 1e-12
-        second_sim = Simulation(hold_pair_model((4,), (1, 1.2, 4), second_order()); Δt_frame = 1//100, Δt_base = 1//100)
+        second_sim = Simulation(hold_pair_model((4,), (1, 1.2, 4), second_order()); h_max = 1//100, Δt_base = 1//100)
         init!(second_sim, set())
         step!(second_sim; t_plus = 1)
         @test signal(second_sim, "d") ≈ signal(second_sim, "c") atol = 1e-9

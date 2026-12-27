@@ -161,7 +161,7 @@ frame period.
 ```@example aircraft
 import Redstone: Deployment
 
-deployment = Deployment(Longitudinal(); Δt_frame = 1//100)
+deployment = Deployment(Longitudinal(); h_max = 1//100)
 ```
 
 The first line shows the frame of 10 ms beside two defaults. [`RK4`](@ref) is
@@ -308,7 +308,7 @@ same flight on the shipped component gives the same airspeed, bit for bit.
 ```@example aircraft
 import RedstoneExamples
 
-shipped = Simulation(RedstoneExamples.Longitudinal(); Δt_frame = 1//100)
+shipped = Simulation(RedstoneExamples.Longitudinal(); h_max = 1//100)
 init!(shipped, start)
 run!(shipped; t_end = 120.0)
 series(shipped, reads(V = get_output("", :V))).V == flight.V

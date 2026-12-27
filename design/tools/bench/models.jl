@@ -1,12 +1,9 @@
 # models.jl: the measured models. A component family is defined by name, so that `distinct` gets one type per instance.
 using StaticArrays, LinearAlgebra
+include("older_trees.jl")
 import Redstone: AbstractComponent, x_init, s_init, m_init, u_types, y_types, y_state, y_feedthrough,
-    x_deriv, s_update, x_projection, state_events, StateEvent, Group, Absolute, Simulation, Model,
-    build, init!, run!, frame!, set
-
-# The trees before D-566 read the policy off the guard's return type and take no keyword.
-state_event(guard, handler; localized) =
-    hasfield(StateEvent, :localized) ? StateEvent(guard, handler; localized) : StateEvent(guard, handler)
+    x_deriv, s_update, x_projection, state_events, Group, Absolute, Simulation, Model,
+    build, init!, run!, set
 
 const V3 = SVector{3,Float64}
 const M3 = SMatrix{3,3,Float64,9}
@@ -113,7 +110,7 @@ start(::Val{:small}) = set(u = (rate_ref = V3(0.0, 0.0, 0.1), ref = 1.0))
 start(::Val) = set(u = (rate_ref = V3(0.0, 0.0, 0.1),))
 
 rates(scenario::Symbol) = rates(Val(scenario))
-rates(::Val) = (Δt_frame = 1//1000,)
+rates(::Val) = step_length(1//1000)
 
 # A ring of `n` cheap components, each of its own type.
 struct Cheap{K} <: AbstractComponent end

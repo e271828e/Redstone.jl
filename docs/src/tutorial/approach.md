@@ -20,7 +20,7 @@ The chapter starts from the trim and from the shipped model of chapter 6.
 import Redstone: Simulation, trim!
 import RedstoneExamples: Longitudinal, level_flight, piloted, hand_flown, sensor_noise_psd
 
-solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight()).solution
+solution = trim!(Simulation(Longitudinal(); h_max = 1//100), level_flight()).solution
 ```
 
 ## The ground
@@ -119,11 +119,11 @@ name of the package, so the page types it again. It ends with the press of
 import Redstone: init!, step!, stage!
 
 function fly_by_hand!(sim, solution)
-    step!(sim; t_to = 5)
+    step!(sim; t_until = 5)
     stage!(sim, "δe_pilot" => solution.δe - 0.02)
-    step!(sim; t_to = 7)
+    step!(sim; t_until = 7)
     stage!(sim, "δe_pilot" => solution.δe)
-    step!(sim; t_to = 30)
+    step!(sim; t_until = 30)
     stage!(sim, "engage" => true)
 end
 ```
@@ -157,10 +157,10 @@ autopilot for 30 s more, and then descends.
 ```@example approach
 import Redstone: at
 
-flight = Simulation(approach(solution); Δt_frame = 1//400, Δt_base = 1//200)
+flight = Simulation(approach(solution); h_max = 1//400, Δt_base = 1//200)
 init!(flight, at("vehicle", hand_flown(solution)))
 fly_by_hand!(flight, solution)
-step!(flight; t_to = 60)
+step!(flight; t_until = 60)
 descend!(flight)
 flight
 ```
@@ -207,7 +207,7 @@ as it flew the approach.
 ```@example approach
 t_stop = termination(flight).t
 
-(frame_top_before = floor(400 * t_stop) / 400, stop = t_stop, frame_top_after = ceil(400 * t_stop) / 400)
+(step_start = floor(400 * t_stop) / 400, stop = t_stop, planned_end = ceil(400 * t_stop) / 400)
 ```
 
 The stop falls between two tops of [frames](@ref g-frame), 1.8 ms into a frame
@@ -259,10 +259,10 @@ instant, to the bit.
 ```@example approach
 import RedstoneExamples
 
-shipped = Simulation(RedstoneExamples.approach(solution); Δt_frame = 1//400, Δt_base = 1//200)
+shipped = Simulation(RedstoneExamples.approach(solution); h_max = 1//400, Δt_base = 1//200)
 init!(shipped, at("vehicle", hand_flown(solution)))
 fly_by_hand!(shipped, solution)
-step!(shipped; t_to = 60)
+step!(shipped; t_until = 60)
 descend!(shipped)
 termination(shipped).t == t_stop
 ```

@@ -22,7 +22,7 @@ import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, level_flight, cruise, sensing, actuators, feedback_wires,
                          sensor_multipliers, sensor_noise_psd
 
-solution = trim!(Simulation(Longitudinal(); Δt_frame = 1//100), level_flight()).solution
+solution = trim!(Simulation(Longitudinal(); h_max = 1//100), level_flight()).solution
 ```
 
 While the pilot flies, the cascade keeps running and its commands go nowhere.
@@ -216,15 +216,15 @@ then flies to the end time and closes the run. The deployment is chapter 5's.
 import Redstone: init!, step!, stage!, run!
 
 function fly_by_hand!(sim, solution)
-    step!(sim; t_to = 5)
+    step!(sim; t_until = 5)
     stage!(sim, "δe_pilot" => solution.δe - 0.02)
-    step!(sim; t_to = 7)
+    step!(sim; t_until = 7)
     stage!(sim, "δe_pilot" => solution.δe)
-    step!(sim; t_to = 30)
+    step!(sim; t_until = 30)
     stage!(sim, "engage" => true)
 end
 
-sim = Simulation(piloted(solution); Δt_frame = 1//400, Δt_base = 1//200)
+sim = Simulation(piloted(solution); h_max = 1//400, Δt_base = 1//200)
 init!(sim, hand_flown(solution))
 fly_by_hand!(sim, solution)
 run!(sim; t_end = 90)
@@ -358,7 +358,7 @@ bit for bit.
 ```@example engage
 import RedstoneExamples
 
-shipped = Simulation(RedstoneExamples.piloted(solution); Δt_frame = 1//400, Δt_base = 1//200)
+shipped = Simulation(RedstoneExamples.piloted(solution); h_max = 1//400, Δt_base = 1//200)
 init!(shipped, RedstoneExamples.hand_flown(solution))
 fly_by_hand!(shipped, solution)
 run!(shipped; t_end = 90)

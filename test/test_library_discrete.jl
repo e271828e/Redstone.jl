@@ -59,7 +59,7 @@ function test_library_discrete()
                       fed_by(Constant(SVector(1.0, -1.0)), Delay(K = 50, v0 = SVector(0.0, 0.0))), window_model(50),
                       fed_by(Constant(SVector(1.0, -1.0)), Delay(K = 50, v0 = SVector(0.0, 0.0), taps = true)))
             @test build(model; activations = (Float64, ServiceDual)) isa Build
-            sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
+            sim = Simulation(model; h_max = 1//10, Δt_base = 1//10)
             bodies_allocate_nothing(sim)
             bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
@@ -67,7 +67,7 @@ function test_library_discrete()
     end
 
     @testset "the delay publishes its input one tick late, and `v0` first (§13.7, D-312)" begin
-        sim = Simulation(delay_model(UnitDelay(-1)); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(delay_model(UnitDelay(-1)); h_max = 1//100, Δt_base = 1//100)
         init!(sim, set())
         @test signal(sim, "c", :n) == 0 && signal(sim, "d") == -1
         for k in 1:4
@@ -80,7 +80,7 @@ function test_library_discrete()
     end
 
     @testset "the delay line publishes its input `K` ticks late, `v0` before, from a ring (§7.3, §13.7, D-313)" begin
-        sim = Simulation(delay_model(Delay(K = 3, v0 = -1)); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(delay_model(Delay(K = 3, v0 = -1)); h_max = 1//100, Δt_base = 1//100)
         init!(sim, set())
         @test signal(sim, "c", :n) == 0 && signal(sim, "d") == -1
         # Past tick 5 the cursor has turned the three slots twice.
@@ -89,8 +89,8 @@ function test_library_discrete()
             @test signal(sim, "c", :n) == k && signal(sim, "d") == (k < 3 ? -1 : k - 3)
         end
         # `K = 1` is `UnitDelay` in keyword spelling.
-        line_sim = Simulation(delay_model(Delay(K = 1, v0 = -1)); Δt_frame = 1//100, Δt_base = 1//100)
-        unit_sim = Simulation(delay_model(UnitDelay(-1)); Δt_frame = 1//100, Δt_base = 1//100)
+        line_sim = Simulation(delay_model(Delay(K = 1, v0 = -1)); h_max = 1//100, Δt_base = 1//100)
+        unit_sim = Simulation(delay_model(UnitDelay(-1)); h_max = 1//100, Δt_base = 1//100)
         init!(line_sim, set()); init!(unit_sim, set())
         @test signal(line_sim, "d") == signal(unit_sim, "d")
         for _ in 1:4
@@ -98,7 +98,7 @@ function test_library_discrete()
             @test signal(line_sim, "d") == signal(unit_sim, "d")
         end
         vector_sim = Simulation(fed_by(Constant(SVector(1.0, -2.0)), Delay(K = 2, v0 = SVector(0.0, 0.0)));
-                                Δt_frame = 1//100, Δt_base = 1//100)
+                                h_max = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
         @test signal(vector_sim, "c") == SVector(0.0, 0.0)
         for k in 1:4
@@ -113,7 +113,7 @@ function test_library_discrete()
     end
 
     @testset "the tapped delay line publishes the last `K` inputs newest first, `y` the oldest, from stage 1 (§7.3, §13.7, D-313, D-437)" begin
-        sim = Simulation(window_model(3); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(window_model(3); h_max = 1//100, Δt_base = 1//100)
         init!(sim, set())
         @test signal(sim, "d", :y) == -1 && signal(sim, "d", :taps) == SVector(-1.0, -1.0, -1.0)
         for k in 1:8
@@ -126,7 +126,7 @@ function test_library_discrete()
         # The named output side keeps the face `y`, so a headless read refuses.
         @test diagnostic(failure(() -> signal(sim, "d"))).reason === :port_shape
         vector_sim = Simulation(fed_by(Constant(SVector(1.0, -2.0)), Delay(K = 2, v0 = SVector(0.0, 0.0), taps = true));
-                                Δt_frame = 1//100, Δt_base = 1//100)
+                                h_max = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1//100)
         @test signal(vector_sim, "c", :taps) == SVector(SVector(1.0, -2.0), SVector(0.0, 0.0))
@@ -143,19 +143,19 @@ function test_library_discrete()
     end
 
     @testset "the discrete integrator accumulates `Δt in` per tick from `s0`, at its own period, and breaks a loop from stage 1 (§7.3, §6.3, §5.5, D-313)" begin
-        sim = Simulation(fed_by(Constant(1.0), DiscreteIntegrator()); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(fed_by(Constant(1.0), DiscreteIntegrator()); h_max = 1//100, Δt_base = 1//100)
         init!(sim, set())
         @test signal(sim, "c") == 0.0
         step!(sim; t_plus = 1//10)
         @test signal(sim, "c") ≈ 0.1 atol = 1e-12    # ten additions of 0.01
         # `Δt` is the component's own period, so half the rate reaches the same value.
         halved = Simulation(fed_by(Constant(1.0), DiscreteIntegrator(); sample_times = (c = Relative(2),));
-                            Δt_frame = 1//100, Δt_base = 1//100)
+                            h_max = 1//100, Δt_base = 1//100)
         init!(halved, set())
         step!(halved; t_plus = 1//10)
         @test signal(halved, "c") ≈ 0.1 atol = 1e-12
         vector_model = fed_by(Constant(SVector(1.0, -2.0)), DiscreteIntegrator(s0 = SVector(0.0, 1.0)))
-        vector_sim = Simulation(vector_model; Δt_frame = 1//100, Δt_base = 1//100)
+        vector_sim = Simulation(vector_model; h_max = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1//10)
         @test isapprox(signal(vector_sim, "c"), SVector(0.1, 0.8); atol = 1e-12)
@@ -163,14 +163,14 @@ function test_library_discrete()
         @test !Redstone.has_stage(y_feedthrough, DiscreteIntegrator())
         @test Redstone.has_stage(y_state, DiscreteIntegrator())
         # Forward Euler around unit feedback: the error decays by `1 - Δt` per tick.
-        loop_sim = Simulation(feedback_loop(DiscreteIntegrator()); Δt_frame = 1//100, Δt_base = 1//100)
+        loop_sim = Simulation(feedback_loop(DiscreteIntegrator()); h_max = 1//100, Δt_base = 1//100)
         init!(loop_sim, set())
         step!(loop_sim; t_plus = 1)
         @test signal(loop_sim, "p") ≈ 1 - 0.99^100 rtol = 1e-12
     end
 
     @testset "the discrete limited integrator clamps in one line and publishes its code off the state (§7.3, §13.7, D-313)" begin
-        sim = Simulation(discrete_limited_model(); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(discrete_limited_model(); h_max = 1//100, Δt_base = 1//100)
         init!(sim, set())
         @test signal(sim, "c", :out) == 0.0 && signal(sim, "c", :saturation) === Int8(0)
         # Up at 1 to the upper limit by tick 5; the step flips at tick 10, where
@@ -187,7 +187,7 @@ function test_library_discrete()
         end
         vector_integrator = DiscreteLimitedIntegrator(lower = SVector(-0.02, -0.02), upper = SVector(0.03, 0.03))
         vector_model = fed_by(Constant(SVector(1.0, -1.0)), vector_integrator)
-        vector_sim = Simulation(vector_model; Δt_frame = 1//100, Δt_base = 1//100)
+        vector_sim = Simulation(vector_model; h_max = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1//10)
         @test signal(vector_sim, "c", :out) == SVector(0.03, -0.02)
@@ -199,7 +199,7 @@ function test_library_discrete()
 
     @testset "the limited discrete integrator publishes `s0` clamped into its limits at `t₀`, as a reset lands it (§5.3, D-313)" begin
         at_t₀(integrator) = (sim = Simulation(Group((; k = Constant(integrator.s0 .* 0.0), d = integrator);
-                                               local_wires = ("k/y" => "d/u",)); Δt_frame = 1//10, Δt_base = 1//10);
+                                               local_wires = ("k/y" => "d/u",)); h_max = 1//10, Δt_base = 1//10);
                         init!(sim, set()); sim)
         above = at_t₀(DiscreteLimitedIntegrator(lower = -1, upper = 0.5, s0 = 5.0))
         @test signal(above, "d", :out) === 0.5 && signal(above, "d", :saturation) === Int8(1)
@@ -222,7 +222,7 @@ function test_library_discrete()
         h = 1//100
         for integrator in (DiscreteIntegrator(s0 = 0.5, reset = true), DiscreteLimitedIntegrator(lower = 0, upper = 1, s0 = 0.5, reset = true))
             @test u_types(integrator) == (u = Float64, reset = Bool)
-            sim = Simulation(discrete_reset_model(integrator, h); Δt_frame = h, Δt_base = h)
+            sim = Simulation(discrete_reset_model(integrator, h); h_max = h, Δt_base = h)
             init!(sim, set())
             out = integrator isa DiscreteLimitedIntegrator ? (sim -> signal(sim, "d", :out)) : (sim -> signal(sim, "d"))
             # The flag rises at `5h`, where the output is still the integral, and
@@ -236,7 +236,7 @@ function test_library_discrete()
             @test build(discrete_reset_model(integrator, h); activations = (Float64, ServiceDual, ProbeDual)) isa Build
         end
         # The limited integrator's reset lands `s0` clamped.
-        clamped = Simulation(held_reset_model(DiscreteLimitedIntegrator(lower = 0, upper = 1, s0 = 2, reset = true), 1.0); Δt_frame = h, Δt_base = h)
+        clamped = Simulation(held_reset_model(DiscreteLimitedIntegrator(lower = 0, upper = 1, s0 = 2, reset = true), 1.0); h_max = h, Δt_base = h)
         init!(clamped, set())
         step!(clamped; t_plus = h)
         @test signal(clamped, "i", :out) === 1.0 && signal(clamped, "i", :saturation) === Int8(1)
@@ -248,7 +248,7 @@ function test_library_discrete()
     end
 
     @testset "the rate limiter follows its input within two slews per tick and is feedthrough (§7.3, §5.3, D-313)" begin
-        rising_sim = Simulation(limiter_model(0.0, 1.0); Δt_frame = 1//100, Δt_base = 1//100)
+        rising_sim = Simulation(limiter_model(0.0, 1.0); h_max = 1//100, Δt_base = 1//100)
         init!(rising_sim, set())
         step!(rising_sim; t_plus = 1//10)
         @test signal(rising_sim, "c") == 0.02
@@ -258,7 +258,7 @@ function test_library_discrete()
         @test signal(rising_sim, "c") ≈ 0.54 atol = 1e-12
         step!(rising_sim; t_plus = 1//4)
         @test signal(rising_sim, "c") == 1.0
-        falling_sim = Simulation(limiter_model(1.0, 0.0); Δt_frame = 1//100, Δt_base = 1//100)
+        falling_sim = Simulation(limiter_model(1.0, 0.0); h_max = 1//100, Δt_base = 1//100)
         init!(falling_sim, set())
         step!(falling_sim; t_plus = 1//10)
         @test signal(falling_sim, "c") == 0.95
@@ -267,7 +267,7 @@ function test_library_discrete()
         step!(falling_sim; t_plus = 1//10)
         @test signal(falling_sim, "c") == 0.0
         # `s0` is the previous output at the first tick, so `t₀` is one slew in.
-        startup_sim = Simulation(fed_by(Constant(10.0), RateLimiter(rising = 2.0)); Δt_frame = 1//100, Δt_base = 1//100)
+        startup_sim = Simulation(fed_by(Constant(10.0), RateLimiter(rising = 2.0)); h_max = 1//100, Δt_base = 1//100)
         init!(startup_sim, set())
         @test signal(startup_sim, "c") == 0.02
         step!(startup_sim; t_plus = 1//100)
@@ -280,21 +280,21 @@ function test_library_discrete()
         @test d isa AlgebraicCycle
         vector_model = fed_by(Constant(SVector(1.0, -1.0)),
                               RateLimiter(rising = 2.0, falling = 5.0, s0 = SVector(0.0, 0.0)))
-        vector_sim = Simulation(vector_model; Δt_frame = 1//100, Δt_base = 1//100)
+        vector_sim = Simulation(vector_model; h_max = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 1//10)
         @test isapprox(signal(vector_sim, "c"), SVector(0.22, -0.55); atol = 1e-12)
         @test build(vector_model; activations = (Float64, ServiceDual)) isa Build
         # The rates broadcast with `s0`, so each component slews at its own.
         rates_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)),
-                                      RateLimiter(rising = SVector(2.0, 1.0), falling = SVector(5.0, 3.0))); Δt_frame = 1//100, Δt_base = 1//100)
+                                      RateLimiter(rising = SVector(2.0, 1.0), falling = SVector(5.0, 3.0))); h_max = 1//100, Δt_base = 1//100)
         init!(rates_sim, set())
         step!(rates_sim; t_plus = 1//10)
         @test isapprox(signal(rates_sim, "c"), SVector(0.22, -0.33); atol = 1e-12)
     end
 
     @testset "the backlash holds its output inside its deadband, follows the input at half a width outside it, and is feedthrough (§7.3, §5.3, D-313)" begin
-        sim = Simulation(backlash_model(); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(backlash_model(); h_max = 1//100, Δt_base = 1//100)
         init!(sim, set())
         @test signal(sim, "c") == 0.0
         step!(sim; t_plus = 1//10)
@@ -308,12 +308,12 @@ function test_library_discrete()
         @test signal(sim, "c") ≈ 0.6 atol = 1e-12
         # `s0` is the previous output at the first tick, so `t₀` already reads
         # within half a width of the input, or holds if it sat there.
-        outside_sim = Simulation(fed_by(Constant(0.0), Backlash(width = 0.2, s0 = 0.5)); Δt_frame = 1//100, Δt_base = 1//100)
+        outside_sim = Simulation(fed_by(Constant(0.0), Backlash(width = 0.2, s0 = 0.5)); h_max = 1//100, Δt_base = 1//100)
         init!(outside_sim, set())
         @test signal(outside_sim, "c") ≈ 0.1 atol = 1e-12
         step!(outside_sim; t_plus = 1//100)
         @test signal(outside_sim, "c") ≈ 0.1 atol = 1e-12
-        inside_sim = Simulation(fed_by(Constant(0.0), Backlash(width = 0.2, s0 = 0.05)); Δt_frame = 1//100, Δt_base = 1//100)
+        inside_sim = Simulation(fed_by(Constant(0.0), Backlash(width = 0.2, s0 = 0.05)); h_max = 1//100, Δt_base = 1//100)
         init!(inside_sim, set())
         @test signal(inside_sim, "c") == 0.05
         @test Redstone.has_stage(y_feedthrough, Backlash(width = 1.0))
@@ -325,12 +325,12 @@ function test_library_discrete()
         # The deadband is componentwise, and a scalar width broadcasts with `s0`.
         vector_model = fed_by(Constant(SVector(1.0, -1.0)),
                               Backlash(width = SVector(0.2, 0.4), s0 = SVector(0.0, 0.0)))
-        vector_sim = Simulation(vector_model; Δt_frame = 1//100, Δt_base = 1//100)
+        vector_sim = Simulation(vector_model; h_max = 1//100, Δt_base = 1//100)
         init!(vector_sim, set())
         @test isapprox(signal(vector_sim, "c"), SVector(0.9, -0.8); atol = 1e-12)
         @test build(vector_model; activations = (Float64, ServiceDual)) isa Build
         width_sim = Simulation(fed_by(Constant(SVector(1.0, -1.0)),
-                                      Backlash(width = 0.2, s0 = SVector(0.0, 0.0))); Δt_frame = 1//100, Δt_base = 1//100)
+                                      Backlash(width = 0.2, s0 = SVector(0.0, 0.0))); h_max = 1//100, Δt_base = 1//100)
         init!(width_sim, set())
         @test isapprox(signal(width_sim, "c"), SVector(0.9, -0.9); atol = 1e-12)
     end

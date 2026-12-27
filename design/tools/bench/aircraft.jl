@@ -15,4 +15,4 @@ lqr_gains(linearization)   # ControlSystemsBase compiles here, ahead of the cloc
 
 model(::Val{:aircraft}) = flight_modes(solution, linearization)
 start(::Val{:aircraft}) = override(manual(solution), set(u = (mode = CASCADE, h_ref = 1010.0)))
-rates(::Val{:aircraft}) = (Δt_frame = 1//400, Δt_base = 1//200)
+rates(::Val{:aircraft}) = (; step_length(1//400)..., Δt_base = 1//200)

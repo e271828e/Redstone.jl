@@ -279,29 +279,16 @@ client_events(events) =
                   isempty(row["bundle"]) ? "—" : "(" * join(row["bundle"], ", ") * ")"], " "))
      for row in events["components"] if !isempty(row["events"])]
 
-# The deployment's first two lines: the parameters, the base tick where the
-# body holds one, then the steps per frame, a count or, under a proposing
-# method, a range, and the rows whose due instants split frames.
+# The deployment's first line: the parameters, the base tick and the floor where
+# the body holds them, and the localization tolerance under the name the body gives it.
 function client_deployment(body)
     exact(key) = _rational_of(body[key])
-    parameters = "Δt_frame = $(repr(exact("dt_frame"))), " *
-                 (haskey(body, "dt_base") ? "Δt_base = $(repr(exact("dt_base"))), " : "") *
-                 "h_max = $(repr(exact("h_max"))), " *
-                 (haskey(body, "h_min") ? "h_min = $(repr(exact("h_min"))), " : "") * body["algorithm"]["text"]
-    first_line = "Deployment: " * parameters * "; firing_budget = $(body["firing_budget"]), " *
-                 "localization_tol = $(repr(body["localization_tol"])), " *
-                 "localization_budget = $(body["localization_budget"]), attempt_budget = $(body["attempt_budget"])"
-    ratio = exact("dt_frame") / exact("h_max")
-    steps = cld(numerator(ratio), denominator(ratio))
-    floor_ratio = body["algorithm"]["proposes"] ? exact("dt_frame") / exact("h_min") : nothing
-    steps_text = floor_ratio === nothing ? string(steps) :
-                 "$steps to $(max(steps, fld(numerator(floor_ratio), denominator(floor_ratio)))), as proposed"
-    splitting = [_path_text(row["path"]) for row in body["schedule"]["rows"]
-                 if !isinteger(row["phi"] * exact("dt_base") / exact("dt_frame")) ||
-                    !isinteger(row["D"] * exact("dt_base") / exact("dt_frame"))]
-    [first_line,
-     "  " * (isempty(splitting) ? "steps per frame: $steps_text" :
-             "steps per unsplit frame: $steps_text; due instants of " * join(splitting, ", ") * " split frames")]
+    tolerance = only(key for key in ("localization_reltol", "localization_abstol") if haskey(body, key))
+    "Deployment: h_max = $(repr(exact("h_max"))), " *
+        (haskey(body, "dt_base") ? "Δt_base = $(repr(exact("dt_base"))), " : "") *
+        (haskey(body, "h_min") ? "h_min = $(repr(exact("h_min"))), " : "") * body["algorithm"]["text"] *
+        "; firing_budget = $(body["firing_budget"]), $tolerance = $(repr(body[tolerance])), " *
+        "localization_budget = $(body["localization_budget"]), attempt_budget = $(body["attempt_budget"])"
 end
 
 # The schedule's block as the deployment prints it (D-471). The tables come
@@ -309,12 +296,10 @@ end
 # base tick against the grid report's coarsest where the structure has
 # anchors, the anchors' rows, and the component and rate-scope rows under the four frames'
 # symbols, each `Δt` and `τ` its count times `dt_base`, exact. The chart comes
-# back as its heading and each row's label and marks: one column per gcd of the
-# two periods over the joint period, the frame tops first, and no row past the
-# guard. No rows is the heading alone, whatever scopes the body holds (D-496),
+# back as its heading and each row's label and marks: one column per base tick
+# over one hyperperiod, and no row past the guard. No rows is the heading alone, whatever scopes the body holds (D-496),
 # and only such a body lacks `dt_base` (D-484).
 function client_schedule(body)
-    dt_frame = _rational_of(body["dt_frame"])
     structure, schedule = body["build"]["structure"], body["schedule"]
     nodes = Dict(node["path"] => node for node in structure["nodes"])
     rows, scopes = schedule["rows"], schedule["scopes"]
@@ -355,21 +340,12 @@ function client_schedule(body)
                           timing_cells(scope_timing[(row["path"], row["key"])], row)])
         end
     end
-    unit = gcd(dt_frame, dt_base)
-    frame, base = Int(dt_frame / unit), Int(dt_base / unit)
-    span = lcm(hyperperiod * base, big(frame))
-    extent = "$(count_text(span, "column")) of $(repr(unit)) s over " *
-             "$(count_text(span ÷ base, "base tick")) and $(count_text(span ÷ frame, "frame"))"
-    span > 100 && return lines, (heading = "chart omitted: " * extent, rows = Tuple{String,String}[])
-    columns = 0:Int(span)-1
-    chart_rows = [("frame tops", String(rstrip(join(k % frame == 0 ? '│' : ' ' for k in columns))))]
-    for row in rows
-        push!(chart_rows,
-              (_path_text(row["path"]),
-               String(rstrip(join(k % base != 0 ? ' ' : (k ÷ base - row["phi"]) % row["D"] == 0 ? '●' : '·'
-                                  for k in columns)))))
-    end
-    lines, (heading = "chart, " * extent * ":", rows = chart_rows)
+    hyperperiod > 100 &&
+        return lines, (heading = "hyperperiod: $hyperperiod base ticks, chart omitted", rows = Tuple{String,String}[])
+    chart_rows = [(_path_text(row["path"]),
+                   join((k - row["phi"]) % row["D"] == 0 ? '●' : '·' for k in 0:Int(hyperperiod)-1))
+                  for row in rows]
+    lines, (heading = "hyperperiod chart, $(count_text(hyperperiod, "base tick")):", rows = chart_rows)
 end
 
 @enum WingMode CLEAN FLAPS
@@ -385,7 +361,7 @@ function test_descriptor()
             value = descriptor(built)
             round_trip(value)
             @test keys(value) == (:format_version, :redstone_version, :kind, :build)
-            @test value.format_version == (major = 5, minor = 0)
+            @test value.format_version == (major = 6, minor = 0)
             @test value.redstone_version == string(pkgversion(Redstone))
             @test value.kind == "build"
             @test value == descriptor(built)
@@ -445,7 +421,7 @@ function test_descriptor()
         @test [(row.kind, row.severity, row.path) for row in value.build.warnings] == [("EmptyFaceSelection", "warning", "g")]
         @test only(value.build.warnings).message == message(only(warnings(built)))
         # the deployment's embedded body carries them too
-        deployed = descriptor(Deployment(built; Δt_frame = 1//100))
+        deployed = descriptor(Deployment(built; h_max = 1//100))
         round_trip(deployed)
         @test deployed.deployment.build.warnings == value.build.warnings
     end
@@ -563,7 +539,7 @@ function test_descriptor()
 
     @testset "a service's carrier is a failure descriptor with the list alone (§13.9, D-434)" begin
         anchored_build = build(AnchoredBank((TickCounter(), TickCounter()), TickCounter()))
-        err = failure(() -> Deployment(anchored_build; Δt_frame = 1//500, Δt_base = 1//500))
+        err = failure(() -> Deployment(anchored_build; h_max = 1//500, Δt_base = 1//500))
         value = descriptor(err)
         round_trip(value)
         @test value.failure.policy == "collected"
@@ -573,16 +549,16 @@ function test_descriptor()
 
     @testset "the deployment envelope embeds the build body whole, its parameters flat after it (§13.9, D-467)" begin
         built = build(MultiRate())
-        value = descriptor(Deployment(built; Δt_frame = 1//1000, Δt_base = 1//500))
+        value = descriptor(Deployment(built; h_max = 1//1000, Δt_base = 1//500))
         round_trip(value)
         @test keys(value) == (:format_version, :redstone_version, :kind, :deployment)
         @test value.kind == "deployment"
-        @test keys(value.deployment) == (:build, :dt_frame, :dt_base, :h_max, :algorithm, :firing_budget,
-                                         :localization_tol, :localization_budget, :attempt_budget,
+        @test keys(value.deployment) == (:build, :h_max, :dt_base, :algorithm, :firing_budget,
+                                         :localization_reltol, :localization_budget, :attempt_budget,
                                          :schedule, :warnings)
         @test value.deployment.build == descriptor(built).build
         # a primitive root deploys too: one primitive node at the root, no wires
-        primitive = descriptor(Deployment(build(Plant()); Δt_frame = 1//100))
+        primitive = descriptor(Deployment(build(Plant()); h_max = 1//100))
         round_trip(primitive)
         root = only(primitive.deployment.build.structure.nodes)
         @test root.path == "" && root.class == "primitive" && !haskey(root, :wires)
@@ -801,7 +777,7 @@ function test_descriptor()
     @testset "a bare face's name and a bare endpoint's port are `u` or `y`, from version two (§13.9, D-437)" begin
         value = descriptor(build(bare_ports_world()))
         round_trip(value)
-        @test value.format_version == (major = 5, minor = 0)
+        @test value.format_version == (major = 6, minor = 0)
         body = value.build
         flow = node_at(body, "plant/loop/flow")
         @test [face.name for face in flow.inputs] == ["u"] && [face.name for face in flow.outputs] == ["y"]
@@ -908,38 +884,42 @@ function test_descriptor()
     end
 
     @testset "the deployment body is flat: the parameters, the schedule with the anchors' counts, the warnings (§9.2, §13.9, D-467)" begin
-        value = descriptor(Deployment(build(MultiRate()); Δt_frame = 1//500, Δt_base = 1//500))
+        value = descriptor(Deployment(build(MultiRate()); h_max = 1//500, Δt_base = 1//500))
         round_trip(value)
         body = value.deployment
-        @test (body.dt_frame, body.dt_base, body.h_max) == ((num = 1, den = 500), (num = 1, den = 500), (num = 1, den = 500))
+        @test (body.h_max, body.dt_base) == ((num = 1, den = 500), (num = 1, den = 500))
         @test !haskey(body, :h_min)
         @test body.algorithm == (text = "RK4()", proposes = false)
-        @test (body.firing_budget, body.localization_tol, body.localization_budget, body.attempt_budget) == (4, 1e-6, 8, 7)
+        @test (body.firing_budget, body.localization_reltol, body.localization_budget, body.attempt_budget) == (4, 1e-6, 8, 7)
         @test body.schedule == (anchors = [(D = 10, phi = 0)],
                                 rows = [(path = "fcs/inner", D = 1, phi = 0), (path = "fcs/outer", D = 5, phi = 2),
                                         (path = "gnss", D = 10, phi = 0)],
                                 scopes = [(path = "fcs", key = "fcs", D = 1, phi = 0)])
         @test body.warnings == []
-        # The counts are in base ticks, never frames, nor the finer of the two.
-        coarse = Deployment(build(MultiRate()); Δt_frame = 1//500, Δt_base = 1//100)
+        # The counts are in base ticks, whatever the step.
+        coarse = Deployment(build(MultiRate()); h_max = 1//500, Δt_base = 1//100)
         @test descriptor(coarse).deployment.schedule.anchors == [(D = 2, phi = 0)]
         # A proposing method sets its floor, which follows `h_max`; the bound is
         # the resolved one, and every parameter is its own.
-        adaptive = Deployment(build(MultiRate()); Δt_frame = 1//500, Δt_base = 1//500, h_max = 1//1000, h_min = 1//100000,
+        adaptive = Deployment(build(MultiRate()); h_max = 1//1000, Δt_base = 1//500, h_min = 1//100000,
                               algorithm = BS3(reltol = 1e-6, abstol = 1e-9), firing_budget = 3,
-                              localization_tol = 1e-5, localization_budget = 5, attempt_budget = 9)
+                              localization_reltol = 1e-5, localization_budget = 5, attempt_budget = 9)
         value = descriptor(adaptive)
         round_trip(value)
         body = value.deployment
-        @test keys(body)[3:6] == (:dt_base, :h_max, :h_min, :algorithm)
+        @test keys(body)[2:5] == (:h_max, :dt_base, :h_min, :algorithm)
         @test (body.h_max, body.h_min) == ((num = 1, den = 1000), (num = 1, den = 100000))
         @test body.algorithm == (text = "BS3(reltol = 1.0e-6, abstol = 1.0e-9)", proposes = true)
-        @test (body.firing_budget, body.localization_tol, body.localization_budget, body.attempt_budget) == (3, 1e-5, 5, 9)
+        @test (body.firing_budget, body.localization_reltol, body.localization_budget, body.attempt_budget) == (3, 1e-5, 5, 9)
+        # An absolute tolerance takes the relative one's place.
+        absolute = descriptor(Deployment(build(MultiRate()); h_max = 1//500, Δt_base = 1//500, localization_abstol = 1e-7))
+        round_trip(absolute)
+        @test absolute.deployment.localization_abstol == 1e-7 && !haskey(absolute.deployment, :localization_reltol)
         # The anchors' counts at a derived base tick, against the exact quotients,
         # and the deployment's own warnings, which derivation leaves empty (D-485).
         derived = Deployment(build(Group((; a = TickCounter(), b = TickCounter());
                                          sample_times = (; a = Absolute(1//500), b = Absolute(1//10, 1//150))));
-                             Δt_frame = 1//1500)
+                             h_max = 1//1500)
         value = descriptor(derived)
         round_trip(value)
         body = value.deployment
@@ -950,10 +930,10 @@ function test_descriptor()
         @test body.warnings == [] && JSON.json(body.warnings) == "[]"
         # With no base tick bound, `dt_base` is absent, and the scope row keeps its
         # counts while `anchors` and `rows` are empty arrays (D-484).
-        unbound = Deployment(build(unticked_scope()); Δt_frame = 1//100)
+        unbound = Deployment(build(unticked_scope()); h_max = 1//100)
         value = descriptor(unbound)
         parsed = round_trip(value)
-        @test keys(value.deployment)[1:3] == (:build, :dt_frame, :h_max) &&
+        @test keys(value.deployment)[1:3] == (:build, :h_max, :algorithm) &&
               !haskey(parsed["deployment"], "dt_base")
         @test value.deployment.schedule == (anchors = [], rows = [],
                                             scopes = [(path = "s", key = "s", D = 2, phi = 1)])
@@ -963,7 +943,7 @@ function test_descriptor()
         held = Deployment(build(Group((; s = Group((; g = Gain(1.0)); input_wires = ("in" => "g/e",)));
                                       input_wires = ("in" => "s/in",),
                                       sample_times = (; s = Absolute(1//10, 1//20))));
-                          Δt_frame = 1//100)
+                          h_max = 1//100)
         value = descriptor(held)
         round_trip(value)
         @test value.deployment.schedule == (anchors = [(D = 2, phi = 1)], rows = [],
@@ -974,7 +954,7 @@ function test_descriptor()
         reversed = Deployment(build(Group((; h = Group((; b = TickCounter()); sample_times = (; b = Relative(1))),
                                              g = Group((; a = TickCounter()); sample_times = (; a = Relative(2))));
                                           sample_times = (; h = Absolute(1//25, 1//50), g = Relative(3, 1))));
-                              Δt_frame = 1//100, Δt_base = 1//100)
+                              h_max = 1//100, Δt_base = 1//100)
         body = descriptor(reversed).deployment
         @test [row.path for row in body.schedule.rows] ==
               [node.path for node in body.build.structure.nodes if node.class == "primitive"] == ["h/b", "g/a"]
@@ -1029,28 +1009,28 @@ function test_descriptor()
             @test client_structure(file["structure"]) == printed_structure(built.structure)
             @test client_events(file["events"]) == tokens.(split(sprint(show, MIME("text/plain"), built.events), '\n')[3:end])
         end
-        for deployment in (Deployment(multirate; Δt_frame = 1//500, Δt_base = 1//500),
-                           Deployment(multirate; Δt_frame = 1//1000, Δt_base = 1//500, h_max = 1//3000,
+        for deployment in (Deployment(multirate; h_max = 1//500, Δt_base = 1//500),
+                           Deployment(multirate; h_max = 1//3000, Δt_base = 1//500,
                                       h_min = 1//100000, algorithm = BS3()),
-                           Deployment(build(anchored); Δt_frame = 1//100, Δt_base = 1//1500),
-                           Deployment(build(chained_model()); Δt_frame = 3//10, Δt_base = 1//10),
-                           # frame tops between base ticks, then no discrete
+                           Deployment(build(anchored); h_max = 1//100, Δt_base = 1//1500),
+                           Deployment(build(chained_model()); h_max = 3//10, Δt_base = 1//10),
+                           # an absolute tolerance, then no discrete
                            # component, then two rate scopes on two anchors
-                           Deployment(multirate; Δt_frame = 3//1000, Δt_base = 1//500),
-                           Deployment(build(Plant()); Δt_frame = 1//100),
-                           Deployment(build(two_scopes); Δt_frame = 1//100, Δt_base = 1//100),
+                           Deployment(multirate; h_max = 1//1000, Δt_base = 1//500, localization_abstol = 1e-7),
+                           Deployment(build(Plant()); h_max = 1//100),
+                           Deployment(build(two_scopes); h_max = 1//100, Δt_base = 1//100),
                            # a rate scope with no base tick (D-484)
-                           Deployment(build(unticked_scope()); Δt_frame = 1//100))
+                           Deployment(build(unticked_scope()); h_max = 1//100))
             file = round_trip(descriptor(deployment))["deployment"]
             printed = split(sprint(show, MIME("text/plain"), deployment), '\n')
-            @test client_deployment(file) == printed[1:2]
+            @test client_deployment(file) == printed[1]
             # the schedule's block (D-471): its tables' lines as tokens, then the
             # chart's heading and each row's label and marks, read at the column
             # the ruler's zero stands in
             block_start = findfirst(startswith("  schedule:"), printed)
             block = printed[block_start:findfirst(startswith("  warnings"), printed)-1]
             table_lines, chart = client_schedule(file)
-            chart_at = something(findfirst(startswith("    chart"), block), length(block) + 1)
+            chart_at = something(findfirst(startswith("    hyperperiod"), block), length(block) + 1)
             @test table_lines == tokens.(block[1:chart_at-1])
             @test (chart === nothing) == (chart_at > length(block))
             chart === nothing && continue
