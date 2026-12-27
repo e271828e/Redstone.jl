@@ -7,14 +7,14 @@ numbers are used below. This file holds what the part adds.
 
 ## State, 2026-12-27
 
-- **The cold review is done, and its fixes landed in `b67e4209`** but for the
-  user's ruling 1 of "The user's rulings after the review", which is being built. The tutorial's
-  prose is on the branch `step_loop_tutorial`, not merged. The spec, the log and the closing check follow
-  (`design/rules/increment_rules.md`, steps 6 and 7). Nothing is pushed.
-- The code's tip is `b67e4209` on the branch `step_loop`, in the worktree
+- **The code is done.** The cold review's fixes landed in `b67e4209`, and the user's ruling 1 of
+  "The user's rulings after the review" in `9249f83f`. The spec, the log and the companions are
+  next, then the closing check (`design/rules/increment_rules.md`, steps 6 and 7). The
+  tutorial's prose is on the branch `step_loop_tutorial`, not merged. Nothing is pushed.
+- The code's tip is `9249f83f` on the branch `step_loop`, in the worktree
   `../Redstone.jl-worktrees/step_loop`. The
   branch starts at `5b2d27b6`.
-- The whole suite passes there under the default flags, 16200 assertions for 14893 on the old
+- The whole suite passes there under the default flags, 16328 assertions for 14893 on the old
   tree. The examples pass, 345, and the docs build with their doctests. `--check-bounds=yes`
   last ran at `abd7f510`, in the review.
 - **The first session handed over here,** at its context limit. This file holds its rulings.
@@ -193,6 +193,18 @@ so on 2026-12-27.
 - The `land_at` that `integrate_substep!` takes for its retries goes. A retry is shorter than the
   attempt it replaces, so it crosses nothing that the first did not.
 
+What the build of it settled:
+
+- **`Run.last_drain` is the value's one home,** written at every step's start, traced or not. The
+  trace and the checkpoint read it. `init!` and a restore from a bare `ModelState` leave
+  `nothing`, a restore from a checkpoint its value, and `overlay!` the run's own. Where none is
+  known, the records before the state's time are skipped, as before.
+- **`Trace.last_drain` stays `nothing` where the run took no step,** whatever the run inherited.
+- **A checkpoint's last drain lies from the origin to before its state's time,** or it is refused
+  as `ArgumentInvalid`. A replay checks its header so too.
+- **The value names a drain of the run and not of a recording.** A batch that `live!` drops is
+  dropped for good, once a live step has drained past it.
+
 Rejected: *the whole attempt judged first, and taken again up to the instant where it passes*
 (`review/p6.jl`). It keeps every boundary up to the cut, but for a `t*` in the cut step. The
 model is then evaluated past `t_end`, and a source that throws past the end of its data would
@@ -242,9 +254,8 @@ What the fixes settled:
   with `_place!` changed four functions for the same verdicts on 66 078 clocks.
 - **`t0 = 1//0` is refused as `ArgumentInvalid`.** It threw a bare `DivideError`.
 
-Owed with the user's ruling 1, one line each: a hand-built state with `t₀ = 1//0`, which should
-throw the same `DivideError`, and `pace = big"1e-400"`, which becomes `0.0` past its check. Both
-were read and not run.
+Two more refusals landed with the user's ruling 1. A hand-built state with `t₀ = 1//0` threw a bare
+`DivideError`, and `pace = big"1e-400"` became `0.0`.
 
 ## How it is judged
 
@@ -300,6 +311,10 @@ were read and not run.
 - **`matches.jl`: 2000 runs match their replay, restore and split to the bit,** under the
   three methods. It ran again on the fixes, as did `behaviours.jl`, `steady.jl` and
   `bits_run.jl` in both modes, with the same result.
+- **A replay that its own `t_end` cut and that is resumed from its checkpoint matches the one that
+  goes on, to the bit,** by `matches.jl`. It cut 2012 replays under `BS3` for each of an identical
+  and a changed model. 52 and 161 of them had passed over a batch, and none differs. The loss
+  in `review/p3.jl` goes from 362 of 400 to 0.
 - **A halt at a `t*` leaves the later clocks alone under a fixed step:** 0 of 3317 differ, and 0
   of 2785 in a step that an instant cuts, for 129 and 133 before ruling 3 of the review.
 - **No warm step allocates,** by `behaviours.jl` and by every row of the comparison.
@@ -327,7 +342,8 @@ were read and not run.
   first sweep, all caught. 50 of the doors and the trace, 49 caught, and 10 more for ruling 19
   and `land_at`, 9 caught. `last_drain_never_halts` hangs in both runs, since it removes the
   only bound of a `run!`, and counts as caught. The reviewer's set ran 23 more, and the fixes 22
-  more, all caught. A few of the doors' mutants fall to an older
+  more, all caught. The last drain ran 44, all caught. One of those died at its start with
+  signal 11 and was caught when run again. A few of the doors' mutants fall to an older
   test ahead of their pin.
 
 ## Tests that moved
