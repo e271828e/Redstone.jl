@@ -7,8 +7,9 @@ numbers are used below. This file holds what the part adds.
 
 ## State, 2026-12-27
 
-- **The cold review is done, and its fixes landed in `b67e4209`** but for one finding, which
-  waits for the user, under "Open for the user". The docs and the closing check follow
+- **The cold review is done, and its fixes landed in `b67e4209`** but for the
+  user's ruling 1 of "The user's rulings after the review", which is being built. The tutorial's
+  prose is on the branch `step_loop_tutorial`, not merged. The spec, the log and the closing check follow
   (`design/rules/increment_rules.md`, steps 6 and 7). Nothing is pushed.
 - The code's tip is `b67e4209` on the branch `step_loop`, in the worktree
   `../Redstone.jl-worktrees/step_loop`. The
@@ -131,7 +132,7 @@ Corrections asked of the second agent:
   long set pays for the whole set at each call.
 - **The names `landing` and `next_landing` go,** by decision 3.
 
-Accepted limit, to be stated in the docstring of `replay!`:
+Accepted limit, **since closed by the user's ruling 1 below:**
 
 - **A modified model under an adaptive method can lose a batch where its replay is resumed by
   `replay!(sim, trc; from = checkpoint(sim))`.** A record whose time falls inside the last
@@ -172,38 +173,44 @@ Accepted, for the report:
 
 Left as it was, for the report: `t_end` below 0 is refused from a negative origin too.
 
-## Open for the user
+## The user's rulings after the review
 
-**Under an adaptive method, a cut at `land_at` or `t_end` can replace several steps by one.**
-The loop cuts the attempt before the error test judges it. Without the instant, the longer
-attempt could have been rejected and shortened, with more boundaries on the way. The cut one
-passes. It happened for 12 of 1000 instants on the review's oscillator, all where the method
-was rejecting attempts. Every step before the one it cuts is the same, to the bit.
+**1. The checkpoint carries the time of its run's last drain** (the review's findings 1 and 2). A
+replay from it skips the records up to that drain, and applies the later ones. The user ruled
+so on 2026-12-27.
 
-- It contradicts items 4 and 26, which say that nothing before the instant moves.
-- It also loses input. A replay that its own `t_end` ended can jump over recorded drains, even
-  for an identical build. `replay!(sim, trc; from = checkpoint(sim))` then reads those batches
-  as applied: 362 of 400 end times in a transient, 10 of 1500 random runs
-  (`review/p2.jl`, `p3.jl`).
+- Under an adaptive method, a cut at `land_at` or `t_end` can replace several steps by one. The
+  loop cuts the attempt before the error test judges it. The longer attempt could have been
+  rejected and shortened, with more boundaries on the way. It happened for 12 of 1000 instants
+  on the review's oscillator, all where the method was rejecting attempts.
+- So a replay that its own `t_end` ended can jump over recorded drains, even for an identical
+  build. `replay!(sim, trc; from = checkpoint(sim))` read those batches as applied and lost
+  them, for 362 of 400 end times in a transient (`review/p3.jl`).
+- **It amends items 4, 7 and 26.** Nothing moves before the step that is cut. The checkpoint
+  still stores no position.
+- **A replay resumed from its own checkpoint does what the same replay does when it goes on,** to
+  the bit. No batch is lost, with a modified model either, so the limit accepted above goes.
+- The `land_at` that `integrate_substep!` takes for its retries goes. A retry is shorter than the
+  attempt it replaces, so it crosses nothing that the first did not.
 
-Two ways out:
+Rejected: *the whole attempt judged first, and taken again up to the instant where it passes*
+(`review/p6.jl`). It keeps every boundary up to the cut, but for a `t*` in the cut step. The
+model is then evaluated past `t_end`, and a source that throws past the end of its data would
+fail a run that ends there. It would also keep the limit for a modified model.
 
-- **a. The checkpoint carries the time of its run's last drain, recommended.** A replay from it
-  skips the records up to that drain alone. No batch is lost, and the limit accepted for a
-  modified model goes too. The two sentences are narrowed to the steps before the one cut.
-  `Checkpoint` gains a field, which item 7's "it stores no position" did not foresee.
-- **b. The whole attempt is judged first, and taken again up to the instant where it passes**
-  (`review/p6.jl`). Items 4 and 26 then hold but for a `t*` in the cut step. It costs one
-  attempt per instant, and the model is evaluated past `t_end`. A source that throws past the
-  end of its data would then fail a run that ends there. The limit for a modified model stays.
+**2. Chapter 3 does not compare `RK4` with `BS3`** by their steps or their distance to the
+reference. Their orders and their evaluations per step differ, so the comparison says little.
+The page shows that the user gives `BS3` a tolerance, that the method picks the steps, and how
+the gap to the reference follows the tolerance. It promises no bound on the gap, since the
+tolerance holds the estimated error of each step. The rest of ruling 18 stands: the figure
+draws the flight without `land_at`.
 
 ## Rulings on the cold review
 
 The report's numbers. The gate passed twice at `abd7f510`, 16099 assertions under each set of
 flags, and the examples passed, 345. The review's files are in `step_loop_probes/review/`.
 
-- **1 and 2** wait for the user, above. So does 3 B, the `land_at` that the retries take, which
-  goes under a.
+- **1 and 2** are ruled by the user, above, with 3 B, the `land_at` that the retries take.
 - **3. A fixed step's tolerance scales by its planned length always,** cut or not. It amends
   ruling 5. The reviewer's form keeps the distance between the clocks for a cut step, so a run
   halted at a `t*` inside one would still differ. One length for all needs no comparison.
@@ -235,7 +242,7 @@ What the fixes settled:
   with `_place!` changed four functions for the same verdicts on 66 078 clocks.
 - **`t0 = 1//0` is refused as `ArgumentInvalid`.** It threw a bare `DivideError`.
 
-Owed with the user's ruling, one line each: a hand-built state with `t₀ = 1//0`, which should
+Owed with the user's ruling 1, one line each: a hand-built state with `t₀ = 1//0`, which should
 throw the same `DivideError`, and `pace = big"1e-400"`, which becomes `0.0` past its check. Both
 were read and not run.
 
@@ -388,7 +395,7 @@ What the user was told, or is owed, beyond the shape and the figures:
 
 - The amendment of item 9 by ruling 19, and the replay's halt at a recorded `t_end`
   (decision 1).
-- The accepted limits: the batch that a resumed what-if replay can lose, the sliver of a step
+- The accepted limits: the sliver of a step
   under `BS3` with nothing discrete, and a resumed adaptive replay with no recorded end that
   passes the last boundary by part of a step.
 - `t_end` below 0 is refused from a negative origin, as before the increment.
