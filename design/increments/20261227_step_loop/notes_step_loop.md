@@ -7,19 +7,14 @@ numbers are used below. This file holds what the part adds.
 
 ## State, 2026-12-27
 
-- **The code and the docs are done, and the closing check has read them.** It found no fault that a
-  shipped method reaches. The gate has passed twice more
-  at `cdf0ba3c`, the final code, 16328 assertions under each set of flags. Part 4 is on the branch `step_loop` of `RedstoneInspector.jl`. Nothing is
-  pushed.
-- The code's tip is `cdf0ba3c` on the branch `step_loop`, in the worktree
-  `../Redstone.jl-worktrees/step_loop`. The
-  branch starts at `5b2d27b6`.
-- The whole suite passes there under the default flags, 16328 assertions for 14893 on the old
-  tree. The examples pass, 352, and the docs build with their doctests. `--check-bounds=yes`
-  passes there too.
+- **Landed on 2026-12-27 as D-577 to D-585, pushed at `bd0dfa7d`,** and CI passed. The code is
+  `cdf0ba3c`'s. The branch started at `5b2d27b6`.
+- The gate passed there under both sets of flags, 16328 assertions in each for 14893 on the old
+  tree. The examples pass, 352, and the docs build with their doctests.
+- The closing check found no fault that a shipped method reaches.
 - **The first session handed over here,** at its context limit. This file holds its rulings.
-- Part 4, the inspector, is built against this branch once the review's fixes are in. The two
-  are reported together.
+- Part 4, the inspector, is built and pinned to that push. Its review and its release go on in a
+  session of their own, in `RedstoneInspector.jl`.
 
 ## Decisions of the opening
 
@@ -220,7 +215,8 @@ draws the flight without `land_at`.
 ## Rulings on the cold review
 
 The report's numbers. The gate passed twice at `abd7f510`, 16099 assertions under each set of
-flags, and the examples passed, 345. The review's files are in `step_loop_probes/review/`.
+flags, and the examples passed, 345. What the record rests on of the
+review's probes is in `probes/`.
 
 - **1 and 2** are ruled by the user, above, with 3 B, the `land_at` that the retries take.
 - **3. A fixed step's tolerance scales by its planned length always,** cut or not. It amends
@@ -251,7 +247,7 @@ What the fixes settled:
 - **A replay checks the instants of the trace's header alone,** the ones it uses. They are
   checked ahead of the checkpoint's mismatches, as a keyword's are.
 - **`_check_clock!` compares with the last end that the integers can count.** Helpers shared
-  with `_place!` changed four functions for the same verdicts on 66 078 clocks.
+  with `_place!` changed four functions for the same verdicts on 66 078 clocks (`clock_check.jl`).
 - **`t0 = 1//0` is refused as `ArgumentInvalid`.** It threw a bare `DivideError`.
 
 Two more refusals landed with the user's ruling 1. A hand-built state with `t₀ = 1//0` threw a bare
@@ -346,7 +342,9 @@ Two more refusals landed with the user's ruling 1. A hand-built state with `t₀
   and a changed model. 52 and 161 of them had passed over a batch, and none differs. The loss
   in `probes/lost_batch.jl` goes from 362 of 400 to 0.
 - **A halt at a `t*` leaves the later clocks alone under a fixed step:** 0 of 3317 differ, and 0
-  of 2785 in a step that an instant cuts, for 129 and 133 before ruling 3 of the review.
+  of 2785 in a step that an instant cuts, for 129 and 133 before ruling 3 of the review (`halts.jl`).
+- **A replay cut four times and resumed each time matches one that goes on,** in 400 chains
+  (`resume_chain.jl`).
 - **No warm step allocates,** by `behaviours.jl` and by every row of the comparison.
 - **The integers' limit, `limit_against_bigint.jl`:** 78 073 deployments, 429 992 origins and
   3.1 million instants, with no fault. The limit is the largest safe one in 80% of the
@@ -456,15 +454,3 @@ What the user was told, or is owed, beyond the shape and the figures:
 - The docs' search index passes Documenter's 500 KiB warning limit by about 1 KiB.
 - The commits of other sessions that the push would publish, `47f29232` to `5b2d27b6` on
   master, unless they are pushed by then.
-
-## Worktrees, logs and the agents' notes
-
-All under `/Users/miguel/.julia/dev/Redstone.jl-worktrees/`:
-
-- `step_loop`, this branch. `step_loop_old`, the old tree at `5b2d27b6`, for the reviewer.
-- `step_loop_sweep_a`, `step_loop_sweep_b` and `step_loop_trace`, with branches of those
-  names, all merged here. They can go.
-- `step_loop_probes`, the probes, the logs, and the agents' notes: `prototyper_notes.md`,
-  `tests_notes.md`, `sweep_a_notes.md`, `sweep_b_notes.md`, `trace_notes.md` and
-  `finish_notes.md`. `context_watch.py` there prints each agent's context.
-- `~/.cache/redstone-bench/5b2d27b6ea-77b8ccae22-a4943bb3`, the comparison's installs.
