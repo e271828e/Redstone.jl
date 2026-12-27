@@ -1338,7 +1338,7 @@ end
 
 # Design: §10.7, §11.1, §11.3, §12.2, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6,
 # D-101, D-201, D-203, D-218, D-261, D-268, D-269, D-310, D-316, D-317, D-527,
-# D-580.
+# D-580, D-586.
 # The body is masked, and interrupts land only inside the two `try`s that unmask,
 # the loop's here and `_tail!`'s. Leaving either masks again (see `_advance!`),
 # so nothing between them can be cut.
@@ -1362,9 +1362,12 @@ function _run_body!(sim::Simulation, policy::StopPolicy, steps::Int, t_halt::Flo
     last_take = stepped ? nothing : Ref(false)
     Base.sigatomic_begin()
     @atomic :release control.running = true   # the freeze
+    # every `run!`, since `pace!` can pace one that starts unpaced (§10.7)
+    granted, honoured_minimized = stepped ? (true, true) : _request_fine_timer()
     try
         Base.sigatomic_end()
         if !stepped
+            _warn_coarse_timer(granted, honoured_minimized)
             report_thread_budget!(plane, Threads.nthreads())
             _init_devices!(sim, roster, live)
             @atomic control.stopped = false
@@ -1390,6 +1393,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, steps::Int, t_halt::Flo
         try
             ends && _tail!(sim, live, tasks)
         finally                               # whatever the tail throws, the run ends
+            !stepped && granted && _release_fine_timer()
             _discard_late_staging!(sim)       # §12.7: a replay's staging past its last drain
             stepped || @lock control.wake (last_take[] = true)
             residue = ends ? _sweep_tail!(sim) : nothing   # the run's last take (§11.8)

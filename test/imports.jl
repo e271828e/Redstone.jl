@@ -57,7 +57,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     _grid, _grid_report, _instant, _nearest, _prime_powers, _rounded_quotient, _run_chunk, _block_leaves, _flatten_expr, _reconstruct_expr, _ports,
     report_cell!, report_thread_budget!, _restore_state!, _saturated, _take!,
     _typename, _value_spelling, _walk!, _walk,
-    _warn!, _workspace, activation, anchor!, apply!, at, at_component, attach!,
+    _warn!, _warn_coarse_timer, _workspace, activation, anchor!, apply!, at, at_component, attach!,
     binding, book_deadline!, boundary!,
     build, bundle_names, capture_table, cell_types, check_store_form, check_stores,
     checkpoint, local_wires, claims,

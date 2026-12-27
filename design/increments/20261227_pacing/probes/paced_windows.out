@@ -1,0 +1,21 @@
+2026-12-27, a Windows 11 PC (Ryzen 5800X3D), over SSH with no window
+x86_64-w64-mingw32, Julia 1.13.5, Windows 10.0.26300
+with the request       steps of 20 ms, lead    0.0 ms:  median   -0.0  p95    0.0  worst    0.0 ms late, waits 299
+with the request       steps of  1 ms, lead   10.0 ms:  median   -0.0  p95    0.0  worst    0.0 ms late, waits 599
+with the request       steps of 10 ms, lead   10.0 ms:  median   -0.0  p95    0.0  worst    0.0 ms late, waits 599
+┌ Warning: Windows refused a timer of 1 ms, so the waits of a paced run can end about 15 ms late; a `margin` of 0.02 avoids that and takes more processor time
+└ @ Redstone C:\Users\Miguel\redstone_check\src\control.jl:236
+without it             steps of 20 ms, lead    0.0 ms:  median   5.36  p95  12.79  worst  14.16 ms late, waits 299
+without it             steps of  1 ms, lead   10.0 ms:  median  -0.77  p95   6.28  worst   7.19 ms late, waits 372
+without it             steps of 10 ms, lead   10.0 ms:  median   4.01  p95  11.32  worst  12.15 ms late, waits 520
+
+The same in a PowerShell window, minimized
+┌ Warning: Windows refused a timer of 1 ms, so the waits of a paced run can end about 15 ms late; a `margin` of 0.02 avoids that and takes more processor time
+└ @ Redstone C:\Users\Miguel\redstone_check\src\control.jl:236
+x86_64-w64-mingw32, Julia 1.13.5, Windows 10.0.26300
+with the request       steps of 20 ms, lead    0.0 ms:  median   -0.0  p95    0.0  worst   0.01 ms late, waits 299
+with the request       steps of  1 ms, lead   10.0 ms:  median   -0.0  p95    0.0  worst    0.0 ms late, waits 599
+with the request       steps of 10 ms, lead   10.0 ms:  median   -0.0  p95    0.0  worst    0.0 ms late, waits 599
+without it             steps of 20 ms, lead    0.0 ms:  median   5.21  p95  12.66  worst  13.49 ms late, waits 299
+without it             steps of  1 ms, lead   10.0 ms:  median  -0.89  p95   6.34  worst   7.37 ms late, waits 371
+without it             steps of 10 ms, lead   10.0 ms:  median   3.94  p95  11.26  worst  12.22 ms late, waits 522

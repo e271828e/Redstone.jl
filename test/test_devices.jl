@@ -570,6 +570,20 @@ function turns_beside(sim; kw...)
     steps, times
 end
 
+# The requests for a timer of 1 ms that the process holds open. Windows alone counts them,
+# and refuses to end one more than there are. Each is ended to count it, then made again.
+function open_fine_timers()
+    Sys.iswindows() || return 0
+    count = 0
+    while ccall((:timeEndPeriod, "winmm"), stdcall, UInt32, (UInt32,), 1) == 0
+        count += 1
+    end
+    foreach(_ -> ccall((:timeBeginPeriod, "winmm"), stdcall, UInt32, (UInt32,), 1), 1:count)
+    count
+end
+const FINE_TIMERS_SEEN = Ref(0)
+watch_fine_timers(u) = (FINE_TIMERS_SEEN[] = open_fine_timers(); u)   # a stage inside the run
+
 # One round of the pacing knobs, each read back after its write.
 knob_round(sim) = (pace!(sim, 2.0); margin!(sim, 0.01); (pace(sim), margin(sim)))
 
@@ -1249,6 +1263,38 @@ function _test_devices_2()
         # so the count is held against the loop's own and never against zero.
         snapshot = latest(sim)
         @test snapshot.status.pacer.reanchors == writer_status(snapshot, "loop").totals.reanchor
+    end
+
+    @testset "on Windows a run holds one request for a timer of 1 ms, and releases it on every way out (§10.7, D-586)" begin
+        before, held = open_fine_timers(), Int(Sys.iswindows())   # elsewhere nothing is requested
+        sim = Simulation(fed(Fn{Float64}(watch_fine_timers)); h_max = 1//10)
+        for (advance!, expected) in ((() -> run!(sim; t_end = 0.2), held),
+                                     (() -> run!(sim; t_end = 0.2, pace = 10), held),
+                                     (() -> step!(sim; steps = 2), 0))   # `step!` never waits
+            init!(sim, set(u = (in = 0.0,)))
+            FINE_TIMERS_SEEN[] = -1
+            advance!()
+            @test FINE_TIMERS_SEEN[] == before + expected
+            @test open_fine_timers() == before
+        end
+        failing = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
+        init!(failing, set(u = (in = true,)))
+        @test_throws StepError run!(failing; t_end = 0.2)
+        @test open_fine_timers() == before
+        sigint_raising() do
+            interrupted = Simulation(single(SelfInterrupter(0.12)); h_max = 1//10)
+            init!(interrupted)
+            run!(interrupted; t_end = 5.0)
+            @test termination(interrupted).source === ControlRequestedStop(:interrupt)
+            @test open_fine_timers() == before
+        end
+    end
+
+    @testset "a timer of 1 ms that Windows refuses or can ignore is warned of (§10.7, D-586)" begin
+        @test_logs _warn_coarse_timer(true, true)
+        @test_logs (:warn, r"refused a timer of 1 ms") _warn_coarse_timer(false, true)
+        @test_logs (:warn, r"refused a timer of 1 ms") _warn_coarse_timer(false, false)
+        @test_logs (:warn, r"while the window is minimized") _warn_coarse_timer(true, false)
     end
 
     @testset "step! never waits, whatever pace the control plane holds (§12.6, D-269)" begin

@@ -8410,6 +8410,15 @@ stalls. The knob spans the whole design space ([D-021][d-021]):
   regularity at one pinned core. The "best attempt at real time" mode is the
   knob's endpoint, not a separate mechanism.
 
+**On Windows a run asks for a timer of 1 ms as it starts, and releases it on every
+way out** ([D-586][d-586]). By default a Windows `sleep` overshoots by 8 to 16 ms, which the
+default `margin` does not cover, and by about 3 ms at most under the request. Windows 11
+ignores the request of a process whose window is minimized, so the run first opts the
+process out of that. The process stays opted out, since Windows does not count that
+call and another run may still rest on it. Every `run!` makes the request, for `pace!`
+can pace one that starts unpaced. `step!` never waits and makes none. Where Windows
+refuses either call, the run logs a warning once a session and goes on.
+
 When the time between two waits is at or below the margin (for example `lead = 0`
 with steps of 10 ms at `p = 5`, 2 ms apart), the hybrid degenerates to pure
 spin by construction. Rare wake-ups past the deadline are overruns, absorbed as debt.
@@ -19997,6 +20006,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-583]: log.md#d-583--report-a-budget-or-a-floor-once-per-episode
 [d-584]: log.md#d-584--key-the-trace-by-the-time-of-the-drain-and-carry-the-last-drain-in-a-checkpoint
 [d-585]: log.md#d-585--drop-the-frame-from-the-printed-deployment-and-from-the-descriptor
+[d-586]: log.md#d-586--ask-windows-for-a-timer-of-1-ms-while-a-run-lasts
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

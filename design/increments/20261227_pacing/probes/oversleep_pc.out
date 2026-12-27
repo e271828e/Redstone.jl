@@ -39,3 +39,39 @@ timeBeginPeriod(1) returned 0 (0 is success)
 restored  request  2 ms  min   1.02  median  13.68  p95  14.09  worst  14.32  past 3 ms 299  past 4 ms 299
 restored  request  7 ms  min   8.29  median    8.7  p95   9.15  worst    9.6  past 3 ms 300  past 4 ms 300
 restored  request 17 ms  min  13.87  median  14.69  p95   15.1  worst  15.36  past 3 ms 300  past 4 ms 300
+
+The same PC after an update of Windows, the window minimized, with the opt-out made first by `optout.jl`:
+    state = UInt32[1, 4, 0]   # version, the "ignore timer resolution" flag, off
+    self = ccall((:GetCurrentProcess, "kernel32"), stdcall, Ptr{Cvoid}, ())
+    ok = ccall((:SetProcessInformation, "kernel32"), stdcall, Cint,
+               (Ptr{Cvoid}, Cint, Ptr{UInt32}, UInt32), self, 4, state, 12)
+    println("SetProcessInformation returned ", ok, " (nonzero is success)")
+    include("oversleep_ci.jl")
+
+SetProcessInformation returned 1 (nonzero is success)
+x86_64-w64-mingw32, Julia 1.13.5, 16 threads, kernel NT
+Windows 10.0.26300
+default   request  2 ms  min   13.2  median  14.13  p95  14.42  worst  14.62  past 3 ms 300  past 4 ms 300
+default   request  7 ms  min   8.09  median   9.15  p95   9.46  worst   9.86  past 3 ms 300  past 4 ms 300
+default   request 17 ms  min  14.17  median  15.37  p95  15.74  worst   16.2  past 3 ms 300  past 4 ms 300
+timeBeginPeriod(1) returned 0 (0 is success)
+1 ms      request  2 ms  min   0.02  median   1.31  p95   1.76  worst   2.37  past 3 ms   0  past 4 ms   0
+1 ms      request  7 ms  min   0.32  median   1.33  p95   1.77  worst   2.18  past 3 ms   0  past 4 ms   0
+1 ms      request 17 ms  min   0.32  median   1.33  p95    1.9  worst   2.35  past 3 ms   0  past 4 ms   0
+restored  request  2 ms  min  13.14  median  14.12  p95  14.43  worst  14.59  past 3 ms 300  past 4 ms 300
+restored  request  7 ms  min    8.2  median   9.15  p95   9.44  worst   9.75  past 3 ms 300  past 4 ms 300
+restored  request 17 ms  min  14.16  median  15.38  p95  15.79  worst  16.15  past 3 ms 300  past 4 ms 300
+
+The same build, the window minimized, without the opt-out
+x86_64-w64-mingw32, Julia 1.13.5, 16 threads, kernel NT
+Windows 10.0.26300
+default   request  2 ms  min   13.2  median  14.27  p95  14.44  worst  14.82  past 3 ms 300  past 4 ms 300
+default   request  7 ms  min   8.13  median   9.15  p95   9.43  worst   9.71  past 3 ms 300  past 4 ms 300
+default   request 17 ms  min  14.14  median  15.39  p95  15.73  worst  16.18  past 3 ms 300  past 4 ms 300
+timeBeginPeriod(1) returned 0 (0 is success)
+1 ms      request  2 ms  min  13.26  median  14.18  p95  14.44  worst  14.79  past 3 ms 300  past 4 ms 300
+1 ms      request  7 ms  min    8.1  median   9.18  p95   9.43  worst   9.87  past 3 ms 300  past 4 ms 300
+1 ms      request 17 ms  min  14.16  median  15.39  p95  15.75  worst   16.0  past 3 ms 300  past 4 ms 300
+restored  request  2 ms  min   13.2  median  14.19  p95  14.42  worst  14.82  past 3 ms 300  past 4 ms 300
+restored  request  7 ms  min   8.11  median   9.13  p95   9.43  worst   9.79  past 3 ms 300  past 4 ms 300
+restored  request 17 ms  min  13.82  median  15.33  p95  15.75  worst  16.19  past 3 ms 300  past 4 ms 300

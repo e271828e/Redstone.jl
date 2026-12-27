@@ -204,6 +204,44 @@ function wait_resume!(control::Control)
     parked
 end
 
+# Design: §10.7, D-586.
+# Windows 11 ignores the request of a process whose window is minimized, unless the
+# process opts out. It counts requests and not the opt-out, so no run undoes the latter.
+@static if Sys.iswindows()
+    """
+    Ask Windows for a timer of 1 ms, and return whether it granted that and whether it
+    honours the timer with the window minimized. `_release_fine_timer` ends a granted request.
+    """
+    function _request_fine_timer()
+        process = ccall((:GetCurrentProcess, "kernel32"), stdcall, Ptr{Cvoid}, ())
+        # `PROCESS_POWER_THROTTLING_STATE`: version 1, the flag that ignores requests, set off
+        throttling = Ref((UInt32(1), UInt32(4), UInt32(0)))
+        opted_out = ccall((:SetProcessInformation, "kernel32"), stdcall, Cint,
+                          (Ptr{Cvoid}, Cint, Ptr{Cvoid}, UInt32), process, 4, throttling, 12) != 0
+        granted = ccall((:timeBeginPeriod, "winmm"), stdcall, UInt32, (UInt32,), 1) == 0
+        granted, opted_out || Sys.windows_version() < v"10.0.22000"   # Windows 11's first build
+    end
+    _release_fine_timer() =
+        (ccall((:timeEndPeriod, "winmm"), stdcall, UInt32, (UInt32,), 1); nothing)
+else
+    _request_fine_timer() = (true, true)
+    _release_fine_timer() = nothing
+end
+
+# Design: §10.7, D-586.
+# The answers are arguments so that a test gives them on any system.
+"""Warn, once a session, of a timer of 1 ms that Windows refused or can ignore."""
+function _warn_coarse_timer(granted::Bool, honoured_minimized::Bool)
+    if !granted
+        @warn "Windows refused a timer of 1 ms, so the waits of a paced run can end about 15 ms " *
+              "late; a `margin` of 0.02 avoids that and takes more processor time" maxlog = 1
+    elseif !honoured_minimized
+        @warn "Windows can ignore the run's timer of 1 ms while the window is minimized, and the " *
+              "waits of a paced run can then end about 15 ms late; keep the window visible" maxlog = 1
+    end
+    nothing
+end
+
 # Design: §10.7, D-269, D-573.
 # Passed to the loop and to each publication as an argument, never held in a
 # field (`code_rules.md`, "Source").
