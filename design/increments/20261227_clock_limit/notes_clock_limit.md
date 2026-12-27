@@ -115,3 +115,25 @@ it.
 | `BS3` at `reltol = 1e-14` from a Unix time, one 10 ms frame | 7531 boundaries, 7 with the clock unmoved |
 | frames of 0.25 s and 0.5 s from 1e15, an ulp of 0.125 s | no tie, `checkpoint` refused |
 | frames of 1 s from 1e15 | no tie, `checkpoint` taken |
+
+### Performance
+
+`design/tools/bench` compared `84f6c0f8` with `be945739` on a quiet machine, the first run
+once and the frame time three times. No first run changed, and no frame allocates. No row
+of the frame time was marked slower twice. Pooled over the three, 24 runs a tree:
+
+| Row | Master | Prototype | Change |
+|---|---|---|---|
+| `small` | 886 ns | 875 ns | -1.2% |
+| `aircraft` | 593 ns | 584 ns | -1.4% |
+| `repeated` | 8270 ns | 8297 ns | +0.3% |
+| `distinct` | 5629 ns | 5593 ns | -0.6% |
+| `types_1` | 129 ns | 121 ns | -6.0% |
+| `types_64` | 749 ns | 732 ns | -2.3% |
+| `types_300` | 3408 ns | 3519 ns | **+3.3%** |
+| `events_100` | 8390 ns | 8297 ns | -1.1% |
+
+`types_300`, the bare loop over 300 component types, was marked in the first run alone. Its
+median was slower in all three, and the pooled runs separate by a rank sum at z = 4.4. The
+rule of `code_rules.md` lets it pass. It goes to the user all the same, with its cause where
+one is found.
