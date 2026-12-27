@@ -147,7 +147,7 @@ qualify. The output is [pinned](@ref g-walked) at `V`, so it carries zero
 partials under every [activation](@ref g-activation).
 
 `localized` picks the detection policy.
-[Localized](@ref g-localized), each breakpoint ends the step at its crossing, so
+[Localized](@ref g-localized), each breakpoint divides the step at its crossing, so
 two breakpoints inside one step each land at their own time.
 [Non-localized](@ref g-non-localized), each jump lands on the first
 [boundary](@ref g-boundary) at or after its breakpoint, and breakpoints passed

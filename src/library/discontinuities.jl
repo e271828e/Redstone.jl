@@ -103,7 +103,7 @@ jump then lands where the comparator's event lands. `y` reads no input, so the
 component has no [feedthrough](@ref g-feedthrough).
 
 `localized` picks the detection policy.
-[Localized](@ref g-localized), each switch ends the step at the crossing.
+[Localized](@ref g-localized), each switch divides the step at the crossing.
 [Non-localized](@ref g-non-localized), each switch lands on the first
 boundary that observes it.
 
