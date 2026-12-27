@@ -6,11 +6,11 @@
 
 # A frame's hooks that keep, at every settled boundary, the clock and the two
 # tick counters of the lattice rig, and report nothing written at the top.
-mutable struct LatticeHooks{M} <: FrameHooks
+mutable struct LatticeHooks{M} <: StepHooks
     model::M
     boundaries::Vector{Tuple{Float64,Int,Int}}
 end
-frame_top!(::LatticeHooks) = false
+step_start!(::LatticeHooks) = false
 settled!(hooks::LatticeHooks) =
     (push!(hooks.boundaries, (hooks.model.exec.clock.t, state(hooks.model, "a").n,
                               state(hooks.model, "b").n)); false)

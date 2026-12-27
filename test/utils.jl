@@ -11,13 +11,10 @@ walked(body, variant = :boundary) =
 # The gated entries of a body's boundary variant.
 gated(body) = count(e isa Gated for c in body.boundary for e in c.entries)
 
-# A standalone model stepped `n` whole frames under no hooks, from the frame
-# top its clock sits on (D-317).
-function frames!(model, n)
-    clock = model.exec.clock
-    k₀ = round(Int, (clock.t - clock.t₀) / Float64(model.deployment.Δt_frame))
-    for i in 1:n
-        frame!(model, k₀ + i)
+# A standalone model advanced `n` steps under no hooks (D-317).
+function steps!(model, n)
+    for _ in 1:n
+        step!(model)
     end
     nothing
 end
@@ -41,9 +38,12 @@ poke!(sim, face, v) =
     (scatter_cell!(sim.model.exec.table, sim.model.exec.act.layout.addr[("", Symbol(face))], v);
      nothing)
 
-# One accepted step of length `h` from the clock, outside any frame. The frame a
-# nonfinite report would name is the first.
-integrate!(model, h) = (integrate_step!(model, h, model.exec.clock.t + h, 1); nothing)
+# One accepted substep of length `h` from the clock, outside any step.
+function integrate!(model, h)
+    t_end = model.exec.clock.t + h
+    integrate_substep!(model, h, t_end, t_end, Inf)
+    nothing
+end
 
 # The harness writer.
 harness(sim) = Redstone._harness_writer(sim.data_plane)
@@ -97,26 +97,25 @@ logged_cells(sim) = series(sim, every_cell(sim))
 
 # The retained boundaries `keep` selects, a mask or a range, as a series of their own.
 retained_part(cells::Series, keep) =
-    Series(cells.t[keep], cells.frame[keep], cells.boundary[keep], map(c -> c[keep], cells.columns))
+    Series(cells.t[keep], cells.boundary[keep], map(c -> c[keep], cells.columns))
 
 # One retained boundary's cells, labeled as `every_cell` labels them, the value
 # `gather(snapshot, every_cell(sim))` returns.
 cells_at(cells::Series, i::Int) = map(c -> c[i], cells.columns)
 
-# The last retained boundary of frame `frame`: a frame with a `t*` boundary
-# publishes more than once under the same ordinal, and the frame's own is last.
-at_frame(cells::Series, frame::Int) = findlast(==(frame), cells.frame)
+# The index of the retained boundary at the clock `t`.
+at_time(cells::Series, t) = findlast(==(t), cells.t)
 
-# Two sessions' logs over every cell, boundary for boundary: the `t` and frame
-# stamps and every cell.
+# Two sessions' logs over every cell, boundary for boundary: the `t` stamps and
+# every cell.
 same_trajectory(candidate::Series, reference::Series) =
     length(candidate.t) == length(reference.t) && candidate.t == reference.t &&
-    candidate.frame == reference.frame && candidate.columns == reference.columns
+    candidate.columns == reference.columns
 
-# Two logs over every cell, bitwise: the clock by `===`, the frame and the
-# boundary ordinal, and every cell.
+# Two logs over every cell, bitwise: the clock by `===`, the boundary ordinal, and
+# every cell.
 same_snapshots(a::Series, b::Series) =
-    length(a.t) == length(b.t) && all(a.t .=== b.t) && a.frame == b.frame &&
+    length(a.t) == length(b.t) && all(a.t .=== b.t) &&
     a.boundary == b.boundary && a.columns == b.columns
 
 # The structure's component paths in walk order, off its rows.
@@ -146,7 +145,7 @@ writer_status(status::FrameworkStatus, who::String) =
     only(w for w in status.writers if w.who == who)
 
 # A device-task diagnostic's single account, wherever timing put it (§11.8,
-# §12.4): the reporting task may or may not beat the run's last frame top, so
+# §12.4): the reporting task may or may not beat the run's last step's start, so
 # the record is either in the terminal status's totals or presented by the
 # run's-end sweep — exactly one of the two, never both, never neither.
 accounted(sim, logs, who::String, field::Symbol, kind::String) =
@@ -156,7 +155,7 @@ accounted(sim, logs, who::String, field::Symbol, kind::String) =
 crash_accounted(sim, logs, who::String) = accounted(sim, logs, who, :crash, "DeviceCrash")
 
 # A run only its rostered device ends. Its `t_end` is one no run reaches, so a
-# device task that starts late still ends the run, never a frame budget, and
+# device task that starts late still ends the run, never a step budget, and
 # the end stays finite, so the loop raises no `UnboundedRun` (§13.5). A
 # watchdog stops the run after `limit` seconds, so a device that never acts
 # fails the caller's assertions rather than hangs the suite.

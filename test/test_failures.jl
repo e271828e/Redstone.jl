@@ -42,8 +42,8 @@ state_events(::TopInterrupter) = (cut = StateEvent(top_guard, top_handler; local
 
 # Hooks whose `settled!` raises an `InterruptException`: a throw after the
 # boundary settled and before the caller saw it, in a frame or a restore.
-struct InterruptingSettle <: FrameHooks end
-frame_top!(::InterruptingSettle) = false
+struct InterruptingSettle <: StepHooks end
+step_start!(::InterruptingSettle) = false
 settled!(::InterruptingSettle) = throw(InterruptException())
 
 # The self-interrupter under a stop request on its own ramp: the request holds
@@ -73,14 +73,14 @@ diverging() = Group((div = Diverger(), con = Consumer());
 
 # A frame's hooks whose top throws, before the model touches any state: the
 # cursor must name the drain, never the last frame's dispatch (§13.4, D-317).
-struct ThrowingTop <: FrameHooks end
-frame_top!(::ThrowingTop) = error("the top hook failed")
+struct ThrowingTop <: StepHooks end
+step_start!(::ThrowingTop) = error("the top hook failed")
 settled!(::ThrowingTop) = false
 
 # A frame's hooks whose settle throws, after the boundary's stages ran: a throw
 # of the framework's own code outside every dispatch (§13.4, D-502).
-struct ThrowingSettle <: FrameHooks end
-frame_top!(::ThrowingSettle) = false
+struct ThrowingSettle <: StepHooks end
+step_start!(::ThrowingSettle) = false
 settled!(::ThrowingSettle) = error("the settle hook failed")
 
 # A stage behind a call, and a stage the compiler inlines that throws on a late

@@ -584,10 +584,10 @@ state_events(::Preempted) = (first = StateEvent(preempted_guard_a, preempted_a; 
 """
 Crossing stamper: a **sign-form** guard on its input against a level, and a
 handler that records the boundary time it fired at — the direct observable for
-`t*`. A localized firing stamps within `localization_tol` of the true crossing
-(exactly, when the trajectory feeding it is polynomial of degree ≤ 3, where the
-Hermite interpolant is exact); an epoch-caused or degenerate edge stamps its
-frame top exactly.
+`t*`. A localized firing stamps within the localization tolerance of the true
+crossing (exactly, when the trajectory feeding it is polynomial of degree ≤ 3,
+where the Hermite interpolant is exact); an epoch-caused or degenerate edge
+stamps its step's end exactly.
 """
 struct Stamper <: AbstractComponent
     level::Float64
@@ -655,9 +655,9 @@ state_events(::Bouncer) = (reset = StateEvent(bouncer_guard, bouncer_handler; lo
 
 """
 Relaxation chatterer: `q̇ = rate` against a sign guard at `level`, re-armed by
-its own handler to `level − drop` — each remainder step re-crosses within the
-same frame, so localizations pile up until `localization_budget` is spent and
-the frame degrades to boundary granularity under a `ChatteringBudget` warning
+its own handler to `level − drop` — each remainder substep re-crosses within the
+same step, so localizations pile up until `localization_budget` is spent and
+the step degrades to boundary granularity under a `ChatteringBudget` warning
 (§10.4), while the run proceeds deterministically.
 """
 struct Relaxer <: AbstractComponent
@@ -705,7 +705,7 @@ state_events(::Overload) = (trip = StateEvent(overload_guard, overload_handler; 
 """
     overloaded()
 
-A sawtooth crossing the overload's level mid-frame, so the stop the overload
+A sawtooth crossing the overload's level mid-step, so the stop the overload
 requests localizes to the crossing's `t*` boundary (§13.5).
 """
 overloaded() = Group((; src = Sawtooth(1.0), mon = Overload(0.315),
@@ -752,7 +752,7 @@ y_types(::UnreturnedMode) = (tripped = Bool,)
 """
 Exploder: the §13.6 specimen — `q̇ = 1` until its `arm` input goes true, then
 its RHS throws `Exploded`. The throw escapes mid-integration, so the failing
-frame has published nothing: what the abnormal tail leaves as final is the
+step has published nothing: what the abnormal tail leaves as final is the
 last completed boundary's snapshot, which is the §13.6 discard-and-promote
 made observable.
 """
@@ -871,7 +871,7 @@ x_projection(c::Primer, x) = x.q ≥ c.level ? throw(Detonated()) : (q = x.q,)
 """
 Interrupter: `q̇ = 1` whose RHS raises an `InterruptException` when armed — a
 synchronous throw from model code, which §12.4's mask does not defer: the
-stand-in for the throw Julia forces after repeated Ctrl-C, which the frame's
+stand-in for the throw Julia forces after repeated Ctrl-C, which the step's
 catch wraps like any other (§13.4).
 """
 struct Interrupter <: AbstractComponent end
@@ -885,8 +885,8 @@ x_deriv(::Interrupter, (; x, u)) = u.arm ? throw(InterruptException()) : (q = on
 
 """
 LastStage: `q̇ = 1` whose RHS raises an `InterruptException` when armed and past
-`t = 0.09`, which in frame 1 is RK4's last stage alone: the stepper has already
-written the frame top to the clock, so the cut frame leaves the clock there with
+`t = 0.09`, which in a first step of 0.1 is RK4's last stage alone: the stepper has
+already written the step's end to the clock, so the cut step leaves the clock there with
 `x` at a stage point (§13.4).
 """
 struct LastStage <: AbstractComponent end
@@ -942,8 +942,8 @@ end
 """
 SelfInterrupter: `q̇ = 1` whose RHS, at its first evaluation at or past
 `t_signal`, sends the process a real SIGINT and returns with it pending — Ctrl-C
-landing mid-frame, which §12.4's mask defers to the frame's unmask. With
-`throws` set the same evaluation then throws `Exploded`: a frame failing with
+landing mid-step, which §12.4's mask defers to the step's unmask. With
+`throws` set the same evaluation then throws `Exploded`: a step failing with
 an interrupt pending (D-268). One signal per instance.
 """
 struct SelfInterrupter <: AbstractComponent
@@ -969,8 +969,8 @@ end
 """
 Staller: `q̇ = 1` whose RHS, at its first evaluation with its input `stall`
 positive, blocks its thread for that many seconds with `Libc.systemsleep` — a
-frame overrunning its pacing budget (§10.7). Armed by a staged root input, so
-the stall lands inside the frame whose drain applies it. One stall per
+step overrunning its pacing budget (§10.7). Armed by a staged root input, so
+the stall lands inside the step whose drain applies it. One stall per
 instance.
 """
 struct Staller <: AbstractComponent
@@ -1026,8 +1026,8 @@ x_deriv(::Consumer, (; x)) = (p = zero(x.p),)
 """
 LateDiverger: a `Bouncer` that diverges only *after* its own reset. The
 sign-form guard localizes the crossing, the handler latches `blown`, and the
-remainder segment from `t*` to the frame top integrates `q̇ = NaN` — the
-nonfinite state a sweep placed at the frame loop rather than at the seam would
+remainder substep from `t*` to the step's end integrates `q̇ = NaN` — the
+nonfinite state a sweep placed at the step loop rather than at the seam would
 miss.
 """
 struct LateDiverger <: AbstractComponent

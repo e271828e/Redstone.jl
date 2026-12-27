@@ -38,11 +38,11 @@ function attempt!(stepper::WatchedStepper, model::Model, h)
 end
 
 # Hooks keeping each settled boundary's clock as its value, at any scalar.
-mutable struct ClockHooks{M} <: FrameHooks
+mutable struct ClockHooks{M} <: StepHooks
     model::M
     clocks::Vector{Float64}
 end
-frame_top!(::ClockHooks) = false
+step_start!(::ClockHooks) = false
 settled!(hooks::ClockHooks) =
     (push!(hooks.clocks, Float64(ForwardDiff.value(hooks.model.exec.clock.t))); false)
 

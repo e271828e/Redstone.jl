@@ -6,13 +6,13 @@
 # A frame's hooks that record what the model calls them for (D-317): the tops
 # counted, the clock at every settled boundary, and `abandon` as `settled!`'s
 # answer.
-mutable struct RecordingHooks{M} <: FrameHooks
+mutable struct RecordingHooks{M} <: StepHooks
     model::M
     tops::Int
     boundaries::Vector{Float64}
     abandon::Bool
 end
-frame_top!(hooks::RecordingHooks) = (hooks.tops += 1; false)
+step_start!(hooks::RecordingHooks) = (hooks.tops += 1; false)
 settled!(hooks::RecordingHooks) =
     (push!(hooks.boundaries, hooks.model.exec.clock.t); hooks.abandon)
 
