@@ -146,10 +146,10 @@ whole tree, its root. The root's inputs are the
 Every part of a tree is addressed by its path, and the root's path is the
 empty string `""`.
 
-A simulation advances in steps. At the start of each step the values written
+A simulation advances in [steps](@ref g-step). At the start of each step the values written
 to the root inputs take effect, and at its end the simulation publishes a
 [snapshot](@ref g-snapshot) of every output. You give the longest step the
-simulation may take, `h_max`. It has no default, since only you know how fast
+simulation may take, [`h_max`](@ref g-h_max). It has no default, since only you know how fast
 the model moves and how often it must be seen and commanded. It is a rational
 number of seconds or an integer, never a float, so that the simulation's
 instants are exact.

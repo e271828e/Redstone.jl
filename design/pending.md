@@ -12,17 +12,13 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The frame's removal** (§2.1, §9.2, §10.1, §10.4, §10.5, D-445, D-446,
-  D-449, D-460). `Δt_frame` goes. What is tied to the frame top moves to the end
-  of a step, one pass of the loop, never longer than the substep that opens it.
-  Pacing moves to the wall clock. It comes before the first-step estimate and
-  Dormand–Prince below, which build on the step control it changes. It lands in four
-  parts, the clock's limit, pacing, the removal and the inspector's update. Stage
-  reached: part 1 landed on 2026-12-27 as D-572 and part 2 as D-573 to D-575. Part 3
-  is open on the branch `step_loop`. Its cold review is done and its fixes are next.
-  Its notes are `notes_step_loop.md` in the folder `20261227_step_loop` there. The parts
-  and their state are in `design/increments/roadmap_frame_removal.md`, and the rulings
-  in `design/increments/20261226_frame_removal/notes_frame_removal.md`.
+- **The frame's removal** (D-572 to D-585). `Δt_frame` is gone, and the loop runs by
+  steps. The clock's limit, pacing and the removal are done. The inspector's update is left,
+  in `RedstoneInspector.jl`, for the descriptor's format 6.0. The two repositories are pushed
+  together. The parts and their state are in `design/increments/roadmap_frame_removal.md`,
+  what the inspector owes is item 25 of
+  `design/increments/20261226_frame_removal/notes_frame_removal.md`, and the removal's record
+  is `design/increments/20261227_step_loop/notes_step_loop.md`.
 - **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461).
   `init!` leaves the first proposal infinite, so the first attempt takes what
   `h_max` allows. Hairer's rule, from two evaluations inside the proposal, is to size
@@ -166,6 +162,12 @@ item changes what the spec says, the spec edit is part of the item.
   to take on one task at a time. The ruling and its evidence are in
   `design/increments/20261217_pooled_snapshots/notes_pooled_snapshots.md`,
   section 3.
+  It owes a recipe for reading a flight between its boundaries, since the framework samples
+  nothing there. Interpolate the columns that `series` returns with an interpolation package,
+  by a cubic spline for `BS3` and a quintic one for Dormand–Prince. Split at jumps, and read a
+  held signal as it is. The schedule gives the ticks and the trace the input changes. Event
+  firings are not recorded, so the model publishes something that shows them, such as a mode.
+  The evidence is in `design/increments/20261227_step_loop/probes/interpolation/`.
   It owes two notes on the loop of steps, whose rulings are items 12 and 17 of
   `design/increments/20261226_frame_removal/notes_frame_removal.md`. A
   hardware-in-the-loop run sets `lead = 0` and sizes its step for the loop's

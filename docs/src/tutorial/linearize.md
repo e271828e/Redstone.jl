@@ -160,7 +160,7 @@ between samples 10 ms apart. The two agree to one part in a thousand.
 
 ## The step the fast mode allows
 
-So far `h_max` has been 10 ms, and the simulation has taken a hundred steps a
+So far [`h_max`](@ref g-h_max) has been 10 ms, and the simulation has taken a hundred steps a
 second. Nothing in this flight needs a hundred [snapshots](@ref g-snapshot) a
 second. The phugoid would be well drawn with one per second, so try a step of
 1 s.

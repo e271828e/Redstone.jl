@@ -21,8 +21,8 @@ D-453 retired the term. The `step point` row, added on 2026-11-11 by the
 review of increment 91, was removed the same day with its entry (D-449), and
 the `mandatory instant` row was counted then, when D-449 added the entry.
 On 2026-12-27 D-577 and D-578 took out the `frame`, `frame ordinal` and
-`mandatory instant` rows with their entries. They added `due instant`, `h_max`,
-`span` and `step / substep`, whose *n* is not counted yet.
+`mandatory instant` rows with their entries. They added `due instant`, `episode`,
+`h_max`, `span` and `step / substep`, whose *n* is not counted yet.
 
 ## D.1 Component model and declaration layer
 
@@ -107,6 +107,7 @@ On 2026-12-27 D-577 and D-578 took out the `frame`, `frame ordinal` and
 | due | g-due | 5 | A | admitted at this boundary by its compiled `(D, Φ)` pair |
 | due instant | g-due-instant | — | A | an instant at which some discrete component is scheduled to run |
 | edge semantics / holding | g-edge-semantics | 7 | A | firing on not-holding → holding transitions, never bare sign changes |
+| episode | g-episode | — | A | an unbroken run of steps with one fault, reported once |
 | firing budget | g-firing-budget | 2 | A | the per-boundary cap on how often each event fires |
 | grid report | g-grid-report | 2 | A | which base ticks the anchors admit, with each constraint's share |
 | guard | g-guard | 29 | B | the declared function defining an event's predicate |

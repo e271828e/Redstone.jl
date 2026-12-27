@@ -21439,7 +21439,7 @@ it scales `D₀(a)`, `Φ₀(a)`, `D₀` and `Φ₀` ([D-478][d-478], [D-479][d-4
 
 Annotation (2026-12-27): amended by [D-572][d-572]. The trial no longer checks the room for one
 frame past the largest divisor. A component's divisor of `typemax(Int)` therefore builds, and
-every deployment refuses it.
+every deployment refuses it. So does one above `typemax(Int) ÷ 2` at phase 0, by the loop of steps.
 
 Annotation (2026-12-27): amended by [D-578][d-578]. The trial binds at `Δt_base = gcd(pool)`
 alone.
@@ -29113,6 +29113,10 @@ trajectories.
 
 The trial binding of [D-465][d-465] ended with the room for one frame past the largest divisor. Only
 a component's divisor of exactly `typemax(Int)` failed there and nowhere earlier.
+
+Annotation (2026-12-27): with the loop of steps, every deployment also refuses a divisor above
+`typemax(Int) ÷ 2` at phase 0, since the first due instant and one period past it have to fit an
+`Int` together. The build still takes such a divisor.
 
 Annotation (2026-12-27): amended by [D-577][d-577] and [D-578][d-578]. The step stands for the frame
 throughout. The step toward an instant that the integers cannot count is refused before

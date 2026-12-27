@@ -86,7 +86,7 @@ and `δt_pilot`. A third, the `Bool` `engage`, is the button. The library's
 its input `in1` while its input `select` is true, and `in2` otherwise. Its
 output follows all three inputs within the same instant.
 
-The button needs care. A root input changes at the start of a step, and a
+The button needs care. A root input changes at the start of a [step](@ref g-step), and a
 discrete component reads the change at its next [tick](@ref g-tick). The
 cascade ticks at three rates, so one press of `engage` would reach the
 switches and the four controllers at different instants. The group therefore

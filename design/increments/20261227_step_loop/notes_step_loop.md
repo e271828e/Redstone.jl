@@ -7,10 +7,8 @@ numbers are used below. This file holds what the part adds.
 
 ## State, 2026-12-27
 
-- **The code is done.** The cold review's fixes landed in `b67e4209`, and the user's ruling 1 of
-  "The user's rulings after the review" in `9249f83f`. The spec, the log and the companions are
-  next, then the closing check (`design/rules/increment_rules.md`, steps 6 and 7). The
-  tutorial's prose is on the branch `step_loop_tutorial`, not merged. Nothing is pushed.
+- **The code and the docs are done,** and the companions and the tutorial are merged. The closing
+  check is next (`design/rules/increment_rules.md`, step 7), then part 4. Nothing is pushed.
 - The code's tip is `9249f83f` on the branch `step_loop`, in the worktree
   `../Redstone.jl-worktrees/step_loop`. The
   branch starts at `5b2d27b6`.
@@ -185,7 +183,7 @@ so on 2026-12-27.
   on the review's oscillator, all where the method was rejecting attempts.
 - So a replay that its own `t_end` ended can jump over recorded drains, even for an identical
   build. `replay!(sim, trc; from = checkpoint(sim))` read those batches as applied and lost
-  them, for 362 of 400 end times in a transient (`review/p3.jl`).
+  them, for 362 of 400 end times in a transient (`probes/lost_batch.jl`).
 - **It amends items 4, 7 and 26.** Nothing moves before the step that is cut. The checkpoint
   still stores no position.
 - **A replay resumed from its own checkpoint does what the same replay does when it goes on,** to
@@ -206,7 +204,7 @@ What the build of it settled:
   dropped for good, once a live step has drained past it.
 
 Rejected: *the whole attempt judged first, and taken again up to the instant where it passes*
-(`review/p6.jl`). It keeps every boundary up to the cut, but for a `t*` in the cut step. The
+(`probes/cut_after_acceptance.jl`). It keeps every boundary up to the cut, but for a `t*` in the cut step. The
 model is then evaluated past `t_end`, and a source that throws past the end of its data would
 fail a run that ends there. It would also keep the limit for a modified model.
 
@@ -265,6 +263,19 @@ Two more refusals landed with the user's ruling 1. A hand-built state with `t₀
 - **D-577 adopts what D-445 rejected, a drain at every step's end,** and says so. The reason was that
   input timing would follow the schedule's arithmetic. The trace now records each drain's time.
 
+**Ruled by the user on 2026-12-27, in a session on interpolation:**
+
+- **The framework samples nothing between boundaries,** neither in a run nor in a replay. What
+  can be done after the run is not done during it, and the logged signals are enough. D-038
+  stands, with no exception for Dormand–Prince. The user guide owes the recipe
+  (`design/pending.md`). The evidence is in `probes/interpolation/`, run with the examples' test
+  environment and `JULIA_LOAD_PATH="@:@stdlib"`. A cubic spline through the logged signals reads
+  as well as the `BS3` flight's own error.
+- **Chapter 3 lands the reference on the other flight's instants** (`land_at = flight.t`), so no
+  `BS3` flight there is cut. Cuts at whole seconds halved the error they were to measure. It
+  amends ruling 18 and replaces the figures of chapter 3 below: 303, 453 and 875 steps with gaps
+  of 1.2e-3, 4.1e-4 and 6.2e-5 m/s at `reltol` 1e-3, 1e-4 and 1e-5.
+
 ## How it is judged
 
 - **To the bit.** A deployment whose due instants all lay on frame tops and that took one step
@@ -322,7 +333,7 @@ Two more refusals landed with the user's ruling 1. A hand-built state with `t₀
 - **A replay that its own `t_end` cut and that is resumed from its checkpoint matches the one that
   goes on, to the bit,** by `matches.jl`. It cut 2012 replays under `BS3` for each of an identical
   and a changed model. 52 and 161 of them had passed over a batch, and none differs. The loss
-  in `review/p3.jl` goes from 362 of 400 to 0.
+  in `probes/lost_batch.jl` goes from 362 of 400 to 0.
 - **A halt at a `t*` leaves the later clocks alone under a fixed step:** 0 of 3317 differ, and 0
   of 2785 in a step that an instant cuts, for 129 and 133 before ruling 3 of the review.
 - **No warm step allocates,** by `behaviours.jl` and by every row of the comparison.
@@ -424,7 +435,10 @@ What the user was told, or is owed, beyond the shape and the figures:
   passes the last boundary by part of a step.
 - `t_end` below 0 is refused from a negative origin, as before the increment.
 - The two allocation figures above, which `code_rules.md` leaves to the user.
-- Chapter 3's new conclusion.
+- Chapter 3's new subject, the tolerance.
+- `linearization_walkthrough.md` quotes four names that `src/` no longer has. It is older than
+  the increment, and was left.
+- The docs' search index passes Documenter's 500 KiB warning limit by about 1 KiB.
 - The commits of other sessions that the push would publish, `47f29232` to `5b2d27b6` on
   master, unless they are pushed by then.
 

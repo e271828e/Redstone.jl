@@ -7142,7 +7142,7 @@ that has spent its attempt budget takes its next attempt at the floor**
 ([D-460][d-460]). The budget is the deployment's `attempt_budget`, 7 by
 default. A substep therefore makes at most its budget of attempts and one more.
 
-**Either case is reported once per episode** ([D-583][d-583]). An episode is a
+**Either case is reported once per [episode](#g-episode)** ([D-583][d-583]). An episode is a
 run of consecutive steps with the fault. Its first step files one `StepFloor`
 warning, and the first step with no substep at the floor ends it. The report goes into the
 model's own [diagnostic cell](#g-diagnostic-cell) (the per-writer cell for
@@ -7730,7 +7730,7 @@ step spends its budget, localization stops for the rest of that step. Any
 further crossing fires in the ordinary iteration of the boundary that ends
 the substep it crosses in. A
 `ChatteringBudget` warning ([Appendix C][sC]) names the chattering event and
-the localization count. **It comes once per episode of the event**, a run of consecutive
+the localization count. **It comes once per [episode](#g-episode) of the event**, a run of consecutive
 steps in which the spent budget left a crossing of it unlocalized ([D-583][d-583]).
 A model with more events than the budget in one step needs a shorter `h_max` or
 a larger budget.
@@ -8186,7 +8186,7 @@ buys.
 event has fired `firing_budget` times at a boundary, its further edges there
 are lost for the rest of that boundary. The eligibility test skips it while
 every other event iterates normally. A lost edge emits a `FiringBudget` warning
-([§13.2][s13-2], [Appendix C][sC]). **It comes once per episode of the event**, a
+([§13.2][s13-2], [Appendix C][sC]). **It comes once per [episode](#g-episode) of the event**, a
 run of consecutive steps in which it lost an edge ([D-583][d-583]). An
 event that fires its budget out and then quiesces lost nothing and warns
 nothing. The warning carries the component path, the event name, the boundary
@@ -10565,7 +10565,9 @@ The diagnostics are written in these places.
 - The framework writes a device's failures, `DeviceCrash` and
   `DeviceHookFailure`, and its absence, `DeviceUnavailable`, into that device's cell. It does so from the device's
   task, or from the task that called `run!` ([§12.4][s12-4]).
-- The loop itself writes `DebtReanchor` and `UnboundedRun`.
+- The loop's own cell takes `DebtReanchor` as the run goes, and what the run is
+  warned of as it opens and closes, `LogMemory`, `ThreadBudget`, `UnboundedRun` and
+  `DeviceJoinTimeout`.
 - The [step](#g-step) (one pass of the loop) writes `ChatteringBudget`,
   `FiringBudget` and `StepFloor` ([D-317][d-317]).
 - `attach!` writes `EmptyGreedyClaim` as it adds a device to the [roster](#g-roster) (the
@@ -10625,7 +10627,7 @@ peer flooding malformed datagrams costs at most sixteen retained values of its
 kind and one integer increment per kind per step, whatever its source does. No
 writer can starve another, because the diagnostic cells are disjoint.
 
-**The step reports a spent budget and a step at the floor once per episode**
+**The step reports a spent budget and a step at the floor once per [episode](#g-episode)**
 ([D-583][d-583]), so a steady trouble does not repeat its report at every step. An
 episode is an unbroken run of steps with the fault. `ChatteringBudget`
 ([§10.4][s10-4]) and `FiringBudget` ([§10.6][s10-6]) keep one per event, and
@@ -18584,6 +18586,11 @@ which nothing is due ends no step ([§2.1][s2-1], [§10.5][s10-5]).
 [predicate](#g-predicate) from not-holding to holding, never on a bare sign change. The
 opposite crossing direction is declared as a second event with the negated
 [guard](#g-guard) ([§2.3][s2-3], [§10.6][s10-6]).
+
+<a id="g-episode"></a>**episode** — an unbroken run of [steps](#g-step) with one fault, which
+is reported once, by its first step. The first step without the fault ends it.
+`ChatteringBudget` and `FiringBudget` keep an episode per event, and `StepFloor`
+one per `Model` ([§10.2][s10-2], [§10.4][s10-4], [§10.6][s10-6], [D-583][d-583]).
 
 <a id="g-firing-budget"></a>**firing budget** — the rule bounding the [boundary](#g-boundary)
 event iteration. Each declared event fires at most `firing_budget` times per
