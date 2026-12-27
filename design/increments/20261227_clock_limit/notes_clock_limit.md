@@ -124,40 +124,176 @@ it.
 
 ### Performance
 
-`design/tools/bench` compared `84f6c0f8` with `be945739` on a quiet machine, the first run
-once and the frame time three times. No first run changed, and no frame allocates. No row
-of the frame time was marked slower twice. Pooled over the three, 24 runs a tree:
+**In short.** No frame allocates, and that is a count. No loss of speed was found, in a
+frame or in a first run. The measurements cannot show that there is none. One row,
+`types_300`, first read 3.3% slower. That figure compared two compiled copies of the code,
+and copies of one and the same source differ by more than that.
 
-| Row | Master | Prototype | Change |
+#### What is measured, and how
+
+The question is whether the change makes a frame slower. `design/tools/bench` takes two
+revisions, here master at `84f6c0f8` and the prototype at `be945739`, and times the same
+models on both.
+
+1. **An install.** The tool writes each revision to a folder of its own. Julia compiles
+   the package there once and saves the machine code on disk, as the package image. Every
+   later run loads that file. One folder with its image is called an install below.
+2. **A run.** A fresh Julia process loads one install and times every row, on one thread.
+   For a row it first runs the model for a while, so that everything is compiled. It then
+   times a stretch of about 20 ms, 25 times over, and keeps the fastest. Other work on the
+   machine can only add time, so the fastest is the least disturbed. Divided by the frames
+   in the stretch, it gives the time of one frame.
+3. **A comparison.** Eight runs of each install, in turns, so that a machine that warms up
+   or slows down affects both alike. The table shows the median of the eight. The spread
+   is the slowest run less the fastest.
+4. **A mark.** Runs of one install scatter too, so a difference of two medians may be
+   chance. The tool pairs each run of one tree with each of the other, 64 pairs, and
+   counts which is faster. If nothing differs, the pairs split about evenly. It prints a
+   `*` where at most 4 of the 64 go the other way. Chance does that once in 400 rows at
+   most.
+
+The rows are models of two kinds:
+
+| Row | What runs |
+|---|---|
+| `small`, `aircraft`, `repeated`, `distinct` | whole simulations, with their snapshots and their log |
+| `types_1` to `types_300` | the frame loop alone, over 1 to 300 tiny components, each of its own type |
+| `events_1` to `events_100` | the frame loop alone, over units with two events each |
+
+In the second kind the components do almost nothing, so the row shows what the loop itself
+costs. The change adds a few comparisons to a frame. They should take a few nanoseconds,
+the same for 1 component as for 300.
+
+The rule of `code_rules.md` is that a difference counts when the tool marks it and a
+repeat marks it again.
+
+#### The first experiment: three comparisons
+
+The frame time was compared three times, and the first run once. The first run is the time
+from `build` to the end of a first `run!`, compiling included. No row of it was marked,
+and the medians of its four models agree within 1%. The rows of the frame time that were
+marked at least once:
+
+| Row | First, ns | Second, ns | Third, ns |
 |---|---|---|---|
-| `small` | 886 ns | 875 ns | -1.2% |
-| `aircraft` | 593 ns | 584 ns | -1.4% |
-| `repeated` | 8270 ns | 8297 ns | +0.3% |
-| `distinct` | 5629 ns | 5593 ns | -0.6% |
-| `types_1` | 129 ns | 121 ns | -6.0% |
-| `types_64` | 749 ns | 732 ns | -2.3% |
-| `types_300` | 3408 ns | 3519 ns | **+3.3%** |
-| `events_100` | 8390 ns | 8297 ns | -1.1% |
+| `types_300` | 3378 → 3501 `*` | 3402 → 3574 | 3417 → 3503 |
+| `types_1` | 129 → 121 `*` | 129 → 121 `*` | 129 → 121 |
+| `aircraft` | 592 → 585 | 597 → 581 `*` | 593 → 586 |
+| `events_100` | 8387 → 8204 `*` | 8352 → 8411 | 8500 → 8336 |
 
-**No row shows a change of the source, `types_300` included.** Its median was slower in all
-three comparisons, and the pooled runs separate at z = 4.4. But the three reused one install
-of each tree, so they compared two compiled images. `probes/installs.py` then timed two
-installs of each source, 8 runs each, in turns:
+By the rule, `types_300` passes, since no repeat marked it again, and `types_1` counts as
+6% faster. The coordinator did not leave it there. `types_300` was slower all three times,
+so the three were pooled into 24 runs a tree. The difference was then 3.3%, about 110 ns,
+and far past what chance explains (z = 4.4 in a rank sum).
 
-| Source | The tool's install | A second copy | Difference |
+**The pooling was the mistake.** The test asks whether these two sets of runs differ. The
+question was whether the two sources do. The tool keeps its installs, so all 24 runs of a
+tree loaded the same image. If an image happens to be slow, all its runs are slow, and
+more of them only measure that image more exactly. It is like weighing one apple of each
+of two trees 24 times. The scale's error averages out. Which tree bears heavier apples
+stays unknown. The number that counts is the number of apples, and here it was one of
+each.
+
+#### The second experiment: more installs of one source
+
+`probes/installs.py` made a second install of each source and timed all four in turns, 8
+runs each. Part 2 later timed part 1's final source, equal to the prototype but for
+comments, from a third install (`probes/third_install.jsonl`, its `old` runs). For
+`types_300`:
+
+| Source | First install | Second install | Third install |
 |---|---|---|---|
-| master | 3430 ns | 3660 ns | 230 ns, separated |
-| prototype | 3460 ns | 3559 ns | 100 ns, not separated |
+| master | 3430 ns | 3660 ns | |
+| prototype | 3460 ns | 3559 ns | 3731 ns |
 
-- Two installs of one source differ by twice the loss. The rule, set before the numbers,
-  was that the layout of the code is then the finding.
-- Reverting the loop's hunks one at a time recovered 36 to 69 ns, and all three together 36,
-  so no hunk explains the row. The trees are `probes/make_variants.py`'s, and
-  `probes/variants.py` timed them.
-- The rows that read faster carry the same doubt, and nothing is claimed for them.
-- **A repeat of `design/tools/bench` from the same cache folder is no independent evidence
-  for a small mark.** It measures the same two images again. The rule of `code_rules.md` asks
-  for just such a repeat, which is for the user to weigh.
+- **One source differs from itself by 230 ns and by 271 ns,** more than twice the loss in
+  question. The tool's own test separates master's two installs.
+- **The sign depends on the pair.** The prototype is 0.9% slower between the first
+  installs and 2.8% faster between the second.
+- **The two ranges overlap,** so nothing ties the loss to the source.
+
+The other rows of the four installs say how far each can be trusted:
+
+| Row | Master, two installs | Prototype, two installs | Prototype against master, each pair |
+|---|---|---|---|
+| `small` | -0.2% | +1.4% | -1.4%, +0.2% |
+| `aircraft` | +2.7% | -0.1% | -0.7%, -3.3% |
+| `repeated` | +0.3% | +0.1% | -0.2%, -0.5% |
+| `distinct` | -0.4% | +1.9% | -2.0%, +0.2% |
+| `types_1` | -1.2% | +2.3% | -5.7%, -2.4% |
+| `types_16` | +3.5% | +4.0% | -4.6%, -4.1% |
+| `types_64` | -3.4% | +4.0% | -2.5%, +5.1% |
+| `types_300` | +6.7% | +2.9% | +0.9%, -2.8% |
+| `events_1` | -3.2% | -2.3% | +0.5%, +1.5% |
+| `events_20` | -4.1% | -2.7% | +1.1%, +2.5% |
+| `events_100` | -0.9% | +0.5% | +0.3%, +1.7% |
+
+The first two columns compare a source with itself, so they should read zero. What they
+read instead is the error of any single comparison of two installs.
+
+**Why two installs differ is not known.** The machine code may lie at other addresses,
+which changes how the processor's caches and branch prediction serve it. A loop that calls
+300 functions in turn would feel that most. This is a guess, and nobody looked at the
+code. Two installs do not always differ either. When the tool was new, it compared
+`8b190684` with itself and found 0.8% on this row.
+
+#### The third experiment: one change taken out at a time
+
+`probes/variants.py` timed `types_300` on the prototype with one part of its change
+removed, and with all of them removed (`probes/make_variants.py`), 10 runs each.
+
+| Tree | `types_300` |
+|---|---|
+| master | 3719 ns |
+| prototype | 3519 ns |
+| the span ends by the clock again | 3458 ns |
+| no checks for a tie | 3456 ns |
+| no check on the last position | 3450 ns |
+| none of the three | 3483 ns |
+
+It decides nothing. Each variant is one more install, so its 36 to 69 ns may be the
+variant or the install, and installs of one source differ by 100 to 271 ns. The gains do
+not add up either. Without all three parts the row gains less than without any one of
+them. The table does not show that a part is free. It shows no part that costs more than
+installs differ.
+
+#### What can be concluded
+
+- **A frame allocates nothing,** in every row, run and install. It is a count of bytes, so
+  neither scatter nor the install enters it.
+- **The 3.3% on `types_300` is no evidence against the change.** Nor are the 8% that part
+  2 gained on that row evidence for its own.
+- **A large loss is unlikely.** Between the four installs, the prototype against master
+  stayed between -5.7% and +5.1% in every row and pair. For the four whole simulations it
+  read at most 0.2% slower there, and one source differed from itself by at most 2.7%.
+  A single comparison can stray further. `distinct` read 4% slower in the third of the
+  first experiment, unmarked, and 0.6% faster over the three.
+
+#### What cannot be concluded
+
+- **That the change costs nothing.** A loss of a few percent, in the bare loop or in a
+  whole simulation, could be there unseen.
+- **That it made anything faster.** `types_1` and `types_16` read lower in all three
+  installs of the prototype than in both of master's. With two installs against three,
+  chance alone sorts them so completely in 1 case of 5.
+- **Anything about the first run beyond its one pair of installs.** How much installs
+  differ there was not measured.
+
+#### What it means for the tool
+
+**A repeat from the same cache folder does not check a mark.** It times the same two
+images again. The rule of `code_rules.md` asks for such a repeat, and it let `types_1`
+through as a gain.
+
+What would check a mark is more installs, not more runs, with each install counted once,
+by its median. If nothing differs, chance still separates 2 installs from 2 in 1 case of
+3, 3 from 3 in 1 of 10, and 6 from 6 in 1 of 462. The last is the first to meet the tool's
+own bar of 1 in 400. This is a proposal for the user to weigh. Nobody has tried it, or
+tested whether deleting the cache folder is enough to give an install that differs.
+
+The runs of the four installs and of the variants are in `probes/installs.jsonl` and
+`probes/variants.jsonl`. Those of the three comparisons were deleted with the scratch, and
+only the medians above are left.
 
 ### Mutants
 
