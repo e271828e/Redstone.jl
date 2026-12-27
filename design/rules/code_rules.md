@@ -532,7 +532,10 @@ allocates, the time from `build` to the end of a first `run!`, the time of a
 frame, and the lateness of a paced run. A cause that can be counted is a test.
 A time never is: it is compared between the old tree and the new with
 `design/tools/bench`, once per increment, before its review, on a quiet
-machine. A difference counts when the tool marks it and a repeat marks it again.
+machine. A difference counts when the tool marks it and a repeat on fresh
+installs marks it again, in the same direction. Delete the comparison's cache
+folder before the repeat, since one compiled copy can be slow by itself
+(`design/reports/20261227_install_scatter/report.md`).
 
 | touched | compare |
 | --- | --- |

@@ -1,0 +1,17 @@
+Julia 1.13.5, 16 installs in 2.6 min
+48 runs in 12.8 min, images unchanged: True
+load 1.9 to 9.6
+
+most bytes a frame in any run: 0.0
+row          median ns  run sd % install sd %  range of installs %   chance  mark
+small              876      1.39         0.33                  4.1   0.3463  
+aircraft           582      1.07         0.99                  3.9   0.0023  *
+repeated          8204      0.71         0.29                  2.4   0.1581  
+distinct          5508      2.36         0.57                  5.1   0.3270  
+types_1            124      1.70         1.11                  5.6   0.0322  
+types_16           214      3.00         0.56                  8.0   0.3924  
+types_64           728      2.75         0.66                  8.9   0.3437  
+types_300         3441      3.24         4.34                 13.6   0.0000  *
+events_1           176      4.07         0.00                 10.5   0.9137  
+events_20          739      2.52         0.00                  4.6   0.5751  
+events_100        8312      2.17         0.00                  4.4   0.9707  

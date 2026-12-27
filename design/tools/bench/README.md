@@ -67,8 +67,11 @@ A `*` marks a difference that chance does not explain, for better or for worse. 
 tool pairs every old run with every new one and counts how many pairs go each way,
 which is the rank-sum test. Where nothing changed they split about evenly, and a
 row is marked once in 400 comparisons at most. That is at most about one false mark in
-eight full comparisons, and a repeat exposes it. The runs a tree set how one-sided
-the pairs must be:
+eight full comparisons, as long as two compiled copies of one source run alike. On
+`types_300` they do not, and there about one comparison in six marks falsely
+(`design/reports/20261227_install_scatter/report.md`). A repeat from the same folder
+times the same two copies again, so delete the folder first. The runs a tree set how
+one-sided the pairs must be:
 
 | part | runs a tree | pairs | the most that may go the other way |
 |---|---|---|---|
