@@ -252,7 +252,7 @@ _lead_value(lead) = (lead isa Real && lead ≥ 0 && isfinite(Float64(lead))) ? F
 The instants of a door's `land_at`, a finite real or an iterable of them, sorted and
 without repeats, or a thrown `ArgumentInvalid` that names `call`.
 """
-Base.@nospecializeinfer function _landing_instants(call::Symbol, @nospecialize(land_at))
+Base.@nospecializeinfer function _land_at_instants(call::Symbol, @nospecialize(land_at))
     # (see `_as_type`)
     given = land_at isa Real ? Any[land_at] :
             applicable(iterate, land_at) ? invokelatest(collect, Any, land_at)::Vector{Any} : nothing
@@ -779,11 +779,10 @@ function init!(sim::Simulation, condition = set(); t0 = 0, @nospecialize(land_at
     _assert_lifecycle(sim, :init!, STOPPED_SIM_LEGAL)
     recording = _recording(sim, :init!, trace, log_signals, log_status, log_every, log_max)
     _origin(:init!, t0, sim.model.deployment)
-    landing_instants = _landing_instants(:init!, land_at)
+    instants = _land_at_instants(:init!, land_at)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64)   # both refusals precede every write
     assert_total(plan, sim.model.deployment.build.structure, :init!)
-    _open!(hooks -> init!(sim.model, plan; t0, hooks), sim, :init!, recording, 0,
-           landing_instants)
+    _open!(hooks -> init!(sim.model, plan; t0, hooks), sim, :init!, recording, 0, instants)
 end
 
 # Design: §12.4, §12.6, §13.4, D-273, D-274, D-319, D-429.
@@ -936,16 +935,16 @@ function restore!(sim::Simulation, source::Union{Checkpoint,ModelState};
         what = :scalar, expected = typeof(model_state.t), found = Float64))
     _assert_lifecycle(sim, :restore!, STOPPED_SIM_LEGAL)
     recording = _recording(sim, :restore!, trace, log_signals, log_status, log_every, log_max)
-    landing_instants = land_at !== nothing ? _landing_instants(:restore!, land_at) :
-                       source isa Checkpoint ? source.land_at : Float64[]
+    instants = land_at !== nothing ? _land_at_instants(:restore!, land_at) :
+               source isa Checkpoint ? source.land_at : Float64[]
     diags = Diagnostic[]
     _check_checkpoint!(diags, sim.model, model_state)
     _check_clock!(diags, :restore!, model_state)
     refuse_any(diags)
     # a model's state starts a trajectory, its restored boundary under ordinal 0
     _enter_checkpoint!(sim, :restore!, recording,
-                       source isa Checkpoint ? source : Checkpoint(model_state, 1, landing_instants),
-                       landing_instants)
+                       source isa Checkpoint ? source : Checkpoint(model_state, 1, instants),
+                       instants)
 end
 
 # Design: §12.3, §12.6, §12.7, D-230, D-274, D-317.
@@ -1112,7 +1111,10 @@ from that time on apply.
 - `from = checkpoint(sim)` replays onto the simulation's state as it stands. A
   model with changed parameters, initialized under the recording's
   [condition](@ref g-condition), then replays the recorded inputs, and a replay
-  that `t_end` stopped goes on.
+  that `t_end` stopped goes on. Under an adaptive method a model with changed
+  parameters can lose a batch in a replay resumed so, one recorded inside the
+  last step taken. Going on with [`step!`](@ref) or [`run!`](@ref) in the same
+  replay loses none.
 
 The new run has a [log](@ref g-log) and a [trace](@ref g-trace) of its own. The
 trace's header is the checkpoint the replay started from. The replayed batches
@@ -1650,7 +1652,7 @@ function _advance!(sim::Simulation, policy::StopPolicy, steps::Int, t_halt::Floa
     rostered = !isempty(plane.roster)
     yield_interval = rostered ? DEVICE_YIELD_INTERVAL_NS : YIELD_INTERVAL_NS
     continued = false                         # whether a step of this advance has run
-    next_landing = 1                          # the first of `land_at` not yet reached
+    next_instant = searchsortedfirst(land_at, clock.t)   # the first of `land_at` ahead
     last_yield = rostered ? zero(UInt64) : time_ns()   # zero is long past, so the first step yields
     requester = _stop_hit(sim, ignored)
     pacer === nothing ||                      # the run's first anchor
@@ -1672,15 +1674,15 @@ function _advance!(sim::Simulation, policy::StopPolicy, steps::Int, t_halt::Floa
         pacer === nothing ||                  # the pacer's wait: an unmask point (§12.4)
             wait_deadline!(control, pacer, _loop_writer(plane).diag, t, rostered)
         t_stop = feed === nothing ? t_end : min(t_end, feed.t_end)
-        while next_landing ≤ length(land_at) && _reached(t, land_at[next_landing], t₀)
-            next_landing += 1
+        while next_instant ≤ length(land_at) && _reached(t, land_at[next_instant], t₀)
+            next_instant += 1
         end
-        landing = next_landing ≤ length(land_at) ? min(t_stop, land_at[next_landing]) : t_stop
+        t_cut = next_instant ≤ length(land_at) ? min(t_stop, land_at[next_instant]) : t_stop
         Base.sigatomic_begin()                # §12.4: masked across the boundary sequence
         trc === nothing || _record_end_time!(trc, t, t_stop)
         # A step after the advance's first continues the last one, with nothing
         # written in between (D-447).
-        hit = run_step!(model, hooks, landing, continued)
+        hit = run_step!(model, hooks, t_cut, continued)
         continued = true
         # the snapshot the hook sampled is the latest, so the read repeats it (§13.5, D-317)
         hit && (requester = _stop_hit(sim, ignored))

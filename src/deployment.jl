@@ -126,8 +126,9 @@ end
 What a run counts its instants by, `(; unit, bound, steps, period)`, or `:Δt_base`
 or `:h_max` for the parameter under which a count leaves `Int`. `unit` is the
 base tick where a component is discrete, `h_max` otherwise, and `0//1` for an
-adaptive method, which then counts nothing. `bound` is `h_max` in units, `steps`
-the most steps of one span and `period` the longest period in units.
+adaptive method, which then counts nothing. `bound` is `h_max` in units, or the
+longest span where that is less, `steps` the most steps of one span and `period`
+the longest period in units.
 """
 function _grid(h_max::Rational{Int}, Δt_base::Union{Nothing,Rational{Int}},
                rows::Vector{ScheduleEntry}, proposing::Bool)
@@ -140,10 +141,11 @@ function _grid(h_max::Rational{Int}, Δt_base::Union{Nothing,Rational{Int}},
     counts_a_span(1) || return :Δt_base
     # it reads `h_max` as a length and counts nothing by it
     proposing && return (; unit, bound = 1//1, steps = 1, period)
-    bound = Rational{Int128}(h_max) / unit
     longest_span = minimum(row -> row.D, rows)      # no two due instants lie farther apart
-    (fits(numerator(bound)) && fits(denominator(bound)) &&
-     fits(longest_span * denominator(bound))) || return :h_max
+    # Past that span the bound changes nothing, and held there its numerator
+    # fits where the product does.
+    bound = min(Rational{Int128}(h_max) / unit, Rational{Int128}(longest_span))
+    fits(longest_span * denominator(bound)) || return :h_max
     steps = cld(longest_span * denominator(bound), numerator(bound))
     # The product keeps the clock's `scale·steps` and `origin·steps` in
     # `_instant` (table.jl) below `2^126` from any `Rational{Int}` origin.

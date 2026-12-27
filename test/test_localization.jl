@@ -3,16 +3,16 @@
 # batch staged between runs is applied by the drain at the next frame top
 # (§11.4) — so a root-input write is always epoch-aligned here, by construction.
 
-# A frame's hooks that record what the model calls them for (D-317): the tops
+# Hooks that record what the model calls them for (D-317): the steps' starts
 # counted, the clock at every settled boundary, and `abandon` as `settled!`'s
 # answer.
 mutable struct RecordingHooks{M} <: StepHooks
     model::M
-    tops::Int
+    starts::Int
     boundaries::Vector{Float64}
     abandon::Bool
 end
-step_start!(hooks::RecordingHooks) = (hooks.tops += 1; false)
+step_start!(hooks::RecordingHooks) = (hooks.starts += 1; false)
 settled!(hooks::RecordingHooks) =
     (push!(hooks.boundaries, hooks.model.exec.clock.t); hooks.abandon)
 
@@ -385,14 +385,14 @@ function test_localization()
         twin = Model(deployment)
         hooks = RecordingHooks(twin, 0, Float64[], false)
         restore!(twin, checkpoint(model); hooks)
-        @test hooks.tops == 0 && hooks.boundaries == [1.0]
+        @test hooks.starts == 0 && hooks.boundaries == [1.0]
 
         # Ten tops, and the frame with the t* settles twice: at t* and at its top.
         model = Model(deployment)
         init!(model)
         hooks = RecordingHooks(model, 0, Float64[], false)
         @test [frame!(model, k, hooks) for k in 1:10] == fill(false, 10)
-        @test hooks.tops == 10
+        @test hooks.starts == 10
         @test length(hooks.boundaries) == 11
         t_star = modes(model, "s").t_fired
         @test t_star ≈ 0.315 atol = 1e-6

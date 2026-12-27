@@ -15,7 +15,7 @@ which the `i`-th ends next. The span has ended once `i` passes `steps`. An
 adaptive span is one step long and reads its end off `t_due`.
 """
 mutable struct Position
-    const bound::Rational{Int}   # `h_max` in units
+    const bound::Rational{Int}   # `h_max` in units, or the longest span (see `_grid`)
     start::Int
     due::Int
     steps::Int

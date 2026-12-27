@@ -42,6 +42,7 @@ mutable struct ClockHooks{M} <: StepHooks
     model::M
     clocks::Vector{Float64}
 end
+ClockHooks(model) = ClockHooks(model, Float64[])
 step_start!(::ClockHooks) = false
 settled!(hooks::ClockHooks) =
     (push!(hooks.clocks, Float64(ForwardDiff.value(hooks.model.exec.clock.t))); false)
@@ -94,9 +95,9 @@ y_types(::Overflowing) = Float64
 y_state(::Overflowing, (; x)) = x
 x_deriv(::Overflowing, (; x)) = (isfinite(x) && x < 1e300) ? 1e308 : 0.0
 
-# The seam rig under BS3 at a tolerance that subcycles every frame.
+# The seam rig under BS3 at a tolerance that takes several steps to a tick.
 adaptive_sim(algorithm = Watched(BS3(reltol = 1e-6, abstol = 1e-9))) =
-    Simulation(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
+    Simulation(seam_rig(); h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
 
 # The controller's two branches, in literals: the integral gain alone without
 # history, Gustafsson's proportional-integral pair with it, inside [0.2, 10].
@@ -104,21 +105,31 @@ elementary(h, error_ratio) = h * clamp(0.9 * error_ratio^(-1/3), 0.2, 10.0)
 proportional_integral(h, error_ratio, last) =
     h * clamp(0.9 * error_ratio^(-0.7/3) * last^(0.4/3), 0.2, 10.0)
 
+# A standalone model stepped until its clock reaches `t`.
+function step_to!(model, t, hooks = NoHooks())
+    while model.exec.clock.t < t
+        step!(model, hooks)
+    end
+end
+
+# A ramp that resets every 0.1 s, faster than any bound the tests give a step.
+restless() = Group((; b = Bouncer(1.0, 0.1), u = Plant()); input_wires = ("in" => "u/u",))
+
 function test_adaptive()
-    @testset "a recording replayed from a checkpoint taken mid-run, through rejected attempts and sub-step boundaries, publishes the original's snapshots bit for bit (§10.2, §12.6, §12.7, D-452, D-461)" begin
-        # Frames of 1/8 s over a counter due every 3/32 s: each frame subcycles
-        # under the tolerance, and a reference stepped at a frame top makes
-        # the next attempts fail their error test.
+    @testset "a recording replayed from a checkpoint taken mid-run, through rejected attempts, publishes the original's snapshots bit for bit (§10.2, §12.6, §12.7, D-452, D-461)" begin
+        # A counter due every 3/32 s, several steps to each tick under the
+        # tolerance, and a reference staged between two advances, which makes the
+        # next attempts fail their error test.
         original = adaptive_sim()
         init!(original, set(u = (ref = 0.7,)))
-        step!(original; frames = 3)
+        step!(original; t_until = 3/8)
         stage!(original, "ref" => 1.0)
-        step!(original; frames = 3)
+        step!(original; t_until = 3/4)
         cp = checkpoint(original)
         @test cp.state.stepper isa Tuple{Float64,Float64} && isfinite(cp.state.stepper[1])
         attempts_at_cp = length(original.model.stepper.attempts)
-        feed!(sim) = (stage!(sim, "ref" => -0.4); step!(sim; frames = 2);
-                      stage!(sim, "ref" => 0.2); step!(sim; frames = 3))
+        feed!(sim) = (stage!(sim, "ref" => -40.0); step!(sim; t_until = 1.0);
+                      stage!(sim, "ref" => 20.0); step!(sim; t_until = 11/8))
         feed!(original)
         after = original.model.stepper.attempts[(attempts_at_cp + 1):end]
         @test any(attempt -> !attempt[3], after)                       # rejected attempts
@@ -130,8 +141,8 @@ function test_adaptive()
         cells = logged_cells(original)
         from_cp = retained_part(cells, cells.boundary .≥ first(series(resumed, reads()).boundary))
         @test first(from_cp.t) === cp.state.t
-        @test length(from_cp.t) > 2 * 5 + 1                             # sub-step boundaries
-        @test any(==(27/32), from_cp.t)                                # a due instant inside a frame
+        @test length(from_cp.t) > 2 * 7 + 1                             # several steps to a tick
+        @test (27//32:3//32:42//32) ⊆ from_cp.t                         # every due instant
         @test same_snapshots(logged_cells(resumed), from_cp)
         @test resumed.model.stepper.attempts == after
         # Its recording, whose header is the checkpoint, replays bit for bit.
@@ -149,15 +160,18 @@ function test_adaptive()
         Acl = A - B * k * SVector(1.0, 0.0)'
         exact(t) = exp(Acl * t) * (Acl \ (B * k * r)) - Acl \ (B * k * r)
         # Tolerances no error reaches accept every attempt, and the growth
-        # limit holds every proposal above the bound, so each frame is one
-        # step: the method's own order.
+        # limit holds every proposal above the bound, so each step is `h` long:
+        # the method's own order. A tick at each step's end keeps the ends exact,
+        # which a clock summed from proposals would leave.
         function stepped_error(h)
-            sim = Simulation(feedback_model(; k, ω, ζ); Δt_frame = h, h_min = 1//10^6,
+            sim = Simulation(Group((; loop = feedback_model(; k, ω, ζ), a = TickCounter());
+                                   input_wires = ("ref" => "loop/ref",), sample_times = (; a = Absolute(h)));
+                             h_max = h, h_min = 1//10^6,
                              algorithm = BS3(reltol = 1e6, abstol = 1e6))
             init!(sim, set(u = (ref = r,)))
             run!(sim; t_end = 2.0)
             @test length(series(sim, reads()).t) == 2 / h + 1
-            norm(state(sim, "plant").q - exact(2.0))
+            norm(state(sim, "loop/plant").q - exact(2.0))
         end
         errs = [stepped_error(h) for h in (1//10, 1//20, 1//40, 1//80)]
         @test all(o -> abs(o - 3) < 0.25, [log2(errs[i] / errs[i+1]) for i in 1:3])
@@ -166,7 +180,7 @@ function test_adaptive()
         # in the step and the solution's local error fourth, so the global
         # error goes as the tolerance.
         function controlled_error(tol)
-            model = Model(feedback_model(; k, ω, ζ); Δt_frame = 4, h_min = 1//10^9,
+            model = Model(feedback_model(; k, ω, ζ); h_max = 4, h_min = 1//10^9,
                           algorithm = BS3(reltol = tol, abstol = tol))
             init!(model, set(u = (ref = r,)))
             while model.exec.clock.t < 2.0
@@ -183,13 +197,15 @@ function test_adaptive()
 
     @testset "the attempt loop allocates nothing, rejections included, at Float64 and at ServiceDual (§9.8, D-461)" begin
         for T in (Float64, ServiceDual)
-            deployed() = Model(seam_rig(), T; Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20,
+            deployed() = Model(seam_rig(), T; h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20,
                                algorithm = BS3(reltol = 1e-6, abstol = 1e-9))
-            # The frame loop over subcycled frames, a due instant inside each.
+            # The step loop, over several due instants.
             model = deployed()
             init!(model, set(u = (ref = T(0.7),)))
-            frames!(model, 2)
-            @test sum(k -> allocated_bytes(frame!, model, k), 3:10) == 0
+            step_to!(model, 0.25)
+            t = ForwardDiff.value(model.exec.clock.t)
+            @test sum(_ -> allocated_bytes(step!, model), 1:40) == 0
+            @test ForwardDiff.value(model.exec.clock.t) > t + 3/32
             # One attempt the tolerance refuses and one it admits, and the bare
             # step offered too much, which retries.
             model = deployed()
@@ -204,7 +220,7 @@ function test_adaptive()
     end
 
     @testset "a handler's reset raises the notice, and the step after it is controlled by the integral gain alone (§10.2, D-452, D-461)" begin
-        sim = Simulation(single(Recharger()); Δt_frame = 1//4, h_min = 1//2^20,
+        sim = Simulation(single(Recharger()); h_max = 1//4, h_min = 1//2^20,
                          algorithm = Watched(BS3(reltol = 1e-6, abstol = 1e-9)))
         init!(sim)
         run!(sim; t_end = 3.0)
@@ -230,7 +246,7 @@ function test_adaptive()
         @test all(a -> a[5] == a[4], rejected)
         # An exact step grows by the limit, and its error enters the memory at
         # its floor.
-        exact = Model(Group((; r = BareRamp())); Δt_frame = 1, h_min = 1//2^20, algorithm = BS3())
+        exact = Model(Group((; r = BareRamp())); h_max = 1, h_min = 1//2^20, algorithm = BS3())
         init!(exact)
         @test attempt!(exact.stepper, exact, 0.01)
         @test exact.stepper.control.proposal == 10 * 0.01 && exact.stepper.control.memory == 1e-4
@@ -247,7 +263,7 @@ function test_adaptive()
             x1 = 1 + h * (2 / 9 * k1 + 1 / 3 * k2 + 4 / 9 * k3); k4 = λ * x1
             estimate = h * (-5 / 72 * k1 + 1 / 12 * k2 + 1 / 9 * k3 - 1 / 8 * k4)
             reltol = abs(estimate) / (1.5 * max(1.0, abs(x1)))
-            model = Model(Group((; e = Expo(λ))); Δt_frame = 1, h_min = 1//2^20,
+            model = Model(Group((; e = Expo(λ))); h_max = 1, h_min = 1//2^20,
                           algorithm = BS3(reltol = reltol, abstol = 1e-300))
             init!(model)
             stepper = model.stepper
@@ -259,56 +275,131 @@ function test_adaptive()
         end
     end
 
-    @testset "a localized event inside a sub-step fires at its crossing, and its t* ends the step under a proposal (§10.4, D-460)" begin
-        # Four steps a frame under `h_max = 1//40`; the stamper crosses at 0.315,
-        # inside frame 4's first step, on a linear trajectory the method
-        # integrates exactly.
-        model = Model(stamped(); Δt_frame = 1//10, h_max = 1//40, h_min = 1//2^20,
-                      algorithm = BS3())
+    @testset "a localized event fires at its crossing, and its t* ends a substep and never the step, which closes at the end it opened with (§10.4, D-460)" begin
+        # Steps of 1/40; the stamper crosses at 0.315, inside the thirteenth, on a
+        # linear trajectory the method integrates exactly.
+        model = Model(stamped(); h_max = 1//40, h_min = 1//2^20, algorithm = BS3())
         init!(model)
-        hooks = ClockHooks(model, Float64[])
-        foreach(k -> frame!(model, k, hooks), 1:5)
+        hooks = RecordingHooks(model, 0, Float64[], false)
+        steps!(model, 12, hooks)
+        opened = model.exec.clock.t
+        step!(model, hooks)
         t★ = modes(model, "s").t_fired
         @test modes(model, "s").count == 1
         @test t★ ≈ 0.315 atol = 1e-6
-        # The span's rest from t* is shaped afresh, ⌈0.085 / 0.025⌉ = 4 equal
-        # steps, where a fixed-step method would run the remainder to 0.325.
-        i = findfirst(==(t★), hooks.clocks)
-        @test hooks.clocks[i + 4] == Float64(4//10)
-        @test 0.325 ∉ hooks.clocks
-        @test all(h -> isapprox(h, (0.4 - t★) / 4; rtol = 1e-12), diff(hooks.clocks[i:(i + 4)]))
+        # One pass of the loop, one drain, and two boundaries.
+        @test hooks.starts == 13 && hooks.boundaries[13:end] == [t★, opened + 1/40]
     end
 
-    @testset "the floor accepts what the error test refuses, the budget sends a step there, and either warns once a frame (§10.2, Appendix C, D-460)" begin
+    @testset "a step closes at or before the end of the length it opened with, however often events cut it, so an input lands and a stop is read (§10.4, §10.5, D-460)" begin
+        # The ramp resets every 0.1 s, so no substep but the last ends off a `t*`.
+        model = Model(restless(); h_max = 1, h_min = 1//10^6, localization_budget = 100,
+                      algorithm = Watched())
+        init!(model, set(u = (in = 0.0,)))
+        attempts = model.stepper.attempts
+        cuts = Int[]
+        for _ in 1:10
+            before, opened = length(attempts), model.exec.clock.t
+            hooks = ClockHooks(model)
+            step!(model, hooks)
+            taken = [a for a in attempts[(before + 1):end] if a[3]]
+            @test model.exec.clock.t === opened + first(taken)[2] && first(taken)[2] ≤ 1.0
+            # after a `t*` the controller is asked again, and never past that end
+            @test all(a -> a[1] + a[2] ≤ model.exec.clock.t, taken)
+            push!(cuts, length(hooks.clocks) - 1)
+        end
+        @test maximum(cuts) ≥ 9
+        # The input staged at 1 s lands there, not at the run's end.
+        sim = Simulation(restless(); h_max = 1, h_min = 1//10^6, localization_budget = 100,
+                         algorithm = BS3())
+        init!(sim, set(u = (in = 0.0,)))
+        step!(sim)
+        t = latest(sim).t
+        stage!(sim, "in" => 1.0)
+        run!(sim; t_end = 10.0)
+        @test 0.0 < t ≤ 1.0 && only(trace(sim).batches).t === t
+        history = series(sim, reads(u = get_input("", :in)))
+        @test history.u == (history.t .> t)
+        @test sim.model.steps ≥ 10
+    end
+
+    @testset "the floor accepts what the error test refuses, the budget sends a step there, and either warns once an episode (§10.2, Appendix C, D-460)" begin
         # A tolerance no step of at least `h_min` meets: every step is taken at
         # the floor, the first after spending a budget of one attempt. The
         # starting bound would send a second attempt to the floor in any case.
-        sim = Simulation(feedback_model(); Δt_frame = 1//10, h_min = 1//100, attempt_budget = 1,
+        sim = Simulation(feedback_model(); h_max = 1//10, h_min = 1//100, attempt_budget = 1,
                          algorithm = Watched(BS3(reltol = 1e-12, abstol = 1e-12)))
         init!(sim, set(u = (ref = 0.7,)))
-        @test_logs (:warn, r"^StepFloor from loop, past the final snapshot's account") run!(sim; t_end = 0.5)
+        @test_logs min_level = Base.CoreLogging.Warn step!(sim; steps = 50)
         attempts = sim.model.stepper.attempts
         @test !any(a -> a[3], attempts)                       # the backend accepted none
-        steps = [count(a -> a[1] == t, attempts) for t in unique(a[1] for a in attempts)]
-        @test length(steps) == 50 && maximum(steps) == 1 + 1 && all(==(1), steps[2:end])
-        reports = [only(writer_status(status, "loop").recent) for status in status_series(sim).status
-                   if !isempty(writer_status(status, "loop").recent)]
-        @test length(reports) == 4                             # frames 1 to 4, folded at the next top
-        @test reports[1] == StepFloor(0.0, 0.01, 0.01, 1, :budget)
-        @test all(d -> d.reason === :rejected && d.attempts == 1 && d.h_min == 0.01, reports[2:end])
-        @test [d.t for d in reports[2:end]] == [0.1, 0.2, 0.3]
-        @test writer_status(latest(sim), "loop").totals.step_floor == 4
+        tries = [count(a -> a[1] == t, attempts) for t in unique(a[1] for a in attempts)]
+        @test tries == [2; fill(1, 49)]
+        # Fifty steps with the fault, one report, folded at the second step's start.
+        history = status_series(sim)
+        reported = [i for i in eachindex(history.status)
+                    if !isempty(writer_status(history.status[i], "loop").recent)]
+        @test history.boundary[only(reported)] == 2
+        @test only(writer_status(history.status[only(reported)], "loop").recent) ==
+              StepFloor(0.0, 0.01, 0.01, 1, :budget)
+        @test writer_status(latest(sim), "loop").totals.step_floor == 1
+    end
+
+    @testset "a `StepFloor` episode lasts through every following step with the fault, over a localized event and a second call too, and a clean step or a door ends it (§10.2, §11.8, §12.6, D-460)" begin
+        # The backend rejects the listed attempts, and proposes a rejected length
+        # again, already the floor's, so each of them is taken at the floor.
+        floored(rejected, rig = Group((; r = BareRamp()))) =
+            Simulation(rig; h_max = 1//10, h_min = 1//20, algorithm = Scheduled(0.05; rejected))
+        episodes(sim) = writer_status(latest(sim), "loop").totals.step_floor
+        reported(sim) = [d.t for status in status_series(sim).status
+                         for d in writer_status(status, "loop").recent if d isa StepFloor]
+        # Steps 1, 2 and 4 to 6 at the floor: the clean third splits two episodes.
+        sim = floored((1, 2, 4, 5, 6))
+        init!(sim)
+        step!(sim; steps = 7)
+        clocks = series(sim, reads()).t
+        @test reported(sim) == clocks[[1, 4]] && episodes(sim) == 2
+        # One step a call reports the same.
+        split = floored((1, 2, 4, 5, 6))
+        init!(split)
+        foreach(_ -> step!(split), 1:7)
+        @test reported(split) == reported(sim) && episodes(split) == 2
+        # A door starts the episodes afresh: the fault that spans it is filed again,
+        # after a checkpoint restored and after an overlay.
+        for reopen in (sim -> restore!(sim, checkpoint(sim)), sim -> overlay!(sim))
+            sim = floored(Tuple(1:6))
+            init!(sim)
+            step!(sim; steps = 3)
+            before = episodes(sim)
+            reopen(sim)
+            step!(sim; steps = 3)
+            @test before == 1 && episodes(sim) == 1 && reported(sim) == [series(sim, reads()).t[1]]
+        end
+        # `init!` too, whose steps count from 0 again.
+        sim = floored(Tuple(1:6))
+        init!(sim)
+        step!(sim; steps = 2)
+        init!(sim)
+        step!(sim; steps = 2)
+        @test reported(sim) == [0.0]
+        # The fault is a step's: a clean substep after a `t*` leaves the episode open.
+        rig = Group((; src = Sawtooth(1.0), s = Stamper(0.02)); local_wires = ("src/q" => "s/sig",))
+        sim = floored((1, 3), rig)               # step 1 at the floor, cut at 0.02, then step 2 at it
+        init!(sim)
+        step!(sim; steps = 3)
+        @test modes(sim, "s").count == 1 && sim.model.stepper.attempts == 4
+        @test reported(sim) == [0.0]
     end
 
     @testset "a nonfinite error estimate is a rejection at the strongest shrink, and only the floor's acceptance throws NonfiniteState (§10.2, §13.4, D-460, D-461)" begin
-        sim = Simulation(single(Cliff()); Δt_frame = 2, h_min = 1//1000, algorithm = Watched())
+        sim = Simulation(single(Cliff()); h_max = 2, h_min = 1//1000, algorithm = Watched())
         init!(sim)
         err = @test_logs (:warn, r"^StepFloor") failure(() -> run!(sim; t_end = 4.0))
         @test err isa StepError{NonfiniteState} && err.cause.path == "c"
         attempts = sim.model.stepper.attempts
         # The first attempt crosses the cliff, and the retry is the starting
         # bound: over a scale of 1 at a rate of 1, 0.8 · 1e-3^(1/3) = 0.08 s.
-        @test attempts[1][1:3] == (0.0, 2.0, false) && attempts[2][1:3] == (0.0, 0.08, true)
+        @test attempts[1][1:3] == (0.0, 2.0, false) && attempts[2][1:3] == (0.0, attempts[1][6], true)
         @test isapprox(attempts[1][6], 0.08; rtol = 1e-12)
         # The trajectory is linear, so every later rejection is an overshoot
         # whose estimate is not finite, and each retries at a fifth.
@@ -317,12 +408,12 @@ function test_adaptive()
         # Overshoots recover until the state reaches the cliff, then the floor
         # takes a step the backend rejected, and the trial is checked.
         @test count(a -> a[3], attempts) ≥ 5
-        @test !attempts[end][3] && attempts[end][2] < 2 * 0.001
+        @test !attempts[end][3] && attempts[end][2] == 0.001
         @test all(a -> !isnan(a[6]), attempts)
         # A trial that overflows to `Inf` under a finite estimate is a rejection
         # too: its scale max(|xₙ|, |xₙ₊₁|) is infinite, so the norm alone would
         # pass it. The attempt runs past the starting state.
-        model = Model(single(Overflowing()); Δt_frame = 10, h_min = 1//1000, algorithm = BS3())
+        model = Model(single(Overflowing()); h_max = 10, h_min = 1//1000, algorithm = BS3())
         init!(model)
         stepper = model.stepper
         restore_stepper!(stepper, (10.0, 0.0))
@@ -331,10 +422,10 @@ function test_adaptive()
     end
 
     @testset "a rejected first attempt proposes at most the starting bound, from its first stage, and a vanishing derivative or one that is not a number gives none (§10.2, D-461)" begin
-        # Kepler at a 2 s frame. The scale is `max(|xᵢ|, abstol/reltol)`, here
+        # Kepler under a 2 s bound. The scale is `max(|xᵢ|, abstol/reltol)`, here
         # 1e-3 for the acceleration's component, so the rate is 25 / 1e-3, and
         # the bound 1 / (25e3 / (0.8 · 1e-6^(1/3))) = 3.2e-7 s.
-        sim = Simulation(single(Kepler()); Δt_frame = 2, h_min = 1//2^40,
+        sim = Simulation(single(Kepler()); h_max = 2, h_min = 1//2^40,
                          algorithm = Watched(BS3(reltol = 1e-6, abstol = 1e-9)))
         init!(sim)
         @test_logs min_level = Base.CoreLogging.Warn run!(sim; t_end = 2.0)
@@ -346,7 +437,7 @@ function test_adaptive()
         # rejection shrinks by the error alone, at least to a fifth.
         lag = Group((; src = Source(t -> sin(3t)), lag = FirstOrderLag(τ = 0.3));
                     local_wires = ("src/y" => "lag/u",))
-        sim = Simulation(lag; Δt_frame = 2, h_min = 1//2^20,
+        sim = Simulation(lag; h_max = 2, h_min = 1//2^20,
                          algorithm = Watched(BS3(reltol = 1e-6, abstol = 1e-9)))
         init!(sim)
         step!(sim)
@@ -355,30 +446,30 @@ function test_adaptive()
         # A derivative that is not a number at the start gives none either: the
         # retries shrink to the floor, whose acceptance throws NonfiniteState,
         # and no proposal is `NaN`.
-        model = Model(Group((; e = Expo(NaN))); Δt_frame = 1, h_min = 1//1000,
+        model = Model(Group((; e = Expo(NaN))); h_max = 1, h_min = 1//1000,
                       algorithm = Watched())
         init!(model)
-        err = failure(() -> frame!(model, 1))
+        err = failure(() -> step!(model))
         @test err isa StepError{NonfiniteState} && err.cause.path == "e"
         @test all(a -> !isnan(a[6]), model.stepper.attempts)
     end
 
     @testset "a Dual run takes the steps the Float64 run takes, the error over the values alone (§9.4, §14.10, D-461)" begin
         clocks = map((Float64, D8)) do T
-            model = Model(seam_rig(), T; Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20,
+            model = Model(seam_rig(), T; h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20,
                           algorithm = BS3(reltol = 1e-6, abstol = 1e-9))
             ref = T === Float64 ? 0.7 : D8(0.7, ForwardDiff.Partials(ntuple(i -> 1e3 * i, 8)))
             init!(model, set(u = (ref = ref,)))
-            hooks = ClockHooks(model, Float64[])
-            foreach(k -> frame!(model, k, hooks), 1:6)
+            hooks = ClockHooks(model)
+            step_to!(model, 0.75, hooks)
             T === Float64 || @test ForwardDiff.partials(state(model, "plant").q[1])[8] != 0
             hooks.clocks
         end
-        @test length(clocks[1]) > 6 * 3 && clocks[1] == clocks[2]
+        @test length(clocks[1]) > 8 * 2 && clocks[1] == clocks[2]
     end
 
     @testset "projection raises no notice: the controller keeps its history across a projecting boundary (§10.2, D-452, D-460)" begin
-        sim = Simulation(single(Rotor(; ω = 3.0)); Δt_frame = 1//2, h_min = 1//2^20,
+        sim = Simulation(single(Rotor(; ω = 3.0)); h_max = 1//2, h_min = 1//2^20,
                          algorithm = Watched(BS3(reltol = 1e-6, abstol = 1e-9)))
         init!(sim)
         run!(sim; t_end = 2.0)
@@ -391,78 +482,139 @@ function test_adaptive()
         sim = adaptive_sim()
         init!(sim, set(u = (ref = 0.7,)))
         @test trace(sim).header.state.stepper === (Inf, 0.0)
-        step!(sim; frames = 3)
+        step!(sim; t_until = 3/8)
         stepper = sim.model.stepper.inner
         @test checkpoint(sim).state.stepper === (stepper.control.proposal, stepper.control.memory)
         @test isfinite(stepper.control.proposal)
         @test stepper.control.memory == 0.0          # the counter's tick at 3/8 cleared the history
         again = adaptive_sim()
         init!(again, set(u = (ref = 0.7,)))
-        step!(again; frames = 2)
+        step!(again; t_until = 1/4)
         init!(again, set(u = (ref = 0.7,)))
         @test trace(again).header.state.stepper === (Inf, 0.0)
-        step!(again; frames = 3)
+        step!(again; t_until = 3/8)
         @test same_snapshots(logged_cells(again), logged_cells(sim))
     end
 
-    @testset "the shaping rule: equal division to the next mandatory instant, clamped into [h_min, h_max], the count capped at the floor (§10.2, §10.5, D-460)" begin
-        model = Model(Group((; r = BareRamp())); Δt_frame = 1, h_max = 1//2, h_min = 1//10,
-                      algorithm = BS3())
+    @testset "the shaping rule: equal division to the next due instant, clamped into [h_min, h_max], the count capped at the floor (§10.2, §10.5, D-460)" begin
+        model = Model(Group((; r = BareRamp())); h_max = 1//2, h_min = 1//10, algorithm = BS3())
         init!(model)
+        shaped(proposal, t, t_limit) = first(_shaped(model, proposal, t, t_limit, Inf))
         # ⌈1/0.3⌉ = 4 steps of a quarter; a proposal past the bound is the bound.
-        @test _shaped(model, 0.3, 0.0, 1.0) == 0.25
-        @test _shaped(model, Inf, 0.0, 1.0) == 0.5 && _shaped(model, 7.0, 0.0, 0.9) == 0.45
+        @test shaped(0.3, 0.0, 1.0) == 0.25
+        @test shaped(Inf, 0.0, 1.0) == 0.5 && shaped(7.0, 0.0, 0.9) == 0.45
         # A proposal below the floor is the floor: ⌈1/0.1⌉ = 10.
-        @test _shaped(model, 0.01, 0.0, 1.0) == 0.1 && _shaped(model, -1.0, 0.0, 1.0) == 0.1
+        @test shaped(0.01, 0.0, 1.0) == 0.1 && shaped(-1.0, 0.0, 1.0) == 0.1
         # The cap lengthens a step past its proposal: ⌈0.25/0.1⌉ = 3, capped at
         # ⌊0.25/0.1⌋ = 2, steps of 0.125; that attempt is the floor's.
-        @test _shaped(model, 0.1, 0.0, 0.25) == 0.125 && _at_floor(model, 0.125, 0.0, 0.25)
+        @test shaped(0.1, 0.0, 0.25) == 0.125 && _at_floor(model, 0.125, 0.0, 0.25)
         @test !_at_floor(model, 0.25, 0.0, 1.0)
         # A distance shorter than the floor is one step.
-        @test _shaped(model, 0.3, 0.0, 0.05) == 0.05 && _at_floor(model, 0.05, 0.0, 0.05)
+        @test shaped(0.3, 0.0, 0.05) == 0.05 && _at_floor(model, 0.05, 0.0, 0.05)
         # A constant proposal that divides the distance takes its count, from
         # an interior clock whose distance rounds a hair above it.
-        @test _shaped(model, 0.2, 0.2, 0.8) ≈ 0.2 && (0.8 - 0.2) / 0.2 > 3
+        @test shaped(0.2, 0.2, 0.8) ≈ 0.2 && (0.8 - 0.2) / 0.2 > 3
+        # The last step ends at the limit's own clock.
+        @test _shaped(model, 0.2, 0.6, 0.8, Inf) == (0.8 - 0.6, 0.8)
         # Not a number is the backend's bug.
-        err = failure(() -> _shaped(model, NaN, 0.0, 1.0))
+        err = failure(() -> shaped(NaN, 0.0, 1.0))
         @test err isa InternalInvariant
     end
 
-    @testset "a floor at half the bound keeps every step within h_max: a tolerance no step meets takes the floor's count, one every step meets the bound's, and a t* leaves one step longer than the floor (§9.2, §10.2, D-463)" begin
-        # Frames of 3 ms under a bound of 2 ms and a floor of 1 ms, over a reset
-        # at ln 2.5 s, inside frame 306. A floor at the bound, which the door
-        # refuses, took one step of 3 ms a frame.
+    @testset "with nothing due ahead a step is the proposal itself, clamped into [h_min, h_max], and the floor's is h_min (§10.2, §10.5, D-460)" begin
+        model = Model(Group((; r = BareRamp())); h_max = 1//2, h_min = 1//10, algorithm = BS3())
+        init!(model)
+        @test _shaped(model, 0.3, 2.0, Inf, Inf) == (0.3, 2.3)
+        @test _shaped(model, Inf, 2.0, Inf, Inf) == (0.5, 2.5)
+        @test _shaped(model, 0.01, 2.0, Inf, Inf) == (0.1, 2.1)
+        @test _at_floor(model, 0.1, 2.0, Inf) && !_at_floor(model, nextfloat(0.1), 2.0, Inf)
+        # A run to 10 s is a prefix of one to 20 s but for its last point (§2.4).
+        clocks = map((10.0, 20.0)) do t_end
+            sim = Simulation(feedback_model(); h_max = 1, h_min = 1//10^6, algorithm = BS3())
+            init!(sim, set(u = (ref = 0.7,)))
+            run!(sim; t_end)
+            @test latest(sim).t === t_end
+            logged_cells(sim)
+        end
+        n = length(clocks[1].t)
+        @test n > 20 && same_snapshots(retained_part(clocks[1], 1:(n - 1)), retained_part(clocks[2], 1:(n - 1)))
+        @test clocks[2].t[n] > 10.0
+        # A model with no continuous state proposes nothing shorter than the bound.
+        sim = Simulation(Group((; s = Step(; t_step = 0.35))); h_max = 1//10, h_min = 1//10^6,
+                         algorithm = BS3())
+        init!(sim)
+        run!(sim; t_end = 0.5)
+        @test all(h -> h ≤ 0.1 + eps(0.5), diff(series(sim, reads()).t)) && sim.model.steps == 5
+    end
+
+    @testset "a `land_at` instant cuts the step that would cross it and shapes none before it, and the controller is asked again after it (§2.4, §10.5, D-460)" begin
+        landed(land_at; rig = feedback_model(), kw...) = begin
+            sim = Simulation(rig; h_max = 1, h_min = 1//10^6, algorithm = BS3(), kw...)
+            init!(sim, set(u = (ref = 0.7,)); land_at)
+            run!(sim; t_end = 6.0)
+            logged_cells(sim)
+        end
+        free = landed(())
+        instants = [2.5, 3.1, 4.0]
+        cut = landed(instants)
+        @test instants ⊆ cut.t && isdisjoint(instants, free.t)
+        # Nothing before the first instant moves, and the step it cuts is the first to differ.
+        n = findfirst(==(2.5), cut.t)
+        @test same_snapshots(retained_part(cut, 1:(n - 1)), retained_part(free, 1:(n - 1)))
+        @test free.t[n] > 2.5
+        # Instants that miss the ticks by rounding add no step and move nothing.
+        ticked() = Group((; loop = feedback_model(), a = TickCounter()); input_wires = ("ref" => "loop/ref",),
+                         sample_times = (; a = Absolute(1//10)))
+        ticks = landed((); rig = ticked())
+        near = [k * 0.1 for k in 1:60]
+        @test any(near .!= (1:60) ./ 10)
+        @test same_snapshots(landed(near; rig = ticked()), ticks)
+        # One a rejected substep lands on before the floor's length is taken there,
+        # with its report.
+        sim = Simulation(Group((; r = BareRamp())); h_max = 1//10, h_min = 1//20,
+                         algorithm = Scheduled(0.1; rejected = (1,)))
+        init!(sim; land_at = 0.01)
+        step!(sim; steps = 2)
+        @test series(sim, reads()).t[2] === 0.01 && sim.model.stepper.attempts == 2
+        d = only(writer_status(latest(sim), "loop").recent)
+        @test d isa StepFloor && d.t === 0.0 && d.h === 0.01 && d.reason === :rejected
+    end
+
+    @testset "a floor at half the bound keeps every step within h_max: a tolerance no step meets takes the floor's count, and one every step meets the bound's (§9.2, §10.2, D-463)" begin
+        # Ticks every 3 ms under a bound of 2 ms and a floor of 1 ms, over a reset
+        # at ln 2.5 s, inside span 306. A floor at the bound, which the door
+        # refuses, would take one step of 3 ms a span.
         h_max, h_min = 1//500, 1//1000
-        function steps_by_frame(algorithm)
-            model = Model(single(Recharger()); Δt_frame = 3//1000, h_max, h_min, algorithm)
+        function steps_by_span(algorithm)
+            rig = Group((; c = Recharger(), a = TickCounter()); sample_times = (; a = Absolute(3//1000)))
+            model = Model(rig; h_max, h_min, algorithm)
             init!(model)
-            hooks = ClockHooks(model, Float64[])
-            steps = map(1:310) do k
-                n = length(hooks.clocks)
-                frame!(model, k, hooks)
-                diff([n == 0 ? 0.0 : hooks.clocks[n]; hooks.clocks[(n + 1):end]])
+            spans = map(1:310) do k
+                hooks = ClockHooks(model, [Float64(model.exec.clock.t)])
+                step_to!(model, Float64(3k//1000), hooks)
+                @test model.exec.clock.t === Float64(3k//1000)
+                diff(hooks.clocks)
             end
             @test modes(model, "c").count == 1
-            steps
+            spans
         end
-        quiet(steps) = steps[setdiff(1:310, 306)]
+        quiet(spans) = spans[setdiff(1:310, 306)]
         # A tolerance no step meets lifts every proposal to the floor: a quiet
-        # frame takes the floor's count, ⌊3/1⌋ = 3 steps of 1 ms. The reset
-        # leaves 1.71 ms to its frame's end, one step longer than the floor.
-        tight = steps_by_frame(BS3(reltol = 1e-15, abstol = 1e-15))
+        # span takes the floor's count, ⌊3/1⌋ = 3 steps of 1 ms. The reset
+        # divides one of them and moves none.
+        tight = steps_by_span(BS3(reltol = 1e-15, abstol = 1e-15))
         @test all(f -> length(f) == 3 && all(h -> isapprox(h, 1e-3; atol = 1e-15), f), quiet(tight))
-        @test maximum(reduce(vcat, tight)) ≤ Float64(h_max)
-        @test any(h -> 1.5 * Float64(h_min) < h ≤ Float64(h_max), tight[306])
-        # Under the default tolerance a quiet frame's proposal passes the bound,
+        @test length(tight[306]) == 4 && maximum(tight[306]) ≤ 1e-3 + 1e-15
+        # Under the default tolerance a quiet span's proposal passes the bound,
         # whose count ⌈3/2⌉ = 2 is below the floor's: two steps of 1.5 ms.
-        loose = steps_by_frame(BS3())
+        loose = steps_by_span(BS3())
         @test all(f -> length(f) == 2 && all(h -> isapprox(h, 1.5e-3; atol = 1e-15), f), quiet(loose))
         @test maximum(reduce(vcat, loose)) ≤ Float64(h_max)
     end
 
     @testset "h_min and attempt_budget are deployment parameters: h_min required by a proposing method and refused above half h_max, both compared, hashed and named (§9.2, §12.7, Appendix C, D-460, D-462, D-463)" begin
         feedback_build = build(feedback_model())
-        refused(; kw...) = diagnostics(failure(() -> Deployment(feedback_build; Δt_frame = 1//100, kw...)))
+        refused(; kw...) = diagnostics(failure(() -> Deployment(feedback_build; h_max = 1//100, kw...)))
         d = only(refused(algorithm = BS3()))
         @test d isa DeploymentInvalid && d.parameter === :h_min && d.reason === :missing
         d = only(refused(algorithm = BS3(), h_min = 1e-6))
@@ -479,12 +631,12 @@ function test_adaptive()
         d = only(refused(algorithm = BS3(), h_max = 1//400, h_min = 1//400))
         @test d.parameter === :h_min && d.reason === :range && d.value === 1//400 &&
               d.related === 1//400
-        @test Deployment(feedback_build; Δt_frame = 1//100, h_max = 1//400, h_min = 1//800,
+        @test Deployment(feedback_build; h_max = 1//400, h_min = 1//800,
                          algorithm = BS3()).h_min === 1//800
         # The half is exact where `Rational{Int}` cannot hold it, an odd
         # numerator over a denominator past 2^62.
         odd_bound = 3 // (2^62 + 1)
-        @test Deployment(feedback_build; Δt_frame = 1//100, h_max = odd_bound,
+        @test Deployment(feedback_build; h_max = odd_bound,
                          h_min = 1 // (2^62 + 1), algorithm = BS3()).h_min === 1 // (2^62 + 1)
         d = only(refused(algorithm = BS3(), h_max = odd_bound, h_min = 2 // (2^62 + 1)))
         @test d.parameter === :h_min && d.reason === :range && d.related === odd_bound
@@ -493,11 +645,11 @@ function test_adaptive()
             @test d.parameter === :attempt_budget && d.reason === :range
         end
         # A fixed-step method leaves the floor unused, and the value still compares.
-        plain = Deployment(feedback_build; Δt_frame = 1//100)
+        plain = Deployment(feedback_build; h_max = 1//100)
         @test plain.h_min === nothing && plain.attempt_budget == 7
-        floored = Deployment(feedback_build; Δt_frame = 1//100, h_min = 1//10^6)
+        floored = Deployment(feedback_build; h_max = 1//100, h_min = 1//10^6)
         @test floored != plain && hash(floored) != hash(plain)
-        adaptive(; kw...) = Deployment(feedback_build; Δt_frame = 1//100, h_min = 1//10^6,
+        adaptive(; kw...) = Deployment(feedback_build; h_max = 1//100, h_min = 1//10^6,
                                        algorithm = BS3(), kw...)
         @test adaptive() == adaptive() && hash(adaptive()) == hash(adaptive())
         for other in (adaptive(attempt_budget = 3), adaptive(h_min = 1//10^5),
@@ -516,10 +668,10 @@ function test_adaptive()
         # whole, the floor and the budget by name.
         recorded = adaptive_sim(BS3(reltol = 1e-6, abstol = 1e-9))
         init!(recorded, set(u = (ref = 0.7,)))
-        step!(recorded; frames = 2)
+        step!(recorded; t_until = 1/4)
         trc = trace(recorded)
         mismatch(; kw...) = diagnostics(failure(() -> _compile_feed(
-            Simulation(seam_rig(); merge((; Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20,
+            Simulation(seam_rig(); merge((; h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20,
                                           algorithm = BS3(reltol = 1e-6, abstol = 1e-9)), kw)...),
             trc)))
         d = only(mismatch(algorithm = BS3(reltol = 1e-5, abstol = 1e-9)))
@@ -539,48 +691,46 @@ function test_adaptive()
         # A floor of 1 ns under steps of milliseconds, from an origin whose clock
         # moves in steps of 0.24 µs. The model reads no time, so the run takes the
         # states of the same steps from 0, to the clock's round-off.
-        rig, point, unix = feedback_model(), set(u = (ref = 0.7,)), 1.7980000001e9
-        adaptive(; kw...) = Model(rig; Δt_frame = 1//100, h_min = 1//10^9, algorithm = BS3(; kw...))
+        rig = Group((; loop = feedback_model(), a = TickCounter()); input_wires = ("ref" => "loop/ref",),
+                    sample_times = (; a = Absolute(1//100)))
+        point, unix = set(u = (ref = 0.7,)), 1.7980000001e9
+        adaptive(; kw...) = Model(rig; h_max = 1//100, h_min = 1//10^9, algorithm = BS3(; kw...))
         model, near = adaptive(), adaptive()
         init!(model, point; t0 = unix)
         init!(near, point)
-        frames!(near, 200)
-        clocks = Float64[]
-        hooks = RecordingHooks(model, 0, clocks, false)
-        for k in 1:200
-            frame!(model, k, hooks)
-        end
-        @test issorted(clocks; lt = ≤) && last(clocks) === Float64(big(Rational{Int}(unix)) + 2)
+        t = Float64(big(Rational{Int}(unix)) + 2)
+        step_to!(near, 2.0)
+        hooks = ClockHooks(model)
+        step_to!(model, t, hooks)
+        @test issorted(hooks.clocks; lt = ≤) && last(hooks.clocks) === t
         @test model.exec.xbuf ≈ near.exec.xbuf rtol = 1e-5
-        @test checkpoint(model).t === last(clocks)
+        @test checkpoint(model).t === t
         # A floor past what the clock resolves at 1e-17 s runs from 0 too.
-        finest = Model(rig; Δt_frame = 1//100, h_min = 1//10^17, algorithm = BS3())
+        finest = Model(rig; h_max = 1//100, h_min = 1//10^17, algorithm = BS3())
         init!(finest, point)
-        frames!(finest, 10)
+        step_to!(finest, 0.1)
         @test finest.exec.clock.t === 0.1
         # A tolerance that asks for steps the clock cannot resolve is refused at the
         # first of them, no boundary having repeated a clock.
         tight = adaptive(reltol = 1e-14, abstol = 1e-20)
         init!(tight, point; t0 = unix)
         clocks = Float64[tight.exec.clock.t]
-        err = failure(() -> frame!(tight, 1, RecordingHooks(tight, 0, clocks, false)))
+        err = failure(() -> step_to!(tight, unix + 1, ClockHooks(tight, clocks)))
         @test err isa StepError{ClockLimit} && err.cause.reason === :resolution
         @test err.cause.t === last(clocks) && Float64(err.cause.instant) === last(clocks) &&
               err.cause.instant > last(clocks)
         @test issorted(clocks; lt = ≤) && !tight.consistent
     end
 
-    @testset "show(deployment) prints the floor, the budget and the proposed range of steps per frame (§9.2, D-460)" begin
-        deployment = Deployment(build(feedback_model()); Δt_frame = 1//100, h_max = 1//400,
-                                h_min = 1//10^5, algorithm = BS3())
+    @testset "show(deployment) prints the floor and the attempt budget (§9.2, D-460)" begin
+        deployment = Deployment(build(feedback_model()); h_max = 1//400, h_min = 1//10^5,
+                                algorithm = BS3())
         text = sprint(show, MIME"text/plain"(), deployment)
-        @test startswith(text, "Deployment: Δt_frame = 1//100, " *
-                               "h_max = 1//400, h_min = 1//100000, " *
+        @test startswith(text, "Deployment: h_max = 1//400, h_min = 1//100000, " *
                                "BS3(reltol = 0.001, abstol = 1.0e-6); firing_budget = 4, " *
-                               "localization_tol = 1.0e-6, localization_budget = 8, " *
-                               "attempt_budget = 7\n  steps per frame: 4 to 1000, as proposed\n")
-        @test sprint(show, deployment) == "Deployment(Δt_frame = 1//100, " *
-                                          "h_max = 1//400, h_min = 1//100000, " *
+                               "localization_reltol = 1.0e-6, localization_budget = 8, " *
+                               "attempt_budget = 7\n  build: ")
+        @test sprint(show, deployment) == "Deployment(h_max = 1//400, h_min = 1//100000, " *
                                           "BS3(reltol = 0.001, abstol = 1.0e-6))"
     end
 end
