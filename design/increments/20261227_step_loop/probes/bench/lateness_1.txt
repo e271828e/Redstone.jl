@@ -1,0 +1,50 @@
+old 5b2d27b6, new 77b8ccae, in /Users/miguel/.cache/redstone-bench/5b2d27b6ea-77b8ccae22-a4943bb3
+lateness: 72 runs. The display goes off until they end. Leave the machine alone.
+lateness: round 1 of 6
+lateness: round 2 of 6
+lateness: round 3 of 6
+lateness: round 4 of 6
+lateness: round 5 of 6
+lateness: round 6 of 6
+
+lateness, 25.7 min
+
+row           figure                  old      new  new/old  spread old  spread new   runs  mark
+unwarmed      busy_us               829.9    829.7     1.00         1.6         9.9    6+6  
+unwarmed      late_steps                0        0        -           2           0    6+6  
+unwarmed      worst_ms               0.06     0.06     1.00       0.205       0.008    6+6  
+unwarmed      compiled_ms           76.81    77.23     1.01        3.78        3.13    6+6  
+unwarmed      collections               0        0        -           0           0    6+6  
+unwarmed      bytes_a_step           3762     3763     1.00           0           0    6+6  *
+event         busy_us               436.8      437     1.00         0.3         0.4    6+6  
+event         late_steps                0        0        -           0           0    6+6  
+event         worst_ms             0.0605   0.0805     1.33       0.043       0.156    6+6  
+event         compiled_ms               0        0        -           0           0    6+6  
+event         collections               0        0        -           0           0    6+6  
+event         bytes_a_step              0        0        -           0           0    6+6  
+signal        busy_us               828.1    826.5     1.00         9.4         8.6    6+6  
+signal        late_steps                0        0        -           2           4    6+6  
+signal        worst_ms             0.0655    0.072     1.10       0.208       0.345    6+6  
+signal        compiled_ms               0        0        -           0           0    6+6  
+signal        collections               0        0        -           0           0    6+6  
+signal        bytes_a_step            320      320     1.00           0           0    6+6  
+staging       busy_us               826.5    835.3     1.01         8.9         9.2    6+6  
+staging       late_steps                0        0        -           2           5    6+6  
+staging       worst_ms             0.0735    0.095     1.29       0.239       0.428    6+6  
+staging       compiled_ms               0        0        -           0           0    6+6  
+staging       collections               0        0        -           0           0    6+6  
+staging       bytes_a_step              0        0        -           0           0    6+6  
+allocating    busy_us               822.5    818.8     1.00         8.7         8.8    6+6  
+allocating    late_steps                1      0.5     0.50           3           2    6+6  
+allocating    worst_ms              0.232   0.1765     0.76       0.139       0.146    6+6  
+allocating    compiled_ms               0        0        -           0           0    6+6  
+allocating    collections              69       70     1.01           0           0    6+6  *
+allocating    bytes_a_step          219062.191e+04     1.00          85          95    6+6  
+waiting       busy_us               823.7    830.7     1.01         9.5         9.2    6+6  
+waiting       late_steps                0        0        -          13          20    6+6  
+waiting       worst_ms              0.157   0.1445     0.92       0.194        0.27    6+6  
+waiting       compiled_ms               0        0        -           0           0    6+6  
+waiting       collections               0        0        -           0           0    6+6  
+waiting       bytes_a_step              0        0        -           0           0    6+6  
+
+load average 1.1 to 3.5

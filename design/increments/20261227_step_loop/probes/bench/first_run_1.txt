@@ -1,0 +1,21 @@
+old 5b2d27b6, new 77b8ccae, in /Users/miguel/.cache/redstone-bench/5b2d27b6ea-77b8ccae22-a4943bb3
+first_run: round 1 of 10
+first_run: round 2 of 10
+first_run: round 3 of 10
+first_run: round 4 of 10
+first_run: round 5 of 10
+first_run: round 6 of 10
+first_run: round 7 of 10
+first_run: round 8 of 10
+first_run: round 9 of 10
+first_run: round 10 of 10
+
+first_run, 3.6 min
+
+row           figure                  old      new  new/old  spread old  spread new   runs  mark
+small         seconds              0.3133   0.3129     1.00    0.006034     0.00789  10+10  
+aircraft      seconds              0.3599   0.3624     1.01     0.01261    0.009318  10+10  
+repeated      seconds              0.6426   0.6456     1.00     0.01415     0.01811  10+10  
+distinct      seconds                2.11    2.111     1.00     0.02953     0.03488  10+10  
+
+load average 1.9 to 2.6

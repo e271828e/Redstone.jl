@@ -7,14 +7,18 @@ numbers are used below. This file holds what the part adds.
 
 ## State, 2026-12-27
 
-- Open on the branch `step_loop`, from `5b2d27b6`, in the worktree
-  `../Redstone.jl-worktrees/step_loop`.
-- Stage a holds `src/` whole at `4cf6e5d3`, and the coordinator has ruled on its choices,
-  below. The tests of the core and of stage b went to three more agents, on the branches
-  `step_loop`, `step_loop_sweep_a` and `step_loop_sweep_b`, which are merged here. Its probes and notes are in
-  `../Redstone.jl-worktrees/step_loop_probes/`, and the old tree is `step_loop_old` there.
-- Part 4, the inspector, is built against this branch once the format is final. The two are
-  reported together.
+- **The prototype is done, with its mutants and the performance comparison. The cold review
+  is next,** then the fixes, the docs and the closing check (`design/rules/increment_rules.md`,
+  steps 4 to 8). Nothing is pushed, and no agent runs.
+- The code's tip is `77b8ccae` on the branch `step_loop`, in the worktree
+  `../Redstone.jl-worktrees/step_loop`. Only files of this folder have changed since. The
+  branch starts at `5b2d27b6`.
+- The whole suite passed at `07e7b675` under the default flags, 16098 assertions for 14893
+  on the old tree. The tip adds one assertion to `test_trace.jl`, and `trace` passes there.
+  The examples pass, 345, and the docs build with their doctests.
+- **The first session handed over here,** at its context limit. This file holds its rulings.
+- Part 4, the inspector, is built against this branch once the review's fixes are in. The two
+  are reported together.
 
 ## Decisions of the opening
 
@@ -191,3 +195,144 @@ Left as it was, for the report: `t_end` below 0 is refused from a negative origi
 - What a shortened step teaches the controller, the first step's estimate, a localization
   budget per event, and guards sampled inside a step. Each has its bullet in `pending.md` or
   is left by the design notes.
+
+## The shape built
+
+- **The grid** (`deployment.jl`). `_grid` derives the unit, the bound, the most steps of a
+  span and the longest period. The `Deployment` stores none of them.
+- **The position** (`model.jl`, `step.jl`). `Model.position` holds the span between two due
+  instants, its count of equal steps and the index of the next. `_place!` alone recovers it
+  from the clock, for `init!` and `restore!`. `_open_span!` moves it on.
+- **The step** (`step.jl`). `run_step!` opens a span if the last one ended, drains, and takes
+  substeps in `_integrate_step!`. The first substep fixes the latest end. The model gets one
+  `land_at` instant, which the loop computes from the run's next one, `t_end` and the
+  recorded end in force.
+- **The 4 ulps** (`table.jl`). `_slack` and `_reached` serve the halts, the cuts and the
+  shaping rule.
+- **The episodes.** The last faulty step is kept per event and kind (`events.spent`,
+  `events.unlocalized`) and for the floor (`floor_step`), counted by `Model.steps`.
+- **The trace** (`trace.jl`). Records carry the drain's clock. `Trace` holds `end_times`,
+  `last_drain` and `last_boundary`, and `ReplayFeed` the end time in force.
+- **`build` declares its return type.** `step!` has two methods, and code that inferred a
+  simulation as `Any` compiled the bare model's step at `Any`. Another package's methods then
+  threw the package image away. A user function that holds an untyped `sim` still loses its own
+  compiled step so, one recompilation, and that was left.
+
+## Figures
+
+- **To the bit, `bits_run.jl` through `both.sh`: 0 trajectories differ in 9000 cases.** 5000
+  have a frame of 1 to 12 ticks and any `h_max` up to it, and 4000 have ticks on multiples of
+  `h`. 4000 more passed at `4cf6e5d3`. In 96 cases the state overflows at one time in both trees.
+- **`matches.jl`: 2000 runs match their replay, restore and split to the bit,** under the
+  three methods. **It ran at `4cf6e5d3` alone, before rulings 15 and 19 and the later fixes,
+  so it is owed a run on the tip.** So are `behaviours.jl` and `steady.jl`.
+- **No warm step allocates,** by `behaviours.jl` and by every row of the comparison.
+- **The integers' limit, `limit_against_bigint.jl`:** 78 073 deployments, 429 992 origins and
+  3.1 million instants, with no fault. The limit is the largest safe one in 80% of the
+  origins, and never under 0.38 of it.
+- **The design notes' probes on the shipped loop.** `near_stops.jl` under `RK4` gives the
+  notes' counts. The others differ, each for a cause that a run confirmed by bringing the
+  old figure back:
+
+| Probe | Notes | Shipped | Cause |
+|---|---|---|---|
+| `near_stops.jl`, `BS3` | 1362, 1362, 1362, 5879, and as written 3305, 6437 | 1362, 1362, 1362, 5890, and 3320, 6452 | the step is bounded after a `t*` |
+| `unit.jl`, bounded | 28, 118, 597, 686 | 28, 117, 592, 686 | with nothing due, a step is the clamped proposal |
+| `split_notice.jl` | 1529, and 1337 and 1515 with notices | 808, and 743 and 788 | no frame top divides the steps |
+
+- **The comparison, `5b2d27b6` against `77b8ccae`, in `probes/bench/`.** The parts `first_run`
+  and `lateness` ran once and `step` twice, the second time on fresh installs.
+  - No time is marked worse. `aircraft` is 4% and 3% faster and `types_1` 7% and 5%, marked
+    both times. `small` was marked once, so it does not count.
+  - The first run agrees within 1% in its four rows. No late step or worst delay is marked.
+  - Two allocation figures of `lateness` are marked worse, once: `unwarmed` at 3763 bytes a
+    step for 3762, and `allocating` at 70 collections a run for 69. They were not looked into.
+- **Mutants.** 48 of the core, 46 caught, and 2 were missing tests, since added. 11 of the
+  first sweep, all caught. 50 of the doors and the trace, 49 caught, and 10 more for ruling 19
+  and `land_at`, 9 caught. `last_drain_never_halts` hangs in both runs, since it removes the
+  only bound of a `run!`, and counts as caught. A few of the doors' mutants fall to an older
+  test ahead of their pin.
+
+## Tests that moved
+
+No expected number was adjusted. The numbers moved for these causes:
+
+- **An end time is met exactly** (item 4): `t_end = 0.99` ends at 0.99 and not at 1.0.
+- **`t_until` halts at or past its instant** (item 6): 0.75 at 0.8 and not at 0.7.
+- **A report comes once per episode** (item 22), and **a step is bounded after a `t*`.**
+- **`BS3` with nothing due sums its clock,** so equal steps of 1/40 s to 2 s make 82
+  boundaries for 81, by the sliver accepted above.
+- **The limits of extreme settings moved,** since a span replaces the frame: the largest
+  divisor that deploys at phase 0 is `typemax(Int) ÷ 2`, and an anchor of `1//2^40` deploys
+  beside `1//3^25`.
+- **Chapter 3's flight under `BS3`** (ruling 18).
+
+## What the docs stage owes
+
+The spec, the log and the companions still describe the frame, about 1000 lines of the spec
+among them. Beyond the items' own passages:
+
+- **The glossary's entries,** from which `docs/src/glossary.md` is built: `g-frame`,
+  `g-dt_frame`, `g-dt_unit` and `g-frame-ordinal` go or change, and `g-mandatory-instant`,
+  `g-harmonic-grid` and the others that define themselves by the frame are rewritten. No
+  docstring links to the first two. The tutorial's pages do.
+- **The log's entries to amend** are listed at the end of the design notes, and D-572 to D-576
+  join them, with D-156 for ruling 10. Rulings 3 and 19 amend the design notes' own items, and
+  the entries give the ruled form.
+- **`design/rules/code_rules.md`:** the caveats on a checkpoint after a `t*`, on a test's
+  clock value, on staging and on device-ended runs, the routing row that names `frame`, and
+  "frame time" under "Performance".
+- **`pending.md`,** whose other bullets name the frame too, and `tools/coinage_inventory.md`.
+- **No noun for the `land_at` instants** (decision 3).
+
+**The tutorial.** The code runs and its outputs are right. The prose is untouched, and these
+lines are false, as of `77b8ccae`:
+
+| Page | Lines |
+|---|---|
+| 1, `aircraft.md` | 140 the heading, 149-159, 167-170, 207, 246, 256-257 |
+| 3, `linearize.md` | 163-166, 186, 192-194, 198-203, 209, 212-214, 238, 247-249, 255, 272-277, and the figure (ruling 18) |
+| 4, `loop.md` | 79, 303, 313 |
+| 5, `autopilot.md` | 260 |
+| 6, `engage.md` | 89-90, 209-212 |
+| 7, `approach.md` | 45-46, 171-172, 213-214, 216 |
+| 8, `replay.md` | 56, 77-78, 92-93, 101, 132-133, 142 |
+
+The flights of chapter 3, by `probes/chapter3.jl`. The gap is the largest from the reference,
+in m/s, and the last row's is taken at the flight's own boundaries:
+
+| Flight | Steps | Gap |
+|---|---|---|
+| `h_max = 1//3` | 360 | 4.7e-4 |
+| `BS3`, with the old frame of 1 s | 418 | 4.3e-4 |
+| `BS3`, `land_at = 0:120` | 431 | 6.3e-4 |
+| `BS3`, no `land_at` | 303 | 1.2e-3 |
+
+The user sees the passages of chapters 1 and 3 before the report (decision 4).
+
+## For the report
+
+What the user was told, or is owed, beyond the shape and the figures:
+
+- The amendment of item 9 by ruling 19, and the replay's halt at a recorded `t_end`
+  (decision 1).
+- The accepted limits: the batch that a resumed what-if replay can lose, the sliver of a step
+  under `BS3` with nothing discrete, and a resumed adaptive replay with no recorded end that
+  passes the last boundary by part of a step.
+- `t_end` below 0 is refused from a negative origin, as before the increment.
+- The two allocation figures above, which `code_rules.md` leaves to the user.
+- Chapter 3's new conclusion.
+- The commits of other sessions that the push would publish, `47f29232` to `5b2d27b6` on
+  master, unless they are pushed by then.
+
+## Worktrees, logs and the agents' notes
+
+All under `/Users/miguel/.julia/dev/Redstone.jl-worktrees/`:
+
+- `step_loop`, this branch. `step_loop_old`, the old tree at `5b2d27b6`, for the reviewer.
+- `step_loop_sweep_a`, `step_loop_sweep_b` and `step_loop_trace`, with branches of those
+  names, all merged here. They can go.
+- `step_loop_probes`, the probes, the logs, and the agents' notes: `prototyper_notes.md`,
+  `tests_notes.md`, `sweep_a_notes.md`, `sweep_b_notes.md`, `trace_notes.md` and
+  `finish_notes.md`. `context_watch.py` there prints each agent's context.
+- `~/.cache/redstone-bench/5b2d27b6ea-77b8ccae22-a4943bb3`, the comparison's installs.
