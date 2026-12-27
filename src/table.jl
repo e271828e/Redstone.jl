@@ -141,12 +141,12 @@ capture_table!(table::SignalTable{NT}, source::SignalTable{NT}) where {NT} =
 # Mutable, so the zero-arg phase bodies close over one cell. A clock the model
 # knows exactly is set through `_instant`, never accumulated; a stage, trial or
 # `t*` clock is set off its step.
-"""The clock, its time `t` in the model's scalar and its exact origin and grid integers."""
+"""The clock, its time `t` in the model's scalar and its exact origin and the grid's integers."""
 mutable struct Clock{T}
     t::T
     t₀::Rational{Int}   # the origin, exact (D-457)
     origin::Int128      # `t₀` over the common denominator
-    unit::Int128        # the lattice's unit over it
+    unit::Int128        # the grid's unit over it, 0 where nothing is counted
     scale::Int128       # the common denominator
     last_position::Int  # the last position, in units from `t₀`, the integers can hold
 end
@@ -188,6 +188,15 @@ end
 """The instant `h` past `t`, exact."""
 @noinline _exact_sum(t::Real, h::Real) =
     Rational{BigInt}(_seconds(t)) + Rational{BigInt}(_seconds(h))
+
+# Design: §10.2, §10.4, §10.5, §13.5, D-460.
+# The width holds twice the worst miss of the usual ways to write `t₀ + k·Δt` in
+# floats, 2 ulps. An ulp is that of the larger argument, since a difference of
+# two clocks rounds there.
+"""4 ulps at the larger of two clocks, the width within which two instants are one."""
+_slack(a::Float64, b::Float64) = 4 * eps(max(abs(a), abs(b)))
+"""Whether the clock `t` of a run from `t₀` is within the slack of `instant` or past it."""
+_reached(t::Float64, instant::Float64, t₀::Float64) = t ≥ instant - _slack(instant, t₀)
 
 const MAX_EXACT_INTEGER = Int128(2)^53
 # Design: D-458.

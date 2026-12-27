@@ -1,21 +1,40 @@
 # The model layer (§9.2, §12.6, D-317): a deployment materialized at one
 # scalar, and what is done to it with no simulation around it. It holds the
-# frame's hooks, the doors, evaluation, the boundaries, the stepper seam's
+# step's hooks, the doors, evaluation, the boundaries, the stepper seam's
 # framework side, the reads, the `StepError` constructor and the checkpoint's
 # model half. Every write of a model's `consistent` lives here, in the doors and
-# in `_hosted`, which frame.jl, trim.jl and linearize.jl call too.
+# in `_hosted`, which step.jl, trim.jl and linearize.jl call too.
+
+# Design: §10.5, §12.6, D-445.
+# Each step advances it, and only a door sets the clock from outside, so only
+# `init!` and `restore!` recover it (see `_place!`).
+"""
+Where the clock stands in the schedule: the span between the due instants
+`start` and `due`, in units from the origin, cut into `steps` equal steps, of
+which the `i`-th ends next. The span has ended once `i` passes `steps`. An
+adaptive span is one step long and reads its end off `t_due`.
+"""
+mutable struct Position
+    const bound::Rational{Int}   # `h_max` in units
+    start::Int
+    due::Int
+    steps::Int
+    i::Int
+    t_due::Float64               # an adaptive method's alone, `Inf` with nothing due
+end
 
 # Design: §9.1, §9.2, §9.4, §9.5, §9.7, §11.8, §12.1, §12.6, §14.3, Appendix C,
 # D-254, D-256, D-317, D-318, D-320, D-527, D-534.
 """
     Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) -> Model{T}
-    Model(build::Build, ::Type{T} = Float64; Δt_frame, Δt_base = nothing,
-          h_max = nothing, h_min = nothing, algorithm = RK4(), firing_budget = 4,
-          localization_tol = 1e-6, localization_budget = 8, attempt_budget = 7,
-          chunk_size = 16) -> Model{T}
-    Model(root::AbstractComponent, ::Type{T} = Float64; Δt_frame,
-          Δt_base = nothing, h_max = nothing, h_min = nothing, algorithm = RK4(),
-          firing_budget = 4, localization_tol = 1e-6, localization_budget = 8,
+    Model(build::Build, ::Type{T} = Float64; h_max, Δt_base = nothing,
+          h_min = nothing, algorithm = RK4(), firing_budget = 4,
+          localization_reltol = nothing, localization_abstol = nothing,
+          localization_budget = 8, attempt_budget = 7, chunk_size = 16) -> Model{T}
+    Model(root::AbstractComponent, ::Type{T} = Float64; h_max,
+          Δt_base = nothing, h_min = nothing, algorithm = RK4(),
+          firing_budget = 4, localization_reltol = nothing,
+          localization_abstol = nothing, localization_budget = 8,
           attempt_budget = 7, chunk_size = 16) -> Model{T}
 
 A deployment materialized at one scalar type, ready to be written, evaluated and
@@ -35,11 +54,11 @@ many models, and each model owns its buffers alone.
 `Model(Deployment(build; grid keywords...), T; chunk_size)`, and
 `Model(root; kw...)` calls [`build`](@ref) first. The grid, algorithm and event
 keywords are `Deployment`'s, documented and refused as `DeploymentInvalid`
-there. [`Δt_frame`](@ref g-dt_frame) is required, as for [`Deployment`](@ref). A
+there. `h_max` is required, as for [`Deployment`](@ref). A
 `chunk_size` that is not an integer of at least 1 is refused as
 `ArgumentInvalid`.
 
-A model holds eight values, each a field.
+A model holds ten values, each a field.
 
 - `deployment`: the deployment it materializes, and through it the build.
 - `exec`: the executor this model owns, with its buffers.
@@ -48,25 +67,26 @@ A model holds eight values, each a field.
 - `consistent`: whether the [stores](@ref g-store) hold a settled
   [boundary](@ref g-boundary).
 - `claimed`: whether a `Simulation` has taken the model.
-- `frame_diag`: the [frame](@ref g-frame)'s own
+- `position`: where the clock stands between two [due](@ref g-due) instants.
+- `steps`: the steps taken since the call that last set the state.
+- `step_diag`: the model's own
   [diagnostic cell](@ref g-diagnostic-cell), where the
   [chattering](@ref g-chattering), [firing-budget](@ref g-firing-budget) and
   `StepFloor` reports go.
 - `fresh`: whether the stage the integrator evaluates next may read the table
-  the last [boundary](@ref g-boundary) left. Only the frame loop sets it, and
+  the last [boundary](@ref g-boundary) left. Only the step sets it, and
   that stage clears it.
-- `floor_reported`: whether the frame has filed its one `StepFloor` report.
-  The frame loop clears it at the start of each frame.
+- `floor_step`: the last of `steps` that took a substep at the floor.
 
 `consistent` is `false` until [boundary zero](@ref g-boundary-zero) completes,
 and `true` once it has completed, a state has been restored or an overlay has
 settled. Any throw inside the model's code makes it `false` again, whether in a
-[frame](@ref g-frame), `init!`'s boundary zero, `overlay!`'s settling or a
+step, `init!`'s boundary zero, `overlay!`'s settling or a
 restore, an `InterruptException` included. Only the model's own calls write it.
 
 `claimed` is set once a `Simulation` takes the model and is never cleared. A
 simulation owns its model and never shares it. The model's own calls that write,
-such as [`init!`](@ref), [`frame!`](@ref), [`restore!`](@ref),
+such as [`init!`](@ref), [`step!`](@ref), [`restore!`](@ref),
 [`overlay!`](@ref) and [`trim!`](@ref), refuse a claimed model as
 `ArgumentInvalid`.
 
@@ -78,7 +98,7 @@ such as [`init!`](@ref), [`frame!`](@ref), [`restore!`](@ref),
   compile for longer at the first run.
 
 See also [`Deployment`](@ref), [`Simulation`](@ref), [`init!`](@ref),
-[`frame!`](@ref).
+[`step!`](@ref).
 """
 mutable struct Model{T,E<:Executor{T},S}
     const deployment::Deployment
@@ -86,9 +106,11 @@ mutable struct Model{T,E<:Executor{T},S}
     const stepper::S   # the seam's backend (§10.2), `nothing` on a service's scratch
     @atomic consistent::Bool
     @atomic claimed::Bool
-    const frame_diag::DiagCell
+    const position::Position
+    steps::Int   # since the last door; `step!(sim)` counts by it, and an episode is told by it
+    const step_diag::DiagCell
     fresh::Bool   # the next stage's table is the last boundary's (§10.3, D-447)
-    floor_reported::Bool   # the frame's `StepFloor` report is filed (§10.2, D-460)
+    floor_step::Int   # the last step with a substep at the floor, `NO_STEP` for none (§10.2, D-460)
 end
 
 # Design: D-320.
@@ -122,7 +144,8 @@ function _materialize(deployment::Deployment, ::Type{T}, chunk_size::Int, algori
     _set_origin!(exec.clock, 0//1, deployment)   # a zero origin until `init!` (D-457)
     stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, T, length(exec.xbuf))
     Model{T,typeof(exec),typeof(stepper)}(deployment, exec, stepper, false, false,
-                                          DiagCell(EMPTY_DIAG), false, false)
+                                          Position(_grid(deployment).bound, 0, 0, 1, 1, Inf),
+                                          0, DiagCell(EMPTY_DIAG), false, NO_STEP)
 end
 
 # Design: §9.2, D-254.
@@ -192,7 +215,7 @@ function _established(model::Model, @nospecialize(condition), origin::Rational{I
     nominal = _scratch(model, Float64)
     _set_origin!(nominal.exec.clock, origin, model.deployment)
     _establish_condition!(nominal.exec, condition, model.deployment.build, op)
-    _hosted(_establishment_round!, nominal, 0, host)
+    _hosted(_establishment_round!, nominal, host)
     nominal
 end
 
@@ -253,7 +276,7 @@ function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
         scatter_cell!(nominal_exec.table, addr, _embed(_port_type(addr), value, _drop_partials))
     end
     _set_origin!(nominal_exec.clock, origin, model.deployment)
-    _hosted(nominal, 0, :boundary_zero) do nominal
+    _hosted(nominal, :boundary_zero) do nominal
         # the phases boundary zero's own projection and round stand at (§13.4)
         _phase!(nominal.exec.cursor, :project)
         _walk(nominal.exec.events.projections)
@@ -267,92 +290,91 @@ _drop_partials(leaf) = leaf
 
 # Design: §10.2, §10.3, §10.4, §11.2, D-317, D-445, D-447, D-452.
 # Nothing enforces that `settled!` writes nothing into the model, and the fresh
-# table after a boundary inside a frame rests on it.
+# table after a boundary rests on it.
 """
-    FrameHooks
+    StepHooks
 
-The abstract type of the hooks a model's [frame](@ref g-frame) calls at its top
-and at each settled [boundary](@ref g-boundary).
+The abstract type of the hooks a model's step calls at its start and at each
+settled [boundary](@ref g-boundary).
 
-[`frame!`](@ref) takes one `FrameHooks` value, as do the model's
+[`step!`](@ref) takes one `StepHooks` value, as do the model's
 [`init!`](@ref), [`restore!`](@ref) and [`overlay!`](@ref), and calls two
 functions on it.
 
-- [`frame_top!`](@ref) runs first, before the frame touches any state. It is
+- [`step_start!`](@ref) runs first, before the step touches any state. It is
   where external inputs arrive. It returns whether it wrote a value into the
   model, as a `Bool`.
 - [`settled!`](@ref) runs at every settled boundary before integration resumes.
-  Those boundaries are the end of each integration step, the frame top among
-  them, each [localized](@ref g-localized) event time [`t*`](@ref g-t),
+  Those boundaries are each step's end, each [localized](@ref g-localized) event
+  time [`t*`](@ref g-t) inside one,
   [boundary zero](@ref g-boundary-zero) under `init!`, and the boundary
   `overlay!` or `restore!` settles. It reads the settled boundary and writes
-  nothing into the model. It returns whether to abandon the frame's remainder,
-  and `frame!` returns that value.
+  nothing into the model. It returns whether to end the run there,
+  and `step!` returns that value.
 
 A subtype defines a method of each. Every boundary publishes before integration
 resumes, so a subtype that publishes [snapshots](@ref g-snapshot) does it in
 `settled!`. That method writes neither a [store](@ref g-store), a
 [root input](@ref g-root-input) nor the [signal table](@ref g-signal-table),
-since the next step's first stage reads the table the boundary left. A hook
-that writes into the model does so in `frame_top!` and returns `true`. That
+since the next stage reads the table the boundary left. A hook
+that writes into the model does so in `step_start!` and returns `true`. That
 tells the integration method that its next step starts at a discontinuity,
-which an adaptive method may act on. [`NoHooks`](@ref) does nothing and never abandons, for a model
+which an adaptive method may act on. [`NoHooks`](@ref) does nothing and never ends a run, for a model
 stepped on its own. A [`Simulation`](@ref) passes hooks of its own, which apply
-the staged input [batches](@ref g-batch) at the frame top and publish a snapshot
+the staged input [batches](@ref g-batch) at the step's start and publish a snapshot
 at each settled boundary.
 """
-abstract type FrameHooks end
+abstract type StepHooks end
 
 # Design: D-317.
 """
     NoHooks() -> NoHooks
 
-The hooks of a model stepped on its own, which do nothing and never abandon a
-[frame](@ref g-frame).
+The hooks of a model stepped on its own, which do nothing and never end a run.
 
-`NoHooks()` is the default `hooks` of [`frame!`](@ref) and of the model's
+`NoHooks()` is the default `hooks` of [`step!`](@ref) and of the model's
 [`init!`](@ref), [`restore!`](@ref) and [`overlay!`](@ref). Its
-[`frame_top!`](@ref) does nothing and its [`settled!`](@ref) returns `false`, so
-a frame stepped with it always runs to its end and publishes nothing. See
-[`FrameHooks`](@ref) for what hooks do.
+[`step_start!`](@ref) does nothing and its [`settled!`](@ref) returns `false`, so
+a step taken with it always runs to its end and publishes nothing. See
+[`StepHooks`](@ref) for what hooks do.
 """
-struct NoHooks <: FrameHooks end
+struct NoHooks <: StepHooks end
 
 # Design: §10.4, §13.4, D-317.
 """
-    frame_top!(::NoHooks) -> Bool
+    step_start!(::NoHooks) -> Bool
 
-Do nothing at the top of a model's [frame](@ref g-frame), before the frame
-touches any state, and return `false`.
+Do nothing at the start of a model's step, before it touches any state, and
+return `false`.
 
-A model stepped on its own takes no staged inputs, so its frame starts from the
-state as it stands and the hook writes nothing. See [`FrameHooks`](@ref) for the
+A model stepped on its own takes no staged inputs, so its step starts from the
+state as it stands and the hook writes nothing. See [`StepHooks`](@ref) for the
 contract every method keeps, and [`settled!`](@ref) for the other hook.
 """
-frame_top!(::NoHooks) = false  # COV_EXCL_LINE
+step_start!(::NoHooks) = false  # COV_EXCL_LINE
 
 # Design: §10.3, §10.4, §13.4, D-317, D-447.
 """
     settled!(::NoHooks) -> Bool
 
-Publish nothing at a settled [boundary](@ref g-boundary) of a model's
-[frame](@ref g-frame), and return `false`.
+Publish nothing at a settled [boundary](@ref g-boundary) of a model's step, and
+return `false`.
 
-A model stepped on its own publishes no [snapshot](@ref g-snapshot). It never
-abandons the remainder of a frame, so [`frame!`](@ref) runs every frame to its
+A model stepped on its own publishes no [snapshot](@ref g-snapshot), and
+[`step!`](@ref) runs every step to its
 end. Like every `settled!` method, it writes nothing into the model, since the
-next step's first stage reads the table the boundary left. See
-[`FrameHooks`](@ref) for the contract every method keeps, and
-[`frame_top!`](@ref) for the other hook.
+next stage reads the table the boundary left. See
+[`StepHooks`](@ref) for the contract every method keeps, and
+[`step_start!`](@ref) for the other hook.
 """
 settled!(::NoHooks) = false  # COV_EXCL_LINE
 
 # Design: D-318.
-# The doors call it first, `frame!` and `trim!` too, never a stepping
+# The doors call it first, `step!` and `trim!` too, never a stepping
 # primitive. The `LoopHooks` method in sim.jl returns `nothing`, so dispatch
 # compiles the check away on the loop's path.
 """Throw `ArgumentInvalid` if `model` is claimed and the hooks are not its simulation's."""
-_claimed_gate(model::Model, ::FrameHooks, call::Symbol) =
+_claimed_gate(model::Model, ::StepHooks, call::Symbol) =
     (@atomic :acquire model.claimed) && refuse(_claimed(call))
 
 @noinline _claimed(call::Symbol) =
@@ -362,13 +384,12 @@ _claimed_gate(model::Model, ::FrameHooks, call::Symbol) =
         "model is never shared — build another `Model` from the same deployment " *
         "(§9.2, D-318)" :
         "`$call` was called on a model that belongs to a simulation, and its " *
-        "doors are the simulation's — call " *      # the frame's door being the advances
-        (call === :frame! ? "`step!` or `run!`" : "`$call`") * " on the simulation (§9.2, D-318)")
+        "doors are the simulation's — call `$call` on the simulation (§9.2, D-318)")
 
 # Design: §9.4, §13.4, §14.3, §14.5, §14.6, D-223, D-317, D-441, D-481, D-527.
 """
     init!(model::Model, condition = set(); t0 = 0,
-          hooks::FrameHooks = NoHooks()) -> Nothing
+          hooks::StepHooks = NoHooks()) -> Nothing
 
 Initialize the model from a [condition](@ref g-condition) on the declared
 defaults, and run [boundary zero](@ref g-boundary-zero) at `t0`.
@@ -396,8 +417,7 @@ condition that does not resolve against the build is refused as
 A second method takes the condition already resolved, and serves the
 simulation's own `init!`.
 
-A throw inside boundary zero arrives as a `StepError` at `t0`, with `boundary` 0
-and host `:boundary_zero`, an `InterruptException` included. It leaves the
+A throw inside boundary zero arrives as a `StepError` at `t0`, with host `:boundary_zero`, an `InterruptException` included. It leaves the
 model not consistent. A throw from `settled!(hooks)` propagates as it is, the
 model left not consistent.
 
@@ -406,9 +426,9 @@ model left not consistent.
 - `t0`: the start time, held exact: a `Rational{Int}` or an integer, or a float
   at its exact value, so `-3//10` is the decimal and `-0.3` the float nearest
   it. Refused as `ArgumentInvalid` if not finite, if `Rational{Int}` cannot hold
-  it exactly, as for `1e-4`, or if the clock's exact integers cannot count one
-  frame from it.
-- `hooks`: the [`FrameHooks`](@ref) boundary zero settles through,
+  it exactly, as for `1e-4`, or if the clock's exact integers cannot count to
+  the first due instant from it.
+- `hooks`: the [`StepHooks`](@ref) boundary zero settles through,
   [`NoHooks`](@ref) for a model stepped on its own.
 """
 function init!(model::Model{T}, condition = set(); kw...) where {T}
@@ -419,7 +439,7 @@ function init!(model::Model{T}, condition = set(); kw...) where {T}
 end
 
 function init!(model::Model{T}, plan::ConditionPlan; t0 = 0,
-               hooks::FrameHooks = NoHooks()) where {T}
+               hooks::StepHooks = NoHooks()) where {T}
     _claimed_gate(model, hooks, :init!)
     origin = _origin(:init!, t0, model.deployment)
     exec = model.exec
@@ -430,11 +450,13 @@ function init!(model::Model{T}, plan::ConditionPlan; t0 = 0,
     _apply_plan!(model, plan)
     # the origin exact, and the clock the float nearest it in the model's scalar (D-260, D-457, D-458)
     _set_origin!(exec.clock, origin, model.deployment)
+    _place!(model)
+    _reset_steps!(model)
     fill!(exec.events.prior, false)   # every prior not-holding (§10.6)
     # the stepper's carried state as bound, so the run is a function of the condition (D-452)
     reset_stepper!(model.stepper)
     _establish_frozen!(model, origin)   # a non-nominal scalar's frozen cells, hosted on its scratch (D-481)
-    _hosted(boundary_zero!, model, 0, :boundary_zero)
+    _hosted(boundary_zero!, model, :boundary_zero)
     settled!(hooks)                   # the boundary-zero snapshot (§11.2, §14.5)
     @atomic :release model.consistent = true   # boundary zero completed (D-317)
     nothing
@@ -442,8 +464,8 @@ end
 
 _no_origin(call::Symbol, @nospecialize(t0)) = _out_of_range(call, :t0, t0,
     "`t0` must be an exact time — an integer, a rational or a finite float at its exact " *
-    "value — from which the clock's exact integers can count at least one frame — the " *
-    "grid's origin — got", "§10.5, §14.5")
+    "value — from which the clock's exact integers can count to the first due instant — " *
+    "the grid's origin — got", "§10.5, §14.5")
 
 # Design: D-457.
 """`t0` at its exact value as a `Rational{Int}`, or `nothing` where it has none."""
@@ -458,11 +480,11 @@ end
 _exact_origin(t0) = nothing
 """
 Return `t0` at its exact value, or throw `ArgumentInvalid` where it has none or
-the clock's integers cannot count one frame from it.
+the clock's integers cannot count to the first due instant from it.
 """
 function _origin(call::Symbol, t0, deployment::Deployment)
     origin = _exact_or_nothing(() -> _exact_origin(t0))
-    origin !== nothing && _counts_a_frame(_clock_at(origin, deployment), deployment) ||
+    origin !== nothing && _counts_a_span(_clock_at(origin, deployment), deployment) ||
         refuse(_no_origin(call, t0))
     origin
 end
@@ -474,13 +496,23 @@ function _clock_at(t₀::Rational{Int}, deployment::Deployment)
     _set_origin!(clock, t₀, deployment)
     clock
 end
-_counts_a_frame(clock::Clock, deployment::Deployment) =
-    deployment.lattice.frame ≤ clock.last_position
+_counts_a_span(clock::Clock, deployment::Deployment) =
+    (isempty(deployment.schedule.rows) ? 1 : _next_due(deployment.schedule.rows, 0)) ≤
+        clock.last_position
+
+# Design: §10.2, §10.4, §10.6.
+"""Count the steps from 0 and forget every episode, for a door."""
+function _reset_steps!(model::Model)
+    model.steps, model.floor_step = 0, NO_STEP
+    fill!(model.exec.events.spent, NO_STEP)
+    fill!(model.exec.events.unlocalized, NO_STEP)
+    nothing
+end
 
 # Design: §12.6, §14.1, §14.3, D-273, D-429, D-445, D-527.
 """
     overlay!(model::Model, condition = set();
-             hooks::FrameHooks = NoHooks()) -> Nothing
+             hooks::StepHooks = NoHooks()) -> Nothing
 
 Write a [condition](@ref g-condition) onto the model's state at rest, and settle
 the result through the hooks.
@@ -503,9 +535,8 @@ stays until that tick. An event the overlay moves into
 [boundary](@ref g-boundary) goes through `settled!(hooks)`, and the model is
 consistent again.
 
-`overlay!` needs what [`checkpoint`](@ref) needs, the model consistent and
-its clock on a [frame top](@ref g-frame). Otherwise it is refused as
-`ServiceLifecycle` or `CheckpointMidFrame`. The condition resolves against the
+`overlay!` needs what [`checkpoint`](@ref) needs, the model consistent.
+Otherwise it is refused as `ServiceLifecycle`. The condition resolves against the
 build with [`init!`](@ref)'s diagnostics, so one that does not resolve is
 refused as `ConditionResolution`, `PathResolution`, `DuplicateConditionLeaf` or
 `ConditionNodeMisuse`. A model claimed by a [`Simulation`](@ref) is refused as
@@ -515,19 +546,19 @@ A second method takes the condition already resolved, and serves the
 simulation's own `overlay!`.
 
 A throw inside the settling, an `InterruptException` included, arrives as a
-`StepError` with host `:overlay` and the frame the clock sits at. It leaves the
+`StepError` with host `:overlay`. It leaves the
 model not consistent, with the stores partly written as a failed
 [boundary zero](@ref g-boundary-zero) leaves them. A throw from
 `settled!(hooks)` propagates as it is, the model left not consistent.
 
 # Keywords
 
-- `hooks`: the [`FrameHooks`](@ref) the settled boundary goes through,
+- `hooks`: the [`StepHooks`](@ref) the settled boundary goes through,
   [`NoHooks`](@ref) for a model stepped on its own.
 """
 function overlay!(model::Model{T}, condition = set(); kw...) where {T}
     _claimed_gate(model, get(kw, :hooks, NoHooks()), :overlay!)
-    _assert_at_rest(model, :overlay!)   # the stores are the merge base, so the gate precedes the resolve
+    _assert_consistent(model, :overlay!)   # the stores are the merge base, so the gate precedes the resolve
     plan = resolve_condition(condition, model.deployment.build, T;
                              base = _held_stores(model.exec))
     overlay!(model, plan; kw...)
@@ -535,13 +566,14 @@ end
 
 # A plan carries the merge base it was resolved with, so one resolved with the
 # default `base` merges a partial store entry onto the declared default.
-function overlay!(model::Model, plan::ConditionPlan; hooks::FrameHooks = NoHooks())
+function overlay!(model::Model, plan::ConditionPlan; hooks::StepHooks = NoHooks())
     _claimed_gate(model, hooks, :overlay!)
-    k = _assert_at_rest(model, :overlay!)
+    _assert_consistent(model, :overlay!)
     @atomic :release model.consistent = false   # the door's first write (D-527)
     _apply_plan!(model, plan)
     discontinuity!(model.stepper)       # the overlaid state is a discontinuity (D-452)
-    _hosted(offtick_boundary!, model, k, :overlay)   # the settling: the empty due set
+    _reset_steps!(model)
+    _hosted(offtick_boundary!, model, :overlay)   # the settling: the empty due set
     settled!(hooks)                   # the overlay boundary's snapshot (§11.2, §12.6)
     @atomic :release model.consistent = true
     nothing
@@ -588,77 +620,23 @@ function phase_bodies(model::Model)
     (; bodies..., events = event_bodies, projections = projection_bodies)
 end
 
-# --- the grid (§10.4, §10.5, D-445) ---------------------------------------------
+# --- the clock's origin (§10.5) --------------------------------------------------
 
-# Design: §10.4, D-260, D-456.
-"""The `Float64` nearest frame top `k`, `t₀ + k·Δt_frame`, not yet in the clock's scalar."""
-_grid_time(model::Model, k::Int) = _instant(model.exec.clock, k * model.deployment.lattice.frame)
+_grid(deployment::Deployment) =
+    _grid(deployment.h_max, deployment.Δt_base, deployment.schedule.rows,
+          proposes(deployment.algorithm)::Bool)::NamedTuple
 
 # Design: §10.5, D-457, D-458, D-572.
 # Boundary zero's clock goes through `_instant` (see `_origin_clock`).
 """Put `clock` at the origin `t₀` of a run of `deployment`, with the limit of its integers."""
 function _set_origin!(clock::Clock{T}, t₀::Rational{Int}, deployment::Deployment) where {T}
-    (clock.origin, clock.unit, clock.scale) = _grid_integers(t₀, deployment.lattice.unit)
-    clock.last_position = _last_position(deployment, clock.origin, clock.unit)
+    (; unit, steps, period) = _grid(deployment)
+    (clock.origin, clock.unit, clock.scale) = _grid_integers(t₀, unit)
+    clock.last_position = _last_position(steps, period, clock.origin, clock.unit)
     clock.t₀ = t₀
     clock.t = T(_instant(clock, 0))
     nothing
 end
-
-# Design: §10.5, D-457, D-572.
-# The loop's arithmetic is unchecked and rests on this limit alone. Within it no
-# sum of `_instant` passes `Int128`, at the most steps a span may take, and no
-# tick of `_next_due`, up to a period past its position, passes `Int`.
-"""The last position, in units from the origin, that a run may reach, 0 where there is none."""
-function _last_position(deployment::Deployment, origin::Int128, unit::Int128)
-    lattice = deployment.lattice
-    steps = cld(lattice.frame * denominator(lattice.bound), numerator(lattice.bound))
-    largest_period = maximum(row -> row.D, deployment.schedule.rows; init = 0) * lattice.base
-    Int(clamp(fld(div(typemax(Int128), steps) - max(origin, 0), unit),
-              0, typemax(Int) - largest_period))
-end
-
-# Design: §10.5, D-445.
-# The clock's `last_position` keeps both results inside `Int`.
-"""
-Return the first base-tick index past `position`, in units from `t₀`, that some
-row's gate admits, and its position, or `(0, typemax(Int))` with no row.
-"""
-function _next_due(rows::Vector{ScheduleEntry}, base::Int, position::Int)
-    isempty(rows) && return (0, typemax(Int))
-    first_tick = fld(position, base) + 1
-    tick = typemax(Int)
-    for row in rows
-        tick = min(tick, first_tick + mod(row.Φ - first_tick, row.D))
-    end
-    (tick, tick * base)
-end
-
-# Design: §10.5, §12.4, §12.6, D-260, D-456, D-457, D-458, D-572.
-# The slack is a few ulps at the larger of `|t|` and `|t₀|`, where `t - t₀` and
-# `t₀ + k·Δt_frame` round. `0.3/0.1` is `2.9999999999999996`, and frame 3 from
-# the float origin `-0.3` reads about `1.1e-17`, far past its own ulps.
-_frame_slack(t::Real, t₀::Real, Δt_frame::Float64) = 4 * eps(max(abs(t), abs(t₀))) / Δt_frame
-# A bound at or before the origin is frame 0, whatever its distance.
-"""Whole frames from the origin `t₀` until the frame top first reaches the bound `t`."""
-function _frames_to(t::Real, t₀::Real, Δt_frame::Float64)
-    count = (t - t₀) / Δt_frame - _frame_slack(t, t₀, Δt_frame)
-    count ≤ 0 ? 0 : _whole_frames(ceil, count)
-end
-"""The last frame top at or before `t`, for `t` no earlier than the origin."""
-_frame_at(t::Real, t₀::Real, Δt_frame::Float64) =
-    _whole_frames(floor, (t - t₀) / Δt_frame + _frame_slack(t, t₀, Δt_frame))
-# The comparison sends a `NaN` to `typemax(Int)` too, the count of an infinite
-# bound, whose slack is `NaN`.
-"""`count` rounded to an `Int`, or `typemax(Int)` past it, a frame no run reaches."""
-_whole_frames(round_to, count::Real) = count < 2.0^63 ? round_to(Int, count) : typemax(Int)
-
-# Design: §12.6, D-445.
-_frames_to(deployment::Deployment, t::Real, t₀::Real) =
-    _frames_to(t, _origin_clock(t₀), Float64(deployment.Δt_frame))
-_frames_to(model::Model, t::Real) = _frames_to(model.deployment, t, model.exec.clock.t₀)
-_frame_at(model::Model, t::Real) =
-    _frame_at(t, _origin_clock(model.exec.clock.t₀), Float64(model.deployment.Δt_frame))
 
 # --- evaluation ---------------------------------------------------------------
 
@@ -731,7 +709,6 @@ function event_phase!(model::Model, tick::Int)
     fired = false
     copyto!(events.last, events.prior)
     fill!(events.count, 0)
-    fill!(events.warned, false)
     budget = model.deployment.firing_budget
     while true
         _walk(events.guards)
@@ -740,11 +717,10 @@ function event_phase!(model::Model, tick::Int)
         for i in 1:n_events
             edge = !events.last[i] && events.now[i]
             eligible = edge && events.count[i] < budget
-            if edge && !eligible && !events.warned[i]
-                events.warned[i] = true       # at most one report per event per boundary
+            if edge && !eligible && _opens_episode!(events.spent, i, model.steps)
                 (path, name) = events.names[i]
-                # the frame's own cell (§11.8, D-317): folded at the next frame top
-                report_cell!(model.frame_diag,
+                # the model's own cell (§11.8, D-317): folded at the next step's start
+                report_cell!(model.step_diag,
                              FiringBudget(path, name, _seconds(model.exec.clock.t), budget,
                                           events.count[i]))
             end
@@ -773,19 +749,21 @@ end
 # Design: §10.2, §10.3, §13.4, D-157, D-447, D-452, D-460.
 # A rejected attempt leaves its stages in the table, so the next one sweeps.
 # The attempt after the budget's last takes the floor's length, which
-# `_at_floor` accepts, so a step makes at most `attempt_budget + 1` attempts.
+# `_at_floor` accepts, so a substep makes at most `attempt_budget + 1` attempts.
 """
-Step from the clock, offered `h` first and never past `t_limit`, and return the
-accepted length, `k` the frame a nonfinite report names.
+Take a substep from the clock, offered the length `h` to `t_end` first, and return
+the length and the end of the accepted attempt. A retry is shaped toward
+`t_limit` and cut at `land_at`.
 """
-@inline function integrate_step!(model::Model, h, t_limit, k::Int)
+@inline function integrate_substep!(model::Model, h, t_end, t_limit, land_at::Float64)
     exec = model.exec
     cursor, clock = exec.cursor, exec.clock
     t = clock.t
+    # a model with no continuous state attempts no step (D-156)
     if isempty(exec.xbuf)
         _phase!(cursor, :integrate)
         clock.t = t + h
-        return h
+        return h, t_end
     end
     attempt = 0
     while true
@@ -799,61 +777,79 @@ accepted length, `k` the frame a nonfinite report names.
         if accepted
             clock.t = t + h
             xnext = end_point(model.stepper)
-            _check_finite!(model, xnext, k)
+            _check_finite!(model, xnext)
             copyto!(exec.xbuf, xnext)
-            return h
+            return h, t_end
         end
         copyto!(exec.xbuf, first(start_point(model.stepper)))
         clock.t = t
         if attempt == model.deployment.attempt_budget
-            h = _shaped(model, Float64(model.deployment.h_min), t, t_limit)
+            (h, t_end) = _shaped(model, Float64(model.deployment.h_min), t, t_limit, land_at)
             _report_floor!(model, t, h, attempt, :budget)
         else
-            h = _shaped(model, propose(model.stepper), t, t_limit)
+            (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit, land_at)
         end
     end
 end
 
-# Design: §10.2, §10.5, D-460.
+# Design: §10.2, §10.4, §10.5, D-460.
 # A `NaN` proposal is refused here, since the clamp would read it as the whole
 # remainder. A length too short to advance the clock passes, and the loop refuses
-# it at the step's end.
-"""The length of a step from `t` toward `t_limit` shaped from the backend's `proposal`."""
-@inline function _shaped(model::Model, proposal::Float64, t, t_limit)
+# it at the substep's end. The cut comes last, so `land_at` never shapes a step.
+"""
+The length and the end of a substep from `t`, shaped from the backend's `proposal`
+toward `t_limit`, `Inf` where nothing is due, and cut at `land_at`.
+"""
+@inline function _shaped(model::Model, proposal::Float64, t, t_limit, land_at::Float64)
+    isnan(proposal) && _refuse_nan_proposal(model, proposal, t)   # the throw is the cold path
     remaining = t_limit - t
     steps = _shaped_steps(model, proposal, t, t_limit)
-    h = steps == 1 ? remaining : remaining / steps
-    isnan(proposal) && _refuse_nan_proposal(model, proposal, t)   # the throw is the cold path
-    h
+    h = steps == 1 ? remaining :
+        isinf(steps) ? oftype(remaining, _clamped(model, proposal)) : remaining / steps
+    t_end = steps == 1 ? t_limit : t + h
+    _crosses(model.exec.clock, t_end, land_at) || return h, t_end
+    t_end = oftype(t_end, land_at)
+    t_end - t, t_end
 end
 
-# The slack, as `_frame_slack`'s, makes a constant proposal that divides the
-# distance take its count and no step more. The counts stay floats, so no
-# distance overflows them.
-"""The step count `_shaped` divides by, as a float, with a `NaN` proposal passed through."""
+"""The backend's `proposal` kept between `h_min` and `h_max`."""
+@inline _clamped(model::Model, proposal::Float64) =
+    max(min(proposal, Float64(model.deployment.h_max)), Float64(model.deployment.h_min))
+
+# The slack makes a constant proposal that divides the distance take its count
+# and no step more. The counts stay floats, so no distance overflows them.
+"""
+The step count `_shaped` divides by, as a float, `Inf` toward no limit and with a
+`NaN` proposal passed through.
+"""
 @inline function _shaped_steps(model::Model, proposal::Float64, t, t_limit)
-    deployment = model.deployment
     r = _seconds(t_limit - t)
-    h_min = Float64(deployment.h_min)
-    cap = max(min(proposal, Float64(deployment.h_max)), h_min)
-    slack = 4 * eps(max(abs(_seconds(t)), abs(_seconds(t_limit))))
-    floor_steps = max(1.0, floor((r + slack) / h_min))
+    isinf(r) && return Inf
+    cap = _clamped(model, proposal)
+    slack = _slack(_seconds(t), _seconds(t_limit))
+    floor_steps = max(1.0, floor((r + slack) / Float64(model.deployment.h_min)))
     cap ≥ r ? 1.0 : max(1.0, min(ceil((r - slack) / cap), floor_steps))
 end
-_floor_steps(model::Model, t, t_limit) =
-    _shaped_steps(model, Float64(model.deployment.h_min), t, t_limit)
 
 # Design: D-460.
-@inline _at_floor(model::Model, h, t, t_limit) =
-    _seconds(h) ≤ _seconds((t_limit - t) / _floor_steps(model, t, t_limit))
+# A step cut at `land_at` can be shorter than the floor's.
+"""Whether no length shorter than `h` is allowed from `t` toward `t_limit`."""
+@inline function _at_floor(model::Model, h, t, t_limit)
+    h_min = Float64(model.deployment.h_min)
+    steps = _shaped_steps(model, h_min, t, t_limit)
+    _seconds(h) ≤ (isinf(steps) ? h_min : _seconds((t_limit - t) / steps))
+end
 
 # Design: §11.8, D-460.
-"""File the floor's warning once a frame at most, and return `true` as the acceptance."""
+"""
+File the floor's warning where the step opens an episode, and return `true` as
+the acceptance.
+"""
 @noinline function _report_floor!(model::Model, t, h, attempts::Int, reason::Symbol)
-    model.floor_reported && return true
-    model.floor_reported = true
-    report_cell!(model.frame_diag, StepFloor(_seconds(t), _seconds(h),
-                                             Float64(model.deployment.h_min), attempts, reason))
+    opens = model.floor_step < model.steps - 1       # as `_opens_episode!`, for the model
+    model.floor_step = model.steps
+    opens && report_cell!(model.step_diag, StepFloor(_seconds(t), _seconds(h),
+                                                     Float64(model.deployment.h_min), attempts, reason))
     true
 end
 
@@ -866,9 +862,9 @@ end
 end
 
 # Design: §13.4, D-157.
-@inline function _check_finite!(model::Model, x::Vector, k::Int)
+@inline function _check_finite!(model::Model, x::Vector)
     @inbounds for i in eachindex(x)
-        isfinite(x[i]) || _nonfinite(model, x, i, k)   # the throw is the cold path
+        isfinite(x[i]) || _nonfinite(model, x, i)   # the throw is the cold path
     end
     nothing
 end
@@ -876,7 +872,7 @@ end
 # Design: D-317.
 # Thrown as a fail-fast `DiagnosticError`, which `_species` unwraps into the
 # `StepError`'s `cause`.
-@noinline function _nonfinite(model::Model, x::Vector, flat_index::Int, k::Int)
+@noinline function _nonfinite(model::Model, x::Vector, flat_index::Int)
     exec = model.exec
     xblocks = exec.act.layout.xblocks
     owner = findfirst(b -> flat_index in b, xblocks)::Int
@@ -889,9 +885,7 @@ end
         path = model.deployment.build.structure.components[owner].path,
         leaf = x_leaf_names[flat_index - first(xblocks[owner]) + 1],
         value = x[flat_index],
-        t = _seconds(exec.clock.t),
-        # the frame-entry index, passed down since a step may end inside its frame (D-445)
-        boundary = k - 1))
+        t = _seconds(exec.clock.t)))
 end
 
 # Design: §9.2, §11.8, D-250.
@@ -943,7 +937,7 @@ The value follows whether the model is consistent. Before the first [`init!`](@r
 [stores](@ref g-store) hold their declared initial values and the table what the
 build's [probe](@ref g-probe) evaluation left. While the model is consistent it
 holds a settled [boundary](@ref g-boundary). After a throw it holds what the throw left,
-so the read explains a failed `init!` or a failed [frame](@ref g-frame).
+so the read explains a failed `init!` or a failed step.
 
 A path naming no component is refused as `PathResolution`, with the children of
 the level it stopped at. Any other miss is refused as `ReadResolution`, a name
@@ -967,11 +961,11 @@ julia> tank = Group((; integrator = Integrator(; x0 = 0.0));
                     input_wires = "rate" => "integrator/u",
                     output_wires = "integrator/y" => "level");
 
-julia> sim = Simulation(tank; Δt_frame = 1//4);
+julia> sim = Simulation(tank; h_max = 1//4);
 
 julia> init!(sim, set(u = (rate = 2.0,)));
 
-julia> step!(sim; frames = 2);
+julia> step!(sim; steps = 2);
 
 julia> signal(sim, "integrator")
 1.0
@@ -1005,7 +999,7 @@ stores hold their declared initial values and the
 [table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
 left. While the model is consistent it holds a settled [boundary](@ref g-boundary). After a
 throw it holds what the throw left, so the read explains a failed `init!` or a
-failed [frame](@ref g-frame).
+failed step.
 
 A path naming no component is refused as `PathResolution`, with the children of
 the level it stopped at.
@@ -1030,7 +1024,7 @@ end
 Return the modes of the [component](@ref g-component) at `path`, from its `m`
 [store](@ref g-store).
 
-The read changes nothing. Within a [frame](@ref g-frame) only the component's
+The read changes nothing. Within a step only the component's
 event handlers write its modes, and `init!`, `overlay!` and `restore!` write
 them at rest. A component with no modes reads `nothing`. For the rest of a
 component's state, see [`state`](@ref).
@@ -1044,7 +1038,7 @@ now.
 The value follows whether the model is consistent. Before the first [`init!`](@ref) the
 stores hold their declared initial values. While the model is consistent they
 hold a settled [boundary](@ref g-boundary). After a throw they hold what the throw left, so the
-read explains a failed `init!` or a failed frame.
+read explains a failed `init!` or a failed step.
 
 A path naming no component is refused as `PathResolution`, with the children of
 the level it stopped at.
@@ -1091,14 +1085,14 @@ The value follows whether the model is consistent. Before the first [`init!`](@r
 [table](@ref g-signal-table) what the build's [probe](@ref g-probe) evaluation
 left. While the model is consistent it holds a settled [boundary](@ref g-boundary). After a
 throw it holds what the throw left, so the read explains a failed `init!` or a
-failed [frame](@ref g-frame).
+failed step.
 
 A path naming no [component](@ref g-component) is refused as `PathResolution`,
 and any other selector that does not resolve as `ReadResolution`. A lone
 selector's refusal is thrown alone, and a read set's are collected into one
 throw. A tap set's lists are evaluated in the order `x`, `u`, `y`, and the
 first list with a refusal throws its own. [`get_deriv`](@ref) is refused,
-since a model between frames holds no derivative of its state;
+since a model between steps holds no derivative of its state;
 [`trim!`](@ref) and [`linearize`](@ref) read it. A bare `NamedTuple` of
 selectors in place of a read set is refused as `ReadSetMisuse`.
 
@@ -1133,22 +1127,23 @@ end
 # alone. Stretches never nest, since `_wrap_step` refuses a `StepError`.
 """
 Run the stretch `f(model)`, and rethrow a throw out of it as a `StepError` after
-marking `model` not consistent.
+marking `model` not consistent. `t_entry` is the time the stretch stands at.
 """
-@inline function _hosted(f, model::Model, entry_boundary::Int, host::Symbol)
+@inline function _hosted(f, model::Model, host::Symbol,
+                         t_entry::Float64 = _seconds(model.exec.clock.t))
     _clear_dispatch!(model.exec.cursor)   # a failed stretch left its failing stage there
     try
         f(model)
     catch err
         @atomic :release model.consistent = false   # whatever the host (D-527)
-        rethrow(_wrap_step(model, entry_boundary, host, err))
+        rethrow(_wrap_step(model, t_entry, host, err))
     end
 end
 
 # Design: §13.4, D-059.
 # The only `StepError` constructor, and `_hosted` its only caller.
 """The `StepError` that `err` becomes, framed from `model`'s cursor and clock."""
-function _wrap_step(model::Model, entry_boundary::Int, host::Symbol, err)
+function _wrap_step(model::Model, t_entry::Float64, host::Symbol, err)
     err isa StepError && throw(InternalInvariant(
         "a StepError reached the catch site (§13.4), which is its only constructor — " *
         "something inside the boundary sequence wrapped one"))
@@ -1156,8 +1151,7 @@ function _wrap_step(model::Model, entry_boundary::Int, host::Symbol, err)
     StepError(CursorFrame(cursor.comp == 0 ? nothing :
                               model.deployment.build.structure.components[cursor.comp].path,
                           _fn_name(cursor.fn), cursor.phase, cursor.index, cursor.attempt),
-              _seconds(model.exec.clock.t), entry_boundary, _seconds(_grid_time(model, entry_boundary)),
-              host, _species(model, err))
+              _seconds(model.exec.clock.t), t_entry, host, _species(model, err))
 end
 
 # Design: §9.5, §13.4, D-221.
@@ -1197,26 +1191,25 @@ end
 """
     checkpoint(model::Model{T}) -> ModelState{T}
 
-Return the model's state at the [frame top](@ref g-frame) its clock rests on.
+Return the model's state at the [boundary](@ref g-boundary) its clock rests on.
 
 The state is a [`ModelState`](@ref), whose docstring lists its fields. The
 [stores](@ref g-store) are copied by value. `checkpoint(sim)` wraps the same
-state with the run's frame index and [boundary](@ref g-boundary) ordinal.
+state with the run's boundary ordinal and its `land_at` instants.
 
 [`restore!`](@ref) puts it back, and [`overlay!`](@ref) writes a
 [condition](@ref g-condition) onto a model at rest.
 
 `checkpoint` is legal while the model is consistent, after [`init!`](@ref),
 `overlay!` or a restore, until a throw inside its code. After an
-`InterruptException` inside a frame the model is not consistent, as after any
+`InterruptException` inside a step the model is not consistent, as after any
 other throw there. It is refused as `ServiceLifecycle` on a model that is not
-consistent. It is refused as `CheckpointMidFrame` with the clock off a
-frame top, naming the frame the clock sits inside. A frame abandoned at a
-[localized](@ref g-localized) event time [`t*`](@ref g-t) leaves the clock
-there.
+consistent. A run that ended at a [localized](@ref g-localized) event time
+[`t*`](@ref g-t) gives the state there. Restored, it opens a new step at that
+time, and an adaptive method may then take other steps than a run that went on.
 """
 function checkpoint(model::Model{T}) where {T}
-    _assert_at_rest(model, :checkpoint)
+    _assert_consistent(model, :checkpoint)
     exec = model.exec
     clock = exec.clock
     ModelState{T}(copy(exec.xbuf), _held_values(exec)..., capture_table(exec.table),
@@ -1232,21 +1225,6 @@ function _assert_consistent(model::Model, op::Symbol)
     nothing
 end
 
-# Design: §12.6, D-274, D-429.
-"""
-Throw unless `model` is consistent with its clock on a frame top, and return
-that frame.
-"""
-function _assert_at_rest(model::Model, op::Symbol)
-    _assert_consistent(model, op)
-    clock = model.exec.clock
-    k = _frames_to(model.deployment, clock.t, clock.t₀)
-    t_frame = _grid_time(model, k)
-    clock.t == oftype(clock.t, t_frame) ||
-        refuse(CheckpointMidFrame(t = _seconds(clock.t), t_frame = t_frame, frame = k))
-    k
-end
-
 # Design: §12.6, §12.7, D-254.
 """Collect into `diags` each layout or deployment mismatch of `model_state`."""
 function _check_checkpoint!(diags::Vector{Diagnostic}, model::Model, model_state::ModelState)
@@ -1256,32 +1234,28 @@ function _check_checkpoint!(diags::Vector{Diagnostic}, model::Model, model_state
     nothing
 end
 
-# Design: §12.6, D-319.
+# Design: §12.6, D-319, D-457.
+# Only a hand-built state can fail it, since a door checks its origin and a run
+# keeps its clock within the limit.
 """
-Collect into `diags` an origin the clock's integers cannot count from or a clock
-off its frame tops, and return the frame the state's clock sits inside.
+Collect into `diags`, for the door `call`, an origin the clock's integers cannot
+count from or a time that no run from it reaches.
 """
-function _check_grid!(diags::Vector{Diagnostic}, model_state::ModelState)
-    t, t₀, deployment = model_state.t, model_state.t₀, model_state.deployment
-    # A hand-built state may carry an origin no door accepted (D-457).
+function _check_clock!(diags::Vector{Diagnostic}, call::Symbol, model_state::ModelState)
+    t, t₀, deployment = _seconds(model_state.t), model_state.t₀, model_state.deployment
     clock = _clock_at(t₀, deployment)
-    if !_counts_a_frame(clock, deployment)
-        push!(diags, _no_origin(:restore!, t₀))
-        return 0
-    end
-    # nor does a run reach a clock past the integers' last frame
-    k = min(_frames_to(deployment, t, t₀), fld(clock.last_position, deployment.lattice.frame))
-    # the state's own origin on its lattice, as its clock wrote it (D-456)
-    t_frame = _instant(clock, k * deployment.lattice.frame)
-    t == oftype(t, t_frame) ||
-        push!(diags, CheckpointMidFrame(t = _seconds(t), t_frame = t_frame, frame = k))
-    k
+    _counts_a_span(clock, deployment) || return push!(diags, _no_origin(call, t₀))
+    counted = iszero(clock.unit) || t ≤ _instant(clock, clock.last_position)
+    isfinite(t) && t ≥ clock.t && counted ||
+        push!(diags, _out_of_range(call, :t, t,
+            "the state's time must be finite, at or after its origin t₀ = $t₀, and within what " *
+            "the clock's exact integers can count from it — got", "§10.5, §12.6"))
 end
 
 # Design: §12.6, D-318, D-319.
 """
     restore!(model::Model{T}, model_state::ModelState{T};
-             hooks::FrameHooks = NoHooks()) -> Nothing
+             hooks::StepHooks = NoHooks()) -> Nothing
 
 Restore a model state into the model, and settle the restored
 [boundary](@ref g-boundary) through the hooks.
@@ -1294,28 +1268,27 @@ consistent, so a fresh model of the same deployment can take a state another
 model produced.
 
 A state whose [fingerprint](@ref g-fingerprint) or deployment does not match
-this model is refused as `CheckpointMismatch`. One whose clock is off its own
-grid is refused as `CheckpointMidFrame`. One built by hand, with an origin the
-clock's integers cannot carry, is refused as `ArgumentInvalid`. All the
+this model is refused as `CheckpointMismatch`. One built by hand, with an origin
+the clock's integers cannot carry or a time that no run from it reaches, is
+refused as `ArgumentInvalid`. All the
 mismatches come in one throw before any write. A state taken at another scalar
 type is refused as `CheckpointMismatch` too. A model claimed by a
 [`Simulation`](@ref) is refused as `ArgumentInvalid`.
 
 A throw inside the copy or the settling leaves the model not consistent and
 arrives as a `StepError` with host `:restore`, an `InterruptException` included.
-Its `boundary` is the frame the state's clock stands at.
 
 # Keywords
 
-- `hooks`: the [`FrameHooks`](@ref) the restored boundary settles through,
+- `hooks`: the [`StepHooks`](@ref) the restored boundary settles through,
   [`NoHooks`](@ref) for a model stepped on its own.
 """
 function restore!(model::Model{T}, model_state::ModelState{T};
-                  hooks::FrameHooks = NoHooks()) where {T}
+                  hooks::StepHooks = NoHooks()) where {T}
     _claimed_gate(model, hooks, :restore!)
     diags = Diagnostic[]
     _check_checkpoint!(diags, model, model_state)
-    _check_grid!(diags, model_state)
+    _check_clock!(diags, :restore!, model_state)
     refuse_any(diags)
     _restore_state!(model, model_state; hooks)
 end
@@ -1325,15 +1298,17 @@ restore!(::Model{T}, ::ModelState{S}; kw...) where {T,S} =
     refuse(CheckpointMismatch(what = :scalar, expected = S, found = T))
 
 # Design: D-318, D-319, D-452, D-527, D-534.
-# Ungated, and it trusts the state's grid, so a caller runs the door's checks
+# Ungated, and it trusts the state's clock, so a caller runs the door's checks
 # first. The stepper's state goes back with no discontinuity notice, so the next
 # step proposes what the original's did.
-function _restore_state!(model::Model, model_state::ModelState; hooks::FrameHooks = NoHooks())
-    k = _frames_to(model_state.deployment, model_state.t, model_state.t₀)
+function _restore_state!(model::Model, model_state::ModelState; hooks::StepHooks = NoHooks())
     @atomic :release model.consistent = false   # the door's first write (D-527)
-    _hosted(model, k, :restore) do model      # a restore runs no component
+    # a restore runs no component
+    _hosted(model, :restore, _seconds(model_state.t)) do model
         _phase!(model.exec.cursor, :restore)
         _restore_state!(model.exec, model_state)
+        _place!(model)
+        _reset_steps!(model)
         restore_stepper!(model.stepper, model_state.stepper)
         settled!(hooks)               # the restored boundary's snapshot (§11.2, §12.6)
     end

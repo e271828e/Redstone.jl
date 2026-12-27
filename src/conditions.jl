@@ -157,7 +157,7 @@ julia> import Redstone: Simulation, init!, set, signal, state
 
 julia> import Redstone.Library: Integrator
 
-julia> sim = Simulation(Integrator(; x0 = 0.0); Δt_frame = 1//10);
+julia> sim = Simulation(Integrator(; x0 = 0.0); h_max = 1//10);
 
 julia> init!(sim, set(x = 1.0, u = 0.5));
 

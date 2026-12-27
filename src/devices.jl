@@ -111,7 +111,7 @@ A throw inside `init!` is reported as `DeviceCrash` into the device's
 [diagnostic cell](@ref g-diagnostic-cell) and logged as a warning. `shutdown!`
 runs on the partially initialized device. A device attached as
 [`required`](@ref g-required), as by default, then stops the run before its first
-[frame](@ref g-frame). With `required = false` the run goes on without the device.
+step. With `required = false` the run goes on without the device.
 """
 init!(::AbstractDevice) = nothing
 
@@ -253,8 +253,8 @@ Request a stop of the running loop, issued by the [device](@ref g-device), from
 any task.
 
 `stop!` sets the [stop word](@ref g-stop-word), with the device's
-[roster](@ref g-roster) label as the issuer. The [frame](@ref g-frame) in flight
-completes and publishes. The loop then sees the word at the next frame top and
+[roster](@ref g-roster) label as the issuer. The step in flight
+completes and publishes. The loop then sees the word at the next step's start and
 shuts the run down, with no further [boundary](@ref g-boundary). The source of
 the [termination record](@ref g-termination-record) is then a
 `ControlRequestedStop` naming the device. The calling code issues the same stop
@@ -308,10 +308,10 @@ the [device](@ref g-device)'s handle, from any task at any moment.
 
 Each write is a `"face" => value` pair naming a root input inside the device's
 [claim](@ref g-claim). The pairs form one batch. The batch waits in the device's
-[staging cell](@ref g-staging-cell) and is applied at the top of the next
-[frame](@ref g-frame). A call that opens a run drops it silently. Under the
-`:replay` [input mode](@ref g-input-mode) the frame top discards it, and a
-batch that lands during an advance after its last frame top is discarded as
+[staging cell](@ref g-staging-cell) and is applied at the start of the next
+step. A call that opens a run drops it silently. Under the
+`:replay` [input mode](@ref g-input-mode) that step discards it, and a
+batch that lands during an advance after its last step's start is discarded as
 that advance ends. Batches merge, the newest value winning per
 [face](@ref g-face), so a face not staged again keeps its pending value. A loop
 usually stages what [`map_input`](@ref) returns. The calling code stages
@@ -323,15 +323,15 @@ return an `Int` stages `"face" => Float64(value)`. The pair's own type must name
 the value's type, so the pairs of a `Dict{String,Any}` are rebuilt from their
 values, as in `(k => v for (k, v) in dict)...`.
 
-A frame top that meets a call in flight leaves the device's pending writes to
-the next frame top.
+A step's start that meets a call in flight leaves the device's pending writes to
+the next one.
 
 A call that stages up to 32 pairs, written out or splatted from a tuple,
 allocates nothing when every write stands and each face is a `String`, a
 `SubString{String}` or a `Symbol`. A key of another type may allocate as it
 becomes a `Symbol`. The splat of a `Dict` or a `Vector` allocates at the
 caller. A device that stages more pairs at once allocates nothing if it splits
-them over several calls, and a frame top may fall between two of them.
+them over several calls, and a step may start between two of them.
 
 A face outside the claim is discarded as `OutOfClaimEntry`, which names the
 device that claims it, if any. A pair that does not name its face's type is
@@ -384,10 +384,10 @@ A device's [`loop`](@ref) calls it after catching its own parser error. The
 pattern is catch, stage nothing, report, continue.
 
 The report lands in the device's diagnostic cell. The next
-[frame top](@ref g-frame) folds it into the
+step's start folds it into the
 [framework status](@ref g-framework-status), attributed to the device. The run's
-end collects whatever lands after the last frame top. The cell keeps the first 16
-values of a frame, then only the first of each [kind](@ref g-kind) it lacks, and
+end collects whatever lands after the last one. The cell keeps the first 16
+values of a step, then only the first of each [kind](@ref g-kind) it lacks, and
 counts the rest by kind.
 
 `report!` is not a general diagnostics channel. [`MalformedDatum`](@ref) is the
@@ -559,7 +559,7 @@ Return `true` when the record's [device](@ref g-device) has no live task inside
 A device is orphaned when its loop returned or crashed, its [`init!`](@ref) threw, or
 the run left it out because a task of an earlier run still held it. A later record's
 `DeviceCrash` count tells a crash from a return, since the count lands at the next
-[frame top](@ref g-frame). Outside `run!` a
+step's start. Outside `run!` a
 device has no task and is not orphaned. The records of the
 [harness writer](@ref g-harness-writer) and of the loop are never orphaned.
 """
@@ -615,7 +615,7 @@ _unblocks(dev::AbstractDevice) =
 
 # Design: §11.8, §12.4, D-567.
 # The run's end sets `last_take` under the same lock, so its last take finds what is
-# reported here. `stopped` is read ahead of the report, so what a frame top takes is
+# reported here. `stopped` is read ahead of the report, so what a step takes is
 # always logged. What none takes before the stop can be logged twice.
 """
 Report a failure unless `last_take` is set, and add it to `to_log` where the run's end will

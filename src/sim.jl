@@ -1,5 +1,5 @@
 # The simulation that drives a `Model{Float64}` (§9.1, §9.2, §12.6): its
-# doors, its run bracket and frame loop, the roster, and the data plane's
+# doors, its run bracket and step loop, the roster, and the data plane's
 # staging, drain and publication. The stepper seam (§10.2) and the phase-body
 # accessor (§9.7) are model.jl's.
 
@@ -46,7 +46,7 @@ end
     Run
 
 The state of one run, with its [log](@ref g-log), its [trace](@ref g-trace), its
-outcome, its two counters and whether it opened.
+outcome, its boundary count and whether it opened.
 
 A simulation's current run is `sim.run`, and [`closed`](@ref) takes it.
 [`init!`](@ref), [`overlay!`](@ref), [`restore!`](@ref) and [`replay!`](@ref)
@@ -61,16 +61,17 @@ A call that throws after replacing the run leaves it unopened, and
 The run's contents are read through the simulation. [`series`](@ref) and
 [`status_series`](@ref) read the log. [`trace`](@ref) builds a [`Trace`](@ref)
 from the trace. [`termination`](@ref) returns the record of how the run ended.
-[`mode`](@ref) says whether a recording is attached. The two counters are the
-[frame](@ref g-frame) index and the [boundary](@ref g-boundary) ordinal, which
-[`checkpoint`](@ref) returns beside the model's state.
+[`mode`](@ref) says whether a recording is attached. `land_at` holds the
+instants no step crosses, given to the call that opened the run.
+[`checkpoint`](@ref) returns them and the [boundary](@ref g-boundary) ordinal
+beside the model's state.
 """
 mutable struct Run
     const log::RunLog                             # §11.2's retained boundaries
     const trace::Union{Nothing,RunTrace}          # §11.5's recording, `nothing` under the switch
     feed::Union{Nothing,ReplayFeed}               # the attached recording: the mode's one source
     termination::Union{Nothing,TerminationRecord}   # the tail's one write (§13.5)
-    frame::Int                                    # the frame index, completed frames since `t₀`
+    const land_at::Vector{Float64}                # the instants no step crosses, sorted
     boundary::Int    # the published-boundary ordinal (§12.3, D-230); boundary zero = 0
     @atomic opened::Bool   # the door's last write, read by any task (D-527)
 end
@@ -149,7 +150,7 @@ mutable struct Simulation{M<:Model{Float64},ST<:SignalTable}
         (@atomicreplace model.claimed false => true).success || refuse(_claimed(:Simulation))
         table = model.exec.table
         run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
-                  nothing, nothing, nothing, 0, 0, false)
+                  nothing, nothing, nothing, Float64[], 0, false)
         ST = typeof(table)
         new{M,ST}(model, DataPlane{ST}(model.exec),
                   Control(Float64(join_timeout)), run)
@@ -162,15 +163,16 @@ end
     Simulation(model::Model{Float64}; join_timeout = 5.0) -> Simulation
     Simulation(deployment::Deployment; join_timeout = 5.0,
                chunk_size = 16) -> Simulation
-    Simulation(build::Build; Δt_frame, Δt_base = nothing, h_max = nothing,
-               h_min = nothing, algorithm = RK4(), firing_budget = 4,
-               localization_tol = 1e-6, localization_budget = 8,
-               attempt_budget = 7, join_timeout = 5.0,
+    Simulation(build::Build; h_max, Δt_base = nothing, h_min = nothing,
+               algorithm = RK4(), firing_budget = 4,
+               localization_reltol = nothing, localization_abstol = nothing,
+               localization_budget = 8, attempt_budget = 7, join_timeout = 5.0,
                chunk_size = 16) -> Simulation
-    Simulation(root::AbstractComponent; Δt_frame, Δt_base = nothing,
-               h_max = nothing, h_min = nothing, algorithm = RK4(),
-               firing_budget = 4, localization_tol = 1e-6, localization_budget = 8,
-               attempt_budget = 7, join_timeout = 5.0, chunk_size = 16) -> Simulation
+    Simulation(root::AbstractComponent; h_max, Δt_base = nothing,
+               h_min = nothing, algorithm = RK4(), firing_budget = 4,
+               localization_reltol = nothing, localization_abstol = nothing,
+               localization_budget = 8, attempt_budget = 7, join_timeout = 5.0,
+               chunk_size = 16) -> Simulation
 
 Construct a simulation around a `Model{Float64}`, with no
 [device](@ref g-device) attached and an empty run.
@@ -192,15 +194,15 @@ The other three forms compose through a `Float64` model.
 
 The grid, algorithm and event keywords are [`Deployment`](@ref)'s, documented
 and refused as `DeploymentInvalid` there, and `chunk_size` is [`Model`](@ref)'s.
-[`Δt_frame`](@ref g-dt_frame) is required, as for [`Deployment`](@ref).
+`h_max` is required, as for [`Deployment`](@ref).
 
 `join_timeout` is a positive real, refused as `ArgumentInvalid` otherwise. It
 never changes the trajectory.
 
 The [stop policy](@ref g-stop-policy) and the recording are not configured here.
 `t_end` and `ignore_stop_requests` are keywords of each advance, [`run!`](@ref)
-and [`step!`](@ref). `trace`, `log_signals`, `log_status`, `log_every` and
-`log_max` are keywords of the calls that open a run, [`init!`](@ref),
+and [`step!`](@ref). `land_at`, `trace`, `log_signals`, `log_status`,
+`log_every` and `log_max` are keywords of the calls that open a run, [`init!`](@ref),
 [`overlay!`](@ref), [`restore!`](@ref) and [`replay!`](@ref).
 
 # Keywords
@@ -224,8 +226,7 @@ warnings(sim::Simulation) = warnings(sim.model)
 _t_bound(sim::Simulation, t_end, call::Symbol) =
     (t_end isa Real && t_end ≥ 0) ? Float64(t_end) :
     refuse(_out_of_range(call, :t_end, t_end,
-        "`t_end` must be a real ≥ 0 — the run's clock bound, met at the first frame top at " *
-        "or past it, Inf the unbounded default — got", "§13.5"))
+        "`t_end` must be a real ≥ 0 — the time the run ends at, Inf the unbounded default — got", "§13.5"))
 
 # Design: §12.1, D-269.
 """`p` as a `Float64`, or a thrown `ArgumentInvalid` that names `call`."""
@@ -244,9 +245,29 @@ _margin_value(value, call::Symbol) = (value isa Real && value ≥ 0) ? Float64(v
 _lead_value(lead) = (lead isa Real && lead ≥ 0 && isfinite(Float64(lead))) ? Float64(lead) :
     refuse(_out_of_range(:run!, :lead, lead,
         "`lead` must be a finite real ≥ 0 — the seconds of schedule a paced run computes " *
-        "between two waits, 0 a wait at every frame — got", "§10.7"))
+        "between two waits, 0 a wait at every step — got", "§10.7"))
 
-_t_end_frame(sim::Simulation, t_end::Float64) = _frames_to(sim.model, t_end)
+# Design: §10.5, §12.6, §13.1, D-229.
+"""
+The instants of a door's `land_at`, a finite real or an iterable of them, sorted and
+without repeats, or a thrown `ArgumentInvalid` that names `call`.
+"""
+Base.@nospecializeinfer function _landing_instants(call::Symbol, @nospecialize(land_at))
+    # (see `_as_type`)
+    given = land_at isa Real ? Any[land_at] :
+            applicable(iterate, land_at) ? invokelatest(collect, Any, land_at)::Vector{Any} : nothing
+    instants = Float64[]
+    if given !== nothing && all(instant -> instant isa Real, given)
+        for instant in given
+            push!(instants, invokelatest(Float64, instant)::Float64)
+        end
+    end
+    given !== nothing && length(instants) == length(given) && all(isfinite, instants) ||
+        refuse(_out_of_range(call, :land_at, land_at,
+            "`land_at` must be a finite real or an iterable of them — the instants no step " *
+            "crosses — got", "§10.5"))
+    unique!(sort!(instants))
+end
 
 # Design: §12.7, §13.5, D-249, D-316.
 """
@@ -279,7 +300,7 @@ const NONE_IGNORED = String[]
 # Design: §13.1, D-229.
 # A symbol other than `:all` iterates nothing and a string iterates its
 # characters, so the shape is refused before the path pass. The default skips
-# the pass, whose vectors a script that steps one frame at a time pays each frame.
+# the pass, whose vectors a script that takes one step at a time pays each step.
 """The collecting method's paths, or a thrown `DiagnosticError` of every refusal."""
 function _ignored_requests(layout::Layout, ignore_stop_requests; site::Symbol)
     ignore_stop_requests === :all || !(ignore_stop_requests isa Union{Symbol,AbstractString}) ||
@@ -360,7 +381,7 @@ that [`replay!`](@ref) attached. The mode is independent of the
 [`lifecycle`](@ref) state, which says whether the simulation may advance at all.
 
 While the mode is `:replay`, the recording bounds every advance. No advance runs
-past its last [frame](@ref g-frame), and the mode returns to `:live` when an
+past its end, and the mode returns to `:live` when an
 advance halts there.
 
 Every call that opens a run sets the mode. [`init!`](@ref), [`overlay!`](@ref)
@@ -607,23 +628,22 @@ const NO_SCHEMAS = Pair{String,Vector{Symbol}}[]
 # `settle` is unspecialized, so the doors share one compile. The roster's lock
 # holds off a roster change until the run reads as open (see `attach!`).
 """
-Install the run the door `op` opens at `frame` and `boundary`, then call `settle` with its hooks
-to write the model and publish, `inherited` and `feed` an attached recording's schemas and records.
+Install the run the door `op` opens at `boundary` with the instants `land_at`, then call
+`settle` with its hooks to write the model and publish, `inherited` and `feed` an attached
+recording's schemas and records.
 """
 function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::Recording,
-                frame::Int, boundary::Int, inherited = NO_SCHEMAS, feed = nothing)
+                boundary::Int, land_at::Vector{Float64}, inherited = NO_SCHEMAS, feed = nothing)
     plane, table = sim.data_plane, sim.model.exec.table
     _compile_chunks!(sim.model.exec)
     @lock plane.claimedby.lock begin
         run_log = _reserve_log(sim, op, recording)
         run_trace = _reserve_trace(sim, op, recording, inherited)
-        # the trace's length starts at `frame`, so its records carry the trajectory's ordinals
-        run_trace === nothing || (run_trace.frames = frame)
         # the first write, so a throw past it leaves an unopened run
-        sim.run = Run(run_log, run_trace, feed, nothing, frame, boundary, false)
+        sim.run = Run(run_log, run_trace, feed, nothing, land_at, boundary, false)
         _fill_pool!(plane, table, sim.model.deployment.build)
         _collect_dropped_logs(Sys.total_memory())
-        _take!(_loop_writer(plane).diag)     # a replaced log's advisory, which no frame drained
+        _take!(_loop_writer(plane).diag)     # a replaced log's advisory, which no step drained
         _report_log_memory!(plane, run_log, Sys.total_memory())
         foreach(_reset!, plane.writers)
         @atomic sim.control.stop_source = nothing
@@ -639,8 +659,8 @@ end
 # §13.5, §13.6, §14.1, §14.3, §14.5, §14.6, Appendix B, D-029, D-038, D-063,
 # D-205, D-218, D-223, D-255, D-260, D-261, D-274, D-317, D-457, D-527, D-543.
 """
-    init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
-          log_signals = true, log_status = true, log_every = 1,
+    init!(sim::Simulation, condition = set(); t0 = 0, land_at = (),
+          trace = true, log_signals = true, log_status = true, log_every = 1,
           log_max = 65536) -> Nothing
 
 Initialize the simulation from a [condition](@ref g-condition) on the declared
@@ -667,12 +687,12 @@ fires again at the new `t0`.
 
 `init!` also drops every [batch](@ref g-batch) still waiting, so nothing staged
 earlier reaches the new trajectory. Stage after `init!` and before
-[`run!`](@ref), and the batch waits for the first [frame](@ref g-frame).
+[`run!`](@ref), and the batch waits for the first step.
 
 The [diagnostic cells](@ref g-diagnostic-cell) are not cleared. A rejection
 recorded while stopped therefore still reaches the
 [status](@ref g-framework-status) of the [snapshot](@ref g-snapshot) of the next
-run's first frame.
+run's first step.
 
 `init!` is the only call that runs boundary zero, and a completed boundary zero
 is what [`run!`](@ref) and [`step!`](@ref) need. [`restore!`](@ref) and
@@ -681,6 +701,17 @@ condition's place. To start again from a saved state, call
 [`checkpoint`](@ref), then `restore!`, then `run!`.
 
 Time is a keyword, never a condition [entry](@ref g-entry).
+
+`land_at` gives instants that no step of the run crosses. A step that would end
+past one ends there, a boundary publishes, and the next step takes the rest.
+Nothing before the first of them moves. A set such as `0:1:120` lets two runs
+under an adaptive method be compared at common times, where their steps differ.
+The instants belong to the run, so a [`checkpoint`](@ref) and the trace carry
+them, and `replay!` lands on them again. One at or before `t0` has no effect.
+
+An instant within 4 ulps of a step's end adds no step, so `k * 0.1` meets a tick
+at `k//10`. A sum such as `t += 0.1` drifts further, and each of its instants
+then costs a short step beside the tick. Give a range, as in `0:0.1:120`.
 
 Turn `trace` off only to save memory in a long session, since an untraced
 session can never be reproduced. The trace keeps its batches in pages, the first
@@ -716,7 +747,7 @@ and of the trace's first page come last, and one the system refuses or an
 interrupt cuts leaves the old run and its log as they were too.
 
 A throw inside boundary zero, an `InterruptException` included, arrives as a
-`StepError` with `boundary` 0 and host `:boundary_zero`. It leaves the
+`StepError` with host `:boundary_zero`. It leaves the
 simulation `built`, with no trace, and `init!`, `restore!` and `replay!` legal
 again. `init!` under the same condition reproduces it, unless an interrupt cut
 it. Any other throw after the refusals, an interrupt included, also leaves the
@@ -728,8 +759,10 @@ simulation `built`. The last run's log is gone by then, and [`series`](@ref) and
 - `t0`: the start time, held exact: a `Rational{Int}` or an integer, or a float
   at its exact value, so `-3//10` is the decimal and `-0.3` the float nearest
   it. Refused as `ArgumentInvalid` if not finite, if `Rational{Int}` cannot hold
-  it exactly, as for `1e-4`, or if the clock's exact integers cannot count one
-  frame from it.
+  it exactly, as for `1e-4`, or if the clock's exact integers cannot count to
+  the first due instant from it.
+- `land_at`: the instants no step crosses, a finite real or an iterable of them.
+  Anything else is refused as `ArgumentInvalid`.
 - `trace`: record the input trace of this run.
 - `log_signals`: the signals the log keeps, `true` for every
   [cell](@ref g-signal-table), `false` for none, or a [read set](@ref g-read-set)
@@ -741,44 +774,48 @@ simulation `built`. The last run's log is gone by then, and [`series`](@ref) and
 - `log_max`: the most boundaries the log keeps between its first and latest, an
   integer of at least 1, or `Inf` for no bound. An odd bound keeps one fewer.
 """
-function init!(sim::Simulation, condition = set(); t0 = 0, trace = true,
+function init!(sim::Simulation, condition = set(); t0 = 0, @nospecialize(land_at = ()), trace = true,
                @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
     _assert_lifecycle(sim, :init!, STOPPED_SIM_LEGAL)
     recording = _recording(sim, :init!, trace, log_signals, log_status, log_every, log_max)
     _origin(:init!, t0, sim.model.deployment)
+    landing_instants = _landing_instants(:init!, land_at)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64)   # both refusals precede every write
     assert_total(plan, sim.model.deployment.build.structure, :init!)
-    _open!(hooks -> init!(sim.model, plan; t0, hooks), sim, :init!, recording, 0, 0)
+    _open!(hooks -> init!(sim.model, plan; t0, hooks), sim, :init!, recording, 0,
+           landing_instants)
 end
 
 # Design: §12.4, §12.6, §13.4, D-273, D-274, D-319, D-429.
 """
     checkpoint(sim::Simulation) -> Checkpoint
 
-Return the simulation's state at the [frame top](@ref g-frame) its clock rests
-on, with the run's two counters.
+Return the simulation's state at the [boundary](@ref g-boundary) its clock rests
+on, with the run's boundary ordinal and its `land_at` instants.
 
 A [checkpoint](@ref g-checkpoint) is a [`Checkpoint`](@ref), whose docstring
-lists the state and the two counters.
+lists what it holds.
 
 [`restore!`](@ref) puts it back. To write a [condition](@ref g-condition) onto a
 stopped run, use [`overlay!`](@ref).
 
 `checkpoint` is legal while the simulation is `initialized` or `stopped`, its
 [stores](@ref g-store) committed and consistent. It is refused as
-`ServiceLifecycle` while `built`, `running` or `errored`. It is refused as
-`CheckpointMidFrame` with the clock off a frame top. A stop at a
-[localized](@ref g-localized) event time [`t*`](@ref g-t) leaves the clock
-inside the frame. A frame cut by a throw, an
+`ServiceLifecycle` while `built`, `running` or `errored`. A step cut by a throw, an
 [interrupt](@ref g-operator-interrupt) included, leaves the simulation
 `errored`.
+
+A [stop request](@ref g-stop-request) can end a run at a
+[localized](@ref g-localized) event time [`t*`](@ref g-t), such as a touchdown,
+and `checkpoint` then reads the state there. A run restored from it opens a new
+step at that time. A fixed-step method keeps its later step ends, and an
+adaptive one can take other steps than a run that ignored the request.
 """
 function checkpoint(sim::Simulation)
-    # the lifecycle alone: the model's gate refuses a clock inside a frame
     _assert_lifecycle(sim, :checkpoint, REST_LEGAL)
     _checkpoint(sim)
 end
-_checkpoint(sim::Simulation) = Checkpoint(checkpoint(sim.model), sim.run.frame, sim.run.boundary)
+_checkpoint(sim::Simulation) = Checkpoint(checkpoint(sim.model), sim.run.boundary, sim.run.land_at)
 
 # Design: §12.6, D-223, D-261, D-273, D-429, D-527.
 """
@@ -814,12 +851,10 @@ nothing staged before it reaches the new run. It also clears the
 [stop word](@ref g-stop-word).
 
 The five recording keywords are [`init!`](@ref)'s, and configure the run this
-call opens.
+call opens. The new run keeps the stopped one's `land_at` instants.
 
 `overlay!` is legal where [`checkpoint`](@ref) is, with the simulation
-`initialized` or `stopped` and its clock on a published
-[frame top](@ref g-frame). Otherwise it is refused as `ServiceLifecycle` or
-`CheckpointMidFrame`. A recording keyword out of range is refused as
+`initialized` or `stopped`. Otherwise it is refused as `ServiceLifecycle`. A recording keyword out of range is refused as
 `ArgumentInvalid`. The condition resolves before anything is written, and one
 that does not resolve is refused as `ConditionResolution`, `PathResolution`,
 `DuplicateConditionLeaf` or `ConditionNodeMisuse`.
@@ -832,22 +867,22 @@ after the refusals, an interrupt included, also leaves the simulation `built`.
 function overlay!(sim::Simulation, condition = set(); trace = true, @nospecialize(log_signals = true),
                   log_status = true, log_every = 1, log_max = 65536)
     _assert_lifecycle(sim, :overlay!, REST_LEGAL)
-    _assert_at_rest(sim.model, :overlay!)   # the clock, before any write; the plan method repeats it
     recording = _recording(sim, :overlay!, trace, log_signals, log_status, log_every, log_max)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64;
                              base = _held_stores(sim.model.exec))   # the refusals precede every write
     # the settling re-publishes the run's last ordinal
     _open!(hooks -> overlay!(sim.model, plan; hooks), sim, :overlay!, recording,
-           sim.run.frame, sim.run.boundary - 1)
+           sim.run.boundary - 1, sim.run.land_at)
 end
 
 # Design: §9.2, §12.3, §12.6, D-230, D-261, D-274, D-318, D-319.
 """
-    restore!(sim::Simulation, cp::Checkpoint; trace = true, log_signals = true,
-             log_status = true, log_every = 1, log_max = 65536) -> Nothing
-    restore!(sim::Simulation, model_state::ModelState{Float64}; trace = true,
+    restore!(sim::Simulation, cp::Checkpoint; land_at = nothing, trace = true,
              log_signals = true, log_status = true, log_every = 1,
              log_max = 65536) -> Nothing
+    restore!(sim::Simulation, model_state::ModelState{Float64};
+             land_at = nothing, trace = true, log_signals = true,
+             log_status = true, log_every = 1, log_max = 65536) -> Nothing
 
 Restore a [checkpoint](@ref g-checkpoint) into the simulation, and open a fresh
 run from it.
@@ -862,13 +897,17 @@ checkpoint's `t`. The [input mode](@ref g-input-mode) returns to `:live`.
 
 No [boundary zero](@ref g-boundary-zero) runs, so an event
 [holding](@ref g-edge-semantics) at the checkpoint does not fire again. The
-clock comes with the checkpoint, so the next [frame](@ref g-frame) is the
-original's next frame and the [boundary](@ref g-boundary) ordinal continues the
-original's count.
+clock comes with the checkpoint, so the next step is the
+original's next step and the [boundary](@ref g-boundary) ordinal continues the
+original's count. A run that `t_end` ended inside a step goes on from there with
+the rest of it, and no longer matches one that never ended.
+
+The checkpoint's `land_at` instants come with it too. The `land_at` keyword
+replaces them, and `()` clears them.
 
 `restore!(sim, model_state)` takes a [`ModelState`](@ref) prepared on a
 standalone [`Model`](@ref) into the simulation. It opens a fresh trajectory at
-the frame the state's clock stands at. The restored boundary publishes under
+the state's time, with the `land_at` of the keyword alone. The restored boundary publishes under
 ordinal 0, as boundary zero's does, since a standalone model published nothing
 and there is no count to continue.
 
@@ -880,8 +919,8 @@ call opens.
 `ArgumentInvalid`.
 
 A checkpoint whose [fingerprint](@ref g-fingerprint) or deployment does not
-match this simulation is refused as `CheckpointMismatch`, and one whose clock is
-off its own grid as `CheckpointMidFrame`. These refusals are all collected into
+match this simulation is refused as `CheckpointMismatch`, and one built by hand,
+with a time no run from its origin reaches, as `ArgumentInvalid`. These refusals are all collected into
 one throw before any write. A `ModelState` taken at a scalar other than
 `Float64` is refused as `CheckpointMismatch`.
 
@@ -890,29 +929,33 @@ A throw inside the copy or the publication arrives as a `StepError` with host
 `built`. Any other throw after the refusals, an interrupt included, also leaves
 the simulation `built`.
 """
-function restore!(sim::Simulation, source::Union{Checkpoint,ModelState}; trace = true,
-                  @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
+function restore!(sim::Simulation, source::Union{Checkpoint,ModelState};
+                  @nospecialize(land_at = nothing), trace = true, @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
     model_state = source isa Checkpoint ? source.state : source
     model_state isa ModelState{Float64} || refuse(CheckpointMismatch(
         what = :scalar, expected = typeof(model_state.t), found = Float64))
     _assert_lifecycle(sim, :restore!, STOPPED_SIM_LEGAL)
     recording = _recording(sim, :restore!, trace, log_signals, log_status, log_every, log_max)
+    landing_instants = land_at !== nothing ? _landing_instants(:restore!, land_at) :
+                       source isa Checkpoint ? source.land_at : Float64[]
     diags = Diagnostic[]
     _check_checkpoint!(diags, sim.model, model_state)
-    k = _check_grid!(diags, model_state)   # the frame the state's clock sits inside
+    _check_clock!(diags, :restore!, model_state)
     refuse_any(diags)
-    # a model's state starts a trajectory at frame `k`, its restored boundary under ordinal 0
+    # a model's state starts a trajectory, its restored boundary under ordinal 0
     _enter_checkpoint!(sim, :restore!, recording,
-                       source isa Checkpoint ? source : Checkpoint(model_state, k, 1))
+                       source isa Checkpoint ? source : Checkpoint(model_state, 1, landing_instants),
+                       landing_instants)
 end
 
 # Design: §12.3, §12.6, §12.7, D-230, D-274, D-317.
 # A checkpoint is taken after its boundary's publication, so its ordinal is one
 # past that boundary's, and the step back re-publishes under the same ordinal.
-"""Open a run from `cp`, under `feed` where a recording is attached."""
-_enter_checkpoint!(sim::Simulation, op::Symbol, recording::Recording, cp::Checkpoint, feed...) =
+"""Open a run from `cp` with the instants `land_at`, under `feed` where a recording is attached."""
+_enter_checkpoint!(sim::Simulation, op::Symbol, recording::Recording, cp::Checkpoint,
+                   land_at::Vector{Float64}, feed...) =
     _open!(hooks -> _restore_state!(sim.model, cp.state; hooks), sim, op, recording,
-           cp.frame, cp.boundary - 1, feed...)
+           cp.boundary - 1, land_at, feed...)
 
 # Design: §14.8, D-319.
 """
@@ -960,15 +1003,14 @@ trim!(sim::Simulation, other; kw...) = trim!(sim.model, other; kw...)
 Return the linearization of the simulation's model at an operating point.
 
 By default the operating point is `checkpoint(sim)`, the simulation's state at
-the [frame top](@ref g-frame) its clock rests on. `about`, a
+the [boundary](@ref g-boundary) its clock rests on. `about`, a
 [condition](@ref g-condition) with `t0` beside it, places the operating point
 anywhere else. The query runs the model's method over that point and writes
 nothing on the simulation. The keywords mean what they mean on the model's
 method.
 
 The default form is legal where [`checkpoint`](@ref) is. It is refused as
-`ServiceLifecycle` unless the simulation is `initialized` or `stopped`. It is
-refused as `CheckpointMidFrame` with the clock off a frame top. The `about` form
+`ServiceLifecycle` unless the simulation is `initialized` or `stopped`. The `about` form
 is legal where [`init!`](@ref) is. A second argument that is not a tap set from
 [`taps`](@ref) is refused as `ArgumentInvalid`, and so is a `t0` without
 `about`.
@@ -978,8 +1020,7 @@ A throw of model code inside an evaluation arrives as a `StepError` with host
 """
 function linearize(sim::Simulation, tap_set::Taps; about = nothing, t0 = nothing)
     _check_about_time(about, t0)
-    # The gate runs before any resolution and names `linearize` for both forms,
-    # which leaves `checkpoint` only the mid-frame refusal (§14).
+    # The gate runs before any resolution and names `linearize` for both forms (§14).
     _assert_lifecycle(sim, :linearize, about === nothing ? REST_LEGAL : STOPPED_SIM_LEGAL)
     operating_point = about === nothing ? checkpoint(sim).state : nothing
     _linearize(sim.model, tap_set, operating_point, about, t0)
@@ -991,7 +1032,7 @@ linearize(sim::Simulation, other; kw...) = linearize(sim.model, other; kw...)
 # The refusals of the two checkpoints throw before any record is read, since a
 # record resolved through a schema the model contradicts reports noise.
 """
-Compile `trc` into a `ReplayFeed` against this layout, placed past the frame of `from`, or throw
+Compile `trc` into a `ReplayFeed` against this layout, placed at the time of `from`, or throw
 a `DiagnosticError` of its refusals.
 """
 function _compile_feed(sim::Simulation, trc::Trace, from::Checkpoint = trc.header)
@@ -1000,19 +1041,22 @@ function _compile_feed(sim::Simulation, trc::Trace, from::Checkpoint = trc.heade
     _check_checkpoint!(diags, sim.model, trc.header.state)
     if from !== trc.header
         _check_checkpoint!(diags, sim.model, from.state)
-        _check_grid!(diags, from.state)
+        _check_clock!(diags, :replay!, from.state)
     end
     from.state.t₀ == trc.header.state.t₀ || push!(diags, CheckpointMismatch(
         what = :clock, name = :t₀, expected = trc.header.state.t₀, found = from.state.t₀))
-    recorded = trc.header.frame:trc.frames
-    from.frame in recorded || push!(diags, CheckpointMismatch(
-        what = :clock, name = :frame, expected = recorded, found = from.frame))
+    t = from.state.t
+    trc.header.state.t ≤ t ≤ trc.last_boundary || push!(diags, CheckpointMismatch(
+        what = :clock, name = :t, expected = (trc.header.state.t, trc.last_boundary), found = t))
     _check_schemas!(diags, faces, trc.schemas)
     refuse_any(diags)
     writers = Writer[Writer(sim.model.exec, tag, schema) for (tag, schema) in trc.schemas]
     records = _compile_records!(diags, writers, trc)
     refuse_any(diags)
-    ReplayFeed(writers, records, 1 + count(record -> record.frame ≤ from.frame, records), trc.frames)
+    last_drain = something(trc.last_drain, -Inf)
+    # a checkpoint precedes the drain of the step that starts at its time
+    ReplayFeed(writers, records, 1 + count(record -> record.t < t, records), copy(trc.end_times), 1,
+               Inf, last_drain, t > last_drain)
 end
 
 # Design: §11.5, §12.6, §12.7, D-101, D-217, D-218, D-260, D-261, D-274, D-527.
@@ -1035,30 +1079,34 @@ replay!(sim2, trc)
 run!(sim2)                    # the whole recording
 
 replay!(sim2, trc)
-step!(sim2; t_to = 100.0)     # its first 100 s
+step!(sim2; t_until = 100.0)  # its first 100 s
 live!(sim2)                   # drop the rest
 run!(sim2; t_end = 130.0)     # and go on live
 ```
 
-A [replay](@ref g-replay) runs the ordinary loop. At each
-[frame top](@ref g-frame) the loop applies the recording's
-[batches](@ref g-batch) for that frame verbatim, and the trajectory is
-bit-identical to the recorded one. [Devices](@ref g-device) run under `run!` and
+A [replay](@ref g-replay) runs the ordinary loop. At each step's start the loop
+applies the recording's [batches](@ref g-batch) whose time the clock has reached,
+verbatim, and the trajectory is
+bit-identical to the recorded one. The run lands on the recording's `land_at`
+instants. A model with changed parameters takes the same steps under a
+fixed-step method. Under an adaptive one it takes its own, and a batch then
+lands less than one step late. [Devices](@ref g-device) run under `run!` and
 read [snapshots](@ref g-snapshot) as in any run. What a live writer stages is
-discarded with a `ReplayDiscardedStaging` warning, at the next frame top or as
+discarded with a `ReplayDiscardedStaging` warning, at the next step's start or as
 the advance ends. A batch staged before `replay!` is dropped silently, as under
 `restore!`.
 
-The recording bounds every advance while it stays attached. The advance that
-reaches its last frame halts there, `initialized`, and the mode returns to
-`:live`. [`live!`](@ref) detaches the recording earlier. An advance that a
+The recording bounds every advance while it stays attached. An advance halts
+after the step that starts at the recording's last drain, or where it reaches
+the end time in force in the recording there, and cuts its step at it. It leaves
+the simulation `initialized`, and the mode returns to `:live`. [`live!`](@ref) detaches the recording earlier. An advance that a
 termination source ends leaves the simulation `stopped`, as in any run. A live
 run that ignored some [stop requests](@ref g-stop-request) replays under the
 same `ignore_stop_requests`, passed to `run!` or `step!`.
 
 `from` starts the replay from another [checkpoint](@ref g-checkpoint) than the
-header, at the recording's `t₀` and at a frame the recording covers. The records
-apply from the frame after its own.
+header, at the recording's `t₀` and at a time the recording covers. The records
+from that time on apply.
 
 - `from = cp`, a checkpoint the recording passed through, seeks to it.
 - `from = checkpoint(sim)` replays onto the simulation's state as it stands. A
@@ -1075,8 +1123,8 @@ nothing is recorded.
 as `init!` is. A recording keyword out of range is refused as
 `ArgumentInvalid`. A header or a `from` that does not match this simulation is
 refused as `CheckpointMismatch`, and so is a `from` off the recording's clock. A
-`from` whose clock is off its own grid is refused as `CheckpointMidFrame`, and a
-writer's [face](@ref g-face) the model lacks as `ReplaySchemaMismatch`. The
+`from` built by hand, with a time no run from its origin reaches, is refused as
+`ArgumentInvalid`, and a writer's [face](@ref g-face) the model lacks as `ReplaySchemaMismatch`. The
 records' own mismatches, such as `ReplayUnknownFace`, are then collected into
 one throw. Every refusal comes before any write.
 
@@ -1091,7 +1139,7 @@ function replay!(sim::Simulation, trc::Trace; from::Checkpoint = trc.header, tra
     _assert_lifecycle(sim, :replay!, STOPPED_SIM_LEGAL)
     recording = _recording(sim, :replay!, trace, log_signals, log_status, log_every, log_max)
     feed = _compile_feed(sim, trc, from)
-    _enter_checkpoint!(sim, :replay!, recording, from, trc.schemas, feed)
+    _enter_checkpoint!(sim, :replay!, recording, from, copy(trc.header.land_at), trc.schemas, feed)
 end
 
 # Design: §12.6, §12.7, D-218, D-260, D-561.
@@ -1111,7 +1159,7 @@ session leaves one seamless recording of itself.
 The input mode returns to `:live` on its own only at the recording's end.
 `live!` abandons the rest instead. For example, interrupt a session at
 `t = 110`, open it with `replay!(sim2, trc)`, advance with
-`step!(sim2; t_to = 100.0)`, inspect, `live!`, and fly the last ten seconds
+`step!(sim2; t_until = 100.0)`, inspect, `live!`, and fly the last ten seconds
 again.
 
 `live!` is legal only on an `initialized` simulation in the `:replay` mode. It
@@ -1136,21 +1184,21 @@ end
     run!(sim::Simulation; pace = Inf, margin = 0.004, lead = 0.01, t_end = Inf,
          ignore_stop_requests = ()) -> Nothing
 
-Advance the simulation [frame](@ref g-frame) by frame until a termination source
+Advance the simulation step by step until a termination source
 ends the run.
 
-`run!` blocks its caller until the run ends. A frame applies the staged inputs
-at its top, integrates one step and settles every [boundary](@ref g-boundary) it
+`run!` blocks its caller until the run ends. A step applies the staged inputs
+at its start, integrates and settles every [boundary](@ref g-boundary) it
 reaches. It publishes a [snapshot](@ref g-snapshot) at each.
 
-The run ends when one of four sources fires. The first is `t_end`, when the
-frame that reaches it completes. The second is an honoured
+The run ends when one of four sources fires. The first is `t_end`. The second is an honoured
 [stop request](@ref g-stop-request) holding in a published snapshot. The third
 is a stop through the [control plane](@ref g-control-plane), and the fourth the
-departure of a [`required`](@ref g-required) device, both seen at a frame top. A
+departure of a [`required`](@ref g-required) device, both seen at a step's start. A
 stop request ends the run at the boundary that published it, an event
-boundary inside a frame included, and that snapshot is the final one. `t_end`
-ends the run at the first frame top at or past it, in whole frames from `t₀`.
+boundary inside a step included, and that snapshot is the final one. The run ends
+at `t_end` itself, whose step is cut there, and a step that ends within 4 ulps of
+it is not cut.
 
 `run!` initializes each [rostered](@ref g-roster) [device](@ref g-device) as the
 run starts and, unless its `init!` throws, gives it a task of its own. `run!`
@@ -1162,18 +1210,18 @@ run leaves the simulation `stopped`, with the record that says why readable
 through [`termination`](@ref).
 
 In the `:replay` [input mode](@ref g-input-mode) the recording also bounds the
-run. A run that reaches the recording's last frame halts there `initialized`,
+run. A run that reaches the recording's end halts there `initialized`,
 with no [termination record](@ref g-termination-record), and the mode turns
 `:live`.
 
-A failure inside a frame leaves the simulation `errored` instead, the cause
-kept on the record. A fault in the loop outside a frame leaves it `stopped`,
+A failure inside a step leaves the simulation `errored` instead, the cause
+kept on the record. A fault in the loop outside a step leaves it `stopped`,
 the cause kept on the record alike. With no device rostered, `run!` then
 rethrows the failure. With one or more, it logs the failure and returns. Ctrl-C
-is a stop. The loop holds it until the frame in flight has published, or catches
-it at a frame top or during a pause, and it ends the run `stopped` with
+is a stop. The loop holds it until the step in flight has published, or catches
+it at a step's start or during a pause, and it ends the run `stopped` with
 `ControlRequestedStop(:interrupt)`. Only the throw Julia forces after repeated
-Ctrl-C can cut a frame, and that frame is a failure like any other.
+Ctrl-C can cut a step, and that step is a failure like any other.
 
 A `pace` of `Inf`, the default, never waits, and `1` is real time.
 [`pace!`](@ref) and [`margin!`](@ref) retune the pace and the margin during the
@@ -1186,25 +1234,25 @@ and no honoured request ends only through the control plane, Ctrl-C included, or
 as a required device leaves. It is allowed, and the loop reports `UnboundedRun` into its own
 [diagnostic cell](@ref g-diagnostic-cell).
 
-The pace inserts wall time between frames and nothing else, so a paced run is
-bit-identical to an unpaced one given the same inputs. A frame top reached past
+The pace inserts wall time between steps and nothing else, so a paced run is
+bit-identical to an unpaced one given the same inputs. A step's start reached past
 its deadline leaves [debt](@ref g-pacing), and debt past 100 ms of wall time is
 forgiven with a `DebtReanchor` warning in the loop's cell. Every snapshot's
 [status](@ref g-framework-status) carries the pacer's record.
 
-A paced run waits only once the frames since its last wait span `lead` seconds
-of wall time. It computes the frames between two waits back to back, ahead of
+A paced run waits only once the steps since its last wait span `lead` seconds
+of wall time. It computes the steps between two waits back to back, ahead of
 the wall clock. A staged input or a change of the controls can therefore sit for
-`lead`, rounded up to whole frames, before a frame top takes it. A device that
+`lead`, rounded up to whole steps, before a step takes it. A device that
 waits on snapshots can miss some of those between two waits. A `lead` of `0`
-waits at every frame.
+waits at every step.
 
 Of the two keywords that shape the waits, `lead` is the one to choose. `0` suits
-hardware in the loop and exact frame timing, and takes a whole core where frames
+hardware in the loop and exact step timing, and takes a whole core where steps
 span no more than `margin` on the wall clock. The default suits other runs. A
-`lead` of more frames takes less processor time and lets an input wait longer.
-One that rounds up to two frames or more in under 10 ms takes more processor
-time than the default, up to a whole core, and still runs frames early.
+`lead` of more steps takes less processor time and lets an input wait longer.
+One that rounds up to two steps or more in under 10 ms takes more processor
+time than the default, up to a whole core, and still runs steps early.
 
 `margin` covers how late the system wakes a sleeping thread, and its default
 suits nearly every run. A larger one takes more processor time.
@@ -1222,7 +1270,7 @@ names no requester as `StopRequestInvalid`.
 - `pace`: simulated seconds per wall-clock second, a positive real.
 - `margin`: the seconds of each pacing wait spent spinning rather than sleeping,
   a non-negative real.
-- `lead`: the seconds of wall time that the frames between two pacing waits span,
+- `lead`: the seconds of wall time that the steps between two pacing waits span,
   a non-negative finite real.
 - `t_end`: the time at which this advance ends the run, a non-negative real, or
   `Inf`.
@@ -1243,27 +1291,20 @@ function run!(sim::Simulation; pace = Inf, margin = 0.004, lead = 0.01, t_end = 
     @atomic sim.control.stop_source = nothing
     @atomic sim.control.pace = p
     @atomic sim.control.margin = margin_seconds
-    # unbounded, since a live run ends only by a §13.5 source; `_run_body!`
-    # caps a replaying one by the recording (D-218)
-    _run_body!(sim, policy, typemax(Int), pacer)
+    # unbounded, since a live run ends only by a §13.5 source, and `_advance!`
+    # halts a replaying one with the recording (D-218)
+    _run_body!(sim, policy, typemax(Int), Inf, pacer)
     nothing
-end
-
-# Design: §12.7, D-218.
-"""`upto` capped at the recording's last frame while a recording is attached."""
-function _replay_bound(sim::Simulation, upto::Int)
-    feed = sim.run.feed
-    feed === nothing ? upto : min(upto, feed.frames)
 end
 
 # Design: §12.6, §12.7, D-218, D-260.
 # Callers skip it on an errored exit, which leaves the recording attached.
-"""Detach the recording once the run has consumed its last frame."""
+"""Detach the recording once the run has reached its end."""
 function _settle_mode!(sim::Simulation)
-    run = sim.run
+    run, clock = sim.run, sim.model.exec.clock
     feed = run.feed
     feed === nothing && return nothing
-    run.frame ≥ feed.frames && (run.feed = nothing)
+    _halts!(feed, clock.t, _origin_clock(clock.t₀)) && (run.feed = nothing)
     nothing
 end
 
@@ -1278,11 +1319,12 @@ end
 # as the door found them, and take no roster lock.
 """
 Advance from the freeze to the terminal store, `step!` with no `pacer` and so no
-devices. A loop failure is rethrown when no device runs and logged otherwise.
+devices. It halts after `steps` steps, or at the first step's end that reaches
+`t_halt`. A loop failure is rethrown when no device runs and logged otherwise.
 """
-function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, pacer::Union{Nothing,Pacer})
+function _run_body!(sim::Simulation, policy::StopPolicy, steps::Int, t_halt::Float64,
+                    pacer::Union{Nothing,Pacer})
     plane, control = sim.data_plane, sim.control
-    upto, t_end_frame = _replay_bound(sim, upto), _t_end_frame(sim, policy.t_end)
     stepped = pacer === nothing
     roster = stepped ? () : copy(plane.roster)      # read once (§11.3)
     live, tasks = stepped ? () : RosterEntry[], nothing   # to release, with tasks once spawned
@@ -1305,7 +1347,7 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, pacer::Union
             _register_tasks!(live, tasks)
             Base.sigatomic_end()
         end
-        source = _advance!(sim, policy.ignored, upto, t_end_frame, pacer)
+        source = _advance!(sim, policy, steps, t_halt, pacer)
     catch err
         if err isa InterruptException         # a stop, never a `LoopError` (§12.4, D-268)
             source = _interrupt_source(sim, policy.ignored)
@@ -1315,17 +1357,17 @@ function _run_body!(sim::Simulation, policy::StopPolicy, upto::Int, pacer::Union
             logged_cause = (err, catch_backtrace())
         end
     finally
-        # a `step!` whose frames ran out leaves the run open, with nothing to release or sweep
+        # a `step!` whose steps ran out leaves the run open, with nothing to release or sweep
         ends = !stepped || source !== nothing || cause !== nothing
         try
             ends && _tail!(sim, live, tasks)
         finally                               # whatever the tail throws, the run ends
-            _discard_late_staging!(sim)       # §12.7: a replay's staging past its last top
+            _discard_late_staging!(sim)       # §12.7: a replay's staging past its last drain
             stepped || @lock control.wake (last_take[] = true)
             residue = ends ? _sweep_tail!(sim) : nothing   # the run's last take (§11.8)
             foreach(writer -> writer.task = nothing, plane.writers)
             cause === nothing ? _settle_mode!(sim) : (source = LoopError(cause))
-            # with no source the budget ran out, and the run reads `initialized`
+            # with no source the advance halted, and the run reads `initialized`
             source === nothing || (sim.run.termination = _record(sim, policy, source, residue))
             @atomic :release control.running = false   # once, after the record and the model's flag
             ends && _present_residue(residue)   # last, so a throwing logging backend cuts nothing else
@@ -1361,7 +1403,7 @@ function _leave_out!(sim::Simulation, entry::RosterEntry)
     absence = DeviceUnavailable(entry.required)
     report!(entry, absence)
     entry.required && _request_stop!(sim.control, DeviceDeparted(_who(entry), :unavailable))
-    # with a stop pending no frame takes it, and the run's end logs it
+    # with a stop pending no step takes it, and the run's end logs it
     (@atomic sim.control.stop_source) === nothing && _log_failure(entry, absence)
     Base.sigatomic_end()
     nothing
@@ -1395,7 +1437,7 @@ function _init_devices!(sim::Simulation, roster, live)
             elseif entry.required
                 _request_stop!(sim.control, DeviceDeparted(_who(entry), :init_failed))
             end
-            # with a stop pending no frame takes them, and the run's end logs them
+            # with a stop pending no step takes them, and the run's end logs them
             (@atomic sim.control.stop_source) === nothing && foreach(to_log) do (failure, backtrace)
                 _log_failure(entry, failure; exception = (failure.cause, backtrace))
             end
@@ -1489,12 +1531,12 @@ end
 # Design: §11.8, D-201, D-203.
 """
 Fold every writer's cell into its account a last time, and return the status record of each
-writer with something past the final frame top.
+writer with something past the last drain.
 """
 function _sweep_tail!(sim::Simulation)
     writers = sim.data_plane.writers
     foreach(_fold!, writers)
-    _fold!(last(writers), sim.model.frame_diag)   # the frame's own cell (§11.8, D-317)
+    _fold!(last(writers), sim.model.step_diag)   # the model's own cell (§11.8, D-317)
     WriterStatus[_writer_status!(writer, :none) for writer in writers
                  if !isempty(writer.recent) || writer.suppressed !== NO_COUNTS]
 end
@@ -1516,8 +1558,8 @@ end
 
 # Design: §11.2, §11.4, §13.5, D-317.
 # A door ignores nothing, since nothing reads `settled!`'s return there.
-"""The simulation's `FrameHooks`, one per advance and one per door."""
-struct LoopHooks{S<:Simulation} <: FrameHooks
+"""The simulation's `StepHooks`, one per advance and one per door."""
+struct LoopHooks{S<:Simulation} <: StepHooks
     sim::S
     pacer::Union{Nothing,Pacer}     # the run's, `nothing` under `step!` and every door (§10.7)
     ignored::Vector{String}         # the requester paths the advance ignores (D-547)
@@ -1527,13 +1569,8 @@ end
 _claimed_gate(::Model, ::LoopHooks, ::Symbol) = nothing
 
 # Design: §10.2, §10.3, §11.2, §11.4, §13.4, §13.5, D-317, D-447, D-452.
-# The index advances inside the frame's `try`, before the drain records at it,
-# so after a cut frame it names that frame. The return, whether a batch reached
-# the table, is the stepper's discontinuity.
-function frame_top!(hooks::LoopHooks)
-    hooks.sim.run.frame += 1
-    drain!(hooks.sim)
-end
+# The return, whether a batch reached the table, is the stepper's discontinuity.
+step_start!(hooks::LoopHooks) = drain!(hooks.sim)
 
 # Design: §11.2, §11.4, §13.4, §13.5, D-317.
 # The model learns only whether an honoured request holds. The loop reads which
@@ -1543,93 +1580,107 @@ settled!(hooks::LoopHooks) =
      _stop_hit(hooks.sim, hooks.ignored) !== nothing)
 
 # Design: §12.2, D-535.
-# Not zero, a yield at every frame: one on the thread that runs Julia's event
-# loop costs about 12 µs, and a frame of a small model a third of one.
+# Not zero, a yield at every step: one on the thread that runs Julia's event
+# loop costs about 12 µs, and a step of a small model a third of one.
 """The wall time between two yields of a loop without devices, in nanoseconds."""
 const YIELD_INTERVAL_NS = 10_000_000
 # Design: §12.2, D-575.
 """The same for a loop with devices, whose tasks get a turn in each wait of the pacer too."""
 const DEVICE_YIELD_INTERVAL_NS = 1_000_000
 
-# The frame loop, shared by both advance entries (§12.6: a stepped frame is
-# bit-identical to a run frame because this is the same code) — returns
-# the §13.5 source, `nothing` exactly when the
-# frame budget `upto` ran out, finite under `step!` and in `:replay`. The
+# The step loop, shared by both advance entries (§12.6: a stepped simulation is
+# bit-identical to a run one because this is the same code) — returns
+# the §13.5 source, `nothing` exactly when the advance halted, by `steps` or
+# `t_halt` under `step!` or by the recording in `:replay`. The
 # consultation order is normative (D-203; the recorded source of a boundary
-# where two sources hold is the first in it): the stop word at frame top
-# (§12.1 — the loop never stops mid-frame, so a stop observed here leaves the
-# last published boundary as the final snapshot, §12.4(1)); `t_end`'s frame
-# completed; and the stop requests at every publication — the entry check first
+# where two sources hold is the first in it): the stop word at a step's start
+# (§12.1 — the loop never stops mid-step, so a stop observed here leaves the
+# last published boundary as the final snapshot, §12.4(1)); `t_end` reached;
+# and the stop requests at every publication — the entry check first
 # (a boundary-zero or authored condition already terminal advances nothing,
-# §13.5), then after each frame's own publications, where a hit arrives as
-# `frame!`'s `true` with the frame's remainder already abandoned, and the
+# §13.5), then after each step's own publications, where a hit arrives as
+# `run_step!`'s `true` with the step's remainder already abandoned, and the
 # requester is read again off the snapshot the hook just published (D-261,
-# D-317: never a field of the policy or the cursor). `ignored` is the
-# policy's own paths, carried to the sampling read in the hooks (D-547).
-# The frame top opens with the pause block, ahead of the stop word: the loop
+# D-317: never a field of the policy or the cursor). The policy's ignored
+# paths are carried to the sampling read in the hooks (D-547).
+# A step's start opens with the pause block, ahead of the stop word: the loop
 # parks there while paused, and a stop wakes it onto the word's read, so a
-# stop issued while paused ends the run with no further frame (§12.1, D-268).
-# A frame top yields once its interval has passed since the last yield (§12.2,
+# stop issued while paused ends the run with no further step (§12.1, D-268).
+# A step's start yields once its interval has passed since the last yield (§12.2,
 # D-535, D-575), `DEVICE_YIELD_INTERVAL_NS` for the device tasks on the loop's
 # thread, and `YIELD_INTERVAL_NS` without devices, for the task that spawned the
-# run. With devices the first frame top yields too, or a run shorter than the
-# interval would end on one thread before any device's `loop` had a turn. A top
+# run. With devices the first step yields too, or a run shorter than the
+# interval would end on one thread before any device's `loop` had a turn. A step
 # that waits serves the devices in its wait too (see `wait_deadline!`), which
 # does not count as a yield here.
 # The pacer (§10.7, D-269, D-573), `nothing` from `step!`, which never waits, is
 # anchored as the loop starts, re-anchored when the pause block parked (the
-# un-pause clears its debt), and waits after the yield where the frame's
+# un-pause clears its debt), and waits after the yield where the step's
 # deadline ends a burst, the wait's `sleep` or `yield` a further unmask point. It
-# reads the control plane at frame top alone, so a stop or pause issued during
-# its wait lands at the next frame top.
+# reads the control plane at a step's start alone, so a stop or pause issued during
+# its wait lands at the next one.
+# The model never holds `land_at`. The loop passes it the next instant that a
+# step must not cross, the least of the run's own, `t_end` and the recorded end
+# time in force. Its own `t_end` ends the run, and the recorded one only halts.
 #
 # §12.4's mask (D-268): delivery is deferred from the drain through the
-# frame's last publication, so an operator interrupt never lands mid-boundary.
-# The unmask points are the mask's end, after the frame counted and its
-# requests were read, and the unmasked frame top, the pause block, the yield
+# step's last publication, so an operator interrupt never lands mid-boundary.
+# The unmask points are the mask's end, after the step's requests were read,
+# and the unmasked step's start, the pause block, the yield
 # and the pacer's wait among them. An interrupt landing at one leaves the loop
-# for `_run_body!`'s arm, which makes it a stop (`_interrupt_source`). A frame
+# for `_run_body!`'s arm, which makes it a stop (`_interrupt_source`). A step
 # that throws arrives there as the `StepError` the model's catch built, and
 # that throw is the disposition (§12.4, §13.4).
 # On Julia 1.13 every `try` exit, normal or not, restores the sigatomic count
 # its entry saw, and an exit to an unmasked count raises what is pending, in
-# place of the throw it carries. So the frame's throw must meet no `try`
+# place of the throw it carries. So the step's throw must meet no `try`
 # entered unmasked: `_run_body!` enters its own masked, unmasks inside, and is
 # masked again in its arm, where the pending interrupt cannot displace the
 # failure and is consumed by `_tail!`. The count is per task. A spawned task
 # starts at 0, and a masked lock wait leaks nothing to the thread's next task.
 # A mask is verified by reading the count after every exit path, with no
 # enclosing `try`.
-function _advance!(sim::Simulation, ignored::Vector{String}, upto::Int,
-                   t_end_frame::Int, pacer::Union{Nothing,Pacer})
-    plane, control, clock, run = sim.data_plane, sim.control, sim.model.exec.clock, sim.run
+function _advance!(sim::Simulation, policy::StopPolicy, steps::Int, t_halt::Float64,
+                   pacer::Union{Nothing,Pacer})
+    plane, control, model, run = sim.data_plane, sim.control, sim.model, sim.run
+    (; t_end, ignored) = policy
+    clock, trc, feed, land_at = model.exec.clock, run.trace, run.feed, run.land_at
+    t₀, last_step = _origin_clock(clock.t₀), _steps_past(model.steps, steps)
     hooks = LoopHooks(sim, pacer, ignored)   # one per advance (D-317)
     rostered = !isempty(plane.roster)
     yield_interval = rostered ? DEVICE_YIELD_INTERVAL_NS : YIELD_INTERVAL_NS
-    continued = false                         # whether a frame of this advance has run
-    last_yield = rostered ? zero(UInt64) : time_ns()   # zero is long past, so the first top yields
+    continued = false                         # whether a step of this advance has run
+    next_landing = 1                          # the first of `land_at` not yet reached
+    last_yield = rostered ? zero(UInt64) : time_ns()   # zero is long past, so the first step yields
     requester = _stop_hit(sim, ignored)
     pacer === nothing ||                      # the run's first anchor
-        anchor!(pacer, _seconds(clock.t), (@atomic control.pace), _wall_now())
+        anchor!(pacer, clock.t, (@atomic control.pace), _wall_now())
     while requester === nothing
         parked = wait_resume!(control)        # the pause block: an unmask point (§12.4)
         pacer === nothing || !parked || isinf(pacer.pace) ||   # un-pause re-anchors (§10.7)
-            reanchor!(pacer, _seconds(clock.t), (@atomic control.pace), _wall_now())
+            reanchor!(pacer, clock.t, (@atomic control.pace), _wall_now())
         source = @atomic control.stop_source
         source === nothing || return source
-        run.frame < t_end_frame || return EndTimeReached()
-        run.frame < upto || return nothing
+        t = clock.t
+        _reached(t, t_end, t₀) && return EndTimeReached()
+        model.steps < last_step && !_reached(t, t_halt, t₀) || return nothing
+        feed === nothing || !_halts!(feed, t, t₀) || return nothing
         if time_ns() - last_yield ≥ yield_interval
             yield()
             last_yield = time_ns()
         end
         pacer === nothing ||                  # the pacer's wait: an unmask point (§12.4)
-            wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t), rostered)
+            wait_deadline!(control, pacer, _loop_writer(plane).diag, t, rostered)
+        t_stop = feed === nothing ? t_end : min(t_end, feed.t_end)
+        while next_landing ≤ length(land_at) && _reached(t, land_at[next_landing], t₀)
+            next_landing += 1
+        end
+        landing = next_landing ≤ length(land_at) ? min(t_stop, land_at[next_landing]) : t_stop
         Base.sigatomic_begin()                # §12.4: masked across the boundary sequence
-        # A batch taken at frame `k`'s top is recorded at `k` (§11.5, D-317). A
-        # frame after the advance's first continues the last one, with nothing
+        trc === nothing || _record_end_time!(trc, t, t_stop)
+        # A step after the advance's first continues the last one, with nothing
         # written in between (D-447).
-        hit = run_frame!(sim.model, run.frame + 1, hooks, continued)
+        hit = run_step!(model, hooks, landing, continued)
         continued = true
         # the snapshot the hook sampled is the latest, so the read repeats it (§13.5, D-317)
         hit && (requester = _stop_hit(sim, ignored))
@@ -1637,6 +1688,9 @@ function _advance!(sim::Simulation, ignored::Vector{String}, upto::Int,
     end
     ModelRequestedStop(requester)
 end
+
+"""The count of `steps` steps past `taken`, or `typemax(Int)` where it leaves `Int`."""
+_steps_past(taken::Int, steps::Int) = taken + min(steps, typemax(Int) - taken)
 
 # Design: §12.4, §13.5, D-268.
 """
@@ -1653,16 +1707,21 @@ end
 # Design: §11.4, §12.4, §12.6, §12.7, §13.4, §13.5, §13.6, D-218, D-255,
 # D-268, D-269, D-316, D-561.
 """
-    step!(sim::Simulation; frames = nothing, t_plus = nothing, t_to = nothing,
+    step!(sim::Simulation; steps = nothing, t_plus = nothing, t_until = nothing,
           t_end = Inf, ignore_stop_requests = ()) -> Int
 
-Advance the simulation by whole [frames](@ref g-frame), synchronously, and
-return the number of frames advanced.
+Advance the simulation by whole steps, synchronously, and return the number of
+steps advanced.
 
-Each frame runs exactly as under [`run!`](@ref), so a stepped simulation is
-bit-identical to the same frames under `run!`. The staged inputs still apply at
-each frame's top, so `stage!(sim, …)`, then `step!`, then `latest(sim)` drives a
-model and checks its response one step at a time.
+Each step runs exactly as under [`run!`](@ref), so a stepped simulation is
+bit-identical to the same steps under `run!`, however the calls divide them. The
+staged inputs still apply at each step's start, so `stage!(sim, …)`, then
+`step!`, then `latest(sim)` drives a model and checks its response one step at a
+time.
+
+A step that a [`t*`](@ref g-t) divides counts once, and one that a `land_at`
+instant of [`init!`](@ref) cuts counts as two. Under an adaptive method a count
+of steps spans no fixed duration.
 
 `step!` never waits for the pacer, and the pacer record of its
 [snapshots](@ref g-snapshot) reads `Inf` and zeros. It spawns no
@@ -1677,20 +1736,22 @@ continuing from the current [boundary](@ref g-boundary). The run stays open, so
 A termination source that fires inside the call ends the run there. The
 simulation is left `stopped` with its
 [termination record](@ref g-termination-record) set, and `step!` returns the
-frames advanced, the stopping frame counted. A stop inside the last frame
+steps advanced, the stopping one counted. A stop inside the last step
 requested returns the full count, so read [`lifecycle`](@ref) to detect a stop.
 A failure inside the loop leaves the simulation `errored`, and `step!` always
 rethrows it. Ctrl-C is a stop, with the one exception [`run!`](@ref) names, a
-frame cut by the throw repeated Ctrl-C forces.
+step cut by the throw repeated Ctrl-C forces.
 
-In the `:replay` [input mode](@ref g-input-mode) the frames take their inputs
+In the `:replay` [input mode](@ref g-input-mode) the steps take their inputs
 from the recording, which bounds the advance. A `step!` past its end advances
-only to the last recorded frame, returns fewer frames than asked and turns the
+only to that end, returns fewer steps than asked and turns the
 mode `:live`.
 
-`frames`, `t_plus` and `t_to` are mutually exclusive, and `step!` advances one
-frame when none is given. `t_plus` never falls short of the duration, and `t_to`
-never passes the instant.
+`steps`, `t_plus` and `t_until` are mutually exclusive, and `step!` advances one
+step when none is given. The last two never cut a step. The call halts at the
+first step's end at or past the instant, or within 4 ulps of it, so it halts
+there exactly where a step ends there, as at a `land_at` instant. To stand
+before an event, give an earlier instant.
 
 `step!` needs an `initialized` simulation, as `run!` does, and is refused as
 `ServiceLifecycle` otherwise. Two of the three, or one out of range, is refused
@@ -1699,59 +1760,52 @@ as `ArgumentInvalid`, and an ignored path that names no requester as
 
 # Keywords
 
-- `frames`: the number of frames to advance, an integer of at least 1.
-- `t_plus`: the duration to advance, a positive finite real, in whole frames
-  until the boundary time first covers it.
-- `t_to`: the instant to advance to, a finite real, at the last frame top at or
-  before it. The current frame top advances nothing, and an instant before it is
-  out of range.
+- `steps`: the number of steps to advance, an integer of at least 1.
+- `t_plus`: the duration to cover, a positive finite real, in one step at least.
+- `t_until`: the instant to reach, a finite real. The current time advances
+  nothing, and an instant before it is out of range.
 - `t_end`, `ignore_stop_requests`: this advance's
   [stop policy](@ref g-stop-policy), as for [`run!`](@ref), with the same
   defaults, validated per call.
 """
-function step!(sim::Simulation; frames = nothing, t_plus = nothing, t_to = nothing,
+function step!(sim::Simulation; steps = nothing, t_plus = nothing, t_until = nothing,
                t_end = Inf, ignore_stop_requests = ())
     _assert_lifecycle(sim, :step!, ADVANCE_LEGAL)
-    first_frame = sim.run.frame
+    model = sim.model
+    t, t₀ = model.exec.clock.t, _origin_clock(model.exec.clock.t₀)
     # own keywords first, then the policy, then the write
-    count(!isnothing, (frames, t_plus, t_to)) ≤ 1 ||
+    count(!isnothing, (steps, t_plus, t_until)) ≤ 1 ||
         refuse(ArgumentInvalid(call = :step!, reason = :both_given, text =
-            "step! takes one of `frames`, `t_plus` and `t_to` — the count, the duration and " *
+            "step! takes one of `steps`, `t_plus` and `t_until` — the count, the duration and " *
             "the instant are three spellings of one advance (§12.6)"))
-    # `upto` is the frame the call halts at
-    if t_to !== nothing
-        # Floored, where `t_plus` and `t_end` reach or exceed, so that a halt
-        # before an event stands before it (D-561).
-        t_to isa Real && isfinite(t_to) && t_to ≥ _origin_clock(sim.model.exec.clock.t₀) ||
-            _refuse_step(:t_to, t_to)
-        upto = _frame_at(sim.model, Float64(t_to))
-        upto ≥ first_frame || _refuse_step(:t_to, t_to)
-    elseif t_plus === nothing
-        frame_count = frames === nothing ? 1 : frames
-        _is_count(frame_count, Inf) || _refuse_step(:frames, frame_count)
-        upto = _frames_past(first_frame, frame_count)
-    else
-        t = sim.model.exec.clock.t                  # the frame top the duration counts from
+    step_count, t_halt = typemax(Int), Inf
+    if t_until !== nothing
+        t_until isa Real && isfinite(t_until) && _reached(Float64(t_until), t, t₀) ||
+            _refuse_step(:t_until, t_until)
+        t_halt = Float64(t_until)
+    elseif t_plus !== nothing
         t_plus isa Real && isfinite(t_plus) && t_plus > 0 || _refuse_step(:t_plus, t_plus)
-        frame_count = max(1, _frames_to(sim.model.deployment, t + Float64(t_plus), t))
-        upto = _frames_past(first_frame, frame_count)
+        t_halt = t + Float64(t_plus)
+        # a duration the clock cannot tell from none still takes one step
+        _reached(t, t_halt, t₀) && ((step_count, t_halt) = (1, Inf))
+    else
+        given = something(steps, 1)
+        _is_count(given, Inf) || _refuse_step(:steps, given)
+        step_count = Int(min(given, typemax(Int)))
     end
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :step!)
-    _run_body!(sim, policy, upto, nothing)
-    sim.run.frame - first_frame
+    steps_before = model.steps
+    _run_body!(sim, policy, step_count, t_halt, nothing)
+    model.steps - steps_before
 end
-
-"""The frame `frame_count` frames past `frame`, or `typemax(Int)` where it leaves `Int`."""
-_frames_past(frame::Int, frame_count::Integer) =
-    frame + Int(min(frame_count, typemax(Int) - frame))
 
 # The two print the value plain, where `_out_of_range` prints its `repr`.
 @noinline _refuse_step(argument::Symbol, @nospecialize(value)) =
     refuse(ArgumentInvalid(call = :step!, reason = :range, argument = argument, value = value, text =
-        (argument === :frames ?
-         "frames must be an integer ≥ 1, got " :
-         argument === :t_to ?
-         "t_to must be a finite real whose frame top is the simulation's own or a later one — " *
+        (argument === :steps ?
+         "steps must be an integer ≥ 1, got " :
+         argument === :t_until ?
+         "t_until must be a finite real at or after the simulation's time — " *
          "the instant spelling — got " :
          "t_plus must be a finite real > 0 — the duration spelling — got ") * invokelatest(sprint, print, value)::String * " (§12.6)"))    # (see `_as_type`)
 
@@ -1761,10 +1815,10 @@ _frames_past(frame::Int, frame_count::Integer) =
 
 Request a stop of the running loop, issued by the calling code, from any task.
 
-`stop!` sets the [stop word](@ref g-stop-word). The [frame](@ref g-frame) in
-flight completes and publishes. The loop then sees the word at the next frame
-top and shuts the run down, with no further [boundary](@ref g-boundary). A loop
-waiting in a pause is woken and ends at that frame top with no further frame.
+`stop!` sets the [stop word](@ref g-stop-word). The step in
+flight completes and publishes. The loop then sees the word at the next step's
+start and shuts the run down, with no further [boundary](@ref g-boundary). A loop
+waiting in a pause is woken and ends there with no further step.
 The source of the [termination record](@ref g-termination-record) is then
 `ControlRequestedStop(:code)`. A [device](@ref g-device) issues the same stop
 through its [`DeviceHandle`](@ref), with `stop!(handle)`.
@@ -1773,7 +1827,7 @@ The first issuer wins, so a later stop changes nothing. On a `stopped`
 simulation `stop!` has no effect, since the word is cleared before the next run
 starts. A stop issued before [`run!`](@ref) is dropped too, since `run!` clears
 the word as it starts. One issued before [`step!`](@ref) ends that call at once,
-with 0 frames advanced and the simulation `stopped`, since `step!` never clears
+with 0 steps advanced and the simulation `stopped`, since `step!` never clears
 the word. Calling `stop!(sim)` and then `step!(sim)` therefore closes an open run
 without advancing it.
 """
@@ -1783,13 +1837,13 @@ stop!(sim::Simulation) = _request_stop!(sim.control, ControlRequestedStop(:code)
 """
     pause!(sim::Simulation) -> Nothing
 
-Pause the loop at the start of its next [frame](@ref g-frame), from any task and
+Pause the loop at the start of its next step, from any task and
 in any lifecycle state.
 
 `pause!` sets the pause flag of the [control plane](@ref g-control-plane). The
-loop reads it at each frame top and waits there, the frame in flight completed
+loop reads it at each step's start and waits there, the step in flight completed
 and published, until [`resume!`](@ref) or a stop. A `pause!` before
-[`run!`](@ref) starts the run paused at its first frame top, and [`step!`](@ref)
+[`run!`](@ref) starts the run paused at its first step, and [`step!`](@ref)
 waits the same way. `run!` or a stopping `step!` clears the flag as it shuts
 down. A call that opens a run keeps the flag, so `pause!` then `init!`
 then `run!` starts paused.
@@ -1800,8 +1854,8 @@ pause!(sim::Simulation) = (@atomic sim.control.paused = true; nothing)
 """
     resume!(sim::Simulation) -> Nothing
 
-Clear the pause flag and wake a loop waiting at the start of its
-[frame](@ref g-frame), from any task.
+Clear the pause flag and wake a loop waiting at the start of a step, from any
+task.
 
 `resume!` is legal in any lifecycle state. With no loop waiting it only clears
 the flag, which cancels a pending `pause!`. See [`pause!`](@ref).
@@ -1839,9 +1893,8 @@ any lifecycle state.
 `p` is a positive real, `Inf` turning [pacing](@ref g-pacing) off. Anything else
 is refused as `ArgumentInvalid`.
 
-The loop reads the pace at each [frame top](@ref g-frame) and applies it
-forward, so a change made during a frame's wait takes effect at the next frame
-top. [`run!`](@ref) writes its own `pace` keyword as it starts, and
+The loop reads the pace at each step's start and applies it
+forward, so a change made during a wait takes effect at the next step. [`run!`](@ref) writes its own `pace` keyword as it starts, and
 [`step!`](@ref) never waits, whatever the pace.
 """
 pace!(sim::Simulation, p) = (@atomic sim.control.pace = _pace_value(p, :pace!); nothing)
@@ -2050,10 +2103,10 @@ the [harness writer](@ref g-harness-writer), from any task at any moment.
 
 Each write is a `"face" => value` pair naming a root input. Together the writes
 form a batch. The harness writer never touches a live root input. The batch
-waits in its [staging cell](@ref g-staging-cell) and is applied at the top of
-the next [frame](@ref g-frame) the loop advances. A call that opens a run drops
-it silently. Under the `:replay` [input mode](@ref g-input-mode) the frame top
-discards it, and a batch that lands during an advance after its last frame top
+waits in its [staging cell](@ref g-staging-cell) and is applied at the start of
+the next step the loop advances. A call that opens a run drops
+it silently. Under the `:replay` [input mode](@ref g-input-mode) that step
+discards it, and a batch that lands during an advance after its last step's start
 is discarded as that advance ends. Batches merge, the newest value winning per
 [face](@ref g-face), so a face not staged again keeps its pending value.
 
@@ -2099,18 +2152,18 @@ end
 # Cells drain in the writers' order, so the record reads the same way every time. Under
 # a feed every cell is still tried, so nothing accumulates behind the replay.
 """
-Apply each staged batch at the frame top, or discard it and apply the recording's
+Apply each staged batch at the step's start, or discard it and apply the recording's
 under a feed, and return whether a batch reached the table.
 """
 function drain!(sim::Simulation)
     writers, run = sim.data_plane.writers, sim.run
-    trc, feed = run.trace, run.feed
-    # counted ahead of every record, since the count is the ordinal each takes (§11.5, D-260)
-    trc === nothing || (trc.frames += 1)
+    trc, feed, t = run.trace, run.feed, sim.model.exec.clock.t
+    # ahead of every record, since it is the time each takes (§11.5, D-260)
+    trc === nothing || (trc.last_drain = t)
     wrote = false
     for (i, writer) in enumerate(writers)
         if feed !== nothing
-            _discard_staged!(writer, run.frame, false)
+            _discard_staged!(writer, t, false)
         elseif _take_batch!(writer, false)
             # the indices follow `_writer_schemas`' order
             _record_and_apply!(writer, trc, trc === nothing ? 0 : trc.inherited + i)
@@ -2118,15 +2171,15 @@ function drain!(sim::Simulation)
         end
         _fold!(writer)
     end
-    _fold!(last(writers), sim.model.frame_diag)   # the frame's own cell (§11.8, D-317)
-    feed === nothing ? wrote : _apply_records!(feed, trc, run.frame)
+    _fold!(last(writers), sim.model.step_diag)   # the model's own cell (§11.8, D-317)
+    feed === nothing ? wrote : _apply_records!(feed, trc, t)
 end
 
 # Design: §11.4, §12.7.
 """Take `writer`'s pending batch as `_take_batch!` does and drop it, reporting its faces."""
-function _discard_staged!(writer::Writer, frame::Int, waits::Bool)
+function _discard_staged!(writer::Writer, t::Float64, waits::Bool)
     _take_batch!(writer, waits) &&
-        report_cell!(writer.diag, ReplayDiscardedStaging(writer.faces[writer.taken.touched], frame))
+        report_cell!(writer.diag, ReplayDiscardedStaging(writer.faces[writer.taken.touched], t))
     nothing
 end
 
@@ -2134,13 +2187,12 @@ end
 # Callers run it after the tail's joins, which catches a device's exit path,
 # and before the mode's flip, which detaches the feed.
 """
-Drop the batches staged past a replaying advance's last frame top, a stage in flight waited
-out, and report them for the frame after it.
+Drop the batches staged past a replaying advance's last drain, a stage in flight waited
+out, and report them at the clock where it halted.
 """
 function _discard_late_staging!(sim::Simulation)
-    run = sim.run
-    run.feed === nothing && return nothing
-    foreach(writer -> _discard_staged!(writer, run.frame + 1, true), sim.data_plane.writers)
+    sim.run.feed === nothing && return nothing
+    foreach(writer -> _discard_staged!(writer, sim.model.exec.clock.t, true), sim.data_plane.writers)
 end
 
 # Design: §9.8, §10.3, §11.2, §11.8, §12.3, D-193, D-230, D-317, D-540.
@@ -2150,7 +2202,7 @@ end
 function publish!(sim::Simulation, pacer::Union{Nothing,Pacer} = nothing)
     plane, control, run = sim.data_plane, sim.control, sim.run
     snapshot = plane.pool[plane.next_pooled]
-    snapshot.t, snapshot.frame, snapshot.boundary = sim.model.exec.clock.t, run.frame, run.boundary
+    snapshot.t, snapshot.boundary = sim.model.exec.clock.t, run.boundary
     snapshot.counter = control.counter + 1  # the loop is the counter's only writer, so no lock
     capture_table!(snapshot.table, sim.model.exec.table)
     snapshot.status = FrameworkStatus(_status!(snapshot.status.writers, sim),
@@ -2241,13 +2293,12 @@ oldest first. A series holds these fields. Each vector in it, every
 column included, has one entry per retained boundary.
 
 - `t`: the boundaries' times.
-- `frame`: their [frame](@ref g-frame) indices.
 - `boundary`: their boundary ordinals.
 - `columns`: a `NamedTuple` keyed as the [read set](@ref g-read-set) labels its
   entries, each column a plain vector of the entry's leaf type.
 
 Each column also reads as a property under its label, the same vector
-`columns` holds under it. `propertynames` lists the four fields first, then
+`columns` holds under it. `propertynames` lists the three fields first, then
 the labels.
 
 A series is called at a time, as in `flight(60.0).h`, and returns a `NamedTuple`
@@ -2255,17 +2306,16 @@ of the labeled values that held then, those of the last retained boundary at or
 before that time. Where two boundaries share a time, as at a
 [localized](@ref g-localized) event, it returns the later one's, after the
 event. A time outside the series is refused as `ArgumentInvalid`. Two series are
-equal where their four fields are.
+equal where their three fields are.
 """
 struct Series{NT<:NamedTuple}
     t::Vector{Float64}
-    frame::Vector{Int}
     boundary::Vector{Int}
     columns::NT
 end
 
-"""The four fields of `Series`, which `series` refuses as labels."""
-const _SERIES_FIELDS = (:t, :frame, :boundary, :columns)
+"""The three fields of `Series`, which `series` refuses as labels."""
+const _SERIES_FIELDS = (:t, :boundary, :columns)
 
 # Design: D-474.
 function Base.getproperty(x::Series, name::Symbol)
@@ -2275,14 +2325,13 @@ end
 Base.propertynames(x::Series) = (_SERIES_FIELDS..., keys(getfield(x, :columns))...)
 
 Base.:(==)(a::Series, b::Series) =
-    a.t == b.t && a.frame == b.frame && a.boundary == b.boundary && a.columns == b.columns
+    a.t == b.t && a.boundary == b.boundary && a.columns == b.columns
 Base.isequal(a::Series, b::Series) =
-    isequal(a.t, b.t) && isequal(a.frame, b.frame) && isequal(a.boundary, b.boundary) &&
-    isequal(a.columns, b.columns)
-Base.hash(x::Series, seed::UInt) = hash(x.columns, hash(x.boundary, hash(x.frame, hash(x.t, seed))))
+    isequal(a.t, b.t) && isequal(a.boundary, b.boundary) && isequal(a.columns, b.columns)
+Base.hash(x::Series, seed::UInt) = hash(x.columns, hash(x.boundary, hash(x.t, seed)))
 
 # Rounded to `Float64` first, as the stamps are the floats nearest their exact
-# instants, so `1//10` finds the frame top at 0.1.
+# instants, so `1//10` finds the boundary at 0.1.
 function (log_series::Series)(t::Real)
     stamps, instant = log_series.t, Float64(t)
     span = isempty(stamps) ? nothing : (first(stamps), last(stamps))
@@ -2310,7 +2359,7 @@ Gather the signals of the [log](@ref g-log)'s retained
 The read set comes from [`reads`](@ref), or [mounted](@ref g-mounting) under a
 prefix with [`at`](@ref). It resolves against the build, and each entry is
 gathered over the retained boundaries, oldest first, into a plain vector of the
-entry's type. The returned [`Series`](@ref) holds the boundaries' `t`, `frame`
+entry's type. The returned [`Series`](@ref) holds the boundaries' `t`
 and `boundary` beside `columns`, a `NamedTuple` keyed as the read set labels its
 entries. Before anything is published the columns are empty, typed all the same.
 
@@ -2322,7 +2371,7 @@ it keeps, at any leaf and under any label. Every other read is refused as
 `ReadResolution` with the reason `:not_logged`, collected into one throw. A
 bare `NamedTuple` of [selectors](@ref g-selector) or a whole
 [tap set](@ref g-taps) in place of a read set is refused as `ReadSetMisuse`,
-and so is a read labeled `t`, `frame`, `boundary` or `columns`, the names of
+and so is a read labeled `t`, `boundary` or `columns`, the names of
 the series' own fields. A selector or mount whose path names no
 [component](@ref g-component) is refused as `PathResolution`, and any other
 selector that does not resolve as `ReadResolution`.
@@ -2333,7 +2382,7 @@ function series(sim::Simulation, read_set::Reads)
     for label in read_set.labels
         label in _SERIES_FIELDS && refuse(ReadSetMisuse(observed = ReadSelector,
             reason = :reserved_label, label = label, text =
-            "the read labeled `$label` takes the name of a `Series` field — `t`, `frame`, " *
+            "the read labeled `$label` takes the name of a `Series` field — `t`, " *
             "`boundary` and `columns` are the series' own, so `series` refuses them as labels; " *
             "label the read otherwise (§11.2)"))
     end
@@ -2348,8 +2397,8 @@ function series(sim::Simulation, read_set::Reads)
     slots = _retained_slots(run_log)
     stamps = LogStamp[_stamp_at(run_log, slot) for slot in slots]
     columns = Any[_column(run_log, slots, entry) for entry in entries]
-    Series([stamp.t for stamp in stamps], [stamp.frame for stamp in stamps],
-           [stamp.boundary for stamp in stamps], _labeled_values(read_set.labels, columns))
+    Series([stamp.t for stamp in stamps], [stamp.boundary for stamp in stamps],
+           _labeled_values(read_set.labels, columns))
 end
 
 # Design: §11.2, §14.4.
@@ -2400,14 +2449,13 @@ per retained [boundary](@ref g-boundary), beside the boundaries' stamps.
 [`status_series`](@ref) returns it, oldest first. A status series holds these
 fields, each a vector with one entry per retained boundary.
 
-- `t`, `frame`, `boundary`: the stamps, as in a [`Series`](@ref).
+- `t`, `boundary`: the stamps, as in a [`Series`](@ref).
 - `status`: the `FrameworkStatus` published at the boundary, with one
   [`WriterStatus`](@ref) per writer in `status.writers` and the pacer's record
   in `status.pacer`.
 """
 struct StatusSeries
     t::Vector{Float64}
-    frame::Vector{Int}
     boundary::Vector{Int}
     status::Vector{FrameworkStatus}
 end
@@ -2437,8 +2485,7 @@ function status_series(sim::Simulation)
         "`log_status = true` recovers the rest (§11.2, §11.8)"))
     slots = _retained_slots(run_log)
     stamps = LogStamp[_stamp_at(run_log, slot) for slot in slots]
-    StatusSeries([stamp.t for stamp in stamps], [stamp.frame for stamp in stamps],
-                 [stamp.boundary for stamp in stamps],
+    StatusSeries([stamp.t for stamp in stamps], [stamp.boundary for stamp in stamps],
                  FrameworkStatus[_status_at(run_log, slot) for slot in slots])
 end
 
@@ -2452,7 +2499,7 @@ Return the current run's input [trace](@ref g-trace) as a new value, the one
 The returned [`Trace`](@ref) holds the [checkpoint](@ref g-checkpoint) the run
 opened from and every [batch](@ref g-batch) the loop applied since. The state
 trajectory, the [log](@ref g-log) included, is derived from it, never the
-reverse. The value is detached from the run, so later [frames](@ref g-frame)
+reverse. The value is detached from the run, so later steps
 never reach it.
 
 The run keeps its trace in a compact form of its own. Each call builds a new
@@ -2474,7 +2521,8 @@ function trace(sim::Simulation)
             "recording to hand back — the switch is §11.5's plain kill switch for the " *
             "memory-constrained marathon session, the door's keyword (D-029, D-261)"))
     Trace(_detach(trc.header), copy(trc.schemas),
-          _decoded_batches(trc, sim.model.exec.act.layout), trc.frames)
+          _decoded_batches(trc, sim.model.exec.act.layout), copy(trc.end_times), trc.last_drain,
+          _published(sim).t)
 end
 
 # The table's reads on the simulation, each forwarded to its model (model.jl, D-317).

@@ -51,11 +51,11 @@ julia> y_state(::Lag, (; x)) = x;
 
 julia> x_deriv(lag::Lag, (; x, u)) = (u - x) / lag.τ;
 
-julia> sim = Simulation(Lag(0.5); Δt_frame = 1//10);
+julia> sim = Simulation(Lag(0.5); h_max = 1//10);
 
 julia> init!(sim, set(u = 1.0));
 
-julia> step!(sim; frames = 10);
+julia> step!(sim; steps = 10);
 
 julia> round(signal(sim, ""); digits = 3)
 0.865
@@ -141,7 +141,7 @@ A continuous [primitive](@ref g-primitive) declares its modes by value, as in
 form, whose one field is named `m`. Every field, or the bare value, is isbits
 and admitted where a port value is, as for [`s_init`](@ref).
 
-Within a [frame](@ref g-frame), [event](@ref g-state-event) handlers alone write
+Within a step, [event](@ref g-state-event) handlers alone write
 the modes. A [condition](@ref g-condition) sets them at `init!` or `overlay!`. A
 primitive may declare modes that no event of its own changes. A primitive
 without modes defines no method.
@@ -480,8 +480,8 @@ constructor checks no range. The build refuses `D < 1`, or a `Φ` outside
 
 The build also refuses the entry as `RatesViolation` when the multipliers
 composed down the tree leave no [`Δt_base`](@ref g-dt_base) to deploy at. Their
-count of base ticks then leaves `Int`, or leaves no room in it for one
-[frame](@ref g-frame).
+count of base ticks then leaves `Int`, or leaves no room in it for a first
+span to the next [due](@ref g-due) instant.
 """
 struct Relative
     D::Int
@@ -523,7 +523,8 @@ not positive, or an offset outside `0 ≤ τ < Δt`, as `RatesViolation`.
 
 The build also refuses the entry as `RatesViolation` when it leaves the tree no
 `Δt_base` to deploy at. No common divisor of the anchors' periods and offsets
-then counts its period in an `Int` with room for one [frame](@ref g-frame).
+then counts its period in an `Int` with room for a first span to a
+[due](@ref g-due) instant.
 """
 struct Absolute
     Δt::Rational{Int}

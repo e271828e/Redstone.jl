@@ -1,5 +1,5 @@
 # The checkpoint (§12.6, D-274, D-319), a model's state as one value and that
-# state beside the run's two counters. This file holds the two values, the
+# state beside the run's boundary ordinal and its `land_at` instants. This file holds the two values, the
 # restore into an executor and what a restore compares. model.jl holds the one
 # read and the model's restore doors, and sim.jl the simulation's.
 
@@ -7,7 +7,7 @@
 """
     ModelState{T}
 
-A `Model{T}`'s state at the start of a [frame](@ref g-frame) as one value.
+A `Model{T}`'s state at a settled [boundary](@ref g-boundary) as one value.
 
 [`checkpoint`](@ref) takes it from a [`Model`](@ref), and [`restore!`](@ref)
 puts it back, into a model or, at `Float64`, into a [`Simulation`](@ref). Its
@@ -28,11 +28,12 @@ fields hold the state.
   through it the build, whose [fingerprint](@ref g-fingerprint) is compared with
   the target's.
 
-The frame index and the [boundary](@ref g-boundary) ordinal belong to a run, so
+The boundary ordinal and the `land_at` instants belong to a run, so
 a [`Checkpoint`](@ref) carries them beside the state.
 
-`t` is the float nearest `t₀ + k·Δt_frame`, as the clock writes it, so a
-typed decimal on the frame grid matches it from an exact origin.
+`t` is as the clock writes it. A [due](@ref g-due) instant and a fixed-step
+method's step end are the floats nearest their exact instants, so a typed
+decimal matches them from an exact origin.
 
 A model's state is not a [condition](@ref g-condition). It holds the
 [root inputs](@ref g-root-input) as values, never as the condition that set
@@ -58,8 +59,8 @@ end
 """
     Checkpoint
 
-A `Float64` model's state at the start of a [frame](@ref g-frame), beside the
-run's frame index and [boundary](@ref g-boundary) ordinal.
+A `Float64` model's state where a run stands, beside the run's
+[boundary](@ref g-boundary) ordinal and its `land_at` instants.
 
 `checkpoint(sim)` returns it, and a [trace's header](@ref g-trace-header) holds
 one. [`restore!`](@ref) and [`replay!`](@ref) put it back. The state is always
@@ -68,13 +69,13 @@ one. [`restore!`](@ref) and [`replay!`](@ref) put it back. The state is always
 A [checkpoint](@ref g-checkpoint) holds these fields.
 
 - `state`: the model's state, a `Float64` [`ModelState`](@ref).
-- `frame`: the run's frame index.
 - `boundary`: the ordinal the run's next boundary takes.
+- `land_at`: the instants no step of the run crosses, sorted.
 """
 struct Checkpoint
     state::ModelState{Float64}       # the model's state
-    frame::Int                       # the run's two counters (D-317)
-    boundary::Int
+    boundary::Int                    # the run's counter (D-317)
+    land_at::Vector{Float64}         # the run's own vector, which nothing writes
 end
 
 """The values in `exec`'s discrete and mode stores, `nothing` where a component has none."""
@@ -94,8 +95,8 @@ end
 # Design: D-317, D-534.
 # The `Model`'s method restores the stepper, since a scratch has none.
 """
-Copy `model_state` into `exec`, publishing nothing and leaving the run's
-counters to the caller.
+Copy `model_state` into `exec`, publishing nothing and leaving the position and
+the run's counter to the caller.
 """
 function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T}
     copyto!(exec.xbuf, model_state.x)
@@ -105,7 +106,7 @@ function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T
     # `last` equals the priors at rest, so both come from `prior`
     copyto!(exec.events.last, model_state.prior)
     clock = exec.clock
-    # the state's origin on its own lattice, which its door checked (D-457)
+    # the state's origin on its own grid, which its door checked (D-457)
     _set_origin!(clock, model_state.t₀, model_state.deployment)
     clock.t = model_state.t
     nothing
@@ -123,7 +124,7 @@ _detach(model_state::ModelState{T}) where {T} =
                   capture_table(model_state.table), copy(model_state.prior),
                   model_state.stepper, model_state.t, model_state.t₀,
                   model_state.deployment)
-_detach(cp::Checkpoint) = Checkpoint(_detach(cp.state), cp.frame, cp.boundary)
+_detach(cp::Checkpoint) = Checkpoint(_detach(cp.state), cp.boundary, copy(cp.land_at))
 
 # Design: §12.7.
 """Collect into `diags` a `CheckpointMismatch` when `expected` and `found` differ."""
@@ -201,8 +202,8 @@ end
 """Collect into `diags` what `==` refused between two deployments, named field by field."""
 function _walk_deployment!(diags::Vector{Diagnostic}, recorded::Deployment,
                            target::Deployment)
-    for name in (:Δt_base, :Δt_frame, :h_max, :h_min, :algorithm, :localization_tol,
-                 :localization_budget, :firing_budget, :attempt_budget)
+    for name in (:h_max, :Δt_base, :h_min, :algorithm, :localization_reltol,
+                 :localization_abstol, :localization_budget, :firing_budget, :attempt_budget)
         recorded_value, target_value = getfield(recorded, name), getfield(target, name)
         reported = length(diags)
         if name === :algorithm && typeof(recorded_value) === typeof(target_value)

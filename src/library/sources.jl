@@ -49,7 +49,7 @@ Its one output, `y`, publishes `f(t)` from [stage 1](@ref g-stage-function).
 `Float64` and a one-layer `Dual` [activation](@ref g-activation), so it need not
 be generic there. It returns a `V`. Nothing converts, so a value of another type
 is refused as `ConformanceFailure`, at build for the value the build reads and
-as a `StepError` carrying it on a later [frame](@ref g-frame).
+as a `StepError` carrying it on a later step.
 
 The output is [pinned](@ref g-walked) at `V` and carries zero partials under
 every activation. The time loses one `Dual` layer before `f` sees it. At a

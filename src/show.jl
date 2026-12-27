@@ -186,13 +186,18 @@ function _lines(schedule::Schedule)
                                for scope in schedule.scopes]))
     end
     isempty(rows) && return lines
-    hyperperiod = _hyperperiod(schedule)
-    hyperperiod > 100 &&
-        return push!(lines, "  hyperperiod: $hyperperiod base ticks, chart omitted")
+    append!(lines, _chart_lines(schedule))
+end
+
+# Design: §9.2, D-257, D-471.
+"""The ticks of each row of `schedule` over one hyperperiod, a column per base tick."""
+function _chart_lines(schedule::Schedule)
+    rows, hyperperiod = schedule.rows, _hyperperiod(schedule)
+    hyperperiod > 100 && return ["  hyperperiod: $hyperperiod base ticks, chart omitted"]
     hyperperiod = Int(hyperperiod)
-    push!(lines, "  hyperperiod chart, " * _count(hyperperiod, "base tick") * ":")
     width = maximum(textwidth(_path_label(row.path)) for row in rows)
-    push!(lines, " "^(4 + width + 2) * _chart_ruler(hyperperiod))
+    lines = ["  hyperperiod chart, " * _count(hyperperiod, "base tick") * ":",
+             " "^(4 + width + 2) * _chart_ruler(hyperperiod)]
     for row in rows
         push!(lines, "    " * rpad(_path_label(row.path), width) * "  " *
                      join(((n - row.Φ) % row.D == 0 ? '●' : '·') for n in 0:hyperperiod-1))
@@ -252,59 +257,18 @@ end
 
 # Design: D-442, D-449, D-454, D-460, D-484.
 _deployment_parameters(deployment::Deployment) =
-    "Δt_frame = $(repr(deployment.Δt_frame)), " *
-    (deployment.Δt_base === nothing ? "" : "Δt_base = $(repr(deployment.Δt_base)), ") *
     "h_max = $(repr(deployment.h_max)), " *
+    (deployment.Δt_base === nothing ? "" : "Δt_base = $(repr(deployment.Δt_base)), ") *
     (deployment.h_min === nothing ? "" : "h_min = $(repr(deployment.h_min)), ") *
     sprint(show, deployment.algorithm)
 
 Base.show(io::IO, deployment::Deployment) =
     print(io, "Deployment(", _deployment_parameters(deployment), ")")
 
-# Design: §9.2, §10.5, D-449, D-460.
-# The products fit `Int`, since `_lattice` fits `D₀·base` past a frame top and
-# `Φ₀ < D₀`.
-function _steps_line(deployment::Deployment)
-    lattice = deployment.lattice
-    steps = cld(lattice.frame * denominator(lattice.bound), numerator(lattice.bound))
-    ratio = proposes(deployment.algorithm) ?
-            Rational{Int128}(deployment.Δt_frame) / deployment.h_min : nothing
-    steps_text = ratio === nothing ? string(steps) :
-                 "$steps to $(max(steps, fld(numerator(ratio), denominator(ratio)))), as proposed"
-    splitting = [_path_label(row.path) for row in deployment.schedule.rows
-                 if (row.Φ * lattice.base) % lattice.frame != 0 ||
-                    (row.D * lattice.base) % lattice.frame != 0]
-    isempty(splitting) ? "steps per frame: $steps_text" :
-        "steps per unsplit frame: $steps_text; due instants of " * join(splitting, ", ") *
-        " split frames"
-end
-
 # Design: D-471.
 # `Int128` holds the product of two `Int`s, and a `Rational` prints alike at
 # every width.
 _seconds_label(ticks::Int, Δt_base::Rational{Int}) = repr(ticks * Rational{Int128}(Δt_base))
-
-# Design: §9.2, D-471.
-function _chart_lines(deployment::Deployment)
-    rows, lattice = deployment.schedule.rows, deployment.lattice
-    span = lcm(_hyperperiod(deployment.schedule) * lattice.base, big(lattice.frame))
-    extent = _count(span, "column") * " of $(repr(lattice.unit)) s over " *
-             _count(span ÷ lattice.base, "base tick") * " and " *
-             _count(span ÷ lattice.frame, "frame")
-    span > 100 && return ["chart omitted: " * extent]
-    columns = 0:Int(span)-1
-    labels = [_path_label(row.path) for row in rows]
-    width = maximum(textwidth, ["frame tops"; labels])
-    chart_row(label, marks) = rstrip("  " * rpad(label, width) * "  " * join(marks))
-    lines = ["chart, " * extent * ":", " "^(2 + width + 2) * _chart_ruler(length(columns)),
-             chart_row("frame tops", (k % lattice.frame == 0 ? '│' : ' ' for k in columns))]
-    for (row, label) in zip(rows, labels)
-        push!(lines, chart_row(label, (k % lattice.base != 0 ? ' ' :
-                                       (k ÷ lattice.base - row.Φ) % row.D == 0 ? '●' : '·'
-                                       for k in columns)))
-    end
-    lines
-end
 
 # Design: §9.2, D-471, D-479.
 # A bound deployment's base tick divides every pool entry, so `Q` is whole. The
@@ -352,17 +316,18 @@ function _schedule_lines(deployment::Deployment)
                                               timing_cells(scope.timing, row.D, row.Φ)]
                                              for (row, scope) in zip(schedule.scopes, structure.scopes)]))
     end
-    append!(lines, _indented(_chart_lines(deployment)))
+    append!(lines, _chart_lines(schedule))
 end
 
 # Design: D-466.
 function _lines(deployment::Deployment)
     vcat(["Deployment: " * _deployment_parameters(deployment) *
           "; firing_budget = $(deployment.firing_budget), " *
-          "localization_tol = $(repr(deployment.localization_tol)), " *
+          (deployment.localization_abstol === nothing ?
+           "localization_reltol = $(repr(deployment.localization_reltol)), " :
+           "localization_abstol = $(repr(deployment.localization_abstol)), ") *
           "localization_budget = $(deployment.localization_budget), " *
           "attempt_budget = $(deployment.attempt_budget)",
-          "  " * _steps_line(deployment),
           "  build: " * sprint(show, deployment.build)],
          _indented(_schedule_lines(deployment)),
          _indented(_warning_lines(deployment.warnings)))
@@ -449,10 +414,10 @@ _lines(model::Model{T}) where {T} =
 Base.show(io::IO, model_state::ModelState) = print(io, "ModelState(t = $(_seconds(model_state.t)))")
 
 Base.show(io::IO, cp::Checkpoint) =
-    print(io, "Checkpoint(frame $(cp.frame) at t = $(cp.state.t))")
+    print(io, "Checkpoint(boundary $(cp.boundary - 1) at t = $(cp.state.t))")
 
 Base.show(io::IO, trc::Trace) =
-    print(io, "Trace(", _count(trc.frames, "frame"), " from t = $(trc.header.state.t), ",
+    print(io, "Trace(", "t = $(trc.header.state.t) to $(trc.last_boundary), ",
           _count(length(trc.batches), "batch", "batches"), ")")
 
 # --- Simulation, Series, StatusSeries, TrimReport, Linearization (§11.2, §14.10, D-476)
@@ -475,7 +440,7 @@ _column_table(indent::String, columns::Vector{Vector{String}}) =
 
 function _simulation_state(sim::Simulation, state_label::Symbol)
     state_label === :built && return String(state_label)
-    "$state_label, frame $(sim.run.frame) at t = $(sim.model.exec.clock.t)"
+    "$state_label at t = $(sim.model.exec.clock.t)"
 end
 
 Base.show(io::IO, sim::Simulation) = print(io, "Simulation(", _simulation_state(sim, lifecycle(sim)), ")")

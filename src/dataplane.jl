@@ -42,7 +42,7 @@ const DIAG_RING = 16
 # Immutable, since the CAS handoff needs value semantics. An append builds a new
 # batch, and a drained batch is never written again.
 """
-One frame's ring of diagnostics, bounded by `report_cell!`, and the per-kind counts
+One step's ring of diagnostics, bounded by `report_cell!`, and the per-kind counts
 of what the ring could not hold.
 """
 struct DiagBatch
@@ -51,7 +51,7 @@ struct DiagBatch
 end
 
 # Design: §11.8.
-"""The shared empty batch the drain swaps in, and a quiet frame gets back."""
+"""The shared empty batch the drain swaps in, and a quiet step gets back."""
 const EMPTY_DIAG = DiagBatch(DiagValue[], NO_COUNTS)
 
 # Design: §11.8, §12.2, §12.4, D-138, D-317.
@@ -83,7 +83,7 @@ end
 
 # Design: §11.8.
 # Always a swap, never a load first, so no load-only path goes untested on
-# healthy runs. A quiet frame allocates nothing.
+# healthy runs. A quiet step allocates nothing.
 _take!(cell::DiagCell) = @atomicswap cell.batch = EMPTY_DIAG
 
 # Design: §11.6, §11.8, §12.2, D-539.
@@ -113,7 +113,7 @@ holds these fields.
 
 - `who`: the writer's name, as a port view's `incumbent` holds it.
 - `recent`: the diagnostics kept of those the writer reported since the previous
-  [frame top](@ref g-frame), carried by this snapshot alone.
+  step's start, carried by this snapshot alone.
 - `suppressed`: the counts by [kind](@ref g-kind) of those that were not kept.
 - `totals`: the counts by kind since the run opened, which never decrease within
   it.
@@ -123,7 +123,7 @@ holds these fields.
   `:done`.
 
 A [diagnostic cell](@ref g-diagnostic-cell) keeps the first 16 diagnostics of a
-frame, then only the first of each kind it lacks. The loop's record folds two
+step, then only the first of each kind it lacks. The loop's record folds two
 cells.
 
 A rostered device's `who` is its roster label, such as `"device 1 (Pad)"`. The
@@ -256,7 +256,7 @@ mutable struct Writer
 end
 
 # Design: §11.4, D-558.
-# A frame reaches `_write_input!` by a dynamic call, so each type's compile is paid here.
+# A step reaches `_write_input!` by a dynamic call, so each type's compile is paid here.
 """`who`'s writer over `faces`, a surface of `exec`'s root inputs, reporting into `diag`."""
 function Writer(exec::Executor, who::String, faces::Vector{Symbol},
                 diag::DiagCell = DiagCell(EMPTY_DIAG); is_device::Bool = false)
@@ -272,7 +272,7 @@ end
 
 # Design: §11.4, §11.8, §12.6.
 # The diagnostic cell is not touched, since what a writer reports while stopped waits
-# for the first frame top's drain.
+# for the first step's drain.
 """Clear `writer`'s account and empty its staging cell, for a door."""
 function _reset!(writer::Writer)
     writer.recent, writer.suppressed, writer.totals = EMPTY_RECENT, NO_COUNTS, NO_COUNTS
@@ -312,7 +312,7 @@ end
 # Design: §11.1, §11.4, D-545.
 # A busy span, here and in `_merge_batch!`, holds no call into Julia code, allocation,
 # yield or safepoint, so an ordinary interrupt cannot land in it. A forced one can, and
-# leaves the word busy for good. Only the loop inside a frame passes `waits = false`.
+# leaves the word busy for good. Only the loop inside a step passes `waits = false`.
 """
 Swap the pending batch into `writer.taken`, or return `false` with nothing pending. A stage
 in flight is waited out under `waits`, and else counts as nothing.
@@ -480,9 +480,6 @@ A snapshot holds these fields, beside the table that `signal` reads. User code
 reads them and never assigns them.
 
 - `t`: the boundary time.
-- `frame`: the [frame](@ref g-frame) index, the frames completed since the
-  trajectory's origin at a frame top and the frame in progress at an event
-  boundary inside one.
 - `boundary`: the boundary ordinal, counting the trajectory's published
   boundaries from `0` at [boundary zero](@ref g-boundary-zero).
 - `status`: the [framework status](@ref g-framework-status), with one
@@ -491,7 +488,6 @@ reads them and never assigns them.
 """
 mutable struct Snapshot{ST<:SignalTable}
     t::Float64
-    frame::Int
     boundary::Int     # the trajectory's published-boundary ordinal (§12.3, D-230); boundary zero = 0
     counter::Int      # the boundary counter once this publication completes (§12.3), never reset; 0 for none
     const table::ST
@@ -514,7 +510,7 @@ signal table of its own and the same time, counters and
 [framework status](@ref g-framework-status).
 """
 Base.copy(snapshot::Snapshot) =
-    Snapshot(snapshot.t, snapshot.frame, snapshot.boundary, snapshot.counter,
+    Snapshot(snapshot.t, snapshot.boundary, snapshot.counter,
              capture_table(snapshot.table), snapshot.build,
              FrameworkStatus(copy(snapshot.status.writers), snapshot.status.pacer))
 
@@ -522,8 +518,7 @@ Base.copy(snapshot::Snapshot) =
 # A take copies through it. The writers vector grows only where the roster did.
 """Copy `source`'s publication into `snapshot`'s own table and status, and return `snapshot`."""
 function capture_snapshot!(snapshot::Snapshot{ST}, source::Snapshot{ST}) where {ST}
-    snapshot.t, snapshot.frame = source.t, source.frame
-    snapshot.boundary = source.boundary
+    snapshot.t, snapshot.boundary = source.t, source.boundary
     capture_table!(snapshot.table, source.table)
     writers = snapshot.status.writers
     copyto!(resize!(writers, length(source.status.writers)), source.status.writers)
@@ -681,10 +676,9 @@ end
 # --- the log (§11.2) -----------------------------------------------------------
 
 # Design: §11.2.
-"""One retained boundary's stamps: its time, its frame index and its ordinal."""
+"""One retained boundary's stamps: its time and its ordinal."""
 struct LogStamp
     t::Float64
-    frame::Int
     boundary::Int
 end
 
@@ -898,7 +892,7 @@ _retained_count(run_log::RunLog) = run_log.filled + (run_log.last == 1)
 function _write_slot!(run_log::RunLog, slot::Int, snapshot::Snapshot)
     page, column = _page_column(run_log, slot)
     log_page = run_log.pages[page]
-    log_page.stamps[column] = LogStamp(snapshot.t, snapshot.frame, snapshot.boundary)
+    log_page.stamps[column] = LogStamp(snapshot.t, snapshot.boundary)
     run_log.signals && _copy_ranges!(log_page.cells, run_log.ranges, snapshot.table.blocks, column)
     run_log.status && _write_status!(run_log, log_page, slot, column, snapshot.status)
     nothing

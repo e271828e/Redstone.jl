@@ -16,7 +16,7 @@ in its `source` field. Each source is a struct whose fields say how the run
 ended, and there are five.
 
 - [`EndTimeReached`](@ref): the run stood at or past its `t_end` at a
-  [frame](@ref g-frame) top.
+  step's start.
 - [`ModelRequestedStop`](@ref): an honoured [stop request](@ref g-stop-request)
   ended the run, and the source names the requester.
 - [`ControlRequestedStop`](@ref): the calling code, a [device](@ref g-device) or
@@ -36,7 +36,7 @@ abstract type TerminationSource end
     EndTimeReached
 
 The termination source of a run that stood at or past its `t_end` at a
-[frame](@ref g-frame) top.
+step's start.
 
 It carries no fields. The
 [termination record](@ref g-termination-record)'s own `t` is the time reached,
@@ -119,17 +119,17 @@ end
 The termination source of a run aborted by a failure inside the loop.
 
 `LoopError` is the abnormal source. A run ends with it when the loop fails. A
-throw inside a [frame](@ref g-frame), whatever it throws, leaves the simulation
+throw inside a step, whatever it throws, leaves the simulation
 `errored`, and the previous [snapshot](@ref g-snapshot) is the run's final one.
-The `ClockLimit` that [`frame!`](@ref) names is such a throw. A fault outside
-the frame leaves the simulation `stopped` at its last settled
-[boundary](@ref g-boundary). A single Ctrl-C never lands inside a frame, so it ends the run as a
-stop. The throw Julia forces after repeated Ctrl-C can cut a frame, and that
-frame ends the run with a `LoopError` that wraps the `InterruptException`.
+The `ClockLimit` that [`step!`](@ref) names is such a throw. A fault outside
+the step leaves the simulation `stopped` at its last settled
+[boundary](@ref g-boundary). A single Ctrl-C never lands inside a step, so it ends the run as a
+stop. The throw Julia forces after repeated Ctrl-C can cut a step, and that
+step ends the run with a `LoopError` that wraps the `InterruptException`.
 
-`exception` holds the failure as the loop caught it. From inside a frame it is a
+`exception` holds the failure as the loop caught it. From inside a step it is a
 wrapper whose `cause` is the raw error or the failed check's diagnostic, beside
-the time and the place in the frame where it was thrown. From outside the frame
+the time and the place in the step where it was thrown. From outside the step
 it is the raw exception.
 
 By the time a caller can read the source, the [tail](@ref g-tail) has already
@@ -210,7 +210,7 @@ end
 """One run's pacing schedule, with its anchor pair, its debt and its counts."""
 mutable struct Pacer
     const lead::Float64  # the wall seconds of schedule between two waits
-    pace::Float64        # the pace the anchor was set under; Inf while no frame waits
+    pace::Float64        # the pace the anchor was set under; Inf while no step waits
     t_anchor::Float64
     τ_anchor::Float64
     τ_burst::Float64     # the anchor, or the last deadline waited for or missed
@@ -253,11 +253,11 @@ end
 # Design: §10.7, D-021, D-269, D-573, D-574.
 # `now` is an argument so that a test gives the wall time.
 """
-Book the frame top at `t`, reached at the wall time `now`, against its deadline, and
-return the deadline where the loop waits for it, `nothing` where the frame runs at once.
+Book the step's start at `t`, reached at the wall time `now`, against its deadline, and
+return the deadline where the loop waits for it, `nothing` where the step runs at once.
 """
 function book_deadline!(pacer::Pacer, loop_diag::DiagCell, t::Float64, now::Float64)
-    t == pacer.t_anchor && return nothing               # the anchor is this frame's deadline
+    t == pacer.t_anchor && return nothing               # the anchor is this step's deadline
     deadline = pacer.τ_anchor + (t - pacer.t_anchor) / pacer.pace
     if now > deadline
         debt = now - deadline

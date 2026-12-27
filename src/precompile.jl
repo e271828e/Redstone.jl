@@ -30,7 +30,7 @@ function loop_workload()
     loop_build = build(workload_loop())
     _displayed(loop_build)
     descriptor(loop_build)
-    sim = Simulation(loop_build; Δt_frame = 1//1000)
+    sim = Simulation(loop_build; h_max = 1//1000)
     init!(sim, set(u = (disturbance = 0.0,)))
     stage!(sim, "disturbance" => 0.1)
     step!(sim)
@@ -40,13 +40,13 @@ function loop_workload()
     series(sim, reads(y = get_output("plant")))
     restore!(sim, checkpoint(sim))
     for keywords in ((h_min = 1//10^6, algorithm = BS3()), (algorithm = Heun(),))
-        other = Simulation(loop_build; Δt_frame = 1//1000, keywords...)
+        other = Simulation(loop_build; h_max = 1//1000, keywords...)
         init!(other, set(u = (disturbance = 0.0,)))
         step!(other)
         run!(other; t_end = 0.1)
     end
     # The other common grid keywords, and one node of each kind in the condition.
-    trim_sim = Simulation(loop_build; Δt_frame = 1//1000, Δt_base = 1//1000)
+    trim_sim = Simulation(loop_build; h_max = 1//1000, Δt_base = 1//1000)
     descriptor(trim_sim.model.deployment)    # its absolute rate gives the schedule an anchor
     init!(trim_sim, override(combine(set(u = (disturbance = 0.0,)), at("actuator", set(x = 0.0))),
                              set(u = (disturbance = 0.1,))))
@@ -61,9 +61,9 @@ function loop_workload()
         u = (d = get_input("", :disturbance),), y = (y = get_output("plant"),))
     linearize(trim_sim, linearization_taps)
     linearize(trim_sim, linearization_taps; about = set(u = (disturbance = 0.1,)))
-    model = Model(loop_build; Δt_frame = 1//1000)
+    model = Model(loop_build; h_max = 1//1000)
     init!(model, set(u = (disturbance = 0.0,)))
-    frame!(model, 1)
+    step!(model)
     _displayed(model)
     nothing
 end
@@ -117,7 +117,7 @@ end
 # The recorded session: conditions composed, every reader of a run, a replay,
 # an overlay and a run with a device.
 function recording_workload()
-    deployment = Deployment(workload_cascade(); Δt_frame = 1//200, Δt_base = 1//200)
+    deployment = Deployment(workload_cascade(); h_max = 1//200, Δt_base = 1//200)
     _displayed(deployment)
     sim = Simulation(deployment)
     _displayed(sim)
@@ -127,7 +127,7 @@ function recording_workload()
     init!(sim, override(condition, set(u = (engage = true,))))
     step!(sim; t_plus = 1//20)
     step!(sim; t_plus = 1)
-    step!(sim; frames = 2)
+    step!(sim; steps = 2)
     stage!(sim, "engage" => false, "manual" => 0.1)
     run!(sim; t_end = 2)
     _displayed(sim)
@@ -154,7 +154,7 @@ end
 # A continuous primitive as the root, its ports and its states named, trimmed
 # over three decisions, and what a failed build prints.
 function primitive_workload()
-    sim = Simulation(Library.PID(Kp = 2.0, Ki = 1.0); Δt_frame = 1//100)
+    sim = Simulation(Library.PID(Kp = 2.0, Ki = 1.0); h_max = 1//100)
     init!(sim, set(u = (r = 0.0, y = 0.0)))
     report = trim!(sim, TrimProblem(
         guess = (r = 0.1, y = 0.1, u_int = 0.0), lower = (r = -1.0, y = -1.0, u_int = -1.0),

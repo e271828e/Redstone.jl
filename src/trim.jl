@@ -496,7 +496,7 @@ argument that is not a `TrimProblem`, and a model at a scalar type other than
 
 A throw of model code inside an evaluation of the search, an
 `InterruptException` included, arrives as a `StepError` with host `:trim` and
-`boundary` 0, naming the [component](@ref g-component), the function and the
+`t_entry` at `t0`, naming the [component](@ref g-component), the function and the
 round or evaluation where it stood. It leaves the model as it was. A throw
 inside the commit arrives as `init!`'s `StepError`, with host `:boundary_zero`,
 and leaves the model not consistent. One inside the evaluation of the committed
@@ -517,7 +517,7 @@ is. It names no evaluation and leaves the model as it was.
   `Rational{Int}` or an integer, or a float at its exact value.
   Refused as `ArgumentInvalid` before the search if not finite, if
   `Rational{Int}` cannot hold it exactly, as for `1e-4`, or if the clock's
-  exact integers cannot count one frame from it.
+  exact integers cannot count to the first due instant from it.
 - `backend`: the solver, any value with a [`solve`](@ref) method, by default
   [`LevenbergMarquardt`](@ref).
 """
@@ -564,7 +564,7 @@ Base.@nospecializeinfer function _trim!(@nospecialize(model::Model{Float64}), pr
     # is the commit's (§14.8).
     nominal = _established(model, override(baseline, problem.condition(problem.guess)), t0,
                            :trim!, :trim)
-    _hosted(nominal, 0, :trim) do nominal
+    _hosted(nominal, :trim) do nominal
         _phase!(nominal.exec.cursor, :evaluation, 1)
         nominal.exec.bodies.rhs()
     end
@@ -608,7 +608,7 @@ Base.@nospecializeinfer function _search(@nospecialize(nominal::Model{Float64}),
             # earlier iterate's value, as at the commit.
             _establish_condition!(exec, override(baseline, problem.condition(decisions)), build,
                                   :trim!)
-            _hosted(evaluate!, seeded, 0, :trim)
+            _hosted(evaluate!, seeded, :trim)
             residuals = problem.residuals(gather_reads(reader, exec), decisions)
             if !checked[]
                 checked[] = true
@@ -678,7 +678,7 @@ Base.@nospecializeinfer function _verdict!(@nospecialize(model::Model{Float64}),
         # `evaluate!` advances the ordinal, making this the second evaluation.
         _restore_state!(nominal.exec, checkpoint(model))
         _phase!(nominal.exec.cursor, :evaluation, 1)
-        _hosted(evaluate!, nominal, 0, :trim)
+        _hosted(evaluate!, nominal, :trim)
         gathered = gather_reads(reader, nominal.exec)
         committed = NamedTuple{residual_names}(problem.residuals(gathered, solution))
         outside = _out_of_tolerance(committed, problem.tolerances)

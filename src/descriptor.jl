@@ -5,7 +5,7 @@
 
 # Design: §13.9.
 """The format's own version, independent of the package's."""
-const DESCRIPTOR_FORMAT = (major = 5, minor = 0)
+const DESCRIPTOR_FORMAT = (major = 6, minor = 0)
 
 """The declarations whose method locations a type's row carries, in this order."""
 const LOCATED_DECLARATIONS = (u_types, y_types, x_init, s_init, m_init, sample_times,
@@ -56,17 +56,18 @@ _build_body(build::Build) =
 # --- the deployment body (D-467) ------------------------------------------------
 
 # Design: D-484.
-# Flat, in the order of the `Deployment`'s fields, `lattice` left out.
+# Flat, in the order of the `Deployment`'s fields.
 function _deployment_body(deployment::Deployment)
-    body = (build = _build_body(deployment.build), dt_frame = _rational(deployment.Δt_frame))
+    body = (build = _build_body(deployment.build), h_max = _rational(deployment.h_max))
     deployment.Δt_base === nothing || (body = merge(body, (dt_base = _rational(deployment.Δt_base),)))
-    body = merge(body, (h_max = _rational(deployment.h_max),))
     deployment.h_min === nothing || (body = merge(body, (h_min = _rational(deployment.h_min),)))
+    tolerance = deployment.localization_abstol === nothing ?
+                (localization_reltol = deployment.localization_reltol,) :
+                (localization_abstol = deployment.localization_abstol,)
     merge(body,
           (algorithm = (text = sprint(show, deployment.algorithm),
                         proposes = proposes(deployment.algorithm)::Bool),
-           firing_budget = deployment.firing_budget,
-           localization_tol = deployment.localization_tol,
+           firing_budget = deployment.firing_budget, tolerance...,
            localization_budget = deployment.localization_budget,
            attempt_budget = deployment.attempt_budget,
            schedule = _schedule_section(deployment),

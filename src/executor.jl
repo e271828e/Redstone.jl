@@ -311,7 +311,7 @@ end
 
 # Design: §9.7, D-556.
 # The walk reaches a chunk by a dynamic call, so one left uncompiled compiles
-# inside the first frame that walks it. A handler's is the first that fires.
+# inside the first step that walks it. A handler's is the first that fires.
 """Compile the call of every chunk of `exec`, for a door."""
 function _compile_chunks!(exec)
     (; guards, handlers, projections) = exec.events
@@ -344,6 +344,10 @@ end
 
 # --- the event set (§5.2, §10.4, §10.6, D-261) ----------------------------------
 
+# Design: §10.4, §10.6.
+"""The last step with a fault of an event or a model that has had none (see `_opens_episode!`)."""
+const NO_STEP = typemin(Int)
+
 # Design: §9.7, §10.4, §10.6.
 # The global event index runs in component order, then declaration order within
 # a component, and so fixes the dispatch order. Trials clobber `σ`, so `σ0` and
@@ -361,13 +365,13 @@ mutable struct EventSet
     last::Vector{Bool}
     fire::Vector{Bool}
     count::Vector{Int}
-    warned::Vector{Bool}                 # `FiringBudget`, once per boundary
+    spent::Vector{Int}                   # the last step that spent the firing budget, per event (§10.6)
     comp_fired::Vector{Bool}             # per component, round-scoped
     σ::Vector{Float64}
     σ0::Vector{Float64}
     σ1::Vector{Float64}
     triggered::Vector{Bool}
-    loc_warned::Vector{Bool}             # `ChatteringBudget`, once per frame
+    unlocalized::Vector{Int}             # the last step that left a crossing unlocalized, per event (§10.4)
 end
 
 function EventSet(guards::Vector, handlers::Vector, projections::Vector, owner::Vector{Int},
@@ -376,9 +380,9 @@ function EventSet(guards::Vector, handlers::Vector, projections::Vector, owner::
     flags() = fill(false, length(names))
     EventSet(_chunks(guards, buffers, chunk_size), _chunks(handlers, buffers, chunk_size),
              _chunks(projections, buffers, chunk_size), owner, names, localized,
-             buffers.now, flags(), flags(), buffers.fire, zeros(Int, length(names)), flags(),
-             fill(false, n_components), buffers.σ, zeros(length(names)), zeros(length(names)),
-             flags(), flags())
+             buffers.now, flags(), flags(), buffers.fire, zeros(Int, length(names)),
+             fill(NO_STEP, length(names)), fill(false, n_components), buffers.σ, zeros(length(names)), zeros(length(names)),
+             flags(), fill(NO_STEP, length(names)))
 end
 
 # Design: §9.8.

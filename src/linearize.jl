@@ -192,7 +192,7 @@ It is not safe to query while that simulation runs. Call the simulation's method
 then, which refuses.
 
 By default the operating point is `checkpoint(model)`, the model's state at the
-[frame top](@ref g-frame) its clock rests on, at that clock's time. `about`, a
+[boundary](@ref g-boundary) its clock rests on, at that clock's time. `about`, a
 [condition](@ref g-condition), places the operating point anywhere else, at time
 `t0`. The condition is applied over the declared defaults, and one
 [sweep](@ref g-sweep) with every discrete output stage run then sets the
@@ -208,8 +208,7 @@ that lists it in `activations` makes no [activation](@ref g-activation) at the
 call, for any tap set. Julia still compiles each new tap set's shape once.
 
 The default form is legal only while the model is consistent, and is refused as
-`ServiceLifecycle` otherwise. It is refused as `CheckpointMidFrame`
-with the clock off a frame top, as [`checkpoint`](@ref) is.
+`ServiceLifecycle` otherwise, as [`checkpoint`](@ref) is.
 
 The `about` form is legal whether or not the model is consistent. Under it, a condition that does not
 resolve is refused as `ConditionResolution`, `PathResolution`,
@@ -232,8 +231,7 @@ other than `Float64` are refused as `ArgumentInvalid`.
 A throw of model code inside an evaluation, an `InterruptException` included,
 arrives as a `StepError` with host `:linearize`, naming the
 [component](@ref g-component), the function and the round or evaluation where it
-stood. Its `boundary` is the one the operating point stands at, the
-checkpoint's frame or 0 under `about`. It leaves the model as it was.
+stood. Its `t_entry` is the operating point's time. It leaves the model as it was.
 
 # Keywords
 
@@ -244,8 +242,7 @@ checkpoint's frame or 0 under `about`. It leaves the model as it was.
 """
 function linearize(model::Model{Float64}, tap_set::Taps; about = nothing, t0 = nothing)
     _check_about_time(about, t0)
-    # Gated here so the refusal names `linearize`, and `checkpoint` is left the
-    # mid-frame one.
+    # Gated here so the refusal names `linearize`.
     if about === nothing
         _assert_consistent(model, :linearize)
         operating_point = checkpoint(model)
@@ -284,12 +281,9 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
     if about === nothing
         nominal = _scratch(model, Float64)
         _restore_state!(nominal.exec, operating_point)   # the held cells are the frozen tier's (D-274)
-        # the boundary the operating point stands at, which the passes' throws name (§13.4)
-        entry_boundary = _frames_to(operating_point.deployment, operating_point.t, operating_point.t₀)
     else
         origin = _origin(:linearize, something(t0, 0), model.deployment)
         nominal = _established(model, about, origin, :linearize, :linearize)
-        entry_boundary = 0
     end
     seeded = _lifted(nominal)
     seeded_exec = seeded.exec
@@ -303,7 +297,7 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
         for (k, site) in enumerate(sites)
             _seed_site!(seeded_exec, site, _seed(site_values[k], k, group))
         end
-        _hosted(evaluate!, seeded, entry_boundary, :linearize)
+        _hosted(evaluate!, seeded, :linearize)
         for (i, entry) in enumerate(entries)
             readings[i] = _readback!(J, i, _read(entry, seeded_exec), group)
         end

@@ -619,7 +619,7 @@ function _grid_report(anchors::Vector{Anchor})
 end
 
 # Design: §9.2.
-# Each division runs in `Int128`, as `_lattice`'s do, so a count past `Int` is
+# Each division runs in `Int128`, as `_grid`'s do, so a count past `Int` is
 # `nothing`, never an `OverflowError`.
 """The anchor's period and offset in base ticks, each `nothing` where not a whole `Int`."""
 _anchor_counts(anchor::Anchor, Δt_base::Rational{Int}) =

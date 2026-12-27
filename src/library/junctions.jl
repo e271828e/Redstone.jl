@@ -80,7 +80,7 @@ julia> import Redstone.Library: SumJunction
 
 julia> junction = SumJunction{Float64, (:aero, :thrust)}();
 
-julia> sim = Simulation(junction; Δt_frame = 1//10);
+julia> sim = Simulation(junction; h_max = 1//10);
 
 julia> init!(sim, set(u = (aero = 1.0, thrust = 2.5)));
 
@@ -166,7 +166,7 @@ two parameters as written. It publishes `y = f(u)`, and a wire names its
 The port types are never read off `f`, so `f` returns a `Y`. Nothing converts
 at nominal, so a value of another type is refused as `ConformanceFailure`, at
 build for the value the build reads and as a `StepError` carrying it on a later
-[frame](@ref g-frame).
+step.
 
 The [library component](@ref g-library-component) is the one-input
 [`Junction`](@ref) with its input bare. It spells a step between two children
@@ -193,7 +193,7 @@ julia> import Redstone: Simulation, init!, set, signal
 
 julia> import Redstone.Library: Fn
 
-julia> sim = Simulation(Fn{Float64, Bool}(>(0.0)); Δt_frame = 1//10);
+julia> sim = Simulation(Fn{Float64, Bool}(>(0.0)); h_max = 1//10);
 
 julia> init!(sim, set(u = 1.5));
 

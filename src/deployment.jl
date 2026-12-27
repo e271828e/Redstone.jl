@@ -1,6 +1,5 @@
 # The deployment (§9.1, §9.2, D-254), which fixes a `Build` to its grid before a
-# `Model` materializes it, with its schedule, its lattices and the algorithm
-# tokens. Grid arithmetic is exact over `Rational{Int}`, and a float is refused.
+# `Model` materializes it, with its schedule and the algorithm tokens. Grid arithmetic is exact over `Rational{Int}`, and a float is refused.
 # The file follows `build.jl` and `readers.jl`, and precedes `checkpoint.jl`,
 # whose `ModelState.deployment` is a typed field. The steppers the tokens bind
 # to, and `bind_stepper`, are `stepper.jl`'s.
@@ -118,43 +117,67 @@ function _gates(schedule::Schedule, structure::Structure)
     D_c, Φ_c, Δt_c
 end
 
-# --- the lattices (§2.1, §10.5, D-445, D-449) -----------------------------------
+# --- the grid (§2.1, §10.5) -------------------------------------------------------
 
-# Design: §2.1, §10.5, D-445, D-449, D-479, D-484.
-"""The index-to-time map of a deployment's lattices, counted in its exact `unit`."""
-struct Lattice
-    unit::Rational{Int}
-    frame::Int              # the frame period in units
-    base::Int               # the base tick in units, 0 with nothing discrete
-    bound::Rational{Int}    # the step bound as a ratio to the unit
-end
-
-# Design: §9.2, D-229, D-457, D-572.
-# Every value is formed in `Int128`, where the gcd and each product of two
-# `Int`s fit, and every factor is checked against `Int` before it multiplies.
+# Design: §2.1, §9.2, §10.5, D-229, D-457, D-572.
+# Every value is formed in `Int128`, where each product of two `Int`s fits, and
+# every factor is checked against `Int` before it multiplies.
 """
-Return the `Lattice`, or `:Δt_base` or `:h_max` for the parameter under which a
-count leaves `Int`.
+What a run counts its instants by, `(; unit, bound, steps, period)`, or `:Δt_base`
+or `:h_max` for the parameter under which a count leaves `Int`. `unit` is the
+base tick where a component is discrete, `h_max` otherwise, and `0//1` for an
+adaptive method, which then counts nothing. `bound` is `h_max` in units, `steps`
+the most steps of one span and `period` the longest period in units.
 """
-function _lattice(Δt_frame::Rational{Int}, Δt_base::Union{Nothing,Rational{Int}},
-                  h_max::Rational{Int}, rows::Vector{ScheduleEntry})
-    wide(value) = Rational{Int128}(value)
+function _grid(h_max::Rational{Int}, Δt_base::Union{Nothing,Rational{Int}},
+               rows::Vector{ScheduleEntry}, proposing::Bool)
+    isempty(rows) && return (unit = proposing ? 0//1 : h_max, bound = 1//1, steps = 1, period = 1)
     fits(value) = value ≤ typemax(Int)
-    unit = isempty(rows) ? wide(Δt_frame) : gcd(wide(Δt_frame), wide(Δt_base))
-    frame = numerator(wide(Δt_frame) / unit)
-    base = isempty(rows) ? Int128(0) : numerator(wide(Δt_base) / unit)
-    (fits(denominator(unit)) && fits(frame) && fits(base)) || return :Δt_base
-    # room for one frame and the largest period past it, which `_next_due` reaches
-    fits(frame + maximum(row -> row.D, rows; init = 0) * base) || return :Δt_base
-    bound = wide(h_max) / unit
+    unit, period = Δt_base::Rational{Int}, maximum(row -> row.D, rows)
+    # room for the first span, from an origin of 0
+    counts_a_span(steps) =
+        _next_due(rows, 0) ≤ _last_position(steps, period, Int128(0), Int128(numerator(unit)))
+    counts_a_span(1) || return :Δt_base
+    # it reads `h_max` as a length and counts nothing by it
+    proposing && return (; unit, bound = 1//1, steps = 1, period)
+    bound = Rational{Int128}(h_max) / unit
+    longest_span = minimum(row -> row.D, rows)      # no two due instants lie farther apart
     (fits(numerator(bound)) && fits(denominator(bound)) &&
-     fits(frame * denominator(bound))) || return :h_max
-    frame_steps = cld(frame * denominator(bound), numerator(bound))
-    # This check keeps the clock's products `scale·steps` and `origin·steps` in
+     fits(longest_span * denominator(bound))) || return :h_max
+    steps = cld(longest_span * denominator(bound), numerator(bound))
+    # The product keeps the clock's `scale·steps` and `origin·steps` in
     # `_instant` (table.jl) below `2^126` from any `Rational{Int}` origin.
-    fits(frame_steps * denominator(unit)) || return :h_max
-    Lattice(Rational{Int}(unit), Int(frame), Int(base), Rational{Int}(bound))
+    fits(steps * denominator(unit)) && counts_a_span(Int(steps)) || return :h_max
+    (; unit, bound = Rational{Int}(bound), steps = Int(steps), period)
 end
+
+# Design: §10.5, D-457, D-572.
+# The loop's arithmetic is unchecked and rests on this limit alone. Within it no
+# sum of `_instant` passes `Int128`, at the most steps a span may take, and no
+# tick of `_next_due`, up to a period past its position, passes `Int`.
+"""
+The last position, in units from the origin, that a run may reach, 0 where there
+is none, `origin` and `unit` over the clock's common denominator.
+"""
+_last_position(steps::Int, period::Int, origin::Int128, unit::Int128) =
+    iszero(unit) ? typemax(Int) :
+    Int(clamp(fld(div(typemax(Int128), steps) - max(origin, 0), unit), 0, typemax(Int) - period))
+
+# Design: §10.5, D-445.
+# The clock's `last_position` keeps the result inside `Int`.
+"""The first base tick past `tick` that some row's gate admits."""
+function _next_due(rows::Vector{ScheduleEntry}, tick::Int)
+    first_tick = tick + 1
+    due = typemax(Int)
+    for row in rows
+        due = min(due, first_tick + mod(row.Φ - first_tick, row.D))
+    end
+    due
+end
+
+"""The last base tick at or before `tick` that some row's gate admits, 0 where there is none."""
+_last_due(rows::Vector{ScheduleEntry}, tick::Int) =
+    max(0, maximum(row -> tick - mod(tick - row.Φ, row.D), rows))
 
 # Design: §9.2, D-229, D-445.
 """
@@ -171,23 +194,18 @@ end
 # Design: §9.1, §9.2, §10.5, D-229, D-445, D-449, D-454, D-460, D-463,
 # D-465, D-484, D-486.
 """
-Return the bound `(; Δt_frame, Δt_base, h_max, h_min, schedule, lattice)`, or
-record every fault in `diags` and return `nothing`.
+Return the bound `(; Δt_base, h_max, h_min, schedule)`, or record every fault in
+`diags` and return `nothing`.
 """
-function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposing::Bool,
+function bind_schedule(build::Build, Δt_base, h_max, h_min, proposing::Bool,
                        diags::Vector{Diagnostic})
     count_on_entry = length(diags)
-    Δt_frame === nothing &&
-        push!(diags, DeploymentInvalid(parameter = :Δt_frame, reason = :missing, text =
-            "deployment needs the frame period: `Simulation(…; Δt_frame = 1//100)` — a " *
+    h_max === nothing &&
+        push!(diags, DeploymentInvalid(parameter = :h_max, reason = :missing, text =
+            "deployment needs the longest step: `Simulation(…; h_max = 1//100)` — a " *
             "domain rate is not a framework default (§9.2)"))
-    Δt_frame_r = _positive_finite(:Δt_frame,
-        Δt_frame === nothing ? nothing : _exact(:Δt_frame, Δt_frame, diags), diags)
-    # The step bound, resolved against the frame (D-449).
     h_max_r = _positive_finite(:h_max,
         h_max === nothing ? nothing : _exact(:h_max, h_max, diags), diags)
-    h_max === nothing && (h_max_r = Δt_frame_r)
-    Δt_frame_r === nothing || h_max_r === nothing || (h_max_r = min(h_max_r, Δt_frame_r))
     # The floor (D-460, D-463). The half is taken in `Int128`, since halving a
     # `Rational{Int}` with an odd numerator doubles its denominator, which can
     # leave `Int`.
@@ -202,15 +220,15 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
         push!(diags, DeploymentInvalid(parameter = :h_min, reason = :range, value = h_min_r,
             related = h_max_r, text =
             "the step floor h_min = $h_min_r is above half the step bound h_max = " *
-            "$h_max_r, resolved against the frame — a step at the floor can be " *
-            "up to just under 2·h_min long, past the bound (§9.2, §10.2)"))
+            "$h_max_r — a step at the floor can be up to just under 2·h_min long, past the " *
+            "bound (§9.2, §10.2)"))
 
     structure = build.structure
     anchors = structure.anchors
     # The pool's attribution, for every refusal naming the grid (D-187, D-466).
     grid = _grid_report(anchors)
 
-    # The base tick, which never reads `Δt_frame` (D-484). A `nothing` base tick
+    # The base tick (D-484). A `nothing` base tick
     # can be a bound one, so the branch's refusal is read off the list's growth.
     base_on_entry = length(diags)
     unanchored = [entry.path for entry in structure.components
@@ -267,36 +285,20 @@ function bind_schedule(build::Build, Δt_frame, Δt_base, h_max, h_min, proposin
     end
     # Every other premise's fault is on the list by now.
     length(diags) == count_on_entry || return nothing
-    # A schedule past `Int` is the lattices' `:Δt_base`, since `Φ₀ < D₀` puts a
-    # period in units past it too.
-    lattice = schedule === nothing ? :Δt_base :
-              _lattice(Δt_frame_r, Δt_r, h_max_r, schedule.rows)
-    if lattice === :Δt_base
-        # Under a derived base tick, the refusal names the frame, the one
-        # keyword that repairs it (D-465, D-486).
-        push!(diags, Δt_base === nothing ?
-            DeploymentInvalid(parameter = :Δt_frame, reason = :range, value = Δt_frame_r,
-                related = Δt_r, text =
-                "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_frame = $Δt_frame_r and the " *
-                "Δt_base = $Δt_r the anchors derive, is too fine to index one frame, " *
-                "or to count a component's period, in an `Int` — choose a `Δt_frame` that " *
-                "shares a coarser divisor with it (§9.2, §10.5)") :
-            DeploymentInvalid(parameter = :Δt_base, reason = :range, value = Δt_r,
-                related = Δt_frame_r, text =
-                "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = $Δt_r " *
-                "and Δt_frame = $Δt_frame_r, is too fine to index one frame, or to count " *
-                "a component's period, in an `Int` — " *
-                "coarsen `Δt_base` or `Δt_frame` (§9.2, §10.5)"))
-        return nothing
-    elseif lattice === :h_max
-        push!(diags, DeploymentInvalid(parameter = :h_max, reason = :range, value = h_max_r,
-            related = Δt_frame_r, text =
-            "the step bound h_max = $h_max_r is too fine to count the steps of one " *
-            "frame of Δt_frame = $Δt_frame_r in an `Int` — coarsen `h_max` (§9.2, §10.5)"))
-        return nothing
-    end
-    (Δt_frame = Δt_frame_r, Δt_base = Δt_r, h_max = h_max_r, h_min = h_min_r,
-     schedule = schedule, lattice = lattice)
+    # A schedule past `Int` is `Δt_base`'s fault too, since a period then holds
+    # too many base ticks.
+    grid_counts = schedule === nothing ? :Δt_base : _grid(h_max_r, Δt_r, schedule.rows, proposing)
+    grid_counts === :Δt_base && push!(diags, DeploymentInvalid(parameter = :Δt_base, reason = :range,
+        value = Δt_r, text =
+        "the base tick Δt_base = $Δt_r" * (Δt_base === nothing ? ", which the anchors derive," : "") *
+        " is too fine to count a component's period in an `Int` — coarsen " *
+        (Δt_base === nothing ? "the anchors' common divisor" : "`Δt_base`") * " (§9.2, §10.5)"))
+    grid_counts === :h_max && push!(diags, DeploymentInvalid(parameter = :h_max, reason = :range,
+        value = h_max_r, related = Δt_r, text =
+        "the step bound h_max = $h_max_r is too fine to count the steps between two due " *
+        "instants on the base tick Δt_base = $Δt_r in an `Int` — coarsen `h_max` (§9.2, §10.5)"))
+    grid_counts isa Symbol && return nothing
+    (Δt_base = Δt_r, h_max = h_max_r, h_min = h_min_r, schedule = schedule)
 end
 
 # --- the integration algorithm (§10.2, D-442, D-449) ---------------------------
@@ -316,8 +318,8 @@ The classical fourth-order Runge–Kutta method, the default algorithm.
 
 Pass it as the `algorithm` keyword of [`Deployment`](@ref). It takes each span
 between two [mandatory instants](@ref g-mandatory-instant) in the fewest equal
-steps the deployment's `h_max` allows, one step when the deployment sets no
-bound.
+steps the deployment's `h_max` allows. With no discrete
+[component](@ref g-component), every step is `h_max` long.
 
 For the second-order method, see [`Heun`](@ref).
 """
@@ -349,12 +351,11 @@ is at most `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, over the values alone.
 
 The first [attempt](@ref g-attempt) after `init!` has no error to propose
 from, so it takes all that `h_max` and the
-[span](@ref g-mandatory-instant) allow. That attempt runs whole, so under a
-coarse [frame](@ref g-frame), set `h_max`. Without it that attempt's stages
-reach up to a frame ahead, where the model's own code may throw.
+[span](@ref g-mandatory-instant) allow. That attempt's stages reach up to
+`h_max` ahead, where the model's own code may throw.
 
-The method does not suit a [paced](@ref g-pacing) run, whose work per frame
-it bounds only by `Δt_frame / h_min` steps.
+The method does not suit a [paced](@ref g-pacing) run, whose work per second it
+bounds only by `1 / h_min` steps.
 
 `abstol` is in the units of the state and has no universal value. A state
 whose meaningful scale is far below `1e-6` integrates with no error control
@@ -406,13 +407,13 @@ Base.show(io::IO, algorithm::BS3) =
 # Design: §9.1, §9.2, §10.2, §10.4, §10.5, §10.6, §12.7, D-254, D-442, D-443,
 # D-445, D-449, D-454, D-460, D-463, D-484.
 """
-    Deployment(build::Build; Δt_frame, Δt_base = nothing, h_max = nothing,
+    Deployment(build::Build; h_max, Δt_base = nothing, h_min = nothing,
+               algorithm = RK4(), firing_budget = 4,
+               localization_reltol = nothing, localization_abstol = nothing,
+               localization_budget = 8, attempt_budget = 7) -> Deployment
+    Deployment(root::AbstractComponent; h_max, Δt_base = nothing,
                h_min = nothing, algorithm = RK4(), firing_budget = 4,
-               localization_tol = 1e-6, localization_budget = 8,
-               attempt_budget = 7) -> Deployment
-    Deployment(root::AbstractComponent; Δt_frame, Δt_base = nothing,
-               h_max = nothing, h_min = nothing, algorithm = RK4(),
-               firing_budget = 4, localization_tol = 1e-6,
+               localization_reltol = nothing, localization_abstol = nothing,
                localization_budget = 8, attempt_budget = 7) -> Deployment
 
 The build fixed to its time quantities, an algorithm and event parameters,
@@ -420,27 +421,27 @@ with no scalar type.
 
 `Deployment(root; kw...)` calls [`build`](@ref) first.
 
-The time quantities are a [frame](@ref g-frame) period, a
-[base tick](@ref g-tick), a step bound and, for an adaptive method, a step
-[floor](@ref g-floor).
+The time quantities are a step bound, a [base tick](@ref g-tick) and, for an
+adaptive method, a step [floor](@ref g-floor).
 
 A deployment carries the build, the grid it settled, the [`Schedule`](@ref) and
 the warnings its construction raised, read with [`warnings`](@ref).
 [`Model`](@ref) materializes it at a scalar type, and one deployment backs many
 models.
 
-Two deployments compare equal when their frame period, base tick, step bound,
-step floor, algorithm, event parameters, [attempt](@ref g-attempt) budget
-and schedule agree,
-whatever their builds.
+Two deployments compare equal when their step bound, base tick, step floor,
+algorithm, event parameters, [attempt](@ref g-attempt) budget and schedule
+agree, whatever their builds.
 [`replay!`](@ref) checks this before re-driving a recording. The time
 quantities are held and compared exact, as `Rational{Int}`, so two that round
-to one `Float64` are different deployments. The bound is recorded as the lesser
-of `h_max` and `Δt_frame`, so a deployment with no `h_max` and one whose
-`h_max` is at or above the frame compare equal.
+to one `Float64` are different deployments.
+
+`h_max` is the longest step under every method. No input lands and no stop is
+read until a step ends, so it also bounds how long either waits, in simulated
+time.
 
 `Δt_base` comes from the keyword or from the tree's sample times, never from
-`Δt_frame`. A tree with a discrete [component](@ref g-component) that no
+`h_max`. A tree with a discrete [component](@ref g-component) that no
 [`Absolute`](@ref) entry [anchors](@ref g-anchor) needs the keyword, and is
 refused as `DeploymentInvalid` without it. Where every discrete component is
 anchored, an absent `Δt_base` is the coarsest base tick the anchors' periods
@@ -449,11 +450,11 @@ base tick, and the deployment's `Δt_base` is `nothing`. A given `Δt_base` is
 checked against the anchors and kept as given, whatever the tree holds.
 
 A keyword outside its range is refused as `DeploymentInvalid`, and so is a
-`Δt_base` that does not divide an anchor's period or offset.
-[`Δt_frame`](@ref g-dt_frame), `Δt_base` and `h_max` stand in no required
-ratio. A `Δt_base` whose exact common unit with `Δt_frame` is too fine to count
-one frame in an `Int` is refused as well, and so is an `h_max` too fine to
-count one frame's steps in one. An adaptive method, such as [`BS3`](@ref),
+`Δt_base` that does not divide an anchor's period or offset. `Δt_base` and
+`h_max` stand in no required ratio. A `Δt_base` too fine to count a component's
+period in an `Int` is refused as well, and so is an `h_max` too fine to count a
+fixed-step method's steps between two [due](@ref g-due) instants in one. An
+adaptive method, such as [`BS3`](@ref),
 needs `h_min`, refused as `DeploymentInvalid` when absent or above half of
 `h_max`, since a step at the floor can be up to just under twice `h_min`
 long.
@@ -463,13 +464,11 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
 
 # Keywords
 
-- `Δt_frame`: the frame period in seconds, a `Rational` or an integer,
-  required and refused as `DeploymentInvalid` when absent, given as a float, or
-  past what `Rational{Int}` holds.
-- `Δt_base`: the base tick period in seconds, taking the values `Δt_frame`
-  takes, required where a discrete component is unanchored.
-- `h_max`: the longest step in seconds, taking the values `Δt_frame` takes and
-  refused alike, or `nothing` for no bound below the frame.
+- `h_max`: the longest step in seconds, a `Rational` or an integer, required and
+  refused as `DeploymentInvalid` when absent, given as a float, or past what
+  `Rational{Int}` holds.
+- `Δt_base`: the base tick period in seconds, taking the values `h_max` takes,
+  required where a discrete component is unanchored.
 - `h_min`: the floor of an adaptive method's steps in seconds, taking the
   values `h_max` takes. A distance to a
   [mandatory instant](@ref g-mandatory-instant) shorter than it is one step.
@@ -479,9 +478,12 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
   is built.
 - `firing_budget`: how many times one event may fire at one
   [boundary](@ref g-boundary), an integer of at least 1.
-- `localization_tol`: the positive finite relative bracket width, as a
-  fraction of `Δt_frame`, at which event localization stops.
-- `localization_budget`: how many event localizations one frame admits, an
+- `localization_reltol`: the bracket width at which event localization stops, a
+  positive finite fraction of the length of the step the crossing lies in. It is
+  `1e-6` where neither tolerance is given.
+- `localization_abstol`: the same width in seconds, positive and finite, which
+  replaces the relative one. Giving both is refused as `DeploymentInvalid`.
+- `localization_budget`: how many event localizations one step admits, an
   integer of at least 1.
 - `attempt_budget`: how many attempts an adaptive method's step may make
   before its next attempt is at the floor, an integer of at least 1.
@@ -490,23 +492,22 @@ See also [`build`](@ref), [`Model`](@ref), [`Simulation`](@ref).
 """
 struct Deployment
     build::Build
-    Δt_frame::Rational{Int}       # the frame period, exact (§9.2, D-443, D-454)
+    h_max::Rational{Int}          # the step bound (§10.5, D-449)
     Δt_base::Union{Nothing,Rational{Int}}   # the base tick, exact; `nothing` where none binds (§9.2, D-484)
-    h_max::Rational{Int}          # the step bound, resolved against the frame (§10.5, D-449)
     h_min::Union{Nothing,Rational{Int}}   # the step floor, a proposing method's (§10.2, D-460)
     algorithm::AbstractAlgorithm  # the method, bound at `Model` construction (D-442)
     firing_budget::Int            # per-event firings per boundary (§10.6)
-    localization_tol::Float64     # relative bracket-width stop (§10.4)
-    localization_budget::Int      # t* boundaries permitted per frame (§10.4)
-    attempt_budget::Int           # attempts per step before the floor (§10.2, D-460)
+    localization_reltol::Union{Nothing,Float64}   # the bracket's stop over the step's length (§10.4)
+    localization_abstol::Union{Nothing,Float64}   # or in seconds, exactly one of the two held
+    localization_budget::Int      # t* boundaries permitted per step (§10.4)
+    attempt_budget::Int           # attempts per substep before the floor (§10.2, D-460)
     schedule::Schedule            # the bound per-component tick table (§9.2)
-    lattice::Lattice              # the loop's index-to-time map (§10.5, D-445)
     warnings::Vector{Diagnostic}  # the warnings the constructor raised (§9.1, D-250)
 end
 
-function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max = nothing,
-                    h_min = nothing, algorithm = RK4(), firing_budget = 4,
-                    localization_tol = 1e-6, localization_budget = 8, attempt_budget = 7)
+function Deployment(build::Build; h_max = nothing, Δt_base = nothing, h_min = nothing,
+                    algorithm = RK4(), firing_budget = 4, localization_reltol = nothing,
+                    localization_abstol = nothing, localization_budget = 8, attempt_budget = 7)
     # The event parameters and the algorithm, ahead of the grid (§9.1, D-229).
     diags = Diagnostic[]
     algorithm isa AbstractAlgorithm ||
@@ -515,11 +516,19 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
     _is_count(firing_budget) ||
         push!(diags, _parameter_range(:firing_budget, firing_budget,
             "must be an integer ≥ 1 within `Int`", "§10.6"))
-    # (see `_as_type`)
-    localization_tol isa Real && invokelatest(>, localization_tol, 0)::Bool &&
-            invokelatest(isfinite, localization_tol)::Bool ||
-        push!(diags, _parameter_range(:localization_tol, localization_tol,
-            "must be a positive and finite real", "§10.4"))
+    for (parameter, value) in ((:localization_reltol, localization_reltol),
+                               (:localization_abstol, localization_abstol))
+        # (see `_as_type`)
+        value === nothing || value isa Real && invokelatest(>, value, 0)::Bool &&
+                invokelatest(isfinite, value)::Bool ||
+            push!(diags, _parameter_range(parameter, value,
+                "must be a positive and finite real", "§10.4"))
+    end
+    localization_reltol === nothing || localization_abstol === nothing ||
+        push!(diags, DeploymentInvalid(parameter = :localization_abstol, reason = :both_given,
+            value = localization_abstol, related = localization_reltol, text =
+            "`localization_abstol` and `localization_reltol` are two forms of one bracket " *
+            "width, in seconds and as a fraction of the step — give one (§10.4)"))
     _is_count(localization_budget) ||
         push!(diags, _parameter_range(:localization_budget, localization_budget,
             "must be an integer ≥ 1 within `Int`", "§10.4"))
@@ -528,15 +537,16 @@ function Deployment(build::Build; Δt_frame = nothing, Δt_base = nothing, h_max
             "must be an integer ≥ 1 within `Int`", "§10.2"))
     # The token's trait says whether the method needs a floor (D-460).
     proposing = algorithm isa AbstractAlgorithm && proposes(algorithm)
-    bound = bind_schedule(build, Δt_frame, Δt_base, h_max, h_min, proposing, diags)
+    bound = bind_schedule(build, Δt_base, h_max, h_min, proposing, diags)
     # One throw per call (§9.1, D-229).
     refuse_any(diags)
     # No diagnostic is a deployment warning, so the list is empty (§9.2, D-250,
     # D-484, D-485).
-    Deployment(build, bound.Δt_frame, bound.Δt_base, bound.h_max, bound.h_min,
-               algorithm, Int(firing_budget), Float64(localization_tol),
-               Int(localization_budget), Int(attempt_budget), bound.schedule,
-               bound.lattice, Diagnostic[])
+    abstol = localization_abstol === nothing ? nothing : Float64(localization_abstol)
+    reltol = abstol === nothing ? Float64(something(localization_reltol, 1e-6)) : nothing
+    Deployment(build, bound.h_max, bound.Δt_base, bound.h_min, algorithm, Int(firing_budget),
+               reltol, abstol, Int(localization_budget), Int(attempt_budget), bound.schedule,
+               Diagnostic[])
 end
 
 # Design: §9.2, D-254.
@@ -544,20 +554,21 @@ Deployment(root::AbstractComponent; kw...) = Deployment(build(root); kw...)
 
 # Design: §12.7, D-442, D-449, D-454.
 # The build is not compared, since a what-if replay re-drives a recording
-# against a modified model of the same structure. `lattice` and `warnings` are
-# not compared either, since both are functions of the rest.
+# against a modified model of the same structure. `warnings` is not compared
+# either, since it is a function of the rest.
 Base.:(==)(a::Deployment, b::Deployment) =
-    a.Δt_frame == b.Δt_frame && a.Δt_base == b.Δt_base && a.h_max == b.h_max &&
-    a.h_min == b.h_min && a.algorithm == b.algorithm && a.firing_budget == b.firing_budget &&
-    a.localization_tol == b.localization_tol &&
+    a.h_max == b.h_max && a.Δt_base == b.Δt_base && a.h_min == b.h_min &&
+    a.algorithm == b.algorithm && a.firing_budget == b.firing_budget &&
+    a.localization_reltol == b.localization_reltol &&
+    a.localization_abstol == b.localization_abstol &&
     a.localization_budget == b.localization_budget &&
     a.attempt_budget == b.attempt_budget && a.schedule == b.schedule
 Base.hash(deployment::Deployment, seed::UInt) =
     hash(deployment.schedule, hash(deployment.attempt_budget,
-        hash(deployment.localization_budget, hash(deployment.localization_tol,
-            hash(deployment.firing_budget, hash(deployment.algorithm,
-                hash(deployment.h_min, hash(deployment.h_max, hash(deployment.Δt_base,
-                    hash(deployment.Δt_frame, seed))))))))))
+        hash(deployment.localization_budget, hash(deployment.localization_abstol,
+            hash(deployment.localization_reltol, hash(deployment.firing_budget,
+                hash(deployment.algorithm, hash(deployment.h_min, hash(deployment.Δt_base,
+                    hash(deployment.h_max, seed))))))))))
 
 # Design: §9.2, D-250, D-485.
 """

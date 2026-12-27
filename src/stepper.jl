@@ -2,7 +2,7 @@
 # explicit Runge–Kutta stepper that `RK4`, `Heun` and `BS3` bind to, each by its
 # tableau. A backend is the token `deployment.jl` records and the stepper it
 # binds to here at `Model` construction. The Model's side of the
-# seam is `integrate_step!` in `model.jl`.
+# seam is `integrate_substep!` in `model.jl`.
 
 abstract type AbstractStepper end
 
@@ -12,7 +12,7 @@ function bind_stepper end
 
 # Design: §10.2, D-449, D-452, D-460.
 # A default would let a forgotten method change the stepping rule silently.
-# The Model asks again after every rejected attempt (see `integrate_step!`).
+# The Model asks again after every rejected attempt (see `integrate_substep!`).
 """
 The length in seconds the backend asks for its next attempt, or `nothing` for a
 method that proposes none.
@@ -37,14 +37,14 @@ discontinuity!(::AbstractStepper) = nothing
 
 # Design: §10.2, §10.4, D-452, D-534.
 # It returns the backend's own vectors, which may be others after each attempt,
-# so the frame loop, `dense!` and the Model's discard of a rejected attempt read
+# so the step, `dense!` and the Model's discard of a rejected attempt read
 # them after the attempt, never across one.
 """The pair `(xₙ, ẋₙ)` at the start of the last attempt."""
 function start_point end
 
 # Design: §10.2, §10.4, D-452, D-534.
 # It returns the backend's own vector, which may be another after each attempt,
-# so the frame loop and `dense!` read it after the attempt, never across one.
+# so the step and `dense!` read it after the attempt, never across one.
 """
 The backend's own vector for the end of the last attempt, accepted or not, which
 the Model commits on acceptance.
@@ -56,7 +56,7 @@ function end_point end
 # notice, so the restored run proposes what the original did. A default would
 # let a forgotten pair lose the backend's state at a restore silently.
 """
-The value the backend carries across a frame top, which `restore_stepper!`
+The value the backend carries from one step to the next, which `restore_stepper!`
 writes back.
 """
 function checkpoint_stepper end

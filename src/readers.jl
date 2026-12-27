@@ -86,7 +86,7 @@ julia> import Redstone.Library: Integrator
 julia> root = Group((; integrator = Integrator(; x0 = [1.0, 2.0]));
                     input_wires = "rate" => "integrator/u");
 
-julia> sim = Simulation(root; Δt_frame = 1//10);
+julia> sim = Simulation(root; h_max = 1//10);
 
 julia> gather(sim, get_state("integrator", "[2]"))
 2.0

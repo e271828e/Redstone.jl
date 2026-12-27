@@ -214,23 +214,22 @@ Base.:(==)(a::CursorFrame, b::CursorFrame) =
     a.attempt == b.attempt
 
 # Design: §13.4, D-225.
-# `host` tells a boundary-zero throw, frame one's and a service's apart, the
-# first two sharing pointer 0.
+# `host` tells a boundary-zero throw, the first step's and a service's apart, the
+# first two sharing `t_entry`.
 """
 The runtime carrier, `DiagnosticError`'s counterpart: the cursor's frame, the
-clock, the boundary index, the host of the catch and the cause.
+clock, the start of the stretch, the host of the catch and the cause.
 """
 struct StepError{C <: Union{Diagnostic, Exception}} <: Exception
     cursor::CursorFrame
     t::Float64       # `_seconds(clock.t)` at the catch: the boundary time in a boundary
                      # phase, the stage or trial time mid-integration
-    boundary::Int    # the pointer: under :loop the frame-entry boundary index; under
-                     # any other host the boundary the stretch's model stands at
-    t_entry::Float64 # under :loop, the time of `boundary`, where step!(…; t_to = t_entry) halts
+    t_entry::Float64 # the time the stretch stands at: under :loop the start of the failing
+                     # step, where step!(…; t_until = t_entry) halts
     host::Symbol     # the catch that took the throw: :boundary_zero under init!,
                      # :overlay under overlay!, :restore under a restore,
                      # :trim and :linearize inside a service's evaluation,
-                     # :loop inside a frame
+                     # :loop inside a step
     cause::C
 end
 
@@ -252,40 +251,39 @@ _phase_text(cursor::CursorFrame) =
     cursor.phase === :evaluation ? "evaluation $(cursor.index)" : string(cursor.phase)
 
 # Design: §13.2, §13.4, D-274, D-429, D-441.
-# A frame's recipe is the halt then `step!` at every pointer, 0 included. The
-# halt restores the header and runs no boundary zero, so frame one's record is
-# still ahead.
+# A step's recipe is the halt then `step!`, from the origin too. The halt restores
+# the header and runs no boundary zero, so the first step's record is still ahead.
 function _host_lines(carrier::StepError)
-    host, boundary, phase = carrier.host, carrier.boundary, _phase_text(carrier.cursor)
+    host, t_entry, phase = carrier.host, carrier.t_entry, _phase_text(carrier.cursor)
     host === :boundary_zero ? (
-        "$phase of the frame from boundary $boundary",
+        "$phase of boundary zero",
         "init!(sim2, condition) under the same condition reproduces it",
         "an interrupt cut boundary zero, so nothing reproduces it; " *
         "init!(sim2, condition) under the same condition runs it again") :
     host === :overlay ? (
-        "$phase of the frame from boundary $boundary",
+        "$phase of the overlay's settling",
         "overlay!(sim2, condition) on the same stopped state reproduces it",
         "an interrupt cut the settling, so nothing reproduces it; " *
         "overlay!(sim2, condition) on the same stopped state runs it again") :
     host === :restore ? (
-        "restoring boundary $boundary",
+        "restoring the state at t = $t_entry",
         "restore!(sim2, cp) of the same checkpoint reproduces it",
         "an interrupt cut the restore, so nothing reproduces it; " *
-        "restore!(sim2, cp) of the same checkpoint resumes from boundary $boundary") :
+        "restore!(sim2, cp) of the same checkpoint resumes from t = $t_entry") :
     host === :trim ? (
-        "$phase of trim! at boundary $boundary",
+        "$phase of trim!",
         "trim!(sim2, problem; baseline, t0) with the same arguments reproduces it",
         "an interrupt cut the trim, so nothing reproduces it; " *
         "trim!(sim2, problem; baseline, t0) with the same arguments runs it again") :
     host === :linearize ? (
-        "$phase of linearize at boundary $boundary",
+        "$phase of linearize",
         "linearize(sim2, tap_set; about, t0) at the same operating point reproduces it",
         "an interrupt cut the linearization, so nothing reproduces it; " *
         "linearize(sim2, tap_set; about, t0) at the same operating point runs it again") :
-    ("$phase of the frame from boundary $boundary",
-     "replay!(sim2, trc); step!(sim2; t_to = $(carrier.t_entry)); step!(sim2) reproduces it",
-     "an interrupt cut the frame, so nothing reproduces it; " *
-     "replay!(sim2, trc); step!(sim2; t_to = $(carrier.t_entry)) resumes from the boundary it " *
+    ("$phase of the step from t = $t_entry",
+     "replay!(sim2, trc); step!(sim2; t_until = $t_entry); step!(sim2) reproduces it",
+     "an interrupt cut the step, so nothing reproduces it; " *
+     "replay!(sim2, trc); step!(sim2; t_until = $t_entry) resumes from the boundary it " *
      "started at")
 end
 
@@ -314,29 +312,26 @@ A nonfinite continuous-state leaf found by the boundary's first act: the sweep
 over `x` immediately after integrate returns, before `x_projection` and before
 the boundary sweep, so the component whose own block diverged is the one named,
 not the innocent downstream one the NaN would reach next. Thrown as a fail-fast
-`DiagnosticError`, and the frame loop's catch site makes it a `StepError`
-species.
+`DiagnosticError`, and the loop's catch site makes it a `StepError` species.
 """
 @diagnostic struct NonfiniteState <: Diagnostic
     path::String
     leaf::String     # the leaf's dotted spelling within the state, `"q"`, `"v[2]"`, `"x"` for a bare scalar (D-438)
     value::Any       # the offending value: NaN, Inf or -Inf
-    t::Float64       # the time the step ended at
-    boundary::Int    # the frame-entry boundary index of the step's frame, as the carrier's
+    t::Float64       # the time the substep ended at
 end
 
 message(d::NonfiniteState) = string(
     _at_path(d.path), ": state leaf `", d.leaf, "` is ",
-    d.value, " at t = ", d.t, ", the end of a step in the frame from boundary ",
-    d.boundary, " — the model diverged; replay to ",
-    d.boundary, " and step! to inspect the frame")
+    d.value, " at t = ", d.t, ", the end of a substep — the model diverged; replay to the ",
+    "step's start and step! to inspect it")
 
 # Design: §10.5, §13.4, D-572.
 """
 A boundary that the run's clock cannot reach. Either the `Float64` nearest it is
 the one the clock already holds, a tie, or it lies past the last position that
 the clock's exact integers can hold. Thrown as a fail-fast `DiagnosticError`
-inside a frame, and the frame loop's catch site makes it a `StepError` species.
+inside a step, and the loop's catch site makes it a `StepError` species.
 """
 @diagnostic struct ClockLimit <: Diagnostic
     reason::Symbol             # :resolution, the tie, or :range, the integers
@@ -350,7 +345,7 @@ message(d::ClockLimit) =
     "$(Float64(abs(d.instant - Rational{BigInt}(d.t)))) s from it, would take the same " *
     "clock, since a `Float64` there moves in steps of $(eps(d.t)) s — an origin nearer 0, or " *
     "longer steps, would keep the two apart (§10.5)" :
-    "the clock stands at t = $(d.t), and the frame that ends at t = $(Float64(d.instant)) " *
+    "the clock stands at t = $(d.t), and the next due instant, t = $(Float64(d.instant)), " *
     "passes the last instant that the clock's exact integers can count from the origin — an " *
     "origin with a smaller denominator, or periods with a coarser common divisor, would " *
     "move it further (§10.5)"
@@ -1484,7 +1479,7 @@ message(d::ServiceLifecycle) =
     d.status === :initialized ?     # the roster's two operations alone are refused here
     "`$(d.op)` while the simulation is `initialized` — a run is open, and its roster is " *
     "fixed until the next door. Close it with `stop!(sim)` then `step!(sim)`, which advances " *
-    "no frame, change the roster, and open the next run with `init!`, or with `restore!` of " *
+    "no step, change the roster, and open the next run with `init!`, or with `restore!` of " *
     "a checkpoint taken first (§11.3, §12.6)" :
     d.status === :built ?
     "`$(d.op)` before `init!`: the simulation is `built`, with no run open — open one with " *
@@ -1547,9 +1542,9 @@ end
 """A deployment parameter outside its constraint, or a grid that does not close."""
 @diagnostic struct DeploymentInvalid <: Diagnostic
     parameter::Symbol
-    reason::Symbol   # :range|:inexact|:not_a_quantity|:missing|:unanchored|:anchor_period|:anchor_offset
+    reason::Symbol   # :range|:inexact|:not_a_quantity|:missing|:both_given|:unanchored|:anchor_period|:anchor_offset
     value::Any = nothing
-    related::Any = nothing                   # the value it is measured against; `Δt_frame`, on the lattices' `:range`, or the derived `Δt_base` where it is on `Δt_frame`
+    related::Any = nothing                   # the value it is measured against
     paths::Vector{String} = String[]         # the unanchored components
     scope::String = ""                       # the anchor's declaring scope path, on the two anchor arms
     key::Union{Nothing,Symbol} = nothing     # the anchor's declaring key, on the two anchor arms
@@ -1665,7 +1660,7 @@ apart from the cases [`loop`](@ref) lists.
 
 `MalformedDatum` is a warning, which never throws. The report is counted in the
 reporting device's [`WriterStatus`](@ref) from the next
-[frame top](@ref g-frame), or in the
+step's start, or in the
 [termination record](@ref g-termination-record)'s residue past the last one.
 """
 struct MalformedDatum <: Warning
@@ -1702,8 +1697,8 @@ end
 
 # Design: §10.4.
 """
-Localization-budget exhaustion: further crossings this frame fire at boundary
-resolution.
+Localization-budget exhaustion: the event's further crossings in the step fire at
+boundary resolution. Reported once per episode, a run of steps with the fault.
 """
 struct ChatteringBudget <: Warning
     path::String
@@ -1714,7 +1709,10 @@ struct ChatteringBudget <: Warning
 end
 
 # Design: §10.6.
-"""Firing-budget exhaustion: the event's further edges at this boundary are lost."""
+"""
+Firing-budget exhaustion: the event's further edges at this boundary are lost.
+Reported once per episode, a run of steps with the fault.
+"""
 struct FiringBudget <: Warning
     path::String
     event::Symbol
@@ -1725,11 +1723,11 @@ end
 
 # Design: §10.2, D-460.
 """
-The floor: a step an adaptive method took at the floor `h_min`, accepted
-although its error test failed (`reason` `:rejected`), or reached once the step
-spent its attempt budget (`:budget`). `t` is the step's start, `h` the floor
-attempt's length, and `attempts` the attempts the step had made. Reported into
-the model's own cell, at most once per frame.
+The floor: a substep an adaptive method took at the floor `h_min`, accepted
+although its error test failed (`reason` `:rejected`), or reached once the substep
+spent its attempt budget (`:budget`). `t` is the substep's start, `h` the floor
+attempt's length, and `attempts` the attempts it had made. Reported into
+the model's own cell once per episode, a run of steps with the fault.
 """
 struct StepFloor <: Warning
     t::Float64
@@ -1830,16 +1828,16 @@ end
 Live staging met by a replay: the trace feeds the drain, so a batch found in a
 cell is taken and dropped rather than applied. The attribution is the cell's, as
 everywhere in this channel, since the emitting site knows whose cell it writes,
-and the payload is what the drop cost: the faces the batch touched, and the
-frame it was staged for. A frame top's take names its own frame; the take at a
-replaying advance's halt names the frame after the halt. Rate-limited by
-construction: the drain takes each cell once per frame, the halt once more per
+and the payload is what the drop cost: the faces the batch touched, and the time
+of the drain that took it, a step's start or the clock at a replaying advance's
+halt. Rate-limited by
+construction: the drain takes each cell once per step, the halt once more per
 advance, and coalescing makes a batch at most one per writer per take, which
 keeps the per-source limit.
 """
 struct ReplayDiscardedStaging <: Warning
     faces::Vector{Symbol}
-    frame::Int
+    t::Float64
 end
 
 # Design: §11.4.
@@ -1869,19 +1867,20 @@ message(d::EntryTypeMismatch) =
     "$(typeof(d.value))$(_staging_remedy(d.declared, d.value)); the entry is discarded (§11.4)"
 message(d::ChatteringBudget) =
     "$(_at_event(d.path, d.event)) exhausted its localization budget $(d.budget) at t = $(d.t) " *
-    "after $(d.count) localizations — further crossings this frame fire at boundary " *
-    "resolution (§10.4)"
+    "after $(d.count) localizations — its further crossings fire at boundary " *
+    "resolution, and are not reported until a step has none (§10.4)"
 message(d::FiringBudget) =
     "$(_at_event(d.path, d.event)) exhausted its firing budget $(d.budget) at t = $(d.t) after " *
-    "$(d.count) firings — its further edges at this boundary are lost (§10.6)"
+    "$(d.count) firings — its further edges at this boundary are lost, and the next steps that lose " *
+    "one are not reported until a step loses none (§10.6)"
 message(d::StepFloor) =
     d.reason === :rejected ?
     "the step from t = $(d.t) was accepted at the floor, $(d.h) s against h_min = " *
     "$(d.h_min) s, though its error test failed in attempt $(d.attempts) — its error is " *
-    "not controlled, and the frame's further floor steps are not reported (§10.2)" :
+    "not controlled, and further floor steps are not reported until a step takes none (§10.2)" :
     "the step from t = $(d.t) spent its attempt budget of $(d.attempts), and its next " *
-    "attempt is at the floor, $(d.h) s against h_min = $(d.h_min) s — the frame's further " *
-    "floor steps are not reported (§10.2)"
+    "attempt is at the floor, $(d.h) s against h_min = $(d.h_min) s — further floor " *
+    "steps are not reported until a step takes none (§10.2)"
 message(d::DebtReanchor) =
     "the pacer forgave $(d.forgiven) s of debt, past the limit of $DEBT_LIMIT s, and re-anchored at " *
     "t = $(d.t) (τ = $(d.τ)) rather than catch up (§10.7)"
@@ -1925,7 +1924,7 @@ message(d::DeviceJoinTimeout) =
     "$(d.who) did not join within $(d.timeout)s at t = $(d.t) (boundary $(d.boundary)) — " *
     "abandoned by name rather than hanging the shutdown tail (§12.4)"
 message(d::ReplayDiscardedStaging) =
-    "$(_faceset(d.faces)) was staged for frame $(d.frame) and discarded — the trace feeds " *
+    "$(_faceset(d.faces)) was staged for the step from t = $(d.t) and discarded — the trace feeds " *
     "the drain under replay, and mixing live writes into one would destroy the property " *
     "replay exists to provide; a session that wants live input is a continuation, after " *
     "the recording's end or `live!` (§12.7)"
@@ -2512,12 +2511,12 @@ scalar or its deployment binding.
 """
 @diagnostic struct CheckpointMismatch <: Diagnostic
     what::Symbol                             # :layout | :port | :root_input | :deployment | :schedule
-                                             # | :scope | :scalar | :frame | :clock
+                                             # | :scope | :scalar | :record | :clock
     path::String = ""                        # the component path: the per-component :layout arms, a
                                              # port, a schedule row and a rate scope (§12.7)
     name::Union{Nothing,Symbol} = nothing    # :layout's :sizes|:paths|:events|:s|:m|:x, the port, the
                                              # root input, the deployment parameter, the row's or
-                                             # scope's column, the writer, or :clock's :t₀|:frame;
+                                             # scope's column, the writer, or :clock's :t₀|:t;
                                              # `nothing` for the list of root inputs, rows or scopes
     expected::Any = nothing                  # the checkpoint's value; :clock's, the recording's
     found::Any = nothing                     # the target's
@@ -2547,7 +2546,7 @@ message(d::CheckpointMismatch) =
     "the checkpoint was taken at `$(d.name)` = $(d.expected) and this " *
     "simulation is bound at $(d.found) — the nine trajectory-determining " *
     "deployment parameters are compared, the schedule with them, never taken as a " *
-    "what-if: a deployment change moves the lattice the state continues on and the times " *
+    "what-if: a deployment change moves the grid the state continues on and the times " *
     "a trace's batches apply at, which is different inputs rather than a modified model " *
     "(§12.7)" :
     d.what === :schedule && d.name === nothing ?
@@ -2575,15 +2574,15 @@ message(d::CheckpointMismatch) =
     d.what === :clock ?
     (d.name === :t₀ ?
      "replay: the recording's origin is t₀ = $(d.expected) and that of the checkpoint given " *
-     "as `from` is $(d.found) — a record applies at its frame on the one grid both share " *
+     "as `from` is $(d.found) — a record applies at its time on the one clock both share " *
      "(§12.7)" :
-     "replay: the checkpoint given as `from` stands at frame $(d.found), outside " *
-     "$(d.expected), the frames the recording covers — the records apply from the frame " *
-     "after it (§12.7)") :
-    d.what === :frame ?
-    "replay: $(d.name)'s record is stamped frame $(d.found), which is outside the " *
-    "recording's own $(d.expected) — a batch replays at the frame ordinal it was drained " *
-    "at, and the trace's `frames` is how far the recording ran (§11.5, §12.7)" :
+     "replay: the checkpoint given as `from` stands at t = $(d.found), outside the " *
+     "recording, which runs from t = $(first(d.expected)) to $(last(d.expected)) (§12.7)") :
+    d.what === :record ?
+    "replay: $(d.name)'s record is stamped t = $(d.found), which is outside the recording's " *
+    "drains, " * (last(d.expected) === nothing ? "of which it has none" :
+                  "from t = $(first(d.expected)) to $(last(d.expected))") *
+    " — a batch replays at the time it was drained at (§11.5, §12.7)" :
     d.what === :root_input ?
     (d.name === nothing ?
      "the checkpoint records the root input-face list $(_faceset(d.expected)) and this " *
@@ -2597,26 +2596,6 @@ message(d::CheckpointMismatch) =
                        _checkpoint_cell(d.expected), _checkpoint_cell(d.found)) :
     _checkpoint_layout(_checkpoint_subject(d), repr(d.expected), repr(d.found))
 
-# Design: §12.4, §12.6, §14.
-"""
-`checkpoint` on a simulation or a model, or `restore!` of a state on any of its
-forms, not at the rest a frame top leaves — the state a stop before a frame top
-leaves, or a state read off the grid.
-"""
-@diagnostic struct CheckpointMidFrame <: Diagnostic
-    t::Float64                               # the clock
-    t_frame::Float64                         # the top of the frame it stands in
-    frame::Int                               # the frame index
-end
-message(d::CheckpointMidFrame) =
-    "a checkpoint is the state at a frame top, and this clock is " *
-    (d.frame == 0 && d.t < d.t_frame ? "at t = $(d.t), before the origin t₀ = $(d.t_frame)" :
-     "at t = $(d.t), inside frame $(d.frame) and short of its top at t = $(d.t_frame)") *
-    " — a stop at any boundary before the frame top, a `t*` or a step end, abandons the " *
-    "frame's remainder. `checkpoint` reads a run stopped at a frame top (`t_end`, a stop " *
-    "request read at a frame top, or `stop!`), and `restore!` takes a `ModelState` read " *
-    "at one (§12.4, §12.6, D-274, D-319)"
-
 # Design: §11.5, §12.7.
 """A recorded writer schema naming faces the target model does not export as root inputs."""
 @diagnostic struct ReplaySchemaMismatch <: Diagnostic
@@ -2629,17 +2608,17 @@ message(d::ReplaySchemaMismatch) =
     "replay: $(d.writer)'s recorded schema $(_faceset(d.schema)) names " *
     "$(_namelist(d.unknown)), which this model does not export as a root input — its root " *
     "inputs are $(_faceset(d.faces)). A recorded schema is validated against the target's " *
-    "own faces before the first frame, because the positional records mean nothing without " *
+    "own faces before the first step, because the positional records mean nothing without " *
     "it (§11.5, §12.7)"
 
 # Design: §12.7.
 """A record position past the writer's recorded schema, so it resolves to no face."""
 @diagnostic struct ReplayUnknownFace <: Diagnostic
     position::Int
-    frame::Int                               # the frame ordinal the record replays at
+    t::Float64                               # the time of the record's drain
     writer::String                           # the trace's writer tag
 end
 message(d::ReplayUnknownFace) =
-    "replay: the frame-$(d.frame) record for $(d.writer) touches position $(d.position), which " *
+    "replay: the record of t = $(d.t) for $(d.writer) touches position $(d.position), which " *
     "its recorded schema does not reach — a sparse record is a position against that " *
     "schema, and nothing else resolves it (§11.5, §12.7)"
