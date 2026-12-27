@@ -3,7 +3,7 @@
 
 # A device that stages once from its own task and departs (§12.4(6)'s voluntary
 # exit): deterministic in *what* it stages — which is what a replay test can
-# assert — never in when, the frame a wall-clock task reaches being exactly the
+# assert — never in when, the step a wall-clock task reaches being exactly the
 # scheduler-determined timing §11.1 indicts.
 mutable struct Nudge <: AbstractDevice
     face::String
@@ -43,27 +43,28 @@ table_inputs(sim, cp::Checkpoint) =
 
 function trace_recording()
     @testset "one sparse record per drained batch, against the writer's schema (§11.5, D-176)" begin
-        sim = Simulation(three_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(three_root_inputs(); h_max = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
-        @test isempty(trace(sim).batches) && trace(sim).frames == 0
+        trc = trace(sim)
+        @test isempty(trc.batches) && trc.last_drain === nothing && trc.last_boundary === 0.0
 
         stage!(sim, "b" => 1.0)
         step!(sim)
         trc = trace(sim)
         batch = only(trc.batches)
-        @test batch.frame == 1                     # the drain precedes the frame increment
+        @test batch.t === 0.0                      # the drain's clock, the start of the step
         @test batch.writer == 1                    # the harness writer, sole writer here
         @test first(trc.schemas[batch.writer]) == "harness"
         (position, v) = only(batch.entries)        # sparse: the touched position alone
         @test position == 2 && v === 1.0       # `b` is position 2 of {a, b, c}
         @test recorded_faces(trc, batch) == [:b]
-        @test trc.frames == 1
+        @test trc.last_drain === 0.0 && trc.last_boundary === 0.1
 
-        # A frame nobody staged into records nothing and still advances the count:
-        # `frames` is the recording's length, not its batch count.
+        # A step nobody staged into records nothing and still moves both times,
+        # which say how far the recording ran.
         step!(sim)
         trc = trace(sim)
-        @test length(trc.batches) == 1 && trc.frames == 2
+        @test length(trc.batches) == 1 && trc.last_drain === 0.1 && trc.last_boundary === 0.2
 
         # A merged batch is recorded once, coalesced (§11.4): the drain is where the
         # conversion happens because the drained tuple is the coalesced truth.
@@ -71,17 +72,17 @@ function trace_recording()
         stage!(sim, "c" => 2.0, "a" => 3.0)
         step!(sim)
         batch = last(trace(sim).batches)
-        @test batch.frame == 3 && recorded_faces(trace(sim), batch) == [:a, :c]
+        @test batch.t === 0.2 && recorded_faces(trace(sim), batch) == [:a, :c]
         @test [v for (_, v) in batch.entries] == [3.0, 2.0]
 
-        # The quiet frame stays free: the trace's drain count is one field write,
+        # The quiet step stays free: the trace's last drain is one field write,
         # and nothing is recorded where nothing was drained (§11.1, D-260).
         drain!(sim)
         @test allocated_bytes(drain!, sim) == 0
     end
 
     @testset "the header is the post-sequence checkpoint (§11.5, §12.6, D-274)" begin
-        sim = Simulation(boundary_movers(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(boundary_movers(); h_max = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (sig = 1.0, e = 2.0)))
         header = trace(sim).header
         @test header isa Checkpoint
@@ -97,9 +98,9 @@ function trace_recording()
         @test all(x !== y || isempty(x)
                   for (x, y) in zip(values(header.state.table.blocks), values(latest(sim).table.blocks)))
         @test header.state.prior == [true]
-        # the clock in full: frame 0, one publication behind it
+        # the clock in full, one publication behind it
         @test header.state.t === 0.0 && header.state.t₀ === 0//1
-        @test header.frame == 0 && header.boundary == 1 == sim.run.boundary
+        @test header.boundary == 1 == sim.run.boundary
 
         # The root inputs ride in the table as resolved values (§11.5): neither
         # face is ever staged, so no batch would carry them and replay would have
@@ -119,7 +120,7 @@ function trace_recording()
     end
 
     @testset "the kill switch, and the clearing at `init!` (§11.5, D-029)" begin
-        off = Simulation(three_root_inputs(); Δt_frame = 1//10)
+        off = Simulation(three_root_inputs(); h_max = 1//10)
         init!(off, set(u = (a = 0.0, b = 0.0, c = 0.0)); trace = false)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} trace(off))
         @test d.call === :trace && d.reason === :disabled
@@ -129,23 +130,23 @@ function trace_recording()
 
         # Before the first `init!` there is no header, so there is no recording, and
         # the refusal is the one an advance entry gives (§12.6).
-        sim = Simulation(three_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(three_root_inputs(); h_max = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
         @test d.op === :trace && d.status === :built
 
         init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
         stage!(sim, "a" => 1.0)
         step!(sim)
-        @test length(trace(sim).batches) == 1 && trace(sim).frames == 1
+        @test length(trace(sim).batches) == 1 && trace(sim).last_drain === 0.0
         # A re-run is a new trajectory: the trace is cleared and its header retaken.
         init!(sim, set(u = (a = 5.0, b = 0.0, c = 0.0)))
         trc = trace(sim)
-        @test isempty(trc.batches) && trc.frames == 0
+        @test isempty(trc.batches) && trc.last_drain === nothing
         @test table_inputs(sim, trc.header) == Pair{Symbol,Any}[:a => 5.0, :b => 0.0, :c => 0.0]
     end
 
     @testset "`trace` is refused while the simulation runs, and legal once the run returns (§11.5, §12.6, D-543)" begin
-        sim = Simulation(armed(); Δt_frame = 1//100)
+        sim = Simulation(armed(); h_max = 1//100)
         attach!(sim, TailProbe(), NoClaim())   # the loop yields every 1 ms (§12.2)
         init!(sim, set(u = (in = 0.0,)))
         task = Threads.@spawn run!(sim; t_end = 3.0e5)
@@ -163,7 +164,7 @@ function trace_recording()
     end
 
     @testset "the door fixes the writer set, and a closed run's trace stays as it ended (§11.5, D-524)" begin
-        sim = Simulation(three_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(three_root_inputs(); h_max = 1//10)
         dev = Pad("d")
         handle = attach!(sim, dev, Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
@@ -171,24 +172,23 @@ function trace_recording()
         step!(sim)
         stage!(sim, "b" => 2.0)
         stage!(handle, "a" => 5.0)
-        step!(sim)                                   # frame 2, in the drain's own order
+        step!(sim)                                   # the second, in the drain's own order
         trc = trace(sim)
         @test trc.schemas == ["device 1 (Pad)" => [:a], "harness" => [:b, :c]]
         # A position counts from the writer's own schema: 1 is `a` and then `b`.
-        @test trc.batches == [TraceBatch(1, 2, Pair{Int,Any}[1 => 1.0]),
-                              TraceBatch(2, 1, Pair{Int,Any}[1 => 5.0]),
-                              TraceBatch(2, 2, Pair{Int,Any}[1 => 2.0])]
+        @test trc.batches == [TraceBatch(0.0, 2, Pair{Int,Any}[1 => 1.0]),
+                              TraceBatch(0.1, 1, Pair{Int,Any}[1 => 5.0]),
+                              TraceBatch(0.1, 2, Pair{Int,Any}[1 => 2.0])]
         @test [recorded_faces(trc, batch) for batch in trc.batches] == [[:b], [:a], [:b]]
-        # The ordinal a record carries is the trace's own drain count (D-260):
-        # advanced at the top of the drain, one per frame, so after two frames
-        # it is the clock's frame and the last batch's `frame` is it.
-        @test trc.frames == 2 == sim.run.frame
+        # The time a record carries is the trace's own last drain (D-260), written
+        # ahead of the drain's records.
+        @test trc.last_drain === 0.1 === last(trc.batches).t
 
         # A device that stays rostered records into the next run's trace.
         init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
         stage!(handle, "a" => 6.0)
         step!(sim)
-        @test trace(sim).batches == [TraceBatch(1, 1, Pair{Int,Any}[1 => 6.0])]
+        @test trace(sim).batches == [TraceBatch(0.0, 1, Pair{Int,Any}[1 => 6.0])]
         trc = trace(sim)
 
         # A roster change after the run leaves its trace alone, and the next
@@ -200,7 +200,7 @@ function trace_recording()
         stage!(sim, "a" => 7.0)
         step!(sim)
         @test trace(sim).schemas == ["harness" => [:a, :b, :c]]
-        @test only(trace(sim).batches) == TraceBatch(1, 1, Pair{Int,Any}[1 => 7.0])
+        @test only(trace(sim).batches) == TraceBatch(0.0, 1, Pair{Int,Any}[1 => 7.0])
     end
 end
 
@@ -228,22 +228,22 @@ recorded_kinds() = Group((; k = RecordedKinds());
                          input_wires = ("p" => "k/p", "e" => "k/e", "b" => "k/b", "v" => "k/v"))
 kinds_zero() = set(u = (p = PaddedLevel(false, 0.0), e = IDLE, b = false, v = SVector(0.0, 0.0, 0.0)))
 
-# The value frame `k` stages on each face, distinct from frame to frame.
+# The value step `k` stages on each face, distinct from step to step.
 kind_value(face, k) = face === :p ? PaddedLevel(isodd(k), k / 7) :
                       face === :e ? ModePhase(k % 3) :
                       face === :b ? iseven(k) : SVector(Float64(k), -k / 3, k / 9)
 
-# Stages each frame's faces from the harness and steps it, and returns the
-# records the trace must then hold: one per frame, positions in schema order.
-function record_kinds!(sim, frame_faces)
+# Stages each step's faces from the harness and takes it, and returns the
+# records the trace must then hold: one per step, positions in schema order.
+function record_kinds!(sim, step_faces)
     schema = [:p, :e, :b, :v]
     expected = TraceBatch[]
-    for faces in frame_faces
-        k = sim.run.frame + 1
+    for faces in step_faces
+        k, t = sim.model.steps + 1, latest(sim).t
         stage!(sim, (String(face) => kind_value(face, k) for face in faces)...)
         step!(sim)
         positions = sort!([findfirst(==(face), schema) for face in faces])
-        push!(expected, TraceBatch(k, 1, Pair{Int,Any}[i => kind_value(schema[i], k) for i in positions]))
+        push!(expected, TraceBatch(t, 1, Pair{Int,Any}[i => kind_value(schema[i], k) for i in positions]))
     end
     expected
 end
@@ -256,7 +256,7 @@ stage_four!(sim, k) = stage!(sim, "a" => k + 0.5, "b" => -Float64(k), "c" => k /
 
 function trace_storage()
     @testset "each value decodes in its declared type, across a page a record fills exactly or misses by a byte (§11.5, D-543)" begin
-        sim = Simulation(recorded_kinds(); Δt_frame = 1//10)
+        sim = Simulation(recorded_kinds(); h_max = 1//10)
         all_faces, pev = [:p, :e, :b, :v], [:p, :e, :v]
         # A record of every face is 16 + 20 + 8 + 5 + 28 = 77 bytes, and one of
         # `p`, `e` and `v` 72: 13 616 of the first and two of the second fill a
@@ -274,7 +274,7 @@ function trace_storage()
               sim.run.trace.page_bytes
         @test length(sim.run.trace.pages) == 2
         trc = trace(sim)
-        @test trc.batches == expected && trc.frames == 13_619
+        @test trc.batches == expected && trc.last_boundary === 1361.9
         @test [typeof(v) for (_, v) in trc.batches[1].entries] ==
               [PaddedLevel, ModePhase, Bool, SVector{3,Float64}]
 
@@ -289,62 +289,64 @@ function trace_storage()
     end
 
     @testset "a drain that records allocates nothing: a dense writer, one face of 300, and a replayed record (§9.8, §11.5, D-543)" begin
-        sim = Simulation(four_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(four_root_inputs(); h_max = 1//10)
         init!(sim, four_zero())
         stage_four!(sim, 1); drain!(sim)    # warm the writer's write
         stage_four!(sim, 2)
         @test allocated_bytes(drain!, sim) == 0
-        @test last(trace(sim).batches) == TraceBatch(2, 1, Pair{Int,Any}[1 => 2.5, 2 => -2.0,
-                                                                         3 => 2 / 3, 4 => 0.25])
+        @test last(trace(sim).batches) == TraceBatch(0.0, 1, Pair{Int,Any}[1 => 2.5, 2 => -2.0,
+                                                                           3 => 2 / 3, 4 => 0.25])
 
         # 300 root faces, of `test_dataplane.jl`'s wide surface
-        wide = Simulation(wide_root_inputs(150); Δt_frame = 1//10)
+        wide = Simulation(wide_root_inputs(150); h_max = 1//10)
         init!(wide, wide_zero(150))
         stage!(wide, "a7" => 1.0); drain!(wide)
         stage!(wide, "b120" => -2.0)
         @test allocated_bytes(drain!, wide) == 0
         faces = last(only(trace(wide).schemas))
         @test last(trace(wide).batches) ==
-              TraceBatch(2, 1, Pair{Int,Any}[findfirst(==(:b120), faces) => -2.0])
+              TraceBatch(0.0, 1, Pair{Int,Any}[findfirst(==(:b120), faces) => -2.0])
 
-        # A replay halted at frame 2 re-records frames 3 and 4 at their tops.
-        source = Simulation(four_root_inputs(); Δt_frame = 1//10)
+        # A replay halted at 0.2 s re-records the batch it stands at, and the next
+        # one once the clock is there.
+        source = Simulation(four_root_inputs(); h_max = 1//10)
         init!(source, four_zero())
         for k in 1:6
             stage_four!(source, k)
             step!(source)
         end
         recording = trace(source)
-        target = Simulation(four_root_inputs(); Δt_frame = 1//10)
+        target = Simulation(four_root_inputs(); h_max = 1//10)
         init!(target, four_zero())
         replay!(target, recording)
-        step!(target; frames = 2)
+        step!(target; steps = 2)
         hooks = LoopHooks(target, nothing, String[])
-        frame_top!(hooks)
-        @test allocated_bytes(frame_top!, hooks) == 0
+        step_start!(hooks)
+        target.model.exec.clock.t = 0.3
+        @test allocated_bytes(step_start!, hooks) == 0
         @test trace(target).batches == recording.batches[1:4]
     end
 
-    @testset "a replayed frame past 511 allocates nothing, nor does a stepped one, a device rostered (§9.8, §12.7)" begin
-        # A frame number past 511 would be boxed by a call dispatched at run time.
-        # The recording holds frames and no batch.
-        source = Simulation(four_root_inputs(); Δt_frame = 1//10)
+    @testset "a replayed step past 511 allocates nothing, nor does a call that takes one, a device rostered (§9.8, §12.7)" begin
+        # A count of steps past 511 would be boxed by a call dispatched at run time.
+        # The recording holds steps and no batch.
+        source = Simulation(four_root_inputs(); h_max = 1//10)
         init!(source, four_zero())
-        step!(source; frames = 1200)
+        step!(source; steps = 1200)
         recording = trace(source)
-        target = Simulation(four_root_inputs(); Δt_frame = 1//10)
+        target = Simulation(four_root_inputs(); h_max = 1//10)
         attach!(target, Pad("a"), Enumerated("a"))
         init!(target, four_zero())
         replay!(target, recording)
-        step!(target; frames = 1100)
+        step!(target; steps = 1100)
         hooks = LoopHooks(target, nothing, String[])
-        frame_top!(hooks)
-        @test allocated_bytes(frame_top!, hooks) == 0
+        step_start!(hooks)
+        @test allocated_bytes(step_start!, hooks) == 0
         replay!(target, recording)
-        step!(target; frames = 1100)
+        step!(target; steps = 1100)
         step!(target)
         @test allocated_bytes(step!, target) == 0          # its late discard too
-        @test mode(target) === :replay && target.run.frame == 1102
+        @test mode(target) === :replay && latest(target).t === 110.2
     end
 end
 
@@ -365,16 +367,16 @@ sampled_root(k) = Group((; l = SampledLoop(; ctl_rate = Relative(k)));
                         input_wires = ("ref" => "l/ref"))
 
 sampled_session(k) = begin
-    sim = Simulation(sampled_root(k); Δt_frame = 1//10, Δt_base = 1//10)
+    sim = Simulation(sampled_root(k); h_max = 1//10, Δt_base = 1//10)
     init!(sim, set(u = (ref = 0.0,)))
     stage!(sim, "ref" => 1.0)
-    step!(sim; frames = 2)
+    step!(sim; steps = 2)
     sim
 end
 
-# A short recorded session over `three_root_inputs()`: two frames, one batch each.
+# A short recorded session over `three_root_inputs()`: two steps, one batch each.
 function recorded_session()
-    sim = Simulation(three_root_inputs(); Δt_frame = 1//10)
+    sim = Simulation(three_root_inputs(); h_max = 1//10)
     init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
     stage!(sim, "b" => 1.0)
     step!(sim)
@@ -384,13 +386,13 @@ function recorded_session()
 end
 
 # A recording's header and schemas behind a hand-built record list: the entry
-# pass is what the assertions are about, so only the batches vary.
-rebatch(trc, batches, frames) =
-    Trace(trc.header, copy(trc.schemas), batches, frames)
+# pass is what the assertions are about, so only the batches vary, and the schemas.
+rebatch(trc, batches, schemas = copy(trc.schemas)) =
+    Trace(trc.header, schemas, batches, trc.end_times, trc.last_drain, trc.last_boundary)
 
 # A fresh, initialized target of the recording's own build.
 function replay_target()
-    sim = Simulation(three_root_inputs(); Δt_frame = 1//10)
+    sim = Simulation(three_root_inputs(); h_max = 1//10)
     init!(sim, set(u = (a = 0.0, b = 0.0, c = 0.0)))
     sim
 end
@@ -408,83 +410,71 @@ function trace_entry_pass()
 
         # An extra component moves the path list and the cell-size list, and
         # both are `:layout`.
-        err = failure(() -> _compile_feed(Simulation(extra_component(); Δt_frame = 1//10, Δt_base = 1//10), trc))
+        err = failure(() -> _compile_feed(Simulation(extra_component(); h_max = 1//10, Δt_base = 1//10), trc))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
         d = only(d for d in diagnostics(err) if d.name === :paths)
         @test d.what === :layout && d.expected == ["s", "g"] && d.found == ["s", "g", "k"]
         d = only(d for d in diagnostics(err) if d.name === :sizes)
         @test d.what === :layout && all(size -> last(size) > 0, [d.expected; d.found])
 
-        # The seven trajectory-determining parameters, one assertion each where the
-        # keyword is independently settable. `Δt_frame` moves the default bound
-        # with it, so the collection carries both, the bound compared resolved
-        # (D-449). The model is continuous, so neither run binds a base tick and
-        # none differs (D-484).
-        err = failure(() -> _compile_feed(Simulation(three_root_inputs(); Δt_frame = 1//20), trc))
-        d = only(x for x in diagnostics(err) if x.name === :Δt_frame)
-        @test d.what === :deployment && d.expected === 1//10 && d.found === 1//20
-        @test !any(x -> x.name === :Δt_base, diagnostics(err))
-        d = only(x for x in diagnostics(err) if x.name === :h_max)
-        @test d.what === :deployment && d.expected === 1//10 && d.found === 1//20
-        # The bound alone: the same frame in two steps, and a bound above the
-        # frame, which is the recording's own trajectory and passes.
-        err = failure(() -> _compile_feed(
-            Simulation(three_root_inputs(); Δt_frame = 1//10, h_max = 1//20), trc))
+        # The trajectory-determining parameters, one assertion each. The model is
+        # continuous, so no run binds a base tick and none differs (D-484).
+        err = failure(() -> _compile_feed(Simulation(three_root_inputs(); h_max = 1//20), trc))
         d = only(diagnostics(err))
         @test d.what === :deployment && d.name === :h_max && d.expected === 1//10 &&
               d.found === 1//20
-        @test _compile_feed(Simulation(three_root_inputs(); Δt_frame = 1//10, h_max = 1), trc) !==
-              nothing
-        # The algorithm alone: the same frame under another method, compared as
+        # The algorithm alone: the same bound under another method, compared as
         # one value (D-442).
         err = failure(() -> _compile_feed(
-            Simulation(three_root_inputs(); Δt_frame = 1//10, algorithm = Heun()), trc))
+            Simulation(three_root_inputs(); h_max = 1//10, algorithm = Heun()), trc))
         d = only(diagnostics(err))
         @test d.what === :deployment && d.name === :algorithm && d.expected == RK4() &&
               d.found == Heun()
 
         err = failure(() -> _compile_feed(
-            Simulation(three_root_inputs(); Δt_frame = 1//10, localization_budget = 4), trc))
+            Simulation(three_root_inputs(); h_max = 1//10, localization_budget = 4), trc))
         d = only(diagnostics(err))
         @test d.what === :deployment && d.name === :localization_budget
         @test d.expected == 8 && d.found == 4
 
         err = failure(() -> _compile_feed(
-            Simulation(three_root_inputs(); Δt_frame = 1//10, firing_budget = 2), trc))
+            Simulation(three_root_inputs(); h_max = 1//10, firing_budget = 2), trc))
         d = only(diagnostics(err))
         @test d.what === :deployment && d.name === :firing_budget
         @test d.expected == 4 && d.found == 2
 
         # The clock is restored rather than compared (§12.7).
-        @test _compile_feed(Simulation(three_root_inputs(); Δt_frame = 1//10), trc) isa ReplayFeed
+        @test _compile_feed(Simulation(three_root_inputs(); h_max = 1//10), trc) isa ReplayFeed
     end
 
     @testset "a time quantity compares by its exact value: two that round to one Float64 are two deployments, and replay! refuses one's recording in the other (§9.2, §12.7, D-454)" begin
         # Each quantity beside a spelling of its own nearest `Float64`: the two
         # convert to one float, and they compare and hash apart.
         feedback_build = build(feedback_model())
-        for (name, exact) in ((:Δt_frame, 1//10), (:Δt_base, 1//10), (:h_max, 1//30))
+        for (name, exact) in ((:Δt_base, 1//10), (:h_max, 1//30))
             spelled = Rational(Float64(exact))
             deployed(value) = Deployment(feedback_build;
-                                         merge((; Δt_frame = 1//10), NamedTuple{(name,)}((value,)))...)
+                                         merge((; h_max = 1//30), NamedTuple{(name,)}((value,)))...)
             (a, b) = (deployed(exact), deployed(spelled))
             @test getfield(a, name) === exact && getfield(b, name) === spelled &&
                   Float64(getfield(a, name)) === Float64(getfield(b, name))
             @test a != b && hash(a) != hash(b)
         end
-        # At a 1 s frame, a third takes three steps a frame and its binary
+        # Between ticks 1 s apart, a third takes three steps and its binary
         # fraction, just below a third, takes four: two trajectories.
+        ticked() = Group((; loop = feedback_model(), tick = TickCounter());
+                         input_wires = ("ref" => "loop/ref",))
         runs = map((1//3, Rational(1/3))) do h_max
-            sim = Simulation(feedback_model(); Δt_frame = 1, h_max)
+            sim = Simulation(ticked(); Δt_base = 1, h_max)
             init!(sim, set(u = (ref = 0.7,)))
             run!(sim; t_end = 5.0)
             sim
         end
-        @test (runs[1].run.frame, runs[2].run.frame) == (5, 5)
-        @test runs[2].run.boundary - runs[1].run.boundary == 5   # one more step a frame
-        @test maximum(abs.(state(runs[1], "plant").q .- state(runs[2], "plant").q)) > 0.01
+        @test (latest(runs[1]).t, latest(runs[2]).t) === (5.0, 5.0)
+        @test runs[2].run.boundary - runs[1].run.boundary == 5   # one more step a tick
+        @test maximum(abs.(state(runs[1], "loop/plant").q .- state(runs[2], "loop/plant").q)) > 0.01
         # The recording of one is refused in the other, by the bound's exact values.
-        twin = Simulation(feedback_model(); Δt_frame = 1, h_max = Rational(1/3))
+        twin = Simulation(ticked(); Δt_base = 1, h_max = Rational(1/3))
         d = only(diagnostics(failure(() -> replay!(twin, trace(runs[1])))))
         @test d isa CheckpointMismatch && d.what === :deployment && d.name === :h_max &&
               d.expected === 1//3 && d.found === Rational(1/3)
@@ -513,8 +503,7 @@ function trace_entry_pass()
         # The header rebuilt with one foreign name in the harness schema: the
         # positional records are meaningless without the schema, so the schema is
         # what has to agree with this model.
-        bent = Trace(trc.header, [("harness" => [:a, :zzz, :c])],
-                     copy(trc.batches), trc.frames)
+        bent = rebatch(trc, copy(trc.batches), ["harness" => [:a, :zzz, :c]])
         err = failure(() -> _compile_feed(replay_target(), bent))
         d = only(diagnostics(err))
         @test err isa DiagnosticError && d isa ReplaySchemaMismatch
@@ -524,8 +513,7 @@ function trace_entry_pass()
         # The header's own disagreements come first and alone: a trace that is both
         # schema-bent and entry-bent reports the schema, because a record resolved
         # through a contradicted schema would report noise (§12.7's two stages).
-        bad = Trace(trc.header, copy(bent.schemas),
-                    [TraceBatch(1, 1, Pair{Int,Any}[9 => 1.0])], 1)
+        bad = rebatch(bent, [TraceBatch(0.0, 1, Pair{Int,Any}[9 => 1.0])])
         @test kinds(failure(() -> _compile_feed(replay_target(), bad))) == [ReplaySchemaMismatch]
     end
 
@@ -534,67 +522,71 @@ function trace_entry_pass()
         # Three bad records in one trace: a position past the schema's end, a
         # position below its start, and a batch naming a writer the schema list does
         # not have — which is the same failure with the tag spelled positionally.
-        bad = rebatch(trc, [TraceBatch(1, 1, Pair{Int,Any}[7 => 1.0]),
-                            TraceBatch(2, 1, Pair{Int,Any}[0 => 1.0, 2 => 5.0]),
-                            TraceBatch(2, 9, Pair{Int,Any}[1 => 1.0])], 2)
+        bad = rebatch(trc, [TraceBatch(0.0, 1, Pair{Int,Any}[7 => 1.0]),
+                            TraceBatch(0.1, 1, Pair{Int,Any}[0 => 1.0, 2 => 5.0]),
+                            TraceBatch(0.1, 9, Pair{Int,Any}[1 => 1.0])])
         err = failure(() -> _compile_feed(replay_target(), bad))
         @test err isa DiagnosticError && all(d isa ReplayUnknownFace for d in diagnostics(err))
-        @test [(d.position, d.frame, d.writer) for d in diagnostics(err)] ==
-              [(7, 1, "harness"), (0, 2, "harness"), (1, 2, "writer #9")]
+        @test [(d.position, d.t, d.writer) for d in diagnostics(err)] ==
+              [(7, 0.0, "harness"), (0, 0.1, "harness"), (1, 0.1, "writer #9")]
 
         # An unconvertible recorded value is not a face problem: the face is known
         # and the *value* is what the target's compiled scatter cannot take.
         err = failure(() -> _compile_feed(
-            replay_target(), rebatch(trc, [TraceBatch(1, 1, Pair{Int,Any}[1 => "x"])], 1)))
+            replay_target(), rebatch(trc, [TraceBatch(0.0, 1, Pair{Int,Any}[1 => "x"])])))
         d = only(diagnostics(err))
         @test d isa CheckpointMismatch && d.what === :root_input
         @test d.name === :a && d.expected === Float64 && d.found == "x"
     end
 
-    @testset "a frame ordinal outside the recording's own length is refused (§12.7)" begin
-        trc = recorded_session()
-        # The drain visits each frame of `1:frames` exactly once, so a record stamped
-        # outside that range names a frame that never comes round: under an exactly
-        # keyed cursor it would silently never apply. Both misses collect, named by
-        # the writer whose schema the record was written under.
-        bad = rebatch(trc, [TraceBatch(0, 1, Pair{Int,Any}[1 => 9.0]),
-                            TraceBatch(99, 1, Pair{Int,Any}[1 => 9.0])], 2)
+    @testset "a record timed outside the recording's drains is refused (§12.7)" begin
+        trc = recorded_session()                    # drains at 0 and 0.1 s, its end at 0.2 s
+        # A record applies at the first step's start that reaches its time, so one
+        # timed past the last drain would never apply, though the recording ran on
+        # to 0.2 s, and one timed before the header would apply at none of the
+        # recording's drains. Both misses collect, named by the writer whose schema
+        # the record was written under.
+        bad = rebatch(trc, [TraceBatch(-0.1, 1, Pair{Int,Any}[1 => 9.0]),
+                            TraceBatch(0.2, 1, Pair{Int,Any}[1 => 9.0])])
         err = failure(() -> _compile_feed(replay_target(), bad))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
-        @test all(d -> d.what === :frame && d.name === :harness && d.expected == 1:2,
+        @test all(d -> d.what === :record && d.name === :harness && d.expected === (0.0, 0.1),
                   diagnostics(err))
-        @test [d.found for d in diagnostics(err)] == [0, 99]
+        @test [d.found for d in diagnostics(err)] == [-0.1, 0.2]
 
         # With no schema to name the writer either, the tag is spelled positionally —
-        # and the frame is the one fault reported, the record being unreachable.
+        # and the time is the one fault reported, the record being unreachable.
         d = only(diagnostics(failure(() -> _compile_feed(replay_target(),
-                    rebatch(trc, [TraceBatch(0, 9, Pair{Int,Any}[1 => 9.0])], 2)))))
-        @test d isa CheckpointMismatch && d.what === :frame && d.name === Symbol("writer #9")
+                    rebatch(trc, [TraceBatch(-0.1, 9, Pair{Int,Any}[1 => 9.0])])))))
+        @test d isa CheckpointMismatch && d.what === :record && d.name === Symbol("writer #9")
 
-        # A trace a restore opened starts at the checkpoint's frame: a record
-        # stamped at or before it is behind the feed and never comes round either.
+        # A trace a restore opened starts at the checkpoint's time: a record
+        # timed before it is behind the feed and never comes round either.
         replayed = replay_target()
         replay!(replayed, trc)
         run!(replayed)
-        opened = Simulation(three_root_inputs(); Δt_frame = 1//10)
+        opened = Simulation(three_root_inputs(); h_max = 1//10)
         restore!(opened, checkpoint(replayed))
+        early = [TraceBatch(t, 1, Pair{Int,Any}[1 => 9.0]) for t in (0.0, 0.1, 0.2)]
+        # …and before its first step it covers no drain at all.
+        err = failure(() -> _compile_feed(replay_target(), rebatch(trace(opened), early)))
+        @test [(d.expected, d.found) for d in diagnostics(err)] ==
+              [((0.2, nothing), t) for t in (0.0, 0.1, 0.2)]
+        step!(opened)
         late = trace(opened)
-        @test late.header.frame == 2
-        bad = rebatch(late, [TraceBatch(1, 1, Pair{Int,Any}[1 => 9.0]),
-                             TraceBatch(2, 1, Pair{Int,Any}[1 => 9.0]),
-                             TraceBatch(3, 1, Pair{Int,Any}[1 => 9.0])], 3)
-        err = failure(() -> _compile_feed(replay_target(), bad))
+        @test late.header.state.t === 0.2 === late.last_drain
+        err = failure(() -> _compile_feed(replay_target(), rebatch(late, early)))
         @test err isa DiagnosticError &&
-              all(d -> d isa CheckpointMismatch && d.what === :frame && d.expected == 3:3,
+              all(d -> d isa CheckpointMismatch && d.what === :record && d.expected === (0.2, 0.2),
                   diagnostics(err))
-        @test [d.found for d in diagnostics(err)] == [1, 2]
+        @test [d.found for d in diagnostics(err)] == [0.0, 0.1]
     end
 
     @testset "a valid trace normalizes to typed records, in drain order (§12.7, D-101)" begin
         trc = recorded_session()
         target = replay_target()
         feed = _compile_feed(target, trc)
-        @test [record.frame for record in feed.records] == [1, 2]
+        @test [record.t for record in feed.records] == [0.0, 0.1]
         @test feed.next == 1 && length(feed.records) == 2
 
         # The records *are* the recording, applied to this build's cells: sparse, so
@@ -611,7 +603,7 @@ function trace_entry_pass()
         # A continuation's trace holds two schema sets, the recording's and its own
         # run's, and each record resolves through its own (D-524): `b` is position
         # 2 of the first set's harness and position 1 of the second's.
-        session = Simulation(three_root_inputs(); Δt_frame = 1//10)
+        session = Simulation(three_root_inputs(); h_max = 1//10)
         attach!(session, Pad("d"), Enumerated("a"); required = false)
         replay!(session, trc)
         run!(session)
@@ -625,10 +617,10 @@ function trace_entry_pass()
         apply_record!(feed, last(feed.records))
         @test cells() == (2.0, 2.0, 3.0)
 
-        # One frame's records apply in writer order, whatever order a hand-built
+        # One drain's records apply in writer order, whatever order a hand-built
         # trace lists them in. Writers 1 and 3 share `b`, so the order decides it.
-        swapped = rebatch(continued, [TraceBatch(1, 3, Pair{Int,Any}[1 => 9.0]),
-                                      TraceBatch(1, 1, Pair{Int,Any}[2 => 8.0])], 1)
+        swapped = rebatch(continued, [TraceBatch(0.0, 3, Pair{Int,Any}[1 => 9.0]),
+                                      TraceBatch(0.0, 1, Pair{Int,Any}[2 => 8.0])])
         feed = _compile_feed(target, swapped)
         @test [record.writer for record in feed.records] == [1, 3]
         foreach(record -> apply_record!(feed, record), feed.records)
@@ -636,7 +628,7 @@ function trace_entry_pass()
 
         # A replay from the simulation's own state inherits the recording's schemas
         # too, so the trace it leaves replays under any roster.
-        joined = Simulation(three_root_inputs(); Δt_frame = 1//10)
+        joined = Simulation(three_root_inputs(); h_max = 1//10)
         attach!(joined, Pad("d"), Enumerated("a"); required = false)
         init!(joined, set(u = (a = 0.0, b = 0.0, c = 0.0)))
         replay!(joined, trc; from = checkpoint(joined))
@@ -658,8 +650,8 @@ end
 # One model reaching all three state homes with a localized event in the middle:
 # the reference-fed plant of `feedback_model` (continuous state, a feedback
 # wire), a discrete integrator on a second root input (discrete state), and an
-# autonomous bouncer whose reset lands *between* frame tops — so a replay has to
-# reproduce `t*` boundaries (§10.4) and mode state, not just a grid of frames.
+# autonomous bouncer whose reset lands *inside* a step — so a replay has to
+# reproduce `t*` boundaries (§10.4) and mode state, not just a grid of steps.
 # `k` is the parameter the what-if replay moves.
 replay_model(k = 4.0) =
     Group((plant = Plant(; ω = 2.0, ζ = 0.1), ctl = Gain(k), sum = Sum(),
@@ -679,39 +671,39 @@ snap_cells(s::Snapshot) =
 
 
 # A recorded session over `replay_model()`, staged from the harness across
-# frames: eight frames, batches at 1 and 4, two localized resets inside.
+# steps: eight steps to 0.8 s, batches at 0 and 0.3 s, two localized resets inside.
 function recorded_run()
-    sim = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+    sim = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
     init!(sim, set(u = (ref = 1.0, rate = 0.0)))
     stage!(sim, "ref" => 2.0)
-    step!(sim; frames = 3)
+    step!(sim; steps = 3)
     stage!(sim, "rate" => 1.0)
-    step!(sim; frames = 5)
+    step!(sim; steps = 5)
     (sim, trace(sim))
 end
 
 # The bare stores of `bare_world()` beside the bare ports of `bare_ports_world()`,
 # with the named stores and ports among them (D-437, D-438): a recording over
-# fourteen frames, the latch's reset inside, staged at frames 0 and 3.
+# fourteen steps, the latch's reset inside, staged at 0 and 0.3 s.
 mixed_bare_model() =
     Group((; stores = bare_world(), ports = bare_ports_world());
           input_wires = ("u" => ("stores/u", "ports/u"), "p" => "stores/p"))
 
-function mixed_bare_run(; frames = 11)
-    sim = Simulation(mixed_bare_model(); Δt_frame = 1//10, Δt_base = 1//10)
+function mixed_bare_run(; steps = 11)
+    sim = Simulation(mixed_bare_model(); h_max = 1//10, Δt_base = 1//10)
     init!(sim, set(u = (u = 0.5, p = 0.0)))
     stage!(sim, "u" => 1.0)
-    step!(sim; frames = 3)
+    step!(sim; steps = 3)
     cp = checkpoint(sim)
     stage!(sim, "p" => 1.0)
-    step!(sim; frames)
+    step!(sim; steps)
     (sim, cp)
 end
 
 # A fresh target of that build, initialized from a *different* condition — so
 # nothing but the header can put it on the recorded trajectory. The keywords
 # are `init!`'s recording keywords, for this door alone (D-261).
-built_twin(k = 4.0) = Simulation(replay_model(k); Δt_frame = 1//10, Δt_base = 1//10)
+built_twin(k = 4.0) = Simulation(replay_model(k); h_max = 1//10, Δt_base = 1//10)
 function replay_twin(k = 4.0; kw...)
     sim = built_twin(k)
     init!(sim, set(u = (ref = 0.0, rate = 0.0)); kw...)
@@ -719,16 +711,17 @@ function replay_twin(k = 4.0; kw...)
 end
 
 function trace_replay_loop()
-    @testset "a replayed frame compiles no write, its writers' port types compiled as the simulation was built (§12.7, D-558)" begin
+    @testset "a replayed step compiles no write, its writers' port types compiled as the simulation was built (§12.7, D-558)" begin
         # A port type no other test feeds, recorded by a writer the simulation has not.
         sim = Simulation(Group((; s = SumJunction{SVector{11,Float64},2}());
-                               input_wires = ("a" => "s/in1", "b" => "s/in2")); Δt_frame = 1//10)
+                               input_wires = ("a" => "s/in1", "b" => "s/in2")); h_max = 1//10)
         level = zero(SVector{11,Float64})
         attach!(sim, Pad("d"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = level, b = level)))
         recording = Trace(trace(sim).header, ["other" => [:b, :a]],
-                          [TraceBatch(1, 1, Pair{Int,Any}[1 => level .+ 1.0]),
-                           TraceBatch(2, 1, Pair{Int,Any}[2 => level .+ 2.0])], 2)
+                          [TraceBatch(0.0, 1, Pair{Int,Any}[1 => level .+ 1.0]),
+                           TraceBatch(0.1, 1, Pair{Int,Any}[2 => level .+ 2.0])],
+                          Pair{Float64,Float64}[], 0.1, 0.2)
         counts = specialization_counts((Redstone._write_input!,))
         replay!(sim, recording)
         run!(sim)
@@ -741,17 +734,17 @@ function trace_replay_loop()
         opened = built_twin()
         @test replay!(opened, trc) === nothing
         @test lifecycle(opened) === :initialized && mode(opened) === :replay
-        @test opened.run.frame == trc.header.frame && latest(opened).t == trc.header.state.t
+        @test opened.model.steps == 0 && latest(opened).t == trc.header.state.t
         @test length(series(opened, reads()).t) == 1 && isempty(trace(opened).batches)
 
-        # A recording of no frame is attached all the same, so the run after it
+        # A recording of no step is attached all the same, so the run after it
         # halts at once and never goes live unasked.
         empty_recording = trace(replay_twin())
-        @test empty_recording.frames == 0
+        @test empty_recording.last_drain === nothing
         replay!(opened, empty_recording)
         @test mode(opened) === :replay
         run!(opened)
-        @test opened.run.frame == 0 && lifecycle(opened) === :initialized && mode(opened) === :live
+        @test opened.model.steps == 0 && lifecycle(opened) === :initialized && mode(opened) === :live
     end
 
     @testset "a replay reproduces the recorded trajectory bitwise (§12.7, D-101)" begin
@@ -764,19 +757,19 @@ function trace_replay_loop()
         # and ready to advance, which is what makes inspect/step/continue real.
         @test lifecycle(sim2) === :initialized && termination(sim2) === nothing
         @test !closed(sim2.run)
-        # …and `:live`, the halt having landed at the recording's last frame: the
-        # records are exhausted, so whatever advances next is a live frame (D-218).
+        # …and `:live`, the halt having landed at the recording's end: the
+        # records are exhausted, so whatever advances next is a live step (D-218).
         @test mode(sim2) === :live && sim2.run.feed === nothing
-        @test sim2.run.frame == trc.frames
+        @test latest(sim2).t === trc.last_boundary === 0.8
         @test same_trajectory(logged_cells(sim2), logged_cells(sim))
         # …including the localized boundaries the recording never stored: `t*` is
         # derived from state (§10.4), so reproducing the state reproduces the timing.
-        @test length(series(sim, reads()).t) == trc.frames + 3     # boundary zero + two resets
+        @test length(series(sim, reads()).t) == 8 + 3     # boundary zero + two resets
         # the live stores agree too, the snapshots deliberately not carrying them
         @test state(sim2, "plant").q === state(sim, "plant").q
         @test state(sim2, "acc") === state(sim, "acc") && modes(sim2, "b") === modes(sim, "b")
         # and the replay re-records: the header inherited, the batches re-drained
-        @test trace(sim2).frames == trc.frames
+        @test trace(sim2).last_drain === trc.last_drain === 0.7
         @test trace(sim2).batches == trc.batches
 
         # …as an *equal value*, never the recording's own objects: the two traces are
@@ -800,7 +793,7 @@ function trace_replay_loop()
 
         # §12.7's own door — `Simulation(world)` then `replay!`, no `init!` at
         # all: `replay!` *is* a door into `initialized`, so it owes one to nothing.
-        raw = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        raw = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
         @test lifecycle(raw) === :built
         replay!(raw, trc)
         run!(raw)
@@ -818,7 +811,7 @@ function trace_replay_loop()
         replay!(paced, trc)
         run!(paced; pace = 10)                 # 10 ms budgets at h = 0.1
         elapsed = (time_ns() - start) / 1.0e9
-        @test elapsed ≥ (trc.frames - 1) * 0.1 / 10     # the first frame has no wait (D-269)
+        @test elapsed ≥ 7 * 0.1 / 10           # eight steps, the first with no wait (D-269)
         @test pace(paced) == 10 && latest(paced).status.pacer.pace == 10
         @test latest(paced).status.pacer.waits > 0
         @test same_trajectory(logged_cells(paced), logged_cells(unpaced))
@@ -826,7 +819,7 @@ function trace_replay_loop()
     end
 
     @testset "a device's recorded batches replay on a deviceless twin (§12.7)" begin
-        sim = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
         attach!(sim, Nudge("rate", 3.0), Enumerated("rate"); required = false)
         init!(sim, set(u = (ref = 1.0, rate = 0.0)))
         stage!(sim, "ref" => 2.0)      # the harness surface is {ref}: the device holds {rate}
@@ -845,110 +838,103 @@ function trace_replay_loop()
         @test trace(sim2).batches == trc.batches
     end
 
-    @testset "partial replay halts at a frame top, and the next frame reproduces (§12.7, §13.4)" begin
+    @testset "partial replay halts at a step's end, and the next step reproduces (§12.7, §13.4)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
         replay!(sim2, trc)
-        step!(sim2; frames = 5)
+        step!(sim2; steps = 5)
         @test lifecycle(sim2) === :initialized      # the replay pointer: ready to advance
-        @test sim2.run.frame == 5     # the halt is at `k` itself (§12.7, §13.4)
-        @test trace(sim2).frames == 5
+        @test latest(sim2).t === 0.5     # the halt is at the fifth end itself (§12.7, §13.4)
+        @test trace(sim2).last_drain === 0.4 && trace(sim2).last_boundary === 0.5
         cells = logged_cells(sim)
-        @test same_trajectory(logged_cells(sim2), retained_part(cells, cells.frame .≤ 5))
+        @test same_trajectory(logged_cells(sim2), retained_part(cells, cells.t .≤ 0.5))
 
         # §12.6's register, read beside the lifecycle: the halt is short of the
         # recording's end, so the recording is still attached and still the source
-        # of the next frame's inputs (D-218).
+        # of the next step's inputs (D-218).
         @test mode(sim2) === :replay
 
-        # §13.4's workflow minus the error: step the next frame under whatever
-        # instrumentation is wanted, and it is the recording's frame 6 bitwise.
+        # §13.4's workflow minus the error: take the next step under whatever
+        # instrumentation is wanted, and it is the recording's sixth bitwise.
         @test step!(sim2) == 1
-        @test gather(latest(sim2), every_cell(sim2)) == cells_at(cells, at_frame(cells, 6))
-        @test latest(sim2).t == cells.t[at_frame(cells, 6)]
-        @test mode(sim2) === :replay                # two frames of the recording left
+        @test gather(latest(sim2), every_cell(sim2)) == cells_at(cells, at_time(cells, 0.6))
+        @test latest(sim2).t === 0.6
+        @test mode(sim2) === :replay                # two steps of the recording left
     end
 
-    @testset "`t_to` addresses the same halt by time (§12.7, D-561)" begin
+    @testset "`t_until` addresses the same halt by time (§12.7, D-561)" begin
         (sim, trc) = recorded_run()
         cells = logged_cells(sim)
-        prefix(frame) = retained_part(cells, cells.frame .≤ frame)
+        prefix(t) = retained_part(cells, cells.t .≤ t)
 
-        # On grid: the time of boundary 5 halts *at* 5, never at the one below it.
+        # At a step's end: the time of the fifth halts *there*, never one later.
         on = replay_twin()
         replay!(on, trc)
-        step!(on; t_to = 0.5)
-        @test lifecycle(on) === :initialized && on.run.frame == 5
+        @test step!(on; t_until = 0.5) == 5
+        @test lifecycle(on) === :initialized && latest(on).t === 0.5
         @test mode(on) === :replay                  # short of the end, so still attached
-        @test same_trajectory(logged_cells(on), prefix(5))
+        @test same_trajectory(logged_cells(on), prefix(0.5))
 
-        # …and on grid means on the grid the caller *names*, not the one binary
-        # floats compute: `0.3 / 0.1` is `2.9999999999999996`, so the plain floor
-        # would halt at 2. The guard is `step!`'s `t_plus` slack, in the other
-        # direction.
+        # …and an instant that rounding put an ulp past an end names that end:
+        # `3 * 0.1` is the float after the clock `0.3`.
         fuzz = replay_twin()
         replay!(fuzz, trc)
-        step!(fuzz; t_to = 0.3)
-        @test fuzz.run.frame == 3
+        @test step!(fuzz; t_until = 3 * 0.1) == 3
+        @test latest(fuzz).t === 0.3 < 3 * 0.1
 
-        # Between two frame tops the halt floors onto the earlier one — D-561's
-        # deliberate opposite of `t_end`'s reach-or-exceed rule, because the point
-        # of halting is to stand *before* the anomaly.
+        # Between two ends the call halts at the first one past the instant, and
+        # cuts no step, so the trajectory is still the recording's.
         between = replay_twin()
         replay!(between, trc)
-        step!(between; t_to = 0.55)
-        @test between.run.frame == 5
-        @test same_trajectory(logged_cells(between), prefix(5))
+        @test step!(between; t_until = 0.55) == 6
+        @test latest(between).t === 0.6
+        @test same_trajectory(logged_cells(between), prefix(0.6))
 
-        # `t₀` itself is the empty halt: boundary zero and no frame.
+        # `t₀` itself is the empty halt: boundary zero and no step.
         zero = replay_twin()
         replay!(zero, trc)
-        step!(zero; t_to = trc.header.state.t₀)
-        @test zero.run.frame == 0 && lifecycle(zero) === :initialized
-        @test trace(zero).frames == 0
+        @test step!(zero; t_until = trc.header.state.t₀) == 0
+        @test latest(zero).t === 0.0 && lifecycle(zero) === :initialized
+        @test trace(zero).last_drain === nothing
 
-        # An origin far from zero: at `t₀ = -0.3`, `t_to = 0.0` is boundary 3.
-        # `0.3 / 0.1` falls short of 3 by more than an ulp of zero, so the floor's
-        # slack measures the origin's magnitude, not the time's.
-        shifted = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
-        init!(shifted, set(u = (ref = 1.0, rate = 0.0)); t0 = -0.3)
-        step!(shifted; frames = 5)
+        # An origin far from zero: the third end from the float below `-0.3` misses
+        # zero by more than an ulp of zero, and `t_until = 0.0` names it still, so
+        # the slack measures the origin's magnitude, not the time's.
+        shifted = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
+        init!(shifted, set(u = (ref = 1.0, rate = 0.0)); t0 = prevfloat(-0.3))
+        step!(shifted; steps = 5)
         near_zero = replay_twin()
         replay!(near_zero, trace(shifted))
-        step!(near_zero; t_to = 0.0)
-        @test near_zero.run.frame == 3
+        @test step!(near_zero; t_until = 0.0) == 3
+        @test -1e-15 < latest(near_zero).t < 0.0
 
         # From the exact origin `3//10`, boundary zero's clock `0.3` lies an ulp's
         # fraction below the origin and still names boundary zero (D-457).
-        exact = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        exact = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
         init!(exact, set(u = (ref = 1.0, rate = 0.0)); t0 = 3//10)
-        step!(exact; frames = 3)
+        step!(exact; steps = 3)
         @test first(series(exact, reads()).t) === 0.3 < 3//10
         at_origin = replay_twin()
         replay!(at_origin, trace(exact))
-        step!(at_origin; t_to = 0.3)
-        @test at_origin.run.frame == 0
+        @test step!(at_origin; t_until = 0.3) == 0
         at_two = replay_twin()
         replay!(at_two, trace(exact))
-        step!(at_two; t_to = 0.5)
-        @test at_two.run.frame == 2
+        @test step!(at_two; t_until = 0.5) == 2
 
         # A rational origin whose parts pass `2^53`: `Float64` of it divides the
         # two rounded parts and sits an ulp above boundary zero's clock, which
         # still names boundary zero (D-458).
         wide_origin = 1059182088945177950//2973339279761842937
-        wide = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        wide = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
         init!(wide, set(u = (ref = 1.0, rate = 0.0)); t0 = wide_origin)
-        step!(wide; frames = 3)
+        step!(wide; steps = 3)
         @test first(series(wide, reads()).t) === prevfloat(Float64(wide_origin))
         at_wide_origin = replay_twin()
         replay!(at_wide_origin, trace(wide))
-        step!(at_wide_origin; t_to = first(series(wide, reads()).t))
-        @test at_wide_origin.run.frame == 0
+        @test step!(at_wide_origin; t_until = first(series(wide, reads()).t)) == 0
         at_wide_three = replay_twin()
         replay!(at_wide_three, trace(wide))
-        step!(at_wide_three; t_to = last(series(wide, reads()).t))
-        @test at_wide_three.run.frame == 3
+        @test step!(at_wide_three; t_until = last(series(wide, reads()).t)) == 3
     end
 
     @testset "a halt out of range is refused, and one past the recording halts at its end (§12.7, D-218, D-561)" begin
@@ -958,12 +944,12 @@ function trace_replay_loop()
         # Before `t₀` and the two non-finites: each names the argument and the
         # value, and the recording stays attached.
         for bad in (-0.1, NaN, Inf)
-            d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(target; t_to = bad))
+            d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(target; t_until = bad))
             @test d.call === :step! && d.reason === :range
-            @test d.argument === :t_to && d.value === bad
-            @test lifecycle(target) === :initialized && target.run.frame == 0 && mode(target) === :replay
+            @test d.argument === :t_until && d.value === bad
+            @test lifecycle(target) === :initialized && target.model.steps == 0 && mode(target) === :replay
         end
-        @test step!(target; t_to = 0.9) == trc.frames == 8
+        @test step!(target; t_until = 0.9) == 8
         @test lifecycle(target) === :initialized && mode(target) === :live
     end
 
@@ -971,18 +957,18 @@ function trace_replay_loop()
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
         replay!(sim2, trc)
-        step!(sim2; frames = 5)
+        step!(sim2; steps = 5)
         @test mode(sim2) === :replay
 
         # A `run!` whose `t_end` lies far past the recording does not run past it:
-        # the frame budget is capped at the last recorded frame, the halt lands
-        # there `initialized`, and only *then* does the mode go `:live`.
-        stage!(sim2, "ref" => 99.0)                 # a live batch met by a replaying frame
+        # the recording's last drain bounds the advance, the halt lands after its
+        # step `initialized`, and only *then* does the mode go `:live`.
+        stage!(sim2, "ref" => 99.0)                 # a live batch met by a replaying step
         run = sim2.run
         run!(sim2; t_end = 5.0)
         @test lifecycle(sim2) === :initialized && termination(sim2) === nothing
         @test !closed(sim2.run)
-        @test sim2.run.frame == trc.frames
+        @test latest(sim2).t === trc.last_boundary
         @test mode(sim2) === :live && sim2.run.feed === nothing
         # §12.6: the mode is read off the feed, so the flip is a *write* to the
         # run — the same object, with the same log and the same trace (D-260)
@@ -991,7 +977,7 @@ function trace_replay_loop()
         @test signal(sim2, "", :ref) == 2.0                   # never the 99.0 staged into it
         seen = [d for status in status_series(sim2).status for w in status.writers
                   if w.who == "harness" for d in w.recent if d isa ReplayDiscardedStaging]
-        @test length(seen) == 1 && only(seen).faces == [:ref] && only(seen).frame == 6
+        @test length(seen) == 1 && only(seen).faces == [:ref] && only(seen).t === 0.5
 
         # The next call is the live continuation: the same staging surface, applied.
         stage!(sim2, "ref" => 7.0)
@@ -1004,28 +990,28 @@ function trace_replay_loop()
         (_, trc) = recorded_run()
         sim2 = replay_twin()
         replay!(sim2, trc)
-        step!(sim2; frames = 5)
-        # The return value is the truncation, as under a §13.5 stop: three frames of
+        step!(sim2; steps = 5)
+        # The return value is the truncation, as under a §13.5 stop: three steps of
         # recording left, ten asked for.
-        @test step!(sim2; frames = 10) == 3
-        @test sim2.run.frame == trc.frames
+        @test step!(sim2; steps = 10) == 3
+        @test latest(sim2).t === trc.last_boundary
         @test lifecycle(sim2) === :initialized && mode(sim2) === :live
-        @test step!(sim2; frames = 2) == 2           # and the next call is live again
-        @test sim2.run.frame == trc.frames + 2
+        @test step!(sim2; steps = 2) == 2           # and the next call is live again
+        @test latest(sim2).t === 1.0
     end
 
     @testset "`init!` after a partial replay returns the mode to `:live` (§12.6, D-218)" begin
         (_, trc) = recorded_run()
         sim2 = replay_twin()
         replay!(sim2, trc)
-        step!(sim2; frames = 5)
+        step!(sim2; steps = 5)
         @test mode(sim2) === :replay
 
         # `init!` opens a fresh trajectory, and the mode returns with it: the
-        # recording detaches, and the next frame's drain is the staging cells'.
+        # recording detaches, and the next step's drain is the staging cells'.
         init!(sim2, set(u = (ref = 0.0, rate = 0.0)))
         @test mode(sim2) === :live && sim2.run.feed === nothing
-        @test sim2.run.frame == 0
+        @test sim2.model.steps == 0 && latest(sim2).t === 0.0
         stage!(sim2, "ref" => 3.0)
         @test step!(sim2) == 1
         @test signal(sim2, "", :ref) == 3.0
@@ -1041,11 +1027,11 @@ function trace_replay_loop()
         run!(sim2; t_end = 1.4)                     # `run!` after `replay!`
         @test mode(sim2) === :live && signal(sim2, "", :rate) == 4.0
         @test lifecycle(sim2) === :stopped && termination(sim2).source === EndTimeReached()
-        @test sim2.run.frame == 14           # it proceeded from frame 8, not from zero
+        @test sim2.model.steps == 14 && latest(sim2).t === 1.4   # it proceeded from 0.8 s, not from zero
         # The session leaves behind a complete, valid trace of *itself*, with the
         # recording as a bit-identical prefix and no special stitching (§12.7).
         continuation = trace(sim2)
-        @test continuation.frames == 14 > trc.frames
+        @test continuation.last_drain === 1.3 && continuation.last_boundary === 1.4
         @test continuation.batches[1:length(trc.batches)] == trc.batches
         @test same_table(continuation.header.state.table, trc.header.state.table)   # the header inherited
         # the recording's schema entries stand, this run's behind them
@@ -1059,8 +1045,8 @@ function trace_replay_loop()
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
         replay!(sim2, trc)
-        step!(sim2; t_to = 0.5)
-        @test mode(sim2) === :replay && sim2.run.frame == 5
+        step!(sim2; t_until = 0.5)
+        @test mode(sim2) === :replay && latest(sim2).t === 0.5
 
         # The door moves the mode and nothing else: the trajectory stands at the
         # halt, and so does the run's trace with the header it inherited and the
@@ -1070,9 +1056,9 @@ function trace_replay_loop()
         @test mode(sim2) === :live && sim2.run.feed === nothing
         # the flip is a write, not a rebuild: the same run, log and trace (D-260)
         @test sim2.run === run && sim2.run.log === run.log && sim2.run.trace === run.trace
-        @test lifecycle(sim2) === :initialized && sim2.run.frame == 5
+        @test lifecycle(sim2) === :initialized && latest(sim2).t === 0.5
         at_halt = trace(sim2)
-        @test at_halt.frames == 5 && at_halt.batches == trc.batches
+        @test at_halt.last_drain === 0.4 && at_halt.batches == trc.batches
         @test same_table(at_halt.header.state.table, trc.header.state.table)
 
         # The remainder is *dropped*, not consumed: a batch staged now is applied
@@ -1082,19 +1068,19 @@ function trace_replay_loop()
         @test lifecycle(sim2) === :stopped && mode(sim2) === :live
         @test termination(sim2).source === EndTimeReached()
         @test signal(sim2, "", :rate) == 9.0
-        @test sim2.run.frame == trc.frames
+        @test latest(sim2).t === trc.last_boundary === 0.8
         cells, cells2 = logged_cells(sim), logged_cells(sim2)
-        @test cells_at(cells2, at_frame(cells2, 8)) != cells_at(cells, at_frame(cells, 8))
-        @test same_trajectory(retained_part(cells2, cells2.frame .≤ 5),
-                              retained_part(cells, cells.frame .≤ 5))
+        @test cells_at(cells2, at_time(cells2, 0.8)) != cells_at(cells, at_time(cells, 0.8))
+        @test same_trajectory(retained_part(cells2, cells2.t .≤ 0.5),
+                              retained_part(cells, cells.t .≤ 0.5))
 
         # …and the trace left behind is one seamless recording of the session: the
-        # replayed prefix bit for bit, then the frames flown live after it.
+        # replayed prefix bit for bit, then the steps flown live after it.
         continuation = trace(sim2)
-        @test continuation.frames == 8
+        @test continuation.last_drain === 0.7
         @test continuation.batches[1:length(trc.batches)] == trc.batches
         @test length(continuation.batches) == length(trc.batches) + 1
-        @test last(continuation.batches).frame == 6
+        @test last(continuation.batches).t === 0.5
     end
 
     @testset "`live!`'s refusals are loud, never a no-op (§12.7, §12.6, D-561)" begin
@@ -1117,7 +1103,7 @@ function trace_replay_loop()
 
         # `live!` is not a door into `initialized`: it moves the mode of a simulation
         # that already has a trajectory, so `built` refuses as an advance entry does.
-        raw = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        raw = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} live!(raw))
         @test d.op === :live! && d.status === :built
 
@@ -1128,7 +1114,7 @@ function trace_replay_loop()
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} live!(stopped))
         @test d.op === :live! && d.status === :stopped
 
-        crashed = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        crashed = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         init!(crashed, set(u = (in = 0.0,)))
         stage!(crashed, "in" => true)
         @test_throws StepError run!(crashed; t_end = 5.0)
@@ -1158,9 +1144,9 @@ function trace_replay_loop()
 end
 
 # Every discard this writer's account carried, rendered: off a published
-# status's `recent` where the frame-top fold caught it (§11.8), and off the
-# run's-end sweep's warning where the device's stage landed past the final frame
-# top (§12.4) — a replay ends `initialized`, so the sweep has no termination
+# status's `recent` where a step's start folded it (§11.8), and off the
+# run's-end sweep's warning where the device's stage landed past the last step's
+# start (§12.4) — a replay ends `initialized`, so the sweep has no termination
 # record to file its residue in and the log is where it surfaces.
 discard_reports(sim, logs, who::String) =
     vcat(String[message(d) for status in status_series(sim).status for w in status.writers
@@ -1196,12 +1182,12 @@ function trace_discarded_staging()
         @test occursin("{rate}", report)
         seen = [d for status in status_series(sim2).status for w in status.writers
                   if w.who == who for d in w.recent if d isa ReplayDiscardedStaging]
-        @test all(d -> d.faces == [:rate] && 1 ≤ d.frame ≤ trc.frames, seen)
+        @test all(d -> d.faces == [:rate] && 0 ≤ d.t ≤ trc.last_drain, seen)
     end
 end
 
 # A `Nudge` that stages on its exit path: it parks until the run stops, so its
-# batch lands past the replay's last frame top on every thread layout.
+# batch lands past the replay's last step's start on every thread layout.
 mutable struct ExitNudge <: AbstractDevice
     face::String
     v::Float64
@@ -1210,7 +1196,7 @@ loop(dev::ExitNudge, handle) = (while running(handle); wait_next_snapshot(handle
                                 stage!(handle, dev.face => dev.v); nothing)
 
 function trace_discarded_late_staging()
-    @testset "staging past a replay's last frame top is discarded at the halt (§12.7, D-451)" begin
+    @testset "staging past a replay's last step's start is discarded at the halt (§12.7, D-451)" begin
         (sim, trc) = recorded_run()
         sim2 = built_twin()
         handle = attach!(sim2, ExitNudge("rate", 99.0), Enumerated("rate"))
@@ -1254,14 +1240,14 @@ end
 function trace_departure_past_halt()
     @testset "a departure at a replay's halt leaves the next step! alone, and a stop! ends it (§12.1, §12.4, §12.7)" begin
         (_, trc) = recorded_run()
-        for (dev, frames, source) in ((TailProbe(), 3, nothing),
+        for (dev, taken, source) in ((TailProbe(), 3, nothing),
                                       (ExitStopper(), 0, ControlRequestedStop("device 1 (ExitStopper)")))
             sim = built_twin()
             attach!(sim, dev, Enumerated())
             replay!(sim, trc)
             run!(sim)
             @test lifecycle(sim) === :initialized && mode(sim) === :live
-            @test step!(sim; frames = 3) == frames
+            @test step!(sim; steps = 3) == taken
             record = termination(sim)
             @test (record === nothing ? nothing : record.source) === source
         end
@@ -1278,7 +1264,7 @@ function trace_departure_past_halt()
             _, ended = Test.collect_test_logs(() -> ends_while_paused!(sim))
             @test ended
             @test lifecycle(sim) === :stopped && mode(sim) === :replay
-            @test sim.run.frame == trc.header.frame
+            @test latest(sim).t === trc.header.state.t
             @test termination(sim).source === DeviceDeparted("device 1 ($(nameof(typeof(dev))))", how)
         end
     end
@@ -1291,13 +1277,13 @@ function trace_departure_past_halt()
         replay!(sim, trc)
         run!(sim)
         @test lifecycle(sim) === :initialized && mode(sim) === :live
-        @test step!(sim; frames = 3) == 0
+        @test step!(sim; steps = 3) == 0
         @test termination(sim).source === ControlRequestedStop("device 2 (LastStopper)")
     end
 end
 
-# The simulation `late_stage` stages into, once, from inside a frame: on the
-# loop task, so the batch lands past that frame's top on every thread layout.
+# The simulation `late_stage` stages into, once, from inside a step: on the
+# loop task, so the batch lands past that step's start on every thread layout.
 const LATE_STAGE_TARGET = Ref{Any}(nothing)
 function late_stage(u)
     sim = LATE_STAGE_TARGET[]
@@ -1308,24 +1294,24 @@ late_stage_model() = Group((; c = Fn{Float64}(late_stage));
                            input_wires = ("in" => "c/u",), output_wires = ("c/y" => "y",))
 
 function trace_discarded_stepped_staging()
-    @testset "a stepped replay's halt discards late staging, reported at the next frame top (§12.7, D-451)" begin
-        sim = Simulation(late_stage_model(); Δt_frame = 1//10)
+    @testset "a stepped replay's halt discards late staging, reported at the next step's start (§12.7, D-451)" begin
+        sim = Simulation(late_stage_model(); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         stage!(sim, "in" => 1.0)
-        step!(sim; frames = 4)
+        step!(sim; steps = 4)
         trc = trace(sim)
 
-        sim2 = Simulation(late_stage_model(); Δt_frame = 1//10)
+        sim2 = Simulation(late_stage_model(); h_max = 1//10)
         init!(sim2, set(u = (in = 0.0,)))
         replay!(sim2, trc)
-        step!(sim2; frames = trc.frames - 1)
-        LATE_STAGE_TARGET[] = sim2                  # armed for the recording's last frame
-        @test step!(sim2; frames = 2) == 1          # the recording bounds the advance
+        step!(sim2; steps = 3)
+        LATE_STAGE_TARGET[] = sim2                  # armed for the recording's last step
+        @test step!(sim2; steps = 2) == 1          # the recording bounds the advance
         @test LATE_STAGE_TARGET[] === nothing && mode(sim2) === :live
         @test lifecycle(sim2) === :initialized
 
         # No sweep ran, so the report waits in the harness writer's cell: the
-        # live continuation's first frame top folds it, and drains no batch.
+        # live continuation's first step folds it, and drains no batch.
         batch_count = length(trace(sim2).batches)
         boundary = latest(sim2).boundary
         step!(sim2)
@@ -1335,12 +1321,12 @@ function trace_discarded_stepped_staging()
         seen = [d for (b, status) in zip(history.boundary, history.status) if b > boundary
                   for d in writer_status(status, "harness").recent
                   if d isa ReplayDiscardedStaging]
-        @test only(seen).faces == [:in] && only(seen).frame == trc.frames + 1
+        @test only(seen).faces == [:in] && only(seen).t === 0.4
     end
 end
 
-# The writer whose word `release_held` leaves pending, once, from inside a frame: on the loop
-# task, past that frame's top, as a stage in flight on another task would land.
+# The writer whose word `release_held` leaves pending, once, from inside a step: on the loop
+# task, past that step's start, as a stage in flight on another task would land.
 const HELD_WRITER = Ref{Any}(nothing)
 function release_held(u)
     writer = HELD_WRITER[]
@@ -1350,7 +1336,7 @@ end
 release_model() = Group((; c = Fn{Float64}(release_held));
                         input_wires = ("in" => "c/u",), output_wires = ("c/y" => "y",))
 
-# The same, through a task scheduled from inside the advance's last frame. Queued
+# The same, through a task scheduled from inside the advance's last step. Queued
 # on the loop task's thread, it first runs once the advance's tail yields.
 function release_from_tail(u)
     writer = HELD_WRITER[]
@@ -1361,58 +1347,58 @@ tail_release_model() = Group((; c = Fn{Float64}(release_from_tail));
                              input_wires = ("in" => "c/u",), output_wires = ("c/y" => "y",))
 
 function trace_discarded_inflight_staging()
-    @testset "a replaying frame top skips a stage in flight, and the next top discards it under its own frame (§11.4, §12.7)" begin
-        sim = Simulation(release_model(); Δt_frame = 1//10)
+    @testset "a replaying step's start skips a stage in flight, and the next one discards it under its own time (§11.4, §12.7)" begin
+        sim = Simulation(release_model(); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         stage!(sim, "in" => 1.0)
-        step!(sim; frames = 4)
+        step!(sim; steps = 4)
         trc = trace(sim)
 
-        sim2 = Simulation(release_model(); Δt_frame = 1//10)
+        sim2 = Simulation(release_model(); h_max = 1//10)
         init!(sim2, set(u = (in = 0.0,)))
         replay!(sim2, trc)
-        step!(sim2; frames = 1)
+        step!(sim2; steps = 1)
         stage!(sim2, "in" => 9.0)
         writer = harness(sim2)
-        hold_word!(writer)                          # a stage in flight at frame 2's top
-        HELD_WRITER[] = writer                      # that lands inside frame 2
-        @test step!(sim2; frames = 2) == 2
+        hold_word!(writer)                          # a stage in flight at the second step's start
+        HELD_WRITER[] = writer                      # that lands inside the step
+        @test step!(sim2; steps = 2) == 2
         @test HELD_WRITER[] === nothing
         seen = [d for status in status_series(sim2).status
                   for d in writer_status(status, "harness").recent if d isa ReplayDiscardedStaging]
-        @test only(seen).faces == [:in] && only(seen).frame == 3
+        @test only(seen).faces == [:in] && only(seen).t === 0.2
         @test staged_batch(harness(sim2)) === nothing
         @test signal(sim2, "", :in) === 1.0         # the recording's level, never 9.0
     end
 
     @testset "a replaying advance's tail waits out a stage in flight and discards its batch (§11.4, §12.7)" begin
-        sim = Simulation(tail_release_model(); Δt_frame = 1//10)
+        sim = Simulation(tail_release_model(); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         stage!(sim, "in" => 1.0)
-        step!(sim; frames = 4)
+        step!(sim; steps = 4)
         trc = trace(sim)
 
-        sim2 = Simulation(tail_release_model(); Δt_frame = 1//10)
+        sim2 = Simulation(tail_release_model(); h_max = 1//10)
         init!(sim2, set(u = (in = 0.0,)))
         replay!(sim2, trc)
-        step!(sim2; frames = 1)
+        step!(sim2; steps = 1)
         stage!(sim2, "in" => 9.0)
         writer = harness(sim2)
-        hold_word!(writer)                          # a stage in flight through frame 2
+        hold_word!(writer)                          # a stage in flight through the second step
         HELD_WRITER[] = writer                      # that lands in the tail's wait
-        @test step!(sim2; frames = 1) == 1
+        @test step!(sim2; steps = 1) == 1
         @test staged_batch(harness(sim2)) === nothing
-        step!(sim2)                                 # whose top reports the tail's discard
+        step!(sim2)                                 # whose start reports the tail's discard
         seen = [d for status in status_series(sim2).status
                   for d in writer_status(status, "harness").recent if d isa ReplayDiscardedStaging]
-        @test only(seen).faces == [:in] && only(seen).frame == 3
+        @test only(seen).faces == [:in] && only(seen).t === 0.2
         @test signal(sim2, "", :in) === 1.0
     end
 end
 
 # The harness arm of the same discard, with a concurrent route into it: a
 # spawned device whose `stage!(sim, …)` — the harness writer's own surface,
-# not the device's claim — lands mid-replay, frame after frame, from its own
+# not the device's claim — lands mid-replay, step after step, from its own
 # task beside the loop on the calling task (§11.1).
 mutable struct HarnessPoker <: AbstractDevice
     sim::Any
@@ -1426,10 +1412,10 @@ loop(dev::HarnessPoker, handle) = (while running(handle);
 
 function trace_discarded_harness()
     @testset "live staging into the harness is discarded on its own cell (§12.7, §11.8)" begin
-        sim = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (ref = 1.0, rate = 0.0)))
         stage!(sim, "ref" => 2.0)
-        step!(sim; frames = 400)
+        step!(sim; steps = 400)
         trc = trace(sim)
 
         sim2 = built_twin()
@@ -1461,7 +1447,7 @@ function trace_discarded_harness()
         seen = [d for status in status_series(sim2).status for w in status.writers
                   if w.who == "harness" for d in w.recent if d isa ReplayDiscardedStaging]
         @test !isempty(discard_reports(sim2, logs, "harness"))
-        @test all(d -> d.faces == [:ref] && 1 ≤ d.frame ≤ trc.frames, seen)
+        @test all(d -> d.faces == [:ref] && 0 ≤ d.t ≤ trc.last_drain, seen)
         @test writer_status(latest(sim2), "harness").totals.replay_discarded ≥ length(seen) ≥ 1
         @test writer_status(latest(sim2), "device 1 (HarnessPoker)").totals.replay_discarded == 0
     end
@@ -1474,17 +1460,17 @@ function trace_discarded_harness()
         # the modified model is initialized under the authored condition, which
         # comes from outside the trace, and the feed restores nothing.
         # Determinism is promised; reproduction is not.
-        what_if() = (candidate = Simulation(replay_model(9.0); Δt_frame = 1//10, Δt_base = 1//10);
+        what_if() = (candidate = Simulation(replay_model(9.0); h_max = 1//10, Δt_base = 1//10);
                      init!(candidate, set(u = (ref = 1.0, rate = 0.0)));
                      candidate)
         first_run = what_if()
         replay!(first_run, trc; from = checkpoint(first_run))
         run!(first_run)
         @test lifecycle(first_run) === :initialized && mode(first_run) === :live
-        @test first_run.run.frame == trc.frames
+        @test latest(first_run).t === trc.last_boundary
         @test state(first_run, "plant").q != state(sim, "plant").q
         # the new trace opens from the simulation's own state and re-records the feed
-        @test trace(first_run).header.frame == 0 && trace(first_run).batches == trc.batches
+        @test trace(first_run).header.state.t === 0.0 && trace(first_run).batches == trc.batches
 
         # Deterministic: the same what-if twice is the same trajectory.
         second_run = what_if()
@@ -1495,15 +1481,15 @@ function trace_discarded_harness()
 
         # The entry pass runs under this form too: a deployment change is never a
         # what-if (§12.7).
-        coarse = Simulation(replay_model(9.0); Δt_frame = 1//20, Δt_base = 1//20)
+        coarse = Simulation(replay_model(9.0); h_max = 1//20, Δt_base = 1//20)
         init!(coarse, set(u = (ref = 1.0, rate = 0.0)))
         err = failure(() -> replay!(coarse, trc; from = checkpoint(coarse)))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
-        @test any(d.what === :deployment && d.name === :Δt_frame for d in diagnostics(err))
-        @test coarse.run.frame == 0 && lifecycle(coarse) === :initialized
+        @test any(d.what === :deployment && d.name === :h_max for d in diagnostics(err))
+        @test coarse.model.steps == 0 && lifecycle(coarse) === :initialized
 
         # …and a simulation with no state yet has none to start from.
-        raw = Simulation(replay_model(9.0); Δt_frame = 1//10, Δt_base = 1//10)
+        raw = Simulation(replay_model(9.0); h_max = 1//10, Δt_base = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} replay!(raw, trc; from = checkpoint(raw)))
         @test d.op === :checkpoint && d.status === :built
     end
@@ -1517,13 +1503,13 @@ function trace_discarded_harness()
                                              d.reason === :range for d in diagnostics(err))
         @test [(d.argument, d.value) for d in diagnostics(err)] ==
               [(:trace, nothing), (:log_every, 0)]
-        @test lifecycle(target) === :initialized && target.run.frame == 0 &&
+        @test lifecycle(target) === :initialized && target.model.steps == 0 &&
               mode(target) === :live
 
         # `errored` is terminal (§13.6): never resumable, never re-initialized, and
         # `replay!` is refused there exactly as `init!` is — reproduction is
         # replaying the trace on a *fresh* simulation, which is the arm above.
-        crashed = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        crashed = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         init!(crashed, set(u = (in = 0.0,)))
         own = trace(crashed)
         stage!(crashed, "in" => true)
@@ -1550,20 +1536,20 @@ function trace_discarded_harness()
 end
 
 # --- checkpoints and the restoring doors (§12.6, §12.7, D-274) ------------------
-# `checkpoint` takes the executor's state at a frame top, `restore!` puts it back
+# `checkpoint` takes the executor's state at rest, `restore!` puts it back
 # as a door, and replay is a restore plus the feed — which is what makes a seek.
 
-# A session over `replay_model()` out to t = 1.0, staged across frames: batches
-# at 1, 4 and 8.
+# A session over `replay_model()` out to t = 1.0, staged across steps: batches
+# at 0, 0.3 and 0.7 s.
 function long_recorded_run()
-    sim = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+    sim = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
     init!(sim, set(u = (ref = 1.0, rate = 0.0)))
     stage!(sim, "ref" => 2.0)
-    step!(sim; frames = 3)
+    step!(sim; steps = 3)
     stage!(sim, "rate" => 1.0)
-    step!(sim; frames = 4)
+    step!(sim; steps = 4)
     stage!(sim, "ref" => 3.0)
-    step!(sim; frames = 3)
+    step!(sim; steps = 3)
     (sim, trace(sim))
 end
 
@@ -1614,14 +1600,19 @@ state_events(::GuardedRamp{names}) where {names} =
                             for name in names))
 
 # A tick that raises an `InterruptException` when armed: a synchronous throw from
-# a boundary phase, after the frame's integration and before its publication, so
-# the frame is cut with the clock at its top (§12.4, §13.4).
+# a boundary phase, after the step's integration and before its publication, so
+# the step is cut with the clock at its end (§12.4, §13.4).
 struct TickInterrupter <: AbstractComponent end
 s_init(::TickInterrupter) = (n = 0,)
 u_types(::TickInterrupter) = (arm = Bool,)
 y_types(::TickInterrupter) = (n = Int,)
 y_state(::TickInterrupter, (; s)) = (n = s.n,)
 s_update(::TickInterrupter, (; s, u)) = u.arm ? throw(InterruptException()) : (n = s.n + 1,)
+
+# The model state `state` with its clock moved to `t`, as only a hand can build it.
+retimed(state::ModelState, t) =
+    ModelState(state.x, state.s, state.m, state.table, state.prior, state.stepper, t,
+               state.t₀, state.deployment)
 
 # A refused call writes nothing: the simulation against a checkpoint taken
 # before it, field by field.
@@ -1630,8 +1621,8 @@ function assert_unwritten(sim, before::Checkpoint)
     @test after.state.x == before.state.x && after.state.s == before.state.s && after.state.m == before.state.m
     @test after.state.prior == before.state.prior && sim.model.exec.events.last == before.state.prior
     @test same_table(after.state.table, before.state.table)
-    @test (after.state.t, after.frame, after.boundary, after.state.t₀) ==
-          (before.state.t, before.frame, before.boundary, before.state.t₀)
+    @test (after.state.t, after.boundary, after.state.t₀, after.land_at) ==
+          (before.state.t, before.boundary, before.state.t₀, before.land_at)
 end
 
 function trace_checkpoints()
@@ -1639,7 +1630,7 @@ function trace_checkpoints()
         (sim, _) = recorded_run()
         cp = checkpoint(sim)
         @test cp isa Checkpoint
-        @test cp.frame == 8 && cp.boundary == sim.run.boundary == latest(sim).boundary + 1
+        @test cp.state.t === 0.8 && cp.boundary == sim.run.boundary == latest(sim).boundary + 1
 
         twin = replay_twin()                       # another state, another run
         stage!(twin, "ref" => 99.0)                # staged before the door: dropped by it
@@ -1655,40 +1646,41 @@ function trace_checkpoints()
         @test header !== cp && header.state.x !== cp.state.x && header.state.x == cp.state.x
         @test header.state.s == cp.state.s && header.state.m == cp.state.m && header.state.prior == cp.state.prior
         @test same_table(header.state.table, cp.state.table)
-        @test (header.state.t, header.frame, header.boundary, header.state.t₀) ==
-              (cp.state.t, cp.frame, cp.boundary, cp.state.t₀)
+        @test (header.state.t, header.boundary, header.state.t₀) ==
+              (cp.state.t, cp.boundary, cp.state.t₀)
         @test header.state.deployment == cp.state.deployment
-        # its records are keyed by the trajectory's own frames
-        @test trace(twin).frames == cp.frame && isempty(trace(twin).batches)
+        # and it has drained nothing yet
+        @test trace(twin).last_drain === nothing && isempty(trace(twin).batches)
+        @test trace(twin).last_boundary === cp.state.t
 
         # One snapshot, at the checkpoint's `t`, re-publishing the checkpoint's
-        # boundary under its own ordinal: the clock reads `cp.boundary` after it.
+        # boundary under its own ordinal: the run counts `cp.boundary` after it.
         @test length(series(twin, reads()).t) == 1
-        @test latest(twin).t === cp.state.t && latest(twin).frame == cp.frame
+        @test latest(twin).t === cp.state.t
         @test latest(twin).boundary == cp.boundary - 1 == latest(sim).boundary
         @test snap_cells(latest(twin)) == snap_cells(latest(sim))
-        @test twin.run.boundary == cp.boundary && twin.run.frame == cp.frame
+        @test twin.run.boundary == cp.boundary
         @test state(twin, "plant").q === state(sim, "plant").q
         @test state(twin, "acc") === state(sim, "acc") && modes(twin, "b") === modes(sim, "b")
 
-        # The staged batch is gone, and the next frame is the original's next frame.
+        # The staged batch is gone, and the next step is the original's next step.
         @test step!(twin) == 1 && step!(sim) == 1
         @test signal(twin, "", :ref) == 2.0
         @test snap_cells(latest(twin)) == snap_cells(latest(sim))
         @test latest(twin).boundary == latest(sim).boundary
 
         # `run!` is legal from the door, and the restored run's trace replays: its
-        # header is restored and its records apply at their own frames.
+        # header is restored and its records apply at their own times.
         run!(twin; t_end = 1.4)
         @test lifecycle(twin) === :stopped
-        third = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        third = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
         replay!(third, trace(twin))
         run!(third)
         @test same_trajectory(logged_cells(third), logged_cells(twin))
         @test series(third, reads()).boundary == series(twin, reads()).boundary
 
         # Under the door's kill switch the run has no trace at all (§11.5, D-261).
-        untraced = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        untraced = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
         restore!(untraced, cp; trace = false)
         @test untraced.run.trace === nothing && lifecycle(untraced) === :initialized
         restore!(untraced, cp.state; trace = false)    # and so does the state's door
@@ -1698,7 +1690,7 @@ function trace_checkpoints()
     @testset "bare and named stores and ports checkpoint and replay bitwise (§12.6, §12.7, D-437, D-438)" begin
         (sim, cp) = mixed_bare_run()
         @test modes(sim, "stores/latch") === true      # the reset landed inside the recording
-        twin = Simulation(mixed_bare_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        twin = Simulation(mixed_bare_model(); h_max = 1//10, Δt_base = 1//10)
         init!(twin, set(u = (u = 0.0, p = 0.0)))
         replay!(twin, trace(sim))
         run!(twin)
@@ -1708,11 +1700,11 @@ function trace_checkpoints()
         @test state(twin, "stores/plant").q === state(sim, "stores/plant").q
         @test (signal(twin, "ports/plant/spin"), signal(twin, "ports", :total)) ===
               (signal(sim, "ports/plant/spin"), signal(sim, "ports", :total))
-        # Restored at frame 3 and fed the same, the run lands on the same cells.
-        restored = Simulation(mixed_bare_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        # Restored at 0.3 s and fed the same, the run lands on the same cells.
+        restored = Simulation(mixed_bare_model(); h_max = 1//10, Δt_base = 1//10)
         restore!(restored, cp)
         stage!(restored, "p" => 1.0)
-        step!(restored; frames = 11)
+        step!(restored; steps = 11)
         @test latest(restored).t === latest(sim).t && snap_cells(latest(restored)) == snap_cells(latest(sim))
         @test state(restored, "stores/acc") === state(sim, "stores/acc") &&
               modes(restored, "stores/latch") === modes(sim, "stores/latch")
@@ -1720,10 +1712,10 @@ function trace_checkpoints()
 
     @testset "the refusals of `checkpoint` and `restore!` (§12.6, D-274)" begin
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(
-            Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)))
+            Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)))
         @test d.op === :checkpoint && d.status === :built && d.legal == [:initialized, :stopped]
 
-        crashed = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        crashed = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         init!(crashed, set(u = (in = 0.0,)))
         before = checkpoint(crashed)
         stage!(crashed, "in" => true)
@@ -1738,7 +1730,7 @@ function trace_checkpoints()
 
         # `running` is the §11.3 freeze, reached with `test_lifecycle.jl`'s idiom:
         # both ends of the run are test-controlled.
-        spinning = Simulation(armed(); Δt_frame = 1//100)
+        spinning = Simulation(armed(); h_max = 1//100)
         attach!(spinning, TailProbe(), NoClaim())
         init!(spinning, set(u = (in = 0.0,)))
         task = Threads.@spawn run!(spinning; t_end = 3.0e5)
@@ -1750,80 +1742,71 @@ function trace_checkpoints()
         wait(task)
         @test running_checkpoint.op === :checkpoint && running_checkpoint.status === :running
 
-        # A `t*` stop leaves the clock inside the frame, short of its top: refused,
-        # with the clock, the top and the frame index. A stop at a frame top is not.
-        sim = Simulation(overloaded(); Δt_frame = 1//10)
+        # A run that a request stopped at a `t*` rests there, inside its step, and
+        # is checkpointed like any other.
+        sim = Simulation(overloaded(); h_max = 1//10)
         init!(sim)
         run!(sim; t_end = 5.0)
         @test lifecycle(sim) === :stopped
-        d = carried(@test_throws DiagnosticError{CheckpointMidFrame} checkpoint(sim))
-        @test d.t ≈ 0.315 atol = 1e-6
-        @test d.t_frame == 0.4 && d.frame == 4
-        at_top = Simulation(overloaded(); Δt_frame = 1//10)
-        init!(at_top)
-        run!(at_top; t_end = 0.3)
-        @test lifecycle(at_top) === :stopped && checkpoint(at_top).frame == 3
+        @test checkpoint(sim).state.t === latest(sim).t
+        @test latest(sim).t ≈ 0.315 atol = 1e-6
 
-        # An interrupt from model code cuts its frame like any throw and ends the
+        # An interrupt from model code cuts its step like any throw and ends the
         # run `errored`. Thrown from a boundary phase it leaves the clock at the
-        # frame top, the stores possibly mid-boundary, and thrown mid-integration
-        # inside the frame: the lifecycle refuses both, wherever the clock stands, and
+        # step's end, the stores possibly mid-boundary, and thrown mid-integration
+        # inside the step: the lifecycle refuses both, wherever the clock stands, and
         # `linearize`'s default form with them.
-        for (model, at_frame_top) in ((fed(TickInterrupter(), "arm"), true),
+        for (model, at_end) in ((fed(TickInterrupter(), "arm"), true),
                                       (fed(Interrupter(), "arm"), false))
-            abandoned = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
+            abandoned = Simulation(model; h_max = 1//10, Δt_base = 1//10)
             init!(abandoned, set(u = (in = false,)))
-            step!(abandoned; frames = 2)
+            step!(abandoned; steps = 2)
             stage!(abandoned, "in" => true)
             err = failure(() -> run!(abandoned; t_end = 5.0))
-            @test err isa StepError{InterruptException} && err.boundary == 2
+            @test err isa StepError{InterruptException} && err.t_entry === 0.2
             @test lifecycle(abandoned) === :errored
             @test termination(abandoned).source isa LoopError
-            @test abandoned.run.frame == 3 && latest(abandoned).frame == 2
-            @test (abandoned.model.exec.clock.t == 0.3) == at_frame_top    # frame 3's top
+            @test latest(abandoned).t === 0.2
+            @test (abandoned.model.exec.clock.t == 0.3) == at_end    # the third step's
             d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(abandoned))
             @test d.op === :checkpoint && d.status === :errored
             d = carried(@test_throws DiagnosticError{ServiceLifecycle} linearize(abandoned, taps()))
             @test d.op === :linearize && d.status === :errored
         end
 
-        # A frame top is the time the loop writes there, at any origin: near zero,
+        # A checkpoint holds the clock the loop wrote, at any origin: near zero,
         # where `t` has few ulps to spare, and far from it.
-        for (t0, frames) in ((-0.3, 3), (-0.30000000000000004, 3), (1.0e9, 5))
-            anchored = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        for (t0, steps) in ((-0.3, 3), (-0.30000000000000004, 3), (1.0e9, 5))
+            anchored = Simulation(fed(Plant(), "u"); h_max = 1//10)
             init!(anchored, set(u = (in = 0.0,)); t0 = t0)
-            step!(anchored; frames = frames)
-            @test checkpoint(anchored).frame == frames
+            step!(anchored; steps)
+            @test checkpoint(anchored).state.t === Float64(Rational(t0) + steps // 10)
         end
-        anchored = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
-        init!(anchored, set(u = (in = 0.0,)); t0 = -0.3)
-        run!(anchored; t_end = 0.0)
-        @test lifecycle(anchored) === :stopped && checkpoint(anchored).frame == 3
 
         # Another deployment is a fingerprint mismatch, collected before any write.
         (recorded, _) = recorded_run()
         cp = checkpoint(recorded)
-        fine = Simulation(replay_model(); Δt_frame = 1//20, Δt_base = 1//20)
+        fine = Simulation(replay_model(); h_max = 1//20, Δt_base = 1//20)
         err = failure(() -> restore!(fine, cp))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
-        d = only(x for x in diagnostics(err) if x.name === :Δt_frame)
+        d = only(x for x in diagnostics(err) if x.name === :h_max)
         @test d.what === :deployment && d.expected === 1//10 && d.found === 1//20
         @test lifecycle(fine) === :built
 
         # A state taken on a model at another scalar is refused by dispatch, with
         # the same kind, by a simulation and by a model (D-317, D-319).
-        dual_model = Model(replay_model(), D8; Δt_frame = 1//10, Δt_base = 1//10)
+        dual_model = Model(replay_model(), D8; h_max = 1//10, Δt_base = 1//10)
         init!(dual_model, set(u = (ref = 1.0, rate = 0.0)))
         dual_state = checkpoint(dual_model)
         d = carried(@test_throws DiagnosticError{CheckpointMismatch} restore!(
-            Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10), dual_state))
+            Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10), dual_state))
         @test d.what === :scalar && d.expected === D8 && d.found === Float64
         d = carried(@test_throws DiagnosticError{CheckpointMismatch} restore!(
-            Model(replay_model(); Δt_frame = 1//10, Δt_base = 1//10), dual_state))
+            Model(replay_model(); h_max = 1//10, Δt_base = 1//10), dual_state))
         @test d.what === :scalar && d.expected === D8 && d.found === Float64
 
         # The recording keywords are the door's own, validated under its name.
-        d = only(diagnostics(failure(() -> restore!(Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10), cp;
+        d = only(diagnostics(failure(() -> restore!(Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10), cp;
                                                     log_every = 0))))
         @test d isa ArgumentInvalid && d.call === :restore!
         @test d.argument === :log_every && d.value == 0
@@ -1834,15 +1817,15 @@ function trace_checkpoints()
         # the checkpoint at 0.5, from a second run of the recording halted there
         halted = replay_twin()
         replay!(halted, trc)
-        step!(halted; frames = 5)
+        step!(halted; steps = 5)
         cp = checkpoint(halted)
-        @test cp.frame == 5
+        @test cp.state.t === 0.5
 
-        seeker = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        seeker = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
         replay!(seeker, trc; from = cp)
         run!(seeker)
         @test lifecycle(seeker) === :initialized && mode(seeker) === :live
-        @test seeker.run.frame == trc.frames
+        @test latest(seeker).t === trc.last_boundary
         # bitwise the original from 0.5, ordinals included
         cells = logged_cells(sim)
         from_seek = retained_part(cells, cells.boundary .≥ cp.boundary - 1)
@@ -1850,32 +1833,32 @@ function trace_checkpoints()
         @test series(seeker, reads()).boundary == from_seek.boundary
         @test state(seeker, "plant").q === state(sim, "plant").q
         @test state(seeker, "acc") === state(sim, "acc")
-        # the re-recorded trace holds the records from frame 6 on
-        @test trace(seeker).batches == [b for b in trc.batches if b.frame > 5]
+        # the re-recorded trace holds the records from 0.5 s on
+        @test trace(seeker).batches == [b for b in trc.batches if b.t ≥ 0.5]
     end
 
-    @testset "a halt before the frame a replay opened at is refused (§12.7, D-274)" begin
+    @testset "a halt before the time a replay opened at is refused (§12.7, D-274)" begin
         (_, trc) = long_recorded_run()
         halted = replay_twin()
         replay!(halted, trc)
-        step!(halted; frames = 5)
+        step!(halted; steps = 5)
         cp = checkpoint(halted)
         opened = built_twin()
         restore!(opened, cp)
-        step!(opened; frames = 3)
+        step!(opened; steps = 3)
         late = trace(opened)
-        @test late.header.frame == 5 && late.frames == 8
+        @test late.header.state.t === 0.5 && late.last_boundary === 0.8
 
-        # The trace opens at frame 5, so an instant short of it names a frame the
-        # replay never stands at, and the frame itself halts at once.
+        # The trace opens at 0.5 s, so an instant short of it is one the replay
+        # never stands at, and that time itself halts at once.
         target = built_twin()
         replay!(target, late)
         for bad in (0.2, 0.45)
-            d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(target; t_to = bad))
-            @test d.argument === :t_to && d.value === bad
+            d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(target; t_until = bad))
+            @test d.argument === :t_until && d.value === bad
         end
-        @test step!(target; t_to = 0.5) == 0
-        @test lifecycle(target) === :initialized && target.run.frame == 5
+        @test step!(target; t_until = 0.5) == 0
+        @test lifecycle(target) === :initialized && latest(target).t === 0.5
         @test mode(target) === :replay
     end
 
@@ -1887,7 +1870,7 @@ function trace_checkpoints()
         replay!(stopped, trc)
         run!(stopped; pace = 10, t_end = 0.5)
         @test lifecycle(stopped) === :stopped && mode(stopped) === :replay
-        @test stopped.run.frame == 5
+        @test latest(stopped).t === 0.5
         first_part = logged_cells(stopped)
 
         # The rest of the recording, in a second run.
@@ -1896,7 +1879,7 @@ function trace_checkpoints()
         @test lifecycle(stopped) === :initialized && mode(stopped) === :live
         @test probe.log == [:init, :shutdown, :init, :shutdown]
         cells, second_part = logged_cells(sim), logged_cells(stopped)
-        @test same_trajectory(first_part, retained_part(cells, cells.frame .≤ 5))
+        @test same_trajectory(first_part, retained_part(cells, cells.t .≤ 0.5))
         @test same_trajectory(second_part, retained_part(cells, cells.boundary .≥ last(first_part.boundary)))
 
         # Or live from the stop, the rest of the recording dropped.
@@ -1907,14 +1890,14 @@ function trace_checkpoints()
         run!(stopped; t_end = 0.8)
         @test signal(stopped, "", :rate) == 9.0
         # The second run's trace opens at the stop.
-        @test trace(stopped).header.frame == 5 && only(trace(stopped).batches).frame == 6
+        @test trace(stopped).header.state.t === 0.5 === only(trace(stopped).batches).t
     end
 
     @testset "the fingerprint covers what the restore copies by position (§12.6, §12.7, D-274)" begin
-        source = Simulation(fed(Pendulum(), "u"); Δt_frame = 1//10)
+        source = Simulation(fed(Pendulum(), "u"); h_max = 1//10)
         init!(source, combine(at("c", condition(Pendulum(); θ = 0.3)),
                               set(u = (in = 0.0,))))
-        step!(source; frames = 2)
+        step!(source; steps = 2)
         cp = checkpoint(source)
 
         # One continuous state more: the component's `x` type, which fixes its
@@ -1922,24 +1905,24 @@ function trace_checkpoints()
         # at both doors.
         pendulum_x = @NamedTuple{θ::Float64, ω::Float64}
         clocked_x = @NamedTuple{θ::Float64, ω::Float64, e::Float64}
-        wider = Simulation(fed(ClockedPendulum(), "u"); Δt_frame = 1//10)
+        wider = Simulation(fed(ClockedPendulum(), "u"); h_max = 1//10)
         init!(wider, set(u = (in = 0.0,)))
         d = only(diagnostics(failure(() -> restore!(wider, cp))))
         @test d isa CheckpointMismatch && d.what === :layout
         @test d.path == "c" && d.name === :x && d.expected === pendulum_x && d.found === clocked_x
-        @test wider.model.exec.xbuf == [0.0, 0.0, 0.0] && wider.run.frame == 0
-        replayed = Simulation(fed(ClockedPendulum(), "u"); Δt_frame = 1//10)
+        @test wider.model.exec.xbuf == [0.0, 0.0, 0.0] && wider.model.steps == 0
+        replayed = Simulation(fed(ClockedPendulum(), "u"); h_max = 1//10)
         d = only(diagnostics(failure(() -> replay!(replayed, trace(source)))))
         @test d isa CheckpointMismatch && d.name === :x && lifecycle(replayed) === :built
         # …and one fewer is the same refusal, never a copy out of bounds
         d = only(diagnostics(failure(() -> restore!(source, checkpoint(wider)))))
         @test d isa CheckpointMismatch && d.name === :x
         @test d.expected === clocked_x && d.found === pendulum_x
-        @test source.run.frame == 2
+        @test latest(source).t === 0.2
 
         # The same width with the states in the other order: each position would
         # take the other state, so the type is compared, not the width.
-        reordered = Simulation(fed(ReorderedPendulum(), "u"); Δt_frame = 1//10)
+        reordered = Simulation(fed(ReorderedPendulum(), "u"); h_max = 1//10)
         init!(reordered, set(u = (in = 0.0,)))
         before = checkpoint(reordered)
         d = only(diagnostics(failure(() -> restore!(reordered, cp))))
@@ -1951,7 +1934,7 @@ function trace_checkpoints()
         assert_unwritten(reordered, before)
 
         # The same ports in another order: every cell has its type, not its place.
-        swapped = Simulation(fed(SwappedPendulum(), "u"); Δt_frame = 1//10)
+        swapped = Simulation(fed(SwappedPendulum(), "u"); h_max = 1//10)
         init!(swapped, set(u = (in = 0.0,)))
         err = failure(() -> restore!(swapped, cp))
         @test err isa DiagnosticError &&
@@ -1960,11 +1943,11 @@ function trace_checkpoints()
         @test [d.name for d in diagnostics(err)] == [:θ, :ω]
         @test diagnostics(err)[1].expected == (Float64, (0,)) &&
               diagnostics(err)[1].found == (Float64, (1,))
-        @test swapped.run.frame == 0 && lifecycle(swapped) === :initialized
+        @test swapped.model.steps == 0 && lifecycle(swapped) === :initialized
 
         # Other ports altogether, one leaf wider: the cells that differ are named,
         # and the root input they shift is not reported, having kept its type.
-        err = failure(() -> restore!(Simulation(fed(VectorPlant(), "u"); Δt_frame = 1//10), cp))
+        err = failure(() -> restore!(Simulation(fed(VectorPlant(), "u"); h_max = 1//10), cp))
         ports = [d.name for d in diagnostics(err)
                  if d isa CheckpointMismatch && d.what === :port]
         @test ports == [:power, :q, :θ, :ω]
@@ -1973,10 +1956,10 @@ function trace_checkpoints()
     end
 
     @testset "the fingerprint covers the guards: the priors are copied by position (§12.6, D-274)" begin
-        # Five frames in, `low` has fired at frame 3 and holds: its prior is set.
+        # Five steps in, `low` has fired at the third and holds: its prior is set.
         ramp(names) =
-            (sim = Simulation(single(GuardedRamp{names}()); Δt_frame = 1//10);
-             init!(sim); step!(sim; frames = 5); sim)
+            (sim = Simulation(single(GuardedRamp{names}()); h_max = 1//10);
+             init!(sim); step!(sim; steps = 5); sim)
         low_high = ramp((:low, :high))
         cp = checkpoint(low_high)
         @test cp.state.prior == [true, false]
@@ -2008,13 +1991,13 @@ function trace_checkpoints()
 
         # Off the nominal activation the events compile out, so the list is
         # empty, and a `Dual` model's state goes back into its twin (D-317, D-319).
-        dual = Model(single(GuardedRamp{(:low, :high)}()), D8; Δt_frame = 1//10)
-        init!(dual); frames!(dual, 5)
+        dual = Model(single(GuardedRamp{(:low, :high)}()), D8; h_max = 1//10)
+        init!(dual); steps!(dual, 5)
         dual_state = checkpoint(dual)
         @test isempty(dual_state.prior)
         # The restore is a model door: a twin never initialized leaves it
         # consistent.
-        twin = Model(single(GuardedRamp{(:low, :high)}()), D8; Δt_frame = 1//10)
+        twin = Model(single(GuardedRamp{(:low, :high)}()), D8; h_max = 1//10)
         @test !twin.consistent
         restore!(twin, dual_state)
         @test twin.consistent
@@ -2026,27 +2009,26 @@ function trace_checkpoints()
 
     @testset "`checkpoint` and `restore!` on a model: the state alone, and a standalone state entering a simulation (§12.6, D-319)" begin
         initial_condition = set(u = (ref = 1.0, rate = 0.0))
-        model = Model(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        model = Model(replay_model(); h_max = 1//10, Δt_base = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(model))
         @test d.op === :checkpoint && d.status === :inconsistent && d.legal == [:consistent]
         init!(model, initial_condition)
-        frames!(model, 3)
+        steps!(model, 3)
         model_state = checkpoint(model)
         @test model_state isa ModelState{Float64}
-        @test model_state.t === 0.3 && model_state.t₀ === 0//1   # the top nearest 3//10 (D-456)
+        @test model_state.t === 0.3 && model_state.t₀ === 0//1   # the float nearest 3//10 (D-456)
 
-        # The state opens a fresh trajectory at its own frame: the restored
+        # The state opens a fresh trajectory at its own time: the restored
         # boundary under boundary zero's ordinal, the run's counter one past it.
-        sim = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
         restore!(sim, model_state)
         @test lifecycle(sim) === :initialized && mode(sim) === :live
-        @test sim.run.frame == 3 && sim.run.boundary == 1
-        @test latest(sim).frame == 3 && latest(sim).boundary == 0
-        @test latest(sim).t === model_state.t && trace(sim).frames == 3
+        @test sim.run.boundary == 1 && latest(sim).boundary == 0
+        @test latest(sim).t === model_state.t === trace(sim).last_boundary
         @test state(sim, "plant") === state(model, "plant")
 
         # It goes on as the trajectory `init!` opens under the same condition.
-        reference = Simulation(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        reference = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
         init!(reference, initial_condition)
         run!(sim; t_end = 0.6)
         run!(reference; t_end = 0.6)
@@ -2057,54 +2039,50 @@ function trace_checkpoints()
 
         # A state from another deployment is refused before any write.
         before = checkpoint(sim)
-        fine = Model(replay_model(); Δt_frame = 1//20, Δt_base = 1//20)
+        fine = Model(replay_model(); h_max = 1//20, Δt_base = 1//20)
         init!(fine, initial_condition)
         err = failure(() -> restore!(sim, checkpoint(fine)))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
         @test lifecycle(sim) === :stopped
         assert_unwritten(sim, before)
         # …and by a model, which stays as it was.
-        twin = Model(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
+        twin = Model(replay_model(); h_max = 1//10, Δt_base = 1//10)
         err = failure(() -> restore!(twin, checkpoint(fine)))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
         @test !twin.consistent
 
-        # A state off the grid is refused at the frame its clock sits inside, by
-        # `checkpoint(model)`'s arithmetic: mid-frame, past the middle of a frame,
-        # where a `round` would name the frame below, and before the origin, which
-        # sits in frame 0. Every restore door refuses it, the model's and the
-        # checkpoint's too, collected with the fingerprint's mismatches.
-        for (t, k) in ((0.25, 3), (0.34, 4), (-0.1, 0))
-            off_grid = ModelState(model_state.x, model_state.s, model_state.m,
-                                  model_state.table, model_state.prior, model_state.stepper, t,
-                                  model_state.t₀, model_state.deployment)
-            d = only(diagnostics(failure(() -> restore!(sim, off_grid))))
-            @test d isa CheckpointMidFrame && d.frame == k && d.t === t &&
-                  d.t_frame === Float64(k // 10)
-            @test lifecycle(sim) === :stopped
-            assert_unwritten(sim, before)
-            twin = Model(replay_model(); Δt_frame = 1//10, Δt_base = 1//10)
-            d = only(diagnostics(failure(() -> restore!(twin, off_grid))))
-            @test d isa CheckpointMidFrame && d.frame == k && d.t === t &&
-                  d.t_frame === Float64(k // 10)
+        # A state built by hand is refused where its clock lies before its origin, is
+        # not finite, or lies past what the clock's integers count. Every restore
+        # door refuses it, the model's and the checkpoint's too.
+        for t in (-0.1, prevfloat(0.0), NaN, Inf, 1.0e30)
+            bent = retimed(model_state, t)
+            twin = Model(replay_model(); h_max = 1//10, Δt_base = 1//10)
+            for refused in (() -> restore!(sim, bent), () -> restore!(twin, bent),
+                            () -> restore!(sim, Checkpoint(bent, 1, Float64[])))
+                d = only(diagnostics(failure(refused)))
+                @test d isa ArgumentInvalid && d.call === :restore! && d.reason === :range &&
+                      d.argument === :t && d.value === t
+            end
             @test !twin.consistent
-            d = only(diagnostics(failure(() -> restore!(sim, Checkpoint(off_grid, k, 1)))))
-            @test d isa CheckpointMidFrame && d.frame == k && d.t === t &&
-                  d.t_frame === Float64(k // 10)
             @test lifecycle(sim) === :stopped
             assert_unwritten(sim, before)
         end
-        # The checks collect: a state off its grid and from another deployment is
+        # The checks collect: a state before its origin and from another deployment is
         # one throw carrying both kinds.
-        fine_state = checkpoint(fine)
-        off_both = ModelState(fine_state.x, fine_state.s, fine_state.m, fine_state.table,
-                              fine_state.prior, fine_state.stepper, 0.025, fine_state.t₀,
-                              fine_state.deployment)
-        err = failure(() -> restore!(sim, off_both))
+        err = failure(() -> restore!(sim, retimed(checkpoint(fine), -0.1)))
         @test err isa DiagnosticError && any(d isa CheckpointMismatch for d in diagnostics(err)) &&
-              any(d isa CheckpointMidFrame for d in diagnostics(err))
+              any(d isa ArgumentInvalid for d in diagnostics(err))
         @test lifecycle(sim) === :stopped
         assert_unwritten(sim, before)
+        # The origin itself is the least legal time, and one inside a step is as
+        # legal as a step's end: the next step runs to the next planned end.
+        placed = Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10)
+        for (t, next) in ((0.0, 0.1), (0.25, 0.3))
+            restore!(placed, retimed(model_state, t))
+            @test latest(placed).t === t
+            step!(placed)
+            @test latest(placed).t === next
+        end
 
         # The recording keywords are this door's own too.
         d = only(diagnostics(failure(() -> restore!(sim, model_state; log_every = 0))))
@@ -2114,9 +2092,9 @@ function trace_checkpoints()
     end
 
     @testset "`from` stands on the recording's clock (§12.7, D-274)" begin
-        (_, trc) = recorded_run()        # t₀ = 0, eight frames
+        (_, trc) = recorded_run()        # t₀ = 0, eight steps to 0.8 s
 
-        # Another origin: the records' frames would name other times.
+        # Another origin: the clock would count from elsewhere.
         shifted = replay_twin(; t0 = 0.05)
         before, old_run = checkpoint(shifted), shifted.run
         d = only(diagnostics(failure(() -> replay!(shifted, trc; from = before))))
@@ -2127,73 +2105,76 @@ function trace_checkpoints()
         # Two origins that round to one float are two clocks: a recording from
         # the float `0.3` refuses a state from `3//10`.
         float_origin = replay_twin(; t0 = 0.3)
-        step!(float_origin; frames = 2)
+        step!(float_origin; steps = 2)
         exact_origin = replay_twin(; t0 = 3//10)
         d = only(diagnostics(failure(() -> replay!(exact_origin, trace(float_origin);
                                                    from = checkpoint(exact_origin)))))
         @test d isa CheckpointMismatch && d.what === :clock && d.name === :t₀
         @test d.expected === Rational(0.3) && d.found === 3//10
 
-        # The state's frame lies from the header's to the recording's last. Outside
-        # them the feed would run frames the recording never covered. A refusal
-        # keeps the run and its log. The trace below opens at frame 5 and ends at 8.
+        # The state's time lies from the header's to the recording's last boundary's.
+        # Outside them the feed would run a stretch the recording never covered. A
+        # refusal keeps the run and its log. The trace below spans 0.5 to 0.8 s.
         (_, long_trc) = long_recorded_run()
         halted = replay_twin()
         replay!(halted, long_trc)
-        step!(halted; frames = 5)
+        step!(halted; steps = 5)
         opened = built_twin()
         restore!(opened, checkpoint(halted))
-        step!(opened; frames = 3)
+        step!(opened; steps = 3)
         late = trace(opened)
-        @test late.header.frame == 5 && late.frames == 8
-        for frame in (4, 9)
+        @test late.header.state.t === 0.5 && late.last_boundary === 0.8
+        for steps in (4, 9)
             outside = replay_twin()
             replay!(outside, long_trc)
-            step!(outside; frames = frame)
+            step!(outside; steps)
             before, old_run, old_log = checkpoint(outside), outside.run, logged_cells(outside)
             d = only(diagnostics(failure(() -> replay!(outside, late; from = before))))
-            @test d isa CheckpointMismatch && d.what === :clock && d.name === :frame
-            @test d.expected == 5:8 && d.found == frame
+            @test d isa CheckpointMismatch && d.what === :clock && d.name === :t
+            @test d.expected === (0.5, 0.8) && d.found === Float64(steps // 10)
             assert_unwritten(outside, before)
             @test outside.run === old_run && same_snapshots(logged_cells(outside), old_log)
         end
-        for frame in (5, 7, 8)
+        # Its start, a time in the middle, and its end, from where no step is left.
+        for steps in (5, 7, 8)
             inside = replay_twin()
             replay!(inside, long_trc)
-            step!(inside; frames = frame)
+            step!(inside; steps)
             replay!(inside, late; from = checkpoint(inside))
+            @test mode(inside) === :replay
             run!(inside)
-            @test inside.run.frame == 8 && mode(inside) === :live
-            @test trace(inside).header.frame == frame
+            @test inside.model.steps == 8 - steps
+            @test latest(inside).t === 0.8 && mode(inside) === :live
+            @test trace(inside).header.state.t === Float64(steps // 10)
         end
 
         # Every refusal collects in one pass, the fingerprint's and the clock's.
-        both = Simulation(replay_model(); Δt_frame = 1//20, Δt_base = 1//20)
+        both = Simulation(replay_model(); h_max = 1//20, Δt_base = 1//20)
         init!(both, set(u = (ref = 1.0, rate = 0.0)); t0 = 0.05)
-        step!(both; frames = 9)
+        step!(both; steps = 17)
         before = checkpoint(both)
         err = failure(() -> replay!(both, trc; from = before))
         @test err isa DiagnosticError && all(d isa CheckpointMismatch for d in diagnostics(err))
-        @test [d.name for d in diagnostics(err) if d.what === :clock] == [:t₀, :frame]
-        @test any(d.what === :deployment && d.name === :Δt_frame for d in diagnostics(err))
+        @test [d.name for d in diagnostics(err) if d.what === :clock] == [:t₀, :t]
+        @test any(d.what === :deployment && d.name === :h_max for d in diagnostics(err))
         assert_unwritten(both, before)
 
-        # `from` meets `restore!`'s own checks too, its deployment and its grid.
+        # `from` meets `restore!`'s own checks too, its deployment and its clock.
         d = only(d for d in diagnostics(failure(() -> replay!(replay_twin(), trc; from = before)))
-                 if d isa CheckpointMismatch && d.name === :Δt_frame)
+                 if d isa CheckpointMismatch && d.name === :h_max)
         @test d.expected === 1//20 && d.found === 1//10
-        state = checkpoint(halted).state
-        off_grid = Checkpoint(ModelState(state.x, state.s, state.m, state.table, state.prior,
-                                         state.stepper, 0.525, state.t₀, state.deployment), 5, 6)
-        @test only(diagnostics(failure(() -> replay!(replay_twin(), trc; from = off_grid)))) isa CheckpointMidFrame
+        early = Checkpoint(retimed(checkpoint(halted).state, -0.1), 6, Float64[])
+        err = failure(() -> replay!(replay_twin(), trc; from = early))
+        @test [nameof(typeof(d)) for d in diagnostics(err)] == [:ArgumentInvalid, :CheckpointMismatch]
+        @test first(diagnostics(err)).call === :replay!
     end
 end
 
 function trace_overlay()
     @testset "`overlay!` is a door: a fresh run whose header is the post-settling checkpoint (§11.5, §12.6, D-429)" begin
-        sim = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(resume_pend(); h_max = 1//10, Δt_base = 1//10)
         init!(sim, resume_condition())
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         @test signal(sim, "ctl", :u) ≈ 4.15 && state(sim, "ctl").acc ≈ 4.20
         stage!(sim, "in" => 99.0)                  # staged before the door: dropped by it
         old_run = sim.run
@@ -2206,7 +2187,7 @@ function trace_overlay()
         # One snapshot at the stopped run's `t`, under its last ordinal as
         # `restore!` re-publishes: the discrete cell held, the continuous refreshed.
         @test length(series(sim, reads()).t) == 1
-        @test latest(sim).t === 0.3 && latest(sim).frame == 3
+        @test latest(sim).t === 0.3
         @test latest(sim).boundary == last_ordinal && sim.run.boundary == last_ordinal + 1
         @test signal(sim, "ctl", :u) ≈ 4.15 && state(sim, "ctl").acc == 9.0
         @test state(sim, "c").θ == 0.0 && signal(sim, "c", :θ) == 0.0
@@ -2217,9 +2198,9 @@ function trace_overlay()
         @test header.state.x == cp.state.x && header.state.s == cp.state.s &&
               header.state.m == cp.state.m && header.state.prior == cp.state.prior
         @test same_table(header.state.table, cp.state.table)
-        @test (header.state.t, header.frame, header.boundary, header.state.t₀) ==
-              (cp.state.t, cp.frame, cp.boundary, cp.state.t₀)
-        @test trace(sim).frames == 3 && isempty(trace(sim).batches)
+        @test (header.state.t, header.boundary, header.state.t₀) ==
+              (cp.state.t, cp.boundary, cp.state.t₀)
+        @test trace(sim).last_drain === nothing && isempty(trace(sim).batches)
 
         # The staged batch is gone; the next tick decodes the overlaid store.
         step!(sim)
@@ -2229,14 +2210,14 @@ function trace_overlay()
 
         # Replay reproduces the overlaid trajectory, ordinals included, with no
         # record of the overlay: the header carries the settled state.
-        twin = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+        twin = Simulation(resume_pend(); h_max = 1//10, Δt_base = 1//10)
         replay!(twin, trace(sim))
         run!(twin)
         @test same_trajectory(logged_cells(twin), logged_cells(sim))
         @test series(twin, reads()).boundary == series(sim, reads()).boundary
 
         # Under the door's kill switch the run has no trace at all (§11.5, D-261).
-        untraced = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+        untraced = Simulation(resume_pend(); h_max = 1//10, Δt_base = 1//10)
         init!(untraced, resume_condition())
         step!(untraced)
         overlay!(untraced, set(u = (in = 0.1,)); trace = false)
