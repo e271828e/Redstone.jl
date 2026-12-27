@@ -570,10 +570,10 @@ function turns_beside(sim; kw...)
     steps, times
 end
 
-# The requests for a timer of 1 ms that the process holds open. Windows alone counts them,
-# and refuses to end one more than there are. Each is ended to count it, then made again.
 begin_fine_timer() = ccall((:timeBeginPeriod, "winmm"), stdcall, UInt32, (UInt32,), 1)
 end_fine_timer() = ccall((:timeEndPeriod, "winmm"), stdcall, UInt32, (UInt32,), 1)
+# The requests for a timer of 1 ms that the process holds open. Windows alone counts them,
+# and refuses to end one more than there are. Each is ended to count it, then made again.
 function open_fine_timers()
     Sys.iswindows() || return 0
     held = 0

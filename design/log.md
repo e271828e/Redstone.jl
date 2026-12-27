@@ -29749,7 +29749,8 @@ With the window minimized the request returned success and changed nothing. All 
 overshot by more than 4 ms. With the opt-out ahead of it the worst of 900 was 2.37 ms, on the
 same build of Windows as a run without it that still failed. In paced runs there the waits
 ended up to 14.2 ms late without the request. With both calls none ended more than 0.01 ms
-late, the window minimized or not. The outputs are `oversleep_pc.out` and `paced_windows.out` in
+late, the window minimized or not. Microsoft documents the rule for a window that is wholly
+covered too, which was not measured. The outputs are `oversleep_pc.out` and `paced_windows.out` in
 `design/increments/20261227_pacing/probes/`.
 
 Windows counts the requests of a process, so two runs at once do not disturb each other. It
@@ -29760,8 +29761,8 @@ A return code shows a refusal and not a request that is ignored. Only a record o
 wait ends would show that, which is an open item of `pending.md`.
 
 **Rejected.**
-- *A larger `margin` on Windows:* one that covers 16 ms spins through every wait at the
-  default `lead` where steps are no longer than that, which takes a whole core.
+- *A larger `margin` on Windows:* one that covers 16 ms spins through every wait of 16 ms or
+  less, as most are at the default `lead`, and then takes a whole core.
 - *A request for paced runs alone:* `pace!` can pace a run that starts unpaced.
 - *A diagnostic kind in the loop's cell for the refusal:* each kind costs every publication
   on every system, and nobody sees the cell who does not read the status.
