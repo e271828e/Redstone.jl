@@ -13,12 +13,11 @@ place. That file holds the design and its reasons, and this one what the part ad
   findings are ruled on under "The cold review". Its fixes are `8a8b48f1`.
 - **The user agreed on 2026-12-27 to a turn for the devices in every wait,** decision 9.
 - The spec and the log carry the increment as D-573, bursts, D-574, the debt, and D-575, the
-  yields. The closing check is done, and the last gate is left.
+  yields. The closing check is done. The gate passed on
+  `d77a9057`, and it runs again on the merge of master.
 - The user settled the opening, and agreed that the branch starts ahead of part 1's
   clearance and push. Part 1 lands first, and a change that its clearance brings is merged
   into this branch.
-- The roadmap and the `pending.md` bullet are updated on this branch and not on master, whose
-  move would cost part 1 a merge and a second gate.
 
 ## Decisions of the opening
 

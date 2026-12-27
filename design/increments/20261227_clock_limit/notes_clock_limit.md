@@ -6,15 +6,11 @@ place. That file holds the design and its reasons, and this one what the part ad
 
 ## State, 2026-12-27
 
-- On the branch `clock_limit`, from `84f6c0f8`. The user settled the opening. The
-  prototype is `be945739`, the coordinator has ruled on its choices, below, and the cold
-  review and the closing check are done. The spec and the log carry the result as D-572.
-  The user's clearance is left.
-- **The user has asked that part 2 start from this branch's tip once the report is
-  ready, before the merge.** The session `frame-removal-part2` waits for that message. It
-  asks for the tip, whether the gate passed on it, any open finding, what changed in
-  `_advance!`, `run!`, `wait_deadline!`, §10.7 and §12.2, and whether the machine must
-  stay quiet. After it, that session is told before any commit is added here.
+- **Landed.** The user cleared the report, and master was pushed at `3e31260e`. The prototype
+  is `be945739`. The spec and the log carry the result as D-572.
+- The user has seen the rulings that the report named, among them the halts near the
+  clock's resolution and the divisor of `typemax(Int)`.
+- Part 2 branched from `3e31260e` before the merge, as the user asked.
 
 ## Decisions of the opening
 
@@ -78,8 +74,6 @@ place. That file holds the design and its reasons, and this one what the part ad
   restore here takes its position from the frame index, so it skips nothing.
 
 ## Rulings on the prototype's choices
-
-The user has not seen these.
 
 1. **The clock stores the limit, `last_position`, computed where its origin is set.** A
    frame compares its end with it, widened, since `frame!` does not check its `k`.
@@ -179,9 +173,10 @@ integers' limit.
 - The gate passed on that tip, 14784 assertions under each of its two sets of flags, on
   Julia 1.13.5. So did the examples, 344, and the docs build.
 - It compared the limit with `BigInt` over 57 099 random deployments and 338 000 origins.
-  The limit was the largest safe one each time.
+  The limit was the largest safe one each time (`probes/limit_against_bigint.jl`).
 - It ran 3000 random cases more of "no trajectory moves", with origins up to master's own
-  limit. Master admitted 2445 of them, and none differs.
+  limit. Master admitted 2445 of them, and none differs. The probe is `probes/random_bits.jl`, and
+  `probes/random_bits_compare.py` compares its two outputs.
 - Its set `mutants_review.py` holds 20. Seven showed missing tests, among them the base tick in
   the limit's period and a property that a retired test took with it, that `t_plus` runs at
   least one frame. All seven are added. `proposed_span_ends_by_length` and
