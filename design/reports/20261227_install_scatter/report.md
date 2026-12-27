@@ -18,6 +18,8 @@ power with the display off. Only `frame.jl` was run.
   at most, and for the rest 1.2% at most.
 - **The tool marks falsely on `types_300` about once in six comparisons.** On the other
   ten rows together it does so about once in 240.
+- **Compiling again in the same folder gives a different copy each time.** Whether such
+  copies time differently is borderline, 1 in 390 against a bar of 1 in 400.
 - **The rule changed, the tool did not.** A repeat now runs on fresh installs. Eight
   installs a tree would cure the one row, but cost code, about 2 GB a comparison and
   2 to 3 minutes of compiling.
@@ -81,14 +83,34 @@ The tool runs 8 a tree and not 6, so its own rate may differ somewhat. Two repea
 independent installs would both mark `types_300` falsely, and in one direction, about
 once in 80.
 
+## Compiling again in the same folder
+
+The 16 installs above each had a folder of their own, while the rule deletes one folder
+and lets the tool fill it again. `harness/same_folder.py` therefore compiled 16 more of
+the same source one after the other at one path, set each aside, and moved it back there
+for each of its runs. It timed 4 rounds, 64 runs, 17 minutes, on the same day.
+
+- **All 16 compiled copies of the package differ,** and no two have the same size.
+- **`types_300` lies on the bar.** The planned 20 000 shuffles gave 0.0018, which passes
+  0.0025. So close to the bar that is imprecise, and 300 000 gave 0.0026, a narrow miss.
+  The run scatter was 2.8% and the install scatter 2.2%.
+- **It rests on one copy.** `s09` read 3766, 3776, 3712 and 3997 ns, against a median of
+  3462 over the 16, and was among the three slowest in every round. Without it the other
+  15 cannot be told apart, at 0.70.
+- **No other row passed.** The lowest was `events_20`, at 0.023.
+
+So most copies seem to run alike, and now and then one is slow. It was settled beforehand
+that a miss would lead to a proposal to repeat in another folder. The user kept the rule
+instead, since a new copy is a new draw in either case, and nothing here shows that
+another folder draws better.
+
 ## What it does not show
 
 - **That the other rows do not vary by install.** A scatter of about 1% could hide in
   them.
 - **Why `types_300` does.** Nobody looked at the machine code.
-- **That compiling again in the same folder gives a copy that times differently.** Each
-  install here had its own folder, while the rule deletes one folder and lets the tool
-  fill it again.
+- **How often a copy is slow.** It was 3 of 16 in separate folders and 1 of 16 in one
+  folder, too few to say that the folder matters.
 - **Anything about the first run or the lateness.**
 
 ## A limit of Julia's to know
@@ -101,5 +123,7 @@ depots.
 
 `results/runs.jsonl` and `results/repeat.jsonl` hold every run, and the `.txt` files the
 tables printed from them. `harness/without_first_round.py` repeats the test's analysis
-without its first round. The scripts ran from a scratch folder, and only their paths and
+without its first round. `results/same_folder.jsonl` holds the runs of the third test, and
+`results/same_folder_images.txt` the sizes and hashes of its copies.
+`harness/same_folder_types_300.py` gives its chance over 300 000 shuffles. The scripts ran from a scratch folder, and only their paths and
 header comments have changed since.

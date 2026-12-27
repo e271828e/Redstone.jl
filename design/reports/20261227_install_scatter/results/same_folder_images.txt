@@ -1,0 +1,17 @@
+Julia 1.13.5, 16 installs in 6.3 min
+s01 Redstone/lAjwA_EA6UJ.dylib 58281248 051c6a0ca4 DWARF/lAjwA_EA6UJ.dylib 8100463 ace4950441 RedstoneExamples/wB0Hq_QrBNy.dylib 300256 4eecba944c DWARF/wB0Hq_QrBNy.dylib 12853 b83f4e3025
+s02 Redstone/lAjwA_EA6UJ.dylib 58281168 f8ea5d53c9 DWARF/lAjwA_EA6UJ.dylib 8098050 0c0a9f5b02 RedstoneExamples/wB0Hq_QrBNy.dylib 300256 aa7fb3abca DWARF/wB0Hq_QrBNy.dylib 12853 cadf4428d8
+s03 Redstone/lAjwA_EA6UJ.dylib 58280368 2535ac95b4 DWARF/lAjwA_EA6UJ.dylib 8101063 94f86f496a RedstoneExamples/wB0Hq_QrBNy.dylib 316768 4b1bae28b6 DWARF/wB0Hq_QrBNy.dylib 12853 6b5256b703
+s04 Redstone/lAjwA_EA6UJ.dylib 58281040 0b5fd7d11a DWARF/lAjwA_EA6UJ.dylib 8100352 ba09637b66 RedstoneExamples/wB0Hq_QrBNy.dylib 316768 20ad2735b3 DWARF/wB0Hq_QrBNy.dylib 12853 cffd98cedc
+s05 Redstone/lAjwA_EA6UJ.dylib 58282240 6c1795edb6 DWARF/lAjwA_EA6UJ.dylib 8104944 823092be4b RedstoneExamples/wB0Hq_QrBNy.dylib 300256 7566c84047 DWARF/wB0Hq_QrBNy.dylib 12853 b27d787fe4
+s06 Redstone/lAjwA_EA6UJ.dylib 58280416 9e6412e341 DWARF/lAjwA_EA6UJ.dylib 8097954 f0525e3ea1 RedstoneExamples/wB0Hq_QrBNy.dylib 300256 7ac5ebe5ec DWARF/wB0Hq_QrBNy.dylib 12853 6f3258cc73
+s07 Redstone/lAjwA_EA6UJ.dylib 58281456 0f11b539c2 DWARF/lAjwA_EA6UJ.dylib 8100714 c3d8732b3d RedstoneExamples/wB0Hq_QrBNy.dylib 316768 c88b9ee686 DWARF/wB0Hq_QrBNy.dylib 12853 d7e0ede374
+s08 Redstone/lAjwA_EA6UJ.dylib 58280704 bd289c83be DWARF/lAjwA_EA6UJ.dylib 8100727 12907bd1ab RedstoneExamples/wB0Hq_QrBNy.dylib 300256 34a2591e1f DWARF/wB0Hq_QrBNy.dylib 12853 2366146b93
+s09 Redstone/lAjwA_EA6UJ.dylib 58280784 08e35639c6 DWARF/lAjwA_EA6UJ.dylib 8099055 5985bcf4f1 RedstoneExamples/wB0Hq_QrBNy.dylib 316768 66144a3e9a DWARF/wB0Hq_QrBNy.dylib 12853 f34a81c1be
+s10 Redstone/lAjwA_EA6UJ.dylib 58280944 c316e0e7a3 DWARF/lAjwA_EA6UJ.dylib 8097348 be10efd925 RedstoneExamples/wB0Hq_QrBNy.dylib 300256 1fef7bcf7c DWARF/wB0Hq_QrBNy.dylib 12853 8384b540c1
+s11 Redstone/lAjwA_EA6UJ.dylib 58281488 ed50dfc3aa DWARF/lAjwA_EA6UJ.dylib 8097854 62ccbf646b RedstoneExamples/wB0Hq_QrBNy.dylib 300256 b32b270da1 DWARF/wB0Hq_QrBNy.dylib 12853 1569887074
+s12 Redstone/lAjwA_EA6UJ.dylib 58281440 c641ecb265 DWARF/lAjwA_EA6UJ.dylib 8100652 b4aaf99565 RedstoneExamples/wB0Hq_QrBNy.dylib 300256 df4d592dfa DWARF/wB0Hq_QrBNy.dylib 12853 94255306de
+s13 Redstone/lAjwA_EA6UJ.dylib 58281472 7ce96fb080 DWARF/lAjwA_EA6UJ.dylib 8095391 bfd93af8cb RedstoneExamples/wB0Hq_QrBNy.dylib 300256 2b9b89b884 DWARF/wB0Hq_QrBNy.dylib 12853 28de37b9bd
+s14 Redstone/lAjwA_EA6UJ.dylib 58297952 036755ad71 DWARF/lAjwA_EA6UJ.dylib 8104097 3b85add67e RedstoneExamples/wB0Hq_QrBNy.dylib 316768 2701bf2fdb DWARF/wB0Hq_QrBNy.dylib 12853 48e4317ded
+s15 Redstone/lAjwA_EA6UJ.dylib 58281872 5856d962c8 DWARF/lAjwA_EA6UJ.dylib 8097917 bd85b6c52d RedstoneExamples/wB0Hq_QrBNy.dylib 300256 bd577ea138 DWARF/wB0Hq_QrBNy.dylib 12853 e6018e8adf
+s16 Redstone/lAjwA_EA6UJ.dylib 58281776 4eff5e3329 DWARF/lAjwA_EA6UJ.dylib 8104598 5f5daf669b RedstoneExamples/wB0Hq_QrBNy.dylib 300256 10fae5776c DWARF/wB0Hq_QrBNy.dylib 12853 11a21fbb4c
