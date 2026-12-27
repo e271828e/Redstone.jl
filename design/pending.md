@@ -18,9 +18,10 @@ item changes what the spec says, the spec edit is part of the item.
   Pacing moves to the wall clock. It comes before the first-step estimate and
   Dormand–Prince below, which build on the step control it changes. It lands in four
   parts, the clock's limit, pacing, the removal and the inspector's update. Stage
-  reached: part 1 landed on 2026-12-27 as D-572 and part 2 as D-573 to D-575, and
-  part 3 is next. The parts and their state are in
-  `design/increments/roadmap_frame_removal.md`, and the rulings in
+  reached: part 1 landed on 2026-12-27 as D-572 and part 2 as D-573 to D-575. Part 3
+  is open on the branch `step_loop`, whose prototype comes first. Its notes are
+  `notes_step_loop.md` in the folder `20261227_step_loop` there. The parts and their
+  state are in `design/increments/roadmap_frame_removal.md`, and the rulings in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`.
 - **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461).
   `init!` leaves the first proposal infinite, so the first attempt takes what
