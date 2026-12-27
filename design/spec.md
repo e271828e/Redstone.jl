@@ -18579,6 +18579,7 @@ the boundary's event iteration and is given per kind of boundary
 [component](#g-component) is [due](#g-due). The schedule fixes it in advance, and no
 [step](#g-step) crosses it, so it ends the step that reaches it. A base tick at
 which nothing is due ends no step ([§2.1][s2-1], [§10.5][s10-5]).
+
 <a id="g-edge-semantics"></a>**edge semantics / holding** — an event fires on a transition of its
 [predicate](#g-predicate) from not-holding to holding, never on a bare sign change. The
 opposite crossing direction is declared as a second event with the negated
