@@ -55,7 +55,7 @@ function test_library_discontinuities()
     @testset "the comparator models' phase bodies, at Float64 and at ServiceDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (comparator_switch_model(true), comparator_switch_model(false),
                       vector_comparator_model(true), vector_comparator_model(false))
-            sim = Simulation(model; Δt_frame = 1//10)
+            sim = Simulation(model; h_max = 1//10)
             bodies_allocate_nothing(sim)
             bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
@@ -64,7 +64,7 @@ function test_library_discontinuities()
 
     @testset "the relay models' phase bodies, at Float64 and at ServiceDual, and their quiet boundaries allocate nothing (§9.8)" begin
         for model in (bang_bang_loop(), vector_relay_model())
-            sim = Simulation(model; Δt_frame = 1//10)
+            sim = Simulation(model; h_max = 1//10)
             bodies_allocate_nothing(sim)
             bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
@@ -73,7 +73,7 @@ function test_library_discontinuities()
 
     @testset "the relay switches with hysteresis, from boundary zero on (§10.4, §10.6, D-313)" begin
         @test y_types(Relay(lower = 0.0, upper = 1.0)) == Pinned{Float64}    # D-312
-        sim = Simulation(relay_model(); Δt_frame = 1//10)
+        sim = Simulation(relay_model(); h_max = 1//10)
         init!(sim, set())
         # At t = 0.5, 0.9, 1.5 (inside the band, still on) and 1.9.
         for (t_plus, out, relay_state) in ((0.5, 0.0, Int8(0)), (0.4, 1.0, Int8(1)), (0.6, 1.0, Int8(1)),
@@ -84,7 +84,7 @@ function test_library_discontinuities()
         for (value, relay_state) in ((1.0, Int8(1)), (0.5, Int8(0)))
             model = Group((; k = Constant(value), r = Relay(lower = 0.2, upper = 0.8));
                           local_wires = ("k/y" => "r/u",))
-            constant_sim = Simulation(model; Δt_frame = 1//10)
+            constant_sim = Simulation(model; h_max = 1//10)
             init!(constant_sim, set())
             @test modes(constant_sim, "r") === relay_state
         end
@@ -93,7 +93,7 @@ function test_library_discontinuities()
     @testset "the vector relay switches each component with its own hysteresis (§10.4, §10.6, D-313)" begin
         @test y_types(Relay(lower = SVector(0.2, 0.2), upper = SVector(0.8, 0.8))) ==
               Pinned{SVector{2, Float64}}    # D-312
-        sim = Simulation(vector_relay_model(); Δt_frame = 1//10)
+        sim = Simulation(vector_relay_model(); h_max = 1//10)
         init!(sim, set())
         # At t = 0.5, 0.9, 1.5 and 1.9; component 2 never reaches 0.8.
         for (t_plus, out, relay_state) in ((0.5, SVector(0.0, 0.0), SVector{2, Int8}(0, 0)),
@@ -105,7 +105,7 @@ function test_library_discontinuities()
         end
         model = Group((; k = Constant(SVector(1.0, 0.5)), r = Relay(lower = SVector(0.2, 0.2), upper = SVector(0.8, 0.8)));
                       local_wires = ("k/y" => "r/u",))
-        constant_sim = Simulation(model; Δt_frame = 1//10)
+        constant_sim = Simulation(model; h_max = 1//10)
         init!(constant_sim, set())
         @test modes(constant_sim, "r") == SVector{2, Int8}(1, 0)
     end
@@ -113,14 +113,14 @@ function test_library_discontinuities()
     @testset "the relay's fall is strict: at `lower == upper` an input on the threshold reads on, once (§10.6, D-181)" begin
         h = 1//10
         sim = Simulation(Group((; k = Constant(0.0), r = Relay(lower = 0, upper = 0)); local_wires = ("k/y" => "r/u",));
-                         Δt_frame = h)
+                         h_max = h)
         init!(sim, set())
         @test modes(sim, "r") === Int8(1) && signal(sim, "r") === 1.0
         step!(sim; t_plus = 3h)
         @test modes(sim, "r") === Int8(1) && signal(sim, "r") === 1.0
         @test isempty(writer_status(latest(sim), "loop").recent)
         vector_sim = Simulation(Group((; k = Constant(SVector(0.0, 0.0)), r = Relay(lower = SVector(0, 0), upper = SVector(0, 0)));
-                                      local_wires = ("k/y" => "r/u",)); Δt_frame = h)
+                                      local_wires = ("k/y" => "r/u",)); h_max = h)
         init!(vector_sim, set())
         step!(vector_sim; t_plus = 3h)
         @test modes(vector_sim, "r") === SVector{2, Int8}(1, 1)
@@ -132,7 +132,7 @@ function test_library_discontinuities()
         h = 1//10
         for localized in (true, false)
             # The plain threshold: on at 0.45, off past 1.55. At 0.5, 1.5 and 1.6.
-            sim = Simulation(comparator_model(Comparator(threshold = 0.45, localized = localized)); Δt_frame = h)
+            sim = Simulation(comparator_model(Comparator(threshold = 0.45, localized = localized)); h_max = h)
             init!(sim, set())
             for (t_plus, out) in ((4h, false), (h, true), (10h, true), (h, false))
                 step!(sim; t_plus = t_plus)
@@ -140,7 +140,7 @@ function test_library_discontinuities()
             end
             # Hysteresis: on at 0.75, off past 1.75. At 0.5, 0.9, 1.5 (inside
             # the band, still on) and 1.9.
-            sim = Simulation(comparator_model(Comparator(lower = 0.25, upper = 0.75, localized = localized)); Δt_frame = h)
+            sim = Simulation(comparator_model(Comparator(lower = 0.25, upper = 0.75, localized = localized)); h_max = h)
             init!(sim, set())
             for (t_plus, out) in ((5h, false), (4h, true), (6h, true), (4h, false))
                 step!(sim; t_plus = t_plus)
@@ -149,13 +149,13 @@ function test_library_discontinuities()
             # From boundary zero: above switches on, inside the band stays off.
             for (value, out) in ((1.0, true), (0.5, false))
                 constant_sim = Simulation(constant_comparator(value, Comparator(lower = 0.25, upper = 0.75, localized = localized));
-                                          Δt_frame = h)
+                                          h_max = h)
                 init!(constant_sim, set())
                 @test signal(constant_sim, "c") === out
             end
             # An input exactly on a plain threshold reads above, once: the fall
             # is strict, so the two switches do not re-enable each other.
-            on_sim = Simulation(constant_comparator(0.0, Comparator(threshold = 0.0, localized = localized)); Δt_frame = h)
+            on_sim = Simulation(constant_comparator(0.0, Comparator(threshold = 0.0, localized = localized)); h_max = h)
             init!(on_sim, set())
             step!(on_sim; t_plus = h)
             @test signal(on_sim, "c") === true
@@ -165,7 +165,7 @@ function test_library_discontinuities()
 
     @testset "an infinite input reaches an infinite threshold (§10.4, D-566)" begin
         for threshold in (Inf, -Inf), localized in (true, false)
-            sim = Simulation(Comparator(; threshold, localized); Δt_frame = 1//10)
+            sim = Simulation(Comparator(; threshold, localized); h_max = 1//10)
             init!(sim, set(u = (u = threshold,)))
             @test signal(sim, "", :y) === true
         end
@@ -173,12 +173,12 @@ function test_library_discontinuities()
 
     @testset "a comparator feeding a switch lands the jump on its own event, localized or at the boundary (§2.3, §10.4, §13.7, D-566)" begin
         h = 1//10
-        localized_sim = Simulation(comparator_switch_model(true); Δt_frame = h)
+        localized_sim = Simulation(comparator_switch_model(true); h_max = h)
         init!(localized_sim, set())
         step!(localized_sim; t_plus = 5h)
-        bracket_width = localized_sim.model.deployment.localization_tol * localized_sim.model.deployment.Δt_frame    # in time (§10.4)
+        bracket_width = localized_sim.model.deployment.localization_reltol * localized_sim.model.deployment.h_max    # in time (§10.4)
         @test state(localized_sim, "i") ≈ 0.25 atol = bracket_width    # switched at 0.25
-        non_localized_sim = Simulation(comparator_switch_model(false); Δt_frame = h)
+        non_localized_sim = Simulation(comparator_switch_model(false); h_max = h)
         init!(non_localized_sim, set())
         step!(non_localized_sim; t_plus = 5h)
         @test state(non_localized_sim, "i") ≈ 0.2 atol = 1e-12    # switched at the boundary 0.3
@@ -198,7 +198,7 @@ function test_library_discontinuities()
         # component, once: the per-component fall is strict.
         for localized in (true, false)
             on_sim = Simulation(constant_comparator(SVector(0.0, 0.5), Comparator(threshold = SVector(0.0, 0.5), localized = localized));
-                                Δt_frame = h)
+                                h_max = h)
             init!(on_sim, set())
             step!(on_sim; t_plus = h)
             @test signal(on_sim, "c") === SVector(true, true)
@@ -206,7 +206,7 @@ function test_library_discontinuities()
             @test isempty(writer_status(latest(on_sim), "loop").recent)
         end
         for localized in (true, false)
-            sim = Simulation(vector_comparator_model(localized); Δt_frame = h)
+            sim = Simulation(vector_comparator_model(localized); h_max = h)
             init!(sim, set())
             # At t = 0.5, 0.7, 0.9, 1.5 and 1.9: component 2 switches at 0.65
             # and past 1.35, component 1 at 0.75 and past 1.75.
@@ -227,10 +227,10 @@ function test_library_discontinuities()
     @testset "the bang-bang loop builds with no algebraic loop and cycles between the thresholds (§5.3, §13.7)" begin
         @test build(bang_bang_loop()) isa Build
         @test build(bang_bang_loop(); activations = (Float64, ServiceDual)) isa Build
-        sim = Simulation(bang_bang_loop(); Δt_frame = 1//10)
+        sim = Simulation(bang_bang_loop(); h_max = 1//10)
         init!(sim, set())
         step!(sim; t_plus = 5.0)
-        bracket_width = sim.model.deployment.localization_tol * sim.model.deployment.Δt_frame    # in time, at slope 1
+        bracket_width = sim.model.deployment.localization_reltol * sim.model.deployment.h_max    # in time, at slope 1
         @test 0.2 - bracket_width ≤ state(sim, "integrator") ≤ 0.8 + bracket_width
     end
 end
