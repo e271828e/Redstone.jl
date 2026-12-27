@@ -18,10 +18,10 @@ end
 at_trim(solution, x) = set(; x, u = (δe = solution.δe, δt = solution.δt))
 
 # Chapter 3's flight: chapter 1's open loop from 55 m/s at the trim controls under the deployment
-# keywords given, every whole second a step's end and its airspeed logged.
-function fly_open_loop(solution; deployment...)
+# keywords given, landing on the instants `land_at`, its airspeed logged.
+function fly_open_loop(solution; land_at = (), deployment...)
     sim = Simulation(Longitudinal(); deployment...)
-    init!(sim, at_trim(solution, (V = 55.0, θ = solution.θ)); land_at = 0:120)
+    init!(sim, at_trim(solution, (V = 55.0, θ = solution.θ)); land_at)
     run!(sim; t_end = 120.0)
     series(sim, reads(V = get_output("", :V)))
 end
@@ -311,21 +311,25 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
         end
         @test refusal isa DiagnosticError
         @test only(diagnostics(refusal)) isa Redstone.DeploymentInvalid
-        # The probe's adaptive run: 431 steps, a largest gap of 6.34e-4 m/s.
-        adaptive = fly_open_loop(solution; h_max = 1, algorithm = Redstone.BS3(), h_min = 1//1000)
-        @test 380 <= length(adaptive.t) - 1 <= 460
-        @test issubset(0:120, adaptive.t)
-        @test airspeed_gap(adaptive, reference) < 1e-3
-        # The probe's fixed run at the adaptive one's accuracy: a largest gap of 4.72e-4 m/s.
-        coarse = fly_open_loop(solution; h_max = 1//3)
-        @test length(coarse.t) - 1 == 360
-        @test airspeed_gap(coarse, reference) < 1e-3
-        # The page's figure. The probe's steps: at most 0.0354 s before 0.25 s, and from 0.041
-        # to 0.545 s between 3 and 10 s, the shorter ones cut at a whole second.
+        # The page's figure, at the default tolerance and with no `land_at`. The probe takes 303 steps:
+        # the first of 2.14 ms, from 0.258 to 0.575 s between 3 and 10 s, and none over 0.660 s.
+        adaptive = fly_open_loop(solution; h_max = 1, h_min = 1//10_000,
+                                 algorithm = Redstone.BS3(reltol = 1e-3, abstol = 1e-6))
         step_lengths = diff(adaptive.t)
         step_starts = adaptive.t[1:end-1]
-        @test maximum(step_lengths[step_starts .< 0.25]) < 0.05
-        @test all(h -> 0.04 < h < 0.56, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
+        @test length(step_lengths) ≈ 303 rtol = 0.02
+        @test first(step_lengths) ≈ 2.14e-3 rtol = 0.02
+        @test all(h -> 0.25 < h < 0.6, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
+        @test maximum(step_lengths) < 0.7
+        # The page's three tolerances, with the probe's steps and largest gaps in m/s. A change of
+        # `abstol` in its last bit moves a gap by 10%, hence the wide `rtol`.
+        for (reltol, n_steps, gap) in ((1e-3, 431, 6.34e-4), (1e-4, 672, 1.65e-4), (1e-5, 1125, 3.72e-5))
+            flight = fly_open_loop(solution; h_max = 1, h_min = 1//10_000, land_at = 0:120,
+                                   algorithm = Redstone.BS3(; reltol, abstol = reltol / 1000))
+            @test issubset(0:120, flight.t)
+            @test length(flight.t) - 1 ≈ n_steps rtol = 0.02
+            @test airspeed_gap(flight, reference) ≈ gap rtol = 0.25
+        end
     end
 end
 

@@ -167,7 +167,7 @@ second. The phugoid would be well drawn with one per second, so try a step of
 
 The flight is the one of chapter 1, started 5 m/s fast at the trim's controls.
 A function flies it and returns the airspeed. Its keyword `land_at` goes to
-[`init!`](@ref), and a later section uses it. The other keywords go to
+[`init!`](@ref), and the next section uses it. The other keywords go to
 `Simulation`.
 
 ```@example linearize
@@ -222,9 +222,10 @@ A tenth of the reference's steps gives the same airspeed to 1e-6 m/s.
 ## Adaptive steps
 
 The other way to choose the step is to let the method do it. [`BS3`](@ref) is
-an adaptive method. It estimates the error of each step and picks the next
-step's length from it. You select it with the `algorithm` keyword, and alone
-it is refused.
+an adaptive method. You give it an error tolerance, and it picks the steps that
+meet it. It estimates the error of each step, repeats a step that fails with a
+shorter one, and picks the next step's length from the estimate. You select it
+with the `algorithm` keyword, and alone it is refused.
 
 ```@repl linearize
 import Redstone: BS3
@@ -233,17 +234,18 @@ fly(h_max = 1, algorithm = BS3())
 
 An adaptive method needs a [floor](@ref g-floor), `h_min`, the shortest step
 it may take. Like `h_max` it is a number of seconds that only you can choose.
-`h_max` can now be the 1 s that failed, since the method shortens its steps
-where the error asks for it.
+`h_max` can now be the 1 s that failed.
 
 ```@example linearize
-adaptive = fly(h_max = 1, algorithm = BS3(), h_min = 1//1000)
+adaptive = fly(h_max = 1, algorithm = BS3(reltol = 1e-3, abstol = 1e-6), h_min = 1//10_000)
 
 length(adaptive.t) - 1
 ```
 
-At its default tolerances `BS3` takes 303 steps. Their lengths over the first
-ten seconds show what it found.
+The two keywords of `BS3` set the tolerance, here at their defaults. The error
+allowed in each state is `reltol` times its value, plus `abstol` in its units.
+The method takes 303 steps to meet it. Their lengths over the first ten seconds
+show what it found.
 
 ```@example linearize
 using CairoMakie
@@ -262,34 +264,23 @@ seconds they are between a quarter and six tenths of a second. They grow no
 further, although only the phugoid is left to see. The short period has died
 out, but a step too long for it would set it off again, as the step of 1 s did.
 
-## Fixed against adaptive
-
-The method chose the instants of its boundaries too, and they miss the whole
-seconds that `gap` compares. `land_at` gives a run instants that no step
-crosses. A step that would pass one ends there, so the flight publishes at
-each of them.
+A tighter tolerance brings the flight closer to the reference. To measure it,
+the flight must publish the whole seconds that `gap` compares. `land_at` gives a
+run instants that no step crosses. A step that would pass one ends there.
 
 ```@example linearize
-steps_and_gap(fly(h_max = 1, algorithm = BS3(), h_min = 1//1000, land_at = 0:120))
+[(; reltol, steps_and_gap(fly(h_max = 1, algorithm = BS3(; reltol, abstol = reltol / 1000),
+                              h_min = 1//10_000, land_at = 0:120))...)
+ for reltol in (1e-3, 1e-4, 1e-5)]
 ```
 
-Ending a step at each second takes more steps, 431 in all, and the airspeed is
-6e-4 m/s from the reference. That is a looser flight than the bounded one, so
-compare it with a fixed step of similar accuracy, a third of a second. Three
-such steps make a second, so this flight needs no `land_at`.
+The first row is the default tolerance, and each row below it is ten times
+tighter. The method takes more steps, and the gap falls from 6e-4 to 4e-5 m/s.
+The tolerance holds the estimated error of each step, and the gap results from
+all of them. It shrinks with the tolerance and does not equal it.
 
-```@example linearize
-steps_and_gap(fly(h_max = 1//3))
-```
-
-At the same instants the fixed step comes closer to the reference, in fewer
-steps. It takes knowing the short period, which the eigenvalues gave. The
-adaptive method had its tolerances alone, and it found steps of about that
-length without the eigenvalues.
-
-Both ways integrate this flight well. With a fixed step you choose the cost
-and check the accuracy, as above. With an adaptive method you choose the
-accuracy and the method finds the cost.
+With a fixed step you choose the step, and the accuracy follows from it. With
+an adaptive method you choose the tolerance, and the steps follow from it.
 
 ## Where this chapter ends
 
