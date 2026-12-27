@@ -8243,8 +8243,8 @@ its `s_update` then runs from post-transition values.
 A real-time run must keep to wall-clock time, and its trajectory must not
 depend on how fast it runs. [Pacing](#g-pacing) (the waits that hold a run to
 wall-clock time) does the first without breaking the second. This section covers
-the invariant with the wall-clock map, the wait, the diagnostics, and where
-staging and concurrency live.
+the invariant with the wall-clock map, the burst, the wait, the diagnostics, and
+where staging and concurrency live.
 
 #### The invariant and the wall-clock map
 
@@ -8290,8 +8290,8 @@ costs what its error control demands, but no shaped step is shorter than the
 A frame no due instant or `t*` splits takes at most `⌊Δt_frame / h_min⌋`
 steps. A proposing method therefore does not suit a paced run, whose work
 per frame it bounds only by `Δt_frame / h_min`. Nothing refuses or warns, so
-a paced deployment that takes one sizes `h_min` against the frame budget,
-and a frame past it is debt like any other.
+a paced deployment that takes one sizes `h_min` against the frame budget.
+What its frames spend past that budget turns into debt.
 
 A phase stagger ([§6.3][s6-3]) is also a load-shaping tool under pacing.
 Staggered stacks never share a boundary, so the worst-case cost of one
@@ -8330,8 +8330,9 @@ waits at every top. The rule compares deadlines alone, so the time a frame takes
 to compute does not enter. A slack of a thousandth of `lead` takes the rounding
 of the deadlines.
 
-A wait costs about 1 ms of a core, most of it spent spinning. Frames of 1 ms with
-a wait at each take a whole core, and bursts of 10 ms take a few percent of one.
+A wait costs up to about 1 ms of a core, most of it spent spinning. Frames of 1 ms
+with a wait at each take a whole core, and bursts of 10 ms take about a tenth of
+one.
 
 **`lead`, rounded up to whole frames, is the longest an input or a control
 change can sit unread** in a run that keeps its pace ([D-573][d-573]). Four more things
@@ -8404,7 +8405,7 @@ stop) is consulted. A control change issued during a wait is observed at the
 next frame top ([§12.1][s12-1], [D-269][d-269]). The wait is an unmask point ([§12.4][s12-4],
 [D-132][d-132], [D-294][d-294]) for the [operator interrupt](#g-operator-interrupt) (Ctrl-C in
 an interactive session). The interrupt raises out of the coarse phase's
-`sleep`.
+`sleep`, or of the yield that stands in for it ([§12.2][s12-2]).
 
 #### Diagnostics
 
@@ -10841,7 +10842,7 @@ declared by the advance, as `t_end` is. `pace` defaults to `Inf` and `margin` to
 3 ms ([Appendix B][sB], [D-480][d-480]). `run!` also takes `lead` ([§10.7][s10-7]), a finite
 non-negative real. It has no verb and no reader, since the run's own pacer holds
 it ([D-573][d-573]). A deviceless run is the harness and CI
-mode, and real time is `pace = 1` away ([D-269][d-269]). `step!` takes neither and never waits on the pacer. A
+mode, and real time is `pace = 1` away ([D-269][d-269]). `step!` takes none of the three and never waits on the pacer. A
 stepping session is the harness mode ([§12.6][s12-6]), and its frames are bit-identical
 to `run!`'s by [§10.7][s10-7]'s invariant. `pace` is a positive real, `Inf` admitted, and
 `margin` a non-negative real, `Inf` admitted. The two setters and the two

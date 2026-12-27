@@ -261,6 +261,13 @@ breaking user code, and each may benefit from user feedback first.
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
 
+- **The default `margin` with the display off** (§10.7, D-480). On the development machine
+  `sleep` overshoots a request of 7 ms or more by 2.05 ms with the display on and by 3.04 ms
+  with it off, so the 3 ms of `margin` no longer cover a wait. Over half of the waits of a
+  run of 1 ms frames then woke more than 0.2 ms late, and the worst about 1.2 ms late. D-480
+  weighed 4 ms with the display on. Not started. The figures are in
+  `design/increments/20261227_pacing/notes_pacing.md`, and `probes/oversleep.jl` there
+  measures the overshoot.
 - **A cheaper quiet publication** (§11.2, §11.8). Each writer's status holds two sets of
   counts, a counter per kind in each, and every publication copies and compares them with
   nothing to report. One more kind took about 15 ns a frame of a light model. The loop

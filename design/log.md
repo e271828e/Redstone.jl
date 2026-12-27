@@ -28981,6 +28981,8 @@ a component's divisor of exactly `typemax(Int)` failed there and nowhere earlier
 seconds of wall time have passed on the schedule since the burst opened.
 
 - A burst opens at the deadline last waited for or last missed, and at an anchor.
+- `lead`, rounded up to whole frames, is the longest an input or a control change can sit
+  unread in a run that keeps its pace.
 - `lead` is a keyword of `run!`, 0.01 by default. It is a finite non-negative real, and
   anything else is refused under `ArgumentInvalid`. `lead = 0` waits at every frame top.
 - It has no live setter, no reader and no field in the published record. The run's own
@@ -28991,7 +28993,7 @@ Amends [D-021][d-021] and [D-269][d-269].
 
 **Spec.** [§10.7][s10-7], [§12.1][s12-1], [Appendix B][sB], [Appendix D][sD]
 
-**Rationale.** A wait costs about 1 ms of a core, most of it the spin of `margin`. The
+**Rationale.** A wait costs up to about 1 ms of a core, most of it the spin of `margin`. The
 pacer waited at every frame top, so frames of 1 ms took a whole core. A longer frame was
 the only cure, and it moved everything else that is tied to the frame. `lead` sets the
 length between two waits alone. It is also the longest an input can sit unread, the
@@ -28999,7 +29001,8 @@ role that `Δt_frame` had.
 
 At 10 ms, frames of 10 ms or more wait at every top as before. On a quiet machine frames
 of 1, 3, 5, 10 and 20 ms waited 199, 166, 199, 199 and 99 times in 2 s, as the rule
-gives, at 1% to 2% of a core.
+gives. They took 5% to 11% of a core with the display on, and 1% to 2% with it off, where
+`sleep` overshoots by 1 ms more and little of a wait is left to spin.
 
 In a hardware-in-the-loop run the time `L` between two waits sets the phase error. A
 burst publishes its outputs early and holds its inputs, so the delay round the loop is off
@@ -29084,7 +29087,7 @@ device waiting on snapshots then saw 499 of 1000 on one thread, and sees 999 wit
 in the wait. With threads to spare a device's `sleep` still depends on the loop's thread
 where that thread runs Julia's event loop, as it does for a `run!` called from the main
 task. A device sleeping 2 ms had its turns every 4 ms, and has them every 3 ms. The wait is
-idle time, so that yield takes nothing from the frames.
+idle time, so that yield takes little from the frames.
 
 A device that first waits for a snapshot in a short unpaced run on one thread gets its next
 turn 1 ms later, and may see no other frame of the run.

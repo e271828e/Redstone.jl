@@ -381,7 +381,8 @@ One frame each:
   is ZOH-correct. The drain applies the batch and
   traces it, and the avionics tick reads the
   root input fresh. The worst-case stick-to-physics latency
-  is the poll interval plus one frame, now by stated semantics.
+  is the poll interval plus `lead` rounded up to whole frames, one frame here,
+  now by stated semantics.
 - *Flaps click.* The button reads the counter `k`
   (the front end's own unapplied write, else the snapshot) and stages level `k+1` on
   activation. The drain applies it. The avionics compares the root-input

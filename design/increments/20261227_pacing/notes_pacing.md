@@ -13,7 +13,7 @@ place. That file holds the design and its reasons, and this one what the part ad
   findings are ruled on under "The cold review". Its fixes are `8a8b48f1`.
 - **The user agreed on 2026-12-27 to a turn for the devices in every wait,** decision 9.
 - The spec and the log carry the increment as D-573, bursts, D-574, the debt, and D-575, the
-  yields. The closing check and the last gate are left.
+  yields. The closing check is done, and the last gate is left.
 - The user settled the opening, and agreed that the branch starts ahead of part 1's
   clearance and push. Part 1 lands first, and a change that its clearance brings is merged
   into this branch.
@@ -120,6 +120,12 @@ Measured on 2026-12-27 on a quiet machine with its display off, `767523e7` again
   as written,** with 5 and 4 overruns beside their 199 waits. The rule counts twice a wait
   that wakes more than a frame late, since the next frame top is then an overrun. The debt
   peaked at 0.09 ms.
+- **The same with the display on,** in the morning, twice. The second pass waited exactly as
+  expected in all 15 runs, with no overrun, at 5.5% to 11.0% of a core. The first took 5.0% to
+  12.2%, and one of its runs of 5 ms frames passed the limit of 12%. Two of its runs of 1 ms
+  frames had stalls of 31 and 72 ms. It began as the display was forced on, which may be the
+  cause and was not tested. Afterwards neither tree had an overrun in 18 s of the old loop and
+  54 s of the new one at 1 ms frames, with and without a `sleep` in the wait.
 - **Lateness of 1 ms frames at the default `lead`.** In 120 000 frames the worst was 1.06 ms
   late without a device and 1.23 ms with one. All 382 frames past 1 ms followed a wait that
   overslept `margin`. About 6% of the frames, over half of the waits, were past 0.2 ms. The
@@ -157,9 +163,12 @@ Eight findings, on `b749b364`. The bookkeeping of deadlines, bursts, debt and an
 - **5, the per-frame yield in `code_rules.md`:** taken, with the docs.
 - **6, the bound of ruling 6:** corrected above.
 - **The survivors.** `device_interval_half` and `debt_kept_through_a_burst` get their pins by 3
-  and 4, and `first_anchor_at_zero` a test of its own. `yield_after_the_wait`, `no_sleep` and
-  `margin_ignored` show in times alone, and `waits_not_counted_in_a_burst_end` in the value of
-  `waited`. All four are older gaps, and accepted.
+  and 4, and `first_anchor_at_zero` a test of its own. So does `no_sleep`, since D-575 has a
+  wait serve the devices by its `sleep`. `yield_after_the_wait` and `margin_ignored` show in
+  times alone, and `waits_not_counted_in_a_burst_end` in the value of `waited`. The three are
+  older gaps, and accepted.
+- **The closing check** read the fixes and the docs at `19bf3238` and found nothing wrong in the
+  code. Its seven findings on the docs are taken.
 
 ## The turn in every wait
 
@@ -173,8 +182,8 @@ hardware-in-the-loop run is told to set `lead = 0`.
 
 - **The cure:** a wait serves the devices, by its `sleep` where it has one and by a yield
   where it is all spin. The time is idle there, so the cost that item 13 avoids does not arise.
-- It adds to decision 2, so it was built and measured apart, as `5dafa1f6` on top of
-  `8a8b48f1`, and landed once the user had agreed. Its two mutants are caught.
+- It adds to decision 2, so it was built and measured apart, and landed as `8f294185` once
+  the user had agreed. Its two mutants are caught.
 
 At `lead = 0`, frames of 1 ms:
 

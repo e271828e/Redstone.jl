@@ -16,6 +16,8 @@ party.
 **`Δt_frame` is the run's exposure to the outside.** It is the spacing of
 the frame tops, and it is required. Root inputs land at a frame top, the
 drain and the control read run there, and a paced run's deadlines fall there.
+A paced run whose frames are shorter than `lead` computes several between two
+waits, and `lead` then sets how long an input can sit ([§10.7][s10-7]).
 It is also the unit `step!` counts and the trace's ordinal.
 
 **`Δt_base` is the discrete tier's schedule.** It is the tick every
@@ -79,7 +81,7 @@ Simulation(model; Δt_frame = 1//50, Δt_base = 1//200, h_max = 1//1000)
 The pacer has 50 deadlines a second. The discrete tier ticks every 5 ms, and
 each 5 ms span takes five steps. The same step from the frame alone,
 `Δt_frame = 1//1000`, gives every frame a wall budget of 1 ms, and a frame
-that exceeds its budget leaves debt ([§10.7][s10-7]). It also runs the drain
+top reached past its deadline leaves debt ([§10.7][s10-7]). It also runs the drain
 and the control read a thousand times a second.
 
 **The method is adaptive.** Here a shorter frame is not equivalent at all. A
