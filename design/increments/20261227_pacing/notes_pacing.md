@@ -7,7 +7,8 @@ place. That file holds the design and its reasons, and this one what the part ad
 ## State, 2026-12-27
 
 - Open on the branch `pacing`, from `3e31260e`, the tip of `clock_limit`. The prototype is
-  next.
+  `6db7c0bc` to `767523e7`, and the coordinator has ruled on its choices, below. The timing
+  runs and the mutants are next, then the cold review.
 - The user settled the opening, and agreed that the branch starts ahead of part 1's
   clearance and push. Part 1 lands first, and a change that its clearance brings is merged
   into this branch.
@@ -58,6 +59,27 @@ Added at the opening:
   as an argument. Judged by: no pin of debt, overruns or bursts depends on real time.
 - Whether the pacer's `sleep` counts as a yield for the interval. Judged by the simpler code,
   since a yield too many costs 12 µs a burst.
+
+## Rulings on the prototype
+
+1. **`book_deadline!` holds the bookkeeping and takes the wall time as an argument.** So do
+   `anchor!` and `reanchor!`, and the tests give every time. A clock function held in the
+   `Pacer` would be a field for tests alone.
+2. **The pacer's `sleep` does not count as a yield.** Counting it would save one yield a
+   burst, for a value returned through `wait_deadline!`.
+3. **A pace change is handled in `wait_deadline!`,** ahead of the clock's reading, so an
+   unpaced frame reads no clock for the pacer.
+4. **The yields are pinned by the turns of a sticky task on the loop's thread,** against the
+   time elapsed. A yield function that takes the time would have one use.
+5. **Decision 5 stands as written, and gives a short run on one thread its device's start
+   alone.** The first yield starts the device's `loop`. A device that then waits for a
+   snapshot gets its next turn 1 ms later. Under `-t 1` a batch staged as the body starts
+   lands in frame 1, and one staged at the first snapshot lands in no frame of an unpaced run
+   of 100 frames, where it landed in frame 2 before. A second yield at the second frame top
+   would serve that one pattern of device, and `ThreadBudget` already warns of such a run.
+6. **A pace change or an un-pause re-anchors where the loop stands, as D-021 rules.** A run
+   caught in mid-burst therefore gains the time it is ahead, `lead` at most. It gained up to
+   one frame before. To carry the lead over the anchor would amend D-021 for 10 ms a change.
 
 ## How it is judged
 
