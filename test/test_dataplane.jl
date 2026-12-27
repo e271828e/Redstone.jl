@@ -14,19 +14,19 @@ chain3() = Group((; p = Plant(), g1 = Gain(2.0), g2 = Gain(2.0));
                  input_wires = ("u" => "p/u",))
 
 function dataplane_exchange()
-    @testset "a staged batch lands at its frame top, and nowhere earlier (§11.1, §11.4)" begin
-        sim = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+    @testset "a staged batch lands at its step's start, and nowhere earlier (§11.1, §11.4)" begin
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
         step!(sim; t_plus = 0.3)
         stage!(sim, "in" => 1.0)
         @test signal(sim, "", :in) === 0.0    # staging never touches a live root input (§11.1)
         step!(sim; t_plus = 0.5)
-        @test signal(sim, "", :in) === 1.0         # the next frame's drain applied it
+        @test signal(sim, "", :in) === 1.0         # the next step's drain applied it
 
-        # The frame's outcome is a pure function of the drained batch: the same
+        # The step's outcome is a pure function of the drained batch: the same
         # write applied directly at the same stopped point is the same trajectory,
         # bitwise.
-        reference = Simulation(fed(Plant(), "u"); Δt_frame = 1//10)
+        reference = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(reference, set(u = (in = 0.0,)))
         step!(reference; t_plus = 0.3)
         # the counterfactual, under the data plane
@@ -36,14 +36,14 @@ function dataplane_exchange()
         @test signal(sim, "c", :power) === signal(reference, "c", :power)
     end
 
-    @testset "a staged batch waits for the first frame top; one predating init! clears with it (§11.3, §12.6)" begin
+    @testset "a staged batch waits for the first step's start; one predating init! clears with it (§11.3, §12.6)" begin
         # The contrast with the authored condition: a root-input value carried into
         # `init!` makes the predicate hold in the authored state and fire at t₀
         # (test_events). A batch staged *before* init! predates the boundary zero
         # it would clobber, so init! clears it (§12.6); staged *after* init! — the
         # pre-run sequence — it is pending, not applied, and the edge arrives with
-        # frame 1's drain, never at boundary zero.
-        sim = Simulation(fed(Trigger(0.5), "sig"); Δt_frame = 1//10)
+        # the first step's drain, never at boundary zero.
+        sim = Simulation(fed(Trigger(0.5), "sig"); h_max = 1//10)
         stage!(sim, "in" => 1.0)                 # predates boundary zero: cleared by init!
         init!(sim, set(u = (in = 0.0,)))
         @test staged_batch(harness(sim)) === nothing
@@ -55,7 +55,7 @@ function dataplane_exchange()
     end
 
     @testset "coalescing: merge only — newest wins per face, untouched faces survive (§11.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(sim, "a" => 1.0)
         stage!(sim, "b" => 2.0)                  # sparse: must not clobber the pending `a`
@@ -67,7 +67,7 @@ function dataplane_exchange()
     end
 
     @testset "the harness writer refuses at its caller a write no run of the build could apply (§11.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         # A face that names no root input and a value of another type than its
         # root input's are facts of the build. The call throws them collected, and
@@ -87,7 +87,7 @@ function dataplane_exchange()
     end
 
     @testset "a container root input stages whole and reads back by face and by leaf (§9.3, §11.4)" begin
-        sim = Simulation(knob_lag(); Δt_frame = 1//10)
+        sim = Simulation(knob_lag(); h_max = 1//10)
         init!(sim, set(u = (in = (z = 1.0 + 2.0im, gear = up),)))
         stage!(sim, "in" => (z = 3.0 + 0.0im, gear = down))
         @test read_knob(sim.model) === (knob = (z = 1.0 + 2.0im, gear = up), re = 1.0)
@@ -101,7 +101,7 @@ function dataplane_exchange()
     @testset "an enum root input, alone and inside a struct, stages, publishes, logs, records, replays and restores as itself (§9.7, §11.2, §11.5, §12.7)" begin
         geared() = Simulation(Group((; rd = GearReader(), lag = KnobLag());
                                            input_wires = ("gear" => "rd/gear", "x" => "rd/x",
-                                                          "knob" => "lag/knob")); Δt_frame = 1//10)
+                                                          "knob" => "lag/knob")); h_max = 1//10)
         inputs = reads(gear = get_input("", :gear), inner = get_input("", "knob.gear"),
                        knob = get_input("", :knob))
         sim = geared()
@@ -138,16 +138,16 @@ function dataplane_exchange()
 
     # No shim test at a `Dual` root input: the plane writes only a `Float64` model (D-317).
 
-    @testset "publication: one value per frame-top boundary (§11.2)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//10)
+    @testset "publication: one value per boundary (§11.2)" begin
+        sim = Simulation(chain3(); h_max = 1//10)
         @test latest(sim) === nothing            # nothing is published before init!
         init!(sim, set(u = (u = 1.0,)))
         snap0 = latest(sim)
-        @test snap0.t == 0.0 && snap0.frame == 0 # the boundary-zero snapshot (§14.5)
+        @test snap0.t == 0.0 && snap0.boundary == 0 # the boundary-zero snapshot (§14.5)
 
         step!(sim; t_plus = 0.5)
         snapshot = latest(sim)
-        @test snapshot.frame == 5 && snapshot.t == sim.model.exec.clock.t
+        @test snapshot.boundary == 5 && snapshot.t == sim.model.exec.clock.t
         # Boundary-consistent and whole-table: every port bitwise the live table's,
         # the root inputs riding along as the source cells they are (§11.2).
         for (path, name) in (("p", :y), ("p", :power),
@@ -159,17 +159,17 @@ function dataplane_exchange()
         y5 = signal(snapshot, "p", :y)
         step!(sim; t_plus = 0.5)
         @test signal(snapshot, "p", :y) === y5
-        @test latest(sim).frame == 10
+        @test latest(sim).boundary == 10
 
-        # Every frame top publishes, the off-tick boundary included.
-        offtick_sim = Simulation(chain3(); Δt_frame = 1//20, Δt_base = 1//10)
+        # Every step's end publishes, the off-tick boundary included.
+        offtick_sim = Simulation(chain3(); h_max = 1//20, Δt_base = 1//10)
         init!(offtick_sim, set(u = (u = 0.0,)))
-        run!(offtick_sim; t_end = 0.05)                         # one frame, not a base tick
-        @test latest(offtick_sim).frame == 1
+        run!(offtick_sim; t_end = 0.05)                         # one step, not a base tick
+        @test latest(offtick_sim).boundary == 1 && latest(offtick_sim).t == 0.05
     end
 
     @testset "the simulation, its plane and its handles carry the model's table type, so every snapshot read infers (§11.2, §12.6, D-537)" begin
-        model = Model(chain3(); Δt_frame = 1//10)
+        model = Model(chain3(); h_max = 1//10)
         table_type = typeof(model.exec.table)
         sim = Simulation(model)
         @test sim isa Simulation{typeof(model),table_type}
@@ -186,19 +186,19 @@ function dataplane_exchange()
 
     @testset "every snapshot's status carries the pacer's record, Inf and zeros where no pacer runs (§10.7, §11.8)" begin
         idle = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
-        sim = Simulation(chain3(); Δt_frame = 1//100)
+        sim = Simulation(chain3(); h_max = 1//100)
         init!(sim, set(u = (u = 1.0,)))
         @test latest(sim).status.pacer === idle          # boundary zero runs no pacer
-        step!(sim; frames = 3)                            # nor does step! (D-269)
+        step!(sim; steps = 3)                            # nor does step! (D-269)
         @test all(status.pacer === idle for status in status_series(sim).status)
-        run!(sim; t_end = 0.06, pace = 100)               # three more frames, paced
+        run!(sim; t_end = 0.06, pace = 100)               # three more steps, paced
         paced = status_series(sim).status[end-2:end]
         @test all(status.pacer.pace == 100 for status in paced)
         @test isbitstype(PacerStatus)                     # the copy is the read
     end
 
     @testset "the exchange is wait-free and coherent: no reader ever sees a torn world (§11.2)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//1000)
+        sim = Simulation(chain3(); h_max = 1//1000)
         init!(sim, set(u = (u = 1.0,)))
         stop = Threads.Atomic{Bool}(false)
         reader = Threads.@spawn begin
@@ -227,30 +227,30 @@ function dataplane_exchange()
     end
 
     @testset "staging from another task: the merge under the cell's word loses nothing it shouldn't (§11.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         writer = Threads.@spawn for i in 1:1000
             stage!(sim, "a" => Float64(i))
             yield()
         end
         while !istaskdone(writer)                # drains race the stager, mid-session
-            step!(sim; frames = 1)
+            step!(sim; steps = 1)
             yield()
         end
         wait(writer)
-        step!(sim; frames = 1)                   # one more frame drains whatever still pends
+        step!(sim; steps = 1)                   # one more step drains whatever still pends
         @test signal(sim, "", :a) === 1000.0       # the last staged level is what stands
         @test signal(sim, "", :b) === 0.0          # never staged, never touched
     end
 
-    @testset "an empty drain is free: the frame top adds no work to a quiet loop (§11.1)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//10)
+    @testset "an empty drain is free: a step's start adds no work to a quiet loop (§11.1)" begin
+        sim = Simulation(chain3(); h_max = 1//10)
         init!(sim, set(u = (u = 0.0,)))
         @test allocated_bytes(drain!, sim) == 0
     end
 
     @testset "a populated drain is as free as an empty one, whatever the batch touches (§11.4, D-558)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(sim, "a" => 1.0); drain!(sim)  # warm the port type's one write
         stage!(sim, "a" => 1.0)
@@ -289,7 +289,7 @@ y_feedthrough(::OddLeaves, (; u)) = Int(u.q)
 
 function dataplane_odd_leaves()
     @testset "a log maps what its arrays span, where a leaf's size is not its stride (§9.8, §11.2)" begin
-        sim = Simulation(OddLeaves(); Δt_frame = 1//10)
+        sim = Simulation(OddLeaves(); h_max = 1//10)
         point = set(u = (q = Int24(1), w = SVector{4,Int24}(1, 2, 3, 4)))
         rise = mapped_rise(() -> init!(sim, point; trace = false, log_max = 64))
         page = only(sim.run.log.pages)
@@ -302,7 +302,7 @@ end
 
 function dataplane_wide_surface()
     @testset "a wide surface stages, merges and drains like a narrow one (§11.4, D-558)" begin
-        sim = Simulation(wide_root_inputs(17); Δt_frame = 1//10)   # 34 root faces
+        sim = Simulation(wide_root_inputs(17); h_max = 1//10)   # 34 root faces
         init!(sim, wide_zero(17))
         stage!(sim, "a3" => 1.5)
         stage!(sim, "b9" => -2.0, "a3" => 2.5)           # merge: newest wins, untouched survive
@@ -336,7 +336,7 @@ unchecked_hold(hazard, published, snapshot) = (@atomic hazard.held = snapshot; s
 
 function dataplane_pool()
     @testset "a quiet publication allocates nothing with devices attached (§9.8, §11.2, D-540)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//10)
+        sim = Simulation(chain3(); h_max = 1//10)
         handles = [attach!(sim, Pad("p$i"), Readout(y = get_output("p", :y))) for i in 1:3]
         init!(sim, set(u = (u = 1.0,)))
         foreach(latest, handles)                             # every slot used once
@@ -346,7 +346,7 @@ function dataplane_pool()
     end
 
     @testset "the loop never writes a snapshot that `latest` or a hazard slot names, and a take missing either step is caught (§11.2, D-540)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//100)
+        sim = Simulation(chain3(); h_max = 1//100)
         dev = Pad("d")
         handles = [attach!(sim, dev, NoClaim()), attach!(sim, Pad("e"), NoClaim())]
         init!(sim, set(u = (u = 1.0,)))
@@ -357,56 +357,56 @@ function dataplane_pool()
         function survives(hold, hazard)
             pooled = hold()
             recorded = held_state(pooled)
-            step!(sim; frames = rounds)
+            step!(sim; steps = rounds)
             @atomic hazard.held = nothing
             unchanged(pooled, recorded)
         end
-        # Two quiet frames first put `latest` among the two lowest free
+        # Two quiet steps first put `latest` among the two lowest free
         # snapshots, so the loop writes it next unless a slot names it.
         for hazard in [plane.sim_hazard; [handle.hazard for handle in handles]]   # each reader's own slot
-            step!(sim; frames = 2)
+            step!(sim; steps = 2)
             @test survives(() -> Redstone._hold!(hazard, plane.published), hazard)
         end
         hazard = handles[1].hazard
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         @test !survives(() -> unnamed_hold(hazard, plane.published), hazard)
         # A value loaded before a publication, the one the loop writes next:
         # the take loads `latest` again and holds the newer one.
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         superseded = @atomic plane.published.latest
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         @test plane.pool[plane.next_pooled] === superseded
         held = Redstone._hold!(hazard, plane.published, superseded)
         @test held !== superseded && held === (@atomic plane.published.latest)
         @test survives(() -> held, hazard)
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         superseded = @atomic plane.published.latest
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         @test plane.pool[plane.next_pooled] === superseded
         @test !survives(() -> unchecked_hold(hazard, plane.published, superseded), hazard)
         # A detached handle's slot stays in the scan, beside a later run.
         stop!(sim); step!(sim)
         detach!(sim, dev)
         init!(sim, set(u = (u = 1.0,)))
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         @test survives(() -> Redstone._hold!(hazard, plane.published), hazard)
     end
 
     @testset "a device's snapshot is one object across takes, whole at each (§11.2, §11.6, D-540)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//10)
+        sim = Simulation(chain3(); h_max = 1//10)
         handle = attach!(sim, Pad("p"), Readout(y = get_output("p", :y)); required = false)
         @test latest(handle) === nothing                     # nothing published yet
         init!(sim, set(u = (u = 1.0,)))
         first_take = latest(handle)
         @test first_take.boundary == 0
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         second_take = latest(handle)
         @test second_take === first_take                     # the handle's own, rewritten
         @test second_take.boundary == 3 && second_take.counter == latest(sim).counter
-        @test second_take.frame == latest(sim).frame == 3
+        @test second_take.t === latest(sim).t === 0.3
         @test same_table(second_take.table, latest(sim).table)
         @test gather(handle, second_take).y === signal(sim, "p", :y)
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         @test wait_next_snapshot(handle) === first_take && first_take.boundary == 4
         @test same_table(first_take.table, sim.model.exec.table)
         run!(sim; t_end = 0.6, pace = 100)                   # a paced run's pacer record
@@ -415,34 +415,34 @@ function dataplane_pool()
     end
 
     @testset "a snapshot from latest(sim) or copy never changes, across a publication, a door and a restore (§11.2, §12.6, D-540)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//10)
+        sim = Simulation(chain3(); h_max = 1//10)
         handle = attach!(sim, Pad("p"), Readout(y = get_output("p", :y)))
         init!(sim, set(u = (u = 1.0,)))
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         cp = checkpoint(sim)
         kept, copied = latest(sim), copy(latest(handle))
         @test copied !== latest(handle) && copied.counter == kept.counter
         @test copied.status.writers !== latest(handle).status.writers
         states = (held_state(kept), held_state(copied))
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         latest(handle)
         init!(sim, set(u = (u = 2.0,)))
         latest(handle)
         restore!(sim, cp)
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         latest(handle)
         @test unchanged(kept, states[1]) && unchanged(copied, states[2])
         @test kept.boundary == 2 && latest(sim).boundary == 3
     end
 
     @testset "latest(sim) returns the same copy until a new boundary is published (§11.2, §12.6, D-540)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//10)
+        sim = Simulation(chain3(); h_max = 1//10)
         @test latest(sim) === nothing
         init!(sim, set(u = (u = 1.0,)))
         kept = latest(sim)
         @test latest(sim) === kept && allocated_bytes(latest, sim) == 0
         @test kept !== (@atomic sim.data_plane.published.latest)   # a copy, never the pooled one
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         @test latest(sim) !== kept && latest(sim).boundary == 1
         # Each door publishes boundary 0 again, a new publication each time.
         init!(sim, set(u = (u = 1.0,)))
@@ -452,7 +452,7 @@ function dataplane_pool()
     end
 
     @testset "the pool holds a snapshot per rostered device and three more, and a second door adds none (§11.2, D-540)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//10)
+        sim = Simulation(chain3(); h_max = 1//10)
         @test isempty(sim.data_plane.pool)                   # filled at the first door
         devices = [Pad("p$i") for i in 1:4]
         foreach(dev -> attach!(sim, dev, NoClaim()), devices[1:2])
@@ -460,7 +460,7 @@ function dataplane_pool()
         pool = sim.data_plane.pool
         @test length(pool) == 5
         before = copy(pool)
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         init!(sim, set(u = (u = 1.0,)))
         @test pool == before                                 # the same objects, none added
         stop!(sim); step!(sim)
@@ -476,20 +476,20 @@ function dataplane_pool()
     end
 
     @testset "with every pooled snapshot named, the loop adds one and writes no named one (§11.2, D-540)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//100)
+        sim = Simulation(chain3(); h_max = 1//100)
         dev = Pad("d")
         handle = attach!(sim, dev, NoClaim())
         detach!(sim, dev)                                    # a slot, and no pooled snapshot for it
         init!(sim, set(u = (u = 1.0,)))
         plane = sim.data_plane
         @test length(plane.pool) == 3
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         older = Redstone._hold!(plane.sim_hazard, plane.published)
         recorded_older = held_state(older)
-        step!(sim; frames = 1)
+        step!(sim; steps = 1)
         newer = Redstone._hold!(handle.hazard, plane.published)
         recorded_newer = held_state(newer)
-        step!(sim; frames = 3)                               # `latest` names the third, so the loop adds a fourth
+        step!(sim; steps = 3)                               # `latest` names the third, so the loop adds a fourth
         @test length(plane.pool) == 4
         @test unchanged(older, recorded_older) && unchanged(newer, recorded_newer)
         @atomic plane.sim_hazard.held = nothing
@@ -497,7 +497,7 @@ function dataplane_pool()
     end
 
     @testset "a detached handle's take stays legal and pins nothing (§11.2, D-244, D-540)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//10)
+        sim = Simulation(chain3(); h_max = 1//10)
         dev = Pad("p")
         handle = attach!(sim, dev, Readout(y = get_output("p", :y)))
         init!(sim, set(u = (u = 1.0,)))
@@ -505,28 +505,28 @@ function dataplane_pool()
         detach!(sim, dev)
         init!(sim, set(u = (u = 1.0,)))
         pool = copy(sim.data_plane.pool)
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         taken = latest(handle)
         @test taken.boundary == 2 && taken.counter == latest(sim).counter
         @test (@atomic handle.hazard.held) === nothing        # named only while it copies
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         @test sim.data_plane.pool == pool                    # the loop added none
         @test wait_next_snapshot(handle) === taken && taken.boundary == 5
     end
 
     @testset "the status of a reader's snapshot never changes under it, a noisy boundary included (§11.2, §11.8, D-540)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//10)
+        sim = Simulation(chain3(); h_max = 1//10)
         handle = attach!(sim, Pad("p"), NoClaim())
         init!(sim, set(u = (u = 1.0,)))
         report!(handle, MalformedDatum("one"))
-        step!(sim; frames = 1)                               # the noisy boundary
+        step!(sim; steps = 1)                               # the noisy boundary
         noisy = latest(sim)
         copied = copy(latest(handle))
         record = writer_status(noisy, "device 1 (Pad)")
         @test length(record.recent) == 1
         @test writer_status(copied, "device 1 (Pad)").recent === record.recent   # shared, never written
         report!(handle, MalformedDatum("two"))
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         latest(handle)
         for snapshot in (noisy, copied)
             again = writer_status(snapshot, "device 1 (Pad)")
@@ -537,7 +537,7 @@ function dataplane_pool()
     end
 
     @testset "two tasks in latest(sim) take one at a time (§11.2, §12.6, D-532, D-540)" begin
-        sim = Simulation(chain3(); Δt_frame = 1//10)
+        sim = Simulation(chain3(); h_max = 1//10)
         init!(sim, set(u = (u = 1.0,)))
         inspection = sim.data_plane.inspection
         lock(inspection)                                     # a first take in progress
@@ -549,7 +549,7 @@ function dataplane_pool()
             # breaks the test with an error.
             settled = timedwait(() -> istaskdone(second) || parked_in(second, inspection.cond_wait), 10.0) === :ok
             @test settled && !istaskdone(second)
-            step!(sim; frames = 1)
+            step!(sim; steps = 1)
         finally
             unlock(inspection)
         end
@@ -592,7 +592,7 @@ end
 
 function dataplane_cell()
     @testset "a clean `stage!` through a handle allocates nothing: mixed types, a merge, a wide writer and `map_input` (§9.8, §11.4)" begin
-        sim = Simulation(mixed_root(); Δt_frame = 1//10)
+        sim = Simulation(mixed_root(); h_max = 1//10)
         handle = attach!(sim, Pad("m"), Enumerated("a", "c", "k", "on"))
         init!(sim, mixed_zero())
         four = ("a" => 0.5, "c" => SVector(1.0, 2.0, 3.0), "k" => 7, "on" => true)
@@ -603,7 +603,7 @@ function dataplane_cell()
         step!(sim)
         @test signal(sim, "", :k) === 9 && signal(sim, "", :a) === 0.5 && signal(sim, "", :on)
 
-        wide = Simulation(wide_root_inputs(150); Δt_frame = 1//10)   # 300 root faces
+        wide = Simulation(wide_root_inputs(150); h_max = 1//10)   # 300 root faces
         gui = attach!(wide, Pad("gui"), Greedy())
         init!(wide, wide_zero(150))
         stage!(gui, "b150" => 1.0); step!(wide)
@@ -611,7 +611,7 @@ function dataplane_cell()
         step!(wide)
         @test signal(wide, "", :b150) === 2.0 && signal(wide, "", :a1) === 0.0
 
-        tabled = Simulation(mixed_root(); Δt_frame = 1//10)
+        tabled = Simulation(mixed_root(); h_max = 1//10)
         stick = attach!(tabled, Pad("stick"),
                         TableBinding(x = (face = "a", deadzone = 0.5), trim = (face = "k",),
                                      gear = (face = "on",)))
@@ -624,7 +624,7 @@ function dataplane_cell()
     end
 
     @testset "a clean `stage!` through the harness writer allocates nothing: mixed types, a merge and a wide writer (§9.8, §11.4)" begin
-        sim = Simulation(mixed_root(); Δt_frame = 1//10)
+        sim = Simulation(mixed_root(); h_max = 1//10)
         init!(sim, mixed_zero())
         four = ("a" => 0.5, "c" => SVector(1.0, 2.0, 3.0), "k" => 7, "on" => true)
         stage!(sim, four...); step!(sim)                      # warm the shim and the drain
@@ -634,7 +634,7 @@ function dataplane_cell()
         step!(sim)
         @test signal(sim, "", :k) === 9 && signal(sim, "", :a) === 0.5 && signal(sim, "", :on)
 
-        wide = Simulation(wide_root_inputs(150); Δt_frame = 1//10)   # 300 root faces
+        wide = Simulation(wide_root_inputs(150); h_max = 1//10)   # 300 root faces
         init!(wide, wide_zero(150))
         stage!(wide, "b150" => 1.0); step!(wide)
         @test allocated_bytes(stage!, wide, "b150" => 2.0) == 0
@@ -645,7 +645,7 @@ function dataplane_cell()
     @testset "a splatted call of 32 pairs, the budget's bound, allocates nothing on either writer (§9.8)" begin
         writes = ntuple(i -> (isodd(i) ? "a" : "b") * string((i + 1) ÷ 2) => Float64(i), Val(32))
         for rostered in (false, true)
-            sim = Simulation(wide_root_inputs(16); Δt_frame = 1//10)
+            sim = Simulation(wide_root_inputs(16); h_max = 1//10)
             target = rostered ? attach!(sim, Pad("d"), Greedy()) : sim
             init!(sim, wide_zero(16))
             stage_all(target, writes); step!(sim)             # warm the shim and the drain
@@ -659,14 +659,14 @@ function dataplane_cell()
         # Each stager writes its sixteen faces together, so drained faces that
         # disagree are a torn batch and a level below the last drained one is a
         # lost newer write.
-        sim = Simulation(wide_root_inputs(32); Δt_frame = 1//10)
+        sim = Simulation(wide_root_inputs(32); h_max = 1//10)
         handle = attach!(sim, Pad("many"), Greedy())
         init!(sim, wide_zero(32))
         stop, last_levels = Threads.Atomic{Bool}(false), zeros(Int, 4)
         stagers = [Threads.@spawn(stage_levels!(handle, i, stop, last_levels)) for i in 1:4]
         drained, torn, regressed = zeros(4), 0, 0
-        for frame in 1:2001
-            frame == 2001 && (stop[] = true; foreach(wait, stagers))   # the last frame drains the rest
+        for step in 1:2001
+            step == 2001 && (stop[] = true; foreach(wait, stagers))   # the last step drains the rest
             step!(sim)
             for i in 1:4
                 levels = [signal(sim, "", face) for face in stager_faces(i)]
@@ -681,7 +681,7 @@ function dataplane_cell()
     end
 
     @testset "a stage into a drained cell starts a fresh batch, with no face of the drained one (§11.4, D-558)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle, "a" => 1.0)
@@ -690,12 +690,13 @@ function dataplane_cell()
         fresh = staged_batch(handle.writer)
         @test fresh.mask == (false, true) && fresh.staged[2] === 2.0
         step!(sim)
-        @test trace(sim).batches == [TraceBatch(1, 1, Pair{Int,Any}[1 => 1.0]),
-                                     TraceBatch(2, 1, Pair{Int,Any}[2 => 2.0])]
+        # each under the clock of its drain, its step's start
+        @test trace(sim).batches == [TraceBatch(0.0, 1, Pair{Int,Any}[1 => 1.0]),
+                                     TraceBatch(0.1, 1, Pair{Int,Any}[2 => 2.0])]
     end
 
-    @testset "a stage of no pairs leaves the cell as it was, and the frame top records no batch (§11.4, §11.5)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+    @testset "a stage of no pairs leaves the cell as it was, and the drain records no batch (§11.4, §11.5)" begin
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle)
@@ -705,7 +706,7 @@ function dataplane_cell()
     end
 
     @testset "a value converts on neither writer: a device's entry is discarded, the harness writer's call refused (§11.4, D-492)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle, "a" => 1, "b" => 7.0)
@@ -716,7 +717,7 @@ function dataplane_cell()
         batch = staged_batch(handle.writer)
         @test batch.mask == (false, true) && batch.staged[2] === 7.0
 
-        harnessed = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        harnessed = Simulation(two_root_inputs(); h_max = 1//10)
         init!(harnessed, set(u = (a = 0, b = 0.0)))             # a condition's entry converts (§14.3)
         for value in (1, 1.0f0)
             refused = only(diagnostics(failure(() -> stage!(harnessed, "b" => 7.0, "a" => value))))
@@ -727,7 +728,7 @@ function dataplane_cell()
     end
 
     @testset "a pair whose type hides its value's type is refused, though the value is of the declared type (§11.4, D-492)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle, Pair{String,Any}("a", 1.0), "b" => 7.0)
@@ -737,7 +738,7 @@ function dataplane_cell()
         batch = staged_batch(handle.writer)
         @test batch.mask == (false, true) && batch.staged[2] === 7.0
 
-        harnessed = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        harnessed = Simulation(two_root_inputs(); h_max = 1//10)
         init!(harnessed, set(u = (a = 0.0, b = 0.0)))
         hidden = Dict{String,Any}("a" => 1.0, "b" => 2.0)
         refused = diagnostics(failure(() -> stage!(harnessed, hidden...)))
@@ -748,8 +749,8 @@ function dataplane_cell()
         @test staged_batch(harness(harnessed)).staged === (1.0, 2.0)
     end
 
-    @testset "a frame top that meets a stage in flight leaves the writer's whole pending set to the next top (§11.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+    @testset "a drain that meets a stage in flight leaves the writer's whole pending set to the next step's (§11.4)" begin
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle, "a" => 1.0)
@@ -761,11 +762,11 @@ function dataplane_cell()
         leave_word!(handle.writer)
         step!(sim)
         @test signal(sim, "", :a) === 1.0 && signal(sim, "", :b) === 2.0
-        @test trace(sim).batches == [TraceBatch(2, 1, Pair{Int,Any}[1 => 1.0, 2 => 2.0])]
+        @test trace(sim).batches == [TraceBatch(0.1, 1, Pair{Int,Any}[1 => 1.0, 2 => 2.0])]
     end
 
     @testset "a stager waits out a stage in flight, yielding, and merges once the word is left (§11.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("d"), Enumerated("a", "b"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(handle, "a" => 1.0)
@@ -783,7 +784,7 @@ function dataplane_cell()
     end
 
     @testset "a door waits out a stage in flight and leaves every cell empty (§11.4, §12.6)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("d"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         stage!(sim, "b" => 2.0)
