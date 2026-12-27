@@ -152,7 +152,8 @@ installs of each source, 8 runs each, in turns:
 - Two installs of one source differ by twice the loss. The rule, set before the numbers,
   was that the layout of the code is then the finding.
 - Reverting the loop's hunks one at a time recovered 36 to 69 ns, and all three together 36,
-  so no hunk explains the row.
+  so no hunk explains the row. The trees are `probes/make_variants.py`'s, and
+  `probes/variants.py` timed them.
 - The rows that read faster carry the same doubt, and nothing is claimed for them.
 - **A repeat of `design/tools/bench` from the same cache folder is no independent evidence
   for a small mark.** It measures the same two images again. The rule of `code_rules.md` asks
