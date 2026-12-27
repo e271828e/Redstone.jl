@@ -374,7 +374,7 @@ function test_lattices()
         @test d.frame == 4 && d.t_frame === 0.4
     end
 
-    @testset "the integers' last position ends a run: a frame past it throws `ClockLimit`, and nothing refuses it in advance (§10.5, §12.6, §13.4)" begin
+    @testset "the integers' last position ends a run: a frame past it throws `ClockLimit`, and nothing refuses it in advance (§10.5, §12.6, §13.4, D-572)" begin
         deployment = Deployment(build(long_period_rig()); Δt_frame = 2, Δt_base = 1)
         model = Model(deployment)
         init!(model)
@@ -439,7 +439,7 @@ function test_lattices()
         @test failure(() -> frame!(model, 501)) isa StepError{ClockLimit}
     end
 
-    @testset "a frame at the limit of the clock's `Int128` arithmetic writes the nearest floats, and the frame after it throws `ClockLimit` (§10.5, D-457, D-458)" begin
+    @testset "a frame at the limit of the clock's `Int128` arithmetic writes the nearest floats, and the frame after it throws `ClockLimit` (§10.5, D-457, D-458, D-572)" begin
         # Four steps to a frame of 2^62 s, from an origin over the largest
         # denominator `Int` holds: the arithmetic fits one frame and not two.
         t₀ = 1//typemax(Int)
@@ -475,7 +475,7 @@ function test_lattices()
     # An origin whose `Float64` moves in steps of 1/8 s.
     far = 1e15
 
-    @testset "a mandatory instant that would take the clock of the one before it is refused, a due tick among them, and none runs in silence (§10.5, §13.4)" begin
+    @testset "a mandatory instant that would take the clock of the one before it is refused, a due tick among them, and none runs in silence (§10.5, §13.4, D-572)" begin
         # Frame tops at 0.1, 0.2 and 0.3 past the origin read 1/8, 1/4 and 1/4.
         model = Model(feedback_model(); Δt_frame = 1//10)
         init!(model, set(u = (ref = 0.7,)); t0 = far)
@@ -530,7 +530,7 @@ function test_lattices()
         @test state(coarse, "c").n == 161 && coarse.exec.clock.t === far + 20
     end
 
-    @testset "a fixed step that would end at the clock of its start is refused, the last of its span included (§10.5, §13.4)" begin
+    @testset "a fixed step that would end at the clock of its start is refused, the last of its span included (§10.5, §13.4, D-572)" begin
         # Ten steps of 0.1 s to a 1 s frame: the third would end where the second did.
         model = Model(fed(Plant(), "u"); Δt_frame = 1, h_max = 1//10, algorithm = Recorder())
         init!(model, set(u = (in = 0.0,)); t0 = far)
@@ -576,7 +576,7 @@ function test_lattices()
               err.cause.instant == 10^15 + 28//100
     end
 
-    @testset "a proposed step that would end at the clock of its start is refused, and one as long as the clock resolves goes on (§10.2, §10.5, §13.4)" begin
+    @testset "a proposed step that would end at the clock of its start is refused, and one as long as the clock resolves goes on (§10.2, §10.5, §13.4, D-572)" begin
         unix = 1.798e9                          # an ulp of 2^-22 s, about 0.24 µs
         proposing(h) = Model(Group((; r = BareRamp())); Δt_frame = 1//100, h_min = 1//10^9,
                              algorithm = Scheduled(h))

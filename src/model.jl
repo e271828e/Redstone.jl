@@ -594,7 +594,7 @@ end
 """The `Float64` nearest frame top `k`, `t₀ + k·Δt_frame`, not yet in the clock's scalar."""
 _grid_time(model::Model, k::Int) = _instant(model.exec.clock, k * model.deployment.lattice.frame)
 
-# Design: §10.5, D-457, D-458.
+# Design: §10.5, D-457, D-458, D-572.
 # Boundary zero's clock goes through `_instant` (see `_origin_clock`).
 """Put `clock` at the origin `t₀` of a run of `deployment`, with the limit of its integers."""
 function _set_origin!(clock::Clock{T}, t₀::Rational{Int}, deployment::Deployment) where {T}
@@ -605,7 +605,7 @@ function _set_origin!(clock::Clock{T}, t₀::Rational{Int}, deployment::Deployme
     nothing
 end
 
-# Design: §10.5, D-457.
+# Design: §10.5, D-457, D-572.
 # The loop's arithmetic is unchecked and rests on this limit alone. Within it no
 # sum of `_instant` passes `Int128`, at the most steps a span may take, and no
 # tick of `_next_due`, up to a period past its position, passes `Int`.
@@ -634,7 +634,7 @@ function _next_due(rows::Vector{ScheduleEntry}, base::Int, position::Int)
     (tick, tick * base)
 end
 
-# Design: §10.5, §12.4, §12.6, D-260, D-456, D-457, D-458.
+# Design: §10.5, §12.4, §12.6, D-260, D-456, D-457, D-458, D-572.
 # The slack is a few ulps at the larger of `|t|` and `|t₀|`, where `t - t₀` and
 # `t₀ + k·Δt_frame` round. `0.3/0.1` is `2.9999999999999996`, and frame 3 from
 # the float origin `-0.3` reads about `1.1e-17`, far past its own ulps.

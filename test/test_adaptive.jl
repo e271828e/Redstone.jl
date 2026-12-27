@@ -535,7 +535,7 @@ function test_adaptive()
         @test d.name === :attempt_budget && d.expected == 7 && d.found == 3
     end
 
-    @testset "a floor finer than the clock resolves limits no run, and only a step that short is refused (§10.2, §10.5, D-460)" begin
+    @testset "a floor finer than the clock resolves limits no run, and only a step that short is refused (§10.2, §10.5, D-460, D-572)" begin
         # A floor of 1 ns under steps of milliseconds, from an origin whose clock
         # moves in steps of 0.24 µs. The model reads no time, so the run takes the
         # states of the same steps from 0, to the clock's round-off.

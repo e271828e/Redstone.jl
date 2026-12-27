@@ -4,7 +4,7 @@
 # stepper seam begins in `stepper.jl`, and the boundary in `model.jl`.
 
 # Design: §10.3, §10.4, §10.5, §13.4, §13.5, D-261, D-268, D-317, D-444, D-445,
-# D-447, D-449, D-450, D-455, D-456, D-526.
+# D-447, D-449, D-455, D-456, D-526, D-572.
 """
     frame!(model::Model, k::Int, hooks::FrameHooks = NoHooks()) -> Bool
 
@@ -74,14 +74,14 @@ function run_frame!(model::Model, k::Int, hooks::FrameHooks, continued::Bool)
     end
 end
 
-# Design: §10.5, §13.4.
+# Design: §10.5, §13.4, D-572.
 """Throw the `ClockLimit` of a boundary at the exact `instant` that the clock cannot reach."""
 @noinline function _refuse_boundary(model::Model, reason::Symbol, instant)
     _phase!(model.exec.cursor, :integrate)
     refuse(ClockLimit(reason = reason, t = _seconds(model.exec.clock.t), instant = instant))
 end
 
-# Design: §10.4, §10.5, D-445, D-446, D-449, D-452, D-455, D-456, D-460.
+# Design: §10.4, §10.5, D-445, D-446, D-449, D-452, D-455, D-456, D-460, D-572.
 # A fixed step ends at its count's clock, never accumulated, and integrates by
 # the distance between its clocks. A proposed step's end is its start plus its
 # length. A `t*` ends its step early, and a fixed step's rest is taken next.

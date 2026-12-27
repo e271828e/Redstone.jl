@@ -130,7 +130,7 @@ function _test_lifecycle_1()
         end
     end
 
-    @testset "an origin from which the clock's integers cannot count one frame is refused at every door, and at a restore (§12.6, §14.5, D-457)" begin
+    @testset "an origin from which the clock's integers cannot count one frame is refused at every door, and at a restore (§12.6, §14.5, D-457, D-572)" begin
         # Eight steps to a frame of 2^62 s, from an origin over the largest `Int`
         # denominator: the grid integers fit `Int128`, but the clocks of the first
         # frame's steps would not, and the loop's arithmetic is unchecked.
@@ -232,7 +232,7 @@ function _test_lifecycle_1()
         @test latest(sim).frame == 0 && termination(sim).source isa EndTimeReached
     end
 
-    @testset "a bound past what a frame index holds means until the clock's limit (§10.5, §12.6, §13.5)" begin
+    @testset "a bound past what a frame index holds means until the clock's limit (§10.5, §12.6, §13.5, D-572)" begin
         # The clock's integers end this run at frame 1000, and each call starts
         # past frame 0, where a sum with `typemax(Int)` would wrap.
         sim = Simulation(long_period_rig(); Δt_frame = 1, Δt_base = 1)

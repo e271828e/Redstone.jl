@@ -331,7 +331,7 @@ message(d::NonfiniteState) = string(
     d.boundary, " — the model diverged; replay to ",
     d.boundary, " and step! to inspect the frame")
 
-# Design: §10.5, §13.4.
+# Design: §10.5, §13.4, D-572.
 """
 A boundary that the run's clock cannot reach. Either the `Float64` nearest it is
 the one the clock already holds, a tie, or it lies past the last position that

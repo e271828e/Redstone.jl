@@ -129,7 +129,7 @@ struct Lattice
     bound::Rational{Int}    # the step bound as a ratio to the unit
 end
 
-# Design: §9.2, D-229, D-457.
+# Design: §9.2, D-229, D-457, D-572.
 # Every value is formed in `Int128`, where the gcd and each product of two
 # `Int`s fit, and every factor is checked against `Int` before it multiplies.
 """
@@ -168,7 +168,7 @@ function _positive_finite(parameter::Symbol, value, diags::Vector{Diagnostic})
     nothing
 end
 
-# Design: §9.1, §9.2, §10.5, D-229, D-445, D-449, D-450, D-454, D-460, D-463,
+# Design: §9.1, §9.2, §10.5, D-229, D-445, D-449, D-454, D-460, D-463,
 # D-465, D-484, D-486.
 """
 Return the bound `(; Δt_frame, Δt_base, h_max, h_min, schedule, lattice)`, or

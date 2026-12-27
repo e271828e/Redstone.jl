@@ -219,7 +219,7 @@ Simulation(root::AbstractComponent; kw...) = Simulation(build(root); kw...)
 
 warnings(sim::Simulation) = warnings(sim.model)
 
-# Design: §13.5, D-255, D-256.
+# Design: §13.5, D-255, D-256, D-572.
 """`t_end` as a `Float64`, or a thrown `ArgumentInvalid` that names `call`."""
 _t_bound(sim::Simulation, t_end, call::Symbol) =
     (t_end isa Real && t_end ≥ 0) ? Float64(t_end) :
