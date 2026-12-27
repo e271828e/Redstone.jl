@@ -278,7 +278,10 @@ function book_deadline!(pacer::Pacer, loop_diag::DiagCell, t::Float64, now::Floa
 end
 
 # Design: §10.7, §12.2, §12.4, D-021, D-027, D-269.
-function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::Float64)
+# With devices the wait serves their tasks, by its `sleep` or, where it is all spin,
+# by a `yield`. The spin reads the clock after either.
+function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::Float64,
+                        rostered::Bool)
     p = @atomic control.pace
     p == pacer.pace || reanchor!(pacer, t, p, _wall_now())   # a live change, Inf too (D-021, D-269)
     isinf(p) && return nothing                          # pacer-off: no deadline, no debt (§10.7)
@@ -286,7 +289,11 @@ function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::
     deadline = book_deadline!(pacer, loop_diag, t, now)
     deadline === nothing && return nothing
     remaining = deadline - (@atomic control.margin) - now
-    remaining > 0 && sleep(remaining)                   # the coarse phase: yields, an unmask point
+    if remaining > 0
+        sleep(remaining)                                # the coarse phase: yields, an unmask point
+    elseif rostered
+        yield()
+    end
     while _wall_now() < deadline                        # the spin phase: never yields
         GC.safepoint()                                  # a safepoint, not a yield (§12.2, D-027)
     end

@@ -1562,8 +1562,9 @@ const DEVICE_YIELD_INTERVAL_NS = 1_000_000
 # `DEVICE_YIELD_INTERVAL_NS` for the device tasks on the loop's thread, and
 # `YIELD_INTERVAL_NS` without devices, for the task that spawned the run. With
 # devices the first frame top yields too, or a run shorter than the interval
-# would end on one thread before any device's `loop` had a turn. The pacer's
-# `sleep` does not count as a yield.
+# would end on one thread before any device's `loop` had a turn. A top that waits
+# serves the devices in its wait too (see `wait_deadline!`), which does not count
+# as a yield here.
 # The pacer (§10.7, D-269), `nothing` from `step!`, which never waits, is
 # anchored as the loop starts, re-anchored when the pause block parked (the
 # un-pause clears its debt), and waits after the yield where the frame's
@@ -1612,7 +1613,7 @@ function _advance!(sim::Simulation, ignored::Vector{String}, upto::Int,
             last_yield = time_ns()
         end
         pacer === nothing ||                  # the pacer's wait: an unmask point (§12.4)
-            wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t))
+            wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t), rostered)
         Base.sigatomic_begin()                # §12.4: masked across the boundary sequence
         # A batch taken at frame `k`'s top is recorded at `k` (§11.5, D-317). A
         # frame after the advance's first continues the last one, with nothing

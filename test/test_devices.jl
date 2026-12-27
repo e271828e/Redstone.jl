@@ -1087,6 +1087,17 @@ function _test_devices_2()
         @test first(turns_beside(slow; t_end = 1.0)) == 0:9
     end
 
+    @testset "with devices a frame top whose wait is all spin yields in it, whatever the time since the last yield (§12.2)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//1000)
+        attach!(sim, Pad("p"), NoClaim(); required = false)
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        (frames, _) = turns_beside(sim; t_end = 0.1, pace = 1, lead = 0, margin = Inf)
+        history = status_series(sim)
+        waits = [status.pacer.waits for status in history.status]
+        waited = [history.frame[i] for i in 1:length(waits)-1 if waits[i+1] > waits[i]]
+        @test !isempty(waited) && issubset(waited, frames)
+    end
+
     @testset "without devices the loop yields 10 ms after its last yield, its start included (§12.2, D-535)" begin
         sim = Simulation(fed(Fn{Float64}(drag)); Δt_frame = 1//10)
         # 40 frames of over 1 ms, then 2, which end before the interval has passed.
@@ -1096,6 +1107,11 @@ function _test_devices_2()
             @test all(≥(10_000_000), diff(times))
             t_end == 4.0 && @test !isempty(frames)
         end
+        # A wait that is all spin yields no more often.
+        spinning = Simulation(two_root_inputs(); Δt_frame = 1//1000)
+        init!(spinning, set(u = (a = 0.0, b = 0.0)))
+        (_, times) = turns_beside(spinning; t_end = 0.05, pace = 1, lead = 0, margin = Inf)
+        @test all(≥(10_000_000), diff(times))
     end
 
     @testset "a forgiven debt's warning reaches the loop's record (§10.7, §11.8)" begin
@@ -1157,11 +1173,11 @@ function _test_devices_2()
         book_deadline!(pacer, cell, h, τ₀ + 3h)       # frame 1 took 3h against an h budget
         @test pacer.overruns == 1 && pacer.debt ≈ 2h && pacer.forgiven == 0
         @atomic control.pace = Inf
-        wait_deadline!(control, pacer, cell, 2h)
+        wait_deadline!(control, pacer, cell, 2h, false)
         @test pacer.pace == Inf && pacer.debt == 0
         @test pacer.reanchors == 1 && pacer.forgiven == pacer.peak_debt
         @test pacer.overruns == 1 && pacer.waits == 0
-        wait_deadline!(control, pacer, cell, 3h)      # pacer-off: nothing moves
+        wait_deadline!(control, pacer, cell, 3h, false)      # pacer-off: nothing moves
         @test pacer.reanchors == 1 && pacer.debt == 0
         @test isempty(_take!(cell).ring)              # a deliberate re-anchor warns nothing
     end
