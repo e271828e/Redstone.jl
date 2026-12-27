@@ -443,6 +443,13 @@ function trace_entry_pass()
         @test d.what === :deployment && d.name === :firing_budget
         @test d.expected == 4 && d.found == 2
 
+        for (name, width) in ((:localization_reltol, 1e-4), (:localization_abstol, 1e-7))
+            err = failure(() -> _compile_feed(
+                Simulation(three_root_inputs(); h_max = 1//10, NamedTuple{(name,)}((width,))...), trc))
+            d = only(d for d in diagnostics(err) if d.name === name)
+            @test d.what === :deployment && d.found === width
+        end
+
         # The clock is restored rather than compared (§12.7).
         @test _compile_feed(Simulation(three_root_inputs(); h_max = 1//10), trc) isa ReplayFeed
     end
@@ -2225,6 +2232,283 @@ function trace_overlay()
     end
 end
 
+# --- the recording's times, and the two halts of a replay (§11.5, §12.7) ---------
+
+# An undamped oscillator with nothing discrete, under an adaptive method, whose
+# steps follow `ω`. At `ω = 0` it stands still and takes steps of `h_max`.
+oscillating(ω; algorithm = BS3()) =
+    Simulation(fed(Plant(; ω, ζ = 0.0, q₀ = SVector(1.0, 0.0)), "u"); h_max = 1, h_min = 1//10^6, algorithm)
+
+# `replay_model()` under the two methods the end times are pinned on.
+timed_model(algorithm) =
+    Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10,
+               (algorithm isa BS3 ? (; h_min = 1//10^6) : (;))..., algorithm)
+
+# A replay of `trc` on `sim`, run to its halt.
+replayed!(sim, trc; kw...) = (replay!(sim, trc; kw...); run!(sim); sim)
+
+# Two recordings of one run: equal but for the header, which `same_snapshots`
+# covers as the first boundary logged.
+same_recording(a::Trace, b::Trace) =
+    a.batches == b.batches && a.end_times == b.end_times &&
+    a.last_drain === b.last_drain && a.last_boundary === b.last_boundary
+
+function trace_end_times()
+    @testset "the trace holds each end time from the clock its advance began at, and says how far the run went (§11.5, §12.7)" begin
+        sim = timed_model(RK4())
+        init!(sim, set(u = (ref = 1.0, rate = 0.0)))
+        # An advance of no step leaves no entry, and neither does a first `Inf`.
+        @test step!(sim; t_until = 0.0, t_end = 0.75) == 0
+        trc = trace(sim)
+        @test isempty(trc.end_times) && trc.last_drain === nothing && trc.last_boundary === 0.0
+        step!(sim; steps = 2)
+        @test isempty(trace(sim).end_times)
+        step!(sim; t_end = 1.0)
+        step!(sim; t_end = 1.0)                     # the same again is no entry
+        step!(sim; t_end = 0.75)
+        step!(sim)
+        ended = trace(sim)
+        @test ended.end_times == [0.2 => 1.0, 0.4 => 0.75, 0.5 => Inf]
+        @test ended.last_drain === 0.5 && ended.last_boundary === 0.6
+        # …and the value is detached from the run.
+        push!(ended.end_times, 9.0 => 9.0)
+        @test length(trace(sim).end_times) == 3
+
+        # An end inside a step is the last boundary, and no drain stands there.
+        run!(sim; t_end = 0.75)
+        trc = trace(sim)
+        @test last(trc.end_times) == (0.6 => 0.75)
+        @test trc.last_drain === 0.7 && trc.last_boundary === 0.75
+
+        # A step that failed drained at its start and published nothing after it.
+        crashed = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
+        init!(crashed, set(u = (in = false,)))
+        step!(crashed; steps = 2)
+        stage!(crashed, "in" => true)
+        @test_throws StepError run!(crashed; t_end = 5.0)
+        trc = trace(crashed)
+        @test only(trc.batches).t === trc.last_drain === trc.last_boundary === 0.2
+        @test trc.end_times == [0.2 => 5.0]
+        # One that failed past a `t*` had published that.
+        diverged = Simulation(single(LateDiverger(1.0, 0.15)); h_max = 1//10)
+        init!(diverged)
+        @test_throws StepError run!(diverged; t_end = 5.0)
+        trc = trace(diverged)
+        @test trc.last_drain === 0.1 && trc.last_boundary === latest(diverged).t
+        @test trc.last_boundary ≈ 0.15 atol = 1e-6
+    end
+
+    @testset "a replay is bit-identical where `t_end` cut the last step, declared by a later advance (§12.7, §13.5)" begin
+        for algorithm in (RK4(), BS3())
+            sim = timed_model(algorithm)
+            init!(sim, set(u = (ref = 1.0, rate = 0.0)))
+            stage!(sim, "ref" => 2.0)
+            step!(sim; t_until = 0.3)
+            stage!(sim, "rate" => 1.0)
+            run!(sim; t_end = 0.777)
+            trc = trace(sim)
+            @test trc.end_times == [0.3 => 0.777] && trc.last_boundary === latest(sim).t === 0.777
+            twin = replayed!(timed_model(algorithm), trc)
+            # The recorded end halts the replay and never ends the run.
+            @test lifecycle(twin) === :initialized && termination(twin) === nothing
+            @test mode(twin) === :live
+            @test same_snapshots(logged_cells(twin), logged_cells(sim))
+            @test state(twin, "plant").q === state(sim, "plant").q
+            @test same_recording(trace(twin), trc)
+        end
+    end
+
+    @testset "a recorded end time holds from its own clock on, so an attempt that crossed it before is not cut (§10.2, §12.7)" begin
+        watched() = oscillating(3.0; algorithm = Watched(BS3()))
+        condition_at_rest = set(u = (in = 0.0,))
+        probe = watched()
+        init!(probe, condition_at_rest)
+        run!(probe; t_end = 30.0)
+        # Every attempt that failed, and the step that its start took in the end. An
+        # end time between the two was crossed before it could be declared.
+        attempts = probe.model.stepper.attempts
+        crossed = [(t + h′, (2t + h + h′) / 2)
+                   for ((t, h, accepted), (_, h′, retaken)) in zip(attempts, attempts[2:end])
+                   if !accepted && retaken]
+        @test length(crossed) ≥ 5
+        for (declared, t_end) in crossed
+            sim = watched()
+            init!(sim, condition_at_rest)
+            step!(sim; t_until = declared)
+            run!(sim; t_end)
+            trc = trace(sim)
+            @test only(trc.end_times) == (declared => t_end)
+            twin = replayed!(watched(), trc)
+            @test same_snapshots(logged_cells(twin), logged_cells(sim))
+            @test twin.model.stepper.attempts == sim.model.stepper.attempts
+        end
+    end
+
+    @testset "a modified model that starts no step at or past the last drain halts at the recorded end, and one that a later advance replaced does not halt it (§12.7, D-218)" begin
+        at_rest = set(u = (in = 0.0,))
+        recorded = oscillating(20.0)
+        init!(recorded, at_rest)
+        step!(recorded; t_until = 1.4, t_end = 1.5)
+        stage!(recorded, "in" => 1.0)
+        run!(recorded; t_end = 1.5)
+        trc = trace(recorded)
+        @test trc.end_times == [0.0 => 1.5] && trc.last_boundary === 1.5
+        @test 1.4 ≤ only(trc.batches).t < trc.last_drain < 1.5
+        # Steps of 1 s: none starts between the batch and the end, which cuts the
+        # second, and the batch is never applied.
+        still = oscillating(0.0)
+        init!(still, at_rest)
+        replayed!(still, trc; from = checkpoint(still))
+        @test series(still, reads()).t == [0.0, 1.0, 1.5]
+        @test lifecycle(still) === :initialized && termination(still) === nothing
+        @test mode(still) === :live
+        @test isempty(trace(still).batches) && signal(still, "", :in) === 0.0
+        @test trace(still).end_times == trc.end_times && trace(still).last_drain === 1.0
+
+        # An end time replaced before the run reached it.
+        recorded = oscillating(20.0)
+        init!(recorded, at_rest)
+        step!(recorded; t_until = 0.3, t_end = 0.75)
+        replaced = latest(recorded).t
+        run!(recorded; t_end = 1.25)
+        trc = trace(recorded)
+        @test 0.3 ≤ replaced < 0.75 && trc.end_times == [0.0 => 0.75, replaced => 1.25]
+        twin = replayed!(oscillating(20.0), trc)
+        @test same_snapshots(logged_cells(twin), logged_cells(recorded))
+        # The modified model's first step is cut at the end in force as it starts, and
+        # the clock then stands past the replacement, which applies before the halt.
+        still = oscillating(0.0)
+        init!(still, at_rest)
+        replayed!(still, trc; from = checkpoint(still))
+        @test series(still, reads()).t == [0.0, 0.75, 1.25]
+        @test trace(still).end_times == [0.0 => 0.75, 0.75 => 1.25]
+    end
+
+    @testset "a replaying advance is cut at the lesser of its own `t_end` and the recorded one, which its trace holds: its own ends the run, the recorded one halts (§12.7, §13.5, D-218)" begin
+        sim = timed_model(RK4())
+        init!(sim, set(u = (ref = 1.0, rate = 0.0)))
+        stage!(sim, "ref" => 2.0)
+        run!(sim; t_end = 0.75)
+        trc = trace(sim)
+        for (own, ended, source, left) in ((0.55, 0.55, EndTimeReached(), :replay),
+                                           (0.75, 0.75, EndTimeReached(), :live),
+                                           (2.0, 0.75, nothing, :live), (Inf, 0.75, nothing, :live))
+            replaying = timed_model(RK4())
+            replay!(replaying, trc)
+            run!(replaying; t_end = own)
+            @test latest(replaying).t === ended && mode(replaying) === left
+            record = termination(replaying)
+            @test (record === nothing ? nothing : record.source) === source
+            @test trace(replaying).end_times == [0.0 => ended]
+            # The new trace replays the run it recorded.
+            twin = replayed!(timed_model(RK4()), trace(replaying))
+            @test same_snapshots(logged_cells(twin), logged_cells(replaying))
+        end
+        # A live continuation declares its own end from the halt on.
+        continued = replayed!(timed_model(RK4()), trc)
+        run!(continued; t_end = 1.05)
+        @test trace(continued).end_times == [0.0 => 0.75, 0.75 => 1.05]
+        # The step that the recorded end cut is finished, and every later end stays.
+        times = series(continued, reads()).t
+        @test filter(≥(0.75), times) ⊇ [0.75, 0.8, 0.9, 1.0, 1.05]
+        @test continued.model.steps == 8 + 4
+        twin = replayed!(timed_model(RK4()), trace(continued))
+        @test same_snapshots(logged_cells(twin), logged_cells(continued))
+    end
+
+    @testset "a replay `from` the recording's end takes no step, and one past it is refused (§12.7, D-274)" begin
+        sim = timed_model(RK4())
+        init!(sim, set(u = (ref = 1.0, rate = 0.0)))
+        run!(sim; t_end = 0.75)
+        trc = trace(sim)                            # its last drain at 0.7 s
+        at_end = timed_model(RK4())
+        replay!(at_end, trc; from = checkpoint(sim))
+        @test mode(at_end) === :replay
+        run!(at_end)
+        @test at_end.model.steps == 0 && lifecycle(at_end) === :initialized && mode(at_end) === :live
+        @test trace(at_end).header.state.t === 0.75 && trace(at_end).last_drain === nothing
+        past = timed_model(RK4())
+        restore!(past, retimed(checkpoint(sim).state, nextfloat(0.75)))
+        d = only(diagnostics(failure(() -> replay!(past, trc; from = checkpoint(past)))))
+        @test d isa CheckpointMismatch && d.what === :clock && d.name === :t
+        @test d.expected === (0.0, 0.75) && d.found === nextfloat(0.75)
+    end
+end
+
+# --- a run at rest at a `t*` (§12.6, D-274) ---------------------------------------
+
+# A pendulum beside a sawtooth whose overload asks for a stop at 0.315 s, inside
+# the step from 0.3 s.
+tripping() = Group((; p = Pendulum(), trip = overloaded()); input_wires = ("in" => "p/u",))
+tripping_sim(algorithm) =
+    Simulation(tripping(); h_max = 1//10, (algorithm isa BS3 ? (; h_min = 1//10^6) : (;))..., algorithm)
+tripping_condition() = combine(at("p", condition(Pendulum(); θ = 0.3)), set(u = (in = 0.5,)))
+
+# One stopped by the request at its `t*`.
+function tripped(algorithm)
+    sim = tripping_sim(algorithm)
+    init!(sim, tripping_condition(); land_at = [0.31, 0.55])
+    run!(sim; t_end = 5.0)
+    sim
+end
+
+function trace_rest_at_crossing()
+    @testset "a run that a request stopped at a `t*` is checkpointed, restored, overlaid and linearized there (§12.6, §14, D-274)" begin
+        for algorithm in (RK4(), BS3())
+            sim = tripped(algorithm)
+            t★, cp, trc = latest(sim).t, checkpoint(sim), trace(sim)
+            @test termination(sim).source isa ModelRequestedStop
+            @test t★ ≈ 0.315 atol = 1e-6
+            @test cp.state.t === t★ === trc.last_boundary > trc.last_drain ≥ 0.31
+
+            # The restored run opens a step at the `t*`, with its drain.
+            restored = tripping_sim(algorithm)
+            restore!(restored, cp)
+            @test latest(restored).t === t★ && latest(restored).boundary == latest(sim).boundary
+            @test same_table(latest(restored).table, latest(sim).table)
+            stage!(restored, "in" => 0.0)
+            run!(restored; t_end = 0.8, ignore_stop_requests = :all)
+            @test only(trace(restored).batches).t === t★ && 0.55 in series(restored, reads()).t
+            twin = tripping_sim(algorithm)
+            replay!(twin, trace(restored))
+            run!(twin; ignore_stop_requests = :all)
+            @test same_snapshots(logged_cells(twin), logged_cells(restored))
+
+            # The recording covers its `t*`, so a replay starts there, at its end.
+            seeker = tripping_sim(algorithm)
+            replay!(seeker, trc; from = cp)
+            run!(seeker; ignore_stop_requests = :all)
+            @test seeker.model.steps == 0 && mode(seeker) === :live && latest(seeker).t === t★
+
+            # The query reads the state there: `∂ω̇/∂θ = -g/l · cos θ`.
+            θ = state(sim, "p").θ
+            lin = linearize(sim, taps(x = (θ = get_state("p", :θ), ω = get_state("p", :ω)),
+                                      u = (; in = get_input("", :in)), y = (;)))
+            @test lin.A ≈ [0.0 1.0; -9.81 * cos(θ) -0.5] atol = 1e-12
+            @test !isapprox(cos(θ), cos(0.3); atol = 1e-3)
+
+            # An overlay settles there, and the run goes on from it.
+            overlay!(sim, at("p", set(x = (θ = 0.1,))))
+            @test latest(sim).t === t★ === trace(sim).header.state.t && state(sim, "p").θ === 0.1
+            run!(sim; t_end = 0.4, ignore_stop_requests = :all)
+            @test latest(sim).t === 0.4 && state(sim, "p").θ != 0.1
+        end
+    end
+
+    @testset "a fixed-step run restored at a `t*` keeps its later step ends, and matches the run that ignored the request (§10.5, §12.6, D-274)" begin
+        ignoring = tripping_sim(RK4())
+        init!(ignoring, tripping_condition(); land_at = [0.31, 0.55])
+        run!(ignoring; t_end = 0.8, ignore_stop_requests = :all)
+        cp = checkpoint(tripped(RK4()))
+        restored = tripping_sim(RK4())
+        restore!(restored, cp)
+        run!(restored; t_end = 0.8, ignore_stop_requests = :all)
+        @test series(restored, reads()).t == [cp.state.t, 0.4, 0.5, 0.55, 0.6, 0.7, 0.8]
+        cells = logged_cells(ignoring)
+        @test same_snapshots(logged_cells(restored), retained_part(cells, cells.t .≥ cp.state.t))
+    end
+end
+
 function test_trace()
     trace_recording()
     trace_storage()
@@ -2238,4 +2522,6 @@ function test_trace()
     trace_discarded_harness()
     trace_checkpoints()
     trace_overlay()
+    trace_end_times()
+    trace_rest_at_crossing()
 end
