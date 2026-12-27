@@ -8511,7 +8511,7 @@ tasks the loop does not control, and every one of them wants the data the loop
 is stepping. The obvious answer is one big lock. The live `Model` and the run's
 control state sit behind a single lock, and one task per attached interface
 reads or mutates the model while holding it. That lock does
-enforce the [boundary](#g-boundary)-visibility rule ([§10.3][s10-3]), because the lock is only ever free
+enforce the boundary-visibility rule ([§10.3][s10-3]), because the lock is only ever free
 between steps. A boundary is a published consistency point. The design rejects
 the lock nevertheless, on three structural costs ([D-022][d-022]). One of
 the three is decisive for everything below. Under a lock, input timing is
@@ -8522,25 +8522,22 @@ interactive runs. This section sets out the five planes that replace the lock,
 the two rules that bind their implementation, the task topology, and one
 consequence for execution modes.
 
-The replacement's unit of account is the [frame](#g-frame) (one fixed period of the run, [§10.1][s10-1]). Each
-frame is one iteration of the loop. The loop runs the [drain](#g-drain) (the frame-top swap
-that applies staged writes to the root inputs), then integrates to each
-boundary in turn, every step end and every [`t*`](#g-t) (an event's crossing
-instant inside a step) included. At each boundary it runs the
-[boundary sequence](#g-boundary-sequence) and publishes ([§10.1][s10-1]). A frame is what `step!` counts, and
-it is the ordinal that keys the trace ([D-101][d-101]). "Per frame" means this throughout
-the document. A kinematic *reference frame* (a set of axes fixed to a body or
-to the Earth) is a different word, and it always appears compounded, as in
-"the body frame".
+The replacement's unit of account is the [step](#g-step) (one pass of the loop,
+[§10.1][s10-1]). In each step the loop runs the [drain](#g-drain) (the swap that
+applies staged writes to the root inputs), then integrates to the step's end. On
+the way it can stop at a [`t*`](#g-t) (an event's crossing instant inside a step).
+At each [boundary](#g-boundary) it reaches it runs the
+[boundary sequence](#g-boundary-sequence) and publishes. "Per step" means this
+pass throughout the document, never a substep.
 
 The replacement has five planes.
 
 1. Staging is the inbound path ([§11.4][s11-4]). [Devices](#g-device) (attached participants in the
    periphery) submit pending input writes at any wall-clock moment, never
    touching live [root inputs](#g-root-input) (the root component's own input faces).
-2. **The drain is exactly one point in each frame, at its top**, where the loop
+2. **The drain is exactly one point in each step, at its start**, where the loop
    takes the staged [batches](#g-batch) (each device's set of pending writes) and applies
-   them to the root inputs ([D-022][d-022]). It never happens at a `t*` boundary ([§10.4][s10-4]).
+   them to the root inputs ([D-022][d-022], [D-577][d-577]). It never happens at a `t*` boundary ([§10.4][s10-4]).
    Between drains the loop owns its data exclusively, and no lock is held during
    stepping, ever.
 3. Publication is the outbound path. The loop publishes a [snapshot](#g-snapshot) (a
@@ -8571,7 +8568,7 @@ Two rules bind the implementation.
   only tries it ([§11.4][s11-4]). The other is the lock that wakes the waiting
   devices. It covers a few instructions of framework code, and the loop may
   wait for it ([§12.3][s12-3]). Here mappings run on device tasks
-  ([§11.4][s11-4]), rendering runs against snapshots, and the loop's frame
+  ([§11.4][s11-4]), rendering runs against snapshots, and the loop's step
   contains framework and model code only. A stalled device produces stale snapshots and late staging. It cannot stall the
   loop. Two exposures are residual and pre-existing, GC pauses and OS
   scheduling, and the pacer's debt absorption ([§10.7][s10-7]) is the mitigation for
@@ -8629,14 +8626,13 @@ under a bound, and how an output device addresses what it reads.
 publishes it with a single store** ([D-023][d-023], [D-540][d-540]) to an [`@atomic latest`](#g-latest) reference
 (the single handout point for published snapshots). A snapshot carries the
 boundary-consistent [signal table](#g-signal-table) (the cells holding every signal) and
-`t`. It carries the index of its [frame](#g-frame) (one iteration of the loop) and its
-published-boundary ordinal ([§12.3][s12-3]). It also carries the [framework status](#g-framework-status) (the
+`t`. It carries its published-boundary ordinal ([§12.3][s12-3]). It also carries the [framework status](#g-framework-status) (the
 run's diagnostics and liveness record, [§11.8][s11-8]). **A snapshot also holds
 the `Build` it was published from**, shared and never copied
 ([D-489][d-489]), so that a read on it resolves an address as on the live
-table ([§14.4][s14-4]). The frame index is what places a
-`t*` snapshot in its frame, since a `t*` publication counts an ordinal of its
-own ([D-261][d-261]). A reader never works on the pooled snapshot itself. It
+table ([§14.4][s14-4]).  A boundary at a [`t*`](#g-t) (an event's crossing instant inside a step) counts an
+ordinal of its own ([D-261][d-261]), and nothing in a snapshot says which step
+it lies in ([D-577][d-577]). A reader never works on the pooled snapshot itself. It
 takes a copy of it, as the paragraphs below describe. The reference holds
 snapshots of the simulation's table type, so the compiler knows the type of
 what a reader loads ([§12.6][s12-6], [D-537][d-537]). The [calling task](#g-calling-task) (the task
@@ -8754,8 +8750,8 @@ honest remedy of being declared public and returned from `y_state` ([§5.3][s5-3
 Post-run continuation reads the live stores directly. Periodic full-state
 checkpoints are a [guarded addition](#g-guarded-addition) (a capability the design admits but does not
 build), shaped as an opt-in log policy ([D-038][d-038]). They would allow warm restart
-without replay from zero. Each would retain a [checkpoint](#g-checkpoint) (the `Model`'s state at
-a frame top as one value), the value `checkpoint(sim)` returns ([§12.6][s12-6]). A
+without replay from zero. Each would retain a [checkpoint](#g-checkpoint) (the `Model`'s state at a
+boundary where a run rests, as one value), the value `checkpoint(sim)` returns ([§12.6][s12-6]). A
 dev-mode flag that reads every state field out of the stores is a possible
 future diagnostic. It would be a reader over the stores, never a port class
 ([D-252][d-252]).
@@ -8770,8 +8766,7 @@ stream is a guarded addition.
 #### The log: retained boundaries in storage the run owns
 
 The log is the run's record of the boundaries it retains. Each retained
-boundary carries three stamps, its time `t`, its frame index `frame` and its
-boundary ordinal `boundary`. Beside the stamps the log has two parts. The
+boundary carries two stamps, its time `t` and its boundary ordinal `boundary`. Beside the stamps the log has two parts. The
 *signal log* keeps the values of the logged cells, and the *status log* keeps
 the framework status. The paragraphs below give the log's storage, its two
 parts and their selection, its retention under a bound, its memory advisory,
@@ -8819,13 +8814,13 @@ not there. The log is recomputable from the trace by replay, so a thinned log
 costs resolution in a *view*, never in a record. Thinning the trace would
 destroy the only primary account of a session ([D-029][d-029]). Decimation is a retention
 policy only. Every boundary still runs and is still published to live readers,
-and the trace still records every frame's inputs ([D-038][d-038]).
+and the trace still records every step's inputs ([D-038][d-038]).
 
 Decimation slows the log's growth. It does not stop it. The default
 configuration is `log_signals = true, log_status = true, log_every = 1`
 alongside `t_end = Inf`, `init!`'s and `run!`'s defaults ([Appendix B][sB]).
-Under it the log grows for as long as the session lasts. At 50 Hz with one
-boundary per frame, the log gains 180,000 retained boundaries an hour, so a
+Under it the log grows for as long as the session lasts. At 50 boundaries per
+simulated second, the log gains 180,000 retained boundaries an hour, so a
 boundary of a few tens of kilobytes makes gigabytes per hour. It ends in an
 out-of-memory nobody was warned about.
 
@@ -8854,11 +8849,10 @@ reserved ([§12.6][s12-6]).
 
 **The default is finite unconditionally** ([D-137][d-137], [D-368][d-368]). It is not a modal rule
 keyed on `t_end`. A finite run shorter than the bound never notices the bound,
-and one number is easier to hold than two regimes. At 50 Hz, one boundary per
-frame and full density, 2¹⁶ boundaries is about 22 minutes before anything is
-dropped at all. A frame that `h_max` or an adaptive method divides into
-several steps publishes a boundary at each step end, and fills the log that
-many times faster.
+and one number is easier to hold than two regimes. At 50 boundaries per
+simulated second and full density, 2¹⁶ boundaries is about 22 minutes before
+anything is dropped at all. Every step's end is a boundary, so a run of shorter
+steps fills the log that many times faster.
 
 **When the log fills, the retention stride doubles**, so coverage stays global
 ([D-137][d-137], [D-368][d-368]). A rolling window, with the recent past at full density and the
@@ -8926,7 +8920,7 @@ the most the log holds once it first fills, and the half is of
 `Sys.total_memory()`. The door reports the warning once into the loop's
 [diagnostic cell](#g-diagnostic-cell) (a writer's own holding place for runtime
 diagnostics), as `run!` reports `ThreadBudget` ([§12.2][s12-2]). The first
-frame top drains it into the status. Its message names the figure and the
+step's drain folds it into the status. Its message names the figure and the
 ways out that hold for any log. They are a smaller `log_max`, a read set given
 to `log_signals`, and a part switched off by `log_signals = false` or
 `log_status = false`. Under `log_max = Inf` there is no ceiling, and the door
@@ -8940,7 +8934,7 @@ the value trim's `reads` builds and `at` mounts ([§14.7][s14-7],
 the resolution every reader shares ([§14.4][s14-4], [D-406][d-406]), and
 gathers each labeled entry over the retained boundaries into one column, a
 plain vector of the entry's leaf type. The columns come back labeled as the
-set labels them, beside the boundaries' three stamps. A store selector is
+set labels them, beside the boundaries' two stamps. A store selector is
 refused as it is at attach, since the log, like a snapshot, carries no
 stores. Resolution runs once per call, so a column costs one typed loop over
 the log and no name lookup per boundary. What a user plots is a column
@@ -8958,7 +8952,7 @@ reason `:disabled`** ([D-529][d-529]), as `trace(sim)` is under
 `trace = false` ([§11.5][s11-5]).
 
 **`status_series(sim)` reads the status log** ([D-529][d-529]). It returns a
-`StatusSeries` of four fields, the three stamps under the names a `Series`
+`StatusSeries` of three fields, the two stamps under the names a `Series`
 gives them and `status`, one `FrameworkStatus` per retained boundary, oldest
 first. Each status is rebuilt on call from what the log keeps
 ([§11.8][s11-8]). With both parts on, the two readers return the same stamps.
@@ -8984,12 +8978,12 @@ flight = series(sim, reads(V = get_output("plant", :V)))
 ```
 
 `flight.V` is the column that the read gathered, the same vector
-`flight.columns.V` names. The value's four fields keep their names, `t`,
-`frame`, `boundary` and `columns`, and the last holds the columns whole.
-**`series` refuses a read set that labels an entry with one of the four**
+`flight.columns.V` names. The value's three fields keep their names, `t`,
+`boundary` and `columns`, and the last holds the columns whole.
+**`series` refuses a read set that labels an entry with one of the three**
 ([D-474][d-474]), as a `ReadSetMisuse`, since the field would hide the column. The refusal belongs
 to `series` and not to `reads`, because the same read set serves trim, where
-the four names clash with nothing ([§14.7][s14-7]).
+the three names clash with nothing ([§14.7][s14-7]).
 
 **A `Series` called at a time returns the row that held then** ([D-553][d-553]), as in
 `flight(12.5).V`. It is the last retained boundary at or before the time. A time
@@ -9083,7 +9077,7 @@ exclusivity (below) is that producer's one-writer right, and the totality
 ([§14.6][s14-6]) is its completeness obligation.
 
 Root inputs are sources to the build-time ordering, and they are constants
-within a [frame](#g-frame) (one iteration of the loop). They are the *only* thing the
+within a [step](#g-step) (one pass of the loop). They are the *only* thing the
 periphery may write ([D-031][d-031]). The GUI reaches them through port resolution
 ([§11.7][s11-7]), and control commands are not writes ([§12.1][s12-1]). Devices, mappings, the
 [trace](#g-trace) (the primary record of a session) and the GUI write path address root
@@ -9104,9 +9098,9 @@ the released faces ([D-370][d-370]). A front end's widgets for a released root i
 live only once a front end attached after the release claims it, because a claim is
 taken at attach and never recomputed ([§11.7][s11-7], [D-174][d-174], [D-370][d-370]). Exclusivity replaces any cross-device conflict
 *policy* ([D-044][d-044]), such as attachment-order precedence at the [drain](#g-drain) (the
-frame-top swap that applies staged writes to the root inputs). Per-device
+swap at a step's start that applies staged writes to the root inputs). Per-device
 [staging cells](#g-staging-cell) (where each device's pending batch waits between drains), the
-merge and the frame-top drain all stay. They serve
+merge and the drain all stay. They serve
 atomicity and [coalescing](#g-coalescing) (keeping one pending batch per device), not
 arbitration.
 
@@ -9239,7 +9233,7 @@ fact the layout does not hold.
 
 **The init/trim services own root-input initial values** ([D-047][d-047], [D-376][d-376]). Input
 declarations are bare types ([§8.2][s8-2]) and carry no defaults, yet a root input unfed
-by any device must hold a defined value from the first frame. No declaration
+by any device must hold a defined value from the first step. No declaration
 constant could own that value, because the trim service writes root-input values
 it *solved for*, such as the throttle and elevator settings that hold an
 aircraft in steady flight. Export-entry defaults were
@@ -9268,7 +9262,7 @@ The door fixes the run's recording too, so a run is one build, one roster and
 one recording configuration ([§12.6][s12-6]). Its trace and its log then
 describe one set of writers throughout. A session in progress changes its
 roster between two runs. The caller takes a `checkpoint`, ends the run with
-`stop!(sim)` and a `step!` that advances no frame ([§12.1][s12-1]), changes the
+`stop!(sim)` and a `step!` that takes no step ([§12.1][s12-1]), changes the
 roster, and opens the next run from the same state with `restore!`
 ([§12.6][s12-6]). The refusal's message names
 that sequence.
@@ -9351,16 +9345,16 @@ frozen population.
 
 A [device](#g-device) (any attached participant in the periphery) produces writes on its own
 task, whenever its hardware or its peer hands it a datum. The loop consumes them
-at the top of each [frame](#g-frame) (one iteration of the loop). Between those two rates
+at the start of each [step](#g-step) (one pass of the loop). Between those two rates
 something has to hold each device's pending writes and hand the loop a value it
 can apply. That something is the [staging cell](#g-staging-cell) (the per-device atomic holding
 place for pending writes), a compound term distinct from a table cell ([D-121][d-121]).
-Unlike a table cell it is mutated frame by frame, outside the table's
+Unlike a table cell it is mutated step by step, outside the table's
 publish-once discipline. This section first fixes the [coalescing](#g-coalescing) policy (the
 merge that keeps one pending set of writes per device)
 under which a device writes into its staging cell. It then fixes the doctrine
 for staged values, the mappings that produce them, the shape the staging cell
-holds, the sites of the staging diagnostics, and the [drain](#g-drain) (the frame-top swap
+holds, the sites of the staging diagnostics, and the [drain](#g-drain) (the swap at a step's start
 that applies staged writes to the root inputs) that empties it. A worked
 example closes the section.
 
@@ -9390,9 +9384,9 @@ on the word, so a second task's stage merges as the first's does. The
 writer) works the same way, and several tasks may stage into it concurrently
 ([D-200][d-200]).
 
-**Only the loop inside a frame tries the word, and every other taker waits**
+**Only the loop inside a step tries the word, and every other taker waits**
 ([D-545][d-545]). The loop never waits on a stager. A try that
-finds the word busy gives up for that frame, as the drain below describes. A
+finds the word busy gives up for that step, as the drain below describes. A
 stager and a [door](#g-door) (an entry point that builds a run) wait out a busy
 word, each for one short span at most. A waiter yields to other tasks while it waits. A door has
 to wait, since it leaves every cell empty ([§12.6][s12-6]).
@@ -9437,7 +9431,7 @@ in) are model state, not mapping state ([D-045][d-045]).
 **Mappings run on the device task** ([D-024][d-024]). A mapping is the pure
 function `map_input(data, mapping) → batch`, which turns a device's datum into a
 batch and never touches the model. User-extensible code thereby never executes
-inside the loop's frame, and the [trace](#g-trace) (the primary record of a session)
+inside the loop's step, and the [trace](#g-trace) (the primary record of a session)
 consists of root-input-level batches.
 
 **Mappings are binding data, not shaping code** ([D-045][d-045]). A mapping is a
@@ -9505,12 +9499,12 @@ taken.touched[i] && (the root input at position i receives taken.staged[i][])
 A mark beside the value is what keeps the storage fixed. The
 alternative carrier, `Union{Nothing, Tᵢ}` per face with the marker riding in the
 value, gives each combination of touched faces a type of its own, and applying a
-batch would specialize at frame top on which faces it touched. **No type and no
+batch would specialize at each drain on which faces it touched. **No type and no
 compile depends on the claim's width** ([D-558][d-558]). The code that applies a batch
 compiles per type of root input, so a writer of 300 faces compiles
 nothing that one of 3 does not. Each touched face costs the drain one dynamic
 call. Over a scatter compiled for the whole claim that comes to about 0.3 µs a
-frame at 40 faces and 2 to 3 µs at 300 (2026-12).
+step at 40 faces and 2 to 3 µs at 300 (2026-12).
 
 For each face the writer holds its root input's cell address beside the table
 blocks its leaves lie in ([D-558][d-558]). The drain therefore reaches the cell without
@@ -9563,13 +9557,13 @@ whose surface the framework derives rather than receives.
 
 All staging cells share one representation and one mechanism, a replayed
 recording's included ([§12.7][s12-7]). No face name is ever resolved inside the loop's
-frame.
+step.
 
 **A roster change drops a pending harness batch** ([D-525][d-525]). The [roster](#g-roster) is the
 list of attached devices, and the
 new harness writer has a new, empty staging cell, and the old cell goes with its
 writer. No write that could reach the model is lost. A roster change needs a door
-before the next frame ([§11.3][s11-3]), and every door empties the staging cells
+before the next step ([§11.3][s11-3]), and every door empties the staging cells
 ([§12.6][s12-6]). So the run always starts with staging cells matching the run's
 schemas, and empty.
 
@@ -9615,12 +9609,12 @@ only the drain can know, and the drain is pure application ([D-106][d-106], [D-0
 
 #### The drain
 
-At frame top **the drain takes each device's staging cell in one indivisible
+At a step's start **the drain takes each device's staging cell in one indivisible
 step** ([D-024][d-024]). It tries the cell's word from pending to busy, exchanges the two
 batches and leaves the word empty, so there is no lost-write window. **A drain
 that finds the word busy skips that writer, and the writer's whole pending set
-waits for the next frame top** ([D-545][d-545]). No write is lost. A stage in
-flight had not finished when the frame began, so the next frame is where the
+waits for the next step's start** ([D-545][d-545]). No write is lost. A stage in
+flight had not finished when the step began, so the next step is where the
 wall clock puts it. A device that stages without pause can delay its own inputs
 this way, and no other writer's. Each taken batch is then recorded and applied,
 in attachment order ([D-024][d-024]), the harness cell last ([§11.3][s11-3]).
@@ -9628,18 +9622,18 @@ Attachment order is retained as a deterministic application order. Under
 root-input exclusivity, cross-device writes to one root input cannot arise, so
 the order matters only for diagnostics ([D-044][d-044]).
 
-Which *frame* a write lands in remains wall-clock reality. **The drain makes
-the frame's outcome a pure function of the drained batches** ([D-379][d-379]).
+Which *step* a write lands in remains wall-clock reality. **The drain makes
+the step's outcome a pure function of the drained batches** ([D-379][d-379]).
 
 One function drains every writer. It walks the list of writers, which is fixed
 for the run ([§11.3][s11-3]), and each batch's marks. The roster freeze would let the
-frame specialize on the writers it holds ([D-374][d-374]). The framework does not take
+step specialize on the writers it holds ([D-374][d-374]). The framework does not take
 that freedom, since each roster and each claim would then compile a drain of its
 own.
 
 **A writer's construction compiles the write of each type it stages** ([D-558][d-558]).
 The write is the one part of a drain that depends on the model, and left
-uncompiled it would compile inside the first frame that applies one, after the
+uncompiled it would compile inside the first step that applies one, after the
 run's first anchor ([§10.7][s10-7]). A paced run would start in [pacer debt](#g-pacing). A
 device's writer is built at `attach!`, the harness writer at the simulation's
 construction and at every roster change, and a replayed recording's at `replay!`.
@@ -9648,7 +9642,7 @@ All are stopped-sim points.
 **No door compiles a writer's `stage!`** ([D-545][d-545]). `stage!` compiles at
 a stager's first call of each shape, the count and the types of its pairs, and
 not once per writer. That compile runs on the stager's task, outside the loop's
-frame.
+step.
 
 Two shapes were rejected, per-input atomic cells and a shared lock-free batch
 stack ([D-024][d-024]). The worked example below examines both.
@@ -9661,8 +9655,8 @@ and the [port](#g-port)-resolution answer to panel reuse. A port is the addressa
 the model. The setup is a first-order filter with root inputs `u_cmd` and `τ`, a
 fictitious 100 Hz single-axis joystick streaming a slow ramp onto `u_cmd` (a
 complete writer), and a 60 Hz GUI with sliders for both root inputs (a sparse
-writer). [Boundaries](#g-boundary) (published consistency points, where [snapshots](#g-snapshot) go out) run
-at 50 Hz, at pace 1. The interference on `u_cmd` is the point.
+writer). Steps of 20 ms run at pace 1, and each ends at a [boundary](#g-boundary) (a published
+consistency point, where a [snapshot](#g-snapshot) goes out). The interference on `u_cmd` is the point.
 
 Three candidate staging shapes were on the table: *per-input cells*, a shared
 *batch stack*, and *per-device cells*. The user-level listing came out identical
@@ -9678,14 +9672,14 @@ stage-every-pass contract ([§11.7][s11-7]) describe a contested-input world the
 does not have. The findings below are read under that scope.
 
 - *Drag against the stream.* The user grabs the `u_cmd` slider while the
-  joystick streams. Under per-input cells and the batch stack, each frame's
+  joystick streams. Under per-input cells and the batch stack, each step's
   conflict resolves by last-store/last-push wall-clock order ([D-024][d-024]). With 16.7
   ms renders against 10 ms polls, the applied input alternates between drag
   value and ramp on the cadence beat, the filter visibly wobbles, and the
   pattern differs run to run. The trace replays any given run exactly, but the
-  behavior is still a timing artifact. Under per-device cells the GUI stages in
-  every drag frame, since it renders at least once per 20 ms frame and the
-  active-widget contract stages on every pass. The GUI therefore wins every
+  behavior is still a timing artifact. Under per-device cells the GUI has a
+  fresh value at every drain of the drag, since it renders at least once per
+  20 ms step and the active-widget contract stages on every pass. The GUI therefore wins every
   drain by attachment order. That win is a clean, deterministic override for
   exactly the grab duration. The same user code gives qualitatively different
   physics.
@@ -9698,8 +9692,8 @@ does not have. The findings below are read under that scope.
   the pause, and the knob keeps the edit where the front end shows its own
   unapplied writes ([§11.7][s11-7]). That edit
   merges with the `τ` edit, which is the sparse-accumulation case, and applies
-  at the un-pause drain. It holds for one deterministic frame before the
-  joystick reclaims the root input. That one-frame application is the honest
+  at the un-pause drain. It holds for one deterministic step before the
+  joystick reclaims the root input. That one-step application is the honest
   semantics of one-shot editing a streamed input. The uncontested `τ` edit works
   under all three shapes.
 - *Corrections the exercise forced.* The sparse-writer lost-write hazard is
@@ -9962,8 +9956,8 @@ A write must not vanish. A [batch](#g-batch) (a device's staged set of writes) s
 after a `detach!` would land in a [staging cell](#g-staging-cell) (where a pending batch
 waits) that no [drain](#g-drain) (the act that opens a step and applies staged writes) reads. A
 report would land in a [diagnostic cell](#g-diagnostic-cell) (each writer's bounded ring of
-diagnostics and its [heartbeat](#g-heartbeat)) that no [frame](#g-frame) (one iteration of the
-loop) folds at its top. The handle of an old task asks whether that task has ended, so it
+diagnostics and its [heartbeat](#g-heartbeat)) that no [step](#g-step) (one pass of the
+loop) folds at its start. The handle of an old task asks whether that task has ended, so it
 acts again by itself once the task has.
 
 #### The authoring contract
@@ -10275,7 +10269,7 @@ conformance check over the pair (trait, method):
   catch. Detecting it is one `which` against the fallback method. It is a
   reflection check like the [shadowing check](#g-shadowing-check) (the structural walk's check for a
   module shadowing a declaration) of [§8.1][s8-1], an `isdefined`/`!==` pair. The `which`
-  detection runs once at a [stopped-sim](#g-stopped-sim) service point, not inside any frame.
+  detection runs once at a [stopped-sim](#g-stopped-sim) service point, not inside any step.
 
 Every violation in that list reports `BindingContractMismatch` ([Appendix C][sC]). The
 report names the binding type and the trait. Where the case has them, it names
@@ -10461,9 +10455,9 @@ from outside the model at run time. A front end therefore cannot write an input
 #### What a widget displays and when it stages
 
 A widget displays its port's value from the snapshot. A staged edit reaches the
-snapshot at the end of the [frame](#g-frame) (one iteration of the loop) whose
-[drain](#g-drain) (the frame-top step that applies staged writes to the root
-inputs) takes it. While paused no frame runs, and a staged edit applies at the
+snapshot at the first boundary of the [step](#g-step) (one pass of the loop) whose
+[drain](#g-drain) (the act that opens a step and applies staged writes to the root
+inputs) takes it. While paused no step runs, and a staged edit applies at the
 un-pause drain. **A front end that shows its own unapplied writes keeps track of
 them itself** ([D-546][d-546]), since the core offers no read of a staging cell.
 
@@ -10479,7 +10473,7 @@ is no repeat-increment hazard. A second click within one window counts only if
 the front end computes it from its own unapplied `k+1`, and not from the
 snapshot's `k`. Held buttons do not re-stage. After the drain applies and the
 snapshot catches up, re-staging from the value displayed would auto-repeat at
-frame rate. The activation edge is the intent.
+the render rate. The activation edge is the intent.
 
 The alternative, active widgets staging on *every* render pass, is rejected
 ([D-026][d-026]). Under root-input exclusivity ([§11.3][s11-3]) it has no motivation. As
@@ -10581,8 +10575,8 @@ The diagnostics are written in these places.
   `DeviceHookFailure`, and its absence, `DeviceUnavailable`, into that device's cell. It does so from the device's
   task, or from the task that called `run!` ([§12.4][s12-4]).
 - The loop itself writes `DebtReanchor` and `UnboundedRun`.
-- The [frame](#g-frame) (one iteration of the loop) that the loop runs writes
-  `ChatteringBudget` and `FiringBudget` ([D-317][d-317]).
+- The [step](#g-step) (one pass of the loop) writes `ChatteringBudget`,
+  `FiringBudget` and `StepFloor` ([D-317][d-317]).
 - `attach!` writes `EmptyGreedyClaim` as it adds a device to the [roster](#g-roster) (the
   list of attached devices, [§11.3][s11-3]). The value goes into the roster entry being
   created.
@@ -10604,8 +10598,9 @@ the two rules of [§11.1][s11-1] exist to eliminate. So the channel gets the mec
 **Each writer has one diagnostic cell** ([D-136][d-136], [D-200][d-200]). There is one per
 rostered device, one for the harness writer and one for the loop itself ([D-200][d-200]).
 The [`Model`](#g-model) (a deployment materialized at one scalar) owns one more. Its
-frame writes the chattering and firing-budget reports there. The [drain](#g-drain) (the
-frame-top swap that applies staged writes to the root inputs) folds that
+step writes the reports of the two budgets and of the step
+[floor](#g-floor) there. The [drain](#g-drain) (the swap at a step's start
+that applies staged writes to the root inputs) folds that
 diagnostic cell into the loop's account beside the loop's own ([D-317][d-317]).
 
 A device's diagnostic cell, the loop's and the `Model`'s each have one writer
@@ -10626,7 +10621,7 @@ ring did not keep ([D-136][d-136]). The rejected alternatives are in [D-136][d-1
 #### The bound and the drain
 
 **The ring's bound *is* the rate limit** ([D-136][d-136], [D-369][d-369]). The ring keeps the
-earliest sixteen values that a writer emits within one frame. **Past its capacity
+earliest sixteen values that a writer emits between two drains. **Past its capacity
 the ring still keeps the first value of each kind it lacks** ([D-568][d-568]). Any
 other value past the capacity is not stored, and its kind's suppressed count
 increments. The first occurrences of a kind are the ones with diagnostic content,
@@ -10634,15 +10629,22 @@ and the hundredth is noise the count already reports. A flood of malformed
 datagrams therefore cannot hide the one report that a device's `shutdown!` failed.
 Rate-limiting "wherever its source can repeat" ([§13.2][s13-2]) is therefore not a policy
 layered over the stream but a structural property of the channel that carries
-it. A [chattering](#g-chattering) model (one exhausting its per-frame localization budget) or a
+it. A
 peer flooding malformed datagrams costs at most sixteen retained values of its
-kind and one integer increment per kind per frame, whatever its source does. No
+kind and one integer increment per kind per step, whatever its source does. No
 writer can starve another, because the diagnostic cells are disjoint.
 
+**The step reports a spent budget and a step at the floor once per episode**
+([D-583][d-583]), so a steady trouble does not repeat its report at every step. An
+episode is an unbroken run of steps with the fault. `ChatteringBudget`
+([§10.4][s10-4]) and `FiringBudget` ([§10.6][s10-6]) keep one per event, and
+`StepFloor` ([§10.2][s10-2]) one for the model. The counts of these three kinds
+count episodes.
+
 **The diagnostic cells are taken at the same drain [§11.4][s11-4] specifies** ([D-136][d-136],
-[D-369][d-369]). The loop performs one `atomicswap` per diagnostic cell at frame top, at
+[D-369][d-369]). The loop performs one `atomicswap` per diagnostic cell at each step's start, at
 the same point and under the same indivisible-take argument as the staging
-drain. What the loop swaps *in* is a shared *empty sentinel*, so a quiet frame
+drain. What the loop swaps *in* is a shared *empty sentinel*, so a quiet step
 swaps the sentinel in and gets the sentinel back. That allocates nothing, and it
 leaves no load-only code path that goes untested on healthy runs.
 
@@ -10667,7 +10669,7 @@ always present, never enumerated in [Appendix C][sC].
 #### The published status
 
 **The published framework status is a concrete frozen value** ([D-136][d-136], [D-369][d-369]).
-Per writer it carries four things beside `who`. `recent` is the ring the frame's
+Per writer it carries four things beside `who`. `recent` is the ring the step's
 drain took, carried by the first publication after that drain, within the bound
 above for each diagnostic cell it takes. The loop's record folds two, its own and
 the `Model`'s ([D-317][d-317]). `suppressed` is the per-kind counts the ring refused in
@@ -10723,13 +10725,13 @@ the count suppressed at this boundary. The pacer's line comes last.
 [§13.5][s13-5], [D-136][d-136], [D-369][d-369]). An [unattended run](#g-unattended-run) (a run with empty staging and no
 snapshot readers) that nobody watched therefore still answers "what went wrong,
 and how often" from the value its own shutdown published. Final means final at
-the last frame top ([D-201][d-201]). The account closes with the drain that preceded the
+the last step's start ([D-201][d-201]). The account closes with the drain that preceded the
 terminal publication. What lands after it can reach no snapshot. Examples are a
 report from a device's exit path and the `DeviceJoinTimeout` raised by the [tail](#g-tail)
 (the ordered shutdown sequence every stop takes) ([§12.4][s12-4]). So the loop takes each
 diagnostic cell once more at the run's end, keeping the next run's account
 clean. A replaying run first takes each staging cell once more, so a batch
-discarded past the final frame top is reported in this take ([§12.7][s12-7]).
+discarded past the final drain is reported in this take ([§12.7][s12-7]).
 
 That last take is folded into the [termination record](#g-termination-record) (the stopped-sim value
 naming how the run ended) as the tail residue ([§13.5][s13-5]). **The tail residue is a
@@ -10747,7 +10749,7 @@ Among the runtime warnings, only such a failure has the log as its one home
 
 #### Allocation
 
-**On a quiet frame nothing allocated scales with diagnostic activity** ([D-241][d-241],
+**On a quiet step nothing allocated scales with diagnostic activity** ([D-241][d-241],
 [D-369][d-369]). The sentinel swap allocates nothing. The per-writer status allocates nothing
 either. At each [boundary](#g-boundary) (a published consistency point) the loop
 rewrites the vector of records that its pooled snapshot already holds
@@ -10758,14 +10760,14 @@ roster-sized vector rather than a snapshot type per roster size ([D-241][d-241])
 ([D-136][d-136], [D-369][d-369]). The closed kind set ([Appendix C][sC]) licenses that, because it makes
 the counter layout a type rather than a lookup.
 
-On a noisy frame the diagnostic values are allocated at emission, on the
+On a noisy step the diagnostic values are allocated at emission, on the
 writer's own task. A drained non-empty ring is frozen into the snapshot and can
 never be written again, so the writer allocates a fresh ring lazily at its next
 emission. Each accepted emission copies the ring it extends, because the cell
 hands its batch to the drain by compare-and-swap, and a batch the drain may
 have taken is never written. That cost, too, lands on the writer's task. The rate
 limit is therefore an allocation bound as well. The worst
-case per diagnostic cell per frame is sixteen accepted emissions and one more for
+case per diagnostic cell per step is sixteen accepted emissions and one more for
 each kind they lack, each copying the ring so far, and everything past them is an
 integer increment. The zero-allocation invariant, scoped to the stepping
 loop ([§9.8][s9-8], [D-305][d-305]), is untouched. The diagnostic cells sit on the framework side
@@ -10815,21 +10817,21 @@ re-drives the ordinary loop.
 
 Pause, un-pause, pace changes, `margin` changes and stop are a few fields on a
 separate atomic surface, the [control plane](#g-control-plane). It is not staging, structurally
-([D-022][d-022]). Staged writes apply at [drains](#g-drain) (the frame-top swaps that apply staged
-device writes), and a paused loop drains nothing, so un-pause via staging would
+([D-022][d-022]). Staged writes apply at [drains](#g-drain) (the swaps at a step's start that apply
+staged device writes), and a paused loop drains nothing, so un-pause via staging would
 deadlock by construction. Riding outside the path through the drain and the
 [trace](#g-trace), the primary record of a session, is safe for determinism precisely
 because [§10.7][s10-7] put [pacing](#g-pacing) (the pacer's wall-clock waits) outside the semantics
-([D-021][d-021]). Control changes *when* [frames](#g-frame) (iterations of the loop) execute, never
+([D-021][d-021]). Control changes *when* [steps](#g-step) (passes of the loop) execute, never
 what they compute, and stop merely truncates the trajectory. This section
 covers, in order, when the loop reads the plane, the stop and its source, the
 pause, pace and `margin`, and the fields of `Control`, the periphery's own type
 that holds the control plane ([D-256][d-256]).
 
-The loop consults the control plane at frame top, the start of each frame. A
-change issued while a frame runs or waits is observed at the next frame top. While
+The loop consults the control plane at each step's start. A
+change issued while a step runs or waits is observed at the next step's start. While
 the run keeps pace, that is at most about `lead` later (the wall time that a burst
-of frames spans), rounded up to whole frames ([§10.7][s10-7], [D-573][d-573]). The pause block, described with the
+of steps spans), rounded up to whole steps ([§10.7][s10-7], [D-573][d-573]). The pause block, described with the
 pause verbs below, is the one wait that wakes at once.
 
 The stop's issuers are the operator's channels and, in an interactive session,
@@ -10846,7 +10848,7 @@ A requested stop is a `ControlRequestedStop` whose payload is the issuer (the
 device's name, `:code`, or `:interrupt`). A [`required`](#g-required) device that
 leaves (one the run needs, as by default) writes a `DeviceDeparted`
 ([§13.5][s13-5], [D-570][d-570]). Each site writes by compare-and-swap from
-empty, and the first writer wins. The loop's frame-top read consults the word for
+empty, and the first writer wins. The loop's read at a step's start consults the word for
 non-empty, so the recorded source is the one that actually initiated the
 [tail](#g-tail), the ordered shutdown sequence of [§12.4][s12-4]. It lands in the
 [termination record](#g-termination-record) (the stopped-sim value naming how the run ended)
@@ -10856,10 +10858,10 @@ as it stands.
 policy is what the caller declares for one advance ([§12.6][s12-6]). The stop
 word is what anyone can issue at any moment.
 
-**A `step!` that finds the stop word set advances no frame and ends the run**
+**A `step!` that finds the stop word set takes no step and ends the run**
 ([D-522][d-522]). `run!` clears the word as it starts, and `step!` does not. A stop
 issued between two `step!` calls therefore reaches the next one, which enters
-the tail at its first frame top and leaves the simulation `stopped`
+the tail at its first step's start and leaves the simulation `stopped`
 ([§12.4][s12-4], [§12.6][s12-6]). `stop!(sim)` followed by `step!(sim)` is how
 calling code closes an open run without advancing it ([§11.3][s11-3]).
 
@@ -10872,12 +10874,12 @@ stays.
 
 **The pause is two verbs on the simulation** ([D-268][d-268]). `pause!(sim)`
 sets the pause flag and `resume!(sim)` clears it, from any task and in any
-lifecycle state. `paused(sim)` reads it. The loop consults the flag at frame
-top, so a `pause!` issued before `run!` starts the run paused at its first
-frame top. While paused the loop blocks on a condition variable (notified on
+lifecycle state. `paused(sim)` reads it. The loop consults the flag at a step's
+start, so a `pause!` issued before `run!` starts the run paused at its first
+step's start. While paused the loop blocks on a condition variable (notified on
 un-pause and stop), not a spin. A stop issued while paused wakes the loop,
-which observes the stop word and enters the tail with no further frame
-([§12.4][s12-4]). `step!` shares the frame top and blocks the same way, until
+which observes the stop word and enters the tail with no further step
+([§12.4][s12-4]). `step!` opens each step so too and blocks the same way, until
 `resume!` or a stop from another task.
 
 A paused run is still running. The lifecycle reads `running`, and the
@@ -10888,7 +10890,7 @@ A paused run is still running. The lifecycle reads `running`, and the
 ([D-268][d-268]). The flag is never cleared at a run's start. The stop word,
 by contrast, is cleared at the top of each run ([D-398][d-398]), because a stop belongs
 to the run it ended. A pause left set by a run that stopped while paused would
-instead hold the next run at its first frame top, on a flag nobody remembers
+instead hold the next run at its first step's start, on a flag nobody remembers
 setting. Clearing it in the tail removes that trap and keeps the start-paused
 spelling above.
 
@@ -10906,7 +10908,7 @@ declared by the advance, as `t_end` is. `pace` defaults to `Inf` and `margin` to
 non-negative real. It has no verb and no reader, since the run's own pacer holds
 it ([D-573][d-573]). A deviceless run is the harness and CI
 mode, and real time is `pace = 1` away ([D-269][d-269]). `step!` takes none of the three and never waits on the pacer. A
-stepping session is the harness mode ([§12.6][s12-6]), and its frames are bit-identical
+stepping session is the harness mode ([§12.6][s12-6]), and its steps are bit-identical
 to `run!`'s by [§10.7][s10-7]'s invariant. `pace` is a positive real, `Inf` admitted, and
 `margin` a non-negative real, `Inf` admitted. The two setters and the two
 keywords refuse anything else under `ArgumentInvalid` ([Appendix C][sC]).
@@ -10925,7 +10927,7 @@ what anyone may poke.
 [§10.7][s10-7] fixed the shape of the pacer's wait, hybrid sleep-then-spin,
 and leaves the choice of the coarse phase's primitive to this section. That
 choice is a scheduling decision rather than an arithmetic one. It settles
-what else can run while a [frame](#g-frame) (one iteration of the loop) waits.
+what else can run while a [step](#g-step) (one pass of the loop) waits.
 It is made here, together with the two questions that trail it, how often the
 loop yields and how many threads a session needs. The
 section ends with the liveness [heartbeat](#g-heartbeat) that makes a starved device
@@ -10948,33 +10950,33 @@ does not build) ([D-400][d-400]).
 
 #### The loop's yields
 
-**With devices attached, the loop yields at the first frame top 1 ms of wall time
-after its last yield** ([D-575][d-575]). The first frame top of an advance yields too, or a
+**With devices attached, the loop yields at the first step's start 1 ms of wall time
+after its last yield** ([D-575][d-575]). The first step's start of an advance yields too, or a
 run shorter than 1 ms would end on one thread before any device's `loop` had a
 turn. The rule is semantically free, because [pacing](#g-pacing) (the waits inserted
-between completed frames), and hence yielding, is outside the semantics
+between completed steps), and hence yielding, is outside the semantics
 ([§10.7][s10-7], [D-021][d-021]).
 
 **With devices attached, every wait of the pacer gives them a turn** ([D-575][d-575]). The
 coarse-phase `sleep` does so whenever that phase runs. Where the wait is all
-spin, the loop yields once before it spins. Without that turn, frames of 1 ms
-that wait at every top would serve the devices at every second one, since each
-top falls just short of the 1 ms. The spin phase itself never yields
+spin, the loop yields once before it spins. Without that turn, steps of 1 ms
+that each wait would serve the devices at every second one, since each
+start falls just short of the 1 ms. The spin phase itself never yields
 ([D-027][d-027]). Yielding there would trade its µs precision for scheduler noise.
 
-**Without devices, the loop yields at the first frame top 10 ms of wall time
+**Without devices, the loop yields at the first step's start 10 ms of wall time
 after its last yield** ([D-535][d-535]). Such a run has no device to serve, but it may
 share its thread with the task that spawned it, whose `stop!` must still get
 through. A yield on the thread that runs Julia's event loop costs about 12 µs
-(2026-12), and a frame of a small model costs a third of one. A yield at every
-frame would therefore slow a small unpaced run many times over, with devices or
+(2026-12), and a step of a small model costs a third of one. A yield at every
+step would therefore slow a small unpaced run many times over, with devices or
 without. One every 10 ms takes about 0.1% of a core, and one every 1 ms about
 1.2%. Both intervals are constants and not settings.
 
 The consequence is a bound on thread occupancy. With devices attached, the loop
-holds a thread for at most one frame and the longer of 1 ms and one wait's spin
+holds a thread for at most one step and the longer of 1 ms and one wait's spin
 before the scheduler can run anyone else. The spin lasts `margin` at most.
-Without devices it holds the thread for at most 10 ms, one frame and one wait's
+Without devices it holds the thread for at most 10 ms, one step and one wait's
 spin. Julia's
 scheduler is cooperative, and a stall of that scheduler requires a thread
 monopolist, a never-yielding task that holds its thread forever. That
@@ -10986,7 +10988,7 @@ precondition is structurally absent from framework tasks ([D-386][d-386]).
 hard error** ([D-027][d-027]).
 
 No scheduler stall can occur here, for two reasons. The loop yields at its
-frame tops, as above. Nothing couples a stall to anyone else.
+steps' starts, as above. Nothing couples a stall to anyone else.
 
 The garbage collector couples the threads where the scheduler does not. A
 collection waits until every thread reaches a safepoint (a point in compiled
@@ -11014,7 +11016,7 @@ and headroom for compute-heavy or blocking-ccall devices. I/O backed by libuv
 (the I/O library under Julia's tasks) yields. Raw blocking ccalls pin their
 thread for the duration. The framework pins no task to a thread and spawns no
 sticky task (one the scheduler never moves to another thread). It therefore
-cannot hold the collector off while a frame computes, since Julia's switch for
+cannot hold the collector off while a step computes, since Julia's switch for
 the collector acts on the calling thread ([§9.8][s9-8], [D-542][d-542]).
 
 #### The liveness heartbeat
@@ -12435,7 +12437,7 @@ The dispositions, by trace content:
 | trace content | disposition |
 |---|---|
 | the fingerprint of the checkpoint's build: component-path list, cell-size list, root-input faces, and what a copy by position relies on | compared against the target's `Build` |
-| the recorded `Deployment`, carrying `h_max`, `Δt_base`, `h_min`, the algorithm, `attempt_budget`, `localization_tol`, `localization_budget`, `firing_budget` | compared as a value against the deployment the target simulation's `Model` carries |
+| the recorded `Deployment`, carrying `h_max`, `Δt_base`, `h_min`, the algorithm, `attempt_budget`, `localization_reltol` or `localization_abstol`, `localization_budget`, `firing_budget` | compared as a value against the deployment the target simulation's `Model` carries |
 | each writer's face-name → position schema (on the trace's `schemas` list) | validated against the target model's root-input faces: disagreement is a replay error |
 | the checkpoint's state | restored, unless `from` names another; no boundary zero |
 | the clock | restored with the state, `replay!` takes no `t0`; the origin of a `from` checkpoint equals the recording's |
