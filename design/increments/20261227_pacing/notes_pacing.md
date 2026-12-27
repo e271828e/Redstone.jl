@@ -9,7 +9,9 @@ place. That file holds the design and its reasons, and this one what the part ad
 - Open on the branch `pacing`, from `3e31260e`, the tip of `clock_limit`. The prototype is
   `6db7c0bc` to `767523e7`, and the coordinator has ruled on its choices, below. The timing
   runs are done, under "Figures", and the prototyper's 21 mutants are all caught. The cold
-  review is next.
+  review is done on `b749b364`, with the gate passed under both sets of flags, and its
+  findings are ruled on under "The cold review". Its fixes are next.
+- **One question waits for the user:** a yield at each top that waits, under "Open".
 - The user settled the opening, and agreed that the branch starts ahead of part 1's
   clearance and push. Part 1 lands first, and a change that its clearance brings is merged
   into this branch.
@@ -45,7 +47,7 @@ Added at the opening:
 
 - By default a paced run with frames under 10 ms no longer waits at each. An input or a
   control change can then sit for `lead` rounded up to whole frames, and a device that waits
-  on snapshots sees the last of each burst and few of the others.
+  on snapshots can miss some of those between two waits.
 - A paced run ends up to one burst ahead of the wall clock, where today it is one frame. A
   run shorter than `lead` on the wall clock never waits.
 - `lead` is in wall time, so at pace `p` a burst spans `lead · p` of simulated time.
@@ -79,8 +81,11 @@ Added at the opening:
    of 100 frames, where it landed in frame 2 before. A second yield at the second frame top
    would serve that one pattern of device, and `ThreadBudget` already warns of such a run.
 6. **A pace change or an un-pause re-anchors where the loop stands, as D-021 rules.** A run
-   caught in mid-burst therefore gains the time it is ahead, `lead` at most. It gained up to
-   one frame before. To carry the lead over the anchor would amend D-021 for 10 ms a change.
+   caught in mid-burst therefore gains the time it is ahead, `lead` rounded up to whole
+   frames at most. It gained up to one frame before. To carry the lead over the anchor would
+   amend D-021. The gains of a stream of changes add up. With 0.5 ms of compute in a frame of
+   1 ms, 2 s of wall time simulated 2.2 s under a change every 16.7 ms and 3.97 s under one
+   every 5 ms.
 
 ## How it is judged
 
@@ -126,10 +131,40 @@ Measured on 2026-12-27 on a quiet machine with its display off, `767523e7` again
   38.7 ms, of unknown cause, and 241 late frames, which is the time decision 3 takes to
   repay it.
 - **`unwarmed` allocates 3761 bytes a frame for 3755,** marked in both runs. The rows that
-  warm up allocate the same or less, so it is taken to be compilation.
+  warm up allocate the same or less. The difference is 26 864 bytes a run at every length
+  from 2 s to 20 s, so it is a cost of the first run and of no frame.
 - **`allocating` has a quarter fewer collections and bytes,** marked in both runs. Its device
   sleeps 2 ms and then allocates, so it goes round about a quarter less often. At frames of
-  1 ms the interval of 1 ms can pass over every second frame top.
+  1 ms the interval of 1 ms passes over every second frame top, as "Open" says.
+
+## The cold review
+
+Eight findings, on `b749b364`. The bookkeeping of deadlines, bursts, debt and anchors held.
+
+- **1, the device served every second frame:** open, below.
+- **2, the docstring of `run!` on what a device sees, 3 and 4, the pins of the interval and of
+  the debt cleared in mid-burst, 7, a `lead` past `Float64`, and 8, the limit in the message:**
+  taken.
+- **5, the per-frame yield in `code_rules.md`:** taken, with the docs.
+- **6, the bound of ruling 6:** corrected above.
+- **The survivors.** `device_interval_half` and `debt_kept_through_a_burst` get their pins by 3
+  and 4, and `first_anchor_at_zero` a test of its own. `yield_after_the_wait`, `no_sleep` and
+  `margin_ignored` show in times alone, and `waits_not_counted_in_a_burst_end` in the value of
+  `waited`. All four are older gaps, and accepted.
+
+## Open
+
+**Whether a run with devices also yields at each frame top that waits.** The interval counts
+from the end of the last yield, so at frames of 1 ms the next top falls just short of it and
+every second top is passed over. With `lead = 0` and the default `margin` the wait is all spin,
+so no `sleep` serves the devices either. Under `-t 1` a device that waits on snapshots saw 499
+of 1000 for 999 before. With threads to spare and the loop on the main task, a device that
+sleeps 2 ms has a turn every 4 ms for 3 ms, since Julia's timers wait for that thread. A
+hardware-in-the-loop run is told to set `lead = 0`.
+
+- **Recommended:** a wait serves the devices, by its `sleep` where it has one and by a yield
+  where it is all spin. The time is idle there, so the cost that item 13 avoids does not arise.
+- It adds to decision 2, so it is built and measured apart, and lands only if the user agrees.
 
 ## The benchmark has to change with it
 
@@ -152,7 +187,8 @@ Read on `b7f000a3`, not run.
 
 ## What the docs owe
 
-§10.7, §12.1, §12.2, the pacing entry of the glossary, `run!` in Appendix B, and the
+§10.7, §12.1, §12.2, the pacing entry of the glossary, `run!` in Appendix B, the per-frame
+yield in `design/rules/code_rules.md`, and the
 companions `frame_walkthrough.md`, `inbound_periphery_walkthrough.md` and
 `time_quantities.md` where they cite either section. The log amends D-021, D-027, D-133,
 D-269 and D-535. The user guide's advice on `lead` stays on its bullet of `pending.md`.
