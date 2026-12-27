@@ -8401,7 +8401,7 @@ end
 resolution floor is absorbed into the calibration ([D-294][d-294]). A margin below the
 primitive's granularity defeats the spin phase's purpose.
 
-**The default `margin` is 4 ms** ([D-576][d-576]), the most that a wait oversleeps on
+**The default `margin` is 4 ms** ([D-576][d-576]), the most that a `sleep` overshoots on
 the dev machine in the ordinary course. A wait sleeps most of the time it covers, so
 the overshoot the margin has to cover is the long request's ([D-480][d-480]). That is
 about 3 ms with the display off, and the rounding of the request can add almost 1 ms.
@@ -8478,9 +8478,9 @@ The choice of `lead` follows from them:
   the whole core that `lead = 0` takes.
 
 `margin` is there for a machine that the default does not fit. Its sign is a run
-where many of the waits are oversleeps, which the record below counts. A few
-oversleeps come from stalls, and guarding against those costs more core at every
-wait.
+where the sleep of many waits ends past the deadline, which the record below counts.
+A device that keeps the loop's thread busy gives the same sign, and a larger `margin`
+is no cure for that.
 
 #### Diagnostics
 
@@ -8499,8 +8499,10 @@ seconds of debt those re-anchors cleared. It also carries `waits` and
 past it. `margin` did not cover such a sleep. A wait that is all spin is never
 one, so a run at `margin = Inf` has none, and at `margin = 0` every sleep is one.
 An oversleep is not itself debt. The step's lateness becomes debt only if the
-next step's start falls past its own deadline. A stall in the spin phase, or a
+next step's start falls past its own deadline. A device that holds the thread past
+the deadline makes the loop's sleep an oversleep. A stall in the spin phase, or a
 device that holds the thread through a wait that is all spin, does not show here.
+**The run gives no warning of oversleeps** ([D-588][d-588]).
 
 A deliberate re-anchor, from a pace change or an un-pause, is counted and
 raises no warning. The forgiveness re-anchor is counted and reports

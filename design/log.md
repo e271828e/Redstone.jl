@@ -29854,7 +29854,11 @@ It costs a reading of the clock after a sleep, and 16 bytes in each logged statu
 The share of the waits tells a small `margin` from a stall. In the probes of [D-576][d-576], at a
 `margin` of 3 ms with the display off, waits ended a median of 0.14 ms late and 0.99 ms at worst
 in a run of 1 ms steps under the default `lead`, so at least half were late. In one of 5 ms steps
-at `lead = 0` the median was 0, and one wait ended 2.31 ms late, as a stall would have it.
+at `lead = 0` the median was 0 and the worst 2.31 ms, as a stall would have it.
+
+The share does not tell a small `margin` from a device that keeps the loop's thread busy, since
+the sleep cannot end until the device yields. Raising `margin` to `Inf` then empties the count,
+and steps still start late.
 
 It also shows a timer that Windows grants and then ignores, which [D-586][d-586] leaves open.
 

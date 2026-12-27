@@ -1062,13 +1062,15 @@ function _test_devices_2()
         book_wake!(pacer, τ₀, τ₀ - 0.001)            # the spin covers the rest
         book_wake!(pacer, τ₀, τ₀)
         @test pacer.oversleeps == 0 && pacer.overslept == 0
+        book_wake!(pacer, τ₀, nextfloat(τ₀))         # no threshold
         book_wake!(pacer, τ₀, τ₀ + 0.002)
         book_wake!(pacer, τ₀, τ₀ + 0.003)
-        @test pacer.oversleeps == 2
+        reanchor!(pacer, 0.0, 1.0, τ₀)               # which keeps both totals
+        @test pacer.oversleeps == 3
         @test pacer.overslept ≈ 0.005 atol = 1e-9
         @test pacer.debt == 0 && pacer.overruns == 0
         status = PacerStatus(pacer)
-        @test status.oversleeps == 2 && status.overslept == pacer.overslept
+        @test status.oversleeps == 3 && status.overslept == pacer.overslept
     end
 
     @testset "a wait books its sleep against the deadline, and one that is all spin has none (§10.7, D-588)" begin

@@ -1286,9 +1286,10 @@ time than the default, up to a whole core, and still runs steps early.
 suits nearly every run. A larger one takes more processor time. The pacer's
 record counts in `oversleeps` the waits whose sleep ended past the deadline, and
 sums in `overslept` the seconds they were late. Where many of the `waits` are
-oversleeps, raise `margin`. On Windows a run asks for a timer of 1 ms while it
-lasts. It also has Windows honour such a timer while the window is minimized or
-covered, which stays so for the process.
+oversleeps, either `margin` is too small or a device keeps the loop's thread
+busy. Only the first calls for a larger `margin`. On Windows a run asks for a
+timer of 1 ms while it lasts. It also has Windows honour such a timer while the
+window is minimized or covered, which stays so for the process.
 
 With fewer threads than rostered devices plus one, the loop reports
 `ThreadBudget` into its cell.
@@ -1947,12 +1948,12 @@ rather than sleeping, from any task.
 else is refused as `ArgumentInvalid`.
 
 `margin!` is legal in any lifecycle state. The margin tunes how a wait is spent,
-never when it ends, so a change during a run leaves the pacing schedule as it
+never its deadline, so a change during a run leaves the pacing schedule as it
 was.
 
-A margin is too small where many of a run's waits are oversleeps, which the
-pacer's record in each snapshot's [status](@ref g-framework-status) counts.
-[`run!`](@ref) says how to read them.
+Under a margin that is too small, the sleep of many waits ends past the deadline.
+The pacer's record in each snapshot's [status](@ref g-framework-status) counts
+those waits in `oversleeps`, and [`run!`](@ref) names their other cause.
 """
 margin!(sim::Simulation, m) =
     (@atomic sim.control.margin = _margin_value(m, :margin!); nothing)
