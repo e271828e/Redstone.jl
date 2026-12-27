@@ -137,11 +137,13 @@ function test_adaptive()
             init!(original, set(u = (ref = 0.7,)))
             step!(original; t_until = 3/8)
             stage!(original, "ref" => 1.0)
-            step!(original; t_until = 3/4)
+            step!(original; t_until = 0.7)
             cp = checkpoint(original)
             @test cp.state.stepper isa Tuple{Float64,Float64} && isfinite(cp.state.stepper[1])
+            @test cp.state.stepper[2] > 0          # off a tick, so the controller has a history to carry
             attempts_at_cp = length(original.model.stepper.attempts)
-            feed!(sim) = (stage!(sim, "ref" => -40.0); step!(sim; t_until = 1.0);
+            feed!(sim) = (step!(sim; t_until = 3/4);
+                          stage!(sim, "ref" => -40.0); step!(sim; t_until = 1.0);
                           stage!(sim, "ref" => 20.0); step!(sim; t_until = 11/8))
             feed!(original)
             after = original.model.stepper.attempts[(attempts_at_cp + 1):end]
@@ -155,7 +157,7 @@ function test_adaptive()
             from_cp = retained_part(cells, cells.boundary .≥ first(series(resumed, reads()).boundary))
             @test first(from_cp.t) === cp.state.t
             @test length(from_cp.t) > 2 * 7 + 1                             # several steps to a tick
-            @test (27//32:3//32:42//32) ⊆ from_cp.t                         # every due instant
+            @test (24//32:3//32:42//32) ⊆ from_cp.t                         # every due instant
             @test same_snapshots(logged_cells(resumed), from_cp)
             @test resumed.model.stepper.attempts == after
             # Its recording, whose header is the checkpoint, replays bit for bit.
