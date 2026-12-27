@@ -296,7 +296,7 @@ the signal's own coordinates and for the spelling.
 |---|---|---|
 | `Relay{V}` (hysteresis) over `Float64` or an `SArray` | shipped | the reference mode-switching leaf; modes as `Int8` codes, `2N` per-component events over a vector |
 | `Comparator(; threshold, lower, upper, localized = true)`, `threshold` alone or both limits, a `Bool` output | shipped | Hit Crossing, Compare To Constant and the threshold criterion of Simulink's Switch in one; a plain threshold at `lower == upper`, hysteresis between them |
-| Saturation, dead zone | not admitted | one-line clamps; when localization doctrine wants a declared kink, a `Comparator` on the same signal lands the step on it |
+| Saturation, dead zone | not admitted | one-line clamps; when localization doctrine wants a declared kink, a `Comparator` on the same signal puts a boundary on it |
 | Quantizer, Coulomb and viscous friction | not admitted | the quantizer belongs on the discrete tier; the friction component is a memoryless sign law |
 
 **`Relay`.** The fall is strict as the `Comparator`'s, so `lower == upper` is a

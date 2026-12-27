@@ -3,10 +3,10 @@
 #
 #     julia --project=. design/prototypes/dual_model_uses.jl
 #
-# Verified: 2026-12-11, on the tree of commit 0a36bbac.
+# Verified: 2026-12-27, on the tree of commit 3dd473e9.
 
 using Redstone, ForwardDiff, LinearAlgebra, Printf
-using Redstone: AbstractComponent, Group, Model, init!, frame!, state, signal, set, at, combine,
+using Redstone: AbstractComponent, Group, Model, init!, step!, state, signal, set, at, combine,
                 linearize, taps, get_state, get_input
 import Redstone: x_init, s_init, u_types, y_types, y_state, y_feedthrough, x_deriv
 
@@ -46,27 +46,27 @@ jacobian_of(x) = [ForwardDiff.partials(leaf)[k] for leaf in vec2(x), k in 1:3]
 println("== 1. a trajectory's sensitivities")
 point(θ, ω, τ) = combine(at("c", set(x = (θ = θ, ω = ω))), set(u = (τ = τ,)))
 
-function fly(θ, ω, τ; frames = 100)
-    model = Model(open_loop(); Δt_frame = 1//100)
+function fly(θ, ω, τ; steps = 100)
+    model = Model(open_loop(); h_max = 1//100)
     init!(model, point(θ, ω, τ))
-    for k in 1:frames
-        frame!(model, k)
+    for _ in 1:steps
+        step!(model)
     end
     vec2(state(model, "c"))
 end
 
-nominal = Model(open_loop(); Δt_frame = 1//100)
-dual = Model(open_loop(), D; Δt_frame = 1//100)
+nominal = Model(open_loop(); h_max = 1//100)
+dual = Model(open_loop(), D; h_max = 1//100)
 init!(nominal, point(1.0, 0.0, 0.5))
 init!(dual, point(seed(1.0, 1), seed(0.0, 2), seed(0.5, 3)))
 twin = true
-for k in 1:100
-    frame!(nominal, k)
-    frame!(dual, k)
+for _ in 1:100
+    step!(nominal)
+    step!(dual)
     global twin &= values_of(state(dual, "c")) == vec2(state(nominal, "c"))
 end
 J = jacobian_of(state(dual, "c"))
-println("values equal the twin's at all 100 frame tops: ", twin)
+println("values equal the twin's at the end of all 100 steps: ", twin)
 println("x(1) = ", vec2(state(nominal, "c")))
 println("∂x(1)/∂(θ₀, ω₀, τ) =")
 display(J); println()
@@ -84,18 +84,18 @@ println("\n== 2. one period: the discretized plant")
 tap_set = taps(x = (θ = get_state("c", :θ), ω = get_state("c", :ω)), u = (τ = get_input("", :τ),))
 
 function one_period(θ, ω, τ)
-    model = Model(open_loop(), D; Δt_frame = 1//50)
+    model = Model(open_loop(), D; h_max = 1//50)
     init!(model, point(seed(θ, 1), seed(ω, 2), seed(τ, 3)))
-    frame!(model, 1)
+    step!(model)
     flow = jacobian_of(state(model, "c"))                       # [A_d  B_d], the flow's Jacobian
-    lin = linearize(Model(open_loop(); Δt_frame = 1//50), tap_set; about = point(θ, ω, τ))
+    lin = linearize(Model(open_loop(); h_max = 1//50), tap_set; about = point(θ, ω, τ))
     held = exp([lin.A lin.B; zeros(1, 3)] / 50)[1:2, :]        # the instant's Jacobian, held and exponentiated
     (flow, held)
 end
 
 for (label, (θ, ω, τ)) in ("at rest, (0, 0, 0)" => (0.0, 0.0, 0.0), "in motion, (1, 2, 0.5)" => (1.0, 2.0, 0.5))
     (flow, held) = one_period(θ, ω, τ)
-    println(label, ": [A_d  B_d] from one frame =")
+    println(label, ": [A_d  B_d] from one step =")
     display(flow); println()
     @printf("largest difference from exp([A B; 0 0]·Δt): %.2e\n", maximum(abs, flow - held))
 end
@@ -103,16 +103,16 @@ end
 # --- 3. the limit: a sampled law in the loop ---------------------------------------
 
 println("\n== 3. the limit: a sampled law in the loop")
-nominal = Model(closed_loop(); Δt_frame = 1//50, Δt_base = 1//50)
-dual = Model(closed_loop(), D; Δt_frame = 1//50, Δt_base = 1//50)
-held = Model(open_loop(); Δt_frame = 1//50)                    # the pendulum under the held torque
+nominal = Model(closed_loop(); h_max = 1//50, Δt_base = 1//50)
+dual = Model(closed_loop(), D; h_max = 1//50, Δt_base = 1//50)
+held = Model(open_loop(); h_max = 1//50)                    # the pendulum under the held torque
 init!(nominal, at("c", set(x = (θ = 0.5, ω = 0.0))))
 init!(dual, at("c", set(x = (θ = seed(0.5, 1), ω = seed(0.0, 2)))))
 init!(held, point(0.5, 0.0, -4.0 * 0.5))
 println("after init!: u nominal = ", signal(nominal, "ctl", :u), ", u dual = ", signal(dual, "ctl", :u))
-println("frame   θ nominal        θ dual           difference   u nominal   u dual   dual == held system")
+println(" step   θ nominal        θ dual           difference   u nominal   u dual   dual == held system")
 for k in 1:50
-    frame!(nominal, k); frame!(dual, k); frame!(held, k)
+    step!(nominal); step!(dual); step!(held)
     θn, θd = state(nominal, "c").θ, ForwardDiff.value(state(dual, "c").θ)
     k in (1, 2, 3, 5, 10, 50) || continue
     @printf("%5d   %.12f   %.12f   %10.2e   %9.5f   %6.2f   %s\n", k, θn, θd, θd - θn,

@@ -1,7 +1,9 @@
 # The θ = 0 validation: input drains, epochs, and the localization trigger
 
 *Companion explainer, non-normative. The spec ([§10.4][s10-4], [§10.6][s10-6]; context in [§2.3][s2-3], [§11.4][s11-4]) wins
-wherever the two disagree. Written against the design as of [D-180][d-180]–[D-182][d-182] and [D-566][d-566]: detection
+wherever the two disagree. Here tₙ and tₙ₊₁ are the ends of one substep, the stretch the
+integrator advances in one accepted attempt, and tₙ is taken to be a step's start, since
+only a step's start has a drain. Written against the design as of [D-180][d-180]–[D-182][d-182] and [D-566][d-566]: detection
 policy declared on the event, honest priors under budgeted re-firing,
 `localization_budget`/`firing_budget` as the two event budgets.*
 
@@ -16,17 +18,17 @@ checked against this chain.
 
 ## Section 1 — The problem: the prior and the trials straddle an input epoch
 
-The ordering of operations at a grid instant tₙ is:
+The ordering of operations at tₙ, where one step ends and the next starts, is:
 
-> boundary sequence of the completed frame → input drain → integrate the next frame
+> boundary sequence of the completed step → input drain → integrate the next step
 
 Priors — each event's record of its predicate at the last boundary — are sampled at
 the boundary's *quiescence*, before the drain. Localization trial evaluations during
-the next frame evaluate guards by running sweeps against the *post-drain* inputs. So
-the prior and the trial evaluations sit on opposite sides of an input step:
+the next step evaluate guards by running sweeps against the *post-drain* inputs. So
+the prior and the trial evaluations sit on opposite sides of a jump in the inputs:
 
 ```
-      boundary tₙ                        frame [tₙ, tₙ₊₁]                boundary tₙ₊₁
+      boundary tₙ                        step [tₙ, tₙ₊₁]                 boundary tₙ₊₁
 ──────┬────────────────────┬──────────────────────────────────────┬──────
       quiescence:          drain:          integrate under u_new  guards see u_new
       priors sampled       u_old → u_new   trials: σ(x̂(θ), u_new)
@@ -51,8 +53,8 @@ evaluation context (tₙ's quiescence) against its value at a θ = 0 trial evalu
 | `x` | xₙ, written into the state buffer | yes — x̂(0) = xₙ exactly (Hermite endpoint) |
 | `y`, `ws` | recomputed by the interior sweep from xₙ | yes, *if* the sweep's other inputs match |
 | `m` | current mode stores | yes — handlers only run at boundaries, and priors are sampled at quiescence, after the last one |
-| discrete cells | the signal table, ZOH-held | yes — interior sweeps exclude discrete entries, so the cells still hold the frame's values |
-| `t` | computed: t = tₙ (indexed grid time, never accumulated) | yes |
+| discrete cells | the signal table, ZOH-held | yes — interior sweeps exclude discrete entries, so the cells still hold the step's values |
+| `t` | the clock written back to tₙ, the value it had at the boundary | yes |
 | `u` | the current root inputs — **post-drain** | **no** — the prior was sampled pre-drain |
 
 Sweeps are deterministic, so the audit is exhaustive: if the θ = 0 evaluation
@@ -65,19 +67,19 @@ evaluation a conclusive discriminator rather than a heuristic.)
 One ordering rule makes the "still consistent" rows true, and the spec makes it
 explicit ([§10.4][s10-4]): the localized-event trigger checks run against the **arrival sweep**
 at tₙ₊₁ — *before* the boundary's due-gated sweep refreshes any discrete cells. So
-trial evaluations see the same held cell values the frame actually evolved under,
+trial evaluations see the same held cell values the step actually evolved under,
 and t\* firings strictly precede tₙ₊₁'s boundary sequence.
 
 ## Section 3 — Input epochs, and the two kinds of edges
 
-The drain runs once per frame, at the frame top, so the root inputs are piecewise
+The drain runs once per step, at its start, so the root inputs are piecewise
 constant in model time. Call each maximal span of constant root inputs an
 **input epoch**; the drain at a
-frame top is an epoch seam. A guard σ(x, u, …), viewed as a function of model time
+step's start is an epoch seam. A guard σ(x, u, …), viewed as a function of model time
 along the run, can change for exactly two reasons:
 
 - **Within an epoch** — only the trajectory moves. A not-holding → holding transition
-  inside a frame is a **trajectory-caused edge**: there is a genuine crossing instant
+  inside a step is a **trajectory-caused edge**: there is a genuine crossing instant
   t\* ∈ (tₙ, tₙ₊₁] at which σ passed through zero. Root-finding it is meaningful.
 - **At an epoch seam** — `u` steps discontinuously, and σ can jump from negative to
   positive *at the seam itself*, with no state motion and no zero crossing anywhere.
@@ -87,13 +89,13 @@ along the run, can change for exactly two reasons:
 A concrete pair, for a localized event with guard σ = x.ω − u.ω_ref (state crossing a
 commanded threshold):
 
-- *Trajectory-caused:* ω_ref stays 100; ω climbs 95 → 103 during the frame. Prior:
+- *Trajectory-caused:* ω_ref stays 100; ω climbs 95 → 103 during the step. Prior:
   σ = −5. Arrival: σ = +3. The state moved past the threshold; ω(t\*) = 100 exists
   and is localizable.
 - *Epoch-caused:* ω holds at ~95; the drain lands a new command ω_ref = 90. Prior
   (pre-drain): σ = 95 − 100 = −5. Arrival: σ = 95 − 90 = +5. An edge is observed —
   but the *threshold moved past the state*. Under u_new, σ was ≈ +5 for the entire
-  frame. There is no root; a bracketing root-finder cannot even initialize (both ends
+  step. There is no root; a bracketing root-finder cannot even initialize (both ends
   positive).
 
 The gate idiom for localizing mixed predicates — `(gate) ? σ : -one(σ)`, with the
@@ -122,8 +124,8 @@ mechanics (write a state into the buffer, run the interior sweep, call the guard
    from: ITP and Brent are value-based, the prior stores only a predicate, and the
    spec previously never said who supplies σ(tₙ). The validation trial evaluation
    *is* its source.
-4. **σ₀ ≥ 0 (holding)** — epoch-caused. The drain flipped the guard at the frame
-   top; no in-frame crossing exists. Discard the localization: E fires inside
+4. **σ₀ ≥ 0 (holding)** — epoch-caused. The drain flipped the guard at the step's
+   start; no crossing exists inside the step. Discard the localization: E fires inside
    tₙ₊₁'s ordinary iteration. Mechanically this is almost nothing — *not localizing
    is the action*: skip and fall through, and the boundary's event phase detects the
    edge (prior not-holding, sample holding) and fires E exactly as a
@@ -135,18 +137,22 @@ Cost accounting for the degenerate path: one interior sweep total. ẋₙ₊₁'
 never paid, the interpolant is never built, `localization_budget` is untouched (it
 counts localizations performed; none was), and no warning is emitted.
 
+The validation runs at the start of every triggered substep, but only one that opens a
+step can fail it. A substep that starts at a t\* has no drain before it, so its σ₀
+reproduces the prior and its edges are always trajectory-caused.
+
 ## Section 5 — Why boundary firing is the *correct* outcome, not a concession
 
-The cause of an epoch-caused edge is the input step, and input timing is a frame fact
-by construction: the input arrived asynchronously during the previous frame's wall
-time and was quantized to the frame top by the drain. This is the same doctrine that
+The cause of an epoch-caused edge is the jump of the input, and input timing is known to
+one step by construction. The input arrived asynchronously while an earlier step ran, and
+the drain moved it to the next step's start. This is the same doctrine that
 forbids draining at t\* boundaries — replay determinism must not depend on
-localization arithmetic. An event whose cause is only defined to frame resolution has
-a firing time that is only defined to frame resolution. **There is no finer truth for
+localization arithmetic. An event whose cause is only defined to step resolution has
+a firing time that is only defined to step resolution. **There is no finer truth for
 localization to recover — t\* doesn't exist**, not merely "isn't worth computing."
 
 This is the discrete-driven exactness doctrine ([§10.4][s10-4], [D-365][d-365]) resurfacing: for edges
-caused by root-input or mode steps, non-localized detection is not a cheap approximation, it *is*
+caused by a jump of a root input or a mode, non-localized detection is not a cheap approximation, it *is*
 the semantics. Localization's jurisdiction is trajectory facts; the θ = 0 trial
 evaluation is the jurisdictional check at its door. That is also why the degenerate
 path warns nothing:

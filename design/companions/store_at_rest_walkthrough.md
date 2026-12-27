@@ -9,18 +9,20 @@ document and the spec ever disagree, the spec wins. It was written on
 2026-10-20, during the [Appendix A][sA] harvest of the readability rewrite, to
 preserve the answer to one question that took a discussion to settle.*
 
-Everything here answers one question. A user stops a run after frame `k`,
-reads a discrete component's store with `state(sim, path)`, and writes that
+Everything here answers one question. A model's components tick on a base grid,
+`t_k` is the grid's instant `k`, and boundary `k` is the boundary there. The
+steps that end between two such instants run no tick, so they leave every
+discrete store and cell alone. A user stops a run at `t_k`, reads a discrete component's store with `state(sim, path)`, and writes that
 value into a condition to start a new run at `t_k`. **Why does the new run's
 discrete component start one tick ahead of the plant, when the same value
 restored through a checkpoint continues the run exactly?**
 
 The answer: the value is right in both cases. What differs is which side of
 the component's update the executor is placed on. A restore places it after
-the update, where the next sweep is frame `k+1`'s and the store is exactly
+the update, where the next sweep with a tick is boundary `k+1`'s and the store is exactly
 what that sweep should decode. A condition places it before the sweep of
-frame `k`, where the same store is decoded one frame early. The store was
-never `s_k`. After frame `k` it is `s_{k+1}`, and `s_k` no longer exists
+boundary `k`, where the same store is decoded one tick early. The store was
+never `s_k`. After boundary `k` it is `s_{k+1}`, and `s_k` no longer exists
 anywhere.
 
 ## 1. What a discrete store holds at rest
@@ -28,7 +30,7 @@ anywhere.
 A discrete component has a store `s`, an output stage that publishes
 `y = f(s)` into its cells, and an update `s⁺ = g(s, u)`. At a boundary `t_k`
 where the component is due, the framework runs the sweep first and the due
-`s_update` calls after it ([§10.6][s10-6]). So the order within the frame is:
+`s_update` calls after it ([§10.6][s10-6]). So the order at the boundary is:
 
 1. the sweep publishes `y_k = f(s_k)` into the cell;
 2. the update writes `s_{k+1} = g(s_k, u_k)` into the store.
@@ -38,7 +40,7 @@ transition ([D-067][d-067]). It consumes the completed boundary's samples and pr
 the value the next tick reads. The transition that carried `s` *into* `t_k`
 ran at `t_{k-1}`.
 
-The consequence is a uniform reading of the store at rest. After any frame,
+The consequence is a uniform reading of the store at rest. After any boundary,
 a discrete store holds the state its next due tick decodes, and its cell
 holds what its last due tick published. The two are one update apart, and
 the pre-update value `s_k` is gone: not in the store, not in the cell, not
@@ -46,7 +48,7 @@ in the snapshot, which deliberately carries no stores ([§11.2][s11-2]), and not
 a checkpoint, which copies the store as it is ([§12.6][s12-6]).
 
 This is by design and not an accident of implementation. [D-273][d-273]'s Rationale
-records the alternative, deferring the update to the next frame top so that
+records the alternative, deferring the update to the start of the next step so that
 the store holds `s_k` at rest. Under that placement a component due at the
 stop boundary held the state its last tick had already decoded, while every
 other held the state its next tick would decode, so the store meant two
@@ -57,17 +59,16 @@ reading one, and a checkpoint copies it without interpreting it.
 
 Take a component with period two, due at `k-1` and not at `k`. At its tick
 `k-1` the sweep publishes `y(s_{k-1})` into the cell and the update writes
-`s_{k+1}` into the store. Frame `k` touches neither. So after frame `k` the
+`s_{k+1}` into the store. Boundary `k` touches neither. So after it the
 cell still holds `y(s_{k-1})` and the store holds `s_{k+1}`, the same
 pre-update and post-update pair as in the single-rate case. The store's
-value did not change through the frame where the component was not due, but
-it was already one update ahead of the cell when the last due tick ended,
-and a not-due frame moves neither.
+value did not change at the boundary where the component was not due. It was
+already one update ahead of the cell when the last due tick ended.
 
 The gap never grows. It is always exactly one update, that component's own
-period, whether the run stops on a due frame or not. In frame indices the
-two values can be several frames apart; in the component's own terms they
-are one update apart, same as always.
+period, whether the run stops at one of its ticks, at another component's or at
+a step's end with nothing due. On the base grid the two values can be several
+ticks apart. In the component's own terms they are one update apart, as always.
 
 ## 2. The two ways to put the value back
 
@@ -75,8 +76,8 @@ are one update apart, same as always.
 one value: the flat `x` buffer, every `s` and `m` store, every published
 cell, the guard priors and the clock. `restore!` writes it all back, runs no
 boundary and publishes one snapshot at the checkpoint's `t`. The executor
-is then exactly where it stood after frame `k`: `x_k` in the buffer,
-`s_{k+1}` in the store, `y_k` in the cell. The next boundary is frame
+is then exactly where it stood after boundary `k`: `x_k` in the buffer,
+`s_{k+1}` in the store, `y_k` in the cell. The next tick is boundary
 `k+1`'s. Its sweep publishes `f(s_{k+1})`, which is what the uninterrupted
 run would have published at `t_{k+1}`. Everything lines up, because the
 value is decoded at the instant it was computed for.
@@ -90,8 +91,8 @@ and boundary zero's sweep publishes `f(s(0))`, every discrete output stage
 admitted, due or not ([D-205][d-205]), and then its update produces `s(1)`.
 
 Now feed the same value to each. The pair read off the stopped run is
-`(x_k, s_{k+1})`. Restored, it sits after the update and the next sweep is
-frame `k+1`'s: correct. Authored as `(x(0), s(0))` at `t_k`, boundary zero's
+`(x_k, s_{k+1})`. Restored, it sits after the update and the next tick is
+boundary `k+1`'s, which is correct. Authored as `(x(0), s(0))` at `t_k`, boundary zero's
 sweep publishes `f(s_{k+1})` beside `x_k`, where the recorded run had
 `f(s_k)` beside that same `x_k`. The continuous side is placed right, since
 `x_k` is the state the outgoing integration starts from. The discrete side
@@ -106,7 +107,8 @@ approximate.
 #   cell  y = u_{k-1}    what the last tick published
 #   store s = u_k        what the next tick will publish
 chk = checkpoint(sim)
-restore!(sim, chk); step!(sim)          # t_{k+1} publishes y = u_k, as the recording did
+restore!(sim, chk); step!(sim; t_until = t_next)
+                                        # t_{k+1} publishes y = u_k, as the recording did
 
 s_copied = state(sim, "delay")          # = u_k
 init!(sim, at("delay", set(s = s_copied)); t0 = t_k)
@@ -173,7 +175,7 @@ Trace the copied case under it: boundary zero still publishes `f(s_{k+1})`
 at `t_k`, since the wrong value is decoded by the sweep, not by the update;
 `t_{k+1}` then publishes `f(s_{k+1})` again and computes `s_{k+2}`, so from
 there on the component matches the recording. The skip turns a permanent
-one-tick lead into a one-frame glitch, which is better, but it is still
+one-tick lead into a glitch of one tick, which is better, but it is still
 wrong at `t_k`. And for an ordinary authored condition it is worse than the
 hazard it tries to cure: boundary zero publishes `f(s(0))`, `t₁` publishes
 `f(s(0))` a second time before computing `s(1)` from `u(t₁)`, and the `t₀`
@@ -336,17 +338,17 @@ The last two live inside the boundary, in the routine both doors call.
 The boundary macro-sequence ([§10.6][s10-6]) is integrate → project → [sweep →
 guards → handlers] to quiescence → due `s_update` calls → publication, and
 boundary zero is that sequence with an empty integrate ([D-067][d-067]). The
-settling is the boundary routine `run_boundary!(model, due)` over a chosen
-due set. Boundary zero's `ESTABLISH` admits every discrete output stage and
-the index-0 updates, and the overlay's empty set, `nothing`, admits none.
+settling is the boundary routine `boundary!(model, tick)`, whose argument selects a
+due set. Boundary zero's marker, `ESTABLISH`, admits every discrete output stage and
+the index-0 updates, and the overlay's, `OFF_TICK`, admits none.
 
 ```julia
 # the macro-sequence with an empty integrate (§10.6, D-067); simplified
-function run_boundary!(model, due)
+function boundary!(model, tick)
     project!(model)
-    fired = event_phase!(model, due)    # sweep, guards, handlers; choice 4
-    run_ticks!(model, due)              # the due updates; choice 5
-    (fired || due !== nothing) && discontinuity!(model.stepper)
+    fired = event_phase!(model, tick)               # sweep, guards, handlers; choice 4
+    tick != OFF_TICK && run_updates!(model, tick)   # the due updates; choice 5
+    (fired || tick != OFF_TICK) && discontinuity!(model.stepper)
 end
 ```
 
@@ -359,7 +361,7 @@ alone is not enough:
   predicate into holding. With the priors kept, that is a real edge, and
   the handler runs now, before the plant integrates, so the model enters
   the mode the new state belongs to: pushing altitude below ground fires
-  touchdown at `t_k`, not one frame later and not never. Refreshing the
+  touchdown at `t_k`, not one step later and not never. Refreshing the
   priors to the new values instead would swallow the edge and leave the
   model airborne underground. Handler rounds write `x` and `m`, so the
   sweep iterates with them, one round per causal link as at any boundary.
@@ -367,10 +369,9 @@ alone is not enough:
   the next tick's state by the rest reading, so its output is not
   republished now, and the held cell stays until the next due tick. Running
   the updates would consume a sample that no tick took.
-- **The stepper.** Today's steppers are fixed-step RK4 and Heun, which
-  carry nothing, and BS3, which carries its next step's proposal and its
-  controller's memory (`restore_stepper!` is a no-op for RK4 and Heun and
-  puts BS3's proposal and memory back). The overlay raises the stepper's
+- **The stepper.** RK4 and Heun carry nothing from one step to the next.
+  BS3 carries its next proposal and its controller's memory, which
+  `restore_stepper!` puts back. The overlay raises the stepper's
   discontinuity notice, and each backend decides what the notice clears.
   BS3 clears its controller's memory.
 - **Publication.** One snapshot at the stopped run's `t`, a second at that
@@ -399,8 +400,8 @@ follows the same split, so `overlay!` has two precedents.
    model not consistent, publishes through `settled!(hooks)` and marks the
    model consistent. `overlay!`'s skips the reset and the clock, keeps
    the priors, applies the plan with the same `apply!` machinery the
-   scratch sets use ([§14.8][s14-8], [D-213][d-213]), and runs the boundary over the
-   empty due set, `run_boundary!(model, nothing)`, inside the same catch with
+   scratch sets use ([§14.8][s14-8], [D-213][d-213]), and runs the boundary with
+   nothing due, `offtick_boundary!(model)`, inside the same catch with
    its own host tag, `:overlay`.
 3. **The simulation wrapper.** `init!`'s checks the lifecycle (refused
    while `running` or `errored`), checks the recording keywords, resolves
@@ -409,12 +410,12 @@ follows the same split, so `overlay!` has two precedents.
    checkpoint as the trace header last, so a throw inside the boundary
    leaves no header ([D-274][d-274]). `overlay!`'s is `restore!`'s wrapper more than
    `init!`'s: `checkpoint`'s lifecycle gate (legal while `initialized` or
-   `stopped`, its clock on a frame top), a fresh run, the periphery handled
+   `stopped`, a stop at a `t*` included, [D-581][d-581]), a fresh run, the periphery handled
    as `restore!` handles it, and the header taken after settling.
 
 The refactor is in layer 2: boundary zero and the overlay both run the one
-boundary routine, `run_boundary!`, boundary zero over `ESTABLISH` and the
-overlay over the empty due set. `init!`'s plan method calls it through
+boundary routine, `boundary!`, boundary zero at `ESTABLISH` and the
+overlay at `OFF_TICK`. `init!`'s plan method calls it through
 `boundary_zero!`. The rest of
 `overlay!` is a copy of `init!` with lines removed. The increment therefore
 has three parts of unequal size: the factoring, which is the only part that
@@ -505,6 +506,7 @@ The brief states them as given; the log entry carries them.
 [d-318]: ../log.md#d-318--a-simulation-claims-its-model
 [d-429]: ../log.md#d-429--write-a-condition-onto-a-stopped-run-through-overlay
 [d-527]: ../log.md#d-527--mark-a-run-opened-at-its-doors-last-write-and-make-the-models-status-a-boolean
+[d-581]: ../log.md#d-581--take-a-checkpoint-wherever-a-run-rests-and-store-no-position-in-it
 [s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
 [s11-2]: ../spec.md#112-outbound-snapshot-publication
 [s11-5]: ../spec.md#115-inbound-the-input-trace

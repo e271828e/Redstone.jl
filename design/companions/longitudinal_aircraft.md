@@ -195,7 +195,7 @@ gives each sensor its multiplier as a `Relative` entry, and `cascade` gives
 the same multiplier to each controller that sensor feeds, so a controller
 ticks with its sensor. The roots declare no rates, and the deployment's
 base tick sets every one ([§6.3][s6-3], [§9.2][s9-2]). The testset deploys
-these models at a frame of 2.5 ms and a base tick of 5 ms. The plant then
+these models at an `h_max` of 2.5 ms and a base tick of 5 ms. The plant then
 steps at 2.5 ms, the IMU and the pitch-rate loop run at 200 Hz, the INS and
 the attitude loop at 50 Hz, and the air data system with the altitude and
 airspeed loops at 10 Hz. The rates this section quotes are those. The last
@@ -356,7 +356,7 @@ The tracking wires close no algebraic loop through the switches, since the
 controllers' `v` is `NoFeedthrough` ([§8.2][s8-2], [D-500][d-500]).
 
 The flag is latched. One staged `engage` would otherwise reach the
-continuous switches at the next frame, the pitch-rate loop at its next
+continuous switches in the next step, the pitch-rate loop at its next
 200 Hz tick, the attitude loop at its next 50 Hz tick and the outer loops
 at their next 10 Hz tick. Staged at 30 s, those are 30.0025, 30.005, 30.02
 and 30.1 s. So `selection` holds `engage` in a `UnitDelay` at the air data
@@ -371,7 +371,7 @@ acts at 30.2 s.
 **What the loops do.** The references, the pilot's commands and the flag
 are root inputs, so the scenario belongs to the run, not to the model. The
 testset stages each write while the simulation is stopped at the write's
-nominal time. A staged batch applies at the top of the next frame, and a
+nominal time. A staged batch applies at the start of the next step, and a
 discrete component reads it at its next tick.
 
 Under `autopilot`, a 50 m step in the altitude reference, written in the
@@ -584,15 +584,15 @@ saturates. There is no flare: the aircraft meets the ground at
 The ground is a `GroundContact` leaf wired from the vehicle's altitude,
 which `piloted` exports as the face `h`. Its
 one event is a localized state event ([§2.3][s2-3], [§10.4][s10-4]): the guard returns the
-sign-form value `h_ground − h`, which the framework root-finds, so the step
-in which the crossing falls ends at the crossing itself, and the handler
+sign-form value `h_ground − h`, which the framework root-finds, so a boundary
+falls at the crossing itself, inside a step, and the handler
 sets the mode `contact`. The leaf publishes the mode as a `Bool`, a
 `StopRequest` turns it into a stop request, and the run ends at that
 boundary ([§13.5][s13-5]). The termination record names the requester's path and
 port and the reason `"touchdown"`, and the final state has `h = 0` to
 within the localization tolerance rather than one step below it, which is
 the difference between this and a `Junction` computing `h ≤ 0`, whose
-request would be sampled at the next frame top.
+request would be read at the end of that step.
 
 The same flight is the subject of the replay and of the checkpoint.
 Replayed from its trace on a fresh simulation ([§12.7][s12-7]), the whole flight
