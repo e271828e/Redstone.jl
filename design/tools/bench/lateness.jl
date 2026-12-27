@@ -8,6 +8,9 @@ import Redstone: AbstractComponent, x_init, m_init, u_types, y_types, y_state, y
 # The trees before D-566 read the policy off the guard's return type and take no keyword.
 state_event(guard, handler; localized) =
     hasfield(StateEvent, :localized) ? StateEvent(guard, handler; localized) : StateEvent(guard, handler)
+# With a lead the loop runs ahead of its schedule, which the earliest stamp could then not set. The trees that take
+# no `lead` wait at every frame.
+const EVERY_FRAME = :lead in Base.kwarg_decl(only(methods(run!, (Simulation,)))) ? (; lead = 0) : (;)
 
 const HZ = 1000
 const row, seconds = ARGS[1], parse(Float64, ARGS[2])
@@ -119,7 +122,7 @@ function main(; devices = (), claim = Claim(()), sink = false, events = false, l
     prepare!() = init!(sim, sink ? set(u = (a = 0.0, b = 0.0, c = SVector(0.0, 0.0, 0.0), d = 0.0)) : set(); log_signals)
     if warm
         prepare!(); run!(sim; t_end = 0.2)
-        prepare!(); run!(sim; pace = 1, t_end = 0.2)
+        prepare!(); run!(sim; pace = 1, t_end = 0.2, EVERY_FRAME...)
     end
     prepare!()
 
@@ -130,7 +133,7 @@ function main(; devices = (), claim = Claim(()), sink = false, events = false, l
     GC.gc(); GC.gc()
     Base.cumulative_compile_timing(true); ON[] = true
     collections, bytes, compiled = Base.gc_num().pause, Base.gc_bytes(), Base.cumulative_compile_time_ns()[1]
-    run!(sim; pace = 1, t_end = seconds)
+    run!(sim; pace = 1, t_end = seconds, EVERY_FRAME...)
     compiled, bytes, collections = Base.cumulative_compile_time_ns()[1] - compiled, Base.gc_bytes() - bytes, Base.gc_num().pause - collections
     ON[] = false
 

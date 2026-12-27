@@ -9,7 +9,7 @@ checkout with its uncommitted changes. Without a part it runs all three.
 |---|---|---|
 | `first_run` | seconds from `build` to the end of a first `run!`, each in a fresh process, for four models | 4 min |
 | `frame` | nanoseconds and bytes of a warm frame, for the same models with their log, and for the bare loop over 1 to 300 component types and 1 to 100 event units | 4 min |
-| `lateness` | paced runs at 1 kHz: busy time a frame, late frames, the worst delay, time spent compiling, collections and bytes a frame | about 30 min |
+| `lateness` | paced runs at 1 kHz that wait at every frame: busy time a frame, late frames, the worst delay, time spent compiling, collections and bytes a frame | about 30 min |
 
 `--smoke` runs each part once, in 20 to 40 seconds, to test the tool. It marks
 nothing and never reuses a result.
@@ -52,6 +52,11 @@ stamped a quarter into its compute, and the earliest stamp of the run sets the
 schedule, so a core that slows down can read as lateness too.
 `compiled_ms` holds what compiles as the run opens too, so in `unwarmed` read
 `worst_ms`.
+
+A tree whose `run!` takes `lead` repays a delay of up to 100 ms, where an older one
+forgives a delay past 5 ms at this rate. The frames start late until a delay is
+repaid, at about 160 µs a frame. One delay of 10 ms therefore makes about 60 late
+frames in the newer tree and one in the older.
 
 ## Reading a table
 
