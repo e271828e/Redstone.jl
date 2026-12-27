@@ -555,19 +555,19 @@ end
 # A stage that takes 1 ms or more of its thread at every call.
 drag(u) = (Libc.systemsleep(0.001); u)
 
-# The frames that had been taken at each turn a task on the loop's own thread got while
-# the loop ran, one a yield, and the wall seconds of the call. The rostered device is a
-# `Pad`, which ends at once and so shares no lock with the loop.
+# The turns a task on the loop's own thread got while the loop ran, one a yield: the
+# frames taken by then, and the wall time in nanoseconds, the call's own ahead of them. A
+# rostered device is a `Pad`, not required, which shares no lock with the loop.
 function turns_beside(sim; kw...)
-    frames, done = Int[], Ref(false)
+    frames, times, done = Int[], [time_ns()], Ref(false)
     witness = @async while !done[]
-        (@atomic sim.control.stopped) || push!(frames, sim.run.frame)
+        (@atomic sim.control.stopped) || (push!(frames, sim.run.frame); push!(times, time_ns()))
         yield()
     end
-    elapsed = timed_run!(sim; kw...)
+    run!(sim; kw...)
     done[] = true
     wait(witness)
-    frames, elapsed
+    frames, times
 end
 
 # One round of the pacing knobs, each read back after its write.
@@ -1040,6 +1040,22 @@ function _test_devices_2()
         @test isempty(_take!(cell).ring)
     end
 
+    @testset "a top ahead of its deadline clears the debt, in mid-burst too (§10.7)" begin
+        (pacer, cell) = anchored_pacer(0.01)
+        book_deadline!(pacer, cell, 0.001, τ₀ + 0.0015)
+        @test pacer.debt ≈ 0.0005
+        @test book_deadline!(pacer, cell, 0.002, τ₀ + 0.0018) === nothing
+        @test pacer.debt == 0 && pacer.overruns == 1
+    end
+
+    @testset "a run that starts past `t = 0` is anchored where it starts, so its first frame never waits (§10.7, D-269)" begin
+        sim = warm_staller()
+        step!(sim; frames = 3)
+        run!(sim; t_end = 0.05, pace = 1)
+        history = status_series(sim)
+        @test history.status[findfirst(==(4), history.frame)].pacer.waits == 0
+    end
+
     @testset "debt past 100 ms of wall time is forgiven by a re-anchor and a warning, whatever the frame and the pace (§10.7, §11.8)" begin
         for h in (0.001, 0.02, 1.0), p in (1.0, 4.0)
             (pacer, cell) = anchored_pacer(0.01; p)
@@ -1061,9 +1077,9 @@ function _test_devices_2()
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         attach!(sim, Pad("p"), NoClaim(); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        (frames, elapsed) = turns_beside(sim; t_end = 500.0)   # 5000 frames of a few µs
-        @test first(frames) == 0
-        @test length(frames) ≤ 1 + elapsed / 0.001
+        (frames, times) = turns_beside(sim; t_end = 2000.0)    # 20 000 frames of well under 1 ms
+        @test first(frames) == 0 && length(frames) > 1
+        @test all(≥(1_000_000), diff(times[2:end]))
         # Each frame takes over 1 ms, so each top yields.
         slow = Simulation(fed(Fn{Float64}(drag)); Δt_frame = 1//10)
         attach!(slow, Pad("p"), NoClaim(); required = false)
@@ -1076,8 +1092,8 @@ function _test_devices_2()
         # 40 frames of over 1 ms, then 2, which end before the interval has passed.
         for t_end in (4.0, 0.2)
             init!(sim, set(u = (in = 0.0,)))
-            (frames, elapsed) = turns_beside(sim; t_end)
-            @test length(frames) ≤ elapsed / 0.01
+            (frames, times) = turns_beside(sim; t_end)
+            @test all(≥(10_000_000), diff(times))
             t_end == 4.0 && @test !isempty(frames)
         end
     end
@@ -1227,7 +1243,7 @@ function _test_devices_2()
         step!(sim; frames = 2)
         refusals = Any[(:pace, p) for p in (0, -1, NaN, "1")]
         push!(refusals, (:margin, -1))
-        append!(refusals, (:lead, value) for value in (-1, Inf, NaN, "1"))
+        append!(refusals, (:lead, value) for value in (-1, Inf, NaN, big(10.0)^400, "1"))
         verbs = (pace = (:pace!, pace!), margin = (:margin!, margin!))   # `lead` has none
         for (argument, value) in refusals
             calls = Any[(:run!, () -> run!(sim; t_end = 0.2, argument => value))]

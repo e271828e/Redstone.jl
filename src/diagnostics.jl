@@ -1883,7 +1883,7 @@ message(d::StepFloor) =
     "attempt is at the floor, $(d.h) s against h_min = $(d.h_min) s — the frame's further " *
     "floor steps are not reported (§10.2)"
 message(d::DebtReanchor) =
-    "the pacer forgave $(d.forgiven) s of debt, past the limit of 0.1 s, and re-anchored at " *
+    "the pacer forgave $(d.forgiven) s of debt, past the limit of $DEBT_LIMIT s, and re-anchored at " *
     "t = $(d.t) (τ = $(d.τ)) rather than catch up (§10.7)"
 message(d::UnboundedRun) =
     "this `run!` declared `t_end = $(d.t_end)` and " *

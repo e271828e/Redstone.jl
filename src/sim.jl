@@ -241,7 +241,7 @@ _margin_value(value, call::Symbol) = (value isa Real && value ≥ 0) ? Float64(v
 
 # Design: §10.7.
 """`lead` as a `Float64`, or a thrown `ArgumentInvalid`."""
-_lead_value(lead) = (lead isa Real && isfinite(lead) && lead ≥ 0) ? Float64(lead) :
+_lead_value(lead) = (lead isa Real && lead ≥ 0 && isfinite(Float64(lead))) ? Float64(lead) :
     refuse(_out_of_range(:run!, :lead, lead,
         "`lead` must be a finite real ≥ 0 — the seconds of schedule a paced run computes " *
         "between two waits, 0 a wait at every frame — got", "§10.7"))
@@ -1196,8 +1196,8 @@ A paced run waits only once the frames since its last wait span `lead` seconds
 of wall time. It computes the frames between two waits back to back, ahead of
 the wall clock. A staged input or a change of the controls can therefore sit for
 `lead`, rounded up to whole frames, before a frame top takes it. A device that
-waits on snapshots sees the last one before each wait and few of the others. A
-`lead` of `0` waits at every frame.
+waits on snapshots can miss some of those between two waits. A `lead` of `0`
+waits at every frame.
 
 With fewer threads than rostered devices plus one, the loop reports
 `ThreadBudget` into its cell.

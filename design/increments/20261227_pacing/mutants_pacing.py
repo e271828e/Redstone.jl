@@ -39,9 +39,11 @@ MUTANTS = [
     dict(name="lead_unused", tests=["devices"],
          edits=[(SIM, "pacer = Pacer(_lead_value(lead))", "pacer = (_lead_value(lead); Pacer(0.01))")]),
     dict(name="lead_admits_inf", tests=["devices"],
-         edits=[(SIM, "lead isa Real && isfinite(lead) && lead ≥ 0", "lead isa Real && lead ≥ 0")]),
+         edits=[(SIM, "lead ≥ 0 && isfinite(Float64(lead))", "lead ≥ 0")]),
     dict(name="lead_admits_negative", tests=["devices"],
-         edits=[(SIM, "lead isa Real && isfinite(lead) && lead ≥ 0", "lead isa Real && isfinite(lead)")]),
+         edits=[(SIM, "lead ≥ 0 && isfinite(Float64(lead))", "isfinite(Float64(lead))")]),
+    dict(name="lead_checked_unconverted", tests=["devices"],
+         edits=[(SIM, "isfinite(Float64(lead))", "isfinite(lead)")]),
     # --- the yields ------------------------------------------------------------
     dict(name="devices_yield_every_frame", tests=["devices"],
          edits=[(SIM, "const DEVICE_YIELD_INTERVAL_NS = 1_000_000\n", "const DEVICE_YIELD_INTERVAL_NS = 0\n")]),
