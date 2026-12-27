@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""compare.py <old> <new> [first_run] [frame] [lateness] [--smoke] [--anyway]
+"""compare.py <old> <new> [first_run] [step] [lateness] [--smoke] [--anyway]
 
 Compares the performance of two revisions of Redstone on this machine. README.md
 says what each part measures and how to read the tables. A revision is a git
@@ -20,12 +20,12 @@ LATENESS = ("unwarmed", "event", "signal", "staging", "allocating", "waiting")
 # part: the runs of a round, each a fresh process, then the rounds and Julia's threads
 PARTS = {
     "first_run": ([("first_run.jl", s) for s in SCENARIOS], 10, "1"),
-    "frame": ([("frame.jl", "25")], 8, "1"),
+    "step": ([("step.jl", "25")], 8, "1"),
     "lateness": ([("lateness.jl", row, "5" if row == "unwarmed" else "20") for row in LATENESS], 6, "auto"),
 }
 SMOKE = {
     "first_run": ([("first_run.jl", s) for s in SCENARIOS], 1, "1"),
-    "frame": ([("frame.jl", "2")], 1, "1"),
+    "step": ([("step.jl", "2")], 1, "1"),
     "lateness": ([("lateness.jl", row, "1") for row in LATENESS], 1, "auto"),
 }
 

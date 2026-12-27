@@ -48,7 +48,7 @@ end
 # A PID root model linearized at the root inputs `inputs`: the controller's two
 # states, every real input and the face `u`.
 function pid_linearization(model, inputs)
-    sim = Simulation(model; Δt_frame = 1//100)
+    sim = Simulation(model; h_max = 1//100)
     init!(sim, set(u = inputs))
     real_names = filter(∉((:saturation, :engaged)), keys(inputs))
     linearize(sim, taps(x = (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf)),
@@ -269,34 +269,34 @@ discrete_hold_loop(controller) = Group((
 # A loop run at `h = 1//100` and sampled every 0.1 up to `t_end`: `read(sim)`
 # at each sample.
 function loop_samples(read, model, t_end)
-    sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
+    sim = Simulation(model; h_max = 1//100, Δt_base = 1//100)
     init!(sim, set())
-    [(step!(sim; frames = 10); read(sim)) for _ in 1:round(Int, 10 * t_end)]
+    [(step!(sim; steps = 10); read(sim)) for _ in 1:round(Int, 10 * t_end)]
 end
 
 # The time of the first sample from which a loop's samples, taken every 0.1
 # from 0.1, stay within 0.05 of the reference 5.
 settling_time(samples) = (findlast(sample -> abs(sample - 5.0) > 0.05, samples) + 1) / 10
 
-# A sibling model run at `h = 1//100` with `b` in command for 200 frames: the
-# selected command's move over the frame after `mode` switches to `a`.
+# A sibling model run at `h = 1//100` with `b` in command for 200 steps: the
+# selected command's move over the step after `mode` switches to `a`.
 function switchover_bump(model)
-    sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
+    sim = Simulation(model; h_max = 1//100, Δt_base = 1//100)
     init!(sim, set(u = (mode = false,)))
-    step!(sim; frames = 200)
+    step!(sim; steps = 200)
     before = signal(sim, "sel")
     poke!(sim, "mode", true)
-    step!(sim; frames = 1)
+    step!(sim; steps = 1)
     abs(signal(sim, "sel") - before)
 end
 
-# A cascade run `n` frames at `h = 1//100` from the root inputs `inputs`: after
-# each frame, the inner PID's `u_raw` and `saturated`, and the stored `u_int` of
+# A cascade run `n` steps at `h = 1//100` from the root inputs `inputs`: after
+# each step, the inner PID's `u_raw` and `saturated`, and the stored `u_int` of
 # the PID `outer`.
-function cascade_frames(model, n; outer = "outer", inputs = (;))
-    sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
+function cascade_samples(model, n; outer = "outer", inputs = (;))
+    sim = Simulation(model; h_max = 1//100, Δt_base = 1//100)
     init!(sim, set(u = inputs))
-    [(step!(sim; frames = 1);
+    [(step!(sim; steps = 1);
       (u_raw = signal(sim, "inner", :u_raw), saturated = signal(sim, "inner", :saturated), u_int = state(sim, outer).u_int))
      for _ in 1:n]
 end
@@ -336,7 +336,7 @@ plant_state(model, t_end) = last(loop_samples(sim -> state(sim, "plant"), model,
 # `tracker_loop` without the step, linearized about the origin at the states
 # `state_taps` and the root input `z_ref`.
 function tracker_linearization(controller, state_taps)
-    sim = Simulation(tracker_loop(controller; stepped = false); Δt_frame = 1//100)
+    sim = Simulation(tracker_loop(controller; stepped = false); h_max = 1//100)
     init!(sim, set(u = (z_ref = SVector(0.0, 0.0),)))
     linearize(sim, taps(x = state_taps, u = (z_ref1 = get_input("", "z_ref[1]"), z_ref2 = get_input("", "z_ref[2]"))))
 end
@@ -394,7 +394,7 @@ function test_library_controllers()
                  (standby_siblings(standby_pid, standby_pid, DiscreteIntegrator(); delay = true), (mode = false,)),
                  (tracker_cascade(), (mode = false,)))
             @test build(model; activations = (Float64, ServiceDual)) isa Build
-            sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
+            sim = Simulation(model; h_max = 1//10, Δt_base = 1//10)
             bodies_allocate_nothing(sim)
             bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set(u = inputs))
@@ -408,7 +408,7 @@ function test_library_controllers()
                       pid_servo_loop(PID(Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 1.0, v = AsPort())),
                       pid_cascade(PID(Kp = 0.5, Ki = 0.1, Tt = 2.0, saturation = AsPort(), engaged = AsPort(), v = AsPort())),
                       tracker_loop(LQRTracker(; tracker_loop_gains()...)))
-            sim = Simulation(model; Δt_frame = 1//10)
+            sim = Simulation(model; h_max = 1//10)
             bodies_allocate_nothing(sim)
             bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set())
@@ -556,7 +556,7 @@ function test_library_controllers()
                  ((r = 0.0, y = 0.0, saturation = Int8(0), engaged = true, v = 0.0), both_matrices))
             model = pid_root_model(pid_controller(; anti_windup_ports(inputs)...))
             @test build(model; activations = (Float64, ServiceDual)) isa Build
-            sim = Simulation(model; Δt_frame = 1//100)
+            sim = Simulation(model; h_max = 1//100)
             init!(sim, set(u = inputs))
             real_inputs = haskey(inputs, :v) ? (r = get_input("", :r), y = get_input("", :y), v = get_input("", :v)) :
                                      (r = get_input("", :r), y = get_input("", :y))
@@ -684,7 +684,7 @@ function test_library_controllers()
                 ((pid_root_model(pid_controller()), (u_int = get_state("controller", :u_int), yf = get_state("controller", :yf))),
                  (pid_assembly(; gains...), (u_int = get_state("int"), yf = get_state("lag"))))
             @test build(model; activations = (Float64, ServiceDual)) isa Build
-            sim = Simulation(model; Δt_frame = 1//100)
+            sim = Simulation(model; h_max = 1//100)
             init!(sim, set(u = (r = 0.0, y = 0.0)))
             linearization = linearize(sim, taps(x = state_taps, u = (r = get_input("", :r), y = get_input("", :y)),
                                                 y = (u = get_output("", :u),)))
@@ -863,16 +863,16 @@ function test_library_controllers()
         # The discrete pair of the testset above without tracking, `v` unwired: with
         # `b` in command, `a`'s clamp is free, so its `u_int` holds, and at the
         # switchover its output carries none of the selected command. With limits
-        # of its own, `a`'s `u_int` moves on exactly the frames its `u_raw` passes
+        # of its own, `a`'s `u_int` moves on exactly the steps its `u_raw` passes
         # `u_max`, 50 to 86, and holds before and after.
         gains = (Kp = 1.0, Ki = 0.5, Kd = 0.2, τd = 0.1, Tt = 0.1)
         frozen_pair = DiscretePID(; gains..., saturation = AsPort(), engaged = AsPort())
         model = standby_siblings(frozen_pair, frozen_pair, DiscreteIntegrator(); delay = false)
         @test build(model; activations = (Float64, ServiceDual)) isa Build
-        sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(model; h_max = 1//100, Δt_base = 1//100)
         init!(sim, set(u = (mode = false,)))
         u_int0 = state(sim, "a").u_int
-        u_ints = [(step!(sim; frames = 1); state(sim, "a").u_int) for _ in 1:200]
+        u_ints = [(step!(sim; steps = 1); state(sim, "a").u_int) for _ in 1:200]
         @test all(u_int -> u_int === u_int0, u_ints)
         tracking_pair = DiscretePID(; gains..., saturation = AsPort(), engaged = AsPort(), v = AsPort())
         @test switchover_bump(model) -
@@ -880,13 +880,13 @@ function test_library_controllers()
               2.259898927223488 atol = 1e-9    # 2.264 against 0.0042
         limited_pair = DiscretePID(; gains..., u_min = -1.0, u_max = 1.0, saturation = AsPort(), engaged = AsPort())
         limited_sim = Simulation(standby_siblings(limited_pair, limited_pair, DiscreteIntegrator(); delay = false);
-                                 Δt_frame = 1//100, Δt_base = 1//100)
+                                 h_max = 1//100, Δt_base = 1//100)
         init!(limited_sim, set(u = (mode = false,)))
-        limited_frames = [(step!(limited_sim; frames = 1);
+        limited_samples = [(step!(limited_sim; steps = 1);
                            (u_raw = signal(limited_sim, "a", :u_raw), u_int = state(limited_sim, "a").u_int)) for _ in 1:200]
-        moved = [limited_frames[k].u_int !== (k == 1 ? 0.0 : limited_frames[k - 1].u_int) for k in 1:200]
-        @test findall(moved) == findall(frame -> frame.u_raw > 1.0, limited_frames) == 50:86
-        @test limited_frames[end].u_int ≈ -2.9858991837419993 atol = 1e-9
+        moved = [limited_samples[k].u_int !== (k == 1 ? 0.0 : limited_samples[k - 1].u_int) for k in 1:200]
+        @test findall(moved) == findall(sample -> sample.u_raw > 1.0, limited_samples) == 50:86
+        @test limited_samples[end].u_int ≈ -2.9858991837419993 atol = 1e-9
     end
 
     @testset "the discrete PID's code reaches an outer controller's update at the tick of the saturation and stops its integrator (§13.7, §7.3, D-515)" begin
@@ -894,15 +894,15 @@ function test_library_controllers()
         # `u_max`, and the outer update of that tick reads it. Up to the tick
         # before, the two runs are one.
         @test build(discrete_pid_cascade(hold = true); activations = (Float64, ServiceDual)) isa Build
-        free, held = (cascade_frames(discrete_pid_cascade(; hold), 3000) for hold in (false, true))
-        first_saturated = findfirst(frame -> frame.u_raw > 1, free)
+        free, held = (cascade_samples(discrete_pid_cascade(; hold), 3000) for hold in (false, true))
+        first_saturated = findfirst(sample -> sample.u_raw > 1, free)
         @test free[first_saturated - 1].saturated === Int8(0)
         @test free[first_saturated].saturated === Int8(1)
         @test held[first_saturated - 1].u_int === free[first_saturated - 1].u_int
-        stretch = findall(frame -> frame.saturated == 1, free)
+        stretch = findall(sample -> sample.saturated == 1, free)
         @test first(stretch) == first_saturated
         @test all(k -> held[k].u_int < free[k].u_int, stretch)
-        @test maximum(frame -> frame.u_int, free) - maximum(frame -> frame.u_int, held) ≈ 1.263572812631148 atol = 1e-9    # 6.26 against 5.00
+        @test maximum(sample -> sample.u_int, free) - maximum(sample -> sample.u_int, held) ≈ 1.263572812631148 atol = 1e-9    # 6.26 against 5.00
     end
 
     @testset "the tracker's ports and parameters follow its sizes, and any parameter given as `AsPort()` is a port (§13.7, D-383, D-554)" begin
@@ -1043,9 +1043,9 @@ function test_library_controllers()
         @test plant_state(tracker_loop(DiscreteLQRTracker(; plain...)), 20) ≈ target atol = 1e-6
         # The step lifts `u_raw[1]` to 0.5 at once, and the code is published at
         # that tick.
-        sim = Simulation(tracker_loop(DiscreteLQRTracker(; plain..., u_max = SVector(0.4, Inf))); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(tracker_loop(DiscreteLQRTracker(; plain..., u_max = SVector(0.4, Inf))); h_max = 1//100, Δt_base = 1//100)
         init!(sim, set())
-        samples = [(step!(sim; frames = 1);
+        samples = [(step!(sim; steps = 1);
                     (u_raw = signal(sim, "controller", :u_raw), saturated = signal(sim, "controller", :saturated)))
                    for _ in 1:100]
         first_saturated = findfirst(sample -> sample.u_raw[1] > 0.4, samples)
@@ -1108,11 +1108,11 @@ function test_library_controllers()
             model = tracker_siblings(component_type(; tracker_loop_gains()..., saturation = AsPort(), engaged = AsPort(), v = AsPort()))
             built = build(model; activations = (Float64, ServiceDual))
             @test occursin("feedthrough: a/u → sel/in1, b/u → sel/in2\n", sprint(show, MIME"text/plain"(), built) * "\n")
-            sim = Simulation(model; Δt_frame = 1//100, Δt_base = 1//100)
+            sim = Simulation(model; h_max = 1//100, Δt_base = 1//100)
             init!(sim, set(u = (mode = false,)))
-            step!(sim; frames = 200)
+            step!(sim; steps = 200)
             @test maximum(abs.(signal(sim, "a", :u) - signal(sim, "sel"))) > 0.5      # 0.549
-            step!(sim; frames = 1800)
+            step!(sim; steps = 1800)
             @test maximum(abs.(signal(sim, "a", :u) - signal(sim, "sel"))) < 1e-3     # 1.6e-4
         end
     end
@@ -1128,12 +1128,12 @@ function test_library_controllers()
         @test switchover_bump(model) < 0.01    # 0.0057
         # With `a` in command from the start, the trims hold channel 2 at its lower
         # limit until the step at 0.5, which lifts `u_raw[1]` to 1.08 at once.
-        free, held = (cascade_frames(tracker_cascade(; hold), 300; outer = "a", inputs = (mode = true,))
+        free, held = (cascade_samples(tracker_cascade(; hold), 300; outer = "a", inputs = (mode = true,))
                       for hold in (false, true))
-        first_saturated = findfirst(frame -> frame.u_raw[1] > 0.6, free)
+        first_saturated = findfirst(sample -> sample.u_raw[1] > 0.6, free)
         @test free[first_saturated - 1].saturated === SVector{2, Int8}(0, -1)
         @test free[first_saturated].saturated === SVector{2, Int8}(1, 0)
-        stretch = findall(frame -> frame.saturated[1] == 1, free)
+        stretch = findall(sample -> sample.saturated[1] == 1, free)
         @test first(stretch) == first_saturated
         @test all(k -> held[k].u_int < free[k].u_int, stretch)
         @test maximum(k -> free[k].u_int - held[k].u_int, stretch) ≈ 0.27915749297649156 atol = 1e-9

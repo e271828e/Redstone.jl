@@ -12,7 +12,7 @@ const SETUP = raw"""
 using LinearAlgebra, Redstone, StaticArrays
 import Redstone: AbstractBinding, AbstractComponent, AbstractDevice, Absolute, BS3, Deployment, Group, Heun, Library,
     Model, Simulation, StateEvent, TrimProblem, at, attach!, binding, build, checkpoint, claims, combine, descriptor,
-    detach!, frame!, gather, get_deriv, get_input, get_mode, get_output, get_state, init!, input_wires, is_input,
+    detach!, gather, get_deriv, get_input, get_mode, get_output, get_state, init!, input_wires, is_input,
     is_output, linearize, local_wires, loop, m_init, map_input, map_output, output_wires, pace!, pause!, reads,
     replay!, restore!, resume!, run!, running, s_init, s_update, sample_times, series, set, signal, stage!,
     state_events, step!, stop!, taps, trace, trim!, u_types, wait_next_snapshot, warnings, x_deriv, x_init,
@@ -73,7 +73,7 @@ model() = Group((regulator = Regulator(), body = Group((oscillator = Oscillator(
     input_wires = ("reference%" => "regulator/r",),
     local_wires = ("regulator/u" => "body/force%", "body/position" => "regulator/y"),
     output_wires = ("body/position" => "position",), sample_times = (regulator = Absolute(1//50),))
-simulation(; keywords...) = Simulation(model(); Δt_frame = 1//100, keywords...)
+simulation(; keywords...) = Simulation(model(); h_max = 1//100, keywords...)
 condition() = set(u = (reference% = 0.2,))
 position() = reads(p% = get_output("body/oscillator"))
 shown(artifact) = (sprint(show, MIME"text/plain"(), artifact); nothing)
@@ -89,7 +89,7 @@ init!(sim, condition())
 run!(sim; t_end = 0.5)
 
 chain = Simulation(Group((first = Oscillator(1.0), second = Oscillator(2.0));
-    input_wires = ("force%" => "first/u",), local_wires = ("first/y" => "second/u",)); Δt_frame = 1//100)
+    input_wires = ("force%" => "first/u",), local_wires = ("first/y" => "second/u",)); h_max = 1//100)
 init!(chain, set(u = (force% = 0.2,)))
 run!(chain; t_end = 0.5)
 """
@@ -114,13 +114,13 @@ const CALLS = [
         u = (f% = get_input("", :force%),), y = (p% = get_output("first"),))))""",
     "linearize about a condition" => raw"""linearize(chain, taps(x = (q% = get_state("first", "[1]"),),
         u = (f% = get_input("", :force%),), y = (p% = get_output("second"),)); about = set(u = (force% = 0.1,)))""",
-    "Model and frame!" => "m = Model(model(); Δt_frame = 1//100); init!(m, condition()); frame!(m, 1); shown(m)",
-    "Deployment, shown" => "d = Deployment(model(); Δt_frame = 1//100); shown(d); warnings(d)",
+    "Model and step!" => "m = Model(model(); h_max = 1//100); init!(m, condition()); step!(m); shown(m)",
+    "Deployment, shown" => "d = Deployment(model(); h_max = 1//100); shown(d); warnings(d)",
     "descriptor of a build" => "descriptor(build(model()))",
-    "descriptor of a deployment" => "descriptor(Deployment(model(); Δt_frame = 1//100))",
+    "descriptor of a deployment" => "descriptor(Deployment(model(); h_max = 1//100))",
     "BS3" => "s = simulation(algorithm = BS3(), h_min = 1//10^6); init!(s, condition()); run!(s; t_end = 0.3)",
     "Heun" => "s = simulation(algorithm = Heun()); init!(s, condition()); run!(s; t_end = 0.3)",
-    "h_max" => "s = simulation(h_max = 1//200); init!(s, condition()); run!(s; t_end = 0.3)",
+    "land_at" => "init!(sim, condition(); land_at = 0:0.1:0.3); run!(sim; t_end = 0.3)",
     "replay, checkpoint, restore" => raw"""init!(sim, condition()); run!(sim; t_end = 0.2); recorded = trace(sim)
         shown(recorded); saved = checkpoint(sim); shown(saved); replay!(sim, recorded); run!(sim); restore!(sim, saved)""",
     "error: unknown wire" => raw"""failing(() -> build(Group((oscillator = Oscillator(1.0),); input_wires = ("f" => "oscillator/uu",))))""",
@@ -129,7 +129,7 @@ const CALLS = [
     "error: no input value" => "failing(() -> init!(simulation()))",
     "error: unknown path" => raw"""failing(() -> signal(sim, "body/oscilator"))""",
     "error: unknown read" => raw"""failing(() -> series(sim, reads(p% = get_output("body/oscilator"))))""",
-    "error: non-finite state" => raw"""s = Simulation(Group((diverging = Diverging(),)); Δt_frame = 1//100); init!(s)
+    "error: non-finite state" => raw"""s = Simulation(Group((diverging = Diverging(),)); h_max = 1//100); init!(s)
         failing(() -> run!(s; t_end = 0.3))""",
     "library: StateSpace" => raw"""build(Library.StateSpace(A = -Matrix(1.0I, %, %), B = ones(%, 2), C = ones(1, %)))""",
     "library: DiscreteStateSpace" => raw"""build(Library.DiscreteStateSpace(A = Matrix(0.5I, %, %), B = ones(%, 2), C = ones(1, %)))""",

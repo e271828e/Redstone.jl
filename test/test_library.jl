@@ -294,7 +294,7 @@ function test_library()
         @test d isa AbstractAtRoot && d.face === :terrain
         rig = TerrainRig()
         @test build(rig).structure.root_inputs == [:dut_k]
-        sim = Simulation(rig; Δt_frame = 1//100)
+        sim = Simulation(rig; h_max = 1//100)
         init!(sim, set(u = (dut_k = 2.0,)))
         @test signal(sim, "dut", :h) == rig.stub.value.h0 * 2
     end

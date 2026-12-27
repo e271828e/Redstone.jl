@@ -70,6 +70,25 @@ restore_stepper!(stepper::RiggedStepper, carried) =
 
 # Two functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
 # (llvm/llvm-project#138208).
+# `hit` holds twice in every boundary past the last one it spent, so a firing
+# budget of one is spent there and `out` clears it. With `on` false a boundary is
+# clean. `last` starts below zero, so boundary zero counts too.
+struct Relapser <: AbstractComponent end
+x_init(::Relapser) = (q = 0.0,)
+m_init(::Relapser) = (phase = 0, last = -1.0)
+u_types(::Relapser) = (on = Bool,)
+y_types(::Relapser) = (phase = Int,)
+y_state(::Relapser, (; m)) = (phase = m.phase,)
+x_deriv(::Relapser, (; x)) = (q = one(x.q),)
+relapser_hit(::Relapser, (; x, m, u)) = (m.phase == 0 && u.on && x.q > m.last) || m.phase == 2
+relapser_back(::Relapser, (; m)) = m.phase == 1
+relapser_out(::Relapser, (; m)) = m.phase == 2
+relapser_next(::Relapser, (; m)) = (m = (; m..., phase = m.phase + 1),)
+relapser_clear(::Relapser, (; x, m)) = (m = (phase = 0, last = x.q),)
+state_events(::Relapser) = (hit = StateEvent(relapser_hit, relapser_next; localized = false),
+                            back = StateEvent(relapser_back, relapser_next; localized = false),
+                            out = StateEvent(relapser_out, relapser_clear; localized = false))
+
 function test_lifecycle()
     _test_lifecycle_1()
     _test_lifecycle_2()
@@ -81,13 +100,13 @@ function _test_lifecycle_1()
         # `1e-4` and `big"0.1"` are floats whose exact values `Rational{Int}`
         # cannot hold, which it would rationalize.
         for bad in (NaN, Inf, -Inf, 1e34, big"1e400", π, 1e-4, big"0.1")
-            model = Model(feedback_model(); Δt_frame = 1//10)
+            model = Model(feedback_model(); h_max = 1//10)
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(model, point; t0 = bad))
             @test d.call === :init! && d.reason === :range && d.argument === :t0 && d.value === bad
             @test !model.consistent
 
             # A simulation at rest keeps its run, its clock and its state.
-            sim = Simulation(feedback_model(); Δt_frame = 1//10)
+            sim = Simulation(feedback_model(); h_max = 1//10)
             init!(sim, point; t0 = 3.0)
             step!(sim)
             before = latest(sim)
@@ -102,19 +121,19 @@ function _test_lifecycle_1()
             @test sim.model.exec.clock.t₀ == 3.0 && sim.model.exec.xbuf == x_before
 
             # A fresh simulation stays unopened, its trace unreadable as before.
-            fresh = Simulation(feedback_model(); Δt_frame = 1//10)
+            fresh = Simulation(feedback_model(); h_max = 1//10)
             @test_throws DiagnosticError{ArgumentInvalid} init!(fresh, point; t0 = bad)
             @test lifecycle(fresh) === :built && latest(fresh) === nothing
         end
         # The largest power of ten that `Int` holds is an origin like any other,
-        # though its clock resolves no frame.
-        sim = Simulation(feedback_model(); Δt_frame = 1//10)
+        # though its clock resolves no step.
+        sim = Simulation(feedback_model(); h_max = 1//10)
         for t0 in (1e14, 1e18)
             init!(sim, point; t0)
             @test checkpoint(sim).state.t₀ == t0
         end
         # An integer past `Int` is refused.
-        model = Model(feedback_model(); Δt_frame = 1//10)
+        model = Model(feedback_model(); h_max = 1//10)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(model, point; t0 = big(2)^70))
         @test d.argument === :t0 && d.reason === :range
     end
@@ -124,19 +143,19 @@ function _test_lifecycle_1()
         point = set(u = (ref = 0.0,))
         for (t0, origin) in ((Float16(0.1), 819//8192), (big(1)//3, 1//3),
                              (Int32(1)//Int32(3), 1//3), (true, 1//1))
-            model = Model(feedback_model(); Δt_frame = 1//10)
+            model = Model(feedback_model(); h_max = 1//10)
             init!(model, point; t0)
             @test model.exec.clock.t₀ === origin && model.exec.clock.t === Float64(origin)
         end
     end
 
-    @testset "an origin from which the clock's integers cannot count one frame is refused at every door, and at a restore (§12.6, §14.5, D-457, D-572)" begin
-        # Eight steps to a frame of 2^62 s, from an origin over the largest `Int`
-        # denominator: the grid integers fit `Int128`, but the clocks of the first
-        # frame's steps would not, and the loop's arithmetic is unchecked.
-        point = set(u = (ref = 0.0,))
+    @testset "an origin from which the clock's integers cannot count to the first due instant is refused at every door, and at a restore (§12.6, §14.5, D-457, D-572)" begin
+        # Eight steps to a base tick of 2^62 s, from an origin over the largest
+        # `Int` denominator: the grid integers fit `Int128`, but the clocks of the
+        # first span's steps would not, and the loop's arithmetic is unchecked.
+        point = set()
         origin = 1//typemax(Int)
-        wide(steps) = Model(feedback_model(); Δt_frame = 2^62, h_max = 2^62 ÷ steps)
+        wide(steps) = Model(Group((; c = TickCounter())); h_max = 2^62 ÷ steps, Δt_base = 2^62)
         model, sim = wide(8), Simulation(wide(8))
         problem = TrimProblem(; guess = (;), lower = (;), upper = (;), condition = _ -> point,
                               reads = reads(), residuals = _ -> (;), tolerances = (;))
@@ -149,7 +168,7 @@ function _test_lifecycle_1()
             @test d.call === call && d.reason === :range && d.argument === :t0 && d.value === origin
         end
         @test !model.consistent && lifecycle(sim) === :built
-        # Half as many steps leave room for the frame, and the origin is taken.
+        # Half as many steps leave room for the span, and the origin is taken.
         roomy = wide(4)
         init!(roomy, point; t0 = origin)
         @test roomy.exec.clock.t₀ === origin && roomy.exec.clock.last_position == 1
@@ -164,19 +183,18 @@ function _test_lifecycle_1()
         @test d isa ArgumentInvalid && d.call === :restore! && d.reason === :range &&
               d.argument === :t0 && d.value === origin
         @test !target.consistent
-        # One whose clock lies past every frame is off its grid, and the frame it is
-        # refused against is one whose top the integers hold.
-        ticking = Model(Group((; c = TickCounter())); Δt_frame = 2, Δt_base = 1)
+        # So does a clock past every instant that the integers can count.
+        ticking = Model(Group((; c = TickCounter())); h_max = 2, Δt_base = 1)
         init!(ticking)
         taken = checkpoint(ticking)
         d = only(diagnostics(failure(() -> restore!(ticking, forged(1e300, 0//1)))))
-        @test d isa CheckpointMidFrame && d.t === 1e300 && d.t_frame === 2.0 * d.frame
+        @test d isa ArgumentInvalid && d.call === :restore! && d.argument === :t && d.value === 1e300
     end
 
     @testset "a keyword that names no value of its kind is refused as out of range before any write (§11.2, §12.6, §13.5)" begin
         point = set(u = (ref = 0.0,))
         big30 = big(10)^30
-        fresh() = (sim = Simulation(feedback_model(); Δt_frame = 1//10); init!(sim, point); step!(sim);
+        fresh() = (sim = Simulation(feedback_model(); h_max = 1//10); init!(sim, point); step!(sim);
                    stage!(sim, "ref" => 1.0); sim)
         recorded = fresh()
         run!(recorded; t_end = 0.3)
@@ -200,11 +218,11 @@ function _test_lifecycle_1()
         for t_plus in (NaN, 0.0, -1.0)
             refused(sim, :t_plus, () -> step!(sim; t_plus))
         end
-        for t_to in (NaN, -1e300, 0.05)   # the last before the frame the simulation stands at
-            refused(sim, :t_to, () -> step!(sim; t_to))
+        for t_until in (NaN, -1e300, 0.05)   # the last before the instant the simulation stands at
+            refused(sim, :t_until, () -> step!(sim; t_until))
         end
-        for frames in (0, -1, 1.5, -big(2)^70)
-            refused(sim, :frames, () -> step!(sim; frames))
+        for steps in (0, -1, 1.5, -big(2)^70)
+            refused(sim, :steps, () -> step!(sim; steps))
         end
         refused(sim, :ignore_stop_requests, () -> run!(sim; t_end = 0.3, ignore_stop_requests = :foo))
         refused(sim, :ignore_stop_requests, () -> step!(sim; ignore_stop_requests = "ctl"))
@@ -213,62 +231,56 @@ function _test_lifecycle_1()
         refused(sim, :log_every, () -> overlay!(sim; log_every = big30))
         refused(sim, :log_max, () -> restore!(sim, checkpoint(sim); log_max = big30))
         # a `Bool` is no count
-        refused(sim, :frames, () -> step!(sim; frames = true))
+        refused(sim, :steps, () -> step!(sim; steps = true))
         refused(sim, :log_every, () -> init!(sim, point; log_every = true))
         refused(sim, :log_max, () -> init!(sim, point; log_max = true))
-        # `replay!` refuses ahead of its restore, so the simulation keeps its own frame.
+        # `replay!` refuses ahead of its restore, so the simulation keeps its own clock.
         rep = Simulation(recorded.model.deployment)
         init!(rep, point); step!(rep); stage!(rep, "ref" => 1.0)
         refused(rep, :log_max, () -> replay!(rep, trc; log_max = big30))
-        @test latest(rep).frame == 1
+        @test latest(rep).t == 0.1
         # A count past `Int` is legal, and the bound ends it.
         sim = fresh()
-        @test step!(sim; frames = big(2)^70, t_end = 0.3) == 2
+        @test step!(sim; steps = big(2)^70, t_end = 0.3) == 2
         @test lifecycle(sim) === :stopped && termination(sim).source isa EndTimeReached
-        # A bound at or before a far origin is frame 0, never a rounding failure.
-        sim = Simulation(feedback_model(); Δt_frame = 1//10)
+        # A bound at or before a far origin advances nothing, never a rounding failure.
+        sim = Simulation(feedback_model(); h_max = 1//10)
         init!(sim, point; t0 = 1e14)
         run!(sim; t_end = 1.0)
-        @test latest(sim).frame == 0 && termination(sim).source isa EndTimeReached
+        @test latest(sim).t === 1e14 && termination(sim).source isa EndTimeReached
     end
 
-    @testset "a bound past what a frame index holds means until the clock's limit (§10.5, §12.6, §13.5, D-572)" begin
-        # The clock's integers end this run at frame 1000, and each call starts
-        # past frame 0, where a sum with `typemax(Int)` would wrap.
-        sim = Simulation(long_period_rig(); Δt_frame = 1, Δt_base = 1)
+    @testset "a bound past what a count holds means until the clock's limit (§10.5, §12.6, §13.5, D-572)" begin
+        # The clock's integers end this run after its thousandth step, and each call starts
+        # past the first, where a sum with `typemax(Int)` would wrap.
+        sim = Simulation(long_period_rig(); h_max = 1, Δt_base = 1)
         for advance in (() -> run!(sim; t_end = 1e300), () -> run!(sim; t_end = big"1e400"),
                         () -> run!(sim; t_end = 2.0^63), () -> run!(sim; t_end = big(2)^70),
                         () -> run!(sim; t_end = 1001), () -> step!(sim; t_plus = 1e300),
                         () -> step!(sim; t_plus = big"1e400"), () -> step!(sim; t_plus = 1000),
-                        () -> step!(sim; t_to = 1e300), () -> step!(sim; t_to = big"1e400"),
-                        () -> step!(sim; t_to = floatmax()), () -> step!(sim; frames = big(2)^70),
-                        () -> step!(sim; frames = typemax(UInt128)),
-                        () -> step!(sim; frames = typemax(Int)), () -> step!(sim; frames = 6))
+                        () -> step!(sim; t_until = 1e300), () -> step!(sim; t_until = big"1e400"),
+                        () -> step!(sim; t_until = floatmax()), () -> step!(sim; steps = big(2)^70),
+                        () -> step!(sim; steps = typemax(UInt128)),
+                        () -> step!(sim; steps = typemax(Int)), () -> step!(sim; steps = 6))
             init!(sim; log_signals = false, log_status = false)
-            @test step!(sim; frames = 995) == 995
+            @test step!(sim; steps = 995) == 995
             err = failure(advance)
             @test err isa StepError{ClockLimit} && err.cause.reason === :range
-            @test sim.run.frame == 1000 && lifecycle(sim) === :errored
+            @test sim.model.steps == 1000 && lifecycle(sim) === :errored
             sim = Simulation(sim.model.deployment)
         end
         # What is no number, and an infinite duration or instant, stay refused.
         init!(sim; log_signals = false, log_status = false)
         for (argument, advance) in ((:t_end, () -> run!(sim; t_end = NaN)),
                                     (:t_plus, () -> step!(sim; t_plus = Inf)),
-                                    (:t_to, () -> step!(sim; t_to = Inf)))
+                                    (:t_until, () -> step!(sim; t_until = Inf)))
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} advance())
-            @test d.argument === argument && sim.run.frame == 0
+            @test d.argument === argument && sim.model.steps == 0
         end
-        # An infinite bound, and one whose count is, saturate alike.
-        @test _frames_to(2.0^64, 0.0, 1.0) == _frame_at(2.0^64, 0.0, 1.0) == typemax(Int)
-        @test _frames_to(Inf, 0.0, 1.0) == _frame_at(Inf, 0.0, 1.0) == typemax(Int)
-        @test _frames_to(floatmax(), 0.0, 1e-19) == typemax(Int)
-        # A count of exactly 2^63, the slack of 8192 s taken off, is past `Int` too.
-        @test _frames_to(2.0^63 + 8192, 0.0, 1.0) == typemax(Int)
     end
 
     @testset "the five states, and the gates between them (§12.6)" begin
-        sim = Simulation(feedback_model(); Δt_frame = 1//50)
+        sim = Simulation(feedback_model(); h_max = 1//50)
         @test lifecycle(sim) === :built
         @test termination(sim) === nothing && !closed(sim.run)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} run!(sim; t_end = 1.0))
@@ -296,9 +308,10 @@ function _test_lifecycle_1()
         # placeholder carries an empty log, no trace, no feed and no
         # termination, and its `opened` says it never started. The origin, the
         # policy and the mode are not fields of it (D-260), and neither is any
-        # configuration (D-261). The two counters are (D-317).
-        @test fieldnames(Run) === (:log, :trace, :feed, :termination, :frame, :boundary, :opened)
-        sim = Simulation(feedback_model(); Δt_frame = 1//50)
+        # configuration (D-261). Its counter and its
+        # `land_at` instants are (D-317).
+        @test fieldnames(Run) === (:log, :trace, :feed, :termination, :land_at, :boundary, :opened)
+        sim = Simulation(feedback_model(); h_max = 1//50)
         placeholder = sim.run
         @test !(@atomic placeholder.opened)
         @test mode(sim) === :live && placeholder.feed === nothing && !closed(placeholder)
@@ -323,18 +336,18 @@ function _test_lifecycle_1()
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} trace(sim))
         @test d.call === :trace && d.reason === :disabled
         init!(sim, set(u = (ref = 0.0,)))
-        @test sim.run.trace !== nothing && trace(sim).frames == 0
+        @test sim.run.trace !== nothing && trace(sim).last_drain === nothing
     end
 
     @testset "the freeze is the lifecycle's :running — init! and run! refuse it too (§12.6)" begin
         # Both ends of the run are test-controlled: the spin below waits for its
         # start, and the run cannot reach *its* end until the input arming its
         # stop request is staged,
-        # so the mid-run probes race nothing — no frame count and no JIT warming
+        # so the mid-run probes race nothing — no step count and no JIT warming
         # stand between them. `t_end` is a loud safety net rather than the run's
-        # expected end — 30M frames, twenty times what the probes' own compilation
+        # expected end — 30M steps, twenty times what the probes' own compilation
         # costs — and reaching it fails the source assertion instead of hanging.
-        sim = Simulation(armed(); Δt_frame = 1//100)
+        sim = Simulation(armed(); h_max = 1//100)
         total = set(u = (in = 0.0,))           # below the trigger: the run holds
         attach!(sim, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
                                                # 1 ms (§12.2), so the spin gets its turn on one thread
@@ -362,7 +375,7 @@ function _test_lifecycle_1()
                               gather(source, get_output("c", name)), modes(source, "c"))
         # The run holds until the input arming its stop request is staged, as in
         # the freeze's testset above, so the reads made while it runs race nothing.
-        sim = Simulation(armed(); Δt_frame = 1//100)
+        sim = Simulation(armed(); h_max = 1//100)
         @test lifecycle(sim) === :built && four_reads(sim, :on) == four_reads(sim.model, :on)
         attach!(sim, TailProbe(), NoClaim())   # the loop yields every 1 ms (§12.2)
         init!(sim, set(u = (in = 0.0,)))
@@ -381,7 +394,7 @@ function _test_lifecycle_1()
         @test diagnostic(first(refusals)).legal == [:built, :initialized, :stopped, :errored]
         @test lifecycle(sim) === :stopped && four_reads(sim, :on) == four_reads(sim.model, :on)
         # A post-mortem read is admitted, and reads what the throw left.
-        crashed = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        crashed = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         init!(crashed, set(u = (in = false,)))
         stage!(crashed, "in" => true)
         @test_throws StepError run!(crashed; t_end = 5.0)
@@ -389,7 +402,7 @@ function _test_lifecycle_1()
     end
 
     @testset "`lifecycle(sim)` is derived from the running flag, the run's `opened` and `termination`, and the model's `consistent` (§12.6, D-317, D-527)" begin
-        sim = Simulation(feedback_model(); Δt_frame = 1//50)
+        sim = Simulation(feedback_model(); h_max = 1//50)
         @test lifecycle(sim) === :built && !sim.model.consistent
         init!(sim, set(u = (ref = 0.0,)))
         @test lifecycle(sim) === :initialized && sim.model.consistent
@@ -398,12 +411,12 @@ function _test_lifecycle_1()
         @test lifecycle(sim) === :stopped && sim.model.consistent
         @test closed(sim.run)
         init!(sim, set(u = (ref = 0.0,)))
-        @test step!(sim; frames = 2) == 2
+        @test step!(sim; steps = 2) == 2
         @test lifecycle(sim) === :initialized && sim.model.consistent
         @test !closed(sim.run) && !sim.control.running
 
-        # A throw inside a frame leaves the model inconsistent, which reads errored.
-        tripped = Simulation(fed(Tripwire(0.05), "arm"); Δt_frame = 1//10)
+        # A throw inside a step leaves the model inconsistent, which reads errored.
+        tripped = Simulation(fed(Tripwire(0.05), "arm"); h_max = 1//10)
         init!(tripped, set(u = (in = true,)))
         @test failure(() -> run!(tripped; t_end = 5.0)) isa StepError{Tripped}
         @test lifecycle(tripped) === :errored && !tripped.model.consistent
@@ -413,7 +426,7 @@ function _test_lifecycle_1()
     end
 
     @testset "a `Simulation` claims its `Model`, and refuses a consistent one (§9.2, §12.6, D-318, D-527)" begin
-        deployment = Deployment(build(feedback_model()); Δt_frame = 1//50)
+        deployment = Deployment(build(feedback_model()); h_max = 1//50)
         model = Model(deployment)
         @test model.claimed === false
         sim = Simulation(model)
@@ -439,8 +452,8 @@ function _test_lifecycle_1()
         @test d.reason === :claimed && d.call === :init! && lifecycle(sim) === :built
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(model))   # the claim before the condition
         @test d.reason === :claimed && d.call === :init!
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} frame!(model, 1))
-        @test d.reason === :claimed && d.call === :frame! && lifecycle(sim) === :built
+        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(model))
+        @test d.reason === :claimed && d.call === :step! && lifecycle(sim) === :built
         plan = resolve_condition(set(u = (ref = 0.0,)), model.deployment.build)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} apply!(model, plan))
         @test d.reason === :claimed && d.call === :apply! && lifecycle(sim) === :built
@@ -452,85 +465,81 @@ function _test_lifecycle_1()
         # The simulation's own doors pass the gate.
         init!(sim, set(u = (ref = 0.0,)))
         run!(sim; t_end = 0.1)
-        @test lifecycle(sim) === :stopped && sim.run.frame == 5
+        @test lifecycle(sim) === :stopped && sim.model.steps == 5
         # A standalone model, claimed by nobody, keeps every door.
         unclaimed = Model(deployment)
         init!(unclaimed, set(u = (ref = 0.0,)))
-        frames!(unclaimed, 2)
+        steps!(unclaimed, 2)
         @test unclaimed.consistent && unclaimed.exec.clock.t == 0.04
     end
 
     @testset "t_end is the advance's own bound, validated per call (§13.5)" begin
-        sim = Simulation(feedback_model(); Δt_frame = 1//50)
+        sim = Simulation(feedback_model(); h_max = 1//50)
         init!(sim, set(u = (ref = 0.0,)))
         run!(sim; t_end = 1.0)                           # this advance's bound
         record = termination(sim)
         @test record isa TerminationRecord && record.t isa Float64   # the nominal scalar (§9.4, D-203, D-317)
         @test record.source === EndTimeReached() && record.t == 1.0
         @test isempty(record.residue)                         # a quiet tail contributes no record
-        @test sim.run.frame == 50
+        @test sim.model.steps == 50
 
-        # §12.4: the run ends at the first frame top reaching or exceeding
-        # `t_end`, whole frames from `t₀` — an off-grid bound overshoots by
-        # less than `h`, an offset origin counts from itself, a bound at or
-        # before the origin advances nothing, and a large clock still lands a
-        # grid-aligned bound on its own frame (`_frames_to`'s slack scales
-        # with the larger magnitude of the time and the origin; `step!`'s
-        # `t_plus` is the same rule)
+        # §12.4: the run ends at `t_end` itself, a bound between two steps'
+        # ends cutting the last one. A bound at or before the origin advances
+        # nothing, and at a large clock one typed on the grid is met by the
+        # step that ends there, with no sliver after it.
         init!(sim, set(u = (ref = 0.0,)))
         run!(sim; t_end = 0.99)
-        @test termination(sim).t == 1.0 && sim.run.frame == 50
+        @test termination(sim).t === 0.99 && sim.model.steps == 50
         init!(sim, set(u = (ref = 0.0,)); t0 = 10.0)
         run!(sim; t_end = 12.0)
-        @test termination(sim).t == 12.0 && sim.run.frame == 100
+        @test termination(sim).t == 12.0 && sim.model.steps == 100
         init!(sim, set(u = (ref = 0.0,)); t0 = 10.0)
         run!(sim; t_end = 5.0)
-        @test termination(sim).source === EndTimeReached() && sim.run.frame == 0
-        late = Simulation(feedback_model(); Δt_frame = 1//50)   # the advance below carries the bound:
+        @test termination(sim).source === EndTimeReached() && sim.model.steps == 0
+        late = Simulation(feedback_model(); h_max = 1//50)   # the advance below carries the bound:
                                                         # one before `t0` advances nothing
         init!(late, set(u = (ref = 0.0,)); t0 = 86400.0)
         @test step!(late; t_plus = 1.0) == 50
         run!(late; t_end = 86402.0)
-        @test termination(late).t == 86402.0 && late.run.frame == 100
-        # A duration inside the clock's round-off still runs a frame.
-        brief = Simulation(feedback_model(); Δt_frame = 1//10)
+        @test termination(late).t == 86402.0 && late.model.steps == 100
+        # A duration inside the clock's round-off still runs a step.
+        brief = Simulation(feedback_model(); h_max = 1//10)
         init!(brief, set(u = (ref = 0.0,)); t0 = 100)
-        @test step!(brief; t_plus = 1e-14) == 1 && brief.run.frame == 1
+        @test step!(brief; t_plus = 1e-14) == 1 && brief.model.steps == 1
 
         # An origin far from zero and a bound near it: from the float `t0 = -0.3`
-        # frame 3's time is the float nearest `-0.3 + 3//10`, about `1.1e-17`
+        # the third step's end is the float nearest `-0.3 + 3//10`, about `1.1e-17`
         # (D-456, D-457), where `-3//10` would give `0.0`. That time
-        # as the bound ends at frame 3, not 4; so does a `t_plus` of three steps,
-        # and the next `t_plus` counts from that frame top.
-        shifted = Simulation(feedback_model(); Δt_frame = 1//10)
+        # as the bound takes three steps, not 4; so does a `t_plus` of three steps,
+        # and the next `t_plus` counts from there.
+        shifted = Simulation(feedback_model(); h_max = 1//10)
         init!(shifted, set(u = (ref = 0.0,)); t0 = -0.3)
-        step!(shifted; frames = 3)
+        step!(shifted; steps = 3)
         t_three = shifted.model.exec.clock.t
         init!(shifted, set(u = (ref = 0.0,)); t0 = -0.3)
         run!(shifted; t_end = t_three)
-        @test termination(shifted).t == t_three && shifted.run.frame == 3
+        @test termination(shifted).t == t_three && shifted.model.steps == 3
         init!(shifted, set(u = (ref = 0.0,)); t0 = -0.3)
-        @test step!(shifted; t_plus = Float64(3 * shifted.model.deployment.Δt_frame)) == 3
+        @test step!(shifted; t_plus = Float64(3 * shifted.model.deployment.h_max)) == 3
         @test shifted.model.exec.clock.t == t_three
         @test step!(shifted; t_plus = 0.3) == 3
         # A `Dual` model's clock is a `Dual`, from the same origin (D-260, D-317).
-        dual_model = Model(feedback_model(), D8; Δt_frame = 1//10)
+        dual_model = Model(feedback_model(), D8; h_max = 1//10)
         init!(dual_model, set(u = (ref = D8(0.0),)); t0 = -0.3)
-        frames!(dual_model, 3)
+        steps!(dual_model, 3)
         @test dual_model.exec.clock.t isa D8
 
-        # Both helpers against the float grid `t₀ + k * h`, whose round-off
-        # their slack covers as it covers the loop's clocks': every frame top
-        # resolves to its own frame, and every midpoint floors onto its frame
-        # and ceils onto the next. The origins take both signs, and
-        # `k` runs through zero's neighborhood where the origin is negative.
-        grid = [(t₀, h, k) for h in (1e-3, 0.02, 0.1, 0.25, 1/3)
+        # The slack against the float grid `t₀ + k * h`, whose round-off it
+        # covers: a typed instant and the clock nearest its exact value reach
+        # each other, and no clock reaches the midpoint of the step after it.
+        # The origins take both signs, and `k` runs through zero's
+        # neighborhood where the origin is negative.
+        grid = [(t₀, Float64(Rational{BigInt}(t₀) + k * h), t₀ + k * Float64(h), Float64(h))
+                for h in (1//1000, 1//50, 1//10, 1//4, 1//3)
                 for t₀ in (-86400.0, -1000.0, -3.0, -1.3, -0.7, -0.3, 0.0, 0.3, 1.3, 86400.0)
                 for k in unique(vcat(0:100, max(0, round(Int, -t₀ / h)) .+ (-100:100))) if k ≥ 0]
-        @test all(_frame_at(t₀ + k * h, t₀, h) == k for (t₀, h, k) in grid)
-        @test all(_frames_to(t₀ + k * h, t₀, h) == k for (t₀, h, k) in grid)
-        @test all(_frame_at(t₀ + (k + 0.5) * h, t₀, h) == k for (t₀, h, k) in grid)
-        @test all(_frames_to(t₀ + (k + 0.5) * h, t₀, h) == k + 1 for (t₀, h, k) in grid)
+        @test all(Redstone._reached(t, typed, t₀) && Redstone._reached(typed, t, t₀) for (t₀, t, typed, _) in grid)
+        @test !any(Redstone._reached(t, typed + h / 2, t₀) for (t₀, t, typed, h) in grid)
 
         init!(sim, set(u = (ref = 0.0,)))
         run!(sim; t_end = 0.5)                           # this advance only
@@ -541,18 +550,18 @@ function _test_lifecycle_1()
 
         # `Inf` is the default and a value (Appendix B): an advance bounded by its
         # stop request alone, and one advance's `Inf` after another's finite bound.
-        unbound = Simulation(monitored(); Δt_frame = 1//10)
+        unbound = Simulation(monitored(); h_max = 1//10)
         init!(unbound)
         run!(unbound)
         @test termination(unbound).source === ModelRequestedStop("stop", :y, "ramp at level")
-        lifted = Simulation(monitored(); Δt_frame = 1//10)
+        lifted = Simulation(monitored(); h_max = 1//10)
         init!(lifted)
         run!(lifted; t_end = 0.2)
         @test termination(lifted).source === EndTimeReached() && termination(lifted).t == 0.2
         init!(lifted)
         run!(lifted; t_end = Inf)
-        @test termination(lifted).t == Float64(4 * lifted.model.deployment.Δt_frame)
-        unbound = Simulation(feedback_model(); Δt_frame = 1//50)
+        @test termination(lifted).t == Float64(4 * lifted.model.deployment.h_max)
+        unbound = Simulation(feedback_model(); h_max = 1//50)
         init!(unbound, set(u = (ref = 0.0,)))
         # The bound is validated identically at the two binding sites: the same
         # payload — argument, reason and offending value — with the naming call the
@@ -566,7 +575,7 @@ function _test_lifecycle_1()
     end
 
     @testset "ignore_stop_requests names requester paths, validated at both sites (§13.5, D-316)" begin
-        sim = Simulation(two_ramps(0.15, 0.35); Δt_frame = 1//10)
+        sim = Simulation(two_ramps(0.15, 0.35); h_max = 1//10)
         init!(sim)
         given = ("a/stop", "nope")                  # one requester, one path naming none
         run_err = failure(() -> run!(sim; t_end = 1.0, ignore_stop_requests = given))
@@ -592,45 +601,45 @@ function _test_lifecycle_1()
     end
 
     @testset "a request stops the run by default, and the record names the requester (§13.5, D-316)" begin
-        sim = Simulation(monitored(); Δt_frame = 1//10)
+        sim = Simulation(monitored(); h_max = 1//10)
         init!(sim)
         run!(sim; t_end = 5.0)
         record = termination(sim)
         # kind + payload, one typed value (D-203)
         @test record.source === ModelRequestedStop("stop", :y, "ramp at level")
-        @test record.t == Float64(4 * sim.model.deployment.Δt_frame)                # the sweep at boundary 4 saw 0.4 ≥ 0.35
-        @test sim.run.frame == 4                       # the run ended there, not at t_end
+        @test record.t == Float64(4 * sim.model.deployment.h_max)                # the sweep at boundary 4 saw 0.4 ≥ 0.35
+        @test sim.model.steps == 4                       # the run ended there, not at t_end
         # that snapshot is the final one
         @test latest(sim).t === record.t
     end
 
     @testset "an authored condition already terminal ends the run at t₀, integrating nothing (§13.5)" begin
-        sim = Simulation(armed(); Δt_frame = 1//10)
+        sim = Simulation(armed(); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))        # holds in the authored state:
         #                                                boundary zero derives the firing (§10.6)
         run!(sim; t_end = 5.0)
         record = termination(sim)
         @test record.source === ModelRequestedStop("stop", :y, "input at level") && record.t == 0.0
-        @test sim.run.frame == 0             # zero frames: the check precedes the first step
+        @test sim.model.steps == 0             # zero steps: the check precedes the first step
     end
 
     @testset "a request outranks a `t_end` or a control stop met at its boundary (§13.5, D-268)" begin
-        sim = Simulation(monitored(); Δt_frame = 1//10)
+        sim = Simulation(monitored(); h_max = 1//10)
         init!(sim)
         run!(sim; t_end = 0.4)                           # the request first holds at 0.4
         @test termination(sim).source === ModelRequestedStop("stop", :y, "ramp at level")
-        sim = Simulation(monitored(); Δt_frame = 1//10)
+        sim = Simulation(monitored(); h_max = 1//10)
         init!(sim)
         run!(sim; t_end = 0.4, ignore_stop_requests = :all)
         @test termination(sim).source === EndTimeReached()
 
-        # An advance's entry reads the snapshot before the frame top reads the stop word.
-        sim = Simulation(armed(); Δt_frame = 1//10)
+        # An advance's entry reads the snapshot before the step's end reads the stop word.
+        sim = Simulation(armed(); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         stop!(sim)
         step!(sim)
         @test termination(sim).source === ModelRequestedStop("stop", :y, "input at level")
-        sim = Simulation(armed(); Δt_frame = 1//10)
+        sim = Simulation(armed(); h_max = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         stop!(sim)
         step!(sim; ignore_stop_requests = :all)
@@ -638,22 +647,22 @@ function _test_lifecycle_1()
     end
 
     @testset "a localized stop ends the run at t*, the crossing state final (§13.5, §10.4)" begin
-        sim = Simulation(overloaded(); Δt_frame = 1//10)
+        sim = Simulation(overloaded(); h_max = 1//10)
         init!(sim)
         run!(sim; t_end = 5.0)
         record = termination(sim)
         @test record.source === ModelRequestedStop("stop", :y, "overload tripped")
-        @test record.t ≈ 0.315 atol = 1e-6                    # the analytic crossing, not a frame top
-        @test record.t == sim.model.exec.clock.t                         # the frame's remainder was abandoned
+        @test record.t ≈ 0.315 atol = 1e-6                    # the analytic crossing, not a planned end
+        @test record.t == sim.model.exec.clock.t                         # the step's remainder was abandoned
         @test latest(sim).t === record.t
         cells = logged_cells(sim)                        # the log's terminal endpoint is the t* boundary
-        @test cells.t[end] === latest(sim).t && cells.frame[end] == latest(sim).frame &&
+        @test cells.t[end] === latest(sim).t &&
               cells.boundary[end] == latest(sim).boundary
         @test cells_at(cells, length(cells.t)) == gather(latest(sim), every_cell(sim))
     end
 
     @testset "ignore_stop_requests binds per advance, like t_end (§13.5, D-316)" begin
-        sim = Simulation(monitored(); Δt_frame = 1//10)
+        sim = Simulation(monitored(); h_max = 1//10)
         init!(sim)
         run!(sim; ignore_stop_requests = ("stop",), t_end = 1.0)
         @test termination(sim).source === EndTimeReached() && termination(sim).t == 1.0
@@ -666,15 +675,15 @@ end
 function _test_lifecycle_2()
     @testset "the override is per requester, or all (§13.5, D-316)" begin
         # `a` holds from boundary 2, `b` from boundary 4.
-        sim = Simulation(two_ramps(0.15, 0.35); Δt_frame = 1//10)
+        sim = Simulation(two_ramps(0.15, 0.35); h_max = 1//10)
         init!(sim)
         run!(sim; t_end = 1.0)
         @test termination(sim).source === ModelRequestedStop("a/stop", :y, "a at level")
-        @test sim.run.frame == 2
+        @test sim.model.steps == 2
         init!(sim)
         run!(sim; t_end = 1.0, ignore_stop_requests = ("a/stop",))
         @test termination(sim).source === ModelRequestedStop("b/stop", :y, "b at level")
-        @test sim.run.frame == 4
+        @test sim.model.steps == 4
         # the ignored request is still a cell in the snapshot
         @test signal(latest(sim), "a/stop") === STOP_REQUESTED
         init!(sim)
@@ -688,23 +697,23 @@ function _test_lifecycle_2()
     end
 
     @testset "two requests at one boundary resolve to the first in build order (D-316)" begin
-        sim = Simulation(two_ramps(0.35, 0.35); Δt_frame = 1//10)
+        sim = Simulation(two_ramps(0.35, 0.35); h_max = 1//10)
         init!(sim)
         run!(sim; t_end = 1.0)
         @test termination(sim).source === ModelRequestedStop("a/stop", :y, "a at level")
-        @test sim.run.frame == 4
+        @test sim.model.steps == 4
         @test signal(latest(sim), "b/stop") === STOP_REQUESTED     # both hold there
         # The declaration order swapped, the roster and the record follow it.
-        swapped = Simulation(two_ramps_swapped(0.35, 0.35); Δt_frame = 1//10)
+        swapped = Simulation(two_ramps_swapped(0.35, 0.35); h_max = 1//10)
         init!(swapped)
         run!(swapped; t_end = 1.0)
         @test [r.path for r in swapped.model.exec.act.layout.requesters] == ["b/stop", "a/stop"]
         @test termination(swapped).source === ModelRequestedStop("b/stop", :y, "b at level")
-        @test swapped.run.frame == 4
+        @test swapped.model.steps == 4
     end
 
     @testset "two requests on one component share its path, named once (§13.5, D-316)" begin
-        sim = Simulation(Group((; tf = TwoFlags())); Δt_frame = 1//10)
+        sim = Simulation(Group((; tf = TwoFlags())); h_max = 1//10)
         init!(sim)
         run!(sim; t_end = 0.5, ignore_stop_requests = :all)
         @test termination(sim).source === EndTimeReached()
@@ -724,26 +733,26 @@ function _test_lifecycle_2()
 
     @testset "a tick-detected request stops at the tick's own boundary (§6.3, D-316)" begin
         # Ignored, the run shows where the detector first holds: the third tick
-        # at `Relative(3)`, frame 9, with the request already publishing there.
-        free = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
+        # at `Relative(3)`, 0.9 s, with the request already publishing there.
+        free = Simulation(tick_alarmed(); h_max = 1//10, Δt_base = 1//10)
         init!(free)
-        step!(free; frames = 12, ignore_stop_requests = :all)
+        step!(free; steps = 12, ignore_stop_requests = :all)
         history = series(free, reads(alarm = get_output("counter", :alarm), stop = get_output("stop")))
         first_alarm = findfirst(history.alarm)
-        @test history.frame[first_alarm] == 9
+        @test history.t[first_alarm] === 0.9
         @test history.stop[first_alarm] === STOP_REQUESTED
         @test history.stop[first_alarm - 1] === NO_STOP
         # Honoured, the run ends at that boundary, not one later.
-        sim = Simulation(tick_alarmed(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(tick_alarmed(); h_max = 1//10, Δt_base = 1//10)
         init!(sim)
         run!(sim; t_end = 5.0)
         record = termination(sim)
         @test record.source === ModelRequestedStop("stop", :y, "three ticks counted")
-        @test record.t === history.t[first_alarm] && sim.run.frame == 9
+        @test record.t === history.t[first_alarm] && sim.model.steps == 9
     end
 
     @testset "the record carries the terminating advance's policy (§13.5, D-255)" begin
-        sim = Simulation(monitored(); Δt_frame = 1//10)
+        sim = Simulation(monitored(); h_max = 1//10)
         init!(sim)
         run!(sim; t_end = 1.0, ignore_stop_requests = ("stop", "stop"))
         policy = termination(sim).policy
@@ -752,7 +761,7 @@ function _test_lifecycle_2()
         # A `step!` that stops carries its own policy, which is where
         # `EndTimeReached`'s bound is read off now that no constructor holds one.
         init!(sim)
-        @test step!(sim; frames = 10, t_end = 0.3) == 3
+        @test step!(sim; steps = 10, t_end = 0.3) == 3
         @test termination(sim).source === EndTimeReached()
         @test termination(sim).policy.t_end == 0.3 && isempty(termination(sim).policy.ignored)
         # A record's paths are its own, so a write there reaches no later run.
@@ -768,7 +777,7 @@ function _test_lifecycle_2()
         # loop says so once (D-255, D-316). The model stops itself from its own
         # RHS, `:code` the issuer. This one has no requester.
         comp = HookedRamp()
-        sim = Simulation(hooked_ramp(comp); Δt_frame = 1//10)
+        sim = Simulation(hooked_ramp(comp); h_max = 1//10)
         comp.hook[] = () -> stop!(sim)
         init!(sim)
         run!(sim)
@@ -780,7 +789,7 @@ function _test_lifecycle_2()
 
         # A requester honoured bounds the run, though it never holds.
         comp_honoured = HookedRamp()
-        honoured = Simulation(hooked_requested(comp_honoured); Δt_frame = 1//10)
+        honoured = Simulation(hooked_requested(comp_honoured); h_max = 1//10)
         comp_honoured.hook[] = () -> stop!(honoured)
         init!(honoured)
         run!(honoured)
@@ -789,7 +798,7 @@ function _test_lifecycle_2()
         # Every requester ignored, the run is unbounded again, and the advisory
         # names what was ignored.
         comp_ignored = HookedRamp()
-        all_ignored = Simulation(hooked_requested(comp_ignored); Δt_frame = 1//10)
+        all_ignored = Simulation(hooked_requested(comp_ignored); h_max = 1//10)
         comp_ignored.hook[] = () -> stop!(all_ignored)
         init!(all_ignored)
         run!(all_ignored; ignore_stop_requests = :all)
@@ -800,14 +809,14 @@ function _test_lifecycle_2()
 
         # A bound of either kind is the advisory's absence.
         comp2 = HookedRamp()
-        bounded = Simulation(hooked_ramp(comp2); Δt_frame = 1//10)
+        bounded = Simulation(hooked_ramp(comp2); h_max = 1//10)
         comp2.hook[] = () -> stop!(bounded)
         init!(bounded)
         run!(bounded; t_end = 5.0)
         @test writer_status(latest(bounded), "loop").totals.unbounded == 0
 
         # `step!` is bounded by its own count, so its defaults raise nothing.
-        stepped = Simulation(monitored(); Δt_frame = 1//10)
+        stepped = Simulation(monitored(); h_max = 1//10)
         init!(stepped)
         @test step!(stepped) == 1
         @test writer_status(latest(stepped), "loop").totals.unbounded == 0
@@ -816,119 +825,251 @@ function _test_lifecycle_2()
     @testset "the thread-budget check reports below the roster plus one (§12.2)" begin
         # The thread count is the check's argument, so the test drives it below
         # the machine's count: one device and the loop need two threads.
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         attach!(sim, Pad("p"), Enumerated())
         report_thread_budget!(sim.data_plane, 1)
         @test only(_take!(last(sim.data_plane.writers).diag).ring) == ThreadBudget(1, 1)
         report_thread_budget!(sim.data_plane, 2)
         @test _take!(last(sim.data_plane.writers).diag) === EMPTY_DIAG
         # A deviceless run occupies the loop's task alone, which any thread hosts.
-        bare = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        bare = Simulation(two_root_inputs(); h_max = 1//10)
         report_thread_budget!(bare.data_plane, 1)
         @test _take!(last(bare.data_plane.writers).diag) === EMPTY_DIAG
     end
 
-    @testset "a run checks once, at its top, and the delta rides the first frame's snapshot (§12.2, §11.8)" begin
+    @testset "a run checks once, at its start, and the delta rides the first step's snapshot (§12.2, §11.8)" begin
         # One claimless probe per thread makes the run tight on every layout:
         # the roster and the loop need one thread more than the machine has.
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         for _ in 1:Threads.nthreads()
             attach!(sim, TailProbe(), NoClaim())
         end
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         run!(sim; t_end = 0.5)
         records = [writer_status(status, "loop") for status in status_series(sim).status[2:end]]
-        @test length(records) == 5                   # frames 1..5 after boundary zero
+        @test length(records) == 5                   # steps 1..5 after boundary zero
         @test all(record.totals.thread_budget == 1 for record in records)
         @test [length(record.recent) for record in records] == [1, 0, 0, 0, 0]
         @test only(records[1].recent) == ThreadBudget(Threads.nthreads(), Threads.nthreads())
     end
 
     @testset "a deviceless run never warns of the thread budget (§12.2)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         run!(sim; t_end = 0.3)
         @test writer_status(latest(sim), "loop").totals.thread_budget == 0
     end
 
-    @testset "step! advances whole frames and returns the count actually advanced (§12.6)" begin
-        sim = Simulation(feedback_model(); Δt_frame = 1//50)
+    @testset "step! advances whole steps and returns the count actually advanced (§12.6)" begin
+        sim = Simulation(feedback_model(); h_max = 1//50)
         init!(sim, set(u = (ref = 0.0,)))
-        @test step!(sim; t_end = 1.0) == 1               # the frames = 1 default
-        @test step!(sim; frames = 4, t_end = 1.0) == 4
+        @test step!(sim; t_end = 1.0) == 1               # the steps = 1 default
+        @test step!(sim; steps = 4, t_end = 1.0) == 4
         @test step!(sim; t_plus = 0.5, t_end = 1.0) == 25   # the duration spelling
         @test lifecycle(sim) === :initialized            # between calls: ready to advance
-        @test step!(sim; frames = 100, t_end = 1.0) == 20   # t_end truncates at frame 50
+        @test step!(sim; steps = 100, t_end = 1.0) == 20   # t_end truncates at step 50
         @test lifecycle(sim) === :stopped
         @test termination(sim).source === EndTimeReached()
 
-        # A stepped trajectory is bit-identical to the same frames under run!.
-        reference = Simulation(feedback_model(); Δt_frame = 1//50)
+        # A stepped trajectory is bit-identical to the same steps under run!.
+        reference = Simulation(feedback_model(); h_max = 1//50)
         init!(reference, set(u = (ref = 0.0,)))
         run!(reference; t_end = 1.0)
         @test signal(sim, "plant", :y) === signal(reference, "plant", :y)
         @test state(sim, "plant").q === state(reference, "plant").q
 
-        sim2 = Simulation(feedback_model(); Δt_frame = 1//50)
+        sim2 = Simulation(feedback_model(); h_max = 1//50)
         init!(sim2, set(u = (ref = 0.0,)))
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim2; frames = 1, t_plus = 0.1))
+        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim2; steps = 1, t_plus = 0.1))
         @test d.call === :step! && d.reason === :both_given
-        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim2; frames = 0))
-        @test d.call === :step! && d.argument === :frames && d.value == 0
+        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim2; steps = 0))
+        @test d.call === :step! && d.argument === :steps && d.value == 0
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim2; t_plus = 0.0))
         @test d.call === :step! && d.argument === :t_plus && d.value == 0.0
         # `step!` reads its own keywords before the policy: a call naming both a
         # bad pair and a bad path is refused for the pair.
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(
-            sim2; frames = 1, t_plus = 0.1, ignore_stop_requests = ("nope",)))
+            sim2; steps = 1, t_plus = 0.1, ignore_stop_requests = ("nope",)))
         @test d.call === :step! && d.reason === :both_given
-        for pair in ((frames = 1, t_to = 0.1), (t_plus = 0.1, t_to = 0.1))
+        for pair in ((steps = 1, t_until = 0.1), (t_plus = 0.1, t_until = 0.1))
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim2; pair...))
             @test d.call === :step! && d.reason === :both_given
         end
     end
 
-    @testset "`t_to` advances to the last frame top at or before the instant and keeps the run open (§12.6, D-561)" begin
-        sim = Simulation(feedback_model(); Δt_frame = 1//10)
-        init!(sim, set(u = (ref = 0.0,)))
-        @test step!(sim; t_to = 0.3) == 3                # `0.3 / 0.1` falls an ulp short of 3
-        @test step!(sim; t_to = 1//2) == 2 && latest(sim).t === 0.5
-        @test step!(sim; t_to = 0.5) == 0                # already there
-        @test step!(sim; t_to = 0.75) == 2 && latest(sim).t === 0.7
-        @test step!(sim; t_to = 0.75) == 0               # within the frame ahead
+    @testset "`t_until` and `t_plus` halt at the first step's end at or past their instant, cut no step and keep the run open (§12.6, D-561)" begin
+        point = set(u = (ref = 0.0,))
+        sim = Simulation(feedback_model(); h_max = 1//10)
+        init!(sim, point)
+        # A typed instant an ulp past a step's end is reached there.
+        @test 3 * 0.1 > 0.3
+        @test step!(sim; t_until = 3 * 0.1) == 3 && latest(sim).t === 0.3
+        # The clock itself advances nothing, typed an ulp to either side too.
+        for t_until in (0.3, 3 * 0.1, prevfloat(0.3))
+            @test step!(sim; t_until) == 0 && latest(sim).t === 0.3
+        end
+        d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(sim; t_until = 0.3 - 1e-9))
+        @test d.argument === :t_until && d.reason === :range && d.value == 0.3 - 1e-9
+        @test step!(sim; t_until = 1//2) == 2 && latest(sim).t === 0.5
+        # An instant between two steps' ends is passed, and so is a duration's.
+        @test step!(sim; t_until = 0.75) == 3 && latest(sim).t === 0.8
+        @test step!(sim; t_plus = 0.15) == 2 && latest(sim).t === 1.0
         @test lifecycle(sim) === :initialized
-        @test step!(sim; t_to = 2.0, t_end = 1.0) == 3   # `t_end` still ends the run
+        @test step!(sim; t_until = 2.0, t_end = 1.2) == 2   # `t_end` still ends the run
         @test termination(sim).source === EndTimeReached()
+        # No halt moved a step.
+        whole = Simulation(feedback_model(); h_max = 1//10)
+        init!(whole, point)
+        run!(whole; t_end = 1.2)
+        @test same_snapshots(logged_cells(sim), logged_cells(whole))
+        # The call stops at the instant where a `land_at` cut a step there, and
+        # that step counts twice.
+        landed = Simulation(feedback_model(); h_max = 1//10)
+        init!(landed, point; land_at = 0.25)
+        @test step!(landed; t_until = 0.25) == 3 && latest(landed).t === 0.25
+        @test step!(landed; steps = 2) == 2 && latest(landed).t === 0.4
+    end
+
+    @testset "the `land_at` instants come from the door: the keyword at `init!`, a checkpoint's unless the keyword replaces them, the run's own at `overlay!` and the recording's at `replay!` (§10.5, §12.6, §12.7)" begin
+        deployed() = Simulation(feedback_model(); h_max = 1//10)
+        point = set(u = (ref = 0.7,))
+        # The run's instants, the header's, and the ends to 0.7 s that are no whole step's.
+        function lands(sim, instants)
+            @test sim.run.land_at == trace(sim).header.land_at == instants
+            run!(sim; t_end = 0.7)
+            times = series(sim, reads()).t
+            @test filter(t -> !(t in 0:0.1:0.7), times) == filter(>(first(times)), instants)
+        end
+        sim = deployed()
+        init!(sim, point; land_at = [0.25, 0.65])
+        step!(sim; t_until = 0.3)
+        cp, trc = checkpoint(sim), trace(sim)
+        @test cp.land_at == [0.25, 0.65]
+        overlay!(sim, set(u = (ref = 0.5,)))
+        lands(sim, [0.25, 0.65])
+        for (source, keyword, instants) in ((cp, (;), [0.25, 0.65]), (cp, (; land_at = 0.45), [0.45]),
+                                            (cp, (; land_at = ()), []), (cp.state, (;), []),
+                                            (cp.state, (; land_at = 0.45), [0.45]))
+            restored = deployed()
+            init!(restored, point; land_at = 0.05)      # the last run's never stay
+            restore!(restored, source; keyword...)
+            lands(restored, instants)
+        end
+        # A replay lands on the recording's, whatever its `from` carries, and so
+        # does the live continuation in the same run.
+        elsewhere = deployed()
+        init!(elsewhere, point; land_at = 0.45)
+        for from in (trc.header, checkpoint(elsewhere))
+            replaying = deployed()
+            replay!(replaying, trc; from)
+            run!(replaying)
+            @test series(replaying, reads()).t == [0.0, 0.1, 0.2, 0.25, 0.3] && mode(replaying) === :live
+            lands(replaying, [0.25, 0.65])
+        end
+        # A run opened with none has none.
+        init!(sim, point)
+        lands(sim, [])
+        # The doors whose instants are fixed take no keyword (§14.8).
+        @test_throws MethodError replay!(deployed(), trc; land_at = 0.4)
+        @test_throws MethodError overlay!(sim, set(); land_at = 0.4)
+        problem = TrimProblem(; guess = (;), lower = (;), upper = (;), condition = _ -> point,
+                              reads = reads(), residuals = _ -> (;), tolerances = (;))
+        @test_throws MethodError trim!(sim, problem; land_at = 0.4)
+    end
+
+    @testset "`land_at` takes a finite real or any iterable of them, kept sorted and without repeats, and anything else is refused before any write (§10.5, §12.6)" begin
+        sim = Simulation(feedback_model(); h_max = 1//10)
+        point = set(u = (ref = 0.7,))
+        for (given, kept) in ((0.25, [0.25]), (1//4, [0.25]), (3, [3.0]), (0:0.5:1, [0.0, 0.5, 1.0]),
+                              ([0.5, 0.25, 0.5, 1//4], [0.25, 0.5]), ((0.5, 1), [0.5, 1.0]),
+                              (Set([0.5]), [0.5]), ((k / 4 for k in 2:-1:1), [0.25, 0.5]),
+                              ((), []), (Any[0.5, 1], [0.5, 1.0]), (-1.0, [-1.0]))
+            init!(sim, point; land_at = given)
+            @test sim.run.land_at isa Vector{Float64} && sim.run.land_at == kept
+        end
+        # The run's own copy, so the caller's vector stays the caller's.
+        mine = [0.5, 0.25]
+        init!(sim, point; land_at = mine)
+        push!(mine, 9.0)
+        @test mine == [0.5, 0.25, 9.0] && sim.run.land_at == [0.25, 0.5]
+
+        cp, run = checkpoint(sim), sim.run
+        for bad in (NaN, Inf, -Inf, [0.1, NaN], (0.1, Inf), "0.5", [0.1, "a"], :all, [0.1, nothing], [1.0 + 2.0im])
+            for (call, door) in ((:init!, () -> init!(sim, point; land_at = bad)),
+                                 (:restore!, () -> restore!(sim, cp; land_at = bad)),
+                                 (:restore!, () -> restore!(sim, cp.state; land_at = bad)))
+                d = carried(@test_throws DiagnosticError{ArgumentInvalid} door())
+                @test d.call === call && d.argument === :land_at && d.reason === :range && d.value === bad
+            end
+        end
+        d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(sim, point; land_at = nothing))
+        @test d.argument === :land_at && sim.run === run && lifecycle(sim) === :initialized
+    end
+
+    @testset "a spent firing budget's episode is its event's, outlives a call of `step!` and ends at a clean step or at any door, where boundary zero is step 0 (§10.6, §11.8, §12.6)" begin
+        model = Group((; a = Relapser(), b = Relapser()); input_wires = ("a" => "a/on", "b" => "b/on"))
+        deployed() = Simulation(model; h_max = 1//10, firing_budget = 1)
+        both_on = set(u = (a = true, b = true))
+        # Each report's component and time, of the boundary that filed it.
+        reports(sim) = [(d.path, d.t) for status in status_series(sim).status
+                        for d in writer_status(status, "loop").recent if d isa FiringBudget]
+        firings(sim) = writer_status(latest(sim), "loop").totals.firing
+        faults(sim, path) = modes(sim, path).last       # the last boundary it was spent at
+
+        sim = deployed()
+        init!(sim, set(u = (a = true, b = false)))
+        @test faults(sim, "a") == 0.0 && faults(sim, "b") == -1.0
+        for (a, b) in ((true, false), (true, true), (false, true), (true, true), (true, true), (true, true))
+            stage!(sim, "a" => a, "b" => b)
+            step!(sim)
+        end
+        @test faults(sim, "a") ≈ 0.6 && faults(sim, "b") ≈ 0.6
+        step!(sim)                                      # the drain that takes the last step's
+        # `a` at boundary zero and steps 1 and 2, then from step 4 on. `b` from step 2 on.
+        @test [path for (path, _) in reports(sim)] == ["a", "b", "a"]
+        @test [t for (_, t) in reports(sim)] ≈ [0.0, 0.2, 0.4]
+        @test all(d.event === :hit for status in status_series(sim).status
+                  for d in writer_status(status, "loop").recent)
+
+        # Every door starts afresh, so the run it opens files its own reports.
+        cp, trc = checkpoint(sim), trace(sim)
+        for (door, expected) in ((() -> init!(sim, both_on), 2), (() -> restore!(sim, cp), 2),
+                                 (() -> restore!(sim, cp.state), 2), (() -> overlay!(sim), 2),
+                                 (() -> replay!(sim, trc), 3))
+            door()
+            step!(sim; steps = 6)
+            @test firings(sim) == expected
+        end
     end
 
     @testset "a step! that leaves the run open allocates nothing (§9.8, §12.6)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         init!(sim, set(u = (a = 0.0, b = 0.0)); log_max = 4)
-        step!(sim; frames = 1000)                # the log's pool filled
+        step!(sim; steps = 1000)                # the log's pool filled
         step!(sim)
         @test allocated_bytes(step!, sim) == 0
         @test lifecycle(sim) === :initialized
     end
 
     @testset "a stop request inside step! truncates it through the deviceless tail (§12.6, §13.5)" begin
-        sim = Simulation(monitored(); Δt_frame = 1//10)
+        sim = Simulation(monitored(); h_max = 1//10)
         init!(sim)
         # short of the trigger: an ordinary advance
-        @test step!(sim; frames = 2, t_end = 5.0) == 2
+        @test step!(sim; steps = 2, t_end = 5.0) == 2
         @test lifecycle(sim) === :initialized
         # the request holds at boundary 4
-        @test step!(sim; frames = 10, t_end = 5.0) == 2
+        @test step!(sim; steps = 10, t_end = 5.0) == 2
         @test lifecycle(sim) === :stopped
         @test termination(sim).source === ModelRequestedStop("stop", :y, "ramp at level")
     end
 
     @testset "§13.6: a loop-side throw discards the failed boundary and promotes the last one" begin
-        sim = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        sim = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         probe = TailProbe()
         attach!(sim, probe, NoClaim())
         init!(sim, set(u = (in = 0.0,)))
-        stage!(sim, "in" => true)                        # armed: frame 1's drain applies it,
-        # frame 1's integration throws; the rostered probe makes the session
+        stage!(sim, "in" => true)                        # armed: step 1's drain applies it,
+        # step 1's integration throws; the rostered probe makes the session
         # interactive, so `run!` logs the rendered error and returns (§13.4, D-268)
         logs, _ = Test.collect_test_logs() do
             run!(sim; t_end = 5.0)
@@ -942,8 +1083,7 @@ function _test_lifecycle_2()
         # The failed boundary published nothing: boundary zero is the promoted
         # final snapshot, and the published record ends at it.
         @test record.t == 0.0 && latest(sim).t == 0.0
-        @test series(sim, reads()).frame ==
-              [0]      # a post-mortem read, admitted (§13.6)
+        @test series(sim, reads()).t == [0.0]      # a post-mortem read, admitted (§13.6)
         @test probe.log == [:init, :shutdown]            # the device took the ordinary tail
         # The stores may hold mid-boundary values — retained for inspection,
         # readable, and worth nothing more than inspection.
@@ -969,10 +1109,10 @@ function _test_lifecycle_2()
         # Interactive: a rostered device, spawned beside the loop on the
         # calling task (§11.1).
         for dev in (TailProbe(), Pad("p"))
-            sim = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+            sim = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
             attach!(sim, dev, NoClaim(); required = false)
             init!(sim, set(u = (in = false,)))
-            stage!(sim, "in" => true)                    # armed: frame 1 throws
+            stage!(sim, "in" => true)                    # armed: step 1 throws
             logs, _ = Test.collect_test_logs() do
                 run!(sim; t_end = 5.0)                   # logged, and returned
             end
@@ -983,13 +1123,13 @@ function _test_lifecycle_2()
         end
         # Unattended: nothing rostered, so the failure reaches the caller and CI
         # fails honestly.
-        sim = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        sim = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         init!(sim, set(u = (in = false,)))
         stage!(sim, "in" => true)
         @test_throws StepError{Exploded} run!(sim; t_end = 5.0)
         @test lifecycle(sim) === :errored
         # `step!` is deviceless by construction, a rostered device or not (§12.6).
-        stepped = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        stepped = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         attach!(stepped, TailProbe(), NoClaim())
         init!(stepped, set(u = (in = false,)))
         stage!(stepped, "in" => true)
@@ -998,14 +1138,14 @@ function _test_lifecycle_2()
     end
 
     @testset "a replayed failure takes §13.4's disposition off the roster (§13.4, §12.7, D-268)" begin
-        # The recording: frame 1's drain applies the armed batch, and the frame throws.
-        recorded = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        # The recording: step 1's drain applies the armed batch, and the step throws.
+        recorded = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         init!(recorded, set(u = (in = false,)))
         stage!(recorded, "in" => true)
         @test_throws StepError{Exploded} run!(recorded; t_end = 5.0)
-        recording = trace(recorded)                      # a copy, the failed frame's batch in it
+        recording = trace(recorded)                      # a copy, the failed step's batch in it
         # Interactive: a rostered reader makes the replay's failure logged, and returned.
-        sim = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        sim = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         attach!(sim, TailProbe(), NoClaim())
         logs, _ = Test.collect_test_logs() do
             replay!(sim, recording)
@@ -1016,22 +1156,22 @@ function _test_lifecycle_2()
         @test source isa LoopError && source.exception isa StepError{Exploded}
         @test count(l -> l.level == Base.CoreLogging.Error, logs) == 1
         # Unattended: the deviceless reproduction still reaches the caller.
-        unattended = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        unattended = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         replay!(unattended, recording)
         @test_throws StepError{Exploded} run!(unattended)
         @test lifecycle(unattended) === :errored
     end
 
     @testset "the resume identity: `restore!` continues a sampled trajectory bitwise (§12.6, D-274)" begin
-        sim = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(resume_pend(); h_max = 1//10, Δt_base = 1//10)
         init!(sim, resume_condition())
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         # at rest the store holds the state the next tick decodes, the cell the
         # sample the last tick published (D-273)
         @test signal(sim, "ctl", :u) ≈ 4.15 && state(sim, "ctl").acc ≈ 4.20
         cp = checkpoint(sim)
 
-        twin = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+        twin = Simulation(resume_pend(); h_max = 1//10, Δt_base = 1//10)
         restore!(twin, cp)
         run!(sim; t_end = 0.6)
         run!(twin; t_end = 0.6)
@@ -1047,9 +1187,9 @@ function _test_lifecycle_2()
     end
 
     @testset "a throw inside boundary zero returns a warm simulation to `built` (§12.6, D-223)" begin
-        sim = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        sim = Simulation(fed(Mine(), "sig"); h_max = 1//10)
         init!(sim, set(u = (in = false,)))
-        @test step!(sim; frames = 2, t_end = 5.0) == 2
+        @test step!(sim; steps = 2, t_end = 5.0) == 2
         @test latest(sim).t == 0.2
 
         # The re-`init!` throws at boundary zero: the word moves before the throw
@@ -1070,11 +1210,11 @@ function _test_lifecycle_2()
     end
 
     @testset "`overlay!` is legal where `checkpoint` is, and refuses before any write (§12.6, §14, D-429)" begin
-        built = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+        built = Simulation(resume_pend(); h_max = 1//10, Δt_base = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} overlay!(built, set()))
         @test d.op === :overlay! && d.status === :built && d.legal == [:initialized, :stopped]
 
-        sim = Simulation(resume_pend(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(resume_pend(); h_max = 1//10, Δt_base = 1//10)
         init!(sim, resume_condition())
         before = checkpoint(sim)
         d = only(diagnostics(failure(() -> overlay!(sim, set(); log_every = 0))))
@@ -1085,18 +1225,19 @@ function _test_lifecycle_2()
         @test lifecycle(sim) === :initialized && length(series(sim, reads()).t) == 1
         @test checkpoint(sim).state.s == before.state.s && checkpoint(sim).state.x == before.state.x
 
-        # After a `t*` stop the clock sits mid-frame: refused as `checkpoint` is.
-        halted = Simulation(overloaded(); Δt_frame = 1//10)
+        # After a `t*` stop it is legal, and the clock stands there (D-274).
+        halted = Simulation(overloaded(); h_max = 1//10)
         init!(halted)
         run!(halted; t_end = 5.0)
-        d = carried(@test_throws DiagnosticError{CheckpointMidFrame} overlay!(halted, set()))
-        @test d.frame == 4 && lifecycle(halted) === :stopped
+        t★ = latest(halted).t
+        overlay!(halted, set())
+        @test lifecycle(halted) === :initialized && 0.3 < t★ < 0.4 && latest(halted).t === t★
 
         # An errored simulation is terminal (§13.6).
-        boom = Simulation(fed(Exploder(), "arm"); Δt_frame = 1//10)
+        boom = Simulation(fed(Exploder(), "arm"); h_max = 1//10)
         init!(boom, set(u = (in = false,)))
         stage!(boom, "in" => true)
-        @test_throws StepError step!(boom; frames = 2)
+        @test_throws StepError step!(boom; steps = 2)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} overlay!(boom, set()))
         @test d.op === :overlay! && d.status === :errored
     end
@@ -1104,12 +1245,12 @@ function _test_lifecycle_2()
     @testset "a throw inside the settling returns the simulation to `built` (§12.6, §13.4, D-223, D-429)" begin
         # The root-input entry arms the mine: the guard moves into holding, the
         # handler throws in the overlay boundary's first event round.
-        sim = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        sim = Simulation(fed(Mine(), "sig"); h_max = 1//10)
         init!(sim, set(u = (in = false,)))
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         err = failure(() -> overlay!(sim, set(u = (in = true,))))
         @test err isa StepError{Detonated}
-        @test err.host === :overlay && err.boundary == 2 && err.t == 0.2
+        @test err.host === :overlay && err.t_entry == 0.2 && err.t == 0.2
         @test err.cursor.path == "c" && err.cursor.phase === :round
         @test lifecycle(sim) === :built && termination(sim) === nothing
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
@@ -1123,12 +1264,12 @@ function _test_lifecycle_2()
         # The header is the door's last write but one: the model is consistent
         # there, and only the unopened run says the door did not complete.
         rig = Rigged()
-        deployment = Deployment(build(feedback_model()); Δt_frame = 1//50, algorithm = rig)
+        deployment = Deployment(build(feedback_model()); h_max = 1//50, algorithm = rig)
         point = set(u = (ref = 0.0,))
         for door in (:init!, :overlay!), from in (:initialized, :stopped)
             sim = Simulation(deployment)
             init!(sim, point)
-            step!(sim; frames = 2)
+            step!(sim; steps = 2)
             from === :stopped && (stop!(sim); step!(sim))
             @test lifecycle(sim) === from
             rig.at_checkpoint[] = () -> error("cut before the header")
@@ -1141,13 +1282,13 @@ function _test_lifecycle_2()
             d = carried(@test_throws DiagnosticError{ServiceLifecycle} trace(sim))
             @test d.op === :trace && d.status === :built
             init!(sim, point)                      # the next door replaces the unopened run
-            @test step!(sim) == 1 && lifecycle(sim) === :initialized && trace(sim).frames == 1
+            @test step!(sim) == 1 && lifecycle(sim) === :initialized && trace(sim).last_drain === 0.0
         end
     end
 
     @testset "a door's model writes run under its new, unopened run, after the reset, and `replay!` places the feed first (§12.6, §12.7, D-527)" begin
         rig = Rigged()
-        deployment = Deployment(build(feedback_model()); Δt_frame = 1//50, algorithm = rig)
+        deployment = Deployment(build(feedback_model()); h_max = 1//50, algorithm = rig)
         point = set(u = (ref = 0.0,))
         recorder = Simulation(deployment)
         init!(recorder, point)
@@ -1161,7 +1302,7 @@ function _test_lifecycle_2()
         seen = Ref{Any}(nothing)
         sim = Simulation(deployment)
         init!(sim, point)
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         cp = checkpoint(sim)
         rig.at_restore[] = () -> (seen[] = (sim.run, lifecycle(sim), @atomic(sim.run.opened),
                                              staged_batch(harness(sim))))
@@ -1174,28 +1315,28 @@ function _test_lifecycle_2()
             @test read_state === :built && !opened && pending === nothing
             @test lifecycle(sim) === :initialized && @atomic(sim.run.opened)
         end
-        # `replay!` placed the feed at frame 4's record before the copy, so the
-        # next frame applies the recording.
-        rig.at_restore[] = () -> (seen[] = sim.run.feed.records[sim.run.feed.next].frame)
+        # `replay!` placed the feed at the fourth step's record before the copy, so
+        # the next step applies the recording.
+        rig.at_restore[] = () -> (seen[] = sim.run.feed.records[sim.run.feed.next].t)
         replay!(sim, recording; from = checkpoint(sim))
         rig.at_restore[] = Returns(nothing)
-        @test seen[] == 4 && mode(sim) === :replay
+        @test seen[] === 0.06 && mode(sim) === :replay
         step!(sim)
         @test gather(sim, get_input("", :ref)) == 4.0
     end
 
     @testset "a `Simulation` takes a model a throw cut, and its first door writes the model's whole state (§9.2, §12.6, D-527)" begin
-        deployment = Deployment(build(fed(Tripwire(0.05), "arm")); Δt_frame = 1//10)
+        deployment = Deployment(build(fed(Tripwire(0.05), "arm")); h_max = 1//10)
         cut = Model(deployment)
         init!(cut, set(u = (in = true,)))
-        @test failure(() -> frame!(cut, 1)) isa StepError{Tripped}
+        @test failure(() -> step!(cut)) isa StepError{Tripped}
         @test !cut.consistent
         sim = Simulation(cut)
         @test lifecycle(sim) === :built && cut.claimed
         fresh = Simulation(deployment)
         for each in (sim, fresh)
             init!(each, set(u = (in = false,)))
-            step!(each; frames = 3)
+            step!(each; steps = 3)
         end
         @test checkpoint(sim).state.x == checkpoint(fresh).state.x
         @test checkpoint(sim).state.t == checkpoint(fresh).state.t == 0.3
@@ -1203,23 +1344,23 @@ function _test_lifecycle_2()
     end
 
     @testset "the model's `overlay!`: the state alone, and a claimed model refuses it (§12.6, §14, D-318, D-429)" begin
-        model = Model(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
+        model = Model(single(TickCounter()); h_max = 1//10, Δt_base = 1//10)
         init!(model)
-        frames!(model, 3)
+        steps!(model, 3)
         @test state(model, "c").n == 4 && signal(model, "c", :n) == 3
         overlay!(model, at("c", set(s = (n = 10,))))
         @test (@atomic model.consistent)
         @test state(model, "c").n == 10 && signal(model, "c", :n) == 3
-        frames!(model, 1)
+        steps!(model, 1)
         @test signal(model, "c", :n) == 10
         plan = resolve_condition(at("c", set(s = (n = 20,))), model.deployment.build, Float64)
         overlay!(model, plan)
         @test state(model, "c").n == 20
 
-        cold = Model(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10)
+        cold = Model(single(TickCounter()); h_max = 1//10, Δt_base = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} overlay!(cold, set()))
         @test d.op === :overlay! && d.status === :inconsistent && d.legal == [:consistent]
-        sim = Simulation(Model(single(TickCounter()); Δt_frame = 1//10, Δt_base = 1//10))
+        sim = Simulation(Model(single(TickCounter()); h_max = 1//10, Δt_base = 1//10))
         init!(sim)
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} overlay!(sim.model, set()))
         @test d.reason === :claimed && d.call === :overlay!
@@ -1232,7 +1373,7 @@ function _test_lifecycle_2()
         script = """
             using Redstone
             import Redstone: Simulation, init!, set, run!, stop!, lifecycle, latest
-            sim = Simulation(Redstone.workload_loop(); Δt_frame = 1//1000)
+            sim = Simulation(Redstone.workload_loop(); h_max = 1//1000)
             for pacing in ((;), (pace = 1, margin = Inf))
                 init!(sim, set(u = (disturbance = 0.0,)))
                 global task = Threads.@spawn run!(sim; t_end = Inf, pacing...)
@@ -1262,7 +1403,7 @@ function _test_lifecycle_2()
         script = """
             using Redstone
             import Redstone: Simulation, init!, set, run!, stop!, lifecycle, latest
-            sim = Simulation(Redstone.workload_loop(); Δt_frame = 1//1000)
+            sim = Simulation(Redstone.workload_loop(); h_max = 1//1000)
             init!(sim, set(u = (disturbance = 0.0,)))
             polls, done = Threads.Atomic{Int}(0), Threads.Atomic{Bool}(false)
             function spin_latest(sim, polls, done)

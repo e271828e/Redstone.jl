@@ -8,11 +8,11 @@
 # `code_rules.md`'s local-scope reason.
 
 # The interrupter armed by its own ramp: `q = t` crosses the trigger's level at
-# boundary 2, so frame 3's integrate is the first that raises the interrupt.
+# boundary 2, so step 3's integrate is the first that raises the interrupt.
 interrupted() = Group((c = Interrupter(), trig = Trigger(0.15));
                       local_wires = ("c/q" => "trig/sig", "trig/on" => "c/arm"))
 
-# The ramp whose armed RHS runs a hook inside the frame, after the frame top's
+# The ramp whose armed RHS runs a hook inside the step, after its start's
 # stop-word read and before the mask's end, where another issuer can land
 # ahead of a deferred interrupt.
 struct HookedRamp <: AbstractComponent
@@ -28,26 +28,26 @@ hooked_ramp(c) = Group((c = c, trig = Trigger(0.15));
                        local_wires = ("c/q" => "trig/sig", "trig/on" => "c/arm"))
 
 # A ramp whose boundary event, holding once `q` reaches 0.15, raises an
-# `InterruptException` from its handler: a throw at frame 2's top boundary, the
-# clock already on the top and nothing published (§13.4).
-struct TopInterrupter <: AbstractComponent end
-x_init(::TopInterrupter) = (q = 0.0,)
-y_types(::TopInterrupter) = (q = Float64,)
-y_state(::TopInterrupter, (; x)) = (q = x.q,)
-x_deriv(::TopInterrupter, (; x)) = (q = one(x.q),)
-top_guard(::TopInterrupter, (; x)) = x.q ≥ 0.15
-top_handler(::TopInterrupter, (; x)) =
+# `InterruptException` from its handler: a throw at step 2's last boundary, the
+# clock already there and nothing published (§13.4).
+struct EndInterrupter <: AbstractComponent end
+x_init(::EndInterrupter) = (q = 0.0,)
+y_types(::EndInterrupter) = (q = Float64,)
+y_state(::EndInterrupter, (; x)) = (q = x.q,)
+x_deriv(::EndInterrupter, (; x)) = (q = one(x.q),)
+end_guard(::EndInterrupter, (; x)) = x.q ≥ 0.15
+end_handler(::EndInterrupter, (; x)) =
     x.q ≥ 0.15 ? throw(InterruptException()) : (x = (q = x.q,),)
-state_events(::TopInterrupter) = (cut = StateEvent(top_guard, top_handler; localized = false),)
+state_events(::EndInterrupter) = (cut = StateEvent(end_guard, end_handler; localized = false),)
 
 # Hooks whose `settled!` raises an `InterruptException`: a throw after the
-# boundary settled and before the caller saw it, in a frame or a restore.
+# boundary settled and before the caller saw it, in a step or a restore.
 struct InterruptingSettle <: StepHooks end
 step_start!(::InterruptingSettle) = false
 settled!(::InterruptingSettle) = throw(InterruptException())
 
 # The self-interrupter under a stop request on its own ramp: the request holds
-# at frame 3's publication, the frame whose integration sent the signal.
+# at step 3's publication, the step whose integration sent the signal.
 interrupter_watched() = Group((c = SelfInterrupter(0.22), trig = Trigger(0.25),
                                stop = StopRequest(reason = "ramp at level"));
                               local_wires = ("c/q" => "trig/sig", "trig/on" => "stop/u"))
@@ -71,13 +71,13 @@ end
 diverging() = Group((div = Diverger(), con = Consumer());
                     local_wires = ("div/q" => "con/in",), input_wires = ("in" => "div/arm",))
 
-# A frame's hooks whose top throws, before the model touches any state: the
-# cursor must name the drain, never the last frame's dispatch (§13.4, D-317).
-struct ThrowingTop <: StepHooks end
-step_start!(::ThrowingTop) = error("the top hook failed")
-settled!(::ThrowingTop) = false
+# A step's hooks whose start throws, before the model touches any state: the
+# cursor must name the drain, never the last step's dispatch (§13.4, D-317).
+struct ThrowingStart <: StepHooks end
+step_start!(::ThrowingStart) = error("the start hook failed")
+settled!(::ThrowingStart) = false
 
-# A frame's hooks whose settle throws, after the boundary's stages ran: a throw
+# A step's hooks whose settle throws, after the boundary's stages ran: a throw
 # of the framework's own code outside every dispatch (§13.4, D-502).
 struct ThrowingSettle <: StepHooks end
 step_start!(::ThrowingSettle) = false
@@ -99,7 +99,7 @@ y_types(::LateInlinedThrow) = (q = Float64,)
 
 # --- §9.5's always-on check at the write (D-235) --------------------------------
 # Every fixture below conforms on the branch the probe sees at `t = 0` and
-# diverges on the one a later frame takes — the case the probe cannot reach and
+# diverges on the one a later step takes — the case the probe cannot reach and
 # the generated write refuses.
 
 struct LateInteger <: AbstractComponent end
@@ -255,26 +255,26 @@ shifting_handler(::ShiftingGuard, (; x, m)) = (m = (k = m.k + 1, at = x.q),)
 state_events(c::ShiftingGuard) = (fire = StateEvent(shifting_guard, shifting_handler; c.localized),)
 
 function failures_runtime()
-    @testset "the cursor names the last phase and no component after a quiet frame (§13.4, D-502)" begin
-        sim = Simulation(feedback_model(); Δt_frame = 1//50)
+    @testset "the cursor names the last phase and no component after a quiet step (§13.4, D-502)" begin
+        sim = Simulation(feedback_model(); h_max = 1//50)
         init!(sim, set(u = (ref = 0.0,)))
         step!(sim; t_end = 1.0)
         cursor = sim.model.exec.cursor
-        # nothing is due at these frame tops, so the boundary takes the empty due
+        # nothing is due at this step's end, so the boundary takes the empty due
         # set and its last block is the event phase's round (§6.3, §10.5, D-445)
         @test cursor.phase === :round
         # every dispatch cleared the cursor as it returned
         @test cursor.comp == 0 && cursor.fn === FN_NONE
     end
 
-    @testset "a throw in the frame's top hook names the drain, not a stale frame (§13.4, D-317)" begin
-        model = Model(diverging(); Δt_frame = 1//10)
+    @testset "a throw in the step's start hook names the drain, not a stale step (§13.4, D-317)" begin
+        model = Model(diverging(); h_max = 1//10)
         init!(model, set(u = (in = false,)))
-        frames!(model, 3)                               # the cursor holds frame 3's last dispatch
-        err = failure(() -> frame!(model, 4, ThrowingTop()))
+        steps!(model, 3)                               # the cursor holds step 3's last dispatch
+        err = failure(() -> step!(model, ThrowingStart()))
         @test err isa StepError{ErrorException}
         @test err.cursor == CursorFrame(nothing, :none, :drain, 0)
-        @test err.boundary == 3 && err.host === :loop
+        @test err.t_entry == 0.3 && err.host === :loop
         @test !model.consistent
         # An inconsistent model has no state to take, and the default linearization
         # no point to read (§12.6, §14.10, D-319).
@@ -286,21 +286,21 @@ function failures_runtime()
     end
 
     @testset "a throw outside every dispatch names the phase and no component (§13.4, D-502)" begin
-        model = Model(diverging(); Δt_frame = 1//10)
+        model = Model(diverging(); h_max = 1//10)
         init!(model, set(u = (in = false,)))
-        frames!(model, 3)
-        # The frame's stages have all returned when the settle hook throws, so
-        # the frame names the boundary's last phase and no stage of `con`,
+        steps!(model, 3)
+        # The step's stages have all returned when the settle hook throws, so
+        # the step names the boundary's last phase and no stage of `con`,
         # the last one the sweep walked.
-        err = failure(() -> frame!(model, 4, ThrowingSettle()))
+        err = failure(() -> step!(model, ThrowingSettle()))
         @test err isa StepError{ErrorException}
         @test err.cursor == CursorFrame(nothing, :none, :round, 1)
-        @test err.boundary == 3 && err.host === :loop
+        @test err.t_entry == 0.3 && err.host === :loop
     end
 
     @testset "a throw in an inlined stage names it, not the stage behind a call before it (§13.4, D-502)" begin
         sim = Simulation(Group((before = BehindCall(), late = LateInlinedThrow(), after = BehindCall()));
-                         Δt_frame = 1//10)
+                         h_max = 1//10)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 5.0))
         @test err isa StepError{Detonated}
@@ -308,40 +308,40 @@ function failures_runtime()
     end
 
     @testset "a throw mid-integration names the component, `x_deriv` and the stage (§13.4)" begin
-        sim = Simulation(fed(Tripwire(0.05), "arm"); Δt_frame = 1//10)
+        sim = Simulation(fed(Tripwire(0.05), "arm"); h_max = 1//10)
         init!(sim, set(u = (in = true,)))
         err = failure(() -> run!(sim; t_end = 5.0))
         @test err isa StepError
         @test err.cursor == CursorFrame("c", :x_deriv, :integrate, 2, 1)  # RK4's half-step evaluation, in the first attempt
-        @test err.boundary == 0 && err.t == 0.05
-        @test err.host === :loop                        # frame one, not boundary zero
+        @test err.t_entry == 0.0 && err.t == 0.05
+        @test err.host === :loop                        # step one, not boundary zero
         @test err.cause isa Tripped
         @test lifecycle(sim) === :errored
         record = termination(sim)
         @test record.source isa LoopError && record.source.exception === err   # the record retains the wrap
-        @test latest(sim).t == 0.0                      # the failed frame published nothing
+        @test latest(sim).t == 0.0                      # the failed step published nothing
     end
 
     @testset "a throw in a handler names the event round (§13.4)" begin
-        sim = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        sim = Simulation(fed(Mine(), "sig"); h_max = 1//10)
         init!(sim, set(u = (in = false,)))
-        stage!(sim, "in" => true)                       # frame 1's drain arms the guard
+        stage!(sim, "in" => true)                       # step 1's drain arms the guard
         err = failure(() -> step!(sim; t_end = 5.0))
         @test err isa StepError{Detonated}
         @test err.cursor == CursorFrame("c", :handler, :round, 1)
-        @test err.boundary == 0
+        @test err.t_entry == 0.0
 
-        # The pointer is the frame-entry index actually recorded, not a constant.
-        sim2 = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        # The pointer is the entry time actually recorded, not a constant.
+        sim2 = Simulation(fed(Mine(), "sig"); h_max = 1//10)
         init!(sim2, set(u = (in = false,)))
-        @test step!(sim2; frames = 3, t_end = 5.0) == 3
+        @test step!(sim2; steps = 3, t_end = 5.0) == 3
         stage!(sim2, "in" => true)
         err = failure(() -> step!(sim2; t_end = 5.0))
-        @test err isa StepError{Detonated} && err.boundary == 3
+        @test err isa StepError{Detonated} && err.t_entry == 0.3
     end
 
     @testset "a bundle field missed past the probe is a `BundleFieldError` species (§13.2, §13.4, D-248)" begin
-        sim = Simulation(single(LateRead()); Δt_frame = 1//100)
+        sim = Simulation(single(LateRead()); h_max = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{BundleFieldError}
@@ -351,7 +351,7 @@ function failures_runtime()
         @test lifecycle(sim) === :errored
 
         # The author's own struct, missed just as late: unmatched, so the raw throw.
-        own = Simulation(single(LateOwnMiss()); Δt_frame = 1//100)
+        own = Simulation(single(LateOwnMiss()); h_max = 1//100)
         init!(own)
         @test failure(() -> run!(own; t_end = 0.2)) isa StepError{FieldError}
     end
@@ -360,11 +360,11 @@ function failures_runtime()
         # The same mine, armed by the *authored* condition: the guard holds against
         # the not-holding prior boundary zero establishes, so the handler fires
         # inside `init!` rather than inside the loop.
-        sim = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        sim = Simulation(fed(Mine(), "sig"); h_max = 1//10)
         err = failure(() -> init!(sim, set(u = (in = true,))))
         @test err isa StepError
         @test err.cursor == CursorFrame("c", :handler, :round, 1)
-        @test err.boundary == 0 && err.t == 0.0         # frame one's pointer too…
+        @test err.t_entry == 0.0 && err.t == 0.0         # step one's pointer too…
         @test err.host === :boundary_zero               # …so the host tells them apart
         @test err.cause isa Detonated
 
@@ -385,11 +385,11 @@ function failures_runtime()
         @test d.op === :trace && d.status === :built
 
         # The reproduction is `init!` under the same condition (D-274): the same
-        # frame, the same pointer, the same host, the same cause.
-        sim2 = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        # step, the same pointer, the same host, the same cause.
+        sim2 = Simulation(fed(Mine(), "sig"); h_max = 1//10)
         reproduced = failure(() -> init!(sim2, set(u = (in = true,))))
         @test reproduced isa StepError{Detonated}
-        @test reproduced.cursor == err.cursor && reproduced.boundary == 0 && reproduced.t == err.t
+        @test reproduced.cursor == err.cursor && reproduced.t_entry == 0.0 && reproduced.t == err.t
         @test reproduced.host === :boundary_zero
         @test lifecycle(sim2) === :built
 
@@ -402,68 +402,68 @@ function failures_runtime()
     @testset "a throw in a guard trial names the localization trial (§13.4)" begin
         # Arrival, validation and the boundary rounds all sit on the grid before any
         # t* has occurred, so the off-grid guard is reachable by a trial alone.
-        sim = Simulation(single(Landmine(1.0, 0.35, 0.1)); Δt_frame = 1//10)
+        sim = Simulation(single(Landmine(1.0, 0.35, 0.1)); h_max = 1//10)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 5.0))
         @test err isa StepError{Detonated}
         @test err.cursor.path == "c" && err.cursor.fn === :guard && err.cursor.phase === :trial
         @test err.cursor.index ≥ 1
-        @test err.boundary == 3 && 0.3 < err.t < 0.4    # strictly inside the frame
+        @test err.t_entry == 0.3 && 0.3 < err.t < 0.4    # strictly inside the step
     end
 
     @testset "a throw in the arrival sweep names that phase (§13.4)" begin
-        # The same guard, told a grid it is not deployed on: every frame top is now
-        # "off the grid", so the first evaluation of the frame — the arrival sweep at
+        # The same guard, told a grid it is not deployed on: every step's end is now
+        # "off the grid", so the first evaluation of the step — the arrival sweep at
         # the segment's end — is the one that throws. The ordinal is deliberately not
         # asserted: `evaluate!` counts RHS evaluations within the phase, so the sweep
         # reads 0 and the ẋₙ₊₁ evaluation beside it 1.
-        sim = Simulation(single(Landmine(1.0, 0.35, 0.03)); Δt_frame = 1//10)
+        sim = Simulation(single(Landmine(1.0, 0.35, 0.03)); h_max = 1//10)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 5.0))
         @test err isa StepError{Detonated}
         @test err.cursor.path == "c" && err.cursor.fn === :guard &&
               err.cursor.phase === :arrival
-        @test err.boundary == 0 && err.t == 0.1         # the frame top the integrate landed on
+        @test err.t_entry == 0.0 && err.t == 0.1         # the step's end the integrate landed on
     end
 
     @testset "a throw in `s_update` or in `x_projection` names its own component (§13.4)" begin
-        sim = Simulation(fed(Sapper(), "sig"); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(fed(Sapper(), "sig"); h_max = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (in = false,)))
         stage!(sim, "in" => true)
         err = failure(() -> step!(sim; t_end = 5.0))
         @test err isa StepError{Detonated}
         @test err.cursor.path == "c" && err.cursor.fn === :s_update && err.cursor.phase === :ticks
 
-        projection_sim = Simulation(single(Primer(0.15)); Δt_frame = 1//10)
+        projection_sim = Simulation(single(Primer(0.15)); h_max = 1//10)
         init!(projection_sim)
         err = failure(() -> run!(projection_sim; t_end = 5.0))
         @test err isa StepError{Detonated}
         @test err.cursor.path == "c" && err.cursor.fn === :x_projection && err.cursor.phase === :project
-        @test err.boundary == 1                         # `q` reaches the level in frame 2
+        @test err.t_entry == 0.1                         # `q` reaches the level in step 2
     end
 
     @testset "a throw in a firing's projection names the projection, not the handler (§13.4)" begin
-        sim = Simulation(single(DetonatedOnReset()); Δt_frame = 1//10)
+        sim = Simulation(single(DetonatedOnReset()); h_max = 1//10)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 5.0))
         @test err isa StepError{Detonated}
         @test err.cursor.path == "c" && err.cursor.fn === :x_projection
         # The firing's own, not the next boundary's routine projection: `q` reaches
-        # the guard's level in frame 3, and a routine one would throw a frame later.
-        @test err.cursor.phase === :round && err.boundary == 2
+        # the guard's level in step 3, and a routine one would throw a step later.
+        @test err.cursor.phase === :round && err.t_entry == 0.2
     end
 
-    @testset "a failed frame is not counted, and the record ends at the last one (§13.4)" begin
-        sim = Simulation(fed(Tripwire(0.25), "arm"); Δt_frame = 1//10)
+    @testset "a failed step publishes nothing, and the record ends where it started (§13.4)" begin
+        sim = Simulation(fed(Tripwire(0.25), "arm"); h_max = 1//10)
         init!(sim, set(u = (in = true,)))
-        err = failure(() -> step!(sim; frames = 5, t_end = 5.0))
-        @test err isa StepError && err.boundary == 2    # frame 3 throws at its half step
+        err = failure(() -> step!(sim; steps = 5, t_end = 5.0))
+        @test err isa StepError && err.t_entry == 0.2    # step 3 throws at its half step
         @test latest(sim).t == 0.2 && termination(sim).t == 0.2
     end
 
-    @testset "an interrupt inside a model's frame leaves it not consistent and arrives wrapped (§13.4, §12.6, D-527)" begin
+    @testset "an interrupt inside a model's step leaves it not consistent and arrives wrapped (§13.4, §12.6, D-527)" begin
         # The flag says whether the stores are a settled boundary, whatever cut
-        # the frame, so the checkpoint is refused after an interrupt as after any
+        # the step, so the checkpoint is refused after an interrupt as after any
         # throw, and a restore of an earlier state is the way back.
         same_state(a, b) = a.x == b.x && a.s == b.s && a.m == b.m && a.prior == b.prior &&
                            a.t == b.t && a.t₀ == b.t₀ && same_table(a.table, b.table)
@@ -474,83 +474,83 @@ function failures_runtime()
             @test model.consistent && same_state(checkpoint(model), before)
         end
 
-        # RK4's last stage: the clock already on the frame top and `x` at a stage
-        # point, which the clock alone cannot tell from a settled top.
-        staged = Model(fed(LastStage(), "arm"); Δt_frame = 1//10)
+        # RK4's last stage: the clock already at the step's end and `x` at a stage
+        # point, which the clock alone cannot tell from a settled boundary.
+        staged = Model(fed(LastStage(), "arm"); h_max = 1//10)
         init!(staged, set(u = (in = true,)))
         before = checkpoint(staged)
-        err = failure(() -> frame!(staged, 1))
+        err = failure(() -> step!(staged))
         @test err isa StepError{InterruptException}
-        @test err.host === :loop && err.boundary == 0
+        @test err.host === :loop && err.t_entry == 0.0
         @test err.cursor == CursorFrame("c", :x_deriv, :integrate, 4, 1)
         @test staged.exec.clock.t == 0.1 && !staged.consistent
         refused_then_restored(staged, before)
 
-        # An event handler at the frame-top boundary.
-        top = Model(single(TopInterrupter()); Δt_frame = 1//10)
-        init!(top)
-        frame!(top, 1)
-        before = checkpoint(top)
-        err = failure(() -> frame!(top, 2))
+        # An event handler at the step's last boundary.
+        ended = Model(single(EndInterrupter()); h_max = 1//10)
+        init!(ended)
+        step!(ended)
+        before = checkpoint(ended)
+        err = failure(() -> step!(ended))
         @test err isa StepError{InterruptException}
-        @test err.host === :loop && err.boundary == 1
+        @test err.host === :loop && err.t_entry == 0.1
         @test err.cursor == CursorFrame("c", :handler, :round, 1)
-        @test top.exec.clock.t == 0.2 && !top.consistent
-        refused_then_restored(top, before)
+        @test ended.exec.clock.t == 0.2 && !ended.consistent
+        refused_then_restored(ended, before)
 
-        # The `settled!` hook, after the frame top settled.
-        hooked = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10)
+        # The `settled!` hook, after the step's last boundary settled.
+        hooked = Model(fed(Interrupter(), "arm"); h_max = 1//10)
         init!(hooked, set(u = (in = false,)))
         before = checkpoint(hooked)
-        err = failure(() -> frame!(hooked, 1, InterruptingSettle()))
+        err = failure(() -> step!(hooked, InterruptingSettle()))
         @test err isa StepError{InterruptException}
-        @test err.host === :loop && err.boundary == 0 && err.cursor.phase === :round
+        @test err.host === :loop && err.t_entry == 0.0 && err.cursor.phase === :round
         @test hooked.exec.clock.t == 0.1 && !hooked.consistent
         refused_then_restored(hooked, before)
     end
 
-    @testset "`frame!` refuses a model that is not consistent, before its top hook (§12.6, D-526, D-527)" begin
-        function refused(model, k)
+    @testset "`step!` refuses a model that is not consistent, before its start hook (§12.6, D-526, D-527)" begin
+        function refused(model)
             t, x = model.exec.clock.t, copy(model.exec.xbuf)
-            # `ThrowingTop` would arrive as a `StepError`, so its hook never ran
-            d = carried(@test_throws DiagnosticError{ServiceLifecycle} frame!(model, k, ThrowingTop()))
-            @test d.op === :frame! && d.status === :inconsistent && d.legal == [:consistent]
+            # `ThrowingStart` would arrive as a `StepError`, so its hook never ran
+            d = carried(@test_throws DiagnosticError{ServiceLifecycle} step!(model, ThrowingStart()))
+            @test d.op === :step! && d.status === :inconsistent && d.legal == [:consistent]
             @test !model.consistent && model.exec.clock.t == t && model.exec.xbuf == x
         end
         calm = set(u = (in = false,))
-        model = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10)
-        refused(model, 1)                               # never initialized
+        model = Model(fed(Interrupter(), "arm"); h_max = 1//10)
+        refused(model)                                  # never initialized
         # `init!` lets its hook's throw through bare
         @test failure(() -> init!(model, calm; hooks = InterruptingSettle())) isa InterruptException
-        refused(model, 1)                               # a door that threw
+        refused(model)                                  # a door that threw
 
-        # A cut frame whose clock already stands on the next frame's start, and
+        # A cut step whose clock already stands on the next step's start, and
         # the two ways back.
         init!(model, calm)
-        frame!(model, 1)
+        step!(model)
         before = checkpoint(model)
-        @test failure(() -> frame!(model, 2, InterruptingSettle())) isa StepError
+        @test failure(() -> step!(model, InterruptingSettle())) isa StepError
         @test model.exec.clock.t == 0.2
-        refused(model, 3)
+        refused(model)
         restore!(model, before)
-        frame!(model, 2)
+        step!(model)
         @test model.consistent && model.exec.clock.t == 0.2
-        @test failure(() -> frame!(model, 3, InterruptingSettle())) isa StepError
-        refused(model, 4)
+        @test failure(() -> step!(model, InterruptingSettle())) isa StepError
+        refused(model)
         init!(model, calm)
-        frame!(model, 1)
+        step!(model)
         @test model.consistent && model.exec.clock.t == 0.1
     end
 
     @testset "a restore an interrupt cuts leaves the model not consistent under host :restore (§12.6, §13.4, D-527)" begin
-        model = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10)
+        model = Model(fed(Interrupter(), "arm"); h_max = 1//10)
         init!(model, set(u = (in = false,)))
-        frames!(model, 2)
+        steps!(model, 2)
         before = checkpoint(model)
         err = failure(() -> restore!(model, before; hooks = InterruptingSettle()))
         @test err isa StepError{InterruptException}
-        @test err.host === :restore && err.boundary == 2 && err.t == 0.2
-        # a restore runs no component, and its phase is its own, never the last frame's
+        @test err.host === :restore && err.t_entry == 0.2 && err.t == 0.2
+        # a restore runs no component, and its phase is its own, never the last step's
         @test err.cursor == CursorFrame(nothing, :none, :restore, 0)
         @test !model.consistent                   # a door's throw, as `init!`'s
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(model))
@@ -558,7 +558,7 @@ function failures_runtime()
         restore!(model, before)
         @test model.consistent && checkpoint(model).t == 0.2
         # …nor the drain a fresh model's cursor starts at
-        fresh = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10)
+        fresh = Model(fed(Interrupter(), "arm"); h_max = 1//10)
         err = failure(() -> restore!(fresh, before; hooks = InterruptingSettle()))
         @test err.cursor == CursorFrame(nothing, :none, :restore, 0)
     end
@@ -567,14 +567,14 @@ function failures_runtime()
         # `Rigged` (test_lifecycle.jl) calls out inside the stepper's restore,
         # and the hooks' `settled!` throws a kind of its own after it.
         rig = Rigged()
-        model = Model(fed(Interrupter(), "arm"); Δt_frame = 1//10, algorithm = rig)
+        model = Model(fed(Interrupter(), "arm"); h_max = 1//10, algorithm = rig)
         init!(model, set(u = (in = false,)))
-        frames!(model, 2)
+        steps!(model, 2)
         before = checkpoint(model)
         rig.at_restore[] = () -> throw(DomainError(0.0, "the stepper's restore"))
         err = failure(() -> restore!(model, before; hooks = ThrowingSettle()))
         @test err isa StepError{DomainError}
-        @test err.host === :restore && err.boundary == 2 && err.t == 0.2
+        @test err.host === :restore && err.t_entry == 0.2 && err.t == 0.2
         @test err.cursor == CursorFrame(nothing, :none, :restore, 0)
         @test !model.consistent
         rig.at_restore[] = Returns(nothing)
@@ -586,25 +586,25 @@ function failures_runtime()
         # The condition starts `q` past the handler's level, so the event fires in
         # boundary zero's first round, and in the overlay's settling likewise.
         past_level = at("c", set(x = (q = 0.2,)))
-        model = Model(single(TopInterrupter()); Δt_frame = 1//10)
+        model = Model(single(EndInterrupter()); h_max = 1//10)
         err = failure(() -> init!(model, past_level))
         @test err isa StepError{InterruptException}
-        @test err.host === :boundary_zero && err.boundary == 0
+        @test err.host === :boundary_zero && err.t_entry == 0.0
         @test err.cursor == CursorFrame("c", :handler, :round, 1)
         @test !model.consistent
         init!(model)                                    # the door reopens the model
         @test model.consistent
 
-        frame!(model, 1)
+        step!(model)
         err = failure(() -> overlay!(model, past_level))
         @test err isa StepError{InterruptException}
-        @test err.host === :overlay && err.boundary == 1
+        @test err.host === :overlay && err.t_entry == 0.1
         @test !model.consistent
         init!(model)
         @test model.consistent
 
         # On a simulation the door's throw leaves it `built`, and `init!` legal again.
-        sim = Simulation(single(TopInterrupter()); Δt_frame = 1//10)
+        sim = Simulation(single(EndInterrupter()); h_max = 1//10)
         err = failure(() -> init!(sim, past_level))
         @test err isa StepError{InterruptException} && err.host === :boundary_zero
         @test lifecycle(sim) === :built
@@ -612,25 +612,25 @@ function failures_runtime()
         @test lifecycle(sim) === :initialized
     end
 
-    @testset "an interrupt thrown inside a frame ends the run errored under its StepError (§12.4, §13.4)" begin
+    @testset "an interrupt thrown inside a step ends the run errored under its StepError (§12.4, §13.4)" begin
         # The synchronous throw stands in for the one Julia forces after repeated
-        # Ctrl-C, which no test can produce. The frame's catch wraps it like any
-        # failure, and the type carries the disposition: a cut frame is a failure.
-        sim = Simulation(interrupted(); Δt_frame = 1//10)
+        # Ctrl-C, which no test can produce. The step's catch wraps it like any
+        # failure, and the type carries the disposition: a cut step is a failure.
+        sim = Simulation(interrupted(); h_max = 1//10)
         init!(sim)
-        err = failure(() -> step!(sim; frames = 5, t_end = 5.0))
+        err = failure(() -> step!(sim; steps = 5, t_end = 5.0))
         @test err isa StepError{InterruptException}
-        @test err.host === :loop && err.boundary == 2   # frame 3's first stage
+        @test err.host === :loop && err.t_entry == 0.2   # step 3's first stage
         @test lifecycle(sim) === :errored
         source = termination(sim).source
         @test source isa LoopError && source.exception === err
-        # The cut frame published nothing, so the last published boundary is final.
+        # The cut step published nothing, so the last published boundary is final.
         @test latest(sim).t == 0.2 && termination(sim).t == 0.2
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(sim))
         @test d.op === :checkpoint && d.status === :errored
 
         # Rostered, `run!` logs the failure and returns, the tail run as after any.
-        rostered = Simulation(interrupted(); Δt_frame = 1//10)
+        rostered = Simulation(interrupted(); h_max = 1//10)
         probe = TailProbe()
         attach!(rostered, probe, NoClaim())
         init!(rostered)
@@ -644,55 +644,54 @@ function failures_runtime()
         @test probe.log == [:init, :shutdown]
     end
 
-    @testset "the run's frame index advances inside the frame's guarded sequence (§13.4, §11.5, D-317)" begin
-        # A throw from the drain, the top hook's act after the index advanced:
-        # the frame is cut like any, its pointer the boundary it started from, and
-        # the index the clock's frame plus one. No fixture throws from inside the
-        # drain, so the port of the harness writer's one face is replaced in place.
-        sim = Simulation(fed(Interrupter(), "arm"); Δt_frame = 1//10)
+    @testset "a throw in the drain cuts the step before it integrates, the step counted (§13.4, §11.5, D-317)" begin
+        # The step is cut like any, its pointer the time it started from. No
+        # fixture throws from inside the drain, so the port of the harness
+        # writer's one face is replaced in place.
+        sim = Simulation(fed(Interrupter(), "arm"); h_max = 1//10)
         init!(sim, set(u = (in = false,)))
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         harness(sim).ports[1] = BrokenPort()
         stage!(sim, "in" => true)
         err = failure(() -> step!(sim))
-        @test err isa StepError{ErrorException} && err.host === :loop && err.boundary == 2
+        @test err isa StepError{ErrorException} && err.host === :loop && err.t_entry == 0.2
         @test err.cursor == CursorFrame(nothing, :none, :drain, 0)
         @test lifecycle(sim) === :errored
-        @test sim.model.exec.clock.t == 0.2 && sim.run.frame == 3
+        @test sim.model.exec.clock.t == 0.2 && sim.model.steps == 3
     end
 
     @testset "a deferred interrupt after another issuer keeps that issuer as the source (§12.1, §12.4, D-268)" begin
         sigint_raising() do
             c = HookedRamp()
-            sim = Simulation(hooked_ramp(c); Δt_frame = 1//10)
+            sim = Simulation(hooked_ramp(c); h_max = 1//10)
             sent, held = Ref(false), Ref(false)
-            # inside frame 3's mask: the stop word first, then the signal it defers
+            # inside step 3's mask: the stop word first, then the signal it defers
             c.hook[] = () -> sent[] ||
                 (sent[] = true; stop!(sim); interrupt_self(); held[] = sigint_pending())
             init!(sim)
             run!(sim; t_end = 5.0)
             @test held[] && lifecycle(sim) === :stopped   # the signal held, then taken as a stop
             @test termination(sim).source === ControlRequestedStop(:code)
-            @test latest(sim).frame == 3 && !sigint_pending()   # raised at the mask's end
+            @test latest(sim).t == 0.3 && !sigint_pending()   # raised at the mask's end
         end
     end
 
-    @testset "a signal inside a frame is deferred to its unmask: the frame publishes and counts (§12.4, D-268)" begin
+    @testset "a signal inside a step is deferred to its unmask: the step publishes and counts (§12.4, D-268)" begin
         sigint_raising() do
-            sim = Simulation(single(SelfInterrupter(0.22)); Δt_frame = 1//10)
+            sim = Simulation(single(SelfInterrupter(0.22)); h_max = 1//10)
             init!(sim)
             run!(sim; t_end = 5.0)                      # returns normally: a stop, not a failure
             @test lifecycle(sim) === :stopped
             @test termination(sim).source === ControlRequestedStop(:interrupt)
-            # Sent in frame 3's integration, raised only after its publication:
-            # the interrupted frame's own boundary is final, not its predecessor.
-            @test latest(sim).frame == 3 && termination(sim).t == latest(sim).t ≈ 0.3
+            # Sent in step 3's integration, raised only after its publication:
+            # the interrupted step's own boundary is final, not its predecessor.
+            @test latest(sim).t == 0.3 && termination(sim).t == latest(sim).t ≈ 0.3
             @test !sigint_pending()                     # taken at the unmask, nothing left
             # The count, against the synchronous carve-out's above: the
-            # interrupted frame is one advanced.
-            sim2 = Simulation(single(SelfInterrupter(0.22)); Δt_frame = 1//10)
+            # interrupted step is one advanced.
+            sim2 = Simulation(single(SelfInterrupter(0.22)); h_max = 1//10)
             init!(sim2)
-            @test step!(sim2; frames = 5, t_end = 5.0) == 3
+            @test step!(sim2; steps = 5, t_end = 5.0) == 3
             @test termination(sim2).source === ControlRequestedStop(:interrupt)
             @test !sigint_pending()
         end
@@ -700,160 +699,160 @@ function failures_runtime()
 
     @testset "a deferred interrupt yields to a stop request holding at the same publication (§12.4, §13.5, D-268)" begin
         sigint_raising() do
-            sim = Simulation(interrupter_watched(); Δt_frame = 1//10)
+            sim = Simulation(interrupter_watched(); h_max = 1//10)
             init!(sim)
             run!(sim; t_end = 5.0)
             @test termination(sim).source === ModelRequestedStop("stop", :y, "ramp at level")
-            @test latest(sim).frame == 3 && !sigint_pending()
-            # With the request ignored the same frame ends on the interrupt.
-            unwatched = Simulation(interrupter_watched(); Δt_frame = 1//10)
+            @test latest(sim).t == 0.3 && !sigint_pending()
+            # With the request ignored the same step ends on the interrupt.
+            unwatched = Simulation(interrupter_watched(); h_max = 1//10)
             init!(unwatched)
             run!(unwatched; t_end = 5.0, ignore_stop_requests = :all)
             @test termination(unwatched).source === ControlRequestedStop(:interrupt)
-            @test latest(unwatched).frame == 3 && !sigint_pending()
+            @test latest(unwatched).t == 0.3 && !sigint_pending()
         end
     end
 
-    @testset "a frame that throws with a signal pending ends errored under its own StepError (§12.4, §13.4, D-268)" begin
+    @testset "a step that throws with a signal pending ends errored under its own StepError (§12.4, §13.4, D-268)" begin
         sigint_raising() do
-            sim = Simulation(single(SelfInterrupter(0.22; throws = true)); Δt_frame = 1//10)
+            sim = Simulation(single(SelfInterrupter(0.22; throws = true)); h_max = 1//10)
             init!(sim)
             err = failure(() -> run!(sim; t_end = 5.0))
-            @test err isa StepError{Exploded} && err.boundary == 2
+            @test err isa StepError{Exploded} && err.t_entry == 0.2
             @test lifecycle(sim) === :errored
             @test termination(sim).source isa LoopError &&
                   termination(sim).source.exception isa StepError{Exploded}
-            @test latest(sim).frame == 2                # the failed frame published nothing
+            @test latest(sim).t == 0.2                # the failed step published nothing
             @test !sigint_pending()                     # consumed at the catch, never raised
         end
     end
 
-    @testset "the rendering states the frame and the reproduction (§13.4, §13.2)" begin
-        sim = Simulation(fed(Tripwire(0.05), "arm"); Δt_frame = 1//10)
+    @testset "the rendering states the step and the reproduction (§13.4, §13.2)" begin
+        sim = Simulation(fed(Tripwire(0.05), "arm"); h_max = 1//10)
         init!(sim, set(u = (in = true,)))
         err = failure(() -> run!(sim; t_end = 5.0))
         rendered = sprint(showerror, err)
         @test occursin("`c`", rendered) && occursin("x_deriv", rendered) &&
               occursin("stage 2", rendered)
-        # The recipe follows the host (D-223, D-274). Frame one's failure takes the
+        # The recipe follows the host (D-223, D-274). Step one's failure takes the
         # general recipe at pointer 0, the halt restoring the header…
-        @test occursin("replay!(sim2, trc); step!(sim2; t_to = 0.0); step!(sim2) reproduces it",
+        @test occursin("replay!(sim2, trc); step!(sim2; t_until = 0.0); step!(sim2) reproduces it",
                        rendered) && !occursin("init!", rendered)
         # …and boundary zero's, on the same pointer, takes `init!`: no trace to
         # replay, and the `step!` it would refuse is not named.
-        zero_sim = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        zero_sim = Simulation(fed(Mine(), "sig"); h_max = 1//10)
         zero_rendered =
             sprint(showerror, failure(() -> init!(zero_sim, set(u = (in = true,)))))
         @test occursin("init!(sim2, condition) under the same condition reproduces it",
                        zero_rendered)
         @test !occursin("replay!", zero_rendered) && !occursin("step!", zero_rendered)
         # …and a settling's, under `overlay!`, names that door on the stopped state (D-429).
-        armed_sim = Simulation(fed(Mine(), "sig"); Δt_frame = 1//10)
+        armed_sim = Simulation(fed(Mine(), "sig"); h_max = 1//10)
         init!(armed_sim, set(u = (in = false,)))
-        step!(armed_sim; frames = 2)
+        step!(armed_sim; steps = 2)
         overlay_rendered =
             sprint(showerror, failure(() -> overlay!(armed_sim, set(u = (in = true,)))))
         @test occursin("overlay!(sim2, condition) on the same stopped state reproduces it",
                        overlay_rendered)
         @test !occursin("replay!", overlay_rendered) && !occursin("init!", overlay_rendered)
-        # …and a restore's, which runs no phase of a frame, names the boundary and
+        # …and a restore's, which runs no phase of a step, names its time and
         # `restore!` of the same checkpoint (§12.6).
         restore_rendered = sprint(showerror, StepError(CursorFrame(nothing, :none, :drain, 0),
-                                                       0.2, 2, 0.2, :restore, Tripped()))
-        @test startswith(restore_rendered, "StepError: restoring boundary 2 (t = 0.2):")
+                                                       0.2, 0.2, :restore, Tripped()))
+        @test startswith(restore_rendered, "StepError: restoring the state at t = 0.2 (t = 0.2):")
         @test occursin("restore!(sim2, cp) of the same checkpoint reproduces it",
                        restore_rendered)
         @test !occursin("drain", restore_rendered) && !occursin("replay!", restore_rendered)
         # An interrupt is no failure a rerun repeats: the line says so and names the
-        # door that resumes from the pointer, the frame's or the restore's (§12.4).
+        # door that resumes from the pointer, the step's or the restore's (§12.4).
         cut_rendered = sprint(showerror, StepError(CursorFrame("c", :x_deriv, :integrate, 4),
-                                                   0.1, 0, 0.0, :loop, InterruptException()))
-        @test occursin("an interrupt cut the frame, so nothing reproduces it; " *
-                       "replay!(sim2, trc); step!(sim2; t_to = 0.0) resumes from the boundary " *
+                                                   0.1, 0.0, :loop, InterruptException()))
+        @test occursin("an interrupt cut the step, so nothing reproduces it; " *
+                       "replay!(sim2, trc); step!(sim2; t_until = 0.0) resumes from the boundary " *
                        "it started at", cut_rendered)
         @test !occursin("step!(sim2)", cut_rendered)
-        cut_restore = sprint(showerror, StepError(CursorFrame(nothing, :none, :drain, 0), 0.2, 2, 0.2,
+        cut_restore = sprint(showerror, StepError(CursorFrame(nothing, :none, :drain, 0), 0.2, 0.2,
                                                   :restore, InterruptException()))
         @test occursin("an interrupt cut the restore, so nothing reproduces it; " *
-                       "restore!(sim2, cp) of the same checkpoint resumes from boundary 2",
+                       "restore!(sim2, cp) of the same checkpoint resumes from t = 0.2",
                        cut_restore)
         # …and boundary zero's and the settling's name their own door (D-441).
-        cut_zero = sprint(showerror, StepError(CursorFrame("c", :handler, :round, 1), 0.0, 0, 0.0,
+        cut_zero = sprint(showerror, StepError(CursorFrame("c", :handler, :round, 1), 0.0, 0.0,
                                                :boundary_zero, InterruptException()))
         @test occursin("an interrupt cut boundary zero, so nothing reproduces it; " *
                        "init!(sim2, condition) under the same condition runs it again", cut_zero)
-        cut_overlay = sprint(showerror, StepError(CursorFrame("c", :handler, :round, 1), 0.1, 1, 0.1,
+        cut_overlay = sprint(showerror, StepError(CursorFrame("c", :handler, :round, 1), 0.1, 0.1,
                                                   :overlay, InterruptException()))
         @test occursin("an interrupt cut the settling, so nothing reproduces it; " *
                        "overlay!(sim2, condition) on the same stopped state runs it again",
                        cut_overlay)
         @test !occursin("replay!", cut_zero) && !occursin("replay!", cut_overlay)
-        # A service runs no frame: its line names the service, the evaluation and
+        # A service runs no step: its line names the service, the evaluation and
         # the boundary its scratch stood at, and the same call reproduces it.
         trim_rendered = sprint(showerror, StepError(CursorFrame("c", :x_deriv, :evaluation, 3),
-                                                    0.25, 0, 0.25, :trim, Tripped()))
+                                                    0.25, 0.25, :trim, Tripped()))
         @test startswith(trim_rendered,
-                         "StepError: in `c` x_deriv, evaluation 3 of trim! at boundary 0 (t = 0.25):")
+                         "StepError: in `c` x_deriv, evaluation 3 of trim! (t = 0.25):")
         @test occursin("trim!(sim2, problem; baseline, t0) with the same arguments reproduces it",
                        trim_rendered)
         linearize_rendered = sprint(showerror, StepError(CursorFrame("c", :y_state, :evaluation, 2),
-                                                         0.2, 2, 0.2, :linearize, Tripped()))
+                                                         0.2, 0.2, :linearize, Tripped()))
         @test startswith(linearize_rendered,
-                         "StepError: in `c` y_state, evaluation 2 of linearize at boundary 2 (t = 0.2):")
+                         "StepError: in `c` y_state, evaluation 2 of linearize (t = 0.2):")
         @test occursin("linearize(sim2, tap_set; about, t0) at the same operating point reproduces it",
                        linearize_rendered)
-        cut_trim = sprint(showerror, StepError(CursorFrame("c", :x_deriv, :evaluation, 3), 0.0, 0, 0.0,
+        cut_trim = sprint(showerror, StepError(CursorFrame("c", :x_deriv, :evaluation, 3), 0.0, 0.0,
                                                :trim, InterruptException()))
         @test occursin("an interrupt cut the trim, so nothing reproduces it; " *
                        "trim!(sim2, problem; baseline, t0) with the same arguments runs it again",
                        cut_trim)
-        cut_linearize = sprint(showerror, StepError(CursorFrame("c", :x_deriv, :evaluation, 1), 0.2, 2, 0.2,
+        cut_linearize = sprint(showerror, StepError(CursorFrame("c", :x_deriv, :evaluation, 1), 0.2, 0.2,
                                                     :linearize, InterruptException()))
         @test occursin("an interrupt cut the linearization, so nothing reproduces it; " *
                        "linearize(sim2, tap_set; about, t0) at the same operating point runs it again",
                        cut_linearize)
         for rendered in (trim_rendered, linearize_rendered, cut_trim, cut_linearize)
-            @test !occursin("of the frame", rendered) && !occursin("replay!", rendered)
+            @test !occursin("of the step", rendered) && !occursin("replay!", rendered)
         end
 
         # A `Diagnostic` cause renders as its logline: the kind name leads, and the
         # leaf the sweep named is in the line.
-        diverging_sim = Simulation(diverging(); Δt_frame = 1//10)
+        diverging_sim = Simulation(diverging(); h_max = 1//10)
         init!(diverging_sim, set(u = (in = true,)))
         diverging_rendered =
             sprint(showerror, failure(() -> step!(diverging_sim; t_end = 5.0)))
         @test occursin("NonfiniteState", diverging_rendered) &&
               occursin("`q`", diverging_rendered)
         # …and the sweep is no stage: the integrate phase renders bare at index 0.
-        @test occursin("integration of the frame", diverging_rendered) &&
+        @test occursin("integration of the step", diverging_rendered) &&
               !occursin("stage 0", diverging_rendered)
 
-        # A frame whose cursor named no component drops the clause entirely: `""` is
+        # A step whose cursor named no component drops the clause entirely: `""` is
         # a bare-leaf build's *own* root component, and "the root component" would
         # name a component where the cursor named none.
-        none = StepError(CursorFrame(nothing, :none, :drain, 0), 0.3, 3, 0.3, :loop, Tripped())
+        none = StepError(CursorFrame(nothing, :none, :drain, 0), 0.3, 0.3, :loop, Tripped())
         none_rendered = sprint(showerror, none)
-        @test occursin("StepError: drain of the frame from boundary 3", none_rendered)
+        @test occursin("StepError: drain of the step from t = 0.3", none_rendered)
         # …and away from zero the recipe is the general one, halt then step.
-        @test occursin("replay!(sim2, trc); step!(sim2; t_to = 0.3); step!(sim2)",
+        @test occursin("replay!(sim2, trc); step!(sim2; t_until = 0.3); step!(sim2)",
                       none_rendered)
         @test !occursin("root component", none_rendered) && !occursin(" in ", none_rendered)
 
         # An unrecognized phase renders as itself, never as another phase's spelling.
-        odd = StepError(CursorFrame("c", :x_deriv, :nowhere, 0), 0.3, 3, 0.3, :loop, Tripped())
-        @test occursin("nowhere of the frame", sprint(showerror, odd))
+        odd = StepError(CursorFrame("c", :x_deriv, :nowhere, 0), 0.3, 0.3, :loop, Tripped())
+        @test occursin("nowhere of the step", sprint(showerror, odd))
 
         # D-225's bound: a bare value is no cause the carrier admits.
-        @test_throws MethodError StepError(CursorFrame(nothing, :none, :drain, 0), 0.3, 3, 0.3, :loop,
+        @test_throws MethodError StepError(CursorFrame(nothing, :none, :drain, 0), 0.3, 0.3, :loop,
                                            "oops")
     end
 
-    @testset "a bare value thrown inside a frame clears the model's flag, the carrier lost (§13.4, D-441, D-527)" begin
+    @testset "a bare value thrown inside a step clears the model's flag, the carrier lost (§13.4, D-441, D-527)" begin
         # The constructor refuses the bare value, so its `MethodError` is what
-        # propagates; the flag was written first, so the frame is a failure.
-        bare = Model(single(BareThrower()); Δt_frame = 1//10)
-        init!(bare); frame!(bare, 1)
-        @test failure(() -> frame!(bare, 2)) isa MethodError
+        # propagates; the flag was written first, so the step is a failure.
+        bare = Model(single(BareThrower()); h_max = 1//10)
+        init!(bare); step!(bare)
+        @test failure(() -> step!(bare)) isa MethodError
         @test !bare.consistent
     end
 
@@ -861,43 +860,42 @@ function failures_runtime()
         # Appendix C's payloads are `Float64` and the clock under a `D8` activation
         # is a `Dual`, which `Float64` has no method for: the framing is what would
         # throw a `MethodError` over the model's own failure, losing the cause.
-        # The model's frame hosts the catch: stepped under no hooks, it throws the
+        # The model's step hosts the catch: stepped under no hooks, it throws the
         # carrier and marks itself inconsistent (D-317).
-        dual_model = Model(fed(Tripwire(0.05), "arm"), D8; Δt_frame = 1//10)
+        dual_model = Model(fed(Tripwire(0.05), "arm"), D8; h_max = 1//10)
         init!(dual_model, set(u = (in = true,)))
-        err = failure(() -> frames!(dual_model, 5))
+        err = failure(() -> steps!(dual_model, 5))
         @test err isa StepError{Tripped}
         @test err.cursor == CursorFrame("c", :x_deriv, :integrate, 2, 1)
-        @test err.t == 0.05 && err.boundary == 0 && err.host === :loop
+        @test err.t == 0.05 && err.t_entry == 0.0 && err.host === :loop
         @test !dual_model.consistent
 
         # The sweep's own species too: `isfinite` is defined on a `Dual`, the value
         # rides as the `Dual` it is, and the payload times are seconds either way.
-        diverging_model = Model(diverging(), D8; Δt_frame = 1//10)
+        diverging_model = Model(diverging(), D8; h_max = 1//10)
         init!(diverging_model, set(u = (in = true,)))
-        err = failure(() -> frames!(diverging_model, 1))
+        err = failure(() -> steps!(diverging_model, 1))
         @test err isa StepError{NonfiniteState}
         # the species rule unwrapped the carrier
         @test !(err.cause isa DiagnosticError)
         @test err.cause.path == "div" && err.cause.leaf == "q" &&
               isnan(err.cause.value)
-        @test err.t == 0.1 && err.cause.t == 0.1 &&
-              err.cause.boundary == 0
-        @test err.boundary == 0 && err.host === :loop   # frame one's sweep, from the loop
+        @test err.t == 0.1 && err.cause.t == 0.1
+        @test err.t_entry == 0.0 && err.host === :loop   # step one's sweep, from the loop
         @test diagnostic(err) === err.cause
     end
 
     @testset "the sweep names the diverging component, never its downstream (§13.4, D-157)" begin
-        sim = Simulation(diverging(); Δt_frame = 1//10)
+        sim = Simulation(diverging(); h_max = 1//10)
         init!(sim, set(u = (in = false,)))
         @test step!(sim; t_end = 5.0) == 1
-        stage!(sim, "in" => true)                       # frame 2's drain arms the RHS
+        stage!(sim, "in" => true)                       # step 2's drain arms the RHS
         err = failure(() -> step!(sim; t_end = 5.0))
         @test err isa StepError{NonfiniteState}
         d = err.cause
         @test d.path == "div" && d.leaf == "q" && isnan(d.value)
-        @test d.boundary == 1 && d.t ≈ 0.2
-        @test err.boundary == 1 && err.t ≈ 0.2          # the frame from boundary 1, at its top
+        @test d.t ≈ 0.2
+        @test err.t_entry == 0.1 && err.t ≈ 0.2          # the step from 0.1, at its end
         # The sweep is the boundary's first act: the cursor is still the integrate's,
         # named at the block's owner and at no function, and neither `div`'s own
         # `x_projection` nor `con`'s lookup has run on the NaN.
@@ -907,65 +905,50 @@ function failures_runtime()
         @test !(err.cause isa DomainError) && d.path != "con"
         @test lifecycle(sim) === :errored
         # A bare state's leaf is named by its field `x` (D-438).
-        bare = Model(bare_world(); Δt_frame = 1//10, Δt_base = 1//10)
+        bare = Model(bare_world(); h_max = 1//10, Δt_base = 1//10)
         init!(bare, set(u = (u = NaN, p = 0.0)))
-        err = failure(() -> frames!(bare, 1))
+        err = failure(() -> steps!(bare, 1))
         @test err isa StepError{NonfiniteState} && err.cause.path == "acc" && err.cause.leaf == "x"
     end
 
-    @testset "a nonfinite state under subcycling names the frame its step lies in (§13.4, D-445)" begin
-        sim = Simulation(diverging(); Δt_frame = 1//10, h_max = 1//40)
-        init!(sim, set(u = (in = false,)))
-        step!(sim; frames = 3)
-        stage!(sim, "in" => true)                       # frame 4's drain arms the RHS
-        err = failure(() -> step!(sim; frames = 2))
-        @test err isa StepError{NonfiniteState}
-        # The clock at frame 4's first step end rounds to the top that ended
-        # frame 3, and the payload still names frame 4, the frame from boundary
-        # 3, as the carrier does.
-        Δt_frame, h = Float64(sim.model.deployment.Δt_frame), Float64(1//40)
-        @test err.cause.boundary == 3 && err.boundary == 3
-        @test err.cause.t ≈ 3 * Δt_frame + 1 * h
-    end
-
-    @testset "the sweep covers a localized frame's remainder segment (§13.4, D-157)" begin
-        # `q` crosses 0.15 inside frame 2; the handler latches, and the remainder
-        # segment from t* to the frame top is the integrate that diverges.
-        sim = Simulation(single(LateDiverger(1.0, 0.15)); Δt_frame = 1//10)
+    @testset "the sweep covers a localized step's remainder substep (§13.4, D-157)" begin
+        # `q` crosses 0.15 inside step 2; the handler latches, and the remainder
+        # substep from t* to the step's end is the integrate that diverges.
+        sim = Simulation(single(LateDiverger(1.0, 0.15)); h_max = 1//10)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 5.0))
         @test err isa StepError{NonfiniteState}
         @test err.cause.path == "c" && err.cause.leaf == "q" && isnan(err.cause.value)
         @test err.cursor.phase === :integrate && err.cursor.path == "c"
-        @test err.boundary == 1 && err.t ≈ 0.2          # the frame top, past the t* at 0.15
-        @test err.cause.t ≈ 0.2 && err.cause.boundary == 1
+        @test err.t_entry == 0.1 && err.t ≈ 0.2          # the step's end, past the t* at 0.15
+        @test err.cause.t ≈ 0.2
     end
 end
 
 # §13.4's reproduction, end to end: a staged session that fails, the pointer its
 # error names, and the same failure on a fresh twin one `step!` past the halt.
-# The stage arms the failing frame *itself* — the batch is drained at that
-# frame's own top and recorded at its ordinal, so the record the reproduction
+# The stage arms the failing step *itself* — the batch is drained at that
+# step's own start and recorded at its time, so the record the reproduction
 # needs is the one past the halt, which is what the `:replay` mode keeps a
 # consumer for (§12.7, D-218).
 function reproduction(model, quiet::Int)
-    sim = Simulation(model; Δt_frame = 1//10)
+    sim = Simulation(model; h_max = 1//10)
     init!(sim, set(u = (in = false,)))
-    quiet > 0 && step!(sim; frames = quiet, t_end = 5.0)   # the quiet frames before it
-    stage!(sim, "in" => true)                       # drained at the failing frame's top
+    quiet > 0 && step!(sim; steps = quiet, t_end = 5.0)   # the quiet steps before it
+    stage!(sim, "in" => true)                       # drained at the failing step's start
     failure(() -> step!(sim; t_end = 5.0))
     err = termination(sim).source.exception
-    sim2 = Simulation(model; Δt_frame = 1//10)
+    sim2 = Simulation(model; h_max = 1//10)
     init!(sim2, set(u = (in = false,)))
     replay!(sim2, trace(sim))
-    step!(sim2; t_to = err.t_entry, t_end = 5.0)
+    step!(sim2; t_until = err.t_entry, t_end = 5.0)
     @test lifecycle(sim2) === :initialized          # the pointer is always a legal halt
     @test mode(sim2) === :replay                    # …with the recording still ahead of it
-    @test sim2.run.frame == err.boundary
+    @test sim2.model.exec.clock.t === err.t_entry
     twin_err = failure(() -> step!(sim2; t_end = 5.0))
     @test twin_err isa StepError
     @test twin_err.cursor == err.cursor && twin_err.t == err.t &&
-          twin_err.boundary == err.boundary
+          twin_err.t_entry == err.t_entry
     @test twin_err.host == err.host
     @test typeof(twin_err.cause) === typeof(err.cause)
     @test lifecycle(sim2) === :errored
@@ -975,87 +958,85 @@ end
 
 function failures_pointer_twin()
     @testset "the error's pointer reproduces the failure on a fresh twin (§13.4, §12.7)" begin
-        # An ordinary cause: the RHS throws at frame 4's half step, armed by that
-        # frame's own drain.
+        # An ordinary cause: the RHS throws at step 4's half step, armed by that
+        # step's own drain.
         err = reproduction(fed(Tripwire(0.35), "arm"), 3)
-        @test err.cause isa Tripped && err.boundary == 3
+        @test err.cause isa Tripped && err.t_entry == 0.3
         @test err.cursor == CursorFrame("c", :x_deriv, :integrate, 2, 1)
 
         # And the nonfinite species, which the sweep raises rather than model code.
         err = reproduction(diverging(), 1)
         @test err.cause isa NonfiniteState && err.cause.path == "div"
-        @test err.boundary == 1               # frame 2's own drain armed it
+        @test err.t_entry == 0.1               # step 2's own drain armed it
 
-        # Frame one, at the pointer boundary zero shares (D-274): the halt at 0
-        # restores the header and runs no boundary zero, so frame one's record is
-        # still ahead and `step!` re-executes that frame.
+        # Step one, at the pointer boundary zero shares (D-274): the halt at 0
+        # restores the header and runs no boundary zero, so step one's record is
+        # still ahead and `step!` re-executes that step.
         err = reproduction(fed(Tripwire(0.05), "arm"), 0)
-        @test err.cause isa Tripped && err.boundary == 0 && err.host === :loop
+        @test err.cause isa Tripped && err.t_entry == 0.0 && err.host === :loop
         @test err.cursor == CursorFrame("c", :x_deriv, :integrate, 2, 1)
-        @test err.t == 0.05                   # inside frame one
+        @test err.t == 0.05                   # inside step one
         err = reproduction(diverging(), 0)
-        @test err.cause isa NonfiniteState && err.boundary == 0 && err.host === :loop
-        @test err.t == 0.1                    # frame one's own top
+        @test err.cause isa NonfiniteState && err.t_entry == 0.0 && err.host === :loop
+        @test err.t == 0.1                    # step one's own end
 
-        # From a trace that opens past frame 0, the recipe's instant still names
-        # the failing frame's entry.
-        sim = Simulation(fed(Tripwire(0.35), "arm"); Δt_frame = 1//10)
+        # From a trace that opens past 0, the recipe's instant still names
+        # the failing step's entry.
+        sim = Simulation(fed(Tripwire(0.35), "arm"); h_max = 1//10)
         init!(sim, set(u = (in = false,)))
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         restore!(sim, checkpoint(sim))
         step!(sim)
         stage!(sim, "in" => true)
         err = failure(() -> step!(sim))
-        @test err.boundary == 3 && err.t_entry === 0.3
-        twin = Simulation(fed(Tripwire(0.35), "arm"); Δt_frame = 1//10)
+        @test err.t_entry === 0.3
+        twin = Simulation(fed(Tripwire(0.35), "arm"); h_max = 1//10)
         replay!(twin, trace(sim))
-        @test step!(twin; t_to = err.t_entry) == 1 && twin.run.frame == 3
+        @test step!(twin; t_until = err.t_entry) == 1 && twin.model.exec.clock.t === 0.3
         twin_err = failure(() -> step!(twin))
         @test twin_err.t == err.t && twin_err.cursor == err.cursor
     end
 
-    @testset "`frames` and `t_to` count grid boundaries, not base ticks (§12.7, §13.4)" begin
-        grid() = Simulation(feedback_model(); Δt_frame = 1//10, Δt_base = 1//5)
+    @testset "`steps` and `t_until` count steps, not base ticks (§12.7, §13.4)" begin
+        grid() = Simulation(feedback_model(); h_max = 1//10, Δt_base = 1//5)
         sim = grid()
         init!(sim, set(u = (ref = 1.0,)))
         stage!(sim, "ref" => 2.0)
-        @test step!(sim; frames = 6, t_end = 5.0) == 6
+        @test step!(sim; steps = 6, t_end = 5.0) == 6
         trc = trace(sim)
-        @test trc.frames == 6
+        @test trc.last_drain === 0.5 && trc.last_boundary === 0.6
 
         sim2 = grid()
         init!(sim2, set(u = (ref = 0.0,)))
         replay!(sim2, trc)
-        step!(sim2; frames = 3, t_end = 5.0)
+        step!(sim2; steps = 3, t_end = 5.0)
         @test lifecycle(sim2) === :initialized
-        @test sim2.run.frame == 3                # the halt is at `k`, never at `k · n`
-        @test 3 * sim2.model.deployment.Δt_frame / sim2.model.deployment.Δt_base ≈ 1.5   # an off-tick frame top here
+        @test sim2.model.exec.clock.t === 0.3    # the third step's end, off the base ticks
         cells = logged_cells(sim)
-        @test same_trajectory(logged_cells(sim2), retained_part(cells, cells.frame .≤ 3))
+        @test same_trajectory(logged_cells(sim2), retained_part(cells, cells.t .≤ 0.3))
 
-        # `t_to` counts the same boundaries: 0.3 is boundary 3's own time here,
-        # off-tick and three grid steps in, not the base tick three ticks in (D-561).
+        # `t_until` halts at the same step's end, not at the base tick after it (D-561).
         sim4 = grid()
         init!(sim4, set(u = (ref = 0.0,)))
         replay!(sim4, trc)
-        step!(sim4; t_to = 0.3)
-        @test sim4.run.frame == 3
+        @test step!(sim4; t_until = 0.3) == 3
+        @test sim4.model.exec.clock.t === 0.3
 
-        # The range is the recording's frame count, so one frame past it is cut.
+        # The range is the recording's steps, so one step past it is cut.
         sim3 = grid()
         replay!(sim3, trc)
-        @test step!(sim3; frames = trc.frames + 1) == trc.frames
+        @test step!(sim3; steps = 7) == 6
         @test lifecycle(sim3) === :initialized && mode(sim3) === :live
     end
 end
 
 # --- §9.5's always-on conformance check (D-235) ---------------------------------
-# The probe validates one branch; the write holds every frame's return to the
+# The probe validates one branch; the write holds every step's return to the
 # type of the cells it writes, decided when the write's method is generated.
 
 function failures_conformance()
     @testset "an integer port on a late branch is refused at the write (§9.5)" begin
-        sim = Simulation(single(LateInteger()); Δt_frame = 1//100)
+        sim = Simulation(single(LateInteger()); h_max = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1068,7 +1049,7 @@ function failures_conformance()
     end
 
     @testset "a mutable static array on a late branch is refused at the write (§9.5, D-238)" begin
-        sim = Simulation(single(LateMutable()); Δt_frame = 1//100)
+        sim = Simulation(single(LateMutable()); h_max = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1081,7 +1062,7 @@ function failures_conformance()
     end
 
     @testset "an extra and a missing port on a late branch are key-set failures (§9.5)" begin
-        sim = Simulation(single(LateExtraPort()); Δt_frame = 1//100)
+        sim = Simulation(single(LateExtraPort()); h_max = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1089,7 +1070,7 @@ function failures_conformance()
         @test Set(err.cause.observed_fields) == Set([:q, :extra])
         @test err.cause.declared_fields == [:q]
 
-        sim2 = Simulation(single(LateMissingPort()); Δt_frame = 1//100)
+        sim2 = Simulation(single(LateMissingPort()); h_max = 1//100)
         init!(sim2)
         err = failure(() -> run!(sim2; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1099,7 +1080,7 @@ function failures_conformance()
     end
 
     @testset "a late branch's value under a named contract is a return-type failure (§9.5, D-437)" begin
-        sim = Simulation(single(LateScalarPort()); Δt_frame = 1//100)
+        sim = Simulation(single(LateScalarPort()); h_max = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1109,7 +1090,7 @@ function failures_conformance()
     end
 
     @testset "a bare port's `NamedTuple` is one value, refused with its fields reordered (§9.5, D-437)" begin
-        sim = Simulation(single(ReorderedBarePort()); Δt_frame = 1//100)
+        sim = Simulation(single(ReorderedBarePort()); h_max = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1120,13 +1101,13 @@ function failures_conformance()
     end
 
     @testset "the names are the pairing, at the port write and the state write (§9.5)" begin
-        sim = Simulation(single(ScrambledPorts()); Δt_frame = 1//100)
+        sim = Simulation(single(ScrambledPorts()); h_max = 1//100)
         init!(sim)
         run!(sim; t_end = 0.05)
         @test signal(sim, "c", :a) == 1.0
         @test signal(sim, "c", :b) == 2.0
 
-        rate_sim = Simulation(single(ScrambledRate()); Δt_frame = 1//100)
+        rate_sim = Simulation(single(ScrambledRate()); h_max = 1//100)
         init!(rate_sim)
         run!(rate_sim; t_end = 0.1)
         @test signal(rate_sim, "c", :pa) ≈ 1.1    # ȧ = 1, over 0.1 s
@@ -1134,7 +1115,7 @@ function failures_conformance()
     end
 
     @testset "an integer derivative leaf on a late branch is refused (§7.1, §9.5)" begin
-        sim = Simulation(single(LateIntegerRate()); Δt_frame = 1//100)
+        sim = Simulation(single(LateIntegerRate()); h_max = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1146,7 +1127,7 @@ function failures_conformance()
     end
 
     @testset "an integer projection leaf on a late branch is refused (§9.3, §9.5)" begin
-        sim = Simulation(single(LateIntegerProjection()); Δt_frame = 1//100)
+        sim = Simulation(single(LateIntegerProjection()); h_max = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1159,9 +1140,9 @@ function failures_conformance()
     end
 
     @testset "the constant branch embeds as a zero-partial at the write (§9.5, D-235)" begin
-        dual_model = Model(single(DecayingBranch()), D8; Δt_frame = 1//100)
+        dual_model = Model(single(DecayingBranch()), D8; h_max = 1//100)
         init!(dual_model)
-        frames!(dual_model, 20)                 # `run!` to 0.2; `a` decays under 0.5 mid-run
+        steps!(dual_model, 20)                 # `run!` to 0.2; `a` decays under 0.5 mid-run
         value = signal(dual_model, "c", :q)
         @test value isa D8
         @test ForwardDiff.value(value) == 0.0
@@ -1169,7 +1150,7 @@ function failures_conformance()
     end
 
     @testset "a discrete successor of another type on a late tick is refused (§9.5)" begin
-        sim = Simulation(single(LateSuccessor()); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(single(LateSuccessor()); h_max = 1//100, Δt_base = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1181,7 +1162,7 @@ function failures_conformance()
     end
 
     @testset "a mode write of another type on the second firing is refused (§5.2, §9.5)" begin
-        sim = Simulation(single(LateMode()); Δt_frame = 1//100)
+        sim = Simulation(single(LateMode()); h_max = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1194,7 +1175,7 @@ function failures_conformance()
     end
 
     @testset "a mode write that is not a NamedTuple on the second firing is refused (§5.2, §9.5)" begin
-        sim = Simulation(single(LateModeScalar()); Δt_frame = 1//100)
+        sim = Simulation(single(LateModeScalar()); h_max = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1206,7 +1187,7 @@ function failures_conformance()
     end
 
     @testset "a handler that returns no NamedTuple on the second firing is refused (§5.2, §9.5)" begin
-        sim = Simulation(single(LateHandlerReturn()); Δt_frame = 1//100)
+        sim = Simulation(single(LateHandlerReturn()); h_max = 1//100)
         init!(sim)
         err = failure(() -> run!(sim; t_end = 0.2))
         @test err isa StepError{ConformanceFailure}
@@ -1222,7 +1203,7 @@ function failures_conformance()
                                          (LateHandlerKey((m = (k = 2,), z = 1.0)), :z, [:m]),
                                          (LateHandlerKey((x = (q = 1.0,),)), :x, [:m]),
                                          (LateUndeclaredMode(), :m, [:x]))
-            sim = Simulation(single(component); Δt_frame = 1//100)
+            sim = Simulation(single(component); h_max = 1//100)
             init!(sim)
             err = failure(() -> run!(sim; t_end = 0.2))
             @test err isa StepError{HandlerReturnKey}
@@ -1250,7 +1231,7 @@ function failures_conformance()
                 (localized(nothing), true, Nothing, :arrival),
                 (localized(missing), true, Missing, :arrival),
                 (trial(true), true, Bool, :trial), (trial(false), true, Bool, :trial))
-            sim = Simulation(fed(ShiftingGuard(guard, policy), "arm"); Δt_frame = 1//10)
+            sim = Simulation(fed(ShiftingGuard(guard, policy), "arm"); h_max = 1//10)
             init!(sim, set(u = (in = false,)))
             err = failure(() -> run!(sim; t_end = 1.0))
             @test err isa StepError{GuardForm}
@@ -1264,14 +1245,14 @@ function failures_conformance()
     @testset "a guard's form is held at boundary zero, at the θ = 0 validation and in replay (§9.5, §10.4, §14.5)" begin
         for (guard, policy, observed) in (((q, arm) -> arm ? q - 0.53 : false, false, Float64),
                                           ((q, arm) -> arm ? true : q - 0.53, true, Bool))
-            sim = Simulation(fed(ShiftingGuard(guard, policy), "arm"); Δt_frame = 1//10)
+            sim = Simulation(fed(ShiftingGuard(guard, policy), "arm"); h_max = 1//10)
             err = failure(() -> init!(sim, set(u = (in = true,))))
             @test err isa StepError{GuardForm} && err.host === :boundary_zero
             @test err.cause.localized === policy && err.cause.observed === observed
             err = reproduction(fed(ShiftingGuard(guard, policy), "arm"), 2)
             @test err isa StepError{GuardForm} && err.host === :loop
         end
-        # The input drained at the top of frame 6 changes the form at the step's start alone.
+        # The input drained at the start of step 6 changes the form at the step's start alone.
         validation(q, arm) = arm && q < 0.55 ? false : q - 0.53
         err = reproduction(fed(ShiftingGuard(validation, true), "arm"), 5)
         @test err isa StepError{GuardForm} && err.cursor.phase === :validation
@@ -1280,7 +1261,7 @@ function failures_conformance()
     @testset "a guard whose branches share one form runs under either policy (§9.5, §10.4)" begin
         for (guard, policy, at) in (((q, arm) -> q > 0.25 && q ≥ 0.53, false, 0.6),
                                     ((q, arm) -> q > 0.25 ? q - 0.53 : -1.0, true, 0.53))
-            sim = Simulation(fed(ShiftingGuard(guard, policy), "arm"); Δt_frame = 1//10)
+            sim = Simulation(fed(ShiftingGuard(guard, policy), "arm"); h_max = 1//10)
             init!(sim, set(u = (in = false,)))
             run!(sim; t_end = 1.0)
             @test lifecycle(sim) === :stopped

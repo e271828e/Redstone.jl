@@ -90,7 +90,7 @@ loop(feedback) = Group((plant = Plant(2.0, 0.3), ctl = PI(3.0, 2.0));
     output_wires = "plant/y" => "y",
     sample_times = (ctl = Absolute(1//50),))
 
-sim = Simulation(loop("y"); Δt_frame = 1//1000)   # frames of 1 ms
+sim = Simulation(loop("y"); h_max = 1//1000)   # steps of 1 ms
 init!(sim, set(u = (ref = 1.0,)))
 run!(sim; t_end = 10.0)
 

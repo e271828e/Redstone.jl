@@ -414,7 +414,7 @@ _lines(model::Model{T}) where {T} =
 Base.show(io::IO, model_state::ModelState) = print(io, "ModelState(t = $(_seconds(model_state.t)))")
 
 Base.show(io::IO, cp::Checkpoint) =
-    print(io, "Checkpoint(boundary $(cp.boundary - 1) at t = $(cp.state.t))")
+    print(io, "Checkpoint(t = $(cp.state.t))")
 
 Base.show(io::IO, trc::Trace) =
     print(io, "Trace(", "t = $(trc.header.state.t) to $(trc.last_boundary), ",

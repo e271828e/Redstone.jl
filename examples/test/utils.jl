@@ -12,7 +12,7 @@ crossings(times, values, level) =
 # The logged boundaries of `sim` in `[t_from, t_to)`, as a mask.
 window(sim, t_from, t_to) = (times = logged_times(sim); (times .>= t_from) .& (times .< t_to))
 
-# The largest frame-to-frame change of a logged signal over the boundaries in `[t_from, t_to)`.
+# The largest change of a logged signal between consecutive boundaries in `[t_from, t_to)`.
 largest_jump(column, sim, t_from, t_to) = maximum(abs, diff(column[window(sim, t_from, t_to)]))
 
 # The largest gap between the logged signals `follower` and `leader` over the boundaries in

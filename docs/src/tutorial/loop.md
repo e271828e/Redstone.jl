@@ -22,7 +22,7 @@ at that trim, and a later section linearizes it there.
 import Redstone: Simulation, trim!, set
 import RedstoneExamples: Longitudinal, level_flight, longitudinal_taps
 
-sim = Simulation(Longitudinal(); Δt_frame = 1//100)
+sim = Simulation(Longitudinal(); h_max = 1//100)
 solution = trim!(sim, level_flight()).solution
 ```
 
@@ -72,7 +72,7 @@ model = Group((; plant = Longitudinal(), θ_ctl = PID(; gains...));
               input_wires = ("θ_ref" => "θ_ctl/r", "δt" => "plant/δt"),
               local_wires = ("plant/θ" => "θ_ctl/y", "θ_ctl/u" => "plant/δe"))
 
-loop = Simulation(model; Δt_frame = 1//200)
+loop = Simulation(model; h_max = 1//200)
 ```
 
 The group is the simulation's root, where the aircraft alone used to be. The
@@ -303,7 +303,7 @@ end
 Build the discrete loop at the same frame.
 
 ```@example loop
-discrete_loop = Simulation(pitch_hold(discrete = true); Δt_frame = 1//200)
+discrete_loop = Simulation(pitch_hold(discrete = true); h_max = 1//200)
 ```
 
 The deployment line has a new entry, [`Δt_base`](@ref g-dt_base). Every
@@ -419,7 +419,7 @@ discrete step on the shipped function gives the same pitch angle, bit for bit.
 ```@example loop
 import RedstoneExamples
 
-shipped = Simulation(RedstoneExamples.pitch_hold(discrete = true); Δt_frame = 1//200)
+shipped = Simulation(RedstoneExamples.pitch_hold(discrete = true); h_max = 1//200)
 init!(shipped, discrete_point(solution.θ + 0.05))
 run!(shipped; t_end = 9.0)
 series(shipped, reads(θ = get_output("plant", :θ))).θ == discrete.θ

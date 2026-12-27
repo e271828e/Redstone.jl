@@ -156,7 +156,7 @@ function test_library_junctions()
                  (course_model(), (a = 1.5,)),
                  (course_model(Fn{Course{Float64}, Pinned{Course{Float64}}}(strip_partials)), (a = 1.5,)),
                  (nested_course_model(), (a = 1.5,)))
-            sim = Simulation(model; Δt_frame = 1//10)
+            sim = Simulation(model; h_max = 1//10)
             bodies_allocate_nothing(sim)
             bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
             quiet_boundaries_allocate_nothing(sim, set(u = inputs))
@@ -164,7 +164,7 @@ function test_library_junctions()
     end
 
     @testset "the sum model's phase bodies, at Float64 and at ServiceDual, allocate nothing (§9.8)" begin
-        sim = Simulation(sum_model(); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(sum_model(); h_max = 1//100, Δt_base = 1//100)
         bodies_allocate_nothing(sim)
         bodies_allocate_nothing(Model(sim.model.deployment, ServiceDual))
     end
@@ -229,14 +229,14 @@ function test_library_junctions()
         for (gate, truth) in ((Or{3}(), any), (And{3}(), all)),
             inputs in ((true, false, false), (false, true, true), (true, true, true),
                        (false, false, false))
-            sim = Simulation(gate_model(gate, inputs); Δt_frame = 1//100)
+            sim = Simulation(gate_model(gate, inputs); h_max = 1//100)
             init!(sim, set())
             @test signal(sim, "g") === truth(inputs)
         end
     end
 
     @testset "the sum adds a walking, a pinned and a delayed cell (§13.7, §6.1)" begin
-        sim = Simulation(sum_model(); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(sum_model(); h_max = 1//100, Δt_base = 1//100)
         init!(sim, set())
         step!(sim; t_plus = 3//100)
         cells = (signal(sim, "r", :out), signal(sim, "k"), signal(sim, "d"))
@@ -252,12 +252,12 @@ function test_library_junctions()
         @test typeof(Pack{Float64, 2}()) === Junction{Float64, SVector{2, Float64}, 2, typeof(Redstone.Library.pack)}
         @test Pack{Float64, 2}().f === Redstone.Library.pack
         @test Redstone.has_stage(y_feedthrough, Pack{Float64, 2}()) && !Redstone.has_stage(y_state, Pack{Float64, 2}())
-        sim = Simulation(pack_model(Pack{Float64, 2}()); Δt_frame = 1//10)
+        sim = Simulation(pack_model(Pack{Float64, 2}()); h_max = 1//10)
         init!(sim, set())
         step!(sim; t_plus = 0.3)
         @test isapprox(signal(sim, "p"), SVector(0.3, 2.0); atol = 1e-12)
         @test build(pack_model(Pack{Float64, 2}()); activations = (Float64, ServiceDual)) isa Build
-        root_sim = Simulation(pack_root_model(); Δt_frame = 1//100)
+        root_sim = Simulation(pack_root_model(); h_max = 1//100)
         init!(root_sim, set(u = (a = 1.0, b = 2.0)))
         linearization = linearize(root_sim, taps(u = (a = get_input("", :a), b = get_input("", :b)),
                                                  y = (v1 = get_output("", "v[1]"), v2 = get_output("", "v[2]"))))
@@ -277,12 +277,12 @@ function test_library_junctions()
         err = failure(() -> build(pack_model(Pack{Float64, (:h, :V), 3}(Redstone.Library.pack), "h", "V")))
         @test err isa DiagnosticError && any(d -> d isa ConformanceFailure, diagnostics(err))
         @test Redstone._alias(typeof(named)) == "Redstone.Library.Pack"
-        sim = Simulation(pack_model(named, "h", "V"); Δt_frame = 1//10)
+        sim = Simulation(pack_model(named, "h", "V"); h_max = 1//10)
         init!(sim, set())
         step!(sim; t_plus = 0.3)
         @test isapprox(signal(sim, "p"), SVector(0.3, 2.0); atol = 1e-12)
         # The vector follows the names' order, not the wires'.
-        swapped = Simulation(pack_model(Pack{Float64, (:V, :h)}(), "h", "V"); Δt_frame = 1//10)
+        swapped = Simulation(pack_model(Pack{Float64, (:V, :h)}(), "h", "V"); h_max = 1//10)
         init!(swapped, set())
         step!(swapped; t_plus = 0.3)
         @test isapprox(signal(swapped, "p"), SVector(2.0, 0.3); atol = 1e-12)
@@ -292,19 +292,19 @@ function test_library_junctions()
     end
 
     @testset "the unpack splits a static vector into scalar ports, named `out1` on (§13.7, D-313)" begin
-        sim = Simulation(unpack_model(); Δt_frame = 1//10)
+        sim = Simulation(unpack_model(); h_max = 1//10)
         init!(sim, set())
         @test (signal(sim, "c", :out1), signal(sim, "c", :out2), signal(sim, "c", :out3)) == (1.0, -2.0, 3.5)
         @test y_types(Unpack{Float64, 3}()) == (out1 = Float64, out2 = Float64, out3 = Float64)
         @test y_types(Unpack{Float64, 1}()) == (out1 = Float64,)
         @test Redstone.has_stage(y_feedthrough, Unpack{Float64, 3}()) && !Redstone.has_stage(y_state, Unpack{Float64, 3}())
         @test build(unpack_model(); activations = (Float64, ServiceDual)) isa Build
-        root_sim = Simulation(unpack_root_model(); Δt_frame = 1//100)
+        root_sim = Simulation(unpack_root_model(); h_max = 1//100)
         init!(root_sim, set(u = (v = SVector(1.0, 2.0),)))
         linearization = linearize(root_sim, taps(u = (v1 = get_input("", "v[1]"), v2 = get_input("", "v[2]")),
                                                  y = (a = get_output("", :a), b = get_output("", :b))))
         @test isapprox(linearization.D, [1 0; 0 1]; atol = 1e-12)
-        round_sim = Simulation(round_trip_model(); Δt_frame = 1//10)
+        round_sim = Simulation(round_trip_model(); h_max = 1//10)
         init!(round_sim, set())
         step!(round_sim; t_plus = 0.3)
         @test signal(round_sim, "u", :out1) ≈ 0.3 atol = 1e-12
@@ -320,7 +320,7 @@ function test_library_junctions()
         @test y_types(Unpack{Float64, (:δe,)}()) == (δe = Float64,)
         @test u_types(Unpack{Float64, (:δe,)}()) == SVector{1, Float64}
         @test y_feedthrough(named, (; u = SVector(1.0, 2.0))) === (δe = 1.0, δt = 2.0)
-        sim = Simulation(named_round_trip_root(); Δt_frame = 1//100)
+        sim = Simulation(named_round_trip_root(); h_max = 1//100)
         init!(sim, set(u = (h = 1.0, V = 2.0)))
         @test (signal(sim, "u", :δe), signal(sim, "u", :δt)) == (1.0, 2.0)
         linearization = linearize(sim, taps(u = (h = get_input("", :h), V = get_input("", :V)),
@@ -331,7 +331,7 @@ function test_library_junctions()
 
     @testset "the switch publishes the selected input and linearizes to its selection (§13.7, §14.10, D-313)" begin
         for (select, out, row) in ((true, 1.0, [1 0]), (false, -1.0, [0 1]))
-            sim = Simulation(switch_root(); Δt_frame = 1//100)
+            sim = Simulation(switch_root(); h_max = 1//100)
             init!(sim, set(u = (in1 = 1.0, in2 = -1.0, select = select)))
             @test signal(sim, "s") == out
             linearization = linearize(sim, taps(u = (in1 = get_input("", :in1), in2 = get_input("", :in2)),
@@ -339,7 +339,7 @@ function test_library_junctions()
             @test isapprox(linearization.D, row; atol = 1e-12)
         end
         @test build(switch_root(); activations = (Float64, ServiceDual)) isa Build
-        vector_sim = Simulation(vector_switch_model(); Δt_frame = 1//10)
+        vector_sim = Simulation(vector_switch_model(); h_max = 1//10)
         init!(vector_sim, set())
         @test signal(vector_sim, "s") == SVector(-1.0, -2.0)
         @test u_types(Switch{SVector{2, Float64}}()) ==
@@ -385,13 +385,13 @@ function test_library_junctions()
         @test typeof(Fn{Int, Float64}(Float64)) === Fn{Int, Float64, Type{Float64}}
         @test u_types(Fn{Int, Float64}(float)) == Int && y_types(Fn{Int, Float64}(float)) == Float64
         @test Redstone.has_stage(y_feedthrough, triple) && !Redstone.has_stage(y_state, triple)
-        sim = Simulation(fed_by(Constant(2.0), triple); Δt_frame = 1//10)
+        sim = Simulation(fed_by(Constant(2.0), triple); h_max = 1//10)
         init!(sim, set())
         @test signal(sim, "c") == 5.0
         # Alone at the root, its input is the root input `u` (D-210, D-437).
         @test build(triple) isa Build
         @test build(triple; activations = (Float64, ServiceDual)) isa Build
-        root_sim = Simulation(fed(triple); Δt_frame = 1//100)
+        root_sim = Simulation(fed(triple); h_max = 1//100)
         init!(root_sim, set(u = (in = 2.0,)))
         linearization = linearize(root_sim, taps(u = (in = get_input("", :in),), y = (y = get_output("c"),)))
         @test isapprox(linearization.D, [3.0;;]; atol = 1e-12)
@@ -406,7 +406,7 @@ function test_library_junctions()
         for (pass, column) in ((nothing, [1.0, -1.0]), (strip, [0.0, 0.0]))
             model_build = build(course_model(pass); activations = (Float64, ServiceDual))
             @test model_build isa Build
-            sim = Simulation(model_build; Δt_frame = 1//10)
+            sim = Simulation(model_build; h_max = 1//10)
             init!(sim, set(u = (a = 1.5,)))
             @test signal(sim, "g", :along) == 1.5
             linearization = linearize(sim, taps(u = (a = get_input("", :a),),
@@ -418,7 +418,7 @@ function test_library_junctions()
         kept = course_model(Fn{Course{Float64}, Pinned{Course{Float64}}}(identity))
         @test build(kept) isa Build
         refusals = (failure(() -> build(kept; activations = (Float64, ServiceDual))),
-                    let sim = Simulation(kept; Δt_frame = 1//10)
+                    let sim = Simulation(kept; h_max = 1//10)
                         init!(sim, set(u = (a = 1.5,)))
                         @test signal(sim, "g", :along) == 1.5
                         failure(() -> linearize(sim, taps(u = (a = get_input("", :a),), y = (along = get_output("", :along),))))
@@ -440,7 +440,7 @@ function test_library_junctions()
         selector_taps = taps(u = (climb = get_input("", :climb), cruise = get_input("", :cruise), descent = get_input("", :descent)),
                              y = (out = get_output("", :out),))
         for (leg, out, row) in ((CLIMB, 1.0, [1 0 0]), (CRUISE, 2.0, [0 1 0]), (DESCENT, 3.0, [0 0 1]))
-            sim = Simulation(select_root(); Δt_frame = 1//100)
+            sim = Simulation(select_root(); h_max = 1//100)
             init!(sim, set(u = (; inputs..., leg)))
             @test signal(sim, "s") == out
             @test isapprox(linearize(sim, selector_taps).D, row; atol = 1e-12)
@@ -448,11 +448,11 @@ function test_library_junctions()
         # The selector is held: its cell keeps the integer of the enum, and no tap seeds it.
         select_build = build(select_root(); activations = (Float64, ServiceDual))
         @test (Int32 => 1) in activation(select_build, ServiceDual).layout.sizes
-        sim = Simulation(select_build; Δt_frame = 1//100)
+        sim = Simulation(select_build; h_max = 1//100)
         init!(sim, set(u = (; inputs..., leg = CRUISE)))
         err = failure(() -> linearize(sim, taps(u = (leg = get_input("", :leg),), y = (out = get_output("", :out),))))
         @test only(diagnostics(err)) isa TapResolution
-        vector_sim = Simulation(vector_select_model(); Δt_frame = 1//10)
+        vector_sim = Simulation(vector_select_model(); h_max = 1//10)
         init!(vector_sim, set())
         @test signal(vector_sim, "s") == SVector(3.0, 4.0)
         @test build(vector_select_model(); activations = (Float64, ServiceDual)) isa Build
@@ -485,15 +485,15 @@ function test_library_junctions()
         @test y_types(Fields{NestedCourse}()) == (gain = Float64, course = Course{Float64})
         @test Redstone.has_stage(y_feedthrough, Fields{Course{Float64}}())
         @test !Redstone.has_stage(y_state, Fields{Course{Float64}}())
-        sim = Simulation(course_model(); Δt_frame = 1//10)
+        sim = Simulation(course_model(); h_max = 1//10)
         init!(sim, set(u = (a = 1.5,)))
         @test (signal(sim, "g", :along), signal(sim, "g", :cross), signal(sim, "g", :lap), signal(sim, "g", :leg)) ==
               (1.5, SVector(3.0, -1.5), 3, CRUISE)
-        nested_sim = Simulation(nested_course_model(); Δt_frame = 1//10)
+        nested_sim = Simulation(nested_course_model(); h_max = 1//10)
         init!(nested_sim, set(u = (a = 1.5,)))
         @test signal(nested_sim, "g", :gain) == 3.0 && signal(nested_sim, "g", :course) == course_of(1.5)
         # Under `Dual` the `Float64` leaves walk, and the `Int` and the enum hold.
-        dual_model = Model(build(course_model(); activations = (Float64, ServiceDual)), ServiceDual; Δt_frame = 1//10)
+        dual_model = Model(build(course_model(); activations = (Float64, ServiceDual)), ServiceDual; h_max = 1//10)
         init!(dual_model, set(u = (a = ServiceDual(1.5),)))
         @test signal(dual_model, "g", :along) isa ServiceDual
         @test signal(dual_model, "g", :cross) isa SVector{2, ServiceDual}
@@ -510,7 +510,7 @@ function test_library_junctions()
     end
 
     @testset "the freeze drops the partials, and nothing else (§13.7, D-312)" begin
-        sim = Simulation(freeze_model(); Δt_frame = 1//10)
+        sim = Simulation(freeze_model(); h_max = 1//10)
         init!(sim, combine(at("p", condition(Pendulum(); θ = 0.3)), set(u = (τ = 0.0,))))
         @test signal(sim, "f") == signal(sim, "p", :θ) == 0.3
         linearization = linearize(sim, taps(x = (θ = get_state("p", :θ), ω = get_state("p", :ω)),
@@ -530,7 +530,7 @@ function test_library_junctions()
 
     @testset "the stop request publishes its flag off its input, pinned, with its reason (§13.7, D-316)" begin
         for (value, flag) in ((true, STOP_REQUESTED), (false, NO_STOP))
-            sim = Simulation(requested(value, "x"); Δt_frame = 1//100)
+            sim = Simulation(requested(value, "x"); h_max = 1//100)
             init!(sim, set())
             @test signal(sim, "stop") === flag
             step!(sim; t_plus = 1//100)
