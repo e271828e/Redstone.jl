@@ -20,7 +20,7 @@ and a trajectory that moves without a reason of its own is a mistake.
 | 1. The clock's limit | 18 and 19 | landed 2026-12-27, D-572, tip `3e31260e` |
 | 2. Pacing | 12, 13 and 23 | landed 2026-12-27, D-573 to D-575 |
 | 3. The removal | all the others | done, D-577 to D-585, pushed together with part 4 |
-| 4. The inspector | 25, in `RedstoneInspector.jl` | on the branch `step_loop` of its repository |
+| 4. The inspector | 25, in `RedstoneInspector.jl` | done, released as v0.1.10 |
 
 - **Nothing opens before the abandoned device's work has landed.** The user ruled so on
   2026-12-26. That work changes `src/sim.jl`, `src/control.jl` and `src/devices.jl`,

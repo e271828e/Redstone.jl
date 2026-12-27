@@ -12,13 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **The frame's removal** (D-572 to D-585). `Δt_frame` is gone, and the loop runs by
-  steps. The clock's limit, pacing and the removal are done. The inspector's update is left,
-  in `RedstoneInspector.jl`, for the descriptor's format 6.0. The two repositories are pushed
-  together. The parts and their state are in `design/increments/roadmap_frame_removal.md`,
-  what the inspector owes is item 25 of
-  `design/increments/20261226_frame_removal/notes_frame_removal.md`, and the removal's record
-  is `design/increments/20261227_step_loop/notes_step_loop.md`.
 - **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461).
   `init!` leaves the first proposal infinite, so the first attempt takes what
   `h_max` allows. Hairer's rule, from two evaluations inside the proposal, is to size
