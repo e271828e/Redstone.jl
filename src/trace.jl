@@ -37,8 +37,10 @@ holds these fields.
   `writer => faces` pairs.
 - `batches`: one [record](@ref g-trace-record) per drained batch, in
   [drain](@ref g-drain) order, by time and then by writer.
-- `end_times`: the end time each advance declared, as `t => t_end` pairs, `t` the
-  time from which it held. One that repeats the last, or a first `Inf`, is left out.
+- `end_times`: the end times the run's steps ran under, as `t => t_end` pairs, `t`
+  the time from which each held. One that repeats the last, or a first `Inf`, is
+  left out, and so is that of an advance that took no step. A replaying advance
+  records the earlier of its own end time and the recording's in force there.
 - `last_drain`: the time of the last drain, the start of the last step, or
   `nothing` where no step ran.
 - `last_boundary`: the time of the last published [boundary](@ref g-boundary).
