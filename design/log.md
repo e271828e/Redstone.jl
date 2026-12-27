@@ -441,7 +441,7 @@ were derived.
 | [D-440][d-440] | Refuse a value read's unknown path as `PathResolution` | ratified |
 | [D-441][d-441] | Write `:inconsistent` for any throw inside a frame and `:built` for any throw inside a door | ratified |
 | [D-442][d-442] | Select the integration method by an instance that carries its step | ratified |
-| [D-443][d-443] | Fix the frame period on the deployment, apart from the method's step | ratified |
+| [D-443][d-443] | Fix the frame period on the deployment, apart from the method's step | superseded → [D-577][d-577] |
 | [D-444][d-444] | Split a fixed step at a due instant inside it | ratified |
 | [D-445][d-445] | Advance the frame through boundaries on three lattices | ratified |
 | [D-446][d-446] | Localize inside the step against the frame period, under a per-frame budget | ratified |
@@ -484,7 +484,7 @@ were derived.
 | [D-483][d-483] | Bind the format's bump rules from the inspector's first release | ratified |
 | [D-484][d-484] | Require `Δt_base` under an unanchored component and derive it otherwise | ratified |
 | [D-485][d-485] | Retire the `GridUtilization` advisory | ratified |
-| [D-486][d-486] | Name `Δt_frame` in the lattices' refusal of a derived base tick | ratified |
+| [D-486][d-486] | Name `Δt_frame` in the lattices' refusal of a derived base tick | superseded → [D-578][d-578] |
 | [D-487][d-487] | Name the face selectors `get_input_face` and `get_output_face`, and the value read `signal` | ratified |
 | [D-488][d-488] | Evaluate a selector on a source with `gather`, and leave the value reads without a leaf address | ratified |
 | [D-489][d-489] | Let a snapshot hold its `Build` | ratified |
@@ -573,6 +573,15 @@ were derived.
 | [D-574][d-574] | Forgive pacer debt past 100 ms of wall time | ratified |
 | [D-575][d-575] | Yield every 1 ms of wall time with devices attached, and in every wait | ratified |
 | [D-576][d-576] | Raise the default `margin` to 4 ms, and make `lead` the setting to choose | ratified |
+| [D-577][d-577] | Run the loop by steps, and remove the frame | ratified |
+| [D-578][d-578] | Require `h_max`, and count a run on the base tick alone | ratified |
+| [D-579][d-579] | End a step at `t_end` and at the instants of `land_at` | ratified |
+| [D-580][d-580] | Advance by `steps`, `t_plus` or `t_until`, and cut no step | ratified |
+| [D-581][d-581] | Take a checkpoint wherever a run rests, and store no position in it | ratified |
+| [D-582][d-582] | Localize to a fraction of the step or a width in seconds, under a budget per step | ratified |
+| [D-583][d-583] | Report a budget or a floor once per episode | ratified |
+| [D-584][d-584] | Key the trace by the time of the drain, and carry the last drain in a checkpoint | ratified |
+| [D-585][d-585] | Drop the frame from the printed deployment and from the descriptor | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -962,6 +971,9 @@ one extra harmless boundary.
 **Spec.** [§2.3][s2-3], [§10.4][s10-4], [§10.6][s10-6]
 
 **Rationale.** Recorded only through the rejections below.
+
+Annotation (2026-12-27): amended by [D-582][d-582]. The budget is a step's, and localization is
+off for the rest of the step.
 
 **Rejected.**
 - *Per-probe projection:* projection cost inside the root-finder loop, for
@@ -2232,6 +2244,9 @@ Annotation (2026-12-02): [D-502][d-502] supersedes [D-499][d-499]. The cursor na
 and a function only inside a dispatch, and each dispatch clears them as it
 returns.
 
+Annotation (2026-12-27): amended by [D-577][d-577]. The replay pointer is `t_entry`, the start of
+the failing step.
+
 **Rejected.**
 - *Per-call try/catch:* exception frames in the hot path to gather what a
   cursor store provides.
@@ -3074,6 +3089,9 @@ Annotation (2026-11-11): superseded in part by [D-445][d-445]. Every end of an
 integration step is a boundary too, and tick eligibility keys to due instants,
 not to frames. The frame keeps the drain and the pacer deadlines.
 
+Annotation (2026-12-27): amended by [D-577][d-577]. `t*` is a boundary and never the end of a
+step. The drain and the pacer's deadlines are the step's, and no index of steps is kept.
+
 **Rejected.**
 - *Frame-only publication:* contradicts [§13.5][s13-5]'s snapshot-at-the-crossing
   promise.
@@ -3761,6 +3779,9 @@ sparse-converted at the drain, so the trace has one record format and
 replay one inverse-conversion path, and since [D-255][d-255] the schemas are a list
 on the trace, not in its header. `ReplayHeaderMismatch` is
 `CheckpointMismatch` ([Appendix C][sC]).
+
+Annotation (2026-12-27): amended by [D-584][d-584]. The records are keyed by the time of their
+drain.
 
 **Rejected.**
 - *A `run!(sim; replay = trc)` flag:* replay replaces `init!` and swaps the
@@ -4763,6 +4784,9 @@ compared parameters are `Δt_frame`, `Δt_base`, `h_max`, `h_min`, the algorithm
 the localization, firing and attempt budgets and the schedule; `h` and `N_base`
 no longer appear ([§12.7][s12-7], [D-254][d-254], [D-443][d-443], [D-449][d-449], [D-460][d-460]).
 
+Annotation (2026-12-27): amended by [D-584][d-584]. A record applies at the time of its drain, so
+a deployment change still moves where it lands.
+
 **Rejected.**
 - *Validating the whole block uniformly:* freezes `t_end`/`stop_on`, which
   [§12.7][s12-7] explicitly leaves overridable, and a recorded `stop_on` termination
@@ -4993,6 +5017,9 @@ Annotation (2026-10-15): the Position's "resumable by the next `run!`" does
 not hold. `run!` refuses a stopped simulation ([§12.6][s12-6], [D-088][d-088], [D-388][d-388]). `init!`
 re-runs it, and `checkpoint` then `restore!` continues it ([D-274][d-274]).
 
+Annotation (2026-12-27): amended by [D-577][d-577]. The mask covers a step, and its start is the
+unmask point.
+
 **Rejected.**
 - *Treating the interrupt as a runtime failure — the `StepError` path an
   unguarded Ctrl-C takes today:* destroys the session it means to pause:
@@ -5112,6 +5139,10 @@ and the `margin` keyword of `run!` and `replay!` ([§10.7][s10-7]).
 
 Annotation (2026-12-27): amended by [D-574][d-574]. Debt is forgiven past 100 ms of wall time, at
 every frame period and pace.
+
+Annotation (2026-12-27): amended by [D-579][d-579] and [D-582][d-582]. A run ends at `t_end` itself, with
+its last step cut there, so the landing rule and the last two Rejected items fall. The
+tolerance is a fraction of the step or a width in seconds, and the budget is a step's.
 
 **Rejected.**
 - *An absolute-in-`t` localization tolerance:* breaks scale-freedom across `h`
@@ -6597,6 +6628,10 @@ iterate uniformly.
 
 **Rationale.** A round-5 kernel dry-run finding (finding 12).
 
+Annotation (2026-12-27): amended by [D-578][d-578]. The stepper still attempts no step on an
+empty state. Under an adaptive method such a model takes the clamped proposal, so a step
+can end between two due instants.
+
 **Rejected.**
 - *`TrimProblemInvalid` on an empty guess:* the shape check written without
   thinking; forfeits the baseline-equilibrium probe.
@@ -7702,6 +7737,9 @@ budget·events) instead of structural; rescues [D-020][d-020]'s rejected rounds-
 repaired form (per-event, degrade-not-error — the [§10.4][s10-4] doctrine that postdates
 the rejection); `event_budget` renamed `localization_budget` (a second budget
 made the name ambiguous; semantics unchanged).
+
+Annotation (2026-12-27): amended by [D-583][d-583]. An exhausted budget is reported once per
+episode of steps, and no longer at each boundary.
 
 **Rejected.**
 - *Deferral, the design of record:* manufactured not-holding prior — a lie
@@ -9342,6 +9380,9 @@ effective bound is reported by its termination record, [D-255][d-255].
 Annotation (2026-12-15): the second bullet is amended by [D-524][d-524]. A door alone
 writes the schema list, and the list is fixed for the run.
 
+Annotation (2026-12-27): amended by [D-584][d-584]. The trace's length is the times of its last
+drain and its last boundary, and a record is checked against its drains.
+
 **Rejected.**
 - *A mutable termination slot in the header, rewritten at every advance:* one
   slot holds one run's pair, and the header stops being a single-instant
@@ -9395,6 +9436,9 @@ recording.
 Annotation (2026-10-15): `restore!`, a door since [D-274][d-274], resets the mode with
 the trajectory too. Like `init!` it returns the mode to `:live`, and like
 `init!` and `replay!` it clears the batches still in staging cells ([§12.6][s12-6]).
+
+Annotation (2026-12-27): amended by [D-584][d-584]. The recording bounds an advance by its last
+drain and its last boundary, or by its end time in force.
 
 **Rejected.**
 - *The implicit switch — a feed present only while the replay call runs:* the
@@ -9700,6 +9744,9 @@ same condition, and a frame-one failure at pointer 0 reproduces as the halt at 0
 followed by `step!`. An interrupt inside boundary zero is wrapped like any
 throw, a `StepError{InterruptException}` with host `:boundary_zero`, and the
 lifecycle moves to `built`.
+
+Annotation (2026-12-27): amended by [D-577][d-577]. The pointer is a time, `t₀` here, which the
+first step shares. `host` tells the two apart.
 
 **Rejected.**
 - *Raw propagation, closing only the lifecycle hole:* forgoes the frame and
@@ -10949,6 +10996,9 @@ member set; a `Pinned` entry on a discrete leaf joins it ([D-263][d-263]).
 Annotation (2026-10-15): the fourth bullet is historical. [D-316][d-316] retires the
 `stop_on` keyword and `StopFaceInvalid`.
 
+Annotation (2026-12-27): amended by [D-577][d-577]. The carrier holds the time and `t_entry`, and
+no index.
+
 **Rejected.**
 - *Keeping the contract arity under `DeclarationOnWrongTier` on a stateful
   leaf:* the same wrong form reports as two kinds by the leaf's statefulness,
@@ -11705,6 +11755,9 @@ a run and rebind `sim.run`, and nothing else rebinds it ([§12.6][s12-6], [D-274
 Annotation (2026-12-15): amended by [D-524][d-524]. A door alone compiles the drain
 thunks, and a roster change compiles none.
 
+Annotation (2026-12-27): amended by [D-584][d-584]. A record carries the time of its drain, and
+the trace has no `frames`.
+
 **Rejected.**
 - *A run per advance, owning its policy:* the log and the trace span
   advances, so consecutive runs would share them and own neither; and an
@@ -11876,6 +11929,9 @@ request, and the loop reads the requester again off the published snapshot.
 Annotation (2026-12-16): the doors take five recording keywords, `trace`,
 `log_signals`, `log_status`, `log_every` and `log_max`, since [D-529][d-529] replaces
 `log` with the two switches.
+
+Annotation (2026-12-27): amended by [D-577][d-577]. A snapshot carries no frame index, and the
+method that returns the stop is the model's `step!`.
 
 **Rejected.**
 - *The recording flags as a sixth `Simulation` field:* a parameter nothing
@@ -13198,6 +13254,10 @@ bullet is the checkpoint pair of [D-452][d-452]. A `ModelState` holds the steppe
 carried state, `nothing` for a fixed-step method, and a restore writes it
 back with no discontinuity notice. The derivative buffer stays out.
 
+Annotation (2026-12-27): amended by [D-579][d-579], [D-581][d-581] and [D-584][d-584]. A checkpoint is taken
+wherever a run rests, a `t*` included. It holds no frame index, and it carries the run's
+`land_at` instants and its last drain. The last Rejected item falls, its use known.
+
 **Rejected.**
 - *Two header kinds, the pre-sequence resolved condition for an authored
   opening and the checkpoint for a restored one:* one fingerprint, but a
@@ -14164,6 +14224,9 @@ Annotation (2026-11-11): the third bullet is superseded in part by [D-446][d-446
 at the end of the step it was found in degenerates to that step's boundary,
 and the remainder step targets that end. Indexed instants stand.
 
+Annotation (2026-12-27): amended by [D-584][d-584]. The trace is indexed by the time of the
+drain.
+
 **Rejected.** None beyond the source entries' lists.
 
 Annotation (2026-10-07): the gate form also serves a predicate that must
@@ -14245,6 +14308,8 @@ recorded in [D-181][d-181]'s Rationale. The refused opt-in was recorded in [D-10
 Rejected list, and the fixed handler order in its Rationale. The single-pass
 executor was recorded in [D-154][d-154]'s Rationale, and the needless event/tick
 iteration in [D-020][d-020]'s Rejected list.
+
+Annotation (2026-12-27): amended by [D-583][d-583]. The warning comes once per episode.
 
 **Rejected.** None beyond the source entries' lists.
 
@@ -15333,6 +15398,9 @@ Annotation (2026-11-12): `StopRequest` is in `Redstone.Library` since
 Annotation (2026-12-22): amended by [D-547][d-547]. The binder returns the policy alone,
 and the loop reads the ignored paths off it. No mask is built.
 
+Annotation (2026-12-27): amended by [D-579][d-579]. `t_end` ends the run at `t_end` itself. The
+order of the sources stands.
+
 **Rejected.**
 - *Superseded position — a `Bool` face re-exported to the root and named by
   `stop_on` ([D-060][d-060], [D-255][d-255]):* one wiring entry per level for every stop, and
@@ -15505,6 +15573,9 @@ Since [D-488][d-488] the simulation's forms of `signal`, `state` and `modes`, an
 Annotation (2026-12-16): amended by [D-534][d-534]. The `Model` holds the stepper too,
 and a service's scratch carries none. A `Model` at another scalar that a user
 constructs is no scratch, and it steps.
+
+Annotation (2026-12-27): amended by [D-577][d-577]. `step!(model, hooks; land_at)` replaces
+`frame!`, with `StepHooks` and `step_start!`. The run keeps the boundary ordinal alone.
 
 **Rejected.**
 - *Widening the two `build.jl` rules to `AbstractFloat`:* an unspecified
@@ -15759,6 +15830,10 @@ Annotation (2026-11-26): amended by [D-452][d-452] and [D-457][d-457]. A `ModelS
 tenth field, the stepper's carried state, `nothing` for a fixed-step method
 ([§12.6][s12-6]). The origin is held exact, so the default of `t0` is the integer `0`,
 not `0.0` ([§14.5][s14-5], [Appendix B][sB]).
+
+Annotation (2026-12-27): amended by [D-581][d-581] and [D-584][d-584]. A `Checkpoint` holds the state, the
+boundary ordinal, the `land_at` instants and the last drain. The grid checks and
+`CheckpointMidFrame` are gone, and a door checks a hand-built clock instead.
 
 **Rejected.**
 - *A parametric `Checkpoint{T}`:* a cursor is a nominal trajectory's, and a
@@ -17209,6 +17284,8 @@ Position does not state. The source's `stop_on` is the stop requests since
 `stop_on` are re-bindable at `run!` are not restated, because [D-255][d-255] replaced
 both. The entry decides nothing new.
 
+Annotation (2026-12-27): amended by [D-580][d-580]. `step!(sim; steps)` counts steps.
+
 **Rejected.**
 - *A `run!`-only surface:* kills the test-harness advance-assert idiom and
   the REPL fly-inspect-continue idiom, neither of which is a [§12.5][s12-5] script
@@ -17254,6 +17331,9 @@ calls, and a stepping session keeps the roster its door found.
 **Rationale.** The first two bullets restate [D-096][d-096]'s Rationale and the third
 a clause of its Rejected list, none of which its Position states. The entry
 decides nothing new.
+
+Annotation (2026-12-27): amended by [D-580][d-580]. `t_plus` halts at the first step's end that
+covers the duration.
 
 **Rejected.** None beyond [D-096][d-096]'s list.
 
@@ -17801,6 +17881,9 @@ log's retained boundaries, which the log copies ([D-528][d-528]). It refuses a r
 whose cell the log does not keep as `ReadResolution` with the reason
 `:not_logged`, and a run opened with `log_signals = false` as
 `ArgumentInvalid` with the reason `:disabled`.
+
+Annotation (2026-12-27): amended by [D-577][d-577]. The columns stand beside `t` and the boundary
+ordinals.
 
 **Rejected.**
 - *FlightCore's `TimeSeries`, a lazy `getproperty` wrapper over the
@@ -18476,6 +18559,9 @@ settling leaves the stores partly written, and a failed handler has left the
 state inconsistent either way; only `init!`, `restore!` and `replay!` are
 legal after it. The name is `overlay`, [D-063][d-063]'s own word for what a condition
 is. The export audit still decides whether the name is exported.
+
+Annotation (2026-12-27): amended by [D-581][d-581]. `overlay!` is legal wherever a run rests, a
+`t*` included.
 
 **Rejected.**
 - *The pure-function form, `overlay(cp, condition) → Checkpoint` with
@@ -19554,6 +19640,9 @@ entry into rest from any status, and `restore!(sim)` runs unmasked. Under
 `:built` the lifecycle reads `built`, and the three doors from it are legal
 again.
 
+Annotation (2026-12-27): amended by [D-577][d-577] and [D-581][d-581]. The `Model`'s rest is any settled
+boundary. The run has no frame index to advance.
+
 **Rejected.**
 - *A second witness on the `Model`, a flag on the clock set when the frame
   top's boundary settled:* a second home for a fact the status already has
@@ -19663,7 +19752,7 @@ time quantity is spelled through either.
 
 ### D-443 — Fix the frame period on the deployment, apart from the method's step
 
-**Status.** ratified
+**Status.** superseded → [D-577][d-577]
 
 **Position.** A `Deployment` fixes three time quantities: `Δt_frame`, the
 frame period; `Δt_base`, the base lattice of the discrete tier; and the
@@ -19711,6 +19800,9 @@ form [D-444][d-444] left standing included. Nothing relates `h_max` to `Δt_fram
 
 Annotation (2026-11-28): the second bullet is superseded by [D-484][d-484].
 `Δt_base` takes no default from `Δt_frame`, and `:derive` retires.
+
+Annotation (2026-12-27): superseded by [D-577][d-577]. The third bullet stands, and `Δt_base` is
+[D-484][d-484]'s.
 
 **Rejected.**
 - *The frame on the `Simulation`:* the frame moves the trajectory, and a
@@ -19835,6 +19927,11 @@ exact instant rather than `t₀ + k·Δt_frame` in floats.
 Annotation (2026-12-27): amended by [D-572][d-572]. A run goes on to the frame that
 meets the clock's limit, and no end time or count is refused for reaching past it.
 
+Annotation (2026-12-27): amended by [D-577][d-577]. The frame tops go, and the base ticks are the
+one lattice. Every step's end is a boundary, and the drain, the control read and the
+pacer's deadline stand at each step's start, which the last Rejected item refused. The
+other bullets stand.
+
 **Rejected.**
 - *Every base tick a boundary:* a finer base grid, the price [§6.3][s6-3] names for
   an offset, would add boundaries and snapshots where nothing runs, and the
@@ -19905,6 +20002,10 @@ count per frame would stay beside it. A budget per step, rejected below, is
 also empty under a proposing method, since a `t*` ends its step ([D-460][d-460]).
 The frame is the period at which a run is supervised, and the budget
 belongs to it.
+
+Annotation (2026-12-27): the second and third bullets are superseded by [D-582][d-582]. The
+tolerance and the budget are read against the step. In the first bullet the piece that
+is localized is the substep, and its end bounds the rest of the step.
 
 **Rejected.**
 - *Tolerance relative to the step `h`:* under an adaptive backend it would
@@ -20054,6 +20155,10 @@ distance between its clocks, so the equal steps, and a bound that steps by
 `h_max` itself, hold to the clock's round-off, and a step can exceed `h_max`
 by an ulp of the clock.
 
+Annotation (2026-12-27): amended by [D-577][d-577], [D-578][d-578] and [D-585][d-585]. The due instants alone are
+mandatory. `h_max` is required, the deployment holds it as given, and `show` states no
+steps per frame.
+
 **Rejected.**
 - *Superseded position — the step inside the algorithm instance, `RK4(h)`,
   [D-442][d-442]'s position:* it reads as a promise of steps of `h` that the split
@@ -20188,6 +20293,9 @@ recording. The take runs after the joins because a device's exit path is
 the likeliest late writer. It runs ahead of the flip because the flip
 detaches the recording, and with it the knowledge that the advance was a
 replay.
+
+Annotation (2026-12-27): amended by [D-584][d-584]. The report names the time at which the
+advance halted.
 
 **Rejected.**
 - *Leaving the late batch pending and stating so in [§12.7][s12-7]:* coherent, but the
@@ -20331,6 +20439,10 @@ Annotation (2026-12-16): amended by [D-534][d-534]. `startpoint` is `start_point
 `end_point` joins it as the seam's eighth call, returning the trial buffer,
 which is the stepper's. `dense!` takes no `xₙ₊₁`.
 
+Annotation (2026-12-27): amended by [D-578][d-578] and [D-579][d-579]. A model with no continuous state
+asks for a proposal too. A substep that would cross a `land_at` instant or `t_end` is
+cut there, outside the shaping rule.
+
 **Rejected.**
 - *The attempt writing the state buffer, the `Model` putting the start back
   on rejection:* it saves one copy per accepted step, but the check would
@@ -20455,6 +20567,9 @@ that compare unequal never print alike.
 Annotation (2026-11-26): amended by [D-467][d-467]. The descriptor's deployment body
 carries `dt_frame`, `dt_base` and `h_max` exact ([§13.9][s13-9]). The checkpoint and the
 trace header still hold the `Deployment` as a value.
+
+Annotation (2026-12-27): amended by [D-578][d-578]. The deployment holds `h_max` as given, and no
+`Δt_frame`.
 
 **Rejected.**
 - *The `Float64` values compared, as before:* the hole above, a replay
@@ -20945,6 +21060,12 @@ door keeps it within `h_max`.
 Annotation (2026-12-27): amended by [D-572][d-572]. The least gap between two boundaries
 limits nothing any more, and a step too short for the clock is refused as it ends.
 
+Annotation (2026-12-27): amended by [D-577][d-577], [D-578][d-578], [D-579][d-579] and [D-583][d-583]. A `t*` ends its
+substep, and the rest is shaped toward the step's end. With nothing due ahead a step is
+the clamped proposal, and the floor's length is `h_min`. A cut substep can be shorter
+than the floor, and a rejection of it is accepted. `StepFloor` is reported once per
+episode.
+
 **Rejected.**
 - *`h_min` on the algorithm instance, as the controller's floor:* the
   `Model` must enforce the floor, so the instance would be a place the
@@ -21320,6 +21441,9 @@ Annotation (2026-12-27): amended by [D-572][d-572]. The trial no longer checks t
 frame past the largest divisor. A component's divisor of `typemax(Int)` therefore builds, and
 every deployment refuses it.
 
+Annotation (2026-12-27): amended by [D-578][d-578]. The trial binds at `Δt_base = gcd(pool)`
+alone.
+
 **Rejected.**
 - *The refusal left at the deployment ([D-459][d-459]'s fourth bullet):* a tree no
   deployment runs passes `build`, and `show`, the descriptor and
@@ -21557,6 +21681,9 @@ and the flag.
 Annotation (2026-11-24): the anchors' counts link `(Dₐ, Φₐ)` to `(D₀, Φ₀)`
 ([D-478][d-478]).
 
+Annotation (2026-12-27): amended by [D-585][d-585]. The deployment body has no `dt_frame`, and
+`localization_reltol` or `localization_abstol` stands for `localization_tol`.
+
 **Rejected.**
 - *"The `Model` as a whole" as the content rule:* it has no boundary, a
   `Model` adding a scalar type, buffers and state.
@@ -21777,6 +21904,9 @@ constructor names the keyword, as it does for a `Δt_frame`, a `Δt_base` or
 an `h_max` that is not positive and finite ([D-445][d-445], [D-449][d-449]). A `NaN` was
 refused already, since it fails the comparison with zero.
 
+Annotation (2026-12-27): amended by [D-582][d-582]. The rule holds for each of the two
+tolerances.
+
 **Rejected.**
 - *An infinite tolerance kept, as a way to switch localization off:* no such
   mode exists, since the run fails at its first crossing, and making one
@@ -21876,6 +22006,9 @@ Annotation (2026-11-24): the tables print under [D-478][d-478]'s symbols. The an
 table gives each anchor's `Δt`, `τ`, `D₀` and `Φ₀`, and the component table each
 component's anchor, `Dₐ`, `Φₐ`, `D₀`, `Φ₀`, `Δt` and `τ`. The chart's unit is
 `Δt_unit` ([D-479][d-479]).
+
+Annotation (2026-12-27): amended by [D-585][d-585]. The chart is `show(::Schedule)`'s, with a
+column per base tick over one hyperperiod and no row of frame tops.
 
 **Rejected.**
 - *The columns added to `show(::Schedule)`:* the `Schedule` holds none of
@@ -22064,6 +22197,8 @@ other reasons concern lazy descent into a sample, and they stand: a
 
 The refusal belongs to `series` because a read set serves trim too
 ([§14.7][s14-7]), where a read labeled `t` clashes with nothing.
+
+Annotation (2026-12-27): amended by [D-577][d-577]. The fields are `t`, `boundary` and `columns`.
 
 **Rejected.**
 - *Fields prefixed with underscores, leaving every plain name to the
@@ -22419,6 +22554,9 @@ the node `i` of [D-478][d-478] in `t₀ + τ(i) + j·Δt(i)`.
 
 Annotation (2026-11-26): the step count under a proposal is capped at
 `⌊r / h_min⌋` and is at least 1, as [D-460][d-460] rules ([§10.5][s10-5]).
+
+Annotation (2026-12-27): amended by [D-578][d-578]. `k` and `Δt_unit` retire. The loop's unit is
+`Δt_base`, or `h_max` under a fixed-step method with nothing discrete.
 
 **Rejected.**
 - *`L` for the span length:* a length is a real number, and uppercase marks
@@ -22845,7 +22983,7 @@ its refinement factors ([D-466][d-466], [D-471][d-471]).
 
 ### D-486 — Name `Δt_frame` in the lattices' refusal of a derived base tick
 
-**Status.** ratified
+**Status.** superseded → [D-578][d-578]
 
 **Position.** Where `Δt_base` was derived and `Δt_unit` is too fine for the
 lattices, the refusal is `DeploymentInvalid` `:range` on `Δt_frame`, with
@@ -22869,6 +23007,9 @@ this refusal under derivation, since the build's trial binding fits every
 count at `gcd(pool)` ([D-465][d-465]). The diagnostic needs no new field. Its
 parameter names the keyword at fault and its related value holds the other
 one, as under a given `Δt_base`.
+
+Annotation (2026-12-27): superseded by [D-578][d-578]. The refusal names `Δt_base`, derived or
+given.
 
 **Rejected.**
 - *A field on `DeploymentInvalid` saying the value was derived, the refusal
@@ -26475,6 +26616,9 @@ boundary, paced at 1 kHz for 20 s, the median run had 252 collections with the
 status log on and 326 with it off, none full, with longest pauses of 0.81 and
 0.25 ms (`design/increments/20261214_run_log/notes_run_log.md`).
 
+Annotation (2026-12-27): amended by [D-577][d-577]. A retained boundary carries two stamps, `t`
+and `boundary`.
+
 **Rejected.**
 - *Superseded position — one log of whole snapshots behind one switch, `log`,
   as [D-038][d-038] and [D-261][d-261] left it:* a selected boundary cannot be rebuilt into a
@@ -27497,6 +27641,9 @@ given for a `Float64` face comes back as that `Float64`, and the two compare
 equal. The replay records through the function the live drain calls, so the
 two paths cannot differ in what they record.
 
+Annotation (2026-12-27): amended by [D-584][d-584]. A record's bytes open with the time of its
+drain.
+
 **Rejected.**
 - *Superseded position — the record kept on the heap as boxed pairs, one small
   allocation per drained batch ([D-176][d-176]):* it needs no raw memory access and no
@@ -28482,6 +28629,10 @@ closes the run.
 Annotation (2026-12-27): amended by [D-572][d-572]. A `t_to` past any frame an `Int` counts
 is taken, and the advance goes on to the clock's limit.
 
+Annotation (2026-12-27): amended by [D-580][d-580] and [D-584][d-584]. `t_until` replaces `t_to` and halts
+at the first step's end at or past the instant. `from` stands at a time that the
+recording covers, and `t_entry` alone is the pointer.
+
 **Rejected.**
 - *Superseded position — `replay!` as an advance, halted by `to_boundary` or
   `to_time` ([D-128][d-128], [D-219][d-219]):* a second advance with the first one's keywords.
@@ -28963,6 +29114,10 @@ trajectories.
 The trial binding of [D-465][d-465] ended with the room for one frame past the largest divisor. Only
 a component's divisor of exactly `typemax(Int)` failed there and nowhere earlier.
 
+Annotation (2026-12-27): amended by [D-577][d-577] and [D-578][d-578]. The step stands for the frame
+throughout. The step toward an instant that the integers cannot count is refused before
+its drain, and an origin is refused where they cannot count to the first due instant.
+
 **Rejected.**
 - *A last instant from the least gap, met as a final stop:* it keeps the double duty of
   `h_min` and `h_max`.
@@ -29017,6 +29172,9 @@ A pace change or an un-pause re-anchors where the loop stands ([D-021][d-021]). 
 burst the run gains the time it is ahead, `lead` rounded up to whole frames at most, where
 it gained one frame at most before.
 
+Annotation (2026-12-27): amended by [D-577][d-577]. The rule is read at a step's start, and
+`lead` is rounded up to whole steps.
+
 **Rejected.**
 - *A wait where the loop is more than `lead` ahead of the wall clock:* the time spent
   computing makes a frame of `lead` fall just short, so the loop waits at every second
@@ -29054,6 +29212,9 @@ with a controller that takes 250 ms once a second. Frames of 20 ms did that alre
 
 A short delay now shows as many late frames, since it is repaid and not forgiven. A stall
 of 38.7 ms at frames of 1 ms, with 160 µs of each frame free, made 241 late frames.
+
+Annotation (2026-12-27): amended by [D-577][d-577]. The limit is unchanged, and the debt is that
+of a step's start.
 
 **Rejected.**
 - *One `DebtReanchor` per episode of steady trouble:* the debt grows no faster than the
@@ -29098,6 +29259,8 @@ idle time, so that yield takes little from the frames.
 
 A device that first waits for a snapshot in a short unpaced run on one thread gets its next
 turn 1 ms later, and may see no other frame of the run.
+
+Annotation (2026-12-27): amended by [D-577][d-577]. The yield stands at a step's start.
 
 **Rejected.**
 - *A yield at every frame, as before:* it is the cost above.
@@ -29148,6 +29311,9 @@ for a timer of 1 ms the worst was 2.76 ms, and 3.04 ms on a Windows runner. That
 an open item of `pending.md`. The probes are `margin.jl`, `oversleep_ci.jl` and
 `display_change.jl` in `design/increments/20261227_pacing/probes/`.
 
+Annotation (2026-12-27): amended by [D-577][d-577]. A `lead` that spans several steps within
+`margin` is all spin, as it was for frames.
+
 **Rejected.**
 - *3 ms:* it misses with the display off, as above.
 - *More than 4 ms:* it guards only against rare stalls, which reached tens of
@@ -29162,6 +29328,390 @@ an open item of `pending.md`. The probes are `margin.jl`, `oversleep_ci.jl` and
   past the wait leaves no sleep to measure.
 - *A full spin at `lead = 0`:* it lands about 0.01 ms closer at most at frames of 20 ms, and
   holds the thread of any device that shares it for the whole wait.
+
+### D-577 — Run the loop by steps, and remove the frame
+
+**Status.** ratified
+
+**Position.** The step is the loop's one unit, and `Δt_frame` goes. A step is one pass of
+the loop, a drain and the stretch it integrates, from one boundary that is not a `t*` to
+the next. A substep is what the integrator advances in one accepted attempt.
+
+- A step is one substep unless a localized event divides it. A `t*` ends a substep and
+  never a step.
+- The substep that opens a step fixes the step's latest end, its own. No substep after a
+  `t*` passes that end, and the step closes at the first substep's end that is not a `t*`.
+- What met the outside at a frame top meets it at a step's start. That is the drain, the
+  control read, the pacer's deadline, the yield and the take of the diagnostic cells.
+- The due instants are the only mandatory instants. A schedule and a bound that the frame
+  tops lined up with keep their trajectory to the bit.
+- The first step of an advance sweeps its first stage and raises no notice for being
+  first. A later one reuses the table that the last boundary settled, unless its drain
+  wrote.
+- No record carries a frame index, and no count of steps takes its place. `Snapshot`,
+  `Series`, `StatusSeries` and `Checkpoint` keep the time and the boundary ordinal.
+- `StepError`'s pointer is `t_entry` alone, the start of the failing step, before any `t*`
+  in it. `NonfiniteState` loses its `boundary`.
+- `step!(model, hooks; land_at)` replaces `frame!(model, k, hooks)`. `FrameHooks`,
+  `frame_top!` and `integrate_step!` are `StepHooks`, `step_start!` and
+  `integrate_substep!`.
+- An older entry's frame top reads as a step's start, or as its end where the entry means
+  the boundary that closed the frame. An entry whose ruling changes beyond that reading is
+  annotated.
+
+Supersedes [D-443][d-443]. Amends [D-059][d-059], [D-081][d-081], [D-132][d-132], [D-223][d-223], [D-249][d-249], [D-261][d-261], [D-317][d-317], [D-407][d-407], [D-441][d-441],
+[D-445][d-445], [D-449][d-449], [D-460][d-460], [D-474][d-474], [D-529][d-529], [D-572][d-572], [D-573][d-573], [D-574][d-574], [D-575][d-575] and [D-576][d-576].
+
+**Spec.** [§2.1][s2-1], [§2.2][s2-2], [§2.3][s2-3], [§2.4][s2-4], [§10.1][s10-1], [§10.2][s10-2], [§10.3][s10-3], [§10.4][s10-4], [§10.5][s10-5], [§10.7][s10-7], [§11.2][s11-2], [§12.1][s12-1], [§12.6][s12-6], [§13.4][s13-4], [Appendix B][sB], [Appendix D][sD]
+
+**Rationale.** The frame dates from the time when the step was fixed in advance. It then gave
+three things, a ceiling on the step, a coarser grouping of steps for the exchange with the
+outside, and a grid that does not depend on the state. `h_max` gives the ceiling ([D-578][d-578]),
+`lead` the grouping where it saves processor time ([D-573][d-573]), and `land_at` a grid for a run
+that wants one ([D-579][d-579]). [D-443][d-443]'s reason for placing the frame on the `Deployment`, that it
+moved the trajectory, goes with the frame.
+
+A step needs an end of its own because of an adaptive method under frequent events. A `t*`
+ends the substep there and the next one is shaped afresh, so without that end a step may
+never close. In a probe a relay that switched every 0.6 s kept one step open for a whole
+run of 10 s. No input would have landed and no stop would have been read. With the
+end fixed, the shipped loop takes 11 steps and 28 substeps, and none is longer than the
+`h_max` of 1 s.
+
+A drain at every step's end is what [D-445][d-445] rejected, since input timing would follow the
+schedule's arithmetic. It does so now. The trace records the time of each drain, so a
+replay repeats it ([D-584][d-584]). A drain at a `t*` stays rejected, since a fixed step's inputs
+hold across both of its pieces.
+
+A call's first step raises no notice because the split of a run into calls is not part of
+its trajectory. Under `BS3` one run of 60 s took 808 boundaries in one call and in 600, and
+743 with a notice at each call. The figures are from `split_notice.jl` and `unit.jl` in
+`design/increments/20261227_step_loop/probes/`, and the relay's open step from the `unit.jl`
+of `design/increments/20261226_frame_removal/probes/`.
+
+The cost is the drain, the control read and the hosted `try` at each step, 80 to 90 ns for a
+step that a frame divided. The user accepted it.
+
+**Rejected.**
+- *"Step" for the integrator's piece, and another word for the pass, such as "cycle":*
+  `steps = 10` would count something that the docs do not call a step, and a cycle already
+  names an algebraic loop.
+- *A step with no fixed end:* it is the relay above.
+- *A drain at a `t*`:* it would change a fixed step's inputs partway.
+- *A keyword by which the caller of `step!(model)` vouches for the table:* a wrong claim gives
+  wrong values in silence, and `step!(sim; steps = n)` reuses the table already.
+- *A step count in the records, in the frame index's place:* nothing reads one.
+
+### D-578 — Require `h_max`, and count a run on the base tick alone
+
+**Status.** ratified
+
+**Position.** `h_max` is required under every method, and the loop counts on `Δt_base`.
+
+- An absent `h_max` is refused as `DeploymentInvalid` with the reason `:missing`. The
+  deployment holds and compares the value given, with no bound resolved.
+- The unit of the counts is `Δt_base` where a discrete component exists. With none it is
+  `h_max` under a fixed-step method. An adaptive method then counts nothing, and no
+  origin is refused for range.
+- A fixed-step method with nothing discrete takes steps of `h_max`, each a span of its own.
+- An adaptive method with nothing due ahead takes its proposal, clamped into
+  `[h_min, h_max]`. The floor's length is then `h_min`. A `land_at` instant or a `t_end`
+  ahead does not change that.
+- A model with no continuous state takes an adaptive method's steps as any other, from the
+  proposal of a method that has seen no error. Its steps make no attempt.
+- A count that the clock's integers cannot hold is refused as `:range` on the keyword that
+  makes it too fine, `Δt_base`, a derived one too, or `h_max` under a fixed-step method. An
+  `h_max` past the longest span changes nothing there, whatever it holds.
+- The build's trial binding takes the coarsest base tick alone.
+
+Supersedes [D-486][d-486]. Amends [D-156][d-156], [D-449][d-449], [D-452][d-452], [D-454][d-454], [D-460][d-460], [D-465][d-465], [D-479][d-479] and [D-572][d-572].
+
+**Spec.** [§2.2][s2-2], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** The user gives `h_max` where they gave `Δt_frame`, so the burden is the same. It
+closes two gaps. `BS3` proposes an infinite first step, which `h_max` caps. And a run at rest
+has no error to hold its step down. With no bound, a paced one computes a very long step at
+once and then waits for the clock, with no input landed and no `stop!` read.
+
+An adaptive method reads `h_max` as a length and never counts by it. So with nothing
+discrete it has nothing to count, and its clock is a sum. Its end can then miss a `t_end` or a
+`land_at` instant by more than 4 ulps, and a sliver of a step follows. A gap that wide is
+real by [D-579][d-579], so the rule stands.
+
+**Rejected.**
+- *`h_max` optional under an adaptive method:* it leaves both gaps open. Relaxing a required
+  keyword later breaks no user.
+- *A distant instant in place of none, for the shaping rule:* the rounding shows. Toward one at
+  1e15 s a proposal of 0.1 s gives a step of 0.10000000000000006 s.
+- *Equal steps over each span for a model with no continuous state, as [D-156][d-156] had it:* it takes a
+  second kind of position for this case alone.
+
+### D-579 — End a step at `t_end` and at the instants of `land_at`
+
+**Status.** ratified
+
+**Position.** A step that would cross the run's end time or a declared instant ends there.
+
+- `land_at` declares the instants that no step of a run crosses. It is a keyword of `init!`
+  and `restore!`, a finite real or an iterable of them, and none by default. Anything else is
+  refused as `ArgumentInvalid`. The `Run` owns the instants, sorted and without repeats.
+- `t_end` ends the run at `t_end` itself. It stays a keyword of the advance.
+- Neither enters the shaping rule. The substep that would cross the instant is cut, so no
+  step before the cut one moves.
+- After the cut a fixed-step method takes the rest of the step it cut, and every later end
+  stays in place. An adaptive method is asked for a new proposal.
+- An instant within 4 ulps of the clock counts as reached. A step is cut only where its end
+  lies more than 4 ulps past the instant, and it keeps its own clock otherwise. The ulp is
+  that of the larger of the instant and the origin. An instant at or before the origin has
+  no effect.
+- A checkpoint carries the instants, and `restore!` keeps them unless its keyword replaces
+  them. `overlay!` keeps the run's own, and `replay!` takes the recording's.
+- `step!(model, hooks; land_at)` takes one instant, the next one.
+
+Amends [D-133][d-133], [D-274][d-274], [D-316][d-316], [D-452][d-452] and [D-460][d-460].
+
+**Spec.** [§2.2][s2-2], [§2.4][s2-4], [§10.2][s10-2], [§10.5][s10-5], [§12.4][s12-4], [§12.6][s12-6], [§13.5][s13-5], [Appendix B][sB]
+
+**Rationale.** [D-133][d-133] rejected a short final step because the grid `tₖ = t₀ + k·h` forbade it. A
+step's end now comes from its index in its span, so a cut moves no later one. A stopped run is
+a prefix of the unstopped one but for its last step. A run that `t_end` ended inside a step,
+restored and continued, no longer matches the single run to the bit.
+
+A set such as `0:1:120` gives an adaptive method regular instants, so two runs compare at
+common times. Under a cut nothing before the first instant moves. In a probe a run of `BS3`
+over 60 s took 813 substeps with a cut every second, and 884 with equal division toward each.
+Under an adaptive method the cut comes before the error test, so the cut step can take the
+place of several shorter ones.
+
+The 4 ulps are for instants that miss a step's end by rounding. `k * 0.1` misses `k / 10` by an
+ulp at 432 of the first 1200, and each miss would take a step of one ulp. Such a step makes
+the controller propose tiny ones. `BS3` with a tick every 0.1 s took 1362 boundaries in 60 s
+with those instants and 1362 without, and 3320 with every instant taken as written. A sum such as
+`t += 0.1` drifts by hundreds of ulps, which no width tells from a real gap. The probes are
+`near_stops.jl` in `design/increments/20261227_step_loop/probes/` and `stops.jl` in
+`design/increments/20261226_frame_removal/probes/`.
+
+Where the steps themselves are no longer than 4 ulps, about a microsecond at a Unix time, the
+width joins the ends of two steps. The limit is stated and not guarded.
+
+**Rejected.**
+- *An instant shaped toward, as a due one:* it moves every step from the start of the run, and
+  it takes more of them.
+- *Every instant taken as written:* it is the 3320 above.
+- *An instant before the origin refused:* a restore passes instants by, so a set would be legal
+  at one door and not at the other.
+- *The instants on the `Deployment`:* it holds periods, and it does not know the origin.
+- *The instants on the `Model`:* it can be stepped without a run.
+- *A component whose ticks force the ends:* it costs an edit of the model, and each tick clears
+  the memory of `BS3`'s controller.
+- *The whole attempt judged first, and taken again up to the instant:* the model would be
+  evaluated past `t_end`, and a source that throws past the end of its data would fail a run
+  that ends there.
+
+### D-580 — Advance by `steps`, `t_plus` or `t_until`, and cut no step
+
+**Status.** ratified
+
+**Position.** `step!(sim)` advances whole steps, and it returns the count it took.
+
+- `steps = n` takes `n` steps, one by default. A step that a `t*` divides counts once, and a
+  fixed step that an instant of `land_at` cuts counts as two.
+- `t_plus = Δ` halts at the first step's end that covers the duration, after one step at least.
+- `t_until = t` halts at the first step's end at or past the instant, or within 4 ulps of it.
+  It replaces `t_to`.
+- Neither instant cuts a step, so the split of a run into calls leaves its trajectory
+  bit-identical.
+- An instant more than 4 ulps before the clock is refused, and one at the clock takes no step.
+
+Amends [D-388][d-388], [D-390][d-390] and [D-561][d-561].
+
+**Spec.** [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [Appendix B][sB]
+
+**Rationale.** [D-561][d-561] rounded `t_to` down, so that a halt before an event stood before it. An
+adaptive method learns where a step ends only by taking it, so that rounding cannot be kept. A
+caller who must stand before an event asks for an earlier instant or declares one in
+`land_at`. A halt at an error's `t_entry` is exact, since a step ended there.
+
+**Rejected.**
+- *The last step's end at or before the instant:* it takes one of the three devices below.
+- *A step undone where it passed the instant:* its drain has run, and its events may have fired
+  and published.
+- *A halt where the proposal would pass the instant:* the attempt may be rejected and end before
+  it, so the call halts a step early and an error no longer reproduces.
+- *A step cut at the instant, as at `t_end`:* it moves the trajectory.
+
+### D-581 — Take a checkpoint wherever a run rests, and store no position in it
+
+**Status.** ratified
+
+**Position.** A checkpoint is legal at every boundary where a run rests, a `t*` included.
+
+- A stop request honoured at a `t*` ends the step there. The run can be checkpointed,
+  restored, overlaid and linearized from that state. `CheckpointMidFrame` retires.
+- The `Model` keeps its position between two due instants, and each step moves it on. A
+  checkpoint does not hold it. `init!` and `restore!` alone recover it from the clock.
+- A run restored at a `t*` opens a new step there. A fixed-step method keeps its later step
+  ends. An adaptive one can take other substeps than a run that ignored the request, whose
+  step still had its end.
+- A restored state whose next instant ties with its clock is refused by the next step, as in
+  the run it came from.
+- A state built by hand is refused as `ArgumentInvalid` on `t` where its clock is not finite,
+  lies before its origin or lies past what the clock's integers count.
+
+Amends [D-274][d-274], [D-319][d-319], [D-429][d-429] and [D-441][d-441].
+
+**Spec.** [§12.6][s12-6], [§14.10][s14-10], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** [D-274][d-274] refused the checkpoint at a `t*` because the loop integrated whole frames and
+no use was known. The state at a touchdown or a crash is the use. The clocks of two steps' ends
+never swap, and a tie is refused ([D-572][d-572]), so comparing clocks recovers the position exactly.
+
+**Rejected.**
+- *The position in the checkpoint, as a tick and an index:* it restates the clock.
+- *The position recovered at every step:* in a probe it took 40 ns with one discrete component
+  and 73 ns with sixteen, for a small model's whole step of about 130 ns.
+- *The position held by the caller of `step!`:* it is the frame index again.
+- *A tie refused at the door:* the door would refuse a state that can still be read.
+
+### D-582 — Localize to a fraction of the step or a width in seconds, under a budget per step
+
+**Status.** ratified
+
+**Position.** The localization tolerance and the localization budget are read against the step.
+
+- `localization_reltol` stops the bracket at a fraction of the length of the step the crossing
+  lies in. `localization_abstol` stops it at a width in seconds and replaces the relative one.
+  A deployment given both is refused with the reason `:both_given`. With neither, the relative
+  one is `1e-6`. `localization_tol` retires.
+- The length of a step is that of the substep that opened it, so a `t*` late in the step does
+  not shrink the scale. Under a fixed-step method it is the planned length, also where an
+  instant cuts the step.
+- `localization_budget` counts the `t*` of one step, and the count starts again at the next.
+
+Supersedes the second and third bullets of [D-446][d-446]. Amends [D-018][d-018], [D-133][d-133] and [D-470][d-470].
+
+**Spec.** [§2.3][s2-3], [§9.2][s9-2], [§10.4][s10-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** [D-446][d-446] rejected a tolerance relative to the piece being localized, since a piece can be
+arbitrarily short. The opening substep's length does not have that fault. Its other reason was
+that the width would follow an adaptive controller. It does, at no cost that matters, since the
+integration error is far larger. In a probe the first two crossings of an oscillator under
+`BS3` lay 0.5 ms and 2.2 ms from a tight reference at every width from 1e-4 s to 1e-9 s.
+
+The planned length is read, and never the distance between two clocks. A run halted at a `t*`
+inside a cut step and continued would otherwise localize its later events to other widths.
+
+[D-446][d-446] rejected a budget per step for two reasons. A `t*` ended the step under an adaptive
+method, which would leave such a budget empty, and the bound on one frame's localizations
+would grow with its steps. A step now outlives its `t*`, and no frame is left to bound. A
+fixed step takes at most `localization_budget + 1` substeps.
+
+**Rejected.**
+- *A fraction of `h_max`:* it locates coarsely under a long bound.
+- *An absolute width alone:* no default suits every model.
+- *Both widths at once, the larger one winning:* a tight absolute width would show no effect.
+- *A moving window of `h_max` for the budget:* it adds a second measure of exposure, and its
+  state would enter the checkpoint.
+- *A count of consecutive localized substeps, reset by a quiet one:* a healthy relay can switch
+  many times with no quiet substep between.
+
+### D-583 — Report a budget or a floor once per episode
+
+**Status.** ratified
+
+**Position.** `ChatteringBudget`, `FiringBudget` and `StepFloor` are reported once per episode.
+
+- An episode opens at the first step with the fault, which files the report. It lasts through
+  each following step with the fault, and the first step without it ends it.
+- `ChatteringBudget` and `FiringBudget` keep an episode per event, and `StepFloor` one for the
+  model.
+- An episode outlives a call of `step!` and a halt. `init!`, `overlay!`, `restore!` and
+  `replay!` start afresh, and boundary zero counts as a step.
+- The status's counts of these kinds count episodes.
+
+Amends [D-181][d-181], [D-292][d-292] and [D-460][d-460].
+
+**Spec.** [§10.2][s10-2], [§10.4][s10-4], [§10.6][s10-6], [§11.8][s11-8], [Appendix C][sC]
+
+**Rationale.** The frame limited these reports. A report per step would repeat at every step of a
+steady trouble, and a step can take a microsecond.
+
+**Rejected.**
+- *One report per step:* it is that flood.
+- *The episode's duration in the report:* it would delay the report to the episode's end or take
+  a second one.
+- *`FiringBudget` left at one report per event per boundary:* it repeats under steady trouble too.
+- *An episode for `DebtReanchor`:* [D-574][d-574] allows at most ten a second, and each names time lost.
+
+### D-584 — Key the trace by the time of the drain, and carry the last drain in a checkpoint
+
+**Status.** ratified
+
+**Position.** The trace and its replay are keyed by the clock at which each batch was drained.
+
+- A replay applies, at each step's start, every record whose time the clock has reached.
+- A replaying advance halts once it has made the recording's last drain and its clock has
+  reached the recording's last boundary. It also halts at the recorded end time in force, and
+  cuts its step there.
+- The trace records each end time an advance ran under, with the clock from which it held. It
+  leaves out one that repeats the last. An advance that takes no step records none.
+- `Trace` holds `last_drain` and `last_boundary` in place of `frames`.
+- A checkpoint carries the time of the last drain that its state has seen. A replay from it
+  skips the records up to that drain and applies the later ones. Where none is known, it skips
+  the records before the state's time.
+- `from` is a checkpoint at the recording's origin and at a time the recording covers.
+- `ReplayDiscardedStaging` and `ReplayUnknownFace` carry a time in place of the frame.
+
+Amends [D-101][d-101], [D-127][d-127], [D-217][d-217], [D-218][d-218], [D-260][d-260], [D-274][d-274], [D-290][d-290], [D-319][d-319], [D-451][d-451], [D-543][d-543] and [D-561][d-561].
+
+**Spec.** [§11.5][s11-5], [§12.6][s12-6], [§12.7][s12-7], [§13.4][s13-4], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** An identical build takes the same steps, so every record matches exactly. A changed
+model under a fixed-step method matches too, since its steps do not depend on the state. Under an
+adaptive one a batch lands less than one step late.
+
+The clock beside an end time keeps the replay bit-identical. An attempt that crossed the end time
+before it was declared ran whole and was rejected. Cut in the replay, it would fail at another
+length and lead to another retry.
+
+A cut at `t_end` can replace several steps by one, so a replay that its own end time stopped
+can stand past a recorded drain. Resumed from its checkpoint, it used to read those batches as
+applied and lose them. With the last drain carried, it applies them and does what the same replay
+does when it goes on. `matches.jl`, in `design/increments/20261227_step_loop/probes/`, resumed
+568 such replays under `BS3` on the same model and 568 on a changed one. 11 and 56 of them had
+passed over a batch, and none parted from the replay that went on.
+
+**Rejected.**
+- *A count of steps as the key:* a changed model under an adaptive method takes other steps, so
+  a count falls at another time.
+- *`t_end` recorded as one more instant of `land_at`:* it is the retry above.
+- *A halt after the step that starts at the last drain:* a replay that its own `t_end` cut inside
+  the recording's last step could not be resumed.
+- *A resumed replay that reads the records before its clock as applied:* it is the loss above.
+
+### D-585 — Drop the frame from the printed deployment and from the descriptor
+
+**Status.** ratified
+
+**Position.** `show(::Deployment)` and the descriptor lose every fact of the frame.
+
+- The line of the steps per frame goes, and no count of steps between ticks takes its place.
+- The chart is the one `show(::Schedule)` draws, a column per base tick over one hyperperiod,
+  under the guard at 100 base ticks.
+- The descriptor's deployment body loses `dt_frame`. It carries `localization_reltol` or
+  `localization_abstol`, the one the deployment holds, in place of `localization_tol`.
+- The format goes to 6.0.
+
+Amends [D-449][d-449], [D-467][d-467] and [D-471][d-471].
+
+**Spec.** [§9.2][s9-2], [§13.9][s13-9]
+
+**Rationale.** The chart needed a column per exact unit for the frame tops that fell between two
+base ticks. With no frame tops the two charts are one, and one function draws both.
+
+**Rejected.**
+- *A count of the steps between ticks, in the line's place:* it differs from one span to the
+  next, and `h_max` is printed.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -29712,6 +30262,15 @@ an open item of `pending.md`. The probes are `margin.jl`, `oversleep_ci.jl` and
 [d-574]: #d-574--forgive-pacer-debt-past-100-ms-of-wall-time
 [d-575]: #d-575--yield-every-1-ms-of-wall-time-with-devices-attached-and-in-every-wait
 [d-576]: #d-576--raise-the-default-margin-to-4-ms-and-make-lead-the-setting-to-choose
+[d-577]: #d-577--run-the-loop-by-steps-and-remove-the-frame
+[d-578]: #d-578--require-h_max-and-count-a-run-on-the-base-tick-alone
+[d-579]: #d-579--end-a-step-at-t_end-and-at-the-instants-of-land_at
+[d-580]: #d-580--advance-by-steps-t_plus-or-t_until-and-cut-no-step
+[d-581]: #d-581--take-a-checkpoint-wherever-a-run-rests-and-store-no-position-in-it
+[d-582]: #d-582--localize-to-a-fraction-of-the-step-or-a-width-in-seconds-under-a-budget-per-step
+[d-583]: #d-583--report-a-budget-or-a-floor-once-per-episode
+[d-584]: #d-584--key-the-trace-by-the-time-of-the-drain-and-carry-the-last-drain-in-a-checkpoint
+[d-585]: #d-585--drop-the-frame-from-the-printed-deployment-and-from-the-descriptor
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property
