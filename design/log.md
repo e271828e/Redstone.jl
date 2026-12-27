@@ -20657,6 +20657,9 @@ clocks while an ulp of `t` stays below `δ`, which holds while
 `|t₀| + 2ε < 2⁵⁰·δ` keeps a factor of 4 inside that threshold. The factor is
 the margin for the float arithmetic that computes the last frame.
 
+Annotation (2026-12-27): amended by [D-572][d-572]. The bound of [D-450][d-450] is gone, and the half
+ulp now serves the one comparison that finds a tie.
+
 **Rejected.**
 - *Within two ulps of the nearest float past `2⁵³`, as before ([D-456][d-456]):* a
   wall-clock origin's clocks miss the nearest float, as above.
@@ -21297,7 +21300,7 @@ Annotation (2026-11-24): the base tick is written `gcd(pool)/Q`, and the counts
 it scales `D₀(a)`, `Φ₀(a)`, `D₀` and `Φ₀` ([D-478][d-478], [D-479][d-479]).
 
 Annotation (2026-12-27): amended by [D-572][d-572]. The trial no longer checks the room for one
-frame past the largest divisor. A divisor of `typemax(Int)` therefore builds, and
+frame past the largest divisor. A component's divisor of `typemax(Int)` therefore builds, and
 every deployment refuses it.
 
 **Rejected.**
@@ -28909,9 +28912,9 @@ throws `ClockLimit`.
 - The deployment still refuses a schedule that leaves no room for one frame and one
   period in an `Int`. The build no longer does.
 
-Supersedes [D-450][d-450]. Amends [D-445][d-445], [D-457][d-457], [D-460][d-460], [D-465][d-465] and [D-561][d-561].
+Supersedes [D-450][d-450]. Amends [D-445][d-445], [D-457][d-457], [D-458][d-458], [D-460][d-460], [D-465][d-465] and [D-561][d-561].
 
-**Spec.** [§2.1][s2-1], [§9.1][s9-1], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [§11.5][s11-5], [§12.6][s12-6], [§13.5][s13-5], [§14.5][s14-5], [Appendix B][sB], [Appendix C][sC]
+**Spec.** [§2.1][s2-1], [§9.1][s9-1], [§9.2][s9-2], [§10.2][s10-2], [§10.5][s10-5], [§12.6][s12-6], [§13.4][s13-4], [§13.5][s13-5], [§14.5][s14-5], [Appendix B][sB], [Appendix C][sC]
 
 **Rationale.** Each clock written from an index is the float nearest its instant, and
 rounding to nearest never swaps two instants ([D-458][d-458]). A tie is then the only fault, and one
@@ -28935,7 +28938,7 @@ frame. Integrating by the clock's own difference would cure the first and would 
 trajectories.
 
 The trial binding of [D-465][d-465] ended with the room for one frame past the largest divisor. Only
-a divisor of exactly `typemax(Int)` failed there and nowhere earlier.
+a component's divisor of exactly `typemax(Int)` failed there and nowhere earlier.
 
 **Rejected.**
 - *A last instant from the least gap, met as a final stop:* it keeps the double duty of

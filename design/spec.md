@@ -5651,8 +5651,8 @@ If any choice binds, this one does, since each of its counts is no larger. If
 this one fails, every other fails on the same count. The structure step runs
 the counts as one trial and refuses a failure at the build ([§9.1][s9-1]). A
 built structure therefore has a deployment, and every `DeploymentInvalid`
-names a keyword the caller can change to repair it. One divisor is the
-exception, `typemax(Int)` itself. It fits an `Int` and leaves no room for the
+names a keyword the caller can change to repair it. A component's divisor of
+`typemax(Int)` itself is the one exception. It fits an `Int` and leaves no room for the
 one frame that the loop indexes past it, so the build takes it and every
 deployment refuses it ([D-572][d-572]).
 
@@ -13244,9 +13244,8 @@ run ended) carries the policy that actually ended the run. The ignore list,
 strings names requesters by component path. Each path is validated against
 the requester roster on every call, and duplicates collapse, in the order
 given. A path naming no requester is `StopRequestInvalid`, collected over the
-given paths ([Appendix C][sC]). A `t_end` that is not a non-negative real, or
-whose frame top from `t₀`, or that frame top's base-tick index, leaves `Int`,
-is `ArgumentInvalid`, refused before the
+given paths ([Appendix C][sC]). A `t_end` that is not a
+non-negative real is `ArgumentInvalid`, refused before the
 ignore list is read ([D-413][d-413]); an ignore list that is a bare string, or a
 symbol other than `:all`, is `ArgumentInvalid` too.
 

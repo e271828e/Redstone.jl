@@ -8,8 +8,8 @@ place. That file holds the design and its reasons, and this one what the part ad
 
 - On the branch `clock_limit`, from `84f6c0f8`. The user settled the opening. The
   prototype is `be945739`, the coordinator has ruled on its choices, below, and the cold
-  review is done. The spec and the log carry the result as D-572. The closing check and
-  the user's clearance are left.
+  review and the closing check are done. The spec and the log carry the result as D-572.
+  The user's clearance is left.
 - **The user has asked that part 2 start from this branch's tip once the report is
   ready, before the merge.** The session `frame-removal-part2` waits for that message. It
   asks for the tip, whether the gate passed on it, any open finding, what changed in
@@ -188,9 +188,14 @@ integers' limit.
   `duration_saturates_at_first_frame` survive and are accepted, since the slack makes the
   first equal and no run reaches the second.
 
+The closing check read `87ee8ea7`. It found no fault in the code or the tests, and five in the
+docs, all fixed. The gate passed there, 14799 assertions under each set of flags, with the
+examples, the docs build and the battery. Only files under `design/` have changed since.
+
 ## Found on the way
 
-- **`test_lifecycle.jl:1248` may be flaky.** It failed once under the mutant runner, where
-  its child process exited early. It then passed on its own with the same mutant.
+- **A test of `test_lifecycle.jl` may be flaky,** the one of a spawned run without devices, in
+  a child process. It failed once under the mutant runner, where
+  that process exited early. It then passed on its own with the same mutant.
 - **The excerpt of `_frame_steps!` in `companions/frame_walkthrough.md` is out of date,** and was
   before this work. Part 3 rewrites the function, so its docs stage takes it.
