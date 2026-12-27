@@ -599,7 +599,7 @@ function trace_entry_pass()
         # The records *are* the recording, applied to this build's cells: sparse, so
         # an untouched face keeps whatever the target's own `init!` put there. With
         # no trace given, a record applies alone.
-        apply_record!(feed, record) = Redstone._apply_record!(feed, record, nothing)
+        apply_record!(feed, record) = Redstone._apply_record!(feed, record, nothing, record.t)
         cells() = (signal(target, "", :a), signal(target, "", :b), signal(target, "", :c))
         @test cells() == (0.0, 0.0, 0.0)
         apply_record!(feed, feed.records[1])
@@ -1628,8 +1628,8 @@ function assert_unwritten(sim, before::Checkpoint)
     @test after.state.x == before.state.x && after.state.s == before.state.s && after.state.m == before.state.m
     @test after.state.prior == before.state.prior && sim.model.exec.events.last == before.state.prior
     @test same_table(after.state.table, before.state.table)
-    @test (after.state.t, after.boundary, after.state.t₀, after.land_at) ==
-          (before.state.t, before.boundary, before.state.t₀, before.land_at)
+    @test (after.state.t, after.boundary, after.state.t₀, after.land_at, after.last_drain) ==
+          (before.state.t, before.boundary, before.state.t₀, before.land_at, before.last_drain)
 end
 
 function trace_checkpoints()
@@ -2065,7 +2065,7 @@ function trace_checkpoints()
             bent = retimed(model_state, t)
             twin = Model(replay_model(); h_max = 1//10, Δt_base = 1//10)
             for refused in (() -> restore!(sim, bent), () -> restore!(twin, bent),
-                            () -> restore!(sim, Checkpoint(bent, 1, Float64[])))
+                            () -> restore!(sim, Checkpoint(bent, 1, Float64[], nothing)))
                 d = only(diagnostics(failure(refused)))
                 @test d isa ArgumentInvalid && d.call === :restore! && d.reason === :range &&
                       d.argument === :t && d.value === t
@@ -2178,10 +2178,89 @@ function trace_checkpoints()
         d = only(d for d in diagnostics(failure(() -> replay!(replay_twin(), trc; from = before)))
                  if d isa CheckpointMismatch && d.name === :h_max)
         @test d.expected === 1//20 && d.found === 1//10
-        early = Checkpoint(retimed(checkpoint(halted).state, -0.1), 6, Float64[])
+        early = Checkpoint(retimed(checkpoint(halted).state, -0.1), 6, Float64[], nothing)
         err = failure(() -> replay!(replay_twin(), trc; from = early))
         @test [nameof(typeof(d)) for d in diagnostics(err)] == [:ArgumentInvalid, :CheckpointMismatch]
         @test first(diagnostics(err)).call === :replay!
+    end
+
+    @testset "a checkpoint holds the last drain its state has seen, through every door and with no trace, and a trace the last of its own run (§11.5, §12.6, §12.7, D-274)" begin
+        point = set(u = (ref = 1.0, rate = 0.0))
+        for trace in (true, false)
+            sim, twin = built_twin(), built_twin()
+            init!(sim, point; trace)
+            @test checkpoint(sim).last_drain === nothing
+            step!(sim; steps = 3)
+            @test checkpoint(sim).last_drain === 0.2
+            run!(sim; t_end = 0.35)
+            cp = checkpoint(sim)
+            @test cp.state.t === 0.35 && cp.last_drain === 0.3
+            restore!(twin, cp; trace)
+            @test checkpoint(twin).last_drain === 0.3
+            step!(twin)
+            @test checkpoint(twin).last_drain === 0.35
+            overlay!(sim, set(u = (ref = 2.0,)); trace)
+            @test checkpoint(sim).last_drain === 0.3
+            restore!(twin, cp.state; trace)          # a bare state says nothing of a run
+            @test checkpoint(twin).last_drain === nothing
+            step!(twin)
+            init!(twin, point; trace)
+            @test checkpoint(twin).last_drain === nothing
+            for _ in 1:2
+                drain!(twin)
+            end
+            @test allocated_bytes(drain!, twin) == 0
+        end
+
+        (sim, _) = recorded_run()
+        cp, twin = checkpoint(sim), built_twin()
+        restore!(twin, cp)
+        still = trace(twin)
+        @test still.header.last_drain === cp.last_drain === 0.7 && still.last_drain === nothing
+        # A recording of no step replays none, whatever drain its start has seen.
+        for last_drain in (nothing, 0.1, 0.7)
+            from = Checkpoint(cp.state, cp.boundary, cp.land_at, last_drain)
+            replay!(twin, still; from)
+            @test checkpoint(twin).last_drain === last_drain
+            run!(twin)
+            @test twin.model.steps == 0 && mode(twin) === :live
+        end
+    end
+
+    @testset "a checkpoint built by hand is refused where its last drain is no start of a step before its time, or its origin is not finite, before any write (§12.6, §12.7, D-274)" begin
+        sim = replay_twin(; t0 = 1//10)
+        step!(sim; steps = 3)
+        (; state, boundary, land_at), trc, run = checkpoint(sim), trace(sim), sim.run
+        before = checkpoint(sim)
+        headed(header) = Trace(header, trc.schemas, trc.batches, trc.end_times, trc.last_drain, trc.last_boundary)
+        doors(cp) = ((:restore!, () -> restore!(sim, cp)), (:replay!, () -> replay!(sim, trc; from = cp)),
+                     (:replay!, () -> replay!(sim, headed(cp))))
+        for bad in (NaN, Inf, -Inf, prevfloat(0.1), 0.4, 0.5),
+            (call, door) in doors(Checkpoint(state, boundary, land_at, bad))
+
+            d = only(diagnostics(failure(door)))
+            @test d isa ArgumentInvalid && d.call === call && d.reason === :range &&
+                  d.argument === :last_drain && d.value === bad
+            @test sim.run === run && lifecycle(sim) === :initialized
+        end
+        assert_unwritten(sim, before)
+        # The origin is the first drain a run can make.
+        for good in (nothing, 0.1, prevfloat(0.4)), (_, door) in doors(Checkpoint(state, boundary, land_at, good))
+            door()
+            @test checkpoint(sim).last_drain === good
+        end
+
+        # An infinite origin is refused alone, by the model's door too.
+        endless = ModelState(state.x, state.s, state.m, state.table, state.prior, state.stepper, state.t,
+                             1//0, state.deployment)
+        model, run = Model(sim.model.deployment), sim.run
+        for (call, door) in ((:restore!, () -> restore!(model, endless)), (:restore!, () -> restore!(sim, endless)),
+                             doors(Checkpoint(endless, boundary, land_at, 0.2))...)
+            refusals = filter(d -> d isa ArgumentInvalid, diagnostics(failure(door)))
+            d = only(refusals)
+            @test d.call === call && d.reason === :range && d.argument === :t0 && d.value === 1//0
+        end
+        @test !model.consistent && sim.run === run && lifecycle(sim) === :initialized
     end
 end
 
@@ -2469,6 +2548,85 @@ function trace_end_times()
                 times = series(twin, reads()).t
                 @test times[end-1] < trc.last_boundary ≤ times[end]
             end
+        end
+    end
+
+    @testset "a replay that its own `t_end` cut anywhere, resumed from its checkpoint, publishes to the bit what the same replay does as it goes on, and loses no batch (§12.6, §12.7, D-274)" begin
+        at_rest = set(u = (in = 0.0,))
+        deployed(algorithm, ω) =
+            Simulation(fed(Plant(; ω, ζ = 0.0, q₀ = SVector(1.0, 0.0)), "u"); h_max = 1//4,
+                       (algorithm isa BS3 ? (; h_min = 1//10^6) : (;))..., algorithm)
+        for algorithm in (RK4(), Heun(), BS3()), land_at in ((), (0.3, 0.8)), t_end in (Inf, 1.1)
+            recorded = deployed(algorithm, 20.0)
+            init!(recorded, at_rest; land_at)
+            for k in 1:(algorithm isa BS3 ? 12 : 4)
+                stage!(recorded, "in" => 50.0 * (-1)^k)
+                step!(recorded; t_end)
+            end
+            t_end == Inf ? step!(recorded) : run!(recorded; t_end)
+            trc = trace(recorded)
+            (; last_drain, last_boundary) = trc
+            cuts = [last_boundary * (1:12) / 13; [b.t for b in trc.batches if b.t > 0]; last_drain; last_boundary;
+                    prevfloat(last_drain, 9); nextfloat(last_drain, 9); (last_drain + last_boundary) / 2]
+            # The recorded model, then one that takes other steps under `BS3`.
+            for ω in (20.0, 7.0)
+                parted, passed = Float64[], 0
+                for own in cuts
+                    opened(recording) = begin
+                        sim = deployed(algorithm, ω)
+                        init!(sim, at_rest)
+                        replay!(sim, recording; from = ω == 20.0 ? recording.header : checkpoint(sim))
+                        sim
+                    end
+                    # An instant of `land_at` cuts the step that `t_end` does, and the run goes on.
+                    going_on = trace(recorded)
+                    push!(going_on.header.land_at, own)
+                    whole = opened(going_on)
+                    run!(whole)
+                    sim = opened(trc)
+                    run!(sim; t_end = own)
+                    first_part, first_trace = logged_cells(sim), trace(sim)
+                    replay!(sim, trc; from = checkpoint(sim))
+                    run!(sim)
+                    cells = logged_cells(whole)
+                    halt = last(first_part.boundary)
+                    same_snapshots(first_part, retained_part(cells, cells.boundary .≤ halt)) &&
+                        same_snapshots(logged_cells(sim), retained_part(cells, cells.boundary .≥ halt)) &&
+                        [first_trace.batches; trace(sim).batches] == trace(whole).batches &&
+                        mode(sim) === mode(whole) === :live || push!(parted, own)
+                    passed += any(b -> first_trace.last_drain < b.t < latest(whole).t && b.t < own, trc.batches)
+                end
+                @test isempty(parted)
+                # The case is met: a cut step has passed over recorded drains.
+                algorithm isa BS3 && @test passed ≥ 3
+            end
+        end
+    end
+
+    @testset "a checkpoint taken again before any step owes the batches that the first one did, and one that knows no drain goes by its clock (§12.6, §12.7, D-274)" begin
+        # Recorded in short steps, and replayed on a model whose first step passes over both batches.
+        recorded = oscillating(20.0)
+        init!(recorded, set(u = (in = 0.0,)))
+        for value in (1.0, 2.0)
+            step!(recorded; t_plus = 0.2)
+            stage!(recorded, "in" => value)
+        end
+        step!(recorded; t_until = 1.5)
+        trc = trace(recorded)
+        @test length(trc.batches) == 2 && last(trc.batches).t < 0.9
+        still = oscillating(0.0)
+        init!(still, set(u = (in = 0.0,)))
+        replay!(still, trc; from = checkpoint(still))
+        run!(still; t_end = 0.9)
+        cp, other = checkpoint(still), oscillating(0.0)
+        @test cp.state.t === 0.9 && cp.last_drain === 0.0 && isempty(trace(still).batches)
+        restore!(other, cp; trace = false)
+        overlay!(still)
+        unknown = Checkpoint(cp.state, cp.boundary, cp.land_at, nothing)
+        for (from, input) in ((cp, 2.0), (checkpoint(other), 2.0), (checkpoint(still), 2.0), (unknown, 0.0))
+            target = replayed!(oscillating(0.0), trc; from)
+            @test [b.t for b in trace(target).batches] == (input == 2.0 ? [0.9, 0.9] : [])
+            @test signal(target, "", :in) === input && mode(target) === :live
         end
     end
 

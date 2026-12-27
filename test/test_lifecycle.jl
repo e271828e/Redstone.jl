@@ -179,7 +179,7 @@ function _test_lifecycle_1()
             init!(sim; log_signals = false, log_status = false)
             @test sim.model.exec.clock.last_position == 1000
             step!(sim)
-            (; state, boundary, land_at), trc, run = checkpoint(sim), trace(sim), sim.run
+            (; state, boundary, land_at, last_drain), trc, run = checkpoint(sim), trace(sim), sim.run
             covering = Trace(trc.header, trc.schemas, trc.batches, trc.end_times, trc.last_drain, 2000.0)
             forged(t) = ModelState(state.x, state.s, state.m, state.table, state.prior, state.stepper,
                                    t, state.t₀, state.deployment)
@@ -191,7 +191,7 @@ function _test_lifecycle_1()
                 for (call, door) in ((:restore!, () -> restore!(model, forged(t))),
                                      (:restore!, () -> restore!(sim, forged(t))),
                                      (:replay!, () -> replay!(sim, covering;
-                                                              from = Checkpoint(forged(t), boundary, land_at))))
+                                                              from = Checkpoint(forged(t), boundary, land_at, last_drain))))
                     d = only(carried_diagnostics(failure(door)))
                     @test d isa ArgumentInvalid && d.call === call && d.reason === :range &&
                           d.argument === :t && d.value === t
@@ -320,7 +320,7 @@ function _test_lifecycle_1()
         # policy and the mode are not fields of it (D-260), and neither is any
         # configuration (D-261). Its counter and its
         # `land_at` instants are (D-317).
-        @test fieldnames(Run) === (:log, :trace, :feed, :termination, :land_at, :boundary, :opened)
+        @test fieldnames(Run) === (:log, :trace, :feed, :termination, :land_at, :boundary, :last_drain, :opened)
         sim = Simulation(feedback_model(); h_max = 1//50)
         placeholder = sim.run
         @test !(@atomic placeholder.opened)
@@ -1032,7 +1032,7 @@ function _test_lifecycle_2()
             @test twin.run.land_at == trace(twin).header.land_at == [0.25, 0.65]
         end
         # One built by hand, through each door that takes one.
-        built(instants) = Checkpoint(trc.header.state, trc.header.boundary, instants)
+        built(instants) = Checkpoint(trc.header.state, trc.header.boundary, instants, nothing)
         headed(header) = Trace(header, trc.schemas, trc.batches, trc.end_times, trc.last_drain, trc.last_boundary)
         for (call, open!) in ((:restore!, instants -> restore!(twin, built(instants))),
                               (:replay!, instants -> replay!(twin, headed(built(instants)))))

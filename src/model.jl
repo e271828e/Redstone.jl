@@ -750,9 +750,9 @@ end
 # `_at_floor` accepts, so a substep makes at most `attempt_budget + 1` attempts.
 """
 Take a substep from the clock, first of length `h` to `t_end`, and return the accepted length
-and end. A retry is shaped toward `t_limit` and cut at `land_at`.
+and end. A retry is shaped toward `t_limit`.
 """
-@inline function integrate_substep!(model::Model, h, t_end, t_limit, land_at::Float64)
+@inline function integrate_substep!(model::Model, h, t_end, t_limit)
     exec = model.exec
     cursor, clock = exec.cursor, exec.clock
     t = clock.t
@@ -781,10 +781,10 @@ and end. A retry is shaped toward `t_limit` and cut at `land_at`.
         copyto!(exec.xbuf, first(start_point(model.stepper)))
         clock.t = t
         if attempt == model.deployment.attempt_budget
-            (h, t_end) = _shaped(model, Float64(model.deployment.h_min), t, t_limit, land_at)
+            (h, t_end) = _shaped(model, Float64(model.deployment.h_min), t, t_limit)
             _report_floor!(model, t, h, attempt, :budget)
         else
-            (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit, land_at)
+            (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit)
         end
     end
 end
@@ -792,21 +792,18 @@ end
 # Design: §10.2, §10.4, §10.5, D-460.
 # A `NaN` proposal is refused here, since the clamp would read it as the whole
 # remainder. A length too short to advance the clock passes, and the loop refuses
-# it at the substep's end. The cut comes last, so `land_at` never shapes a step.
+# it at the substep's end.
 """
 The length and the end of a substep from `t`, shaped from the backend's `proposal`
-toward `t_limit`, `Inf` where nothing is due, and cut at `land_at`.
+toward `t_limit`, `Inf` where nothing is due.
 """
-@inline function _shaped(model::Model, proposal::Float64, t, t_limit, land_at::Float64)
+@inline function _shaped(model::Model, proposal::Float64, t, t_limit)
     isnan(proposal) && _refuse_nan_proposal(model, proposal, t)   # the throw is the cold path
     remaining = t_limit - t
     steps = _shaped_steps(model, proposal, t, t_limit)
-    h = steps == 1 ? remaining :
-        isinf(steps) ? oftype(remaining, _clamped(model, proposal)) : remaining / steps
-    t_end = steps == 1 ? t_limit : t + h
-    _crosses(model.exec.clock, t_end, land_at) || return h, t_end
-    t_end = oftype(t_end, land_at)
-    t_end - t, t_end
+    steps == 1 && return remaining, t_limit
+    h = isinf(steps) ? oftype(remaining, _clamped(model, proposal)) : remaining / steps
+    h, t + h
 end
 
 """The backend's `proposal` kept between `h_min` and `h_max`."""
@@ -1192,7 +1189,7 @@ Return the model's state at the [boundary](@ref g-boundary) its clock rests on.
 
 The state is a [`ModelState`](@ref), whose docstring lists its fields. The
 [stores](@ref g-store) are copied by value. `checkpoint(sim)` wraps the same
-state with the run's boundary ordinal and its `land_at` instants.
+state in a [`Checkpoint`](@ref), with what belongs to the run.
 
 [`restore!`](@ref) puts it back, and [`overlay!`](@ref) writes a
 [condition](@ref g-condition) onto a model at rest.
@@ -1240,6 +1237,7 @@ count from or a time that no run from it reaches.
 """
 function _check_clock!(diags::Vector{Diagnostic}, call::Symbol, model_state::ModelState)
     t, t₀, deployment = _seconds(model_state.t), model_state.t₀, model_state.deployment
+    isfinite(t₀) || return push!(diags, _no_origin(call, t₀))
     clock = _clock_at(t₀, deployment)
     _counts_a_span(clock, deployment) || return push!(diags, _no_origin(call, t₀))
     # past the last end `_place!` would open a span that the integers cannot count
@@ -1251,6 +1249,22 @@ function _check_clock!(diags::Vector{Diagnostic}, call::Symbol, model_state::Mod
             "the state's time must be finite, at or after its origin t₀ = $t₀, and no later than " *
             "the last due instant, or a fixed step's end with nothing due, that the clock's exact " *
             "integers can count from it — got", "§10.5, §12.6"))
+end
+
+# Design: §12.6, §12.7.
+"""
+Collect into `diags`, for the door `call`, what the clock of the state of `cp` is refused
+for, or else a last drain that is no start of a step before that clock.
+"""
+function _check_clock!(diags::Vector{Diagnostic}, call::Symbol, cp::Checkpoint)
+    (; state, last_drain) = cp
+    reported = length(diags)
+    _check_clock!(diags, call, state)
+    length(diags) > reported || last_drain === nothing ||
+        _origin_clock(state.t₀) ≤ last_drain < state.t ||
+        push!(diags, _out_of_range(call, :last_drain, last_drain,
+            "the checkpoint's last drain must be `nothing`, or a time from the origin " *
+            "t₀ = $(state.t₀) to before the state's own, t = $(state.t) — got", "§12.6"))
 end
 
 # Design: §12.6, D-318, D-319.

@@ -499,7 +499,7 @@ function test_adaptive()
     @testset "the shaping rule: equal division to the next due instant, clamped into [h_min, h_max], the count capped at the floor (§10.2, §10.5, D-460)" begin
         model = Model(Group((; r = BareRamp())); h_max = 1//2, h_min = 1//10, algorithm = BS3())
         init!(model)
-        shaped(proposal, t, t_limit) = first(_shaped(model, proposal, t, t_limit, Inf))
+        shaped(proposal, t, t_limit) = first(_shaped(model, proposal, t, t_limit))
         # ⌈1/0.3⌉ = 4 steps of a quarter; a proposal past the bound is the bound.
         @test shaped(0.3, 0.0, 1.0) == 0.25
         @test shaped(Inf, 0.0, 1.0) == 0.5 && shaped(7.0, 0.0, 0.9) == 0.45
@@ -515,7 +515,7 @@ function test_adaptive()
         # an interior clock whose distance rounds a hair above it.
         @test shaped(0.2, 0.2, 0.8) ≈ 0.2 && (0.8 - 0.2) / 0.2 > 3
         # The last step ends at the limit's own clock.
-        @test _shaped(model, 0.2, 0.6, 0.8, Inf) == (0.8 - 0.6, 0.8)
+        @test _shaped(model, 0.2, 0.6, 0.8) == (0.8 - 0.6, 0.8)
         # Not a number is the backend's bug.
         err = failure(() -> shaped(NaN, 0.0, 1.0))
         @test err isa InternalInvariant
@@ -524,9 +524,9 @@ function test_adaptive()
     @testset "with nothing due ahead a step is the proposal itself, clamped into [h_min, h_max], and the floor's is h_min (§10.2, §10.5, D-460)" begin
         model = Model(Group((; r = BareRamp())); h_max = 1//2, h_min = 1//10, algorithm = BS3())
         init!(model)
-        @test _shaped(model, 0.3, 2.0, Inf, Inf) == (0.3, 2.3)
-        @test _shaped(model, Inf, 2.0, Inf, Inf) == (0.5, 2.5)
-        @test _shaped(model, 0.01, 2.0, Inf, Inf) == (0.1, 2.1)
+        @test _shaped(model, 0.3, 2.0, Inf) == (0.3, 2.3)
+        @test _shaped(model, Inf, 2.0, Inf) == (0.5, 2.5)
+        @test _shaped(model, 0.01, 2.0, Inf) == (0.1, 2.1)
         @test _at_floor(model, 0.1, 2.0, Inf) && !_at_floor(model, nextfloat(0.1), 2.0, Inf)
         # A run to 10 s is a prefix of one to 20 s but for its last point (§2.4).
         clocks = map((10.0, 20.0)) do t_end

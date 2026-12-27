@@ -63,8 +63,8 @@ The run's contents are read through the simulation. [`series`](@ref) and
 from the trace. [`termination`](@ref) returns the record of how the run ended.
 [`mode`](@ref) says whether a recording is attached. `land_at` holds the
 instants no step crosses, given to the call that opened the run.
-[`checkpoint`](@ref) returns them and the [boundary](@ref g-boundary) ordinal
-beside the model's state.
+[`checkpoint`](@ref) returns them, the [boundary](@ref g-boundary) ordinal and
+the time of the last [drain](@ref g-drain) beside the model's state.
 """
 mutable struct Run
     const log::RunLog                             # §11.2's retained boundaries
@@ -73,6 +73,7 @@ mutable struct Run
     termination::Union{Nothing,TerminationRecord}   # the tail's one write (§13.5)
     const land_at::Vector{Float64}                # the instants no step crosses, sorted
     boundary::Int    # the published-boundary ordinal (§12.3, D-230); boundary zero = 0
+    last_drain::Union{Nothing,Float64}   # the last one the state has seen, in this run or before it
     @atomic opened::Bool   # the door's last write, read by any task (D-527)
 end
 
@@ -150,7 +151,7 @@ mutable struct Simulation{M<:Model{Float64},ST<:SignalTable}
         (@atomicreplace model.claimed false => true).success || refuse(_claimed(:Simulation))
         table = model.exec.table
         run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
-                  nothing, nothing, nothing, Float64[], 0, false)
+                  nothing, nothing, nothing, Float64[], 0, nothing, false)
         ST = typeof(table)
         new{M,ST}(model, DataPlane{ST}(model.exec),
                   Control(Float64(join_timeout)), run)
@@ -230,7 +231,7 @@ _t_bound(sim::Simulation, t_end, call::Symbol) =
 
 # Design: §12.1, D-269.
 """`p` as a `Float64`, or a thrown `ArgumentInvalid` that names `call`."""
-_pace_value(p, call::Symbol) = (p isa Real && p > 0) ? Float64(p) :
+_pace_value(p, call::Symbol) = (p isa Real && Float64(p) > 0) ? Float64(p) :
     refuse(_out_of_range(call, :pace, p,
         "`pace` must be a positive real — simulated seconds per wall-clock second, " *
         "Inf the pacer-off default — got", "§10.7, §12.1"))
@@ -633,14 +634,15 @@ Install the run the door `op` opens at `boundary`, then call `settle` with its h
 the model and publish, `inherited` and `feed` an attached recording's schemas and records.
 """
 function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::Recording,
-                boundary::Int, land_at::Vector{Float64}, inherited = NO_SCHEMAS, feed = nothing)
+                boundary::Int, land_at::Vector{Float64}, last_drain::Union{Nothing,Float64},
+                inherited = NO_SCHEMAS, feed = nothing)
     plane, table = sim.data_plane, sim.model.exec.table
     _compile_chunks!(sim.model.exec)
     @lock plane.claimedby.lock begin
         run_log = _reserve_log(sim, op, recording)
         run_trace = _reserve_trace(sim, op, recording, inherited)
         # the first write, so a throw past it leaves an unopened run
-        sim.run = Run(run_log, run_trace, feed, nothing, land_at, boundary, false)
+        sim.run = Run(run_log, run_trace, feed, nothing, land_at, boundary, last_drain, false)
         _fill_pool!(plane, table, sim.model.deployment.build)
         _collect_dropped_logs(Sys.total_memory())
         _take!(_loop_writer(plane).diag)     # a replaced log's advisory, which no step drained
@@ -703,8 +705,10 @@ condition's place. To start again from a saved state, call
 Time is a keyword, never a condition [entry](@ref g-entry).
 
 `land_at` gives instants that no step of the run crosses. A step that would end
-past one ends there, a boundary publishes, and the next step takes the rest.
-Nothing before the first of them moves. A set such as `0:1:120` lets two runs
+past one ends there, a boundary publishes, and the next step starts from it. No
+step before the cut one moves. A fixed-step method then takes the rest of the
+step it cut. Under an adaptive method the cut step can take the place of several
+shorter ones. A set such as `0:1:120` lets two runs
 under an adaptive method be compared at common times, where their steps differ.
 The instants belong to the run, so a [`checkpoint`](@ref) and the trace carry
 them, and `replay!` lands on them again. One at or before `t0` has no effect.
@@ -782,7 +786,8 @@ function init!(sim::Simulation, condition = set(); t0 = 0, @nospecialize(land_at
     instants = _land_at_instants(:init!, land_at)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64)   # both refusals precede every write
     assert_total(plan, sim.model.deployment.build.structure, :init!)
-    _open!(hooks -> init!(sim.model, plan; t0, hooks), sim, :init!, recording, 0, instants)
+    _open!(hooks -> init!(sim.model, plan; t0, hooks), sim, :init!, recording, 0, instants,
+           nothing)
 end
 
 # Design: §12.4, §12.6, §13.4, D-273, D-274, D-319, D-429.
@@ -790,7 +795,7 @@ end
     checkpoint(sim::Simulation) -> Checkpoint
 
 Return the simulation's state at the [boundary](@ref g-boundary) its clock rests
-on, with the run's boundary ordinal and its `land_at` instants.
+on, with what belongs to its run.
 
 A [checkpoint](@ref g-checkpoint) is a [`Checkpoint`](@ref), whose docstring
 lists what it holds.
@@ -814,7 +819,8 @@ function checkpoint(sim::Simulation)
     _assert_lifecycle(sim, :checkpoint, REST_LEGAL)
     _checkpoint(sim)
 end
-_checkpoint(sim::Simulation) = Checkpoint(checkpoint(sim.model), sim.run.boundary, copy(sim.run.land_at))
+_checkpoint(sim::Simulation) =
+    Checkpoint(checkpoint(sim.model), sim.run.boundary, copy(sim.run.land_at), sim.run.last_drain)
 
 # Design: §12.6, D-223, D-261, D-273, D-429, D-527.
 """
@@ -871,7 +877,7 @@ function overlay!(sim::Simulation, condition = set(); trace = true, @nospecializ
                              base = _held_stores(sim.model.exec))   # the refusals precede every write
     # the settling re-publishes the run's last ordinal
     _open!(hooks -> overlay!(sim.model, plan; hooks), sim, :overlay!, recording,
-           sim.run.boundary - 1, sim.run.land_at)
+           sim.run.boundary - 1, sim.run.land_at, sim.run.last_drain)
 end
 
 # Design: §9.2, §12.3, §12.6, D-230, D-261, D-274, D-318, D-319.
@@ -898,8 +904,9 @@ No [boundary zero](@ref g-boundary-zero) runs, so an event
 [holding](@ref g-edge-semantics) at the checkpoint does not fire again. The
 clock comes with the checkpoint, so the next step is the
 original's next step and the [boundary](@ref g-boundary) ordinal continues the
-original's count. A run that `t_end` ended inside a step goes on from there with
-the rest of it, and no longer matches one that never ended.
+original's count. A run that `t_end` ended inside a step no longer matches one
+that never ended. A fixed-step method goes on with the rest of the step, and an
+adaptive one with a step of its own choice.
 
 The checkpoint's `land_at` instants come with it too. The `land_at` keyword
 replaces them, and `()` clears them.
@@ -920,8 +927,9 @@ keyword's or a checkpoint's.
 
 A checkpoint whose [fingerprint](@ref g-fingerprint) or deployment does not
 match this simulation is refused as `CheckpointMismatch`, and one built by hand,
-with a time no run from its origin reaches, as `ArgumentInvalid`. These refusals are all collected into
-one throw before any write. A `ModelState` taken at a scalar other than
+with a time or a last [drain](@ref g-drain) that no run from its origin reaches,
+as `ArgumentInvalid`. These refusals are all collected into one throw before any
+write. A `ModelState` taken at a scalar other than
 `Float64` is refused as `CheckpointMismatch`.
 
 A throw inside the copy or the publication arrives as a `StepError` with host
@@ -940,11 +948,11 @@ function restore!(sim::Simulation, source::Union{Checkpoint,ModelState};
                                             source isa Checkpoint ? source.land_at : ())
     diags = Diagnostic[]
     _check_checkpoint!(diags, sim.model, model_state)
-    _check_clock!(diags, :restore!, model_state)
+    _check_clock!(diags, :restore!, source)
     refuse_any(diags)
-    # a model's state starts a trajectory, its restored boundary under ordinal 0
+    # a model's state starts a trajectory, its restored boundary under ordinal 0 and no drain known
     _enter_checkpoint!(sim, :restore!, recording,
-                       source isa Checkpoint ? source : Checkpoint(model_state, 1, instants),
+                       source isa Checkpoint ? source : Checkpoint(model_state, 1, instants, nothing),
                        instants)
 end
 
@@ -955,7 +963,7 @@ end
 _enter_checkpoint!(sim::Simulation, op::Symbol, recording::Recording, cp::Checkpoint,
                    land_at::Vector{Float64}, feed...) =
     _open!(hooks -> _restore_state!(sim.model, cp.state; hooks), sim, op, recording,
-           cp.boundary - 1, land_at, feed...)
+           cp.boundary - 1, land_at, cp.last_drain, feed...)
 
 # Design: §14.8, D-319.
 """
@@ -1032,17 +1040,15 @@ linearize(sim::Simulation, other; kw...) = linearize(sim.model, other; kw...)
 # The refusals of the two checkpoints throw before any record is read, since a
 # record resolved through a schema the model contradicts reports noise.
 """
-Compile `trc` into a `ReplayFeed` against this layout, placed at the time of `from`, or throw
-a `DiagnosticError` of its refusals.
+Compile `trc` into a `ReplayFeed` against this layout, placed past the drains that the state of
+`from` has seen, or throw a `DiagnosticError` of its refusals.
 """
 function _compile_feed(sim::Simulation, trc::Trace, from::Checkpoint = trc.header)
     faces = Symbol[f for (f, _) in sim.model.exec.act.layout.root_inputs]
     diags = Diagnostic[]
     _check_checkpoint!(diags, sim.model, trc.header.state)
-    if from !== trc.header
-        _check_checkpoint!(diags, sim.model, from.state)
-        _check_clock!(diags, :replay!, from.state)
-    end
+    from === trc.header || _check_checkpoint!(diags, sim.model, from.state)
+    _check_clock!(diags, :replay!, from)
     from.state.t₀ == trc.header.state.t₀ || push!(diags, CheckpointMismatch(
         what = :clock, name = :t₀, expected = trc.header.state.t₀, found = from.state.t₀))
     t = from.state.t
@@ -1054,9 +1060,12 @@ function _compile_feed(sim::Simulation, trc::Trace, from::Checkpoint = trc.heade
     records = _compile_records!(diags, writers, trc)
     refuse_any(diags)
     last_drain = something(trc.last_drain, -Inf)
-    # a checkpoint precedes the drain of the step that starts at its time
-    ReplayFeed(writers, records, 1 + count(record -> record.t < t, records), copy(trc.end_times), 1,
-               Inf, last_drain, trc.last_boundary, t > last_drain)
+    # The state can stand past a drain that it never saw, since a step that was
+    # cut can pass over it (§10.5). With none known, its time stands in, and it
+    # precedes the drain of the step that starts there.
+    seen(drain) = from.last_drain === nothing ? drain < t : drain ≤ from.last_drain
+    ReplayFeed(writers, records, 1 + count(record -> seen(record.t), records), copy(trc.end_times), 1,
+               Inf, last_drain, trc.last_boundary, seen(last_drain))
 end
 
 # Design: §11.5, §12.6, §12.7, D-101, D-217, D-218, D-260, D-261, D-274, D-527.
@@ -1087,7 +1096,8 @@ run!(sim2; t_end = 130.0)     # and go on live
 A [replay](@ref g-replay) runs the ordinary loop. At each step's start the loop
 applies the recording's [batches](@ref g-batch) whose time the clock has reached,
 verbatim, and the trajectory is
-bit-identical to the recorded one. The run lands on the recording's `land_at`
+bit-identical to the recorded one, up to a step that the replay's own `t_end`
+cuts. The run lands on the recording's `land_at`
 instants. A model with changed parameters takes the same steps under a
 fixed-step method. Under an adaptive one it takes its own, and a batch then
 lands less than one step late. [Devices](@ref g-device) run under `run!` and
@@ -1100,10 +1110,10 @@ The recording bounds every advance while it stays attached. An advance halts
 once it has made the recording's last [drain](@ref g-drain) and stands at or
 past the recording's last [boundary](@ref g-boundary). It also halts at the end
 time in force in the recording there, where it cuts its step. A replay that
-takes other steps than the recording, as an adaptive method can on a model with
-changed parameters, passes the last boundary by part of a step where no recorded
-end time cuts it. The halt leaves the simulation `initialized`, and the mode returns
-to `:live`. A recording that ended in a failure replays into the failing step,
+takes other steps than the recording passes the last boundary by part of a step
+where no recorded end time cuts it. An adaptive method can take others on a model
+with changed parameters, or past a `t_end` of the replay's own. The halt leaves
+the simulation `initialized`, and the mode returns to `:live`. A recording that ended in a failure replays into the failing step,
 unless the clock's limit refused that step before its drain, a `ClockLimit` with
 the reason `:range`. The replay then halts where that step would have started.
 [`live!`](@ref) detaches the recording earlier.
@@ -1115,16 +1125,15 @@ that ignored some [stop requests](@ref g-stop-request) replays under the same
 
 `from` starts the replay from another [checkpoint](@ref g-checkpoint) than the
 header, at the recording's `t₀` and at a time the recording covers. The records
-from that time on apply.
+past the last drain that its state has seen apply. Where the checkpoint knows of
+none, those from its time on do.
 
 - `from = cp`, a checkpoint the recording passed through, seeks to it.
 - `from = checkpoint(sim)` replays onto the simulation's state as it stands. A
   model with changed parameters, initialized under the recording's
-  [condition](@ref g-condition), then replays the recorded inputs, and a replay
-  that `t_end` stopped goes on. Under an adaptive method a model with changed
-  parameters can lose a batch in a replay resumed so, one recorded inside the
-  last step taken. Going on with [`step!`](@ref) or [`run!`](@ref) in the same
-  replay loses none.
+  [condition](@ref g-condition), then replays the recorded inputs. A replay that
+  `t_end` stopped goes on, and applies the batches that its last step passed
+  over.
 
 The new run has a [log](@ref g-log) and a [trace](@ref g-trace) of its own. The
 trace's header is the checkpoint the replay started from. The replayed batches
@@ -1136,9 +1145,9 @@ as `init!` is. A recording keyword out of range is refused as
 `ArgumentInvalid`, and so is a `land_at` instant of the header's that is not
 finite. A header or a `from` that does not match this simulation is
 refused as `CheckpointMismatch`, and so is a `from` off the recording's clock. A
-`from` built by hand, with a time no run from its origin reaches, is refused as
-`ArgumentInvalid`, and a writer's [face](@ref g-face) the model lacks as `ReplaySchemaMismatch`. The
-records' own mismatches, such as `ReplayUnknownFace`, are then collected into
+`from` built by hand, with a time or a last drain that no run from its origin
+reaches, is refused as `ArgumentInvalid`, and a writer's [face](@ref g-face) the
+model lacks as `ReplaySchemaMismatch`. The records' own mismatches, such as `ReplayUnknownFace`, are then collected into
 one throw. Every refusal comes before any write.
 
 # Keywords
@@ -1212,7 +1221,8 @@ departure of a [`required`](@ref g-required) device, both seen at a step's start
 stop request ends the run at the boundary that published it, an event
 boundary inside a step included, and that snapshot is the final one. The run ends
 at `t_end` itself, whose step is cut there, and a step that ends within 4 ulps of
-it is not cut.
+it is not cut. The steps before that one are those of a run with a later `t_end`.
+Under an adaptive method the cut step can take the place of several shorter ones.
 
 `run!` initializes each [rostered](@ref g-roster) [device](@ref g-device) as the
 run starts and, unless its `init!` throws, gives it a task of its own. `run!`
@@ -1732,9 +1742,9 @@ staged inputs still apply at each step's start, so `stage!(sim, …)`, then
 `step!`, then `latest(sim)` drives a model and checks its response one step at a
 time.
 
-A step that a [`t*`](@ref g-t) divides counts once, and one that a `land_at`
-instant of [`init!`](@ref) cuts counts as two. Under an adaptive method a count
-of steps spans no fixed duration.
+A step that a [`t*`](@ref g-t) divides counts once. Under a fixed-step method one
+that a `land_at` instant of [`init!`](@ref) cuts counts as two. Under an adaptive
+one a count of steps spans no fixed duration.
 
 `step!` never waits for the pacer, and the pacer record of its
 [snapshots](@ref g-snapshot) reads `Inf` and zeros. It spawns no
@@ -2171,15 +2181,15 @@ under a feed, and return whether a batch reached the table.
 function drain!(sim::Simulation)
     writers, run = sim.data_plane.writers, sim.run
     trc, feed, t = run.trace, run.feed, sim.model.exec.clock.t
-    # ahead of every record, since it is the time each takes (§11.5, D-260)
-    trc === nothing || (trc.last_drain = t)
+    # ahead of every record, since a trace's records never pass its last drain (§11.5)
+    run.last_drain = t
     wrote = false
     for (i, writer) in enumerate(writers)
         if feed !== nothing
             _discard_staged!(writer, t, false)
         elseif _take_batch!(writer, false)
             # the indices follow `_writer_schemas`' order
-            _record_and_apply!(writer, trc, trc === nothing ? 0 : trc.inherited + i)
+            _record_and_apply!(writer, trc, trc === nothing ? 0 : trc.inherited + i, t)
             wrote = true
         end
         _fold!(writer)
@@ -2533,8 +2543,10 @@ function trace(sim::Simulation)
             "this simulation was initialized with `trace = false`, so there is no " *
             "recording to hand back — the switch is §11.5's plain kill switch for the " *
             "memory-constrained marathon session, the door's keyword (D-029, D-261)"))
+    # a run of no step keeps the drain that its header has seen
+    last_drain = sim.model.steps == 0 ? nothing : sim.run.last_drain
     Trace(_detach(trc.header), copy(trc.schemas),
-          _decoded_batches(trc, sim.model.exec.act.layout), copy(trc.end_times), trc.last_drain,
+          _decoded_batches(trc, sim.model.exec.act.layout), copy(trc.end_times), last_drain,
           _published(sim).t)
 end
 

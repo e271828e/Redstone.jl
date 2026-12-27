@@ -41,7 +41,7 @@ poke!(sim, face, v) =
 # One accepted substep of length `h` from the clock, outside any step.
 function integrate!(model, h)
     t_end = model.exec.clock.t + h
-    integrate_substep!(model, h, t_end, t_end, Inf)
+    integrate_substep!(model, h, t_end, t_end)
     nothing
 end
 

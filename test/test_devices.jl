@@ -1266,7 +1266,7 @@ function _test_devices_2()
         init!(sim, set(u = (in = false,)))
         @test lifecycle(sim) === :initialized && knob_round(sim) == (2.0, 0.01)
         step!(sim; steps = 2)
-        refusals = Any[(:pace, p) for p in (0, -1, NaN, "1")]
+        refusals = Any[(:pace, p) for p in (0, -1, NaN, "1", big"1e-400")]
         push!(refusals, (:margin, -1))
         append!(refusals, (:lead, value) for value in (-1, Inf, NaN, big(10.0)^400, "1"))
         verbs = (pace = (:pace!, pace!), margin = (:margin!, margin!))   # `lead` has none

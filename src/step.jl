@@ -184,11 +184,17 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
         t = clock.t
         if fixed
             h, t_end = t_limit - t, t_limit
-            integrate_substep!(model, h, t_end, t_limit, Inf)
+            integrate_substep!(model, h, t_end, t_limit)
         else
-            (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit, land_at)
-            # a rejection may take a shorter substep than the one offered (D-452)
-            (h, t_end) = integrate_substep!(model, h, t_end, t_limit, land_at)
+            (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit)
+            # past the shaping, which `land_at` never enters
+            if _crosses(clock, t_end, land_at)
+                t_end = oftype(t_end, land_at)
+                h = t_end - t
+            end
+            # A rejection may take a shorter substep than the one offered (D-452),
+            # so no retry crosses `land_at`.
+            (h, t_end) = integrate_substep!(model, h, t_end, t_limit)
             t < t_end || _refuse_boundary(model, :resolution, _exact_sum(t, h))
             if localizations == 0
                 t_limit, land_at, step_length = t_end, Inf, _seconds(h)

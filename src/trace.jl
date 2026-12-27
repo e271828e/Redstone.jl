@@ -87,7 +87,6 @@ mutable struct RunTrace
     const page_bytes::Int                         # at least the largest record of any writer
     used::Int                                     # the bytes written in the last page
     const end_times::Vector{Pair{Float64,Float64}}
-    last_drain::Union{Nothing,Float64}
 end
 
 """The bytes of a record of every position of a writer of `types`."""
@@ -102,14 +101,14 @@ function RunTrace(layout::Layout, schemas::Vector{Pair{String,Vector{Symbol}}}, 
     largest = maximum(((_, faces),) -> _largest_record(_face_types(layout, faces)), schemas)
     page_bytes = max(TRACE_PAGE_BYTES, largest)
     RunTrace(nothing, schemas, inherited, [_reserved(Vector{UInt8}, (page_bytes,))], page_bytes, 0,
-             Pair{Float64,Float64}[], nothing)
+             Pair{Float64,Float64}[])
 end
 
 # Design: §9.8, §11.5, D-543.
 # The fit test is the write's one bound: a raw store has no bounds check for
 # `--check-bounds=yes` to restore. A refused page throws before any byte moves.
-"""Append the record of `writer`'s batch, taken at the last drain, at the trace's cursor, mapping a page when it does not fit."""
-function _record!(trc::RunTrace, writer_index::Int, writer::Writer)
+"""Append the record of `writer`'s batch, taken at the drain `t`, at the trace's cursor, mapping a page when it does not fit."""
+function _record!(trc::RunTrace, writer_index::Int, writer::Writer, t::Float64)
     (; staged, touched) = writer.taken
     n, bytes = 0, 16
     for i in eachindex(touched)
@@ -122,7 +121,7 @@ function _record!(trc::RunTrace, writer_index::Int, writer::Writer)
     page = trc.pages[end]
     GC.@preserve page staged begin
         address = pointer(page) + trc.used
-        unsafe_store!(Ptr{Float64}(address), trc.last_drain::Float64)
+        unsafe_store!(Ptr{Float64}(address), t)
         unsafe_store!(Ptr{Int32}(address + 8), Int32(writer_index))
         unsafe_store!(Ptr{Int32}(address + 12), Int32(n))
         address += 16
@@ -149,9 +148,9 @@ end
 # The live drain and a replay both end here, so only the coalesced batch is recorded. The
 # record precedes the writes, so a page refused inside `_record!` throws before the
 # table is touched.
-"""Record `writer`'s taken batch under `writer_index` where the run traces, then write it to the table."""
-function _record_and_apply!(writer::Writer, trc::Union{Nothing,RunTrace}, writer_index::Int)
-    trc === nothing || _record!(trc, writer_index, writer)
+"""Record `writer`'s batch, taken at the drain `t`, under `writer_index` where the run traces, then write it to the table."""
+function _record_and_apply!(writer::Writer, trc::Union{Nothing,RunTrace}, writer_index::Int, t::Float64)
+    trc === nothing || _record!(trc, writer_index, writer, t)
     (; staged, touched) = writer.taken
     for i in eachindex(touched)
         touched[i] && _write_input!(writer.ports[i], staged[i])
@@ -210,7 +209,7 @@ mutable struct ReplayFeed
     t_end::Float64                      # the recorded end time in force
     const last_drain::Float64           # `-Inf` where the recording ran no step
     const last_boundary::Float64
-    drained::Bool                       # whether a step has started at `last_drain` or past it
+    drained::Bool                       # whether the state has seen a drain at `last_drain` or past it
 end
 
 # Design: §12.7, D-218.
@@ -228,8 +227,8 @@ function _halts!(feed::ReplayFeed, t::Float64, t₀::Float64)
 end
 
 # Design: §12.7, D-543.
-"""Load `record` into its writer's taken batch, then record and apply it as a live drain does."""
-function _apply_record!(feed::ReplayFeed, record::TraceBatch, trc::Union{Nothing,RunTrace})
+"""Load `record` into its writer's taken batch, then record and apply it as a live drain at `t` does."""
+function _apply_record!(feed::ReplayFeed, record::TraceBatch, trc::Union{Nothing,RunTrace}, t::Float64)
     writer = feed.writers[record.writer]
     (; staged, touched) = writer.taken
     fill!(touched, false)
@@ -237,7 +236,7 @@ function _apply_record!(feed::ReplayFeed, record::TraceBatch, trc::Union{Nothing
         staged[position] = value
         touched[position] = true
     end
-    _record_and_apply!(writer, trc, record.writer)
+    _record_and_apply!(writer, trc, record.writer, t)
 end
 
 # Design: §12.7, D-447.
@@ -247,7 +246,7 @@ end
 function _apply_records!(feed::ReplayFeed, trc::Union{Nothing,RunTrace}, t::Float64)
     first_record = feed.next
     while feed.next ≤ length(feed.records) && feed.records[feed.next].t ≤ t
-        _apply_record!(feed, feed.records[feed.next], trc)
+        _apply_record!(feed, feed.records[feed.next], trc, t)
         feed.next += 1
     end
     feed.drained = t ≥ feed.last_drain

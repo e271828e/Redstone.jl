@@ -1,12 +1,22 @@
 # A whole run against its replay, its restore and its split into calls, to the bit, on the
 # new tree, under every method, with land_at instants, staged inputs and an end time that
-# cuts a step. From the repo's root:
+# cuts a step. Then the replay of a run that stages into each of its first steps, cut by an
+# end time of its own, and gone on by `run!` or resumed from its checkpoint, on the same model
+# and on a changed one. From the repo's root:
 #   TREE=$PWD CASES=2000 SEED=11 JULIA_LOAD_PATH="@:@stdlib" julia --startup-file=no --project=test <this file>
 include(joinpath(@__DIR__, "bits.jl"))
 rng = Xoshiro(parse(Int, get(ENV, "SEED", "11"))); N = parse(Int, ENV["CASES"])
 published(sim) = (s = status_series(sim); s.t)
 state_of(sim) = (sim.model.exec.xbuf, stores(sim.model.exec), sim.model.exec.clock.t, checkpoint(sim).state.stepper)
 same(a, b) = isequal(a, b)
+# the rigs with other parameters, over the same layout and ticks
+changed(kind, p) = kind == 1 ? Group((; c = Plant(; ω = 3.0, ζ = 0.05), a = TickCounter()); input_wires = ("in" => "c/u",), sample_times = (; a = Absolute(p))) :
+    kind == 2 ? Group((; c = Sawtooth(0.7), a = TickCounter()); sample_times = (; a = Absolute(p))) :
+    kind == 3 ? Group((; src = Sawtooth(1.3), s1 = Stamper(0.31), s2 = Stamper(0.335), s3 = Stamper(0.36)); local_wires = ("src/q" => "s1/sig", "src/q" => "s2/sig", "src/q" => "s3/sig")) :
+    kind == 4 ? Group((; b = Bouncer(1.4, 0.07), a = TickCounter()); sample_times = (; a = Absolute(p))) :
+    Group((; f = TransferFunction(num = (1.0,), den = (0.09, 0.02, 1.0)), r = Relay(lower = -0.4, upper = 0.55), a = TickCounter());
+          input_wires = ("in" => "f/u",), local_wires = ("f/y" => "r/u",), sample_times = (; a = Absolute(p)))
+resumes = Dict{Tuple{Symbol,Symbol},Vector{Int}}()     # by model and method: replays cut, those that owe a batch, those that part
 bad = Dict{Symbol,Int}(); shown = Ref(0); done = Ref(0); refused = Ref(0); cutends = Ref(0); landed = Ref(0)
 note(k, c) = (bad[k] = get(bad, k, 0) + 1; shown[] < 12 && (shown[] += 1; println(k, " ", c)))
 quiet(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger())
@@ -60,9 +70,42 @@ for c in 1:N
             run!(back; t_end = ends)
             same(state_of(back), ref) || note(:restore, case)
             # past an end time that cut a step, a fixed-step run keeps its later ends
+            # the replays that their own end cuts, on two recordings
+            busy = Simulation(dep); init!(busy, pt; t0, land_at = land)
+            for _ in 1:12
+                lifecycle(busy) === :initialized || break
+                kind in (1, 5) && stage!(busy, "in" => 5randn(rng))
+                step!(busy; t_end = ends)
+            end
+            rand(rng, Bool) && lifecycle(busy) === :initialized && run!(busy; t_end = ends)
+            for recording in (trc, trace(busy)), (model, build) in ((:same, rig), (:changed, changed(kind, p)))
+                (; last_drain, last_boundary) = recording; lo, hi = Float64(t0), last_boundary
+                last_drain === nothing && continue
+                inside = isempty(recording.batches) ? lo : rand(rng, recording.batches).t
+                own = clamp(rand(rng, (lo + rand(rng) * (hi - lo), last_drain, hi, nextfloat(last_drain, rand(rng, -9:9)),
+                                       last_drain + rand(rng) * (hi - last_drain), nextfloat(inside, rand(rng, 0:9)),
+                                       inside + rand(rng) * (last_drain - inside))), lo, hi)
+                opened() = (sim = Simulation(build; h_max = h, algorithm = alg, kw..., tolerance...); init!(sim, pt; t0);
+                            replay!(sim, recording; from = model === :same ? recording.header : checkpoint(sim)); sim)
+                cut = opened(); run!(cut; t_end = own)
+                first_part, first_trace = published(cut), trace(cut)
+                on = opened(); run!(on; t_end = own)
+                # `run!` refuses a run that ended, so the record goes by hand
+                mode(on) === :replay && (on.run.termination = nothing; run!(on))
+                replay!(cut, recording; from = checkpoint(cut)); run!(cut)
+                counts = get!(resumes, (model, nameof(typeof(alg))), zeros(Int, 3))
+                counts[1] += 1
+                counts[2] += any(b -> something(first_trace.last_drain, -Inf) < b.t < last(first_part), recording.batches)
+                ok = published(on) == [first_part; published(cut)[2:end]] && same(state_of(cut), state_of(on)) &&
+                     trace(on).batches == [first_trace.batches; trace(cut).batches] && mode(cut) === mode(on) === :live
+                ok || (counts[3] += 1; note(Symbol(:resume_, model), (case, own)))
+            end
         end
     catch err
         refused[] += 1; note(:threw, (case, first(sprint(showerror, err), 300)))
     end
 end
 println(done[], " runs, ", cutends[], " ended at a t_end that cut a step, ", landed[], " land_at instants published; mismatches ", bad)
+for (key, counts) in sort!(collect(resumes))
+    println("replays cut by their own end, ", join(key, " model under "), ": ", counts[1], ", over a recorded batch ", counts[2], ", parted ", counts[3])
+end

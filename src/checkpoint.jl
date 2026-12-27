@@ -1,5 +1,5 @@
 # The checkpoint (§12.6, D-274, D-319), a model's state as one value and that
-# state beside the run's boundary ordinal and its `land_at` instants. This file holds the two values, the
+# state beside what belongs to its run. This file holds the two values, the
 # restore into an executor and what a restore compares. model.jl holds the one
 # read and the model's restore doors, and sim.jl the simulation's.
 
@@ -28,8 +28,9 @@ fields hold the state.
   through it the build, whose [fingerprint](@ref g-fingerprint) is compared with
   the target's.
 
-The boundary ordinal and the `land_at` instants belong to a run, so
-a [`Checkpoint`](@ref) carries them beside the state.
+The boundary ordinal, the `land_at` instants and the time of the last
+[drain](@ref g-drain) belong to a run, so a [`Checkpoint`](@ref) carries them
+beside the state.
 
 `t` is as the clock writes it. A [due](@ref g-due) instant and a fixed-step
 method's step end are the floats nearest their exact instants, so a typed
@@ -59,8 +60,8 @@ end
 """
     Checkpoint
 
-A `Float64` model's state where a run stands, beside the run's
-[boundary](@ref g-boundary) ordinal and its `land_at` instants.
+A `Float64` model's state, beside its run's [boundary](@ref g-boundary)
+ordinal, `land_at` instants and last [drain](@ref g-drain).
 
 `checkpoint(sim)` returns it, and a [trace's header](@ref g-trace-header) holds
 one. [`restore!`](@ref) and [`replay!`](@ref) put it back. The state is always
@@ -71,11 +72,16 @@ A [checkpoint](@ref g-checkpoint) holds these fields.
 - `state`: the model's state, a `Float64` [`ModelState`](@ref).
 - `boundary`: the ordinal the run's next boundary takes.
 - `land_at`: the instants no step of the run crosses, sorted.
+- `last_drain`: the time of the last drain whose inputs the state has seen, or
+  `nothing` where none is known, as before a run's first step and in a run
+  opened from a bare `ModelState`. A replay from the checkpoint skips the
+  recorded batches up to it.
 """
 struct Checkpoint
     state::ModelState{Float64}       # the model's state
     boundary::Int                    # the run's counter (D-317)
     land_at::Vector{Float64}         # a copy of the run's
+    last_drain::Union{Nothing,Float64}   # the run's
 end
 
 """The values in `exec`'s discrete and mode stores, `nothing` where a component has none."""
@@ -124,7 +130,7 @@ _detach(model_state::ModelState{T}) where {T} =
                   capture_table(model_state.table), copy(model_state.prior),
                   model_state.stepper, model_state.t, model_state.t₀,
                   model_state.deployment)
-_detach(cp::Checkpoint) = Checkpoint(_detach(cp.state), cp.boundary, copy(cp.land_at))
+_detach(cp::Checkpoint) = Checkpoint(_detach(cp.state), cp.boundary, copy(cp.land_at), cp.last_drain)
 
 # Design: §12.7.
 """Collect into `diags` a `CheckpointMismatch` when `expected` and `found` differ."""
