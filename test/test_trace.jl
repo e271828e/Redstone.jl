@@ -146,7 +146,7 @@ function trace_recording()
 
     @testset "`trace` is refused while the simulation runs, and legal once the run returns (§11.5, §12.6, D-543)" begin
         sim = Simulation(armed(); Δt_frame = 1//100)
-        attach!(sim, TailProbe(), NoClaim())   # the loop yields every frame (§12.2)
+        attach!(sim, TailProbe(), NoClaim())   # the loop yields every 1 ms (§12.2)
         init!(sim, set(u = (in = 0.0,)))
         task = Threads.@spawn run!(sim; t_end = 3.0e5)
         while lifecycle(sim) !== :running && !istaskdone(task)   # a missed start fails below, never hangs

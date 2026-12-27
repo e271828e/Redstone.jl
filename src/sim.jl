@@ -239,6 +239,13 @@ _margin_value(value, call::Symbol) = (value isa Real && value ≥ 0) ? Float64(v
         "`margin` must be a real ≥ 0 — the wait's spin share in seconds, 0 pure " *
         "sleep and Inf pure spin — got", "§10.7, §12.1"))
 
+# Design: §10.7.
+"""`lead` as a `Float64`, or a thrown `ArgumentInvalid`."""
+_lead_value(lead) = (lead isa Real && isfinite(lead) && lead ≥ 0) ? Float64(lead) :
+    refuse(_out_of_range(:run!, :lead, lead,
+        "`lead` must be a finite real ≥ 0 — the seconds of schedule a paced run computes " *
+        "between two waits, 0 a wait at every frame — got", "§10.7"))
+
 _t_end_frame(sim::Simulation, t_end::Float64) = _frames_to(sim.model, t_end)
 
 # Design: §12.7, §13.5, D-249, D-316.
@@ -1126,7 +1133,7 @@ end
 # §12.6, §13.4, §13.5, §13.6, D-218, D-255, D-260, D-268, D-269, D-310, D-316,
 # D-317, D-445, D-449, D-570.
 """
-    run!(sim::Simulation; pace = Inf, margin = 0.003, t_end = Inf,
+    run!(sim::Simulation; pace = Inf, margin = 0.003, lead = 0.01, t_end = Inf,
          ignore_stop_requests = ()) -> Nothing
 
 Advance the simulation [frame](@ref g-frame) by frame until a termination source
@@ -1180,10 +1187,17 @@ as a required device leaves. It is allowed, and the loop reports `UnboundedRun` 
 [diagnostic cell](@ref g-diagnostic-cell).
 
 The pace inserts wall time between frames and nothing else, so a paced run is
-bit-identical to an unpaced one. A frame that overruns leaves
-[debt](@ref g-pacing), and debt past five frames' budget is forgiven with a
-`DebtReanchor` warning in the loop's cell. Every snapshot's
+bit-identical to an unpaced one given the same inputs. A frame top reached past
+its deadline leaves [debt](@ref g-pacing), and debt past 100 ms of wall time is
+forgiven with a `DebtReanchor` warning in the loop's cell. Every snapshot's
 [status](@ref g-framework-status) carries the pacer's record.
+
+A paced run waits only once the frames since its last wait span `lead` seconds
+of wall time. It computes the frames between two waits back to back, ahead of
+the wall clock. A staged input or a change of the controls can therefore sit for
+`lead`, rounded up to whole frames, before a frame top takes it. A device that
+waits on snapshots sees the last one before each wait and few of the others. A
+`lead` of `0` waits at every frame.
 
 With fewer threads than rostered devices plus one, the loop reports
 `ThreadBudget` into its cell.
@@ -1198,15 +1212,18 @@ names no requester as `StopRequestInvalid`.
 - `pace`: simulated seconds per wall-clock second, a positive real.
 - `margin`: the seconds of each pacing wait spent spinning rather than sleeping,
   a non-negative real.
+- `lead`: the seconds of wall time that the frames between two pacing waits span,
+  a non-negative finite real.
 - `t_end`: the time at which this advance ends the run, a non-negative real, or
   `Inf`.
 - `ignore_stop_requests`: the stop requests this advance does not honour, `:all`
   or an iterable of the requesting [components](@ref g-component)' paths.
 """
-function run!(sim::Simulation; pace = Inf, margin = 0.003, t_end = Inf,
+function run!(sim::Simulation; pace = Inf, margin = 0.003, lead = 0.01, t_end = Inf,
               ignore_stop_requests = ())
     _assert_lifecycle(sim, :run!, ADVANCE_LEGAL)
     p, margin_seconds = _pace_value(pace, :run!), _margin_value(margin, :run!)
+    pacer = Pacer(_lead_value(lead))
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :run!)
     # A `:replay` run is bounded by the recording, so the warning would be false
     # there (D-218).
@@ -1218,7 +1235,7 @@ function run!(sim::Simulation; pace = Inf, margin = 0.003, t_end = Inf,
     @atomic sim.control.margin = margin_seconds
     # unbounded, since a live run ends only by a §13.5 source; `_run_body!`
     # caps a replaying one by the recording (D-218)
-    _run_body!(sim, policy, typemax(Int), Pacer())
+    _run_body!(sim, policy, typemax(Int), pacer)
     nothing
 end
 
@@ -1520,6 +1537,8 @@ settled!(hooks::LoopHooks) =
 # loop costs about 12 µs, and a frame of a small model a third of one.
 """The wall time between two yields of a loop without devices, in nanoseconds."""
 const YIELD_INTERVAL_NS = 10_000_000
+"""The same for a loop with devices, whose tasks may share its thread."""
+const DEVICE_YIELD_INTERVAL_NS = 1_000_000
 
 # The frame loop, shared by both advance entries (§12.6: a stepped frame is
 # bit-identical to a run frame because this is the same code) — returns
@@ -1539,16 +1558,18 @@ const YIELD_INTERVAL_NS = 10_000_000
 # The frame top opens with the pause block, ahead of the stop word: the loop
 # parks there while paused, and a stop wakes it onto the word's read, so a
 # stop issued while paused ends the run with no further frame (§12.1, D-268).
-# With devices rostered every frame yields at least once (§12.2, the unpaced
-# case): the explicit yield is the co-resident device tasks' scheduling slot.
-# Without devices a frame top yields once per `YIELD_INTERVAL_NS`, for the task
-# that spawned the run.
+# A frame top yields once its interval has passed since the last yield (§12.2),
+# `DEVICE_YIELD_INTERVAL_NS` for the device tasks on the loop's thread, and
+# `YIELD_INTERVAL_NS` without devices, for the task that spawned the run. With
+# devices the first frame top yields too, or a run shorter than the interval
+# would end on one thread before any device's `loop` had a turn. The pacer's
+# `sleep` does not count as a yield.
 # The pacer (§10.7, D-269), `nothing` from `step!`, which never waits, is
 # anchored as the loop starts, re-anchored when the pause block parked (the
-# un-pause clears its debt), and waits after the yield for the frame's
-# deadline, the coarse phase's `sleep` a further unmask point. It reads the
-# control plane at frame top alone, so a stop or pause issued during its wait
-# lands at the next frame top.
+# un-pause clears its debt), and waits after the yield where the frame's
+# deadline ends a burst, the coarse phase's `sleep` a further unmask point. It
+# reads the control plane at frame top alone, so a stop or pause issued during
+# its wait lands at the next frame top.
 #
 # §12.4's mask (D-268): delivery is deferred from the drain through the
 # frame's last publication, so an operator interrupt never lands mid-boundary.
@@ -1570,27 +1591,28 @@ const YIELD_INTERVAL_NS = 10_000_000
 function _advance!(sim::Simulation, ignored::Vector{String}, upto::Int,
                    t_end_frame::Int, pacer::Union{Nothing,Pacer})
     plane, control, clock, run = sim.data_plane, sim.control, sim.model.exec.clock, sim.run
-    Δt_frame = Float64(sim.model.deployment.Δt_frame)
     hooks = LoopHooks(sim, pacer, ignored)   # one per advance (D-317)
     rostered = !isempty(plane.roster)
+    yield_interval = rostered ? DEVICE_YIELD_INTERVAL_NS : YIELD_INTERVAL_NS
     continued = false                         # whether a frame of this advance has run
-    last_yield = time_ns()
+    last_yield = rostered ? zero(UInt64) : time_ns()   # zero is long past, so the first top yields
     requester = _stop_hit(sim, ignored)
-    pacer === nothing || anchor!(pacer, _seconds(clock.t), @atomic control.pace)   # the run's first
+    pacer === nothing ||                      # the run's first anchor
+        anchor!(pacer, _seconds(clock.t), (@atomic control.pace), _wall_now())
     while requester === nothing
         parked = wait_resume!(control)        # the pause block: an unmask point (§12.4)
         pacer === nothing || !parked || isinf(pacer.pace) ||   # un-pause re-anchors (§10.7)
-            reanchor!(pacer, _seconds(clock.t), @atomic control.pace)
+            reanchor!(pacer, _seconds(clock.t), (@atomic control.pace), _wall_now())
         source = @atomic control.stop_source
         source === nothing || return source
         run.frame < t_end_frame || return EndTimeReached()
         run.frame < upto || return nothing
-        if rostered || time_ns() - last_yield ≥ YIELD_INTERVAL_NS
+        if time_ns() - last_yield ≥ yield_interval
             yield()
             last_yield = time_ns()
         end
         pacer === nothing ||                  # the pacer's wait: an unmask point (§12.4)
-            wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t), Δt_frame)
+            wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t))
         Base.sigatomic_begin()                # §12.4: masked across the boundary sequence
         # A batch taken at frame `k`'s top is recorded at `k` (§11.5, D-317). A
         # frame after the advance's first continues the last one, with nothing

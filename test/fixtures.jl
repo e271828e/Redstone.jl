@@ -1725,7 +1725,7 @@ loop(::Pad, handle) = nothing
 
 A resource-bracket witness: `init!` and `shutdown!` append to `log`, and its
 loop body waits on each snapshot until the run ends (§12.3, §12.4). Rostered
-under `NoClaim()` it writes nothing, so it also makes a run yield every frame
+under `NoClaim()` it writes nothing, so it also makes a run yield every 1 ms
 (§12.2), which a test spawning a run and waiting on it needs on one thread.
 """
 mutable struct TailProbe <: AbstractDevice

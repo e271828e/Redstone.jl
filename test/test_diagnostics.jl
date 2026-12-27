@@ -354,6 +354,7 @@ function argument_refusals()
      () -> init!(fresh(), initial; log_status = 1), () -> init!(fresh(), initial; log_every = 0),
      () -> init!(fresh(), initial; log_max = 1.5), () -> init!(fresh(), initial; log_max = 2^54),
      () -> run!(opened(); pace = 0), () -> run!(opened(); margin = -1),
+     () -> run!(opened(); lead = -1),
      () -> run!(opened(); t_end = -1.0), () -> run!(opened(); ignore_stop_requests = :foo),
      () -> Absolute(0.02), () -> Absolute(1//50, 0.5), () -> Absolute(big(1)//big(2)^70),
      () -> Relative(big(2)^70), () -> Relative(0.5), () -> BS3(; abstol = Inf),

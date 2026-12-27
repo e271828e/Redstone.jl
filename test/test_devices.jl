@@ -535,6 +535,41 @@ loop_reanchors(sim) =
     [d for status in status_series(sim).status for d in writer_status(status, "loop").recent
      if d isa DebtReanchor]
 
+# A pacer anchored at `t = 0` and at the wall time `τ₀`, with its cell. The tests that
+# hold one give every wall time themselves, so no count of theirs rests on the clock.
+# `τ₀` is no round number, so the deadlines round as a run's do.
+const τ₀ = 1.0e5 + 1/3
+function anchored(lead; p = 1.0)
+    pacer = Pacer(lead)
+    anchor!(pacer, 0.0, p, τ₀)
+    pacer, DiagCell(EMPTY_DIAG)
+end
+
+# The tops among the first `n` of `Δt`-second frames whose deadline is waited for, where
+# the loop is never late.
+function waited_tops(lead, Δt, n; p = 1.0)
+    pacer, cell = anchored(lead; p)
+    [k for k in 0:n if book_deadline!(pacer, cell, Float64(k * Δt), τ₀) !== nothing]
+end
+
+# A stage that takes 1 ms or more of its thread at every call.
+drag(u) = (Libc.systemsleep(0.001); u)
+
+# The frames that had been taken at each turn a task on the loop's own thread got while
+# the loop ran, one a yield, and the wall seconds of the call. The rostered device is a
+# `Pad`, which ends at once and so shares no lock with the loop.
+function turns_beside(sim; kw...)
+    frames, done = Int[], Ref(false)
+    witness = @async while !done[]
+        (@atomic sim.control.stopped) || push!(frames, sim.run.frame)
+        yield()
+    end
+    elapsed = timed_run!(sim; kw...)
+    done[] = true
+    wait(witness)
+    frames, elapsed
+end
+
 # One round of the pacing knobs, each read back after its write.
 knob_round(sim) = (pace!(sim, 2.0); margin!(sim, 0.01); (pace(sim), margin(sim)))
 
@@ -557,11 +592,13 @@ fanned_gains() = Group((; a = Gain(1.0), b = Gain(1.0)); input_wires = ("in" => 
 orphan_record(sim, view) =
     (record = incumbent_status(view, latest(sim)); orphaned(record) ? record : nothing)
 
-# Two functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
+# Several functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
 # (llvm/llvm-project#138208).
 function test_devices()
     _test_devices_1()
     _test_devices_2()
+    _test_devices_3()
+    _test_devices_4()
 end
 
 function _test_devices_1()
@@ -906,20 +943,25 @@ function _test_devices_1()
         @test_throws StepError step!(sim; t_end = 5.0)
         @test lifecycle(sim) === :errored && pause_round(sim) == (true, false)
     end
+end
 
-    @testset "paced and unpaced runs are bit-identical (§10.7)" begin
-        runs = map((Inf, 5)) do p                    # 2 ms budgets at pace 5
+function _test_devices_2()
+    @testset "paced and unpaced runs are bit-identical, whatever the lead (§10.7)" begin
+        # 2 ms budgets at pace 5, five to a burst at the default lead
+        runs = map(((;), (pace = 5,), (pace = 5, lead = 0))) do pacing
             sim = Simulation(feedback_model(); Δt_frame = 1//100)
             init!(sim, set(u = (ref = 1.0,)))
             stage!(sim, "ref" => 2.0)            # a traced batch, so the traces carry one
-            run!(sim; t_end = 0.2, pace = p)     # twenty frames
+            run!(sim; t_end = 0.2, pacing...)    # twenty frames
             sim
         end
-        (unpaced, paced) = runs
-        @test latest(paced).status.pacer.pace == 5 && latest(paced).status.pacer.waits > 0
-        @test same_trajectory(logged_cells(paced), logged_cells(unpaced))
-        @test trace(paced).frames == trace(unpaced).frames == 20
-        @test trace(paced).batches == trace(unpaced).batches
+        unpaced = first(runs)
+        for paced in runs[2:end]
+            @test latest(paced).status.pacer.pace == 5 && latest(paced).status.pacer.waits > 0
+            @test same_trajectory(logged_cells(paced), logged_cells(unpaced))
+            @test trace(paced).frames == trace(unpaced).frames == 20
+            @test trace(paced).batches == trace(unpaced).batches
+        end
     end
 
     @testset "the deadline law's long-run rate: every frame after the anchor waits for its deadline (§10.7)" begin
@@ -937,7 +979,7 @@ function _test_devices_1()
 
     @testset "pace = Inf is pacer-off: no deadline, no debt, no warning however long a frame stalls (§10.7)" begin
         sim = warm_staller()
-        stage!(sim, "in" => 0.06)                # past five 10 ms budgets at pace 1
+        stage!(sim, "in" => 0.15)                # past the 100 ms that a paced run repays
         run!(sim; t_end = 0.1)
         @test all(status.pacer === PacerStatus(nothing) for status in status_series(sim).status)
         @test latest(sim).status.pacer.pace == Inf
@@ -945,60 +987,117 @@ function _test_devices_1()
         @test writer_status(latest(sim), "loop").totals.reanchor == 0
     end
 
-    # The pacer tests below drive the wait by hand and make the overrun by
-    # moving the anchor into the past, so no frame runs. Where no call waits,
-    # the budget is 20 s: a stall between two calls adds debt, but moves no
-    # count short of tens of seconds.
+    @testset "a paced loop waits once its lead has passed on the schedule since the burst opened (§10.7)" begin
+        # A burst is the lead rounded up to whole frames, and the first top's
+        # deadline is the anchor.
+        @test waited_tops(0.01, 1//1000, 40) == 10:10:40
+        @test waited_tops(0.01, 3//1000, 40) == 4:4:40
+        @test waited_tops(0.01, 1//200, 40) == 2:2:40
+        @test waited_tops(0.01, 1//100, 40) == waited_tops(0.01, 1//50, 40) == 1:40
+        @test waited_tops(0.0, 1//1000, 40) == 1:40
+        # The lead is wall time, so at pace 2 a burst spans twice the simulated time.
+        @test waited_tops(0.01, 1//1000, 40; p = 2.0) == 20:20:40
+    end
+
+    @testset "a burst opens at the deadline last waited for or missed, and at an anchor (§10.7)" begin
+        tops(pacer, cell, ks) = [k for k in ks if book_deadline!(pacer, cell, k / 1000, τ₀) !== nothing]
+        (pacer, cell) = anchored(0.01)
+        @test book_deadline!(pacer, cell, 0.004, τ₀ + 0.005) === nothing   # late by 1 ms
+        @test pacer.overruns == 1
+        @test tops(pacer, cell, 5:30) == [14, 24]
+        (pacer, cell) = anchored(0.01)
+        @test isempty(tops(pacer, cell, 1:4))
+        reanchor!(pacer, 0.005, 1.0, τ₀ + 0.001)
+        @test tops(pacer, cell, 5:30) == [15, 25]
+        @test book_deadline!(pacer, cell, 0.035, τ₀) ≈ τ₀ + 0.001 + 0.03   # the deadline itself
+    end
+
+    @testset "run! takes the lead, 10 ms by default (§10.7)" begin
+        sim = warm_staller()
+        records = map(((;), (lead = 0,))) do lead
+            init!(sim, set(u = (in = 0.0,)))
+            run!(sim; t_end = 0.5, pace = 10, lead...)   # fifty frames of 1 ms
+            latest(sim).status.pacer
+        end
+        # A hiccup turns a wait into an overrun. The last top ends the run ahead of its wait.
+        @test records[1].waits ≤ 4               # whatever the machine does
+        @test records[1].waits == 4 || records[1].overruns > 0
+        @test records[2].waits == 49 || records[2].overruns > 0
+    end
+
     @testset "an overrun leaves debt that later frames repay (§10.7)" begin
-        control, pacer, cell = Control(5.0), Pacer(), DiagCell(EMPTY_DIAG)
-        h = 20.0
-        @atomic control.pace = 1.0
-        anchor!(pacer, 0.0, 1.0)
-        pacer.τ_anchor -= 3h                         # frame 1 took 3h against an h budget
-        wait_deadline!(control, pacer, cell, h, h)   # 2h late: an overrun, its debt kept
-        @test pacer.overruns == 1 && pacer.peak_debt ≥ 1.9h
-        wait_deadline!(control, pacer, cell, 2h, h)  # a quiet frame repays one budget
-        @test pacer.debt < pacer.peak_debt           # repaid, not forgiven
-        @test pacer.overruns == 1 && pacer.waits == 0
+        (pacer, cell) = anchored(0.01)
+        h = 0.02
+        book_deadline!(pacer, cell, h, τ₀ + 3h)      # frame 1 took 3h against an h budget
+        @test pacer.overruns == 1 && pacer.debt ≈ 2h
+        book_deadline!(pacer, cell, 2h, τ₀ + 3h)     # a quiet frame repays one budget
+        @test pacer.overruns == 1 && pacer.debt ≈ h && pacer.peak_debt ≈ 2h
+        book_deadline!(pacer, cell, 3h, τ₀ + 5h)     # the debt grows again: another overrun
+        @test pacer.overruns == 2 && pacer.debt ≈ 2h
+        @test book_deadline!(pacer, cell, 6h, τ₀ + 5h) ≈ τ₀ + 6h   # repaid whole, and ahead
+        @test pacer.debt == 0 && pacer.peak_debt ≈ 2h
         @test pacer.reanchors == 0 && pacer.forgiven == 0
         @test isempty(_take!(cell).ring)
     end
 
-    @testset "debt past five budgets is forgiven by a re-anchor and a warning (§10.7, §11.8)" begin
-        control, pacer, cell = Control(5.0), Pacer(), DiagCell(EMPTY_DIAG)
-        h = 0.01
-        @atomic control.pace = 1.0
-        anchor!(pacer, 0.0, 1.0)
-        pacer.τ_anchor -= 0.1                        # frame 1 took 100 ms against a 10 ms budget
-        τ_before = _wall_now()
-        wait_deadline!(control, pacer, cell, h, h)   # 90 ms of debt, past five budgets
-        @test pacer.reanchors == 1 && pacer.forgiven ≥ 0.089 && pacer.debt == 0
-        @test pacer.t_anchor == h && pacer.τ_anchor ≥ τ_before   # the anchor moved to now
-        warning = only(_take!(cell).ring)
-        @test warning isa DebtReanchor && warning.forgiven == pacer.forgiven
-        @test warning.t == h                         # the frame top that saw it
-        # The next frame waits from the new anchor, or a hiccup past its 10 ms
-        # budget makes it an overrun.
-        wait_deadline!(control, pacer, cell, 2h, h)
-        @test pacer.waits == 1 || pacer.overruns == 1
+    @testset "debt past 100 ms of wall time is forgiven by a re-anchor and a warning, whatever the frame and the pace (§10.7, §11.8)" begin
+        for h in (0.001, 0.02, 1.0), p in (1.0, 4.0)
+            (pacer, cell) = anchored(0.01; p)
+            book_deadline!(pacer, cell, h, τ₀ + h / p + 0.099)
+            @test pacer.reanchors == 0 && pacer.debt ≈ 0.099 && isempty(_take!(cell).ring)
+            now = τ₀ + 2h / p + 0.101
+            @test book_deadline!(pacer, cell, 2h, now) === nothing
+            @test pacer.reanchors == 1 && pacer.forgiven ≈ 0.101 && pacer.debt == 0
+            @test pacer.pace == p && pacer.t_anchor == 2h && pacer.τ_anchor == now   # the anchor moved to now
+            warning = only(_take!(cell).ring)
+            @test warning isa DebtReanchor && warning.forgiven == pacer.forgiven
+            @test warning.t == 2h && warning.τ == now    # the frame top that saw it
+            book_deadline!(pacer, cell, 3h, now)         # the next one counts from the new anchor
+            @test pacer.reanchors == 1 && pacer.overruns == 2 && pacer.debt == 0
+        end
+    end
+
+    @testset "with devices the loop yields at its first frame top, and then 1 ms after its last yield (§12.2)" begin
+        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        attach!(sim, Pad("p"), NoClaim(); required = false)
+        init!(sim, set(u = (a = 0.0, b = 0.0)))
+        (frames, elapsed) = turns_beside(sim; t_end = 500.0)   # 5000 frames of a few µs
+        @test first(frames) == 0
+        @test length(frames) ≤ 1 + elapsed / 0.001
+        # Each frame takes over 1 ms, so each top yields.
+        slow = Simulation(fed(Fn{Float64}(drag)); Δt_frame = 1//10)
+        attach!(slow, Pad("p"), NoClaim(); required = false)
+        init!(slow, set(u = (in = 0.0,)))
+        @test first(turns_beside(slow; t_end = 1.0)) == 0:9
+    end
+
+    @testset "without devices the loop yields 10 ms after its last yield, its start included (§12.2, D-535)" begin
+        sim = Simulation(fed(Fn{Float64}(drag)); Δt_frame = 1//10)
+        # 40 frames of over 1 ms, then 2, which end before the interval has passed.
+        for t_end in (4.0, 0.2)
+            init!(sim, set(u = (in = 0.0,)))
+            (frames, elapsed) = turns_beside(sim; t_end)
+            @test length(frames) ≤ elapsed / 0.01
+            t_end == 4.0 && @test !isempty(frames)
+        end
     end
 
     @testset "a forgiven debt's warning reaches the loop's record (§10.7, §11.8)" begin
         sim = warm_staller()
-        stage!(sim, "in" => 0.1)                 # frame 1 stalls 100 ms against a 10 ms budget
+        stage!(sim, "in" => 0.15)                # frame 1 stalls 150 ms against a 10 ms budget
         run!(sim; t_end = 0.1, pace = 1)
         record = latest(sim).status.pacer
         # A later stall on the machine may add a re-anchor, so the count is a
         # floor here; the hand-driven test above pins it.
         warning = first(loop_reanchors(sim))
         @test writer_status(latest(sim), "loop").totals.reanchor ≥ 1
-        @test warning.forgiven > 0.05 && warning.t == 0.01   # the frame top that saw it
+        @test warning.forgiven > 0.1 && warning.t == 0.01   # the frame top that saw it
         @test record.reanchors ≥ 1 && record.forgiven ≥ warning.forgiven
         @test record.waits > 0                   # the remaining frames wait normally
     end
 
     @testset "a live pace! re-anchors and applies forward (§10.7, §12.1)" begin
-        sim = warm_staller(TailProbe())         # the loop yields every frame (§12.2)
+        sim = warm_staller(TailProbe())         # the loop yields every 1 ms (§12.2)
         task = Threads.@spawn run!(sim; t_end = 1.0e6, pace = 1)
         started = timedwait(() -> latest(sim).frame ≥ 2, 10.0; pollint = 0.001) === :ok
         pace!(sim, 100)
@@ -1012,7 +1111,7 @@ function _test_devices_1()
     end
 
     @testset "a live switch to pace = Inf re-anchors and clears the debt (§10.7, D-269)" begin
-        sim = warm_staller(TailProbe())         # the loop yields every frame (§12.2)
+        sim = warm_staller(TailProbe())         # the loop yields every 1 ms (§12.2)
         # Past the switch the loop free-runs until the stop below, so the test
         # task's timing sets the run's length, and a thinned log would drop the
         # two frames read below (§11.2).
@@ -1035,23 +1134,18 @@ function _test_devices_1()
         @test after.forgiven == before.forgiven + before.debt   # the cleared debt, counted
     end
 
-    # The switch with debt outstanding, which the spawned run above cannot
-    # time: the wait driven directly, the overrun made by moving the anchor
-    # into the past, under the 20 s budget of the hand-driven tests above.
+    # The switch with debt outstanding, which the spawned run above cannot time.
     @testset "the switch to pace = Inf forgives outstanding debt, counted (§10.7, D-269)" begin
-        control, pacer, cell = Control(5.0), Pacer(), DiagCell(EMPTY_DIAG)
-        h = 20.0
-        @atomic control.pace = 1.0
-        anchor!(pacer, 0.0, 1.0)
-        pacer.τ_anchor -= 3h                     # frame 1 took 3h against an h budget
-        wait_deadline!(control, pacer, cell, h, h)
-        @test pacer.overruns == 1 && pacer.debt ≥ 1.9h && pacer.forgiven == 0
+        (pacer, cell) = anchored(0.01)
+        control, h = Control(5.0), 0.02
+        book_deadline!(pacer, cell, h, τ₀ + 3h)       # frame 1 took 3h against an h budget
+        @test pacer.overruns == 1 && pacer.debt ≈ 2h && pacer.forgiven == 0
         @atomic control.pace = Inf
-        wait_deadline!(control, pacer, cell, 2h, h)
+        wait_deadline!(control, pacer, cell, 2h)
         @test pacer.pace == Inf && pacer.debt == 0
         @test pacer.reanchors == 1 && pacer.forgiven == pacer.peak_debt
         @test pacer.overruns == 1 && pacer.waits == 0
-        wait_deadline!(control, pacer, cell, 3h, h)   # pacer-off: nothing moves
+        wait_deadline!(control, pacer, cell, 3h)      # pacer-off: nothing moves
         @test pacer.reanchors == 1 && pacer.debt == 0
         @test isempty(_take!(cell).ring)              # a deliberate re-anchor warns nothing
     end
@@ -1110,7 +1204,7 @@ function _test_devices_1()
         wait(task)
         @test started && advanced
         @test margin(sim) == Inf
-        # A stall on the machine past five budgets re-anchors with its warning,
+        # A stall on the machine past 100 ms re-anchors with its warning,
         # so the count is held against the loop's own and never against zero.
         snapshot = latest(sim)
         @test snapshot.status.pacer.reanchors == writer_status(snapshot, "loop").totals.reanchor
@@ -1133,10 +1227,12 @@ function _test_devices_1()
         step!(sim; frames = 2)
         refusals = Any[(:pace, p) for p in (0, -1, NaN, "1")]
         push!(refusals, (:margin, -1))
+        append!(refusals, (:lead, value) for value in (-1, Inf, NaN, "1"))
+        verbs = (pace = (:pace!, pace!), margin = (:margin!, margin!))   # `lead` has none
         for (argument, value) in refusals
-            calls = ((:run!, () -> run!(sim; t_end = 0.2, argument => value)),
-                     argument === :pace ? (:pace!, () -> pace!(sim, value)) :
-                                          (:margin!, () -> margin!(sim, value)))
+            calls = Any[(:run!, () -> run!(sim; t_end = 0.2, argument => value))]
+            haskey(verbs, argument) &&
+                push!(calls, (first(verbs[argument]), () -> last(verbs[argument])(sim, value)))
             for (call, attempt) in calls
                 d = carried(@test_throws DiagnosticError{ArgumentInvalid} attempt())
                 @test d.call === call && d.reason === :range
@@ -1153,7 +1249,9 @@ function _test_devices_1()
         @test_throws StepError step!(sim; t_end = 5.0)
         @test lifecycle(sim) === :errored && knob_round(sim) == (2.0, 0.01)
     end
+end
 
+function _test_devices_3()
     @testset "a crash is caught, shutdown! runs, the run continues, claims persist (§12.4(6))" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = Crasher()
@@ -1388,7 +1486,7 @@ function _test_devices_1()
     end
 end
 
-function _test_devices_2()
+function _test_devices_4()
     @testset "a failed init! is bracketed: shutdown!, no task, claims persist (§12.4)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
         dev = BadInit()

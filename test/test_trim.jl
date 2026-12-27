@@ -1155,7 +1155,7 @@ function _test_trim_2()
         # of the run are test-controlled, exactly as in test_lifecycle.
         live = Simulation(armed(); Δt_frame = 1//100)
         attach!(live, TailProbe(), NoClaim())   # a rostered device makes the loop yield every
-                                                # frame (§12.2), so the spin gets its turn on one thread
+                                                # 1 ms (§12.2), so the spin gets its turn on one thread
         init!(live, set(u = (in = 0.0,)))
         task = Threads.@spawn run!(live; t_end = 3.0e5)
         while lifecycle(live) !== :running && !istaskdone(task)   # a missed start fails below, never hangs

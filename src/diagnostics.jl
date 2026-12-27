@@ -1740,7 +1740,7 @@ struct StepFloor <: Warning
 end
 
 # Design: §10.7.
-"""Forgiveness: debt past `5·h/p` cleared by a re-anchor, on the loop's own cell."""
+"""Forgiveness: debt past 100 ms of wall time cleared by a re-anchor, on the loop's own cell."""
 struct DebtReanchor <: Warning
     forgiven::Float64   # seconds of debt cleared
     t::Float64          # the new anchor's boundary time
@@ -1883,8 +1883,8 @@ message(d::StepFloor) =
     "attempt is at the floor, $(d.h) s against h_min = $(d.h_min) s — the frame's further " *
     "floor steps are not reported (§10.2)"
 message(d::DebtReanchor) =
-    "the pacer forgave $(d.forgiven) s of debt past five frames' budget and re-anchored at " *
-    "t = $(d.t) (τ = $(d.τ)) rather than catch up in a burst (§10.7)"
+    "the pacer forgave $(d.forgiven) s of debt, past the limit of 0.1 s, and re-anchored at " *
+    "t = $(d.t) (τ = $(d.τ)) rather than catch up (§10.7)"
 message(d::UnboundedRun) =
     "this `run!` declared `t_end = $(d.t_end)` and " *
     (isempty(d.ignored) ? "the model publishes no stop request" :

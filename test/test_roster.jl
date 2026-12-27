@@ -336,7 +336,7 @@ function test_roster()
         detach!(sim, dev)
         probe = TailProbe()
         attach!(sim, probe, NoClaim())         # a rostered device makes the loop yield every
-                                               # frame (§12.2), so the spin gets its turn on one thread
+                                               # 1 ms (§12.2), so the spin gets its turn on one thread
         init!(sim, set(u = (u = 0.0,)))
         refusals() = (failure(() -> attach!(sim, dev, Enumerated("u"))), failure(() -> detach!(sim, probe)))
         opened = refusals()

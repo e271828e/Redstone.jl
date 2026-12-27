@@ -693,7 +693,7 @@ function test_show()
         init!(errored, set(u = (in = true,)))
         failure(() -> run!(errored; t_end = 5.0))
         # A running loop's log goes unread; a rostered device makes the loop yield
-        # every frame, as in test_log.jl's gate.
+        # every 1 ms, as in test_log.jl's gate.
         racing = Simulation(fed(Plant(), "u"); Δt_frame = 1//100000)
         attach!(racing, TailProbe(), NoClaim())
         init!(racing, set(u = (in = 0.0,)); log_max = 16)
