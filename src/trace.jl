@@ -209,6 +209,7 @@ mutable struct ReplayFeed
     next_end::Int                       # the first end time whose clock is not yet reached
     t_end::Float64                      # the recorded end time in force
     const last_drain::Float64           # `-Inf` where the recording ran no step
+    const last_boundary::Float64
     drained::Bool                       # whether a step has started at `last_drain` or past it
 end
 
@@ -222,7 +223,8 @@ function _halts!(feed::ReplayFeed, t::Float64, t₀::Float64)
         feed.t_end = last(feed.end_times[feed.next_end])
         feed.next_end += 1
     end
-    feed.drained || _reached(t, feed.t_end, t₀)
+    # A step that fails in the recording starts at its last boundary, and still runs here.
+    feed.drained && _reached(t, feed.last_boundary, t₀) || _reached(t, feed.t_end, t₀)
 end
 
 # Design: §12.7, D-543.

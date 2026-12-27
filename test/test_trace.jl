@@ -968,8 +968,8 @@ function trace_replay_loop()
         @test mode(sim2) === :replay
 
         # A `run!` whose `t_end` lies far past the recording does not run past it:
-        # the recording's last drain bounds the advance, the halt lands after its
-        # step `initialized`, and only *then* does the mode go `:live`.
+        # the recording's last boundary bounds the advance, the halt lands there
+        # `initialized`, and only *then* does the mode go `:live`.
         stage!(sim2, "ref" => 99.0)                 # a live batch met by a replaying step
         run = sim2.run
         run!(sim2; t_end = 5.0)
@@ -2441,6 +2441,86 @@ function trace_end_times()
         @test continued.model.steps == 8 + 4
         twin = replayed!(timed_model(RK4()), trace(continued))
         @test same_snapshots(logged_cells(twin), logged_cells(continued))
+    end
+
+    @testset "a replay that its own `t_end` cut inside the recording's last step goes on to the recording's end, resumed from its checkpoint (§12.7, D-218)" begin
+        # One recording ends where its last step does, the other at an end time.
+        for algorithm in (RK4(), BS3()), record! in (sim -> step!(sim; t_until = 0.72), sim -> run!(sim; t_end = 0.75))
+            sim = timed_model(algorithm)
+            init!(sim, set(u = (ref = 1.0, rate = 0.0)))
+            stage!(sim, "ref" => 2.0)
+            record!(sim)
+            trc = trace(sim)
+            halfway = (trc.last_drain + trc.last_boundary) / 2
+            twin = timed_model(algorithm)
+            replay!(twin, trc)
+            run!(twin; t_end = halfway)
+            @test latest(twin).t === halfway && lifecycle(twin) === :stopped
+            @test trace(twin).last_drain === trc.last_drain && mode(twin) === :replay
+            replay!(twin, trc; from = checkpoint(twin))
+            run!(twin)
+            @test twin.model.steps ≥ 1 && lifecycle(twin) === :initialized && mode(twin) === :live
+            @test signal(twin, "", :ref) === 2.0
+            # A fixed step keeps its end, and so does a recorded end time. An
+            # adaptive step ends where it proposes, the first end past the recording.
+            if algorithm isa RK4 || !isempty(trc.end_times)
+                @test latest(twin).t === trc.last_boundary
+            else
+                times = series(twin, reads()).t
+                @test times[end-1] < trc.last_boundary ≤ times[end]
+            end
+        end
+    end
+
+    @testset "a modified model covers the recording to its last boundary, however short the step that makes the last drain (§12.7, D-218)" begin
+        # Recorded in steps of 1 s, the last from 2 s, and replayed in short ones.
+        for t_end in (3.0, 2.5)
+            still = oscillating(0.0)
+            init!(still, set(u = (in = 0.0,)))
+            step!(still; steps = 2)
+            stage!(still, "in" => 1.0)
+            t_end == 3.0 ? step!(still) : run!(still; t_end)
+            trc = trace(still)
+            @test trc.last_drain === only(trc.batches).t === 2.0 && trc.last_boundary === t_end
+            quick = oscillating(20.0)
+            init!(quick, set(u = (in = 0.0,)))
+            replayed!(quick, trc; from = checkpoint(quick))
+            times = series(quick, reads()).t
+            @test count(>(2.1), times) > 5
+            @test times[end-1] < t_end ≤ times[end] && (t_end == 3.0 || times[end] === t_end)
+            @test lifecycle(quick) === :initialized && mode(quick) === :live
+        end
+    end
+
+    @testset "a recording that failed inside its last step replays into the failure, `from` its last boundary too (§12.7, §13.4)" begin
+        # It fails in the step from 0.3 s, at its first attempt or past the `t*` at
+        # 0.315 s that arms the fault.
+        tripwired = Group((; w = Tripwire(0.35)); input_wires = ("arm" => "w/arm",))
+        crossed = Group((; src = Sawtooth(1.0), c = Comparator(threshold = 0.315), w = Exploder());
+                        local_wires = ("src/q" => "c/u", "c/y" => "w/arm"))
+        for (rig, point, cause, last_boundary) in ((tripwired, set(u = (arm = true,)), Tripped, 0.3),
+                                                   (crossed, set(), Exploded, 0.315)),
+            method in ((; algorithm = RK4()), (; algorithm = BS3(), h_min = 1//10^6))
+
+            deployed() = Simulation(rig; h_max = 1//10, Δt_base = 1//10, method...)
+            sim = deployed()
+            init!(sim, point)
+            err = failure(() -> run!(sim; t_end = 1.0))
+            trc = trace(sim)
+            @test err isa StepError{cause} && err.t_entry === trc.last_drain
+            @test trc.last_boundary ≈ last_boundary atol = 1e-6
+            twin = deployed()
+            again = failure(() -> replayed!(twin, trc))
+            @test again isa StepError{cause} && again.t_entry === err.t_entry && again.t === err.t
+            @test same_snapshots(logged_cells(twin), logged_cells(sim))
+            twin = deployed()
+            replay!(twin, trc)
+            step!(twin; t_until = err.t_entry)
+            @test latest(twin).t === err.t_entry && mode(twin) === :replay
+            replay!(twin, trc; from = checkpoint(twin))
+            again = failure(() -> run!(twin))
+            @test again isa StepError{cause} && again.t_entry === err.t_entry
+        end
     end
 
     @testset "a replay `from` the recording's end takes no step, and one past it is refused (§12.7, D-274)" begin

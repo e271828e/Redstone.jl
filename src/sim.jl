@@ -1054,7 +1054,7 @@ function _compile_feed(sim::Simulation, trc::Trace, from::Checkpoint = trc.heade
     last_drain = something(trc.last_drain, -Inf)
     # a checkpoint precedes the drain of the step that starts at its time
     ReplayFeed(writers, records, 1 + count(record -> record.t < t, records), copy(trc.end_times), 1,
-               Inf, last_drain, t > last_drain)
+               Inf, last_drain, trc.last_boundary, t > last_drain)
 end
 
 # Design: §11.5, §12.6, §12.7, D-101, D-217, D-218, D-260, D-261, D-274, D-527.
@@ -1095,12 +1095,17 @@ the advance ends. A batch staged before `replay!` is dropped silently, as under
 `restore!`.
 
 The recording bounds every advance while it stays attached. An advance halts
-after the step that starts at the recording's last drain, or where it reaches
-the end time in force in the recording there, and cuts its step at it. It leaves
-the simulation `initialized`, and the mode returns to `:live`. [`live!`](@ref) detaches the recording earlier. An advance that a
-termination source ends leaves the simulation `stopped`, as in any run. A live
-run that ignored some [stop requests](@ref g-stop-request) replays under the
-same `ignore_stop_requests`, passed to `run!` or `step!`.
+once it has made the recording's last [drain](@ref g-drain) and stands at or
+past the recording's last [boundary](@ref g-boundary). It also halts at the end
+time in force in the recording there, where it cuts its step. It leaves the
+simulation `initialized`, and the mode returns to `:live`. A recording that
+ended in a failure replays into the failing step. [`live!`](@ref) detaches the
+recording earlier.
+
+An advance that a termination source ends leaves the simulation `stopped`, as in
+any run. Short of the recording's end, the recording stays attached. A live run
+that ignored some [stop requests](@ref g-stop-request) replays under the same
+`ignore_stop_requests`, passed to `run!` or `step!`.
 
 `from` starts the replay from another [checkpoint](@ref g-checkpoint) than the
 header, at the recording's `t₀` and at a time the recording covers. The records
