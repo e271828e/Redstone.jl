@@ -200,7 +200,7 @@ function test_stepper()
         @test algorithm.binds[] == 2
     end
 
-    @testset "h_max is required, exact, positive and finite, divides nothing, and is held as given (§9.2, §10.5, D-449)" begin
+    @testset "h_max is required, exact, positive and finite, divides nothing, and is held as given (§9.2, §10.5, D-449, D-578)" begin
         feedback_build = build(feedback_model())
         multirate_build = build(MultiRate())   # discrete work: three rows
         refused(; kw...) = diagnostics(failure(() -> Deployment(multirate_build;
@@ -451,7 +451,7 @@ function test_seam_protocol()
         @test sim.model.stepper.notices == [0, 4]
     end
 
-    @testset "what a substep finds: the table swept at a call's start and after a drain that wrote, reused elsewhere, and a notice for the drain and the handler alone (§10.2, §10.3, D-447, D-452)" begin
+    @testset "what a substep finds: the table swept at a call's start and after a drain that wrote, reused elsewhere, and a notice for the drain and the handler alone (§10.2, §10.3, D-447, D-452, D-577)" begin
         # Steps of 0.1 beside a stamper that crosses at 0.63, and a run that lands
         # at 0.25. `Recorder` keeps whether each substep's first stage reuses the
         # table, and `Scheduled` the attempt count at each notice.
@@ -661,7 +661,7 @@ function test_seam_protocol()
         @test same_snapshots(logged_cells(again), logged_cells(fresh))
     end
 
-    @testset "a model with no continuous state takes the steps its stepper proposes, and attempts none (§10.2, §10.5, D-156, D-452)" begin
+    @testset "a model with no continuous state takes the steps its stepper proposes, and attempts none (§10.2, §10.5, D-156, D-452, D-578)" begin
         # A proposal of 0.03 divides the 0.1 s between two ticks in four.
         model = Model(Group((; a = TickCounter())); h_max = 1//10, Δt_base = 1//10, h_min = 1//2^20, algorithm = Scheduled(0.03))
         init!(model)

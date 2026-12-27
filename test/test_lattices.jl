@@ -83,7 +83,7 @@ long_period_rig(D = 2) = Group((; c = TickCounter(), d = TickCounter());
                                sample_times = (; c = Relative(typemax(Int) - 1000), d = Relative(D)))
 
 function test_lattices()
-    @testset "a span between two due instants takes the fewest equal steps the bound allows, whatever the bound's ratio to the base tick (§10.5, D-444, D-445)" begin
+    @testset "a span between two due instants takes the fewest equal steps the bound allows, whatever the bound's ratio to the base tick (§10.5, D-444, D-445, D-577)" begin
         model = Model(lattice_rig(); h_max = 1//50, Δt_base = 1//10000)
         init!(model, set(u = (in = 0.0,)))
         hooks = TickHooks(model, Tuple{Float64,Int,Int}[])
@@ -190,7 +190,7 @@ function test_lattices()
         @test dual.stepper.lengths == lengths
     end
 
-    @testset "a bound at or above the longest span bounds nothing, one step a span (§10.5, D-449)" begin
+    @testset "a bound at or above the longest span bounds nothing, one step a span (§10.5, D-449, D-578)" begin
         lengths = map((7//100, 1//10, 10^6)) do h_max
             model = Model(two_tick_rig(1//10); Δt_base = 1//100, h_max, algorithm = Recorder())
             init!(model, set(u = (in = 0.0,)))
@@ -212,7 +212,7 @@ function test_lattices()
         @test state(model, "a").n == 1 + 12
     end
 
-    @testset "ticks that line up with the steps leave the trajectory, bitwise and on the analytic solution (§2.2, §10.2, §10.5, D-449)" begin
+    @testset "ticks that line up with the steps leave the trajectory, bitwise and on the analytic solution (§2.2, §10.2, §10.5, D-449, D-577)" begin
         ω, ζ, k, r = 2.0, 0.1, 4.0, 0.7
         A = SMatrix{2,2}(0.0, -ω^2, 1.0, -2ζ * ω)
         B = SVector(0.0, 1.0)
@@ -239,7 +239,7 @@ function test_lattices()
         @test state(ticked, "a").n == 1 + 200
     end
 
-    @testset "a tick samples the inputs that the drain of its own step applied (§2.2, §11.4, D-445)" begin
+    @testset "a tick samples the inputs that the drain of its own step applied (§2.2, §11.4, D-445, D-577)" begin
         sim = Simulation(sampled_rig(); h_max = 1//20, Δt_base = 1//100)
         init!(sim, set(u = (in = 1.0,)))
         stage!(sim, "in" => 2.0)                  # the first step's drain
@@ -251,7 +251,7 @@ function test_lattices()
               [(0.0, 1.0, 1.0), (0.035, 2.0, 1.0), (0.07, 3.0, 3.0)]
     end
 
-    @testset "every step's end publishes, under the next ordinal (§11.2, §12.3, D-445)" begin
+    @testset "every step's end publishes, under the next ordinal (§11.2, §12.3, D-445, D-577)" begin
         sim = Simulation(two_tick_rig(1//10); Δt_base = 1//100, h_max = 1//20)
         init!(sim, set(u = (in = 0.0,)))
         @test step!(sim; steps = 10) == 10
@@ -262,7 +262,7 @@ function test_lattices()
         @test history.n == [0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4]
     end
 
-    @testset "a first stage over a fresh table is the sweep's, bitwise, and a continued step whose drain wrote nothing arms it (§10.3, D-447, D-452)" begin
+    @testset "a first stage over a fresh table is the sweep's, bitwise, and a continued step whose drain wrote nothing arms it (§10.3, D-447, D-452, D-577)" begin
         # A continued step whose start wrote nothing skips its first sweep; the
         # trajectory is the one that sweeps. `step!` on a model never continues.
         swept = Model(feedback_model(); h_max = 1//50)
@@ -306,7 +306,7 @@ function test_lattices()
         @test state(twin, "c") == state(sim, "c")
     end
 
-    @testset "the localization budget is the step's: it spans the substeps its events cut, and the next step has it whole (§10.4, D-446)" begin
+    @testset "the localization budget is the step's: it spans the substeps its events cut, and the next step has it whole (§10.4, D-446, D-582)" begin
         # All three cross in the fourth step. The budget of 2 is spent on the
         # first two, so the third fires at the step's end.
         sim = Simulation(three_stampers(); h_max = 1//10, localization_budget = 2)
@@ -342,7 +342,7 @@ function test_lattices()
         @test latest(sim).t === 0.35 && checkpoint(sim).state.t === 0.35
     end
 
-    @testset "the integers' last position ends a run: a step toward an instant past it throws `ClockLimit`, and nothing refuses it in advance (§10.5, §12.6, §13.4, D-572)" begin
+    @testset "the integers' last position ends a run: a step toward an instant past it throws `ClockLimit`, and nothing refuses it in advance (§10.5, §12.6, §13.4, D-572, D-578)" begin
         deployment = Deployment(build(long_period_rig()); h_max = 2, Δt_base = 1)
         model = Model(deployment)
         init!(model)
@@ -438,7 +438,7 @@ function test_lattices()
         end
     end
 
-    @testset "a `land_at` instant cuts a fixed step, which the next one finishes, and every later end keeps its place (§2.4, §10.5, D-449)" begin
+    @testset "a `land_at` instant cuts a fixed step, which the next one finishes, and every later end keeps its place (§2.4, §10.5, D-449, D-579)" begin
         # Spans of 7, 3, 4 and 6 units in steps no longer than 5, and instants
         # inside a step, two in one step, at a step's end and before the origin.
         ends = [0.035, 0.07, 0.1, 0.14, 0.17, 0.2]
@@ -487,7 +487,7 @@ function test_lattices()
         end
     end
 
-    @testset "an instant within 4 ulps of a step's end or of the clock is passed, and one 5 ulps off gets its step, the ulp the larger of the clock's and the origin's (§10.4, §10.5)" begin
+    @testset "an instant within 4 ulps of a step's end or of the clock is passed, and one 5 ulps off gets its step, the ulp the larger of the clock's and the origin's (§10.4, §10.5, D-579)" begin
         ulp = eps(0.3)
         for (t0, origin_ulp) in ((0, ulp), (-1000, eps(1000.0)))
             model = Model(fed(Plant(), "u"); h_max = 1//10)
@@ -525,7 +525,7 @@ function test_lattices()
         @test same_snapshots(landed(near), landed(()))
     end
 
-    @testset "a run ends at `t_end` itself, its step cut there, and an end within 4 ulps of it counts as it (§2.4, §10.5, §13.5)" begin
+    @testset "a run ends at `t_end` itself, its step cut there, and an end within 4 ulps of it counts as it (§2.4, §10.5, §13.5, D-579)" begin
         ended(t_end; land_at = ()) = begin
             sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
             init!(sim, set(u = (in = 1.0,)); land_at)
@@ -717,7 +717,7 @@ function test_lattices()
         @test model.exec.clock.t === unix + 1 && model.stepper.attempts == 1000
     end
 
-    @testset "a schedule or a bound whose counts leave `Int` is refused at deployment, by the parameter too fine for it (§9.2, §10.5, D-445, D-449)" begin
+    @testset "a schedule or a bound whose counts leave `Int` is refused at deployment, by the parameter too fine for it (§9.2, §10.5, D-445, D-449, D-578)" begin
         refused(rig, Δt_base; h_max = 1//1, kw...) =
             diagnostics(failure(() -> Deployment(build(rig); h_max, Δt_base, kw...)))
         # A period of `D` base ticks needs `2D` within `Int`, the first due instant
@@ -816,7 +816,7 @@ function test_lattices()
         @test model.exec.clock.t === Float64(Rational(-0.3) + 3//10) != 0.0
     end
 
-    @testset "ticks that line up with the steps leave every clock and length, bitwise, for a model that reads time, from an exact origin (§10.5, D-455, D-456)" begin
+    @testset "ticks that line up with the steps leave every clock and length, bitwise, for a model that reads time, from an exact origin (§10.5, D-455, D-456, D-577)" begin
         # A lag driven by `sin(3t)`: its stages read the clock, so the two runs
         # agree only where every clock and every length agree.
         driven(others = (;)) = Group((; src = Source(t -> sin(3t)), lag = FirstOrderLag(τ = 0.3), others...);
@@ -835,7 +835,7 @@ function test_lattices()
         @test agree
     end
 
-    @testset "a state restored into a fresh model steps on the clocks of the model it was taken from, from any origin and anywhere in a span (§10.5, §12.6, D-456, D-457)" begin
+    @testset "a state restored into a fresh model steps on the clocks of the model it was taken from, from any origin and anywhere in a span (§10.5, §12.6, D-456, D-457, D-581)" begin
         position(model) = Tuple(getfield(model.position, name) for name in (:start, :due, :steps, :i))
         for t0 in (-0.3, 7//3, 1e9 + 0.1),
             (rig, face, h_max, grid) in ((feedback_model(), :ref, 1//300, (;)),

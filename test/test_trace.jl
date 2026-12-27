@@ -546,7 +546,7 @@ function trace_entry_pass()
         @test d.name === :a && d.expected === Float64 && d.found == "x"
     end
 
-    @testset "a record timed outside the recording's drains is refused (§12.7)" begin
+    @testset "a record timed outside the recording's drains is refused (§12.7, D-584)" begin
         trc = recorded_session()                    # drains at 0 and 0.1 s, its end at 0.2 s
         # A record applies at the first step's start that reaches its time, so one
         # timed past the last drain would never apply, though the recording ran on
@@ -845,7 +845,7 @@ function trace_replay_loop()
         @test trace(sim2).batches == trc.batches
     end
 
-    @testset "partial replay halts at a step's end, and the next step reproduces (§12.7, §13.4)" begin
+    @testset "partial replay halts at a step's end, and the next step reproduces (§12.7, §13.4, D-580)" begin
         (sim, trc) = recorded_run()
         sim2 = replay_twin()
         replay!(sim2, trc)
@@ -869,7 +869,7 @@ function trace_replay_loop()
         @test mode(sim2) === :replay                # two steps of the recording left
     end
 
-    @testset "`t_until` addresses the same halt by time (§12.7, D-561)" begin
+    @testset "`t_until` addresses the same halt by time (§12.7, D-561, D-580)" begin
         (sim, trc) = recorded_run()
         cells = logged_cells(sim)
         prefix(t) = retained_part(cells, cells.t .≤ t)
@@ -1844,7 +1844,7 @@ function trace_checkpoints()
         @test trace(seeker).batches == [b for b in trc.batches if b.t ≥ 0.5]
     end
 
-    @testset "a halt before the time a replay opened at is refused (§12.7, D-274)" begin
+    @testset "a halt before the time a replay opened at is refused (§12.7, D-274, D-584)" begin
         (_, trc) = long_recorded_run()
         halted = replay_twin()
         replay!(halted, trc)
@@ -2184,7 +2184,7 @@ function trace_checkpoints()
         @test first(diagnostics(err)).call === :replay!
     end
 
-    @testset "a checkpoint holds the last drain its state has seen, through every door and with no trace, and a trace the last of its own run (§11.5, §12.6, §12.7, D-274)" begin
+    @testset "a checkpoint holds the last drain its state has seen, through every door and with no trace, and a trace the last of its own run (§11.5, §12.6, §12.7, D-274, D-584)" begin
         point = set(u = (ref = 1.0, rate = 0.0))
         for trace in (true, false)
             sim, twin = built_twin(), built_twin()
@@ -2227,7 +2227,7 @@ function trace_checkpoints()
         end
     end
 
-    @testset "a checkpoint built by hand is refused where its last drain is no start of a step before its time, or its origin is not finite, before any write (§12.6, §12.7, D-274)" begin
+    @testset "a checkpoint built by hand is refused where its last drain is no start of a step before its time, or its origin is not finite, before any write (§12.6, §12.7, D-274, D-584)" begin
         sim = replay_twin(; t0 = 1//10)
         step!(sim; steps = 3)
         (; state, boundary, land_at), trc, run = checkpoint(sim), trace(sim), sim.run
@@ -2341,7 +2341,7 @@ same_recording(a::Trace, b::Trace) =
     a.last_drain === b.last_drain && a.last_boundary === b.last_boundary
 
 function trace_end_times()
-    @testset "the trace holds each end time from the clock its advance began at, and says how far the run went (§11.5, §12.7)" begin
+    @testset "the trace holds each end time from the clock its advance began at, and says how far the run went (§11.5, §12.7, D-584)" begin
         sim = timed_model(RK4())
         init!(sim, set(u = (ref = 1.0, rate = 0.0)))
         # An advance of no step leaves no entry, and neither does a first `Inf`.
@@ -2385,7 +2385,7 @@ function trace_end_times()
         @test trc.last_boundary ≈ 0.15 atol = 1e-6
     end
 
-    @testset "a replay is bit-identical where `t_end` cut the last step, declared by a later advance (§12.7, §13.5)" begin
+    @testset "a replay is bit-identical where `t_end` cut the last step, declared by a later advance (§12.7, §13.5, D-584)" begin
         for algorithm in (RK4(), BS3())
             sim = timed_model(algorithm)
             init!(sim, set(u = (ref = 1.0, rate = 0.0)))
@@ -2405,7 +2405,7 @@ function trace_end_times()
         end
     end
 
-    @testset "a recorded end time holds from its own clock on, so an attempt that crossed it before is not cut (§10.2, §12.7)" begin
+    @testset "a recorded end time holds from its own clock on, so an attempt that crossed it before is not cut (§10.2, §12.7, D-584)" begin
         watched() = oscillating(3.0; algorithm = Watched(BS3()))
         condition_at_rest = set(u = (in = 0.0,))
         probe = watched()
@@ -2431,7 +2431,7 @@ function trace_end_times()
         end
     end
 
-    @testset "a modified model that starts no step at or past the last drain halts at the recorded end, and one that a later advance replaced does not halt it (§12.7, D-218)" begin
+    @testset "a modified model that starts no step at or past the last drain halts at the recorded end, and one that a later advance replaced does not halt it (§12.7, D-218, D-584)" begin
         at_rest = set(u = (in = 0.0,))
         recorded = oscillating(20.0)
         init!(recorded, at_rest)
@@ -2474,7 +2474,7 @@ function trace_end_times()
         @test trace(still).end_times == [0.0 => 0.75, 0.75 => 1.25]
     end
 
-    @testset "a batch lands at a modified model's first step's start at or past its time (§12.7, D-447)" begin
+    @testset "a batch lands at a modified model's first step's start at or past its time (§12.7, D-447, D-584)" begin
         recorded = oscillating(20.0)
         init!(recorded, set(u = (in = 0.0,)))
         step!(recorded; t_until = 0.5)
@@ -2490,7 +2490,7 @@ function trace_end_times()
         @test only(trace(still).batches) == TraceBatch(1.0, 1, Pair{Int,Any}[1 => 1.0])
     end
 
-    @testset "a replaying advance is cut at the lesser of its own `t_end` and the recorded one, which its trace holds: its own ends the run, the recorded one halts (§12.7, §13.5, D-218)" begin
+    @testset "a replaying advance is cut at the lesser of its own `t_end` and the recorded one, which its trace holds: its own ends the run, the recorded one halts (§12.7, §13.5, D-218, D-584)" begin
         sim = timed_model(RK4())
         init!(sim, set(u = (ref = 1.0, rate = 0.0)))
         stage!(sim, "ref" => 2.0)
@@ -2522,7 +2522,7 @@ function trace_end_times()
         @test same_snapshots(logged_cells(twin), logged_cells(continued))
     end
 
-    @testset "a replay that its own `t_end` cut inside the recording's last step goes on to the recording's end, resumed from its checkpoint (§12.7, D-218)" begin
+    @testset "a replay that its own `t_end` cut inside the recording's last step goes on to the recording's end, resumed from its checkpoint (§12.7, D-218, D-584)" begin
         # One recording ends where its last step does, the other at an end time.
         for algorithm in (RK4(), BS3()), record! in (sim -> step!(sim; t_until = 0.72), sim -> run!(sim; t_end = 0.75))
             sim = timed_model(algorithm)
@@ -2551,7 +2551,7 @@ function trace_end_times()
         end
     end
 
-    @testset "a replay that its own `t_end` cut anywhere, resumed from its checkpoint, publishes to the bit what the same replay does as it goes on, and loses no batch (§12.6, §12.7, D-274)" begin
+    @testset "a replay that its own `t_end` cut anywhere, resumed from its checkpoint, publishes to the bit what the same replay does as it goes on, and loses no batch (§12.6, §12.7, D-274, D-584)" begin
         at_rest = set(u = (in = 0.0,))
         deployed(algorithm, ω) =
             Simulation(fed(Plant(; ω, ζ = 0.0, q₀ = SVector(1.0, 0.0)), "u"); h_max = 1//4,
@@ -2603,7 +2603,7 @@ function trace_end_times()
         end
     end
 
-    @testset "a checkpoint taken again before any step owes the batches that the first one did, and one that knows no drain goes by its clock (§12.6, §12.7, D-274)" begin
+    @testset "a checkpoint taken again before any step owes the batches that the first one did, and one that knows no drain goes by its clock (§12.6, §12.7, D-274, D-584)" begin
         # Recorded in short steps, and replayed on a model whose first step passes over both batches.
         recorded = oscillating(20.0)
         init!(recorded, set(u = (in = 0.0,)))
@@ -2630,7 +2630,7 @@ function trace_end_times()
         end
     end
 
-    @testset "a replay whose clock stands within 4 ulps of the recording's last boundary has reached it (§12.7, D-218)" begin
+    @testset "a replay whose clock stands within 4 ulps of the recording's last boundary has reached it (§12.7, D-218, D-584)" begin
         sim = timed_model(RK4())
         init!(sim, set(u = (ref = 1.0, rate = 0.0)))
         step!(sim; steps = 8)
@@ -2640,7 +2640,7 @@ function trace_end_times()
         @test [replayed!(timed_model(RK4()), later(ulps)).model.steps for ulps in (0, 4, 5)] == [8, 8, 9]
     end
 
-    @testset "a modified model covers the recording to its last boundary, however short the step that makes the last drain (§12.7, D-218)" begin
+    @testset "a modified model covers the recording to its last boundary, however short the step that makes the last drain (§12.7, D-218, D-584)" begin
         # Recorded in steps of 1 s, the last from 2 s, and replayed in short ones.
         for t_end in (3.0, 2.5)
             still = oscillating(0.0)
@@ -2660,7 +2660,7 @@ function trace_end_times()
         end
     end
 
-    @testset "a recording that failed inside its last step replays into the failure, `from` its last boundary too (§12.7, §13.4)" begin
+    @testset "a recording that failed inside its last step replays into the failure, `from` its last boundary too (§12.7, §13.4, D-584)" begin
         # It fails in the step from 0.3 s, at its first attempt or past the `t*` at
         # 0.315 s that arms the fault.
         tripwired = Group((; w = Tripwire(0.35)); input_wires = ("arm" => "w/arm",))
@@ -2691,7 +2691,7 @@ function trace_end_times()
         end
     end
 
-    @testset "a replay `from` the recording's end takes no step, and one past it is refused (§12.7, D-274)" begin
+    @testset "a replay `from` the recording's end takes no step, and one past it is refused (§12.7, D-274, D-584)" begin
         sim = timed_model(RK4())
         init!(sim, set(u = (ref = 1.0, rate = 0.0)))
         run!(sim; t_end = 0.75)
@@ -2728,7 +2728,7 @@ function tripped(algorithm)
 end
 
 function trace_rest_at_crossing()
-    @testset "a run that a request stopped at a `t*` is checkpointed, restored, overlaid and linearized there (§12.6, §14, D-274)" begin
+    @testset "a run that a request stopped at a `t*` is checkpointed, restored, overlaid and linearized there (§12.6, §14, D-274, D-581)" begin
         for algorithm in (RK4(), BS3())
             sim = tripped(algorithm)
             t★, cp, trc = latest(sim).t, checkpoint(sim), trace(sim)
@@ -2770,7 +2770,7 @@ function trace_rest_at_crossing()
         end
     end
 
-    @testset "a fixed-step run restored at a `t*` keeps its later step ends, and matches the run that ignored the request (§10.5, §12.6, D-274)" begin
+    @testset "a fixed-step run restored at a `t*` keeps its later step ends, and matches the run that ignored the request (§10.5, §12.6, D-274, D-581)" begin
         ignoring = tripping_sim(RK4())
         init!(ignoring, tripping_condition(); land_at = [0.31, 0.55])
         run!(ignoring; t_end = 0.8, ignore_stop_requests = :all)

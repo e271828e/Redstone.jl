@@ -458,7 +458,7 @@ function test_events()
         end
     end
 
-    @testset "a budget spent at every step is reported once per episode, which a clean step ends (§10.6, §11.8)" begin
+    @testset "a budget spent at every step is reported once per episode, which a clean step ends (§10.6, §11.8, D-583)" begin
         sim = Simulation(fed(Relapser(), "on"); h_max = 1//10, firing_budget = 1)
         init!(sim, set(u = (in = false,)))
         firings() = writer_status(latest(sim), "loop").totals.firing

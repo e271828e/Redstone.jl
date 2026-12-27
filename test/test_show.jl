@@ -473,7 +473,7 @@ function test_show()
         @test !occursin("coarsest admissible", plain(thirds))
     end
 
-    @testset "Deployment: the chart is its `Schedule`'s, one column per base tick over one hyperperiod, whatever the step (§9.2, D-471)" begin
+    @testset "Deployment: the chart is its `Schedule`'s, one column per base tick over one hyperperiod, whatever the step (§9.2, D-471, D-585)" begin
         chart(deployment) = (block = schedule_block(deployment);
                              block[findfirst(startswith("  hyperperiod"), block):end])
         # Steps longer than a base tick, off its multiples and shorter.

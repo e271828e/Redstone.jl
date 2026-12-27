@@ -275,7 +275,7 @@ function test_adaptive()
         end
     end
 
-    @testset "a localized event fires at its crossing, and its t* ends a substep and never the step, which closes at the end it opened with (§10.4, D-460)" begin
+    @testset "a localized event fires at its crossing, and its t* ends a substep and never the step, which closes at the end it opened with (§10.4, D-460, D-577, D-582)" begin
         # Steps of 1/40; the stamper crosses at 0.315, inside the thirteenth, on a
         # linear trajectory the method integrates exactly.
         model = Model(stamped(); h_max = 1//40, h_min = 1//2^20, algorithm = BS3())
@@ -291,7 +291,7 @@ function test_adaptive()
         @test hooks.starts == 13 && hooks.boundaries[13:end] == [t★, opened + 1/40]
     end
 
-    @testset "a step closes at or before the end of the length it opened with, however often events cut it, so an input lands and a stop is read (§10.4, §10.5, D-460)" begin
+    @testset "a step closes at or before the end of the length it opened with, however often events cut it, so an input lands and a stop is read (§10.4, §10.5, D-460, D-577)" begin
         # The ramp resets every 0.1 s, so no substep but the last ends off a `t*`.
         model = Model(restless(); h_max = 1, h_min = 1//10^6, localization_budget = 100,
                       algorithm = Watched())
@@ -323,7 +323,7 @@ function test_adaptive()
         @test sim.model.steps ≥ 10
     end
 
-    @testset "the floor accepts what the error test refuses, the budget sends a step there, and either warns once an episode (§10.2, Appendix C, D-460)" begin
+    @testset "the floor accepts what the error test refuses, the budget sends a step there, and either warns once an episode (§10.2, Appendix C, D-460, D-583)" begin
         # A tolerance no step of at least `h_min` meets: every step is taken at
         # the floor, the first after spending a budget of one attempt. The
         # starting bound would send a second attempt to the floor in any case.
@@ -345,7 +345,7 @@ function test_adaptive()
         @test writer_status(latest(sim), "loop").totals.step_floor == 1
     end
 
-    @testset "a `StepFloor` episode lasts through every following step with the fault, over a localized event and a second call too, and a clean step or a door ends it (§10.2, §11.8, §12.6, D-460)" begin
+    @testset "a `StepFloor` episode lasts through every following step with the fault, over a localized event and a second call too, and a clean step or a door ends it (§10.2, §11.8, §12.6, D-460, D-583)" begin
         # The backend rejects the listed attempts, and proposes a rejected length
         # again, already the floor's, so each of them is taken at the floor.
         floored(rejected, rig = Group((; r = BareRamp()))) =
@@ -521,7 +521,7 @@ function test_adaptive()
         @test err isa InternalInvariant
     end
 
-    @testset "with nothing due ahead a step is the proposal itself, clamped into [h_min, h_max], and the floor's is h_min (§10.2, §10.5, D-460)" begin
+    @testset "with nothing due ahead a step is the proposal itself, clamped into [h_min, h_max], and the floor's is h_min (§10.2, §10.5, D-460, D-578)" begin
         model = Model(Group((; r = BareRamp())); h_max = 1//2, h_min = 1//10, algorithm = BS3())
         init!(model)
         @test _shaped(model, 0.3, 2.0, Inf) == (0.3, 2.3)
@@ -547,7 +547,7 @@ function test_adaptive()
         @test all(h -> h ≤ 0.1 + eps(0.5), diff(series(sim, reads()).t)) && sim.model.steps == 5
     end
 
-    @testset "a `land_at` instant cuts the step that would cross it and shapes none before it, and the controller is asked again after it (§2.4, §10.5, D-460)" begin
+    @testset "a `land_at` instant cuts the step that would cross it and shapes none before it, and the controller is asked again after it (§2.4, §10.5, D-460, D-579)" begin
         landed(land_at; rig = feedback_model(), kw...) = begin
             sim = Simulation(rig; h_max = 1, h_min = 1//10^6, algorithm = BS3(), kw...)
             init!(sim, set(u = (ref = 0.7,)); land_at)
@@ -722,7 +722,7 @@ function test_adaptive()
         @test issorted(clocks; lt = ≤) && !tight.consistent
     end
 
-    @testset "show(deployment) prints the floor and the attempt budget (§9.2, D-460)" begin
+    @testset "show(deployment) prints the floor and the attempt budget (§9.2, D-460, D-578)" begin
         deployment = Deployment(build(feedback_model()); h_max = 1//400, h_min = 1//10^5,
                                 algorithm = BS3())
         text = sprint(show, MIME"text/plain"(), deployment)

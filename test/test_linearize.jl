@@ -431,7 +431,7 @@ function test_linearize()
         @test linearization.ẋ₀[1] ≈ -t * q^2 && linearization.A ≈ [-2t * q;;]
     end
 
-    @testset "`about` is legal in built, where the default form is refused, and both are at a `t*` stop (§14, D-274)" begin
+    @testset "`about` is legal in built, where the default form is refused, and both are at a `t*` stop (§14, D-274, D-581)" begin
         sim = Simulation(lin_pend(); h_max = 1//10)
         d = carried(@test_throws DiagnosticError{ServiceLifecycle} linearize(sim, lin_taps()))
         @test d.op === :linearize && d.status === :built && d.legal == [:initialized, :stopped]

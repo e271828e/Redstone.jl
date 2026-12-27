@@ -130,7 +130,7 @@ function _test_lifecycle_1()
         end
     end
 
-    @testset "an origin from which the clock's integers cannot count to the first due instant is refused at every door, and at a restore (§12.6, §14.5, D-457, D-572)" begin
+    @testset "an origin from which the clock's integers cannot count to the first due instant is refused at every door, and at a restore (§12.6, §14.5, D-457, D-572, D-578)" begin
         # Eight steps to a base tick of 2^62 s, from an origin over the largest
         # `Int` denominator: the grid integers fit `Int128`, but the clocks of the
         # first span's steps would not, and the loop's arithmetic is unchecked.
@@ -172,7 +172,7 @@ function _test_lifecycle_1()
         @test d isa ArgumentInvalid && d.call === :restore! && d.argument === :t && d.value === 1e300
     end
 
-    @testset "a state built by hand inside a span whose end the clock's integers cannot count is refused by every door that takes one, before any write (§10.5, §12.6, D-572)" begin
+    @testset "a state built by hand inside a span whose end the clock's integers cannot count is refused by every door that takes one, before any write (§10.5, §12.6, D-572, D-581)" begin
         # The last position is 1000 s, and the last due instant 999 s.
         for method in ((; algorithm = RK4()), (; algorithm = BS3(), h_min = 1//10^6))
             sim = Simulation(long_period_rig(3); h_max = 1, Δt_base = 1, method...)
@@ -870,7 +870,7 @@ function _test_lifecycle_2()
         @test writer_status(latest(sim), "loop").totals.thread_budget == 0
     end
 
-    @testset "step! advances whole steps and returns the count actually advanced (§12.6)" begin
+    @testset "step! advances whole steps and returns the count actually advanced (§12.6, D-580)" begin
         sim = Simulation(feedback_model(); h_max = 1//50)
         init!(sim, set(u = (ref = 0.0,)))
         @test step!(sim; t_end = 1.0) == 1               # the steps = 1 default
@@ -907,7 +907,7 @@ function _test_lifecycle_2()
         end
     end
 
-    @testset "`t_until` and `t_plus` halt at the first step's end at or past their instant, cut no step and keep the run open (§12.6, D-561)" begin
+    @testset "`t_until` and `t_plus` halt at the first step's end at or past their instant, cut no step and keep the run open (§12.6, D-561, D-580)" begin
         point = set(u = (ref = 0.0,))
         sim = Simulation(feedback_model(); h_max = 1//10)
         init!(sim, point)
@@ -940,7 +940,7 @@ function _test_lifecycle_2()
         @test step!(landed; steps = 2) == 2 && latest(landed).t === 0.4
     end
 
-    @testset "the `land_at` instants come from the door: the keyword at `init!`, a checkpoint's unless the keyword replaces them, the run's own at `overlay!` and the recording's at `replay!` (§10.5, §12.6, §12.7)" begin
+    @testset "the `land_at` instants come from the door: the keyword at `init!`, a checkpoint's unless the keyword replaces them, the run's own at `overlay!` and the recording's at `replay!` (§10.5, §12.6, §12.7, D-579)" begin
         deployed() = Simulation(feedback_model(); h_max = 1//10)
         point = set(u = (ref = 0.7,))
         # The run's instants, the header's, and the ends to 0.7 s that are no whole step's.
@@ -987,7 +987,7 @@ function _test_lifecycle_2()
         @test_throws MethodError trim!(sim, problem; land_at = 0.4)
     end
 
-    @testset "`land_at` takes a finite real or any iterable of them, kept sorted and without repeats, and anything else is refused before any write (§10.5, §12.6)" begin
+    @testset "`land_at` takes a finite real or any iterable of them, kept sorted and without repeats, and anything else is refused before any write (§10.5, §12.6, D-579)" begin
         sim = Simulation(feedback_model(); h_max = 1//10)
         point = set(u = (ref = 0.7,))
         for (given, kept) in ((0.25, [0.25]), (1//4, [0.25]), (3, [3.0]), (0:0.5:1, [0.0, 0.5, 1.0]),
@@ -1018,7 +1018,7 @@ function _test_lifecycle_2()
         @test d.argument === :land_at && sim.run === run && lifecycle(sim) === :initialized
     end
 
-    @testset "a checkpoint, a trace and a run each hold their own `land_at` instants, and a checkpoint's are checked as a keyword's are (§10.5, §12.6, §12.7)" begin
+    @testset "a checkpoint, a trace and a run each hold their own `land_at` instants, and a checkpoint's are checked as a keyword's are (§10.5, §12.6, §12.7, D-579)" begin
         point = set(u = (ref = 0.7,))
         sim, twin = (Simulation(feedback_model(); h_max = 1//10) for _ in 1:2)
         init!(sim, point; land_at = [0.25, 0.65])
@@ -1047,7 +1047,7 @@ function _test_lifecycle_2()
         end
     end
 
-    @testset "a spent firing budget's episode is its event's, outlives a call of `step!` and ends at a clean step or at any door, where boundary zero is step 0 (§10.6, §11.8, §12.6)" begin
+    @testset "a spent firing budget's episode is its event's, outlives a call of `step!` and ends at a clean step or at any door, where boundary zero is step 0 (§10.6, §11.8, §12.6, D-583)" begin
         model = Group((; a = Relapser(), b = Relapser()); input_wires = ("a" => "a/on", "b" => "b/on"))
         deployed() = Simulation(model; h_max = 1//10, firing_budget = 1)
         both_on = set(u = (a = true, b = true))

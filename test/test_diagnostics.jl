@@ -956,7 +956,7 @@ function diagnostics_kind_set()
               "the clock's integers cannot count the schedule on the base tick Δt_base = 1//1 — " *
               "coarsen `Δt_base` or shorten the longest period (§9.2, §10.5)"
         # Under a derived base tick the same refusal says so, and the repair is the
-        # anchors' (§9.2, D-486).
+        # anchors' (§9.2, D-578).
         @test refusal(() -> deployed(half_int())) ==
               "the clock's integers cannot count the schedule on the base tick Δt_base = 1//1, " *
               "which the anchors derive — coarsen the anchors' common divisor or shorten the " *

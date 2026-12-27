@@ -574,7 +574,7 @@ function discrete_deployment()
               warnings(deployment) == Diagnostic[]
     end
 
-    @testset "one Build backs many Simulations; Δt_base comes from the keyword or the anchors, never `h_max` (§9.1, §9.2, D-484)" begin
+    @testset "one Build backs many Simulations; Δt_base comes from the keyword or the anchors, never `h_max` (§9.1, §9.2, D-484, D-578)" begin
         multirate_build = build(MultiRate())
 
         # The keyword, an integer or a `Rational`: the anchored divisor is the
@@ -636,7 +636,7 @@ function discrete_deployment()
         @test Deployment(fine_anchored; h_max = 1//3^25, Δt_base = 1//2^40).Δt_base === 1//2^40
         # A base tick too fine to count a period is `Δt_base`'s refusal, derived or
         # given, and a bound too fine to count the steps between two due instants
-        # is `h_max`'s, the base tick related (§9.2, §10.5, D-465, D-486).
+        # is `h_max`'s, the base tick related (§9.2, §10.5, D-465, D-578).
         for Δt_base in (nothing, 1)
             d = only(diagnostics(failure(() -> Deployment(half_int(); h_max = 1, Δt_base))))
             @test d isa DeploymentInvalid && d.parameter === :Δt_base && d.reason === :range &&
@@ -1001,7 +1001,7 @@ function discrete_deployment()
               [1000, D * 1000]
     end
 
-    @testset "a largest divisor that leaves no due instant in an `Int` builds, and every deployment refuses it (§9.1, §9.2, §10.5, D-465)" begin
+    @testset "a largest divisor that leaves no due instant in an `Int` builds, and every deployment refuses it (§9.1, §9.2, §10.5, D-465, D-578)" begin
         nest(leaf, rate) = Group((; n = leaf); sample_times = (; n = rate))
         deployed(root) = Deployment(build(root); h_max = 1, Δt_base = 1)
         # The loop looks the largest period past a position, so the last position is

@@ -453,7 +453,7 @@ function failures_runtime()
         @test err.cursor.phase === :round && err.t_entry == 0.2
     end
 
-    @testset "a failed step publishes nothing, and the record ends where it started (§13.4)" begin
+    @testset "a failed step publishes nothing, and the record ends where it started (§13.4, D-577)" begin
         sim = Simulation(fed(Tripwire(0.25), "arm"); h_max = 1//10)
         init!(sim, set(u = (in = true,)))
         err = failure(() -> step!(sim; steps = 5, t_end = 5.0))
@@ -727,7 +727,7 @@ function failures_runtime()
         end
     end
 
-    @testset "the rendering states the step and the reproduction (§13.4, §13.2)" begin
+    @testset "the rendering states the step and the reproduction (§13.4, §13.2, D-577)" begin
         sim = Simulation(fed(Tripwire(0.05), "arm"); h_max = 1//10)
         init!(sim, set(u = (in = true,)))
         err = failure(() -> run!(sim; t_end = 5.0))
@@ -997,7 +997,7 @@ function failures_pointer_twin()
         @test twin_err.t == err.t && twin_err.cursor == err.cursor
     end
 
-    @testset "`steps` and `t_until` count steps, not base ticks (§12.7, §13.4)" begin
+    @testset "`steps` and `t_until` count steps, not base ticks (§12.7, §13.4, D-580)" begin
         grid() = Simulation(feedback_model(); h_max = 1//10, Δt_base = 1//5)
         sim = grid()
         init!(sim, set(u = (ref = 1.0,)))

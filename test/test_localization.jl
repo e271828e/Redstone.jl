@@ -202,7 +202,7 @@ function test_localization()
         @test loop_status.totals.chattering == 1
     end
 
-    @testset "the bracket stops at a fraction of the length of the step the crossing lies in, whatever a t* leaves of it, or at a width in seconds (§10.4, D-133)" begin
+    @testset "the bracket stops at a fraction of the length of the step the crossing lies in, whatever a t* leaves of it, or at a width in seconds (§10.4, D-133, D-582)" begin
         # s1 crosses at 0.399, s2 at 0.39995, in a step from 0.3 to 0.4. Under a
         # width of 1e-4 s, s1 localizes on the whole step. The remainder s2
         # re-triggers on is ≈1 ms, and the bracket ITP's first two trials leave,
@@ -258,7 +258,7 @@ function test_localization()
         @test modes(bounded, "s").t_fired ≈ relative atol = 1e-12
     end
 
-    @testset "a run restored at a `t*` localizes the step's next crossing as the run that went on, in a whole step and in one that `land_at` or `t_end` cuts (§10.4, §12.6, D-446)" begin
+    @testset "a run restored at a `t*` localizes the step's next crossing as the run that went on, in a whole step and in one that `land_at` or `t_end` cuts (§10.4, §12.6, D-446, D-582)" begin
         # An underdamped response crosses both levels in its first step of 0.4 s, on
         # a curve, so that ITP takes other trials under another tolerance. The first
         # crossing asks for a stop.
@@ -322,7 +322,7 @@ function test_localization()
               original_status.totals.chattering
     end
 
-    @testset "a `ChatteringBudget` episode is one event's: it lasts through every following step with the fault, a second call too, and a clean step or a door ends it (§10.4, §11.8, §12.6)" begin
+    @testset "a `ChatteringBudget` episode is one event's: it lasts through every following step with the fault, a second call too, and a clean step or a door ends it (§10.4, §11.8, §12.6, D-583)" begin
         # The bouncer crosses at 40 and 80 ms of every whole step, and a budget of
         # one leaves its second unlocalized. The instant at 0.35 cuts a step in
         # two with one crossing each. The stamper crosses in the third step.
@@ -390,7 +390,7 @@ function test_localization()
         @test state(sim, "ctl").acc ≈ 0.1 * (0.0 + 0.1 + 0.2 + 0.3 + 0.4 + 0.5) rtol = 1e-9
     end
 
-    @testset "the localization keywords are validated with their siblings, and the two tolerances are never given together (§10.4)" begin
+    @testset "the localization keywords are validated with their siblings, and the two tolerances are never given together (§10.4, D-582)" begin
         model = single(Bouncer(1.0, 0.315))
         refused(; kw...) = diagnostics(failure(() -> Simulation(model; h_max = 1//10, kw...)))
         for keyword in (:localization_reltol, :localization_abstol), bad in (0.0, -1e-3, Inf, NaN, "1e-6")
@@ -460,7 +460,7 @@ function test_localization()
         @test allocated_bytes(step!, localizing_standalone) == 0
     end
 
-    @testset "a model steps under no hooks, and the hooks see every settled boundary (§10.4, D-317)" begin
+    @testset "a model steps under no hooks, and the hooks see every settled boundary (§10.4, D-317, D-577)" begin
         # A t* in the fourth step and a base tick at every step's end: the model stepped
         # alone reaches the state the loop reaches, component by component.
         deployment = Deployment(build(Group((; src = Sawtooth(1.0), s = Stamper(0.315),
