@@ -19,7 +19,7 @@ and a trajectory that moves without a reason of its own is a mistake.
 |---|---|---|
 | 1. The clock's limit | 18 and 19 | landed 2026-12-27, D-572, tip `3e31260e` |
 | 2. Pacing | 12, 13 and 23 | landed 2026-12-27, D-573 to D-575 |
-| 3. The removal | all the others | not started |
+| 3. The removal | all the others | open on the branch `step_loop` since 2026-12-27 |
 | 4. The inspector | 25, in `RedstoneInspector.jl` | not started |
 
 - **Nothing opens before the abandoned device's work has landed.** The user ruled so on
