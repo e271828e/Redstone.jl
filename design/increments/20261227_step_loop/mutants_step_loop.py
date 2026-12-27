@@ -126,4 +126,7 @@ MUTANTS = [
          edits=[(STEP, "wrote && discontinuity!(model.stepper)", "(wrote || !continued) && discontinuity!(model.stepper)")]),
     dict(name="notice_at_every_boundary", tests=["stepper"],
          edits=[(MODEL, "(fired || tick != OFF_TICK) && discontinuity!(model.stepper)", "discontinuity!(model.stepper)")]),
+    # the package image
+    dict(name="build_untyped", tests=["precompile"],
+         edits=[("src/build.jl", "    built::Build\n", "    built\n")]),
 ]

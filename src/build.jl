@@ -643,7 +643,9 @@ Base.@nospecializeinfer function build(@nospecialize(root::AbstractComponent);
     for warning in raised_warnings
         @warn logline(warning)
     end
-    built
+    # The closure boxes `built`. A caller that infers no type for its simulation
+    # compiles the model's `step!` in too, on an untyped clock (see `_as_type`).
+    built::Build
 end
 
 # Design: §8.2, §13.1.

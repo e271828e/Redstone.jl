@@ -125,7 +125,7 @@ model = Group((regulator = Regulator(), body = Group((oscillator = Oscillator(),
     input_wires = ("reference" => "regulator/r",),
     local_wires = ("regulator/u" => "body/force", "body/position" => "regulator/y"),
     sample_times = (regulator = Absolute(1//50),))
-sim = Simulation(model; Δt_frame = 1//100)
+sim = Simulation(model; h_max = 1//100)
 displayed(sim.model.deployment.build)
 condition = combine(set(u = (reference = 0.0,)), at("body/oscillator", set(x = SVector(0.0, 0.1))))
 init!(sim, override(condition, set(u = (reference = 1.0,))))
@@ -156,7 +156,7 @@ const COMPILED_PER_MODEL = Set([
 const STAGE_ON_WORKLOAD_MODEL = """
 using Redstone
 import Redstone: Simulation, build, stage!
-sim = Simulation(build(Redstone.workload_loop()); Δt_frame = 1//1000)
+sim = Simulation(build(Redstone.workload_loop()); h_max = 1//1000)
 stage!(sim, "disturbance" => 0.1)
 """
 
@@ -173,7 +173,7 @@ loop(::Stager, handle) = nothing
 struct Claiming <: AbstractBinding end
 is_input(::Claiming) = true
 claims(::Claiming) = ("disturbance",)
-handle = attach!(Simulation(build(Redstone.workload_loop()); Δt_frame = 1//1000), Stager(), Claiming())
+handle = attach!(Simulation(build(Redstone.workload_loop()); h_max = 1//1000), Stager(), Claiming())
 function compiled(mi)
     (mi === nothing || !isdefined(mi, :cache)) && return false
     ci = mi.cache
