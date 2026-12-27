@@ -428,6 +428,90 @@ function test_lattices()
         end
     end
 
+    @testset "a `land_at` instant cuts a fixed step, which the next one finishes, and every later end keeps its place (§2.4, §10.5, D-449)" begin
+        # Spans of 7, 3, 4 and 6 units in steps no longer than 5, and instants
+        # inside a step, two in one step, at a step's end and before the origin.
+        ends = [0.035, 0.07, 0.1, 0.14, 0.17, 0.2]
+        instants = [-1.0, 0.0, 0.05, 0.1, 0.11, 0.13, 0.18]
+        clocks = sort!(union(ends, instants[3:end]))
+        landed(land_at, advance!) = begin
+            sim = Simulation(two_tick_rig(1//10); Δt_base = 1//100, h_max = 1//20, algorithm = Recorder())
+            init!(sim, set(u = (in = 1.0,)); land_at)
+            advance!(sim)
+            sim
+        end
+        whole = landed(instants, sim -> run!(sim; t_end = 0.2))
+        @test series(whole, reads()).t == [0.0; clocks]
+        # A step that an instant cuts counts as two, each as long as its clocks lie apart.
+        @test whole.model.steps == length(clocks) == 10
+        @test whole.model.stepper.lengths == diff([0.0; clocks])
+        @test state(whole, "a").n == state(whole, "b").n == 1 + 2
+        # One step a call meets the same instants.
+        split = landed(instants, sim -> foreach(_ -> step!(sim), 1:10))
+        @test same_snapshots(logged_cells(split), logged_cells(whole))
+        # The bare model takes one instant a call.
+        model = Model(whole.model.deployment)
+        init!(model, set(u = (in = 1.0,)))
+        step!(model; land_at = 0.02)
+        @test model.exec.clock.t === 0.02
+        step!(model; land_at = 0.02)
+        @test model.exec.clock.t === 0.035
+    end
+
+    @testset "an instant within 4 ulps of a step's end or of the clock is passed, and one 5 ulps off gets its step, the ulp the larger of the clock's and the origin's (§10.4, §10.5)" begin
+        ulp = eps(0.3)
+        for (t0, origin_ulp) in ((0, ulp), (-1000, eps(1000.0)))
+            model = Model(fed(Plant(), "u"); h_max = 1//10)
+            for k in (-5, -4, 0, 4, 5)
+                init!(model, set(u = (in = 0.0,)); t0)
+                steps!(model, 10 * -t0 + 2)
+                @test model.exec.clock.t === 0.2
+                instant = 0.3 + k * origin_ulp
+                step!(model; land_at = instant)
+                @test model.exec.clock.t === (k == -5 ? instant : 0.3)
+                step!(model; land_at = instant)
+                @test model.exec.clock.t === (k == -5 ? 0.3 : k == 5 ? instant : 0.4)
+            end
+        end
+        # So `k * 0.1` adds no step to ticks at `k//10`, and moves nothing.
+        landed(land_at) = begin
+            sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
+            init!(sim, set(u = (in = 1.0,)); land_at)
+            run!(sim; t_end = 60.0)
+            logged_cells(sim)
+        end
+        near = [k * 0.1 for k in 1:600]
+        @test count(near .!= (1:600) ./ 10) > 100
+        @test same_snapshots(landed(near), landed(()))
+    end
+
+    @testset "a run ends at `t_end` itself, its step cut there, and an end within 4 ulps of it counts as it (§2.4, §10.5, §13.5)" begin
+        ended(t_end; land_at = ()) = begin
+            sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
+            init!(sim, set(u = (in = 1.0,)); land_at)
+            run!(sim; t_end)
+            @test termination(sim).source === EndTimeReached()
+            sim
+        end
+        long, cut = ended(1.0), ended(0.25)
+        @test series(cut, reads()).t == [0.0, 0.1, 0.2, 0.25] && latest(cut).t === 0.25
+        # A prefix of the longer run but for its last point.
+        @test same_snapshots(retained_part(logged_cells(cut), 1:3), retained_part(logged_cells(long), 1:3))
+        # `0.1 + 0.2` is an ulp past the third step's end, which keeps its clock.
+        @test 0.1 + 0.2 > 0.3
+        for t_end in (0.1 + 0.2, 0.3 + 4eps(0.3), 0.3 - 4eps(0.3))
+            @test series(ended(t_end), reads()).t == [0.0, 0.1, 0.2, 0.3]
+        end
+        @test latest(ended(0.3 - 5eps(0.3))).t === 0.3 - 5eps(0.3)
+        # The nearer of the end and a `land_at` instant cuts first, and an instant
+        # past the end none.
+        @test series(ended(0.25; land_at = [0.22, 0.27]), reads()).t == [0.0, 0.1, 0.2, 0.22, 0.25]
+        # A run whose end time the clock has reached takes no step.
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
+        init!(sim, set(u = (in = 1.0,)))
+        @test step!(sim; t_end = 0.0) == 0 && lifecycle(sim) === :stopped
+    end
+
     # An origin whose `Float64` moves in steps of 1/8 s.
     far = 1e15
 
