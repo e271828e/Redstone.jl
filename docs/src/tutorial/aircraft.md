@@ -137,7 +137,7 @@ returns the derivative at the default state with the elevator centered and
 half throttle. The airspeed, the flight path and the pitch rate all have a
 rate there, so the default state is not an equilibrium.
 
-## The root and the frame
+## The root and the step
 
 A model is a tree of components. A component with no children, such as
 `Longitudinal`, is a [primitive](@ref g-primitive), and a primitive may be the
@@ -146,17 +146,17 @@ whole tree, its root. The root's inputs are the
 Every part of a tree is addressed by its path, and the root's path is the
 empty string `""`.
 
-A simulation advances in [frames](@ref g-frame) of a fixed period,
-[`Δt_frame`](@ref g-dt_frame). At the start of each frame the values written
+A simulation advances in steps. At the start of each step the values written
 to the root inputs take effect, and at its end the simulation publishes a
-[snapshot](@ref g-snapshot) of every output. The period has no default, since
-only you know how often the model must be seen and commanded. It is a rational
+[snapshot](@ref g-snapshot) of every output. You give the longest step the
+simulation may take, `h_max`. It has no default, since only you know how fast
+the model moves and how often it must be seen and commanded. It is a rational
 number of seconds or an integer, never a float, so that the simulation's
 instants are exact.
 
-The frame period belongs to a [deployment](@ref g-deployment), the built model
-placed on its time grid. [`Deployment`](@ref) takes the root component and the
-frame period.
+The longest step belongs to a [deployment](@ref g-deployment), the built model
+placed on its time grid. [`Deployment`](@ref) takes the root component and
+`h_max`.
 
 ```@example aircraft
 import Redstone: Deployment
@@ -164,12 +164,11 @@ import Redstone: Deployment
 deployment = Deployment(Longitudinal(); h_max = 1//100)
 ```
 
-The first line shows the frame of 10 ms beside two defaults. [`RK4`](@ref) is
-a fourth-order Runge–Kutta method, and `h_max`, the longest step it may take,
-equals the frame, so each frame is one integration step.
-[Chapter 3](linearize.md) changes both. The four entries after the semicolon
-concern events and step-size control, and the tutorial leaves them at their
-defaults.
+The first line shows `h_max` beside the default method. [`RK4`](@ref) is a
+fourth-order Runge–Kutta method, and in this model it takes every step at
+`h_max`, here 10 ms. [Chapter 3](linearize.md) changes both. The four entries
+after the semicolon concern events and step-size control, and the tutorial
+leaves them at their defaults.
 
 ## The diagram
 
@@ -204,7 +203,7 @@ sim = Simulation(deployment)
 ```
 
 The simulation is built and holds no state yet. Its deployment line is the
-print above, shortened. `Simulation(Longitudinal(); Δt_frame = 1//100)` makes
+print above, shortened. `Simulation(Longitudinal(); h_max = 1//100)` makes
 the deployment itself, and the next chapters write it that way.
 
 ## A condition to start from
@@ -243,7 +242,7 @@ condition set two of its fields, and the other three kept their defaults.
 
 ## The flight
 
-[`run!`](@ref) advances the simulation frame by frame until something ends the
+[`run!`](@ref) advances the simulation step by step until something ends the
 run. Here that is the end time.
 
 ```@example aircraft
@@ -253,8 +252,8 @@ run!(sim; t_end = 120.0)
 sim
 ```
 
-The run took 12 000 frames. The [log](@ref g-log) holds 12 001
-[boundaries](@ref g-boundary), the initial one and one per frame.
+The run took 12 000 steps. The [log](@ref g-log) holds 12 001
+[boundaries](@ref g-boundary), the initial one and one per step.
 
 [`series`](@ref) gathers the log into columns. It takes a
 [read set](@ref g-read-set), which [`reads`](@ref) builds from labeled

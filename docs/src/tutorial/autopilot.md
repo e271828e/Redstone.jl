@@ -256,10 +256,10 @@ chapter 4 needed none, because its one `Absolute` entry fixed the base tick.
 
 Two time quantities now describe the deployment. The base tick is 5 ms, so the
 IMU and the pitch-rate loop run at 200 Hz, the INS and the attitude loop at
-50 Hz, and the air data system with its two loops at 10 Hz. The
-[frame](@ref g-frame) is 2.5 ms, half a base tick. The aircraft then takes two
-steps per tick, and the log holds a [boundary](@ref g-boundary) between two
-ticks of the fastest loop.
+50 Hz, and the air data system with its two loops at 10 Hz. The longest step,
+`h_max`, is 2.5 ms, half a base tick. The aircraft then takes two steps per
+tick, and the log holds a [boundary](@ref g-boundary) between two ticks of the
+fastest loop.
 
 `Simulation` has made a deployment out of its keywords since chapter 1. You
 can make it yourself. [`build`](@ref) checks the tree and resolves its wires,

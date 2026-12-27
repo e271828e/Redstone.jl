@@ -160,74 +160,77 @@ between samples 10 ms apart. The two agree to one part in a thousand.
 
 ## The step the fast mode allows
 
-So far the [frame](@ref g-frame) has been 10 ms, with one integration step per
-frame. Nothing in this flight needs a hundred
-[snapshots](@ref g-snapshot) a second. The phugoid
-would be well drawn with one per second, so try a frame of 1 s.
+So far `h_max` has been 10 ms, and the simulation has taken a hundred steps a
+second. Nothing in this flight needs a hundred [snapshots](@ref g-snapshot) a
+second. The phugoid would be well drawn with one per second, so try a step of
+1 s.
 
 The flight is the one of chapter 1, started 5 m/s fast at the trim's controls.
-A function passes its keywords to `Simulation`, flies the flight and returns
-the airspeed.
+A function flies it and returns the airspeed. Its keyword `land_at` goes to
+[`init!`](@ref), and the others go to `Simulation`.
 
 ```@example linearize
 import Redstone: init!, run!, series, reads
 
-function fly(; keywords...)
+function fly(; land_at = (), keywords...)
     sim = Simulation(Longitudinal(); keywords...)
     init!(sim, set(x = (V = 55.0, θ = solution.θ),
-                   u = (δe = solution.δe, δt = solution.δt)); land_at = 0:120)
+                   u = (δe = solution.δe, δt = solution.δt)); land_at)
     run!(sim; t_end = 120.0)
     series(sim, reads(V = get_output("", :V)))
 end
 
-reference = fly(h_max = 1//100)
+fly(h_max = 1//100)
 ```
 
-The flight at 10 ms is the reference. At a frame of 1 s the run fails.
+At a step of 10 ms the flight reaches its end. At a step of 1 s the run fails.
 
 ```@repl linearize
 fly(h_max = 1)
 ```
 
-One step per frame is now a step of 1 s, most of a short period. A step that
-long cannot follow an oscillation of 1.40 s, and the state diverges within
-four frames. The framework stops the run at the first
-value that is not finite, and names the state, the instant and the component,
-here the root component.
+A step of 1 s is most of a short period. A step that long cannot follow an
+oscillation of 1.40 s, and the state diverges within four steps. The framework
+stops the run at the first value that is not finite, and names the state, the
+instant and the component, here the root component.
 
-The step does not have to follow the frame. The default method is
-[`RK4`](@ref), the fourth-order Runge–Kutta method that chapter 1's deployment
-showed, and it takes steps of a fixed length. `h_max` bounds that length, and
-the framework then divides each frame into the fewest equal steps that respect
-the bound. With `h_max = 1//10` a frame of 1 s takes ten steps, fourteen to a
-short period.
+The default method is [`RK4`](@ref), the fourth-order Runge–Kutta method that
+chapter 1's deployment showed. It takes steps of a fixed length, and in this
+model that length is `h_max`. The choice is yours, and the short period guides
+it. With `h_max = 1//10` the method takes fourteen steps to a short period.
 
 ```@example linearize
 bounded = fly(h_max = 1//10)
 ```
 
-The series holds more than one boundary per frame. The end of every step is a
-[boundary](@ref g-boundary), an instant at which the simulation publishes, so
-the count of boundaries after the first is the count of steps. To compare a
-flight with the reference, take the largest difference in airspeed over the
-whole seconds, which every flight here publishes. A series called at a time
-returns the values that held then, under their labels.
+The end of every step is a [boundary](@ref g-boundary), an instant at which the
+simulation publishes, so the count of boundaries after the first is the count
+of steps. The reference is the flight at 10 ms. To compare another flight with
+it, take the largest difference in airspeed over that flight's boundaries. The
+reference must publish there too. `land_at` gives a run instants that no step
+crosses. A step that would pass one ends there. The reference is so accurate
+that these cuts do not matter. A series called at a time returns the values that
+held then, under their labels.
 
 ```@example linearize
-gap(flight) = maximum(abs(flight(t).V - reference(t).V) for t in 0:120)
+function gap(flight)
+    reference = fly(h_max = 1//100, land_at = flight.t)
+    maximum(abs(flight(t).V - reference(t).V) for t in flight.t)
+end
 steps_and_gap(flight) = (steps = length(flight.t) - 1, gap = gap(flight))
 
 steps_and_gap(bounded)
 ```
 
-A tenth of the reference's steps gives the same airspeed to 1e-6 m/s.
+A tenth of the reference's steps gives the same airspeed to 5e-6 m/s.
 
 ## Adaptive steps
 
 The other way to choose the step is to let the method do it. [`BS3`](@ref) is
-an adaptive method. It estimates the error of each step and picks the next
-step's length from it. You select it with the `algorithm` keyword, and alone
-it is refused.
+an adaptive method. You give it an error tolerance, and it picks the steps that
+meet it. It estimates the error of each step, repeats a step that fails with a
+shorter one, and picks the next step's length from the estimate. You select it
+with the `algorithm` keyword, and alone it is refused.
 
 ```@repl linearize
 import Redstone: BS3
@@ -235,27 +238,19 @@ fly(h_max = 1, algorithm = BS3())
 ```
 
 An adaptive method needs a [floor](@ref g-floor), `h_min`, the shortest step
-it may take. Like the frame it is a number of seconds that only you can
-choose.
+it may take. Like `h_max` it is a number of seconds that only you can choose.
+`h_max` can now be the 1 s that failed.
 
 ```@example linearize
-adaptive = fly(h_max = 1, algorithm = BS3(), h_min = 1//1000)
+adaptive = fly(h_max = 1, algorithm = BS3(reltol = 1e-3, abstol = 1e-6), h_min = 1//10_000)
 
-steps_and_gap(adaptive)
+length(adaptive.t) - 1
 ```
 
-At its default tolerances `BS3` takes 418 steps, and its airspeed is 4e-4 m/s
-from the reference. That is a looser flight than the bounded one, so compare
-it with a fixed step of the same accuracy, a third of a second.
-
-```@example linearize
-steps_and_gap(fly(h_max = 1//3))
-```
-
-The two cost about the same. The difference is in what each asked of you. The
-fixed step takes knowing the short period, which the eigenvalues gave. The
-adaptive method had its tolerances alone, and the lengths of its steps show
-what it found.
+The two keywords of `BS3` set the tolerance, here at their defaults. The error
+allowed in each state is `reltol` times its value, plus `abstol` in its units.
+The method takes 303 steps to meet it. Their lengths over the first ten seconds
+show what it found.
 
 ```@example linearize
 using CairoMakie
@@ -269,16 +264,26 @@ fig
 ```
 
 The flight starts off the trim, which excites the short period. While that
-oscillation lasts the method takes short steps, growing from 2 ms. After three
-seconds they are between a fifth and a third of a second, which is all the
-phugoid asks for. They come in levels because no step crosses the start of a
-frame, so the framework fits a whole number of equal steps into what is left
-of each frame. A third of a second is the step of the fixed flight above,
-found without the eigenvalues.
+oscillation lasts the method takes short steps, the first of 2 ms. After three
+seconds they are between a quarter and six tenths of a second. They grow no
+further, although only the phugoid is left to see. The short period has died
+out, but a step too long for it would set it off again, as the step of 1 s did.
 
-Both ways integrate this flight well. With a fixed step you choose the cost
-and check the accuracy, as above. With an adaptive method you choose the
-accuracy and the method finds the cost.
+A tighter tolerance brings the flight closer to the reference.
+
+```@example linearize
+[(; reltol, steps_and_gap(fly(h_max = 1, algorithm = BS3(; reltol, abstol = reltol / 1000),
+                              h_min = 1//10_000))...)
+ for reltol in (1e-3, 1e-4, 1e-5)]
+```
+
+The first row is the flight of the figure, and each row below it has a tolerance
+ten times tighter. The method takes more steps, and the gap falls from 1.2e-3 to
+6e-5 m/s. The tolerance holds the estimated error of each step, and the gap results from
+all of them. It shrinks with the tolerance and does not equal it.
+
+With a fixed step you choose the step, and the accuracy follows from it. With
+an adaptive method you choose the tolerance, and the steps follow from it.
 
 ## Where this chapter ends
 

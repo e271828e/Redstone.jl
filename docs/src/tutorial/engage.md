@@ -86,17 +86,16 @@ and `δt_pilot`. A third, the `Bool` `engage`, is the button. The library's
 its input `in1` while its input `select` is true, and `in2` otherwise. Its
 output follows all three inputs within the same instant.
 
-The button needs care. A root input changes at the top of a
-[frame](@ref g-frame), and a discrete component reads the change at its next
-[tick](@ref g-tick). The cascade ticks at three rates, so one press of
-`engage` would reach the switches and the four controllers at different
-instants. The group therefore latches it. A
-[`UnitDelay`](@ref Redstone.Library.UnitDelay) publishes at each of its ticks
-what it read at the previous one. The latch is a `UnitDelay` at the air data
-system's multiplier, the slowest rate of the cascade. Every multiplier divides
-20, so a tick of the latch is a tick of every controller, and they all read
-the press at once. The latched flag drives the switches and leaves the group
-as the face `engaged`, for the cascade.
+The button needs care. A root input changes at the start of a step, and a
+discrete component reads the change at its next [tick](@ref g-tick). The
+cascade ticks at three rates, so one press of `engage` would reach the
+switches and the four controllers at different instants. The group therefore
+latches it. A [`UnitDelay`](@ref Redstone.Library.UnitDelay) publishes at each
+of its ticks what it read at the previous one. The latch is a `UnitDelay` at
+the air data system's multiplier, the slowest rate of the cascade. Every
+multiplier divides 20, so a tick of the latch is a tick of every controller,
+and they all read the press at once. The latched flag drives the switches and
+leaves the group as the face `engaged`, for the cascade.
 
 The group publishes each selected command as `δe` or `δt`, for the actuators
 and for the cascade to follow.
@@ -207,10 +206,10 @@ pulls back from 5 s to 7 s, moving the elevator by −0.02 rad, which pitches
 the nose up, and presses `engage` at 30 s. The run goes on to 90 s.
 
 Two functions drive it. [`step!`](@ref) advances the simulation by whole
-frames, here to an instant, and leaves it at the top of a frame with the run
-still open. [`stage!`](@ref) writes a root input between two such calls, and
-the write takes effect at the top of the next frame. `run!`
-then flies to the end time and closes the run. The deployment is chapter 5's.
+steps, here to an instant, and leaves the run open. [`stage!`](@ref) writes a
+root input between two such calls, and the write takes effect at the start of
+the next step. `run!` then flies to the end time and closes the run. The
+deployment is chapter 5's.
 
 ```@example engage
 import Redstone: init!, step!, stage!, run!

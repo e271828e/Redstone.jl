@@ -53,8 +53,7 @@ end
 
 The flight is chapter 7's with one line more. At 60 s, the top of the descent,
 [`checkpoint`](@ref) saves the simulation's state for later. The simulation
-is then at the top of a [frame](@ref g-frame) with its run open, where `step!`
-left it.
+then rests at the end of a step with its run open, where `step!` left it.
 
 ```@example replay
 import Redstone: init!, at, checkpoint
@@ -74,7 +73,7 @@ The flight ends at the instant chapter 7 found.
 
 A simulation records what it is given. The [trace](@ref g-trace) holds the
 state the run opened from and every write to a
-[root input](@ref g-root-input) that followed, each with the frame at which it
+[root input](@ref g-root-input) that followed, each with the time at which it
 took effect. Nothing more is needed to fly the run again, since the model
 computes the rest. The [log](@ref g-log) is the other kind of record. It holds
 what the model produced, and a replay produces it again.
@@ -89,16 +88,16 @@ recording = trace(flight)
  writers = recording.schemas)
 ```
 
-The trace opens at frame 0 and ends at frame 290 659, the frame of the
-touchdown. It holds 6670 records, the three writes of the flight by hand and
-the 6667 of the descent. All of them came from one writer, the one behind
-`stage!`, which may write any of the five root inputs.
+The trace opens at 0 s and ends at 726.65 s, the instant of the touchdown. It
+holds 6670 records, the three writes of the flight by hand and the 6667 of the
+descent. All of them came from one writer, the one behind `stage!`, which may
+write any of the five root inputs.
 
 ## The replay
 
 [`replay!`](@ref) takes a trace and a fresh simulation of the same model under
 the same deployment. It opens a run at the recorded state, with the trace
-attached. `run!` then runs the ordinary loop, and each frame takes its inputs
+attached. `run!` then runs the ordinary loop, and each step takes its inputs
 from the trace. The sensors' noise repeats as well. Each noise is computed from its seed and its count of ticks, and the
 count is part of the state.
 
@@ -129,18 +128,17 @@ aircraft are identical over the whole flight.
 
 ## A second approach
 
-A [checkpoint](@ref g-checkpoint) is the whole state of a simulation at the
-top of a frame, every state, store and mode of the tree, with the run's
-counters. [`restore!`](@ref) puts it back into a simulation of the same model
-under the same deployment and opens a run from it, as `init!` opens one from a
-condition. It prints where it stands.
+A [checkpoint](@ref g-checkpoint) is the whole state of a simulation where its
+run rests, every state, store and mode of the tree, with the clock and the
+count of [boundaries](@ref g-boundary). [`restore!`](@ref) puts it back into a
+simulation of the same model under the same deployment and opens a run from
+it, as `init!` opens one from a condition. It prints where it stands.
 
 ```@example replay
 descent_top
 ```
 
-This one is at 60 s, the top of frame 24 000. Restore it into a fresh
-simulation and descend at 2 m/s.
+This one is at 60 s. Restore it into a fresh simulation and descend at 2 m/s.
 
 ```@example replay
 import Redstone: restore!

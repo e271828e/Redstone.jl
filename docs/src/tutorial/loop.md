@@ -76,7 +76,7 @@ loop = Simulation(model; h_max = 1//200)
 ```
 
 The group is the simulation's root, where the aircraft alone used to be. The
-[frame](@ref g-frame) is 5 ms. Later in the chapter a controller acts every
+simulation takes steps of 5 ms. Later in the chapter a controller acts every
 20 ms, and the log then holds four [boundaries](@ref g-boundary) for each of
 its actions.
 
@@ -300,7 +300,7 @@ function pitch_hold(; discrete = false)
 end
 ```
 
-Build the discrete loop at the same frame.
+Build the discrete loop with the same `h_max`.
 
 ```@example loop
 discrete_loop = Simulation(pitch_hold(discrete = true); h_max = 1//200)
@@ -310,8 +310,10 @@ The deployment line has a new entry, [`Δt_base`](@ref g-dt_base). Every
 discrete component ticks on one grid of instants, the base ticks, and
 `Δt_base` is the grid's spacing. You passed none, so the framework derived it
 from the one rate the model states, a fiftieth of a second. The base tick is
-independent of the frame. The aircraft still takes a step every 5 ms, and the
-controller ticks at every fourth.
+independent of `h_max`. No step crosses a tick, so the framework divides the
+20 ms between two ticks into the fewest equal steps that `h_max` allows. The
+aircraft still takes a step every 5 ms, and the controller ticks at every
+fourth.
 
 The condition of the continuous loop no longer fits.
 
