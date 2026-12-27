@@ -7,11 +7,13 @@ This file replaces the notes of 2026-12-22, whose text is at `76ca442b`.
 
 ## State, 2026-12-27
 
-- Opened, on the branch `dp5`, with its worktree in `../Redstone.jl-worktrees/dp5`.
-- Not prototyped. The figures below come from a scratch patch, `probes/scratch.patch`,
-  against `76ca442b`. It is evidence and no starting point. It lacks the token's
-  refusals, and it holds the controller's constants where ruling 4 does not want them.
-- The spec, the log, `src/` and `test/` are untouched.
+- On the branch `dp5`, with its worktree in `../Redstone.jl-worktrees/dp5`.
+- Prototyped in two commits, `a8d6ff59` and `349ca84f`. The full suite passes on both, and the
+  examples' tests and the docs build on the second. Chapter 3 is the third commit.
+- The mutants, the performance comparison and the cold review are left. The spec and the log
+  are untouched.
+- The figures of the opening come from a scratch patch, `probes/scratch.patch`, against
+  `76ca442b`. The probes that read `PLAIN_HERMITE` or `SCALED` need it.
 
 ## Why
 
@@ -57,6 +59,9 @@ this second audience.
    loop**, as D-461 left both. An accepted quiet step then costs about one evaluation in
    six over a bare package.
 9. **The precompile workload gains a `DP5` run** beside `BS3`'s.
+10. **Chapter 3 of the tutorial flies its adaptive steps under `DP5`, in place of `BS3`.** The
+    user asked for it on 2026-12-27, which reopens that one section of a closed chapter. The
+    page still compares no methods. `examples/test/test_longitudinal.jl` pins its figures.
 
 Rejected on 2026-12-27, beyond what D-461 and D-582 reject already:
 
@@ -69,14 +74,21 @@ Rejected on 2026-12-27, beyond what D-461 and D-582 reject already:
 - *The plain cubic Hermite:* the figures below.
 - *The estimate as a stated condition of the release:* `pending.md` says it already.
 
-## Left to the prototype
+## The prototype's choices, ruled by the coordinator
 
-| Question | The rule that judges it |
-|---|---|
-| The form of the constants' entry, and how `_decide!` reads it | no allocation, and no slower step for `BS3` by `design/tools/bench` |
-| One generated `dense!` for `RKStepper`, or a method for `DP5` | ruling 6's bits, no allocation, the shorter code |
-| Whether the two tokens share one check of their tolerances | each message names its own token |
-| What ruling 9 adds to the precompile time | reported, and the first run does not get slower |
+- **The constants are a function beside the tableau**, `_control_constants(::Type)`, which gives
+  the order and the two gains. Rejected: one more entry of `_tableau`, which only generators
+  read, at compile time. A reversal touches that function and two lines that call it.
+- **`DP5` has a `dense!` of its own**, which calls the generic Hermite and adds the quartic term.
+  Its weights are the entry `d` of `DP5`'s tableau alone. Rejected: one generated `dense!`
+  for every method, a branch and three `d = nothing` for one user. Over 2000 random sets of
+  stages the other three methods' output is the old one to the bit.
+- **The two tokens share one check of their tolerances**, which takes the method's name.
+- **The workload runs its keyword sets by `foreach`.** A `for` over four types infers none, and
+  the precompiled code then loses 9 methods to other packages, which `test_precompile.jl`
+  catches.
+- **`_starting_bound`'s docstring names `ode23`'s rule alone.** That `ode45` has the same one was
+  not checked against a source.
 
 ## The commits
 
@@ -84,6 +96,7 @@ Rejected on 2026-12-27, beyond what D-461 and D-582 reject already:
    changes, `test/test_adaptive.jl:234`. It compares the starting bound with `8e-6` by
    `==`, and the power is an ulp away. The comparison becomes `≈`, as the line above it.
 2. `DP5`, with its tests, its docstring and the workload.
+3. Chapter 3 and its pins.
 
 The spec, the log and the companions follow, by step 6 of the pipeline.
 
@@ -145,6 +158,25 @@ final airspeed moves by at most 3e-9 m/s, so no figure of the tutorial changes.
 
 The whole suite ran on the scratch patch, in two parts, and the pin above alone failed. The
 example's 350 assertions pass. None of them runs `DP5`.
+
+`probes/chapter3_page.jl`, chapter 3's flight by the page's own functions, `h_max` at 1 s:
+
+| `reltol` | `BS3`, steps and gap | `DP5`, steps and gap |
+|---|---|---|
+| 1e-3 | 303, 1.247e-3 m/s | 205, 5.694e-5 m/s |
+| 1e-4 | 453, 4.13e-4 m/s | 226, 2.677e-6 m/s |
+| 1e-5 | 875, 6.15e-5 m/s | 287, 1.820e-7 m/s |
+
+The short period bounds `DP5`'s steps, not the tolerance. A `reltol` of 1e-2 still takes 197
+(`probes/chapter3.jl`).
+
+The workload's `DP5` run, six repeats a tree. It adds 1.9 s to the 20 s of the package's
+precompile and 5.9 MB to its image of 57 MB. Without it a user's first `DP5` run compiles for
+3.3 to 4.2 s, and with it for 6 to 8 ms. The load and a first run under `RK4` did not change.
+
+A rejection's `_decide!` takes 9.3 ns for 4.8 under `BS3`, since a power costs more than `cbrt`.
+An accepted step with history takes what it took. The comparison of `design/tools/bench`
+judges it.
 
 ## What the docs owe
 
