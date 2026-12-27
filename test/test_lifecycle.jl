@@ -70,6 +70,25 @@ restore_stepper!(stepper::RiggedStepper, carried) =
 
 # Two functions, since Julia 1.13 miscompiles one past 10,000 basic blocks
 # (llvm/llvm-project#138208).
+# `hit` holds twice in every boundary past the last one it spent, so a firing
+# budget of one is spent there and `out` clears it. With `on` false a boundary is
+# clean. `last` starts below zero, so boundary zero counts too.
+struct Relapser <: AbstractComponent end
+x_init(::Relapser) = (q = 0.0,)
+m_init(::Relapser) = (phase = 0, last = -1.0)
+u_types(::Relapser) = (on = Bool,)
+y_types(::Relapser) = (phase = Int,)
+y_state(::Relapser, (; m)) = (phase = m.phase,)
+x_deriv(::Relapser, (; x)) = (q = one(x.q),)
+relapser_hit(::Relapser, (; x, m, u)) = (m.phase == 0 && u.on && x.q > m.last) || m.phase == 2
+relapser_back(::Relapser, (; m)) = m.phase == 1
+relapser_out(::Relapser, (; m)) = m.phase == 2
+relapser_next(::Relapser, (; m)) = (m = (; m..., phase = m.phase + 1),)
+relapser_clear(::Relapser, (; x, m)) = (m = (phase = 0, last = x.q),)
+state_events(::Relapser) = (hit = StateEvent(relapser_hit, relapser_next; localized = false),
+                            back = StateEvent(relapser_back, relapser_next; localized = false),
+                            out = StateEvent(relapser_out, relapser_clear; localized = false))
+
 function test_lifecycle()
     _test_lifecycle_1()
     _test_lifecycle_2()
@@ -909,6 +928,118 @@ function _test_lifecycle_2()
         init!(landed, point; land_at = 0.25)
         @test step!(landed; t_until = 0.25) == 3 && latest(landed).t === 0.25
         @test step!(landed; steps = 2) == 2 && latest(landed).t === 0.4
+    end
+
+    @testset "the `land_at` instants come from the door: the keyword at `init!`, a checkpoint's unless the keyword replaces them, the run's own at `overlay!` and the recording's at `replay!` (§10.5, §12.6, §12.7)" begin
+        deployed() = Simulation(feedback_model(); h_max = 1//10)
+        point = set(u = (ref = 0.7,))
+        # The run's instants, the header's, and the ends to 0.7 s that are no whole step's.
+        function lands(sim, instants)
+            @test sim.run.land_at == trace(sim).header.land_at == instants
+            run!(sim; t_end = 0.7)
+            times = series(sim, reads()).t
+            @test filter(t -> !(t in 0:0.1:0.7), times) == filter(>(first(times)), instants)
+        end
+        sim = deployed()
+        init!(sim, point; land_at = [0.25, 0.65])
+        step!(sim; t_until = 0.3)
+        cp, trc = checkpoint(sim), trace(sim)
+        @test cp.land_at == [0.25, 0.65]
+        overlay!(sim, set(u = (ref = 0.5,)))
+        lands(sim, [0.25, 0.65])
+        for (source, keyword, instants) in ((cp, (;), [0.25, 0.65]), (cp, (; land_at = 0.45), [0.45]),
+                                            (cp, (; land_at = ()), []), (cp.state, (;), []),
+                                            (cp.state, (; land_at = 0.45), [0.45]))
+            restored = deployed()
+            init!(restored, point; land_at = 0.05)      # the last run's never stay
+            restore!(restored, source; keyword...)
+            lands(restored, instants)
+        end
+        # A replay lands on the recording's, whatever its `from` carries, and so
+        # does the live continuation in the same run.
+        elsewhere = deployed()
+        init!(elsewhere, point; land_at = 0.45)
+        for from in (trc.header, checkpoint(elsewhere))
+            replaying = deployed()
+            replay!(replaying, trc; from)
+            run!(replaying)
+            @test series(replaying, reads()).t == [0.0, 0.1, 0.2, 0.25, 0.3] && mode(replaying) === :live
+            lands(replaying, [0.25, 0.65])
+        end
+        # A run opened with none has none.
+        init!(sim, point)
+        lands(sim, [])
+        # The doors whose instants are fixed take no keyword (§14.8).
+        @test_throws MethodError replay!(deployed(), trc; land_at = 0.4)
+        @test_throws MethodError overlay!(sim, set(); land_at = 0.4)
+        problem = TrimProblem(; guess = (;), lower = (;), upper = (;), condition = _ -> point,
+                              reads = reads(), residuals = _ -> (;), tolerances = (;))
+        @test_throws MethodError trim!(sim, problem; land_at = 0.4)
+    end
+
+    @testset "`land_at` takes a finite real or any iterable of them, kept sorted and without repeats, and anything else is refused before any write (§10.5, §12.6)" begin
+        sim = Simulation(feedback_model(); h_max = 1//10)
+        point = set(u = (ref = 0.7,))
+        for (given, kept) in ((0.25, [0.25]), (1//4, [0.25]), (3, [3.0]), (0:0.5:1, [0.0, 0.5, 1.0]),
+                              ([0.5, 0.25, 0.5, 1//4], [0.25, 0.5]), ((0.5, 1), [0.5, 1.0]),
+                              (Set([0.5]), [0.5]), ((k / 4 for k in 2:-1:1), [0.25, 0.5]),
+                              ((), []), (Any[0.5, 1], [0.5, 1.0]), (-1.0, [-1.0]))
+            init!(sim, point; land_at = given)
+            @test sim.run.land_at isa Vector{Float64} && sim.run.land_at == kept
+        end
+        # The run's own copy, so the caller's vector stays the caller's.
+        mine = [0.5, 0.25]
+        init!(sim, point; land_at = mine)
+        push!(mine, 9.0)
+        @test mine == [0.5, 0.25, 9.0] && sim.run.land_at == [0.25, 0.5]
+
+        cp, run = checkpoint(sim), sim.run
+        for bad in (NaN, Inf, -Inf, [0.1, NaN], (0.1, Inf), "0.5", [0.1, "a"], :all, [0.1, nothing], [1.0 + 2.0im])
+            for (call, door) in ((:init!, () -> init!(sim, point; land_at = bad)),
+                                 (:restore!, () -> restore!(sim, cp; land_at = bad)),
+                                 (:restore!, () -> restore!(sim, cp.state; land_at = bad)))
+                d = carried(@test_throws DiagnosticError{ArgumentInvalid} door())
+                @test d.call === call && d.argument === :land_at && d.reason === :range && d.value === bad
+            end
+        end
+        d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(sim, point; land_at = nothing))
+        @test d.argument === :land_at && sim.run === run && lifecycle(sim) === :initialized
+    end
+
+    @testset "a spent firing budget's episode is its event's, outlives a call of `step!` and ends at a clean step or at any door, where boundary zero is step 0 (§10.6, §11.8, §12.6)" begin
+        model = Group((; a = Relapser(), b = Relapser()); input_wires = ("a" => "a/on", "b" => "b/on"))
+        deployed() = Simulation(model; h_max = 1//10, firing_budget = 1)
+        both_on = set(u = (a = true, b = true))
+        # Each report's component and time, of the boundary that filed it.
+        reports(sim) = [(d.path, d.t) for status in status_series(sim).status
+                        for d in writer_status(status, "loop").recent if d isa FiringBudget]
+        firings(sim) = writer_status(latest(sim), "loop").totals.firing
+        faults(sim, path) = modes(sim, path).last       # the last boundary it was spent at
+
+        sim = deployed()
+        init!(sim, set(u = (a = true, b = false)))
+        @test faults(sim, "a") == 0.0 && faults(sim, "b") == -1.0
+        for (a, b) in ((true, false), (true, true), (false, true), (true, true), (true, true), (true, true))
+            stage!(sim, "a" => a, "b" => b)
+            step!(sim)
+        end
+        @test faults(sim, "a") ≈ 0.6 && faults(sim, "b") ≈ 0.6
+        step!(sim)                                      # the drain that takes the last step's
+        # `a` at boundary zero and steps 1 and 2, then from step 4 on. `b` from step 2 on.
+        @test [path for (path, _) in reports(sim)] == ["a", "b", "a"]
+        @test [t for (_, t) in reports(sim)] ≈ [0.0, 0.2, 0.4]
+        @test all(d.event === :hit for status in status_series(sim).status
+                  for d in writer_status(status, "loop").recent)
+
+        # Every door starts afresh, so the run it opens files its own reports.
+        cp, trc = checkpoint(sim), trace(sim)
+        for (door, expected) in ((() -> init!(sim, both_on), 2), (() -> restore!(sim, cp), 2),
+                                 (() -> restore!(sim, cp.state), 2), (() -> overlay!(sim), 2),
+                                 (() -> replay!(sim, trc), 3))
+            door()
+            step!(sim; steps = 6)
+            @test firings(sim) == expected
+        end
     end
 
     @testset "a step! that leaves the run open allocates nothing (§9.8, §12.6)" begin

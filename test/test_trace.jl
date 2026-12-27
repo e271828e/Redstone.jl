@@ -2074,6 +2074,12 @@ function trace_checkpoints()
             @test lifecycle(sim) === :stopped
             assert_unwritten(sim, before)
         end
+        # An adaptive method with nothing discrete counts nothing, so no finite time
+        # past the origin is out of its reach.
+        free = oscillating(1.0)
+        init!(free, set(u = (in = 0.0,)))
+        restore!(free, retimed(checkpoint(free).state, 1.0e30))
+        @test latest(free).t === 1.0e30
         # The checks collect: a state before its origin and from another deployment is
         # one throw carrying both kinds.
         err = failure(() -> restore!(sim, retimed(checkpoint(fine), -0.1)))
