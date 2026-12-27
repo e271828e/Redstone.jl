@@ -1,0 +1,57 @@
+old 5b2d27b6, new cdf0ba3c, in /Users/miguel/.cache/redstone-bench/5b2d27b6ea-cdf0ba3c85-a4943bb3
+first_run: round 1 of 10
+first_run: round 2 of 10
+first_run: round 3 of 10
+first_run: round 4 of 10
+first_run: round 5 of 10
+first_run: round 6 of 10
+first_run: round 7 of 10
+first_run: round 8 of 10
+first_run: round 9 of 10
+first_run: round 10 of 10
+
+first_run, 3.6 min
+
+row           figure                  old      new  new/old  spread old  spread new   runs  mark
+small         seconds              0.3144   0.3162     1.01    0.005822    0.006047  10+10  
+aircraft      seconds              0.3622    0.363     1.00     0.01077    0.009969  10+10  
+repeated      seconds              0.6501   0.6522     1.00     0.01914     0.01807  10+10  
+distinct      seconds               2.117    2.129     1.01     0.02911     0.03392  10+10  
+
+load average 2.0 to 3.2
+step: round 1 of 8
+step: round 2 of 8
+step: round 3 of 8
+step: round 4 of 8
+step: round 5 of 8
+step: round 6 of 8
+step: round 7 of 8
+step: round 8 of 8
+
+step, 4.2 min
+
+row           figure                  old      new  new/old  spread old  spread new   runs  mark
+small         ns                    875.8    859.9     0.98        14.2        28.2    8+8  
+small         bytes                     0        0        -           0           0    8+8  
+aircraft      ns                    583.2    569.9     0.98         8.4        11.6    8+8  *
+aircraft      bytes                     0        0        -           0           0    8+8  
+repeated      ns                     8347     8213     0.98       182.3       236.6    8+8  
+repeated      bytes                     0        0        -           0           0    8+8  
+distinct      ns                     5582     5512     0.99       682.2       543.9    8+8  
+distinct      bytes                     0        0        -           0           0    8+8  
+types_1       ns                    124.5    118.2     0.95         6.5         5.9    8+8  *
+types_1       bytes                     0        0        -           0           0    8+8  
+types_16      ns                    221.9    210.6     0.95         7.5         7.5    8+8  *
+types_16      bytes                     0        0        -           0           0    8+8  
+types_64      ns                    744.7    703.6     0.94        53.3        34.9    8+8  
+types_64      bytes                     0        0        -           0           0    8+8  
+types_300     ns                     3481     3467     1.00       275.7       149.9    8+8  
+types_300     bytes                     0        0        -           0           0    8+8  
+events_1      ns                    185.3    183.8     0.99        11.4        14.1    8+8  
+events_1      bytes                     0        0        -           0           0    8+8  
+events_20     ns                    753.5    771.3     1.02        56.4        54.3    8+8  
+events_20     bytes                     0        0        -           0           0    8+8  
+events_100    ns                     8451     8593     1.02       285.1       430.8    8+8  
+events_100    bytes                     0        0        -           0           0    8+8  
+
+load average 1.8 to 2.4

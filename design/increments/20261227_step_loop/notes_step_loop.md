@@ -8,15 +8,15 @@ numbers are used below. This file holds what the part adds.
 ## State, 2026-12-27
 
 - **The code and the docs are done, and the closing check has read them.** It found no fault that a
-  shipped method reaches. Its corrections are in one commit, and the gate runs once more on the
-  tip that is pushed. Part 4 is on the branch `step_loop` of `RedstoneInspector.jl`. Nothing is
+  shipped method reaches. The gate has passed twice more
+  at `cdf0ba3c`, the final code, 16328 assertions under each set of flags. Part 4 is on the branch `step_loop` of `RedstoneInspector.jl`. Nothing is
   pushed.
-- The code's tip is `9249f83f` on the branch `step_loop`, in the worktree
+- The code's tip is `cdf0ba3c` on the branch `step_loop`, in the worktree
   `../Redstone.jl-worktrees/step_loop`. The
   branch starts at `5b2d27b6`.
 - The whole suite passes there under the default flags, 16328 assertions for 14893 on the old
   tree. The examples pass, 352, and the docs build with their doctests. `--check-bounds=yes`
-  last ran at `abd7f510`, in the review.
+  passes there too.
 - **The first session handed over here,** at its context limit. This file holds its rulings.
 - Part 4, the inspector, is built against this branch once the review's fixes are in. The two
   are reported together.
@@ -368,6 +368,10 @@ Two more refusals landed with the user's ruling 1. A hand-built state with `t₀
   - The first run agrees within 1% in its four rows. No late step or worst delay is marked.
   - Two allocation figures of `lateness` are marked worse, once: `unwarmed` at 3763 bytes a
     step for 3762, and `allocating` at 70 collections a run for 69. They were not looked into.
+- **The comparison again, `5b2d27b6` against the final code `cdf0ba3c`,** for `first_run` and `step`,
+  on a quiet machine. Nothing is marked worse and no step allocates. The first runs agree within
+  1%. `aircraft` is 2% faster, and `types_1` and `types_16` 5%, all three marked. `lateness` did not
+  run again.
 - **Mutants.** 48 of the core, 46 caught, and 2 were missing tests, since added. 11 of the
   first sweep, all caught. 50 of the doors and the trace, 49 caught, and 10 more for ruling 19
   and `land_at`, 9 caught. `last_drain_never_halts` hangs in both runs, since it removes the
