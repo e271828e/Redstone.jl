@@ -8,7 +8,7 @@ Base.string(value::SelfSpelled) = value
 
 # --- the diagnostic channel and the framework status (§11.8; increments 13–14) --
 # report! from the author's loop body, the per-writer single-writer cells with
-# their ring-plus-counts bound, the frame-top fold beside the staging drain,
+# their ring-plus-counts bound, the fold beside the staging drain at a step's start,
 # the published status — delta plus totals, heartbeat and task_state — and the
 # run's-end sweep. The devices below live at top level for `code_rules.md`'s
 # local-scope reason.
@@ -36,7 +36,7 @@ function loop(dev::Parser, handle)
     nothing
 end
 
-# A late reporter: its one report races the run's last frame top, so its
+# A late reporter: its one report races the run's last step's start, so its
 # account may land in the terminal status or in the run's-end sweep.
 mutable struct LateReporter <: AbstractDevice
     fired::Bool
@@ -79,7 +79,7 @@ end
 
 function diagnostics_channel()
     @testset "a bad datum is tolerated: catch, stage nothing, report, continue (§11.6)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = Parser(0.7, "garbage", 0.9)
         handle = attach!(sim, dev, Enumerated("a"))
         # The device task sets the run's length, and a thinned log would drop the
@@ -91,7 +91,7 @@ function diagnostics_channel()
         msgs = [string(l.message) for l in logs]
         # The link survived its truncated datagram: no crash, and the report is
         # accounted device-attributed exactly once — in the terminal status when a
-        # frame top folded it, in the run's-end sweep when none remained (§11.8).
+        # step's start folded it, in the run's-end sweep when none remained (§11.8).
         @test !any(occursin("DeviceCrash", rendered) for rendered in msgs)
         @test accounted(sim, logs, "device 1 (Parser)", :malformed, "MalformedDatum")
         # The author's cause survives wherever the record landed: in some logged
@@ -108,15 +108,15 @@ function diagnostics_channel()
     end
 
     @testset "the ring's bound is the rate limit: 16 retained, excess to the counts (§11.8)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("p"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        for k in 1:20                                # one frame's flood, pending in the cell
+        for k in 1:20                                # one take's flood, pending in the cell
             report!(handle, MalformedDatum("datum $k"))
         end
-        run!(sim; t_end = 0.1)                               # the first frame top folds the cell
+        run!(sim; t_end = 0.1)                               # the first step's start folds the cell
         writer = writer_status(latest(sim), "device 1 (Pad)")
-        # Earliest-in-frame retained: the first occurrences carry the diagnostic
+        # The earliest since the last take retained: the first occurrences carry the diagnostic
         # content, the excess becomes exactly a per-kind count beside them.
         @test [d.cause for d in writer.recent] == ["datum $k" for k in 1:DIAG_RING]
         @test writer.suppressed.malformed == 4
@@ -125,7 +125,7 @@ function diagnostics_channel()
     end
 
     @testset "a quiet publication allocates nothing, its status included (§11.8, D-241, D-540)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         attach!(sim, Pad("p"), Enumerated("a"))
         init!(sim, set(u = (a = 0.0, b = 0.0)); log_signals = false, log_status = false)
         publish!(sim)                        # warm
@@ -136,7 +136,7 @@ function diagnostics_channel()
     end
 
     @testset "the status: the delta rides one snapshot, totals ride every one (§11.8, §11.2)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("p"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         # Boundary zero's status: the writers in the drain's order — devices in
@@ -150,9 +150,9 @@ function diagnostics_channel()
         # judge: never stale, `nothing` for both fields.
         @test writer_status(latest(sim), "loop").heartbeat === nothing
         @test !stale(writer_status(latest(sim), "harness"))
-        report!(handle, MalformedDatum("one"))       # pending before the run: folded at frame 1's top
+        report!(handle, MalformedDatum("one"))       # pending before the run: folded at step 1's start
         run!(sim; t_end = 0.5)
-        statuses = status_series(sim).status         # boundary zero, then frames 1..5
+        statuses = status_series(sim).status         # boundary zero, then the five steps' ends
         writer(status) = writer_status(status, "device 1 (Pad)")
         # Exactly one snapshot carries the occurrence in `recent` — the first
         # published after the fold — while `totals` is monotone from there on:
@@ -167,7 +167,7 @@ function diagnostics_channel()
     end
 
     @testset "liveness: heartbeat and task_state ride the device's record (§11.8, §12.2, §12.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = Ticker()
         attach!(sim, dev, Enumerated())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
@@ -186,32 +186,32 @@ function diagnostics_channel()
         @test writer.task_state in (:running, :done)
     end
 
-    @testset "the run's-end sweep: past the final frame top, loud rather than lost (§11.8, §12.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+    @testset "the run's-end sweep: past the last step's start, loud rather than lost (§11.8, §12.4)" begin
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         dev = LateReporter()
         attach!(sim, dev, Enumerated())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         logs, _ = Test.collect_test_logs() do
             run_to_device_stop!(sim)
         end
-        # The report races the last frame top: folded into the terminal status, or
+        # The report races the last step's start: folded into the terminal status, or
         # — no drain remaining — presented by the sweep, the tail's renderer of
         # last resort. Exactly one account either way (§11.8, D-201).
         @test accounted(sim, logs, "device 1 (LateReporter)", :malformed, "MalformedDatum")
         # A fresh trajectory opens a fresh account (§11.8): init! resets the
-        # totals, and the stepped frames — deviceless, the reporter never respawns —
+        # totals, and the two steps — deviceless, the reporter never respawns —
         # publish a zeroed record for it.
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        step!(sim; frames = 2)
+        step!(sim; steps = 2)
         @test writer_status(latest(sim), "device 1 (LateReporter)").totals.malformed == 0
     end
 
     @testset "totals count since the run began: `run!` after `step!` keeps the account (§11.8)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("p"), Enumerated("a"); required = false)
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         report!(handle, MalformedDatum("early"))
-        step!(sim; frames = 2)                       # the first frame top folds the cell
+        step!(sim; steps = 2)                       # the first step's start folds the cell
         @test writer_status(latest(sim), "device 1 (Pad)").totals.malformed == 1
         run!(sim; t_end = 0.5)                       # the same run goes on
         @test writer_status(latest(sim), "device 1 (Pad)").totals.malformed == 1
@@ -220,7 +220,7 @@ function diagnostics_channel()
     end
 
     @testset "the run's-end sweep presents what the ring refused as a count (§11.8, §12.4)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         attach!(sim, FloodAtStop(), NoClaim())
         init!(sim, set(u = (a = 0.0, b = 0.0)))
         logs, _ = Test.collect_test_logs() do
@@ -254,7 +254,7 @@ function diagnostics_channel()
         @test allocated_bytes(crashed, counts) == 0
 
         # A raw cell takes any kind of the set; the ring preserves arrival order
-        # across kinds, earliest-in-frame retained.
+        # across kinds, the earliest since the last take retained.
         cell = DiagCell(EMPTY_DIAG)
         report_cell!(cell, MalformedDatum("m1"))
         report_cell!(cell, OutOfClaimEntry(:flaps, 1.0, [:a, :b], nothing))
@@ -292,7 +292,7 @@ function diagnostics_channel()
     end
 
     @testset "the heartbeat rides in the cell, stored by the handle primitives (§11.8, §12.2)" begin
-        sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        sim = Simulation(two_root_inputs(); h_max = 1//10)
         handle = attach!(sim, Pad("p"), Enumerated("a"))
         # A never-heartbeated cell reads its initial 0.0 — stale against any wall
         # clock, which is what marks a failed init!'s device with no machinery
@@ -324,7 +324,7 @@ refusal(f) = message(only(refusals(f)))
 
 # A simulation of two root inputs `a` and `b`, with a run open.
 function opened(; kw...)
-    sim = Simulation(two_root_inputs(); Δt_frame = 1//10)
+    sim = Simulation(two_root_inputs(); h_max = 1//10)
     init!(sim, set(u = (a = 0.0, b = 0.0)); kw...)
     sim
 end
@@ -332,7 +332,7 @@ end
 # One call per refusal of `ArgumentInvalid`, each at its door.
 function argument_refusals()
     root = build(two_root_inputs())
-    deployment = Deployment(root; Δt_frame = 1//10)
+    deployment = Deployment(root; h_max = 1//10)
     initial = set(u = (a = 0.0, b = 0.0))
     sim = opened()
     consistent = Model(deployment)
@@ -340,11 +340,11 @@ function argument_refusals()
     recorded = opened()
     run!(recorded; t_end = 0.3)
     fresh() = Simulation(deployment)
-    pendulum = Model(fed(Pendulum(), :u); Δt_frame = 1//10)
-    dual = Model(fed(Pendulum(), :u), D8; Δt_frame = 1//10)
+    pendulum = Model(fed(Pendulum(), :u); h_max = 1//10)
+    dual = Model(fed(Pendulum(), :u), D8; h_max = 1//10)
     none = reads()
     [() -> Simulation(deployment; join_timeout = 0), () -> Simulation(consistent),
-     () -> Simulation(sim.model), () -> init!(sim.model, initial), () -> frame!(sim.model, 1),
+     () -> Simulation(sim.model), () -> init!(sim.model, initial), () -> step!(sim.model),
      () -> apply!(sim.model, resolve_condition(initial, root)),
      () -> restore!(sim.model, checkpoint(consistent)),
      () -> Model(deployment, Float32), () -> Model(deployment; chunk_size = 0),
@@ -358,8 +358,10 @@ function argument_refusals()
      () -> run!(opened(); t_end = -1.0), () -> run!(opened(); ignore_stop_requests = :foo),
      () -> Absolute(0.02), () -> Absolute(1//50, 0.5), () -> Absolute(big(1)//big(2)^70),
      () -> Relative(big(2)^70), () -> Relative(0.5), () -> BS3(; abstol = Inf),
-     () -> step!(opened(); frames = 1, t_plus = 0.1), () -> step!(opened(); frames = 0),
-     () -> step!(opened(); t_plus = -1.0), () -> step!(opened(); t_to = -1.0),
+     () -> step!(opened(); steps = 1, t_plus = 0.1), () -> step!(opened(); steps = 0),
+     () -> step!(opened(); t_plus = -1.0), () -> step!(opened(); t_until = -1.0),
+     () -> init!(fresh(), initial; land_at = NaN), () -> init!(fresh(), initial; land_at = "x"),
+     () -> restore!(fresh(), checkpoint(opened()); land_at = [0.1, Inf]),
      () -> live!(opened()),
      () -> trim!(dual, u_problem()), () -> trim!(pendulum, (guess = (u = 0.0,),)),
      () -> linearize(dual, lin_taps()), () -> linearize(pendulum, (x = (;),)),
@@ -375,25 +377,29 @@ function argument_refusals()
 end
 
 # A deployment of a continuous model, or of `root`.
-deployed(root = two_root_inputs(); Δt_frame = 1//10, kw...) = Deployment(root; Δt_frame, kw...)
+deployed(root = two_root_inputs(); h_max = 1//10, kw...) = Deployment(root; h_max, kw...)
 # Three siblings, two of them anchored on a grid of two periods and one offset
 # that share no factor of 7 (§9.2, D-187).
 anchored() = Group((; a = TickCounter(), b = TickCounter(), c = TickCounter());
                    sample_times = (; a = Absolute(1//50), b = Absolute(1//30, 1//700)))
 
+# Two periods of more than half the base ticks that an `Int` counts, the base tick
+# the 1 s they admit, so a run has no room for its first span (§10.5).
+half_int() = Group((; a = TickCounter(), b = TickCounter());
+                   sample_times = (; a = Absolute(2^62 + 1), b = Absolute(2^62 + 2)))
+
 # One call per refusal of `DeploymentInvalid`.
 deployment_refusals() =
     [() -> deployed(; firing_budget = 0), () -> deployed(; attempt_budget = 0),
-     () -> deployed(; localization_tol = 0), () -> deployed(; localization_budget = 0),
-     () -> deployed(; algorithm = Int), () -> deployed(; Δt_frame = 0.01),
+     () -> deployed(; localization_reltol = 0), () -> deployed(; localization_abstol = 0),
+     () -> deployed(; localization_reltol = 1e-6, localization_abstol = 1e-6),
+     () -> deployed(; localization_budget = 0),
+     () -> deployed(; algorithm = Int), () -> deployed(; h_max = 0.01),
      () -> deployed(; Δt_base = "x"), () -> Deployment(two_root_inputs()),
-     () -> deployed(; h_max = -1//100), () -> deployed(; h_max = 0.001),
-     () -> deployed(; Δt_base = 0), () -> deployed(; h_min = 0),
+     () -> deployed(; h_max = -1//100), () -> deployed(; Δt_base = 0), () -> deployed(; h_min = 0),
      () -> deployed(; algorithm = BS3()), () -> deployed(; h_min = 1//10),
-     () -> deployed(; h_max = 1//2^62, Δt_frame = 4),
-     () -> deployed(TickCounter(); Δt_base = 1//(10^10 + 1), Δt_frame = 1//10^10),
-     () -> deployed(Group((; a = TickCounter()); sample_times = (; a = Absolute(1//2^40)));
-                    Δt_frame = 1//3^25),
+     () -> deployed(TickCounter(); Δt_base = 4, h_max = 1//2^62),
+     () -> deployed(half_int(); Δt_base = 1), () -> deployed(half_int()),
      () -> deployed(anchored()), () -> deployed(anchored(); Δt_base = 1//100)]
 
 # A handle whose device left the roster.
@@ -406,7 +412,7 @@ function detached()
 end
 
 # One call per refusal of a binding's and of a device's contract.
-rostered(b, dev = Pad("p")) = attach!(Simulation(two_root_inputs(); Δt_frame = 1//10), dev, b)
+rostered(b, dev = Pad("p")) = attach!(Simulation(two_root_inputs(); h_max = 1//10), dev, b)
 contract_refusals() =
     [[() -> rostered(b) for b in (NoSides(), NoEnum(), GreedyPlus(), Sourceless(), Drifted(),
                                   Unwritten(), ReadsUndeclared(), BadReadsShape(), BadReadsEntry())];
@@ -636,7 +642,7 @@ function diagnostics_kind_set()
             ServiceLifecycle(op = :run!, status = :stopped, legal = [:initialized]),
             ServiceLifecycle(op = :checkpoint, status = :built, legal = [:initialized, :stopped]),
             ServiceLifecycle(op = :checkpoint, status = :inconsistent, legal = [:consistent]),
-            ServiceLifecycle(op = :frame!, status = :inconsistent, legal = [:consistent]),
+            ServiceLifecycle(op = :step!, status = :inconsistent, legal = [:consistent]),
             StopRequestInvalid(path = "a", site = :step!, candidates = ["a/stop", "b"]),
             AttachUnknownFace(device = "Pad", binding = "Enumerated", face = :q,
                               candidates = [:a, :b]),
@@ -797,17 +803,17 @@ function diagnostics_kind_set()
                                expected = ["m/fcs"], found = ["m/fcs", "m/act"]),
             CheckpointMismatch(what = :scope,
                                expected = ["m/fcs:fast"], found = ["m/fcs:slow"]),
-            CheckpointMismatch(what = :frame, name = :harness, expected = 1:8, found = 99),
+            CheckpointMismatch(what = :record, name = :harness, expected = (0.0, 0.7), found = 9.9),
+            CheckpointMismatch(what = :record, name = :harness, expected = (0.0, nothing),
+                               found = 0.1),
             CheckpointMismatch(what = :clock, name = :t₀, expected = 0.0, found = 0.05),
-            CheckpointMismatch(what = :clock, name = :frame, expected = 0:7, found = 8),
-            CheckpointMidFrame(t = 0.315, t_frame = 0.4, frame = 4),
-            CheckpointMidFrame(t = -0.1, t_frame = 0.0, frame = 0),
+            CheckpointMismatch(what = :clock, name = :t, expected = (0.0, 0.7), found = 0.8),
             ReplaySchemaMismatch(writer = "harness", schema = [:a, :z], unknown = [:z],
                                  faces = [:a, :b]),
-            ReplayUnknownFace(position = 7, frame = 1, writer = "harness"),
+            ReplayUnknownFace(position = 7, t = 0.1, writer = "harness"),
             # §13.4's runtime species, the kinds a `StepError` carries as its cause
-            NonfiniteState(path = "a/b", leaf = "v[2]", value = NaN, t = 0.14, boundary = 6),
-            NonfiniteState(path = "a/b", leaf = "x", value = NaN, t = 0.14, boundary = 6),
+            NonfiniteState(path = "a/b", leaf = "v[2]", value = NaN, t = 0.14),
+            NonfiniteState(path = "a/b", leaf = "x", value = NaN, t = 0.14),
             ClockLimit(reason = :resolution, t = 1e15, instant = 10^15 + 1//20),
             ClockLimit(reason = :range, t = 0.0, instant = big(2)^63),
             # the runtime stream's nine, re-parented (§11.8)
@@ -829,7 +835,7 @@ function diagnostics_kind_set()
             DeviceHookFailure(:unblock!, ArgumentError("bad")),
             DeviceUnavailable(false),
             DeviceJoinTimeout("device 1 (Pad)", 5.0, 1.0, 10),
-            ReplayDiscardedStaging([:a, :b], 3),
+            ReplayDiscardedStaging([:a, :b], 0.3),
         ]
         # The kinds whose text is written at the check are refused there.
         for refused in [argument_refusals(); deployment_refusals(); contract_refusals();
@@ -871,10 +877,10 @@ function diagnostics_kind_set()
         rendered = refusal(() -> deployed(anchored()))
         @test endswith(first(split(rendered, '\n')), "with `Absolute` (§9.2)")
         @test occursin("\n    5²  a period, b offset", rendered)
-        # A label `series` reserves names itself and the four fields (D-474).
+        # A label `series` reserves names itself and the three fields (D-474).
         rendered = refusal(() -> series(opened(), reads(t = get_input("", :a))))
         @test startswith(rendered, "the read labeled `t` takes the name of a `Series` field")
-        @test occursin("`t`, `frame`, `boundary` and `columns`", rendered)
+        @test occursin("`t`, `boundary` and `columns`", rendered)
 
         # Every kind of the closed set has an occurrence above: the coverage
         # check is over the concrete subtypes of `Diagnostic`, so adding a kind without an
@@ -896,7 +902,7 @@ function diagnostics_kind_set()
     # and lands here.
     @testset "a refusal shows a value whose `string` returns no `String` (§13.2)" begin
         for (refused_call, parameter) in ((() -> deployed(; firing_budget = SelfSpelled()), :firing_budget),
-                                          (() -> step!(opened(); frames = SelfSpelled()), :frames))
+                                          (() -> step!(opened(); steps = SelfSpelled()), :steps))
             d = only(refusals(refused_call))
             @test d.reason === :range && d.value === SelfSpelled()
             @test (d isa DeploymentInvalid ? d.parameter : d.argument) === parameter
@@ -944,21 +950,15 @@ function diagnostics_kind_set()
               "`h_max` must be exact — an integer or a Rational (`h_max = 1//100`): " *
               "a span's step count is exact arithmetic, ill-defined over floats " *
               "(§9.2, §10.5)"
-        # A unit too fine to index one frame, or to count a period, names `Δt_base`
-        # and the frame (§10.5, D-445, D-459).
-        @test startswith(refusal(() -> deployed(TickCounter(); Δt_base = 1//(10^10 + 1),
-                                                Δt_frame = 1//10^10)),
-                         "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_base = " *
-                         "1//10000000001 and Δt_frame = 1//10000000000, is too fine to index " *
-                         "one frame, or to count a component's period, in an `Int`")
-        # Under a derived base tick the same refusal names the frame, and the
-        # repair is the frame's (§9.2, D-486).
-        fine = Group((; a = TickCounter()); sample_times = (; a = Absolute(1//2^40)))
-        @test refusal(() -> deployed(fine; Δt_frame = 1//3^25)) ==
-              "Δt_unit = gcd(Δt_frame, Δt_base) for Δt_frame = 1//847288609443 and the " *
-              "Δt_base = 1//1099511627776 the anchors derive, is too fine to index one " *
-              "frame, or to count a component's period, in an `Int` — choose a " *
-              "`Δt_frame` that shares a coarser divisor with it (§9.2, §10.5)"
+        # A base tick too fine to count a period names itself (§10.5, D-445, D-459).
+        @test refusal(() -> deployed(half_int(); Δt_base = 1)) ==
+              "the base tick Δt_base = 1//1 is too fine to count a component's period in an " *
+              "`Int` — coarsen `Δt_base` (§9.2, §10.5)"
+        # Under a derived base tick the same refusal says so, and the repair is the
+        # anchors' (§9.2, D-486).
+        @test refusal(() -> deployed(half_int())) ==
+              "the base tick Δt_base = 1//1, which the anchors derive, is too fine to count a " *
+              "component's period in an `Int` — coarsen the anchors' common divisor (§9.2, §10.5)"
         # An unanchored component's period is a multiple of the base tick, so the
         # deployment states it, or the author anchors the scope (§9.2, D-478, D-484).
         unanchored = Group((; a = Group((; b = TickCounter())), c = TickCounter()))
@@ -967,12 +967,14 @@ function diagnostics_kind_set()
               "`Dₐ·Δt_base`, and a domain rate is not a framework default. Pass it, " *
               "`Simulation(…; Δt_base = …)`, or anchor the scope that holds them with " *
               "`Absolute` (§9.2)"
-        # A bound too fine to count one frame's steps names itself and the frame (D-449).
-        @test startswith(refusal(() -> deployed(; h_max = 1//2^62, Δt_frame = 4)),
-                         "the step bound h_max = 1//4611686018427387904 is too fine to count " *
-                         "the steps of one frame of Δt_frame = 4//1 in an `Int`")
+        # A bound too fine to count the steps between two due instants names itself
+        # and the base tick (§10.5, D-449).
+        @test refusal(() -> deployed(TickCounter(); Δt_base = 4, h_max = 1//2^62)) ==
+              "the step bound h_max = 1//4611686018427387904 is too fine to count the steps " *
+              "between two due instants on the base tick Δt_base = 4//1 in an `Int` — coarsen " *
+              "`h_max` (§9.2, §10.5)"
         # The clock's limit names the clock, then how far the boundary lies and what
-        # the clock resolves there, or the end of the frame it cannot count (§10.5).
+        # the clock resolves there, or the due instant it cannot count (§10.5).
         @test startswith(message(ClockLimit(reason = :resolution, t = 1e15,
                                             instant = 10^15 + 1//20)),
                          "the clock stands at t = 1.0e15, and the next boundary, 0.05 s from it, " *
@@ -984,10 +986,10 @@ function diagnostics_kind_set()
                          "the clock stands at t = 1.0000000000000002e15, and the next boundary, " *
                          "0.05 s from it,")
         @test startswith(message(ClockLimit(reason = :range, t = 1000.0, instant = 1002)),
-                         "the clock stands at t = 1000.0, and the frame that ends at t = 1002.0 " *
+                         "the clock stands at t = 1000.0, and the next due instant, t = 1002.0, " *
                          "passes the last instant that the clock's exact integers can count from " *
                          "the origin")
-        standalone = Model(two_root_inputs(); Δt_frame = 1//10)
+        standalone = Model(two_root_inputs(); h_max = 1//10)
         init!(standalone, set(u = (a = 0.0, b = 0.0)))
         # A value a time door cannot hold names the door and the value (§8.7).
         @test refusal(() -> Absolute(50.0)) ==
@@ -1012,7 +1014,7 @@ function diagnostics_kind_set()
         # A staging mismatch names the cast to write where it cannot throw, or says
         # that the pair hides a value of the declared type, on both kinds alike.
         function mismatch(value, declared, write = "in" => value)
-            sim = Simulation(fed(Probed{declared}(), "q"); Δt_frame = 1//10)
+            sim = Simulation(fed(Probed{declared}(), "q"); h_max = 1//10)
             init!(sim, set(u = (in = zero(declared),)))
             refusal(() -> stage!(sim, write))
         end
@@ -1062,9 +1064,9 @@ function diagnostics_kind_set()
         @test endswith(message(DeviceUnavailable(true)), "and the run requires the device (§11.6, §12.4)")
         @test endswith(message(DeviceUnavailable(false)),
                        "the root inputs it claims keep the values the run started with (§11.6, §12.4)")
-        @test refusal(() -> deployed(; Δt_frame = big(2)^70)) ==
-              "`Δt_frame` must be positive and finite in `Rational{Int}`, got " *
-              "1180591620717411303424 (§9.2)"
+        @test refusal(() -> deployed(; h_max = big(2)^70)) ==
+              "`h_max` must be positive and finite in `Rational{Int}`, got " *
+              "1180591620717411303424 (§10.5)"
         # A composed divisor past `Int` names the entry that composed it (§9.1).
         @test message(RatesViolation(path = "g", reason = :range, key = :a,
                                      value = Relative(2^32 + 1))) ==
@@ -1129,8 +1131,8 @@ function diagnostics_kind_set()
                          "an adaptive algorithm needs the step floor")
         @test startswith(refusal(() -> deployed(; h_max = 1//400, h_min = 1//200)),
                          "the step floor h_min = 1//200 is above half the step bound " *
-                         "h_max = 1//400, resolved against the frame — a step at the floor " *
-                         "can be up to just under 2·h_min long")
+                         "h_max = 1//400 — a step at the floor can be up to just under " *
+                         "2·h_min long")
 
         # The obligation chain renders innermost first, the last face being the one
         # nobody wired.
@@ -1558,7 +1560,7 @@ function diagnostics_kind_set()
         @test occursin("9.000 GiB", rendered) && occursin("16.000 GiB", rendered) &&
               occursin("`log_max`", rendered) && occursin("`log_signals = false`", rendered) &&
               occursin("`log_status = false`", rendered)
-        unopened = Simulation(two_root_inputs(); Δt_frame = 1//10)
+        unopened = Simulation(two_root_inputs(); h_max = 1//10)
         rendered = refusal(() -> init!(unopened, set(u = (a = 0.0, b = 0.0)); log_max = 2^54))
         @test occursin("`log_max`", rendered) && occursin("`log_signals = false`", rendered) &&
               occursin("`log_status = false`", rendered)
@@ -1850,7 +1852,7 @@ function diagnostics_kind_set()
             message(ConditionResolution(path = "a/b", store = :x, field = :x,
                                         reason = :unconvertible, declared = Float64,
                                         observed = String, value = "x", origin = "set(x)")),
-            message(NonfiniteState(path = "a/b", leaf = "x", value = NaN, t = 0.1, boundary = 2)),
+            message(NonfiniteState(path = "a/b", leaf = "x", value = NaN, t = 0.1)),
             message(TapResolution(label = :r, selector = "get_state(\"a/b\")",
                                   reason = :discrete_state, tap = :x, path = "a/b", field = :s)),
         ]
@@ -1876,8 +1878,7 @@ function diagnostics_kind_set()
         @test occursin("s_update field `s` is Float64, state field is Int64", bare_renderings[4])
         @test startswith(bare_renderings[5], "`x.x` at `a/b` takes Float64")
         @test startswith(bare_renderings[6], "`a/b`: state leaf `x` is NaN")
-        @test occursin("at t = 0.1, the end of a step in the frame from boundary 2 —",
-                       bare_renderings[6])
+        @test occursin("at t = 0.1, the end of a substep —", bare_renderings[6])
         @test occursin("a tap on its store `s.s` could only", bare_renderings[7])
 
         # A named payload against a bare store is the ordinary undeclared field,
@@ -2044,16 +2045,25 @@ function diagnostics_kind_set()
         @test startswith(rendered, "the event list, `(path, name)` in the priors' order, was " *
                                    "[(\"a\", :low)] when the checkpoint was taken and is " *
                                    "[(\"a\", :high), (\"a\", :low)] here")
-        # A replay's `from` stands on the recording's clock, its origin and its frames.
+        # A replay's `from` stands on the recording's clock, its origin and its span,
+        # and a record at one of the recording's drains.
         rendered = message(CheckpointMismatch(what = :clock, name = :t₀, expected = 0.0,
                                               found = 0.05))
         @test startswith(rendered, "replay: the recording's origin is t₀ = 0.0 and that of the " *
                                    "checkpoint given as `from` is 0.05")
-        @test occursin("the one grid both share", rendered)
-        rendered = message(CheckpointMismatch(what = :clock, name = :frame, expected = 0:8,
-                                              found = 9))
-        @test startswith(rendered, "replay: the checkpoint given as `from` stands at frame 9, " *
-                                   "outside 0:8, the frames the recording covers")
+        @test occursin("the one clock both share", rendered)
+        rendered = message(CheckpointMismatch(what = :clock, name = :t, expected = (0.0, 0.8),
+                                              found = 0.9))
+        @test startswith(rendered, "replay: the checkpoint given as `from` stands at t = 0.9, " *
+                                   "outside the recording, which runs from t = 0.0 to 0.8")
+        rendered = message(CheckpointMismatch(what = :record, name = :harness,
+                                              expected = (0.0, 0.7), found = 9.9))
+        @test startswith(rendered, "replay: harness's record is stamped t = 9.9, which is outside " *
+                                   "the recording's drains, from t = 0.0 to 0.7 — ")
+        rendered = message(CheckpointMismatch(what = :record, name = :harness,
+                                              expected = (0.0, nothing), found = 0.1))
+        @test startswith(rendered, "replay: harness's record is stamped t = 0.1, which is outside " *
+                                   "the recording's drains, of which it has none — ")
         # A refused scalar is named, then the two the door admits.
         rendered = refusal(() -> Model(standalone.deployment, Float32))
         @test startswith(rendered, "`Model` at scalar `Float32` — a model admits `Float64`")
@@ -2069,23 +2079,15 @@ function diagnostics_kind_set()
         rendered = refusal(() -> BS3(; reltol = -1.0))
         @test startswith(rendered, "`reltol` must be a positive finite real")
         @test occursin("got -1.0", rendered)
-        # A `t*` stop's refusal names the clock, the top it fell short of, the
-        # frame, and the three ways to stop at a top.
-        rendered = message(CheckpointMidFrame(t = 0.315, t_frame = 0.4, frame = 4))
-        @test occursin("t = 0.315, inside frame 4 and short of its top at t = 0.4", rendered)
-        @test occursin("a stop at any boundary before the frame top, a `t*` or a step end, " *
-                       "abandons the frame's remainder", rendered)
-        @test occursin("`t_end`, a stop request read at a frame top, or `stop!`", rendered)
-        @test occursin("`restore!` takes a `ModelState` read at one", rendered)
-        # A frame an interrupt cut is refused by the status, never here.
-        @test !occursin("interrupt", rendered)
-        # A state before its origin sits in frame 0, which has no interior.
-        rendered = message(CheckpointMidFrame(t = -0.1, t_frame = 0.0, frame = 0))
-        @test startswith(rendered, "a checkpoint is the state at a frame top, and this " *
-                                   "clock is at t = -0.1, before the origin t₀ = 0.0 — ")
+        # An instant no step crosses is a finite real, alone or in an iterable (§12.6).
+        for (land_at, shown) in ((NaN, "NaN"), ("x", "\"x\""), ([0.1, Inf], "[0.1, Inf]"))
+            rendered = refusal(() -> init!(opened(), set(u = (a = 0.0, b = 0.0)); land_at))
+            @test startswith(rendered, "`land_at` must be a finite real or an iterable of them")
+            @test occursin("got $shown", rendered)
+        end
         # A model is read and stepped while consistent alone, and the refusal names
         # the two calls that establish it.
-        for op in (:checkpoint, :frame!)
+        for op in (:checkpoint, :step!)
             rendered = message(ServiceLifecycle(op = op, status = :inconsistent, legal = [:consistent]))
             @test startswith(rendered, "`$op` on a model that is not consistent — it takes a model " *
                                        "whose stores hold a settled boundary, which `init!` or " *

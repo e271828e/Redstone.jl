@@ -22,11 +22,11 @@ filled(sim::Simulation) = filled(sim.model)
 function table_pinned_leaf()
     @testset "a pinned leaf lives in its own block (D-162, D-263)" begin
         # Nominally the pin and the activation scalar coincide: one block.
-        sim = Simulation(single(PinnedLeaf()); Δt_frame = 1//100)
+        sim = Simulation(single(PinnedLeaf()); h_max = 1//100)
         @test filled(sim) == Set([_cell_key(Float64)])
         # Off nominal the pin keeps a `Float64` block of its own beside the `Dual`
         # one, rather than being flattened into it as a zero-partial.
-        dual_model = Model(single(PinnedLeaf()), D8; Δt_frame = 1//100)
+        dual_model = Model(single(PinnedLeaf()), D8; h_max = 1//100)
         @test filled(dual_model) == Set([_cell_key(D8), _cell_key(Float64)])
         init!(dual_model)
         @test signal(dual_model, "c", :a) isa D8
@@ -62,7 +62,7 @@ function table_mixed_cell()
     @testset "a mixed-leaf cell lays out across its eltypes' blocks (§8.2, D-162)" begin
         # The Int leaf beside T: mixed at every activation. The tag must come back
         # as a stored `Int`, not a converted double in the `T` block.
-        sim = Simulation(single(MixedCell()); Δt_frame = 1//100)
+        sim = Simulation(single(MixedCell()); h_max = 1//100)
         @test filled(sim) == Set([_cell_key(Float64), _cell_key(Int)])
         init!(sim)
         out = signal(sim, "c", :out)
@@ -73,9 +73,9 @@ function table_mixed_cell()
         # The pinned leaf inside a declared struct (D-263): homogeneous at nominal
         # (K = 1), mixed off it — same declaration, and at `Dual` the `T` half
         # walks while `ref` stays a pinned `Float64` in its own block.
-        sim = Simulation(single(PinnedInside()); Δt_frame = 1//100)
+        sim = Simulation(single(PinnedInside()); h_max = 1//100)
         @test filled(sim) == Set([_cell_key(Float64)])
-        dual_model = Model(single(PinnedInside()), D8; Δt_frame = 1//100)
+        dual_model = Model(single(PinnedInside()), D8; h_max = 1//100)
         @test filled(dual_model) == Set([_cell_key(D8), _cell_key(Float64)])
         init!(dual_model)
         out = signal(dual_model, "c", :out)
@@ -89,7 +89,7 @@ end
 function table_discrete_cells()
     @testset "discrete state and modes live outside the buffer (§7.3)" begin
         sim = Simulation(Group((; counter = TickCounter(), moded = ModedSource()));
-                         Δt_frame = 1//10, Δt_base = 1//10)
+                         h_max = 1//10, Δt_base = 1//10)
         # The flat buffer is continuous state only; the counter's `Int` is in its
         # own store, and no store mirrors another.
         @test isempty(sim.model.exec.xbuf)
@@ -119,7 +119,7 @@ end
 
 function table_read_refusals()
     @testset "a value read refuses an unknown path as `PathResolution` and an unknown name as an unlabeled `ReadResolution` (D-440, D-488)" begin
-        sim = Simulation(Group((; counter = TickCounter(), moded = ModedSource())); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(Group((; counter = TickCounter(), moded = ModedSource())); h_max = 1//10, Δt_base = 1//10)
         init!(sim)
         snapshot = latest(sim)
         for read in (() -> signal(sim, "counterr", :n), () -> state(sim, "counterr"),
@@ -164,7 +164,7 @@ function table_portless_reads()
         faceless = Group((; k = Constant(1.0), g = Gain(2.0)); local_wires = ("k/y" => "g/e",))
         root = Group((; inner = faceless, sink = PortlessSink());
                      input_wires = ("in" => "sink/a",))
-        sim = Simulation(root; Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(root; h_max = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (in = 1.0,)))
         snapshot = latest(sim)
         # The names in hand are the path's inputs, which `signal` reads (D-516).
@@ -206,7 +206,7 @@ function table_workspace()
                                local_wires = ("src/out" => "sm/a",
                                         "src/out" => "sm/b",
                                         "src/out" => "wg/in"));
-                         Δt_frame = 1//10, Δt_base = 1//10)
+                         h_max = 1//10, Δt_base = 1//10)
         init!(sim)
         @test signal(sim, "wg", :out) == 0.0      # 2 × the idle-phase constant
         run!(sim; t_end = 0.3)
@@ -249,7 +249,7 @@ function table_shared_bodies()
         # keeps offsets in fields. The root's one face fans out to both.
         two = Group((; a = feedback_model(), b = feedback_model(k = 3.0));
                     input_wires = ("ref" => ("a/ref", "b/ref"),))
-        sim = Simulation(two; Δt_frame = 1//100)
+        sim = Simulation(two; h_max = 1//100)
         types(body) = unique(typeof(e) for e in walked(body))
         @test length(types(sim.model.exec.bodies.sweep_1)) == 1     # two Plants, one y_state body
         @test length(types(sim.model.exec.bodies.sweep_2)) == 3    # Plant, Gain, Sum
@@ -259,13 +259,13 @@ function table_shared_bodies()
         # *type* every instance of a component type shares, so the store lives in a
         # field and two counters still compile to one `s_update` body.
         counters = Simulation(Group((; c1 = TickCounter(), c2 = TickCounter()));
-                              Δt_frame = 1//10, Δt_base = 1//10)
+                              h_max = 1//10, Δt_base = 1//10)
         @test length(walked(counters.model.exec.bodies.ticks)) == 2
         @test length(types(counters.model.exec.bodies.ticks)) == 1
         @test length(types(counters.model.exec.bodies.sweep_1)) == 1
         # And one table type over the common eltypes, whichever a model uses
         # (D-162), an enum stored as its integer.
-        geared = Simulation(single(Constant(up)); Δt_frame = 1//100)
+        geared = Simulation(single(Constant(up)); h_max = 1//100)
         @test typeof(counters.model.exec.table) === typeof(sim.model.exec.table) ===
               typeof(geared.model.exec.table)
         @test filled(geared) == Set([_cell_key(Int32)])
@@ -309,9 +309,9 @@ function table_successor_type()
     end
 
     @testset "a discrete successor's fields pair by name, in any order (§9.5, D-151)" begin
-        sim = Simulation(single(PermutedUpdate()); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(single(PermutedUpdate()); h_max = 1//10, Δt_base = 1//10)
         init!(sim)
-        step!(sim; frames = 3)
+        step!(sim; steps = 3)
         @test state(sim, "c") === (n = 4, v = 2.0)
         ticks = phase_bodies(sim).ticks
         ticks(0)
@@ -325,7 +325,7 @@ end
 function table_bits_only()
     @testset "bulk data lives on the instance of each consumer, and the table holds numbers alone (§4.4, §9.7, D-518)" begin
         grid = height_field()
-        sim = Simulation(grid_model(grid); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(grid_model(grid); h_max = 1//10, Δt_base = 1//10)
         @test filled(sim) == Set([_cell_key(Float64)])
 
         # The build copies no instance: both consumers hold the one grid the
@@ -341,7 +341,7 @@ function table_bits_only()
 
         # The datum follows the scalar, and the grid is read as loaded, so the
         # consumer's output carries the datum's partials.
-        dual_model = Model(build(grid_model(grid)), D8; Δt_frame = 1//10, Δt_base = 1//10)
+        dual_model = Model(build(grid_model(grid)), D8; h_max = 1//10, Δt_base = 1//10)
         init!(dual_model)
         @test signal(dual_model, "src", :terrain) isa OffsetField{D8}
         @test signal(dual_model, "left", :h) isa D8
@@ -353,7 +353,7 @@ function table_bits_only()
         # off the instances the twin holds.
         run!(sim; t_end = 0.5)
         trc = trace(sim)
-        twin = Simulation(grid_model(grid); Δt_frame = 1//10, Δt_base = 1//10)
+        twin = Simulation(grid_model(grid); h_max = 1//10, Δt_base = 1//10)
         init!(twin)
         replay!(twin, trc)
         run!(twin)

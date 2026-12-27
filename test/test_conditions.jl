@@ -145,7 +145,7 @@ function conditions_algebra()
         @test set(x = 3.0) isa Fragment && set(s = 1, m = :idle) isa Fragment
         # And the service entry point itself: a bare NamedTuple where a condition
         # belongs gets the directive, never a `MethodError`.
-        @test_throws DiagnosticError{ConditionNodeMisuse} init!(Simulation(tri(); Δt_frame = 1//10, Δt_base = 1//10), (u = 1.0, e = 2.0))
+        @test_throws DiagnosticError{ConditionNodeMisuse} init!(Simulation(tri(); h_max = 1//10, Δt_base = 1//10), (u = 1.0, e = 2.0))
     end
 
     @testset "an empty `at` prefix is refused at composition, at the root and below (§14.2, D-278)" begin
@@ -258,7 +258,7 @@ function conditions_algebra()
     end
 
     @testset "root-input totality is checked pre-write, and a rejection changes nothing (§14.6, D-068)" begin
-        sim = Simulation(tri(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(tri(); h_max = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (u = 1.0, e = 2.0)))
         snapshot, q = latest(sim), state(sim, "plant").q
         acc, initial_lifecycle = state(sim, "ctl").acc, lifecycle(sim)
@@ -275,21 +275,21 @@ function conditions_algebra()
         @test lifecycle(sim) === initial_lifecycle && latest(sim) === snapshot
 
         # Every uncovered face, in declaration order (§14.6).
-        fresh = Simulation(tri(); Δt_frame = 1//10, Δt_base = 1//10)
+        fresh = Simulation(tri(); h_max = 1//10, Δt_base = 1//10)
         d = carried(@test_throws DiagnosticError{UninitializedInputs} init!(fresh))
         @test d.faces == [:u, :e]
         @test lifecycle(fresh) === :built
     end
 
     @testset "`init!(sim)` is legal exactly where the build has no root inputs (§14.6)" begin
-        free = Simulation(single(Sawtooth(1.0)); Δt_frame = 1//10)
+        free = Simulation(single(Sawtooth(1.0)); h_max = 1//10)
         init!(free)                                    # nothing to cover: total by construction
         @test lifecycle(free) === :initialized
         @test isempty(free.model.deployment.build.structure.root_inputs)
     end
 
     @testset "a sparse overlay lands on the declared defaults (§14.1, §14.3)" begin
-        sim = Simulation(tri(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(tri(); h_max = 1//10, Δt_base = 1//10)
         init!(sim, combine(at("ctl", set(s = (acc = 4.0,))),
                            at("trig", set(m = (count = 7,))),
                            set(u = (u = 1.0, e = 0.0))))
@@ -302,7 +302,7 @@ function conditions_algebra()
     end
 
     @testset "fresh run: `init!` restarts from the declared defaults, not the trajectory (D-063)" begin
-        sim = Simulation(tri(); Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(tri(); h_max = 1//10, Δt_base = 1//10)
         init!(sim, set(u = (u = 4.0, e = 1.0)))
         run!(sim; t_end = 2.0)
         @test lifecycle(sim) === :stopped
@@ -325,7 +325,7 @@ function conditions_algebra()
         # The probe's synthesized 0.0 reaches no published cell.
         total = combine(at("off", set(s = (acc = 7.0,))),
                         set(u = (in = 3.0,)))
-        sim = Simulation(offset_pair(); Δt_frame = 1//100, Δt_base = 1//100)
+        sim = Simulation(offset_pair(); h_max = 1//100, Δt_base = 1//100)
         init!(sim, total)
         @test signal(sim, "", :held) === 3.0             # u(t₀), not the probe's 0.0
         @test signal(sim, "", :acc) === 7.0              # the authored `s`, published
@@ -353,17 +353,17 @@ function conditions_algebra()
         # staged: boundary zero establishes every prior as not-holding, so the
         # event fires visibly at t₀ rather than one step later.
         model = tri()
-        sim = Simulation(model; Δt_frame = 1//10, Δt_base = 1//10)
+        sim = Simulation(model; h_max = 1//10, Δt_base = 1//10)
         init!(sim, combine(at("plant", condition(model.children.plant; y = 1.0)),
                            set(u = (u = 0.0, e = 0.0))))
         @test modes(sim, "trig") === (state = FIRED, count = 1)
         @test signal(sim, "trig", :on) === true
-        @test latest(sim).t == 0.0 && sim.run.frame == 0
+        @test latest(sim).t == 0.0 && sim.model.steps == 0
     end
 
     @testset "the condition-method idiom composes by pull across two levels (§14.2)" begin
         vehicle = Vehicle(; k = 2.0)
-        sim = Simulation(vehicle; Δt_frame = 1//50, Δt_base = 1//50)
+        sim = Simulation(vehicle; h_max = 1//50, Δt_base = 1//50)
         init!(sim, condition(vehicle; ref = 1.0, y = 0.3, v = -0.2, cmd = 2.0))
         # Deep paths are compiled derivatives of the nesting `at` recorded: the
         # owner wrote "loop", the loop wrote "plant", and nothing wrote "loop/plant".
@@ -393,7 +393,7 @@ function conditions_service_walk()
         # path, and the value lands at the leaf it addressed.
         concrete_build = build(ConcreteHold(SampledLoop()))
         @test resolve_condition(deep, concrete_build) isa ConditionPlan
-        concrete_sim = Simulation(ConcreteHold(SampledLoop()); Δt_frame = 1//50, Δt_base = 1//50)
+        concrete_sim = Simulation(ConcreteHold(SampledLoop()); h_max = 1//50, Δt_base = 1//50)
         init!(concrete_sim, combine(deep, set(u = (ref = 1.0,))))
         @test state(concrete_sim, "inner/plant").q == q
 
@@ -402,7 +402,7 @@ function conditions_service_walk()
         # same, since no check refuses traversal past a generically held child.
         generic_build = build(GenericHold(SampledLoop()))
         @test resolve_condition(deep, generic_build) isa ConditionPlan
-        generic_sim = Simulation(GenericHold(SampledLoop()); Δt_frame = 1//50, Δt_base = 1//50)
+        generic_sim = Simulation(GenericHold(SampledLoop()); h_max = 1//50, Δt_base = 1//50)
         init!(generic_sim, combine(deep, set(u = (ref = 1.0,))))
         @test state(generic_sim, "inner/plant").q === state(concrete_sim, "inner/plant").q
 
@@ -410,7 +410,7 @@ function conditions_service_walk()
         # resolves *to* a child, then `plant` from that child's own level.
         nest = at("inner", at("plant", set(x = (q = q,))))
         @test resolve_condition(nest, generic_build) isa ConditionPlan
-        nested_sim = Simulation(GenericHold(SampledLoop()); Δt_frame = 1//50, Δt_base = 1//50)
+        nested_sim = Simulation(GenericHold(SampledLoop()); h_max = 1//50, Δt_base = 1//50)
         init!(nested_sim, combine(nest, set(u = (ref = 1.0,))))
         @test state(nested_sim, "inner/plant").q === state(generic_sim, "inner/plant").q
 
@@ -487,7 +487,7 @@ ledger_tree(a, b) = override(at("led", set(s = (a = a,))),
 
 # `tree` resolved and applied on a fresh model of `world` at `T`.
 function applied(world, tree, ::Type{T} = Float64) where {T}
-    model = Model(world, T; Δt_frame = 1//10, Δt_base = 1//10)
+    model = Model(world, T; h_max = 1//10, Δt_base = 1//10)
     apply!(model.exec, resolve_condition(tree, model.deployment.build, T))
     model
 end
@@ -520,7 +520,7 @@ function conditions_apply()
     end
 
     @testset "each leaf converts at the activation (§14.3)" begin
-        dual_model = Model(tri(), D8; Δt_frame = 1//10, Δt_base = 1//10)
+        dual_model = Model(tri(), D8; h_max = 1//10, Δt_base = 1//10)
         build = dual_model.deployment.build
 
         # A plain `Float64` leaf against a seeded activation: the zero-partial
@@ -557,10 +557,10 @@ function conditions_apply()
         # Each `Float64` leaf embeds at the activation's scalar; the enum leaf is
         # pinned and lands as written.
         knob = set(u = (in = (z = 1.5 + 0.5im, gear = down),))
-        dual_model = Model(knob_lag(), D8; Δt_frame = 1//10)
+        dual_model = Model(knob_lag(), D8; h_max = 1//10)
         apply!(dual_model.exec, resolve_condition(knob, dual_model.deployment.build, D8))
         @test read_knob(dual_model) === (knob = (z = Complex(D8(1.5), D8(0.5)), gear = down), re = D8(1.5))
-        model = Model(knob_lag(); Δt_frame = 1//10)
+        model = Model(knob_lag(); h_max = 1//10)
         init!(model, knob)
         @test read_knob(model) === (knob = (z = 1.5 + 0.5im, gear = down), re = 1.5)
     end
@@ -568,7 +568,7 @@ end
 
 function conditions_bare_stores()
     @testset "a bare store takes a bare payload whole (§14.1, §14.3, §14.4)" begin
-        model = Model(bare_world(); Δt_frame = 1//10, Δt_base = 1//10)
+        model = Model(bare_world(); h_max = 1//10, Δt_base = 1//10)
         roots = set(u = (u = 0.0, p = 0.0))
         tree = combine(roots, at("acc", set(x = 2.5)), at("tick", set(s = 7)),
                        at("latch", set(x = SVector(0.5, 2.0), m = true)))
@@ -587,7 +587,7 @@ function conditions_bare_stores()
     end
 
     @testset "a bare payload names the bare store's letter, and a named one names it too (§14.3, D-438)" begin
-        model = Model(bare_world(); Δt_frame = 1//10, Δt_base = 1//10)
+        model = Model(bare_world(); h_max = 1//10, Δt_base = 1//10)
         roots = set(u = (u = 0.0, p = 0.0))
         init!(model, combine(roots, at("acc", set(x = (x = 3.5,))), at("tick", set(s = (s = 2,))),
                              at("latch", set(m = (m = true,)))))
@@ -622,13 +622,13 @@ function conditions_bare_stores()
 
     @testset "a bare `u` payload names a bare input's face `u` (§14.2, D-437)" begin
         world_build = build(bare_ports_world())
-        model = Model(world_build; Δt_frame = 1//100, Δt_base = 1//100)
+        model = Model(world_build; h_max = 1//100, Δt_base = 1//100)
         init!(model, at("plant/summer", set(u = 0.75)))
         @test signal(model, "", :u) === 0.75
         init!(model, at("plant/summer", set(u = (u = 0.25,))))
         @test signal(model, "", :u) === 0.25
         # At the root primitive the bare payload is the root input `u` itself.
-        root = Model(BareScale(); Δt_frame = 1//10)
+        root = Model(BareScale(); h_max = 1//10)
         init!(root, set(u = 1.5))
         @test signal(root, "", :u) === 1.5 && signal(root, "") === -3.0
         # A bare payload at a named level or an assembly is the shape's refusal;
