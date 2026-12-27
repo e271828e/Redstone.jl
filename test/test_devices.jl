@@ -1087,15 +1087,22 @@ function _test_devices_2()
         @test first(turns_beside(slow; t_end = 1.0)) == 0:9
     end
 
-    @testset "with devices a frame top whose wait is all spin yields in it, whatever the time since the last yield (§12.2, D-575)" begin
+    @testset "with devices each wait gives them a turn, by its sleep or by a yield where it is all spin (§12.2, D-575)" begin
         sim = Simulation(two_root_inputs(); Δt_frame = 1//1000)
         attach!(sim, Pad("p"), NoClaim(); required = false)
-        init!(sim, set(u = (a = 0.0, b = 0.0)))
-        (frames, _) = turns_beside(sim; t_end = 0.1, pace = 1, lead = 0, margin = Inf)
-        history = status_series(sim)
-        waits = [status.pacer.waits for status in history.status]
-        waited = [history.frame[i] for i in 1:length(waits)-1 if waits[i+1] > waits[i]]
-        @test !isempty(waited) && issubset(waited, frames)
+        # At `margin = Inf` every wait is all spin, and at `margin = 0` every wait sleeps.
+        # Past the first burst the interval alone passes over the tops that wait, since
+        # each comes microseconds after a yield.
+        for pacing in ((lead = 0, margin = Inf), (;), (margin = 0,))
+            init!(sim, set(u = (a = 0.0, b = 0.0)))
+            (frames, _) = turns_beside(sim; t_end = 0.1, pace = 1, pacing...)
+            history = status_series(sim)
+            waits = [status.pacer.waits for status in history.status]
+            waited = [history.frame[i] for i in 1:length(waits)-1 if waits[i+1] > waits[i]]
+            # A late loop misses its deadlines and waits less, down to no top at all.
+            @test !isempty(waited) || last(history.status).pacer.overruns > 0
+            @test issubset(waited, frames)
+        end
     end
 
     @testset "without devices the loop yields 10 ms after its last yield, its start included (§12.2, D-535)" begin
