@@ -11,10 +11,9 @@ place. That file holds the design and its reasons, and this one what the part ad
   runs are done, under "Figures", and the prototyper's 21 mutants are all caught. The cold
   review is done on `b749b364`, with the gate passed under both sets of flags, and its
   findings are ruled on under "The cold review". Its fixes are `8a8b48f1`.
-- The spec and the log carry bursts and the debt as D-573 and D-574. The passages on the
-  yield, §12.2, its entry and the one in `code_rules.md`, wait for the question below. So do
-  the citations in the code, the closing check and the last gate.
-- **One question waits for the user:** a yield at each top that waits, under "Open".
+- **The user agreed on 2026-12-27 to a turn for the devices in every wait,** decision 9.
+- The spec and the log carry the increment as D-573, bursts, D-574, the debt, and D-575, the
+  yields. The closing check and the last gate are left.
 - The user settled the opening, and agreed that the branch starts ahead of part 1's
   clearance and push. Part 1 lands first, and a change that its clearance brings is merged
   into this branch.
@@ -46,6 +45,13 @@ Added at the opening:
 8. **The slack for rounding is a thousandth of `lead`.** It needs no constant of its own, and
    it vanishes at `lead = 0`, where every deadline passes the test.
 
+Added after the cold review:
+
+9. **With devices attached, every wait gives them a turn,** by its `sleep`, or by one yield
+   where the wait is all spin. That yield does not restart the interval of decision 2, and
+   nothing changes without devices. The reason and the figures are under "The turn in every
+   wait".
+
 ## Consequences to write into the docs
 
 - By default a paced run with frames under 10 ms no longer waits at each. An input or a
@@ -54,8 +60,8 @@ Added at the opening:
 - A paced run ends up to one burst ahead of the wall clock, where today it is one frame. A
   run shorter than `lead` on the wall clock never waits.
 - `lead` is in wall time, so at pace `p` a burst spans `lead · p` of simulated time.
-- With devices, the loop holds its thread for up to 1 ms, one frame and the spin of one wait.
-  The spin is at most `margin`, and at most the burst.
+- With devices, the loop holds its thread for up to one frame and the longer of 1 ms and the
+  spin of one wait. The spin is at most `margin`, and at most the burst.
 
 ## Left to the prototype
 
@@ -144,7 +150,7 @@ Measured on 2026-12-27 on a quiet machine with its display off, `767523e7` again
 
 Eight findings, on `b749b364`. The bookkeeping of deadlines, bursts, debt and anchors held.
 
-- **1, the device served every second frame:** open, below.
+- **1, the device served every second frame:** put to the user, who took the cure below.
 - **2, the docstring of `run!` on what a device sees, 3 and 4, the pins of the interval and of
   the debt cleared in mid-burst, 7, a `lead` past `Float64`, and 8, the limit in the message:**
   taken.
@@ -155,9 +161,9 @@ Eight findings, on `b749b364`. The bookkeeping of deadlines, bursts, debt and an
   `margin_ignored` show in times alone, and `waits_not_counted_in_a_burst_end` in the value of
   `waited`. All four are older gaps, and accepted.
 
-## Open
+## The turn in every wait
 
-**Whether a run with devices also yields at each frame top that waits.** The interval counts
+**With the interval alone, a device can lose every second frame.** The interval counts
 from the end of the last yield, so at frames of 1 ms the next top falls just short of it and
 every second top is passed over. With `lead = 0` and the default `margin` the wait is all spin,
 so no `sleep` serves the devices either. Under `-t 1` a device that waits on snapshots saw 499
@@ -165,15 +171,14 @@ of 1000 for 999 before. With threads to spare and the loop on the main task, a d
 sleeps 2 ms has a turn every 4 ms for 3 ms, since Julia's timers wait for that thread. A
 hardware-in-the-loop run is told to set `lead = 0`.
 
-- **Recommended:** a wait serves the devices, by its `sleep` where it has one and by a yield
+- **The cure:** a wait serves the devices, by its `sleep` where it has one and by a yield
   where it is all spin. The time is idle there, so the cost that item 13 avoids does not arise.
-- It adds to decision 2, so it is built and measured apart, and lands only if the user agrees.
-  It is `5dafa1f6` on the branch `pacing_yield_at_wait`, on top of `8a8b48f1`. The full suite
-  passes there under the default flags, and its two mutants are caught.
+- It adds to decision 2, so it was built and measured apart, as `5dafa1f6` on top of
+  `8a8b48f1`, and landed once the user had agreed. Its two mutants are caught.
 
 At `lead = 0`, frames of 1 ms:
 
-| | Before the increment | The increment | With the option |
+| | Before the increment | The interval alone | With the turn |
 |---|---|---|---|
 | Snapshots seen of 1000, one thread | 999 | 499 | 999 |
 | A turn of a device that sleeps 2 ms, threads to spare | 3 ms | 4 ms | 3 ms |
@@ -181,13 +186,13 @@ At `lead = 0`, frames of 1 ms:
 - **Lateness by the benchmark, once:** no row of late frames or of the worst delay is marked.
   `allocating` is back at 69 collections and 21 909 bytes a frame, the figures from before.
 - **At the default `lead`** the waits sleep, so both trees run the same code. With a staging
-  device, 28, 223, 39, 48, 25 and 195 frames of 20 000 were over 1 ms late without the option,
+  device, 28, 223, 39, 48, 25 and 195 frames of 20 000 were over 1 ms late without the turn,
   and 261, 185, 212, 78, 69 and 230 with it. The counts fall in two groups in both trees, and
   the difference does not pass for proof. The worst frame was 1.24 ms late without it and
   2.52 ms with it.
-- **A second long stall,** of 47.7 ms, came in one run of `waiting` without the option, with 527
+- **A second long stall,** of 47.7 ms, came in one run of `waiting` without the turn, with 527
   late frames. That makes 2 stalls near 40 ms in 108 runs of the increment, none in 72 of the
-  tree before it and none in 36 with the option. Chance gives as much one time in three, and
+  tree before it and none in 36 with the turn. Chance gives as much one time in three, and
   the cause is unknown.
 
 ## The benchmark has to change with it

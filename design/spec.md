@@ -10862,8 +10862,8 @@ what anyone may poke.
 and leaves the choice of the coarse phase's primitive to this section. That
 choice is a scheduling decision rather than an arithmetic one. It settles
 what else can run while a [frame](#g-frame) (one iteration of the loop) waits.
-It is made here, together with the two questions that trail it, whether a
-frame is guaranteed to yield at all and how many threads a session needs. The
+It is made here, together with the two questions that trail it, how often the
+loop yields and how many threads a session needs. The
 section ends with the liveness [heartbeat](#g-heartbeat) that makes a starved device
 diagnosable.
 
@@ -10882,30 +10882,36 @@ A `systemsleep` variant for dedicated-thread hard real-time deployments is a
 [guarded addition](#g-guarded-addition) (a capability the design admits but
 does not build) ([D-400][d-400]).
 
-#### The per-frame yield
+#### The loop's yields
 
-**With devices attached, every frame yields at least once** ([D-027][d-027]).
-The rule is semantically free, because [pacing](#g-pacing) (the waits inserted
+**With devices attached, the loop yields at the first frame top 1 ms of wall time
+after its last yield** ([D-575][d-575]). The first frame top of an advance yields too, or a
+run shorter than 1 ms would end on one thread before any device's `loop` had a
+turn. The rule is semantically free, because [pacing](#g-pacing) (the waits inserted
 between completed frames), and hence yielding, is outside the semantics
 ([§10.7][s10-7], [D-021][d-021]).
 
-The yield is implicit in the coarse-phase `sleep` whenever that phase runs.
-An explicit `yield()` at every frame top covers the frames where it does not
-run, such as unpaced runs and pure-spin frames with budget ≤ margin. The spin
-phase itself never yields ([D-027][d-027]). Yielding there would trade its µs
-precision for scheduler noise.
+**With devices attached, every wait of the pacer gives them a turn** ([D-575][d-575]). The
+coarse-phase `sleep` does so whenever that phase runs. Where the wait is all
+spin, the loop yields once before it spins. Without that turn, frames of 1 ms
+that wait at every top would serve the devices at every second one, since each
+top falls just short of the 1 ms. The spin phase itself never yields
+([D-027][d-027]). Yielding there would trade its µs precision for scheduler noise.
 
 **Without devices, the loop yields at the first frame top 10 ms of wall time
 after its last yield** ([D-535][d-535]). Such a run has no device to serve, but it may
 share its thread with the task that spawned it, whose `stop!` must still get
 through. A yield on the thread that runs Julia's event loop costs about 12 µs
 (2026-12), and a frame of a small model costs a third of one. A yield at every
-frame would therefore slow a small unpaced run many times over. One every 10 ms
-takes about 0.1% of a core. The interval is a constant and not a setting.
+frame would therefore slow a small unpaced run many times over, with devices or
+without. One every 10 ms takes about 0.1% of a core, and one every 1 ms about
+1.2%. Both intervals are constants and not settings.
 
 The consequence is a bound on thread occupancy. With devices attached, the loop
-holds a thread for at most one frame before the scheduler can run anyone else.
-Without them it holds the thread for at most 10 ms and one frame. Julia's
+holds a thread for at most one frame and the longer of 1 ms and one wait's spin
+before the scheduler can run anyone else. The spin lasts `margin` at most.
+Without devices it holds the thread for at most 10 ms, one frame and one wait's
+spin. Julia's
 scheduler is cooperative, and a stall of that scheduler requires a thread
 monopolist, a never-yielding task that holds its thread forever. That
 precondition is structurally absent from framework tasks ([D-386][d-386]).
@@ -19902,6 +19908,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-572]: log.md#d-572--let-the-clock-alone-limit-a-run-and-refuse-the-step-it-cannot-resolve
 [d-573]: log.md#d-573--compute-a-paced-run-in-bursts-whose-length-lead-sets
 [d-574]: log.md#d-574--forgive-pacer-debt-past-100-ms-of-wall-time
+[d-575]: log.md#d-575--yield-every-1-ms-of-wall-time-with-devices-attached-and-in-every-wait
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

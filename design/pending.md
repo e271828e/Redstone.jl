@@ -19,7 +19,7 @@ item changes what the spec says, the spec edit is part of the item.
   Dormand–Prince below, which build on the step control it changes. It lands in four
   parts, the clock's limit, pacing, the removal and the inspector's update. Stage
   reached: designed with the user, part 1 built on the branch `clock_limit`, and part
-  2 open on the branch `pacing`. The parts and their state are in
+  2 on the branch `pacing`, which starts from it. The parts and their state are in
   `design/increments/roadmap_frame_removal.md`, and the rulings in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`.
 - **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461).

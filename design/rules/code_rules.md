@@ -518,11 +518,12 @@ says, in every worker, since each takes the driver's thread layout whole.
 The suite does not depend on the thread setup, and it passes under `-t 1` as
 well. There every rostered run carries §12.2's `ThreadBudget` in
 the loop writer's first-frame delta and totals, or in the tail's residue when
-no frame ran, so an assertion on that writer names its field. §12.2 guarantees
-a per-frame yield only with devices attached, and a loop without them yields
-every 10 ms of wall time. A test that spawns an advance and waits on it from its
-own task gets its turn either way, on any thread layout. One that must act
-within a few frames rosters a device first, `TailProbe` under `NoClaim()`.
+no frame ran, so an assertion on that writer names its field. A loop yields
+every 1 ms of wall time with devices attached, and every 10 ms without (§12.2).
+A test that spawns an advance and waits on it from its own task gets its turn
+either way, on any thread layout. One that must act early rosters a device
+first, `TailProbe` under `NoClaim()`. One that must act within a few frames
+paces the run too, since 1 ms is thousands of frames of a small model.
 
 ## Performance
 
