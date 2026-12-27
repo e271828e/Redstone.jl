@@ -231,7 +231,7 @@ function test_adaptive()
         # bound is 1 / (1 / 1e-3 / (0.8 · 1e-6^(1/3))) = 8e-6 s. That step's
         # error falls below the memory floor, so it is left out above.
         @test attempts[1][2:3] == (0.25, false) && isapprox(attempts[1][6], 8e-6; rtol = 1e-12)
-        @test attempts[2][2:3] == (8e-6, true) && attempts[2][5] == 1e-4
+        @test isapprox(attempts[2][2], 8e-6; rtol = 1e-12) && attempts[2][3] && attempts[2][5] == 1e-4
         # The step after each reset has no history: each proposes by the
         # integral gain alone.
         after_notice = [a for a in accepted if a[4] == 0.0]

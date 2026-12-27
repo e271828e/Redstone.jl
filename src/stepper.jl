@@ -86,16 +86,21 @@ _tableau(::Type{BS3}) = (c = (0, 1 / 2, 3 / 4, 1),
                          b = (2 / 9, 1 / 3, 4 / 9), scale = 1,
                          e = (-5 / 72, 1 / 12, 1 / 9, -1 / 8))
 
+# Design: §10.2, D-461.
+"""
+An embedded pair's `order`, the higher of its two, and the gains of its control
+on the step's error, `pi_error`, and on the last accepted step's, `pi_memory`.
+"""
+_control_constants(::Type{BS3}) = (order = 3, pi_error = 0.7 / 3, pi_memory = 0.4 / 3)
+
 # Design: §10.2, §14.10, D-461.
-# OrdinaryDiffEqCore's controller defaults at order 3. Two departures take the
-# elementary factor `SAFETY·err^(-1/3)`: after a rejection, where it takes
-# `err^(-PI_ERROR)`, and with no history, where it starts from the memory floor.
+# These and the gains are OrdinaryDiffEqCore's defaults. Two departures take the
+# elementary factor `SAFETY·err^(-1/order)`: after a rejection, where it takes
+# `err^(-pi_error)`, and with no history, where it starts from the memory floor.
 const STEP_SAFETY = 0.9
 const STEP_GROWTH = 10.0
 const STEP_SHRINK = 0.2
 const STEP_STRONGEST = 0.2
-const STEP_PI_ERROR = 0.7 / 3
-const STEP_PI_MEMORY = 0.4 / 3
 const STEP_MEMORY_FLOOR = 1e-4     # an exact step leaves the proposal finite
 const STEP_START_FRACTION = 0.8
 
@@ -206,18 +211,19 @@ end
 
 # Design: §10.2, D-461.
 """Accept or reject the attempt of length `h`, and set the next proposal."""
-function _decide!(stepper::RKStepper, h::Float64, scaled_error::Float64)
+function _decide!(stepper::RKStepper{A}, h::Float64, scaled_error::Float64) where {A}
     control = stepper.control
+    (; order, pi_error, pi_memory) = _control_constants(A)
     starting = control.proposal == Inf      # the first attempt since `reset_stepper!`
     if !isfinite(scaled_error) || scaled_error > 1
-        shrink = isfinite(scaled_error) ? max(STEP_STRONGEST, STEP_SAFETY / cbrt(scaled_error)) :
-                 STEP_STRONGEST
+        shrink = isfinite(scaled_error) ?
+                 max(STEP_STRONGEST, STEP_SAFETY * scaled_error^(-1 / order)) : STEP_STRONGEST
         control.proposal = h * shrink
         starting && (control.proposal = min(control.proposal, _starting_bound(stepper)))
         return false
     end
-    factor = control.memory == 0.0 ? STEP_SAFETY / cbrt(scaled_error) :
-             STEP_SAFETY * scaled_error^-STEP_PI_ERROR * control.memory^STEP_PI_MEMORY
+    factor = control.memory == 0.0 ? STEP_SAFETY * scaled_error^(-1 / order) :
+             STEP_SAFETY * scaled_error^-pi_error * control.memory^pi_memory
     control.proposal = h * clamp(factor, STEP_SHRINK, STEP_GROWTH)
     control.memory = max(scaled_error, STEP_MEMORY_FLOOR)
     true
@@ -226,16 +232,16 @@ end
 # Design: D-461.
 """
 The starting bound of MATLAB's `ode23`, the step over which the first stage
-changes the state by `START_FRACTION·reltol^(1/3)` of its scale, or `Inf`.
+changes the state by `START_FRACTION·reltol^(1/order)` of its scale, or `Inf`.
 """
-function _starting_bound(stepper::RKStepper)
+function _starting_bound(stepper::RKStepper{A}) where {A}
     (x₀, k₁), (; reltol, abstol) = start_point(stepper), stepper.control
     least_scale = abstol / reltol
     rate = 0.0
     @inbounds for i in eachindex(x₀)
         rate = max(rate, abs(_seconds(k₁[i])) / max(abs(_seconds(x₀[i])), least_scale))
     end
-    rate /= STEP_START_FRACTION * cbrt(reltol)
+    rate /= STEP_START_FRACTION * reltol^(1 / _control_constants(A).order)
     rate > 0 ? 1 / rate : Inf
 end
 
