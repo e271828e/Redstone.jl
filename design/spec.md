@@ -8330,8 +8330,8 @@ waits at every top. The rule compares deadlines alone, so the time a frame takes
 to compute does not enter. A slack of a thousandth of `lead` takes the rounding
 of the deadlines.
 
-A wait costs up to about 1 ms of a core, most of it spent spinning. Frames of 1 ms
-with a wait at each take a whole core, and bursts of 10 ms take about a tenth of
+A wait costs about 2 ms of a core, most of it spent spinning. Frames of 1 ms
+with a wait at each take a whole core, and bursts of 10 ms take about a fifth of
 one.
 
 **`lead`, rounded up to whole frames, is the longest an input or a control
@@ -8359,7 +8359,9 @@ no hard upper bound. Measured on the dev machine, idle, under Julia 1.13
 (2026-11), Julia `sleep` overshoots a 2 ms request by about 1.4 ms and a
 request of 10 ms or more by about 2.1 ms, both medians. `Libc.systemsleep`
 overshoots a 2 ms request by about 0.5 ms. Behind the `sleep` figures are
-libuv's millisecond-granularity timers. Sub-ms requests are accepted and rounded up.
+libuv's millisecond-granularity timers. Requests are rounded up to a whole
+millisecond. With the display off (2026-12) the median for a request of 7 ms or
+more is about 3 ms.
 Spikes under load are unbounded. The pacer therefore sleeps toward
 `deadline − margin` and spins the remainder:
 
@@ -8376,16 +8378,18 @@ end
 resolution floor is absorbed into the calibration ([D-294][d-294]). A margin below the
 primitive's granularity defeats the spin phase's purpose.
 
-**The default `margin` is 3 ms** ([D-480][d-480]), the value the measurements above
-imply. A wait sleeps most of the time it covers, so the overshoot the margin
-has to cover is the long request's, about 2.1 ms. Anything larger merely
-spends more core in the spin phase. The knob spans the whole design space ([D-021][d-021]):
+**The default `margin` is 4 ms** ([D-576][d-576]), the most that a wait oversleeps on
+that machine in the ordinary course. A wait sleeps most of the time it covers, so
+the overshoot the margin has to cover is the long request's ([D-480][d-480]). That is
+about 3 ms with the display off, and the rounding of the request can add almost 1 ms.
+Anything larger spends more core in the spin phase and guards only against rare
+stalls. The knob spans the whole design space ([D-021][d-021]):
 
 - `margin = 0` is pure sleep, the cheapest in CPU. Frame spacing is bursty,
   but the absolute schedule still delivers the exact *average* rate through
   debt repayment. The spin phase buys regularity, never rate correctness.
-- `margin = 3 ms` is the hybrid default. It sleeps about 85% of a 20 ms budget
-  and lands within µs of the deadline at about 5% of one core.
+- `margin = 4 ms` is the hybrid default. It sleeps about 80% of a 20 ms budget
+  and lands within tens of µs of the deadline at about 10% of one core.
 - `margin = ∞` is pure busy-wait, with maximum frame
   regularity at one pinned core. The "best attempt at real time" mode is the
   knob's endpoint, not a separate mechanism.
@@ -8406,6 +8410,39 @@ next frame top ([§12.1][s12-1], [D-269][d-269]). The wait is an unmask point ([
 [D-132][d-132], [D-294][d-294]) for the [operator interrupt](#g-operator-interrupt) (Ctrl-C in
 an interactive session). The interrupt raises out of the coarse phase's
 `sleep`, or of the yield that stands in for it ([§12.2][s12-2]).
+
+#### The choice of `lead` and `margin`
+
+**`lead` is the setting to choose for a run, and `margin` stays at its default**
+([D-576][d-576]). `lead` says how long an input may sit and how early a frame may run,
+which only the user knows. `margin` covers how late the system wakes a thread,
+which is the machine's.
+
+The two meet in the cost of a wait. A burst spans a wall time `L` and takes `C` to
+compute, so its wait covers `L − C`. A wait at or below `margin` is all spin, and
+the loop then takes a whole core. A longer one spins for `margin` less the
+overshoot. On the dev machine, with the display on and frames that take almost no
+time to compute, the default `margin` costs these shares of a core:
+
+| time between two waits | share of a core |
+|---|---|
+| 4 ms or less | 100% |
+| 5 ms | 55% |
+| 10 ms | 21% |
+| 20 ms | 10% |
+
+The choice of `lead` follows from them:
+
+- `lead = 0` suits a hardware-in-the-loop run and one that needs each frame on
+  time.
+- The default of 10 ms suits other runs.
+- A larger `lead` costs less, and an input can sit for longer.
+- With frames shorter than 10 ms, a `lead` between 0 and 10 ms costs much of a
+  core and still runs frames early. At or below `margin` it costs as much as
+  `lead = 0`.
+
+A run raises `margin` only where its waits land late on an otherwise idle
+machine.
 
 #### Diagnostics
 
@@ -10839,7 +10876,7 @@ the control plane for the same reason `pace` does. It tunes the wait, never the
 arithmetic, so retuning the coarse/spin split mid-run is safe by construction.
 `run!` takes both as keywords and writes them when called. Both are
 declared by the advance, as `t_end` is. `pace` defaults to `Inf` and `margin` to
-3 ms ([Appendix B][sB], [D-480][d-480]). `run!` also takes `lead` ([§10.7][s10-7]), a finite
+4 ms ([Appendix B][sB], [D-576][d-576]). `run!` also takes `lead` ([§10.7][s10-7]), a finite
 non-negative real. It has no verb and no reader, since the run's own pacer holds
 it ([D-573][d-573]). A deviceless run is the harness and CI
 mode, and real time is `pace = 1` away ([D-269][d-269]). `step!` takes none of the three and never waits on the pacer. A
@@ -17174,7 +17211,7 @@ Authoring list above carries it.
 
 #### Running
 
-- `run!(sim; pace = Inf, margin = 0.003, lead = 0.01, t_end = Inf,
+- `run!(sim; pace = Inf, margin = 0.004, lead = 0.01, t_end = Inf,
   ignore_stop_requests = ())`.
   `run!` blocks until the run ends. Deviceless, it is fully synchronous on
   the [calling task](#g-calling-task) ([§11.1][s11-1], [§12.6][s12-6]).
@@ -17182,7 +17219,7 @@ Authoring list above carries it.
   | keyword | default | meaning | owning section |
   |---|---|---|---|
   | `pace` | `Inf` | the run's [pacing](#g-pacing) rate; `Inf` is pacer-off, `1` real time | [§10.7][s10-7] |
-  | `margin` | `0.003` | the part of each pacing wait spent spinning, in seconds | [§10.7][s10-7] |
+  | `margin` | `0.004` | the part of each pacing wait spent spinning, in seconds | [§10.7][s10-7] |
   | `lead` | `0.01` | the wall time between two pacing waits, in seconds; `0` waits at every frame | [§10.7][s10-7] |
   | `t_end` | `Inf` | the run's end time, declared for this advance, validated per call | [§12.6][s12-6], [§13.5][s13-5] |
   | `ignore_stop_requests` | `()` | the requesters this advance ignores, `:all` or paths in the [requester roster](#g-requester-roster) | [§13.5][s13-5] |
@@ -19910,6 +19947,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-573]: log.md#d-573--compute-a-paced-run-in-bursts-whose-length-lead-sets
 [d-574]: log.md#d-574--forgive-pacer-debt-past-100-ms-of-wall-time
 [d-575]: log.md#d-575--yield-every-1-ms-of-wall-time-with-devices-attached-and-in-every-wait
+[d-576]: log.md#d-576--raise-the-default-margin-to-4-ms-and-make-lead-the-setting-to-choose
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

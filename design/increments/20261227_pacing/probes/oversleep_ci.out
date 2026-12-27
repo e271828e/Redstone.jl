@@ -1,0 +1,33 @@
+GitHub Actions run 52091119144 of 2026-12-27, commit 9cad25a4, two processes per runner
+ubuntu  x86_64-linux-gnu, Julia 1.13.5, 4 threads, kernel Linux
+ubuntu  default   request  2 ms  min   1.06  median   1.07  p95   2.13  worst   2.35  past 3 ms   0  past 4 ms   0
+ubuntu  default   request  7 ms  min   1.01  median   1.07  p95   2.12  worst   3.06  past 3 ms   1  past 4 ms   0
+ubuntu  default   request 17 ms  min    0.1  median   1.08  p95   1.24  worst   2.17  past 3 ms   0  past 4 ms   0
+ubuntu  x86_64-linux-gnu, Julia 1.13.5, 4 threads, kernel Linux
+ubuntu  default   request  2 ms  min   0.08  median   1.06  p95    1.1  worst   2.13  past 3 ms   0  past 4 ms   0
+ubuntu  default   request  7 ms  min   1.04  median   1.07  p95   1.11  worst   2.13  past 3 ms   0  past 4 ms   0
+ubuntu  default   request 17 ms  min   1.06  median    1.1  p95   1.21  worst   2.21  past 3 ms   0  past 4 ms   0
+windows  x86_64-w64-mingw32, Julia 1.13.5, 4 threads, kernel NT
+windows  Windows 10.0.26100
+windows  default   request  2 ms  min   0.95  median   9.04  p95  13.86  worst  14.55  past 3 ms 183  past 4 ms 182
+windows  default   request  7 ms  min   0.75  median    8.1  p95  16.35  worst  16.78  past 3 ms 172  past 4 ms 168
+windows  default   request 17 ms  min   0.44  median   2.99  p95  14.32  worst  15.12  past 3 ms 150  past 4 ms 134
+windows  timeBeginPeriod(1) returned 0 (0 is success)
+windows  1 ms      request  2 ms  min   0.85  median    1.5  p95   2.15  worst   2.15  past 3 ms   0  past 4 ms   0
+windows  1 ms      request  7 ms  min   0.87  median   1.55  p95   2.04  worst   2.47  past 3 ms   0  past 4 ms   0
+windows  1 ms      request 17 ms  min   0.75  median   1.51  p95   2.23  worst   3.04  past 3 ms   1  past 4 ms   0
+windows  restored  request  2 ms  min   0.25  median   9.15  p95   14.0  worst  14.55  past 3 ms 186  past 4 ms 186
+windows  restored  request  7 ms  min   0.72  median   2.79  p95  16.16  worst  16.68  past 3 ms 136  past 4 ms 135
+windows  restored  request 17 ms  min   0.82  median   3.05  p95  14.09  worst   15.3  past 3 ms 162  past 4 ms 142
+windows  x86_64-w64-mingw32, Julia 1.13.5, 4 threads, kernel NT
+windows  Windows 10.0.26100
+windows  default   request  2 ms  min   1.23  median    9.2  p95  13.95  worst  14.45  past 3 ms 184  past 4 ms 183
+windows  default   request  7 ms  min   0.84  median   2.82  p95  16.13  worst  17.02  past 3 ms 134  past 4 ms 130
+windows  default   request 17 ms  min   0.81  median   2.88  p95  14.13  worst  15.31  past 3 ms 138  past 4 ms 126
+windows  timeBeginPeriod(1) returned 0 (0 is success)
+windows  1 ms      request  2 ms  min   0.95  median   1.49  p95   2.01  worst   2.02  past 3 ms   0  past 4 ms   0
+windows  1 ms      request  7 ms  min   0.01  median    1.5  p95   2.02  worst    3.0  past 3 ms   0  past 4 ms   0
+windows  1 ms      request 17 ms  min   0.48  median    1.5  p95   2.14  worst   2.24  past 3 ms   0  past 4 ms   0
+windows  restored  request  2 ms  min   1.36  median   9.07  p95  13.87  worst  14.53  past 3 ms 181  past 4 ms 180
+windows  restored  request  7 ms  min   0.74  median   6.27  p95  16.31  worst  17.24  past 3 ms 163  past 4 ms 158
+windows  restored  request 17 ms  min   0.81  median   3.15  p95  14.21  worst  14.97  past 3 ms 165  past 4 ms 149

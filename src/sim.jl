@@ -1131,9 +1131,9 @@ end
 
 # Design: §10.3, §10.4, §10.7, §11.1, §11.2, §11.3, §11.8, §12.1, §12.2, §12.4,
 # §12.6, §13.4, §13.5, §13.6, D-218, D-255, D-260, D-268, D-269, D-310, D-316,
-# D-317, D-445, D-449, D-570, D-573, D-574.
+# D-317, D-445, D-449, D-570, D-573, D-574, D-576.
 """
-    run!(sim::Simulation; pace = Inf, margin = 0.003, lead = 0.01, t_end = Inf,
+    run!(sim::Simulation; pace = Inf, margin = 0.004, lead = 0.01, t_end = Inf,
          ignore_stop_requests = ()) -> Nothing
 
 Advance the simulation [frame](@ref g-frame) by frame until a termination source
@@ -1199,6 +1199,17 @@ the wall clock. A staged input or a change of the controls can therefore sit for
 waits on snapshots can miss some of those between two waits. A `lead` of `0`
 waits at every frame.
 
+Of the two keywords that shape the waits, `lead` is the one to choose. `0` suits
+hardware in the loop and exact frame timing, and takes a whole core where frames
+are no longer than `margin`. The default suits other runs. A larger `lead` takes
+less processor time and lets an input wait longer. With frames shorter than
+10 ms, a `lead` between `0` and 10 ms takes much of a core and still runs frames
+early.
+
+`margin` covers how late the system wakes a sleeping thread, and its default
+suits nearly every run. Raise it only where waits end late on an otherwise idle
+machine.
+
 With fewer threads than rostered devices plus one, the loop reports
 `ThreadBudget` into its cell.
 
@@ -1219,7 +1230,7 @@ names no requester as `StopRequestInvalid`.
 - `ignore_stop_requests`: the stop requests this advance does not honour, `:all`
   or an iterable of the requesting [components](@ref g-component)' paths.
 """
-function run!(sim::Simulation; pace = Inf, margin = 0.003, lead = 0.01, t_end = Inf,
+function run!(sim::Simulation; pace = Inf, margin = 0.004, lead = 0.01, t_end = Inf,
               ignore_stop_requests = ())
     _assert_lifecycle(sim, :run!, ADVANCE_LEGAL)
     p, margin_seconds = _pace_value(pace, :run!), _margin_value(margin, :run!)

@@ -141,7 +141,7 @@ struct LoopError <: TerminationSource
 end
 
 # Design: §10.7, §11.3, §12.1, §12.3, §12.4, §12.6, §13.5, D-203, D-255, D-256,
-# D-268, D-269, D-317, D-570.
+# D-268, D-269, D-317, D-570, D-576.
 """
 The simulation's control plane, the words any task may write and the wait on
 publications.
@@ -167,7 +167,7 @@ mutable struct Control
     join_timeout::Float64     # §12.4's shutdown cap, seconds
 end
 Control(join_timeout::Float64) =
-    Control(nothing, true, false, Inf, 0.003, Threads.Condition(), 0, false, join_timeout)
+    Control(nothing, true, false, Inf, 0.004, Threads.Condition(), 0, false, join_timeout)
 
 # Design: §12.1, §12.4, D-203.
 # The notify wakes a loop parked in `wait_resume!`.
