@@ -255,7 +255,7 @@ without repeats, or a thrown `ArgumentInvalid` that names `call`.
 Base.@nospecializeinfer function _land_at_instants(call::Symbol, @nospecialize(land_at))
     # (see `_as_type`)
     given = land_at isa Real ? Any[land_at] :
-            applicable(iterate, land_at) ? invokelatest(collect, Any, land_at)::Vector{Any} : nothing
+            applicable(iterate, land_at) ? invokelatest(append!, Any[], land_at)::Vector{Any} : nothing
     instants = Float64[]
     if given !== nothing && all(instant -> instant isa Real, given)
         for instant in given

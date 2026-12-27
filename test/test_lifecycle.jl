@@ -964,6 +964,7 @@ function _test_lifecycle_2()
         for (given, kept) in ((0.25, [0.25]), (1//4, [0.25]), (3, [3.0]), (0:0.5:1, [0.0, 0.5, 1.0]),
                               ([0.5, 0.25, 0.5, 1//4], [0.25, 0.5]), ((0.5, 1), [0.5, 1.0]),
                               (Set([0.5]), [0.5]), ((k / 4 for k in 2:-1:1), [0.25, 0.5]),
+                              ([0.5 0.25], [0.25, 0.5]), (fill(0.5), [0.5]),
                               ((), []), (Any[0.5, 1], [0.5, 1.0]), (-1.0, [-1.0]))
             init!(sim, point; land_at = given)
             @test sim.run.land_at isa Vector{Float64} && sim.run.land_at == kept
@@ -975,7 +976,8 @@ function _test_lifecycle_2()
         @test mine == [0.5, 0.25, 9.0] && sim.run.land_at == [0.25, 0.5]
 
         cp, run = checkpoint(sim), sim.run
-        for bad in (NaN, Inf, -Inf, [0.1, NaN], (0.1, Inf), "0.5", [0.1, "a"], :all, [0.1, nothing], [1.0 + 2.0im])
+        for bad in (NaN, Inf, -Inf, [0.1, NaN], (0.1, Inf), "0.5", 'a', [0.1, "a"], :all, [0.1, nothing],
+                    1.0 + 2.0im, [1.0 + 2.0im])
             for (call, door) in ((:init!, () -> init!(sim, point; land_at = bad)),
                                  (:restore!, () -> restore!(sim, cp; land_at = bad)),
                                  (:restore!, () -> restore!(sim, cp.state; land_at = bad)))
