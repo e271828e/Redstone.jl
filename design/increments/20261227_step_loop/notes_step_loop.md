@@ -7,14 +7,15 @@ numbers are used below. This file holds what the part adds.
 
 ## State, 2026-12-27
 
-- **The cold review is done, and its fixes are next** (`design/rules/increment_rules.md`, step
-  5). One finding waits for the user, under "Open for the user". Nothing is pushed.
-- The code's tip is `77b8ccae` on the branch `step_loop`, in the worktree
-  `../Redstone.jl-worktrees/step_loop`. Only files of this folder have changed since. The
+- **The cold review is done, and its fixes landed in `b67e4209`** but for one finding, which
+  waits for the user, under "Open for the user". The docs and the closing check follow
+  (`design/rules/increment_rules.md`, steps 6 and 7). Nothing is pushed.
+- The code's tip is `b67e4209` on the branch `step_loop`, in the worktree
+  `../Redstone.jl-worktrees/step_loop`. The
   branch starts at `5b2d27b6`.
-- The whole suite passed at `07e7b675` under the default flags, 16098 assertions for 14893
-  on the old tree. The tip adds one assertion to `test_trace.jl`, and `trace` passes there.
-  The examples pass, 345, and the docs build with their doctests.
+- The whole suite passes there under the default flags, 16200 assertions for 14893 on the old
+  tree. The examples pass, 345, and the docs build with their doctests. `--check-bounds=yes`
+  last ran at `abd7f510`, in the review.
 - **The first session handed over here,** at its context limit. This file holds its rulings.
 - Part 4, the inspector, is built against this branch once the review's fixes are in. The two
   are reported together.
@@ -220,8 +221,23 @@ flags, and the examples passed, 345. The review's files are in `step_loop_probes
   joins the workload.
 - **11. The missing tests are added.** The accepted survivors are `instants_from_the_first`,
   `free_span_is_a_tick` and `failed_span_counts_a_step`, for the report's reasons.
-- **The suspected one stands as a fix.** A time given to an advance is tested for finiteness
-  after its conversion to `Float64`, at every keyword.
+- **The suspected one falls.** It was first ruled a fix, that `t_plus` and `t_until` refuse a
+  `big"1e400"`. D-572 takes such a time as the clock's limit, and a test pins it.
+
+What the fixes settled:
+
+- **The slow row was the inference of `run!` on a simulation of unknown type,** which a closure
+  over a script's global calls for. The old workload held one, until `build` declared its
+  return type. The workload now makes that call, and the row shares 37 ms for 142 to 149.
+- **A replay checks the instants of the trace's header alone,** the ones it uses. They are
+  checked ahead of the checkpoint's mismatches, as a keyword's are.
+- **`_check_clock!` compares with the last end that the integers can count.** Helpers shared
+  with `_place!` changed four functions for the same verdicts on 66 078 clocks.
+- **`t0 = 1//0` is refused as `ArgumentInvalid`.** It threw a bare `DivideError`.
+
+Owed with the user's ruling, one line each: a hand-built state with `t₀ = 1//0`, which should
+throw the same `DivideError`, and `pace = big"1e-400"`, which becomes `0.0` past its check. Both
+were read and not run.
 
 ## How it is judged
 
@@ -275,8 +291,10 @@ flags, and the examples passed, 345. The review's files are in `step_loop_probes
   have a frame of 1 to 12 ticks and any `h_max` up to it, and 4000 have ticks on multiples of
   `h`. 4000 more passed at `4cf6e5d3`. In 96 cases the state overflows at one time in both trees.
 - **`matches.jl`: 2000 runs match their replay, restore and split to the bit,** under the
-  three methods. **It ran at `4cf6e5d3` alone, before rulings 15 and 19 and the later fixes,
-  so it is owed a run on the tip.** So are `behaviours.jl` and `steady.jl`.
+  three methods. It ran again on the fixes, as did `behaviours.jl`, `steady.jl` and
+  `bits_run.jl` in both modes, with the same result.
+- **A halt at a `t*` leaves the later clocks alone under a fixed step:** 0 of 3317 differ, and 0
+  of 2785 in a step that an instant cuts, for 129 and 133 before ruling 3 of the review.
 - **No warm step allocates,** by `behaviours.jl` and by every row of the comparison.
 - **The integers' limit, `limit_against_bigint.jl`:** 78 073 deployments, 429 992 origins and
   3.1 million instants, with no fault. The limit is the largest safe one in 80% of the
@@ -301,7 +319,8 @@ flags, and the examples passed, 345. The review's files are in `step_loop_probes
 - **Mutants.** 48 of the core, 46 caught, and 2 were missing tests, since added. 11 of the
   first sweep, all caught. 50 of the doors and the trace, 49 caught, and 10 more for ruling 19
   and `land_at`, 9 caught. `last_drain_never_halts` hangs in both runs, since it removes the
-  only bound of a `run!`, and counts as caught. A few of the doors' mutants fall to an older
+  only bound of a `run!`, and counts as caught. The reviewer's set ran 23 more, and the fixes 22
+  more, all caught. A few of the doors' mutants fall to an older
   test ahead of their pin.
 
 ## Tests that moved
@@ -335,6 +354,8 @@ among them. Beyond the items' own passages:
   "frame time" under "Performance".
 - **`pending.md`,** whose other bullets name the frame too, and `tools/coinage_inventory.md`.
 - **No noun for the `land_at` instants** (decision 3).
+- **Steps of 4 ulps** (ruling 8 of the review), and the docstring of `Trace`'s `end_times`, which
+  is false for an advance that takes no step and for a replaying one (rulings 7 and 10).
 
 **The tutorial.** The code runs and its outputs are right. The prose is untouched, and these
 lines are false, as of `77b8ccae`:
