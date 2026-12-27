@@ -29462,6 +29462,8 @@ real by [D-579][d-579], so the rule stands.
 - `t_end` ends the run at `t_end` itself. It stays a keyword of the advance.
 - Neither enters the shaping rule. The substep that would cross the instant is cut, so no
   step before the cut one moves.
+- After a rejection a backend proposes no more than the rejected length. The retries are
+  not cut, since a shorter one crosses nothing that the attempt did not.
 - After the cut a fixed-step method takes the rest of the step it cut, and every later end
   stays in place. An adaptive method is asked for a new proposal.
 - An instant within 4 ulps of the clock counts as reached. A step is cut only where its end
@@ -29482,7 +29484,7 @@ a prefix of the unstopped one but for its last step. A run that `t_end` ended in
 restored and continued, no longer matches the single run to the bit.
 
 A set such as `0:1:120` gives an adaptive method regular instants, so two runs compare at
-common times. Under a cut nothing before the first instant moves. In a probe a run of `BS3`
+common times. In a probe a run of `BS3`
 over 60 s took 813 substeps with a cut every second, and 884 with equal division toward each.
 Under an adaptive method the cut comes before the error test, so the cut step can take the
 place of several shorter ones.

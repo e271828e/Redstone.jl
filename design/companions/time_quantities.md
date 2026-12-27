@@ -52,7 +52,8 @@ base tick of 0.1 ms.
 
 ## 2. A shorter step
 
-The one way to a shorter step is a shorter `h_max`. `Δt_base` is no substitute,
+Under a fixed-step method the way to a shorter step is a shorter `h_max`. An adaptive
+one also shortens its steps under a tighter tolerance. `Δt_base` is no substitute,
 since every ratio in the model multiplies it. Halving it to halve the step would
 also double every rate.
 
@@ -96,8 +97,8 @@ Simulation(Longitudinal(); h_max = 1, algorithm = BS3(), h_min = 1//1000)
 
 The model is the tutorial's aircraft, let go at 55 m/s for 120 s. With nothing
 discrete in it, no instant is due, and the method chooses each step from its
-error estimate alone. It takes 303 steps. The longest is 0.66 s, so the ceiling
-of 1 s never acts. Under `h_max = 1//10` the run takes 1215 steps, about the 1200
+error estimate alone. It takes 303 steps. The longest is 0.66 s. So the ceiling
+of 1 s sets only the length of the first attempt, which the method rejects. Under `h_max = 1//10` the run takes 1215 steps, about the 1200
 that the bound alone would ask for. The bound then does the method's work. A
 ceiling well above the steps that the accuracy needs leaves the choice to the
 method. It still caps the spacing of the snapshots, and it keeps a run at rest,

@@ -1123,10 +1123,10 @@ function diagnostics_kind_set()
                                                   expected = 1e-6, found = 1e-5)))
         # The floor's two reasons (§10.2, D-460).
         @test startswith(message(StepFloor(0.0, 0.01, 0.01, 2, :budget)),
-                         "the step from t = 0.0 spent its attempt budget of 2, and its next attempt " *
+                         "the substep from t = 0.0 spent its attempt budget of 2, and its next attempt " *
                          "is at the floor, 0.01 s against h_min = 0.01 s")
         @test startswith(message(StepFloor(0.1, 0.01, 0.01, 1, :rejected)),
-                         "the step from t = 0.1 was accepted at the floor, 0.01 s against " *
+                         "the substep from t = 0.1 was accepted at the floor, 0.01 s against " *
                          "h_min = 0.01 s, though its error test failed in attempt 1")
         # The floor's two refusals at the deployment (D-460, D-463).
         @test startswith(refusal(() -> deployed(; algorithm = BS3())),

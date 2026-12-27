@@ -204,7 +204,9 @@ Traps the code does not warn about, each hit more than once while building.
   An adaptive method's other ends have no exact instant, since each is a clock
   plus a length. A `land_at` instant or a `t_end` that cuts a step is met as
   given, and one within 4 ulps of a step's end leaves that end its own clock
-  (D-579). A substep's length is the difference of its two clocks (D-455). A
+  (D-579). A substep integrates by the difference of its two clocks where its
+  end is known beforehand, and by the length chosen where an adaptive method
+  stops short of the span's end (D-455). A
   derived index takes the helper its sibling door uses;
 - **a test that stages a root input reads it back with `get_input("", …)`** and
   pins the snapshot where it changes: `stage!` refuses at its caller a

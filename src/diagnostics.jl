@@ -1867,18 +1867,18 @@ message(d::EntryTypeMismatch) =
     "$(typeof(d.value))$(_staging_remedy(d.declared, d.value)); the entry is discarded (§11.4)"
 message(d::ChatteringBudget) =
     "$(_at_event(d.path, d.event)) exhausted its localization budget $(d.budget) at t = $(d.t) " *
-    "after $(d.count) localizations — its further crossings fire at boundary " *
-    "resolution, and are not reported until a step has none (§10.4)"
+    "after $(d.count) localizations — its further crossings in the step fire " *
+    "at boundary resolution, and the next steps with one are not reported until a step has none (§10.4)"
 message(d::FiringBudget) =
     "$(_at_event(d.path, d.event)) exhausted its firing budget $(d.budget) at t = $(d.t) after " *
     "$(d.count) firings — its further edges at this boundary are lost, and the next steps that lose " *
     "one are not reported until a step loses none (§10.6)"
 message(d::StepFloor) =
     d.reason === :rejected ?
-    "the step from t = $(d.t) was accepted at the floor, $(d.h) s against h_min = " *
+    "the substep from t = $(d.t) was accepted at the floor, $(d.h) s against h_min = " *
     "$(d.h_min) s, though its error test failed in attempt $(d.attempts) — its error is " *
     "not controlled, and further floor steps are not reported until a step takes none (§10.2)" :
-    "the step from t = $(d.t) spent its attempt budget of $(d.attempts), and its next " *
+    "the substep from t = $(d.t) spent its attempt budget of $(d.attempts), and its next " *
     "attempt is at the floor, $(d.h) s against h_min = $(d.h_min) s — further floor " *
     "steps are not reported until a step takes none (§10.2)"
 message(d::DebtReanchor) =

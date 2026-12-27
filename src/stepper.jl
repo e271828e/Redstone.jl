@@ -12,7 +12,8 @@ function bind_stepper end
 
 # Design: §10.2, D-449, D-452, D-460.
 # A default would let a forgotten method change the stepping rule silently.
-# The Model asks again after every rejected attempt (see `integrate_substep!`).
+# The Model asks again after every rejected attempt (see `integrate_substep!`), and
+# the answer is then no longer than the attempt, or a retry could cross `land_at`.
 """
 The length in seconds the backend asks for its next attempt, or `nothing` for a
 method that proposes none.

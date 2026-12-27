@@ -316,8 +316,8 @@ Boundaries fall at three kinds of instant ([D-081][d-081], [D-445][d-445]).
 it.
 
 A step's end before the next due instant is on no grid. Under a
-fixed-step method its time is the due instant before it plus its count
-times the step, never a sum of steps ([D-449][d-449]). Under an adaptive
+fixed-step method its time is the start of its [span](#g-span), the due instant
+before it or the origin, plus its count times the step, never a sum of steps ([D-449][d-449]). Under an adaptive
 method it is the start of the step's last substep plus that substep's length
 ([D-455][d-455], [D-460][d-460]).
 
@@ -656,7 +656,8 @@ method with its tolerances, the attempt budget, the localization tolerance
 and budget, and the firing budget ([§9.2][s9-2], [D-133][d-133],
 [D-181][d-181], [D-254][d-254], [D-442][d-442],[D-449][d-449], [D-460][d-460], [D-461][d-461]). The time quantities count by their exact values, so
 two that round to the same floating-point number are different parameters
-([D-454][d-454]).
+([D-454][d-454]). An end time changes the step it cuts and no earlier one
+([D-579][d-579]).
 
 Nothing else changes a trajectory under that code. Each of the following
 leaves it bit-identical ([§10.7][s10-7], [§11.2][s11-2], [§12.6][s12-6],
@@ -697,7 +698,7 @@ compiled at another optimization level agrees with it only to round-off
   therefore gives a bit-identical trajectory ([D-231][d-231]).
 - No unconditional per-step hook, because its semantics depend on the step
   size ([D-001][d-001]). The uses of such a hook decompose into projection and
-  [non-localized](#g-non-localized) events (checked for edges at step
+  [non-localized](#g-non-localized) events (checked for edges at
   boundaries only, no root-finding). A level-triggered reset becomes an
   edge-triggered event, which tightens the semantics ([§5.3][s5-3],
   [D-141][d-141]).
@@ -1510,7 +1511,7 @@ order, then all `x_deriv` calls against the now-consistent signal table
 **Evaluating the right-hand side (RHS) means running the sweep**
 ([D-347][d-347]). It is the systemic consequence of this execution order. The
 RHS is the flow, `x_deriv`, and it reads the table the sweep has just
-refreshed ([§10.3][s10-3]). A step's first evaluation may find that table
+refreshed ([§10.3][s10-3]). A [substep's](#g-step) first evaluation may find that table
 already refreshed, by the boundary it starts from, and then runs the flow
 alone ([§10.3][s10-3], [D-447][d-447]). Inside a step no discrete stage runs, whether the
 evaluation serves the integration or the root-finding that locates an event
@@ -2073,7 +2074,7 @@ there.
 
 - At a due instant, the due set is every discrete component whose gate
   admits the tick index. These are the `(D₀, Φ₀)` pairs with
-    `(n − Φ₀) % D₀ == 0`.
+  `(n − Φ₀) % D₀ == 0`.
 - At a step's end that is no due instant, the due set is empty
   ([D-185][d-185], [D-445][d-445]). No component is at a tick instant there.
 - At a `t*` boundary, the due set is empty for the same reason.
@@ -2305,8 +2306,10 @@ state at a boundary where a run rests, as one value) captures it whole. It holds
 outputs, each event's [prior](#g-prior), the stepper's carried state, and the clock with its
 origin ([§12.6][s12-6], [D-274][d-274], [D-452][d-452]). A prior is an event's predicate sample from the
 previous boundary ([§2.3][s2-3]). Workspace is not part of the state. Restoring a
-checkpoint and continuing gives the trajectory of never stopping, with no
-boundary run again and no event fired again ([D-274][d-274]).
+checkpoint and continuing runs no boundary again and fires no event again
+([D-274][d-274]). It gives the trajectory of never stopping, unless the run's end time
+cut its last step or, under an adaptive method, a stop at a `t*` ended it
+([§12.6][s12-6], [D-579][d-579], [D-581][d-581]).
 
 [§7.1][s7-1] covers continuous state, [§7.2][s7-2] numeric genericity, [§7.3][s7-3]
 discrete state, modes and the workspace, and [§7.4][s7-4] the computer/integrator
@@ -3664,7 +3667,7 @@ y_feedthrough(atm, args) = (; … = atmospheric_field(atm; T_sl = …, p_sl = �
 guard is the declared function defining an event's predicate), each with its
 detection policy. An entry is spelled `StateEvent(guard, handler; localized)`
 ([D-566][d-566]). Under `localized = false` the event is
-[non-localized](#g-non-localized), checked for edges at step boundaries only, with no
+[non-localized](#g-non-localized), checked for edges at boundaries only, with no
 root-finding, and its guard returns a `Bool`. Under `localized = true` it is
 [localized](#g-localized), with the crossing instant bracketed by root-finding over
 trial sweeps, and its guard returns the nominal scalar ([§10.4][s10-4]).
@@ -5665,7 +5668,7 @@ violated constraint:
 - an `h_max` too fine to count the steps of one span, under a fixed-step method
   ([§10.5][s10-5], [D-449][d-449], [D-578][d-578]);
 - an `h_min` taken as `h_max` is and refused alike, one absent under a
-    proposing method, or one above half of `h_max` ([D-460][d-460],
+  proposing method, or one above half of `h_max` ([D-460][d-460],
   [D-463][d-463]);
 - a value that is not an algorithm;
 - **a `localization_reltol` or a `localization_abstol` that is not positive and
@@ -7089,8 +7092,8 @@ grid. **With nothing due ahead, a step is the clamped proposal**
 
 **A step that would cross an instant of the run's `land_at`, or its `t_end`, is
 cut there after it is shaped** ([D-579][d-579]). So no step before the cut one
-moves. An attempt that is rejected there is retried shorter, so it crosses
-nothing. The cut comes before the backend judges the length, so the cut step
+moves. **After a rejection a backend proposes no more than the rejected length**
+([D-579][d-579]), so a retry crosses nothing that the attempt did not. The cut comes before the backend judges the length, so the cut step
 can take the place of several that the backend would have shortened.
 
 **The substep that opens a step fixes the step's latest end**
@@ -7332,9 +7335,9 @@ integrator scratch. The boundary sweep in the
 [§5.3][s5-3] sequence restores consistency at each accepted
 [boundary](#g-boundary).
 
-**External readers observe the signal table only at step boundaries**
+**External readers observe the signal table only at boundaries**
 ([D-023][d-023], [D-293][d-293]). These readers are the GUI, logging and network output.
-Mid-step contents carry no meaning. This rule binds the
+Its contents between two boundaries carry no meaning. This rule binds the
 [periphery](#g-periphery) (everything outside the loop that exchanges data with
 it, [§11][s11]). The rule extends naturally to the [boundary sequence](#g-boundary-sequence)
 ([§10.6][s10-6]). External readers observe the table only after the boundary
@@ -7354,8 +7357,8 @@ integrator advances in one accepted attempt) and never the step.
 
 **Localization runs inside each substep** ([D-446][d-446]). Here
 tₙ and tₙ₊₁ name the two ends of the substep being localized. tₙ is the step's
-start or an earlier `t*`, and tₙ₊₁ is the step's end or, under a proposing
-method after a `t*`, a boundary at or before it. A substep in
+start or an earlier `t*`, and tₙ₊₁ is the step's latest end or, under a
+proposing method after a `t*`, an instant at or before it. A substep in
 which one event localizes runs through the chain below. Under a fixed-step
 method the remainder substep then ends at tₙ₊₁. Under a proposing method the
 next substep is shaped from `t*` toward the step's end ([§10.2][s10-2],
@@ -7376,7 +7379,7 @@ policy asks for** ([D-566][d-566]). The declaration is the required keyword
 `localized` of `StateEvent(guard, handler; localized)` ([§8.2][s8-2]).
 
 - Under `localized = false` the event is [non-localized](#g-non-localized). Its guard
-  returns `Bool`. The framework checks it for edges at step boundaries only
+  returns `Bool`. The framework checks it for edges at boundaries only
   and never root-finds it.
 - Under `localized = true` the event is localized. Its guard returns the
   nominal scalar, the continuous sign form. The framework brackets the
@@ -8731,13 +8734,13 @@ wholesale.
 **The snapshot deliberately does *not* carry the state stores** `x`, `s` and `m`
 ([D-038][d-038]). There are two reasons. The state trajectory is *derived* data,
 recomputable from the [trace header](#g-trace-header) (the trace's fixed preamble) plus the [batches](#g-batch)
-of staged device writes ([§11.5][s11-5]). The recomputation is bit-identical [replay](#g-replay) (the
+of staged device writes and the recorded end times ([§11.5][s11-5]). The recomputation is bit-identical [replay](#g-replay) (the
 ordinary loop re-driven from the trace). And per-boundary capture would
 systematically record derived data, the same asymmetry the trace-default
 decision ([D-029][d-029]) refuses in the other direction.
 
-"What was the private state at t = 37.2?" is answered by replaying to 37.2 and
-inspecting the live stores ([D-038][d-038]). A state field wanted in logs or GUI has the
+"What was the private state at t = 37.2?" is answered by replaying to the first
+step's end at or past 37.2 and inspecting the live stores ([D-038][d-038]). A state field wanted in logs or GUI has the
 honest remedy of being declared public and returned from `y_state` ([§5.3][s5-3],
 [D-252][d-252]). It costs one cell per [sweep](#g-sweep) (one pass through the execution order).
 Post-run continuation reads the live stores directly. Periodic full-state
@@ -9884,8 +9887,8 @@ schemas = ["harness" => [:a, :b, :c],
 the run under its `trace` keyword ([§12.6][s12-6], [Appendix B][sB], [D-261][d-261]), the trace is
 retrievable after the run, and a plain kill switch covers memory-constrained
 marathon sessions. The asymmetry that decides the default is that the trace is
-*primary* data and the log *derived*. Header plus batches are the *primary*
-record. Everything else, the state trajectory included, is derived ([§11.2][s11-2],
+*primary* data and the log *derived*. The header, the batches and the end times are the
+*primary* record. Everything else, the state trajectory included, is derived ([§11.2][s11-2],
 [D-038][d-038]). Given the initial state and the trace, the log is recomputable, which is
 what bit-identical replay means ([§2.4][s2-4]). An untraced interactive session, by
 contrast, is unreproducible, permanently.
@@ -11535,8 +11538,8 @@ deferring after repeated SIGINTs in a short window, warns that it is forcing
 the throw, and raises inside the mask. Landing inside a step, it reaches the
 catch site like any throw ([§13.4][s13-4]). The catch marks the `Model` not
 consistent and wraps the throw in a `StepError`, and the run ends `errored` under
-that carrier. What the run published is consistent, since the step published
-nothing. The simulation is then terminal like any `errored` one ([§12.6][s12-6]).
+that carrier. What the run published is consistent, since a boundary publishes
+only once it is complete. The simulation is then terminal like any `errored` one ([§12.6][s12-6]).
 The [trace](#g-trace) (the primary record of a session) replays the run into
 a fresh simulation, to the boundary the cut step started from ([§12.7][s12-7]).
 Landing outside a step, between the mask's start and the step's `try`, the
@@ -11628,7 +11631,7 @@ scenario component, not a device.
 **Manual event triggering needs no mechanism** ([D-031][d-031]). It takes a
 [root input](#g-root-input) (the root component's own input face) plus a
 [non-localized](#g-non-localized) [guard](#g-guard) (an edge check at
-step boundaries only, with no root-finding) reading that root input. That is
+boundaries only, with no root-finding) reading that root input. That is
 already expressible in settled machinery. The [levels doctrine](#g-levels-doctrine) (staged values are
 levels, never deltas) applies ([§11.4][s11-4]), with latched commands or counters.
 An engine's start and stop buttons, for instance, are writes to a root input
@@ -11675,9 +11678,10 @@ from.
 #### The run and the simulation
 
 **[`Run`](#g-run) is what one run owns** ([D-255][d-255], [D-260][d-260], [D-317][d-317], [D-527][d-527]). It is a mutable struct of
-seven fields. Two are `const` and last the run's whole life. One is the [log](#g-log) (the
-retained record of published boundaries). The other is the [trace](#g-trace) (the records
+eight fields. Three are `const` and last the run's whole life. One is the [log](#g-log) (the
+retained record of published boundaries). Another is the [trace](#g-trace) (the records
 of each step's drained inputs), which is `nothing` under `trace = false`. The
+third is `land_at`, the instants that no step crosses ([D-579][d-579]). The
 door that builds the run takes the five recording keywords, `trace`,
 `log_signals`, `log_status`, `log_every` and `log_max` ([Appendix B][sB],
 [D-261][d-261], [D-529][d-529]). A run's recording is therefore
@@ -11690,17 +11694,18 @@ are refused while a run is open ([§11.3][s11-3], [D-522][d-522]).
 Five fields evolve during the run. `feed` is described above. `termination` is
 the record the loop's tail writes. `boundary` is the trajectory's
 counter, the boundary ordinal. `last_drain` is the time of the last drain that the
-state has seen, in this run or before it. The run also holds `land_at`, the
-instants that no step crosses, which never change ([D-579][d-579]). `opened` says whether the
+state has seen, in this run or before it. `opened` says whether the
 door that built the run completed. The four doors construct
 a run, and nothing else rebinds it. `live!` ([§12.7][s12-7]) and the
 halt at a recording's end write `feed`. The loop's tail writes `termination`
 once, and `closed(run)` is `termination !== nothing`. A run is constructed
 with `opened` false, and its door writes it true as the door's last write.
-Nothing writes it false. Each door sets the two
-counters as it builds the run, `init!` to zero, `overlay!` to the stopped run's,
-and `restore!` and `replay!` to those of the [checkpoint](#g-checkpoint) (the `Model`'s state where a run rests, beside the run's
-its boundary ordinal and last drain), and the loop advances them ([D-317][d-317]).
+Nothing writes it false. Each door sets the boundary
+ordinal and the last drain as it builds the run. `init!` sets them to zero and to
+`nothing`, `overlay!` to the stopped run's, and `restore!` and `replay!` to those of the
+[checkpoint](#g-checkpoint) (the `Model`'s state where a run rests, beside the run's
+boundary ordinal, `land_at` instants and last drain). The loop advances them
+([D-317][d-317], [D-584][d-584]).
 `restore!` of a bare state sets the
 boundary ordinal to zero, as `init!` does, and knows no last drain ([D-319][d-319]).
 
@@ -11727,7 +11732,7 @@ allocates fresh objects rather than clearing them ([D-255][d-255]).
 materialized at one scalar), the run, the data plane ([§11][s11]) and the control
 plane ([D-317][d-317]). The [control plane](#g-control-plane) is the atomic surface carrying pause, pace and
 stop. The `Model` holds the [deployment](#g-deployment), the executor, the stepper ([§10.2][s10-2]), its
-`consistent` flag and its
+position in the schedule ([§10.5][s10-5], [D-581][d-581]), its `consistent` flag and its
 [diagnostic cell](#g-diagnostic-cell). The deployment is the scalar-free artifact the grid parameters
 fix, carrying the build. A diagnostic cell is a writer's own holding place for
 runtime diagnostics. A simulation owns its `Model`, claimed at construction and
@@ -12044,8 +12049,7 @@ a restore recovers them from the clock.
 fingerprint against the model's, and a mismatch is `CheckpointMismatch`. Where the
 two builds are one object, the fingerprint is not computed. It also checks the clock of a state built by
 hand. A time that is not finite, lies before the origin or lies past what the
-clock's integers count is refused as `ArgumentInvalid`, and so is a last drain
-that is not before the state's time. Every mismatch of either kind
+clock's integers count is refused as `ArgumentInvalid`. Every mismatch of either kind
 is collected into one throw before any write. The entry point then copies the
 state back, settles the restored boundary through the hooks and marks the
 model consistent last ([D-318][d-318], [D-319][d-319]). The copy hands the
@@ -12059,14 +12063,16 @@ settling leaves the model not consistent and arrives as a `StepError` with host
 `restore!(sim, cp)` takes the five recording keywords `init!` takes. It checks
 the state's deployment and fingerprint against the simulation's as replay checks
 the [trace header](#g-trace-header) (the trace's fixed preamble), and a
-mismatch is `CheckpointMismatch` ([§12.7][s12-7]). It checks the state's `t`
-against its grid as the model's entry point does, collecting both kinds into
-one throw. It then installs a fresh run with the checkpoint as its trace
+mismatch is `CheckpointMismatch` ([§12.7][s12-7]). It checks the state's
+clock as the model's entry point does. It also refuses, as `ArgumentInvalid`, a last
+drain that lies before the origin or not before the state's time. Both kinds are
+collected into one throw. It then installs a fresh run with the checkpoint as its trace
 header, copies the state back, publishes one snapshot at the checkpoint's
 `t`, and marks the run opened. It runs no [sweep](#g-sweep) (one pass through the execution order against
 the current state), evaluates no guard, runs no update and
 resets no prior. The next step is the original's next step, because
-the clock came with the checkpoint. The boundary ordinal continues, being the
+the clock came with the checkpoint. The two exceptions are a run that `t_end` ended
+inside a step, and one that an adaptive method took to a `t*` ([D-579][d-579], [D-581][d-581]). The boundary ordinal continues, being the
 trajectory's ([§12.3][s12-3], [D-274][d-274]). The snapshot `restore!`
 publishes is a re-publication. It carries the ordinal of the boundary the
 checkpoint was taken at, and the next step publishes under the next ordinal,
@@ -12098,7 +12104,7 @@ kept. The overlay is a discontinuity, so the settling raises the stepper's
 notice ([§10.2][s10-2], [D-452][d-452]). An overlaid discrete store is therefore the next tick's state, and its
 held cell stays until that tick ([§14.5][s14-5], [D-273][d-273]). A guard the overlay moves into
 holding fires at the overlay boundary, before the next integrate, and a guard
-already holding does not fire again. The door takes the four recording
+already holding does not fire again. The door takes the five recording
 keywords, handles the periphery as `restore!` does, and publishes one snapshot
 at the stopped run's `t` under its last ordinal, as `restore!` re-publishes.
 **The run's trace header is the checkpoint taken after the settling** ([D-429][d-429]),
@@ -12302,7 +12308,7 @@ A replay's halt leaves the simulation `initialized`, never `stopped` ([D-218][d-
 That state is boundary-consistent and ready to advance, the same state `step!`
 leaves ([§12.6][s12-6]). This is what makes three promised workflows real ([D-101][d-101]).
 State-trajectory inspection asks "what was the private state at t = 37.2?", and
-answers it by replaying there and reading the live stores ([§11.2][s11-2]). Error
+answers it by replaying to the first step's end at or past it and reading the live stores ([§11.2][s11-2]). Error
 reproduction replays to the `t_entry` the error names, then
 `step!`s the failing step on its recorded inputs, under instrumentation
 ([§13.4][s13-4]). Continuation is a live session from the
@@ -12804,8 +12810,8 @@ The committed runtime warnings, in one place, are these.
 - `FiringBudget`, firing-budget exhaustion ([§10.6][s10-6]). An event has
   spent its `firing_budget` at a boundary, and its further edges there are
   dropped.
-- `StepFloor`, a substep taken at the [floor](#g-floor) (the shortest one a
-  proposing method takes) ([§10.2][s10-2], [D-460][d-460]). A proposing
+- `StepFloor`, a substep taken at the [floor](#g-floor) (the shortest one
+  the shaping rule allows) ([§10.2][s10-2], [D-460][d-460]). A proposing
   method's substep is accepted at the floor `h_min` although its error test
   failed, or taken there once it has spent its `attempt_budget`.
 - `DebtReanchor`, a forgiven-debt re-anchor ([§10.7][s10-7]). The pacer
@@ -13049,7 +13055,7 @@ the clock at the failure, a boundary time in a boundary phase, the stage or
 trial time inside integration. **The start of the failing step, `t_entry`, is
 the [replay](#g-replay) pointer** ([D-561][d-561], [D-577][d-577]). Replay is the ordinary loop re-driven from
 a recorded [trace](#g-trace). The trace is the primary record of a session. A step starts at
-the end of the one before it, at boundary zero, or at a `t*` where a run halted.
+the end of the one before it, at boundary zero, or at a `t*` where a run ended.
 A `t*` inside the failing step never moves the pointer. A replay can always halt
 there ([§12.7][s12-7]). The host names the call whose stretch took the throw. It is
 `:loop` for a throw inside a step, `:boundary_zero` for a throw inside the
@@ -13096,7 +13102,7 @@ lifecycle moves as for any throw ([D-441][d-441]).
 struct StepError{C <: Union{Diagnostic, Exception}} <: Exception
     cursor            # the cursor frame: the cursor's copy at the catch
     t::Float64        # the clock at the failure
-        t_entry::Float64  # the start of the failing step, where a replay halts
+    t_entry::Float64  # the start of the failing step, where a replay halts
     host::Symbol      # :boundary_zero under init!, :overlay under overlay!,
                       # :restore under restore!, :trim under trim!,
                       # :linearize under linearize, :loop inside a step
@@ -13456,7 +13462,7 @@ diagnostic convention, so its type is its identity and its payload is plain data
 
 - `EndTimeReached` means the clock reached `t_end`. It has no payload. A step that
   would cross `t_end` ends there ([§10.5][s10-5]), so the record's own `t` is `t_end`, or
-    the end of a step within 4 ulps of it. An advance whose clock has already
+  the end of a step within 4 ulps of it. An advance whose clock has already
   reached `t_end` takes no step and records its clock. The bound that was
   configured is in the record's own policy.
 - `ModelRequestedStop` means an honoured stop request read `STOP_REQUESTED`.
@@ -15255,7 +15261,7 @@ integrate) means for trim.
   commits through the matching `init!`, the model's or the simulation's
   ([§14.8][s14-8]). Conditions are time-free. Nothing after boundary zero
   sets the origin. A `t0` that is not finite, that no exact `Rational{Int}`
-    holds, or from which the clock's integers cannot count the first span
+  holds, or from which the clock's integers cannot count the first span
   ([§10.5][s10-5], [D-572][d-572]) is refused as
   `ArgumentInvalid` before any write, and
   `trim!` refuses it before its search. A restore inherits the clock and takes no `t0`
@@ -16962,7 +16968,7 @@ Authoring list above carries it.
   | `algorithm` | `RK4()` | the integration method, `RK4()`, `Heun()` or `BS3(…)`, bound against the state buffer at [`Model`](#g-model) construction ([D-442][d-442], [D-461][d-461]) | [§10.2][s10-2] |
   | [`h_max`](#g-h_max) | — | the longest [step](#g-step) (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, required and refused as `DeploymentInvalid` when absent, in no required ratio to `Δt_base` ([D-449][d-449], [D-578][d-578]) | [§9.2][s9-2], [§10.5][s10-5] |
   | [`Δt_base`](#g-dt_base) | `nothing` | the base tick period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to `h_max` ([D-445][d-445]). When absent it is refused where an unanchored discrete component exists, derived as `gcd(pool)` where an anchor exists and none is unanchored, and unbound otherwise ([D-484][d-484]) | [§9.2][s9-2] |
-    | `h_min` | `nothing` | the step [floor](#g-floor), taking the values `h_max` takes, required by a proposing method and unused by a fixed-step one, refused above half of `h_max` ([D-460][d-460], [D-463][d-463]) | [§10.2][s10-2], [§10.5][s10-5] |
+  | `h_min` | `nothing` | the step [floor](#g-floor), taking the values `h_max` takes, required by a proposing method and unused by a fixed-step one, refused above half of `h_max` ([D-460][d-460], [D-463][d-463]) | [§10.2][s10-2], [§10.5][s10-5] |
   | `attempt_budget` | `7` | the attempts a proposing method's substep makes before its next is at the floor, an integer ≥ 1; the floor warns `StepFloor` | [§10.2][s10-2] |
   | `localization_reltol` | `nothing` | the bracket width at which localization stops, a fraction of the length of the step the crossing lies in, `1e-6` where neither tolerance is given ([D-582][d-582]) | [§10.4][s10-4] |
   | `localization_abstol` | `nothing` | the same width in seconds, which replaces the relative one; both given are refused with the reason `:both_given` ([D-582][d-582]) | [§10.4][s10-4] |
@@ -17062,7 +17068,7 @@ Authoring list above carries it.
     `StepError` with host
     `:restore` ([§13.4][s13-4]).
     A mismatch of [fingerprint](#g-fingerprint) (the structural layout of a build) or
-        deployment is `CheckpointMismatch` ([§12.6][s12-6]), and a clock built by hand
+    deployment is `CheckpointMismatch` ([§12.6][s12-6]), and a clock built by hand
     that no run from its origin reaches is `ArgumentInvalid` ([D-581][d-581]).
   - `overlay!(model, condition = set(); hooks = NoHooks())`. Writes the
     condition onto the model at rest and settles the overlaid state with no
@@ -17430,7 +17436,7 @@ The policies:
   that site's payload, so one artifact may hold several of one kind.
 - **rate-limited**. The per-occurrence runtime warning stream of [§13.2][s13-2], carried
   by the per-writer diagnostic cells ([§11.8][s11-8]) and bounded by them. Every kind
-  reported this way is bounded per writer per boundary (a ring of sixteen
+  reported this way is bounded per writer between two drains (a ring of sixteen
   retained values and the first of each kind they lack, the excess becoming
   per-kind suppressed counts). The per-entry qualifiers record where that bound
   matters (a source that can repeat within a step) and where the source itself
@@ -17999,11 +18005,14 @@ activation):
   argument that is no `TrimProblem` as `:not_a_problem`. A `t0` handed to
   `init!`, `trim!` or `linearize` that is not exact, or from which the clock's
   integers cannot count the first span, is `:range` ([D-457][d-457]). A `land_at` that is
-  not a finite real or an iterable of them is `:range` on `land_at` ([D-579][d-579]).
+  not a finite real or an iterable of them is `:range` on `land_at` ([D-579][d-579]). A
+  model's `step!` takes one real there, an infinite one included, and refuses `NaN` and
+  anything else the same way.
   `restore!` and `replay!` refuse a state built by hand as `:range`, collected
   beside the mismatches ([D-457][d-457], [D-581][d-581], [D-584][d-584]). The argument is `t0` for an
   origin that fails the check above, `t` for a clock that no run from the origin
-  reaches, `last_drain` for a last drain outside the origin and that clock. An
+  reaches, and `last_drain` for a last drain that lies before the origin or not before
+  that clock. An
   instant of a checkpoint's `land_at` that is not finite is refused as the
   keyword's is, alone and ahead of these. `Model(deployment, T)` at a scalar
   other than `Float64` or a concrete `ForwardDiff.Dual` over `Float64`, nested
@@ -19186,7 +19195,8 @@ front, and it restores the clock with the rest of the state
 advance declares its own ([§11.5][s11-5], [§13.5][s13-5]).
 
 <a id="g-trace"></a>**trace** — the primary record of a session: the sequence of drained,
-writer-tagged [batches](#g-batch), each with the time of its [drain](#g-drain), plus its header. It is on by default,
+writer-tagged [batches](#g-batch), each with the time of its [drain](#g-drain), plus its header and the end times
+that its steps ran under. It is on by default,
 because the [log](#g-log) is recomputable from the trace and never the reverse
 ([§11.5][s11-5]).
 

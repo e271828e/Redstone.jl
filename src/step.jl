@@ -193,8 +193,8 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
                 t_end = oftype(t_end, land_at)
                 h = t_end - t
             end
-            # A rejection may take a shorter substep than the one offered (D-452),
-            # so no retry crosses `land_at`.
+            # A rejection may take a shorter substep than the one offered, never a
+            # longer one (D-579), so no retry crosses `land_at`.
             (h, t_end) = integrate_substep!(model, h, t_end, t_limit)
             t < t_end || _refuse_boundary(model, :resolution, _exact_sum(t, h))
             if localizations == 0

@@ -137,8 +137,8 @@ Cost accounting for the degenerate path: one interior sweep total. ẋₙ₊₁'
 never paid, the interpolant is never built, `localization_budget` is untouched (it
 counts localizations performed; none was), and no warning is emitted.
 
-The validation runs at the start of every triggered substep, but only one that opens a
-step can fail it. A substep that starts at a t\* has no drain before it, so its σ₀
+The validation runs for every triggered substep until the step's budget is spent, but only
+a substep that opens a step can fail it. A substep that starts at a t\* has no drain before it, so its σ₀
 reproduces the prior and its edges are always trajectory-caused.
 
 ## Section 5 — Why boundary firing is the *correct* outcome, not a concession
@@ -146,8 +146,8 @@ reproduces the prior and its edges are always trajectory-caused.
 The cause of an epoch-caused edge is the jump of the input, and input timing is known to
 one step by construction. The input arrived asynchronously while an earlier step ran, and
 the drain moved it to the next step's start. This is the same doctrine that
-forbids draining at t\* boundaries — replay determinism must not depend on
-localization arithmetic. An event whose cause is only defined to step resolution has
+forbids draining at t\* boundaries. Inputs change only where a step starts, so a step's
+inputs hold across every piece that a t\* leaves ([D-577][d-577]). An event whose cause is only defined to step resolution has
 a firing time that is only defined to step resolution. **There is no finer truth for
 localization to recover — t\* doesn't exist**, not merely "isn't worth computing."
 
@@ -194,6 +194,7 @@ budgeted re-firing ([D-181][d-181]) without changing a single step.
 [d-290]: ../log.md#d-290--localizations-exact-detection-left-end-discriminator-endpoint-and-t-boundary
 [d-365]: ../log.md#d-365--narrow-exact-boundary-detection-to-guards-over-modes-root-inputs-and-held-discrete-outputs
 [d-566]: ../log.md#d-566--declare-an-events-detection-policy-and-hold-its-guard-to-it
+[d-577]: ../log.md#d-577--run-the-loop-by-steps-and-remove-the-frame
 [s10-4]: ../spec.md#104-localization-mechanics
 [s10-6]: ../spec.md#106-event-iteration-at-boundaries-to-quiescence-budgeted
 [s11-4]: ../spec.md#114-inbound-per-device-staging-representation-and-the-drain

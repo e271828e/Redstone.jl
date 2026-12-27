@@ -46,9 +46,9 @@ component, so a reader who skipped a chapter imports its end state.
 
 | # | Chapter | The reader builds | Domain idea | Framework features | Evidence shown |
 |---|---|---|---|---|---|
-| 1 | The aircraft | `Longitudinal`, run off trim | five ODEs | continuous primitive, declarations, the primitive as the model's root, a condition, the frame, the deployment, the inspector's diagram, `run!`, `series` | the phugoid plot |
+| 1 | The aircraft | `Longitudinal`, run off trim | five ODEs | continuous primitive, declarations, the primitive as the model's root, a condition, the step and `h_max`, the deployment, the inspector's diagram, `run!`, `series` | the phugoid plot |
 | 2 | Trim | the level-flight problem | equilibrium, three unknowns | conditions, `TrimProblem`, the report | the solver within 1% of the hand estimate |
-| 3 | Linearize | the tap set | modes as eigenvalues | taps, `labeled`, exact Jacobians, `h_max`, fixed against adaptive steps | the Jacobian against finite differences, the eigenvalues against chapter 1's period |
+| 3 | Linearize | the tap set | modes as eigenvalues | taps, `labeled`, exact Jacobians, the choice of `h_max`, an adaptive method's tolerance | the Jacobian against finite differences, the eigenvalues against chapter 1's period |
 | 4 | A first loop | pitch hold, continuous then discrete | one PID on pitch attitude | `Group`, wires, the path `"plant"`, `at` and `combine`, sample time, the store, the base tick, the inspector's diagram | margins from `A` and `B`, the gap between the tiers |
 | 5 | The autopilot | the cascade, actuators, sensing | cascade, actuator, sensor noise | hierarchy, faces, a discrete primitive, the library, three rates as `Relative` multipliers, the base tick, the deployment's schedule, `override`, the inspector's diagram | the altitude step |
 | 6 | Hands on and off | the engage switch, the tracking wires | bumpless engage | `stage!`, `NoFeedthrough`, `UnitDelay`, the inspector's diagram | a bumpless engage |
@@ -146,7 +146,9 @@ sensing, cascade and actuator groups as they are. Rejected:
   6's model strictly contained, but ends with two `Bool` inputs where one
   enum says more.
 
-**R10. The deployment is taught where each quantity first matters.** The
+**R10. The deployment is taught where each quantity first matters.** (Amended on
+2026-12-27: the frame is gone, D-577, so `h_max` arrives in chapter 1, and the algorithm,
+`h_min` and the tolerance in chapter 3.) The
 frame arrives in chapter 1, since the first run cannot be written without
 it. The algorithm, `h_max` and `h_min` arrive in chapter 3, where the
 plant is still continuous and the linearization has just given the two

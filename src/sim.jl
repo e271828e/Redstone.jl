@@ -907,7 +907,8 @@ No [boundary zero](@ref g-boundary-zero) runs, so an event
 clock comes with the checkpoint, so the next step is the
 original's next step and the [boundary](@ref g-boundary) ordinal continues the
 original's count. A run that `t_end` ended inside a step no longer matches one
-that never ended. A fixed-step method goes on with the rest of the step, and an
+that never ended, nor does an adaptive one that a stop request ended at a
+[`t*`](@ref g-t). A fixed-step method goes on with the rest of the step, and an
 adaptive one with a step of its own choice.
 
 The checkpoint's `land_at` instants come with it too. The `land_at` keyword
@@ -1116,9 +1117,9 @@ time in force in the recording there, where it cuts its step. A replay that
 takes other steps than the recording passes the last boundary by part of a step
 where no recorded end time cuts it. An adaptive method can take others on a model
 with changed parameters, or past a `t_end` of the replay's own. The halt leaves
-the simulation `initialized`, and the mode returns to `:live`. A recording that ended in a failure replays into the failing step,
-unless the clock's limit refused that step before its drain, a `ClockLimit` with
-the reason `:range`. The replay then halts where that step would have started.
+the simulation `initialized`, and the mode returns to `:live`. A recording that
+ended in a failure replays into the failing step, unless the clock's limit
+refused that step before its drain, a `ClockLimit` with the reason `:range`. The replay then halts where that step would have started.
 [`live!`](@ref) detaches the recording earlier.
 
 An advance that a termination source ends leaves the simulation `stopped`, as in
@@ -1150,8 +1151,8 @@ finite. A header or a `from` that does not match this simulation is
 refused as `CheckpointMismatch`, and so is a `from` off the recording's clock. A
 `from` built by hand, with a time or a last drain that no run from its origin
 reaches, is refused as `ArgumentInvalid`, and a writer's [face](@ref g-face) the
-model lacks as `ReplaySchemaMismatch`. The records' own mismatches, such as `ReplayUnknownFace`, are then collected into
-one throw. Every refusal comes before any write.
+model lacks as `ReplaySchemaMismatch`. The records' own mismatches, such as
+`ReplayUnknownFace`, are then collected into one throw. Every refusal comes before any write.
 
 # Keywords
 
