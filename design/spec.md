@@ -8243,8 +8243,8 @@ its `s_update` then runs from post-transition values.
 A real-time run must keep to wall-clock time, and its trajectory must not
 depend on how fast it runs. [Pacing](#g-pacing) (the waits that hold a run to
 wall-clock time) does the first without breaking the second. This section covers
-the invariant with the wall-clock map, the burst, the wait, the diagnostics, and
-where staging and concurrency live.
+the invariant with the wall-clock map, the burst, the wait, the choice of `lead`
+and `margin`, the diagnostics, and where staging and concurrency live.
 
 #### The invariant and the wall-clock map
 
@@ -8330,8 +8330,8 @@ waits at every top. The rule compares deadlines alone, so the time a frame takes
 to compute does not enter. A slack of a thousandth of `lead` takes the rounding
 of the deadlines.
 
-A wait costs about 2 ms of a core, most of it spent spinning. Frames of 1 ms
-with a wait at each take a whole core, and bursts of 10 ms take about a fifth of
+A wait of 10 ms or more costs about 2 ms of a core, most of it spent spinning. A
+shorter one costs up to `margin`. Frames of 1 ms with a wait at each take a whole core, and bursts of 10 ms take about a fifth of
 one.
 
 **`lead`, rounded up to whole frames, is the longest an input or a control
@@ -8379,7 +8379,7 @@ resolution floor is absorbed into the calibration ([D-294][d-294]). A margin bel
 primitive's granularity defeats the spin phase's purpose.
 
 **The default `margin` is 4 ms** ([D-576][d-576]), the most that a wait oversleeps on
-that machine in the ordinary course. A wait sleeps most of the time it covers, so
+the dev machine in the ordinary course. A wait sleeps most of the time it covers, so
 the overshoot the margin has to cover is the long request's ([D-480][d-480]). That is
 about 3 ms with the display off, and the rounding of the request can add almost 1 ms.
 Anything larger spends more core in the spin phase and guards only against rare
@@ -8436,13 +8436,13 @@ The choice of `lead` follows from them:
 - `lead = 0` suits a hardware-in-the-loop run and one that needs each frame on
   time.
 - The default of 10 ms suits other runs.
-- A larger `lead` costs less, and an input can sit for longer.
-- With frames shorter than 10 ms, a `lead` between 0 and 10 ms costs much of a
-  core and still runs frames early. At or below `margin` it costs as much as
-  `lead = 0`.
+- A longer time between two waits costs less, and an input can sit for longer. A
+  `lead` of up to one frame changes nothing.
+- A `lead` that spans two frames or more in under 10 ms costs more than the
+  default and still runs frames early. Where it spans `margin` or less, it takes
+  the whole core that `lead = 0` takes.
 
-A run raises `margin` only where its waits land late on an otherwise idle
-machine.
+`margin` is there for a machine that the default does not fit.
 
 #### Diagnostics
 

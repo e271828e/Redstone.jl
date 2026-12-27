@@ -1,7 +1,8 @@
 # The load of a paced loop and the lateness of its frames, over `lead` and `margin`, by the shipped pacer.
-# `grid` crosses the two, and `default` sets a margin of 3 ms against 4 ms. The label only marks the rows,
+# `grid` crosses the two, and `default` sets a margin of 3 ms against 4 ms, and `lead`
+# varies the lead at 4 ms over several frame lengths. The label only marks the rows,
 # as with the state of the display. From the repo's root, on a quiet machine:
-#     julia --project=test <this file> grid|default <label> [seconds a run, 2] [passes, 2]
+#     julia --project=test <this file> grid|default|lead <label> [seconds a run, 2] [passes, 2]
 include("../../20261226_frame_removal/probes/models.jl")
 import Redstone: Simulation, init!, run!, set, Pacer, _run_body!, _bind_policy
 const SET, TAG = ARGS[1], ARGS[2]
@@ -48,14 +49,16 @@ function cell(sim, dt, lead, margin, busy, secs; show = true)
         " | all frames min", r(minimum(LATE)), " max", r(maximum(LATE)), " | waits ", PACER[].waits, " reanch ", PACER[].reanchors)
 end
 mk(ms) = Simulation(Group((; c = VdP(), s = Stamper()); input_wires = ("f" => "c/f",)); Δt_frame = ms // 1000)
-const SIMS = Dict(ms => mk(ms) for ms in (1, 5, 20))
+const SIMS = Dict(ms => mk(ms) for ms in (1, 3, 5, 8, 20))
 # (frame in ms, lead in ms, margin in ms, compute time of a frame in ms)
 const GRID = vcat([(1, l, m, 0.0) for l in (0, 2, 3, 4, 5, 10, 20, 50) for m in (0, 3, Inf)],
                   [(ms, 0, m, 0.0) for ms in (5, 20) for m in (0, 3, 4, Inf)],
                   [(1, l, m, 0.5) for l in (0, 5, 10, 20) for m in (0, 3)])
 const DEFAULT = [(ms, l, m, b) for (ms, l, b) in ((1, 10, 0.0), (1, 10, 0.37), (5, 0, 0.0), (20, 0, 0.0)) for m in (3, 4)]
-const cells = SET == "grid" ? GRID : DEFAULT
-for ms in (1, 5, 20); cell(SIMS[ms], ms/1000, 0.01, 0.003, 0.0, 0.3; show = false); end
+const LEAD = vcat([(1, l, 4, 0.0) for l in (3, 4, 8, 9, 10)], [(3, l, 4, 0.0) for l in (0, 4)],
+                  [(5, l, 4, 0.0) for l in (0, 3, 9, 10)], [(8, l, 4, 0.0) for l in (0, 4)], [(20, l, 4, 0.0) for l in (0, 10)])
+const cells = SET == "grid" ? GRID : SET == "lead" ? LEAD : DEFAULT
+for ms in (1, 3, 5, 8, 20); cell(SIMS[ms], ms/1000, 0.01, 0.003, 0.0, 0.3; show = false); end
 for pass in 1:PASSES
     println("pass ", pass)
     for (ms, l, m, b) in (isodd(pass) ? cells : reverse(cells))

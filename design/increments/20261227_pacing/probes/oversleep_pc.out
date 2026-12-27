@@ -1,0 +1,41 @@
+2026-12-27, a Windows 11 PC (Ryzen 5800X3D, high performance), over SSH with no window
+x86_64-w64-mingw32, Julia 1.13.5, 16 threads, kernel NT
+Windows 10.0.26200
+default   request  2 ms  min  12.52  median  13.54  p95  14.32  worst   14.4  past 3 ms 300  past 4 ms 300
+default   request  7 ms  min   7.96  median   8.54  p95   9.26  worst   9.52  past 3 ms 300  past 4 ms 300
+default   request 17 ms  min  11.46  median  14.05  p95  14.97  worst  15.53  past 3 ms 300  past 4 ms 300
+timeBeginPeriod(1) returned 0 (0 is success)
+1 ms      request  2 ms  min   0.32  median   1.01  p95   1.51  worst   2.76  past 3 ms   0  past 4 ms   0
+1 ms      request  7 ms  min   0.02  median   1.31  p95   1.85  worst   2.15  past 3 ms   0  past 4 ms   0
+1 ms      request 17 ms  min   0.38  median   1.38  p95   1.99  worst   2.33  past 3 ms   0  past 4 ms   0
+restored  request  2 ms  min  12.99  median  13.75  p95  14.08  worst  14.38  past 3 ms 300  past 4 ms 300
+restored  request  7 ms  min   8.12  median   8.77  p95   9.07  worst   9.13  past 3 ms 300  past 4 ms 300
+restored  request 17 ms  min  13.84  median  14.66  p95  15.07  worst  15.25  past 3 ms 300  past 4 ms 300
+
+The same PC on 2026-12-27, in a PowerShell window of a Remote Desktop session, the window visible
+x86_64-w64-mingw32, Julia 1.13.5, 16 threads, kernel NT
+Windows 10.0.26200
+default   request  2 ms  min  13.22  median  13.84  p95  14.26  worst  14.53  past 3 ms 300  past 4 ms 300
+default   request  7 ms  min   8.08  median   8.82  p95   9.21  worst    9.4  past 3 ms 300  past 4 ms 300
+default   request 17 ms  min  13.47  median  14.75  p95  15.15  worst  15.51  past 3 ms 300  past 4 ms 300
+timeBeginPeriod(1) returned 0 (0 is success)
+1 ms      request  2 ms  min   0.01  median   1.01  p95   1.52  worst   1.83  past 3 ms   0  past 4 ms   0
+1 ms      request  7 ms  min   0.99  median   1.07  p95   1.59  worst   2.08  past 3 ms   0  past 4 ms   0
+1 ms      request 17 ms  min   0.62  median   1.52  p95   1.82  worst   2.29  past 3 ms   0  past 4 ms   0
+restored  request  2 ms  min  13.46  median  13.97  p95  14.11  worst  14.26  past 3 ms 300  past 4 ms 300
+restored  request  7 ms  min    8.3  median   8.84  p95   9.11  worst   9.34  past 3 ms 300  past 4 ms 300
+restored  request 17 ms  min   1.43  median  14.76  p95  15.17  worst   16.3  past 3 ms 299  past 4 ms 299
+
+The same with the window minimized
+x86_64-w64-mingw32, Julia 1.13.5, 16 threads, kernel NT
+Windows 10.0.26200
+default   request  2 ms  min  13.31  median  13.77  p95  14.12  worst  14.41  past 3 ms 300  past 4 ms 300
+default   request  7 ms  min   7.77  median   8.74  p95   9.17  worst    9.4  past 3 ms 300  past 4 ms 300
+default   request 17 ms  min  14.08  median  14.65  p95  14.93  worst  15.44  past 3 ms 300  past 4 ms 300
+timeBeginPeriod(1) returned 0 (0 is success)
+1 ms      request  2 ms  min  13.42  median  13.68  p95  14.08  worst  14.28  past 3 ms 300  past 4 ms 300
+1 ms      request  7 ms  min   8.11  median   8.74  p95   9.26  worst   9.44  past 3 ms 300  past 4 ms 300
+1 ms      request 17 ms  min  13.48  median  14.64  p95  14.97  worst  15.36  past 3 ms 300  past 4 ms 300
+restored  request  2 ms  min   1.02  median  13.68  p95  14.09  worst  14.32  past 3 ms 299  past 4 ms 299
+restored  request  7 ms  min   8.29  median    8.7  p95   9.15  worst    9.6  past 3 ms 300  past 4 ms 300
+restored  request 17 ms  min  13.87  median  14.69  p95   15.1  worst  15.36  past 3 ms 300  past 4 ms 300

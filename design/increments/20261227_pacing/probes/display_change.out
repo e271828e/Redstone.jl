@@ -1,0 +1,44 @@
+2026-12-27. The rows say `display on` from 11:11:16, but the display went off again at 11:11:28, by the log at
+the end, during the first process that they mark. Its first pass has the display on and all later rows off.
+The kernel refused `task_policy_set` with code 4, so `latency tier 0` tested nothing.
+idle 2170 s
+2026-12-27 11:09:38 +0100 Notification        	Display is turned off                                                      	          
+11:10  up 12 days, 22:18, 10 users, load averages: 2.20 2.44 2.71
+display off  as is              request  2 ms  median   1.79  p95   1.82  worst   1.83  past 3 ms   0
+display off  as is              request  7 ms  median   3.05  p95   3.07  worst   3.12  past 3 ms 105
+display off  as is              request 17 ms  median   3.05  p95   3.09  worst   8.12  past 3 ms 113
+activity token ok
+display off  latency activity   request  2 ms  median   1.79  p95   1.81  worst   1.84  past 3 ms   0
+display off  latency activity   request  7 ms  median   3.04  p95   3.06  worst   3.07  past 3 ms 112
+display off  latency activity   request 17 ms  median   3.05  p95   3.07  worst   3.11  past 3 ms 102
+display off  activity ended     request  2 ms  median    1.8  p95   1.82  worst   1.85  past 3 ms   0
+display off  activity ended     request  7 ms  median   3.05  p95   3.08  worst    3.1  past 3 ms 109
+display off  activity ended     request 17 ms  median   3.05  p95   3.07  worst   3.08  past 3 ms 107
+display off  as is              request  2 ms  median   1.79  p95    1.8  worst   1.83  past 3 ms   0
+display off  as is              request  7 ms  median   3.04  p95   3.06  worst   3.07  past 3 ms 107
+display off  as is              request 17 ms  median   3.05  p95   3.08  worst    3.1  past 3 ms 113
+task_policy_set returned 4
+display off  latency tier 0     request  2 ms  median   1.79  p95   1.81  worst   1.83  past 3 ms   0
+display off  latency tier 0     request  7 ms  median   3.04  p95   3.07  worst   3.09  past 3 ms 105
+display off  latency tier 0     request 17 ms  median   3.05  p95   3.07  worst    3.1  past 3 ms 121
+display on  as is              request  2 ms  median   1.41  p95   1.43  worst   1.45  past 3 ms   0
+display on  as is              request  7 ms  median   2.04  p95   2.06  worst   2.07  past 3 ms   0
+display on  as is              request 17 ms  median   2.04  p95   2.07  worst   8.05  past 3 ms   3
+activity token ok
+display on  latency activity   request  2 ms  median   1.79  p95   1.81  worst   1.84  past 3 ms   0
+display on  latency activity   request  7 ms  median   3.04  p95   3.06  worst   3.09  past 3 ms 112
+display on  latency activity   request 17 ms  median   3.04  p95   3.07  worst   3.11  past 3 ms 108
+display on  activity ended     request  2 ms  median   1.79  p95   1.81  worst   1.83  past 3 ms   0
+display on  activity ended     request  7 ms  median   3.04  p95   3.07  worst   3.09  past 3 ms 117
+display on  activity ended     request 17 ms  median   3.04  p95   3.06  worst   3.09  past 3 ms 109
+display on  as is              request  2 ms  median   1.79  p95   1.82  worst   1.83  past 3 ms   0
+display on  as is              request  7 ms  median   3.04  p95   3.07  worst   3.08  past 3 ms 123
+display on  as is              request 17 ms  median   3.04  p95   3.06  worst   3.08  past 3 ms 103
+task_policy_set returned 4
+display on  latency tier 0     request  2 ms  median   1.79  p95   1.81  worst   1.84  past 3 ms   0
+display on  latency tier 0     request  7 ms  median   3.04  p95   3.06  worst   3.08  past 3 ms 108
+display on  latency tier 0     request 17 ms  median   3.04  p95   3.07  worst   3.14  past 3 ms 107
+2026-12-27 11:09:36 +0100 Notification        	Display is turned on                                                       	          
+2026-12-27 11:09:38 +0100 Notification        	Display is turned off                                                      	          
+2026-12-27 11:11:16 +0100 Notification        	Display is turned on                                                       	          
+2026-12-27 11:11:28 +0100 Notification        	Display is turned off                                                      	          

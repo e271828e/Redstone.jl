@@ -1201,14 +1201,13 @@ waits at every frame.
 
 Of the two keywords that shape the waits, `lead` is the one to choose. `0` suits
 hardware in the loop and exact frame timing, and takes a whole core where frames
-are no longer than `margin`. The default suits other runs. A larger `lead` takes
-less processor time and lets an input wait longer. With frames shorter than
-10 ms, a `lead` between `0` and 10 ms takes much of a core and still runs frames
-early.
+span no more than `margin` on the wall clock. The default suits other runs. A
+`lead` of more frames takes less processor time and lets an input wait longer.
+One that rounds up to two frames or more in under 10 ms takes more processor
+time than the default, up to a whole core, and still runs frames early.
 
 `margin` covers how late the system wakes a sleeping thread, and its default
-suits nearly every run. Raise it only where waits end late on an otherwise idle
-machine.
+suits nearly every run. A larger one takes more processor time.
 
 With fewer threads than rostered devices plus one, the loop reports
 `ThreadBudget` into its cell.

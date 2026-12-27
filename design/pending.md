@@ -261,14 +261,20 @@ breaking user code, and each may benefit from user feedback first.
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
 
-- **A timer of 1 ms for a paced run on Windows** (§10.7, D-576). By default a Windows
-  runner's `sleep` overshot by more than 3 ms in about half of the calls, and by up to
-  17 ms, so the 4 ms of `margin` do not cover a wait there. After `timeBeginPeriod(1)` the
-  worst was 3.04 ms. A paced run is to make that request as it starts and release it on
-  every way out. Not started. The figures come from a virtual machine, so they are first
-  checked on a Windows PC, with the window minimized too. The script and its output are
-  `oversleep_ci.jl` and `oversleep_ci.out` in
-  `design/increments/20261227_pacing/probes/`.
+- **A timer of 1 ms for a paced run on Windows** (§10.7, D-576). By default `sleep` on a
+  Windows PC overshot by more than 4 ms at every call, and by up to 15.5 ms, so the 4 ms of
+  `margin` do not cover a wait there. After `timeBeginPeriod(1)` the worst was 2.76 ms. A
+  Windows runner gave 17 and 3.04 ms. A paced run is to make that request as it starts and
+  release it on every way out. It lands before the push of D-576, whose docs hold only with
+  it. Windows 11 accepted the request and ignored it while the terminal's window was
+  minimized, so a second call has to opt the process out of that. Not started. First that
+  call is checked on the PC. The script is
+  `oversleep_ci.jl` in `design/increments/20261227_pacing/probes/`, with the outputs
+  `oversleep_ci.out` and `oversleep_pc.out`.
+- **How late a wait ends** (§10.7). The pacer's record does not show it. The deadline is
+  booked before the wait, `waited` mixes the lateness in, and `overruns` moves only where it
+  reaches the next frame top. So nobody can tell from a run that its `margin` is too small.
+  Not started, and it needs a ruling on what the record gains.
 - **A cheaper quiet publication** (§11.2, §11.8). Each writer's status holds two sets of
   counts, a counter per kind in each, and every publication copies and compares them with
   nothing to report. One more kind took about 15 ns a frame of a light model. The loop

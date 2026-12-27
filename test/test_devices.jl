@@ -1012,13 +1012,14 @@ function _test_devices_2()
         @test book_deadline!(pacer, cell, 0.035, τ₀) ≈ τ₀ + 0.001 + 0.03   # the deadline itself
     end
 
-    @testset "run! takes the lead, 10 ms by default (§10.7, D-573)" begin
+    @testset "run! takes the lead, 10 ms by default, and a margin of 4 ms (§10.7, D-573, D-576)" begin
         sim = warm_staller()
         records = map(((;), (lead = 0,))) do lead
             init!(sim, set(u = (in = 0.0,)))
             run!(sim; t_end = 0.5, pace = 10, lead...)   # fifty frames of 1 ms
             latest(sim).status.pacer
         end
+        @test margin(sim) == 0.004               # the default of `run!`, which overwrites `Control`'s
         # A hiccup turns a wait into an overrun. The last top ends the run ahead of its wait.
         @test records[1].waits ≤ 4               # whatever the machine does
         @test records[1].waits == 4 || records[1].overruns > 0

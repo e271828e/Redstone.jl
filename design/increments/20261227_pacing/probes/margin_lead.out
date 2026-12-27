@@ -1,0 +1,17 @@
+2026-12-27, a margin of 4 ms, a quiet machine, display: turned on; lead <label> 2 1
+pass 1
+margin4 dt  1 busy    0.0 lead    3.0 margin    4.0 | load  99.73% | wake late med    0.0 p95   0.01 max   0.01 | all frames min   -2.0 max   0.01 | waits 666 reanch 0
+margin4 dt  1 busy    0.0 lead    4.0 margin    4.0 | load  99.86% | wake late med    0.0 p95   0.01 max   0.02 | all frames min   -3.0 max   0.02 | waits 499 reanch 0
+margin4 dt  1 busy    0.0 lead    8.0 margin    4.0 | load  29.53% | wake late med    0.0 p95    0.0 max   0.01 | all frames min   -7.0 max   0.01 | waits 249 reanch 0
+margin4 dt  1 busy    0.0 lead    9.0 margin    4.0 | load  25.27% | wake late med    0.0 p95    0.0 max   0.01 | all frames min   -8.0 max   0.01 | waits 222 reanch 0
+margin4 dt  1 busy    0.0 lead   10.0 margin    4.0 | load  21.53% | wake late med    0.0 p95    0.0 max   0.01 | all frames min   -9.0 max   0.01 | waits 199 reanch 0
+margin4 dt  3 busy    0.0 lead    0.0 margin    4.0 | load  99.91% | wake late med    0.0 p95    0.0 max   0.01 | all frames min    0.0 max   0.01 | waits 666 reanch 0
+margin4 dt  3 busy    0.0 lead    4.0 margin    4.0 | load  43.66% | wake late med    0.0 p95    0.0 max   0.01 | all frames min   -3.0 max   0.01 | waits 333 reanch 0
+margin4 dt  5 busy    0.0 lead    0.0 margin    4.0 | load   54.7% | wake late med    0.0 p95    0.0 max    0.0 | all frames min    0.0 max    0.0 | waits 399 reanch 0
+margin4 dt  5 busy    0.0 lead    3.0 margin    4.0 | load  54.71% | wake late med    0.0 p95    0.0 max    0.0 | all frames min    0.0 max    0.0 | waits 399 reanch 0
+margin4 dt  5 busy    0.0 lead    9.0 margin    4.0 | load  21.33% | wake late med    0.0 p95    0.0 max   0.01 | all frames min   -5.0 max   0.01 | waits 199 reanch 0
+margin4 dt  5 busy    0.0 lead   10.0 margin    4.0 | load  21.72% | wake late med    0.0 p95   0.01 max   0.01 | all frames min   -5.0 max   0.01 | waits 199 reanch 0
+margin4 dt  8 busy    0.0 lead    0.0 margin    4.0 | load  30.04% | wake late med    0.0 p95   0.01 max   0.02 | all frames min    0.0 max   0.02 | waits 249 reanch 0
+margin4 dt  8 busy    0.0 lead    4.0 margin    4.0 | load  29.87% | wake late med    0.0 p95   0.01 max   0.01 | all frames min    0.0 max   0.01 | waits 249 reanch 0
+margin4 dt 20 busy    0.0 lead    0.0 margin    4.0 | load  10.18% | wake late med    0.0 p95   0.01 max   0.02 | all frames min    0.0 max   0.02 | waits 99 reanch 0
+margin4 dt 20 busy    0.0 lead   10.0 margin    4.0 | load  10.08% | wake late med    0.0 p95    0.0 max   0.01 | all frames min    0.0 max   0.01 | waits 99 reanch 0
