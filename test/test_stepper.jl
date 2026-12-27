@@ -15,7 +15,7 @@ requested_bouncer() = Group((; b = Bouncer(1.0, 0.07), r = requested(false, "nev
 # leaves real scratch for the Model to discard, and under `poison` it fills a
 # rejected trial with `NaN`. It fills the accepted trial of attempt `spoil` with
 # `Inf`. It carries its proposal and its attempt count
-# across a frame top, so a restore that dropped them would move the schedule.
+# across an advance's end, so a restore that dropped them would move the schedule.
 # Under `record` it keeps the clock and the state each attempt found at its
 # start, each accepted length, and the attempt count at which each
 # discontinuity notice arrived, and it throws past 10 000 attempts, so a loop
@@ -140,22 +140,21 @@ function dense!(stepper::RecordedStepper, x̂, ẋ₁, θ::Float64, h′)
 end
 
 # A recharger whose `q = 1 - exp(-t)` crosses 0.47 at -ln 0.53 and 0.49 at
-# -ln 0.51, both inside the step from 0.6 to 0.7 s at a 0.1 s frame, and its
+# -ln 0.51, both inside the step from 0.6 to 0.7 s at a 0.1 s bound, and its
 # own reset at 0.6 only past 0.9 s. Its flow is a function of the state alone,
 # `recharger_flow`.
 recharger_stamped() = Group((; src = Recharger(), a = Stamper(0.47), b = Stamper(0.49));
                             local_wires = ("src/q" => "a/sig", "src/q" => "b/sig"))
 recharger_flow(x) = [1.0 - x[1]]
 
-# The closed loop beside a counter due at 3/32 s, off the 1/8 s frame tops: the
-# plant's derivative reads a cell the sweep computes from its state, and every
+# The closed loop beside a counter due every 3/32 s: the plant's derivative reads a cell the sweep computes from its state, and every
 # period is dyadic, so a clock written as the clock plus a length is exact.
 seam_rig() = Group((plant = Plant(), ctl = Gain(4.0), sum = Sum(), a = TickCounter());
                    local_wires = ("ctl/out" => "plant/u", "sum/e" => "ctl/e",
                                   "plant/y" => "sum/b"),
                    input_wires = "ref" => "sum/a",
                    sample_times = (; a = Absolute(3//32)))
-seam_sim(algorithm) = Simulation(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
+seam_sim(algorithm) = Simulation(seam_rig(); h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
 
 # A sawtooth whose stamper crosses inside a step, and whose own wrap does too: a
 # model with localized events.
@@ -163,9 +162,9 @@ stamped() = Group((; src = Sawtooth(1.0), s = Stamper(0.315)); local_wires = ("s
 
 function test_stepper()
     @testset "the method is a deployment binding by instance, RK4() the default (§10.2, D-442, D-449)" begin
-        sim = Simulation(feedback_model(); Δt_frame = 1//100)
+        sim = Simulation(feedback_model(); h_max = 1//100)
         @test sim.model.stepper isa RKStepper{RK4,Float64}
-        heun_sim = Simulation(feedback_model(); Δt_frame = 1//100, algorithm = Heun())
+        heun_sim = Simulation(feedback_model(); h_max = 1//100, algorithm = Heun())
         @test heun_sim.model.stepper isa RKStepper{Heun,Float64}
         @test sim.model.deployment.algorithm == RK4() && heun_sim.model.deployment.algorithm == Heun()
         @test sim.model.deployment != heun_sim.model.deployment
@@ -176,7 +175,7 @@ function test_stepper()
         # the type form included, not deep in a MethodError
         for bad in (4, Int, RK4, Heun)
             d = only(diagnostics(failure(() ->
-                Simulation(feedback_model(); Δt_frame = 1//100, algorithm = bad))))
+                Simulation(feedback_model(); h_max = 1//100, algorithm = bad))))
             @test d isa DeploymentInvalid && d.parameter === :algorithm &&
                   d.reason === :range && d.value === bad
         end
@@ -188,62 +187,56 @@ function test_stepper()
         # Each service builds two scratches from the model's deployment, and an
         # `init!` at a `Dual` a nominal one for the held cells.
         algorithm = Tallied(Ref(0))
-        model = Model(fed(Pendulum(), :u); Δt_frame = 1//10, algorithm)
+        model = Model(fed(Pendulum(), :u); h_max = 1//10, algorithm)
         @test algorithm.binds[] == 1
         @test trim!(model, u_problem(); baseline = pend_base()).converged
         @test linearize(model, taps(x = (θ = get_state("c", :θ),),
                                     u = (in = get_input("", :in),))) isa Linearization
         @test algorithm.binds[] == 1
-        dual = Model(lin_sampled(), D8; Δt_frame = 1//10, Δt_base = 1//10, algorithm)
+        dual = Model(lin_sampled(), D8; h_max = 1//10, Δt_base = 1//10, algorithm)
         @test algorithm.binds[] == 2
         init!(dual, lin_sampled_point())
-        frame!(dual, 1)
+        step!(dual)
         @test algorithm.binds[] == 2
     end
 
-    @testset "h_max bounds the step, divides nothing, and is recorded resolved against the frame (§9.2, §10.5, D-449)" begin
+    @testset "h_max is required, exact, positive and finite, divides nothing, and is held as given (§9.2, §10.5, D-449)" begin
         feedback_build = build(feedback_model())
         multirate_build = build(MultiRate())   # discrete work: three rows
         refused(; kw...) = diagnostics(failure(() -> Deployment(multirate_build;
-                                                              merge((; Δt_base = 1//500), NamedTuple(kw))...)))
-        # No bound, a bound at the frame and one above it are one trajectory, so
-        # they deploy as one value, the bound resolved to the frame.
-        unbounded = Deployment(feedback_build; Δt_frame = 1//100)
-        for spelled in (Deployment(feedback_build; Δt_frame = 1//100, h_max = 1//100),
-                        Deployment(feedback_build; Δt_frame = 1//100, h_max = 1//50),
-                        Deployment(feedback_build; Δt_frame = 1//100, h_max = 7))
-            @test spelled == unbounded && hash(spelled) == hash(unbounded)
-            @test spelled.h_max === unbounded.h_max === 1//100
+                                                              merge((; h_max = 1//500, Δt_base = 1//500), NamedTuple(kw))...)))
+        # Required under every method, whatever is due.
+        for kw in ((;), (; algorithm = BS3(), h_min = 1//10^6)), root in (feedback_build, multirate_build)
+            d = only(diagnostics(failure(() -> Deployment(root; Δt_base = 1//500, kw...))))
+            @test d isa DeploymentInvalid && d.parameter === :h_max && d.reason === :missing
         end
-        # A bound below the frame is a different deployment.
-        bounded = Deployment(feedback_build; Δt_frame = 1//100, h_max = 1//400)
-        @test bounded.h_max === 1//400 && bounded != unbounded
-        # A bound need divide nothing: with discrete work, `Δt_frame = 1//500`,
-        # `Δt_base = 1//300` and `h_max = 3//2000` deploy, the bound a ratio of
-        # the unit `gcd(1//500, 1//300) = 1//1500`.
-        deployment = Deployment(multirate_build; Δt_frame = 1//500, Δt_base = 1//300,
-                                h_max = 3//2000)
-        @test (deployment.lattice.frame, deployment.lattice.base, deployment.lattice.bound) ==
-              (3, 5, 9//4)
-        # `h_max` is a premise of its own, exact, positive and finite.
-        d = only(refused(Δt_frame = 1//500, h_max = 0.001))
+        # Two bounds are two deployments, past the longest span too.
+        bounds = [Deployment(multirate_build; Δt_base = 1//500, h_max) for h_max in (1//2000, 1, 7)]
+        @test [deployment.h_max for deployment in bounds] == [1//2000, 1, 7]
+        @test allunique(bounds) && allunique(hash.(bounds))
+        @test Deployment(multirate_build; Δt_base = 1//500, h_max = 1) == bounds[2]
+        # A bound need divide nothing.
+        deployment = Deployment(multirate_build; Δt_base = 1//300, h_max = 1//400)
+        grid = _grid(deployment.h_max, deployment.Δt_base, deployment.schedule.rows, false)
+        @test (grid.unit, grid.bound) == (1//300, 3//4)
+        d = only(refused(h_max = 0.001))
         @test d isa DeploymentInvalid && d.parameter === :h_max && d.reason === :inexact &&
               d.value === 0.001
         for bad in (0, -1//500, 1//0)
-            d = only(refused(Δt_frame = 1//500, h_max = bad))
+            d = only(refused(h_max = bad))
             @test d.parameter === :h_max && d.reason === :range && d.value == bad
         end
-        d = only(refused(Δt_frame = 1//500, h_max = "1//1000"))
+        d = only(refused(h_max = "1//1000"))
         @test d.parameter === :h_max && d.reason === :not_a_quantity
         # `Δt_base` is a premise of its own, positive and finite (D-445).
         for bad in (0, -1//300, 1//0)
-            d = only(refused(Δt_frame = 1//500, Δt_base = bad))
+            d = only(refused(Δt_base = bad))
             @test d.parameter === :Δt_base && d.reason === :range && d.value == bad
         end
         # Every check whose premise holds runs (D-229): a bound's fault skips
         # nothing, since the anchor loop reads `Δt_base` alone.
         @test Set((d.parameter, d.reason)
-                  for d in refused(Δt_frame = 1//500, Δt_base = 3//250, h_max = 0)) ==
+                  for d in refused(Δt_base = 3//250, h_max = 0)) ==
               Set([(:h_max, :range), (:Δt_base, :anchor_period)])
     end
 
@@ -258,7 +251,7 @@ function test_stepper()
         Acl = A - B * k * SVector(1.0, 0.0)'
         exact(t) = exp(Acl * t) * (Acl \ (B * k * r)) - Acl \ (B * k * r)
         function final_error(algorithm, h)
-            sim = Simulation(feedback_model(; k, ω, ζ); Δt_frame = h, algorithm)
+            sim = Simulation(feedback_model(; k, ω, ζ); h_max = h, algorithm)
             init!(sim, set(u = (ref = r,)))
             run!(sim; t_end = 2.0)
             norm(state(sim, "plant").q - exact(2.0))
@@ -277,7 +270,7 @@ function test_stepper()
         # method, sets the error.
         model = Group((; src = Sawtooth(1.0), s = Stamper(0.315));
                       local_wires = ("src/q" => "s/sig",))
-        sim = Simulation(model; Δt_frame = 1//10, algorithm = Heun())
+        sim = Simulation(model; h_max = 1//10, algorithm = Heun())
         init!(sim)
         run!(sim; t_end = 0.5)
         @test modes(sim, "s").count == 1
@@ -290,7 +283,7 @@ function test_stepper()
         stamp_error(h) = begin
             rotor_model = Group((; src = Rotor(; ω = 1.0, r₀ = SVector(-1.0, 0.0)), s = Stamper(-0.5));
                                 local_wires = ("src/c" => "s/sig",))
-            rotor_sim = Simulation(rotor_model; Δt_frame = h, algorithm = Heun())
+            rotor_sim = Simulation(rotor_model; h_max = h, algorithm = Heun())
             init!(rotor_sim)
             run!(rotor_sim; t_end = 1.5)
             @test modes(rotor_sim, "s").count == 1
@@ -300,47 +293,47 @@ function test_stepper()
         @test coarse_error < 5e-3
         @test 10 < coarse_error / fine_error < 24               # h²: ×16 over two halvings
 
-        # The frame-top claims never depended on the method: an epoch-caused edge
+        # The claims at a step's end never depended on the method: an epoch-caused edge
         # falls through to fire at the indexed grid time bitwise under Heun too.
-        fed_sim = Simulation(fed(Stamper(0.5), "sig"); Δt_frame = 1//10, algorithm = Heun())
+        fed_sim = Simulation(fed(Stamper(0.5), "sig"); h_max = 1//10, algorithm = Heun())
         init!(fed_sim, set(u = (in = 0.0,)))
         step!(fed_sim; t_plus = 0.3)
-        stage!(fed_sim, "in" => 1.0)                   # frame 4's drain, at its frame top
+        stage!(fed_sim, "in" => 1.0)                   # the fourth step's drain
         step!(fed_sim; t_plus = 0.3)
-        @test modes(fed_sim, "c").t_fired == Float64(4 * fed_sim.model.deployment.Δt_frame)
+        @test modes(fed_sim, "c").t_fired === 0.4
     end
 
     @testset "gate 4: the second backend holds the §9.8 invariant" begin
-        sim = Simulation(feedback_model(); Δt_frame = 1//1000, algorithm = Heun())
+        sim = Simulation(feedback_model(); h_max = 1//1000, algorithm = Heun())
         init!(sim, set(u = (ref = 0.0,)))
         integrate!(sim.model, 1e-3)
         @test allocated_bytes(integrate!, sim.model, 1e-3) == 0
-        # The localizing frame allocates exactly its two boundaries' publications,
-        # the t* one's and the frame top's — the framework-side carve-out (§9.8,
+        # The localizing step allocates exactly its two boundaries' publications,
+        # the t* one's and its end's — the framework-side carve-out (§9.8,
         # §11.2) — as under RK4 (gate 3).
-        bouncer_sim = Simulation(single(Bouncer(1.0, 0.07)); Δt_frame = 1//10, algorithm = Heun())
+        bouncer_sim = Simulation(single(Bouncer(1.0, 0.07)); h_max = 1//10, algorithm = Heun())
         init!(bouncer_sim; log_signals = false, log_status = false)
         publish_bytes = allocated_bytes(publish!, bouncer_sim)
         none_ignored = String[]             # the advance's argument (D-260, D-547)
         hooks = LoopHooks(bouncer_sim, nothing, none_ignored)
-        init!(bouncer_sim; log_signals = false, log_status = false); frame!(bouncer_sim.model, 1, hooks)   # warm the localizing frame
+        init!(bouncer_sim; log_signals = false, log_status = false); step!(bouncer_sim.model, hooks)   # warm the localizing step
         init!(bouncer_sim; log_signals = false, log_status = false)
-        @test allocated_bytes(frame!, bouncer_sim.model, 1, hooks) == 2 * publish_bytes
+        @test allocated_bytes(step!, bouncer_sim.model, hooks) == 2 * publish_bytes
         # One honoured requester adds the scan of its buffer and no allocation
         # (§13.5, D-316).
-        requested_sim = Simulation(requested_bouncer(); Δt_frame = 1//10, algorithm = Heun())
+        requested_sim = Simulation(requested_bouncer(); h_max = 1//10, algorithm = Heun())
         init!(requested_sim; log_signals = false, log_status = false)
         requested_bytes = allocated_bytes(publish!, requested_sim)
         requested_hooks = LoopHooks(requested_sim, nothing, none_ignored)
-        init!(requested_sim; log_signals = false, log_status = false); frame!(requested_sim.model, 1, requested_hooks)
+        init!(requested_sim; log_signals = false, log_status = false); step!(requested_sim.model, requested_hooks)
         init!(requested_sim; log_signals = false, log_status = false)
-        @test allocated_bytes(frame!, requested_sim.model, 1, requested_hooks) == 2 * requested_bytes
+        @test allocated_bytes(step!, requested_sim.model, requested_hooks) == 2 * requested_bytes
     end
 
     @testset "the second backend is generic over the scalar (§7.2)" begin
-        dual_model = Model(feedback_model(), D8; Δt_frame = 1//1000, algorithm = Heun())
+        dual_model = Model(feedback_model(), D8; h_max = 1//1000, algorithm = Heun())
         init!(dual_model, set(u = (ref = D8(0.7),)))
-        frames!(dual_model, 50)                # `run!` to 0.05
+        steps!(dual_model, 50)                # `run!` to 0.05
         @test state(dual_model, "plant").q isa SVector{2,D8}
     end
 
@@ -352,14 +345,14 @@ function test_seam_protocol()
     @testset "a rejected attempt leaves no trace: the retry starts from the step's start, and the run publishes the unrejected one bit for bit (§10.2, §10.3, D-452)" begin
         # Every third attempt is rejected and retried at the same length. The
         # rejected attempts ran both stages, so the state buffer, the clock and
-        # the table held their scratch; the drain at frame 3 makes that frame's
+        # the table held their scratch; the drain at step 5 makes that step's
         # first attempt read a written table, and every later step's a fresh one.
         plain, rejecting = seam_sim(Scheduled(1/16)), seam_sim(Scheduled(1/16; every = 3))
         for sim in (plain, rejecting)
             init!(sim, set(u = (ref = 0.7,)))
-            step!(sim; frames = 2)
+            step!(sim; steps = 4)
             stage!(sim, "ref" => 1.0)
-            step!(sim; frames = 6)
+            step!(sim; steps = 14)
         end
         stepper = rejecting.model.stepper
         @test length(stepper.lengths) == plain.model.stepper.attempts ≥ 2 * stepper.attempts ÷ 3
@@ -371,8 +364,8 @@ function test_seam_protocol()
         @test same_snapshots(logged_cells(rejecting), logged_cells(plain))
         @test state(rejecting, "plant").q === state(plain, "plant").q
         # A model with localized events: the rejections land in whole steps and
-        # in the steps shaped from `t*` alike.
-        localized = [Simulation(stamped(); Δt_frame = 1//10, h_min = 1//2^20, algorithm) for algorithm in
+        # in the substeps from a `t*` alike.
+        localized = [Simulation(stamped(); h_max = 1//10, h_min = 1//2^20, algorithm) for algorithm in
                      (Scheduled(1/40), Scheduled(1/40; every = 3))]
         for sim in localized
             init!(sim)
@@ -380,20 +373,19 @@ function test_seam_protocol()
         end
         @test modes(localized[1], "s").t_fired ≈ 0.315 atol = 1e-6
         @test same_snapshots(logged_cells(localized[2]), logged_cells(localized[1]))
-        # A retry from `t*` never passes the end of its span (D-446, D-460).
-        # Over dyadic periods the stamper's `t*` ends step 11, and the span's
-        # rest to 3/8 takes two equal steps. Attempt 12, the first of them, is
-        # rejected for four times its length, and the retry is shaped back to
-        # the span's end, one step where the straight run takes two.
-        straight, grown = [Simulation(stamped(); Δt_frame = 1//8, h_min = 1//2^20, algorithm) for algorithm in
+        # A retry from `t*` never passes the end of its step (D-446, D-460). Over
+        # dyadic lengths the stamper's `t*` cuts step 11, whose end is 11/32.
+        # Attempt 12, the rest of it, is rejected for four times its length, and
+        # the retry is shaped back to that end.
+        straight, grown = [Simulation(stamped(); h_max = 1//8, h_min = 1//2^20, algorithm) for algorithm in
                            (Scheduled(1/32), Scheduled(1/32; rejected = (12,), factor = 4.0))]
         for sim in (straight, grown)
             init!(sim)
             run!(sim; t_end = 0.5)
         end
-        @test grown.model.stepper.attempts == straight.model.stepper.attempts == 17
-        @test series(grown, reads()).t == series(straight, reads()).t[[1:12; 14:end]]
-        @test series(grown, reads()).t[13] == 3/8
+        @test grown.model.stepper.attempts == straight.model.stepper.attempts + 1 == 18
+        @test same_snapshots(logged_cells(grown), logged_cells(straight))
+        @test series(grown, reads()).t[13] == 11/32
     end
 
     @testset "a proposal is clamped to h_max and the span divided equally, a rejection's proposal is the retry's, and a shortened step ends at the clock plus its length (§10.2, §10.5, D-452, D-460)" begin
@@ -401,51 +393,48 @@ function test_seam_protocol()
         # 0.1 is clamped to `h_max = 1/16`, so the span to the due instant at
         # 3/32 takes two steps of 3/64. Attempt 2, offered the second, is
         # rejected for a quarter of it, so the retry divides the rest into four
-        # and the step ends at 15/256, a boundary on no lattice, and the next
-        # step takes the span's rest to 3/32.
-        model = Model(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32, h_max = 1//16,
+        # and the step ends at 15/256, and the next takes the span's rest to 3/32.
+        model = Model(seam_rig(); Δt_base = 1//32, h_max = 1//16,
                       h_min = 1//2^20, algorithm = Scheduled(0.1; rejected = (2,), factor = 0.25))
         init!(model, set(u = (ref = 0.7,)))
         hooks = RecordingHooks(model, 0, Float64[], false)
-        frame!(model, 1, hooks)
-        frame!(model, 2, hooks)
+        steps!(model, 5, hooks)
         stepper = model.stepper
-        @test hooks.boundaries == [3/64, 15/256, 3/32, 1/8, 3/16, 1/4]
-        @test stepper.lengths == [3/64, 3/256, 9/256, 1/32, 1/16, 1/16]
-        @test stepper.attempts == 7
+        @test hooks.boundaries == [3/64, 15/256, 3/32, 9/64, 3/16]
+        @test stepper.lengths == [3/64, 3/256, 9/256, 3/64, 3/64]
+        @test stepper.attempts == 6
         @test stepper.starts[3] == stepper.starts[2]
         @test state(model, "a").n == 1 + 2         # the ticks at 3/32 and 3/16, at their instants
         # A localized event inside a step a rejection shortened still fires at
         # its crossing. Attempt 13 is offered 0.3 to 0.325 and rejected, and the
-        # retry from 0.3 divides the span into five, so it ends at 0.32, past
-        # the crossing at 0.315.
-        sim = Simulation(stamped(); Δt_frame = 1//10,
+        # retry from 0.3 ends at 0.32, past the crossing at 0.315.
+        sim = Simulation(stamped(); h_max = 1//10,
                          h_min = 1//2^20, algorithm = Scheduled(1/40; rejected = (13,), factor = 0.8))
         init!(sim)
         run!(sim; t_end = 0.5)
         stepper = sim.model.stepper
-        @test first(stepper.starts[13]) === first(stepper.starts[14]) === 0.3
+        @test first(stepper.starts[13]) === first(stepper.starts[14]) ≈ 0.3
         @test modes(sim, "s").count == 1
         @test modes(sim, "s").t_fired ≈ 0.315 atol = 1e-6
         @test 0.3 < modes(sim, "s").t_fired < 0.3 + 0.8 * 0.025
     end
 
     @testset "the notice reaches the backend where a handler fired, a tick ran, a drain wrote, and at init! and overlay!, never at a restore, and the same under one advance and many (§10.2, §12.6, D-452)" begin
-        # One step a span: frame tops at k/8, ticks every 3/32. The tick at 3/8
-        # lands on a frame top. The notices are recorded as the attempt count
-        # they arrived at: boundary zero's at 0, a tick's after its step, and
-        # frame 4's drain at its top, after the 3/8 tick's.
-        notices = [0, 1, 3, 5, 6, 6, 7, 9, 11, 12]
-        once, stepped = seam_sim(Scheduled(0.2)), seam_sim(Scheduled(0.2))
+        # Two steps a span of 3/32, a tick at every other one's end. The notices
+        # are recorded as the attempt count they arrived at: boundary zero's at 0,
+        # a tick's after its step, and the drain's at the start of step 6, inside
+        # a span. The other steps' ends raise none.
+        notices = [0, 2, 4, 5, 6, 8, 10, 12]
+        once, stepped = seam_sim(Scheduled(1/16)), seam_sim(Scheduled(1/16))
         init!(once, set(u = (ref = 0.7,)))
-        step!(once; frames = 3)
+        step!(once; steps = 5)
         stage!(once, "ref" => 1.0)
-        step!(once; frames = 3)
-        # the same frames one advance at a time: only a drain that wrote notifies at a top
+        step!(once; steps = 7)
+        # the same steps one a call: only a drain that wrote notifies at a start
         init!(stepped, set(u = (ref = 0.7,)))
-        foreach(_ -> step!(stepped), 1:3)
+        foreach(_ -> step!(stepped), 1:5)
         stage!(stepped, "ref" => 1.0)
-        foreach(_ -> step!(stepped), 1:3)
+        foreach(_ -> step!(stepped), 1:7)
         @test once.model.stepper.notices == stepped.model.stepper.notices == notices
         @test same_snapshots(logged_cells(stepped), logged_cells(once))
         # `overlay!` notifies; a restore hands the carried state back and does not.
@@ -455,11 +444,46 @@ function test_seam_protocol()
         restore!(once, cp)
         @test once.model.stepper.notices == [notices; 12]
         # A handler that fires notifies at its boundary: the stamper's `t*`, in
-        # frame 4's one step.
-        sim = Simulation(stamped(); Δt_frame = 1//10, h_min = 1//2^20, algorithm = Scheduled(0.2))
+        # the fourth step.
+        sim = Simulation(stamped(); h_max = 1//10, h_min = 1//2^20, algorithm = Scheduled(0.2))
         init!(sim)
         run!(sim; t_end = 0.5)
         @test sim.model.stepper.notices == [0, 4]
+    end
+
+    @testset "what a substep finds: the table swept at a call's start and after a drain that wrote, reused elsewhere, and a notice for the drain and the handler alone (§10.2, §10.3, D-447, D-452)" begin
+        # Steps of 0.1 beside a stamper that crosses at 0.63, and a run that lands
+        # at 0.25. `Recorder` keeps whether each substep's first stage reuses the
+        # table, and `Scheduled` the attempt count at each notice.
+        rig() = Group((; c = Plant(), src = Sawtooth(1.0), s = Stamper(0.63)); input_wires = ("in" => "c/u",),
+                      local_wires = ("src/q" => "s/sig",))
+        sims = [Simulation(rig(); h_max = 1//10, h_min = 1//2^20, algorithm)
+                for algorithm in (Recorder(), Scheduled(0.1))]
+        for sim in sims
+            init!(sim, set(u = (in = 0.0,)); land_at = 0.25)
+            step!(sim; steps = 3)              # the start of a call, then a boundary with nothing drained
+            step!(sim)                         # the step after the instant, at a call's start
+            stage!(sim, "in" => 1.0)
+            step!(sim; steps = 2)              # a drain that wrote
+            step!(sim; t_until = 0.8)          # through the `t*`
+        end
+        (table, notice) = (sim.model.stepper for sim in sims)
+        @test table.fresh[1:6] == [false, true, true, false, false, true]
+        @test table.fresh[7] === false && all(table.fresh[8:end])
+        @test count(t -> 0.62 < t < 0.64, series(sims[1], reads()).t) == 1
+        # Boundary zero's, the drain's, and the handler's at the `t*`, once.
+        crossing = count(start -> first(start) < 0.63, notice.starts)
+        @test notice.notices == [0, 4, crossing]
+        # The step that lands and the one after it, in one call: the cut leaves the
+        # table to reuse and raises nothing.
+        for (sim, algorithm) in zip(sims, (:Recorder, :Scheduled))
+            init!(sim, set(u = (in = 0.0,)); land_at = 0.25)
+            before = algorithm === :Recorder ? length(sim.model.stepper.fresh) : length(sim.model.stepper.notices)
+            step!(sim; steps = 5)
+            algorithm === :Recorder ? (@test sim.model.stepper.fresh[(before + 1):end] == [false, true, true, true, true]) :
+                                      (@test length(sim.model.stepper.notices) == before)
+            @test series(sim, reads()).t[4] === 0.25
+        end
     end
 
     @testset "a checkpoint carries the stepper's state, and a restore followed by a step is the unrestored run bit for bit (§12.6, D-274, D-452)" begin
@@ -469,15 +493,15 @@ function test_seam_protocol()
         original = seam_sim(algorithm)
         init!(original, set(u = (ref = 0.7,)))
         @test trace(original).header.state.stepper == (1/16, 0)
-        step!(original; frames = 3)
+        step!(original; t_until = 3/8)
         cp = checkpoint(original)
         stepper = original.model.stepper
         @test cp.state.stepper == (stepper.proposal, stepper.attempts) && stepper.attempts > 9
         attempts_at_cp, accepted_at_cp = stepper.attempts, length(stepper.lengths)
-        step!(original; frames = 4)
+        step!(original; t_until = 7/8)
         resumed = seam_sim(algorithm)
         restore!(resumed, cp)
-        step!(resumed; frames = 4)
+        step!(resumed; t_until = 7/8)
         resumed_stepper = resumed.model.stepper
         @test resumed_stepper.attempts == stepper.attempts > attempts_at_cp
         @test resumed_stepper.lengths == stepper.lengths[(accepted_at_cp + 1):end]
@@ -486,15 +510,15 @@ function test_seam_protocol()
         @test same_snapshots(logged_cells(resumed), after)
         # The model's own pair: a state taken from a standalone model and
         # restored into a fresh one.
-        model = Model(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
+        model = Model(seam_rig(); h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
         init!(model, set(u = (ref = 0.7,)))
-        frames!(model, 3)
+        steps!(model, 9)
         model_state = checkpoint(model)
         @test model_state.stepper == (model.stepper.proposal, model.stepper.attempts)
-        twin = Model(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
+        twin = Model(seam_rig(); h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
         restore!(twin, model_state)
-        frames!(model, 4)
-        frames!(twin, 4)
+        steps!(model, 12)
+        steps!(twin, 12)
         @test state(twin, "plant").q === state(model, "plant").q
         @test twin.stepper.lengths == model.stepper.lengths[(end - length(twin.stepper.lengths) + 1):end]
         # The trace's header is detached and replays through the same attempts.
@@ -510,16 +534,16 @@ function test_seam_protocol()
 
     @testset "a cursor frame names the attempt, rendered past the first (§13.4, D-452)" begin
         # Attempt 1 offers 0.02, whose second stage at 0.02 is short of the
-        # trip; it is rejected for four times its length, which divides the
-        # frame into two, and attempt 2's second stage, at 0.05, trips.
-        model = Model(fed(Tripwire(0.05), "arm"); Δt_frame = 1//10,
-                      h_min = 1//2^20, algorithm = Scheduled(0.02; rejected = (1,), factor = 4.0))
+        # trip; it is rejected for 5/2 of its length, and attempt 2's second
+        # stage, at 0.05, trips.
+        model = Model(fed(Tripwire(0.05), "arm"); h_max = 1//10,
+                      h_min = 1//2^20, algorithm = Scheduled(0.02; rejected = (1,), factor = 2.5))
         init!(model, set(u = (in = true,)))
-        err = failure(() -> frame!(model, 1))
+        err = failure(() -> step!(model))
         @test err isa StepError{Tripped}
         @test err.cursor == CursorFrame("c", :x_deriv, :integrate, 2, 2)
-        @test err.t == 0.05 && err.boundary == 0
-        @test occursin("integration stage 2 in attempt 2 of the frame from boundary 0",
+        @test err.t == 0.05 && err.t_entry == 0.0
+        @test occursin("integration stage 2 in attempt 2 of the step from t = 0.0",
                        sprint(showerror, err))
     end
 
@@ -528,7 +552,7 @@ function test_seam_protocol()
                           seam_sim(Scheduled(1/16; every = 2))
         for sim in (poisoned, clean)
             init!(sim, set(u = (ref = 0.7,)))
-            step!(sim; frames = 4)
+            step!(sim; t_until = 1/2)
         end
         @test lifecycle(poisoned) === :initialized
         @test same_snapshots(logged_cells(poisoned), logged_cells(clean))
@@ -536,41 +560,43 @@ function test_seam_protocol()
 
     @testset "a step that reaches the span's end takes its clock where the float sum would miss it (§10.2, §10.5, D-452)" begin
         # From 0.03 the span's rest is 0.27, and 0.03 + 0.27 is one ulp past 0.3,
-        # so every end below is written from the frame top's index or missed.
+        # so every end below is written from the tick's index or missed.
         Δt = Float64(3//10)
         short = 0.1 * Δt
         @test short + (Δt - short) != Δt
-        ramp() = Model(Group((; r = BareRamp())); Δt_frame = 3//10,
-                       h_min = 1//2^20, algorithm = Scheduled(1.0; rejected = (1,), factor = 0.1))
-        # A first offer: attempt 1 is rejected for a tenth of the frame, and the
-        # next step is offered the rest of the span.
-        model = ramp()
+        ramp(period) = Group((; r = BareRamp(), a = TickCounter()); sample_times = (; a = Absolute(period)))
+        stamps(period) = Group((; src = Sawtooth(1.0), s = Stamper(0.315), a = TickCounter());
+                               local_wires = ("src/q" => "s/sig",), sample_times = (; a = Absolute(period)))
+        # A first offer: attempt 1 is rejected for a tenth of the span, and the
+        # next step is offered the rest of it.
+        model = Model(ramp(3//10); h_max = 1, h_min = 1//2^20,
+                      algorithm = Scheduled(1.0; rejected = (1,), factor = 0.1))
         init!(model)
         hooks = RecordingHooks(model, 0, Float64[], false)
-        frame!(model, 1, hooks)
+        steps!(model, 2, hooks)
         @test hooks.boundaries == [short, Δt] && model.exec.clock.t === Δt
         # A retry: the second step is offered `short`, rejected for a hundred
         # times that, and the retry is clamped to the span's rest. The same on a
         # model with localized events, whose loop moves the step's end.
-        for root in (Group((; r = BareRamp())), stamped())
-            model = Model(root; Δt_frame = 3//10,
-                          h_min = 1//2^20, algorithm = Scheduled(short; rejected = (2,), factor = 100.0))
+        for root in (ramp(3//10), stamps(3//10))
+            model = Model(root; h_max = 1, h_min = 1//2^20,
+                          algorithm = Scheduled(short; rejected = (2,), factor = 100.0))
             init!(model)
             hooks = RecordingHooks(model, 0, Float64[], false)
-            frame!(model, 1, hooks)
+            steps!(model, 2, hooks)
             @test hooks.boundaries == [short, Δt] && model.exec.clock.t === Δt
             @test model.stepper.attempts == 3
         end
         # A localized step's first retry is clamped to the span's end, not to the
-        # end it was first offered: rejected at 1/32 for four times that, it takes
-        # the whole frame.
-        localized = Model(stamped(); Δt_frame = 1//8,
-                          h_min = 1//2^20, algorithm = Scheduled(1/32; rejected = (1,), factor = 4.0))
+        # end it was first offered: rejected at 1/32 for eight times that, it takes
+        # the whole span.
+        localized = Model(stamps(1//8); h_max = 1, h_min = 1//2^20,
+                          algorithm = Scheduled(1/32; rejected = (1,), factor = 8.0))
         init!(localized)
-        frame!(localized, 1)
+        step!(localized)
         @test localized.stepper.lengths == [1/8]
         # The bare primitive's retry never passes the length it was given.
-        bare = Model(Group((; r = BareRamp())); Δt_frame = 1//8,
+        bare = Model(Group((; r = BareRamp())); h_max = 1//8,
                      h_min = 1//2^20, algorithm = Scheduled(1/16; rejected = (1,), factor = 4.0))
         init!(bare)
         integrate!(bare, 1/16)
@@ -580,16 +606,15 @@ function test_seam_protocol()
     @testset "a localized event that never fires leaves the trajectory bit-identical to the same model without it, under a bound and under a proposal (§10.4, §10.5, D-455)" begin
         # A lag driven by a sine beside a comparator whose threshold it never
         # reaches. The localized twin runs every step through the localization
-        # loop, the other the bare path. Under a bound of a third of a 0.1 s
-        # frame, and under a stub proposing 1/40, a step's float distance from
-        # clock to clock is not its length, so the loop must integrate by the
+        # loop, the other the bare path. Under a bound of 1/30 s, and under a stub
+        # proposing 1/40, a step's float distance from clock to clock is not its length, so the loop must integrate by the
         # length the bare path takes.
         lagged(localized) = Group((; src = Source(t -> sin(3t)), lag = FirstOrderLag(τ = 0.3),
                                     cmp = Comparator(; threshold = 10.0, localized));
                                   local_wires = ("src/y" => "lag/u", "lag/y" => "cmp/u"))
-        for (kw, h) in (((; h_max = 1//30), Float64(1//30)), ((; algorithm = Scheduled(1/40), h_min = 1//2^20), 1/40))
+        for (kw, h) in (((; h_max = 1//30), Float64(1//30)), ((; h_max = 1//10, algorithm = Scheduled(1/40), h_min = 1//2^20), 1/40))
             (localized, bare) = map((true, false)) do policy
-                sim = Simulation(lagged(policy); Δt_frame = 1//10, kw...)
+                sim = Simulation(lagged(policy); kw...)
                 init!(sim)
                 run!(sim; t_end = 3.0)
                 sim
@@ -603,11 +628,11 @@ function test_seam_protocol()
     end
 
     @testset "an accepted trial is checked before it is committed, and the report reads the trial (§13.4, D-157, D-452)" begin
-        # Attempt 3, the first of frame 2, is accepted with an infinite trial.
-        model = Model(Group((; r = BareRamp())); Δt_frame = 1//4, h_min = 1//2^20, algorithm = Scheduled(1/8; spoil = 3))
+        # Attempt 3 is accepted with an infinite trial.
+        model = Model(Group((; r = BareRamp())); h_max = 1//4, h_min = 1//2^20, algorithm = Scheduled(1/8; spoil = 3))
         init!(model)
-        frame!(model, 1)
-        err = failure(() -> frame!(model, 2))
+        steps!(model, 2)
+        err = failure(() -> step!(model))
         @test err isa StepError{NonfiniteState}
         @test err.cause.value == Inf && err.cause.t == 3/8
         @test err.cursor == CursorFrame("r", :none, :integrate, 0, 1)
@@ -619,76 +644,79 @@ function test_seam_protocol()
         algorithm = Scheduled(1/16; rejected = (5, 9), factor = 0.5)
         fresh, again = seam_sim(algorithm), seam_sim(algorithm)
         init!(fresh, set(u = (ref = 0.7,)))
-        step!(fresh; frames = 3)
+        step!(fresh; t_until = 3/8)
         init!(again, set(u = (ref = 0.7,)))
-        step!(again; frames = 2)                   # leaves the stepper past attempt 5
+        step!(again; t_until = 1/4)                # leaves the stepper past attempt 5
         init!(again, set(u = (ref = 0.7,)))
         @test trace(again).header.state.stepper == trace(fresh).header.state.stepper == (1/16, 0)
-        step!(again; frames = 3)
+        step!(again; t_until = 3/8)
         @test again.model.stepper.attempts == fresh.model.stepper.attempts
         @test same_snapshots(logged_cells(again), logged_cells(fresh))
     end
 
-    @testset "a model with no continuous state never asks its stepper for a proposal (§10.2, D-156, D-452)" begin
-        # One step a frame, though the backend's standing proposal is 0.03.
-        model = Model(Group((; a = TickCounter())); Δt_frame = 1//10, Δt_base = 1//10, h_min = 1//2^20, algorithm = Scheduled(0.03))
+    @testset "a model with no continuous state takes the steps its stepper proposes, and attempts none (§10.2, §10.5, D-156, D-452)" begin
+        # A proposal of 0.03 divides the 0.1 s between two ticks in four.
+        model = Model(Group((; a = TickCounter())); h_max = 1//10, Δt_base = 1//10, h_min = 1//2^20, algorithm = Scheduled(0.03))
         init!(model)
         hooks = RecordingHooks(model, 0, Float64[], false)
-        frame!(model, 1, hooks)
-        @test hooks.boundaries == [Float64(1//10)] && model.stepper.attempts == 0
+        steps!(model, 4, hooks)
+        @test hooks.boundaries ≈ [0.025, 0.05, 0.075, 0.1] && last(hooks.boundaries) === 0.1
+        @test model.stepper.attempts == 0 && state(model, "a").n == 1 + 1
     end
 
     @testset "a proposal that would not advance the clock is lifted to the floor, and one that is not a number is refused as the backend's bug (§10.2, D-452, D-460)" begin
         # At t₀ = 1 a length of 1e-20 is below the clock's resolution. The clamp
-        # into `[h_min, h_max]` lifts it, `0.0` and `-0.1` to the floor, so the
-        # frame takes four steps of 1/32, and it would read `NaN` as the whole
-        # span. The frame names integration and no component, since no stage ran.
+        # into `[h_min, h_max]` lifts it, `0.0` and `-0.1` to the floor, so each
+        # step is 1/32 long, and it would read `NaN` as all it may take. The
+        # cursor names integration and no component, since no stage ran.
         for proposal in (0.0, -0.1, 1e-20)
-            model = Model(Group((; r = BareRamp())); Δt_frame = 1//8, h_min = 1//32, algorithm = Scheduled(proposal))
+            model = Model(Group((; r = BareRamp())); h_max = 1//8, h_min = 1//32, algorithm = Scheduled(proposal))
             init!(model; t0 = 1.0)
-            frame!(model, 1)
+            steps!(model, 4)
             @test model.stepper.lengths == fill(1/32, 4) && model.exec.clock.t == 1.125
         end
-        model = Model(Group((; r = BareRamp())); Δt_frame = 1//8, h_min = 1//32, algorithm = Scheduled(NaN))
+        model = Model(Group((; r = BareRamp())); h_max = 1//8, h_min = 1//32, algorithm = Scheduled(NaN))
         init!(model; t0 = 1.0)
-        err = failure(() -> frame!(model, 1))
+        err = failure(() -> step!(model))
         @test err isa StepError && err.cause isa InternalInvariant
         @test err.t == 1.0 && model.stepper.attempts == 0
         @test err.cursor == CursorFrame(nothing, :none, :integrate, 0, 0)
         # A retry is shaped the same way: rejected for none of its length, it
-        # takes the floor, and the next step the span's rest in two.
-        model = Model(Group((; r = BareRamp())); Δt_frame = 1//8,
+        # takes the floor, and the next steps the span's rest in two.
+        ticked() = Group((; r = BareRamp(), a = TickCounter()); sample_times = (; a = Absolute(1//8)))
+        model = Model(ticked(); h_max = 1//8,
                       h_min = 1//2^20, algorithm = Scheduled(1/16; rejected = (1,), factor = 0.0))
         init!(model)
-        frame!(model, 1)
+        steps!(model, 3)
         @test model.stepper.attempts == 4 && model.stepper.lengths[1] == 1/2^20
         @test model.exec.clock.t == 1/8
         # An infinite proposal asks for all it may have, and takes the span.
-        model = Model(Group((; r = BareRamp())); Δt_frame = 1//8, h_min = 1//2^20, algorithm = Scheduled(Inf))
+        model = Model(ticked(); h_max = 1, h_min = 1//2^20, algorithm = Scheduled(Inf))
         init!(model)
-        frame!(model, 1)
+        step!(model)
         @test model.stepper.lengths == [1/8]
     end
 
     @testset "the attempt loop allocates nothing, rejections included (§9.8, D-452)" begin
-        model = Model(seam_rig(); Δt_frame = 1//8, Δt_base = 1//32,
+        model = Model(seam_rig(); h_max = 1//8, Δt_base = 1//32,
                       h_min = 1//2^20, algorithm = Scheduled(1/16; every = 2, factor = 0.5, record = false))
         init!(model, set(u = (ref = 0.7,)))
-        # Every frame here takes the floor and reports its warning (D-460), and a
-        # report allocates its record until the model's ring is full (§11.8).
-        # Nothing drains a standalone model's ring, so past `DIAG_RING` frames
-        # the attempt loop is read alone.
-        frames!(model, DIAG_RING)
+        # A step at the floor reports where it opens an episode, and a report
+        # allocates its record until the model's ring is full (§11.8). Nothing
+        # drains a standalone model's ring, so past `DIAG_RING` reports the
+        # attempt loop is read alone.
+        while !(model.step_diag.batch.suppressed.step_floor > 0)
+            step!(model)
+        end
         attempts = model.stepper.attempts
-        first_frame = DIAG_RING + 1
-        @test sum(k -> allocated_bytes(frame!, model, k), first_frame:first_frame + 7) == 0
-        @test model.stepper.attempts > attempts
+        @test sum(_ -> allocated_bytes(step!, model), 1:16) == 0
+        @test model.stepper.attempts > attempts + 16
     end
 
     @testset "dense! is handed the flow at the step's end through every root-finding of a step, and the default reads each derivative at its own end (§10.2, §10.4, D-534)" begin
-        # The step from 0.6 to 0.7 s root-finds both events in its first segment
+        # The step from 0.6 to 0.7 s root-finds both events in its first substep
         # and fires `a`, and its rest from `t*` localizes `b`: two end points.
-        sim = Simulation(recharger_stamped(); Δt_frame = 1//10, algorithm = Recorded(RK4(), false))
+        sim = Simulation(recharger_stamped(); h_max = 1//10, algorithm = Recorded(RK4(), false))
         init!(sim)
         run!(sim; t_end = 0.8)
         @test modes(sim, "a").count == modes(sim, "b").count == 1
@@ -710,7 +738,7 @@ function test_seam_protocol()
 
     @testset "a backend may return other vectors from start_point and end_point after each attempt, and localizes bit for bit as one that keeps its own (§10.2, §10.4, D-534)" begin
         (kept, alternating) = map((false, true)) do alternate
-            sim = Simulation(recharger_stamped(); Δt_frame = 1//10, algorithm = Recorded(RK4(), alternate))
+            sim = Simulation(recharger_stamped(); h_max = 1//10, algorithm = Recorded(RK4(), alternate))
             init!(sim)
             run!(sim; t_end = 0.8)
             sim
