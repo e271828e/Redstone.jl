@@ -1,5 +1,6 @@
 # The deployment (§9.1, §9.2, D-254), which fixes a `Build` to its grid before a
-# `Model` materializes it, with its schedule and the algorithm tokens. Grid arithmetic is exact over `Rational{Int}`, and a float is refused.
+# `Model` materializes it, with its schedule and the algorithm tokens. Grid
+# arithmetic is exact over `Rational{Int}`, and a float is refused.
 # The file follows `build.jl` and `readers.jl`, and precedes `checkpoint.jl`,
 # whose `ModelState.deployment` is a typed field. The steppers the tokens bind
 # to, and `bind_stepper`, are `stepper.jl`'s.

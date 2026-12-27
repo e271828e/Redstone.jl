@@ -62,7 +62,16 @@
       },
       "required": ["build", "h_max", "algorithm", "firing_budget", "localization_budget",
                    "attempt_budget", "schedule", "warnings"],
-      "oneOf": [{ "required": ["localization_reltol"] }, { "required": ["localization_abstol"] }],
+      "oneOf": [
+        {
+          "properties": { "localization_reltol": { "type": "number", "exclusiveMinimum": 0 } },
+          "required": ["localization_reltol"]
+        },
+        {
+          "properties": { "localization_abstol": { "type": "number", "exclusiveMinimum": 0 } },
+          "required": ["localization_abstol"]
+        }
+      ],
       "additionalProperties": false
     },
     "Algorithm": {
