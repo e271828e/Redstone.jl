@@ -7,9 +7,8 @@ numbers are used below. This file holds what the part adds.
 
 ## State, 2026-12-27
 
-- **The prototype is done, with its mutants and the performance comparison. The cold review
-  is next,** then the fixes, the docs and the closing check (`design/rules/increment_rules.md`,
-  steps 4 to 8). Nothing is pushed, and no agent runs.
+- **The cold review is done, and its fixes are next** (`design/rules/increment_rules.md`, step
+  5). One finding waits for the user, under "Open for the user". Nothing is pushed.
 - The code's tip is `77b8ccae` on the branch `step_loop`, in the worktree
   `../Redstone.jl-worktrees/step_loop`. Only files of this folder have changed since. The
   branch starts at `5b2d27b6`.
@@ -171,6 +170,58 @@ Accepted, for the report:
   small proposals that follow are the pending item on what a shortened step teaches.
 
 Left as it was, for the report: `t_end` below 0 is refused from a negative origin too.
+
+## Open for the user
+
+**Under an adaptive method, a cut at `land_at` or `t_end` can replace several steps by one.**
+The loop cuts the attempt before the error test judges it. Without the instant, the longer
+attempt could have been rejected and shortened, with more boundaries on the way. The cut one
+passes. It happened for 12 of 1000 instants on the review's oscillator, all where the method
+was rejecting attempts. Every step before the one it cuts is the same, to the bit.
+
+- It contradicts items 4 and 26, which say that nothing before the instant moves.
+- It also loses input. A replay that its own `t_end` ended can jump over recorded drains, even
+  for an identical build. `replay!(sim, trc; from = checkpoint(sim))` then reads those batches
+  as applied: 362 of 400 end times in a transient, 10 of 1500 random runs
+  (`review/p2.jl`, `p3.jl`).
+
+Two ways out:
+
+- **a. The checkpoint carries the time of its run's last drain, recommended.** A replay from it
+  skips the records up to that drain alone. No batch is lost, and the limit accepted for a
+  modified model goes too. The two sentences are narrowed to the steps before the one cut.
+  `Checkpoint` gains a field, which item 7's "it stores no position" did not foresee.
+- **b. The whole attempt is judged first, and taken again up to the instant where it passes**
+  (`review/p6.jl`). Items 4 and 26 then hold but for a `t*` in the cut step. It costs one
+  attempt per instant, and the model is evaluated past `t_end`. A source that throws past the
+  end of its data would then fail a run that ends there. The limit for a modified model stays.
+
+## Rulings on the cold review
+
+The report's numbers. The gate passed twice at `abd7f510`, 16099 assertions under each set of
+flags, and the examples passed, 345. The review's files are in `step_loop_probes/review/`.
+
+- **1 and 2** wait for the user, above. So does 3 B, the `land_at` that the retries take, which
+  goes under a.
+- **3. A fixed step's tolerance scales by its planned length always,** cut or not. It amends
+  ruling 5. The reviewer's form keeps the distance between the clocks for a cut step, so a run
+  halted at a `t*` inside one would still differ. One length for all needs no comparison.
+- **4. `step!(model; land_at)` refuses `NaN`, and `-Inf` has no effect,** as its docstring says of
+  an instant already reached.
+- **5. A checkpoint takes its own copy of the instants, and a door checks those of a
+  checkpoint** as it checks a keyword's. A hand-built clock is refused already.
+- **6. The docstrings and the message are corrected** to what the code does.
+- **7. A hand-built clock that leaves no room for its span is refused before any write.** The
+  check takes the span that `_place!` would open.
+- **8. Steps of 4 ulps are a limit that the docs state,** in §10.5 and beside the recipe of
+  `t_entry`. At a Unix time they are steps of a microsecond.
+- **9. `bits.jl` is committed,** and each probe's head says how it is run.
+- **10. The first-session row is looked into,** and then the notes give its reason or the call
+  joins the workload.
+- **11. The missing tests are added.** The accepted survivors are `instants_from_the_first`,
+  `free_span_is_a_tick` and `failed_span_counts_a_step`, for the report's reasons.
+- **The suspected one stands as a fix.** A time given to an advance is tested for finiteness
+  after its conversion to `Float64`, at every keyword.
 
 ## How it is judged
 
