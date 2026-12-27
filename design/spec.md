@@ -16961,9 +16961,9 @@ Authoring list above carries it.
 
 #### Deployment and the model
 
-- `Deployment(build; Δt_frame, Δt_base = nothing, h_max = nothing,
-  h_min = nothing, algorithm = RK4(), firing_budget = 4,
-  localization_tol = 1e-6, localization_budget = 8, attempt_budget = 7)
+- `Deployment(build; h_max, Δt_base = nothing, h_min = nothing,
+  algorithm = RK4(), firing_budget = 4, localization_reltol = nothing,
+  localization_abstol = nothing, localization_budget = 8, attempt_budget = 7)
   → Deployment`. The [deployment](#g-deployment) (the scalar-free artifact the
   grid parameters fix), carrying the [`Schedule`](#g-schedule) (the typed
   per-component `(D₀, Φ₀, Δt)` tick table) and its `warnings` ([§9.2][s9-2]).
@@ -16971,13 +16971,13 @@ Authoring list above carries it.
   | keyword | default | meaning | owning section |
   |---|---|---|---|
   | `algorithm` | `RK4()` | the integration method, `RK4()`, `Heun()` or `BS3(…)`, bound against the state buffer at [`Model`](#g-model) construction ([D-442][d-442], [D-461][d-461]) | [§10.2][s10-2] |
-  | [`Δt_frame`](#g-dt_frame) | — | the frame period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), required, refused as `DeploymentInvalid` when absent ([D-443][d-443]) | [§9.2][s9-2] |
-  | [`Δt_base`](#g-dt_base) | `nothing` | the base tick period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to `Δt_frame` or `h_max` ([D-445][d-445]). When absent it is refused where an unanchored discrete component exists, derived as `gcd(pool)` where an anchor exists and none is unanchored, and unbound otherwise ([D-484][d-484]) | [§9.2][s9-2] |
-  | `h_max` | `nothing` | the step bound (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to either period, recorded as the lesser of itself and `Δt_frame`, which it is when absent ([D-449][d-449]) | [§9.2][s9-2], [§10.5][s10-5] |
-  | `h_min` | `nothing` | the step [floor](#g-floor), taking the values `h_max` takes, required by a proposing method and unused by a fixed-step one, refused above half the resolved `h_max` ([D-460][d-460], [D-463][d-463]) | [§10.2][s10-2], [§10.5][s10-5] |
-  | `attempt_budget` | `7` | the attempts a proposing method's step makes before its next is at the floor, an integer ≥ 1; the floor warns `StepFloor` | [§10.2][s10-2] |
-  | `localization_tol` | `1e-6` | the root-finder's relative bracket-width convergence test (`localization_tol · Δt_frame`, [D-446][d-446]) | [§10.4][s10-4] |
-  | `localization_budget` | `8` | the per-frame localization allowance | [§10.4][s10-4] |
+  | [`h_max`](#g-h_max) | — | the longest [step](#g-step) (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, required and refused as `DeploymentInvalid` when absent, in no required ratio to `Δt_base` ([D-449][d-449], [D-578][d-578]) | [§9.2][s9-2], [§10.5][s10-5] |
+  | [`Δt_base`](#g-dt_base) | `nothing` | the base tick period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to `h_max` ([D-445][d-445]). When absent it is refused where an unanchored discrete component exists, derived as `gcd(pool)` where an anchor exists and none is unanchored, and unbound otherwise ([D-484][d-484]) | [§9.2][s9-2] |
+    | `h_min` | `nothing` | the step [floor](#g-floor), taking the values `h_max` takes, required by a proposing method and unused by a fixed-step one, refused above half of `h_max` ([D-460][d-460], [D-463][d-463]) | [§10.2][s10-2], [§10.5][s10-5] |
+  | `attempt_budget` | `7` | the attempts a proposing method's substep makes before its next is at the floor, an integer ≥ 1; the floor warns `StepFloor` | [§10.2][s10-2] |
+  | `localization_reltol` | `nothing` | the bracket width at which localization stops, a fraction of the length of the step the crossing lies in, `1e-6` where neither tolerance is given ([D-582][d-582]) | [§10.4][s10-4] |
+  | `localization_abstol` | `nothing` | the same width in seconds, which replaces the relative one; both given are refused with the reason `:both_given` ([D-582][d-582]) | [§10.4][s10-4] |
+  | `localization_budget` | `8` | the localizations one step admits, an integer ≥ 1; exhaustion warns `ChatteringBudget` | [§10.4][s10-4] |
   | [`firing_budget`](#g-firing-budget) | `4` | the per-event, per-boundary firing allowance, an integer ≥ 1; exhaustion warns `FiringBudget` | [§10.6][s10-6] |
 
 - `Deployment(root; kw...)`. The composed form, which calls `build` first.
@@ -17000,7 +17000,7 @@ Authoring list above carries it.
   with the materialization, and the second calls `build` first.
 - `Model`'s own entry points, for a model stepped on its own ([§9.2][s9-2],
   [D-317][d-317], [D-318][d-318], [D-319][d-319]). The entry points below that write are
-  `init!`, `frame!`, `restore!`, `overlay!` and `trim!`. Each is refused on a
+  `init!`, `step!`, `restore!`, `overlay!` and `trim!`. Each is refused on a
   model a simulation has claimed, as `ArgumentInvalid` with reason
   `:claimed`.
 
@@ -17009,24 +17009,27 @@ Authoring list above carries it.
     model's entry point that makes it consistent ([D-317][d-317]). It runs
     [boundary zero](#g-boundary-zero) at `t0`, which settles through the hooks
     ([§14.5][s14-5], [D-317][d-317]).
-  - `frame!(model, k, hooks = NoHooks()) → Bool`. Advances the model through
-    [frame](#g-frame) `k` and settles every [boundary](#g-boundary) in it, the frame top last
-    ([§10.5][s10-5], [§13.4][s13-4], [D-445][d-445]). It returns
-    `true` when a hook abandoned the frame's remainder ([§13.5][s13-5],
-    [D-317][d-317]). On a model that is not consistent it is
-    `ServiceLifecycle` ([§12.6][s12-6], [D-526][d-526]). A frame that
+  - `step!(model, hooks = NoHooks(); land_at = Inf) → Bool`. Advances the model by
+    one step and settles every [boundary](#g-boundary) in it
+    ([§10.1][s10-1], [§10.5][s10-5], [§13.4][s13-4], [D-577][d-577]). The step does not cross
+    the one instant `land_at` ([D-579][d-579]). The call returns `true` when a hook asked to
+    end the run ([§13.5][s13-5], [D-317][d-317]). After a `true` at a `t*` the
+    rest of the step stays unrun, and the next call opens a new step there. On a
+    model that is not consistent it is
+    `ServiceLifecycle` ([§12.6][s12-6], [D-526][d-526]). A step that
     meets the clock's limit throws a `StepError` whose cause is
-    `ClockLimit` ([§10.5][s10-5], [D-572][d-572]). `FrameHooks` is the hooks' type. `frame_top!(hooks) → Bool` runs
-    before the frame touches any state. It returns whether it wrote a value
+    `ClockLimit` ([§10.5][s10-5], [D-572][d-572]). `StepHooks` is the hooks' type.
+    `step_start!(hooks) → Bool` runs
+    before the step touches any state. It returns whether it wrote a value
     into the model. A value written raises the stepper's
-    [discontinuity notice](#g-discontinuity-notice), and the frame's first
-    step then runs its sweep
+    [discontinuity notice](#g-discontinuity-notice), and the step
+    then sweeps its first stage
     ([§10.2][s10-2], [§10.3][s10-3], [D-447][d-447], [D-452][d-452]).
     `settled!(hooks) → Bool` runs at
     every settled boundary and writes nothing into the model. `NoHooks()`
-    is the no-op. Its `frame_top!` and its `settled!` return `false`
-    ([D-317][d-317]). A frame run by `frame!` never reads its top's table as
-    fresh, since only a simulation's advance can say that a frame continues
+    is the no-op. Its `step_start!` and its `settled!` return `false`
+    ([D-317][d-317]). A step run by this call never takes the table it starts from as
+    fresh, since only a simulation's advance can say that a step continues
     the last one ([§10.3][s10-3]).
   - `signal(model, path, leaf = "")`, `state(model, path)` and
     `modes(model, path)`, with the `Simulation` forms `signal(sim, path,
@@ -17062,15 +17065,16 @@ Authoring list above carries it.
     concatenated ([§9.2][s9-2], [D-317][d-317]).
   - `checkpoint(model) → ModelState`. The model's state alone
     ([§12.6][s12-6]). On a model that is not consistent it is
-    `ServiceLifecycle` ([§14][s14], [D-319][d-319]). A clock off the grid is
-    `CheckpointMidFrame` ([D-319][d-319]).
+    `ServiceLifecycle` ([§14][s14], [D-319][d-319]). A `t*` where a hook ended the
+    run is a state like any other ([D-581][d-581]).
   - `restore!(model, model_state; hooks = NoHooks())`. Copies the state back,
     settles through the hooks and marks the model consistent last
     ([§12.6][s12-6]). A throw inside marks it not consistent and arrives as a
     `StepError` with host
     `:restore` ([§13.4][s13-4]).
     A mismatch of [fingerprint](#g-fingerprint) (the structural layout of a build) or
-    deployment is `CheckpointMismatch` ([§12.6][s12-6]).
+        deployment is `CheckpointMismatch` ([§12.6][s12-6]), and a clock built by hand
+    that no run from its origin reaches is `ArgumentInvalid` ([D-581][d-581]).
   - `overlay!(model, condition = set(); hooks = NoHooks())`. Writes the
     condition onto the model at rest and settles the overlaid state with no
     discrete output stage and no update ([§12.6][s12-6]).
@@ -17183,8 +17187,8 @@ Authoring list above carries it.
 
 #### Stopped-sim services
 
-- `init!(sim, condition = set(); t0 = 0, trace = true, log_signals = true,
-  log_status = true, log_every = 1, log_max = 65536)`.
+- `init!(sim, condition = set(); t0 = 0, land_at = (), trace = true,
+  log_signals = true, log_status = true, log_every = 1, log_max = 65536)`.
   [Root-input totality](#g-root-input-totality) is checked pre-write
   ([§14.6][s14-6]). Then boundary zero runs at `t0`, held as an exact
   origin ([D-457][d-457]), and the [checkpoint](#g-checkpoint) that is the run's
@@ -17193,6 +17197,7 @@ Authoring list above carries it.
 
   | keyword | default | meaning | owning section |
   |---|---|---|---|
+  | `land_at` | `()` | the instants no step of the run crosses, a finite real or an iterable of them; anything else is `ArgumentInvalid` ([D-579][d-579]) | [§10.5][s10-5], [§12.6][s12-6] |
   | `trace` | `true` | the input [trace](#g-trace)'s plain kill switch | [§11.5][s11-5] |
   | `log_signals` | `true` | the cells the signal [log](#g-log) keeps, `true` for every cell, `false` for none, or a read set | [§11.2][s11-2] |
   | `log_status` | `true` | whether the status log keeps each retained boundary's [framework status](#g-framework-status) | [§11.2][s11-2], [§11.8][s11-8] |
@@ -17221,18 +17226,21 @@ Authoring list above carries it.
   n_evaluations, n_iterations)`. The backend [seam](#g-seam), a pinned
   one-method signature ([§14.8][s14-8]).
 - `checkpoint(sim) → Checkpoint`. A checkpoint holds the `Model`'s state at
-  a frame top, with `t₀` and the deployment, beside the run's two counters, the frame index and the boundary
-  ordinal ([§12.6][s12-6], [D-274][d-274]).
-- `restore!(sim, cp; trace = true, log_signals = true, log_status = true,
-  log_every = 1, log_max = 65536)`. A door beside `init!`, `overlay!` and `replay!`, legal
+  the boundary where the run rests, with `t₀` and the deployment, beside the run's
+  boundary ordinal, its `land_at` instants and the time of its last
+  [drain](#g-drain) ([§12.6][s12-6], [D-274][d-274], [D-581][d-581], [D-584][d-584]).
+- `restore!(sim, cp; land_at = nothing, trace = true, log_signals = true,
+  log_status = true, log_every = 1, log_max = 65536)`. A door beside `init!`, `overlay!` and `replay!`, legal
   where `init!` is. It checks the checkpoint's deployment and its build's fingerprint
-  (`CheckpointMismatch`) and its `t` against its grid (`CheckpointMidFrame`).
+  (`CheckpointMismatch`), and refuses a clock or a last drain built by hand that no
+  run from its origin reaches (`ArgumentInvalid`). The checkpoint's `land_at`
+  instants come back with it, unless the keyword replaces them ([D-579][d-579]).
   The warm restart is `checkpoint` → `restore!` → `run!`
   ([§12.6][s12-6], [D-274][d-274]).
-- `restore!(sim, model_state; trace = true, log_signals = true,
-  log_status = true, log_every = 1, log_max = 65536)`. Takes a `ModelState` prepared on a standalone model,
-  with the same fingerprint and deployment check (`CheckpointMismatch`). A
-  state off the grid is `CheckpointMidFrame`. It opens a fresh trajectory at the state's frame, and the restored boundary
+- `restore!(sim, model_state; land_at = nothing, trace = true,
+  log_signals = true, log_status = true, log_every = 1, log_max = 65536)`. Takes a `ModelState` prepared on a standalone model,
+  with the same checks. It opens a fresh trajectory at the state's time, with the
+  keyword's instants alone, and the restored boundary
   publishes under ordinal 0 ([§9.2][s9-2], [§12.6][s12-6], [D-319][d-319]).
 - `overlay!(sim, condition = set(); trace = true, log_signals = true,
   log_status = true, log_every = 1, log_max = 65536)`. The state what-if. The condition's stores are written
@@ -17274,7 +17282,7 @@ Authoring list above carries it.
   |---|---|---|---|
   | `pace` | `Inf` | the run's [pacing](#g-pacing) rate; `Inf` is pacer-off, `1` real time | [§10.7][s10-7] |
   | `margin` | `0.004` | the part of each pacing wait spent spinning, in seconds | [§10.7][s10-7] |
-  | `lead` | `0.01` | the wall time between two pacing waits, in seconds; `0` waits at every frame | [§10.7][s10-7] |
+  | `lead` | `0.01` | the wall time between two pacing waits, in seconds; `0` waits at every step | [§10.7][s10-7] |
   | `t_end` | `Inf` | the run's end time, declared for this advance, validated per call | [§12.6][s12-6], [§13.5][s13-5] |
   | `ignore_stop_requests` | `()` | the requesters this advance ignores, `:all` or paths in the [requester roster](#g-requester-roster) | [§13.5][s13-5] |
 
@@ -17283,12 +17291,13 @@ Authoring list above carries it.
   no honoured stop request is an unbounded run, allowed, with `UnboundedRun`
   raised into the loop's [diagnostic cell](#g-diagnostic-cell) in `:live`
   only ([§11.8][s11-8], [§13.5][s13-5]).
-- `step!(sim; frames = nothing, t_plus = nothing, t_to = nothing, t_end = Inf,
-  ignore_stop_requests = ()) → frames_advanced`. A synchronous partial
-  advance through the ordinary frame sequence, bit-identical to the same
-  frames under `run!`. `frames`, `t_plus = <duration>` and `t_to = <instant>` are
-  mutually exclusive spellings. `t_to` halts at the last frame top at or before the
-  instant ([§12.6][s12-6], [D-561][d-561]). None given advances one frame.
+- `step!(sim; steps = nothing, t_plus = nothing, t_until = nothing, t_end = Inf,
+  ignore_stop_requests = ()) → Int`. A synchronous partial
+  advance through the ordinary loop, bit-identical to the same steps under
+  `run!`. It returns the steps taken. `steps`, `t_plus = <duration>` and
+  `t_until = <instant>` are mutually exclusive spellings, and none given takes one
+  step. The last two halt at the first step's end that covers the duration or
+  reaches the instant, and cut no step ([§12.6][s12-6], [D-561][d-561], [D-580][d-580]).
 - `stage!(sim, "face" => value, …)`. Staging from any task, the calling task
   included, into the [harness writer](#g-harness-writer). Its surface is the
   currently unclaimed faces ([§11.3][s11-3]). A face that names no root input, or
@@ -17319,17 +17328,17 @@ Authoring list above carries it.
   value `series` takes, `log_signals` takes and `at` mounts ([§11.2][s11-2], [D-407][d-407], [D-553][d-553]).
 - `series(sim, read_set) → ts`. Gathers the signal log's retained boundaries
   into labeled columns through the read-selector family, one typed vector per
-  labeled entry beside `t`, `frame` and `boundary` ([§11.2][s11-2],
+  labeled entry beside `t` and `boundary` ([§11.2][s11-2],
   [D-407][d-407]). A column
   also reads as a property of the `Series` under its label, and the labels
-  `t`, `frame`, `boundary` and `columns` are refused ([D-474][d-474]). `ts(t)` returns the
+  `t`, `boundary` and `columns` are refused ([D-474][d-474]). `ts(t)` returns the
   labeled values that held at `t` ([D-553][d-553]). A tap
   set is refused as `ReadSetMisuse` with reason `:tap_set` ([D-488][d-488]).
   A read whose cell the log does not keep is refused as `ReadResolution` with
   reason `:not_logged`, and a run opened with `log_signals = false` as
   `ArgumentInvalid` with reason `:disabled` ([D-529][d-529]).
 - `status_series(sim) → StatusSeries`. The status log's retained boundaries,
-  their stamps `t`, `frame` and `boundary` beside `status`, one
+  their stamps `t` and `boundary` beside `status`, one
   `FrameworkStatus` each. A run opened with `log_status = false` refuses it as
   `ArgumentInvalid` with reason `:disabled` ([§11.2][s11-2], [§11.8][s11-8],
   [D-529][d-529]).
@@ -17353,7 +17362,7 @@ Authoring list above carries it.
   at each read from the running flag, the run and the model, and never
   stored ([§12.6][s12-6], [D-317][d-317], [D-527][d-527]).
 - `mode(sim) → :live | :replay`. The [input mode](#g-input-mode), read beside
-  the lifecycle state. It says where the next frame's [drain](#g-drain) takes
+  the lifecycle state. It says where the next step's drain takes
   its [batches](#g-batch) from, the [staging cells](#g-staging-cell) or an attached `replay!` recording
   ([§12.6][s12-6], [§12.7][s12-7]).
 - `live!(sim)`. Detaches the remainder of an attached recording and sets the
@@ -17436,7 +17445,7 @@ The policies:
   per boundary (a ring of sixteen retained values and the first of each kind
   they lack, the excess becoming per-kind suppressed counts). The per-entry
   qualifiers record where that bound matters (a source that can repeat within a
-  frame) and where the source itself fires once. A kind carried this way names its subjects
+  step) and where the source itself fires once. A kind carried this way names its subjects
   in the payload, never its writer. The cell attributes the writer, and the
   status record's `who` and the tail residue carry that attribution
   ([D-228][d-228]). `DeviceJoinTimeout`'s device id is a subject, the
@@ -17751,8 +17760,7 @@ activation):
 - **`ServiceLifecycle`** ([§11.3][s11-3], [§12.6][s12-6], [§12.7][s12-7], [§14][s14]). Error ·
   service · fail-fast. The operation
   (`attach!`/`detach!`/`init!`/`restore!`/`replay!`/`overlay!`/`trim!`/`checkpoint`/`linearize`,
-  the advances `run!`/`step!`, `live!`, a model's `frame!`
-  ([D-526][d-526]), or the readers
+  the advances `run!`/`step!`, `live!`, a model's `step!`  ([D-526][d-526]), or the readers
   `series`/`status_series`/`trace`/`gather`/`signal`/`state`/`modes` on a
   simulation,
   [D-488][d-488]), the current status, the legal statuses. A refusal at `:built` names
@@ -17765,21 +17773,20 @@ activation):
 - **`DeploymentInvalid`** ([§9.2][s9-2]). Error · service · collected. The
   deployment parameter, the value in hand and the value it is measured
   against, and a `reason` naming the violated constraint. The parameter is
-  one of `Δt_frame`, `Δt_base`, `h_max` (the step bound), `h_min` (the step
-  [floor](#g-floor)), algorithm, `localization_tol`, `localization_budget`,
-  `firing_budget` or `attempt_budget`. The reasons
-  are `:range`, `:inexact`, `:not_a_quantity` and `:missing` (no
-  `Δt_frame`, or no `h_min` under a proposing method, [D-460][d-460]). A
-  `:range` on `h_min` with `h_max` in hand refuses a floor above half the
-  resolved bound. `:range` covers a `Δt_frame`, a `Δt_base` or an `h_max` that
+  one of `h_max` (the step bound), `Δt_base`, `h_min` (the step
+  [floor](#g-floor)), algorithm, `localization_reltol`, `localization_abstol`,
+  `localization_budget`, `firing_budget` or `attempt_budget`. The reasons
+  are `:range`, `:inexact`, `:not_a_quantity`, `:missing` (no
+  `h_max`, [D-578][d-578], or no `h_min` under a proposing method, [D-460][d-460]) and
+  `:both_given` (the two localization tolerances together, [D-582][d-582]). A
+  `:range` on `h_min` with `h_max` in hand refuses a floor above half of the
+  bound. `:range` covers an `h_max` or a `Δt_base` that
   is not positive and finite, or that `Rational{Int}` cannot hold. It also
-  covers a `Δt_base` under which [`Δt_unit`](#g-dt_unit) is too fine to index
-  one frame in an `Int`, or under which a component's divisor leaves `Int`
-  after composition with its anchor, and an `h_max` too fine to count the
-  steps of one frame in an `Int`, each with `Δt_frame` in hand
-  ([§10.5][s10-5], [D-445][d-445], [D-449][d-449], [D-459][d-459]). Where
-  `Δt_base` was derived, the unit's refusal is a `:range` on `Δt_frame`
-  instead, with the derived `Δt_base` in hand ([D-486][d-486]). One more
+  covers a count that the clock's integers cannot hold ([§10.5][s10-5],
+  [D-445][d-445], [D-449][d-449], [D-459][d-459], [D-578][d-578]). It is on `Δt_base`,
+  given or derived, where the schedule's counts do not fit, and on `h_max`,
+  under a fixed-step method and with `Δt_base` in hand, where the steps of one
+  span do not. One more
   is on `Δt_base`'s grid, `:unanchored` (no `Δt_base` with unanchored
   discrete components, their paths in hand, [D-484][d-484]). A
   non-dividing anchor period or offset is `:anchor_period` or
@@ -17937,39 +17944,31 @@ activation):
   checkpoint's build or its deployment disagrees with the target simulation's or
   model's. The mismatch, discriminated by `what` (`:layout`, `:port`, `:root_input`,
   `:deployment`, `:schedule`, `:scope`, `:scalar`,
-  `:frame` or `:clock`). It is the component-path list or the cell-size list, a
+  `:record` or `:clock`). It is the component-path list or the cell-size list, a
   store or root input (component path, store, expected vs. found layout/type),
   the root input-face list, a component's `x` type, a cell's address or type,
   the event list, a recorded
   root-input value that does not convert to its declared type, the scalar
   type (the
   recorded one vs. the target model's), a deployment parameter
-  (`Δt_frame`/`Δt_base`/`h_max`/`h_min`/algorithm/`localization_tol`/`localization_budget`/`firing_budget`/`attempt_budget`,
+  (`h_max`/`Δt_base`/`h_min`/algorithm/`localization_reltol`/`localization_abstol`/`localization_budget`/`firing_budget`/`attempt_budget`,
   recorded vs. bound value, a time quantity exact, an algorithm field by its
   dotted name such as `algorithm.reltol`, [D-462][d-462]), a [schedule](#g-schedule) row whose column
   differs (the component path, the column, recorded vs. bound value), a rate
   scope whose column differs (its path, the column, recorded vs. bound
   value), a schedule whose row list or scope list differs (the name, the two
-  lists), a frame ordinal outside the
-  recording's frames (the writer, the ordinal, the legal range), or the origin or
-  frame index of a checkpoint given to `replay!` as `from` off the
-  recording's (the one that differs, the clock's `t₀` or the run's frame, the
+  lists), a record whose time lies outside the
+  recording's drains (the writer, the time, the legal range, [D-584][d-584]), or the origin or
+  the time of a checkpoint given to `replay!` as `from` off the
+  recording's (the one that differs, `t₀` or `t`, the
   recording's value or legal range, the checkpoint's).
-- **`CheckpointMidFrame`** ([§12.6][s12-6], [§14][s14]). Error · service ·
-  fail-fast, but collected with `CheckpointMismatch` on `restore!`.
-  `checkpoint` on a simulation or a model that is not at the rest a frame
-  top leaves. The clock is past a frame top after a stop at any boundary
-  before the next one, a `t*` or a step end ([D-445][d-445]). `overlay!`
-  raises it on the same rest. `restore!` raises it too, on any of its forms, for a state whose `t` is off the grid
-  ([§12.6][s12-6]). The clock's or the state's `t`, the frame top `t_frame`,
-  the frame index `frame`.
 - **`ReplaySchemaMismatch`** ([§12.7][s12-7]). Error ·
   service · collected. The trace's device tag, its recorded face-name →
   position schema, the disagreeing face names, the target's root input-face
   list.
 - **`ReplayUnknownFace`** ([§12.7][s12-7]). Error · service · collected. The
   position the record names, which its writer's schema lacks, or any position where
-  the record's writer has no schema; the frame ordinal; the trace's device
+  the record's writer has no schema; the time of the record's drain; the trace's device
   tag, or `writer #N` by the record's writer index where the `schemas` list
   has no entry for it.
 - **`ArgumentInvalid`** ([§8.7][s8-7], [§9.2][s9-2], [§9.8][s9-8], [§11.2][s11-2], [§11.4][s11-4], [§11.6][s11-6], [§12.1][s12-1], [§12.4][s12-4],
@@ -17979,7 +17978,7 @@ activation):
   on the model ([D-318][d-318]), over the recording keywords of `init!`,
   `overlay!`, `restore!` and `replay!` ([D-261][d-261]), and over the entries of
   a `stage!` call on a simulation ([D-492][d-492]). The call
-  (`Model`, `Simulation`, `init!`, `overlay!`, `frame!`, `apply!`, `restore!`, `run!`,
+  (`Model`, `Simulation`, `init!`, `overlay!`, `apply!`, `restore!`, `run!`,
   `step!`, `stage!`, `replay!`, `live!`, `pace!`, `margin!`, `trim!`, `linearize`,
   `trace`, `series`, `status_series`, a `Series` called at a time, `TableBinding`,
   `Absolute`, `Relative`,
@@ -18007,8 +18006,8 @@ activation):
   or whose size no `Int` holds, is reason `:reservation`, with the argument
   `log_max` and its value ([§9.8][s9-8], [D-531][d-531]). A door whose trace's
   first page the system refuses is the same reason, with the argument `trace`
-  ([D-543][d-543]). `step!` given two of `frames`,
-  `t_plus` and `t_to` is
+  ([D-543][d-543]). `step!` given two of `steps`,
+  `t_plus` and `t_until` is
   reason `:both_given`. `live!` on a simulation already `:live` is reason
   `:not_replaying`. `stage!` on a simulation refuses a face that names no
   root input as `:unknown_root_input`, with the root's inputs as the
@@ -18019,10 +18018,14 @@ activation):
   ([D-420][d-420]), and a second argument that is no tap set as `:not_a_tap_set`.
   `trim!` refuses a second argument that is no `TrimProblem` as
   `:not_a_problem`. A `t0` handed to `init!`, `trim!` or `linearize` that is
-  not exact, or from which the clock's integers cannot count one frame, is `:range`
-  ([D-457][d-457]). `restore!` refuses a state whose origin fails the same
-  check as `:range` on `t0`, collected beside the mismatches
-  ([D-457][d-457]). `Model(deployment, T)` at a scalar other than
+  not exact, or from which the clock's integers cannot count the first span, is `:range`
+  ([D-457][d-457]). A `land_at` that is not a finite real or an iterable of them is `:range` on
+  `land_at` ([D-579][d-579]). `restore!` and `replay!` refuse a state built by hand as
+  `:range`, collected beside the mismatches ([D-457][d-457], [D-581][d-581], [D-584][d-584]). The
+  argument is `t0` for an origin that fails the check above, `t` for a clock that
+  no run from the origin reaches, `last_drain` for a last drain outside the origin
+    and that clock. An instant of a checkpoint's `land_at` that is not finite is
+  refused as the keyword's is, alone and ahead of these. `Model(deployment, T)` at a scalar other than
   `Float64` or a concrete `ForwardDiff.Dual` over `Float64`, nested or not,
   raises it with reason `:scalar`, alone
   and before the keywords are read ([D-320][d-320]).
@@ -18047,33 +18050,33 @@ activation):
 - **`StepError`** ([§13.4][s13-4]). Error · runtime · fail-fast. The runtime
   carrier, an `Exception` and not a kind of the set, listed for its payload.
   Cursor frame (the component by its path, the function, and
-  the boundary phase: the frame-top drain, an integration stage, the arrival
+  the boundary phase: the drain, an integration stage, the arrival
   sweep, the θ = 0 validation, a localization trial, projection, an event
   round, the ticks, a service's evaluation or a restore, with the stage, trial,
-  round or evaluation ordinal), the clock at the failure, frame-entry boundary index and its time (the replay pointer,
-  or under a service the boundary its scratch stands at), the host of
+  round or evaluation ordinal), the clock at the failure, the start of the failing step (the replay pointer,
+  or under a service the time its scratch stands at), the host of
   the catch (`:loop`, `:boundary_zero`, `:overlay`, `:restore`, `:trim` or `:linearize`), and the `cause`, a species'
   diagnostic or the original exception, its type the parameter.
 - **`NonfiniteState`** ([§13.4][s13-4]). Error · runtime · fail-fast.
   Component path, the offending state leaf (a bare leaf by its letter,
-  [D-438][d-438]) and its value, the time the step ended at, and the
-  frame-entry boundary index of the frame the step lies in.
+  [D-438][d-438]) and its value, and the time the substep ended at.
 - **`ClockLimit`** ([§10.5][s10-5]). Error · runtime · fail-fast. The clock,
   the exact instant that it could not reach, and a `reason`. It is
   `:resolution` where the float nearest that instant is the clock itself, and
   `:range` where the instant lies past what the clock's integers can count
   ([D-572][d-572]).
-- **`ChatteringBudget`** ([§10.4][s10-4]). Warning · runtime · rate-limited.
-  Component path, event name, boundary time, the exhausted
-  `localization_budget` and the frame's localization count.
-- **`FiringBudget`** ([§10.6][s10-6]). Warning · runtime · rate-limited.
-  Component path, event name, boundary time, the exhausted `firing_budget`
+- **`ChatteringBudget`** ([§10.4][s10-4]). Warning · runtime · rate-limited, once
+  per episode of the event, an unbroken run of steps with the fault ([D-583][d-583]).
+  Component path, event name, the time the last substep ended at, the exhausted
+  `localization_budget` and the step's localization count.
+- **`FiringBudget`** ([§10.6][s10-6]). Warning · runtime · rate-limited, once per
+  episode as above.  Component path, event name, boundary time, the exhausted `firing_budget`
   and the boundary's firing count.
-- **`StepFloor`** ([§10.2][s10-2]). Warning · runtime · rate-limited, at most
-  one report per frame. The start of a step taken at the floor, the floor
-  attempt's length, `h_min`, the step's attempts so far, and the reason,
+- **`StepFloor`** ([§10.2][s10-2]). Warning · runtime · rate-limited, once per
+  episode as above, one for the model. The start of a substep taken at the floor, the floor
+  attempt's length, `h_min`, the substep's attempts so far, and the reason,
   `:rejected` for an attempt accepted at the floor against the backend's
-  verdict or `:budget` for a step whose attempt budget sent it there
+  verdict or `:budget` for a substep whose attempt budget sent it there
   ([D-460][d-460]).
 - **`DebtReanchor`** ([§10.7][s10-7]). Warning · runtime · rate-limited.
   Forgiven debt in seconds, and the new anchor's `t` (the boundary time)
@@ -18092,7 +18095,7 @@ activation):
   count, device-task count.
 - **`LogMemory`** ([§9.8][s9-8], [§11.2][s11-2], [D-531][d-531]). Warning ·
   runtime, at a door under a finite `log_max` · rate-limited, in the loop's
-  diagnostic cell, drained at the first frame top. `reserved`, the bytes the
+  diagnostic cell, drained at the first step's start. `reserved`, the bytes the
   door reserved for the log, and `total`, `Sys.total_memory()`, both in
   bytes. The message names the ways out that hold for any log, a smaller
   `log_max`, a read set given to `log_signals`, and a part switched off by
@@ -18118,7 +18121,7 @@ activation):
   device is required. Logged as a failed `init!` is.
 - **`ReplayDiscardedStaging`** ([§12.7][s12-7]). Warning · runtime ·
   rate-limited, a repeating source ([§11.8][s11-8]). The discarded batch's
-  face names, frame ordinal.
+  face names, and the clock where the batch was dropped.
 - **`MalformedDatum`** ([§11.6][s11-6], [§13.4][s13-4]). Warning · runtime ·
   rate-limited, a repeating source ([§11.8][s11-8]). The cause, any value the
   device records, typically the caught exception.
@@ -18601,14 +18604,6 @@ a required [deployment](#g-deployment) keyword. Root inputs land, the [drain](#g
 pacer's deadlines fall at its instants. It stands in no required ratio to `Δt_base` or
 to the step bound `h_max` ([§9.2][s9-2], [§10.2][s10-2], [D-445][d-445],
 [D-449][d-449]).
-
-<a id="g-dt_unit"></a>**`Δt_unit`** — the exact unit the loop counts every
-mandatory instant in, `gcd(Δt_frame, Δt_base)`, or
-[`Δt_frame`](#g-dt_frame) when no discrete component exists. The loop
-derives it, and no [deployment](#g-deployment) keyword sets it.
-[Frame](#g-frame) tops and [base ticks](#g-tick) are whole multiples of it,
-and the least gap between two mandatory instants is one `Δt_unit`
-([§10.5][s10-5], [D-479][d-479]).
 
 <a id="g-due"></a>**due** — a discrete [component](#g-component) is due at a [boundary](#g-boundary) when its
 `(D₀, Φ₀)` pair admits that boundary's [tick index](#g-tick-index) `n`,
@@ -19894,7 +19889,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-440]: log.md#d-440--refuse-a-value-reads-unknown-path-as-pathresolution
 [d-441]: log.md#d-441--write-inconsistent-for-any-throw-inside-a-frame-and-built-for-any-throw-inside-a-door
 [d-442]: log.md#d-442--select-the-integration-method-by-an-instance-that-carries-its-step
-[d-443]: log.md#d-443--fix-the-frame-period-on-the-deployment-apart-from-the-methods-step
 [d-444]: log.md#d-444--split-a-fixed-step-at-a-due-instant-inside-it
 [d-445]: log.md#d-445--advance-the-frame-through-boundaries-on-three-lattices
 [d-446]: log.md#d-446--localize-inside-the-step-against-the-frame-period-under-a-per-frame-budget
@@ -19935,7 +19929,6 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-483]: log.md#d-483--bind-the-formats-bump-rules-from-the-inspectors-first-release
 [d-484]: log.md#d-484--require-δt_base-under-an-unanchored-component-and-derive-it-otherwise
 [d-485]: log.md#d-485--retire-the-gridutilization-advisory
-[d-486]: log.md#d-486--name-δt_frame-in-the-lattices-refusal-of-a-derived-base-tick
 [d-487]: log.md#d-487--name-the-face-selectors-get_input_face-and-get_output_face-and-the-value-read-signal
 [d-488]: log.md#d-488--evaluate-a-selector-on-a-source-with-gather-and-leave-the-value-reads-without-a-leaf-address
 [d-489]: log.md#d-489--let-a-snapshot-hold-its-build
