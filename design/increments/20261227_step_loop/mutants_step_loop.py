@@ -19,6 +19,10 @@ MUTANTS = [
                        "position.i = _step_end(clock, position, i + 1) == t ? i + 2 : i + 1")]),
     dict(name="place_never_past", tests=["lattices"],
          edits=[(STEP, "position.i = _step_end(clock, position, i) == t ? i + 1 : i", "position.i = i")]),
+    dict(name="tie_attempted_adaptive", tests=["lattices"],
+         edits=[(STEP, "    clock.t < target || _refuse_boundary(", "    (!fixed || clock.t < target) || _refuse_boundary(")]),
+    dict(name="tie_stepped_fixed", tests=["lattices"],
+         edits=[(STEP, "    clock.t < target || _refuse_boundary(", "    (fixed || clock.t < target) || _refuse_boundary(")]),
     # the bounded step and its `t*`
     dict(name="step_unbounded", tests=["adaptive"],
          edits=[(STEP, "t_limit, land_at, step_length = t_end, Inf, _seconds(h)",

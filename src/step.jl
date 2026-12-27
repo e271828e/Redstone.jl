@@ -162,9 +162,9 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
     fixed = propose(model.stepper) === nothing
     # `target` is the end that moves the position on once a boundary stands there
     target = oftype(clock.t, fixed ? _step_end(clock, position) : position.t_due)
+    clock.t < target || _refuse_boundary(model, :resolution, _exact_instant(clock,
+        position.start, position.i, position.due - position.start, position.steps))
     if fixed
-        clock.t < target || _refuse_boundary(model, :resolution, _exact_instant(clock,
-            position.start, position.i, position.due - position.start, position.steps))
         t_limit = _crosses(clock, target, land_at) ? oftype(target, land_at) : target
         step_length = exec.has_localized ? _fixed_length(clock, position, t_limit) : 0.0
     else
@@ -180,8 +180,7 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
             (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit, land_at)
             # a rejection may take a shorter substep than the one offered (D-452)
             (h, t_end) = integrate_substep!(model, h, t_end, t_limit, land_at)
-            t < t_end || _refuse_boundary(model, :resolution,
-                t_end == position.t_due ? _exact_instant(clock, position.due) : _exact_sum(t, h))
+            t < t_end || _refuse_boundary(model, :resolution, _exact_sum(t, h))
             if localizations == 0
                 t_limit, land_at, step_length = t_end, Inf, _seconds(h)
             end

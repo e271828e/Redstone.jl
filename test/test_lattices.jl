@@ -539,14 +539,22 @@ function test_lattices()
         @test err.cause.reason === :resolution && err.cause.t === far + 1/4 &&
               err.cause.instant == 10^15 + 3//10
         @test clocks == far .+ [1/8, 1/4] && state(ticks, "c").n == 3
-        # A proposing method toward the same ticks is refused there too.
+        # A proposing method toward the same ticks is refused there too, before an
+        # attempt, which alone runs a stage. A state restored at the tie is as well.
         proposing = Model(Group((; r = BareRamp(), a = TickCounter()); sample_times = (; a = Relative(1)));
                           h_max = 1//10, h_min = 1//100, Δt_base = 1//10, algorithm = Scheduled(1.0))
         init!(proposing; t0 = far)
         steps!(proposing, 2)
         @test proposing.stepper.lengths == [1/8, 1/8]
-        cause = failure(() -> step!(proposing)).cause
-        @test cause isa ClockLimit && cause.reason === :resolution && cause.instant == 10^15 + 3//10
+        reopened = Model(proposing.deployment)
+        restore!(reopened, checkpoint(proposing))
+        for model in (proposing, reopened)
+            err = failure(() -> step!(model))
+            @test err isa StepError{ClockLimit} && err.cause.reason === :resolution
+            @test err.cause.t === far + 1/4 && err.cause.instant == 10^15 + 3//10
+            @test err.cursor == CursorFrame(nothing, :none, :integrate, 0, 0)
+            @test model.stepper.attempts == 2
+        end
         # A `Dual` model meets the tie at the same instant.
         dual = Model(feedback_model(), D8; h_max = 1//10)
         init!(dual, set(u = (ref = D8(0.7),)); t0 = far)
