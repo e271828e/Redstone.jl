@@ -8431,7 +8431,7 @@ reported.
 
 When the time between two waits is at or below the margin (for example `lead = 0`
 with steps of 10 ms at `p = 5`, 2 ms apart), the hybrid degenerates to pure
-spin by construction. Rare wake-ups past the deadline are overruns, absorbed as debt.
+spin by construction.
 
 Which primitive the coarse phase uses, task-yielding `sleep` or
 thread-blocking `Libc.systemsleep`, is settled in [§12.2][s12-2]. The coarse
@@ -8477,7 +8477,10 @@ The choice of `lead` follows from them:
   default and still runs steps early. Where it spans `margin` or less, it takes
   the whole core that `lead = 0` takes.
 
-`margin` is there for a machine that the default does not fit.
+`margin` is there for a machine that the default does not fit. Its sign is a run
+where many of the waits are oversleeps, which the record below counts. A few
+oversleeps come from stalls, and guarding against those costs more core at every
+wait.
 
 #### Diagnostics
 
@@ -8490,6 +8493,14 @@ seconds, and `overruns`, the steps' starts at which the debt grew. It carries
 `reanchors`, every re-anchor after the run's first, and `forgiven`, the
 seconds of debt those re-anchors cleared. It also carries `waits` and
 `waited`, the steps that waited and their total wall time ([D-269][d-269]).
+
+**The record counts the waits whose sleep ended past the deadline**
+([D-588][d-588]), in `oversleeps`, and sums in `overslept` the seconds they ended
+past it. `margin` did not cover such a sleep. A wait that is all spin is never
+one, so a run at `margin = Inf` has none, and at `margin = 0` every sleep is one.
+An oversleep is not itself debt. The step's lateness becomes debt only if the
+next step's start falls past its own deadline. A stall in the spin phase, or a
+device that holds the thread through a wait that is all spin, does not show here.
 
 A deliberate re-anchor, from a pace change or an un-pause, is counted and
 raises no warning. The forgiveness re-anchor is counted and reports
@@ -20018,6 +20029,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-585]: log.md#d-585--drop-the-frame-from-the-printed-deployment-and-from-the-descriptor
 [d-586]: log.md#d-586--ask-windows-for-a-timer-of-1-ms-while-a-run-lasts
 [d-587]: log.md#d-587--default-the-step-floor-to-a-millionth-of-the-step-bound
+[d-588]: log.md#d-588--record-the-waits-whose-sleep-ended-past-the-deadline
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

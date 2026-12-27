@@ -185,7 +185,7 @@ function dataplane_exchange()
     end
 
     @testset "every snapshot's status carries the pacer's record, Inf and zeros where no pacer runs (§10.7, §11.8)" begin
-        idle = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
+        idle = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0, 0, 0.0)
         sim = Simulation(chain3(); h_max = 1//100)
         init!(sim, set(u = (u = 1.0,)))
         @test latest(sim).status.pacer === idle          # boundary zero runs no pacer

@@ -1206,7 +1206,7 @@ end
 
 # Design: §10.3, §10.4, §10.7, §11.1, §11.2, §11.3, §11.8, §12.1, §12.2, §12.4,
 # §12.6, §13.4, §13.5, §13.6, D-218, D-255, D-260, D-268, D-269, D-310, D-316,
-# D-317, D-445, D-449, D-570, D-573, D-574, D-576, D-579, D-586.
+# D-317, D-445, D-449, D-570, D-573, D-574, D-576, D-579, D-586, D-588.
 """
     run!(sim::Simulation; pace = Inf, margin = 0.004, lead = 0.01, t_end = Inf,
          ignore_stop_requests = ()) -> Nothing
@@ -1283,9 +1283,12 @@ One that rounds up to two steps or more in under 10 ms takes more processor
 time than the default, up to a whole core, and still runs steps early.
 
 `margin` covers how late the system wakes a sleeping thread, and its default
-suits nearly every run. A larger one takes more processor time. On Windows a run
-asks for a timer of 1 ms while it lasts. It also has Windows honour such a timer
-while the window is minimized or covered, which stays so for the process.
+suits nearly every run. A larger one takes more processor time. The pacer's
+record counts in `oversleeps` the waits whose sleep ended past the deadline, and
+sums in `overslept` the seconds they were late. Where many of the `waits` are
+oversleeps, raise `margin`. On Windows a run asks for a timer of 1 ms while it
+lasts. It also has Windows honour such a timer while the window is minimized or
+covered, which stays so for the process.
 
 With fewer threads than rostered devices plus one, the loop reports
 `ThreadBudget` into its cell.
@@ -1933,7 +1936,7 @@ forward, so a change made during a wait takes effect at the next step. [`run!`](
 """
 pace!(sim::Simulation, p) = (@atomic sim.control.pace = _pace_value(p, :pace!); nothing)
 
-# Design: §10.7, §12.1, D-269.
+# Design: §10.7, §12.1, D-269, D-588.
 """
     margin!(sim::Simulation, m) -> Nothing
 
@@ -1946,6 +1949,10 @@ else is refused as `ArgumentInvalid`.
 `margin!` is legal in any lifecycle state. The margin tunes how a wait is spent,
 never when it ends, so a change during a run leaves the pacing schedule as it
 was.
+
+A margin is too small where many of a run's waits are oversleeps, which the
+pacer's record in each snapshot's [status](@ref g-framework-status) counts.
+[`run!`](@ref) says how to read them.
 """
 margin!(sim::Simulation, m) =
     (@atomic sim.control.margin = _margin_value(m, :margin!); nothing)

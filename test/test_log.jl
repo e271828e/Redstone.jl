@@ -62,7 +62,7 @@ function status_at(b::Int, writers::Vector{String})
                                   isodd(b) ? nothing : Float64(b),
                                   (nothing, :none, :running, :done)[mod(b + i, 4) + 1])
     FrameworkStatus([record(i, who) for (i, who) in enumerate(writers)],
-                    PacerStatus(1.0, 0.0, 0.0, b, 0, 0.0, b, 0.0))
+                    PacerStatus(1.0, 0.0, 0.0, b, 0, 0.0, b, 0.0, b, 0.0))
 end
 
 same_status(a::FrameworkStatus, b::FrameworkStatus) =

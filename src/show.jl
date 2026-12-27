@@ -389,7 +389,8 @@ _pacer_line(pacer::PacerStatus) =
     "pacer: " * join((_pace_label(pacer.pace), "debt $(pacer.debt) s",
                       "peak $(pacer.peak_debt) s", _count(pacer.overruns, "overrun"),
                       _count(pacer.reanchors, "reanchor"), "$(pacer.forgiven) s forgiven",
-                      _count(pacer.waits, "wait"), "$(pacer.waited) s waited"), ", ")
+                      _count(pacer.waits, "wait"), "$(pacer.waited) s waited",
+                      _count(pacer.oversleeps, "oversleep"), "$(pacer.overslept) s overslept"), ", ")
 
 # Design: §10.7, §11.8.
 _lines(status::FrameworkStatus) =

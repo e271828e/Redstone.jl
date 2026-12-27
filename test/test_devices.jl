@@ -1057,6 +1057,36 @@ function _test_devices_2()
         @test records[2].waits == 49 || records[2].overruns > 0
     end
 
+    @testset "a sleep that ends past the deadline is an oversleep, and no debt (§10.7, D-588)" begin
+        pacer, _ = anchored_pacer(0.0)
+        book_wake!(pacer, τ₀, τ₀ - 0.001)            # the spin covers the rest
+        book_wake!(pacer, τ₀, τ₀)
+        @test pacer.oversleeps == 0 && pacer.overslept == 0
+        book_wake!(pacer, τ₀, τ₀ + 0.002)
+        book_wake!(pacer, τ₀, τ₀ + 0.003)
+        @test pacer.oversleeps == 2
+        @test pacer.overslept ≈ 0.005 atol = 1e-9
+        @test pacer.debt == 0 && pacer.overruns == 0
+        status = PacerStatus(pacer)
+        @test status.oversleeps == 2 && status.overslept == pacer.overslept
+    end
+
+    @testset "a wait books its sleep against the deadline, and one that is all spin has none (§10.7, D-588)" begin
+        sim = warm_staller()
+        records = map((0, 0.08, Inf)) do margin
+            init!(sim, set(u = (in = 0.0,)))
+            run!(sim; t_end = 0.03, pace = 0.1, margin)   # three steps, 100 ms apiece
+            latest(sim).status.pacer
+        end
+        @test all(record.waits > 0 for record in records)
+        # `sleep` never ends early, so with no margin each one ends past the deadline.
+        @test records[1].oversleeps == records[1].waits
+        @test 0 < records[1].overslept < records[1].waited
+        # The margin covers what `sleep` overshoots, unless every wait stalls for 80 ms.
+        @test records[2].oversleeps < records[2].waits
+        @test records[3].oversleeps == 0 && records[3].overslept == 0
+    end
+
     @testset "an overrun leaves debt that later steps repay (§10.7)" begin
         (pacer, cell) = anchored_pacer(0.01)
         h = 0.02

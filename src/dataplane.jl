@@ -143,7 +143,7 @@ struct WriterStatus
     task_state::Union{Nothing,Symbol}
 end
 
-# Design: §10.7, D-269.
+# Design: §10.7, D-269, D-588.
 # Isbits, so the copy is the read. The copy off a live `Pacer` is control.jl's.
 """The pacer's record in the published framework status, in seconds where timed."""
 struct PacerStatus
@@ -155,8 +155,10 @@ struct PacerStatus
     forgiven::Float64
     waits::Int
     waited::Float64
+    oversleeps::Int     # the waits whose sleep ended past the deadline
+    overslept::Float64  # how far past it, summed
 end
-PacerStatus(::Nothing) = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
+PacerStatus(::Nothing) = PacerStatus(Inf, 0.0, 0.0, 0, 0, 0.0, 0, 0.0, 0, 0.0)
 
 # Design: §10.7, §11.2, §11.8, D-540.
 # `writers` is its snapshot's own and rewritten with it. A `recent` vector the

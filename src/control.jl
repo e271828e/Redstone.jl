@@ -265,8 +265,10 @@ mutable struct Pacer
     forgiven::Float64
     waits::Int
     waited::Float64
+    oversleeps::Int
+    overslept::Float64
 end
-Pacer(lead::Float64) = Pacer(lead, Inf, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, 0, 0.0)
+Pacer(lead::Float64) = Pacer(lead, Inf, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, 0, 0.0, 0, 0.0)
 
 # Design: §10.7, D-574.
 """The debt past which a re-anchor forgives it, in seconds of wall time."""
@@ -321,7 +323,16 @@ function book_deadline!(pacer::Pacer, loop_diag::DiagCell, t::Float64, now::Floa
     pacer.τ_burst = deadline
 end
 
-# Design: §10.7, §12.2, §12.4, D-021, D-027, D-269, D-573, D-575.
+# Design: §10.7, D-588.
+"""Book a wait whose sleep ended at the wall time `now`, an oversleep if past `deadline`."""
+function book_wake!(pacer::Pacer, deadline::Float64, now::Float64)
+    now > deadline || return nothing
+    pacer.oversleeps += 1
+    pacer.overslept += now - deadline
+    nothing
+end
+
+# Design: §10.7, §12.2, §12.4, D-021, D-027, D-269, D-573, D-575, D-588.
 # With devices the wait serves their tasks, by its `sleep` or, where it is all spin,
 # by a `yield`. The spin reads the clock after either.
 function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::Float64,
@@ -335,6 +346,7 @@ function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::
     remaining = deadline - (@atomic control.margin) - now
     if remaining > 0
         sleep(remaining)                                # the coarse phase: yields, an unmask point
+        book_wake!(pacer, deadline, _wall_now())
     elseif rostered
         yield()
     end
@@ -346,7 +358,7 @@ function wait_deadline!(control::Control, pacer::Pacer, loop_diag::DiagCell, t::
     nothing
 end
 
-# Design: §10.7.
+# Design: §10.7, D-588.
 PacerStatus(pacer::Pacer) =
     PacerStatus(pacer.pace, pacer.debt, pacer.peak_debt, pacer.overruns, pacer.reanchors,
-                pacer.forgiven, pacer.waits, pacer.waited)
+                pacer.forgiven, pacer.waits, pacer.waited, pacer.oversleeps, pacer.overslept)

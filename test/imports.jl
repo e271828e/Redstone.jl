@@ -58,7 +58,7 @@ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, Abstrac
     report_cell!, report_thread_budget!, _restore_state!, _saturated, _take!,
     _typename, _value_spelling, _walk!, _walk,
     _warn!, _warn_coarse_timer, _workspace, activation, anchor!, apply!, at, at_component, attach!,
-    binding, book_deadline!, boundary!,
+    binding, book_deadline!, book_wake!, boundary!,
     build, bundle_names, capture_table, cell_types, check_store_form, check_stores,
     checkpoint, local_wires, claims,
     classify, classify_bundle_field, classify_tier, closed, combine, compile,

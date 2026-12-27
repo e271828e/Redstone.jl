@@ -52,7 +52,7 @@ FrameworkStatus: 3 writers, no occurrences, unpaced
   device 1 (Parser): running, heartbeat 1.0e9, no occurrences
   harness: no occurrences
   loop: no occurrences
-  pacer: unpaced, debt 0.0 s, peak 0.0 s, no overruns, no reanchors, 0.0 s forgiven, no waits, 0.0 s waited"""
+  pacer: unpaced, debt 0.0 s, peak 0.0 s, no overruns, no reanchors, 0.0 s forgiven, no waits, 0.0 s waited, no oversleeps, 0.0 s overslept"""
 
 const MULTIRATE_STRUCTURE = """
 Structure: 4 components, 1 anchor, 1 rate scope; root inputs: none
@@ -508,7 +508,7 @@ function test_show()
         @test compact(hand_status(malformed_record(21, 16, 5))) ==
               "FrameworkStatus(3 writers, 21 occurrences, unpaced)"
         paced = hand_status(malformed_record(0, 0, 0);
-                            pacer = PacerStatus(2.0, 0.0, 0.0, 0, 0, 0.0, 3, 0.25))
+                            pacer = PacerStatus(2.0, 0.0, 0.0, 0, 0, 0.0, 3, 0.25, 0, 0.0))
         @test compact(paced) == "FrameworkStatus(3 writers, no occurrences, pace = 2.0)"
         for x in (hand_status(malformed_record(21, 16, 5)), paced)
             @test !occursin('\n', compact(x))
@@ -521,10 +521,10 @@ function test_show()
         # carries a task state and a heartbeat, the raw value and no verdict.
         @test plain(hand_status(malformed_record(0, 0, 0))) == QUIET_STATUS
         paced = hand_status(malformed_record(0, 0, 0);
-                            pacer = PacerStatus(2.0, 0.5, 0.75, 1, 1, 0.5, 3, 0.25))
+                            pacer = PacerStatus(2.0, 0.5, 0.75, 1, 1, 0.5, 3, 0.25, 2, 0.125))
         @test last(split(plain(paced), '\n')) ==
               "  pacer: pace = 2.0, debt 0.5 s, peak 0.75 s, 1 overrun, 1 reanchor, " *
-              "0.5 s forgiven, 3 waits, 0.25 s waited"
+              "0.5 s forgiven, 3 waits, 0.25 s waited, 2 oversleeps, 0.125 s overslept"
 
         # Under the cap, the kind's count line and every retained occurrence.
         lines = split(plain(hand_status(malformed_record(3, 3, 0))), '\n')

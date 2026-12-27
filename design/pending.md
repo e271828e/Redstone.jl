@@ -259,10 +259,6 @@ breaking user code, and each may benefit from user feedback first.
   from it, pinned inputs or a local derivative rule. The Simulink
   explainer's page describes the workflow as not built until this lands.
 
-- **How late a wait ends** (§10.7). The pacer's record does not show it. The deadline is
-  booked before the wait, `waited` mixes the lateness in, and `overruns` moves only where it
-  reaches the next step's deadline. So nobody can tell from a run that its `margin` is too small.
-  Not started, and it needs a ruling on what the record gains.
 - **A cheaper quiet publication** (§11.2, §11.8). Each writer's status holds two sets of
   counts, a counter per kind in each, and every publication copies and compares them with
   nothing to report. One more kind took about 15 ns a step of a light model. The loop
