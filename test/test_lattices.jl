@@ -76,11 +76,11 @@ three_stampers() = Group((; src = Sawtooth(1.0), s1 = Stamper(0.31), s2 = Stampe
 counter_rig(D) = Group((; c = TickCounter()); sample_times = (; c = Relative(D)))
 
 # A counter whose period is a thousand base ticks short of `typemax(Int)`, beside
-# one that ticks every other base tick: only positions up to 1000 keep the
+# one that ticks every `D` base ticks: only positions up to 1000 keep the
 # first one's next due index inside `Int`, long before the clock's resolution
 # ends at a base tick of one second.
-long_period_rig() = Group((; c = TickCounter(), d = TickCounter());
-                          sample_times = (; c = Relative(typemax(Int) - 1000), d = Relative(2)))
+long_period_rig(D = 2) = Group((; c = TickCounter(), d = TickCounter());
+                               sample_times = (; c = Relative(typemax(Int) - 1000), d = Relative(D)))
 
 function test_lattices()
     @testset "a span between two due instants takes the fewest equal steps the bound allows, whatever the bound's ratio to the base tick (§10.5, D-444, D-445)" begin
@@ -393,6 +393,16 @@ function test_lattices()
         restore!(restored, checkpoint(sim).state)
         @test restored.exec.clock.last_position == 1000
         @test failure(() -> step!(restored)) isa StepError{ClockLimit}
+        # An adaptive method counts the due instants alone, and meets the same limit.
+        model = Model(deployment.build; h_max = 2, Δt_base = 1, h_min = 1//10^6, algorithm = BS3())
+        init!(model)
+        while model.exec.clock.t < 1000.0
+            step!(model)
+        end
+        hooks = RecordingHooks(model, 0, Float64[], false)
+        err = failure(() -> step!(model, hooks))
+        @test err isa StepError{ClockLimit} && err.cause.reason === :range && err.cause.instant == 1002
+        @test err.t === err.t_entry === 1000.0 && hooks.starts == 0
     end
 
     @testset "a step at the limit of the clock's `Int128` arithmetic writes the nearest float, and the span after it throws `ClockLimit` (§10.5, D-457, D-458, D-572)" begin
@@ -456,6 +466,25 @@ function test_lattices()
         @test model.exec.clock.t === 0.02
         step!(model; land_at = 0.02)
         @test model.exec.clock.t === 0.035
+        # `Inf` and any instant the clock has reached cut nothing, `-Inf` with them,
+        # under an adaptive method too. What is no instant is refused before the step.
+        adaptive = Model(whole.model.deployment.build; Δt_base = 1//100, h_max = 1//20,
+                         h_min = 1//10^6, algorithm = BS3())
+        for stepped in (model, adaptive)
+            ends = map((Inf, 0.0, -1.0, -Inf)) do land_at
+                init!(stepped, set(u = (in = 1.0,)))
+                step!(stepped; land_at)
+                stepped.exec.clock.t
+            end
+            @test ends[1] > 0 && allequal(ends)
+            before = checkpoint(stepped)
+            for land_at in (NaN, NaN32, "0.02")
+                d = carried(@test_throws DiagnosticError{ArgumentInvalid} step!(stepped; land_at))
+                @test d.call === :step! && d.argument === :land_at && d.reason === :range &&
+                      d.value === land_at
+            end
+            @test stepped.consistent && stepped.exec.clock.t === before.t && stepped.steps == 1
+        end
     end
 
     @testset "an instant within 4 ulps of a step's end or of the clock is passed, and one 5 ulps off gets its step, the ulp the larger of the clock's and the origin's (§10.4, §10.5)" begin
@@ -472,6 +501,17 @@ function test_lattices()
                 step!(model; land_at = instant)
                 @test model.exec.clock.t === (k == -5 ? 0.3 : k == 5 ? instant : 0.4)
             end
+        end
+        # The halts of an advance count the same ulp.
+        sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
+        for (advance!, source, past) in ((instant -> step!(sim; t_until = instant), nothing, 0.4),
+                                         (instant -> run!(sim; t_end = instant), EndTimeReached(),
+                                          0.3 + 5 * eps(1000.0))),
+            (k, halt) in ((4, 0.3), (5, past))
+            init!(sim, set(u = (in = 0.0,)); t0 = -1000)
+            advance!(0.3 + k * eps(1000.0))
+            record = termination(sim)
+            @test latest(sim).t === halt && (record === nothing ? nothing : record.source) === source
         end
         # So `k * 0.1` adds no step to ticks at `k//10`, and moves nothing.
         landed(land_at) = begin

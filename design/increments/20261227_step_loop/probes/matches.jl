@@ -1,6 +1,7 @@
 # A whole run against its replay, its restore and its split into calls, to the bit, on the
 # new tree, under every method, with land_at instants, staged inputs and an end time that
-# cuts a step. TREE = the new tree.
+# cuts a step. From the repo's root:
+#   TREE=$PWD CASES=2000 SEED=11 JULIA_LOAD_PATH="@:@stdlib" julia --startup-file=no --project=test <this file>
 include(joinpath(@__DIR__, "bits.jl"))
 rng = Xoshiro(parse(Int, get(ENV, "SEED", "11"))); N = parse(Int, ENV["CASES"])
 published(sim) = (s = status_series(sim); s.t)

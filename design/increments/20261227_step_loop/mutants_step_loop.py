@@ -35,7 +35,7 @@ MUTANTS = [
          edits=[(STEP, "closes && t_end == target && (position.i += 1)",
                        "t_end == target && (position.i += 1)")]),
     dict(name="budget_never_resets", tests=["lattices"],
-         edits=[(STEP, "# Design: §10.4, D-446.\n# The clocks of a whole step", "const SPENT = Ref(0)\n# The clocks of a whole step"),
+         edits=[(STEP, "# Design: §10.4, D-446.\n# Never the distance", "const SPENT = Ref(0)\n# Never the distance"),
                 (STEP, "    localizations = 0                                             # the step's (D-446)\n",
                        "    model.steps == 1 && (SPENT[] = 0)\n    localizations = SPENT[]\n"),
                 (STEP, "        localizations += 1\n", "        localizations = SPENT[] += 1\n")]),

@@ -345,10 +345,10 @@ message(d::ClockLimit) =
     "$(Float64(abs(d.instant - Rational{BigInt}(d.t)))) s from it, would take the same " *
     "clock, since a `Float64` there moves in steps of $(eps(d.t)) s — an origin nearer 0, or " *
     "longer steps, would keep the two apart (§10.5)" :
-    "the clock stands at t = $(d.t), and the next due instant, t = $(Float64(d.instant)), " *
-    "passes the last instant that the clock's exact integers can count from the origin — an " *
-    "origin with a smaller denominator, or periods with a coarser common divisor, would " *
-    "move it further (§10.5)"
+    "the clock stands at t = $(d.t), and the next instant it must count, " *
+    "t = $(Float64(d.instant)), passes the last one that its exact integers can count from " *
+    "the origin — an origin with a smaller denominator, or periods with a coarser common " *
+    "divisor, would move it further (§10.5)"
 
 # Design: D-215.
 # Its own type keeps the assertions outside the acceptance-test contract.

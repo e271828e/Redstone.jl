@@ -477,7 +477,8 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
 - `firing_budget`: how many times one event may fire at one
   [boundary](@ref g-boundary), an integer of at least 1.
 - `localization_reltol`: the bracket width at which event localization stops, a
-  positive finite fraction of the length of the step the crossing lies in. It is
+  positive finite fraction of the length of the step the crossing lies in. A
+  fixed step counts whole where a `land_at` instant or `t_end` cuts it. It is
   `1e-6` where neither tolerance is given.
 - `localization_abstol`: the same width in seconds, positive and finite, which
   replaces the relative one. Giving both is refused as `DeploymentInvalid`.

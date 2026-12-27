@@ -362,6 +362,7 @@ function argument_refusals()
      () -> step!(opened(); t_plus = -1.0), () -> step!(opened(); t_until = -1.0),
      () -> init!(fresh(), initial; land_at = NaN), () -> init!(fresh(), initial; land_at = "x"),
      () -> restore!(fresh(), checkpoint(opened()); land_at = [0.1, Inf]),
+     () -> step!(consistent; land_at = NaN),
      () -> live!(opened()),
      () -> trim!(dual, u_problem()), () -> trim!(pendulum, (guess = (u = 0.0,),)),
      () -> linearize(dual, lin_taps()), () -> linearize(pendulum, (x = (;),)),
@@ -975,7 +976,7 @@ function diagnostics_kind_set()
               "1//4611686018427387904 between two due instants on the base tick Δt_base = 4//1 — " *
               "coarsen `h_max` (§9.2, §10.5)"
         # The clock's limit names the clock, then how far the boundary lies and what
-        # the clock resolves there, or the due instant it cannot count (§10.5).
+        # the clock resolves there, or the instant it cannot count (§10.5).
         @test startswith(message(ClockLimit(reason = :resolution, t = 1e15,
                                             instant = 10^15 + 1//20)),
                          "the clock stands at t = 1.0e15, and the next boundary, 0.05 s from it, " *
@@ -987,8 +988,8 @@ function diagnostics_kind_set()
                          "the clock stands at t = 1.0000000000000002e15, and the next boundary, " *
                          "0.05 s from it,")
         @test startswith(message(ClockLimit(reason = :range, t = 1000.0, instant = 1002)),
-                         "the clock stands at t = 1000.0, and the next due instant, t = 1002.0, " *
-                         "passes the last instant that the clock's exact integers can count from " *
+                         "the clock stands at t = 1000.0, and the next instant it must count, " *
+                         "t = 1002.0, passes the last one that its exact integers can count from " *
                          "the origin")
         standalone = Model(two_root_inputs(); h_max = 1//10)
         init!(standalone, set(u = (a = 0.0, b = 0.0)))
@@ -2086,6 +2087,9 @@ function diagnostics_kind_set()
             @test startswith(rendered, "`land_at` must be a finite real or an iterable of them")
             @test occursin("got $shown", rendered)
         end
+        rendered = refusal(() -> step!(standalone; land_at = NaN))
+        @test startswith(rendered, "`land_at` must be a real other than NaN")
+        @test occursin("got NaN", rendered)
         # A model is read and stepped while consistent alone, and the refusal names
         # the two calls that establish it.
         for op in (:checkpoint, :step!)

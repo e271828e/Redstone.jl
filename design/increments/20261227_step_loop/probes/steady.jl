@@ -1,4 +1,5 @@
-# Steady faults, the bounded step and a modified replay. TREE = the new tree.
+# Steady faults, the bounded step and a modified replay. From the repo's root:
+#   TREE=$PWD JULIA_LOAD_PATH="@:@stdlib" julia --startup-file=no --project=test <this file>
 include(joinpath(@__DIR__, "bits.jl"))
 quiet(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger())
 totals(sim) = sum(w -> collect(w.totals), latest(sim).status.writers) .+ sum(w -> collect(w.totals), termination(sim).residue; init = 0)

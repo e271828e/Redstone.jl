@@ -380,9 +380,10 @@ Under `:live` the model's inputs come from the
 that [`replay!`](@ref) attached. The mode is independent of the
 [`lifecycle`](@ref) state, which says whether the simulation may advance at all.
 
-While the mode is `:replay`, the recording bounds every advance. No advance runs
-past its end, and the mode returns to `:live` when an
-advance halts there.
+While the mode is `:replay`, the recording bounds every advance. An advance
+halts once it reaches the recording's end, and the mode then returns to `:live`.
+Under an adaptive method a replay can pass that end by part of a step, as
+[`replay!`](@ref) says.
 
 Every call that opens a run sets the mode. [`init!`](@ref), [`overlay!`](@ref)
 and [`restore!`](@ref) set `:live`, and `replay!` sets `:replay`.
@@ -813,7 +814,7 @@ function checkpoint(sim::Simulation)
     _assert_lifecycle(sim, :checkpoint, REST_LEGAL)
     _checkpoint(sim)
 end
-_checkpoint(sim::Simulation) = Checkpoint(checkpoint(sim.model), sim.run.boundary, sim.run.land_at)
+_checkpoint(sim::Simulation) = Checkpoint(checkpoint(sim.model), sim.run.boundary, copy(sim.run.land_at))
 
 # Design: §12.6, D-223, D-261, D-273, D-429, D-527.
 """
@@ -914,7 +915,8 @@ call opens.
 
 `restore!` is legal where `init!` is. It is refused as `ServiceLifecycle` while
 `running`, and once `errored`. A recording keyword out of range is refused as
-`ArgumentInvalid`.
+`ArgumentInvalid`, and so is a `land_at` instant that is not a finite real, the
+keyword's or a checkpoint's.
 
 A checkpoint whose [fingerprint](@ref g-fingerprint) or deployment does not
 match this simulation is refused as `CheckpointMismatch`, and one built by hand,
@@ -934,8 +936,8 @@ function restore!(sim::Simulation, source::Union{Checkpoint,ModelState};
         what = :scalar, expected = typeof(model_state.t), found = Float64))
     _assert_lifecycle(sim, :restore!, STOPPED_SIM_LEGAL)
     recording = _recording(sim, :restore!, trace, log_signals, log_status, log_every, log_max)
-    instants = land_at !== nothing ? _land_at_instants(:restore!, land_at) :
-               source isa Checkpoint ? source.land_at : Float64[]
+    instants = _land_at_instants(:restore!, land_at !== nothing ? land_at :
+                                            source isa Checkpoint ? source.land_at : ())
     diags = Diagnostic[]
     _check_checkpoint!(diags, sim.model, model_state)
     _check_clock!(diags, :restore!, model_state)
@@ -1097,10 +1099,14 @@ the advance ends. A batch staged before `replay!` is dropped silently, as under
 The recording bounds every advance while it stays attached. An advance halts
 once it has made the recording's last [drain](@ref g-drain) and stands at or
 past the recording's last [boundary](@ref g-boundary). It also halts at the end
-time in force in the recording there, where it cuts its step. It leaves the
-simulation `initialized`, and the mode returns to `:live`. A recording that
-ended in a failure replays into the failing step. [`live!`](@ref) detaches the
-recording earlier.
+time in force in the recording there, where it cuts its step. A replay that
+takes other steps than the recording, as an adaptive method can on a model with
+changed parameters, passes the last boundary by part of a step where no recorded
+end time cuts it. The halt leaves the simulation `initialized`, and the mode returns
+to `:live`. A recording that ended in a failure replays into the failing step,
+unless the clock's limit refused that step before its drain, a `ClockLimit` with
+the reason `:range`. The replay then halts where that step would have started.
+[`live!`](@ref) detaches the recording earlier.
 
 An advance that a termination source ends leaves the simulation `stopped`, as in
 any run. Short of the recording's end, the recording stays attached. A live run
@@ -1127,7 +1133,8 @@ nothing is recorded.
 
 `replay!` is refused as `ServiceLifecycle` while `running`, and once `errored`,
 as `init!` is. A recording keyword out of range is refused as
-`ArgumentInvalid`. A header or a `from` that does not match this simulation is
+`ArgumentInvalid`, and so is a `land_at` instant of the header's that is not
+finite. A header or a `from` that does not match this simulation is
 refused as `CheckpointMismatch`, and so is a `from` off the recording's clock. A
 `from` built by hand, with a time no run from its origin reaches, is refused as
 `ArgumentInvalid`, and a writer's [face](@ref g-face) the model lacks as `ReplaySchemaMismatch`. The
@@ -1144,8 +1151,9 @@ function replay!(sim::Simulation, trc::Trace; from::Checkpoint = trc.header, tra
                  @nospecialize(log_signals = true), log_status = true, log_every = 1, log_max = 65536)
     _assert_lifecycle(sim, :replay!, STOPPED_SIM_LEGAL)
     recording = _recording(sim, :replay!, trace, log_signals, log_status, log_every, log_max)
+    instants = _land_at_instants(:replay!, trc.header.land_at)
     feed = _compile_feed(sim, trc, from)
-    _enter_checkpoint!(sim, :replay!, recording, from, copy(trc.header.land_at), trc.schemas, feed)
+    _enter_checkpoint!(sim, :replay!, recording, from, instants, trc.schemas, feed)
 end
 
 # Design: §12.6, §12.7, D-218, D-260, D-561.
@@ -1216,7 +1224,7 @@ run leaves the simulation `stopped`, with the record that says why readable
 through [`termination`](@ref).
 
 In the `:replay` [input mode](@ref g-input-mode) the recording also bounds the
-run. A run that reaches the recording's end halts there `initialized`,
+run. A run that reaches the recording's end halts `initialized`,
 with no [termination record](@ref g-termination-record), and the mode turns
 `:live`.
 
@@ -1748,9 +1756,9 @@ rethrows it. Ctrl-C is a stop, with the one exception [`run!`](@ref) names, a
 step cut by the throw repeated Ctrl-C forces.
 
 In the `:replay` [input mode](@ref g-input-mode) the steps take their inputs
-from the recording, which bounds the advance. A `step!` past its end advances
-only to that end, returns fewer steps than asked and turns the
-mode `:live`.
+from the recording, which bounds the advance. A `step!` that reaches the
+recording's end halts, returns fewer steps than asked where some were left, and
+turns the mode `:live`. [`replay!`](@ref) says where a replay halts.
 
 `steps`, `t_plus` and `t_until` are mutually exclusive, and `step!` advances one
 step when none is given. The last two never cut a step. The call halts at the

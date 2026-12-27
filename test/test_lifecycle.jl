@@ -80,7 +80,7 @@ function _test_lifecycle_1()
         point = set(u = (ref = 0.0,))
         # `1e-4` and `big"0.1"` are floats whose exact values `Rational{Int}`
         # cannot hold, which it would rationalize.
-        for bad in (NaN, Inf, -Inf, 1e34, big"1e400", π, 1e-4, big"0.1")
+        for bad in (NaN, Inf, -Inf, 1//0, -1//0, 1e34, big"1e400", π, 1e-4, big"0.1")
             model = Model(feedback_model(); h_max = 1//10)
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(model, point; t0 = bad))
             @test d.call === :init! && d.reason === :range && d.argument === :t0 && d.value === bad
@@ -170,6 +170,35 @@ function _test_lifecycle_1()
         taken = checkpoint(ticking)
         d = only(diagnostics(failure(() -> restore!(ticking, forged(1e300, 0//1)))))
         @test d isa ArgumentInvalid && d.call === :restore! && d.argument === :t && d.value === 1e300
+    end
+
+    @testset "a state built by hand inside a span whose end the clock's integers cannot count is refused by every door that takes one, before any write (§10.5, §12.6, D-572)" begin
+        # The last position is 1000 s, and the last due instant 999 s.
+        for method in ((; algorithm = RK4()), (; algorithm = BS3(), h_min = 1//10^6))
+            sim = Simulation(long_period_rig(3); h_max = 1, Δt_base = 1, method...)
+            init!(sim; log_signals = false, log_status = false)
+            @test sim.model.exec.clock.last_position == 1000
+            step!(sim)
+            (; state, boundary, land_at), trc, run = checkpoint(sim), trace(sim), sim.run
+            covering = Trace(trc.header, trc.schemas, trc.batches, trc.end_times, trc.last_drain, 2000.0)
+            forged(t) = ModelState(state.x, state.s, state.m, state.table, state.prior, state.stepper,
+                                   t, state.t₀, state.deployment)
+            model = Model(sim.model.deployment)
+            restore!(model, forged(999.0))
+            @test model.exec.clock.t === 999.0 && failure(() -> step!(model)) isa StepError{ClockLimit}
+            model = Model(sim.model.deployment)
+            for t in (nextfloat(999.0), 999.5, 1000.0)
+                for (call, door) in ((:restore!, () -> restore!(model, forged(t))),
+                                     (:restore!, () -> restore!(sim, forged(t))),
+                                     (:replay!, () -> replay!(sim, covering;
+                                                              from = Checkpoint(forged(t), boundary, land_at))))
+                    d = only(carried_diagnostics(failure(door)))
+                    @test d isa ArgumentInvalid && d.call === call && d.reason === :range &&
+                          d.argument === :t && d.value === t
+                end
+            end
+            @test !model.consistent && sim.run === run && lifecycle(sim) === :initialized
+        end
     end
 
     @testset "a keyword that names no value of its kind is refused as out of range before any write (§11.2, §12.6, §13.5)" begin
@@ -987,6 +1016,35 @@ function _test_lifecycle_2()
         end
         d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(sim, point; land_at = nothing))
         @test d.argument === :land_at && sim.run === run && lifecycle(sim) === :initialized
+    end
+
+    @testset "a checkpoint, a trace and a run each hold their own `land_at` instants, and a checkpoint's are checked as a keyword's are (§10.5, §12.6, §12.7)" begin
+        point = set(u = (ref = 0.7,))
+        sim, twin = (Simulation(feedback_model(); h_max = 1//10) for _ in 1:2)
+        init!(sim, point; land_at = [0.25, 0.65])
+        step!(sim)
+        cp, trc = checkpoint(sim), trace(sim)
+        for (instants, open!) in ((cp.land_at, () -> restore!(twin, cp)),
+                                  (trc.header.land_at, () -> replay!(twin, trc)))
+            open!()
+            push!(instants, 0.45)
+            @test sim.run.land_at == trace(sim).header.land_at == checkpoint(sim).land_at == [0.25, 0.65]
+            @test twin.run.land_at == trace(twin).header.land_at == [0.25, 0.65]
+        end
+        # One built by hand, through each door that takes one.
+        built(instants) = Checkpoint(trc.header.state, trc.header.boundary, instants)
+        headed(header) = Trace(header, trc.schemas, trc.batches, trc.end_times, trc.last_drain, trc.last_boundary)
+        for (call, open!) in ((:restore!, instants -> restore!(twin, built(instants))),
+                              (:replay!, instants -> replay!(twin, headed(built(instants)))))
+            open!([0.65, 0.25, 0.65])
+            @test twin.run.land_at == [0.25, 0.65]
+            run = twin.run
+            for bad in ([0.25, NaN], [Inf])
+                d = carried(@test_throws DiagnosticError{ArgumentInvalid} open!(bad))
+                @test d.call === call && d.argument === :land_at && d.reason === :range && d.value === bad
+                @test twin.run === run && lifecycle(twin) === :initialized
+            end
+        end
     end
 
     @testset "a spent firing budget's episode is its event's, outlives a call of `step!` and ends at a clean step or at any door, where boundary zero is step 0 (§10.6, §11.8, §12.6)" begin

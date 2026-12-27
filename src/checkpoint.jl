@@ -75,7 +75,7 @@ A [checkpoint](@ref g-checkpoint) holds these fields.
 struct Checkpoint
     state::ModelState{Float64}       # the model's state
     boundary::Int                    # the run's counter (D-317)
-    land_at::Vector{Float64}         # the run's own vector, which nothing writes
+    land_at::Vector{Float64}         # a copy of the run's
 end
 
 """The values in `exec`'s discrete and mode stores, `nothing` where a component has none."""

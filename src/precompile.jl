@@ -147,7 +147,9 @@ function recording_workload()
     sprint(show, termination(sim))
     attach!(sim, WorkloadKnob(), TableBinding(manual = (face = "manual",)))
     init!(sim, condition)
-    run!(sim; t_end = 0.1)
+    # A closure over a script's global `sim`, as one a task runs, is inferred for a
+    # `Simulation` of unknown parameters, and so is this call.
+    run!(Ref{Any}(sim)[]; t_end = 0.1)
     nothing
 end
 

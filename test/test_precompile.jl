@@ -189,6 +189,16 @@ stage!(handle, "disturbance" => 0.1)
 print(shims() - before)
 """
 
+# Whether the image holds the loop as inferred for a `Simulation` of unknown
+# parameters. Without it a first `Threads.@spawn run!(sim)` on a global `sim` spends
+# 60 ms on that inference, whose code never runs.
+const LOOP_OF_AN_UNTYPED_SIMULATION = """
+using Redstone
+untyped(mi) = mi !== nothing && mi.specTypes.parameters[2] === Redstone.Simulation &&
+              isdefined(mi, :cache) && mi.cache.max_world == typemax(UInt)
+print(any(untyped, Base.specializations(only(methods(Redstone._advance!)))))
+"""
+
 # A fresh process's command. An instrumented one ignores the image's native code.
 fresh_julia() = `$(filter(flag -> !startswith(flag, "--code-coverage"), Base.julia_cmd().exec)) --project=$(Base.active_project())`
 
@@ -240,6 +250,10 @@ function test_precompile()
 
     @testset "the image holds the shim of a device's one-pair stage, so a first one compiles no specialization of it (§9.7, §11.4, D-289)" begin
         @test read(`$(fresh_julia()) -e $DEVICE_STAGE_ON_WORKLOAD_MODEL`, String) == "0"
+    end
+
+    @testset "the image holds the loop's inference for a simulation of unknown type, which a task over a script's global asks for (§9.7, D-289)" begin
+        @test read(`$(fresh_julia()) -e $LOOP_OF_AN_UNTYPED_SIMULATION`, String) == "true"
     end
 
     # A SIGTERM that lands in a compile runs the exit hooks on the compiling

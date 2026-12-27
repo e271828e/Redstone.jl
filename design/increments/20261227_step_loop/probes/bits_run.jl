@@ -1,3 +1,7 @@
+# The same random cases on either tree, a line each to ARGS[1]. The old one runs Δt_frame = h,
+# the new one h_max = h. Every due instant lies on a multiple of h. both.sh runs the two and
+# compares them. One tree alone, from its root:
+#   TREE=$PWD CASES=4000 SEED=7 JULIA_LOAD_PATH="@:@stdlib" julia --startup-file=no --project=test <this file> <output>
 include(joinpath(@__DIR__, "bits.jl"))
 rng = Xoshiro(parse(Int, get(ENV, "SEED", "7")))
 frame(m, k, hooks) = OLD ? Rs.frame!(m, k, hooks) : Rs.step!(m, hooks)

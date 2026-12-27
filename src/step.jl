@@ -42,16 +42,26 @@ the time the step started from.
 The clock limits how far a run goes, and only the step that meets the limit
 throws, with a `ClockLimit` as its cause. One reason is `:resolution`, a step so
 short at the clock's magnitude that its end would read the same `Float64` as its
-start. The other is `:range`, a due instant past the last one that the clock's
-exact integers can count from the origin.
+start. The other is `:range`, a step toward an instant past the last one that the
+clock's exact integers can count from the origin, refused before
+`step_start!(hooks)`. That instant is the next due one, or a fixed step's end
+where nothing is discrete.
 
 # Keywords
 
-- `land_at`: an instant the step does not cross. A step that would end more than
-  4 ulps past it ends there. One the clock has reached, to 4 ulps, has no effect.
+- `land_at`: an instant the step does not cross, a real, or `Inf` for none. A
+  step that would end more than 4 ulps past it ends there. One the clock has
+  reached, to 4 ulps, has no effect. `NaN` is refused as `ArgumentInvalid`.
 """
 step!(model::Model, hooks::StepHooks = NoHooks(); land_at = Inf) =
-    run_step!(model, hooks, Float64(land_at), false)
+    run_step!(model, hooks, _land_at_value(land_at), false)
+
+# Design: §10.5, §13.1, D-229.
+"""`land_at` as a `Float64`, or a thrown `ArgumentInvalid`."""
+_land_at_value(land_at) = (land_at isa Real && !isnan(land_at)) ? Float64(land_at) :
+    refuse(_out_of_range(:step!, :land_at, land_at,
+        "`land_at` must be a real other than NaN — the instant the step does not cross, " *
+        "Inf the default of none — got", "§10.5"))
 
 # Design: §10.3, §12.6, §13.4, D-447, D-452, D-526.
 # Only the loop that runs the steps can pass `continued`, and `step!` never
@@ -165,7 +175,7 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
         position.start, position.i, position.due - position.start, position.steps))
     if fixed
         t_limit = _crosses(clock, target, land_at) ? oftype(target, land_at) : target
-        step_length = exec.has_localized ? _fixed_length(clock, position, t_limit) : 0.0
+        step_length = exec.has_localized ? _fixed_length(clock, position) : 0.0
     else
         t_limit, step_length = target, 0.0
     end
@@ -201,19 +211,17 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
 end
 
 # Design: §10.4, D-446.
-# The clocks of a whole step differ by its length only to their rounding, and a
-# localization takes other trials by that difference.
-"""The length in seconds of the fixed step from the clock to `t_end`, the planned one where it is whole."""
-@inline function _fixed_length(clock::Clock, position::Position, t_end)
-    rest = _seconds(t_end - clock.t)
-    planned = _nearest(clock.unit * (position.due - position.start), clock.scale * position.steps)
-    abs(planned - rest) ≤ _slack(_seconds(clock.t), _seconds(t_end)) ? planned : rest
-end
+# Never the distance between two clocks, which a cut, a restore at a `t*` or the
+# clocks' rounding changes, and a localization takes other trials by any change.
+"""The planned length in seconds of the fixed step the clock lies in."""
+@inline _fixed_length(clock::Clock, position::Position) =
+    _nearest(clock.unit * (position.due - position.start), clock.scale * position.steps)
 
 # Design: §10.4, §10.5.
 """Whether a step from the clock to `t_end` crosses `land_at`, neither end within 4 ulps of it."""
 @inline function _crosses(clock::Clock, t_end, land_at::Float64)
-    _seconds(t_end) > land_at || return false
+    # an infinite instant has no ulp to compare it by
+    _seconds(clock.t) < land_at < _seconds(t_end) || return false
     t₀ = _origin_clock(clock.t₀)
     !_reached(_seconds(clock.t), land_at, t₀) && !_reached(land_at, _seconds(t_end), t₀)
 end

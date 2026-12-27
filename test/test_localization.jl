@@ -258,6 +258,33 @@ function test_localization()
         @test modes(bounded, "s").t_fired ≈ relative atol = 1e-12
     end
 
+    @testset "a run restored at a `t*` localizes the step's next crossing as the run that went on, in a whole step and in one that `land_at` or `t_end` cuts (§10.4, §12.6, D-446)" begin
+        # An underdamped response crosses both levels in its first step of 0.4 s, on
+        # a curve, so that ITP takes other trials under another tolerance. The first
+        # crossing asks for a stop.
+        crossed((lower, upper)) = Simulation(
+            Group((; f = TransferFunction(num = (1.0,), den = (0.02, 0.01, 1.0)), mon = Overload(lower),
+                   stop = StopRequest(reason = "crossed"), s = Stamper(upper));
+                  input_wires = ("in" => "f/u",),
+                  local_wires = ("f/y" => "mon/sig", "mon/tripped" => "stop/u", "f/y" => "s/sig"));
+            h_max = 4//10, localization_reltol = 1e-3)
+        point = set(u = (in = 1.0,))
+        for (levels, land_at, t_end) in (((0.2, 1.2), (), 0.4), ((0.1, 0.9), 0.35, 0.4),
+                                         ((0.1, 0.9), (), 0.35))
+            whole, halted, restored = crossed(levels), crossed(levels), crossed(levels)
+            init!(whole, point; land_at)
+            run!(whole; t_end, ignore_stop_requests = :all)
+            init!(halted, point; land_at)
+            run!(halted; t_end)
+            restore!(restored, checkpoint(halted))
+            run!(restored; t_end, ignore_stop_requests = :all)
+            times = series(whole, reads()).t
+            @test 0 < latest(halted).t === times[2] < times[3] < 0.35
+            @test series(restored, reads()).t == times[2:end]
+            @test restored.model.exec.xbuf == whole.model.exec.xbuf
+        end
+    end
+
     @testset "budget exhaustion degrades to boundary granularity, reported (§10.4, §11.8)" begin
         # The relaxer re-arms 1 ms below its level, so each remainder re-crosses
         # within the step: 8 localizations at 50..57 ms spend the default budget,

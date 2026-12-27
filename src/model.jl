@@ -467,7 +467,7 @@ _no_origin(call::Symbol, @nospecialize(t0)) = _out_of_range(call, :t0, t0,
 
 # Design: D-457.
 """`t0` at its exact value as a `Rational{Int}`, or `nothing` where it has none."""
-_exact_origin(t0::Union{Integer,Rational{<:Integer}}) = Rational{Int}(t0)
+_exact_origin(t0::Union{Integer,Rational{<:Integer}}) = isfinite(t0) ? Rational{Int}(t0) : nothing
 # `Rational{Int}` rationalizes a float whose exact value needs a denominator
 # past `Int`, such as `1e-4`, so the result is compared with the float exactly.
 function _exact_origin(t0::AbstractFloat)
@@ -1242,11 +1242,15 @@ function _check_clock!(diags::Vector{Diagnostic}, call::Symbol, model_state::Mod
     t, t₀, deployment = _seconds(model_state.t), model_state.t₀, model_state.deployment
     clock = _clock_at(t₀, deployment)
     _counts_a_span(clock, deployment) || return push!(diags, _no_origin(call, t₀))
-    counted = iszero(clock.unit) || t ≤ _instant(clock, clock.last_position)
+    # past the last end `_place!` would open a span that the integers cannot count
+    rows, last_position = deployment.schedule.rows, clock.last_position
+    last_end = isempty(rows) ? last_position : _last_due(rows, last_position)
+    counted = iszero(clock.unit) || t ≤ _instant(clock, last_end)
     isfinite(t) && t ≥ clock.t && counted ||
         push!(diags, _out_of_range(call, :t, t,
-            "the state's time must be finite, at or after its origin t₀ = $t₀, and within what " *
-            "the clock's exact integers can count from it — got", "§10.5, §12.6"))
+            "the state's time must be finite, at or after its origin t₀ = $t₀, and no later than " *
+            "the last due instant, or a fixed step's end with nothing due, that the clock's exact " *
+            "integers can count from it — got", "§10.5, §12.6"))
 end
 
 # Design: §12.6, D-318, D-319.

@@ -1,4 +1,5 @@
-# The settled behaviours that no bit comparison shows, one line each. TREE = the new tree.
+# The settled behaviours that no bit comparison shows, one line each. From the repo's root:
+#   TREE=$PWD JULIA_LOAD_PATH="@:@stdlib" julia --startup-file=no --project=test <this file>
 include(joinpath(@__DIR__, "bits.jl"))
 check(name, ok) = println(ok === true ? "ok    " : "FAIL  ", name, ok === true ? "" : "  got $ok")
 quiet(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger())
