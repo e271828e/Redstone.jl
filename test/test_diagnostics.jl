@@ -977,6 +977,11 @@ function diagnostics_kind_set()
                          "the clock stands at t = 1.0e15, and the next boundary, 0.05 s from it, " *
                          "would take the same clock, since a `Float64` there moves in steps of " *
                          "0.125 s")
+        # The distance has no sign, since a clock can round above the next instant.
+        @test startswith(message(ClockLimit(reason = :resolution, t = 1e15 + 0.25,
+                                            instant = 10^15 + 1//5)),
+                         "the clock stands at t = 1.0000000000000002e15, and the next boundary, " *
+                         "0.05 s from it,")
         @test startswith(message(ClockLimit(reason = :range, t = 1000.0, instant = 1002)),
                          "the clock stands at t = 1000.0, and the frame that ends at t = 1002.0 " *
                          "passes the last instant that the clock's exact integers can count from " *

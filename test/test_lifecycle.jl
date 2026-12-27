@@ -263,6 +263,8 @@ function _test_lifecycle_1()
         @test _frames_to(2.0^64, 0.0, 1.0) == _frame_at(2.0^64, 0.0, 1.0) == typemax(Int)
         @test _frames_to(Inf, 0.0, 1.0) == _frame_at(Inf, 0.0, 1.0) == typemax(Int)
         @test _frames_to(floatmax(), 0.0, 1e-19) == typemax(Int)
+        # A count of exactly 2^63, the slack of 8192 s taken off, is past `Int` too.
+        @test _frames_to(2.0^63 + 8192, 0.0, 1.0) == typemax(Int)
     end
 
     @testset "the five states, and the gates between them (§12.6)" begin
@@ -490,6 +492,10 @@ function _test_lifecycle_1()
         @test step!(late; t_plus = 1.0) == 50
         run!(late; t_end = 86402.0)
         @test termination(late).t == 86402.0 && late.run.frame == 100
+        # A duration inside the clock's round-off still runs a frame.
+        brief = Simulation(feedback_model(); Δt_frame = 1//10)
+        init!(brief, set(u = (ref = 0.0,)); t0 = 100)
+        @test step!(brief; t_plus = 1e-14) == 1 && brief.run.frame == 1
 
         # An origin far from zero and a bound near it: from the float `t0 = -0.3`
         # frame 3's time is the float nearest `-0.3 + 3//10`, about `1.1e-17`

@@ -428,6 +428,15 @@ function test_lattices()
         restore!(restored, checkpoint(sim).state)
         @test restored.exec.clock.last_position == 1000
         @test failure(() -> frame!(restored, 501)) isa StepError{ClockLimit}
+        # The period counts in units, not in base ticks: a base tick of 3 s beside a
+        # frame of 2 s, whose unit is 1 s, leaves the same 1000.
+        D = (typemax(Int) - 1000) ÷ 3
+        model = Model(Group((; c = TickCounter()); sample_times = (; c = Relative(D)));
+                      Δt_frame = 2, Δt_base = 3)
+        init!(model)
+        @test model.exec.clock.last_position == typemax(Int) - 3D == 1000
+        @test frame!(model, 500) === false && model.exec.clock.t === 1000.0
+        @test failure(() -> frame!(model, 501)) isa StepError{ClockLimit}
     end
 
     @testset "a frame at the limit of the clock's `Int128` arithmetic writes the nearest floats, and the frame after it throws `ClockLimit` (§10.5, D-457, D-458)" begin
@@ -544,6 +553,27 @@ function test_lattices()
         @test err isa StepError{ClockLimit} && err.cause.t === far + 1/8 &&
               err.cause.instant == 10^15 + 3//20
         @test clocks == [far + 1/8] && state(model, "a").n == 1
+        # A model with no continuous state takes the same steps and meets the same tie.
+        ticks = Model(unit_rig(); Δt_frame = 1, Δt_base = 1, h_max = 1//10)
+        init!(ticks; t0 = far)
+        clocks = Float64[]
+        err = failure(() -> frame!(ticks, 1, RecordingHooks(ticks, 0, clocks, false)))
+        @test err isa StepError{ClockLimit} && err.cause.instant == 10^15 + 3//10
+        @test clocks == far .+ [1/8, 1/4] && state(ticks, "c").n == 1
+        # A tie after a `t*` in its frame. The origin lies 0.05 s past the float its
+        # clock reads, so the first span, one step to the tick at 0.15 s, moves the
+        # clock by two floats and leaves one between them for the event. The second
+        # span's first step ends at 0.28 s past `far`, which reads 1/4 again.
+        rig = Group((; src = Sawtooth(1.0), s = Stamper(0.1), a = TickCounter());
+                    local_wires = ("src/q" => "s/sig",), sample_times = (; a = Relative(3, 1)))
+        model = Model(rig; Δt_frame = 31//100, Δt_base = 3//20, h_max = 3//20)
+        init!(model; t0 = 10^15 + 1//20)
+        clocks = Float64[]
+        err = failure(() -> frame!(model, 1, RecordingHooks(model, 0, clocks, false)))
+        @test clocks == far .+ [1/8, 1/4]
+        @test modes(model, "s").t_fired === far + 1/8
+        @test err isa StepError{ClockLimit} && err.cause.t === far + 1/4 &&
+              err.cause.instant == 10^15 + 28//100
     end
 
     @testset "a proposed step that would end at the clock of its start is refused, and one as long as the clock resolves goes on (§10.2, §10.5, §13.4)" begin
@@ -561,6 +591,18 @@ function test_lattices()
         @test err.cause.instant - big(Rational{Int}(unix)) == Rational{BigInt}(only(model.stepper.lengths))
         @test err.cursor == CursorFrame(nothing, :none, :integrate, 0, 0)
         @test !model.consistent
+        # A tie after a `t*` in its frame: the first step localizes the event at 2 ms,
+        # and the step after it is rejected down to one the clock cannot resolve.
+        rig = Group((; src = Sawtooth(1.0), s = Stamper(0.002)); local_wires = ("src/q" => "s/sig",))
+        model = Model(rig; Δt_frame = 1//100, h_min = 1//10^9,
+                      algorithm = Scheduled(5e-3; rejected = (2,), factor = 1e-6))
+        init!(model; t0 = unix)
+        clocks = Float64[]
+        err = failure(() -> frame!(model, 1, RecordingHooks(model, 0, clocks, false)))
+        @test length(clocks) == 1 && modes(model, "s").t_fired === only(clocks)
+        @test only(clocks) ≈ unix + 0.002 atol = 1e-6
+        @test err isa StepError{ClockLimit} && err.cause.t === only(clocks)
+        @test model.stepper.attempts == 3
         # The same floor under a proposal the clock resolves runs its frames.
         model = proposing(1e-3)
         init!(model; t0 = unix)
