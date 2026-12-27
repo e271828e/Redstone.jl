@@ -2080,6 +2080,8 @@ function trace_checkpoints()
         init!(free, set(u = (in = 0.0,)))
         restore!(free, retimed(checkpoint(free).state, 1.0e30))
         @test latest(free).t === 1.0e30
+        d = only(diagnostics(failure(() -> restore!(free, retimed(checkpoint(free).state, Inf)))))
+        @test d isa ArgumentInvalid && d.argument === :t && d.value === Inf
         # The checks collect: a state before its origin and from another deployment is
         # one throw carrying both kinds.
         err = failure(() -> restore!(sim, retimed(checkpoint(fine), -0.1)))
@@ -2371,23 +2373,42 @@ function trace_end_times()
         @test isempty(trace(still).batches) && signal(still, "", :in) === 0.0
         @test trace(still).end_times == trc.end_times && trace(still).last_drain === 1.0
 
-        # An end time replaced before the run reached it.
+        # An end time replaced twice before the run reached it.
         recorded = oscillating(20.0)
         init!(recorded, at_rest)
         step!(recorded; t_until = 0.3, t_end = 0.75)
-        replaced = latest(recorded).t
+        first_change = latest(recorded).t
+        step!(recorded; t_until = 0.5, t_end = 0.9)
+        second_change = latest(recorded).t
         run!(recorded; t_end = 1.25)
         trc = trace(recorded)
-        @test 0.3 ≤ replaced < 0.75 && trc.end_times == [0.0 => 0.75, replaced => 1.25]
+        @test trc.end_times == [0.0 => 0.75, first_change => 0.9, second_change => 1.25]
+        @test 0.3 ≤ first_change < second_change < 0.75
         twin = replayed!(oscillating(20.0), trc)
         @test same_snapshots(logged_cells(twin), logged_cells(recorded))
         # The modified model's first step is cut at the end in force as it starts, and
-        # the clock then stands past the replacement, which applies before the halt.
+        # the clock then stands past both replacements, which apply before the halt.
         still = oscillating(0.0)
         init!(still, at_rest)
         replayed!(still, trc; from = checkpoint(still))
         @test series(still, reads()).t == [0.0, 0.75, 1.25]
         @test trace(still).end_times == [0.0 => 0.75, 0.75 => 1.25]
+    end
+
+    @testset "a batch lands at a modified model's first step's start at or past its time (§12.7, D-447)" begin
+        recorded = oscillating(20.0)
+        init!(recorded, set(u = (in = 0.0,)))
+        step!(recorded; t_until = 0.5)
+        stage!(recorded, "in" => 1.0)
+        step!(recorded; t_until = 2.5)
+        trc = trace(recorded)
+        @test 0.5 ≤ only(trc.batches).t < 1.0 && 2.0 < trc.last_drain < 3.0
+        still = oscillating(0.0)
+        init!(still, set(u = (in = 0.0,)))
+        replayed!(still, trc; from = checkpoint(still))
+        # With no end time recorded, it halts after the step past the last drain.
+        @test series(still, reads()).t == [0.0, 1.0, 2.0, 3.0, 4.0] && mode(still) === :live
+        @test only(trace(still).batches) == TraceBatch(1.0, 1, Pair{Int,Any}[1 => 1.0])
     end
 
     @testset "a replaying advance is cut at the lesser of its own `t_end` and the recorded one, which its trace holds: its own ends the run, the recorded one halts (§12.7, §13.5, D-218)" begin
