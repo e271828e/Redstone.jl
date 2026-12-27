@@ -455,12 +455,12 @@ and offsets admit. A tree with no discrete component and no anchor binds no
 base tick, and the deployment's `Δt_base` is `nothing`. A given `Δt_base` is
 checked against the anchors and kept as given, whatever the tree holds.
 
-`h_min` is a safeguard that few runs meet. When absent under an adaptive method,
-such as [`BS3`](@ref), it is `h_max / 10^6`, rounded to `1//n` with `n` whole, and
-the deployment holds that value. Give a lower one to a model stable only under
-shorter steps, and a higher one to bound the work of a run that stays at the floor.
-A `StepFloor` warning can mark a jump in a derivative that no
-[localized](@ref g-localized) event declares.
+`h_min`, the floor of an adaptive method's steps, is a safeguard that few runs meet.
+When absent under such a method, as [`BS3`](@ref), it is `h_max / 10^6`, rounded to
+`1//n` with `n` whole, and the deployment holds that value. Give a lower one to a
+model stable only under shorter steps, and a higher one to bound the work of a run
+that stays at the floor. A `StepFloor` warning can mark a jump in a derivative that
+no [localized](@ref g-localized) event declares.
 
 A keyword outside its range is refused as `DeploymentInvalid`, and so is a
 `Δt_base` that does not divide an anchor's period or offset. `Δt_base` and

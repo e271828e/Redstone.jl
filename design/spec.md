@@ -5581,8 +5581,8 @@ step** ([§10.2][s10-2], [D-460][d-460]). It takes the values `h_max` takes.
 `typemax(Int)`, so the rounded floor fits a `Rational{Int}` where the exact
 quotient would not, as under `h_max = Rational(0.1)`. The deployment holds and
 compares the floor so derived as it does one given, and nothing announces it. An
-`h_max` that is absent or refused gives none, and its own fault is the only one
-reported. The floor is a safeguard that few runs meet. A model that is stable only
+`h_max` that is absent or refused gives none, and the absent `h_min` adds no fault
+to its own. The floor is a safeguard that few runs meet. A model that is stable only
 under steps shorter than the default sets its own. **A floor above half of `h_max` is
 refused** ([D-463][d-463]). A step at the floor can be up to just under `2·h_min`
 long ([§10.2][s10-2]), and the refusal keeps that step within the bound. The
@@ -5757,7 +5757,7 @@ A `Deployment`'s one-line form gives its time quantities and its algorithm.
 - **`show(::Deployment)` prints its time quantities exact**, as the
   deployment holds and compares them ([D-454][d-454]). It prints the
   method's quantities together, which are the algorithm, `h_max`, and `h_min`
-  where one is set. `Δt_base` follows them where the deployment binds one. The
+  where the deployment holds one. `Δt_base` follows them where the deployment binds one. The
   REPL heading adds `attempt_budget` to the method's quantities. After
   `Δt_base` it adds the events' parameters, which are `firing_budget`, the
   localization tolerance the deployment holds and `localization_budget`. Two

@@ -118,7 +118,7 @@ const CALLS = [
     "Deployment, shown" => "d = Deployment(model(); h_max = 1//100); shown(d); warnings(d)",
     "descriptor of a build" => "descriptor(build(model()))",
     "descriptor of a deployment" => "descriptor(Deployment(model(); h_max = 1//100))",
-    "BS3" => "s = simulation(algorithm = BS3(), h_min = 1//10^6); init!(s, condition()); run!(s; t_end = 0.3)",
+    "BS3" => "s = simulation(algorithm = BS3()); init!(s, condition()); run!(s; t_end = 0.3)",
     "Heun" => "s = simulation(algorithm = Heun()); init!(s, condition()); run!(s; t_end = 0.3)",
     "land_at" => "init!(sim, condition(); land_at = 0:0.1:0.3); run!(sim; t_end = 0.3)",
     "replay, checkpoint, restore" => raw"""init!(sim, condition()); run!(sim; t_end = 0.2); recorded = trace(sim)

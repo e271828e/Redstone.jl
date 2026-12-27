@@ -29783,8 +29783,8 @@ wait ends would show that, which is an open item of `pending.md`.
   refusal, except under an `h_max` below about 2e-19 s.
 - The deployment holds, prints and compares the derived floor as it does one given, with no
   notice, as [D-485][d-485] has it for a derived `Δt_base`.
-- An `h_max` that is absent or refused gives no floor, and its own fault is the only one
-  reported.
+- An `h_max` that is absent or refused gives no floor, and the absent `h_min` adds no fault
+  to its own.
 - Under a fixed-step method an absent `h_min` stays `nothing`.
 - `h_max` stays required.
 
