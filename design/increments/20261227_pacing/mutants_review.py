@@ -11,8 +11,8 @@ MUTANTS = [
     dict(name="last_yield_moves_every_top", tests=D, edits=[(SIM, "            last_yield = time_ns()\n        end\n", "        end\n        last_yield = time_ns()\n")]),
     dict(name="yield_after_the_wait", tests=D, edits=[
         (SIM, "        if time_ns() - last_yield ≥ yield_interval\n            yield()\n            last_yield = time_ns()\n        end\n", ""),
-        (SIM, "            wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t))\n",
-              "            wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t))\n        if time_ns() - last_yield ≥ yield_interval\n            yield()\n            last_yield = time_ns()\n        end\n")]),
+        (SIM, "            wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t), rostered)\n",
+              "            wait_deadline!(control, pacer, _loop_writer(plane).diag, _seconds(clock.t), rostered)\n        if time_ns() - last_yield ≥ yield_interval\n            yield()\n            last_yield = time_ns()\n        end\n")]),
     # the anchors
     dict(name="unpause_keeps_the_anchor", tests=D, edits=[(SIM, "pacer === nothing || !parked || isinf(pacer.pace) ||", "true ||")]),
     dict(name="pace_change_keeps_old_pace", tests=D, edits=[(CONTROL, "reanchor!(pacer, t, p, _wall_now())", "reanchor!(pacer, t, pacer.pace, _wall_now())")]),
@@ -27,7 +27,7 @@ MUTANTS = [
     dict(name="debt_kept_through_a_burst", tests=D, edits=[(CONTROL, "    pacer.debt = 0.0\n    # The slack", "    deadline - pacer.τ_burst ≥ 0.999 * pacer.lead && (pacer.debt = 0.0)\n    # The slack")]),
     # the wait
     dict(name="no_spin", tests=D, edits=[(CONTROL, "while _wall_now() < deadline ", "while false ")]),
-    dict(name="no_sleep", tests=D, edits=[(CONTROL, "remaining > 0 && sleep(remaining) ", "false && sleep(remaining) ")]),
+    dict(name="no_sleep", tests=D, edits=[(CONTROL, "        sleep(remaining) ", "        nothing ")]),
     dict(name="margin_ignored", tests=D, edits=[(CONTROL, "deadline - (@atomic control.margin) - now", "deadline - now")]),
     dict(name="waits_not_counted_in_a_burst_end", tests=D, edits=[(CONTROL, "    pacer.waited += _wall_now() - now\n", "    pacer.waited += deadline - pacer.τ_anchor\n")]),
     # the keyword
