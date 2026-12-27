@@ -8,7 +8,11 @@ numbers are used below. This file holds what the part adds.
 ## State, 2026-12-27
 
 - Open on the branch `step_loop`, from `5b2d27b6`, in the worktree
-  `../Redstone.jl-worktrees/step_loop`. Stage a, the core, is with the prototyper.
+  `../Redstone.jl-worktrees/step_loop`.
+- Stage a in part. `4cf6e5d3` holds `src/` whole, and the coordinator has ruled on its
+  choices, below. The eight test files and the mutants went to a second agent, since the
+  first neared its context limit. Its probes and notes are in
+  `../Redstone.jl-worktrees/step_loop_probes/`, and the old tree is `step_loop_old` there.
 - Part 4, the inspector, is built against this branch once the format is final. The two are
   reported together.
 
@@ -77,6 +81,62 @@ Settled by the coordinator at the opening, and told to the user:
 - **What replaces the refusals that name `Δt_frame`** in `bind_schedule`, for an `h_max` or a
   `Δt_base` too fine to count.
 - **One home for the 4 ulps** of items 4, 6 and 26, and for the slack of the shaping rule.
+
+## Rulings on the prototype's choices
+
+All fourteen stand.
+
+1. **`Lattice` retires.** `_grid` derives the unit, `h_max` in units, the most steps of a
+   span and the longest period, and each reader compiles from it. Rejected: the type, or the
+   counts stored on the `Deployment`, a second home for what its fields fix.
+2. **The position is a mutable struct on the `Model`, and a span opens at a step's start,
+   ahead of the drain.** At a step's end, the refusal of the integers' limit would throw after
+   a good boundary. Its time is measured with the performance comparison.
+3. **A tie after a restore is refused by the next step,** as in the run it came from.
+   `_place!` finds the last instant before the clock, so none is skipped. The design notes put
+   the check at the door, which would refuse a state that can still be read.
+4. **The integers' limit takes the least `D₀` for the longest span.** No two due instants lie
+   farther apart, so the limit is safe and may be lower than the largest safe one. The exact
+   gap would take a walk over a hyperperiod.
+5. **`localization_reltol` scales the planned length of a whole fixed step,** and the
+   difference of its clocks where a cut shortened it. The difference alone moves 77 of 4000
+   cases by its rounding, against the rule that such runs keep their trajectory.
+6. **`step!(sim)` returns the difference of `Model.steps`,** which the episodes count by too.
+   A counter on the `Run` would be a second one.
+7. **An advance's `t_end` is recorded just before a step runs.** An advance that takes no
+   step leaves no entry.
+8. **A count too fine names `Δt_base` or `h_max`,** a derived `Δt_base` too.
+9. **A hand-built state whose clock lies before its origin, is not finite or is past the
+   integers is refused as `ArgumentInvalid` on `t`.** `CheckpointMidFrame` is gone, and an
+   origin out of range is refused so already.
+10. **A model with no continuous state takes an adaptive method's steps like any other,** from
+    a proposal of `Inf`. Its clock may differ from the old one by rounding, between two due
+    instants. The other form needs a second kind of position for this case alone.
+11. **The clock counts nothing where an adaptive method has nothing discrete.** Its unit is
+    `0//1`, and no origin is refused for range.
+12. **`t_plus` takes one step at least,** however short, as before.
+13. **A substep cut below `h_min` and rejected is accepted, with its `StepFloor`.** Item 26's
+    cut is then treated as a due instant closer than the floor.
+14. **Every door starts the episodes afresh, `overlay!` included,** and boundary zero counts
+    as step 0.
+
+Corrections asked of the second agent:
+
+- **The loop looks for the first `land_at` instant ahead by `searchsortedfirst`.** It walks
+  the vector from its start at each advance, so a script that steps one at a time through a
+  long set pays for the whole set at each call.
+- **The names `landing` and `next_landing` go,** by decision 3.
+
+Accepted limit, to be stated in the docstring of `replay!`:
+
+- **A modified model under an adaptive method can lose a batch where its replay is resumed by
+  `replay!(sim, trc; from = checkpoint(sim))`.** A record whose time falls inside the last
+  step taken waits for the next step's start. The new replay starts past that time and reads
+  the record as applied. Nothing in the checkpoint or the trace tells the two apart, and to
+  apply it again would raise a notice in a replay that must match to the bit. Going on with
+  `step!` or `run!` loses nothing, and an identical build never meets the case.
+
+Left as it was, for the report: `t_end` below 0 is refused from a negative origin too.
 
 ## How it is judged
 
