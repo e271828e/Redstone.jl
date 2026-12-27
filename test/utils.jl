@@ -11,10 +11,10 @@ walked(body, variant = :boundary) =
 # The gated entries of a body's boundary variant.
 gated(body) = count(e isa Gated for c in body.boundary for e in c.entries)
 
-# A standalone model advanced `n` steps under no hooks (D-317).
-function steps!(model, n)
+# A standalone model advanced `n` steps, under no hooks unless given (D-317).
+function steps!(model, n, hooks = NoHooks())
     for _ in 1:n
-        step!(model)
+        step!(model, hooks)
     end
     nothing
 end
