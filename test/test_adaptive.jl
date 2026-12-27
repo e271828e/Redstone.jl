@@ -726,11 +726,11 @@ function test_adaptive()
         deployment = Deployment(build(feedback_model()); h_max = 1//400, h_min = 1//10^5,
                                 algorithm = BS3())
         text = sprint(show, MIME"text/plain"(), deployment)
-        @test startswith(text, "Deployment: h_max = 1//400, h_min = 1//100000, " *
-                               "BS3(reltol = 0.001, abstol = 1.0e-6); firing_budget = 4, " *
-                               "localization_reltol = 1.0e-6, localization_budget = 8, " *
-                               "attempt_budget = 7\n  build: ")
-        @test sprint(show, deployment) == "Deployment(h_max = 1//400, h_min = 1//100000, " *
-                                          "BS3(reltol = 0.001, abstol = 1.0e-6))"
+        @test startswith(text, "Deployment: BS3(reltol = 0.001, abstol = 1.0e-6), " *
+                               "h_max = 1//400, h_min = 1//100000, attempt_budget = 7; " *
+                               "firing_budget = 4, localization_reltol = 1.0e-6, " *
+                               "localization_budget = 8\n  build: ")
+        @test sprint(show, deployment) == "Deployment(BS3(reltol = 0.001, abstol = 1.0e-6), " *
+                                          "h_max = 1//400, h_min = 1//100000)"
     end
 end

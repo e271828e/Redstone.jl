@@ -256,14 +256,15 @@ end
 # --- Deployment -------------------------------------------------------------------
 
 # Design: D-442, D-449, D-454, D-460, D-484, D-578.
-_deployment_parameters(deployment::Deployment) =
-    "h_max = $(repr(deployment.h_max)), " *
-    (deployment.Δt_base === nothing ? "" : "Δt_base = $(repr(deployment.Δt_base)), ") *
-    (deployment.h_min === nothing ? "" : "h_min = $(repr(deployment.h_min)), ") *
-    sprint(show, deployment.algorithm)
+_method_label(deployment::Deployment) =
+    sprint(show, deployment.algorithm) * ", h_max = $(repr(deployment.h_max))" *
+    (deployment.h_min === nothing ? "" : ", h_min = $(repr(deployment.h_min))")
+
+_base_tick_label(deployment::Deployment) =
+    deployment.Δt_base === nothing ? "" : "; Δt_base = $(repr(deployment.Δt_base))"
 
 Base.show(io::IO, deployment::Deployment) =
-    print(io, "Deployment(", _deployment_parameters(deployment), ")")
+    print(io, "Deployment(", _method_label(deployment), _base_tick_label(deployment), ")")
 
 # Design: D-471.
 # `Int128` holds the product of two `Int`s, and a `Rational` prints alike at
@@ -321,13 +322,13 @@ end
 
 # Design: D-466.
 function _lines(deployment::Deployment)
-    vcat(["Deployment: " * _deployment_parameters(deployment) *
+    vcat(["Deployment: " * _method_label(deployment) *
+          ", attempt_budget = $(deployment.attempt_budget)" * _base_tick_label(deployment) *
           "; firing_budget = $(deployment.firing_budget), " *
           (deployment.localization_abstol === nothing ?
            "localization_reltol = $(repr(deployment.localization_reltol)), " :
            "localization_abstol = $(repr(deployment.localization_abstol)), ") *
-          "localization_budget = $(deployment.localization_budget), " *
-          "attempt_budget = $(deployment.attempt_budget)",
+          "localization_budget = $(deployment.localization_budget)",
           "  build: " * sprint(show, deployment.build)],
          _indented(_schedule_lines(deployment)),
          _indented(_warning_lines(deployment.warnings)))
