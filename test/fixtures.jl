@@ -768,6 +768,25 @@ y_types(::Exploder) = (q = Float64,)
 y_state(::Exploder, (; x)) = (q = x.q,)
 x_deriv(::Exploder, (; x, u)) = u.arm ? throw(Exploded()) : (q = one(x.q),)
 
+# `hit` holds twice in every boundary past the last one it spent, so a firing
+# budget of one is spent there and `out` clears it, counted in `spent`. With `on`
+# false a boundary is clean. `last` starts below zero, so boundary zero counts too.
+struct Relapser <: AbstractComponent end
+x_init(::Relapser) = (q = 0.0,)
+m_init(::Relapser) = (phase = 0, last = -1.0, spent = 0)
+u_types(::Relapser) = (on = Bool,)
+y_types(::Relapser) = (phase = Int,)
+y_state(::Relapser, (; m)) = (phase = m.phase,)
+x_deriv(::Relapser, (; x)) = (q = one(x.q),)
+relapser_hit(::Relapser, (; x, m, u)) = (m.phase == 0 && u.on && x.q > m.last) || m.phase == 2
+relapser_back(::Relapser, (; m)) = m.phase == 1
+relapser_out(::Relapser, (; m)) = m.phase == 2
+relapser_next(::Relapser, (; m)) = (m = (; m..., phase = m.phase + 1),)
+relapser_clear(::Relapser, (; x, m)) = (m = (phase = 0, last = x.q, spent = m.spent + 1),)
+state_events(::Relapser) = (hit = StateEvent(relapser_hit, relapser_next; localized = false),
+                            back = StateEvent(relapser_back, relapser_next; localized = false),
+                            out = StateEvent(relapser_out, relapser_clear; localized = false))
+
 # --- the runtime-failure coverage set (§13.4) ----------------------------------
 # One component per user-code surface the execution cursor names, each failing
 # only when armed so the build probe — which runs every stage, guard, handler,

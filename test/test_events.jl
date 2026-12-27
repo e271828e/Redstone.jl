@@ -162,26 +162,6 @@ projected_leak_handler(::ProjectedReset, (; m)) = (m = (; m..., leaks = m.leaks 
 state_events(::ProjectedReset) = (reset = StateEvent(projected_reset_guard, projected_reset_handler; localized = false),
                                   leak = StateEvent(projected_leak_guard, projected_leak_handler; localized = false))
 
-# `up` and `down` re-arm each other, so a firing budget of one is spent at every
-# boundary where `q` has passed the threshold, and `advance`, blocked until then,
-# moves the threshold on. A step with the input at zero is clean.
-struct Overspender <: AbstractComponent end
-x_init(::Overspender) = (q = 0.0,)
-m_init(::Overspender) = (v = false, threshold = 0.05, spent = 0)
-u_types(::Overspender) = (rate = Float64,)
-y_types(::Overspender) = (v = Bool,)
-y_state(::Overspender, (; m)) = (v = m.v,)
-x_deriv(::Overspender, (; x, u)) = (q = u.rate * one(x.q),)
-overspender_up(::Overspender, (; x, m)) = !m.v && x.q ≥ m.threshold
-overspender_down(::Overspender, (; m)) = m.v
-overspender_flip(::Overspender, (; m)) = (m = (; m..., v = !m.v),)
-overspender_past(::Overspender, (; x, m)) = x.q ≥ m.threshold
-overspender_advance(::Overspender, (; m)) =
-    (m = (; m..., threshold = m.threshold + 0.1, spent = m.spent + 1),)
-state_events(::Overspender) = (up = StateEvent(overspender_up, overspender_flip; localized = false),
-                               down = StateEvent(overspender_down, overspender_flip; localized = false),
-                               advance = StateEvent(overspender_past, overspender_advance; localized = false))
-
 function test_events()
     @testset "the declaration layer and probe reject malformed events (§8.2, §9.3)" begin
         d = only(diagnostics(failure(() -> build(single(HalfEvent())))))
@@ -479,20 +459,21 @@ function test_events()
     end
 
     @testset "a budget spent at every step is reported once per episode, which a clean step ends (§10.6, §11.8)" begin
-        sim = Simulation(fed(Overspender(), "rate"); h_max = 1//10, firing_budget = 1)
-        init!(sim, set(u = (in = 1.0,)))
+        sim = Simulation(fed(Relapser(), "on"); h_max = 1//10, firing_budget = 1)
+        init!(sim, set(u = (in = false,)))
         firings() = writer_status(latest(sim), "loop").totals.firing
-        step!(sim; steps = 4)                       # `up` spends its budget at each
+        stage!(sim, "in" => true)
+        step!(sim; steps = 4)                       # `hit` spends its budget at each
         @test modes(sim, "c").spent == 4 && firings() == 1
-        stage!(sim, "in" => 0.0)
-        step!(sim)                                  # `q` holds, so the step is clean
+        stage!(sim, "in" => false)
+        step!(sim)                                  # a clean step
         @test modes(sim, "c").spent == 4 && firings() == 1
-        stage!(sim, "in" => 1.0)
+        stage!(sim, "in" => true)
         step!(sim; steps = 3)                       # the fault again: a second report
         @test modes(sim, "c").spent == 7 && firings() == 2
         reported = [d for status in status_series(sim).status
                     for d in writer_status(status, "loop").recent]
-        @test [(d.path, d.event) for d in reported] == [("c", :up), ("c", :up)]
+        @test [(d.path, d.event) for d in reported] == [("c", :hit), ("c", :hit)]
         @test [d.t for d in reported] ≈ [0.1, 0.6]
 
         # A door starts the episodes afresh, so a restored run files its own (§12.6).
