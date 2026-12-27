@@ -780,7 +780,6 @@ function test_adaptive()
     test_dormand_prince()
 end
 
-
 function test_dormand_prince()
     @testset "`DP5` is of order 5 on a nonlinear flow that reads the time (§10.2, D-461)" begin
         # Tolerances no error reaches, and a tick at each step's end, as for `BS3`.
@@ -839,7 +838,8 @@ function test_dormand_prince()
         @test all(o -> abs(o - 5) < 0.25, [log2(errs[i] / errs[i+1]) for i in 1:2])
     end
 
-    @testset "a localized event under `DP5` lands on its crossing within 20 times the tolerance, where the cubic Hermite misses it by over 100 (§10.4, D-018, D-582)" begin
+    @testset "a localized event under `DP5` lands on its crossing within 20 times the tolerance (§10.4, D-018, D-582)" begin
+        # The cubic Hermite alone misses these crossings by 1.6e-7 s or more.
         for level in (0.6, 2/3, 0.75)
             sim = Simulation(Group((; src = Wave(), s = Stamper(level)); local_wires = ("src/y" => "s/sig",));
                              h_max = 1, localization_abstol = 1e-12, algorithm = DP5(reltol = 1e-9, abstol = 1e-9))

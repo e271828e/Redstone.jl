@@ -243,7 +243,7 @@ end
 
 # Design: D-461.
 """
-The starting bound of MATLAB's `ode23` and `ode45`, the step over which the first
+The starting bound by the rule of MATLAB's `ode23`, the step over which the first
 stage changes the state by `START_FRACTION·reltol^(1/order)` of its scale, or `Inf`.
 """
 function _starting_bound(stepper::RKStepper{A}) where {A}
