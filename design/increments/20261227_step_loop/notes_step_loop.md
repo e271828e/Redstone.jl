@@ -9,9 +9,9 @@ numbers are used below. This file holds what the part adds.
 
 - Open on the branch `step_loop`, from `5b2d27b6`, in the worktree
   `../Redstone.jl-worktrees/step_loop`.
-- Stage a in part. `4cf6e5d3` holds `src/` whole, and the coordinator has ruled on its
-  choices, below. The eight test files and the mutants went to a second agent, since the
-  first neared its context limit. Its probes and notes are in
+- Stage a holds `src/` whole at `4cf6e5d3`, and the coordinator has ruled on its choices,
+  below. The tests of the core and of stage b went to three more agents, on the branches
+  `step_loop`, `step_loop_sweep_a` and `step_loop_sweep_b`, which are merged here. Its probes and notes are in
   `../Redstone.jl-worktrees/step_loop_probes/`, and the old tree is `step_loop_old` there.
 - Part 4, the inspector, is built against this branch once the format is final. The two are
   reported together.
@@ -135,6 +135,27 @@ Accepted limit, to be stated in the docstring of `replay!`:
   the record as applied. Nothing in the checkpoint or the trace tells the two apart, and to
   apply it again would raise a notice in a replay that must match to the bit. Going on with
   `step!` or `run!` loses nothing, and an identical build never meets the case.
+
+Ruled as the tests were converted:
+
+15. **A step toward an instant that ties with the clock is refused before its attempt,** under
+    every method. Part 1 ruled so, and the prototype ran the model once over a step of no
+    length under an adaptive one.
+16. **`h_max` in base ticks is held at the longest span.** One that holds more ticks than an
+    `Int` counts changes nothing past that span, and refusing it as too fine was false.
+17. **`Checkpoint` prints its time alone.** Its `boundary` is the next one's ordinal, so a
+    printed count of boundaries would differ from the field.
+18. **Chapter 3 draws its adaptive flight without `land_at`** and compares the flights at whole
+    seconds with it. A cut at each second hides the steps that the method chooses. The frame's
+    cuts had favoured `BS3` there. It now takes 431 steps for a gap of 6.3e-4 m/s, and the
+    fixed flight 360 for 4.7e-4, so the page's claim of equal cost goes.
+
+Accepted, for the report:
+
+- **An adaptive run with nothing discrete can take a sliver of a step at `t_end` or at a
+  `land_at` instant.** Its clock is a sum of floats, which can end more than 4 ulps short. In
+  equal steps of 1/40 s to 2 s it does. Item 26 calls a wider gap real, so the rule stands. The
+  small proposals that follow are the pending item on what a shortened step teaches.
 
 Left as it was, for the report: `t_end` below 0 is refused from a negative origin too.
 
