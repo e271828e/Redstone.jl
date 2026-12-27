@@ -257,6 +257,14 @@ What the fixes settled:
 Two more refusals landed with the user's ruling 1. A hand-built state with `t₀ = 1//0` threw a bare
 `DivideError`, and `pace = big"1e-400"` became `0.0`.
 
+## Rulings on the docs
+
+- **"Mandatory instant" retires, with its glossary entry.** The due instants are the only ones
+  left, so the two terms name one thing. "Due instant" and "span", the stretch between two of
+  them, take entries of their own.
+- **D-577 adopts what D-445 rejected, a drain at every step's end,** and says so. The reason was that
+  input timing would follow the schedule's arithmetic. The trace now records each drain's time.
+
 ## How it is judged
 
 - **To the bit.** A deployment whose due instants all lay on frame tops and that took one step
