@@ -357,7 +357,7 @@ function argument_refusals()
      () -> run!(opened(); lead = -1),
      () -> run!(opened(); t_end = -1.0), () -> run!(opened(); ignore_stop_requests = :foo),
      () -> Absolute(0.02), () -> Absolute(1//50, 0.5), () -> Absolute(big(1)//big(2)^70),
-     () -> Relative(big(2)^70), () -> Relative(0.5), () -> BS3(; abstol = Inf),
+     () -> Relative(big(2)^70), () -> Relative(0.5), () -> BS3(; abstol = Inf), () -> DP5(; abstol = Inf),
      () -> step!(opened(); steps = 1, t_plus = 0.1), () -> step!(opened(); steps = 0),
      () -> step!(opened(); t_plus = -1.0), () -> step!(opened(); t_until = -1.0),
      () -> init!(fresh(), initial; land_at = NaN), () -> init!(fresh(), initial; land_at = "x"),
@@ -2076,9 +2076,11 @@ function diagnostics_kind_set()
         rendered = refusal(() -> run!(opened(); ignore_stop_requests = "nope"))
         @test startswith(rendered, "`ignore_stop_requests` must be `:all` or an iterable")
         @test occursin("got \"nope\"", rendered)
-        rendered = refusal(() -> BS3(; reltol = -1.0))
-        @test startswith(rendered, "`reltol` must be a positive finite real")
-        @test occursin("got -1.0", rendered)
+        for (method, name) in ((BS3, "BS3"), (DP5, "DP5"))
+            rendered = refusal(() -> method(; reltol = -1.0))
+            @test startswith(rendered, "`reltol` must be a positive finite real, a tolerance of `$name`")
+            @test occursin("got -1.0", rendered)
+        end
         # An instant no step crosses is a finite real, alone or in an iterable (§12.6).
         for (land_at, shown) in ((NaN, "NaN"), ("x", "\"x\""), ([0.1, Inf], "[0.1, Inf]"))
             rendered = refusal(() -> init!(opened(), set(u = (a = 0.0, b = 0.0)); land_at))

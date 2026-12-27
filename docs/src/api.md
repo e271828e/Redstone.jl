@@ -73,6 +73,7 @@ Schedule
 RK4
 Heun
 BS3
+DP5
 Model
 StepHooks
 NoHooks

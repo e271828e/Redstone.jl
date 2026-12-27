@@ -1,19 +1,20 @@
-# --- the first adaptive backend (§10.2, §10.5, increment 97) ---------------------
-# Bogacki–Shampine 3(2) under proportional-integral control, shaped by the
-# Model's bounds `h_min` and `h_max`. The claims: a run under it is a function
-# of its condition and its recorded inputs, bit for bit across a checkpoint;
-# the method has its order and its controller its constants; the floor
-# degrades and reports; and nothing outside the backend reads its tolerances.
+# --- the adaptive backends (§10.2, §10.5, increment 97) --------------------------
+# Bogacki–Shampine 3(2) and Dormand–Prince 5(4) under proportional-integral
+# control, shaped by the Model's bounds `h_min` and `h_max`. The claims: a run
+# under either is a function of its condition and its recorded inputs, bit for bit
+# across a checkpoint; each method has its order and its controller its constants;
+# the floor degrades and reports; and nothing outside the backend reads its
+# tolerances. What the Model does with a proposal is tested under `BS3` alone.
 
-# BS3 through the seam's protocol with a record kept, every call forwarded. Per
-# attempt it keeps the start's clock, the length, the verdict, the controller's
-# memory before and after, and the proposal after, all values. Past 10 000
-# attempts it throws, so a step loop that never ends fails its test.
-struct Watched <: AbstractAlgorithm
-    inner::BS3
+# An adaptive method through the seam's protocol with a record kept, every call
+# forwarded. Per attempt it keeps the start's clock, the length, the verdict, the
+# controller's memory before and after, and the proposal after, all values. Past
+# 10 000 attempts it throws, so a step loop that never ends fails its test.
+struct Watched{A<:Union{BS3,DP5}} <: AbstractAlgorithm
+    inner::A
 end
 Watched() = Watched(BS3())
-struct WatchedStepper{S<:RKStepper{BS3}} <: AbstractStepper
+struct WatchedStepper{S<:RKStepper} <: AbstractStepper
     inner::S
     attempts::Vector{NTuple{6,Any}}
 end
@@ -95,7 +96,18 @@ y_types(::Overflowing) = Float64
 y_state(::Overflowing, (; x)) = x
 x_deriv(::Overflowing, (; x)) = (isfinite(x) && x < 1e300) ? 1e308 : 0.0
 
-# The seam rig under BS3 at a tolerance that takes several steps to a tick.
+# A state that both its own square and the time drive, x(t) = 1 / (2 − sin t), so
+# the nodes and every stage weight of a tableau move its steps.
+struct Wave <: AbstractComponent end
+x_init(::Wave) = 0.5
+y_types(::Wave) = Float64
+y_state(::Wave, (; x)) = x
+x_deriv(::Wave, (; x, t)) = wave_flow(t, x)
+wave_flow(t, x) = x^2 * cos(t)
+wave_exact(t) = 1 / (2 - sin(t))
+
+# The seam rig under an adaptive method, at a tolerance that takes several steps
+# to a tick.
 adaptive_sim(algorithm = Watched(BS3(reltol = 1e-6, abstol = 1e-9))) =
     Simulation(seam_rig(); h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
 
@@ -117,43 +129,45 @@ restless() = Group((; b = Bouncer(1.0, 0.1), u = Plant()); input_wires = ("in" =
 
 function test_adaptive()
     @testset "a recording replayed from a checkpoint taken mid-run, through rejected attempts, publishes the original's snapshots bit for bit (§10.2, §12.6, §12.7, D-452, D-461)" begin
-        # A counter due every 3/32 s, several steps to each tick under the
-        # tolerance, and a reference staged between two advances, which makes the
-        # next attempts fail their error test.
-        original = adaptive_sim()
-        init!(original, set(u = (ref = 0.7,)))
-        step!(original; t_until = 3/8)
-        stage!(original, "ref" => 1.0)
-        step!(original; t_until = 3/4)
-        cp = checkpoint(original)
-        @test cp.state.stepper isa Tuple{Float64,Float64} && isfinite(cp.state.stepper[1])
-        attempts_at_cp = length(original.model.stepper.attempts)
-        feed!(sim) = (stage!(sim, "ref" => -40.0); step!(sim; t_until = 1.0);
-                      stage!(sim, "ref" => 20.0); step!(sim; t_until = 11/8))
-        feed!(original)
-        after = original.model.stepper.attempts[(attempts_at_cp + 1):end]
-        @test any(attempt -> !attempt[3], after)                       # rejected attempts
-        # Restored from the checkpoint and fed the same, the run is the original's,
-        # from the restore's own publication at the checkpoint's clock.
-        resumed = adaptive_sim()
-        restore!(resumed, cp)
-        feed!(resumed)
-        cells = logged_cells(original)
-        from_cp = retained_part(cells, cells.boundary .≥ first(series(resumed, reads()).boundary))
-        @test first(from_cp.t) === cp.state.t
-        @test length(from_cp.t) > 2 * 7 + 1                             # several steps to a tick
-        @test (27//32:3//32:42//32) ⊆ from_cp.t                         # every due instant
-        @test same_snapshots(logged_cells(resumed), from_cp)
-        @test resumed.model.stepper.attempts == after
-        # Its recording, whose header is the checkpoint, replays bit for bit.
-        replayed = adaptive_sim()
-        replay!(replayed, trace(resumed))
-        run!(replayed)
-        @test same_snapshots(logged_cells(replayed), logged_cells(resumed))
-        @test state(replayed, "plant").q === state(original, "plant").q
+        for algorithm in (BS3(reltol = 1e-6, abstol = 1e-9), DP5(reltol = 1e-9, abstol = 1e-12))
+            # A counter due every 3/32 s, several steps to each tick under the
+            # tolerance, and a reference staged between two advances, which makes the
+            # next attempts fail their error test.
+            original = adaptive_sim(Watched(algorithm))
+            init!(original, set(u = (ref = 0.7,)))
+            step!(original; t_until = 3/8)
+            stage!(original, "ref" => 1.0)
+            step!(original; t_until = 3/4)
+            cp = checkpoint(original)
+            @test cp.state.stepper isa Tuple{Float64,Float64} && isfinite(cp.state.stepper[1])
+            attempts_at_cp = length(original.model.stepper.attempts)
+            feed!(sim) = (stage!(sim, "ref" => -40.0); step!(sim; t_until = 1.0);
+                          stage!(sim, "ref" => 20.0); step!(sim; t_until = 11/8))
+            feed!(original)
+            after = original.model.stepper.attempts[(attempts_at_cp + 1):end]
+            @test any(attempt -> !attempt[3], after)                       # rejected attempts
+            # Restored from the checkpoint and fed the same, the run is the original's,
+            # from the restore's own publication at the checkpoint's clock.
+            resumed = adaptive_sim(Watched(algorithm))
+            restore!(resumed, cp)
+            feed!(resumed)
+            cells = logged_cells(original)
+            from_cp = retained_part(cells, cells.boundary .≥ first(series(resumed, reads()).boundary))
+            @test first(from_cp.t) === cp.state.t
+            @test length(from_cp.t) > 2 * 7 + 1                             # several steps to a tick
+            @test (27//32:3//32:42//32) ⊆ from_cp.t                         # every due instant
+            @test same_snapshots(logged_cells(resumed), from_cp)
+            @test resumed.model.stepper.attempts == after
+            # Its recording, whose header is the checkpoint, replays bit for bit.
+            replayed = adaptive_sim(Watched(algorithm))
+            replay!(replayed, trace(resumed))
+            run!(replayed)
+            @test same_snapshots(logged_cells(replayed), logged_cells(resumed))
+            @test state(replayed, "plant").q === state(original, "plant").q
+        end
     end
 
-    @testset "order of convergence on a known solution: 3 under equal steps, and the error proportional to the tolerance under the integral gain alone (§10.2, D-461)" begin
+    @testset "order of convergence on a known solution: 3 under equal steps for `BS3`, and either method's error proportional to the tolerance under the integral gain alone (§10.2, D-461)" begin
         ω, ζ, k, r = 2.0, 0.1, 4.0, 0.7
         A = SMatrix{2,2}(0.0, -ω^2, 1.0, -2ζ * ω)
         B = SVector(0.0, 1.0)
@@ -176,12 +190,12 @@ function test_adaptive()
         errs = [stepped_error(h) for h in (1//10, 1//20, 1//40, 1//80)]
         @test all(o -> abs(o - 3) < 0.25, [log2(errs[i] / errs[i+1]) for i in 1:3])
         # The integral gain alone: every step taken after a notice, which
-        # clears the controller's history. The error estimate is third order
-        # in the step and the solution's local error fourth, so the global
-        # error goes as the tolerance.
-        function controlled_error(tol)
+        # clears the controller's history. The error estimate is of the method's
+        # order in the step and the solution's local error one higher, so the
+        # global error goes as the tolerance.
+        function controlled_error(method, tol)
             model = Model(feedback_model(; k, ω, ζ); h_max = 4, h_min = 1//10^9,
-                          algorithm = BS3(reltol = tol, abstol = tol))
+                          algorithm = method(reltol = tol, abstol = tol))
             init!(model, set(u = (ref = r,)))
             while model.exec.clock.t < 2.0
                 discontinuity!(model.stepper)
@@ -189,16 +203,16 @@ function test_adaptive()
             end
             norm(state(model, "plant").q - exact(2.0))
         end
-        tols = (1e-4, 1e-5, 1e-6, 1e-7, 1e-8)
-        errs = [controlled_error(tol) for tol in tols]
-        @test all(s -> abs(s - 1) < 0.1, [log10(errs[i] / errs[i+1]) for i in 1:4])
-        @test all(errs[i] < 20 * tols[i] for i in eachindex(tols))
+        for (method, tols) in ((BS3, (1e-4, 1e-5, 1e-6, 1e-7, 1e-8)), (DP5, (1e-7, 1e-8, 1e-9, 1e-10, 1e-11)))
+            errs = [controlled_error(method, tol) for tol in tols]
+            @test all(s -> abs(s - 1) < 0.1, [log10(errs[i] / errs[i+1]) for i in 1:4])
+            @test all(errs[i] < 20 * tols[i] for i in eachindex(tols))
+        end
     end
 
-    @testset "the attempt loop allocates nothing, rejections included, at Float64 and at ServiceDual (§9.8, D-461)" begin
-        for T in (Float64, ServiceDual)
-            deployed() = Model(seam_rig(), T; h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20,
-                               algorithm = BS3(reltol = 1e-6, abstol = 1e-9))
+    @testset "the attempt loop and the dense output allocate nothing, rejections included, at Float64 and at ServiceDual (§9.8, D-461)" begin
+        for T in (Float64, ServiceDual), algorithm in (BS3(reltol = 1e-6, abstol = 1e-9), DP5(reltol = 1e-6, abstol = 1e-9))
+            deployed() = Model(seam_rig(), T; h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
             # The step loop, over several due instants.
             model = deployed()
             init!(model, set(u = (ref = T(0.7),)))
@@ -216,6 +230,9 @@ function test_adaptive()
             @test allocated_bytes(attempt!, stepper, model, h_long) == 0
             @test allocated_bytes(attempt!, stepper, model, h_short) == 0
             @test allocated_bytes(integrate!, model, h_long) == 0
+            x̂, ẋ₁ = copy(model.exec.xbuf), copy(model.exec.ẋbuf)
+            dense!(stepper, x̂, ẋ₁, 0.3, h_short)
+            @test allocated_bytes(dense!, stepper, x̂, ẋ₁, 0.3, h_short) == 0
         end
     end
 
@@ -455,17 +472,18 @@ function test_adaptive()
     end
 
     @testset "a Dual run takes the steps the Float64 run takes, the error over the values alone (§9.4, §14.10, D-461)" begin
-        clocks = map((Float64, D8)) do T
-            model = Model(seam_rig(), T; h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20,
-                          algorithm = BS3(reltol = 1e-6, abstol = 1e-9))
-            ref = T === Float64 ? 0.7 : D8(0.7, ForwardDiff.Partials(ntuple(i -> 1e3 * i, 8)))
-            init!(model, set(u = (ref = ref,)))
-            hooks = ClockHooks(model)
-            step_to!(model, 0.75, hooks)
-            T === Float64 || @test ForwardDiff.partials(state(model, "plant").q[1])[8] != 0
-            hooks.clocks
+        for algorithm in (BS3(reltol = 1e-6, abstol = 1e-9), DP5(reltol = 1e-6, abstol = 1e-9))
+            clocks = map((Float64, D8)) do T
+                model = Model(seam_rig(), T; h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
+                ref = T === Float64 ? 0.7 : D8(0.7, ForwardDiff.Partials(ntuple(i -> 1e3 * i, 8)))
+                init!(model, set(u = (ref = ref,)))
+                hooks = ClockHooks(model)
+                step_to!(model, 0.75, hooks)
+                T === Float64 || @test ForwardDiff.partials(state(model, "plant").q[1])[8] != 0
+                hooks.clocks
+            end
+            @test length(clocks[1]) > 8 * 2 && clocks[1] == clocks[2]
         end
-        @test length(clocks[1]) > 8 * 2 && clocks[1] == clocks[2]
     end
 
     @testset "projection raises no notice: the controller keeps its history across a projecting boundary (§10.2, D-452, D-460)" begin
@@ -679,14 +697,16 @@ function test_adaptive()
                       adaptive(algorithm = BS3(reltol = 1e-4)), adaptive(algorithm = BS3(abstol = 1e-9)))
             @test other != adaptive() && hash(other) != hash(adaptive())
         end
-        # The token refuses a tolerance that is not positive and finite.
-        for (kw, argument) in (((; reltol = 0), :reltol), ((; abstol = -1e-6), :abstol),
-                               ((; reltol = Inf), :reltol))
-            d = only(diagnostics(failure(() -> BS3(; kw...))))
-            @test d isa ArgumentInvalid && d.call === :BS3 && d.argument === argument
+        # A token refuses a tolerance that is not positive and finite, by its own name.
+        for (method, call) in ((BS3, :BS3), (DP5, :DP5))
+            for (kw, argument) in (((; reltol = 0), :reltol), ((; abstol = -1e-6), :abstol),
+                                   ((; reltol = Inf), :reltol))
+                d = only(diagnostics(failure(() -> method(; kw...))))
+                @test d isa ArgumentInvalid && d.call === call && d.argument === argument
+            end
+            @test repr(method()) == "$call(reltol = 0.001, abstol = 1.0e-6)" && proposes(method())
         end
-        @test repr(BS3()) == "BS3(reltol = 0.001, abstol = 1.0e-6)" && proposes(BS3()) &&
-              !proposes(RK4()) && !proposes(Heun())
+        @test !proposes(RK4()) && !proposes(Heun())
         # Replay names what differs: a tolerance by its field, another method
         # whole, the floor and the budget by name.
         recorded = adaptive_sim(BS3(reltol = 1e-6, abstol = 1e-9))
@@ -755,5 +775,89 @@ function test_adaptive()
                                "localization_budget = 8\n  build: ")
         @test sprint(show, deployment) == "Deployment(BS3(reltol = 0.001, abstol = 1.0e-6), " *
                                           "h_max = 1//400, h_min = 1//100000)"
+    end
+
+    test_dormand_prince()
+end
+
+
+function test_dormand_prince()
+    @testset "`DP5` is of order 5 on a nonlinear flow that reads the time (§10.2, D-461)" begin
+        # Tolerances no error reaches, and a tick at each step's end, as for `BS3`.
+        function stepped_error(h)
+            sim = Simulation(Group((; w = Wave(), a = TickCounter()); sample_times = (; a = Absolute(h)));
+                             h_max = h, algorithm = DP5(reltol = 1e6, abstol = 1e6))
+            init!(sim)
+            run!(sim; t_end = 3.0)
+            @test length(series(sim, reads()).t) == 3 / h + 1
+            abs(state(sim, "w") - wave_exact(3.0))
+        end
+        errs = [stepped_error(h) for h in (1//5, 1//10, 1//20, 1//40)]
+        @test all(o -> abs(o - 5) < 0.25, [log2(errs[i] / errs[i+1]) for i in 1:3])
+    end
+
+    @testset "a `DP5` attempt's end, its error estimate and the controller's three factors are the tableau's and the method's, in literals (§10.2, D-461)" begin
+        # One attempt over 1/2 s from the start, its stages written from the
+        # tableau's literals, at a tolerance that sets the scaled error.
+        h, x0, f = 0.5, 0.5, wave_flow
+        k1 = f(0.0, x0)
+        k2 = f(h / 5, x0 + h * k1 / 5)
+        k3 = f(3h / 10, x0 + h * (3 / 40 * k1 + 9 / 40 * k2))
+        k4 = f(4h / 5, x0 + h * (44 / 45 * k1 - 56 / 15 * k2 + 32 / 9 * k3))
+        k5 = f(8h / 9, x0 + h * (19372 / 6561 * k1 - 25360 / 2187 * k2 + 64448 / 6561 * k3 - 212 / 729 * k4))
+        k6 = f(h, x0 + h * (9017 / 3168 * k1 - 355 / 33 * k2 + 46732 / 5247 * k3 + 49 / 176 * k4 - 5103 / 18656 * k5))
+        x1 = x0 + h * (35 / 384 * k1 + 500 / 1113 * k3 + 125 / 192 * k4 - 2187 / 6784 * k5 + 11 / 84 * k6)
+        k7 = f(h, x1)
+        estimate = h * (71 / 57600 * k1 - 71 / 16695 * k3 + 71 / 1920 * k4 - 17253 / 339200 * k5 +
+                        22 / 525 * k6 - 1 / 40 * k7)
+        # Rejected, accepted with no history, and accepted after an error of 0.3.
+        for (scaled_error, memory, factor) in ((1.5, 0.0, 0.9 * 1.5^(-1/5)), (0.5, 0.0, 0.9 * 0.5^(-1/5)),
+                                               (0.5, 0.3, 0.9 * 0.5^(-0.17) * 0.3^0.04))
+            model = Model(Group((; w = Wave())); h_max = 1,
+                          algorithm = DP5(reltol = abs(estimate) / (scaled_error * x1), abstol = 1e-300))
+            init!(model)
+            stepper = model.stepper
+            restore_stepper!(stepper, (h, memory))
+            @test attempt!(stepper, model, h) == (scaled_error < 1)
+            @test end_point(stepper)[1] ≈ x1 rtol = 1e-14
+            @test stepper.control.proposal ≈ h * factor rtol = 1e-8
+        end
+    end
+
+    @testset "`DP5`'s dense output is of fourth order, its error inside a step falling as h⁵ (§10.4, D-018, D-534)" begin
+        function widest_error(h)
+            model = Model(Group((; w = Wave())); h_max = 1, algorithm = DP5(reltol = 1e6, abstol = 1e6))
+            init!(model)
+            attempt!(model.stepper, model, h)
+            x̂, ẋ₁ = [0.0], [wave_flow(h, end_point(model.stepper)[1])]
+            maximum(0.1:0.1:0.9) do θ
+                dense!(model.stepper, x̂, ẋ₁, θ, h)
+                abs(x̂[1] - wave_exact(θ * h))
+            end
+        end
+        errs = [widest_error(h) for h in (1/4, 1/8, 1/16)]
+        @test all(o -> abs(o - 5) < 0.25, [log2(errs[i] / errs[i+1]) for i in 1:2])
+    end
+
+    @testset "a localized event under `DP5` lands on its crossing within 20 times the tolerance, where the cubic Hermite misses it by over 100 (§10.4, D-018, D-582)" begin
+        for level in (0.6, 2/3, 0.75)
+            sim = Simulation(Group((; src = Wave(), s = Stamper(level)); local_wires = ("src/y" => "s/sig",));
+                             h_max = 1, localization_abstol = 1e-12, algorithm = DP5(reltol = 1e-9, abstol = 1e-9))
+            init!(sim)
+            run!(sim; t_end = 1.0)
+            @test modes(sim, "s").count == 1
+            @test modes(sim, "s").t_fired ≈ asin(2 - 1 / level) atol = 2e-8
+        end
+    end
+
+    @testset "a rejected first attempt under `DP5` proposes the starting bound with the root of its order (§10.2, D-461)" begin
+        # As for `BS3`, the rate is 25 / 1e-3 and the bound 0.8 · 1e-6^(1/5) over it.
+        sim = Simulation(single(Kepler()); h_max = 2, h_min = 1//2^40,
+                         algorithm = Watched(DP5(reltol = 1e-6, abstol = 1e-9)))
+        init!(sim)
+        step!(sim)
+        attempts = sim.model.stepper.attempts
+        @test attempts[1][2:3] == (2.0, false) && isapprox(attempts[1][6], 0.8 * 1e-6^(1/5) / 25e3; rtol = 1e-12)
+        @test attempts[2][3]
     end
 end

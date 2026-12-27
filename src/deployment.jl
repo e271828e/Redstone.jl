@@ -375,24 +375,82 @@ A tolerance that is not a positive finite real is refused as
 - `reltol`: the relative tolerance, dimensionless.
 - `abstol`: the absolute tolerance, in the state's units.
 
-See also [`RK4`](@ref), [`Heun`](@ref).
+See also [`DP5`](@ref), [`RK4`](@ref), [`Heun`](@ref).
 """
 struct BS3 <: AbstractAlgorithm
     reltol::Float64
     abstol::Float64
     function BS3(reltol::Real, abstol::Real)
-        diags = Diagnostic[]
-        for (argument, value) in ((:reltol, reltol), (:abstol, abstol))
-            value > 0 && isfinite(value) ||
-                push!(diags, _out_of_range(:BS3, argument, value,
-                    "`$argument` must be a positive finite real, a tolerance of `BS3` — got",
-                    "§10.2, D-461"))
-        end
-        refuse_any(diags)
+        _check_tolerances(:BS3, reltol, abstol)
         new(Float64(reltol), Float64(abstol))
     end
 end
 BS3(; reltol::Real = 1e-3, abstol::Real = 1e-6) = BS3(reltol, abstol)
+
+# Design: §10.2, §10.4, D-018, D-461, D-582.
+"""
+    DP5(; reltol = 1e-3, abstol = 1e-6) -> DP5
+
+The Dormand–Prince method of order 5 with an embedded order-4 error
+estimate, an adaptive method.
+
+Pass it as the `algorithm` keyword of [`Deployment`](@ref). It suits the offline
+study of a smooth model at a tight tolerance. Each
+[attempt](@ref g-attempt) evaluates the model seven times, to four under
+[`BS3`](@ref), so it pays where the tolerance sets the steps, and not where
+`h_max` or the next [due instant](@ref g-due-instant) does.
+
+A step's length is proposed, shaped and tested as under [`BS3`](@ref), against the
+same scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`. Equal tolerances do not give the
+two methods equal errors, since each tests its own estimate of a step's error.
+
+The first attempt after `init!` has no error to propose from, so it takes all
+that `h_max` and the [span](@ref g-span) allow. That attempt's stages reach up
+to `h_max` ahead, where the model's own code may throw. Under a long `h_max` they
+try states much farther from the solution than `BS3`'s do.
+
+A [localized](@ref g-localized) event adds an error of its own, which the
+tolerance does not control. Under a tight one, set the deployment's
+`localization_abstol` too.
+
+The method does not suit a [paced](@ref g-pacing) run, whose work per second it
+bounds only by `1 / h_min` steps.
+
+`abstol` is in the units of the state and has no universal value. A state
+whose meaningful scale is far below `1e-6` integrates with no error control
+under the default, so such a model sets its own `abstol`.
+
+A tolerance that is not a positive finite real is refused as
+`ArgumentInvalid`.
+
+# Keywords
+
+- `reltol`: the relative tolerance, dimensionless.
+- `abstol`: the absolute tolerance, in the state's units.
+
+See also [`BS3`](@ref), [`RK4`](@ref), [`Heun`](@ref).
+"""
+struct DP5 <: AbstractAlgorithm
+    reltol::Float64
+    abstol::Float64
+    function DP5(reltol::Real, abstol::Real)
+        _check_tolerances(:DP5, reltol, abstol)
+        new(Float64(reltol), Float64(abstol))
+    end
+end
+DP5(; reltol::Real = 1e-3, abstol::Real = 1e-6) = DP5(reltol, abstol)
+
+"""Throw one `ArgumentInvalid` for each tolerance of `method` that is not a positive finite real."""
+function _check_tolerances(method::Symbol, reltol::Real, abstol::Real)
+    diags = Diagnostic[]
+    for (argument, value) in ((:reltol, reltol), (:abstol, abstol))
+        value > 0 && isfinite(value) ||
+            push!(diags, _out_of_range(method, argument, value,
+                "`$argument` must be a positive finite real, a tolerance of `$method` — got",
+                "§10.2, D-461"))
+    end
+    refuse_any(diags)
+end
 
 # Design: §10.2, D-460.
 # No default. Under one, a token that forgot its method would deploy with no
@@ -401,12 +459,14 @@ BS3(; reltol::Real = 1e-3, abstol::Real = 1e-6) = BS3(reltol, abstol)
 proposes(::RK4) = false
 proposes(::Heun) = false
 proposes(::BS3) = true
+proposes(::DP5) = true
 
 # The token prints by its bare name, so a trace header or a mismatch message
 # reads the same from any module. `==` and `hash` are the field-wise fallbacks.
 Base.show(io::IO, algorithm::Union{RK4,Heun}) = print(io, nameof(typeof(algorithm)), "()")
-Base.show(io::IO, algorithm::BS3) =
-    print(io, "BS3(reltol = ", repr(algorithm.reltol), ", abstol = ", repr(algorithm.abstol), ")")
+Base.show(io::IO, algorithm::Union{BS3,DP5}) =
+    print(io, nameof(typeof(algorithm)), "(reltol = ", repr(algorithm.reltol),
+          ", abstol = ", repr(algorithm.abstol), ")")
 
 # --- the artifact (§9.1, §9.2, D-254) -------------------------------------------
 
@@ -484,9 +544,9 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
   values `h_max` takes, about a millionth of `h_max` when absent. A distance to a
   [due instant](@ref g-due-instant) shorter than it is one step.
   A fixed-step method leaves it unused.
-- `algorithm`: the integration method, [`RK4`](@ref), [`Heun`](@ref) or
-  [`BS3`](@ref), bound to the state [buffer](@ref g-buffer) when the `Model`
-  is built.
+- `algorithm`: the integration method, [`RK4`](@ref), [`Heun`](@ref),
+  [`BS3`](@ref) or [`DP5`](@ref), bound to the state [buffer](@ref g-buffer)
+  when the `Model` is built.
 - `firing_budget`: how many times one event may fire at one
   [boundary](@ref g-boundary), an integer of at least 1.
 - `localization_reltol`: the bracket width at which event localization stops, a
@@ -495,6 +555,9 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
   `1e-6` where neither tolerance is given.
 - `localization_abstol`: the same width in seconds, positive and finite, which
   replaces the relative one. Giving both is refused as `DeploymentInvalid`.
+  An event fires up to this width past its crossing, so the state after it can
+  be off by the width times the jump in the derivative. Give one where the
+  method's tolerance is tighter than that.
 - `localization_budget`: how many event localizations one step admits, an
   integer of at least 1.
 - `attempt_budget`: how many attempts an adaptive method's step may make
@@ -524,7 +587,7 @@ function Deployment(build::Build; h_max = nothing, Δt_base = nothing, h_min = n
     diags = Diagnostic[]
     algorithm isa AbstractAlgorithm ||
         push!(diags, _parameter_range(:algorithm, algorithm,
-            "must be an algorithm — `RK4()`, `Heun()` or `BS3()`", "§10.2"))
+            "must be an algorithm — `RK4()`, `Heun()`, `BS3()` or `DP5()`", "§10.2"))
     _is_count(firing_budget) ||
         push!(diags, _parameter_range(:firing_budget, firing_budget,
             "must be an integer ≥ 1 within `Int`", "§10.6"))

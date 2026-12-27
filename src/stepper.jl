@@ -1,6 +1,6 @@
 # The stepper seam (§10.2, §10.4, D-017, D-442, D-449, D-452) and the one
-# explicit Runge–Kutta stepper that `RK4`, `Heun` and `BS3` bind to, each by its
-# tableau. A backend is the token `deployment.jl` records and the stepper it
+# explicit Runge–Kutta stepper that `RK4`, `Heun`, `BS3` and `DP5` bind to, each by
+# its tableau. A backend is the token `deployment.jl` records and the stepper it
 # binds to here at `Model` construction. The Model's side of the
 # seam is `integrate_substep!` in `model.jl`.
 
@@ -74,8 +74,8 @@ function reset_stepper! end
 # Only generators read these, at compile time, and a generator calls only
 # methods defined above it. `b` is stated over `scale`, for the textbook rounding.
 """
-A method's tableau: the nodes `c`, the stages' weights `a`, the end state's
-weights `b` over `scale`, and `e = b − b̂` of an embedded pair or `nothing`.
+A method's tableau: the nodes `c`, the stages' weights `a`, the end's `b` over `scale`,
+an embedded pair's `e = b − b̂` or `nothing`, and `d` of a dense output of its own.
 """
 _tableau(::Type{RK4}) = (c = (0, 1 / 2, 1 / 2, 1), a = ((), (1 / 2,), (0, 1 / 2), (0, 0, 1)),
                          b = (1, 2, 2, 1), scale = 6, e = nothing)
@@ -85,6 +85,17 @@ _tableau(::Type{BS3}) = (c = (0, 1 / 2, 3 / 4, 1),
                          a = ((), (1 / 2,), (0, 3 / 4), (2 / 9, 1 / 3, 4 / 9)),
                          b = (2 / 9, 1 / 3, 4 / 9), scale = 1,
                          e = (-5 / 72, 1 / 12, 1 / 9, -1 / 8))
+# Dormand–Prince 5(4)
+_tableau(::Type{DP5}) = (c = (0, 1 / 5, 3 / 10, 4 / 5, 8 / 9, 1, 1),
+                         a = ((), (1 / 5,), (3 / 40, 9 / 40), (44 / 45, -56 / 15, 32 / 9),
+                              (19372 / 6561, -25360 / 2187, 64448 / 6561, -212 / 729),
+                              (9017 / 3168, -355 / 33, 46732 / 5247, 49 / 176, -5103 / 18656),
+                              (35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84)),
+                         b = (35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84), scale = 1,
+                         e = (71 / 57600, 0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 / 40),
+                         d = (-12715105075 / 11282082432, 0, 87487479700 / 32700410799,
+                              -10690763975 / 1880347072, 701980252875 / 199316789632,
+                              -1453857185 / 822651844, 69997945 / 29380423))
 
 # Design: §10.2, D-461.
 """
@@ -92,10 +103,11 @@ An embedded pair's `order`, the higher of its two, and the gains of its control
 on the step's error, `pi_error`, and on the last accepted step's, `pi_memory`.
 """
 _control_constants(::Type{BS3}) = (order = 3, pi_error = 0.7 / 3, pi_memory = 0.4 / 3)
+_control_constants(::Type{DP5}) = (order = 5, pi_error = 0.17, pi_memory = 0.04)
 
 # Design: §10.2, §14.10, D-461.
-# These and the gains are OrdinaryDiffEqCore's defaults. Two departures take the
-# elementary factor `SAFETY·err^(-1/order)`: after a rejection, where it takes
+# These and each method's gains are OrdinaryDiffEq's defaults. Two departures take
+# the elementary factor `SAFETY·err^(-1/order)`: after a rejection, where it takes
 # `err^(-pi_error)`, and with no history, where it starts from the memory floor.
 const STEP_SAFETY = 0.9
 const STEP_GROWTH = 10.0
@@ -129,8 +141,8 @@ function RKStepper{A}(::Type{T}, n_x::Int, control) where {A,T}
                  control)::stepper_type
 end
 bind_stepper(::A, ::Type{T}, n_x::Int) where {A<:Union{RK4,Heun},T} = RKStepper{A}(T, n_x, nothing)
-bind_stepper(algorithm::BS3, ::Type{T}, n_x::Int) where {T} =
-    RKStepper{BS3}(T, n_x, StepController(algorithm.reltol, algorithm.abstol, Inf, 0.0))
+bind_stepper(algorithm::A, ::Type{T}, n_x::Int) where {A<:Union{BS3,DP5},T} =
+    RKStepper{A}(T, n_x, StepController(algorithm.reltol, algorithm.abstol, Inf, 0.0))
 
 start_point(stepper::RKStepper) = (stepper.x₀, first(stepper.k))
 end_point(stepper::RKStepper) = stepper.xnext
@@ -231,8 +243,8 @@ end
 
 # Design: D-461.
 """
-The starting bound of MATLAB's `ode23`, the step over which the first stage
-changes the state by `START_FRACTION·reltol^(1/order)` of its scale, or `Inf`.
+The starting bound of MATLAB's `ode23` and `ode45`, the step over which the first
+stage changes the state by `START_FRACTION·reltol^(1/order)` of its scale, or `Inf`.
 """
 function _starting_bound(stepper::RKStepper{A}) where {A}
     (x₀, k₁), (; reltol, abstol) = start_point(stepper), stepper.control
@@ -265,4 +277,18 @@ function dense!(stepper::AbstractStepper, x̂, ẋ₁, θ::Float64, h′)
         x̂[i] = w_x₀ * x₀[i] + w_ẋ₀ * ẋ₀[i] + w_x₁ * x₁[i] + w_ẋ₁ * ẋ₁[i]
     end
     nothing
+end
+
+# Design: §10.4, D-018, D-461.
+# Hairer's fourth-order extension, the cubic Hermite plus `θ²(1−θ)²·h′·Σⱼ dⱼ·kⱼ`.
+@generated function dense!(stepper::RKStepper{DP5}, x̂, ẋ₁, θ::Float64, h′)
+    quote
+        invoke(dense!, Tuple{AbstractStepper,Any,Any,Float64,Any}, stepper, x̂, ẋ₁, θ, h′)
+        k = stepper.k
+        w_k = (θ * (1 - θ))^2 * h′
+        @inbounds for i in eachindex(x̂)
+            x̂[i] += w_k * $(_stage_sum(_tableau(DP5).d))
+        end
+        nothing
+    end
 end

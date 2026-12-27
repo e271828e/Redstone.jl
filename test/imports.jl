@@ -3,7 +3,7 @@
 # including module, so the same file imports into `RedstoneTests` and into `Main`.
 import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, AbstractComponent,
     AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, propose,
-    reset_stepper!, restore_stepper!, start_point, end_point, dense!, proposes, BS3, RKStepper,
+    reset_stepper!, restore_stepper!, start_point, end_point, dense!, proposes, BS3, DP5, RKStepper,
     StepFloor, _at_floor, _seed, _shaped,
     _established, _establish_condition!, _flat, _gather_entries, _lifted, _rebase,
     _finish!, _interrupt_source, _report_failure!, _request_departure!,

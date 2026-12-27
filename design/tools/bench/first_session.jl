@@ -10,7 +10,7 @@ const LIMIT = 100    # ms, from `design/rules/code_rules.md`
 # the workload's, which would read as free.
 const SETUP = raw"""
 using LinearAlgebra, Redstone, StaticArrays
-import Redstone: AbstractBinding, AbstractComponent, AbstractDevice, Absolute, BS3, Deployment, Group, Heun, Library,
+import Redstone: AbstractBinding, AbstractComponent, AbstractDevice, Absolute, BS3, DP5, Deployment, Group, Heun, Library,
     Model, Simulation, StateEvent, TrimProblem, at, attach!, binding, build, checkpoint, claims, combine, descriptor,
     detach!, gather, get_deriv, get_input, get_mode, get_output, get_state, init!, input_wires, is_input,
     is_output, linearize, local_wires, loop, m_init, map_input, map_output, output_wires, pace!, pause!, reads,
@@ -119,6 +119,7 @@ const CALLS = [
     "descriptor of a build" => "descriptor(build(model()))",
     "descriptor of a deployment" => "descriptor(Deployment(model(); h_max = 1//100))",
     "BS3" => "s = simulation(algorithm = BS3()); init!(s, condition()); run!(s; t_end = 0.3)",
+    "DP5" => "s = simulation(algorithm = DP5()); init!(s, condition()); run!(s; t_end = 0.3)",
     "Heun" => "s = simulation(algorithm = Heun()); init!(s, condition()); run!(s; t_end = 0.3)",
     "land_at" => "init!(sim, condition(); land_at = 0:0.1:0.3); run!(sim; t_end = 0.3)",
     "replay, checkpoint, restore" => raw"""init!(sim, condition()); run!(sim; t_end = 0.2); recorded = trace(sim)
