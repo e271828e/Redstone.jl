@@ -310,23 +310,25 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
         @test airspeed_gap(bounded, reference) ≈ 4.63e-6 rtol = 0.02
         # The page's three tolerances, with the probe's steps and largest gaps in m/s. A reference
         # that misses an instant would be read a whole step away from it.
-        flights = map(((1e-3, 303, 1.247e-3), (1e-4, 453, 4.13e-4), (1e-5, 875, 6.15e-5))) do (reltol, n_steps, gap)
+        flights = map(((1e-3, 205, 5.694e-5), (1e-4, 226, 2.677e-6), (1e-5, 287, 1.820e-7))) do (reltol, n_steps, gap)
             flight = fly_open_loop(solution; h_max = 1,
-                                   algorithm = Redstone.BS3(; reltol, abstol = reltol / 1000))
+                                   algorithm = Redstone.DP5(; reltol, abstol = reltol / 1000))
             reference = reference_flight(solution, flight)
             @test length(flight.t) - 1 ≈ n_steps rtol = 0.02
             @test issubset(flight.t, reference.t)
             @test airspeed_gap(flight, reference) ≈ gap rtol = 0.05
             flight
         end
-        # The page's figure, at the default tolerance. The probe's steps: the first of 2.14 ms, from
-        # 0.258 to 0.575 s between 3 and 10 s, and none over 0.660 s.
+        # The page's figure, at the default tolerance. The probe's steps: the first of 5.38 ms, from
+        # 0.507 to 0.652 s between 3 and 10 s, and a median of 0.61 s after that, up to the one that
+        # `t_end` may cut.
         default = first(flights)
         step_lengths = diff(default.t)
         step_starts = default.t[1:end-1]
-        @test first(step_lengths) ≈ 2.14e-3 rtol = 0.02
-        @test all(h -> 0.25 < h < 0.6, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
-        @test maximum(step_lengths) < 0.7
+        @test first(step_lengths) ≈ 5.38e-3 rtol = 0.02
+        @test all(h -> 0.5 < h < 0.66, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
+        later = sort(step_lengths[10.0 .<= step_starts .< 119.0])
+        @test later[length(later) ÷ 2 + 1] ≈ 0.61 rtol = 0.03
     end
 end
 

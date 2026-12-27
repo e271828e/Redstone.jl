@@ -226,7 +226,7 @@ A tenth of the reference's steps gives the same airspeed to 5e-6 m/s.
 
 ## Adaptive steps
 
-The other way to choose the step is to let the method do it. [`BS3`](@ref) is
+The other way to choose the step is to let the method do it. [`DP5`](@ref) is
 an adaptive method. You give it an error tolerance, and it picks the steps that
 meet it. It estimates the error of each step, repeats a step that fails with a
 shorter one, and picks the next step's length from the estimate. You select it
@@ -234,16 +234,16 @@ with the `algorithm` keyword. `h_max` still bounds the step, and it can now be
 the 1 s that failed.
 
 ```@example linearize
-import Redstone: BS3
+import Redstone: DP5
 
-adaptive = fly(h_max = 1, algorithm = BS3(reltol = 1e-3, abstol = 1e-6))
+adaptive = fly(h_max = 1, algorithm = DP5(reltol = 1e-3, abstol = 1e-6))
 
 length(adaptive.t) - 1
 ```
 
-The two keywords of `BS3` set the tolerance, here at their defaults. The error
+The two keywords of `DP5` set the tolerance, here at their defaults. The error
 allowed in each state is `reltol` times its value, plus `abstol` in its units.
-The method takes 303 steps to meet it. Their lengths over the first ten seconds
+The method takes 205 steps to meet it. Their lengths over the first ten seconds
 show what it found.
 
 ```@example linearize
@@ -252,27 +252,27 @@ using CairoMakie
 early = findall(<(10.0), adaptive.t)
 fig = Figure()
 ax = Axis(fig[1, 1]; xlabel = "t (s)", ylabel = "step (s)", yscale = log10,
-          yticks = [0.003, 0.01, 0.03, 0.1, 0.3])
+          yticks = [0.005, 0.01, 0.03, 0.1, 0.3, 0.6])
 scatter!(ax, adaptive.t[early], diff(adaptive.t)[early]; color = :black)
 fig
 ```
 
 The flight starts off the trim, which excites the short period. While that
-oscillation lasts the method takes short steps, the first of 2 ms. After three
-seconds they are between a quarter and six tenths of a second. They grow no
-further, although only the phugoid is left to see. The short period has died
-out, but a step too long for it would set it off again, as the step of 1 s did.
+oscillation lasts the method takes short steps, the first of 5 ms. After three
+seconds they are between 0.5 and 0.65 s, and most stay near 0.6 s for the rest of
+the flight, although only the phugoid is left to see. The short period has died
+out, but steps too long for it would set it off again, as steps of 1 s did.
 
 A tighter tolerance brings the flight closer to the reference.
 
 ```@example linearize
-[(; reltol, steps_and_gap(fly(h_max = 1, algorithm = BS3(; reltol, abstol = reltol / 1000)))...)
+[(; reltol, steps_and_gap(fly(h_max = 1, algorithm = DP5(; reltol, abstol = reltol / 1000)))...)
  for reltol in (1e-3, 1e-4, 1e-5)]
 ```
 
 The first row is the flight of the figure, and each row below it has a tolerance
-ten times tighter. The method takes more steps, and the gap falls from 1.2e-3 to
-6e-5 m/s. The tolerance holds the estimated error of each step, and the gap results from
+ten times tighter. The method takes more steps, and the gap falls from 5.7e-5 to
+1.8e-7 m/s. The tolerance holds the estimated error of each step, and the gap results from
 all of them. It shrinks with the tolerance and does not equal it.
 
 With a fixed step you choose the step, and the accuracy follows from it. With
