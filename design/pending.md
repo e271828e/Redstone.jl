@@ -12,6 +12,13 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **Dormand–Prince 5(4)** (§10.2, §10.4, D-018, D-461, D-534). `DP5`, a
+  second adaptive backend for offline studies of smooth models, one more
+  tableau of the stepper that `BS3` uses, with its own dense output. It comes
+  before the two bullets below, by the user's ruling of 2026-12-27. Stage
+  reached: opened, on the branch `dp5`. The rulings are in
+  `design/increments/20261222_dp5/notes_dp5.md` on that branch, and that file's
+  text on master is older than they are.
 - **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461).
   `init!` leaves the first proposal infinite, so the first attempt takes what
   `h_max` allows. Hairer's rule, from two evaluations inside the proposal, is to size
@@ -33,11 +40,6 @@ item changes what the spec says, the spec edit is part of the item.
   `design/increments/20261226_frame_removal/notes_frame_removal.md`. How to build it,
   what it moves and what it is worth are in
   `design/increments/20261226_shortened_step/notes_shortened_step.md`.
-- **Dormand–Prince 5(4)** (§10.2, §10.4, D-018, D-461, D-534). `DP5`, a
-  second adaptive backend for offline studies of smooth models, with its
-  own dense output and a step controller it shares with `BS3`. It builds on
-  the two bullets above. Not started. The rulings so far are
-  `design/increments/20261222_dp5/notes_dp5.md`.
 - **Where a paced run's loop runs** (§12.2, §12.6). Beside 6 busy processes
   a loop called through `Threads.@spawn` started 14% of its steps late, and
   one called from the root task 0.4%. Julia gives the root task a thread of
