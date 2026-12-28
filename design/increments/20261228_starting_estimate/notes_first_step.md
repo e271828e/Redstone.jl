@@ -9,7 +9,8 @@ added is marked "older notes", and "Against the older notes" says where the two 
 
 - The increment is open on the branch `first_step`. Its worktree is
   `/Users/miguel/.julia/dev/Redstone.jl-worktrees/first_step`, and its scratch is
-  `first_step_scratch` beside it. The prototype is next.
+  `first_step_scratch` beside it. The prototype is built and passes the suite. The
+  coordinator's rulings on it are below, and its last round of checks is next.
 - The main decisions are settled, and no question waits for the user. No push is cleared.
 - These notes take the place of `notes_starting_estimate.md` where the two differ.
 - `probes/prototype.patch`, over `5df12439`, is a start and not the shape. It has the
@@ -32,7 +33,39 @@ where a derivative is not finite.
 - The suite takes the gate's flags, `JULIA_LOAD_PATH="@"` and `--startup-file=no` among them. Without
   them two assertions of `precompile` fail on any tree.
 - `cap_defs.jl` and `bound_defs.jl` replace the patch's `_estimate!`. They break once it is renamed.
-- `run1.jl`, `floor.jl`, `air.jl` and `plant.jl` seed the estimate by hand and want a tree without it.
+- `run1.jl`, `floor.jl`, `air.jl`, `plant.jl` and `start_rules.jl` seed the estimate by hand and want a tree without it.
+
+## The coordinator's rulings on the prototype, 2026-12-28
+
+Each gives the reading taken, its reason, the alternative rejected and what a reversal touches.
+
+1. **The probe is lifted to the clock's resolution before it is cut.** From a Unix time a default
+   `h_min` under an `h_max` of 0.01 or 0.1 s is below half an ulp of the clock. The probe then rounds
+   onto the start, which reads as rest, and 4 runs of 220 failed for it (`probes/start_origin.jl`). This
+   departs from "no longer than `h_min`" and keeps its reason. An instant within 4 ulps of the clock
+   counts as reached (D-579), so no instant of the run cuts a probe that short. The due instant still
+   does. The width is 1 ulp, or 4 where that cures a run that 1 does not and breaks none. Rejected: the
+   probe as it was. A reversal touches one line of `_start_stepper!`, its test and its mutant.
+2. **`start!(stepper, model, reach, h_limit)` sets the proposal and returns nothing.** The proposal has
+   one source (D-452), and the cap must sit on the value the backend carries. Rejected: returning the
+   estimate. A reversal touches `start!`, `_start_stepper!` and two stubs.
+3. **A fixed-step backend states no `start!`.** The `Model` calls it only while the proposal is `Inf`, so
+   one would be dead code. An adaptive backend that forgets it gets a `MethodError` at its first step, so
+   nothing is silent, which is what D-452 asks. Rejected: a method that does nothing on each.
+4. **The predicate that cuts a step cuts the probe**, `_crosses`. What leaves the first step whole leaves
+   the probe whole. Rejected: a comparison of its own.
+5. **An absent `h_max_start` is held as `h_min` is**, as `h_max` under an adaptive method and `nothing`
+   under a fixed-step one. `show`, the descriptor and a mismatch name it whenever it is held. Rejected:
+   `nothing` where absent, since the default would then differ from the same value given.
+6. **A start whose derivative is not finite proposes zero, and one where only the probe's is not takes the
+   `ode23` bound.** A rate or a quotient that overflows counts as not finite.
+7. **The constants stand.** No variant saved 10% of the evaluations over the whole set of models, the rule set before
+   the figures (`probes/start_constants.jl`).
+8. **The refusals are two, above `h_max` and below `h_min`**, with both limits admitted.
+9. **The descriptor's format goes to 6.1**, since §13.9 makes an added optional field a minor bump.
+10. **`h_max_start` stays out of the precompile workload.** `first_session.jl` reads 93 to 95 ms, under the
+    100 of `code_rules.md`. It is close, and the report says so. A reversal is one tuple in
+    `src/precompile.jl`.
 
 ## The problem
 
