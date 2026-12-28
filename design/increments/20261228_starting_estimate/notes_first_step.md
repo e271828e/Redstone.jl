@@ -7,21 +7,12 @@ added is marked "older notes", and "Against the older notes" says where the two 
 
 ## State, 2026-12-28
 
-- The increment is open on the branch `first_step`. Its worktree is
-  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/first_step`, and its scratch is
-  `first_step_scratch` beside it. The prototype is built and passes the suite. The
-  coordinator's rulings on it are below. Its mutants are all caught, and the performance comparison marks
-  nothing. The cold review found nothing that makes a run wrong. The fixes are
-  `37c83db3`, and the docs, with D-590, follow it. The closing check on `130a2058`
-  passed, the gate under both sets of flags included, 16631 assertions each. It found one false sentence, in §10.3.
-  The user then ruled the lower limit of `h_max_start`, built as
-  `857a93e5` with 16671 assertions. A second closing check covers what follows
-  `130a2058`. It passed on `8ee907f8`, the gate under both sets of flags included, 16671 assertions each, and no first
-  step of 456,453 random ones was longer than its bound beyond the clock's rounding. "What the prototype lacks" and
-  "Left to the prototype" are answered by the rulings below.
-- The main decisions are settled, and no question waits for the user. On 2026-12-28
-  the user cleared the merge and the push in advance, and then held both. Neither happens until the user says so.
-  The session `field-reorder` waits for a message with the merge's tip hash.
+- The increment is closed. It is on master and pushed, up to `cca05d49`, and CI passed there. D-590 rules it.
+- The cold review read `917e5054`, and its fixes are `37c83db3`. The user then ruled the lower limit of
+  `h_max_start`, built as `857a93e5`. The second closing check passed on `8ee907f8`, the gate under both sets of flags
+  included, 16671 assertions each. No first step of 456,453 random ones was longer than its bound beyond
+  the clock's rounding.
+- "What the prototype lacks" and "Left to the prototype" are answered by the rulings below.
 - These notes take the place of `notes_starting_estimate.md` where the two differ.
 - `probes/prototype.patch`, over `5df12439`, is a start and not the shape. It has the
   estimate and not `h_max_start`. "What the prototype lacks" and "The seam" say what
