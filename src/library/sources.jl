@@ -107,14 +107,14 @@ the output publishes `after` from the start. A `NaN` one is refused as an
 - `localized`: `true` for a localized step, `false` for a non-localized one.
 """
 struct Step{V <: Union{Float64, SArray{<:Tuple, Float64}}, L} <: AbstractComponent
+    t_step::Float64
     before::V
     after::V
-    t_step::Float64
 end
 function Step(; t_step, before = 0.0, after = 1.0, localized::Bool = true)
     isnan(t_step) && throw(ArgumentError("`t_step` is `NaN`, a time the step never reaches"))
     before, after = broadcast_keywords((; before, after))
-    Step{typeof(before), localized}(before, after, t_step)
+    Step{typeof(before), localized}(t_step, before, after)
 end
 x_init(::Step) = nothing
 m_init(::Step) = false                                           # fired  # COV_EXCL_LINE

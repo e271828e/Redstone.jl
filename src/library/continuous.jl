@@ -92,13 +92,13 @@ at `Float64` whatever scalar the model runs at.
 - `x0`: the initial value of `x`.
 """
 struct FirstOrderLag{V <: Union{Float64, SArray{<:Tuple, Float64}}} <: AbstractComponent
-    x0::V
     τ::V
+    x0::V
 end
 function FirstOrderLag(; τ, x0 = 0.0)
     check_time_constant(:τ, τ)
     τ, x0 = broadcast_keywords((; τ, x0))
-    FirstOrderLag{typeof(x0)}(x0, τ)
+    FirstOrderLag{typeof(x0)}(τ, x0)
 end
 x_init(c::FirstOrderLag) = c.x0
 u_types(::FirstOrderLag{V}) where {V} = V
@@ -203,14 +203,14 @@ See also [`LimitedDoubleIntegrator`](@ref), [`DiscreteLimitedIntegrator`](@ref),
 [`Integrator`](@ref).
 """
 struct LimitedIntegrator{V <: Union{Float64, SArray{<:Tuple, Float64}}, L, R} <: AbstractComponent
-    x0::V
     lower::V
     upper::V
+    x0::V
 end
 function LimitedIntegrator(; lower, upper, x0 = zero(lower), localized::Bool = true, reset::Bool = false)
     x0, lower, upper = broadcast_keywords((; x0, lower, upper))
     check_limits(lower, upper)
-    LimitedIntegrator{typeof(x0), localized, reset}(x0, lower, upper)
+    LimitedIntegrator{typeof(x0), localized, reset}(lower, upper, x0)
 end
 x_init(c::LimitedIntegrator) = c.x0
 m_init(c::LimitedIntegrator) = Int8.(zero(c.x0))    # the saturation: -1 lower, 0 free, +1 upper
@@ -307,15 +307,15 @@ over an `SArray`, is refused as an `ArgumentError`.
 See also [`LimitedIntegrator`](@ref), [`Integrator`](@ref).
 """
 struct LimitedDoubleIntegrator{V <: Union{Float64, SArray{<:Tuple, Float64}}, L} <: AbstractComponent
-    q0::V
-    v0::V
     lower::V
     upper::V
+    q0::V
+    v0::V
 end
 function LimitedDoubleIntegrator(; lower, upper, q0 = zero(lower), v0 = zero(lower), localized::Bool = true)
     q0, v0, lower, upper = broadcast_keywords((; q0, v0, lower, upper))
     check_limits(lower, upper)
-    LimitedDoubleIntegrator{typeof(q0), localized}(q0, v0, lower, upper)
+    LimitedDoubleIntegrator{typeof(q0), localized}(lower, upper, q0, v0)
 end
 x_init(c::LimitedDoubleIntegrator) = (q = c.q0, v = c.v0)
 m_init(c::LimitedDoubleIntegrator) = Int8.(zero(c.q0))    # the saturation: -1 lower, 0 free, +1 upper

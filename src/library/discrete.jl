@@ -194,14 +194,14 @@ integer values qualify. A `lower` not below `upper`, componentwise over an
 See also [`DiscreteIntegrator`](@ref).
 """
 struct DiscreteLimitedIntegrator{V <: Union{Float64, SArray{<:Tuple, Float64}}, R} <: AbstractComponent
-    s0::V
     lower::V
     upper::V
+    s0::V
 end
 function DiscreteLimitedIntegrator(; lower, upper, s0 = zero(lower), reset::Bool = false)
     s0, lower, upper = broadcast_keywords((; s0, lower, upper))
     check_limits(lower, upper)
-    DiscreteLimitedIntegrator{typeof(s0), reset}(s0, lower, upper)
+    DiscreteLimitedIntegrator{typeof(s0), reset}(lower, upper, s0)
 end
 s_init(c::DiscreteLimitedIntegrator) = clamp.(c.s0, c.lower, c.upper)
 u_types(::DiscreteLimitedIntegrator{V, R}) where {V, R} = reset_ports(V, Val(R))
