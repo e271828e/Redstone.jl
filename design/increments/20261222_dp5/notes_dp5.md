@@ -9,7 +9,9 @@ This file replaces the notes of 2026-12-22, whose text is at `76ca442b`.
 
 - On the branch `dp5`, with its worktree in `../Redstone.jl-worktrees/dp5`.
 - Prototyped, with chapter 3, its mutants run and its performance compared, at `e7ba3868`.
-- The cold review is next. The spec and the log are untouched.
+- Reviewed cold at `a3ecb907`, with the gate green on both runs, 16424 assertions each. The six
+  findings are accepted, none of them a defect of `src/`. Their fixes are next, then the docs.
+- The spec and the log are untouched.
 - The figures of the opening come from a scratch patch, `probes/scratch.patch`, against
   `76ca442b`. The probes that read `PLAIN_HERMITE` or `SCALED` need it.
 
@@ -48,11 +50,17 @@ this second audience.
    (D-534). Its weights are one more entry of the tableau. `RK4`, `Heun` and `BS3` keep
    their dense output to the bit.
 7. **The default localization width stays**, a millionth of the step's length (D-582).
-   §10.4 is to say that the width bounds the worst case. A crossing is located within it,
-   so the state can be off by the width times the jump in the derivative. A user whose
-   tolerance is tighter than that sets `localization_abstol`. The advice does not depend
+   §10.4 is to say that the width bounds the worst case. An event fires up to that width past
+   its crossing, and the error it leaves in the state is in proportion to the delay. A user whose
+   tolerance is tighter than that error sets `localization_abstol`. The advice does not depend
    on the method, so it goes in §10.4 and on that keyword of `Deployment`'s docstring,
    with a pointer from `DP5`'s. No threshold is given, since it depends on the model.
+   - To first order the error is the delay times the difference of two derivatives, the old one
+     carried through the handler's reset and the new one. With no reset it is the delay times the
+     derivative's jump.
+   - The first wording of this ruling had the jump alone, and the cold review refuted it. A
+     ball that bounces under gravity has no jump in `v̇`, and firing late by `δ` still leaves
+     its speed off by `2gδ`.
 8. **The last stage is not the next step's first, and it is not handed to the localization
    loop**, as D-461 left both. An accepted quiet step then costs about one evaluation in
    six over a bare package.
@@ -67,8 +75,8 @@ Rejected on 2026-12-27, beyond what D-461 and D-582 reject already:
   `bind_stepper`, away from the tableau they belong to.
 - *A tighter default `reltol` for `DP5`:* it hides behind the token's name.
 - *A default width that depends on the method or its tolerance:* one keyword would have two
-  meanings, and no rule turns a tolerance on the state into a time without the jump in the
-  derivative.
+  meanings, and no rule turns a tolerance on the state into a time without the two
+  derivatives.
 - *The plain cubic Hermite:* the figures below.
 - *The estimate as a stated condition of the release:* `pending.md` says it already.
 
@@ -196,6 +204,11 @@ expression that serves both orders.
 the wrong pin, since the replay test took its checkpoint on a tick, which clears the memory.
 `e7ba3868` moves it off the tick. The gap was older than this increment.
 
+**The review's mutants**, `mutants_dp5_review.py`. 21 of 23 were caught. One survivor showed that no
+test gave two bad tolerances at once, and the fixes add it. `workload_without_dp5` is accepted, since
+`test_precompile.jl` runs the workload itself and cannot see what it leaves out. The `DP5` row of
+`design/tools/bench/first_session.jl` shows that cost.
+
 ## What the docs owe
 
 - §10.2: the in-house backends, and the second audience in "the case for low order".
@@ -205,9 +218,15 @@ the wrong pin, since the replay test took its checkpoint on a tick, which clears
   extends to `DP5`, with 1/5. The entry cites OrdinaryDiffEq's constants, read in the depot at
   `OrdinaryDiffEqLowOrderRK/Q09W3` and `OrdinaryDiffEqCore/EFb0b`. That `dopri5` has the same
   ones was not confirmed.
-- `docs/src/api.md`, and the companions that name the methods.
+- The companions: `step_walkthrough.md` (lines 195 and 272, and section 5, whose two quoted blocks
+  hold `cbrt` and names that are gone), `time_quantities.md` (96 to 104, `BS3`'s figures on the tutorial's
+  flight), `localization_validation_walkthrough.md` (53 and 116 to 121) and
+  `store_at_rest_walkthrough.md` (373 to 376). Also `design/tools/gloss_table.md`, the
+  interpolant's row, and `roadmap_variable_step.md`, where the method is still wanted.
+- D-534 takes a pointer too, since it reasons from the generic Hermite.
 - `pending.md`: the estimate's bullet says that it covers both methods, with the root of the
-  method's order, and retires the starting bound and the docstrings' warnings. The shortened
+  method's order, and retires the starting bound and the docstrings' warnings. It no longer
+  owes the move from `cbrt` to a power. The shortened
   step's says that the power is the order.
 - The user guide's bullet, on offline studies. `h_max` sets the default floor, 1 ms at
   1000 s, so a long bound can meet `StepFloor` at a fast transient. The budget of
