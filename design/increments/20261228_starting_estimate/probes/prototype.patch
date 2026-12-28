@@ -1,0 +1,160 @@
+diff --git a/src/diagnostics.jl b/src/diagnostics.jl
+index 21e1771f..5a0c6837 100644
+--- a/src/diagnostics.jl
++++ b/src/diagnostics.jl
+@@ -241,6 +241,7 @@ _phase_text(cursor::CursorFrame) =
+     cursor.phase === :integrate  ? string(cursor.index == 0 ? "integration" :
+                                                          "integration stage $(cursor.index)",
+                                           cursor.attempt > 1 ? " in attempt $(cursor.attempt)" : "") :
++    cursor.phase === :estimate   ? "first-step estimate, evaluation $(cursor.index)" :
+     cursor.phase === :arrival    ? "arrival sweep" :
+     cursor.phase === :validation ? "θ = 0 validation" :
+     cursor.phase === :trial      ? "localization trial $(cursor.index)" :
+diff --git a/src/model.jl b/src/model.jl
+index cf0594de..e94d14c1 100644
+--- a/src/model.jl
++++ b/src/model.jl
+@@ -789,6 +789,19 @@ and end. A retry is shaped toward `t_limit`.
+     end
+ end
+ 
++"""Have the backend estimate its first proposal, and put the substep's start back."""
++@noinline function _estimate!(model::Model, t, t_limit, land_at::Float64)
++    exec = model.exec
++    isempty(exec.xbuf) && return nothing
++    _phase!(exec.cursor, :estimate)
++    start = _seconds(t)
++    ahead = land_at > start ? land_at - start : Inf
++    estimate!(model.stepper, model, min(Float64(model.deployment.h_min), _seconds(t_limit) - start, ahead))
++    copyto!(exec.xbuf, first(start_point(model.stepper)))
++    exec.clock.t = t
++    nothing
++end
++
+ # Design: §10.2, §10.4, §10.5, D-460, D-578.
+ # A `NaN` proposal is refused here, since the clamp would read it as the whole
+ # remainder. A length too short to advance the clock passes, and the loop refuses
+diff --git a/src/step.jl b/src/step.jl
+index d99573e9..5605ec9c 100644
+--- a/src/step.jl
++++ b/src/step.jl
+@@ -187,6 +187,7 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
+             h, t_end = t_limit - t, t_limit
+             integrate_substep!(model, h, t_end, t_limit)
+         else
++            propose(model.stepper) == Inf && _estimate!(model, t, t_limit, land_at)
+             (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit)
+             # past the shaping, which `land_at` never enters
+             if _crosses(clock, t_end, land_at)
+diff --git a/src/stepper.jl b/src/stepper.jl
+index 33c7eb49..d097573b 100644
+--- a/src/stepper.jl
++++ b/src/stepper.jl
+@@ -20,6 +20,12 @@ method that proposes none.
+ """
+ function propose end
+ 
++"""
++Set the first proposal from the model at the clock, looking no more than `reach` ahead.
++The Model calls it while `propose` is `Inf`, and rewrites the state buffer and the clock.
++"""
++estimate!(::AbstractStepper, model, reach) = nothing
++
+ # Design: §10.2, D-452, D-460, D-534.
+ # The state is never empty. A backend may use the state buffer and the clock as
+ # scratch, and the Model rewrites both. A method that proposes nothing must
+@@ -114,7 +120,6 @@ const STEP_GROWTH = 10.0
+ const STEP_SHRINK = 0.2
+ const STEP_STRONGEST = 0.2
+ const STEP_MEMORY_FLOOR = 1e-4     # an exact step leaves the proposal finite
+-const STEP_START_FRACTION = 0.8
+ 
+ # `memory` is `0.0` for no history. The proposal is finite after any attempt,
+ # so `Inf` marks the first attempt since binding or `reset_stepper!`.
+@@ -226,12 +231,10 @@ end
+ function _decide!(stepper::RKStepper{A}, h::Float64, scaled_error::Float64) where {A}
+     control = stepper.control
+     (; order, pi_error, pi_memory) = _control_constants(A)
+-    starting = control.proposal == Inf      # the first attempt since `reset_stepper!`
+     if !isfinite(scaled_error) || scaled_error > 1
+         shrink = isfinite(scaled_error) ?
+                  max(STEP_STRONGEST, STEP_SAFETY * scaled_error^(-1 / order)) : STEP_STRONGEST
+         control.proposal = h * shrink
+-        starting && (control.proposal = min(control.proposal, _starting_bound(stepper)))
+         return false
+     end
+     factor = control.memory == 0.0 ? STEP_SAFETY * scaled_error^(-1 / order) :
+@@ -241,20 +244,36 @@ function _decide!(stepper::RKStepper{A}, h::Float64, scaled_error::Float64) wher
+     true
+ end
+ 
+-# Design: D-461, D-589.
+-"""
+-The starting bound by the rule of MATLAB's `ode23`, the step over which the first
+-stage changes the state by `START_FRACTION·reltol^(1/order)` of its scale, or `Inf`.
+-"""
+-function _starting_bound(stepper::RKStepper{A}) where {A}
+-    (x₀, k₁), (; reltol, abstol) = start_point(stepper), stepper.control
+-    least_scale = abstol / reltol
+-    rate = 0.0
++# Hairer's estimate, with no fixed time in it. The probe moves no state by more than a
++# hundredth of its scale, and no time by more than `reach`. With no
++# derivative at either point the proposal stays `Inf`.
++function estimate!(stepper::RKStepper{A}, model::Model, reach::Float64) where {A}
++    (; x₀, k, control) = stepper
++    x, ẋ, clock = model.exec.xbuf, model.exec.ẋbuf, model.exec.clock
++    k₁ = first(k)
++    copyto!(x₀, x)
++    evaluate!(model); copyto!(k₁, ẋ)
++    least_scale = control.abstol / control.reltol
++    rate = slope = 0.0
+     @inbounds for i in eachindex(x₀)
+-        rate = max(rate, abs(_seconds(k₁[i])) / max(abs(_seconds(x₀[i])), least_scale))
++        x_i, ẋ_i = abs(_seconds(x₀[i])), abs(_seconds(k₁[i]))
++        rate = max(rate, ẋ_i / max(x_i, least_scale))
++        slope = max(slope, ẋ_i / (control.abstol + control.reltol * x_i))
+     end
+-    rate /= STEP_START_FRACTION * reltol^(1 / _control_constants(A).order)
+-    rate > 0 ? 1 / rate : Inf
++    isfinite(rate) || return nothing
++    probe = min(0.01 / rate, reach)
++    @inbounds for i in eachindex(x)
++        x[i] = x₀[i] + probe * k₁[i]
++    end
++    clock.t += probe
++    evaluate!(model)
++    @inbounds for i in eachindex(x₀)
++        change = abs(_seconds(ẋ[i]) - _seconds(k₁[i]))
++        slope = max(slope, change / probe / (control.abstol + control.reltol * abs(_seconds(x₀[i]))))
++    end
++    isfinite(slope) || return nothing
++    control.proposal = min(1 / rate, (0.01 / slope)^(1 / _control_constants(A).order))
++    nothing
+ end
+ 
+ # Design: §10.2, D-534.
+diff --git a/test/imports.jl b/test/imports.jl
+index 12c7b71f..0a4a3025 100644
+--- a/test/imports.jl
++++ b/test/imports.jl
+@@ -2,7 +2,7 @@
+ # call or extend is admitted. Shared with `repl.jl`: `include` evaluates in the
+ # including module, so the same file imports into `RedstoneTests` and into `Main`.
+ import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, AbstractComponent,
+-    AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, propose,
++    AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, estimate!, propose,
+     reset_stepper!, restore_stepper!, start_point, end_point, dense!, proposes, BS3, DP5, RKStepper,
+     StepFloor, _at_floor, _seed, _shaped,
+     _established, _establish_condition!, _flat, _gather_entries, _lifted, _rebase,
+diff --git a/test/test_adaptive.jl b/test/test_adaptive.jl
+index 2e687fc3..115b98e8 100644
+--- a/test/test_adaptive.jl
++++ b/test/test_adaptive.jl
+@@ -22,6 +22,7 @@ bind_stepper(algorithm::Watched, ::Type{T}, n_x::Int) where {T} =
+     WatchedStepper(bind_stepper(algorithm.inner, T, n_x), NTuple{6,Any}[])
+ proposes(::Watched) = true
+ propose(stepper::WatchedStepper) = propose(stepper.inner)
++estimate!(stepper::WatchedStepper, model, reach) = estimate!(stepper.inner, model, reach)
+ checkpoint_stepper(stepper::WatchedStepper) = checkpoint_stepper(stepper.inner)
+ restore_stepper!(stepper::WatchedStepper, carried) = restore_stepper!(stepper.inner, carried)
+ reset_stepper!(stepper::WatchedStepper) = reset_stepper!(stepper.inner)
