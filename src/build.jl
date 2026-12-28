@@ -1034,10 +1034,10 @@ struct Executor{T,S}
     sstores::Vector{Any}   # discrete state stores, by component index
     mstores::Vector{Any}   # mode stores, by component index
     clock::Clock{T}
+    cursor::ExecutionCursor   # §13.4: where execution is, written per dispatch
     # the four phase bodies, closed over the buffers above
     bodies::@NamedTuple{sweep_1::PhaseBody, sweep_2::PhaseBody, rhs::PhaseBody, ticks::PhaseBody}
     events::EventSet       # the compiled event set, likewise (nominal only)
-    cursor::ExecutionCursor          # §13.4: where execution is, written per dispatch
     chunk_size::Int        # the unroll width it was compiled at, retained so a service
                            # can compile one of its own exactly as this was
     has_localized::Bool    # any localized event compiled in: the step's fast-path key
@@ -1193,7 +1193,7 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
                   ticks = tick_entries))
     event_set = EventSet(guard_entries, handler_entries, projection_entries, event_owner,
                          event_names, event_localized, length(components), buffers, chunk_size)
-    Executor(act, table, xbuf, ẋbuf, sstores, mstores, clock, bodies, event_set, cursor,
+    Executor(act, table, xbuf, ẋbuf, sstores, mstores, clock, cursor, bodies, event_set,
              chunk_size, any(event_localized))
 end
 
