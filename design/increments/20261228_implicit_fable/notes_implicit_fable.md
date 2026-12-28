@@ -66,6 +66,19 @@ Each rule was written before its numbers arrived.
 - J7, the partial that is not finite. Reading it as zero stands unless, on a
   coupled model, its error passes 10 tolerances where the run with the bad row
   taken by finite differences stays within them.
+- J8, the second pass beside the point. J7 judged the error alone, and zero
+  passed it. Its cost came out far past what R7 assumed: a parked body with an
+  airspeed lag of `1e-4` s takes 173,759 attempts at `1e-6`, against 3,808 with
+  the bad row by finite differences and 22,566 for `BS3`. The candidate takes
+  the seeded pass again for a group that holds a `NaN`, with each state that is
+  exactly zero moved by a tiny amount, and replaces the `NaN` entries alone. An
+  entry still not finite, or past the inverse root of the displacement, is read
+  as zero with R7's warning. An entry of `Inf` is read as zero at once. It
+  replaces plain zero if it does all of this: it throws in none of the 18
+  natural cases; its error stays under 10 tolerances or within twice that of
+  zero on the 18 cases and the coupled models; it cuts the attempts of the two
+  parked models at least 5 times; and it allocates nothing. Else zero stands,
+  and the docstring states its cost.
 - J6, the crossover. The report states where the method starts to beat the
   best explicit one, as the product of the fastest rate and the tick period.
   It is a figure for the user guide, and no rule judges it.
