@@ -323,3 +323,151 @@ what a reversal would touch.
 - A W-method with one Jacobian per tick, for a dear right-hand side.
 - The user guide's section on stiff models: when to pick the method, the
   guard hazard, the form of a jump in a forcing, the clock at a Unix time.
+
+## 5. Handover, 2026-12-28
+
+The session `implicit-sandbox-fable` hands the unit to
+`implicit-sandbox-fable-2` here, at 328k of context, before the prototype is
+launched. An agent answers only the session that launched it, so the
+successor launches the prototyper and keeps it through the rulings, the
+fixes and the closing check.
+
+### Read first, in order
+
+1. The user's instructions: `~/.claude/CLAUDE.md`, and `AGENTS.md` at the
+   worktree's root.
+2. This file, whole.
+3. `design/rules/increment_rules.md` and `design/rules/code_rules.md`.
+4. `prototype_brief.md` beside this file.
+5. `../Redstone.jl-worktrees/implicit_fable_probes/COMMON.md`, the rules every
+   agent of the unit is given.
+
+Do not read `design/reports/20261216_implicit_methods/`, nor the three claims
+the `pending.md` bullet makes about it, before the comparison of step 8 below.
+
+### The state
+
+- The worktree is `/Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable`,
+  on the branch `implicit-fable`, clean at `2062675e`. Its three commits hold
+  this file, `studies/` and the brief. No line of `src/` or `test/` is touched.
+- Master is at `9ef0b0f5`, one commit ahead of `origin/master`. That commit is
+  other work. Nothing of this unit is on master, and its `pending.md` bullet
+  is unchanged.
+- The probes are in
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/`:
+  `survey/`, `roslab/`, `jacobian/` and `redteam/`, each with its `report.txt`,
+  its scripts, its Julia environment and its raw tables. `roslab/` holds
+  `followup_report.txt` too. `studies/` in this folder is a copy without the
+  environments and the tables over 300 kB.
+- No agent of this session runs, and no process of its own. The five agents
+  have reported. They can no longer be resumed, since they answered the old
+  session.
+
+### What the user settled, and what they have not been asked
+
+Section 1 holds the opening, O1 to O8, in the user's terms. Two more:
+
+- "Please, try to keep your context below 450k. If you need to, use the
+  /handover skill to continue in a fresh session."
+- "When you are both finished, I will ask you to discuss your respective
+  solutions through the /confer skill." Until then nothing on the problem
+  goes to the other sandbox.
+
+The user has seen the studies' findings and that the first draft was
+`Rodas5P` over finite differences. They have not seen the rulings of section
+4, and so not the turn to the seeded pass in R2. Say it in the first status.
+Nothing waits on an answer of theirs.
+
+### The decisions the coordinator took alone
+
+All of section 4. The ones most open to challenge, with where their evidence
+is:
+
+- R2, the seeded pass over finite differences. It was a close call, taken
+  after the follow-up (`studies/roslab/followup_report.txt`, "Where a
+  difference lies") reversed the draft. The red team ranked finite differences
+  first before that follow-up existed.
+- R1, one method of order 5 and no low order, against §10.2's "case for low
+  order".
+- R3, no kept Jacobian, which leaves 6% on the table.
+- R7, a throw on a partial that is not finite. A start at rest with `norm` or
+  `atan` may meet it. The prototype's second figure decides whether it stands.
+- R10, a control rule that the laboratory invented and nothing else has tried.
+
+### The next steps
+
+1. Launch a high-tier agent with `prototype_brief.md` as its prompt. Set a
+   watch on its context, as the user's instructions describe.
+2. Rule on its choices, record each here, and send the checks back in one
+   message. Then have it run its mutants.
+3. The performance comparison of `code_rules.md`, under the lock: first run
+   and step time, old tree against new, and a row of `first_session.jl` for
+   `Rodas5P`.
+4. A cold review by an independent high-tier agent, with the gate on Julia
+   1.13 under the lock.
+5. The fixes, by the prototyper.
+6. The docs, after `design/rules/spec_rules.md` and `log_rules.md`: §10.2
+   (the binding, the backends, claim 3 of "The case for low order", the
+   `OrdinaryDiffEq` paragraph), §9.2, §13.4, §14.10, the appendices as
+   touched, the log's entries, the docstrings, the Documenter index, and
+   `pending.md`: the bullet retired, and the three open items of section 4
+   added.
+7. The closing check, then the docs battery and the gate on the tip.
+8. A fresh agent compares the conclusions with
+   `design/reports/20261216_implicit_methods/report.md` and lists every
+   disagreement. The coordinator adjudicates each with evidence. The user
+   agreed to this at the opening.
+9. The report to the user. It names every commit a push would publish, and
+   that `9ef0b0f5` is other work. Nothing is merged or pushed before the user
+   clears it.
+
+### Not tested, not run
+
+- Nothing ran inside the framework. The method was integrated only on plain
+  functions, and the Jacobian was checked only on Redstone models that were
+  never integrated with it. The prototype joins the two halves for the first
+  time.
+- The second-rejection rule, the time increment and the dense output were
+  tested in the laboratory alone.
+- The survey ran under `OrdinaryDiffEq`'s controller, and its millisecond
+  figures on a loaded machine.
+- The first-run figures of the Jacobian study vary by up to 2.6 times, and
+  one run overlapped another session's suite.
+
+### Traps
+
+- `pgrep -fl julia` prints the command lines of the other sandbox's runs.
+  Use `pgrep julia`, or `ps -o pid,etime -p`, so that nothing of its work is
+  read.
+- The harness refuses an agent's `Write` of a report `.md`. Each agent hands
+  its report back, and is then asked to save it word for word as a `.txt`.
+- The laboratory's first error measure scales by the tolerance and explodes
+  at zero crossings. The survey scales by each state's range. The two
+  disagree on H4 for that reason (`studies/redteam/report.txt`, section 3).
+- `OrdinaryDiffEqSDIRK` 2.11.4 scales an error estimate wrongly. The patched
+  copy is `implicit_fable_probes/survey/patched/`.
+
+### Other sessions, and what was promised
+
+- `implicit-sandbox-opus-2` holds the other sandbox: the branch
+  `implicit_opus`, the worktree `../Redstone.jl-worktrees/implicit_opus`, the
+  probes `implicit_opus_probes`, the folder
+  `design/increments/20261228_implicit_opus/`. Stay out of all four. Logistics
+  only pass between the two.
+- The lock is the directory
+  `/Users/miguel/.julia/dev/Redstone.jl-worktrees/machine.lock`. A timing run
+  and a full gate take it by `mkdir`, write the session's name and PID to
+  `machine.lock/holder`, and release both in a `trap ... EXIT`. A waiter
+  sleeps 20 s between tries. A lock whose PID is dead may be removed. Routed
+  subsets and small probes take none. The other sandbox holds it now.
+- `Julia 1.14 features for Redstone.jl` follows the same lock and was told
+  that holding it is enough. It has nothing queued.
+- `Discard-counting tool from pending.md` was idle and was never contacted.
+
+### The scratch to clear when the unit closes
+
+This unit's own: the worktree `implicit_fable`, the branch `implicit-fable`
+once merged, and `implicit_fable_probes/`. The rest of
+`../Redstone.jl-worktrees/` belongs to others: `implicit_opus`,
+`implicit_opus_probes`, `streamline-handover`, `tutorial_baseline` and its
+logs, and `machine.lock`, which both sandboxes share.
