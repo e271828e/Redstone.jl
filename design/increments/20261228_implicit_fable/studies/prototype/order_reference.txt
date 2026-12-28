@@ -1,0 +1,49 @@
+kaps 0.1
+n=   4  end 9.440e-06 order   NaN
+n=   8  end 6.008e-07 order  3.97
+n=  16  end 2.919e-08 order  4.36
+n=  32  end 1.173e-09 order  4.64
+n=  64  end 4.197e-11 order  4.80
+n= 128  end 1.408e-12 order  4.90
+kaps 0.01
+n=   4  end 1.103e-05 order   NaN
+n=   8  end 6.268e-07 order  4.14
+n=  16  end 7.604e-08 order  3.04
+n=  32  end 1.538e-08 order  2.31
+n=  64  end 1.187e-09 order  3.70
+n= 128  end 6.073e-11 order  4.29
+kaps 0.001
+n=   4  end 4.370e-06 order   NaN
+n=   8  end 8.607e-07 order  2.34
+n=  16  end 1.559e-07 order  2.47
+n=  32  end 2.292e-08 order  2.77
+n=  64  end 2.015e-09 order  3.51
+n= 128  end 4.666e-11 order  5.43
+kaps 1.0e-6
+n=   4  end 6.397e-09 order   NaN
+n=   8  end 1.076e-09 order  2.57
+n=  16  end 2.902e-10 order  1.89
+n=  32  end 7.129e-11 order  2.03
+n=  64  end 1.760e-11 order  2.02
+n= 128  end 4.360e-12 order  2.01
+forced cubic 20.0
+n=   4  end 6.765e-06 order   NaN
+n=   8  end 5.082e-07 order  3.73
+n=  16  end 2.531e-08 order  4.33
+n=  32  end 1.002e-09 order  4.66
+n=  64  end 3.514e-11 order  4.83
+n= 128  end 1.162e-12 order  4.92
+forced cubic 1000.0
+n=   4  end 2.678e-08 order   NaN
+n=   8  end 1.005e-08 order  1.41
+n=  16  end 2.180e-09 order  2.20
+n=  32  end 3.379e-10 order  2.69
+n=  64  end 3.010e-11 order  3.49
+n= 128  end 2.014e-13 order  7.22
+forced cubic 1.0e6
+n=   4  end 6.684e-11 order   NaN
+n=   8  end 7.662e-12 order  3.12
+n=  16  end 9.105e-13 order  3.07
+n=  32  end 1.104e-13 order  3.04
+n=  64  end 1.343e-14 order  3.04
+n= 128  end 1.665e-15 order  3.01

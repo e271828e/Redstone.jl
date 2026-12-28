@@ -299,11 +299,19 @@ what a reversal would touch.
   tolerances. The loss is speed. One bad partial also spoils the finite ones of
   its row in the same group of 8, so a fast state that follows `norm(v)` of a
   parked body takes explicit steps while the body rests, 4988 attempts against
-  3976 for `BS3`. The warning is the sign that J3 asks for. Rejected: the
-  refusal; finite differences of the bad row, and a second seeded pass a small
-  distance away, which keep the finite partials but evaluate the model past its
-  state, where `acos` at 1 or `sqrt` at an edge throws. J7 judges it. A reversal
-  touches `_check_partials` and the kind.
+  3976 for `BS3`. The warning is the sign that J3 asks for, and it
+  names the cure, `sqrt(v⋅v + ε²)` for `norm(v)`. Zero passed J7. Its worst
+  measured cost is a parked body with an airspeed lag of `1e-4` s, at 1.7 times
+  the attempts of `BS3` at the default tolerance and 8 times at `1e-6`. The
+  docstring says so. Rejected: the refusal; finite differences of the bad row,
+  which cut that cost up to 46 times but throw a `DomainError` on an unguarded
+  empty tank and on `acos` at 1; and a second seeded pass a hair away, which
+  cuts as much. That one failed J8 on one count, 4.2 times against 5 on a body
+  parked for half the run, a figure that no treatment could reach there. The
+  ruling keeps to the rule, and for a further reason. The pass needs a cutoff, a
+  shift along each derivative and unequal shifts to be right, it still throws
+  from `sqrt(-x)` at rest, and heuristics of that kind are the ground on which
+  R2 left finite differences. A reversal touches `_check_partials` and the kind.
 - **R8. A declared zero on a path that follows the state is reported when the
   deployment is made.** A `Pinned` real leaf of a continuous output, written
   by a stage that takes `x` or `u`, is such a zero. Under `Rodas5P` the
@@ -353,6 +361,9 @@ what a reversal would touch.
 - Sparse or block linear algebra and a coloured seeding, from the structure
   the build already has. It is what widens the method to 50 states and more.
 - A W-method with one Jacobian per tick, for a dear right-hand side.
+- A second seeded pass beside a point whose partial is `NaN`, if a parked vehicle
+  with a fast lag proves common (R7, J8). The probe is
+  `studies/prototype/j8.jl`.
 - The user guide's section on stiff models: when to pick the method, the
   guard hazard, the form of a jump in a forcing, the clock at a Unix time.
 
@@ -554,6 +565,21 @@ All its readings stand, but R7's and the two below.
   `1e-3` and 151 at `1e-6`, and their error falls as the square of the step.
 - R8's warning adds nothing to a step. A first run takes 0.26 s against 0.18 for
   `BS3`.
+
+### The changes after the first rulings
+
+- `bc5577dd` reads a partial that is not finite as zero and warns. An episode is
+  kept per state, in the `Model` field `partial_steps`, and the doors clear it as
+  they clear `StepFloor`'s. The kind joins the status as `nonfinite_partial`.
+- `777b55cd` pins that no stage runs past a singular system.
+- `e324a146` states zero's cost in the docstring.
+- The suite passes 16870 of 16870 and the examples 350 of 350 on `e324a146`.
+- The mutants: 12 of 12 of `mutants_jacobian.py` and 22 of 23 of
+  `mutants_rosenbrock.py`. The accepted survivor is `stale_jacobian`, which
+  skips the Jacobian on a retry. A retry starts from the same state, clock and
+  inputs, so the matrix is the same and only the cost changes.
+- `time_past_the_end` dies at the order test, before the pin on the evaluation
+  times, so that pin is not proven alone.
 
 ### Not a defect
 

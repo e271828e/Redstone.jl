@@ -1,0 +1,136 @@
+=== J7's coupled models: error in tolerances, attempts, states warned of
+1 parked body, airspeed lag at 1e-4 s, kicked
+   1e-03  zero                0.229    10366   4
+   1e-03  differences       0.00267     1505   0
+   1e-03  second            0.00267     1505   0
+   1e-03  second 1e-30      0.00267     1505   0
+   1e-03  refined           0.00267     1505   0
+   1e-03  refined 1e-30     0.00267     1505   0
+   1e-03  BS3                 0.587     5960   0
+   1e-06  zero                0.175   173759   4
+   1e-06  differences      0.000941     3808   0
+   1e-06  second           0.000941     3808   0
+   1e-06  second 1e-30     0.000941     3808   0
+   1e-06  refined          0.000941     3808   0
+   1e-06  refined 1e-30    0.000941     3808   0
+   1e-06  BS3                 0.397    22566   0
+2b pushed off rest by the tick at 0.5 s
+   1e-03  zero               0.0616     5796   4
+   1e-03  differences       0.00401     1386   0
+   1e-03  second            0.00401     1386   0
+   1e-03  second 1e-30      0.00401     1386   0
+   1e-03  refined           0.00401     1386   0
+   1e-03  refined 1e-30     0.00401     1386   0
+   1e-03  BS3                  1.21     5388   0
+   1e-06  zero               0.0549    87594   4
+   1e-06  differences        0.0012     3509   0
+   1e-06  second             0.0012     3515   0
+   1e-06  second 1e-30       0.0012     3509   0
+   1e-06  refined            0.0012     3515   0
+   1e-06  refined 1e-30      0.0012     3515   0
+   1e-06  BS3                 0.684    18575   0
+3 rigid body at rest, drag, actuator at 1e4 rad/s
+   1e-03  zero              0.00455     1169   6
+   1e-03  differences       0.00292     1168   0
+   1e-03  second            0.00292     1168   0
+   1e-03  second 1e-30      0.00292     1168   0
+   1e-03  refined           0.00292     1168   0
+   1e-03  refined 1e-30     0.00292     1168   0
+   1e-03  BS3                  4.62     5229   0
+   1e-06  zero              0.00522     3073   6
+   1e-06  differences       0.00522     3064   0
+   1e-06  second            0.00522     3064   0
+   1e-06  second 1e-30      0.00522     3064   0
+   1e-06  refined           0.00522     3064   0
+   1e-06  refined 1e-30     0.00522     3064   0
+   1e-06  BS3                  1.46    17793   0
+4 tank that empties, behind a valve at 1e4 rad/s
+   1e-03  zero               0.0126     1299   1
+   1e-03  differences        0.0126     1299   0
+   1e-03  second             0.0126     1299   1
+   1e-03  second 1e-30       0.0126     1299   1
+   1e-03  refined            0.0126     1299   1
+   1e-03  refined 1e-30      0.0126     1299   1
+   1e-03  BS3                  1.23     4563   0
+   1e-06  zero               0.0201     3060   1
+   1e-06  differences        0.0201     3060   0
+   1e-06  second             0.0201     3060   1
+   1e-06  second 1e-30       0.0201     3060   1
+   1e-06  refined            0.0201     3060   1
+   1e-06  refined 1e-30      0.0201     3060   1
+   1e-06  BS3                  4.31    13335   0
+
+=== figure 2's cases and four more: error in tolerances / attempts / warned
+quadratic drag norm(v)*v, at rest, pushed
+   0.001  | zero: 0.0095/9/3 | differences: 0.0095/9/0 | second: 0.0095/9/0 | second 1e-30: 0.0095/9/0 | refined: 0.0095/9/0 | refined 1e-30: 0.0095/9/0 | BS3: 0.14/15/0
+   1.0e-6  | zero: 0.12/16/3 | differences: 0.12/16/0 | second: 0.12/16/0 | second 1e-30: 0.12/16/0 | refined: 0.12/16/0 | refined 1e-30: 0.12/16/0 | BS3: 1.4/67/0
+the same, at rest, unpushed (trimmed on the ground)
+   0.001  | zero: 0/1/3 | differences: 0/1/0 | second: 0/1/0 | second 1e-30: 0/1/0 | refined: 0/1/0 | refined 1e-30: 0/1/0 | BS3: 0/1/0
+   1.0e-6  | zero: 0/1/3 | differences: 0/1/0 | second: 0/1/0 | second 1e-30: 0/1/0 | refined: 0/1/0 | refined 1e-30: 0/1/0 | BS3: 0/1/0
+the same, in motion
+   0.001  | zero: 0/1/0 | differences: 0/1/0 | second: 0/1/0 | second 1e-30: 0/1/0 | refined: 0/1/0 | refined 1e-30: 0/1/0 | BS3: 0/1/0
+   1.0e-6  | zero: 0/1/0 | differences: 0/1/0 | second: 0/1/0 | second 1e-30: 0/1/0 | refined: 0/1/0 | refined 1e-30: 0/1/0 | BS3: 0/1/0
+scalar drag abs(v)*v, at rest
+   0.001  | zero: 0.0095/9/0 | differences: 0.0095/9/0 | second: 0.0095/9/0 | second 1e-30: 0.0095/9/0 | refined: 0.0095/9/0 | refined 1e-30: 0.0095/9/0 | BS3: 0.14/15/0
+   1.0e-6  | zero: 0.12/16/0 | differences: 0.12/16/0 | second: 0.12/16/0 | second 1e-30: 0.12/16/0 | refined: 0.12/16/0 | refined 1e-30: 0.12/16/0 | BS3: 1.4/67/0
+drag as sqrt(u^2+w^2)*v, at rest
+   0.001  | zero: 0.0095/9/3 | differences: 0.0095/9/0 | second: 0.0095/9/0 | second 1e-30: 0.0095/9/0 | refined: 0.0095/9/0 | refined 1e-30: 0.0095/9/0 | BS3: 0.14/15/0
+   1.0e-6  | zero: 0.12/16/3 | differences: 0.12/16/0 | second: 0.12/16/0 | second 1e-30: 0.12/16/0 | refined: 0.12/16/0 | refined 1e-30: 0.12/16/0 | BS3: 1.4/67/0
+drag q̄(v)*v/norm(v), at rest (value itself NaN)
+   no reference: NonfiniteState
+   0.001  | zero: NonfiniteState | differences: NonfiniteState | second: NonfiniteState | second 1e-30: NonfiniteState | refined: NonfiniteState | refined 1e-30: NonfiniteState | BS3: NonfiniteState
+   1.0e-6  | zero: NonfiniteState | differences: NonfiniteState | second: NonfiniteState | second 1e-30: NonfiniteState | refined: NonfiniteState | refined 1e-30: NonfiniteState | BS3: NonfiniteState
+angle of attack atan(w, u), at rest
+   0.001  | zero: 1.2e-11/4/1 | differences: 1.2e-11/4/0 | second: 1.2e-11/4/1 | second 1e-30: 1.2e-11/4/1 | refined: 1.2e-11/4/1 | refined 1e-30: 1.2e-11/4/1 | BS3: 3.3e-13/4/0
+   1.0e-6  | zero: 2.2e-10/5/1 | differences: 2.2e-10/5/0 | second: 2.2e-10/5/1 | second 1e-30: 2.2e-10/5/1 | refined: 2.2e-10/5/1 | refined 1e-30: 2.2e-10/5/1 | BS3: 3.3e-10/5/0
+the same times q̄, at rest
+   0.001  | zero: 1.2e-11/4/1 | differences: 1.2e-11/4/0 | second: 1.2e-11/4/0 | second 1e-30: 1.2e-11/4/0 | refined: 1.2e-11/4/0 | refined 1e-30: 1.2e-11/4/0 | BS3: 3.3e-13/4/0
+   1.0e-6  | zero: 2.2e-10/5/1 | differences: 2.2e-10/5/0 | second: 2.2e-10/5/0 | second 1e-30: 2.2e-10/5/0 | refined: 2.2e-10/5/0 | refined 1e-30: 2.2e-10/5/0 | BS3: 3.3e-10/5/0
+the same, in flight
+   0.001  | zero: 2.4e-06/16/0 | differences: 2.4e-06/16/0 | second: 2.4e-06/16/0 | second 1e-30: 2.4e-06/16/0 | refined: 2.4e-06/16/0 | refined 1e-30: 2.4e-06/16/0 | BS3: 0.31/45/0
+   1.0e-6  | zero: 7.8e-06/54/0 | differences: 7.8e-06/54/0 | second: 7.8e-06/54/0 | second 1e-30: 7.8e-06/54/0 | refined: 7.8e-06/54/0 | refined 1e-30: 7.8e-06/54/0 | BS3: 0.011/407/0
+the same, one component only: u = 0, w = 1
+   0.001  | zero: 0.00037/9/0 | differences: 0.00037/9/0 | second: 0.00037/9/0 | second 1e-30: 0.00037/9/0 | refined: 0.00037/9/0 | refined 1e-30: 0.00037/9/0 | BS3: 0.047/14/0
+   1.0e-6  | zero: 0.011/17/0 | differences: 0.011/17/0 | second: 0.011/17/0 | second 1e-30: 0.011/17/0 | refined: 0.011/17/0 | refined 1e-30: 0.011/17/0 | BS3: 0.28/60/0
+Torricelli outflow 1 - sqrt(level), empty tank
+   0.001  | zero: 0.00079/17/1 | differences: DomainError | second: 0.00079/17/1 | second 1e-30: 0.00079/17/1 | refined: 0.00079/17/1 | refined 1e-30: 0.00079/17/1 | BS3: 0.029/28/0
+   1.0e-6  | zero: 0.012/58/1 | differences: DomainError | second: 0.012/58/1 | second 1e-30: 0.012/58/1 | refined: 0.012/58/1 | refined 1e-30: 0.012/58/1 | BS3: 0.14/144/0
+the same guarded sqrt(max(level, 0))
+   0.001  | zero: 0.00079/17/1 | differences: 0.00055/30/0 | second: 0.00079/17/1 | second 1e-30: 0.00079/17/1 | refined: 0.00079/17/1 | refined 1e-30: 0.00079/17/1 | BS3: 0.029/28/0
+   1.0e-6  | zero: 0.012/58/1 | differences: 0.012/62/0 | second: 0.012/58/1 | second 1e-30: 0.012/58/1 | refined: 0.012/58/1 | refined 1e-30: 0.012/58/1 | BS3: 0.14/144/0
+the same, a full tank
+   0.001  | zero: 0.38/4/0 | differences: 0.38/4/0 | second: 0.38/4/0 | second 1e-30: 0.38/4/0 | refined: 0.38/4/0 | refined 1e-30: 0.38/4/0 | BS3: 1.4/5/0
+   1.0e-6  | zero: 0.29/7/0 | differences: 0.29/7/0 | second: 0.29/7/0 | second 1e-30: 0.29/7/0 | refined: 0.29/7/0 | refined 1e-30: 0.29/7/0 | BS3: 4.8/20/0
+orifice sign(dp)*sqrt(abs(dp)), dp = 0
+   0.001  | zero: 0.00079/17/1 | differences: 0.00055/30/0 | second: 0.00079/17/1 | second 1e-30: 0.00079/17/1 | refined: 0.00079/17/1 | refined 1e-30: 0.00079/17/1 | BS3: 0.029/28/0
+   1.0e-6  | zero: 0.012/58/1 | differences: 0.012/62/0 | second: 0.012/58/1 | second 1e-30: 0.012/58/1 | refined: 0.012/58/1 | refined 1e-30: 0.012/58/1 | BS3: 0.14/144/0
+position along a spring norm(r) - 1, r = 0
+   0.001  | zero: 2.1e-05/9/3 | differences: 1.9e-05/8/0 | second: 1.3e-05/8/0 | second 1e-30: 1.3e-05/8/0 | refined: 1.9e-05/9/0 | refined 1e-30: 1.9e-05/9/0 | BS3: 0.15/17/0
+   1.0e-6  | zero: 0.00018/19/3 | differences: 0.00019/19/0 | second: 0.00022/15/0 | second 1e-30: 0.00022/15/0 | refined: 0.00017/19/0 | refined 1e-30: 0.00017/19/0 | BS3: 0.39/84/0
+power law max(x, 0)^0.7 at zero
+   0.001  | zero: 0.00034/16/1 | differences: 0.00025/22/0 | second: 0.00034/16/1 | second 1e-30: 0.00034/16/1 | refined: 0.00034/16/1 | refined 1e-30: 0.00034/16/1 | BS3: 0.036/22/0
+   1.0e-6  | zero: 0.0068/46/1 | differences: 0.0069/51/0 | second: 0.0068/46/1 | second 1e-30: 0.0068/46/1 | refined: 0.0068/46/1 | refined 1e-30: 0.0068/46/1 | BS3: 0.17/115/0
+power law max(x, 0)^1.4 at zero
+   0.001  | zero: 0.00072/12/0 | differences: 0.00072/12/0 | second: 0.00072/12/0 | second 1e-30: 0.00072/12/0 | refined: 0.00072/12/0 | refined 1e-30: 0.00072/12/0 | BS3: 0.28/14/0
+   1.0e-6  | zero: 0.0067/25/0 | differences: 0.0067/25/0 | second: 0.0067/25/0 | second 1e-30: 0.0067/25/0 | refined: 0.0067/25/0 | refined 1e-30: 0.0067/25/0 | BS3: 0.56/69/0
+acos(x) at x = 1
+   0.001  | zero: 0/1/1 | differences: DomainError | second: 0/1/1 | second 1e-30: 0/1/1 | refined: 0/1/1 | refined 1e-30: 0/1/1 | BS3: 0/1/0
+   1.0e-6  | zero: 0/1/1 | differences: DomainError | second: 0/1/1 | second 1e-30: 0/1/1 | refined: 0/1/1 | refined 1e-30: 0/1/1 | BS3: 0/1/0
+X1 flow between two empty tanks, sqrt(h1) - sqrt(h2), the first filling
+   no reference: DomainError
+   0.001  | zero: NaN/21/2 | differences: NaN/22/0 | second: NonfiniteState | second 1e-30: NaN/25/0 | refined: NaN/21/2 | refined 1e-30: NaN/21/2 | BS3: NaN/33/0
+   1.0e-6  | zero: DomainError | differences: DomainError | second: NonfiniteState | second 1e-30: NaN/56/0 | refined: DomainError | refined 1e-30: DomainError | BS3: NaN/190/0
+X2 a level counted down, 1 - sqrt(-x), filling
+   0.001  | zero: 0.00079/17/2 | differences: DomainError | second: DomainError | second 1e-30: DomainError | refined: 0.00079/17/1 | refined 1e-30: 0.00079/17/1 | BS3: 0.075/28/0
+   1.0e-6  | zero: 0.012/58/2 | differences: DomainError | second: DomainError | second 1e-30: DomainError | refined: 0.012/58/1 | refined 1e-30: 0.012/58/1 | BS3: 0.3/145/0
+X3 the same, empty and at rest
+   0.001  | zero: 0.0014/2/1 | differences: DomainError | second: DomainError | second 1e-30: DomainError | refined: DomainError | refined 1e-30: DomainError | BS3: 0.27/7/0
+   1.0e-6  | zero: 0.00077/6/1 | differences: DomainError | second: DomainError | second 1e-30: DomainError | refined: DomainError | refined 1e-30: DomainError | BS3: 0.63/43/0
+X4 a lag at 1e4 behind the relative speed of two bodies at rest
+   0.001  | zero: 0.018/4988/1 | differences: 5.9e-06/7/0 | second: 0.018/4988/1 | second 1e-30: 0.018/4988/1 | refined: 6.9e-05/6/0 | refined 1e-30: 6.9e-05/6/0 | BS3: 0.25/3976/0
+   1.0e-6  | zero: 0.05/5005/1 | differences: 0.0034/13/0 | second: 0.05/5005/1 | second 1e-30: 0.05/5005/1 | refined: 0.0033/13/0 | refined 1e-30: 0.0033/13/0 | BS3: 0.37/3980/0
+
+=== bytes of an attempt with a NaN to repair, after one like it
+   zero 0
+   second 0
+   refined 0

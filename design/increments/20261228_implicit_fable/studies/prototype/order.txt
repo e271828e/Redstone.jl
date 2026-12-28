@@ -1,0 +1,95 @@
+
+kaps ε=1.0
+n=   4  end 1.073e-06  order   NaN | dense 1.086e-07 order   NaN | estimate 1.03e-06
+n=   8  end 3.871e-08  order  4.79 | dense 3.760e-09 order  4.85 | estimate 3.64e-08
+n=  16  end 1.344e-09  order  4.85 | dense 1.244e-10 order  4.92 | estimate 1.21e-09
+n=  32  end 4.466e-11  order  4.91 | dense 4.004e-12 order  4.96 | estimate 3.90e-11
+n=  64  end 1.444e-12  order  4.95 | dense 1.290e-13 order  4.96 | estimate 1.24e-12
+n= 128  end 4.746e-14  order  4.93 | dense 5.662e-15 order  4.51 | estimate 3.89e-14
+n= 256  end 3.025e-15  order  3.97 | dense 2.498e-15 order  1.18 | estimate 1.22e-15
+
+kaps ε=0.1
+n=   4  end 9.440e-06  order   NaN | dense 1.578e-06 order   NaN | estimate 1.35e-05
+n=   8  end 6.008e-07  order  3.97 | dense 7.227e-08 order  4.45 | estimate 7.02e-07
+n=  16  end 2.919e-08  order  4.36 | dense 3.102e-09 order  4.54 | estimate 2.96e-08
+n=  32  end 1.173e-09  order  4.64 | dense 1.147e-10 order  4.76 | estimate 1.09e-09
+n=  64  end 4.197e-11  order  4.80 | dense 3.914e-12 order  4.87 | estimate 3.70e-11
+n= 128  end 1.409e-12  order  4.90 | dense 1.298e-13 order  4.91 | estimate 1.21e-12
+n= 256  end 4.735e-14  order  4.89 | dense 6.162e-15 order  4.40 | estimate 3.85e-14
+
+kaps ε=0.01
+n=   4  end 1.103e-05  order   NaN | dense 9.323e-06 order   NaN | estimate 3.10e-05
+n=   8  end 6.268e-07  order  4.14 | dense 9.890e-07 order  3.24 | estimate 4.02e-06
+n=  16  end 7.604e-08  order  3.04 | dense 6.998e-08 order  3.82 | estimate 4.03e-07
+n=  32  end 1.538e-08  order  2.31 | dense 3.526e-09 order  4.31 | estimate 2.96e-08
+n=  64  end 1.187e-09  order  3.70 | dense 1.436e-10 order  4.62 | estimate 1.60e-09
+n= 128  end 6.073e-11  order  4.29 | dense 6.369e-12 order  4.50 | estimate 6.89e-11
+n= 256  end 2.481e-12  order  4.61 | dense 2.445e-13 order  4.70 | estimate 2.56e-12
+
+kaps ε=0.001
+n=   4  end 4.370e-06  order   NaN | dense 3.180e-06 order   NaN | estimate 7.11e-06
+n=   8  end 8.607e-07  order  2.34 | dense 5.210e-07 order  2.61 | estimate 1.49e-06
+n=  16  end 1.559e-07  order  2.47 | dense 9.300e-08 order  2.49 | estimate 2.97e-07
+n=  32  end 2.292e-08  order  2.77 | dense 1.550e-08 order  2.59 | estimate 5.28e-08
+n=  64  end 2.015e-09  order  3.51 | dense 2.002e-09 order  2.95 | estimate 7.74e-09
+n= 128  end 4.666e-11  order  5.43 | dense 1.663e-10 order  3.59 | estimate 8.65e-10
+n= 256  end 2.918e-11  order  0.68 | dense 9.206e-12 order  4.17 | estimate 7.05e-11
+
+kaps ε=1.0e-6
+n=   4  end 6.397e-09  order   NaN | dense 7.748e-07 order   NaN | estimate 7.48e-09
+n=   8  end 1.076e-09  order  2.57 | dense 4.674e-08 order  4.05 | estimate 1.90e-09
+n=  16  end 2.902e-10  order  1.89 | dense 2.980e-09 order  3.97 | estimate 4.71e-10
+n=  32  end 7.129e-11  order  2.03 | dense 2.147e-10 order  3.80 | estimate 1.16e-10
+n=  64  end 1.760e-11  order  2.02 | dense 2.089e-11 order  3.36 | estimate 2.88e-11
+n= 128  end 4.360e-12  order  2.01 | dense 3.174e-12 order  2.72 | estimate 7.16e-12
+n= 256  end 1.080e-12  order  2.01 | dense 6.617e-13 order  2.26 | estimate 1.78e-12
+
+forced cubic λ=1.0
+n=   4  end 1.639e-06  order   NaN | dense 3.096e-07 order   NaN | estimate 2.92e-06
+n=   8  end 2.929e-07  order  2.48 | dense 1.082e-08 order  4.84 | estimate 9.64e-08
+n=  16  end 1.271e-08  order  4.53 | dense 3.614e-10 order  4.90 | estimate 3.01e-09
+n=  32  end 4.481e-10  order  4.83 | dense 1.165e-11 order  4.95 | estimate 9.30e-11
+n=  64  end 1.471e-11  order  4.93 | dense 3.041e-13 order  5.26 | estimate 2.89e-12
+n= 128  end 4.291e-13  order  5.10 | dense 1.688e-14 order  4.17 | estimate 5.94e-14
+n= 256  end 9.770e-15  order  5.46 | dense 6.917e-14 order -2.04 | estimate 6.95e-14
+
+forced cubic λ=20.0
+n=   4  end 6.765e-06  order   NaN | dense 7.052e-07 order   NaN | estimate 4.87e-06
+n=   8  end 5.082e-07  order  3.73 | dense 3.007e-08 order  4.55 | estimate 3.05e-07
+n=  16  end 2.533e-08  order  4.33 | dense 1.041e-09 order  4.85 | estimate 1.39e-08
+n=  32  end 9.991e-10  order  4.66 | dense 4.081e-11 order  4.67 | estimate 5.32e-10
+n=  64  end 3.658e-11  order  4.77 | dense 1.150e-12 order  5.15 | estimate 1.85e-11
+n= 128  end 1.416e-12  order  4.69 | dense 1.932e-13 order  2.57 | estimate 2.55e-13
+n= 256  end 3.109e-14  order  5.51 | dense 5.518e-13 order -1.51 | estimate 6.28e-13
+
+forced cubic λ=1000.0
+n=   4  end 2.678e-08  order   NaN | dense 7.194e-08 order   NaN | estimate 9.21e-10
+n=   8  end 1.005e-08  order  1.41 | dense 3.582e-09 order  4.33 | estimate 6.11e-09
+n=  16  end 2.178e-09  order  2.21 | dense 2.788e-10 order  3.68 | estimate 1.74e-09
+n=  32  end 3.409e-10  order  2.68 | dense 1.124e-10 order  1.31 | estimate 3.59e-10
+n=  64  end 1.517e-11  order  4.49 | dense 1.469e-11 order  2.94 | estimate 5.01e-11
+n= 128  end 2.590e-12  order  2.55 | dense 5.028e-12 order  1.55 | estimate 5.99e-12
+n= 256  end 1.209e-11  order -2.22 | dense 1.391e-11 order -1.47 | estimate 3.01e-11
+
+forced cubic λ=1.0e6
+n=   4  end 6.684e-11  order   NaN | dense 7.109e-08 order   NaN | estimate 5.49e-11
+n=   8  end 7.670e-12  order  3.12 | dense 4.310e-09 order  4.04 | estimate 6.73e-12
+n=  16  end 9.011e-13  order  3.09 | dense 2.978e-10 order  3.86 | estimate 8.68e-13
+n=  32  end 1.149e-13  order  2.97 | dense 1.987e-11 order  3.91 | estimate 5.71e-14
+n=  64  end 7.772e-16  order  7.21 | dense 3.684e-12 order  2.43 | estimate 3.33e-15
+n= 128  end 4.774e-15  order -2.62 | dense 1.071e-11 order -1.54 | estimate 9.18e-14
+n= 256  end 2.887e-14  order -2.60 | dense 4.073e-11 order -1.93 | estimate 6.84e-13
+
+forced linear λ=1e3
+n=   4  end 5.255e-08  order   NaN | dense 8.234e-08 order   NaN | estimate 4.89e-08
+n=   8  end 4.820e-09  order  3.45 | dense 5.481e-09 order  3.91 | estimate 5.43e-09
+n=  16  end 3.638e-10  order  3.73 | dense 4.164e-10 order  3.72 | estimate 5.88e-10
+n=  32  end 9.597e-12  order  5.24 | dense 1.375e-11 order  4.92 | estimate 3.54e-11
+n=  64  end 1.305e-11  order -0.44 | dense 6.685e-12 order  1.04 | estimate 1.64e-12
+n= 128  end 3.170e-12  order  2.04 | dense 5.975e-12 order  0.16 | estimate 1.10e-11
+n= 256  end 1.240e-11  order -1.97 | dense 1.392e-11 order -1.22 | estimate 3.05e-11
+R(-10.0) = -0.0403729837796567   times z -0.403729837796567
+R(-100.0) = -0.08591903534672896   times z -8.591903534672895
+R(-500.0) = -0.023207191746425382   times z -11.60359587321269
+R(-5000.0) = -0.002485151773203631   times z -12.425758866018155
+R(-5.0e6) = -2.5041575741902022e-6   times z -12.520787870951011

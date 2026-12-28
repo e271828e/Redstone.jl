@@ -1,0 +1,77 @@
+
+== quadratic drag norm(v)*v, at rest, pushed | ẋ₀ = [1.0, 0.0, 0.0]
+   Rodas5P NonfinitePartial(c, x[1], NaN) at t = 0.0
+   BS3     runs, x(1) = [0.761613, 0.0, 0.0]
+
+== the same, at rest, unpushed (trimmed on the ground) | ẋ₀ = [-0.0, -0.0, -0.0]
+   Rodas5P NonfinitePartial(c, x[1], NaN) at t = 0.0
+   BS3     runs, x(1) = [0.0, 0.0, 0.0]
+
+== the same, in motion | ẋ₀ = [0.0, 0.0, 0.0]
+   Rodas5P runs, x(1) = [1.0, 0.0, 0.0]
+   BS3     runs, x(1) = [1.0, 0.0, 0.0]
+
+== scalar drag abs(v)*v, at rest | ẋ₀ = 1.0
+   Rodas5P runs, x(1) = [0.761594]
+   BS3     runs, x(1) = [0.761613]
+
+== drag as sqrt(u^2+w^2)*v, at rest | ẋ₀ = [1.0, 0.0, 0.0]
+   Rodas5P NonfinitePartial(c, x[1], NaN) at t = 0.0
+   BS3     runs, x(1) = [0.761613, 0.0, 0.0]
+
+== drag q̄(v)*v/norm(v), at rest (value itself NaN) | ẋ₀ = [NaN, NaN, NaN]
+   Rodas5P NonfiniteState at t = 1.0e-7
+   BS3     NonfiniteState at t = 1.0e-7
+
+== angle of attack atan(w, u), at rest | ẋ₀ = [1.0, 0.0, 0.0]
+   Rodas5P NonfinitePartial(c, x[3], NaN) at t = 0.0
+   BS3     runs, x(1) = [1.0, 0.0, 0.0]
+
+== the same times q̄, at rest | ẋ₀ = [1.0, 0.0, 0.0]
+   Rodas5P NonfinitePartial(c, x[3], NaN) at t = 0.0
+   BS3     runs, x(1) = [1.0, 0.0, 0.0]
+
+== the same, in flight | ẋ₀ = [0.0, 0.0, -60.063979534030956]
+   Rodas5P runs, x(1) = [50.0, 0.0, 1.81548e-13]
+   BS3     runs, x(1) = [50.0, 0.0, 7.30468e-9]
+
+== the same, one component only: u = 0, w = 1 | ẋ₀ = [1.0, 0.0, -0.9424777960769379]
+   Rodas5P runs, x(1) = [1.0, 0.0, 0.510048]
+   BS3     runs, x(1) = [1.0, 0.0, 0.510035]
+
+== Torricelli outflow 1 - sqrt(level), empty tank | ẋ₀ = 1.0
+   Rodas5P NonfinitePartial(c, x, -Inf) at t = 0.0
+   BS3     runs, x(1) = [0.487617]
+
+== the same guarded sqrt(max(level, 0)) | ẋ₀ = 1.0
+   Rodas5P NonfinitePartial(c, x, -Inf) at t = 0.0
+   BS3     runs, x(1) = [0.487617]
+
+== the same, a full tank | ẋ₀ = -0.9
+   Rodas5P runs, x(1) = [0.320189]
+   BS3     runs, x(1) = [0.320182]
+
+== orifice sign(dp)*sqrt(abs(dp)), dp = 0 | ẋ₀ = 1.0
+   Rodas5P NonfinitePartial(c, x, -Inf) at t = 0.0
+   BS3     runs, x(1) = [0.487617]
+
+== position along a spring norm(r) - 1, r = 0 | ẋ₀ = [1.0, 1.0, 1.0]
+   Rodas5P NonfinitePartial(c, x[1], NaN) at t = 0.0
+   BS3     runs, x(1) = [0.475233, 0.475233, 0.475233]
+
+== power law max(x, 0)^0.7 at zero | ẋ₀ = 1.0
+   Rodas5P NonfinitePartial(c, x, -Inf) at t = 0.0
+   BS3     runs, x(1) = [0.558191]
+
+== power law max(x, 0)^1.4 at zero | ẋ₀ = 1.0
+   Rodas5P runs, x(1) = [0.698183]
+   BS3     runs, x(1) = [0.698197]
+
+== acos(x) at x = 1 | ẋ₀ = -0.0
+   Rodas5P NonfinitePartial(c, x, Inf) at t = 0.0
+   BS3     runs, x(1) = [1.0]
+
+== what the user reads, whole
+StepError: in `c`, Jacobian of the step from t = 0.0 (t = 0.0):
+  replay!(sim2, trc); step!(sim2; t_until = 0.0); step!(sim2) reproduces it
+  cause: NonfinitePartial: `c`: the derivative of state leaf `x[1]` has a partial of NaN over the state at t = 0.0 — its value there is finite and its slope is not, as with `sqrt(x)` or `norm(x)` at zero, and an implicit method solves with that slope; write the function so that it is smooth there, start away from that point, or take an explicit method (§10.2)

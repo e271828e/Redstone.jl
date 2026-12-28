@@ -1,0 +1,33 @@
+model                                                tol    treatment           error/tol  attempts  f at F64 f at Dual    bad J  floor
+1 parked body, airspeed lag at 1e-4 s, kicked
+    the reference against one at 1e-10: 1e-05 units of 1e-6
+                                                     1e-03  zero                    0.229     10366     93296    10366    10366      0
+                                                     1e-03  row by differences    0.00267      1505     13617     1505       14      0
+                                                     1e-03  BS3                     0.587      5960     23842        0        0      0
+                                                     1e-06  zero                    0.175    173759   1563833   173759   173759      0
+                                                     1e-06  row by differences   0.000941      3808     34429     3808       31      0
+                                                     1e-06  BS3                     0.397     22566     90266        0        0      0
+2 the same, pushed off rest at 0.5 s
+    the reference against one at 1e-10: 0.0006 units of 1e-6
+                                                     1e-03  zero                     4.06      5807     52265     5807     5169      0
+                                                     1e-03  row by differences       3.88      1416     12816     1416       14      0
+                                                     1e-03  BS3                      1.21      5402     21610        0        0      0
+                                                     1e-06  zero                     16.9     87636    788726    87636    86018      1
+                                                     1e-06  row by differences       15.2      3600     32557     3600       31      1
+                                                     1e-06  BS3                     0.684     18652     74610        0        0      1
+3 rigid body at rest, drag, actuator at 1e4 rad/s
+    the reference against one at 1e-10: 4.3e-05 units of 1e-6
+                                                     1e-03  zero                  0.00455      1169     10523     1169        5      0
+                                                     1e-03  row by differences    0.00292      1168     10554     1168        5      0
+                                                     1e-03  BS3                      4.62      5229     20918        0        0      0
+                                                     1e-06  zero                  0.00522      3073     27659     3073        8      0
+                                                     1e-06  row by differences    0.00522      3064     27626     3064        6      0
+                                                     1e-06  BS3                      1.46     17793     71174        0        0      1
+4 tank that empties, behind a valve at 1e4 rad/s
+    the reference against one at 1e-10: 0.0016 units of 1e-6
+                                                     1e-03  zero                   0.0126      1299     11693     1299      731      0
+                                                     1e-03  row by differences     0.0126      1299     13886     1299      731      0
+                                                     1e-03  BS3                      1.23      4563     18254        0        0      0
+                                                     1e-06  zero                   0.0201      3060     27542     3060     1776      0
+                                                     1e-06  row by differences     0.0201      3060     32870     3060     1776      0
+                                                     1e-06  BS3                      4.31     13335     53342        0        0      0

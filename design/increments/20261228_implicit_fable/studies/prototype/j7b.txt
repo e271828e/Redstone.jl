@@ -1,0 +1,9 @@
+model                                                tol    treatment           error/tol  attempts  f at F64 f at Dual    bad J  floor
+2b pushed off rest by the tick at 0.5 s
+    the reference against one at 1e-10: 4.4e-05 units of 1e-6
+                                                     1e-03  zero                   0.0616      5796     52166     5796     5160      0
+                                                     1e-03  row by differences    0.00401      1386     12546     1386       14      0
+                                                     1e-03  BS3                      1.21      5388     21554        0        0      0
+                                                     1e-06  zero                   0.0549     87594    788348    87594    85978      0
+                                                     1e-06  row by differences     0.0012      3509     31738     3509       31      0
+                                                     1e-06  BS3                     0.684     18575     74302        0        0      0

@@ -1,0 +1,4 @@
+0.001 zero attempts while parked 5157, after 638
+0.001 second attempts while parked 752, after 633
+1.0e-6 zero attempts while parked 85973, after 1612
+1.0e-6 second attempts while parked 1896, after 1610

@@ -1,0 +1,102 @@
+
+== quadratic drag norm(v)*v, at rest, pushed
+   Rodas5P  1e-03  error    0.0095 tolerances,     9 attempts,    0 rejected
+   BS3      1e-03  error     0.135 tolerances,    15 attempts,    0 rejected
+   Rodas5P  1e-06  error     0.124 tolerances,    16 attempts,    0 rejected
+   BS3      1e-06  error      1.42 tolerances,    67 attempts,    0 rejected
+
+== the same, at rest, unpushed (trimmed on the ground)
+   Rodas5P  1e-03  error         0 tolerances,     1 attempts,    0 rejected
+   BS3      1e-03  error         0 tolerances,     1 attempts,    0 rejected
+   Rodas5P  1e-06  error         0 tolerances,     1 attempts,    0 rejected
+   BS3      1e-06  error         0 tolerances,     1 attempts,    0 rejected
+
+== the same, in motion
+   Rodas5P  1e-03  error         0 tolerances,     1 attempts,    0 rejected
+   BS3      1e-03  error         0 tolerances,     1 attempts,    0 rejected
+   Rodas5P  1e-06  error         0 tolerances,     1 attempts,    0 rejected
+   BS3      1e-06  error         0 tolerances,     1 attempts,    0 rejected
+
+== scalar drag abs(v)*v, at rest
+   Rodas5P  1e-03  error    0.0095 tolerances,     9 attempts,    0 rejected
+   BS3      1e-03  error     0.135 tolerances,    15 attempts,    0 rejected
+   Rodas5P  1e-06  error     0.124 tolerances,    16 attempts,    0 rejected
+   BS3      1e-06  error      1.42 tolerances,    67 attempts,    0 rejected
+
+== drag as sqrt(u^2+w^2)*v, at rest
+   Rodas5P  1e-03  error    0.0095 tolerances,     9 attempts,    0 rejected
+   BS3      1e-03  error     0.135 tolerances,    15 attempts,    0 rejected
+   Rodas5P  1e-06  error     0.124 tolerances,    16 attempts,    0 rejected
+   BS3      1e-06  error      1.42 tolerances,    67 attempts,    0 rejected
+
+== angle of attack atan(w, u), at rest
+   Rodas5P  1e-03  error  1.19e-11 tolerances,     4 attempts,    0 rejected
+   BS3      1e-03  error  3.33e-13 tolerances,     4 attempts,    0 rejected
+   Rodas5P  1e-06  error  2.22e-10 tolerances,     5 attempts,    0 rejected
+   BS3      1e-06  error  3.33e-10 tolerances,     5 attempts,    0 rejected
+
+== the same times q̄, at rest
+   Rodas5P  1e-03  error  1.19e-11 tolerances,     4 attempts,    0 rejected
+   BS3      1e-03  error  3.33e-13 tolerances,     4 attempts,    0 rejected
+   Rodas5P  1e-06  error  2.22e-10 tolerances,     5 attempts,    0 rejected
+   BS3      1e-06  error  3.33e-10 tolerances,     5 attempts,    0 rejected
+
+== the same, in flight
+   Rodas5P  1e-03  error  2.37e-06 tolerances,    16 attempts,    0 rejected
+   BS3      1e-03  error     0.308 tolerances,    45 attempts,    0 rejected
+   Rodas5P  1e-06  error  7.78e-06 tolerances,    54 attempts,    0 rejected
+   BS3      1e-06  error    0.0105 tolerances,   407 attempts,    0 rejected
+
+== the same, one component only: u = 0, w = 1
+   Rodas5P  1e-03  error  0.000371 tolerances,     9 attempts,    0 rejected
+   BS3      1e-03  error    0.0467 tolerances,    14 attempts,    0 rejected
+   Rodas5P  1e-06  error    0.0112 tolerances,    17 attempts,    0 rejected
+   BS3      1e-06  error     0.277 tolerances,    60 attempts,    0 rejected
+
+== Torricelli outflow 1 - sqrt(level), empty tank
+   Rodas5P  1e-03  error  0.000794 tolerances,    17 attempts,    0 rejected
+   BS3      1e-03  error     0.029 tolerances,    28 attempts,    0 rejected
+   Rodas5P  1e-06  error    0.0116 tolerances,    58 attempts,    4 rejected
+   BS3      1e-06  error     0.139 tolerances,   144 attempts,    0 rejected
+
+== the same guarded sqrt(max(level, 0))
+   Rodas5P  1e-03  error  0.000794 tolerances,    17 attempts,    0 rejected
+   BS3      1e-03  error     0.029 tolerances,    28 attempts,    0 rejected
+   Rodas5P  1e-06  error    0.0116 tolerances,    58 attempts,    4 rejected
+   BS3      1e-06  error     0.139 tolerances,   144 attempts,    0 rejected
+
+== the same, a full tank
+   Rodas5P  1e-03  error      0.38 tolerances,     4 attempts,    1 rejected
+   BS3      1e-03  error      1.35 tolerances,     5 attempts,    0 rejected
+   Rodas5P  1e-06  error      0.29 tolerances,     7 attempts,    0 rejected
+   BS3      1e-06  error      4.79 tolerances,    20 attempts,    0 rejected
+
+== orifice sign(dp)*sqrt(abs(dp)), dp = 0
+   Rodas5P  1e-03  error  0.000794 tolerances,    17 attempts,    0 rejected
+   BS3      1e-03  error     0.029 tolerances,    28 attempts,    0 rejected
+   Rodas5P  1e-06  error    0.0116 tolerances,    58 attempts,    4 rejected
+   BS3      1e-06  error     0.139 tolerances,   144 attempts,    0 rejected
+
+== position along a spring norm(r) - 1, r = 0
+   Rodas5P  1e-03  error  2.05e-05 tolerances,     9 attempts,    0 rejected
+   BS3      1e-03  error     0.153 tolerances,    17 attempts,    0 rejected
+   Rodas5P  1e-06  error  0.000179 tolerances,    19 attempts,    2 rejected
+   BS3      1e-06  error     0.388 tolerances,    84 attempts,    0 rejected
+
+== power law max(x, 0)^0.7 at zero
+   Rodas5P  1e-03  error  0.000341 tolerances,    16 attempts,    0 rejected
+   BS3      1e-03  error    0.0355 tolerances,    22 attempts,    0 rejected
+   Rodas5P  1e-06  error   0.00682 tolerances,    46 attempts,    3 rejected
+   BS3      1e-06  error     0.171 tolerances,   115 attempts,    0 rejected
+
+== power law max(x, 0)^1.4 at zero
+   Rodas5P  1e-03  error  0.000724 tolerances,    12 attempts,    0 rejected
+   BS3      1e-03  error     0.279 tolerances,    14 attempts,    0 rejected
+   Rodas5P  1e-06  error   0.00671 tolerances,    25 attempts,    0 rejected
+   BS3      1e-06  error     0.559 tolerances,    69 attempts,    0 rejected
+
+== acos(x) at x = 1
+   Rodas5P  1e-03  error         0 tolerances,     1 attempts,    0 rejected
+   BS3      1e-03  error         0 tolerances,     1 attempts,    0 rejected
+   Rodas5P  1e-06  error         0 tolerances,     1 attempts,    0 rejected
+   BS3      1e-06  error         0 tolerances,     1 attempts,    0 rejected

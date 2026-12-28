@@ -1,0 +1,10 @@
+('kicked', 'env', 'BS3') median 0.486 s, min 0.480, max 0.488, n=10
+('kicked', 'env', 'Rodas5P') median 5.329 s, min 5.297, max 5.348, n=10
+('kicked', 'env_wl', 'BS3') median 0.179 s, min 0.177, max 0.183, n=10
+('kicked', 'env_wl', 'Rodas5P') median 0.261 s, min 0.258, max 0.269, n=10
+('pitch', 'env', 'BS3') median 0.463 s, min 0.460, max 0.468, n=10
+('pitch', 'env', 'Rodas5P') median 5.288 s, min 5.263, max 5.299, n=10
+('pitch', 'env_wl', 'BS3') median 0.160 s, min 0.158, max 0.169, n=10
+('pitch', 'env_wl', 'Rodas5P') median 0.233 s, min 0.232, max 0.246, n=10
+('load', 'env', '-') median 0.250 s, min 0.249, max 0.255, n=10
+('load', 'env_wl', '-') median 0.255 s, min 0.255, max 0.258, n=10
