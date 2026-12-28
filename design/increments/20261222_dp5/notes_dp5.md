@@ -8,10 +8,8 @@ This file replaces the notes of 2026-12-22, whose text is at `76ca442b`.
 ## State, 2026-12-27
 
 - On the branch `dp5`, with its worktree in `../Redstone.jl-worktrees/dp5`.
-- Prototyped in two commits, `a8d6ff59` and `349ca84f`. The full suite passes on both, and the
-  examples' tests and the docs build on the second. Chapter 3 is the third commit.
-- The mutants, the performance comparison and the cold review are left. The spec and the log
-  are untouched.
+- Prototyped, with chapter 3, its mutants run and its performance compared, at `e7ba3868`.
+- The cold review is next. The spec and the log are untouched.
 - The figures of the opening come from a scratch patch, `probes/scratch.patch`, against
   `76ca442b`. The probes that read `PLAIN_HERMITE` or `SCALED` need it.
 
@@ -176,9 +174,27 @@ The workload's `DP5` run, six repeats a tree. It adds 1.9 s to the 20 s of the p
 precompile and 5.9 MB to its image of 57 MB. Without it a user's first `DP5` run compiles for
 3.3 to 4.2 s, and with it for 6 to 8 ms. The load and a first run under `RK4` did not change.
 
-A rejection's `_decide!` takes 9.3 ns for 4.8 under `BS3`, since a power costs more than `cbrt`.
-An accepted step with history takes what it took. The comparison of `design/tools/bench`
-judges it.
+**The performance comparison**, `76ca442b` against `e7ba3868`, by `design/tools/bench` on a quiet
+machine. No row of the first run was marked, the largest change being 1%, and no step
+allocates. Of the 11 rows of the step one was marked, `types_1`, 116.9 ns to 118.8. The repeat
+on fresh installs did not mark it, at 118.2 and 120.2, so by the rule it is no loss.
+
+The tool times `RK4` alone. `probes/bs3_step.jl` times a `BS3` step, over 8 processes a tree in turns, by
+the tool's rule for a mark, at most 4 of 64 pairs the other way:
+
+| Case | old | new | pairs the other way |
+|---|---|---|---|
+| history, no ticks | 157.5 ns | 159.7 | 11 |
+| a tick before each step | 181.4 ns | 185.3 | 16 |
+| a kinked flow | 184.1 ns | 185.7 | 23 |
+
+None is marked. All three lean one way, and a power does cost more than `cbrt`, by 4.5 ns in a
+rejection's `_decide!`, so a loss of 1% to 2% is likely real. Ruling 5 accepts it for one
+expression that serves both orders.
+
+**The mutants.** All 22 of `mutants_dp5.py` were caught. `checkpoint_drops_the_memory` was caught by
+the wrong pin, since the replay test took its checkpoint on a tick, which clears the memory.
+`e7ba3868` moves it off the tick. The gap was older than this increment.
 
 ## What the docs owe
 
