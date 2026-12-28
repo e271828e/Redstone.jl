@@ -283,9 +283,9 @@ struct CEntry
     path::String
     store::Symbol        # :x | :s | :m | :input
     field::Union{Nothing,Symbol}   # `nothing`: a bare payload at a declaration not bare
+    face::Union{Nothing,Symbol}   # input entries: the root input the chain lands on
     value::Any
     origin::String
-    face::Union{Nothing,Symbol}   # input entries: the root input the chain lands on
 end
 
 _key(entry::CEntry) = entry.face === nothing ? (entry.path, entry.store, entry.field) :
@@ -304,8 +304,8 @@ function _flat(node::Fragment, path::String, @nospecialize(level), origin::Strin
         bare = !(payload isa NamedTuple)
         for i in 1:(bare ? 1 : nfields(payload))
             field = bare ? _bare_field(structure, decls, path, store) : fieldname(typeof(payload), i)
-            entry = CEntry(path, store, field, bare ? payload : getfield(payload, i),
-                           _step(origin, bare ? "set($name)" : _named("set($name)", field)), nothing)
+            entry = CEntry(path, store, field, nothing, bare ? payload : getfield(payload, i),
+                           _step(origin, bare ? "set($name)" : _named("set($name)", field)))
             if store === :input && field === nothing
                 at_assembly = !any(comp_entry -> comp_entry.path == path, structure.components)
                 push!(diags, _condition_violation(entry, :port_shape;
@@ -315,8 +315,8 @@ function _flat(node::Fragment, path::String, @nospecialize(level), origin::Strin
                 continue
             end
             store === :input &&
-                (entry = CEntry(entry.path, entry.store, entry.field, entry.value, entry.origin,
-                                _root_input(structure, decls, entry, diags)))
+                (entry = CEntry(entry.path, entry.store, entry.field,
+                                _root_input(structure, decls, entry, diags), entry.value, entry.origin))
             push!(out, entry)
         end
     end
@@ -349,9 +349,8 @@ function _flat(node::Override, path::String, @nospecialize(level), origin::Strin
             overridden = findfirst(a -> _key(a) == _key(entry), layered)
             overridden === nothing ? push!(layered, entry) :
                 (layered[overridden] =
-                     CEntry(entry.path, entry.store, entry.field, entry.value,
-                            "$(entry.origin) (overrode $(layered[overridden].origin))",
-                            entry.face))
+                     CEntry(entry.path, entry.store, entry.field, entry.face, entry.value,
+                            "$(entry.origin) (overrode $(layered[overridden].origin))"))
         end
     end
     layered
