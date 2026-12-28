@@ -14,6 +14,48 @@ added is marked "older notes", and "Against the older notes" says where the two 
 - A prototype exists as `probes/prototype.patch`, over `5df12439`. It has the
   estimate and not `h_max_start`. "What the prototype lacks" lists the rest.
 
+## Handover, 2026-12-28
+
+The session that wrote these notes stops here. A fresh one coordinates the increment.
+
+**Read first, in this order:** `AGENTS.md`, `design/rules/increment_rules.md`, these notes,
+`design/rules/code_rules.md`, and the first two bullets of `design/pending.md`. Then §10.2 and D-452,
+D-460, D-461, D-579 and D-589. Of `notes_starting_estimate.md` only the sites of step 2 are needed.
+
+**State.** The notes and the probes went in as `40e45092` on master. No branch and no worktree of the
+increment exists, and nothing is running. Master is three commits ahead of `origin/master` before the
+one that adds this section, all of them docs. None is pushed.
+
+**What the user said.**
+
+- They proposed `h_max_start`, name included, as a bound on the result of the estimate alone, so that
+  they are free to give a much looser `h_max`.
+- They agreed to two separate items, and to the uneven step ends once those were explained.
+- They agreed to drop the older notes' step 1, the seam handed the executor.
+- They asked for the launch to go to a fresh session. No push has been cleared.
+- No question to them is unanswered.
+
+**What the session chose, and the user read without objecting:** `h_max_start` on the `Deployment` and
+not at `init!`, its refusal outside `[h_min, h_max]`, the cap on the carried proposal, and the probe
+within `h_min`. **What it chose and only wrote here:** the names `start!` and `:start`, no default
+method, and the answers where a derivative is not finite. The report to the user names these.
+
+**Next.** Step 1 of the pipeline, the opening, whose decisions are settled above. The branch and its
+worktree are to be made, and this folder serves as the increment's. Then the prototype is launched.
+`probes/prototype.patch` applies to `5df12439` and is a start, not the shape: "What the prototype
+lacks" and "The seam" say what changes in it.
+
+**Traps.**
+
+- The suite takes the gate's flags, `JULIA_LOAD_PATH="@"` and `--startup-file=no` among them. Without
+  them two assertions of `precompile` fail on any tree.
+- `cap_defs.jl` and `bound_defs.jl` replace the patch's `_estimate!`. They break once it is renamed.
+- `run1.jl`, `floor.jl`, `air.jl` and `plant.jl` seed the estimate by hand and want a tree without it.
+- The user may have source files of the main tree open in an editor. Work in the worktree.
+
+**Others.** The session `first-step-fable` discussed the rule and agrees with these notes. It was promised
+nothing. The worktree `tutorial_baseline` and the other files beside it belong to the tutorial's review.
+
 ## The problem
 
 The first attempt after `init!` takes all that `h_max` and the span allow. A
