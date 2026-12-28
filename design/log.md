@@ -30074,6 +30074,10 @@ gives those ([D-579][d-579]).
 The constants are Hairer's. No other value tried saved a tenth of the evaluations over the toy
 models. The probes are in `design/increments/20261228_starting_estimate/probes/`.
 
+Annotation (2026-12-28): the controller that weighs a shortened step against its proposal is not to
+come. Its rules were measured and none was built
+(`design/reports/20261228_shortened_step/report.md`). The bound still caps the proposal.
+
 **Rejected.**
 - *Superseded position — [D-461][d-461]'s unbounded first attempt, with a bound on its retry:* the table
   above.
