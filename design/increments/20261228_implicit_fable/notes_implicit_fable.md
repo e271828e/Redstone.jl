@@ -348,8 +348,9 @@ the `pending.md` bullet makes about it, before the comparison of step 8 below.
 ### The state
 
 - The worktree is `/Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable`,
-  on the branch `implicit-fable`, clean at `2062675e`. Its three commits hold
-  this file, `studies/` and the brief. No line of `src/` or `test/` is touched.
+  on the branch `implicit-fable`, clean at the commit that adds this section,
+  the one after `2062675e`. Its commits hold this file, `studies/` and the
+  brief. No line of `src/` or `test/` is touched.
 - Master is at `9ef0b0f5`, one commit ahead of `origin/master`. That commit is
   other work. Nothing of this unit is on master, and its `pending.md` bullet
   is unchanged.
