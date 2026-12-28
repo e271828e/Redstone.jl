@@ -10,8 +10,11 @@ added is marked "older notes", and "Against the older notes" says where the two 
 - The increment is open on the branch `first_step`. Its worktree is
   `/Users/miguel/.julia/dev/Redstone.jl-worktrees/first_step`, and its scratch is
   `first_step_scratch` beside it. The prototype is built and passes the suite. The
-  coordinator's rulings on it are below, and its last round of checks is next.
-- The main decisions are settled, and no question waits for the user. No push is cleared.
+  coordinator's rulings on it are below. Its mutants are all caught. The performance comparison
+  and the cold review are next.
+- The main decisions are settled, and no question waits for the user. On 2026-12-28
+  the user cleared the merge and the push in advance, if nothing blocking comes up in the review.
+  The session `field-reorder` waits for a message with the merge's tip hash.
 - These notes take the place of `notes_starting_estimate.md` where the two differ.
 - `probes/prototype.patch`, over `5df12439`, is a start and not the shape. It has the
   estimate and not `h_max_start`. "What the prototype lacks" and "The seam" say what
@@ -44,7 +47,8 @@ Each gives the reading taken, its reason, the alternative rejected and what a re
    onto the start, which reads as rest, and 4 runs of 220 failed for it (`probes/start_origin.jl`). This
    departs from "no longer than `h_min`" and keeps its reason. An instant within 4 ulps of the clock
    counts as reached (D-579), so no instant of the run cuts a probe that short. The due instant still
-   does. The width is 1 ulp, or 4 where that cures a run that 1 does not and breaks none. Rejected: the
+   does. The width is 1 ulp. Four cured
+   no run that 1 did not, and broke two. Rejected: the
    probe as it was. A reversal touches one line of `_start_stepper!`, its test and its mutant.
 2. **`start!(stepper, model, reach, h_limit)` sets the proposal and returns nothing.** The proposal has
    one source (D-452), and the cap must sit on the value the backend carries. Rejected: returning the
@@ -66,6 +70,23 @@ Each gives the reading taken, its reason, the alternative rejected and what a re
 10. **`h_max_start` stays out of the precompile workload.** `first_session.jl` reads 93 to 95 ms, under the
     100 of `code_rules.md`. It is close, and the report says so. A reversal is one tuple in
     `src/precompile.jl`.
+
+## The figures of the prototype, on `f96d3217`
+
+- The suite passes under the default flags, 16623 assertions, and the examples' 350. All 45 mutants
+  of `mutants_first_step.py` are caught, each by the pin meant for it.
+- **Cut runs.** None of 6480 parted from the whole run, a Unix origin and cuts at 1 to 10 ulps past
+  the start among them (`probes/start_cuts.jl`).
+- **A large clock origin.** 6 runs of 220 still do worse from a Unix time, for 8 before ruling 1. All
+  are a lag driven by `sin 300t`, and the clock's rounding is the cause in each. Four fail with
+  the first proposal found from 0 too. The other two pass with it by chance. The scaled error of nearby
+  steps runs from 0.58 to 0.91 from 0, and from 0.14 to 183 from the Unix time
+  (`probes/start_noise.jl`). So the rule is met but for a tolerance tighter than the clock's noise.
+- **Replays, restores from boundary zero and `Dual` runs** take the recorded steps to the bit.
+- **The older notes' cases.** No start throws where a start at the floor runs, and none spends its
+  budget (`probes/start_floor.jl`). The tank whose inflow stops at 30 s throws under both, under `DP5`
+  in the first step with the estimate and at 11.1 s from the floor.
+- **Allocations.** None, for the estimate and for a whole first step, under both scalars.
 
 ## The problem
 
@@ -189,8 +210,9 @@ found the same of a start at the floor. Only `h_max` guards against a long step 
   about zero. The example aircraft in trim has a residual of 9e-16, and its estimate
   under `BS3` is 711.6 s, or 520.7 s after one ulp of `θ`. The warning of D-589 and of
   `DP5`'s docstring stays for this start, and points to `h_max_start`.
-- **A very small `h_min` defeats the probe.** Below about 1e-13 of `|x/k₁|` the probe moves
-  the state by less than an ulp and the quotient reads zero. On a spring of 1e4 about
+- **A very small `h_min` defeats the probe.** Below about 1e-16 of `|x/k₁|` the probe moves
+  the state by less than an ulp and the quotient reads zero (`probes/start_tiny_floor.jl`, which
+  corrects the 1e-13 first written here). No user gives such a floor, so the docstring is silent. On a spring of 1e4 about
   1000, `BS3`'s estimate goes from 0.001 s to 0.215 s at an `h_min` of 1e-14. The default
   is safe.
 - **`DP5` can start too long on a stiff model.** With a pole at −1000 on its slow manifold the
