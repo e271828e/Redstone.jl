@@ -12,12 +12,13 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461, D-589). Ruled
-  in its main parts, not opened. The first step is estimated by Hairer's rule, adapted, in a
+- **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461, D-589). Stage
+  reached: opened, on the branch `first_step`. The first step is estimated by Hairer's rule, adapted, in a
   seam call of its own. A new keyword of the `Deployment`, `h_max_start`, bounds that step
   alone and defaults to `h_max`. A prototype of the estimate exists as a patch. The notes that
-  open the increment are `design/increments/20261228_starting_estimate/notes_first_step.md`. They
-  take the place of `notes_starting_estimate.md` beside them where the two differ.
+  open the increment are `design/increments/20261228_starting_estimate/notes_first_step.md`, whose text on
+  that branch is the newer one. They take the place of `notes_starting_estimate.md`
+  beside them where the two differ.
 - **What a shortened step teaches the controller** (§10.2, D-460, D-461). The loop
   shortens a proposed step to meet a due instant or a bound, or cuts it at `t_end` or
   at a `land_at` instant (D-579), and the controller of `BS3` and `DP5`
