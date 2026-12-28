@@ -783,7 +783,252 @@ function test_adaptive()
                                           "h_max = 1//400, h_min = 1//100000, h_max_start = 1//1000)"
     end
 
+    test_first_step()
     test_dormand_prince()
+end
+
+function test_first_step()
+    # The proposal that a method starts `f` from `x₀` with, its probe reaching `reach`.
+    function started(f, x₀, algorithm; reach = 1e-3, h_limit = 1e3, t0 = 0)
+        model = Model(single(Flow(f, x₀)); h_max = 1000, algorithm)
+        init!(model; t0)
+        start!(model.stepper, model, reach, h_limit)
+        propose(model.stepper)
+    end
+    methods = ((BS3(reltol = 1e-3, abstol = 1e-6), 3), (DP5(reltol = 1e-3, abstol = 1e-6), 5))
+
+    @testset "a run's first proposal is Hairer's estimate, in literals at both orders: from the change of the derivative over a probe, from the derivative alone, or from the state's scale (§10.2, D-461)" begin
+        for (algorithm, order) in methods
+            root(slope) = (0.01 / slope)^(1 / order)
+            # ẋ = −50x² from 1 changes the state by 1 % over 0.01 / 50 = 2e-4 s, inside the
+            # reach. The rate there is −50 · 0.99², so the derivative changes by 4975 a second.
+            square(t, x) = -50 * x^2
+            @test started(square, 1.0, algorithm) ≈ root(4975 / (1e-6 + 1e-3)) rtol = 1e-9
+            # Within a reach of 1e-4 s it goes to 0.995, and changes by 4987.5 a second.
+            @test started(square, 1.0, algorithm; reach = 1e-4) ≈ root(4987.5 / (1e-6 + 1e-3)) rtol = 1e-9
+            # From rest only the time moves it, by 3t² over the whole reach.
+            @test started((t, x) -> 3t^2, 0.0, algorithm) ≈ root(3e-3 / 1e-6) rtol = 1e-9
+            # A constant derivative counts alone, over the scale of the state.
+            @test started((t, x) -> 5.0, 1.0, algorithm) ≈ root(5 / (1e-6 + 1e-3)) rtol = 1e-9
+            @test started((t, x) -> 1.0, 1e6, algorithm) ≈ root(1 / (1e-6 + 1e3)) rtol = 1e-9
+            # From zero the least scale is 1e-6 / 1e-3, and at a rate of 1 the state changes
+            # by no more than it, where the root would give 2.2 ms or 25 ms.
+            @test started((t, x) -> 1.0, 0.0, algorithm) ≈ 1e-3 rtol = 1e-9
+            # With no derivative at either point there is no estimate but the limit, which
+            # also holds down one that is longer.
+            @test started((t, x) -> 0.0, 1.0, algorithm) === 1e3
+            @test started(square, 1.0, algorithm; h_limit = 1e-5) === 1e-5
+        end
+        # The largest over the state decides: Kepler's start has a scale of 1e-3 for a
+        # speed at zero, and an acceleration of 25.
+        for algorithm in (BS3(reltol = 1e-6, abstol = 1e-9), DP5(reltol = 1e-6, abstol = 1e-9))
+            sim = Simulation(single(Kepler()); h_max = 2, h_min = 1//2^40, algorithm = Watched(algorithm))
+            init!(sim)
+            @test_logs min_level = Base.CoreLogging.Warn run!(sim; t_end = 2.0)
+            attempts = sim.model.stepper.attempts
+            @test attempts[1][2] ≈ 1e-3 / 25 rtol = 1e-12
+            @test attempts[1][1] === 0.0 && attempts[1][3] && writer_status(latest(sim), "loop").totals.step_floor == 0
+        end
+    end
+
+    @testset "a derivative that is not finite leaves an estimate: the floor where the start's is not, and the bound of the start's alone where the probe's is not (§10.2, §13.4, D-461)" begin
+        for (algorithm, order) in methods
+            @test started((t, x) -> NaN, 1.0, algorithm) === started((t, x) -> Inf, 1.0, algorithm) === 0.0
+            # 0.8 · reltol^(1/order) of the scale, over the rate, or the limit with no rate.
+            @test started((t, x) -> t > 0 ? NaN : -50.0, 1.0, algorithm) ≈ 0.8 * 1e-3^(1 / order) / 50 rtol = 1e-12
+            @test started((t, x) -> t > 0 ? Inf : 0.0, 1.0, algorithm) === 1e3
+        end
+        # A rate past `Float64` is no estimate either.
+        @test started((t, x) -> 1e308, 0.0, BS3()) === 0.0
+        # The one attempt is the floor's, whose acceptance throws.
+        model = Model(Group((; e = Expo(NaN))); h_max = 1, h_min = 1//1000, algorithm = Watched())
+        init!(model)
+        err = failure(() -> step!(model))
+        @test err isa StepError{NonfiniteState} && err.cause.path == "e"
+        @test only(model.stepper.attempts)[2:3] == (0.001, false) && !isnan(propose(model.stepper))
+    end
+
+    @testset "the estimate evaluates twice, from the state and the clock of the step's start, which it puts back, and allocates nothing at Float64 and at ServiceDual (§9.8, §10.2, D-461)" begin
+        for T in (Float64, ServiceDual), algorithm in (BS3(), DP5())
+            model = Model(seam_rig(), T; h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
+            init!(model, set(u = (ref = T(0.7),)); t0 = 1)
+            (; exec, stepper) = model
+            before = copy(exec.xbuf)
+            begins() = _start_stepper!(model, exec.clock.t + 1//32, Inf)
+            begins()
+            @test exec.xbuf == before == first(start_point(stepper)) && exec.clock.t === T(1)
+            @test exec.cursor.phase === :start && exec.cursor.index == 2
+            h = propose(stepper)
+            reset_stepper!(stepper)
+            @test allocated_bytes(_start_stepper!, model, exec.clock.t + 1//32, Inf) == 0
+            @test propose(stepper) === h && isfinite(h)
+            # The whole first step, the estimate included.
+            init!(model, set(u = (ref = T(0.7),)))
+            step!(model)
+            reset_stepper!(stepper)
+            @test allocated_bytes(step!, model) == 0
+        end
+    end
+
+    @testset "the first stage after the estimate runs the sweep, so it reads the start's table and not the probe's (§10.3, D-447)" begin
+        # The lag's derivative at the start is its input, which it reads off the table.
+        # The probe leaves there the input a floor of 1/20 s ahead.
+        rig = Group((; f = Flow((t, x) -> 1.0, 2.0), lag = FirstOrderLag(τ = 1.0)); local_wires = ("f/y" => "lag/u",))
+        model = Model(rig; h_max = 1, h_min = 1//20, algorithm = BS3())
+        init!(model)
+        step!(model)
+        @test last(start_point(model.stepper)) == [1.0, 2.0]
+    end
+
+    @testset "the estimate looks no farther than h_min, the next due instant and the run's next instant, and one within 4 ulps cuts no probe (§10.2, D-579)" begin
+        clocks = Float64[]
+        flow = Flow((t, x) -> (push!(clocks, t); 0.0), 1.0)
+        # The clock of the last evaluation before the first attempt's.
+        function probed(rig, land_at; t0 = 0, h_min = 1//100)
+            model = Model(rig; h_max = 1, h_min, algorithm = BS3())
+            init!(model; t0)
+            empty!(clocks)
+            step!(model; land_at)
+            clocks[2]
+        end
+        free = Group((; f = flow))
+        ticked = Group((; f = flow, a = TickCounter()); sample_times = (; a = Absolute(1//400)))
+        @test probed(free, Inf) === 0.01
+        @test probed(ticked, Inf) === 1/400
+        @test probed(free, 0.004) === 0.004 && probed(ticked, 0.001) === 0.001
+        # Behind the clock, or within 4 ulps of either end of the probe.
+        for land_at in (-1.0, 1.0, nextfloat(1.0, 4), prevfloat(1.01, 4))
+            @test probed(free, land_at; t0 = 1) === 1.01
+        end
+        @test probed(free, nextfloat(1.0, 5); t0 = 1) === nextfloat(1.0, 5)
+        # So data that end with the run are never asked for past their end.
+        recorded(t, x) = t ≤ 1/2^20 ? 1.0 : error("past the end of the data")
+        for algorithm in (BS3(), DP5())
+            sim = Simulation(single(Flow(recorded, 1.0)); h_max = 100, algorithm)
+            init!(sim)
+            run!(sim; t_end = 1/2^20)
+            @test latest(sim).t === 1/2^20
+        end
+    end
+
+    @testset "a throw in the probe is framed as the starting estimate's, at the probe's clock (§13.4)" begin
+        # The probe goes 1e-5 s ahead, a hundredth of the least scale at a rate of 1.
+        for (t_trip, index, t) in ((0.0, 1, 0.0), (5e-6, 2, 1e-5))
+            sim = Simulation(fed(Tripwire(t_trip), "arm"); h_max = 1, h_min = 1//1000, algorithm = BS3())
+            init!(sim, set(u = (in = false,)))
+            stage!(sim, "in" => true)
+            err = failure(() -> step!(sim))
+            @test err isa StepError{Tripped} && err.host === :loop
+            @test err.cursor == CursorFrame("c", :x_deriv, :start, index)
+            @test err.t_entry === 0.0 && isapprox(err.t, t; rtol = 1e-12)
+            @test occursin("in `c` x_deriv, starting estimate, evaluation $index ", sprint(showerror, err))
+        end
+    end
+
+    @testset "a start that a long h_max made unsafe runs: a state near its domain's edge, a drive from rest, and one whose every stage met a zero (§10.2, D-461, D-589)" begin
+        for method in (BS3, DP5)
+            # ẋ = 0.2 − √x empties toward 0.04 from 1, and an attempt of 10 s leaves the domain.
+            sim = Simulation(single(Flow((t, x) -> 0.2 - sqrt(x), 1.0)); h_max = 10, algorithm = method())
+            init!(sim)
+            run!(sim; t_end = 10.0)
+            @test 0.0 < series(sim, reads()).t[2] < 1.0
+            @test 0.03 < state(sim, "c") < 0.05
+            # A lag at rest under sin 3t. No attempt is rejected on so smooth a start.
+            lag = Group((; src = Source(t -> sin(3t)), lag = FirstOrderLag(τ = 0.3)); local_wires = ("src/y" => "lag/u",))
+            sim = Simulation(lag; h_max = 10, algorithm = Watched(method()))
+            init!(sim)
+            step!(sim)
+            @test only(sim.model.stepper.attempts)[3]
+        end
+        # ẋ = sin²(4πt) is zero at every stage of a 1 s step of `BS3`.
+        sim = Simulation(single(Flow((t, x) -> sinpi(4t)^2, 0.0)); h_max = 1, algorithm = BS3())
+        init!(sim)
+        run!(sim; t_end = 10.0)
+        @test state(sim, "c") ≈ 5.0 atol = 0.01
+    end
+
+    @testset "h_max_start bounds the first step after init! and no later one: a tick, an event, an overlay and a restore do not bring it back (§9.2, §10.2, D-461)" begin
+        # At rest the estimate asks for all it may have, and each step then grows tenfold.
+        quiet(rig = single(Flow((t, x) -> 0.0, 1.0)); kw...) =
+            Simulation(rig; h_max = 1, h_max_start = 1//1000, algorithm = BS3(), kw...)
+        lengths(sim) = diff(series(sim, reads()).t)
+        sim = quiet()
+        init!(sim)
+        step!(sim; steps = 5)
+        @test lengths(sim) ≈ [0.001, 0.01, 0.1, 1.0, 1.0] rtol = 1e-12
+        # Neither door is a start, and `init!` is.
+        cp = checkpoint(sim)
+        overlay!(sim)
+        step!(sim)
+        @test lengths(sim) ≈ [1.0] rtol = 1e-12
+        other = quiet()
+        restore!(other, cp)
+        step!(other)
+        @test lengths(other) ≈ [1.0] rtol = 1e-12
+        init!(sim)
+        step!(sim)
+        @test lengths(sim) == [0.001]
+        # Nor is a tick, after which a step goes on from the last one's length, nor an event.
+        ticked = quiet(Group((; f = Flow((t, x) -> 0.0, 1.0), a = TickCounter()); sample_times = (; a = Absolute(2))))
+        init!(ticked)
+        run!(ticked; t_end = 4.0)
+        times = series(ticked, reads()).t
+        @test lengths(ticked)[1] == 0.001 && lengths(ticked)[findfirst(==(2.0), times)] == 1.0
+        reset = quiet(single(Recharger()); h_max = 1//4)
+        init!(reset)
+        run!(reset; t_end = 1.5)
+        @test modes(reset, "c").count == 1 && count(≤(0.001), lengths(reset)) == 1
+        # The backend carries the bound itself, so a step cut far below it does not free
+        # the next: at 0.0001 s the controller proposes ten times that.
+        cut = quiet()
+        init!(cut; land_at = 0.0001)
+        step!(cut; steps = 2)
+        @test lengths(cut) ≈ [0.0001, 0.001] rtol = 1e-12
+        # A model with no continuous state starts with a step of `h_max` (D-578).
+        stateless = quiet(Group((; s = Step(; t_step = 10.0))))
+        init!(stateless)
+        step!(stateless)
+        @test lengths(stateless) == [1.0]
+    end
+
+    @testset "a run from boundary zero starts alike however it is opened: from its checkpoint, a replay, under a `Dual`, and cut anywhere (§2.4, §12.6, §12.7, §14.10, D-274, D-461, D-579)" begin
+        for method in (BS3, DP5), kw in ((;), (; h_max_start = 1//500))
+            deployed(; algorithm = Watched(method())) =
+                Simulation(feedback_model(); h_max = 10, algorithm, kw...)
+            sim = deployed()
+            init!(sim, set(u = (ref = 0.7,)))
+            cp = checkpoint(sim)
+            @test cp.state.stepper === (Inf, 0.0)
+            run!(sim; t_end = 3.0)
+            cells, attempts = logged_cells(sim), sim.model.stepper.attempts
+            @test attempts[1][2] < (isempty(kw) ? 10.0 : 1/500 + eps())
+            resumed, replayed = deployed(), deployed()
+            restore!(resumed, cp)
+            run!(resumed; t_end = 3.0)
+            replay!(replayed, trace(sim))
+            run!(replayed)
+            for again in (resumed, replayed)
+                @test again.model.stepper.attempts == attempts && same_snapshots(logged_cells(again), cells)
+            end
+            # A stopped run is a prefix but for its last step, however early it stops.
+            for t_end in (1e-7, 1e-6, 5e-6, 1e-5, 1e-3, 0.02, 1.0)
+                stopped = deployed()
+                init!(stopped, set(u = (ref = 0.7,)))
+                run!(stopped; t_end)
+                part = logged_cells(stopped)
+                n = length(part.t) - 1
+                @test latest(stopped).t === t_end && same_snapshots(retained_part(part, 1:n), retained_part(cells, 1:n))
+            end
+            clocks = map((Float64, D8)) do T
+                model = Model(feedback_model(), T; h_max = 10, algorithm = method(), kw...)
+                init!(model, set(u = (ref = T === Float64 ? 0.7 : D8(0.7, ForwardDiff.Partials(ntuple(i -> 1e3 * i, 8))),)))
+                hooks = ClockHooks(model)
+                step_to!(model, 1.0, hooks)
+                hooks.clocks
+            end
+            @test clocks[1] == clocks[2]
+        end
+    end
 end
 
 function test_dormand_prince()
