@@ -782,7 +782,7 @@ function _test_devices_1()
             parked = timedwait(() -> parked_in(loop_task, sim.control.wake), 10.0) === :ok
             first_read = latest(sim)
             # the last publication is the boundary the loop is parked at
-            consistent = first_read.boundary == sim.model.steps && first_read.t == sim.model.exec.clock.t
+            consistent = first_read.boundary == sim.model.steps && first_read.t == sim.model.executor.clock.t
             state_read = (paused(sim), lifecycle(sim))
             second_read = latest(sim)
             still_parked = parked_in(loop_task, sim.control.wake)

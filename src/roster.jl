@@ -259,9 +259,9 @@ mutable struct DataPlane{ST<:SignalTable}
     inspected::Union{Nothing,Snapshot{ST}}  # the copy `latest(sim)` last returned
 end
 
-function DataPlane{ST}(exec::Executor) where {ST}
-    writers = [Writer(exec, "harness", Symbol[f for (f, _) in exec.act.layout.root_inputs]),
-               Writer(exec, "loop", Symbol[])]
+function DataPlane{ST}(executor::Executor) where {ST}
+    writers = [Writer(executor, "harness", Symbol[f for (f, _) in executor.act.layout.root_inputs]),
+               Writer(executor, "loop", Symbol[])]
     sim_hazard = HazardSlot{ST}(nothing)
     DataPlane{ST}(ClaimIndex(), Tuple{AbstractDevice,Task}[], Published{ST}(nothing), Snapshot{ST}[],
                   sim_hazard, [sim_hazard], ReentrantLock(), RosterEntry[], writers, 1, 0, nothing)
@@ -347,12 +347,12 @@ end
 Install `roster` with the exclusivity index and the harness writer it implies,
 dropping the batch pending in the old writer's cell.
 """
-function reclaim!(plane::DataPlane, exec::Executor, roster::Vector{RosterEntry})
+function reclaim!(plane::DataPlane, executor::Executor, roster::Vector{RosterEntry})
     incumbents = Dict{Symbol,String}(face => _who(entry) for entry in roster
                                      for face in _handle(entry).writer.faces)
-    surface = Symbol[f for (f, _) in exec.act.layout.root_inputs if !haskey(incumbents, f)]
+    surface = Symbol[f for (f, _) in executor.act.layout.root_inputs if !haskey(incumbents, f)]
     # its diagnostic cell stays, with what it reported while stopped
-    harness = Writer(exec, "harness", surface, _harness_writer(plane).diag)
+    harness = Writer(executor, "harness", surface, _harness_writer(plane).diag)
     writers = Writer[[_handle(entry).writer for entry in roster]; harness; _loop_writer(plane)]
     index = plane.claimedby
     @lock index.lock begin

@@ -63,10 +63,10 @@ function test_executor()
         six = Group(NamedTuple{ntuple(i -> Symbol(:m, i), 6)}(ntuple(_ -> feedback_model(), 6));
                     input_wires = ("ref" => ntuple(i -> "m$(i)/ref", 6),))
         sim = Simulation(six; h_max = 1//100, chunk_size = 1)
-        @test length(sim.model.exec.bodies.sweep_2.interior) > 16
+        @test length(sim.model.executor.bodies.sweep_2.interior) > 16
         # `Model`'s build form forwards `chunk_size` as `Simulation`'s does (§9.2).
-        @test length(Model(six; h_max = 1//100, chunk_size = 1).exec.bodies.sweep_2.interior) ==
-              length(sim.model.exec.bodies.sweep_2.interior)
+        @test length(Model(six; h_max = 1//100, chunk_size = 1).executor.bodies.sweep_2.interior) ==
+              length(sim.model.executor.bodies.sweep_2.interior)
         bodies_allocate_nothing(sim)
 
         # Past 32 elements, where a `Base.tail` recursion stops inferring and
@@ -76,7 +76,7 @@ function test_executor()
                       input_wires = ("ref" => ntuple(i -> "m$(i)/ref", 40),))
         for chunk_size in (1, 40)
             sim = Simulation(forty; h_max = 1//100, chunk_size)
-            sweep_2 = sim.model.exec.bodies.sweep_2
+            sweep_2 = sim.model.executor.bodies.sweep_2
             @test length(sweep_2.interior) == 120 ÷ chunk_size
             @test length(first(sweep_2.interior).entries) == chunk_size
             bodies_allocate_nothing(sim)
@@ -91,7 +91,7 @@ function test_executor()
             init!(sim)
             @test length(phase_bodies(sim).projections) == 40
             @test length(phase_bodies(sim).events) == 40
-            events = sim.model.exec.events
+            events = sim.model.executor.events
             for chunks in (events.projections, events.guards, events.handlers)
                 @test length(chunks) == 40 ÷ chunk_size
                 _walk(chunks)
@@ -125,10 +125,10 @@ function test_executor()
             run!(sim; t_end = 3.5)
             sim
         end
-        events = runs[1].model.exec.events
+        events = runs[1].model.executor.events
         @test length(events.guards) == length(events.handlers) == length(events.projections) == 10
         @test all(state(runs[1], "p$(i)/saw").q < 1 for i in 1:40)   # every saw wrapped
-        @test runs[1].model.exec.xbuf == runs[2].model.exec.xbuf == runs[3].model.exec.xbuf
+        @test runs[1].model.executor.xbuf == runs[2].model.executor.xbuf == runs[3].model.executor.xbuf
 
         # A body with no gated entry walks its interior at a boundary, its chunks
         # held once, and the boundary call writes what the interior does.
@@ -137,9 +137,9 @@ function test_executor()
         run!(sim; t_end = 0.1)
         rhs = phase_bodies(sim).rhs
         @test rhs.interior === rhs.boundary
-        rhs(); ẋ_interior = copy(sim.model.exec.ẋbuf)
-        fill!(sim.model.exec.ẋbuf, NaN); rhs(3)
-        @test sim.model.exec.ẋbuf == ẋ_interior
+        rhs(); ẋ_interior = copy(sim.model.executor.ẋbuf)
+        fill!(sim.model.executor.ẋbuf, NaN); rhs(3)
+        @test sim.model.executor.ẋbuf == ẋ_interior
     end
 
     @testset "the event and projection callables ride with the four blocks (§9.7)" begin
@@ -165,7 +165,7 @@ function test_executor()
                                local_wires = ("k/y" => "d/u", "d/y" => "g/e"));
                          h_max = 1//100, Δt_base = 1//100)
         init!(sim)
-        bodies, cursor = phase_bodies(sim), sim.model.exec.cursor
+        bodies, cursor = phase_bodies(sim), sim.model.executor.cursor
         cleared(f) = (cursor.comp = -1; f(); cursor.comp == 0)
         for name in BLOCKS
             @test cleared(() -> bodies[name](0))    # index 0 admits every gated entry
@@ -174,7 +174,7 @@ function test_executor()
         event = bodies.events[("saw", :wrap)]
         @test cleared(event.guard) && cleared(event.handler)
         @test cleared(bodies.projections["rot"])
-        events = sim.model.exec.events
+        events = sim.model.executor.events
         fill!(events.fire, true)
         for chunks in (events.projections, events.guards, events.handlers)
             @test cleared(() -> _walk(chunks))

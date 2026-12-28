@@ -91,7 +91,7 @@ function _test_lifecycle_1()
             init!(sim, point; t0 = 3.0)
             step!(sim)
             before = latest(sim)
-            x_before = copy(sim.model.exec.xbuf)
+            x_before = copy(sim.model.executor.xbuf)
             run_before = sim.run
             stage!(sim, "ref" => 1.0)
             d = carried(@test_throws DiagnosticError{ArgumentInvalid} init!(sim, point; t0 = bad))
@@ -99,7 +99,7 @@ function _test_lifecycle_1()
             @test latest(sim) === before && lifecycle(sim) === :initialized
             @test sim.run === run_before
             @test staged_batch(harness(sim)) !== nothing
-            @test sim.model.exec.clock.t₀ == 3.0 && sim.model.exec.xbuf == x_before
+            @test sim.model.executor.clock.t₀ == 3.0 && sim.model.executor.xbuf == x_before
 
             # A fresh simulation stays unopened, its trace unreadable as before.
             fresh = Simulation(feedback_model(); h_max = 1//10)
@@ -126,7 +126,7 @@ function _test_lifecycle_1()
                              (Int32(1)//Int32(3), 1//3), (true, 1//1))
             model = Model(feedback_model(); h_max = 1//10)
             init!(model, point; t0)
-            @test model.exec.clock.t₀ === origin && model.exec.clock.t === Float64(origin)
+            @test model.executor.clock.t₀ === origin && model.executor.clock.t === Float64(origin)
         end
     end
 
@@ -152,7 +152,7 @@ function _test_lifecycle_1()
         # Half as many steps leave room for the span, and the origin is taken.
         roomy = wide(4)
         init!(roomy, point; t0 = origin)
-        @test roomy.exec.clock.t₀ === origin && roomy.exec.clock.last_position == 1
+        @test roomy.executor.clock.t₀ === origin && roomy.executor.clock.last_position == 1
         # A state built by hand carries the origin past `init!`'s door, and the
         # restore refuses it the same way, the target left `built`.
         init!(model, point)
@@ -177,7 +177,7 @@ function _test_lifecycle_1()
         for method in ((; algorithm = RK4()), (; algorithm = BS3(), h_min = 1//10^6))
             sim = Simulation(long_period_rig(3); h_max = 1, Δt_base = 1, method...)
             init!(sim; log_signals = false, log_status = false)
-            @test sim.model.exec.clock.last_position == 1000
+            @test sim.model.executor.clock.last_position == 1000
             step!(sim)
             (; state, boundary, land_at, last_drain), trc, run = checkpoint(sim), trace(sim), sim.run
             covering = Trace(trc.header, trc.schemas, trc.batches, trc.end_times, trc.last_drain, 2000.0)
@@ -185,7 +185,7 @@ function _test_lifecycle_1()
                                    t, state.t₀, state.deployment)
             model = Model(sim.model.deployment)
             restore!(model, forged(999.0))
-            @test model.exec.clock.t === 999.0 && failure(() -> step!(model)) isa StepError{ClockLimit}
+            @test model.executor.clock.t === 999.0 && failure(() -> step!(model)) isa StepError{ClockLimit}
             model = Model(sim.model.deployment)
             for t in (nextfloat(999.0), 999.5, 1000.0)
                 for (call, door) in ((:restore!, () -> restore!(model, forged(t))),
@@ -480,7 +480,7 @@ function _test_lifecycle_1()
         unclaimed = Model(deployment)
         init!(unclaimed, set(u = (ref = 0.0,)))
         steps!(unclaimed, 2)
-        @test unclaimed.consistent && unclaimed.exec.clock.t == 0.04
+        @test unclaimed.consistent && unclaimed.executor.clock.t == 0.04
     end
 
     @testset "t_end is the advance's own bound, validated per call (§13.5)" begin
@@ -525,19 +525,19 @@ function _test_lifecycle_1()
         shifted = Simulation(feedback_model(); h_max = 1//10)
         init!(shifted, set(u = (ref = 0.0,)); t0 = -0.3)
         step!(shifted; steps = 3)
-        t_three = shifted.model.exec.clock.t
+        t_three = shifted.model.executor.clock.t
         init!(shifted, set(u = (ref = 0.0,)); t0 = -0.3)
         run!(shifted; t_end = t_three)
         @test termination(shifted).t == t_three && shifted.model.steps == 3
         init!(shifted, set(u = (ref = 0.0,)); t0 = -0.3)
         @test step!(shifted; t_plus = Float64(3 * shifted.model.deployment.h_max)) == 3
-        @test shifted.model.exec.clock.t == t_three
+        @test shifted.model.executor.clock.t == t_three
         @test step!(shifted; t_plus = 0.3) == 3
         # A `Dual` model's clock is a `Dual`, from the same origin (D-260, D-317).
         dual_model = Model(feedback_model(), D8; h_max = 1//10)
         init!(dual_model, set(u = (ref = D8(0.0),)); t0 = -0.3)
         steps!(dual_model, 3)
-        @test dual_model.exec.clock.t isa D8
+        @test dual_model.executor.clock.t isa D8
 
         # The slack against the float grid `t₀ + k * h`, whose round-off it
         # covers: a typed instant and the clock nearest its exact value reach
@@ -663,7 +663,7 @@ function _test_lifecycle_1()
         record = termination(sim)
         @test record.source === ModelRequestedStop("stop", :y, "overload tripped")
         @test record.t ≈ 0.315 atol = 1e-6                    # the analytic crossing, not a planned end
-        @test record.t == sim.model.exec.clock.t                         # the step's remainder was abandoned
+        @test record.t == sim.model.executor.clock.t                         # the step's remainder was abandoned
         @test latest(sim).t === record.t
         cells = logged_cells(sim)                        # the log's terminal endpoint is the t* boundary
         @test cells.t[end] === latest(sim).t &&
@@ -717,7 +717,7 @@ function _test_lifecycle_2()
         swapped = Simulation(two_ramps_swapped(0.35, 0.35); h_max = 1//10)
         init!(swapped)
         run!(swapped; t_end = 1.0)
-        @test [r.path for r in swapped.model.exec.act.layout.requesters] == ["b/stop", "a/stop"]
+        @test [r.path for r in swapped.model.executor.act.layout.requesters] == ["b/stop", "a/stop"]
         @test termination(swapped).source === ModelRequestedStop("b/stop", :y, "b at level")
         @test swapped.model.steps == 4
     end

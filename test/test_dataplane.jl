@@ -147,7 +147,7 @@ function dataplane_exchange()
 
         step!(sim; t_plus = 0.5)
         snapshot = latest(sim)
-        @test snapshot.boundary == 5 && snapshot.t == sim.model.exec.clock.t
+        @test snapshot.boundary == 5 && snapshot.t == sim.model.executor.clock.t
         # Boundary-consistent and whole-table: every port bitwise the live table's,
         # the root inputs riding along as the source cells they are (§11.2).
         for (path, name) in (("p", :y), ("p", :power),
@@ -170,7 +170,7 @@ function dataplane_exchange()
 
     @testset "the simulation, its plane and its handles carry the model's table type, so every snapshot read infers (§11.2, §12.6, D-537)" begin
         model = Model(chain3(); h_max = 1//10)
-        table_type = typeof(model.exec.table)
+        table_type = typeof(model.executor.table)
         sim = Simulation(model)
         @test sim isa Simulation{typeof(model),table_type}
         # No method builds one from its fields or from a parameter list, so no
@@ -223,7 +223,7 @@ function dataplane_exchange()
         stop[] = true
         (seen, bad, mono) = fetch(reader)
         @test seen > 0 && bad == 0 && mono
-        @test latest(sim).t == sim.model.exec.clock.t
+        @test latest(sim).t == sim.model.executor.clock.t
     end
 
     @testset "staging from another task: the merge under the cell's word loses nothing it shouldn't (§11.4)" begin
@@ -408,7 +408,7 @@ function dataplane_pool()
         @test gather(handle, second_take).y === signal(sim, "p", :y)
         step!(sim; steps = 1)
         @test wait_next_snapshot(handle) === first_take && first_take.boundary == 4
-        @test same_table(first_take.table, sim.model.exec.table)
+        @test same_table(first_take.table, sim.model.executor.table)
         run!(sim; t_end = 0.6, pace = 100)                   # a paced run's pacer record
         @test latest(handle).status.pacer == latest(sim).status.pacer
         @test first_take.status.pacer.pace == 100

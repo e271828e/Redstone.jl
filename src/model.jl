@@ -59,7 +59,7 @@ there. `h_max` is required, as for [`Deployment`](@ref). A
 A model holds ten values, each a field.
 
 - `deployment`: the deployment it materializes, and through it the build.
-- `exec`: the executor this model owns, with its buffers.
+- `executor`: the executor this model owns, with its buffers.
 - `stepper`: the integration method bound from the deployment's algorithm, with
   its own working buffers.
 - `position`: where the clock stands between two [due](@ref g-due) instants.
@@ -100,7 +100,7 @@ See also [`Deployment`](@ref), [`Simulation`](@ref), [`init!`](@ref),
 """
 mutable struct Model{T,E<:Executor{T},S}
     const deployment::Deployment
-    const exec::E
+    const executor::E
     const stepper::S   # the seam's backend (§10.2), `nothing` on a service's scratch
     const position::Position
     const step_diag::DiagCell
@@ -137,13 +137,13 @@ A model of `deployment` at `T` with a zero origin, its stepper bound from
 `algorithm`, or none for `nothing`.
 """
 function _materialize(deployment::Deployment, ::Type{T}, chunk_size::Int, algorithm) where {T}
-    exec = compile(deployment.build, activation(deployment.build, T), deployment.schedule;
-                   chunk_size)
-    _set_origin!(exec.clock, 0//1, deployment)   # a zero origin until `init!` (D-457)
-    stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, T, length(exec.xbuf))
-    Model{T,typeof(exec),typeof(stepper)}(deployment, exec, stepper,
-                                          Position(_grid(deployment).bound, 0, 0, 1, 1, Inf),
-                                          DiagCell(EMPTY_DIAG), false, false, 0, NO_STEP, false)
+    executor = compile(deployment.build, activation(deployment.build, T), deployment.schedule;
+                       chunk_size)
+    _set_origin!(executor.clock, 0//1, deployment)   # a zero origin until `init!` (D-457)
+    stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, T, length(executor.xbuf))
+    Model{T,typeof(executor),typeof(stepper)}(deployment, executor, stepper,
+                                              Position(_grid(deployment).bound, 0, 0, 1, 1, Inf),
+                                              DiagCell(EMPTY_DIAG), false, false, 0, NO_STEP, false)
 end
 
 # Design: §9.2, D-254.
@@ -201,7 +201,7 @@ end
 
 # Design: §9.2, §14.8, D-317, D-534.
 _scratch(model::Model, ::Type{T}) where {T} =
-    _materialize(model.deployment, T, model.exec.chunk_size, nothing)
+    _materialize(model.deployment, T, model.executor.chunk_size, nothing)
 
 # Design: §13.4, §14.6, §14.8, §14.10, D-213, D-319.
 """
@@ -211,8 +211,8 @@ A nominal scratch at `condition` and `origin` with its establishing round run,
 function _established(model::Model, @nospecialize(condition), origin::Rational{Int}, op::Symbol,
                       host::Symbol)
     nominal = _scratch(model, Float64)
-    _set_origin!(nominal.exec.clock, origin, model.deployment)
-    _establish_condition!(nominal.exec, condition, model.deployment.build, op)
+    _set_origin!(nominal.executor.clock, origin, model.deployment)
+    _establish_condition!(nominal.executor, condition, model.deployment.build, op)
     _hosted(_establishment_round!, nominal, host)
     nominal
 end
@@ -227,31 +227,31 @@ and clock, every partial zero.
 function _lifted(nominal::Model{Float64})
     build = nominal.deployment.build
     seeded = _scratch(nominal, ServiceDual)
-    exec, source = seeded.exec, nominal.exec
-    copyto!(exec.xbuf, source.xbuf)
-    _write_stores!(exec, _held_values(source))
+    executor, source = seeded.executor, nominal.executor
+    copyto!(executor.xbuf, source.xbuf)
+    _write_stores!(executor, _held_values(source))
     for face in build.structure.root_inputs
-        _copy_cell!(exec, source, ("", face))
+        _copy_cell!(executor, source, ("", face))
     end
-    _establish_frozen!(exec, source, build)
-    _set_origin!(exec.clock, source.clock.t₀, nominal.deployment)
-    exec.clock.t = source.clock.t
+    _establish_frozen!(executor, source, build)
+    _set_origin!(executor.clock, source.clock.t₀, nominal.deployment)
+    executor.clock.t = source.clock.t
     seeded
 end
 
-_copy_cell!(exec::Executor, source::Executor, key::Tuple{String,Symbol}) =
-    scatter_cell!(exec.table, exec.act.layout.addr[key],
+_copy_cell!(executor::Executor, source::Executor, key::Tuple{String,Symbol}) =
+    scatter_cell!(executor.table, executor.act.layout.addr[key],
                   gather_cell(source.table, source.act.layout.addr[key]))
 
 # Design: §9.4, §14.3, D-213.
 # A discrete producer's cells are pinned `Float64` at every activation, so this
 # copies values. A continuous consumer embeds the zero partials as it reads.
-function _establish_frozen!(seeded_exec::Executor{T}, nominal_exec::Executor, build::Build) where {T}
+function _establish_frozen!(seeded_executor::Executor{T}, nominal_executor::Executor, build::Build) where {T}
     for (ci, entry) in enumerate(build.structure.components)
         _frozen(entry.tier, T) || continue
         path = entry.path
         for name in _ports(build.outputs.components[ci])
-            _copy_cell!(seeded_exec, nominal_exec, (path, name))
+            _copy_cell!(seeded_executor, nominal_executor, (path, name))
         end
     end
     nothing
@@ -263,24 +263,24 @@ end
 function _establish_frozen!(model::Model{T}, origin::Rational{Int}) where {T}
     build = model.deployment.build
     any(entry -> _frozen(entry.tier, T), build.structure.components) || return nothing
-    exec = model.exec
+    executor = model.executor
     nominal = _scratch(model, Float64)
-    nominal_exec = nominal.exec
-    map!(_drop_partials, nominal_exec.xbuf, exec.xbuf)
-    _write_stores!(nominal_exec, _held_values(exec))
+    nominal_executor = nominal.executor
+    map!(_drop_partials, nominal_executor.xbuf, executor.xbuf)
+    _write_stores!(nominal_executor, _held_values(executor))
     for face in build.structure.root_inputs
-        addr = nominal_exec.act.layout.addr[("", face)]
-        value = gather_cell(exec.table, exec.act.layout.addr[("", face)])
-        scatter_cell!(nominal_exec.table, addr, _embed(_port_type(addr), value, _drop_partials))
+        addr = nominal_executor.act.layout.addr[("", face)]
+        value = gather_cell(executor.table, executor.act.layout.addr[("", face)])
+        scatter_cell!(nominal_executor.table, addr, _embed(_port_type(addr), value, _drop_partials))
     end
-    _set_origin!(nominal_exec.clock, origin, model.deployment)
+    _set_origin!(nominal_executor.clock, origin, model.deployment)
     _hosted(nominal, :boundary_zero) do nominal
         # the phases boundary zero's own projection and round stand at (§13.4)
-        _phase!(nominal.exec.cursor, :project)
-        _walk(nominal.exec.events.projections)
+        _phase!(nominal.executor.cursor, :project)
+        _walk(nominal.executor.events.projections)
         _establishment_round!(nominal)
     end
-    _establish_frozen!(exec, nominal_exec, build)
+    _establish_frozen!(executor, nominal_executor, build)
 end
 
 _drop_partials(leaf::ForwardDiff.Dual) = _drop_partials(ForwardDiff.value(leaf))
@@ -440,17 +440,17 @@ function init!(model::Model{T}, plan::ConditionPlan; t0 = 0,
                hooks::StepHooks = NoHooks()) where {T}
     _claimed_gate(model, hooks, :init!)
     origin = _origin(:init!, t0, model.deployment)
-    exec = model.exec
+    executor = model.executor
     @atomic :release model.consistent = false   # the door's first write (D-527)
-    establish_defaults!(exec.xbuf, exec.sstores, exec.mstores,
+    establish_defaults!(executor.xbuf, executor.sstores, executor.mstores,
                         model.deployment.build.structure.components,
                         activation(model.deployment.build, T).decls)   # D-063's reset
     _apply_plan!(model, plan)
     # the origin exact, and the clock the float nearest it in the model's scalar (D-260, D-457, D-458)
-    _set_origin!(exec.clock, origin, model.deployment)
+    _set_origin!(executor.clock, origin, model.deployment)
     _place!(model)
     _reset_steps!(model)
-    fill!(exec.events.prior, false)   # every prior not-holding (§10.6)
+    fill!(executor.events.prior, false)   # every prior not-holding (§10.6)
     # the stepper's carried state as bound, so the run is a function of the condition (D-452)
     reset_stepper!(model.stepper)
     _establish_frozen!(model, origin)   # a non-nominal scalar's frozen cells, hosted on its scratch (D-481)
@@ -502,8 +502,8 @@ _counts_a_span(clock::Clock, deployment::Deployment) =
 """Count the steps from 0 and forget every episode, for a door."""
 function _reset_steps!(model::Model)
     model.steps, model.floor_step = 0, NO_STEP
-    fill!(model.exec.events.spent, NO_STEP)
-    fill!(model.exec.events.unlocalized, NO_STEP)
+    fill!(model.executor.events.spent, NO_STEP)
+    fill!(model.executor.events.unlocalized, NO_STEP)
     nothing
 end
 
@@ -558,7 +558,7 @@ function overlay!(model::Model{T}, condition = set(); kw...) where {T}
     _claimed_gate(model, get(kw, :hooks, NoHooks()), :overlay!)
     _assert_consistent(model, :overlay!)   # the stores are the merge base, so the gate precedes the resolve
     plan = resolve_condition(condition, model.deployment.build, T;
-                             base = _held_stores(model.exec))
+                             base = _held_stores(model.executor))
     overlay!(model, plan; kw...)
 end
 
@@ -579,12 +579,12 @@ end
 
 # Design: §14.1, D-429.
 """The value component `ci`'s store `:s` or `:m` holds at rest, as a merge base."""
-_held_stores(exec::Executor) = (store, ci) -> _store_refs(exec, store)[ci][]
+_held_stores(executor::Executor) = (store, ci) -> _store_refs(executor, store)[ci][]
 
 # Design: D-318.
 apply!(model::Model, plan::ConditionPlan) =
     (_claimed_gate(model, NoHooks(), :apply!); _apply_plan!(model, plan))
-_apply_plan!(model::Model, plan::ConditionPlan) = apply!(model.exec, plan)
+_apply_plan!(model::Model, plan::ConditionPlan) = apply!(model.executor, plan)
 
 # Design: §9.8.
 """
@@ -607,7 +607,7 @@ The set is fixed. A model with no discrete components still gets `ticks`, which
 does nothing, so code over the bodies needs no branch per model.
 """
 function phase_bodies(model::Model)
-    (; bodies, events) = model.exec
+    (; bodies, events) = model.executor
     entries(chunks) = [(entry, chunk.buffers) for chunk in chunks for entry in chunk.entries]
     event_bodies = Dict{Tuple{String,Symbol},NamedTuple}(
         name => (guard = _entry_body(guard..., identity), handler = _entry_body(handler...))
@@ -640,20 +640,20 @@ end
 
 # Design: §5.3.
 """Run one RHS evaluation, leaving `ẋbuf` the derivative of whatever `xbuf` holds."""
-@inline function evaluate!(exec::Executor)
-    exec.cursor.index += 1          # §13.4: the stage ordinal counts RHS evaluations,
-    exec.bodies.sweep_1()           # so the backends stay untouched
-    exec.bodies.sweep_2()
-    exec.bodies.rhs()
+@inline function evaluate!(executor::Executor)
+    executor.cursor.index += 1      # §13.4: the stage ordinal counts RHS evaluations,
+    executor.bodies.sweep_1()       # so the backends stay untouched
+    executor.bodies.sweep_2()
+    executor.bodies.rhs()
     nothing
 end
 
 # Design: §10.3, D-447.
 @inline function evaluate!(model::Model)
-    model.fresh || return evaluate!(model.exec)
+    model.fresh || return evaluate!(model.executor)
     model.fresh = false
-    model.exec.cursor.index += 1
-    model.exec.bodies.rhs()
+    model.executor.cursor.index += 1
+    model.executor.bodies.rhs()
     nothing
 end
 
@@ -664,13 +664,13 @@ Run the boundary routine at `tick`, a base-tick index, `OFF_TICK` where nothing
 is due, or `ESTABLISH` at boundary zero.
 """
 function boundary!(model::Model, tick::Int)
-    exec = model.exec
-    _phase!(exec.cursor, :project)
-    _walk(exec.events.projections)
+    executor = model.executor
+    _phase!(executor.cursor, :project)
+    _walk(executor.events.projections)
     fired = event_phase!(model, tick)
     if tick != OFF_TICK
-        _phase!(exec.cursor, :ticks)
-        exec.bodies.ticks(tick == ESTABLISH ? 0 : tick)
+        _phase!(executor.cursor, :ticks)
+        executor.bodies.ticks(tick == ESTABLISH ? 0 : tick)
     end
     (fired || tick != OFF_TICK) && discontinuity!(model.stepper)
     nothing
@@ -686,20 +686,20 @@ boundary_zero!(model::Model) = boundary!(model, ESTABLISH)
 
 # Design: §10.6, §14.5, D-205.
 @inline function _round!(model::Model, tick::Int)
-    (; sweep_1, sweep_2) = model.exec.bodies
+    (; sweep_1, sweep_2) = model.executor.bodies
     tick == OFF_TICK ? (sweep_1(); sweep_2()) : (sweep_1(tick); sweep_2(tick))
     nothing
 end
 
 # Design: §14.5, §14.8, D-205, D-213, D-481.
 @inline _establishment_round!(model::Model) =
-    (_phase!(model.exec.cursor, :round, 1); _round!(model, ESTABLISH); nothing)
+    (_phase!(model.executor.cursor, :round, 1); _round!(model, ESTABLISH); nothing)
 
 # Design: §10.6, D-191, D-452, D-583.
 # The first round runs even with no events, since it is the boundary sweep.
 """Run the event phase to quiescence and return whether any handler fired."""
 function event_phase!(model::Model, tick::Int)
-    events, cursor = model.exec.events, model.exec.cursor
+    events, cursor = model.executor.events, model.executor.cursor
     _phase!(cursor, :round, 1)       # §13.4: the boundary sweep is round 1, and the guard
     _round!(model, tick)            # walk and the fire walk of a round carry its index
     n_events = length(events.prior)
@@ -719,7 +719,7 @@ function event_phase!(model::Model, tick::Int)
                 (path, name) = events.names[i]
                 # the model's own cell (§11.8, D-317): folded at the next step's start
                 report_cell!(model.step_diag,
-                             FiringBudget(path, name, _seconds(model.exec.clock.t), budget,
+                             FiringBudget(path, name, _seconds(model.executor.clock.t), budget,
                                           events.count[i]))
             end
             firing = eligible && !events.comp_fired[events.owner[i]]
@@ -753,11 +753,11 @@ Take a substep from the clock, first of length `h` to `t_end`, and return the ac
 and end. A retry is shaped toward `t_limit`.
 """
 @inline function integrate_substep!(model::Model, h, t_end, t_limit)
-    exec = model.exec
-    cursor, clock = exec.cursor, exec.clock
+    executor = model.executor
+    cursor, clock = executor.cursor, executor.clock
     t = clock.t
     # a model with no continuous state attempts no step (D-156)
-    if isempty(exec.xbuf)
+    if isempty(executor.xbuf)
         _phase!(cursor, :integrate)
         clock.t = t + h
         return h, t_end
@@ -775,10 +775,10 @@ and end. A retry is shaped toward `t_limit`.
             clock.t = t + h
             xnext = end_point(model.stepper)
             _check_finite!(model, xnext)
-            copyto!(exec.xbuf, xnext)
+            copyto!(executor.xbuf, xnext)
             return h, t_end
         end
-        copyto!(exec.xbuf, first(start_point(model.stepper)))
+        copyto!(executor.xbuf, first(start_point(model.stepper)))
         clock.t = t
         if attempt == model.deployment.attempt_budget
             (h, t_end) = _shaped(model, Float64(model.deployment.h_min), t, t_limit)
@@ -798,18 +798,18 @@ Have the backend set the run's first proposal, no longer than `h_max_start`, and
 substep's start at the clock back.
 """
 @noinline function _start_stepper!(model::Model, t_limit, land_at::Float64)
-    (; exec, stepper, deployment) = model
+    (; executor, stepper, deployment) = model
     # a model with no continuous state attempts no step (D-156)
-    isempty(exec.xbuf) && return nothing
-    (; clock) = exec
+    isempty(executor.xbuf) && return nothing
+    (; clock) = executor
     t = clock.t
     # a shorter probe can round onto `t`, and `land_at` never cuts one of an ulp (see `_reached`)
     ulp = eps(_seconds(t))
     reach = min(max(Float64(deployment.h_min), ulp), _seconds(t_limit - t))
     _crosses(clock, t + reach, land_at) && (reach = land_at - _seconds(t))
-    _phase!(exec.cursor, :start)     # §13.4: `evaluate!` counts the evaluations from here
+    _phase!(executor.cursor, :start)     # §13.4: `evaluate!` counts the evaluations from here
     start!(stepper, model, reach, Float64(deployment.h_max_start))
-    copyto!(exec.xbuf, first(start_point(stepper)))
+    copyto!(executor.xbuf, first(start_point(stepper)))
     clock.t = t
     nothing
 end
@@ -874,7 +874,7 @@ end
 
 # Design: §13.4, D-502.
 @noinline function _refuse_nan_proposal(model::Model, proposal, t)
-    _phase!(model.exec.cursor, :integrate)
+    _phase!(model.executor.cursor, :integrate)
     throw(InternalInvariant(
         "the backend proposed a step of $proposal s at t = $(_seconds(t)) s, which is not " *
         "a number (§10.2)"))
@@ -892,19 +892,19 @@ end
 # Thrown as a fail-fast `DiagnosticError`, which `_species` unwraps into the
 # `StepError`'s `cause`.
 @noinline function _nonfinite(model::Model, x::Vector, flat_index::Int)
-    exec = model.exec
-    xblocks = exec.act.layout.xblocks
+    executor = model.executor
+    xblocks = executor.act.layout.xblocks
     owner = findfirst(b -> flat_index in b, xblocks)::Int
-    cursor = exec.cursor                      # the phase and the attempt stay the integrate's, but
+    cursor = executor.cursor                  # the phase and the attempt stay the integrate's, but
     cursor.comp = owner; cursor.fn = FN_NONE  # the sweep is the framework's own act between the
     cursor.index = 0                          # stages and the commit — no stage, so no ordinal
-    declared = exec.act.decls[owner].x
+    declared = executor.act.decls[owner].x
     x_leaf_names = _leaf_names!(String[], typeof(declared), declared isa NamedTuple ? "" : "x")
     refuse(NonfiniteState(
         path = model.deployment.build.structure.components[owner].path,
         leaf = x_leaf_names[flat_index - first(xblocks[owner]) + 1],
         value = x[flat_index],
-        t = _seconds(exec.clock.t)))
+        t = _seconds(executor.clock.t)))
 end
 
 # Design: §9.2, §11.8, D-250.
@@ -1029,10 +1029,10 @@ A simulation's state is its model's, and the read is refused as
 function state(model::Model{T}, path::AbstractString) where {T}
     ci = _component_index(model, :state, path)
     ci === nothing && return nothing
-    model.exec.sstores[ci] === nothing || return model.exec.sstores[ci][]
+    model.executor.sstores[ci] === nothing || return model.executor.sstores[ci][]
     decl = declarations(model.deployment.build.structure.components[ci].declared, CONTINUOUS, T)
-    x_offset = first(model.exec.act.layout.xblocks[ci]) - 1
-    reconstruct(typeof(decl.x), model.exec.xbuf, x_offset)
+    x_offset = first(model.executor.act.layout.xblocks[ci]) - 1
+    reconstruct(typeof(decl.x), model.executor.xbuf, x_offset)
 end
 
 # Design: §7.3, §11.3, §14.4, Appendix B, D-317, D-440, D-488, D-490.
@@ -1068,7 +1068,7 @@ A simulation's modes are its model's, and the read is refused as
 function modes(model::Model, path::AbstractString)
     ci = _component_index(model, :modes, path)
     ci === nothing && return nothing
-    store = model.exec.mstores[ci]
+    store = model.executor.mstores[ci]
     store === nothing ? nothing : store[]
 end
 
@@ -1122,9 +1122,9 @@ simulation, as in `gather(latest(sim), selector)`. A [device](@ref g-device)'s
 `gather(handle, snapshot)` runs its binding's reads.
 """
 gather(model::Model{T}, selector::ReadSelector) where {T} =
-    gather_selector(selector, model.deployment.build, T, :model, model.exec)
+    gather_selector(selector, model.deployment.build, T, :model, model.executor)
 gather(model::Model{T}, read_set::Reads) where {T} =
-    gather_read_set(read_set, model.deployment.build, T, :model, model.exec)
+    gather_read_set(read_set, model.deployment.build, T, :model, model.executor)
 gather(::Model, @nospecialize(other)) = _not_a_read_set(other)
 
 # Design: D-440.
@@ -1149,8 +1149,8 @@ Run the stretch `f(model)`, and rethrow a throw out of it as a `StepError` after
 marking `model` not consistent. `t_entry` is the time the stretch stands at.
 """
 @inline function _hosted(f, model::Model, host::Symbol,
-                         t_entry::Float64 = _seconds(model.exec.clock.t))
-    _clear_dispatch!(model.exec.cursor)   # a failed stretch left its failing stage there
+                         t_entry::Float64 = _seconds(model.executor.clock.t))
+    _clear_dispatch!(model.executor.cursor)   # a failed stretch left its failing stage there
     try
         f(model)
     catch err
@@ -1166,11 +1166,11 @@ function _wrap_step(model::Model, t_entry::Float64, host::Symbol, err)
     err isa StepError && throw(InternalInvariant(
         "a StepError reached the catch site (§13.4), which is its only constructor — " *
         "something inside the boundary sequence wrapped one"))
-    cursor = model.exec.cursor
+    cursor = model.executor.cursor
     StepError(CursorFrame(cursor.comp == 0 ? nothing :
                               model.deployment.build.structure.components[cursor.comp].path,
                           _fn_name(cursor.fn), cursor.phase, cursor.index, cursor.attempt),
-              _seconds(model.exec.clock.t), t_entry, host, _species(model, err))
+              _seconds(model.executor.clock.t), t_entry, host, _species(model, err))
 end
 
 # Design: §9.5, §13.4, D-221.
@@ -1181,7 +1181,7 @@ _species(::Model, err::DiagnosticError{<:Diagnostic}) = err.carried
 
 # Design: §13.2, D-248.
 function _species(model::Model, err::FieldError)
-    cursor = model.exec.cursor
+    cursor = model.executor.cursor
     cursor.comp == 0 && return err
     ci, family = cursor.comp, _fn_name(cursor.fn)
     comp_entry = model.deployment.build.structure.components[ci]
@@ -1229,10 +1229,10 @@ time, and an adaptive method may then take other steps than a run that went on.
 """
 function checkpoint(model::Model{T}) where {T}
     _assert_consistent(model, :checkpoint)
-    exec = model.exec
-    clock = exec.clock
-    ModelState{T}(copy(exec.xbuf), _held_values(exec)..., capture_table(exec.table),
-                  copy(exec.events.prior), checkpoint_stepper(model.stepper), clock.t, clock.t₀,
+    executor = model.executor
+    clock = executor.clock
+    ModelState{T}(copy(executor.xbuf), _held_values(executor)..., capture_table(executor.table),
+                  copy(executor.events.prior), checkpoint_stepper(model.stepper), clock.t, clock.t₀,
                   model.deployment)
 end
 
@@ -1248,7 +1248,7 @@ end
 """Collect into `diags` each layout or deployment mismatch of `model_state`."""
 function _check_checkpoint!(diags::Vector{Diagnostic}, model::Model, model_state::ModelState)
     recorded, target = model_state.deployment, model.deployment
-    recorded.build === target.build || _check_layout!(diags, model.exec, target.build, model_state)
+    recorded.build === target.build || _check_layout!(diags, model.executor, target.build, model_state)
     recorded == target || _walk_deployment!(diags, recorded, target)
     nothing
 end
@@ -1345,8 +1345,8 @@ function _restore_state!(model::Model, model_state::ModelState; hooks::StepHooks
     @atomic :release model.consistent = false   # the door's first write (D-527)
     # a restore runs no component
     _hosted(model, :restore, _seconds(model_state.t)) do model
-        _phase!(model.exec.cursor, :restore)
-        _restore_state!(model.exec, model_state)
+        _phase!(model.executor.cursor, :restore)
+        _restore_state!(model.executor, model_state)
         _place!(model)
         _reset_steps!(model)
         restore_stepper!(model.stepper, model_state.stepper)

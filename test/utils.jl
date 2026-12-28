@@ -35,12 +35,12 @@ fed(c) = fed(c, "u")
 # is exactly what the drain-equivalence tests need as their reference. Not
 # framework API, and used nowhere else.
 poke!(sim, face, v) =
-    (scatter_cell!(sim.model.exec.table, sim.model.exec.act.layout.addr[("", Symbol(face))], v);
+    (scatter_cell!(sim.model.executor.table, sim.model.executor.act.layout.addr[("", Symbol(face))], v);
      nothing)
 
 # One accepted substep of length `h` from the clock, outside any step.
 function integrate!(model, h)
-    t_end = model.exec.clock.t + h
+    t_end = model.executor.clock.t + h
     integrate_substep!(model, h, t_end, t_end)
     nothing
 end

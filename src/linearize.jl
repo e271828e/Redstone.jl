@@ -280,26 +280,26 @@ function _linearize(model::Model{Float64}, tap_set::Taps, operating_point, about
     (x_entries, u_entries, y_entries) = _resolve_taps(tap_set, model.deployment.build, ServiceDual)
     if about === nothing
         nominal = _scratch(model, Float64)
-        _restore_state!(nominal.exec, operating_point)   # the held cells are the frozen tier's (D-274)
+        _restore_state!(nominal.executor, operating_point)   # the held cells are the frozen tier's (D-274)
     else
         origin = _origin(:linearize, something(t0, 0), model.deployment)
         nominal = _established(model, about, origin, :linearize, :linearize)
     end
     seeded = _lifted(nominal)
-    seeded_exec = seeded.exec
+    seeded_executor = seeded.executor
 
     # One Jacobian of `[ẋ; y]` by `[x; u]`, whose blocks are `A` to `D`.
     sites, entries = Any[first.(x_entries); u_entries], Any[last.(x_entries); y_entries]
-    site_values = Float64[_site_value(seeded_exec, site) for site in sites]
+    site_values = Float64[_site_value(seeded_executor, site) for site in sites]
     readings, J = zeros(length(entries)), zeros(length(entries), length(sites))
-    _phase!(seeded_exec.cursor, :evaluation)   # `evaluate!` counts the passes from 1
+    _phase!(seeded_executor.cursor, :evaluation)   # `evaluate!` counts the passes from 1
     for group in _seed_groups(length(sites))
         for (k, site) in enumerate(sites)
-            _seed_site!(seeded_exec, site, _seed(site_values[k], k, group))
+            _seed_site!(seeded_executor, site, _seed(site_values[k], k, group))
         end
         _hosted(evaluate!, seeded, :linearize)
         for (i, entry) in enumerate(entries)
-            readings[i] = _readback!(J, i, _read(entry, seeded_exec), group)
+            readings[i] = _readback!(J, i, _read(entry, seeded_executor), group)
         end
     end
 
@@ -469,10 +469,10 @@ function _seeded_tap(::Val{:y}, entry::CellRead, read::MountedRead, ::Build, act
     CellRead(_location(act.layout.addr[(read.selector.path, read.head)], Tuple(read.steps)))
 end
 
-_site_value(exec::Executor, site::Int) = ForwardDiff.value(exec.xbuf[site])
-_site_value(exec::Executor, site::CellRead) = ForwardDiff.value(_read(site, exec))
+_site_value(executor::Executor, site::Int) = ForwardDiff.value(executor.xbuf[site])
+_site_value(executor::Executor, site::CellRead) = ForwardDiff.value(_read(site, executor))
 
-_seed_site!(exec::Executor, site::Int, seed) = (exec.xbuf[site] = seed; nothing)
+_seed_site!(executor::Executor, site::Int, seed) = (executor.xbuf[site] = seed; nothing)
 # Design: §14.10.
 # One store into one slot, so no value of the cell's type is built.
-_seed_site!(exec::Executor, site::CellRead, seed) = scatter_cell!(exec.table, site.addr, seed)
+_seed_site!(executor::Executor, site::CellRead, seed) = scatter_cell!(executor.table, site.addr, seed)

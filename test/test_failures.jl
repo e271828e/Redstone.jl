@@ -259,7 +259,7 @@ function failures_runtime()
         sim = Simulation(feedback_model(); h_max = 1//50)
         init!(sim, set(u = (ref = 0.0,)))
         step!(sim; t_end = 1.0)
-        cursor = sim.model.exec.cursor
+        cursor = sim.model.executor.cursor
         # nothing is due at this step's end, so the boundary takes the empty due
         # set and its last block is the event phase's round (§6.3, §10.5, D-445)
         @test cursor.phase === :round
@@ -483,7 +483,7 @@ function failures_runtime()
         @test err isa StepError{InterruptException}
         @test err.host === :loop && err.t_entry == 0.0
         @test err.cursor == CursorFrame("c", :x_deriv, :integrate, 4, 1)
-        @test staged.exec.clock.t == 0.1 && !staged.consistent
+        @test staged.executor.clock.t == 0.1 && !staged.consistent
         refused_then_restored(staged, before)
 
         # An event handler at the step's last boundary.
@@ -495,7 +495,7 @@ function failures_runtime()
         @test err isa StepError{InterruptException}
         @test err.host === :loop && err.t_entry == 0.1
         @test err.cursor == CursorFrame("c", :handler, :round, 1)
-        @test ended.exec.clock.t == 0.2 && !ended.consistent
+        @test ended.executor.clock.t == 0.2 && !ended.consistent
         refused_then_restored(ended, before)
 
         # The `settled!` hook, after the step's last boundary settled.
@@ -505,17 +505,17 @@ function failures_runtime()
         err = failure(() -> step!(hooked, InterruptingSettle()))
         @test err isa StepError{InterruptException}
         @test err.host === :loop && err.t_entry == 0.0 && err.cursor.phase === :round
-        @test hooked.exec.clock.t == 0.1 && !hooked.consistent
+        @test hooked.executor.clock.t == 0.1 && !hooked.consistent
         refused_then_restored(hooked, before)
     end
 
     @testset "`step!` refuses a model that is not consistent, before its start hook (§12.6, D-526, D-527)" begin
         function refused(model)
-            t, x = model.exec.clock.t, copy(model.exec.xbuf)
+            t, x = model.executor.clock.t, copy(model.executor.xbuf)
             # `ThrowingStart` would arrive as a `StepError`, so its hook never ran
             d = carried(@test_throws DiagnosticError{ServiceLifecycle} step!(model, ThrowingStart()))
             @test d.op === :step! && d.status === :inconsistent && d.legal == [:consistent]
-            @test !model.consistent && model.exec.clock.t == t && model.exec.xbuf == x
+            @test !model.consistent && model.executor.clock.t == t && model.executor.xbuf == x
         end
         calm = set(u = (in = false,))
         model = Model(fed(Interrupter(), "arm"); h_max = 1//10)
@@ -530,16 +530,16 @@ function failures_runtime()
         step!(model)
         before = checkpoint(model)
         @test failure(() -> step!(model, InterruptingSettle())) isa StepError
-        @test model.exec.clock.t == 0.2
+        @test model.executor.clock.t == 0.2
         refused(model)
         restore!(model, before)
         step!(model)
-        @test model.consistent && model.exec.clock.t == 0.2
+        @test model.consistent && model.executor.clock.t == 0.2
         @test failure(() -> step!(model, InterruptingSettle())) isa StepError
         refused(model)
         init!(model, calm)
         step!(model)
-        @test model.consistent && model.exec.clock.t == 0.1
+        @test model.consistent && model.executor.clock.t == 0.1
     end
 
     @testset "a restore an interrupt cuts leaves the model not consistent under host :restore (§12.6, §13.4, D-527)" begin
@@ -657,7 +657,7 @@ function failures_runtime()
         @test err isa StepError{ErrorException} && err.host === :loop && err.t_entry == 0.2
         @test err.cursor == CursorFrame(nothing, :none, :drain, 0)
         @test lifecycle(sim) === :errored
-        @test sim.model.exec.clock.t == 0.2 && sim.model.steps == 3
+        @test sim.model.executor.clock.t == 0.2 && sim.model.steps == 3
     end
 
     @testset "a deferred interrupt after another issuer keeps that issuer as the source (§12.1, §12.4, D-268)" begin
@@ -944,7 +944,7 @@ function reproduction(model, quiet::Int)
     step!(sim2; t_until = err.t_entry, t_end = 5.0)
     @test lifecycle(sim2) === :initialized          # the pointer is always a legal halt
     @test mode(sim2) === :replay                    # …with the recording still ahead of it
-    @test sim2.model.exec.clock.t === err.t_entry
+    @test sim2.model.executor.clock.t === err.t_entry
     twin_err = failure(() -> step!(sim2; t_end = 5.0))
     @test twin_err isa StepError
     @test twin_err.cursor == err.cursor && twin_err.t == err.t &&
@@ -992,7 +992,7 @@ function failures_pointer_twin()
         @test err.t_entry === 0.3
         twin = Simulation(fed(Tripwire(0.35), "arm"); h_max = 1//10)
         replay!(twin, trace(sim))
-        @test step!(twin; t_until = err.t_entry) == 1 && twin.model.exec.clock.t === 0.3
+        @test step!(twin; t_until = err.t_entry) == 1 && twin.model.executor.clock.t === 0.3
         twin_err = failure(() -> step!(twin))
         @test twin_err.t == err.t && twin_err.cursor == err.cursor
     end
@@ -1011,7 +1011,7 @@ function failures_pointer_twin()
         replay!(sim2, trc)
         step!(sim2; steps = 3, t_end = 5.0)
         @test lifecycle(sim2) === :initialized
-        @test sim2.model.exec.clock.t === 0.3    # the third step's end, off the base ticks
+        @test sim2.model.executor.clock.t === 0.3    # the third step's end, off the base ticks
         cells = logged_cells(sim)
         @test same_trajectory(logged_cells(sim2), retained_part(cells, cells.t .≤ 0.3))
 
@@ -1020,7 +1020,7 @@ function failures_pointer_twin()
         init!(sim4, set(u = (ref = 0.0,)))
         replay!(sim4, trc)
         @test step!(sim4; t_until = 0.3) == 3
-        @test sim4.model.exec.clock.t === 0.3
+        @test sim4.model.executor.clock.t === 0.3
 
         # The range is the recording's steps, so one step past it is cut.
         sim3 = grid()

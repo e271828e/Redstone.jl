@@ -269,7 +269,7 @@ function _test_trim_1()
         # The commit is an `init!` in every respect: the lifecycle, the anchor, the
         # authored state and the root input the solver decided.
         @test lifecycle(sim) === :initialized
-        @test sim.model.exec.clock.t === 0.25 && sim.model.exec.clock.t₀ === 1//4
+        @test sim.model.executor.clock.t === 0.25 && sim.model.executor.clock.t₀ === 1//4
         @test state(sim, "c") === (θ = 0.5, ω = 0.0)
         @test signal(sim, "", :in) === report.solution.u
 
@@ -510,7 +510,7 @@ function _test_trim_1()
         report = @test_logs trim!(model, problem(); t0 = 2.0)
         @test report.converged && isapprox(report.solution.u, 2.0; atol = 1e-9)
         @test abs(report.committed_residuals.b) ≤ 1e-9
-        @test model.exec.clock.t₀ == 2.0
+        @test model.executor.clock.t₀ == 2.0
         sim = Simulation(fed(TimedDecay()); h_max = 1//10)
         report = @test_logs trim!(sim, problem(); t0 = 2.0)
         @test report.converged && isapprox(report.solution.u, 2.0; atol = 1e-9)
@@ -520,10 +520,10 @@ function _test_trim_1()
         # A decimal origin is committed as the rational given, in both forms.
         model = Model(fed(TimedDecay()); h_max = 1//10)
         trim!(model, problem(); t0 = 2//5)
-        @test model.exec.clock.t₀ === 2//5 && model.exec.clock.t === 0.4
+        @test model.executor.clock.t₀ === 2//5 && model.executor.clock.t === 0.4
         sim = Simulation(fed(TimedDecay()); h_max = 1//10)
         trim!(sim, problem(); t0 = 2//5)
-        @test sim.model.exec.clock.t₀ === 2//5 && sim.model.exec.clock.t === 0.4
+        @test sim.model.executor.clock.t₀ === 2//5 && sim.model.executor.clock.t === 0.4
         # From an origin whose parts pass `2^53`, both halves search at the
         # commit's clock, the float nearest the origin, never `Float64(t₀)`
         # an ulp off it: at the guess `u = 0`, `q̇ = -t` exactly.
@@ -538,7 +538,7 @@ function _test_trim_1()
                               tolerances = (b = 1e-9,))
         model = Model(fed(TimedDecay()); h_max = 1//10)
         trim!(model, clocked; t0 = t₀)
-        @test model.exec.clock.t === 1.330442639634298 != Float64(t₀)
+        @test model.executor.clock.t === 1.330442639634298 != Float64(t₀)
         @test first(seen) == (true, -1.330442639634298)
         @test first(value for (nominal, value) in seen if !nominal) == -1.330442639634298
 
@@ -1043,7 +1043,7 @@ function _test_trim_2()
         report = trim!(sim, u_problem(); baseline = pend_base(), t0 = 0.4)
         @test report.converged && report.committed_residuals !== nothing
         @test lifecycle(sim) === :initialized
-        @test sim.model.exec.clock.t === 0.4 && sim.model.exec.clock.t₀ === Rational(0.4) && latest(sim).boundary == 0
+        @test sim.model.executor.clock.t === 0.4 && sim.model.executor.clock.t₀ === Rational(0.4) && latest(sim).boundary == 0
         @test state(sim, "c") === (θ = 0.5, ω = 0.0)      # the problem's condition won
         @test signal(sim, "", :in) === report.solution.u
     end
@@ -1177,7 +1177,7 @@ function _test_trim_2()
         @test abs(report.residuals.torque) ≤ report.tolerances.torque
         @test report.status === :converged
         @test model.consistent
-        @test model.exec.clock.t == 0.25 && model.exec.clock.t₀ == 0.25
+        @test model.executor.clock.t == 0.25 && model.executor.clock.t₀ == 0.25
 
         # No convergence, no commit: a fresh model stays not consistent. The problem is
         # the impossible balance of the no-convergence testset above.

@@ -50,7 +50,7 @@ bind_stepper(algorithm::Scheduled{N}, ::Type{T}, n_x::Int) where {T,N} =
                         Tuple{Float64,Vector{T}}[], Float64[], Int[])
 propose(stepper::ScheduledStepper) = stepper.proposal
 # It estimates nothing, so an infinite proposal stands.
-start!(stepper::ScheduledStepper, model, reach, h_limit) = (copyto!(stepper.x₀, model.exec.xbuf); nothing)
+start!(stepper::ScheduledStepper, model, reach, h_limit) = (copyto!(stepper.x₀, model.executor.xbuf); nothing)
 discontinuity!(stepper::ScheduledStepper) =
     (stepper.algorithm.record && push!(stepper.notices, stepper.attempts); nothing)
 start_point(stepper::ScheduledStepper) = (stepper.x₀, stepper.k₁)
@@ -62,15 +62,15 @@ restore_stepper!(stepper::ScheduledStepper, (proposal, attempts)::Tuple{Float64,
 reset_stepper!(stepper::ScheduledStepper) =
     (stepper.proposal = stepper.algorithm.h; stepper.attempts = 0; nothing)
 function attempt!(stepper::ScheduledStepper, model::Model, h)
-    exec, algorithm = model.exec, stepper.algorithm
-    x, ẋ, (; x₀, k₁, k₂) = exec.xbuf, exec.ẋbuf, stepper
-    t = exec.clock.t
+    executor, algorithm = model.executor, stepper.algorithm
+    x, ẋ, (; x₀, k₁, k₂) = executor.xbuf, executor.ẋbuf, stepper
+    t = executor.clock.t
     ordinal = (stepper.attempts += 1)
     algorithm.record && ordinal > 10_000 && error("the scheduled stub ran past 10 000 attempts")
     algorithm.record && push!(stepper.starts, (ForwardDiff.value(t), copy(x)))
     copyto!(x₀, x)
     evaluate!(model); copyto!(k₁, ẋ)
-    x .= x₀ .+ h .* k₁; exec.clock.t = t + h
+    x .= x₀ .+ h .* k₁; executor.clock.t = t + h
     evaluate!(model); copyto!(k₂, ẋ)
     stepper.xnext .= x₀ .+ (h / 2) .* (k₁ .+ k₂)
     if ordinal in algorithm.rejected || (algorithm.every > 0 && ordinal % algorithm.every == 0)
@@ -589,7 +589,7 @@ function test_seam_protocol()
         init!(model)
         hooks = RecordingHooks(model, 0, Float64[], false)
         steps!(model, 2, hooks)
-        @test hooks.boundaries == [short, Δt] && model.exec.clock.t === Δt
+        @test hooks.boundaries == [short, Δt] && model.executor.clock.t === Δt
         # A retry: the second step is offered `short`, rejected for a hundred
         # times that, and the retry is clamped to the span's rest. The same on a
         # model with localized events, whose loop moves the step's end.
@@ -599,7 +599,7 @@ function test_seam_protocol()
             init!(model)
             hooks = RecordingHooks(model, 0, Float64[], false)
             steps!(model, 2, hooks)
-            @test hooks.boundaries == [short, Δt] && model.exec.clock.t === Δt
+            @test hooks.boundaries == [short, Δt] && model.executor.clock.t === Δt
             @test model.stepper.attempts == 3
         end
         # A localized step's first retry is clamped to the span's end, not to the
@@ -615,7 +615,7 @@ function test_seam_protocol()
                      h_min = 1//2^20, algorithm = Scheduled(1/16; rejected = (1,), factor = 4.0))
         init!(bare)
         integrate!(bare, 1/16)
-        @test bare.stepper.lengths == [1/16] && bare.exec.clock.t === 1/16
+        @test bare.stepper.lengths == [1/16] && bare.executor.clock.t === 1/16
     end
 
     @testset "a localized event that never fires leaves the trajectory bit-identical to the same model without it, under a bound and under a proposal (§10.4, §10.5, D-455)" begin
@@ -634,7 +634,7 @@ function test_seam_protocol()
                 run!(sim; t_end = 3.0)
                 sim
             end
-            @test localized.model.exec.has_localized && !bare.model.exec.has_localized
+            @test localized.model.executor.has_localized && !bare.model.executor.has_localized
             ends = series(bare, reads()).t
             @test any(!=(h), diff(ends))
             @test same_snapshots(logged_cells(localized), logged_cells(bare))
@@ -651,7 +651,7 @@ function test_seam_protocol()
         @test err isa StepError{NonfiniteState}
         @test err.cause.value == Inf && err.cause.t == 3/8
         @test err.cursor == CursorFrame("r", :none, :integrate, 0, 1)
-        @test all(isfinite, model.exec.xbuf)       # the trial never reached the state buffer
+        @test all(isfinite, model.executor.xbuf)       # the trial never reached the state buffer
         @test CursorFrame("r", :x_deriv, :integrate, 2, 1) != CursorFrame("r", :x_deriv, :integrate, 2, 2)
     end
 
@@ -688,7 +688,7 @@ function test_seam_protocol()
             model = Model(Group((; r = BareRamp())); h_max = 1//8, h_min = 1//32, algorithm = Scheduled(proposal))
             init!(model; t0 = 1.0)
             steps!(model, 4)
-            @test model.stepper.lengths == fill(1/32, 4) && model.exec.clock.t == 1.125
+            @test model.stepper.lengths == fill(1/32, 4) && model.executor.clock.t == 1.125
         end
         model = Model(Group((; r = BareRamp())); h_max = 1//8, h_min = 1//32, algorithm = Scheduled(NaN))
         init!(model; t0 = 1.0)
@@ -704,7 +704,7 @@ function test_seam_protocol()
         init!(model)
         steps!(model, 3)
         @test model.stepper.attempts == 4 && model.stepper.lengths[1] == 1/2^20
-        @test model.exec.clock.t == 1/8
+        @test model.executor.clock.t == 1/8
         # An infinite proposal asks for all it may have, and takes the span.
         model = Model(ticked(); h_max = 1, h_min = 1//2^20, algorithm = Scheduled(Inf))
         init!(model)

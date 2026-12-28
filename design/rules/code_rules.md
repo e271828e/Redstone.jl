@@ -328,7 +328,7 @@ rulings behind them are `design/reports/20260923_naming_inventory/README.md`.
   parameter holding a per-kind method family's dispatch value, fixed once
   per family across every file extending it (`d` for a diagnostic kind, `b`
   for a binding);
-- **abbreviations are a roster**: `sim`, `exec`, `comp`, `decl`/`decls`,
+- **abbreviations are a roster**: `sim`, `comp`, `decl`/`decls`,
   `diags`, `conns`, `addr`/`addrs`, `ci`, `act` (activation), `fn` (a
   declaration, stage, guard or handler passed by value), `io`, `err` (a
   caught exception, always `catch err`), `dev` (a device; `device` is its

@@ -82,7 +82,7 @@ function run_step!(model::Model, hooks::StepHooks, land_at::Float64, continued::
         # before the drain, so a step that cannot run applies no input
         position.i > position.steps && _open_span!(model, position.due)
         model.steps += 1
-        _phase!(model.exec.cursor, :drain)
+        _phase!(model.executor.cursor, :drain)
         wrote = step_start!(hooks)
         wrote && discontinuity!(model.stepper)
         model.fresh = continued && !wrote
@@ -93,8 +93,8 @@ end
 # Design: §10.5, §13.4, D-572.
 """Throw the `ClockLimit` of a boundary at the exact `instant` that the clock cannot reach."""
 @noinline function _refuse_boundary(model::Model, reason::Symbol, instant)
-    _phase!(model.exec.cursor, :integrate)
-    refuse(ClockLimit(reason = reason, t = _seconds(model.exec.clock.t), instant = instant))
+    _phase!(model.executor.cursor, :integrate)
+    refuse(ClockLimit(reason = reason, t = _seconds(model.executor.clock.t), instant = instant))
 end
 
 # --- the position in the schedule (§10.5) ---------------------------------------
@@ -102,8 +102,8 @@ end
 # Design: §10.5, D-445, D-572, D-577, D-578.
 """Put the position at the start of the span from `start` to the next due instant."""
 function _open_span!(model::Model, start::Int)
-    (; position, exec) = model
-    clock, rows = exec.clock, model.deployment.schedule.rows
+    (; position, executor) = model
+    clock, rows = executor.clock, model.deployment.schedule.rows
     fixed = propose(model.stepper) === nothing
     # with nothing discrete, a fixed step is a span of its own and an adaptive span has no end
     due = !isempty(rows) ? _next_due(rows, start) : fixed ? start + 1 : typemax(Int)
@@ -130,8 +130,8 @@ end
 # step's to refuse, as in the run, and none is skipped.
 """Recover the position from the clock, for the doors that set the clock."""
 function _place!(model::Model)
-    (; position, exec) = model
-    clock, rows = exec.clock, model.deployment.schedule.rows
+    (; position, executor) = model
+    clock, rows = executor.clock, model.deployment.schedule.rows
     t = _seconds(clock.t)
     before = max(0, _last_before(clock, t, 0, 1, 1))
     _open_span!(model, isempty(rows) ? before : _last_due(rows, before))
@@ -170,8 +170,8 @@ end
 # step's latest end, which no substep after a `t*` passes.
 """Take the substeps of one step, and return whether `settled!` asked to end the run."""
 function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
-    (; exec, position) = model
-    clock, rows = exec.clock, model.deployment.schedule.rows
+    (; executor, position) = model
+    clock, rows = executor.clock, model.deployment.schedule.rows
     fixed = propose(model.stepper) === nothing
     # `target` is the end that moves the position on once a boundary stands there
     target = oftype(clock.t, fixed ? _step_end(clock, position) : position.t_due)
@@ -179,7 +179,7 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
         position.start, position.i, position.due - position.start, position.steps))
     if fixed
         t_limit = _crosses(clock, target, land_at) ? oftype(target, land_at) : target
-        step_length = exec.has_localized ? _fixed_length(clock, position) : 0.0
+        step_length = executor.has_localized ? _fixed_length(clock, position) : 0.0
     else
         t_limit, step_length = target, 0.0
     end
@@ -206,7 +206,7 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
                 t_limit, land_at, step_length = t_end, Inf, _seconds(h)
             end
         end
-        clock.t = exec.has_localized ?
+        clock.t = executor.has_localized ?
             _localize!(model, t, h, t_end, step_length, localizations) : t_end
         closes = clock.t == t_end
         closes && t_end == target && (position.i += 1)
@@ -244,10 +244,10 @@ Return the `t*` of the earliest event over the substep of length `h` from `t`, i
 in `xbuf`, or `t_end` where none localizes. `localizations` counts the step's earlier `t*`.
 """
 function _localize!(model::Model, t, h, t_end, step_length::Float64, localizations::Int)
-    exec, stepper, events = model.exec, model.stepper, model.exec.events
+    executor, stepper, events = model.executor, model.stepper, model.executor.events
     (; triggered, σ, σ0, σ1) = events
     # The arrival sweep at the substep's end, on the raw state (§10.4).
-    _phase!(exec.cursor, :arrival)
+    _phase!(executor.cursor, :arrival)
     _sample_guards!(model)
     copyto!(σ1, σ)
     # The trigger, a directional edge (§2.3, §10.4).
@@ -270,23 +270,23 @@ function _localize!(model::Model, t, h, t_end, step_length::Float64, localizatio
     end
 
     # The θ = 0 validation at xₙ, the start of the last attempt (§10.2, §10.4).
-    copyto!(exec.xbuf, first(start_point(stepper)))
-    exec.clock.t = t
-    _phase!(exec.cursor, :validation)
+    copyto!(executor.xbuf, first(start_point(stepper)))
+    executor.clock.t = t
+    _phase!(executor.cursor, :validation)
     _sample_guards!(model)
     copyto!(σ0, σ)
     for i in eachindex(triggered)
         triggered[i] &= σ0[i] < 0
     end
-    copyto!(exec.xbuf, end_point(stepper))
+    copyto!(executor.xbuf, end_point(stepper))
     any(triggered) || return t_end
 
     # ẋₙ₊₁, paid only past a validated trigger (§10.4). It stays in `ẋbuf`
     # through the trials, since only the flow writes it, as xₙ₊₁ stays in the
     # stepper's `end_point`.
-    exec.clock.t = t + h
-    _phase!(exec.cursor, :arrival)
-    evaluate!(exec)
+    executor.clock.t = t + h
+    _phase!(executor.cursor, :arrival)
+    evaluate!(executor)
 
     # The boundary fires at the earliest validated crossing (§10.4).
     θ★ = 1.0
@@ -299,10 +299,10 @@ function _localize!(model::Model, t, h, t_end, step_length::Float64, localizatio
     if θ★ ≥ 1.0 || t★ ≥ t_end
         # The crossing is the substep's end (§10.4, D-446). `t + h` can fall an ulp
         # short of `t_end`, or `t★` round onto it.
-        copyto!(exec.xbuf, end_point(stepper))
+        copyto!(executor.xbuf, end_point(stepper))
         return t_end
     end
-    dense!(stepper, exec.xbuf, exec.ẋbuf, θ★, h)
+    dense!(stepper, executor.xbuf, executor.ẋbuf, θ★, h)
     t★
 end
 
@@ -320,9 +320,9 @@ end
 # Design: §10.4.
 """Sweep the continuous entries and sample every guard at the buffer and the clock as they stand."""
 function _sample_guards!(model::Model)
-    exec = model.exec
-    exec.bodies.sweep_1(); exec.bodies.sweep_2()
-    _walk(exec.events.guards)
+    executor = model.executor
+    executor.bodies.sweep_1(); executor.bodies.sweep_2()
+    _walk(executor.events.guards)
     nothing
 end
 
@@ -333,7 +333,7 @@ Root-find event `i`'s crossing by ITP (Oliveira & Takahashi 2020) over trial
 evaluations, and return the `θ` of the final bracket's holding end.
 """
 function _crossing(model::Model, i::Int, σ₀::Float64, σ₁::Float64, t, h, step_length::Float64)
-    (; exec, stepper, deployment) = model
+    (; executor, stepper, deployment) = model
     # The stop is a width in time (§10.4, D-446). Past 1 in θ no trial runs, and
     # the crossing folds into the substep's end.
     abstol = deployment.localization_abstol
@@ -358,11 +358,11 @@ function _crossing(model::Model, i::Int, σ₀::Float64, σ₁::Float64, t, h, s
         # project into the minmax radius
         θ = abs(θ_trunc - θ_mid) ≤ radius ? θ_trunc : θ_mid - direction * radius
         (lo < θ < hi) || (θ = θ_mid)
-        _phase!(exec.cursor, :trial, j + 1)   # the trial ordinal, from 1 (§13.4)
-        dense!(stepper, exec.xbuf, exec.ẋbuf, θ, h)
-        exec.clock.t = t + θ * h
+        _phase!(executor.cursor, :trial, j + 1)   # the trial ordinal, from 1 (§13.4)
+        dense!(stepper, executor.xbuf, executor.ẋbuf, θ, h)
+        executor.clock.t = t + θ * h
         _sample_guards!(model)
-        σθ = exec.events.σ[i]
+        σθ = executor.events.σ[i]
         σθ ≥ 0 ? (hi = θ; σhi = σθ) : (lo = θ; σlo = σθ)
         j += 1
     end

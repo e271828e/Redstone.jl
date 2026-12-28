@@ -149,11 +149,11 @@ mutable struct Simulation{M<:Model{Float64},ST<:SignalTable}
         (@atomic :acquire model.claimed) && push!(diags, _claimed(:Simulation))
         refuse_any(diags)
         (@atomicreplace model.claimed false => true).success || refuse(_claimed(:Simulation))
-        table = model.exec.table
+        table = model.executor.table
         run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
                   nothing, Float64[], nothing, nothing, 0, nothing, false)
         ST = typeof(table)
-        new{M,ST}(model, DataPlane{ST}(model.exec),
+        new{M,ST}(model, DataPlane{ST}(model.executor),
                   Control(Float64(join_timeout)), run)
     end
 end
@@ -321,7 +321,7 @@ end
 """The advance's `StopPolicy`, or a thrown `DiagnosticError`."""
 function _bind_policy(sim::Simulation, t_end, ignore_stop_requests, site::Symbol)
     bound = _t_bound(sim, t_end, site)
-    StopPolicy(bound, _ignored_requests(sim.model.exec.act.layout, ignore_stop_requests; site))
+    StopPolicy(bound, _ignored_requests(sim.model.executor.act.layout, ignore_stop_requests; site))
 end
 
 # Design: §11.3, §12.6, §13.4, §13.6, Appendix B, D-223, D-317, D-527, D-541.
@@ -422,7 +422,7 @@ _record(sim::Simulation, policy::StopPolicy, source::TerminationSource,
 # The requester roster is index-aligned with the `StopFlag` block.
 """The first honoured requester holding in the latest snapshot, or `nothing`."""
 function _stop_hit(sim::Simulation, ignored::Vector{String})
-    requesters = sim.model.exec.act.layout.requesters
+    requesters = sim.model.executor.act.layout.requesters
     isempty(requesters) && return nothing
     snapshot = _published(sim)
     flags = getfield(snapshot.table.blocks, STOP_FLAG_KEY)
@@ -473,14 +473,14 @@ Base.@nospecializeinfer function _recording(sim::Simulation, call::Symbol, trace
     trace_switch isa Bool || push!(diags, ArgumentInvalid(call = call, reason = :range,
         argument = :trace, value = trace_switch, text =
         "`trace` must be true or false — §11.5's trace kill switch, got $(repr(trace_switch))"))
-    blocks = sim.model.exec.table.blocks
+    blocks = sim.model.executor.table.blocks
     ranges, labels = _whole_ranges(blocks), Symbol[]
     if log_signals isa Reads
         reader, refusals = _resolve_reads(log_signals, sim.model.deployment.build, Float64;
                                           source = :table)
         append!(diags, refusals)
         isempty(refusals) &&
-            (ranges = _selected_ranges(sim.model.exec.act.layout, blocks, reader.entries))
+            (ranges = _selected_ranges(sim.model.executor.act.layout, blocks, reader.entries))
         labels = log_signals.labels
     else
         log_signals isa Bool || invalid(:log_signals, log_signals,
@@ -554,7 +554,7 @@ reason `:reservation` when the system refuses it.
 """
 function _reserve_log(sim::Simulation, call::Symbol, recording::Recording)
     try
-        _mapped_log(sim.model.exec.table, recording,
+        _mapped_log(sim.model.executor.table, recording,
                     String[writer.who for writer in sim.data_plane.writers])
     catch err
         err isa SystemError || err isa OverflowError || err isa OutOfMemoryError || rethrow()
@@ -582,7 +582,7 @@ function _reserve_trace(sim::Simulation, call::Symbol, recording::Recording,
                         inherited::Vector{Pair{String,Vector{Symbol}}})
     recording.trace || return nothing
     try
-        RunTrace(sim.model.exec.act.layout, vcat(inherited, _writer_schemas(sim.data_plane)), length(inherited))
+        RunTrace(sim.model.executor.act.layout, vcat(inherited, _writer_schemas(sim.data_plane)), length(inherited))
     catch err
         err isa SystemError || err isa OutOfMemoryError || rethrow()
         _refuse_trace(call)
@@ -636,8 +636,8 @@ the model and publish, `inherited` and `feed` an attached recording's schemas an
 function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::Recording,
                 boundary::Int, land_at::Vector{Float64}, last_drain::Union{Nothing,Float64},
                 inherited = NO_SCHEMAS, feed = nothing)
-    plane, table = sim.data_plane, sim.model.exec.table
-    _compile_chunks!(sim.model.exec)
+    plane, table = sim.data_plane, sim.model.executor.table
+    _compile_chunks!(sim.model.executor)
     @lock plane.claimedby.lock begin
         run_log = _reserve_log(sim, op, recording)
         run_trace = _reserve_trace(sim, op, recording, inherited)
@@ -877,7 +877,7 @@ function overlay!(sim::Simulation, condition = set(); trace = true, @nospecializ
     _assert_lifecycle(sim, :overlay!, REST_LEGAL)
     recording = _recording(sim, :overlay!, trace, log_signals, log_status, log_every, log_max)
     plan = resolve_condition(condition, sim.model.deployment.build, Float64;
-                             base = _held_stores(sim.model.exec))   # the refusals precede every write
+                             base = _held_stores(sim.model.executor))   # the refusals precede every write
     # the settling re-publishes the run's last ordinal
     _open!(hooks -> overlay!(sim.model, plan; hooks), sim, :overlay!, recording,
            sim.run.boundary - 1, sim.run.land_at, sim.run.last_drain)
@@ -1049,7 +1049,7 @@ Compile `trc` into a `ReplayFeed` against this layout, placed past the drains th
 `from` has seen, or throw a `DiagnosticError` of its refusals.
 """
 function _compile_feed(sim::Simulation, trc::Trace, from::Checkpoint = trc.header)
-    faces = Symbol[f for (f, _) in sim.model.exec.act.layout.root_inputs]
+    faces = Symbol[f for (f, _) in sim.model.executor.act.layout.root_inputs]
     diags = Diagnostic[]
     _check_checkpoint!(diags, sim.model, trc.header.state)
     from === trc.header || _check_checkpoint!(diags, sim.model, from.state)
@@ -1061,7 +1061,7 @@ function _compile_feed(sim::Simulation, trc::Trace, from::Checkpoint = trc.heade
         what = :clock, name = :t, expected = (trc.header.state.t, trc.last_boundary), found = t))
     _check_schemas!(diags, faces, trc.schemas)
     refuse_any(diags)
-    writers = Writer[Writer(sim.model.exec, tag, schema) for (tag, schema) in trc.schemas]
+    writers = Writer[Writer(sim.model.executor, tag, schema) for (tag, schema) in trc.schemas]
     records = _compile_records!(diags, writers, trc)
     refuse_any(diags)
     last_drain = something(trc.last_drain, -Inf)
@@ -1323,7 +1323,7 @@ function run!(sim::Simulation; pace = Inf, margin = 0.004, lead = 0.01, t_end = 
     policy = _bind_policy(sim, t_end, ignore_stop_requests, :run!)
     # A `:replay` run is bounded by the recording, so the warning would be false
     # there (D-218).
-    requesters = sim.model.exec.act.layout.requesters
+    requesters = sim.model.executor.act.layout.requesters
     mode(sim) === :live && isinf(policy.t_end) && all(r -> r.path in policy.ignored, requesters) &&
         report_cell!(_loop_writer(sim.data_plane).diag, UnboundedRun(policy.t_end, copy(policy.ignored)))
     @atomic sim.control.stop_source = nothing
@@ -1339,7 +1339,7 @@ end
 # Callers skip it on an errored exit, which leaves the recording attached.
 """Detach the recording once the run has reached its end."""
 function _settle_mode!(sim::Simulation)
-    run, clock = sim.run, sim.model.exec.clock
+    run, clock = sim.run, sim.model.executor.clock
     feed = run.feed
     feed === nothing && return nothing
     _halts!(feed, clock.t, _origin_clock(clock.t₀)) && (run.feed = nothing)
@@ -1686,7 +1686,7 @@ function _advance!(sim::Simulation, policy::StopPolicy, steps::Int, t_halt::Floa
                    pacer::Union{Nothing,Pacer})
     plane, control, model, run = sim.data_plane, sim.control, sim.model, sim.run
     (; t_end, ignored) = policy
-    clock, trc, feed, land_at = model.exec.clock, run.trace, run.feed, run.land_at
+    clock, trc, feed, land_at = model.executor.clock, run.trace, run.feed, run.land_at
     t₀, last_step = _origin_clock(clock.t₀), _steps_past(model.steps, steps)
     hooks = LoopHooks(sim, pacer, ignored)   # one per advance (D-317)
     rostered = !isempty(plane.roster)
@@ -1814,7 +1814,7 @@ function step!(sim::Simulation; steps = nothing, t_plus = nothing, t_until = not
                t_end = Inf, ignore_stop_requests = ())
     _assert_lifecycle(sim, :step!, ADVANCE_LEGAL)
     model = sim.model
-    t, t₀ = model.exec.clock.t, _origin_clock(model.exec.clock.t₀)
+    t, t₀ = model.executor.clock.t, _origin_clock(model.executor.clock.t₀)
     # own keywords first, then the policy, then the write
     count(!isnothing, (steps, t_plus, t_until)) ≤ 1 ||
         refuse(ArgumentInvalid(call = :step!, reason = :both_given, text =
@@ -2066,7 +2066,7 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
                                                     binding = _typename(binding(_handle(entry)))))
     end
     claim = is_input(new_binding) ?
-        _claim(plane, sim.model.exec.act.layout, new_binding, _typename(dev)) : Symbol[]
+        _claim(plane, sim.model.executor.act.layout, new_binding, _typename(dev)) : Symbol[]
     claim_diags = Diagnostic[]
     for face in claim                                 # claims: face exclusivity
         haskey(plane.claimedby.incumbents, face) && push!(claim_diags, ClaimConflict(
@@ -2078,17 +2078,17 @@ function attach!(sim::Simulation, dev::AbstractDevice, new_binding::AbstractBind
         _compile_binding_reads(reads(new_binding), typeof(new_binding),
                                sim.model.deployment.build) : nothing
     device_id = plane.next_id
-    writer = Writer(sim.model.exec, "device $device_id ($(_typename(dev)))", claim; is_device = true)
-    hazard = HazardSlot{typeof(sim.model.exec.table)}(nothing)   # scanned for the simulation's life
+    writer = Writer(sim.model.executor, "device $device_id ($(_typename(dev)))", claim; is_device = true)
+    hazard = HazardSlot{typeof(sim.model.executor.table)}(nothing)   # scanned for the simulation's life
     handle = DeviceHandle(new_binding, writer, plane.claimedby, sim.control, plane.published, hazard,
-                          _blank_snapshot(sim.model.exec.table, sim.model.deployment.build, 0),
+                          _blank_snapshot(sim.model.executor.table, sim.model.deployment.build, 0),
                           gatherer, sim.model.deployment.build.structure,
-                          sim.model.exec.act.layout, sim.control.counter, false, nothing)
+                          sim.model.executor.act.layout, sim.control.counter, false, nothing)
     entry = RosterEntry(dev, device_id, required, handle)
     # Gated again, since a run may have opened while `claims` or `reads` ran.
     @lock plane.claimedby.lock begin
         _assert_lifecycle(sim, :attach!, ROSTER_LEGAL)
-        reclaim!(plane, sim.model.exec, RosterEntry[plane.roster; entry])
+        reclaim!(plane, sim.model.executor, RosterEntry[plane.roster; entry])
         push!(plane.hazards, hazard)
         @atomic :release handle.abandoned = _old_task(plane, dev)
         plane.next_id += 1                 # a rejected attach consumes no id
@@ -2131,7 +2131,7 @@ function detach!(sim::Simulation, dev::AbstractDevice)
         slot === nothing && refuse(NotAttached(device = _typename(dev),
                                                roster = [_who(e) for e in plane.roster]))
         handle = plane.roster[slot].handle
-        reclaim!(plane, sim.model.exec, deleteat!(copy(plane.roster), slot))
+        reclaim!(plane, sim.model.executor, deleteat!(copy(plane.roster), slot))
         @atomic :release handle.detached = true   # D-244
     end
     nothing
@@ -2189,7 +2189,7 @@ function stage!(sim::Simulation, writes::Vararg{Pair,N}) where {N}
     # The roster's lock from the read of the writer to the merge (D-498): a
     # roster change on another task recompiles the writer and replaces its cell.
     @lock plane.claimedby.lock stage_writes!(_harness_writer(plane), writes, plane.claimedby,
-                                             sim.model.exec.act.layout)
+                                             sim.model.executor.act.layout)
     nothing
 end
 
@@ -2203,7 +2203,7 @@ under a feed, and return whether a batch reached the table.
 """
 function drain!(sim::Simulation)
     writers, run = sim.data_plane.writers, sim.run
-    trc, feed, t = run.trace, run.feed, sim.model.exec.clock.t
+    trc, feed, t = run.trace, run.feed, sim.model.executor.clock.t
     # ahead of every record, since a trace's records never pass its last drain (§11.5)
     run.last_drain = t
     wrote = false
@@ -2238,7 +2238,7 @@ out, and report them at the clock where it halted.
 """
 function _discard_late_staging!(sim::Simulation)
     sim.run.feed === nothing && return nothing
-    foreach(writer -> _discard_staged!(writer, sim.model.exec.clock.t, true), sim.data_plane.writers)
+    foreach(writer -> _discard_staged!(writer, sim.model.executor.clock.t, true), sim.data_plane.writers)
 end
 
 # Design: §9.8, §10.3, §11.2, §11.8, §12.3, D-193, D-230, D-317, D-540.
@@ -2248,9 +2248,9 @@ end
 function publish!(sim::Simulation, pacer::Union{Nothing,Pacer} = nothing)
     plane, control, run = sim.data_plane, sim.control, sim.run
     snapshot = plane.pool[plane.next_pooled]
-    snapshot.t, snapshot.boundary = sim.model.exec.clock.t, run.boundary
+    snapshot.t, snapshot.boundary = sim.model.executor.clock.t, run.boundary
     snapshot.counter = control.counter + 1  # the loop is the counter's only writer, so no lock
-    capture_table!(snapshot.table, sim.model.exec.table)
+    capture_table!(snapshot.table, sim.model.executor.table)
     snapshot.status = FrameworkStatus(_status!(snapshot.status.writers, sim),
                                       PacerStatus(pacer))
     run.boundary += 1
@@ -2569,7 +2569,7 @@ function trace(sim::Simulation)
     # a run of no step keeps the drain that its header has seen
     last_drain = sim.model.steps == 0 ? nothing : sim.run.last_drain
     Trace(_detach(trc.header), copy(trc.schemas),
-          _decoded_batches(trc, sim.model.exec.act.layout), copy(trc.end_times), last_drain,
+          _decoded_batches(trc, sim.model.executor.act.layout), copy(trc.end_times), last_drain,
           _published(sim).t)
 end
 

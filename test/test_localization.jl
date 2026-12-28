@@ -14,7 +14,7 @@ mutable struct RecordingHooks{M} <: StepHooks
 end
 step_start!(hooks::RecordingHooks) = (hooks.starts += 1; false)
 settled!(hooks::RecordingHooks) =
-    (push!(hooks.boundaries, hooks.model.exec.clock.t); hooks.abandon)
+    (push!(hooks.boundaries, hooks.model.executor.clock.t); hooks.abandon)
 
 # Resets where `level` falls to its state. Its derivative is undefined past 0.2,
 # which a Heun step from 0 ends beyond with neither stage there.
@@ -281,7 +281,7 @@ function test_localization()
             times = series(whole, reads()).t
             @test 0 < latest(halted).t === times[2] < times[3] < 0.35
             @test series(restored, reads()).t == times[2:end]
-            @test restored.model.exec.xbuf == whole.model.exec.xbuf
+            @test restored.model.executor.xbuf == whole.model.executor.xbuf
         end
     end
 
@@ -416,7 +416,7 @@ function test_localization()
         # Events are outside every non-nominal executable set, so the step loop's
         # fast-path key is off: the bare step, no arrival machinery, no reset.
         dual_model = Model(single(Bouncer(1.0, 0.315)), D8; h_max = 1//10)
-        @test !dual_model.exec.has_localized
+        @test !dual_model.executor.has_localized
         init!(dual_model)
         steps!(dual_model, 5)                 # `run!` to 0.5
         @test ForwardDiff.value(state(dual_model, "c").q) ≈ 0.5 rtol = 1e-12
@@ -506,7 +506,7 @@ function test_localization()
         hooks = RecordingHooks(model, 0, Float64[], true)
         @test step!(model, hooks) === true
         @test hooks.boundaries == [t_star]
-        @test model.exec.clock.t == t_star
+        @test model.executor.clock.t == t_star
         @test state(model, "src").q ≈ t_star atol = 1e-12
         @test modes(model, "s").count == 1
         # The state there is one to take, and the next call opens a new step that

@@ -38,8 +38,8 @@ recorded_faces(trc, batch::TraceBatch) =
 # The root-input cells a checkpoint's table holds, face by face, read through the
 # layout's addresses: the values the header records (§11.5, D-038).
 table_inputs(sim, cp::Checkpoint) =
-    Pair{Symbol,Any}[f => gather_cell(cp.state.table, sim.model.exec.act.layout.addr[("", f)])
-                     for (f, _) in sim.model.exec.act.layout.root_inputs]
+    Pair{Symbol,Any}[f => gather_cell(cp.state.table, sim.model.executor.act.layout.addr[("", f)])
+                     for (f, _) in sim.model.executor.act.layout.root_inputs]
 
 function trace_recording()
     @testset "one sparse record per drained batch, against the writer's schema (§11.5, D-176)" begin
@@ -268,7 +268,7 @@ function trace_storage()
         @test length(sim.run.trace.pages) == 1 &&
               sim.run.trace.used == sim.run.trace.page_bytes == 13_616 * 77 + 2 * 72
         # the page's floor sizes a record as the write does
-        @test Redstone._largest_record(Redstone._face_types(sim.model.exec.act.layout, all_faces)) == 77
+        @test Redstone._largest_record(Redstone._face_types(sim.model.executor.act.layout, all_faces)) == 77
         # the later page is mapped too, and counted with the log's bytes
         @test mapped_rise(() -> append!(expected, record_kinds!(sim, [[:b]]))) ==
               sim.run.trace.page_bytes
@@ -322,7 +322,7 @@ function trace_storage()
         step!(target; steps = 2)
         hooks = LoopHooks(target, nothing, String[])
         step_start!(hooks)
-        target.model.exec.clock.t = 0.3
+        target.model.executor.clock.t = 0.3
         @test allocated_bytes(step_start!, hooks) == 0
         @test trace(target).batches == recording.batches[1:4]
     end
@@ -1626,7 +1626,7 @@ retimed(state::ModelState, t) =
 function assert_unwritten(sim, before::Checkpoint)
     after = checkpoint(sim)
     @test after.state.x == before.state.x && after.state.s == before.state.s && after.state.m == before.state.m
-    @test after.state.prior == before.state.prior && sim.model.exec.events.last == before.state.prior
+    @test after.state.prior == before.state.prior && sim.model.executor.events.last == before.state.prior
     @test same_table(after.state.table, before.state.table)
     @test (after.state.t, after.boundary, after.state.t₀, after.land_at, after.last_drain) ==
           (before.state.t, before.boundary, before.state.t₀, before.land_at, before.last_drain)
@@ -1774,7 +1774,7 @@ function trace_checkpoints()
             @test lifecycle(abandoned) === :errored
             @test termination(abandoned).source isa LoopError
             @test latest(abandoned).t === 0.2
-            @test (abandoned.model.exec.clock.t == 0.3) == at_end    # the third step's
+            @test (abandoned.model.executor.clock.t == 0.3) == at_end    # the third step's
             d = carried(@test_throws DiagnosticError{ServiceLifecycle} checkpoint(abandoned))
             @test d.op === :checkpoint && d.status === :errored
             d = carried(@test_throws DiagnosticError{ServiceLifecycle} linearize(abandoned, taps()))
@@ -1917,7 +1917,7 @@ function trace_checkpoints()
         d = only(diagnostics(failure(() -> restore!(wider, cp))))
         @test d isa CheckpointMismatch && d.what === :layout
         @test d.path == "c" && d.name === :x && d.expected === pendulum_x && d.found === clocked_x
-        @test wider.model.exec.xbuf == [0.0, 0.0, 0.0] && wider.model.steps == 0
+        @test wider.model.executor.xbuf == [0.0, 0.0, 0.0] && wider.model.steps == 0
         replayed = Simulation(fed(ClockedPendulum(), "u"); h_max = 1//10)
         d = only(diagnostics(failure(() -> replay!(replayed, trace(source)))))
         @test d isa CheckpointMismatch && d.name === :x && lifecycle(replayed) === :built
@@ -2011,7 +2011,7 @@ function trace_checkpoints()
         @test state(twin, "c") == state(dual, "c")
         # The executor's method is typed by scalar, so a `D8` state never
         # enters a `Float64` executor.
-        @test_throws MethodError _restore_state!(low_high.model.exec, dual_state)
+        @test_throws MethodError _restore_state!(low_high.model.executor, dual_state)
     end
 
     @testset "`checkpoint` and `restore!` on a model: the state alone, and a standalone state entering a simulation (§12.6, D-319)" begin

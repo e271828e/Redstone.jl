@@ -526,15 +526,15 @@ struct CellRead{A}
     addr::A
 end
 
-_read(entry::BufferRead, exec::Executor) =
-    reconstruct(entry.type, entry.deriv ? exec.ẋbuf : exec.xbuf, entry.offset)
-function _read(entry::StoreRead, exec::Executor)
-    stored = _store_refs(exec, entry.store)[entry.ci][]
+_read(entry::BufferRead, executor::Executor) =
+    reconstruct(entry.type, entry.deriv ? executor.ẋbuf : executor.xbuf, entry.offset)
+function _read(entry::StoreRead, executor::Executor)
+    stored = _store_refs(executor, entry.store)[entry.ci][]
     _walk_steps(stored isa NamedTuple ? getfield(stored, entry.field) : stored, entry.chain)
 end
 @inline _read(entry::CellRead, table::SignalTable) = gather_cell(table, entry.addr)
-_read(entry::CellRead, exec::Executor) = _read(entry, exec.table)
-_store_refs(exec::Executor, store::Symbol) = store === :s ? exec.sstores : exec.mstores
+_read(entry::CellRead, executor::Executor) = _read(entry, executor.table)
+_store_refs(executor::Executor, store::Symbol) = store === :s ? executor.sstores : executor.mstores
 
 # Design: §14.4.
 # The entries bake one activation's offsets and types, so `T` must match the
@@ -548,7 +548,7 @@ end
 # Design: D-488.
 # Every entry is walked as data, so a new read set compiles nothing.
 """The labeled values `reader` reads on `holder`, an executor or a nominal table."""
-gather_reads(reader::Reader{T}, exec::Executor{T}) where {T} = _gather_entries(reader, exec)
+gather_reads(reader::Reader{T}, executor::Executor{T}) where {T} = _gather_entries(reader, executor)
 gather_reads(reader::Reader{Float64}, table::SignalTable) = _gather_entries(reader, table)
 gather_reads(::Reader{T}, ::Executor{S}) where {T,S} = _activation_mismatch("reader", T, S)
 

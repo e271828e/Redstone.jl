@@ -23,23 +23,23 @@ function continuous_skeleton()
 
     @testset "a simulation owns one executor, and it is the one the loop runs (§9.2, §9.7)" begin
         sim = Simulation(feedback_model(); h_max = 1//100)
-        exec = sim.model.exec
-        @test exec isa Executor{Float64}
+        executor = sim.model.executor
+        @test executor isa Executor{Float64}
         @test sim.model isa Model{Float64}
-        @test exec.act === activation(sim.model.deployment.build, Float64)  # the activation it was compiled from
-        for name in keys(exec.bodies)                     # the loop's bodies, not a re-derivation
-            @test phase_bodies(sim)[name] === exec.bodies[name]
+        @test executor.act === activation(sim.model.deployment.build, Float64)  # the activation it was compiled from
+        for name in keys(executor.bodies)                     # the loop's bodies, not a re-derivation
+            @test phase_bodies(sim)[name] === executor.bodies[name]
         end
 
         # The evaluation entry points are the executor's; the `Simulation` forms
         # delegate to the one executor it owns, buffers and all.
         init!(sim, set(u = (ref = 0.5,)))
         evaluate!(sim.model)
-        ẋ = copy(exec.ẋbuf)
-        fill!(exec.ẋbuf, 0.0)
-        evaluate!(exec)
-        @test exec.ẋbuf == ẋ
-        @test allocated_bytes(evaluate!, exec) == 0
+        ẋ = copy(executor.ẋbuf)
+        fill!(executor.ẋbuf, 0.0)
+        evaluate!(executor)
+        @test executor.ẋbuf == ẋ
+        @test allocated_bytes(evaluate!, executor) == 0
     end
 
     @testset "gate 1: stepping does not allocate (§9.8)" begin

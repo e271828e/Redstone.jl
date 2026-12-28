@@ -614,15 +614,15 @@ end
 
 # Design: §9.8, §14.4.
 """Write `plan` into the executor, the model or the simulation, dispatching per write."""
-function apply!(exec::Executor{T}, plan::ConditionPlan{T}) where {T}
+function apply!(executor::Executor{T}, plan::ConditionPlan{T}) where {T}
     for (offset, v) in plan.xs
-        flatten!(exec.xbuf, offset, v)
+        flatten!(executor.xbuf, offset, v)
     end
     for (store, ci, v) in plan.stores
-        (store === :s ? exec.sstores : exec.mstores)[ci][] = v
+        (store === :s ? executor.sstores : executor.mstores)[ci][] = v
     end
     for (addr, v) in plan.inputs
-        scatter_cell!(exec.table, addr, v)
+        scatter_cell!(executor.table, addr, v)
     end
     nothing
 end
@@ -633,12 +633,12 @@ apply!(::Executor{S}, ::ConditionPlan{T}) where {S,T} =
 # Design: §14.4, §14.6.
 """
 Resolve `condition` and write it over the declared defaults into a service's
-scratch `exec`, or throw before any write, `op` the service a refusal names.
+scratch `executor`, or throw before any write, `op` the service a refusal names.
 """
-function _establish_condition!(exec::Executor{T}, condition, build::Build, op::Symbol) where {T}
+function _establish_condition!(executor::Executor{T}, condition, build::Build, op::Symbol) where {T}
     plan = resolve_condition(condition, build, T)
     assert_total(plan, build.structure, op)
-    establish_defaults!(exec.xbuf, exec.sstores, exec.mstores, build.structure.components,
-                        exec.act.decls)
-    apply!(exec, plan)
+    establish_defaults!(executor.xbuf, executor.sstores, executor.mstores, build.structure.components,
+                        executor.act.decls)
+    apply!(executor, plan)
 end

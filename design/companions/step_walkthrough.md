@@ -74,7 +74,7 @@ hit && (requester = _stop_hit(sim, ignored))
 position = model.position
 position.i > position.steps && _open_span!(model, position.due)
 model.steps += 1
-_phase!(model.exec.cursor, :drain)
+_phase!(model.executor.cursor, :drain)
 wrote = step_start!(hooks)
 wrote && discontinuity!(model.stepper)
 model.fresh = continued && !wrote
@@ -141,7 +141,7 @@ target = oftype(clock.t, fixed ? _step_end(clock, position) : position.t_due)
 clock.t < target || _refuse_boundary(model, :resolution, ...)
 if fixed
     t_limit = _crosses(clock, target, land_at) ? oftype(target, land_at) : target
-    step_length = exec.has_localized ? _fixed_length(clock, position) : 0.0
+    step_length = executor.has_localized ? _fixed_length(clock, position) : 0.0
 else
     t_limit, step_length = target, 0.0
 end
@@ -169,7 +169,7 @@ while true
     else
         ...                                    # a proposal, section 5
     end
-    clock.t = exec.has_localized ?
+    clock.t = executor.has_localized ?
         _localize!(model, t, h, t_end, step_length, localizations) : t_end
     closes = clock.t == t_end
     closes && t_end == target && (position.i += 1)
@@ -209,10 +209,10 @@ It writes the substep's end into its own trial buffer, `xnext`, and returns
 right-hand side means running the sweep ([§5.3][s5-3]):
 
 ```julia
-exec.cursor.index += 1
-exec.bodies.sweep_1()      # y_state block, interior variant
-exec.bodies.sweep_2()      # y_feedthrough block, interior variant
-exec.bodies.rhs()          # x_deriv block
+executor.cursor.index += 1
+executor.bodies.sweep_1()  # y_state block, interior variant
+executor.bodies.sweep_2()  # y_feedthrough block, interior variant
+executor.bodies.rhs()      # x_deriv block
 ```
 
 The zero-argument call on a `PhaseBody` in `executor.jl` walks the interior
@@ -252,9 +252,9 @@ into the buffer with the clock at `t`, and is swept once more under the phase
 `:validation`:
 
 ```julia
-copyto!(exec.xbuf, first(start_point(stepper)))
-exec.clock.t = t
-_phase!(exec.cursor, :validation)
+copyto!(executor.xbuf, first(start_point(stepper)))
+executor.clock.t = t
+_phase!(executor.cursor, :validation)
 _sample_guards!(model)
 copyto!(σ0, σ)
 for i in eachindex(triggered)
@@ -269,14 +269,14 @@ the boundary at the step's end. It consumes no budget. The reasoning is
 `localization_validation_walkthrough.md`'s.
 
 **Root-finding.** One `evaluate!` at the arrival state leaves `ẋₙ₊₁` in
-`exec.ẋbuf`, which completes the four values the cubic Hermite interpolant
+`executor.ẋbuf`, which completes the four values the cubic Hermite interpolant
 needs. The trials below run no flow, so it stays there. Then `_crossing` runs
 ITP ([D-018][d-018]) on `θ ∈ [0, 1]`. Each iteration is one trial:
 
 ```julia
-_phase!(exec.cursor, :trial, j + 1)
-dense!(stepper, exec.xbuf, exec.ẋbuf, θ, h)
-exec.clock.t = t + θ * h
+_phase!(executor.cursor, :trial, j + 1)
+dense!(stepper, executor.xbuf, executor.ẋbuf, θ, h)
+executor.clock.t = t + θ * h
 _sample_guards!(model)
 ```
 
@@ -302,12 +302,12 @@ step has not closed, so the boundary runs with nothing due,
 `boundary!(model, OFF_TICK)` in `model.jl`:
 
 ```julia
-_phase!(exec.cursor, :project)
-_walk(exec.events.projections)
+_phase!(executor.cursor, :project)
+_walk(executor.events.projections)
 fired = event_phase!(model, tick)
 if tick != OFF_TICK
-    _phase!(exec.cursor, :ticks)
-    exec.bodies.ticks(tick == ESTABLISH ? 0 : tick)
+    _phase!(executor.cursor, :ticks)
+    executor.bodies.ticks(tick == ESTABLISH ? 0 : tick)
 end
 (fired || tick != OFF_TICK) && discontinuity!(model.stepper)
 ```
@@ -538,7 +538,7 @@ control.proposal = h * shrink
 back:
 
 ```julia
-copyto!(exec.xbuf, first(start_point(model.stepper)))
+copyto!(executor.xbuf, first(start_point(model.stepper)))
 clock.t = t
 ...
 (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit)

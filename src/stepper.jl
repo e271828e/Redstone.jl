@@ -208,7 +208,7 @@ end
     a[S] == b || push!(stages, _combined(:xnext, b, :(h / $scale)))
     quote
         (; x₀, k, xnext) = stepper
-        x, ẋ, clock = model.exec.xbuf, model.exec.ẋbuf, model.exec.clock
+        x, ẋ, clock = model.executor.xbuf, model.executor.ẋbuf, model.executor.clock
         t = clock.t
         copyto!(x₀, x)
         evaluate!(model); copyto!(k[1], ẋ)
@@ -261,7 +261,7 @@ function start!(stepper::RKStepper{A,T,S,StepController}, model::Model, reach::F
                 h_limit::Float64) where {A,T,S}
     (; x₀, k, control) = stepper
     (; reltol, abstol) = control
-    x, ẋ, clock = model.exec.xbuf, model.exec.ẋbuf, model.exec.clock
+    x, ẋ, clock = model.executor.xbuf, model.executor.ẋbuf, model.executor.clock
     k₁, order = first(k), _control_constants(A).order
     copyto!(x₀, x)
     evaluate!(model); copyto!(k₁, ẋ)

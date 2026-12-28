@@ -16,7 +16,7 @@ y_state(::PinnedLeaf, (; t)) = (a = t, frozen = 2.0)
 
 # The eltypes a model's cells sit under. Every table holds the common eltypes'
 # blocks, empty or not (§9.7).
-filled(model) = Set(key for (key, block) in pairs(model.exec.table.blocks) if !isempty(block))
+filled(model) = Set(key for (key, block) in pairs(model.executor.table.blocks) if !isempty(block))
 filled(sim::Simulation) = filled(sim.model)
 
 function table_pinned_leaf()
@@ -92,7 +92,7 @@ function table_discrete_cells()
                          h_max = 1//10, Δt_base = 1//10)
         # The flat buffer is continuous state only; the counter's `Int` is in its
         # own store, and no store mirrors another.
-        @test isempty(sim.model.exec.xbuf)
+        @test isempty(sim.model.executor.xbuf)
         @test state(sim, "counter") === (n = 0,)
         @test modes(sim, "moded") === (phase = IDLE,)
 
@@ -251,23 +251,23 @@ function table_shared_bodies()
                     input_wires = ("ref" => ("a/ref", "b/ref"),))
         sim = Simulation(two; h_max = 1//100)
         types(body) = unique(typeof(e) for e in walked(body))
-        @test length(types(sim.model.exec.bodies.sweep_1)) == 1     # two Plants, one y_state body
-        @test length(types(sim.model.exec.bodies.sweep_2)) == 3    # Plant, Gain, Sum
-        @test length(types(sim.model.exec.bodies.rhs)) == 1
+        @test length(types(sim.model.executor.bodies.sweep_1)) == 1     # two Plants, one y_state body
+        @test length(types(sim.model.executor.bodies.sweep_2)) == 3    # Plant, Gain, Sum
+        @test length(types(sim.model.executor.bodies.rhs)) == 1
 
         # The discrete tier keeps the property: a state store is a `Ref` whose
         # *type* every instance of a component type shares, so the store lives in a
         # field and two counters still compile to one `s_update` body.
         counters = Simulation(Group((; c1 = TickCounter(), c2 = TickCounter()));
                               h_max = 1//10, Δt_base = 1//10)
-        @test length(walked(counters.model.exec.bodies.ticks)) == 2
-        @test length(types(counters.model.exec.bodies.ticks)) == 1
-        @test length(types(counters.model.exec.bodies.sweep_1)) == 1
+        @test length(walked(counters.model.executor.bodies.ticks)) == 2
+        @test length(types(counters.model.executor.bodies.ticks)) == 1
+        @test length(types(counters.model.executor.bodies.sweep_1)) == 1
         # And one table type over the common eltypes, whichever a model uses
         # (D-162), an enum stored as its integer.
         geared = Simulation(single(Constant(up)); h_max = 1//100)
-        @test typeof(counters.model.exec.table) === typeof(sim.model.exec.table) ===
-              typeof(geared.model.exec.table)
+        @test typeof(counters.model.executor.table) === typeof(sim.model.executor.table) ===
+              typeof(geared.model.executor.table)
         @test filled(geared) == Set([_cell_key(Int32)])
         # `Gear` has no instance at zero, and its cell holds one before `init!`.
         @test signal(geared, "c") === up

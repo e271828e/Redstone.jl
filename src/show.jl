@@ -402,7 +402,7 @@ _lines(status::FrameworkStatus) =
 # --- Model, ModelState, Checkpoint, Trace, TerminationRecord ----------------------
 
 _model_state(model::Model) =
-    (@atomic model.consistent) ? "consistent at t = $(_seconds(model.exec.clock.t))" : "not consistent"
+    (@atomic model.consistent) ? "consistent at t = $(_seconds(model.executor.clock.t))" : "not consistent"
 
 Base.show(io::IO, model::Model{T}) where {T} =
     print(io, "Model(", _count(length(model.deployment.build.structure.components), "component"),
@@ -443,7 +443,7 @@ _column_table(indent::String, columns::Vector{Vector{String}}) =
 
 function _simulation_state(sim::Simulation, state_label::Symbol)
     state_label === :built && return String(state_label)
-    "$state_label at t = $(sim.model.exec.clock.t)"
+    "$state_label at t = $(sim.model.executor.clock.t)"
 end
 
 Base.show(io::IO, sim::Simulation) = print(io, "Simulation(", _simulation_state(sim, lifecycle(sim)), ")")

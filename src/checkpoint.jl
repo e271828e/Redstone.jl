@@ -84,16 +84,16 @@ struct Checkpoint
     last_drain::Union{Nothing,Float64}   # the run's
 end
 
-"""The values in `exec`'s discrete and mode stores, `nothing` where a component has none."""
-_held_values(exec::Executor) =
+"""The values in `executor`'s discrete and mode stores, `nothing` where a component has none."""
+_held_values(executor::Executor) =
     map(stores -> Any[store === nothing ? nothing : store[] for store in stores],
-        (exec.sstores, exec.mstores))
+        (executor.sstores, executor.mstores))
 
 # A store's type is the same at every activation (build.jl's `declarations`,
 # `_mstores`), so the values may come from an executor at another.
-"""Write the values `s` and `m`, as `_held_values` gives them, into `exec`'s stores."""
-function _write_stores!(exec::Executor, (s, m))
-    for (stores, stored) in ((exec.sstores, s), (exec.mstores, m)), ci in eachindex(stores)
+"""Write the values `s` and `m`, as `_held_values` gives them, into `executor`'s stores."""
+function _write_stores!(executor::Executor, (s, m))
+    for (stores, stored) in ((executor.sstores, s), (executor.mstores, m)), ci in eachindex(stores)
         stores[ci] === nothing || (stores[ci][] = stored[ci])
     end
 end
@@ -101,17 +101,17 @@ end
 # Design: D-317, D-534.
 # The `Model`'s method restores the stepper, since a scratch has none.
 """
-Copy `model_state` into `exec`, publishing nothing and leaving the position and
+Copy `model_state` into `executor`, publishing nothing and leaving the position and
 the run's counter to the caller.
 """
-function _restore_state!(exec::Executor{T}, model_state::ModelState{T}) where {T}
-    copyto!(exec.xbuf, model_state.x)
-    _write_stores!(exec, (model_state.s, model_state.m))
-    capture_table!(exec.table, model_state.table)
-    copyto!(exec.events.prior, model_state.prior)
+function _restore_state!(executor::Executor{T}, model_state::ModelState{T}) where {T}
+    copyto!(executor.xbuf, model_state.x)
+    _write_stores!(executor, (model_state.s, model_state.m))
+    capture_table!(executor.table, model_state.table)
+    copyto!(executor.events.prior, model_state.prior)
     # `last` equals the priors at rest, so both come from `prior`
-    copyto!(exec.events.last, model_state.prior)
-    clock = exec.clock
+    copyto!(executor.events.last, model_state.prior)
+    clock = executor.clock
     # the state's origin on its own grid, which its door checked (D-457)
     _set_origin!(clock, model_state.t₀, model_state.deployment)
     clock.t = model_state.t
@@ -145,12 +145,12 @@ _compare!(diags::Vector{Diagnostic}, what::Symbol, path::String, name::Union{Not
 # names the same component only where the path lists agree.
 """
 Collect into `diags` each difference between the build `model_state` was taken
-from and `build`, the one `exec` was compiled from.
+from and `build`, the one `executor` was compiled from.
 """
-function _check_layout!(diags::Vector{Diagnostic}, exec::Executor{T}, build::Build,
+function _check_layout!(diags::Vector{Diagnostic}, executor::Executor{T}, build::Build,
                         model_state::ModelState{T}) where {T}
     recorded_build = model_state.deployment.build
-    recorded, target = activation(recorded_build, T), exec.act
+    recorded, target = activation(recorded_build, T), executor.act
     component_paths(each) = String[entry.path for entry in each.structure.components]
     faces(act) = Symbol[face for (face, _) in act.layout.root_inputs]
     # every table has the common leaf types' blocks, empty ones too
@@ -164,8 +164,8 @@ function _check_layout!(diags::Vector{Diagnostic}, exec::Executor{T}, build::Bui
     for (ci, path) in enumerate(paths)
         # the `x` type fixes the block's width and what each position holds
         _compare!(diags, :layout, path, :x, held(recorded.decls[ci].x), held(target.decls[ci].x))
-        _compare!(diags, :layout, path, :s, held(model_state.s[ci]), _store_type(exec.sstores[ci]))
-        _compare!(diags, :layout, path, :m, held(model_state.m[ci]), _store_type(exec.mstores[ci]))
+        _compare!(diags, :layout, path, :s, held(model_state.s[ci]), _store_type(executor.sstores[ci]))
+        _compare!(diags, :layout, path, :m, held(model_state.m[ci]), _store_type(executor.mstores[ci]))
     end
     recorded.layout.addr == target.layout.addr ||
         _check_addresses!(diags, recorded.layout, target.layout)

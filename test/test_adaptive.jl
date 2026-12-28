@@ -32,7 +32,7 @@ end_point(stepper::WatchedStepper) = end_point(stepper.inner)
 dense!(stepper::WatchedStepper, x̂, ẋ₁, θ::Float64, h′) = dense!(stepper.inner, x̂, ẋ₁, θ, h′)
 function attempt!(stepper::WatchedStepper, model::Model, h)
     length(stepper.attempts) ≥ 10_000 && error("the watched backend ran past 10 000 attempts")
-    inner, t = stepper.inner, ForwardDiff.value(model.exec.clock.t)
+    inner, t = stepper.inner, ForwardDiff.value(model.executor.clock.t)
     before = inner.control.memory
     accepted = attempt!(inner, model, h)
     push!(stepper.attempts, (Float64(ForwardDiff.value(t)), Float64(ForwardDiff.value(h)),
@@ -48,7 +48,7 @@ end
 ClockHooks(model) = ClockHooks(model, Float64[])
 step_start!(::ClockHooks) = false
 settled!(hooks::ClockHooks) =
-    (push!(hooks.clocks, Float64(ForwardDiff.value(hooks.model.exec.clock.t))); false)
+    (push!(hooks.clocks, Float64(ForwardDiff.value(hooks.model.executor.clock.t))); false)
 
 # A state falling at unit rate from 1 toward a cliff at 0, below which its
 # derivative is not a number: a step that overshoots the cliff blows up.
@@ -131,7 +131,7 @@ proportional_integral(h, error_ratio, last) =
 
 # A standalone model stepped until its clock reaches `t`.
 function step_to!(model, t, hooks = NoHooks())
-    while model.exec.clock.t < t
+    while model.executor.clock.t < t
         step!(model, hooks)
     end
 end
@@ -211,9 +211,9 @@ function test_adaptive()
             model = Model(feedback_model(; k, ω, ζ); h_max = 4, h_min = 1//10^9,
                           algorithm = method(reltol = tol, abstol = tol))
             init!(model, set(u = (ref = r,)))
-            while model.exec.clock.t < 2.0
+            while model.executor.clock.t < 2.0
                 discontinuity!(model.stepper)
-                integrate!(model, min(propose(model.stepper), 0.25, 2.0 - model.exec.clock.t))
+                integrate!(model, min(propose(model.stepper), 0.25, 2.0 - model.executor.clock.t))
             end
             norm(state(model, "plant").q - exact(2.0))
         end
@@ -231,9 +231,9 @@ function test_adaptive()
             model = deployed()
             init!(model, set(u = (ref = T(0.7),)))
             step_to!(model, 0.25)
-            t = ForwardDiff.value(model.exec.clock.t)
+            t = ForwardDiff.value(model.executor.clock.t)
             @test sum(_ -> allocated_bytes(step!, model), 1:40) == 0
-            @test ForwardDiff.value(model.exec.clock.t) > t + 3/32
+            @test ForwardDiff.value(model.executor.clock.t) > t + 3/32
             # One attempt the tolerance refuses and one it admits, and the bare
             # step offered too much, which retries.
             model = deployed()
@@ -244,7 +244,7 @@ function test_adaptive()
             @test allocated_bytes(attempt!, stepper, model, h_long) == 0
             @test allocated_bytes(attempt!, stepper, model, h_short) == 0
             @test allocated_bytes(integrate!, model, h_long) == 0
-            x̂, ẋ₁ = copy(model.exec.xbuf), copy(model.exec.ẋbuf)
+            x̂, ẋ₁ = copy(model.executor.xbuf), copy(model.executor.ẋbuf)
             dense!(stepper, x̂, ẋ₁, 0.3, h_short)
             @test allocated_bytes(dense!, stepper, x̂, ẋ₁, 0.3, h_short) == 0
         end
@@ -307,10 +307,10 @@ function test_adaptive()
         model = Model(stamped(); h_max = 1//40, h_min = 1//2^20, algorithm = BS3())
         init!(model)
         hooks = RecordingHooks(model, 0, Float64[], false)
-        while model.exec.clock.t + 1/40 < 0.315
+        while model.executor.clock.t + 1/40 < 0.315
             step!(model, hooks)
         end
-        n, opened = model.steps, model.exec.clock.t
+        n, opened = model.steps, model.executor.clock.t
         step!(model, hooks)
         t★ = modes(model, "s").t_fired
         @test modes(model, "s").count == 1
@@ -327,13 +327,13 @@ function test_adaptive()
         attempts = model.stepper.attempts
         cuts = Int[]
         for _ in 1:25
-            before, opened = length(attempts), model.exec.clock.t
+            before, opened = length(attempts), model.executor.clock.t
             hooks = ClockHooks(model)
             step!(model, hooks)
             taken = [a for a in attempts[(before + 1):end] if a[3]]
-            @test model.exec.clock.t === opened + first(taken)[2] && first(taken)[2] ≤ 1.0
+            @test model.executor.clock.t === opened + first(taken)[2] && first(taken)[2] ≤ 1.0
             # after a `t*` the controller is asked again, and never past that end
-            @test all(a -> a[1] + a[2] ≤ model.exec.clock.t, taken)
+            @test all(a -> a[1] + a[2] ≤ model.executor.clock.t, taken)
             push!(cuts, length(hooks.clocks) - 1)
         end
         @test maximum(cuts) ≥ 9
@@ -622,9 +622,9 @@ function test_adaptive()
             model = Model(rig; h_max, h_min, algorithm)
             init!(model)
             spans = map(1:310) do k
-                hooks = ClockHooks(model, [Float64(model.exec.clock.t)])
+                hooks = ClockHooks(model, [Float64(model.executor.clock.t)])
                 step_to!(model, Float64(3k//1000), hooks)
-                @test model.exec.clock.t === Float64(3k//1000)
+                @test model.executor.clock.t === Float64(3k//1000)
                 diff(hooks.clocks)
             end
             @test modes(model, "c").count == 1
@@ -791,18 +791,18 @@ function test_adaptive()
         hooks = ClockHooks(model)
         step_to!(model, t, hooks)
         @test issorted(hooks.clocks; lt = ≤) && last(hooks.clocks) === t
-        @test model.exec.xbuf ≈ near.exec.xbuf rtol = 1e-5
+        @test model.executor.xbuf ≈ near.executor.xbuf rtol = 1e-5
         @test checkpoint(model).t === t
         # A floor past what the clock resolves at 1e-17 s runs from 0 too.
         finest = Model(rig; h_max = 1//100, h_min = 1//10^17, algorithm = BS3())
         init!(finest, point)
         step_to!(finest, 0.1)
-        @test finest.exec.clock.t === 0.1
+        @test finest.executor.clock.t === 0.1
         # A tolerance that asks for steps the clock cannot resolve is refused at the
         # first of them, no boundary having repeated a clock.
         tight = adaptive(reltol = 1e-14, abstol = 1e-20)
         init!(tight, point; t0 = unix)
-        clocks = Float64[tight.exec.clock.t]
+        clocks = Float64[tight.executor.clock.t]
         err = failure(() -> step_to!(tight, unix + 1, ClockHooks(tight, clocks)))
         @test err isa StepError{ClockLimit} && err.cause.reason === :resolution
         @test err.cause.t === last(clocks) && Float64(err.cause.instant) === last(clocks) &&
@@ -903,15 +903,15 @@ function test_first_step()
         for T in (Float64, ServiceDual), algorithm in (BS3(), DP5())
             model = Model(seam_rig(), T; h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
             init!(model, set(u = (ref = T(0.7),)); t0 = 1)
-            (; exec, stepper) = model
-            before = copy(exec.xbuf)
-            begins() = _start_stepper!(model, exec.clock.t + 1//32, Inf)
+            (; executor, stepper) = model
+            before = copy(executor.xbuf)
+            begins() = _start_stepper!(model, executor.clock.t + 1//32, Inf)
             begins()
-            @test exec.xbuf == before == first(start_point(stepper)) && exec.clock.t === T(1)
-            @test exec.cursor.phase === :start && exec.cursor.index == 2
+            @test executor.xbuf == before == first(start_point(stepper)) && executor.clock.t === T(1)
+            @test executor.cursor.phase === :start && executor.cursor.index == 2
             h = propose(stepper)
             reset_stepper!(stepper)
-            @test allocated_bytes(_start_stepper!, model, exec.clock.t + 1//32, Inf) == 0
+            @test allocated_bytes(_start_stepper!, model, executor.clock.t + 1//32, Inf) == 0
             @test propose(stepper) === h && isfinite(h)
             # The whole first step, the estimate included.
             init!(model, set(u = (ref = T(0.7),)))

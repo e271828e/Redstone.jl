@@ -565,10 +565,10 @@ Base.@nospecializeinfer function _trim!(@nospecialize(model::Model{Float64}), pr
     nominal = _established(model, override(baseline, problem.condition(problem.guess)), t0,
                            :trim!, :trim)
     _hosted(nominal, :trim) do nominal
-        _phase!(nominal.exec.cursor, :evaluation, 1)
-        nominal.exec.bodies.rhs()
+        _phase!(nominal.executor.cursor, :evaluation, 1)
+        nominal.executor.bodies.rhs()
     end
-    gathered = gather_reads(reader, nominal.exec)
+    gathered = gather_reads(reader, nominal.executor)
     residuals = problem.residuals(gathered, problem.guess)
     append!(diags, _check_equations(:residuals, residuals, problem.tolerances))
     append!(diags, _check_equations(:checks, problem.checks(gathered, problem.guess),
@@ -591,11 +591,11 @@ Base.@nospecializeinfer function _search(@nospecialize(nominal::Model{Float64}),
                                          @nospecialize(baseline), @nospecialize(backend))
     build = nominal.deployment.build
     seeded = _lifted(nominal)
-    exec = seeded.exec
+    executor = seeded.executor
     reader = _compile_reads(problem.reads, build, ServiceDual)
     decision_names = Symbol[keys(problem.guess)...]
     tolerance_names = Symbol[keys(problem.tolerances)...]
-    _phase!(exec.cursor, :evaluation)   # `evaluate!` counts the seeded evaluations from 1
+    _phase!(executor.cursor, :evaluation)   # `evaluate!` counts the seeded evaluations from 1
 
     # The return is checked again at the first seeded evaluation: a residual
     # function may answer another key set at `Dual`.
@@ -606,10 +606,10 @@ Base.@nospecializeinfer function _search(@nospecialize(nominal::Model{Float64}),
                                         ServiceDual[_seed(d[k], k, group) for k in eachindex(d)])
             # Over the defaults each time, so a leaf a branch leaves out keeps no
             # earlier iterate's value, as at the commit.
-            _establish_condition!(exec, override(baseline, problem.condition(decisions)), build,
+            _establish_condition!(executor, override(baseline, problem.condition(decisions)), build,
                                   :trim!)
             _hosted(evaluate!, seeded, :trim)
-            residuals = problem.residuals(gather_reads(reader, exec), decisions)
+            residuals = problem.residuals(gather_reads(reader, executor), decisions)
             if !checked[]
                 checked[] = true
                 refuse_any(_check_equations(:residuals, residuals, problem.tolerances))
@@ -669,17 +669,17 @@ Base.@nospecializeinfer function _verdict!(@nospecialize(model::Model{Float64}),
 
         # Read right after the commit, since the counts reset at the next boundary
         # (§10.6, §14.5).
-        events = model.exec.events
+        events = model.executor.events
         append!(fired, events.names[events.count .> 0])
         isempty(fired) || @warn logline(TrimCommitEvents(events = fired))
 
         # On the nominal scratch, not the model, so `trim!` writes the model through
         # the commit alone. The restore overwrites every cell the setup wrote, and
         # `evaluate!` advances the ordinal, making this the second evaluation.
-        _restore_state!(nominal.exec, checkpoint(model))
-        _phase!(nominal.exec.cursor, :evaluation, 1)
+        _restore_state!(nominal.executor, checkpoint(model))
+        _phase!(nominal.executor.cursor, :evaluation, 1)
         _hosted(evaluate!, nominal, :trim)
-        gathered = gather_reads(reader, nominal.exec)
+        gathered = gather_reads(reader, nominal.executor)
         committed = NamedTuple{residual_names}(problem.residuals(gathered, solution))
         outside = _out_of_tolerance(committed, problem.tolerances)
         isempty(outside) || @warn logline(TrimCommitResiduals(residuals = outside))

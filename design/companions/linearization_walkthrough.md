@@ -334,17 +334,17 @@ linearization of the residual map $r(d)$ with respect to the decisions $d$:
 ```julia
 T = ForwardDiff.Dual{TrimTag,Float64,N}             # N = number of decisions
 act = activation(build, T)
-seeded_exec = _scratch(model, T).exec               # buffers at T, die with the call
-_establish_frozen!(seeded_exec, act, nominal_exec, build)
+seeded_executor = _scratch(model, T).executor               # buffers at T, die with the call
+_establish_frozen!(seeded_executor, act, nominal_executor, build)
 d_dual = _seeded(decision_names, guess, T)           # decision k carries unit partial k
 seeded_plan = compile_plan(override(baseline, problem.condition(d_dual)), build, T)
 seeded_reader = _compile_reads(problem.reads, build, T)
 
 function eval!(r, J, d)
     decisions = _seeded(decision_names, d, T)
-    apply!(seeded_exec, seeded_plan, override(baseline, problem.condition(decisions)))
-    evaluate!(seeded_exec)                           # sweep_1, sweep_2, rhs
-    raw = problem.residuals(gather_reads(seeded_reader, seeded_exec), decisions)
+    apply!(seeded_executor, seeded_plan, override(baseline, problem.condition(decisions)))
+    evaluate!(seeded_executor)                           # sweep_1, sweep_2, rhs
+    raw = problem.residuals(gather_reads(seeded_reader, seeded_executor), decisions)
     for i in eachindex(r)
         r[i] = ForwardDiff.value(residuals[i])
         for j in 1:N
@@ -518,7 +518,7 @@ cell d =   Dual(0.0,   0,0,0,1)
 
 Nothing else in the executor carries a nonzero partial.
 
-**Step 5: one evaluation.** `evaluate!(exec)` runs the three phase bodies in
+**Step 5: one evaluation.** `evaluate!(executor)` runs the three phase bodies in
 order:
 
 1. `sweep_1`, the state-derived output stages. `Pendulum.y_state` publishes
@@ -566,12 +566,12 @@ same loop trim runs, with two column ranges:
 
 ```julia
 for group in Iterators.partition(1:N, width)        # one evaluation per group of `width` directions
-    # seed the group's sites, then evaluate!(exec)
+    # seed the group's sites, then evaluate!(executor)
     for (i, (_, entry)) in enumerate(x_entries)     # rows of A and B; the DerivRead twin of the StateRead
-        ẋ₀[i] = _readback!(A, B, i, _read(entry, exec), group, n_x)
+        ẋ₀[i] = _readback!(A, B, i, _read(entry, executor), group, n_x)
     end
     for (i, entry) in enumerate(y_entries)          # rows of C and D
-        y₀[i] = Float64(_readback!(C, D, i, _read(entry, exec), group, n_x))
+        y₀[i] = Float64(_readback!(C, D, i, _read(entry, executor), group, n_x))
     end
 end
 # _readback! writes the group's direction k into A or C (k ≤ n_x), else B or D

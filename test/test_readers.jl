@@ -186,11 +186,11 @@ function located_table(value)
 end
 
 # Every store, the root inputs and the clock, read straight out of an executor.
-world(model::Model) = (copy(model.exec.xbuf),
-                       [s === nothing ? nothing : s[] for s in model.exec.sstores],
-                       [m === nothing ? nothing : m[] for m in model.exec.mstores],
+world(model::Model) = (copy(model.executor.xbuf),
+                       [s === nothing ? nothing : s[] for s in model.executor.sstores],
+                       [m === nothing ? nothing : m[] for m in model.executor.mstores],
                        [signal(model, "", f) for f in model.deployment.build.structure.root_inputs],
-                       model.exec.clock.t)
+                       model.executor.clock.t)
 world(sim::Simulation) = world(sim.model)
 
 function test_readers()
@@ -198,9 +198,9 @@ function test_readers()
         for T in (Float64, D8)
             model = Model(readable(), T; h_max = 1//10, Δt_base = 1//10)
             init!(model, readable_condition())
-            evaluate!(model.exec)                     # `ẋ` is integrator scratch: fill it first
+            evaluate!(model.executor)                     # `ẋ` is integrator scratch: fill it first
             r = _compile_reads(readable_reads(), model.deployment.build, T)
-            v = gather_reads(r, model.exec)
+            v = gather_reads(r, model.executor)
 
             @test keys(v) === (:q, :v, :acc, :q̇, :a, :phase, :y, :u, :face)
             @test v.q == SVector{2,T}(0.3, -0.2)     # the whole leaf, out of `xbuf`
@@ -222,7 +222,7 @@ function test_readers()
             # a component, a matrix entry by its indices and by its linear place.
             posed_model = Model(pose_model(), T; h_max = 1//10)
             init!(posed_model)
-            pose = gather_reads(_compile_reads(pose_reads(), posed_model.deployment.build, T), posed_model.exec)
+            pose = gather_reads(_compile_reads(pose_reads(), posed_model.deployment.build, T), posed_model.executor)
             @test pose.whole isa LeafPose{T} && pose.short === pose.whole  # `:pose` is `"pose"`
             @test pose.v2 === pose.whole.v[2] === T(-0.25)
             @test pose.m12 === pose.whole.m[1, 2] === T(0.5)
@@ -235,7 +235,7 @@ function test_readers()
         init!(store_sim)
         stored = gather_reads(_compile_reads(reads(m12 = get_state("c", "pose.m[1,2]"),
                                                    w21 = get_state("c", "w[2][1]")),
-                                             store_sim.model.deployment.build), store_sim.model.exec)
+                                             store_sim.model.deployment.build), store_sim.model.executor)
         @test stored.m12 === 7.0 && stored.w21 === 3.0
         # A tuple's index step on an `s` field, compiled and by hand.
         tuple_sim = Simulation(single(TupleStore()); h_max = 1//10, Δt_base = 1//10)
@@ -243,7 +243,7 @@ function test_readers()
         tuple_reads = reads(n = get_state("c", "t[1]"), x = get_state("c", "t[2][1]"),
                             inner = get_state("c", "t[2]"))
         @test gather_reads(_compile_reads(tuple_reads, tuple_sim.model.deployment.build),
-                           tuple_sim.model.exec) === (n = 1, x = 2.5, inner = (2.5, true))
+                           tuple_sim.model.executor) === (n = 1, x = 2.5, inner = (2.5, true))
         @test gather(tuple_sim, tuple_reads) === (n = 1, x = 2.5, inner = (2.5, true))
     end
 
@@ -251,7 +251,7 @@ function test_readers()
         bank_sim = Simulation(sawtooth_bank(); h_max = 1//10)
         init!(bank_sim)
         bank = gather(bank_sim, reads(; (Symbol(:q, i) => get_state("s$i", :q) for i in 1:64)...))
-        @test collect(bank) == bank_sim.model.exec.xbuf && keys(bank)[64] === :q64
+        @test collect(bank) == bank_sim.model.executor.xbuf && keys(bank)[64] === :q64
         @test gather(bank_sim, reads()) === (;)
     end
 
@@ -322,7 +322,7 @@ function test_readers()
                           g = get_output("c", "mixed.t[3].g"), on = get_output("c", "mixed.on"))
         expected = (t2 = 0.5, t32 = 1.0, t3 = (true, 1.0), v2 = -0.5, z = 1.5, b2 = 2.5, g = DETENT_B,
                     on = true)
-        @test gather_reads(_compile_reads(selectors, model.deployment.build), model.exec) === expected
+        @test gather_reads(_compile_reads(selectors, model.deployment.build), model.executor) === expected
         @test gather(model, selectors) === expected
         sim = Simulation(single(TupleSource()); h_max = 1//10)
         init!(sim)
@@ -358,7 +358,7 @@ function test_readers()
         located = Model(single(LocatedSource()); h_max = 1//10)
         init!(located)
         cell = activation(located.deployment.build, Float64).layout.addr[("c", :l)]
-        gather_cell(located.exec.table, _location(cell, (:b,)))
+        gather_cell(located.executor.table, _location(cell, (:b,)))
         counts = specialization_counts((gather_cell,))
         @test gather(located, get_output("c", "l.a[2]")) === 1.0 && gather(located, get_output("c", "l.b")) === 2.0
         @test specialization_counts((gather_cell,)) == counts
@@ -444,7 +444,7 @@ function test_readers()
         fielded_model = Model(single(PoseOut()); h_max = 1//10)
         init!(fielded_model)
         @test gather_reads(_compile_reads(reads(z = get_output("c", "pose.z")),
-                                          fielded_model.deployment.build), fielded_model.exec) === (z = 3.0,)
+                                          fielded_model.deployment.build), fielded_model.executor) === (z = 3.0,)
         d = only(diagnostics(failure(() -> _compile_reads(reads(z = get_output("c", "pose[3]")),
                                                           fielded_model.deployment.build))))
         @test d.reason === :not_indexable && d.step == "[3]" && d.declared === Pose3
@@ -471,8 +471,8 @@ function test_readers()
             sim = Simulation(holder; h_max = 1//50, Δt_base = 1//50)
             init!(sim, combine(at("inner/plant", set(x = (q = SVector(0.3, 0.1),))),
                                set(u = (ref = 1.0,))))
-            evaluate!(sim.model.exec)
-            @test gather_reads(_compile_reads(deep, sim.model.deployment.build), sim.model.exec).q == SVector(0.3, 0.1)
+            evaluate!(sim.model.executor)
+            @test gather_reads(_compile_reads(deep, sim.model.deployment.build), sim.model.executor).q == SVector(0.3, 0.1)
         end
 
         # D-125's face remedy, the one that survives substitution: the seam
@@ -497,16 +497,16 @@ function test_readers()
         generic_sim = Simulation(GenericHold(SampledLoop()); h_max = 1//50, Δt_base = 1//50)
         init!(generic_sim, combine(at("inner", at("plant", set(x = (q = SVector(0.3, 0.1),)))),
                                    set(u = (ref = 1.0,))))
-        evaluate!(generic_sim.model.exec)
+        evaluate!(generic_sim.model.executor)
         generic_build = generic_sim.model.deployment.build
         @test gather_reads(_compile_reads(at("inner", reads(q = get_state("plant", :q))), generic_build),
-                           generic_sim.model.exec).q == SVector(0.3, 0.1)
+                           generic_sim.model.executor).q == SVector(0.3, 0.1)
         # Each prefix is walked from the level the one before it reached, and a
         # chain of two reads what the joined prefix reads (D-277, D-414).
         @test gather_reads(_compile_reads(at("inner", at("plant", reads(q = get_state("", :q)))),
-                                          generic_build), generic_sim.model.exec).q == SVector(0.3, 0.1)
+                                          generic_build), generic_sim.model.executor).q == SVector(0.3, 0.1)
         @test gather_reads(_compile_reads(at("inner/plant", reads(q = get_state("", :q))),
-                                          generic_build), generic_sim.model.exec).q == SVector(0.3, 0.1)
+                                          generic_build), generic_sim.model.executor).q == SVector(0.3, 0.1)
         # An unknown prefix is the walk's refusal at the level it was walked from,
         # with that level's children in hand.
         d = only(diagnostics(failure(() ->
@@ -534,10 +534,10 @@ function test_readers()
         for T in (Float64, D8)
             model = Model(wrapped_readable(), T; h_max = 1//10, Δt_base = 1//10)
             init!(model, at("inner", readable_condition()))
-            evaluate!(model.exec)
+            evaluate!(model.executor)
             wrapped_build = model.deployment.build
             mounted = gather_reads(_compile_reads(at("inner", readable_reads()), wrapped_build, T),
-                                   model.exec)
+                                   model.executor)
             # Every path carries `inner/`, `get_input("", :u)` is the root input the
             # chain lands on, and `get_output("", :y)` the face the root re-exports.
             twin = gather_reads(_compile_reads(
@@ -545,7 +545,7 @@ function test_readers()
                       acc = get_state("inner/ctl", :acc), q̇ = get_deriv("inner/plant", :q),
                       a = get_deriv("inner/plant", "q[2]"), phase = get_mode("inner/src", :phase),
                       y = get_output("inner/plant", :y), u = get_input("", :drive),
-                      face = get_output("", :lift)), wrapped_build, T), model.exec)
+                      face = get_output("", :lift)), wrapped_build, T), model.executor)
             @test mounted === twin                                # field by field, labels included
             @test mounted.q == SVector{2,T}(0.3, -0.2) && mounted.u === T(1.5)
             @test mounted.v === mounted.q[2]                      # the leaf address carried through
@@ -555,7 +555,7 @@ function test_readers()
             # face its own port, its input the root input feeding it.
             at_plant = gather_reads(_compile_reads(
                 at("inner/plant", reads(q = get_state("", :q), y = get_output("", :y), u = get_input("", :u))),
-                wrapped_build, T), model.exec)
+                wrapped_build, T), model.executor)
             @test at_plant === (q = twin.q, y = twin.y, u = twin.u)
         end
 
@@ -568,10 +568,10 @@ function test_readers()
                                                                v = get_output("", "v[2]"),
                                                                pv = get_output("", "pose.v[2]"),
                                                                m = get_output("", "pose.m[1,2]"))),
-                                             parsed_build), parsed_sim.model.exec)
+                                             parsed_build), parsed_sim.model.executor)
         @test parsed === (b = 2.5, v = 8.0, pv = -0.25, m = 3.0)
         @test gather_reads(_compile_reads(reads(b = get_input("", "outer_left_brake[2]")), parsed_build),
-                           parsed_sim.model.exec).b === parsed.b
+                           parsed_sim.model.executor).b === parsed.b
     end
 
     @testset "two read sets are equal when their mounts, labels and selectors are (§14.7, §14.9)" begin
@@ -744,7 +744,7 @@ function test_readers()
                                               pose_v2 = get_output("", "pose.v[2]"),
                                               symbol_v2 = get_output("", Symbol("pose.v[2]")),
                                               m12 = get_output("", "pose.m[1,2]")),
-                                        sim.model.deployment.build), sim.model.exec)
+                                        sim.model.deployment.build), sim.model.executor)
         @test v.brake === v.short === SVector(1.5, 2.5)
         @test v.brake2 === 2.5
         @test v.theta === 0.5
@@ -829,7 +829,7 @@ function test_readers()
                     add!(get_input("", address(face, name)), leaf)
                 end
             end
-            got = gather_reads(_compile_reads(reads(; selectors...), build_), sim.model.exec)
+            got = gather_reads(_compile_reads(reads(; selectors...), build_), sim.model.executor)
             @test collect(values(got)) == expected
             length(expected)
         end
@@ -855,14 +855,14 @@ function test_readers()
         init!(seeded, readable_condition())
         before = world(seeded)
 
-        err = failure(() -> gather_reads(_compile_reads(readable_reads(), nominal.model.deployment.build), seeded.exec))
+        err = failure(() -> gather_reads(_compile_reads(readable_reads(), nominal.model.deployment.build), seeded.executor))
         @test err isa InternalInvariant         # not a diagnostic kind, and not a DiagnosticError
         @test occursin("compiled at Float64", err.message) && occursin("Dual{Nothing, Float64, 8}", err.message)
         # `InternalInvariant` carries a message and no payload by design (D-215),
         # so it is matched on text — it is no diagnostic kind.
 
         authored = readable_condition()
-        err = failure(() -> apply!(seeded.exec, resolve_condition(authored, nominal.model.deployment.build)))
+        err = failure(() -> apply!(seeded.executor, resolve_condition(authored, nominal.model.deployment.build)))
         @test err isa InternalInvariant
 
         @test world(seeded) == before                # every refusal left the executor alone
@@ -873,8 +873,8 @@ function test_readers()
         # the model's scalar. A `T`-typed keyword refused `t0 = 0.25` here.
         seeded = Model(readable(), D8; h_max = 1//10, Δt_base = 1//10)
         init!(seeded, readable_condition(); t0 = 0.25)
-        @test seeded.exec.clock.t₀ === 1//4
-        @test seeded.exec.clock.t isa D8 && ForwardDiff.value(seeded.exec.clock.t) === 0.25
+        @test seeded.executor.clock.t₀ === 1//4
+        @test seeded.executor.clock.t isa D8 && ForwardDiff.value(seeded.executor.clock.t) === 0.25
     end
 
     @testset "a bare state's field is its letter, which a headless address supplies (§14.4, D-276, D-438)" begin
@@ -886,14 +886,14 @@ function test_readers()
 
         model = Model(bare_world(); h_max = 1//10, Δt_base = 1//10)
         init!(model, combine(set(u = (u = 0.5, p = 0.0)), at("tick", set(s = 4))))
-        evaluate!(model.exec)
+        evaluate!(model.executor)
         r = _compile_reads(reads(acc = get_state("acc"), acc_x = get_state("acc", "x"),
                                  acc_rate = get_deriv("acc"), rate = get_state("latch", "[2]"),
                                  rate_x = get_state("latch", "x[2]"), latch = get_state("latch"),
                                  tick = get_state("tick"), tick_s = get_state("tick", :s),
                                  q = get_state("plant", :q)),
                            model.deployment.build, Float64)
-        v = gather_reads(r, model.exec)
+        v = gather_reads(r, model.executor)
         @test v.acc === 1.0 === v.acc_x && v.acc_rate === -0.5     # `ẋ = u - x` at `x = 1`
         @test v.rate === 1.0 === v.rate_x && v.latch === SVector(0.0, 1.0)
         @test v.tick === 5 === v.tick_s        # a bare discrete store, read whole, past `t₀`'s tick
@@ -903,7 +903,7 @@ function test_readers()
         init!(held, set(u = (pose = LeafPose(SVector(0.1, 0.2, 0.3), SMatrix{2,2}(0.0, 0.0, 0.0, 0.0)),)))
         r = _compile_reads(reads(v2 = get_state("hold", ".v[2]"), m = get_state("hold", "s.m[2,1]")),
                            held.deployment.build)
-        @test gather_reads(r, held.exec) === (v2 = 2.0, m = 6.0)
+        @test gather_reads(r, held.executor) === (v2 = 2.0, m = 6.0)
 
         # A headless address against a named state, an empty one, and a
         # one-field named one, whatever its count of names (the shape triggers);
@@ -932,7 +932,7 @@ function test_readers()
                                  y = get_output("plant/spin", "[2]"),
                                  flow = get_output("plant/loop/flow"), total = get_output("", "total"),
                                  ramp = get_output("", "ramp")), model.deployment.build)
-        v = gather_reads(r, model.exec)
+        v = gather_reads(r, model.executor)
         @test v.spin == SVector(1.0, 0.0) == v.spin_y && v.y === 0.0 && v.flow === 1.0 && v.ramp === 0.0
         @test v.total === signal(model, "plant/summer") === signal(model, "", :total)
         # `signal`'s name left out is the bare output's `y`, on all three homes.
@@ -992,17 +992,17 @@ function test_readers()
         r = _compile_reads(at("hold", reads(u = get_input(""), v1 = get_input("", ".v[1]"), y = get_output(""),
                                             m12 = get_output("", "[1,2]"), m12_y = get_output("", "y[1,2]"))),
                            held.deployment.build)
-        v = gather_reads(r, held.exec)
+        v = gather_reads(r, held.executor)
         @test v.u.v === SVector(0.1, 0.2, 0.3) && v.v1 === 0.1
         @test v.y === SMatrix{2,2}(5.0, 6.0, 7.0, 8.0) && v.m12 === 7.0 === v.m12_y
         # By path, at a bare primitive below the root, the same reads (D-517).
         r = _compile_reads(reads(u = get_input("hold"), v1 = get_input("hold", ".v[1]"), y = get_output("hold")),
                            held.deployment.build)
-        @test gather_reads(r, held.exec) === (u = v.u, v1 = v.v1, y = v.y)
+        @test gather_reads(r, held.executor) === (u = v.u, v1 = v.v1, y = v.y)
         root = Model(BareScale(); h_max = 1//10)
         init!(root, set(u = (u = 1.5,)))
         r = _compile_reads(reads(u = get_input(""), y = get_output("")), root.deployment.build)
-        @test gather_reads(r, root.exec) === (u = 1.5, y = -3.0)
+        @test gather_reads(r, root.executor) === (u = 1.5, y = -3.0)
         @test signal(root, "") === -3.0
         # At an assembly, or at a primitive whose contract on that side is named,
         # the headless address is the shape's, the faces in hand.
@@ -1035,7 +1035,7 @@ function test_readers()
         model = Model(wrapped_readable(); h_max = 1//10, Δt_base = 1//10)
         init!(model, at("inner", readable_condition()))
         wrapped_build = model.deployment.build
-        read_at(read_set) = gather_reads(_compile_reads(read_set, wrapped_build), model.exec)
+        read_at(read_set) = gather_reads(_compile_reads(read_set, wrapped_build), model.executor)
         # The cells the reads land on, read at their homes: the plant's port and
         # the root input the chain of `inner/u` lands on.
         y, u = signal(model, "inner/plant", :y), signal(model, "", :drive)
@@ -1129,18 +1129,18 @@ function test_gather_by_hand()
         model = Model(readable(); h_max = 1//10, Δt_base = 1//10)
         init!(model, readable_condition())
         @test gather(model, hand_reads()) ==
-              gather_reads(_compile_reads(hand_reads(), model.deployment.build), model.exec)
+              gather_reads(_compile_reads(hand_reads(), model.deployment.build), model.executor)
         @test gather(model, hand_reads()) ==
               (q = SVector(0.3, -0.2), v = -0.2, acc = 4.0, phase = RUNNING, y = 0.3, u = 1.5, face = 0.3)
         @test gather(model, get_state("plant", "q[2]")) === -0.2
         wrapped = Model(wrapped_readable(); h_max = 1//10, Δt_base = 1//10)
         init!(wrapped, at("inner", readable_condition()))
         mounted = at("inner", hand_reads())
-        @test gather(wrapped, mounted) == gather_reads(_compile_reads(mounted, wrapped.deployment.build), wrapped.exec)
+        @test gather(wrapped, mounted) == gather_reads(_compile_reads(mounted, wrapped.deployment.build), wrapped.executor)
         @test gather(wrapped, mounted) == gather(model, hand_reads())
         pose = Model(pose_model(); h_max = 1//10)
         init!(pose)
-        @test gather(pose, pose_reads()) == gather_reads(_compile_reads(pose_reads(), pose.deployment.build), pose.exec)
+        @test gather(pose, pose_reads()) == gather_reads(_compile_reads(pose_reads(), pose.deployment.build), pose.executor)
         # The simulation reads its model's; a snapshot its own table, a store selector refused.
         sim = Simulation(readable(); h_max = 1//10, Δt_base = 1//10)
         init!(sim, readable_condition())
@@ -1256,7 +1256,7 @@ function test_gather_by_hand()
               LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(5.0, 6.0, 7.0, 8.0))
         @test gather(held, get_state("hold", ".v[2]")) === 2.0
         stepped = reads(v2 = get_state("hold", ".v[2]"), m = get_state("hold", ".m[2,1]"))
-        @test gather(held, stepped) == gather_reads(_compile_reads(stepped, held.deployment.build), held.exec) ==
+        @test gather(held, stepped) == gather_reads(_compile_reads(stepped, held.deployment.build), held.executor) ==
               (v2 = 2.0, m = 6.0)
         # `signal` with the name left out reads a bare output whole, on every source.
         for source in (held_sim, held, latest(held_sim))
@@ -1319,7 +1319,7 @@ function test_gather_by_hand()
         for T in (Float64, D8)
             model = Model(single(PoseModes()), T; h_max = 1//10)
             init!(model, at("c", set(m = (phase = ON, gains = SVector(4, 5)))))
-            compiled = gather_reads(_compile_reads(pose_mode_reads(), model.deployment.build, T), model.exec)
+            compiled = gather_reads(_compile_reads(pose_mode_reads(), model.deployment.build, T), model.executor)
             @test gather(model, pose_mode_reads()) == compiled
             @test compiled.whole === compiled.short === LeafPose(SVector(1.0, 2.0, 3.0), SMatrix{2,2}(5.0, 6.0, 7.0, 8.0))
             @test (compiled.v2, compiled.m12, compiled.g2, compiled.phase) === (2.0, 7.0, 5, ON)
@@ -1329,7 +1329,7 @@ function test_gather_by_hand()
         bare = Model(bare_world(); h_max = 1//10, Δt_base = 1//10)
         init!(bare, combine(set(u = (u = 0.5, p = 0.0)), at("latch", set(m = true))))
         bare_reads = reads(m = get_mode("latch"), m_named = get_mode("latch", :m))
-        @test gather(bare, bare_reads) == gather_reads(_compile_reads(bare_reads, bare.deployment.build), bare.exec) ==
+        @test gather(bare, bare_reads) == gather_reads(_compile_reads(bare_reads, bare.deployment.build), bare.executor) ==
               (m = true, m_named = true)
         # The refusals, collected: a headless address against named modes, an
         # unknown mode, a component with no modes and a discrete one, an

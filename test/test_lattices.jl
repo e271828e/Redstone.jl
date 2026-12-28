@@ -11,7 +11,7 @@ mutable struct TickHooks{M} <: StepHooks
 end
 step_start!(::TickHooks) = false
 settled!(hooks::TickHooks) =
-    (push!(hooks.boundaries, (hooks.model.exec.clock.t, state(hooks.model, "a").n,
+    (push!(hooks.boundaries, (hooks.model.executor.clock.t, state(hooks.model, "a").n,
                               state(hooks.model, "b").n)); false)
 
 # A recording backend (§10.2, D-452): forward Euler through the seam's
@@ -34,8 +34,8 @@ restore_stepper!(::RecorderStepper, ::Nothing) = nothing
 reset_stepper!(::RecorderStepper) = nothing
 function attempt!(stepper::RecorderStepper, model::Model, h)
     push!(stepper.lengths, ForwardDiff.value(h)); push!(stepper.fresh, model.fresh)
-    copyto!(stepper.x₀, model.exec.xbuf)
-    evaluate!(model); copyto!(stepper.k₁, model.exec.ẋbuf)
+    copyto!(stepper.x₀, model.executor.xbuf)
+    evaluate!(model); copyto!(stepper.k₁, model.executor.ẋbuf)
     stepper.xnext .= stepper.x₀ .+ h .* stepper.k₁
     true
 end
@@ -338,7 +338,7 @@ function test_lattices()
         init!(sim)
         run!(sim; t_end = 1.0)
         @test termination(sim).source isa ModelRequestedStop
-        @test sim.model.exec.clock.t === 0.35 && sim.model.steps == 14
+        @test sim.model.executor.clock.t === 0.35 && sim.model.steps == 14
         @test latest(sim).t === 0.35 && checkpoint(sim).state.t === 0.35
     end
 
@@ -347,11 +347,11 @@ function test_lattices()
         model = Model(deployment)
         init!(model)
         # The next due index past a position stays inside `Int` up to 1000.
-        @test model.exec.clock.last_position == 1000
+        @test model.executor.clock.last_position == 1000
         # The last step runs, its due index next to `typemax(Int)`.
         steps!(model, 499)
         @test step!(model) === false
-        @test model.exec.clock.t === 1000.0 && state(model, "c").n == 1 && state(model, "d").n == 501
+        @test model.executor.clock.t === 1000.0 && state(model, "c").n == 1 && state(model, "d").n == 501
         # The next throws ahead of its drain, which applies no input.
         hooks = RecordingHooks(model, 0, Float64[], false)
         err = failure(() -> step!(model, hooks))
@@ -391,12 +391,12 @@ function test_lattices()
         # A state restored at the limit meets it at its next step.
         restored = Model(deployment)
         restore!(restored, checkpoint(sim).state)
-        @test restored.exec.clock.last_position == 1000
+        @test restored.executor.clock.last_position == 1000
         @test failure(() -> step!(restored)) isa StepError{ClockLimit}
         # An adaptive method counts the due instants alone, and meets the same limit.
         model = Model(deployment.build; h_max = 2, Δt_base = 1, h_min = 1//10^6, algorithm = BS3())
         init!(model)
-        while model.exec.clock.t < 1000.0
+        while model.executor.clock.t < 1000.0
             step!(model)
         end
         hooks = RecordingHooks(model, 0, Float64[], false)
@@ -411,7 +411,7 @@ function test_lattices()
         t₀ = 1//typemax(Int)
         model = Model(counter_rig(1); Δt_base = 2^62, h_max = 2^60)
         init!(model; t0 = t₀)
-        @test model.exec.clock.last_position == 1
+        @test model.executor.clock.last_position == 1
         clocks = Float64[]
         steps!(model, 4, RecordingHooks(model, 0, clocks, false))
         @test clocks == [Float64(big(t₀) + big(i) * 2^60) for i in 1:4]
@@ -425,7 +425,7 @@ function test_lattices()
             h_max in (100_000, 7//3, 1//1000)
             model = Model(counter_rig(1); Δt_base = 100_000, h_max)
             init!(model; t0 = t₀)
-            clock = model.exec.clock
+            clock = model.executor.clock
             steps = Int(cld(100_000, Rational{BigInt}(h_max)))
             most(position) = (max(big(clock.origin), 0) + clock.unit * big(position)) * steps
             @test most(clock.last_position) ≤ typemax(Int128)
@@ -463,9 +463,9 @@ function test_lattices()
         model = Model(whole.model.deployment)
         init!(model, set(u = (in = 1.0,)))
         step!(model; land_at = 0.02)
-        @test model.exec.clock.t === 0.02
+        @test model.executor.clock.t === 0.02
         step!(model; land_at = 0.02)
-        @test model.exec.clock.t === 0.035
+        @test model.executor.clock.t === 0.035
         # `Inf` and any instant the clock has reached cut nothing, `-Inf` with them,
         # under an adaptive method too. What is no instant is refused before the step.
         adaptive = Model(whole.model.deployment.build; Δt_base = 1//100, h_max = 1//20,
@@ -474,7 +474,7 @@ function test_lattices()
             ends = map((Inf, 0.0, -1.0, -Inf)) do land_at
                 init!(stepped, set(u = (in = 1.0,)))
                 step!(stepped; land_at)
-                stepped.exec.clock.t
+                stepped.executor.clock.t
             end
             @test ends[1] > 0 && allequal(ends)
             before = checkpoint(stepped)
@@ -483,7 +483,7 @@ function test_lattices()
                 @test d.call === :step! && d.argument === :land_at && d.reason === :range &&
                       d.value === land_at
             end
-            @test stepped.consistent && stepped.exec.clock.t === before.t && stepped.steps == 1
+            @test stepped.consistent && stepped.executor.clock.t === before.t && stepped.steps == 1
         end
     end
 
@@ -494,12 +494,12 @@ function test_lattices()
             for k in (-5, -4, 0, 4, 5)
                 init!(model, set(u = (in = 0.0,)); t0)
                 steps!(model, 10 * -t0 + 2)
-                @test model.exec.clock.t === 0.2
+                @test model.executor.clock.t === 0.2
                 instant = 0.3 + k * origin_ulp
                 step!(model; land_at = instant)
-                @test model.exec.clock.t === (k == -5 ? instant : 0.3)
+                @test model.executor.clock.t === (k == -5 ? instant : 0.3)
                 step!(model; land_at = instant)
-                @test model.exec.clock.t === (k == -5 ? 0.3 : k == 5 ? instant : 0.4)
+                @test model.executor.clock.t === (k == -5 ? 0.3 : k == 5 ? instant : 0.4)
             end
         end
         # The halts of an advance count the same ulp.
@@ -625,7 +625,7 @@ function test_lattices()
         coarse = Model(counter_rig(1); h_max = 1, Δt_base = 1//8)
         init!(coarse; t0 = far)
         steps!(coarse, 160)
-        @test state(coarse, "c").n == 161 && coarse.exec.clock.t === far + 20
+        @test state(coarse, "c").n == 161 && coarse.executor.clock.t === far + 20
     end
 
     @testset "a fixed step that would end at the clock of its start is refused, the last of its span included (§10.5, §13.4, D-572)" begin
@@ -714,7 +714,7 @@ function test_lattices()
                                       sample_times = (; a = Absolute(1//100))))
         init!(model; t0 = unix)
         steps!(model, 1000)
-        @test model.exec.clock.t === unix + 1 && model.stepper.attempts == 1000
+        @test model.executor.clock.t === unix + 1 && model.stepper.attempts == 1000
     end
 
     @testset "a schedule or a bound whose counts leave `Int` is refused at deployment, by the parameter too fine for it (§9.2, §10.5, D-445, D-449, D-578)" begin
@@ -724,7 +724,7 @@ function test_lattices()
         # and the period past it.
         model = Model(Deployment(build(counter_rig(2^62 - 1)); h_max = 1, Δt_base = 1//2^62))
         init!(model)
-        @test model.exec.clock.last_position == typemax(Int) - (2^62 - 1) == 2^62
+        @test model.executor.clock.last_position == typemax(Int) - (2^62 - 1) == 2^62
         d = only(refused(counter_rig(2^62), 1//2^62))
         @test d isa DeploymentInvalid && d.parameter === :Δt_base && d.reason === :range &&
               d.value == 1//2^62
@@ -759,7 +759,7 @@ function test_lattices()
         coarse = Model(counter_rig(1); Δt_base = 1//10^18, h_max = 100)
         init!(coarse)
         steps!(coarse, 3)
-        @test coarse.exec.clock.t === 3e-18
+        @test coarse.executor.clock.t === 3e-18
         # A proposing method counts nothing by the bound.
         @test Deployment(build(counter_rig(1000)); Δt_base = 1//1000, h_max = 1//2^60,
                          h_min = 1//2^62, algorithm = BS3()).h_max == 1//2^60
@@ -774,7 +774,7 @@ function test_lattices()
         # 1/7: each span in equal steps whose clocks no float sum reproduces.
         model = Model(two_tick_rig(1//10); Δt_base = 1//100, h_max = 3//100, algorithm = Recorder())
         init!(model, set(u = (in = 0.0,)); t0 = 1//7)
-        clocks = Float64[model.exec.clock.t]
+        clocks = Float64[model.executor.clock.t]
         steps!(model, 100, RecordingHooks(model, 0, clocks, false))
         lengths = model.stepper.lengths
         @test length(lengths) == length(clocks) - 1
@@ -786,7 +786,7 @@ function test_lattices()
         # distance from that clock to the step's end.
         model = Model(three_stampers(); h_max = 1//40, algorithm = Recorder())
         init!(model)
-        clocks = Float64[model.exec.clock.t]
+        clocks = Float64[model.executor.clock.t]
         steps!(model, 20, RecordingHooks(model, 0, clocks, false))
         lengths = model.stepper.lengths
         stars = findall(t -> t !== Float64(round(Int, 40t)//40), clocks)
@@ -804,7 +804,7 @@ function test_lattices()
                             (-3//10, [-0.3, 0.0, 0.3, 0.6, 0.9, -0.23, -0.16, -0.09, -0.02, 0.05]))
             model = Model(two_tick_rig(3//10); h_max = 3//10, Δt_base = 1//100, algorithm = Recorder())
             init!(model, set(u = (in = 0.0,)); t0)
-            clocks = Float64[model.exec.clock.t]
+            clocks = Float64[model.executor.clock.t]
             steps!(model, 21, RecordingHooks(model, 0, clocks, false))
             @test last(clocks) === Float64(t0 + 12//10)
             @test typed ⊆ clocks
@@ -813,7 +813,7 @@ function test_lattices()
         model = Model(fed(Plant(), "u"); h_max = 3//10)
         init!(model, set(u = (in = 0.0,)); t0 = -0.3)
         step!(model)
-        @test model.exec.clock.t === Float64(Rational(-0.3) + 3//10) != 0.0
+        @test model.executor.clock.t === Float64(Rational(-0.3) + 3//10) != 0.0
     end
 
     @testset "ticks that line up with the steps leave every clock and length, bitwise, for a model that reads time, from an exact origin (§10.5, D-455, D-456, D-577)" begin
@@ -829,7 +829,7 @@ function test_lattices()
         for _ in 1:1000
             step!(ticked)
             step!(bare)
-            agree &= ticked.exec.clock.t === bare.exec.clock.t &&
+            agree &= ticked.executor.clock.t === bare.executor.clock.t &&
                      state(ticked, "lag") === state(bare, "lag")
         end
         @test agree
@@ -848,8 +848,8 @@ function test_lattices()
                 restore!(fresh, checkpoint(taken))
                 step!(taken)
                 step!(fresh)
-                @test fresh.exec.clock.t === taken.exec.clock.t &&
-                      fresh.exec.xbuf == taken.exec.xbuf && position(fresh) == position(taken)
+                @test fresh.executor.clock.t === taken.executor.clock.t &&
+                      fresh.executor.xbuf == taken.executor.xbuf && position(fresh) == position(taken)
             end
         end
     end
@@ -889,7 +889,7 @@ function test_lattices()
                            big(k) // 10)
         model = Model(feedback_model(); h_max = 1//10)
         init!(model, set(u = (ref = 0.0,)); t0)
-        clocks = Float64[model.exec.clock.t]
+        clocks = Float64[model.executor.clock.t]
         steps!(model, 200, RecordingHooks(model, 0, clocks, false))
         @test clocks == [exact(k) for k in 0:200]
         # A time typed as `t0 + s`, one rounding, is its step's end.
@@ -899,14 +899,14 @@ function test_lattices()
         for i in 1:40
             t0 = 1.7e9 + i * 2.5e6 + i / 7
             init!(model, set(u = (ref = 0.0,)); t0)
-            @test model.exec.clock.t === t0
+            @test model.executor.clock.t === t0
             @test checkpoint(model).t === t0
         end
         # A rational origin whose own parts pass `2^53`: `Float64(t₀)` divides
         # the two converted parts and lands an ulp off, the clock does not.
         t₀ = 684943219091290305//514823562239077262
         init!(model, set(u = (ref = 0.0,)); t0 = t₀)
-        @test model.exec.clock.t === Float64(big(numerator(t₀)) // big(denominator(t₀))) ===
+        @test model.executor.clock.t === Float64(big(numerator(t₀)) // big(denominator(t₀))) ===
               1.330442639634298
         @test checkpoint(model).t₀ === t₀
     end

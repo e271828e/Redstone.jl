@@ -332,7 +332,7 @@ function test_events()
         # The restore resets no prior, so the next boundary sees no edge.
         twin = Simulation(fed(Trigger(0.5), "sig"); h_max = 1//10)
         restore!(twin, cp)
-        @test twin.model.exec.events.prior == [true] && twin.model.exec.events.last == [true]
+        @test twin.model.executor.events.prior == [true] && twin.model.executor.events.last == [true]
         step!(twin)
         @test modes(twin, "c") === (state = FIRED, count = 1)
 
@@ -514,7 +514,7 @@ function test_events()
 
     @testset "events compile out at a non-nominal activation (§9.4, D-052)" begin
         dual_model = Model(fed(Trigger(0.5), "sig"), D8; h_max = 1//10)
-        @test isempty(dual_model.exec.events.guards) && isempty(dual_model.exec.events.handlers)
+        @test isempty(dual_model.executor.events.guards) && isempty(dual_model.executor.events.handlers)
         init!(dual_model, set(u = (in = D8(1.0),)))
         steps!(dual_model, 3)                      # `run!` to 0.3
         @test modes(dual_model, "c").count == 0     # the guard never ran
@@ -592,7 +592,7 @@ function test_events()
         @test modes(sim, "c") === (state = FIRED, count = 1)
         overlay!(sim, at("c", set(m = (count = 7,))))
         @test modes(sim, "c") === (state = FIRED, count = 7)   # `state` from the current store, not `m_init`
-        @test sim.model.exec.events.prior == [true]              # kept, so no edge: no re-fire
+        @test sim.model.executor.events.prior == [true]              # kept, so no edge: no re-fire
         step!(sim)
         @test modes(sim, "c") === (state = FIRED, count = 7)
     end

@@ -103,10 +103,10 @@ function build_schedule()
         sim = Simulation(feedback_model(); h_max = 1//1000)
         # sum first (both its inputs are loop-breaking), then ctl, then plant
         order = [e.comp isa Sum ? :sum : e.comp isa Gain ? :ctl : :plant
-                 for e in walked(sim.model.exec.bodies.sweep_2)]
+                 for e in walked(sim.model.executor.bodies.sweep_2)]
         @test order == [:sum, :ctl, :plant]
-        @test length(walked(sim.model.exec.bodies.sweep_1)) == 1
-        @test length(walked(sim.model.exec.bodies.rhs)) == 1
+        @test length(walked(sim.model.executor.bodies.sweep_1)) == 1
+        @test length(walked(sim.model.executor.bodies.rhs)) == 1
     end
 
     @testset "repeated units enter the schedule in one permutation, so they share chunk types (§5.3, §9.7)" begin
@@ -120,7 +120,7 @@ function build_schedule()
         names = Tuple(Symbol(:unit, i) for i in 1:16)
         root = Group(NamedTuple{names}(Tuple(unit() for _ in names));
                      input_wires = "in" => Tuple("$name/in" for name in names))
-        entries = walked(Simulation(root; h_max = 1//10).model.exec.bodies.sweep_2)
+        entries = walked(Simulation(root; h_max = 1//10).model.executor.bodies.sweep_2)
         @test [entry.ci for entry in entries] == [1:5:80; [ci for ci in 1:80 if ci % 5 != 1]]
         @test length(unique(map(typeof, chunk) for chunk in Iterators.partition(entries, 16))) == 2
     end

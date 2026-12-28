@@ -425,7 +425,7 @@ function test_linearize()
         sim = Simulation(fed(TimedDecay(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)); t0 = 0.2)
         step!(sim; steps = 3)
-        t, q = sim.model.exec.clock.t, state(sim, "c").q
+        t, q = sim.model.executor.clock.t, state(sim, "c").q
         @test t ≈ 0.5
         linearization = linearize(sim, taps(x = (q = get_state("c", :q),)))
         @test linearization.ẋ₀[1] ≈ -t * q^2 && linearization.A ≈ [-2t * q;;]
@@ -865,7 +865,7 @@ function test_linearize()
         sim = Simulation(lin_vector(); h_max = 1//10)
         init!(sim, lin_vector_point())
         reader = _compile_reads(reads(a = get_input("", "qin[2]"), b = get_output("", "q[1]")), sim.model.deployment.build)
-        @test gather_reads(reader, sim.model.exec) === (a = 0.0, b = 0.1)
+        @test gather_reads(reader, sim.model.executor) === (a = 0.0, b = 0.1)
         # The trailing index is retired: no selector takes a third argument.
         @test_throws MethodError get_input("", :qin, 1)
     end
@@ -947,7 +947,7 @@ function test_linearize()
         linearization = linearize(model, taps(x = (q = get_state("c", :q),));
                                   about = set(u = (in = 0.0,)), t0 = t₀)
         init!(model, set(u = (in = 0.0,)); t0 = t₀)
-        @test linearization.ẋ₀[1] === -model.exec.clock.t === -1.330442639634298
+        @test linearization.ẋ₀[1] === -model.executor.clock.t === -1.330442639634298
         @test Float64(t₀) != 1.330442639634298
         # The nominal half runs every discrete output stage, and the seeded half
         # takes its frozen cells from there (D-213): a stamp of the clock reads

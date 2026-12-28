@@ -50,10 +50,10 @@ function discrete_one_rate()
         # Structural: the interior variants carry continuous entries only, so there
         # is no gating test on the hot path — the hold is not implemented, it is
         # the absence of any way to change the cell.
-        @test length(walked(sim.model.exec.bodies.sweep_1, :interior)) == 1        # plant only
-        @test length(walked(sim.model.exec.bodies.sweep_1)) == 2                   # plus ctl
-        @test isempty(walked(sim.model.exec.bodies.ticks, :interior))
-        @test length(walked(sim.model.exec.bodies.ticks)) == 1
+        @test length(walked(sim.model.executor.bodies.sweep_1, :interior)) == 1    # plant only
+        @test length(walked(sim.model.executor.bodies.sweep_1)) == 2               # plus ctl
+        @test isempty(walked(sim.model.executor.bodies.ticks, :interior))
+        @test length(walked(sim.model.executor.bodies.ticks)) == 1
 
         # Semantic: a step is made of interior evaluations, so the discrete cell
         # cannot move across one, while the continuous table does. Run a few
@@ -78,8 +78,8 @@ function discrete_frozen_activation()
         # has none). `init!` establishes its cell once at `Float64` from the
         # authored `s` (D-481), and the cell holds that value for the whole run.
         dual_model = Model(sampled_loop(), D8; h_max = 1//50, Δt_base = 1//50)
-        @test isempty(walked(dual_model.exec.bodies.ticks))
-        @test length(walked(dual_model.exec.bodies.sweep_1)) == 1          # plant only; ctl frozen
+        @test isempty(walked(dual_model.executor.bodies.ticks))
+        @test length(walked(dual_model.executor.bodies.sweep_1)) == 1          # plant only; ctl frozen
         @test signal(dual_model, "ctl", :u) isa Float64
 
         init!(dual_model, set(u = (ref = 0.0,)))
@@ -143,7 +143,7 @@ function discrete_frozen_init()
             @test signal(model, "zoh", :out) === 2.0
             T === nested && continue
             evaluate!(model)
-            @test ForwardDiff.value(model.exec.ẋbuf[1]) ≈ 1.0   # 2 - 1, never 0 - 1
+            @test ForwardDiff.value(model.executor.ẋbuf[1]) ≈ 1.0   # 2 - 1, never 0 - 1
             steps!(model, 10)
             @test ForwardDiff.value(state(model, "lag")) ≈ 2 - exp(-1) rtol = 1e-6
         end
@@ -355,9 +355,9 @@ function discrete_rate_fold()
 
         # The gate is structural: the interior variants carry no discrete entry, the
         # boundary variants gate every one of them, and nothing else.
-        @test isempty(walked(sim.model.exec.bodies.sweep_2, :interior))
-        @test gated(sim.model.exec.bodies.sweep_2) == 3
-        @test gated(sim.model.exec.bodies.sweep_1) == 0            # the ramp is continuous
+        @test isempty(walked(sim.model.executor.bodies.sweep_2, :interior))
+        @test gated(sim.model.executor.bodies.sweep_2) == 3
+        @test gated(sim.model.executor.bodies.sweep_1) == 0            # the ramp is continuous
     end
 
     @testset "the hyperperiod chart is readable off the cells (§6.3)" begin
@@ -536,7 +536,7 @@ function discrete_deployment()
 
         # The same deployment at a second scalar: scalar-free means one backs many.
         dual = Model(deployment, D8)
-        @test dual.deployment === deployment && eltype(dual.exec.xbuf) === D8
+        @test dual.deployment === deployment && eltype(dual.executor.xbuf) === D8
         # The materialization is the `Model`, and a simulation runs only a
         # `Float64` one: any other scalar is refused by type (D-317).
         @test sim.model isa Model{Float64}
@@ -565,7 +565,7 @@ function discrete_deployment()
         end
         @test only(diagnostics(failure(() -> Simulation(deployment; chunk_size = 0)))).argument ===
               :chunk_size
-        @test Model(deployment; chunk_size = 1).exec.chunk_size === 1
+        @test Model(deployment; chunk_size = 1).executor.chunk_size === 1
 
         # `warnings(sim)` is the concatenation of its artifacts' lists (D-250);
         # neither has a producer here.
@@ -1012,7 +1012,7 @@ function discrete_deployment()
                                 (D -> Absolute(D, 1), typemax(Int) - 1))
             model = Model(deployed(nest(TickCounter(), rate(largest))))
             init!(model)
-            @test model.exec.clock.last_position == typemax(Int) - largest
+            @test model.executor.clock.last_position == typemax(Int) - largest
             d = only(diagnostics(failure(() -> deployed(nest(TickCounter(), rate(largest + 1))))))
             @test d isa DeploymentInvalid && d.parameter === :Δt_base && d.reason === :range
         end

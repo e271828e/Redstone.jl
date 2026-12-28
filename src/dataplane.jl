@@ -259,12 +259,12 @@ end
 
 # Design: §11.4, D-558.
 # A step reaches `_write_input!` by a dynamic call, so each type's compile is paid here.
-"""`who`'s writer over `faces`, a surface of `exec`'s root inputs, reporting into `diag`."""
-function Writer(exec::Executor, who::String, faces::Vector{Symbol},
+"""`who`'s writer over `faces`, a surface of `executor`'s root inputs, reporting into `diag`."""
+function Writer(executor::Executor, who::String, faces::Vector{Symbol},
                 diag::DiagCell = DiagCell(EMPTY_DIAG); is_device::Bool = false)
-    layout = exec.act.layout
+    layout = executor.act.layout
     types = _face_types(layout, faces)
-    ports = Any[_input_port(layout.addr[("", f)], exec.table) for f in faces]
+    ports = Any[_input_port(layout.addr[("", f)], executor.table) for f in faces]
     for (port_type, P) in unique(zip(map(typeof, ports), types))
         precompile(_write_input!, (port_type, Base.RefValue{P}))
     end

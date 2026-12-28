@@ -312,10 +312,10 @@ end
 # Design: §9.7, D-556.
 # The walk reaches a chunk by a dynamic call, so one left uncompiled compiles
 # inside the first step that walks it. A handler's is the first that fires.
-"""Compile the call of every chunk of `exec`, for a door."""
-function _compile_chunks!(exec)
-    (; guards, handlers, projections) = exec.events
-    bodies = Iterators.flatten((body.interior, body.boundary) for body in exec.bodies)
+"""Compile the call of every chunk of `executor`, for a door."""
+function _compile_chunks!(executor)
+    (; guards, handlers, projections) = executor.events
+    bodies = Iterators.flatten((body.interior, body.boundary) for body in executor.bodies)
     for chunks in Iterators.flatten((bodies, (guards, handlers, projections))), chunk in chunks
         precompile(_run_chunk, (typeof(chunk),))
     end

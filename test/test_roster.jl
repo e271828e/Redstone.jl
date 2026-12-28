@@ -481,6 +481,6 @@ function test_roster()
         end
         # a table with a block of a leaf type no other holds leaves the write's type as it was
         other = Simulation(model(m = Constant(Int16(1))); h_max = 1//10)
-        @test typeof(other.model.exec.table) !== typeof(sim.model.exec.table) && compiled() == counts
+        @test typeof(other.model.executor.table) !== typeof(sim.model.executor.table) && compiled() == counts
     end
 end

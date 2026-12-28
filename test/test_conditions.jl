@@ -488,21 +488,21 @@ ledger_tree(a, b) = override(at("led", set(s = (a = a,))),
 # `tree` resolved and applied on a fresh model of `world` at `T`.
 function applied(world, tree, ::Type{T} = Float64) where {T}
     model = Model(world, T; h_max = 1//10, Δt_base = 1//10)
-    apply!(model.exec, resolve_condition(tree, model.deployment.build, T))
+    apply!(model.executor, resolve_condition(tree, model.deployment.build, T))
     model
 end
 
 function conditions_apply()
     @testset "a plan writes all four homes, past 32 writes and past 32 fields of one store (§14.4)" begin
         model = applied(tri(), tri_tree(SVector(9.0, 8.0), 7.0, ARMED, 6.0, 5.5))
-        @test model.exec.xbuf == [9.0, 8.0]
+        @test model.executor.xbuf == [9.0, 8.0]
         @test state(model, "ctl") === (acc = 7.0,)
         @test modes(model, "trig") === (state = ARMED, count = 0)
         @test signal(model, "", :u) === 6.0 && signal(model, "", :e) === 5.5
 
         # 64 `at` nodes over 64 components.
         model = applied(sawtooth_bank(), combine((at("s$i", set(x = (q = 0.25 + i,))) for i in 1:64)...))
-        @test model.exec.xbuf == [0.25 + i for i in 1:64]
+        @test model.executor.xbuf == [0.25 + i for i in 1:64]
 
         # One store of 64 fields, its overlay 64 authored values.
         authored = NamedTuple{ntuple(i -> Symbol(:f, i), 64)}(ntuple(i -> 0.5i, 64))
@@ -527,17 +527,17 @@ function conditions_apply()
         # embedding, which is semantically exact for a value held at the operating
         # point and in no other case.
         held = at("plant", set(x = (q = SVector(1.0, 2.0),)))
-        apply!(dual_model.exec, resolve_condition(held, build, D8))
-        @test dual_model.exec.xbuf == D8[1.0, 2.0]
-        @test all(iszero, ForwardDiff.partials(dual_model.exec.xbuf[1]))
+        apply!(dual_model.executor, resolve_condition(held, build, D8))
+        @test dual_model.executor.xbuf == D8[1.0, 2.0]
+        @test all(iszero, ForwardDiff.partials(dual_model.executor.xbuf[1]))
 
         # A leaf already at the activation's scalar — decision-descended — takes the
         # type's own methods, partials flowing through untouched.
         seed = ForwardDiff.Dual{Nothing}(2.5, ntuple(i -> i == 1 ? 1.0 : 0.0, 8)...)
         seeded = at("plant", set(x = (q = SVector(seed, zero(seed)),)))
-        apply!(dual_model.exec, resolve_condition(seeded, build, D8))
-        @test ForwardDiff.value(dual_model.exec.xbuf[1]) === 2.5
-        @test ForwardDiff.partials(dual_model.exec.xbuf[1])[1] === 1.0
+        apply!(dual_model.executor, resolve_condition(seeded, build, D8))
+        @test ForwardDiff.value(dual_model.executor.xbuf[1]) === 2.5
+        @test ForwardDiff.partials(dual_model.executor.xbuf[1])[1] === 1.0
 
         # And the one case no converter covers: a discrete `s` is frozen at a
         # non-nominal activation (§9.4), so a decision variable authored into it is
@@ -558,7 +558,7 @@ function conditions_apply()
         # pinned and lands as written.
         knob = set(u = (in = (z = 1.5 + 0.5im, gear = down),))
         dual_model = Model(knob_lag(), D8; h_max = 1//10)
-        apply!(dual_model.exec, resolve_condition(knob, dual_model.deployment.build, D8))
+        apply!(dual_model.executor, resolve_condition(knob, dual_model.deployment.build, D8))
         @test read_knob(dual_model) === (knob = (z = Complex(D8(1.5), D8(0.5)), gear = down), re = D8(1.5))
         model = Model(knob_lag(); h_max = 1//10)
         init!(model, knob)
@@ -581,7 +581,7 @@ function conditions_bare_stores()
         @test state(model, "acc") === 1.0 && state(model, "tick") === 4
         @test modes(model, "latch") === false             # `init!` starts from the defaults
         # The plan alone writes the same stores, with no boundary after it.
-        apply!(model.exec, resolve_condition(tree, model.deployment.build))
+        apply!(model.executor, resolve_condition(tree, model.deployment.build))
         @test state(model, "acc") === 2.5 && state(model, "tick") === 7
         @test modes(model, "latch") === true
     end
@@ -717,7 +717,7 @@ held_homes(v, x = v) = (u = set(u = (in = v,)), x = at("c", set(x = (p = x,))),
 # What one home holds.
 held_home(model::Model{T}, home::Symbol) where {T} =
     home === :u ? gather_reads(_compile_reads(reads(k = get_input("", :in)), model.deployment.build, T),
-                               model.exec).k :
+                               model.executor).k :
     home === :x ? state(model, "c").p : home === :m ? modes(model, "c").q : state(model, "d").p
 
 resolution_failure(world, tree, ::Type{T}) where {T} =

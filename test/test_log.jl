@@ -215,7 +215,7 @@ function test_log()
         # `retained`'s, whose bound is never met.
         sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
-        base, table = latest(sim), sim.model.exec.table
+        base, table = latest(sim), sim.model.executor.table
         writers = ["harness", "loop"]
         ok = true
         for log_every in (1, 2, 3, 7), first_boundary in (0, 5)
@@ -451,7 +451,7 @@ function test_log()
         # written again with another boundary's status, noisy over quiet and back.
         sim = Simulation(fed(Plant(), "u"); h_max = 1//10)
         init!(sim, set(u = (in = 0.0,)))
-        base, table = latest(sim), sim.model.exec.table
+        base, table = latest(sim), sim.model.executor.table
         writers = ["device 1 (Pad)", "harness", "loop"]
         ok = true
         for log_every in (1, 2), log_max in (1, 2, 3, 5, 8)
