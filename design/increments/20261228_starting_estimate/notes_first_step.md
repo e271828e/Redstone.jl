@@ -11,7 +11,8 @@ added is marked "older notes", and "Against the older notes" says where the two 
   `/Users/miguel/.julia/dev/Redstone.jl-worktrees/first_step`, and its scratch is
   `first_step_scratch` beside it. The prototype is built and passes the suite. The
   coordinator's rulings on it are below. Its mutants are all caught, and the performance comparison marks
-  nothing. The cold review is next.
+  nothing. The cold review found nothing that makes a run wrong. The fixes of its findings are next,
+  then the docs.
 - The main decisions are settled, and no question waits for the user. On 2026-12-28
   the user cleared the merge and the push in advance, if nothing blocking comes up in the review.
   The session `field-reorder` waits for a message with the merge's tip hash.
@@ -89,8 +90,38 @@ Each gives the reading taken, its reason, the alternative rejected and what a re
 - **Allocations.** None, for the estimate and for a whole first step, under both scalars.
 - **First run and step time**, `compare.py 742ad34a cb2a1c30 first_run step` on a quiet machine. No row
   is marked. The first runs of the four models read 0.99 to 1.01 of the old tree's, the steps 0.99 to 1.04,
-  within the scatter, and no step allocates. Every model there runs `RK4`, so the adaptive
-  path is not timed by it. The cold review times it.
+  within the scatter, and no step allocates. Every model there runs `RK4`, so the cold
+  review timed the adaptive path. No warm step under `BS3` or `DP5` is slower beyond the scatter, over
+  1, 10 and 64 components. The first run under `BS3` takes 0.310 s for 0.312.
+
+## The rulings on the review's findings, 2026-12-28
+
+The review read `917e5054`. The gate passes there under both sets of flags, 16623 assertions each, with
+the examples' 350 and the docs' build. Its own statement of the rule agrees with the code to the last bit in 480
+cases. Of its 15 mutants, in `mutants_review.py`, 5 survived.
+
+1. **A first step can exceed `h_max_start`, by less than a factor of two.** Before a due instant the count of
+   equal steps is capped at `⌊r / h_min⌋` (D-460), which can lengthen a step whose proposal is under twice
+   `h_min`. With the default floor it takes an `h_max_start` below 2e-6 of `h_max`. The docstrings now say that the
+   estimate is no longer than `h_max_start`, and name the case. Rejected: refusing an `h_max_start` below
+   `2·h_min`, as `h_min` is refused above half of `h_max` (D-463). It is the stricter rule, but it departs from the bounds
+   that the opening set, for a case that costs nothing. The report puts it to the user, who may prefer it.
+   A reversal touches the refusal and its message, the docstring, two tests and one mutant.
+2. **Only a start that nothing drives yet is not judged.** The probe moves the clock, so it sees a drive that
+   varies in time. The docstrings said that any start at rest gives the estimate nothing to go by.
+3. **The test whose input lands inside a step cut by several events** no longer reached such a step. It gets
+   its scenario back.
+4. **The estimate's literals gain a negative state, a falling derivative and the probe's clock at a Unix origin.** The
+   three mutants that survived there are to be caught.
+5. **The ulp is the clock's own.** The clock is the origin at every estimate, on every way in, so ruling 1 of
+   the prototype needs no comparison with the origin.
+6. **The message of the lower refusal** no longer says that no step is shorter than the floor, since a cut step can be.
+
+**A defect from before the increment.** A run that `t_end` cuts is not always a prefix of the whole one but for its last step,
+as §2.4 and D-579 say. The attempt cut at `t_end` can itself be rejected, and the run then takes steps of its own
+before `t_end`. In 117,778 cut runs 93 parted. `ẋ = (t < 0.5 ? 0 : 300) − x` under `DP5`, with `h_max = 1` and
+`t_end = 0.62`, parts at its third step, and on the old tree at its second. The estimate does not
+depend on the cut, so it plays no part. The increment does not mend it.
 
 ## The problem
 
