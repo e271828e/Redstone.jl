@@ -44,8 +44,8 @@ mutable struct ScheduledStepper{T,N} <: AbstractStepper
     const lengths::Vector{Float64}
     const notices::Vector{Int}
 end
-bind_stepper(algorithm::Scheduled{N}, ::Type{T}, n_x::Int) where {T,N} =
-    ScheduledStepper{T,N}(algorithm, zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), zeros(T, n_x),
+bind_stepper(algorithm::Scheduled{N}, ::Deployment, (; xbuf)::Executor{T}) where {T,N} =
+    ScheduledStepper{T,N}(algorithm, zero(xbuf), zero(xbuf), zero(xbuf), zero(xbuf),
                           algorithm.h, 0,
                         Tuple{Float64,Vector{T}}[], Float64[], Int[])
 propose(stepper::ScheduledStepper) = stepper.proposal
@@ -89,8 +89,8 @@ end
 struct Tallied <: AbstractAlgorithm
     binds::Base.RefValue{Int}
 end
-bind_stepper(algorithm::Tallied, ::Type{T}, n_x::Int) where {T} =
-    (algorithm.binds[] += 1; bind_stepper(Heun(), T, n_x))
+bind_stepper(algorithm::Tallied, deployment::Deployment, executor::Executor) =
+    (algorithm.binds[] += 1; bind_stepper(Heun(), deployment, executor))
 proposes(::Tallied) = false
 
 # A backend that records what `dense!` is handed: the wrapped method, every call
@@ -109,10 +109,10 @@ mutable struct RecordedStepper{T,S} <: AbstractStepper
     turn::Int
     const calls::Vector{Tuple{Float64,Vector{T},Vector{T}}}   # (θ, ẋ₁, x₁)
 end
-function bind_stepper(algorithm::Recorded, ::Type{T}, n_x::Int) where {T}
-    inner = bind_stepper(algorithm.inner, T, n_x)
+function bind_stepper(algorithm::Recorded, deployment::Deployment, executor::Executor{T}) where {T}
+    inner = bind_stepper(algorithm.inner, deployment, executor)
     RecordedStepper{T,typeof(inner)}(inner, algorithm.alternate,
-                                     ntuple(_ -> ntuple(_ -> zeros(T, n_x), 3), 2), 1,
+                                     ntuple(_ -> ntuple(_ -> zero(executor.xbuf), 3), 2), 1,
                                      Tuple{Float64,Vector{T},Vector{T}}[])
 end
 proposes(algorithm::Recorded) = proposes(algorithm.inner)
@@ -741,7 +741,7 @@ function test_seam_protocol()
         @test all(isequal(ẋ₁, recharger_flow(x₁)) for (_, ẋ₁, x₁) in calls)
         # The default over literal ends of `t³` and `1 + t - t³/4` on a step of
         # 2 s, whose cubic Hermite is each cubic itself.
-        stepper = bind_stepper(RK4(), Float64, 2)
+        stepper = RKStepper{RK4}(Float64, 2, nothing)
         (x₀, ẋ₀) = start_point(stepper)
         copyto!(x₀, [0.0, 1.0]); copyto!(ẋ₀, [0.0, 1.0]); copyto!(end_point(stepper), [8.0, 1.0])
         x̂ = zeros(2)

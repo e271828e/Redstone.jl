@@ -140,7 +140,7 @@ function _materialize(deployment::Deployment, ::Type{T}, chunk_size::Int, algori
     executor = compile(deployment.build, activation(deployment.build, T), deployment.schedule;
                        chunk_size)
     _set_origin!(executor.clock, 0//1, deployment)   # a zero origin until `init!` (D-457)
-    stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, T, length(executor.xbuf))
+    stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, deployment, executor)
     Model{T,typeof(executor),typeof(stepper)}(deployment, executor, stepper,
                                               Position(_grid(deployment).bound, 0, 0, 1, 1, Inf),
                                               DiagCell(EMPTY_DIAG), false, false, 0, NO_STEP, false)

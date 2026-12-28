@@ -10,5 +10,5 @@ const FILES = (
     "lattices", "assembly", "dataplane", "library_linear", "conditions",
     "library", "executor", "library_junctions", "library_discrete", "events",
     "localization", "roster", "library_sources", "library_discontinuities",
-    "bindings", "table", "precompile", "leaves", "continuous", "declare",
+    "bindings", "table", "precompile", "leaves", "jacobian", "continuous", "declare",
 )

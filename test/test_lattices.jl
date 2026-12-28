@@ -26,8 +26,8 @@ struct RecorderStepper{T} <: AbstractStepper
     lengths::Vector{Float64}
     fresh::Vector{Bool}
 end
-bind_stepper(::Recorder, ::Type{T}, n_x::Int) where {T} =
-    RecorderStepper{T}(zeros(T, n_x), zeros(T, n_x), zeros(T, n_x), Float64[], Bool[])
+bind_stepper(::Recorder, ::Deployment, (; xbuf)::Executor) =
+    RecorderStepper(zero(xbuf), zero(xbuf), zero(xbuf), Float64[], Bool[])
 propose(::RecorderStepper) = nothing
 checkpoint_stepper(::RecorderStepper) = nothing
 restore_stepper!(::RecorderStepper, ::Nothing) = nothing

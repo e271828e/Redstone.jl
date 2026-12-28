@@ -32,6 +32,7 @@ include(definitions, "test_library.jl")
 
 include(definitions, "test_executor.jl")
 include(definitions, "test_continuous.jl")
+include(definitions, "test_jacobian.jl")
 include(definitions, "test_discrete.jl")
 include(definitions, "test_stepper.jl")
 include(definitions, "test_events.jl")

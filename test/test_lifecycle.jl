@@ -54,8 +54,8 @@ struct RiggedStepper{S<:RKStepper{Heun}} <: AbstractStepper
     inner::S
     rig::Rigged
 end
-bind_stepper(rig::Rigged, ::Type{T}, n_x::Int) where {T} =
-    RiggedStepper(bind_stepper(Heun(), T, n_x), rig)
+bind_stepper(rig::Rigged, deployment::Deployment, executor::Executor) =
+    RiggedStepper(bind_stepper(Heun(), deployment, executor), rig)
 proposes(::Rigged) = false
 propose(stepper::RiggedStepper) = propose(stepper.inner)
 attempt!(stepper::RiggedStepper, model::Model, h) = attempt!(stepper.inner, model, h)

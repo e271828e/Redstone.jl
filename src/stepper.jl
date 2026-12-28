@@ -7,7 +7,7 @@
 abstract type AbstractStepper end
 
 # Design: §10.2, D-442, D-449.
-"""The stepper `algorithm` binds to, its scratch over `n_x` scalars of type `T`."""
+"""The stepper `algorithm` binds to for the model of `deployment` that `executor` runs."""
 function bind_stepper end
 
 # Design: §10.2, D-449, D-452, D-460.
@@ -154,9 +154,10 @@ function RKStepper{A}(::Type{T}, n_x::Int, control) where {A,T}
     invokelatest(stepper_type, zeros(T, n_x), ntuple(_ -> zeros(T, n_x), S), zeros(T, n_x),
                  control)::stepper_type
 end
-bind_stepper(::A, ::Type{T}, n_x::Int) where {A<:Union{RK4,Heun},T} = RKStepper{A}(T, n_x, nothing)
-bind_stepper(algorithm::A, ::Type{T}, n_x::Int) where {A<:Union{BS3,DP5},T} =
-    RKStepper{A}(T, n_x, StepController(algorithm.reltol, algorithm.abstol, Inf, 0.0))
+bind_stepper(::A, ::Deployment, executor::Executor{T}) where {A<:Union{RK4,Heun},T} =
+    RKStepper{A}(T, length(executor.xbuf), nothing)
+bind_stepper(algorithm::A, ::Deployment, executor::Executor{T}) where {A<:Union{BS3,DP5},T} =
+    RKStepper{A}(T, length(executor.xbuf), StepController(algorithm.reltol, algorithm.abstol, Inf, 0.0))
 
 start_point(stepper::RKStepper) = (stepper.x₀, first(stepper.k))
 end_point(stepper::RKStepper) = stepper.xnext

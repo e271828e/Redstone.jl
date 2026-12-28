@@ -18,8 +18,8 @@ struct WatchedStepper{S<:RKStepper} <: AbstractStepper
     inner::S
     attempts::Vector{NTuple{6,Any}}
 end
-bind_stepper(algorithm::Watched, ::Type{T}, n_x::Int) where {T} =
-    WatchedStepper(bind_stepper(algorithm.inner, T, n_x), NTuple{6,Any}[])
+bind_stepper(algorithm::Watched, deployment::Deployment, executor::Executor) =
+    WatchedStepper(bind_stepper(algorithm.inner, deployment, executor), NTuple{6,Any}[])
 proposes(::Watched) = true
 propose(stepper::WatchedStepper) = propose(stepper.inner)
 start!(stepper::WatchedStepper, model, reach, h_limit) = start!(stepper.inner, model, reach, h_limit)

@@ -4,6 +4,7 @@
 import Redstone: ASSEMBLY, Absolute, AbstractAlgorithm, AbstractBinding, AbstractComponent,
     AbstractStepper, attempt!, bind_stepper, checkpoint_stepper, discontinuity!, propose, start!,
     reset_stepper!, restore_stepper!, _start_stepper!, start_point, end_point, dense!, proposes, BS3, DP5, RKStepper,
+    StateJacobian, state_jacobian!, SERVICE_WIDTH,
     StepFloor, _at_floor, _seed, _shaped,
     _established, _establish_condition!, _flat, _gather_entries, _lifted, _rebase,
     _finish!, _interrupt_source, _report_failure!, _request_departure!,

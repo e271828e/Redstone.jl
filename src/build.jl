@@ -1071,7 +1071,8 @@ _event_names(build::Build) =
 
 # Design: §9.2, §12.7, D-261, D-534.
 # `schedule` is untyped because `deployment.jl` is included after this file.
-function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16) where {T}
+function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 16,
+                 cursor::ExecutionCursor = ExecutionCursor()) where {T}
     structure, outputs, decls, layout = build.structure, build.outputs, act.decls, act.layout
     components = structure.components
     D_c, Φ_c, Δt_c = _gates(schedule, structure)
@@ -1090,7 +1091,6 @@ function compile(build::Build, act::Activation{T}, schedule; chunk_size::Int = 1
     establish_defaults!(xbuf, sstores, mstores, components, decls)
     ẋbuf = zeros(T, n_x)
     clock = Clock{T}()               # the origin is the model's to set (D-457)
-    cursor = ExecutionCursor()
 
     # A bare side's one address, or a named side's group (§5.2, D-437).
     entry_addrs(decl, path, names) = spelled_value(
