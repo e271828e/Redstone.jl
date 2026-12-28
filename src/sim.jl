@@ -1290,10 +1290,12 @@ time than the default, up to a whole core, and still runs steps early.
 suits nearly every run. A larger one takes more processor time. The pacer's
 record counts in `oversleeps` the waits whose sleep ended past the deadline, and
 sums in `overslept` the seconds they were late. Where many of the `waits` are
-oversleeps, either `margin` is too small or a device keeps the loop's thread
-busy. Only the first calls for a larger `margin`. On Windows a run asks for a
-timer of 1 ms while it lasts. It also has Windows honour such a timer while the
-window is minimized or covered, which stays so for the process.
+oversleeps, `margin` is too small, a device keeps the loop's thread busy, or the
+root task computes while the run is on another thread. Only the first calls for a
+larger `margin`. A run called from the root task does not meet the last. On
+Windows a run asks for a timer of 1 ms while it lasts. It also has Windows honour
+such a timer while the window is minimized or covered, which stays so for the
+process.
 
 With fewer threads than rostered devices plus one, the loop reports
 `ThreadBudget` into its cell.
