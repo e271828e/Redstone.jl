@@ -12,15 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Which pool serves a spawned paced run** (§12.2, D-592). The advice is settled, the root
-  task first, and what is left is the run spawned to keep the prompt free. Beside 6 busy
-  processes such a run started 14% of its steps late, before the bursts of D-573. A campaign
-  on the current code compares the root task, the default pool and `:interactive` with one
-  and with two threads, at `lead` 0 and 10 ms, beside 0, 3 and 6 busy processes, with the
-  root task idle and busy. It tells the pool to advise and whether `lead = 0` keeps the
-  pace. Not started. It needs a quiet machine, and the harness of
-  `design/reports/20261222_lateness_campaign/` needs a port to the loop of steps. The user
-  guide owes the advice and its limits.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
@@ -121,6 +112,9 @@ item changes what the spec says, the spec edit is part of the item.
   D-532), beside a run spawned on its own task and stopped from another. It
   says to wait for that run, with `wait(task)`, before reading it. The
   docstring of `Simulation` carries the rule until then.
+  It owes the advice on the task that calls a paced run (§12.2, D-592): the root task first, and
+  `Threads.@spawn :interactive` under two interactive threads where the prompt is to stay free,
+  with the limits of each.
   It owes a note for device authors on what the framework cannot enforce on
   code that shares the loop's process (§11.6, §12.2): to reach a safepoint
   often, since a device's longest stretch without one is added to every
@@ -164,6 +158,13 @@ breaking user code, and each may benefit from user feedback first.
   Only a run already degraded pays it, and a cure touches §11.8's design, so
   its cost in a paced run is measured first. The finding on `StepFloor` is in
   item 3 of `design/increments/roadmap_test_suite.md`.
+- **A paced loop held on its thread** (§12.2, D-592). Beside 6 busy processes a loop spawned in the
+  default pool started 40% of its steps late, and one held on a thread of that pool 3.3%. `run!`
+  could make its task sticky while it runs, on the thread it is on, so a call from the root task
+  keeps that thread. §12.2 has the framework pin none, and a held loop waits for a busy
+  device on its thread, so it needs a ruling. It gains nothing beside 3 busy processes or fewer.
+  Not started. First the cause is found, and Linux is measured. The figures are in
+  `design/reports/20261228_spawned_loop/report.md`.
 - **The lateness figures on Linux** (§9.8, §10.7). Nothing was measured
   there, and the user has no Linux machine. The release notes claim no figure
   for Linux until a quiet host runs the tree of

@@ -11249,8 +11249,14 @@ for the next-snapshot wait ([§12.3][s12-3]).
 
 `Threads.@spawn :interactive` with one interactive thread puts the loop on the
 prompt's own thread. Every command then holds up the loop itself, and no setting of the
-pacer helps. Whether a second interactive thread serves a spawned run better than the
-default pool is pending (`pending.md`).
+pacer helps. With two, as under `julia -t auto,2`, the loop can have a thread that
+neither the prompt nor a device uses. That is the form to choose for a run that leaves the
+prompt free. It differs from the default pool on a machine that other processes fill,
+where it starts fewer steps late.
+
+No placement keeps the pace on such a machine, the root task's included
+([D-592][d-592]). There a spawned run beside an idle prompt starts fewer steps late under
+the default `lead` than under `lead = 0`.
 
 #### The liveness heartbeat
 

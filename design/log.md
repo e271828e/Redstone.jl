@@ -30221,6 +30221,14 @@ Beside 6 busy processes a spawned run started 14% of its steps late and one from
 0.4%, on the code before [D-573][d-573] (`design/reports/20261222_lateness_campaign/report.md`,
 section 6).
 
+Annotation (2026-12-28): the campaign has run, and the documentation advises `:interactive` with
+two threads for a run spawned to keep the prompt free. Beside 6 busy processes at `lead = 0` it had
+11% of its steps late against 40% in the default pool, and 44% against 76% while the root task
+computed. Beside 0 and 3 the two showed no difference. `lead = 0` kept the pace of a spawned run
+beside up to 3, at a median under 1% of late steps and with no debt forgiven. Beside 6 no
+placement did, and the root task had 1.4%. The figures, and the outputs of the probe above, are in
+`design/reports/20261228_spawned_loop/report.md`.
+
 **Rejected.**
 - *`run!` spawns the loop, or pins its task:* a caller that wants the root task's thread would
   lose it, and [§12.2][s12-2] has the framework pin none.

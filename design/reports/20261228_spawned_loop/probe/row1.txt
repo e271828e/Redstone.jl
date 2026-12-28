@@ -1,0 +1,1 @@
+t=4,1 loop=default root=busy200 margin=0.004 lead=0.01 dev=none                peak_debt_ms=217.1 overruns=82 reanchors=82 forgiven_s=15.63 oversleeps=82/491 tids=[4 => 20001]

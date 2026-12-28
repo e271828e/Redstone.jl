@@ -1,0 +1,6 @@
+t=4,1 io=0 loop=default root=busy200 margin=0.004 lead=0.0 dev=none            peak_debt_ms=0.0 overruns=0 reanchors=0 forgiven_s=0.0 oversleeps=0/2999 tids=[3 => 12001]
+t=4,1 io=0 loop=default root=busy200 margin=0.004 lead=0.0 dev=none            peak_debt_ms=0.0 overruns=0 reanchors=0 forgiven_s=0.0 oversleeps=0/2999 tids=[5 => 12001]
+t=4,1 io=0 loop=default root=busy200 margin=Inf lead=0.0 dev=none              peak_debt_ms=0.0 overruns=0 reanchors=0 forgiven_s=0.0 oversleeps=0/2999 tids=[3 => 12001]
+t=4,1 io=0 loop=default root=busy200 margin=0.004 lead=0.0 dev=timer           peak_debt_ms=0.0 overruns=0 reanchors=0 forgiven_s=0.0 oversleeps=0/2999 tids=[2 => 12001] dev_seen=93 dev_tids=[4]
+t=4,1 io=0 loop=default root=idle margin=0.004 lead=0.0 dev=timer              peak_debt_ms=0.0 overruns=0 reanchors=0 forgiven_s=0.0 oversleeps=0/2999 tids=[5 => 12001] dev_seen=404 dev_tids=[2]
+t=4,1 io=0 loop=interactive root=busy200 margin=0.004 lead=0.0 dev=none        peak_debt_ms=199.0 overruns=45 reanchors=45 forgiven_s=8.96 oversleeps=0/2954 tids=[1 => 12001]
