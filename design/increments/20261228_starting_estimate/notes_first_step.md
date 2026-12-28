@@ -14,7 +14,8 @@ added is marked "older notes", and "Against the older notes" says where the two 
   nothing. The cold review found nothing that makes a run wrong. The fixes are
   `37c83db3`, and the docs, with D-590, follow it. The closing check on `130a2058`
   passed, the gate under both sets of flags included, 16631 assertions each. It found one false sentence, in §10.3.
-  The user then ruled the lower limit of `h_max_start`, which is being built, and a second closing check follows. "What the prototype lacks" and
+  The user then ruled the lower limit of `h_max_start`, built as
+  `857a93e5` with 16671 assertions. A second closing check covers what follows `130a2058`. "What the prototype lacks" and
   "Left to the prototype" are answered by the rulings below.
 - The main decisions are settled, and no question waits for the user. On 2026-12-28
   the user cleared the merge and the push in advance, and then held both. Neither happens until the user says so.
