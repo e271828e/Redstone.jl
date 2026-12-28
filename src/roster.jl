@@ -245,9 +245,9 @@ _who(entry::RosterEntry) = _handle(entry).writer.who
 # its writers, each over the cell a root input holds (code_rules.md).
 """The data plane's mutable holder of the roster, the writers and the publication."""
 mutable struct DataPlane{ST<:SignalTable}
-    claimedby::ClaimIndex           # face → incumbent: the exclusivity index, with the roster's lock
+    const claimedby::ClaimIndex             # face → incumbent: the exclusivity index, with the roster's lock
     const abandoned::Vector{Tuple{AbstractDevice,Task}}   # tasks past their join, kept past a `detach!`
-    published::Published{ST}        # §11.2's `@atomic latest` holder
+    const published::Published{ST}          # §11.2's `@atomic latest` holder
     const pool::Vector{Snapshot{ST}}        # the snapshots the loop publishes into, never shrunk
     const sim_hazard::HazardSlot{ST}        # `latest(sim)`'s slot, also in `hazards`
     const hazards::Vector{HazardSlot{ST}}   # every slot the loop scans; grown by attach! alone
