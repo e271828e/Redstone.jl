@@ -11,8 +11,9 @@ added is marked "older notes", and "Against the older notes" says where the two 
   `/Users/miguel/.julia/dev/Redstone.jl-worktrees/first_step`, and its scratch is
   `first_step_scratch` beside it. The prototype is built and passes the suite. The
   coordinator's rulings on it are below. Its mutants are all caught, and the performance comparison marks
-  nothing. The cold review found nothing that makes a run wrong. The fixes of its findings are next,
-  then the docs.
+  nothing. The cold review found nothing that makes a run wrong. The fixes are
+  `37c83db3`, and the docs, with D-590, follow it. The closing check is next. "What the prototype lacks" and
+  "Left to the prototype" are answered by the rulings below.
 - The main decisions are settled, and no question waits for the user. On 2026-12-28
   the user cleared the merge and the push in advance, if nothing blocking comes up in the review.
   The session `field-reorder` waits for a message with the merge's tip hash.
@@ -45,7 +46,8 @@ Each gives the reading taken, its reason, the alternative rejected and what a re
 
 1. **The probe is lifted to the clock's resolution before it is cut.** From a Unix time a default
    `h_min` under an `h_max` of 0.01 or 0.1 s is below half an ulp of the clock. The probe then rounds
-   onto the start, which reads as rest, and 4 runs of 220 failed for it (`probes/start_origin.jl`). This
+   onto the start, which reads as rest. It cost 2 runs of 220, and 2 more that seemed to fail for it fail for the
+   clock's rounding (`probes/start_origin.jl`, `probes/start_noise.jl`). This
    departs from "no longer than `h_min`" and keeps its reason. An instant within 4 ulps of the clock
    counts as reached (D-579), so no instant of the run cuts a probe that short. The due instant still
    does. The width is 1 ulp. Four cured
@@ -119,8 +121,8 @@ cases. Of its 15 mutants, in `mutants_review.py`, 5 survived.
 
 **A defect from before the increment.** A run that `t_end` cuts is not always a prefix of the whole one but for its last step,
 as §2.4 and D-579 say. The attempt cut at `t_end` can itself be rejected, and the run then takes steps of its own
-before `t_end`. In 117,778 cut runs 93 parted. `ẋ = (t < 0.5 ? 0 : 300) − x` under `DP5`, with `h_max = 1` and
-`t_end = 0.62`, parts at its third step, and on the old tree at its second. The estimate does not
+before `t_end`. In 117,778 cut runs 93 parted. `ẋ = (t < 0.5 ? 0 : 300) − x` from 1 under `DP5`, with `h_max = 1` and
+`t_end = 0.62`, parts at its second step, and on the old tree at its first. The estimate does not
 depend on the cut, so it plays no part. The increment does not mend it.
 
 ## The problem
@@ -396,6 +398,11 @@ patch as stated. `est.jl` holds the rules compared and the toy models.
 | `bound.jl` | `h_max_start`, emulated | patched |
 | `oldprobe.jl` | the older notes' probe past the end of the data, and a load after a quiet stretch | patched |
 | `start_rules.jl`, its output in `start_rules.out` | today's start, the `ode23` rule first and Hairer's rule as published, on seven models and the aircraft, with today's reach on the stiff start | unpatched |
+| `start_cuts.jl`, `start_origin.jl`, `start_noise.jl`, `start_floor.jl`, `start_constants.jl`, `start_tiny_floor.jl`, `start_ulps.jl` | the prototype's figures | the increment's |
+| `review/bound.jl`, `review/values.jl` | a first step longer than `h_max_start`, and the rule stated again and compared | the increment's |
+| `review/cuts.jl`, `review/cutreject.jl` | the cut runs that part. The variable `SEED` sets the seed of `cuts.jl`, and `TREE` names another tree | both |
+
+The scripts under `review/` run with `julia --project=<tree>/test`.
 
 In `run1.jl` and `floor.jl` the rule named `adapted` probes over 1% of `h_max`, the version
 before the bound of `h_min`. `cap.jl` cuts the start at rest at 1 s, so its reach is read

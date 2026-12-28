@@ -30108,8 +30108,9 @@ models. The probes are in `design/increments/20261228_starting_estimate/probes/`
   first step. Over the longest step allowed, uncut, it evaluated the model past `t_end`. A
   source whose data ends with the run then threw, the case for which [D-579][d-579] rejects such an
   evaluation.
-- *A probe within `h_min` whatever the clock's resolution:* of 220 runs from a Unix time, 4
-  failed for it.
+- *A probe within `h_min` whatever the clock's resolution:* it can round onto the start at
+  a Unix time. Of 220 runs there 8 did worse than from an origin of 0, and 6 with the ulp. The clock's
+  rounding of a fast drive explains those 6.
 - *Steps kept on multiples of `h_max`:* it would add a rule that imitates `land_at`.
 - *`attempt!` and `start!` handed the executor, with the freshness flag on it:* the flag is the
   loop's leave to skip a sweep, and only the loop knows that the step continues the last one
