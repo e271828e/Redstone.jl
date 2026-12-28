@@ -15,7 +15,9 @@ added is marked "older notes", and "Against the older notes" says where the two 
   `37c83db3`, and the docs, with D-590, follow it. The closing check on `130a2058`
   passed, the gate under both sets of flags included, 16631 assertions each. It found one false sentence, in §10.3.
   The user then ruled the lower limit of `h_max_start`, built as
-  `857a93e5` with 16671 assertions. A second closing check covers what follows `130a2058`. "What the prototype lacks" and
+  `857a93e5` with 16671 assertions. A second closing check covers what follows
+  `130a2058`. It passed on `8ee907f8`, the gate under both sets of flags included, 16671 assertions each, and no first
+  step of 456,453 random ones was longer than its bound beyond the clock's rounding. "What the prototype lacks" and
   "Left to the prototype" are answered by the rulings below.
 - The main decisions are settled, and no question waits for the user. On 2026-12-28
   the user cleared the merge and the push in advance, and then held both. Neither happens until the user says so.
@@ -403,7 +405,8 @@ patch as stated. `est.jl` holds the rules compared and the toy models.
 | `oldprobe.jl` | the older notes' probe past the end of the data, and a load after a quiet stretch | patched |
 | `start_rules.jl`, its output in `start_rules.out` | today's start, the `ode23` rule first and Hairer's rule as published, on seven models and the aircraft, with today's reach on the stiff start | unpatched |
 | `start_cuts.jl`, `start_origin.jl`, `start_noise.jl`, `start_floor.jl`, `start_constants.jl`, `start_tiny_floor.jl`, `start_ulps.jl` | the prototype's figures | the increment's |
-| `review/bound.jl`, `review/values.jl` | a first step longer than `h_max_start`, and the rule stated again and compared | the increment's |
+| `review/bound.jl` | a first step longer than `h_max_start`, before the user's ruling | the increment's at `130a2058`, since the tip refuses its bounds |
+| `review/values.jl` | the rule stated again and compared | the increment's |
 | `review/cuts.jl`, `review/cutreject.jl` | the cut runs that part. The variable `SEED` sets the seed of `cuts.jl`, and `TREE` names another tree | both |
 
 The scripts under `review/` run with `julia --project=<tree>/test`.
