@@ -476,9 +476,11 @@ function test_rosenbrock()
         end
     end
 
-    @testset "a singular system is a rejection, and the next length has another (§10.2)" begin
+    @testset "a singular system is a rejection before any stage meets a state that is not finite, and the next length has another (§10.2)" begin
         h = 1/8
-        model = Model(single(Expo(inv(h * 0.21193756319429014))); h_max = 1, h_min = 1//2^20,
+        λ = inv(h * 0.21193756319429014)
+        flow(t, x) = isfinite(x) ? λ * x : error("a stage ran past the singular system")
+        model = Model(single(Flow(flow, 1.0)); h_max = 1, h_min = 1//2^20,
                       algorithm = Rodas5P(reltol = 1e6, abstol = 1e6))
         init!(model)
         @test !attempt!(model.stepper, model, h) && propose(model.stepper) ≈ h / 5
