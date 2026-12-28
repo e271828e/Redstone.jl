@@ -268,14 +268,3 @@ introducing a deviation adds its bullet, and the one retiring it deletes it.
 Where the code's shape is coherent and the spec may be what moves, the call
 is the user's. The ruling lands by the route its change takes
 (`design/rules/increment_rules.md`), and the bullet retires with it.
-
-- **A run that `t_end` cuts can part from the whole one before its last step** (§2.4, §10.2,
-  D-579). §2.4 says that an end time changes the step it cuts and no earlier one, and
-  D-579 that a stopped run is a prefix of the unstopped one but for its last step. But the
-  attempt cut at `t_end` can itself be rejected. The retry shrinks from the cut length, so the
-  run then takes steps of its own before `t_end`. In 117,778 cut runs 93 parted. One example is
-  `ẋ = (t < 0.5 ? 0 : 300) − x` from 1 under `DP5`, with `h_max = 1`. Its second step ends at
-  0.4705 s in a run to 2 s and at 0.4624 s in one to 0.62 s. The defect is older than the
-  estimate of D-590, which does not depend on the cut. No cure is ruled. The account is in
-  `design/increments/20261228_starting_estimate/notes_first_step.md`, under the rulings on
-  the review's findings.

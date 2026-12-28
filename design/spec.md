@@ -390,10 +390,12 @@ than the floor unless less than the floor remains to the due instant
 rejects is tried again shorter, and one at the floor is taken even when the
 method rejects it ([D-460][d-460]).
 
-**A run may declare instants that no step crosses** ([D-579][d-579]). The step
-that would cross one ends there, and no step before it changes. A fixed-step
-method then takes the rest of the step it cut. An adaptive method chooses a
-new length. The run's end time cuts a step in the same way ([§2.4][s2-4]).
+**A run may declare instants that no step crosses** ([D-579][d-579]). A step
+that would cross one is cut there, and no step before the first one cut changes.
+A fixed-step method then takes the rest of the step it cut. An adaptive method
+chooses a new length. It can also reject the cut length. The step can then end
+short of the instant, and the steps from its start to the instant are the run's
+own ([D-591][d-591]). The run's end time cuts a step in the same way ([§2.4][s2-4]).
 
 A localized event divides a step and does not end it ([§2.3][s2-3]). **The substep
 that opens a step fixes the step's latest end, its own** ([D-577][d-577]). No
@@ -640,9 +642,11 @@ A failure ends it otherwise ([§13.6][s13-6]).
   way ([§13.5][s13-5], [D-570][d-570]).
 
 The trajectory of a run that a stop ends is a prefix of the unstopped one. So is
-that of a run that an end time ends, but for the step that the end time cuts
-([D-579][d-579]). Under an adaptive method that step can take the place of
-several shorter ones.
+that of a run that an end time ends, up to the start of the first step that the
+end time cuts ([D-591][d-591]). A fixed-step method ends the run with that step.
+An adaptive method can end it with that step too, in place of several shorter
+ones. Where it rejects the cut length, it can take several steps of its own to
+the end time.
 
 #### What fixes a trajectory
 
@@ -659,8 +663,8 @@ method with its tolerances, the attempt budget, the localization tolerance
 and budget, and the firing budget ([§9.2][s9-2], [D-133][d-133],
 [D-181][d-181], [D-254][d-254], [D-442][d-442],[D-449][d-449], [D-460][d-460], [D-461][d-461], [D-590][d-590]). The time quantities count by their exact values, so
 two that round to the same floating-point number are different parameters
-([D-454][d-454]). An end time changes the step it cuts and no earlier one
-([D-579][d-579]).
+([D-454][d-454]). **An end time changes no step before the first one it cuts**
+([D-591][d-591]).
 
 Nothing else changes a trajectory under that code. Each of the following
 leaves it bit-identical ([§10.7][s10-7], [§11.2][s11-2], [§12.6][s12-6],
@@ -7122,10 +7126,18 @@ grid. **With nothing due ahead, a step is the clamped proposal**
 ([D-578][d-578]). No distance is divided then, and the floor's length is `h_min`.
 
 **A step that would cross an instant of the run's `land_at`, or its `t_end`, is
-cut there after it is shaped** ([D-579][d-579]). So no step before the cut one
-moves. **After a rejection a backend proposes no more than the rejected length**
-([D-579][d-579]), so a retry crosses nothing that the attempt did not. The cut comes before the backend judges the length, so the cut step
-can take the place of several that the backend would have shortened.
+cut there after it is shaped** ([D-579][d-579]). So no step before the first one
+cut there moves. The cut comes before the backend judges the length, so the cut
+step can take the place of several that the backend would have shortened.
+**After a rejection a backend proposes no more than the rejected length**
+([D-579][d-579]), so a retry crosses nothing that the attempt did not.
+
+A cut attempt that the backend rejects is retried as any other. The retry's
+length comes from the error of the cut attempt, which is not the error of the
+whole one. The step then ends short of the instant, unless the cut length is no
+longer than the floor's and is taken. The next step is shaped and cut anew. The
+steps from the first cut one to the instant are therefore the run's own
+([D-591][d-591]).
 
 **The substep that opens a step fixes the step's latest end**
 ([D-577][d-577]). Under a proposing method a [`t*`](#g-t) boundary ends its
@@ -8060,8 +8072,10 @@ A run can declare instants of its own, besides those of the schedule. The
 `land_at` keyword of `init!` and `restore!` takes them ([§12.6][s12-6]), and an
 advance takes a `t_end` ([§13.5][s13-5]).
 
-**A step that would cross a `land_at` instant or `t_end` ends there**
-([D-579][d-579]). The loop hands the `Model` the next such instant alone, and
+**A step that would cross a `land_at` instant or `t_end` is cut there**
+([D-579][d-579]). Where an adaptive method rejects the cut length, a later step
+can be the one that reaches the instant ([§10.2][s10-2], [D-591][d-591]). The
+loop hands the `Model` the next such instant alone, and
 the `Model` cuts the step after shaping it ([§10.2][s10-2]). The position in the
 span moves on only once a step reaches its planned end. A fixed-step method
 therefore takes the rest of the step it cut, and its later ends stay in
@@ -10037,7 +10051,7 @@ or not it found a batch, and `nothing` where the run took no step.
 `last_boundary` is the time of the last published boundary, read as `trace(sim)`
 is called. `end_times` lists the end times that the run's steps ran under, each
 beside the clock from which it held. The entry matters because a step that would
-cross `t_end` ends there ([§10.5][s10-5]). One that repeats the last is left out,
+cross `t_end` is cut there ([§10.5][s10-5]). One that repeats the last is left out,
 and an advance that takes no step records none. A replaying advance records the
 earlier of its own `t_end` and the recorded one in force, the one it cuts by.
 
@@ -13647,7 +13661,7 @@ diagnostic convention, so its type is its identity and its payload is plain data
 ([§13.2][s13-2], [D-203][d-203]). There are five source types.
 
 - `EndTimeReached` means the clock reached `t_end`. It has no payload. A step that
-  would cross `t_end` ends there ([§10.5][s10-5]), so the record's own `t` is `t_end`, or
+  would cross `t_end` is cut there ([§10.5][s10-5]), so the record's own `t` is `t_end`, or
   the end of a step within 4 ulps of it. An advance whose clock has already
   reached `t_end` takes no step and records its clock. The bound that was
   configured is in the record's own policy.
@@ -20200,6 +20214,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-588]: log.md#d-588--record-the-waits-whose-sleep-ended-past-the-deadline
 [d-589]: log.md#d-589--ship-dormandprince-54-as-the-second-adaptive-backend-for-offline-studies-of-smooth-models
 [d-590]: log.md#d-590--estimate-an-adaptive-runs-first-step-from-the-model-and-bound-it-by-h_max_start
+[d-591]: log.md#d-591--promise-nothing-past-the-start-of-the-first-step-that-an-instant-cuts
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

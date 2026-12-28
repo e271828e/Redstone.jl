@@ -4,7 +4,8 @@
 # substep. The stepper seam begins in `stepper.jl`, and the boundary in `model.jl`.
 
 # Design: §10.3, §10.4, §10.5, §13.4, §13.5, D-261, D-268, D-317, D-444, D-445,
-# D-447, D-449, D-455, D-456, D-526, D-572, D-577, D-578, D-579, D-581, D-590.
+# D-447, D-449, D-455, D-456, D-526, D-572, D-577, D-578, D-579, D-581, D-590,
+# D-591.
 """
     step!(model::Model, hooks::StepHooks = NoHooks(); land_at = Inf) -> Bool
 
@@ -51,8 +52,9 @@ where nothing is discrete.
 # Keywords
 
 - `land_at`: an instant the step does not cross, a real, or `Inf` for none. A
-  step that would end more than 4 ulps past it ends there. One the clock has
-  reached, to 4 ulps, has no effect. `NaN` is refused as `ArgumentInvalid`.
+  step that would end more than 4 ulps past it is cut there. An adaptive method can
+  reject the cut length, and the step can then end short of the instant. One the clock
+  has reached, to 4 ulps, has no effect. `NaN` is refused as `ArgumentInvalid`.
 """
 step!(model::Model, hooks::StepHooks = NoHooks(); land_at = Inf) =
     run_step!(model, hooks, _land_at_value(land_at), false)

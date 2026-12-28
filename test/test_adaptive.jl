@@ -583,6 +583,35 @@ function test_adaptive()
         @test d isa StepFloor && d.t === 0.0 && d.h === 0.01 && d.reason === :rejected
     end
 
+    @testset "a cut attempt that the method rejects is retried short of the instant, and every row before the first step cut is the whole run's (§2.4, §10.2, §10.5, D-579, D-591)" begin
+        # The flow jumps at 0.5, inside the second step, whose first attempt
+        # passes 0.62 and is rejected, cut or whole.
+        flown(; land_at = (), t_end = 2.0) = begin
+            sim = Simulation(Group((; c = Flow((t, x) -> (t < 0.5 ? 0.0 : 300.0) - x, 1.0)));
+                             h_max = 1, algorithm = Watched(DP5()))
+            init!(sim; land_at)
+            run!(sim; t_end)
+            sim
+        end
+        attempts(sim) = sim.model.stepper.attempts
+        instant = 0.62
+        whole = flown()
+        k = findfirst(((t, h),) -> t + h > instant, attempts(whole))
+        start = attempts(whole)[k][1]
+        @test start > 0
+        rows_before(sim) = (cells = logged_cells(sim); retained_part(cells, cells.t .≤ start))
+        for cut in (flown(; t_end = instant), flown(; land_at = instant))
+            @test attempts(cut)[1:(k - 1)] == attempts(whole)[1:(k - 1)]
+            @test same_snapshots(rows_before(cut), rows_before(whole))
+            (t, h, accepted) = attempts(cut)[k]
+            @test t === start && h === instant - start && !accepted
+            # The retries reach the instant in several steps, none at the floor.
+            clocks = series(cut, reads()).t
+            @test instant in clocks && count(t -> start < t ≤ instant, clocks) > 1
+            @test writer_status(latest(cut), "loop").totals.step_floor == 0
+        end
+    end
+
     @testset "a floor at half the bound keeps every step within h_max: a tolerance no step meets takes the floor's count, and one every step meets the bound's (§9.2, §10.2, D-463)" begin
         # Ticks every 3 ms under a bound of 2 ms and a floor of 1 ms, over a reset
         # at ln 2.5 s, inside span 306. A floor at the bound, which the door
@@ -1056,7 +1085,8 @@ function test_first_step()
             for again in (resumed, replayed)
                 @test again.model.stepper.attempts == attempts && same_snapshots(logged_cells(again), cells)
             end
-            # A stopped run is a prefix but for its last step, however early it stops.
+            # A stopped run is a prefix up to the first step cut, its last one here,
+            # however early it stops.
             for t_end in (1e-7, 1e-6, 5e-6, 1e-5, 1e-3, 0.02, 1.0)
                 stopped = deployed()
                 init!(stopped, set(u = (ref = 0.7,)))

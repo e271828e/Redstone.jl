@@ -706,11 +706,13 @@ condition's place. To start again from a saved state, call
 Time is a keyword, never a condition [entry](@ref g-entry).
 
 `land_at` gives instants that no step of the run crosses. A step that would end
-past one ends there, a boundary publishes, and the next step starts from it. No
-step before the cut one moves. A fixed-step method then takes the rest of the
-step it cut. Under an adaptive method the cut step can take the place of several
-shorter ones. A set such as `0:1:120` lets two runs
-under an adaptive method be compared at common times, where their steps differ.
+past one is cut there. A boundary publishes at the instant, and the next step
+starts from it. No step before the first one cut moves. A fixed-step method then
+takes the rest of the step it cut. Under an adaptive method the cut step can take
+the place of several shorter ones. Where the method rejects the cut length,
+several steps can lead to the instant instead. A set such as `0:1:120` lets two
+runs under an adaptive method be compared at common times, where their steps
+differ.
 The instants belong to the run, so a [`checkpoint`](@ref) and the trace carry
 them, and `replay!` lands on them again. One at or before `t0` has no effect.
 
@@ -1206,7 +1208,7 @@ end
 
 # Design: §10.3, §10.4, §10.7, §11.1, §11.2, §11.3, §11.8, §12.1, §12.2, §12.4,
 # §12.6, §13.4, §13.5, §13.6, D-218, D-255, D-260, D-268, D-269, D-310, D-316,
-# D-317, D-445, D-449, D-570, D-573, D-574, D-576, D-579, D-586, D-588.
+# D-317, D-445, D-449, D-570, D-573, D-574, D-576, D-579, D-586, D-588, D-591.
 """
     run!(sim::Simulation; pace = Inf, margin = 0.004, lead = 0.01, t_end = Inf,
          ignore_stop_requests = ()) -> Nothing
@@ -1225,8 +1227,10 @@ departure of a [`required`](@ref g-required) device, both seen at a step's start
 stop request ends the run at the boundary that published it, an event
 boundary inside a step included, and that snapshot is the final one. The run ends
 at `t_end` itself, whose step is cut there, and a step that ends within 4 ulps of
-it is not cut. The steps before that one are those of a run with a later `t_end`.
-Under an adaptive method the cut step can take the place of several shorter ones.
+it is not cut. The steps before the first one cut are those of a run with a later
+`t_end`. Under an adaptive method the cut step can take the place of several
+shorter ones. Where the method rejects the cut length, the run can take
+several steps of its own to `t_end` instead.
 
 `run!` initializes each [rostered](@ref g-roster) [device](@ref g-device) as the
 run starts and, unless its `init!` throws, gives it a task of its own. `run!`

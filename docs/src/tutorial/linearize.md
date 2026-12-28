@@ -208,7 +208,7 @@ simulation publishes, so the count of boundaries after the first is the count
 of steps. The reference is the flight at 10 ms. To compare another flight with
 it, take the largest difference in airspeed over that flight's boundaries. The
 reference must publish there too. `land_at` gives a run instants that no step
-crosses. A step that would pass one ends there. The reference is so accurate
+crosses. A step that would pass one is cut there. The reference is so accurate
 that these cuts do not matter. A series called at a time returns the values that
 held then, under their labels.
 
