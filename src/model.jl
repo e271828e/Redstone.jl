@@ -62,19 +62,19 @@ A model holds ten values, each a field.
 - `exec`: the executor this model owns, with its buffers.
 - `stepper`: the integration method bound from the deployment's algorithm, with
   its own working buffers.
-- `consistent`: whether the [stores](@ref g-store) hold a settled
-  [boundary](@ref g-boundary).
-- `claimed`: whether a `Simulation` has taken the model.
 - `position`: where the clock stands between two [due](@ref g-due) instants.
-- `steps`: the steps taken since the call that last set the state.
 - `step_diag`: the model's own
   [diagnostic cell](@ref g-diagnostic-cell), where the
   [chattering](@ref g-chattering), [firing-budget](@ref g-firing-budget) and
   `StepFloor` reports go.
+- `consistent`: whether the [stores](@ref g-store) hold a settled
+  [boundary](@ref g-boundary).
+- `claimed`: whether a `Simulation` has taken the model.
+- `steps`: the steps taken since the call that last set the state.
+- `floor_step`: the last of `steps` that took a substep at the floor.
 - `fresh`: whether the stage the integrator evaluates next may read the table
   the last [boundary](@ref g-boundary) left. Only the step sets it, and
   that stage clears it.
-- `floor_step`: the last of `steps` that took a substep at the floor.
 
 `consistent` is `false` until [boundary zero](@ref g-boundary-zero) completes,
 and `true` once it has completed, a state has been restored or an overlay has
@@ -102,13 +102,13 @@ mutable struct Model{T,E<:Executor{T},S}
     const deployment::Deployment
     const exec::E
     const stepper::S   # the seam's backend (§10.2), `nothing` on a service's scratch
+    const position::Position
+    const step_diag::DiagCell
     @atomic consistent::Bool
     @atomic claimed::Bool
-    const position::Position
     steps::Int   # since the last door; `step!(sim)` counts by it, and an episode is told by it
-    const step_diag::DiagCell
-    fresh::Bool   # the next stage's table is the last boundary's (§10.3, D-447)
     floor_step::Int   # the last step with a substep at the floor, `NO_STEP` for none (§10.2, D-460)
+    fresh::Bool   # the next stage's table is the last boundary's (§10.3, D-447)
 end
 
 # Design: D-320.
@@ -141,9 +141,9 @@ function _materialize(deployment::Deployment, ::Type{T}, chunk_size::Int, algori
                    chunk_size)
     _set_origin!(exec.clock, 0//1, deployment)   # a zero origin until `init!` (D-457)
     stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, T, length(exec.xbuf))
-    Model{T,typeof(exec),typeof(stepper)}(deployment, exec, stepper, false, false,
+    Model{T,typeof(exec),typeof(stepper)}(deployment, exec, stepper,
                                           Position(_grid(deployment).bound, 0, 0, 1, 1, Inf),
-                                          0, DiagCell(EMPTY_DIAG), false, NO_STEP)
+                                          DiagCell(EMPTY_DIAG), false, false, 0, NO_STEP, false)
 end
 
 # Design: §9.2, D-254.
