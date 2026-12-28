@@ -12,28 +12,9 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461, D-589).
-  `init!` leaves the first proposal infinite, so the first attempt takes what
-  `h_max` allows. Hairer's rule, from two evaluations of the model, is to size
-  it. It replaces the floor start of
-  `design/increments/20261222_floor_start/notes_floor_start.md`. Stage reached: ruled
-  and prototyped on 2026-12-23, then withdrawn the same day to wait for the loop of
-  steps (D-577). The notes, the probes and the patch are in the folder
-  `20261223_starting_estimate` at `f098380d^`, and the log entry is in `67464f3a`. They
-  were read again on 2026-12-28 against that loop and `RKStepper`. The rule stands. The
-  patch is to be rewritten, and the cases are to run again without frames, at order 5 too.
-  Two rulings of that day amend the notes:
-  - The evaluations go in a seam call of their own, `start!`, which the `Model` makes before
-    it asks for a proposal and which does nothing once one stands. `propose` stays a plain
-    read, since the loop also asks it whether a method takes fixed steps, at the doors too.
-  - The rule of the item below applies to an estimated first step as to any other.
-
-  The item's first step stays the notes' own. A backend takes the executor in place of the
-  `Model`, in `attempt!` and `start!`, and the freshness flag moves there. The prototype
-  settles where the immutable `Executor` keeps the flag. At rest the estimate takes the
-  longest step allowed, which the required `h_max` keeps finite. It covers `BS3` and `DP5`,
-  each with the root of its order, and it retires `_starting_bound` and the warning on the
-  first attempt in both docstrings.
+- **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461, D-589). Ruled
+  in its main parts, not opened. The preliminary notes are
+  `design/increments/20261228_starting_estimate/notes_starting_estimate.md`.
 - **What a shortened step teaches the controller** (§10.2, D-460, D-461). The loop
   shortens a proposed step to meet a due instant or a bound, or cuts it at `t_end` or
   at a `land_at` instant (D-579), and the controller of `BS3` and `DP5`
