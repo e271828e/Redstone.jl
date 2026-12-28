@@ -20,6 +20,16 @@ method that proposes none.
 """
 function propose end
 
+# Design: §10.2, D-452, D-461.
+# No default, which would leave the first step unbounded in silence. The Model calls it
+# while `propose` is `Inf`, never under fixed steps. As an attempt does, it takes the
+# state buffer and the clock as scratch, and leaves its start in `start_point`.
+"""
+Set a run's first proposal, no longer than `h_limit`, from the model at the clock,
+evaluated no more than `reach` ahead. Both are in seconds.
+"""
+function start! end
+
 # Design: §10.2, D-452, D-460, D-534.
 # The state is never empty. A backend may use the state buffer and the clock as
 # scratch, and the Model rewrites both. A method that proposes nothing must
@@ -114,10 +124,14 @@ const STEP_GROWTH = 10.0
 const STEP_SHRINK = 0.2
 const STEP_STRONGEST = 0.2
 const STEP_MEMORY_FLOOR = 1e-4     # an exact step leaves the proposal finite
-const STEP_START_FRACTION = 0.8
 
-# `memory` is `0.0` for no history. The proposal is finite after any attempt,
-# so `Inf` marks the first attempt since binding or `reset_stepper!`.
+# Hairer's two fractions for the first step, and that of MATLAB's `ode23`.
+const STEP_START_PROBE = 0.01      # the state's change over the probe, of its scale
+const STEP_START_ERROR = 0.01      # the first step's error, of the tolerance
+const STEP_START_FRACTION = 0.8    # the state's change over that step, of `reltol^(1/order)`
+
+# `memory` is `0.0` for no history. The proposal is finite after `start!` and after any
+# attempt, so `Inf` marks a stepper with neither since binding or `reset_stepper!`.
 """The tolerances of an embedded pair and what its proportional-integral control carries."""
 mutable struct StepController
     const reltol::Float64
@@ -226,12 +240,10 @@ end
 function _decide!(stepper::RKStepper{A}, h::Float64, scaled_error::Float64) where {A}
     control = stepper.control
     (; order, pi_error, pi_memory) = _control_constants(A)
-    starting = control.proposal == Inf      # the first attempt since `reset_stepper!`
     if !isfinite(scaled_error) || scaled_error > 1
         shrink = isfinite(scaled_error) ?
                  max(STEP_STRONGEST, STEP_SAFETY * scaled_error^(-1 / order)) : STEP_STRONGEST
         control.proposal = h * shrink
-        starting && (control.proposal = min(control.proposal, _starting_bound(stepper)))
         return false
     end
     factor = control.memory == 0.0 ? STEP_SAFETY * scaled_error^(-1 / order) :
@@ -241,20 +253,42 @@ function _decide!(stepper::RKStepper{A}, h::Float64, scaled_error::Float64) wher
     true
 end
 
-# Design: D-461, D-589.
-"""
-The starting bound by the rule of MATLAB's `ode23`, the step over which the first
-stage changes the state by `START_FRACTION·reltol^(1/order)` of its scale, or `Inf`.
-"""
-function _starting_bound(stepper::RKStepper{A}) where {A}
-    (x₀, k₁), (; reltol, abstol) = start_point(stepper), stepper.control
-    least_scale = abstol / reltol
-    rate = 0.0
+# Design: §10.2, §14.10, D-461, D-589.
+# Hairer's estimate, with a least scale of `abstol/reltol` for his fixed times. Where the
+# start's derivative is not finite it proposes zero, and the floor's attempt reports it.
+# Where only the probe's is not, it takes the bound of MATLAB's `ode23`.
+function start!(stepper::RKStepper{A,T,S,StepController}, model::Model, reach::Float64,
+                h_limit::Float64) where {A,T,S}
+    (; x₀, k, control) = stepper
+    (; reltol, abstol) = control
+    x, ẋ, clock = model.exec.xbuf, model.exec.ẋbuf, model.exec.clock
+    k₁, order = first(k), _control_constants(A).order
+    copyto!(x₀, x)
+    evaluate!(model); copyto!(k₁, ẋ)
+    rate = slope = 0.0
     @inbounds for i in eachindex(x₀)
-        rate = max(rate, abs(_seconds(k₁[i])) / max(abs(_seconds(x₀[i])), least_scale))
+        size, speed = abs(_seconds(x₀[i])), abs(_seconds(k₁[i]))
+        rate = max(rate, speed / max(size, abstol / reltol))
+        slope = max(slope, speed / (abstol + reltol * size))
     end
-    rate /= STEP_START_FRACTION * reltol^(1 / _control_constants(A).order)
-    rate > 0 ? 1 / rate : Inf
+    if !isfinite(rate)
+        control.proposal = 0.0
+        return nothing
+    end
+    probe = min(STEP_START_PROBE / rate, reach)
+    @inbounds for i in eachindex(x)
+        x[i] = x₀[i] + probe * k₁[i]
+    end
+    clock.t += probe
+    evaluate!(model)
+    @inbounds for i in eachindex(x₀)
+        change = abs(_seconds(ẋ[i]) - _seconds(k₁[i])) / probe
+        slope = max(slope, change / (abstol + reltol * abs(_seconds(x₀[i]))))
+    end
+    h = isfinite(slope) ? min(1 / rate, (STEP_START_ERROR / slope)^(1 / order)) :
+                          STEP_START_FRACTION * reltol^(1 / order) / rate
+    control.proposal = min(h, h_limit)
+    nothing
 end
 
 # Design: §10.2, D-534.

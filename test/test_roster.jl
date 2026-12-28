@@ -383,10 +383,10 @@ function test_roster()
     end
 
     @testset "stop! then step! closes an open run, and restore! carries the session over a roster change (§11.3, §12.1, D-522)" begin
-        start!(sim) = (init!(sim, set(u = (ref = 1.0, rate = 0.5))); sim)
-        whole = start!(Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10))
+        opened(sim) = (init!(sim, set(u = (ref = 1.0, rate = 0.5))); sim)
+        whole = opened(Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10))
         step!(whole; steps = 9)
-        sim = start!(Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10))
+        sim = opened(Simulation(replay_model(); h_max = 1//10, Δt_base = 1//10))
         step!(sim; steps = 4)
         cp = checkpoint(sim)
         boundary = latest(sim).boundary

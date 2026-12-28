@@ -399,6 +399,7 @@ deployment_refusals() =
      () -> deployed(; Δt_base = "x"), () -> Deployment(two_root_inputs()),
      () -> deployed(; h_max = -1//100), () -> deployed(; Δt_base = 0), () -> deployed(; h_min = 0),
      () -> deployed(; h_min = 1//10),
+     () -> deployed(; h_max_start = 1), () -> deployed(; h_min = 1//1000, h_max_start = 1//2000),
      () -> deployed(TickCounter(); Δt_base = 4, h_max = 1//2^62),
      () -> deployed(half_int(); Δt_base = 1), () -> deployed(half_int()),
      () -> deployed(anchored()), () -> deployed(anchored(); Δt_base = 1//100)]
@@ -1114,7 +1115,7 @@ function diagnostics_kind_set()
                                 if d.reason === :anchor_offset))
         @test occursin(r"offset 2097152//3 +×3\n", rendered) && !occursin("declaring", rendered)
         # A header mismatch counts the parameters the walk names (§12.7).
-        @test occursin("the nine trajectory-determining deployment parameters",
+        @test occursin("the ten trajectory-determining deployment parameters",
                        message(CheckpointMismatch(what = :deployment, name = :algorithm,
                                                   expected = RK4(), found = Heun())))
         # A token's field is named by its dotted path (D-462).
@@ -1133,6 +1134,15 @@ function diagnostics_kind_set()
                          "the step floor h_min = 1//200 is above half the step bound " *
                          "h_max = 1//400 — a step at the floor can be up to just under " *
                          "2·h_min long")
+        # The first step's bound outside the other two (D-461). A default floor is
+        # what a short one meets, so that message points to it.
+        @test startswith(refusal(() -> deployed(; h_max = 1//400, h_max_start = 1//200)),
+                         "the first step's bound h_max_start = 1//200 is above the step bound " *
+                         "h_max = 1//400, which holds for every step")
+        @test startswith(refusal(() -> deployed(; h_max = 10^5, h_max_start = 1//100, algorithm = BS3())),
+                         "the first step's bound h_max_start = 1//100 is below the step floor " *
+                         "h_min = 1//10, and no step is shorter than the floor — lower `h_min`, " *
+                         "which is a millionth of `h_max` where it is not given")
 
         # The obligation chain renders innermost first, the last face being the one
         # nobody wired.

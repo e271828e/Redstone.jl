@@ -348,7 +348,7 @@ function test_show()
         adaptive = Deployment(multirate; h_max = 1//500, Δt_base = 1//500, h_min = 1//10^6,
                               algorithm = BS3(), localization_abstol = 1e-9)
         @test startswith(plain(adaptive), "Deployment: BS3(reltol = 0.001, abstol = 1.0e-6), " *
-                                          "h_max = 1//500, h_min = 1//1000000, attempt_budget = 7; " *
+                                          "h_max = 1//500, h_min = 1//1000000, h_max_start = 1//500, attempt_budget = 7; " *
                                           "Δt_base = 1//500; firing_budget = 4, " *
                                           "localization_abstol = 1.0e-9, localization_budget = 8\n")
         # A derived base tick prints as a given one, and raises no warning (D-485).

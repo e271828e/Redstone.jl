@@ -26,12 +26,12 @@ end
 """
     Model(deployment::Deployment, ::Type{T} = Float64; chunk_size = 16) -> Model{T}
     Model(build::Build, ::Type{T} = Float64; h_max, Δt_base = nothing,
-          h_min = nothing, algorithm = RK4(), firing_budget = 4,
-          localization_reltol = nothing, localization_abstol = nothing,
+          h_min = nothing, h_max_start = nothing, algorithm = RK4(),
+          firing_budget = 4, localization_reltol = nothing, localization_abstol = nothing,
           localization_budget = 8, attempt_budget = 7, chunk_size = 16) -> Model{T}
     Model(root::AbstractComponent, ::Type{T} = Float64; h_max,
-          Δt_base = nothing, h_min = nothing, algorithm = RK4(),
-          firing_budget = 4, localization_reltol = nothing,
+          Δt_base = nothing, h_min = nothing, h_max_start = nothing,
+          algorithm = RK4(), firing_budget = 4, localization_reltol = nothing,
           localization_abstol = nothing, localization_budget = 8,
           attempt_budget = 7, chunk_size = 16) -> Model{T}
 
@@ -787,6 +787,29 @@ and end. A retry is shaped toward `t_limit`.
             (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit)
         end
     end
+end
+
+# Design: §10.2, §13.4, D-461, D-579.
+# No first step is shorter than `h_min` unless it is cut itself, so a probe within it
+# is cut by no instant that leaves the first step whole. A longer one would let `t_end`
+# change that step, or pass `t_end` (D-579).
+"""
+Have the backend set the run's first proposal, no longer than `h_max_start`, and put the
+substep's start at the clock back.
+"""
+@noinline function _start_stepper!(model::Model, t_limit, land_at::Float64)
+    (; exec, stepper, deployment) = model
+    # a model with no continuous state attempts no step (D-156)
+    isempty(exec.xbuf) && return nothing
+    (; clock) = exec
+    t = clock.t
+    reach = min(Float64(deployment.h_min), _seconds(t_limit - t))
+    _crosses(clock, t + reach, land_at) && (reach = land_at - _seconds(t))
+    _phase!(exec.cursor, :start)     # §13.4: `evaluate!` counts the evaluations from here
+    start!(stepper, model, reach, Float64(deployment.h_max_start))
+    copyto!(exec.xbuf, first(start_point(stepper)))
+    clock.t = t
+    nothing
 end
 
 # Design: §10.2, §10.4, §10.5, D-460, D-578.

@@ -15,7 +15,8 @@ then integrates. A fixed-step method takes the distance from one
 [due](@ref g-due) instant to the next in the fewest equal steps the deployment's
 `h_max` allows. An adaptive method, such as [`BS3`](@ref), takes the step its
 error controller proposes, between the deployment's `h_min` and `h_max`, the
-distance to the next due instant divided equally. With no discrete
+distance to the next due instant divided equally. A run's first step is estimated
+from the model instead, and is no longer than `h_max_start`. With no discrete
 [component](@ref g-component) a fixed step is `h_max` long and an adaptive one is
 the proposal. At a due instant the discrete components due there run their
 stages and updates.
@@ -187,6 +188,8 @@ function _integrate_step!(model::Model, hooks::StepHooks, land_at::Float64)
             h, t_end = t_limit - t, t_limit
             integrate_substep!(model, h, t_end, t_limit)
         else
+            # an unbounded proposal marks a run with no attempt behind it
+            propose(model.stepper) == Inf && _start_stepper!(model, t_limit, land_at)
             (h, t_end) = _shaped(model, propose(model.stepper), t, t_limit)
             # past the shaping, which `land_at` never enters
             if _crosses(clock, t_end, land_at)

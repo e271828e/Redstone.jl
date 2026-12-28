@@ -204,11 +204,11 @@ end
 # Design: §12.7, Appendix C, D-442, D-449, D-462.
 # The walk covers exactly what `Deployment`'s and `Schedule`'s `==` compare, so
 # a refusal is never silent. `CheckpointMismatch`'s message spells the
-# parameters' count, "nine".
+# parameters' count, "ten".
 """Collect into `diags` what `==` refused between two deployments, named field by field."""
 function _walk_deployment!(diags::Vector{Diagnostic}, recorded::Deployment,
                            target::Deployment)
-    for name in (:h_max, :Δt_base, :h_min, :algorithm, :localization_reltol,
+    for name in (:h_max, :Δt_base, :h_min, :h_max_start, :algorithm, :localization_reltol,
                  :localization_abstol, :localization_budget, :firing_budget, :attempt_budget)
         recorded_value, target_value = getfield(recorded, name), getfield(target, name)
         reported = length(diags)

@@ -2554,19 +2554,24 @@ function trace_end_times()
     @testset "a replay that its own `t_end` cut anywhere, resumed from its checkpoint, publishes to the bit what the same replay does as it goes on, and loses no batch (§12.6, §12.7, D-274, D-584)" begin
         at_rest = set(u = (in = 0.0,))
         deployed(algorithm, ω) =
-            Simulation(fed(Plant(; ω, ζ = 0.0, q₀ = SVector(1.0, 0.0)), "u"); h_max = 1//4,
+            Simulation(fed(Plant(; ω, ζ = 0.0), "u"); h_max = 1//4,
                        (algorithm isa BS3 ? (; h_min = 1//10^6) : (;))..., algorithm)
         for algorithm in (RK4(), Heun(), BS3()), land_at in ((), (0.3, 0.8)), t_end in (Inf, 1.1)
+            # The first step is quiet and `h_max` long. The first input after it makes
+            # `BS3` reject an attempt as long, which a cut inside it can shorten to a step
+            # that passes over the next drains.
             recorded = deployed(algorithm, 20.0)
             init!(recorded, at_rest; land_at)
-            for k in 1:(algorithm isa BS3 ? 12 : 4)
+            step!(recorded)
+            for k in 1:(algorithm isa BS3 ? 12 : 3)
                 stage!(recorded, "in" => 50.0 * (-1)^k)
                 step!(recorded; t_end)
             end
             t_end == Inf ? step!(recorded) : run!(recorded; t_end)
             trc = trace(recorded)
             (; last_drain, last_boundary) = trc
-            cuts = [last_boundary * (1:12) / 13; [b.t for b in trc.batches if b.t > 0]; last_drain; last_boundary;
+            drains = [b.t for b in trc.batches]
+            cuts = [last_boundary * (1:12) / 13; drains; (drains[1:end-1] + drains[2:end]) / 2; last_drain; last_boundary;
                     prevfloat(last_drain, 9); nextfloat(last_drain, 9); (last_drain + last_boundary) / 2]
             # The recorded model, then one that takes other steps under `BS3`.
             for ω in (20.0, 7.0)
@@ -2672,7 +2677,7 @@ function trace_end_times()
 
             deployed() = Simulation(rig; h_max = 1//10, Δt_base = 1//10, method...)
             sim = deployed()
-            init!(sim, point)
+            init!(sim, point; land_at = 0.3)
             err = failure(() -> run!(sim; t_end = 1.0))
             trc = trace(sim)
             @test err isa StepError{cause} && err.t_entry === trc.last_drain

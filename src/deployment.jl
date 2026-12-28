@@ -20,7 +20,7 @@ end
 function _exact(name::Symbol, value::AbstractFloat, diags::Vector{Diagnostic})
     push!(diags, DeploymentInvalid(parameter = name, reason = :inexact, value = value, text =
         "`$name` must be exact — an integer or a Rational (`$name = 1//100`): " *
-        (name in (:h_max, :h_min) ? "a span's step count is exact arithmetic" :
+        (name in (:h_max, :h_min, :h_max_start) ? "a span's step count is exact arithmetic" :
                                     "grid derivation is GCD arithmetic") *
         ", ill-defined over floats (§9.2, §10.5)"))
     nothing
@@ -34,7 +34,7 @@ end
 
 _not_positive_finite(parameter::Symbol, value) = _parameter_range(parameter, value,
     "must be positive and finite in `Rational{Int}`",
-    parameter === :h_min ? "§10.2" : parameter === :h_max ? "§10.5" : "§9.2")
+    parameter in (:h_min, :h_max_start) ? "§10.2" : parameter === :h_max ? "§10.5" : "§9.2")
 
 # The value is shown through `invokelatest` (see `_as_type`).
 """A `DeploymentInvalid` `:range` for `value`, `must` saying what `parameter` takes."""
@@ -201,10 +201,10 @@ _default_floor(h_max::Rational{Int}) =
 # Design: §9.1, §9.2, §10.5, D-229, D-445, D-449, D-454, D-460, D-463, D-465,
 # D-484, D-578, D-587.
 """
-Return the bound `(; Δt_base, h_max, h_min, schedule)`, or record every fault in
-`diags` and return `nothing`.
+Return the bound `(; Δt_base, h_max, h_min, h_max_start, schedule)`, or record every
+fault in `diags` and return `nothing`.
 """
-function bind_schedule(build::Build, Δt_base, h_max, h_min, proposing::Bool,
+function bind_schedule(build::Build, Δt_base, h_max, h_min, h_max_start, proposing::Bool,
                        diags::Vector{Diagnostic})
     count_on_entry = length(diags)
     h_max === nothing &&
@@ -228,6 +228,22 @@ function bind_schedule(build::Build, Δt_base, h_max, h_min, proposing::Bool,
             "the step floor h_min = $h_min_r is above half the step bound h_max = " *
             "$h_max_r — a step at the floor can be up to just under 2·h_min long, past the " *
             "bound (§9.2, §10.2)"))
+    # The first step's bound, where given, lies between the other two.
+    h_max_start_r = if h_max_start !== nothing
+        _positive_finite(:h_max_start, _exact(:h_max_start, h_max_start, diags), diags)
+    elseif proposing
+        h_max_r
+    end
+    outside(bound, fault) = push!(diags, DeploymentInvalid(parameter = :h_max_start, reason = :range,
+        value = h_max_start_r, related = bound, text =
+        "the first step's bound h_max_start = $h_max_start_r is $fault (§9.2, §10.2)"))
+    if h_max_start !== nothing && h_max_start_r !== nothing
+        h_max_r === nothing || h_max_start_r ≤ h_max_r ||
+            outside(h_max_r, "above the step bound h_max = $h_max_r, which holds for every step")
+        h_min_r === nothing || h_max_start_r ≥ h_min_r ||
+            outside(h_min_r, "below the step floor h_min = $h_min_r, and no step is shorter than the " *
+                "floor — lower `h_min`, which is a millionth of `h_max` where it is not given")
+    end
 
     structure = build.structure
     anchors = structure.anchors
@@ -304,7 +320,8 @@ function bind_schedule(build::Build, Δt_base, h_max, h_min, proposing::Bool,
         "the clock's integers cannot count the steps of the bound h_max = $h_max_r between two " *
         "due instants on the base tick Δt_base = $Δt_r — coarsen `h_max` (§9.2, §10.5)"))
     grid_counts isa Symbol && return nothing
-    (Δt_base = Δt_r, h_max = h_max_r, h_min = h_min_r, schedule = schedule)
+    (Δt_base = Δt_r, h_max = h_max_r, h_min = h_min_r, h_max_start = h_max_start_r,
+     schedule = schedule)
 end
 
 # --- the integration algorithm (§10.2, D-442, D-449) ---------------------------
@@ -355,10 +372,16 @@ and the [floor](@ref g-floor) `h_min`. A step passes when every state
 component's error estimate is at most `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, over
 the values alone.
 
-The first [attempt](@ref g-attempt) after `init!` has no error to propose
-from, so it takes all that `h_max` and the
-[span](@ref g-span) allow. That attempt's stages reach up to
-`h_max` ahead, where the model's own code may throw.
+The first step after `init!` has no error to propose from, so it is estimated from
+two evaluations of the model where the run starts. It is no longer than the
+deployment's `h_max_start`, which is `h_max` by default. A start at rest or in trim
+gives the estimate nothing to go by, and the first [attempt](@ref g-attempt) then
+takes all that `h_max_start` and the [span](@ref g-span) allow. Its stages reach that
+far ahead, where the model's own code may throw. Give such a start a short
+`h_max_start`.
+
+With nothing discrete, the steps end at no regular instants. For a series at regular
+ones, declare them to [`init!`](@ref), as in `land_at = 0:0.1:10`.
 
 The method does not suit a [paced](@ref g-pacing) run, whose work per second it
 bounds only by `1 / h_min` steps.
@@ -404,10 +427,15 @@ A step's length is proposed, shaped and tested as under [`BS3`](@ref), against t
 same scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`. Equal tolerances do not give the
 two methods equal errors, since each tests its own estimate of a step's error.
 
-The first attempt after `init!` has no error to propose from, so it takes all
-that `h_max` and the [span](@ref g-span) allow. That attempt's stages reach up
-to `h_max` ahead, where the model's own code may throw. Under a long `h_max` they
-try states much farther from the solution than `BS3`'s do.
+The first step after `init!` is estimated as `BS3`'s is, under the deployment's
+`h_max_start`. From a start at rest or in trim, the first attempt takes all that
+`h_max_start` and the [span](@ref g-span) allow. Its stages reach that far ahead,
+where the model's own code may throw, and they try states much farther from the
+solution than `BS3`'s do. Give such a start a short `h_max_start`, and a stiff model
+too, whose first step the estimate can make too long.
+
+With nothing discrete, the steps end at no regular instants. For a series at regular
+ones, declare them to [`init!`](@ref), as in `land_at = 0:0.1:10`.
 
 A [localized](@ref g-localized) event adds an error of its own, which the
 tolerance does not control. Under a tight one, set the deployment's
@@ -474,13 +502,14 @@ Base.show(io::IO, algorithm::Union{BS3,DP5}) =
 # D-449, D-454, D-460, D-463, D-484, D-577, D-578, D-582, D-587.
 """
     Deployment(build::Build; h_max, Δt_base = nothing, h_min = nothing,
-               algorithm = RK4(), firing_budget = 4,
+               h_max_start = nothing, algorithm = RK4(), firing_budget = 4,
                localization_reltol = nothing, localization_abstol = nothing,
                localization_budget = 8, attempt_budget = 7) -> Deployment
     Deployment(root::AbstractComponent; h_max, Δt_base = nothing,
-               h_min = nothing, algorithm = RK4(), firing_budget = 4,
-               localization_reltol = nothing, localization_abstol = nothing,
-               localization_budget = 8, attempt_budget = 7) -> Deployment
+               h_min = nothing, h_max_start = nothing, algorithm = RK4(),
+               firing_budget = 4, localization_reltol = nothing,
+               localization_abstol = nothing, localization_budget = 8,
+               attempt_budget = 7) -> Deployment
 
 The build fixed to its time quantities, an algorithm and event parameters,
 with no scalar type.
@@ -488,7 +517,7 @@ with no scalar type.
 `Deployment(root; kw...)` calls [`build`](@ref) first.
 
 The time quantities are a step bound, a [base tick](@ref g-tick) and, for an
-adaptive method, a step [floor](@ref g-floor).
+adaptive method, a step [floor](@ref g-floor) and a bound on a run's first step.
 
 A deployment carries the build, the grid it settled, the [`Schedule`](@ref) and
 the warnings its construction raised, read with [`warnings`](@ref).
@@ -496,8 +525,8 @@ the warnings its construction raised, read with [`warnings`](@ref).
 models.
 
 Two deployments compare equal when their step bound, base tick, step floor,
-algorithm, event parameters, [attempt](@ref g-attempt) budget and schedule
-agree, whatever their builds.
+first step's bound, algorithm, event parameters, [attempt](@ref g-attempt)
+budget and schedule agree, whatever their builds.
 [`replay!`](@ref) checks this before re-driving a recording. The time
 quantities are held and compared exact, as `Rational{Int}`, so two that round
 to one `Float64` are different deployments.
@@ -520,7 +549,17 @@ When absent under such a method, as [`BS3`](@ref), it is `h_max / 10^6`, rounded
 `1//n` with `n` whole, and the deployment holds that value. Give a lower one to a
 model stable only under shorter steps, and a higher one to bound the work of a run
 that stays at the floor. A `StepFloor` warning can mark a jump in a derivative that
-no [localized](@ref g-localized) event declares.
+no [localized](@ref g-localized) event declares. An adaptive method's estimate of the
+first step looks `h_min` ahead, and a floor of less than about 1e-13 s, for a model
+that moves in seconds, blinds it.
+
+`h_max_start` bounds the first step after `init!` under an adaptive method, so that a
+long `h_max` does not expose the start of a run. When absent it is `h_max`, and the
+deployment holds that value. The method estimates its first step from the model, and a
+start at rest or in trim gives it nothing to go by. Give a short bound there. A rough
+one serves, since each step can be up to ten times the last. For the same reason it
+does not hold for a whole start, nor for a load that comes after a quiet stretch,
+which only `h_max` guards against. Nothing brings the bound back within a run.
 
 A keyword outside its range is refused as `DeploymentInvalid`, and so is a
 `Δt_base` that does not divide an anchor's period or offset. `Δt_base` and
@@ -528,7 +567,9 @@ A keyword outside its range is refused as `DeploymentInvalid`, and so is a
 cannot count the schedule is refused as well, and so is an `h_max` whose steps
 between two [due](@ref g-due) instants they cannot count, under a fixed-step
 method. An `h_min` above half of `h_max` is refused under every method, since a
-step at the floor can be up to just under twice `h_min` long.
+step at the floor can be up to just under twice `h_min` long. An `h_max_start` above
+`h_max` or below `h_min` is refused under every method too, so a short one beside a
+long `h_max` can need an `h_min` below the default.
 One throw reports the faults found together. Exhausting `firing_budget` warns
 `FiringBudget`, and a step taken at the floor against its error test, or after
 `attempt_budget` rejected attempts, warns `StepFloor`.
@@ -544,6 +585,9 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
   values `h_max` takes, about a millionth of `h_max` when absent. A distance to a
   [due instant](@ref g-due-instant) shorter than it is one step.
   A fixed-step method leaves it unused.
+- `h_max_start`: the longest first step of an adaptive method's run in seconds,
+  taking the values `h_max` takes, from `h_min` to `h_max`, and `h_max` when absent.
+  A fixed-step method leaves it unused, and so does a model with no continuous state.
 - `algorithm`: the integration method, [`RK4`](@ref), [`Heun`](@ref),
   [`BS3`](@ref) or [`DP5`](@ref), bound to the state [buffer](@ref g-buffer)
   when the `Model` is built.
@@ -570,6 +614,7 @@ struct Deployment
     h_max::Rational{Int}          # the step bound (§10.5, D-449)
     Δt_base::Union{Nothing,Rational{Int}}   # the base tick, exact; `nothing` where none binds (§9.2, D-484)
     h_min::Union{Nothing,Rational{Int}}   # the step floor, a proposing method's (§10.2, D-460)
+    h_max_start::Union{Nothing,Rational{Int}}   # the first step's bound, likewise (§10.2)
     algorithm::AbstractAlgorithm  # the method, bound at `Model` construction (D-442)
     firing_budget::Int            # per-event firings per boundary (§10.6)
     localization_reltol::Union{Nothing,Float64}   # the bracket's stop over the step's length (§10.4)
@@ -581,8 +626,9 @@ struct Deployment
 end
 
 function Deployment(build::Build; h_max = nothing, Δt_base = nothing, h_min = nothing,
-                    algorithm = RK4(), firing_budget = 4, localization_reltol = nothing,
-                    localization_abstol = nothing, localization_budget = 8, attempt_budget = 7)
+                    h_max_start = nothing, algorithm = RK4(), firing_budget = 4,
+                    localization_reltol = nothing, localization_abstol = nothing,
+                    localization_budget = 8, attempt_budget = 7)
     # The event parameters and the algorithm, ahead of the grid (§9.1, D-229).
     diags = Diagnostic[]
     algorithm isa AbstractAlgorithm ||
@@ -612,16 +658,16 @@ function Deployment(build::Build; h_max = nothing, Δt_base = nothing, h_min = n
             "must be an integer ≥ 1 within `Int`", "§10.2"))
     # The token's trait says whether the method needs a floor (D-460).
     proposing = algorithm isa AbstractAlgorithm && proposes(algorithm)
-    bound = bind_schedule(build, Δt_base, h_max, h_min, proposing, diags)
+    bound = bind_schedule(build, Δt_base, h_max, h_min, h_max_start, proposing, diags)
     # One throw per call (§9.1, D-229).
     refuse_any(diags)
     # No diagnostic is a deployment warning, so the list is empty (§9.2, D-250,
     # D-484, D-485).
     abstol = localization_abstol === nothing ? nothing : Float64(localization_abstol)
     reltol = abstol === nothing ? Float64(something(localization_reltol, 1e-6)) : nothing
-    Deployment(build, bound.h_max, bound.Δt_base, bound.h_min, algorithm, Int(firing_budget),
-               reltol, abstol, Int(localization_budget), Int(attempt_budget), bound.schedule,
-               Diagnostic[])
+    Deployment(build, bound.h_max, bound.Δt_base, bound.h_min, bound.h_max_start, algorithm,
+               Int(firing_budget), reltol, abstol, Int(localization_budget), Int(attempt_budget),
+               bound.schedule, Diagnostic[])
 end
 
 # Design: §9.2, D-254.
@@ -633,7 +679,8 @@ Deployment(root::AbstractComponent; kw...) = Deployment(build(root); kw...)
 # either, since it is a function of the rest.
 Base.:(==)(a::Deployment, b::Deployment) =
     a.h_max == b.h_max && a.Δt_base == b.Δt_base && a.h_min == b.h_min &&
-    a.algorithm == b.algorithm && a.firing_budget == b.firing_budget &&
+    a.h_max_start == b.h_max_start && a.algorithm == b.algorithm &&
+    a.firing_budget == b.firing_budget &&
     a.localization_reltol == b.localization_reltol &&
     a.localization_abstol == b.localization_abstol &&
     a.localization_budget == b.localization_budget &&
@@ -642,8 +689,8 @@ Base.hash(deployment::Deployment, seed::UInt) =
     hash(deployment.schedule, hash(deployment.attempt_budget,
         hash(deployment.localization_budget, hash(deployment.localization_abstol,
             hash(deployment.localization_reltol, hash(deployment.firing_budget,
-                hash(deployment.algorithm, hash(deployment.h_min, hash(deployment.Δt_base,
-                    hash(deployment.h_max, seed))))))))))
+                hash(deployment.algorithm, hash(deployment.h_max_start, hash(deployment.h_min,
+                    hash(deployment.Δt_base, hash(deployment.h_max, seed)))))))))))
 
 # Design: §9.2, D-250, D-485.
 """

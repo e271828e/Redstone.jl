@@ -310,7 +310,7 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
         @test airspeed_gap(bounded, reference) ≈ 4.63e-6 rtol = 0.02
         # The page's three tolerances, with the probe's steps and largest gaps in m/s. A reference
         # that misses an instant would be read a whole step away from it.
-        flights = map(((1e-3, 205, 5.694e-5), (1e-4, 226, 2.677e-6), (1e-5, 287, 1.820e-7))) do (reltol, n_steps, gap)
+        flights = map(((1e-3, 205, 4.930e-5), (1e-4, 225, 2.167e-6), (1e-5, 287, 1.538e-7))) do (reltol, n_steps, gap)
             flight = fly_open_loop(solution; h_max = 1,
                                    algorithm = Redstone.DP5(; reltol, abstol = reltol / 1000))
             reference = reference_flight(solution, flight)
@@ -319,14 +319,14 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
             @test airspeed_gap(flight, reference) ≈ gap rtol = 0.05
             flight
         end
-        # The page's figure, at the default tolerance. The probe's steps: the first of 5.38 ms, from
-        # 0.507 to 0.652 s between 3 and 10 s, and 75% of the later ones within 0.1 s of 0.6 s. The
+        # The page's figure, at the default tolerance. The probe's steps: the first of 25.5 ms, from
+        # 0.512 to 0.683 s between 3 and 10 s, and 77% of the later ones within 0.1 s of 0.6 s. The
         # last is left out, since `t_end` may cut it.
         default = first(flights)
         step_lengths = diff(default.t)
         step_starts = default.t[1:end-1]
-        @test first(step_lengths) ≈ 5.38e-3 rtol = 0.02
-        @test all(h -> 0.5 < h < 0.66, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
+        @test first(step_lengths) ≈ 2.55e-2 rtol = 0.02
+        @test all(h -> 0.5 < h < 0.69, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
         later = step_lengths[(step_starts .>= 10.0) .& (step_starts .< 119.0)]
         @test count(h -> abs(h - 0.6) <= 0.1, later) >= 0.7 * length(later)
     end

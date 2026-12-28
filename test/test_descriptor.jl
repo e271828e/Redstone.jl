@@ -287,6 +287,7 @@ function client_deployment(body)
     tolerance = only(key for key in ("localization_reltol", "localization_abstol") if haskey(body, key))
     "Deployment: " * body["algorithm"]["text"] * ", h_max = $(repr(exact("h_max")))" *
         (haskey(body, "h_min") ? ", h_min = $(repr(exact("h_min")))" : "") *
+        (haskey(body, "h_max_start") ? ", h_max_start = $(repr(exact("h_max_start")))" : "") *
         ", attempt_budget = $(body["attempt_budget"])" *
         (haskey(body, "dt_base") ? "; Δt_base = $(repr(exact("dt_base")))" : "") *
         "; firing_budget = $(body["firing_budget"]), $tolerance = $(repr(body[tolerance])), " *
@@ -363,7 +364,7 @@ function test_descriptor()
             value = descriptor(built)
             round_trip(value)
             @test keys(value) == (:format_version, :redstone_version, :kind, :build)
-            @test value.format_version == (major = 6, minor = 0)
+            @test value.format_version == (major = 6, minor = 1)
             @test value.redstone_version == string(pkgversion(Redstone))
             @test value.kind == "build"
             @test value == descriptor(built)
@@ -779,7 +780,7 @@ function test_descriptor()
     @testset "a bare face's name and a bare endpoint's port are `u` or `y`, from version two (§13.9, D-437)" begin
         value = descriptor(build(bare_ports_world()))
         round_trip(value)
-        @test value.format_version == (major = 6, minor = 0)
+        @test value.format_version == (major = 6, minor = 1)
         body = value.build
         flow = node_at(body, "plant/loop/flow")
         @test [face.name for face in flow.inputs] == ["u"] && [face.name for face in flow.outputs] == ["y"]
@@ -890,7 +891,7 @@ function test_descriptor()
         round_trip(value)
         body = value.deployment
         @test (body.h_max, body.dt_base) == ((num = 1, den = 500), (num = 1, den = 500))
-        @test !haskey(body, :h_min)
+        @test !haskey(body, :h_min) && !haskey(body, :h_max_start)
         @test body.algorithm == (text = "RK4()", proposes = false)
         @test (body.firing_budget, body.localization_reltol, body.localization_budget, body.attempt_budget) == (4, 1e-6, 8, 7)
         @test body.schedule == (anchors = [(D = 10, phi = 0)],
@@ -901,16 +902,17 @@ function test_descriptor()
         # The counts are in base ticks, whatever the step.
         coarse = Deployment(build(MultiRate()); h_max = 1//500, Δt_base = 1//100)
         @test descriptor(coarse).deployment.schedule.anchors == [(D = 2, phi = 0)]
-        # A proposing method sets its floor, which follows `h_max`; the bound is
-        # the resolved one, and every parameter is its own.
+        # A proposing method sets its floor and its first step's bound, which follow
+        # `h_max`, and every parameter is its own.
         adaptive = Deployment(build(MultiRate()); h_max = 1//1000, Δt_base = 1//500, h_min = 1//100000,
-                              algorithm = BS3(reltol = 1e-6, abstol = 1e-9), firing_budget = 3,
+                              h_max_start = 1//4000, algorithm = BS3(reltol = 1e-6, abstol = 1e-9), firing_budget = 3,
                               localization_reltol = 1e-5, localization_budget = 5, attempt_budget = 9)
         value = descriptor(adaptive)
         round_trip(value)
         body = value.deployment
-        @test keys(body)[2:5] == (:h_max, :dt_base, :h_min, :algorithm)
-        @test (body.h_max, body.h_min) == ((num = 1, den = 1000), (num = 1, den = 100000))
+        @test keys(body)[2:6] == (:h_max, :dt_base, :h_min, :h_max_start, :algorithm)
+        @test (body.h_max, body.h_min, body.h_max_start) ==
+              ((num = 1, den = 1000), (num = 1, den = 100000), (num = 1, den = 4000))
         @test body.algorithm == (text = "BS3(reltol = 1.0e-6, abstol = 1.0e-9)", proposes = true)
         @test (body.firing_budget, body.localization_reltol, body.localization_budget, body.attempt_budget) == (3, 1e-5, 5, 9)
         # An absolute tolerance takes the relative one's place.

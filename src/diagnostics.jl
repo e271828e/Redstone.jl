@@ -241,6 +241,7 @@ _phase_text(cursor::CursorFrame) =
     cursor.phase === :integrate  ? string(cursor.index == 0 ? "integration" :
                                                          "integration stage $(cursor.index)",
                                           cursor.attempt > 1 ? " in attempt $(cursor.attempt)" : "") :
+    cursor.phase === :start      ? "starting estimate, evaluation $(cursor.index)" :
     cursor.phase === :arrival    ? "arrival sweep" :
     cursor.phase === :validation ? "θ = 0 validation" :
     cursor.phase === :trial      ? "localization trial $(cursor.index)" :
@@ -2542,9 +2543,9 @@ message(d::CheckpointMismatch) =
     "the checkpoint was taken on a `Model{$(d.expected)}` and the target is a " *
     "`Model{$(d.found)}` — the scalar is a structural fact of the activation, and a " *
     "model's state goes back into a model at the scalar it was taken at (§9.2, §12.6)" :
-    d.what === :deployment ?     # "nine" counts the parameters `_walk_deployment!` compares
+    d.what === :deployment ?     # "ten" counts the parameters `_walk_deployment!` compares
     "the checkpoint was taken at `$(d.name)` = $(d.expected) and this " *
-    "simulation is bound at $(d.found) — the nine trajectory-determining " *
+    "simulation is bound at $(d.found) — the ten trajectory-determining " *
     "deployment parameters are compared, the schedule with them, never taken as a " *
     "what-if: a deployment change moves the grid the state continues on and the times " *
     "a trace's batches apply at, which is different inputs rather than a modified model " *

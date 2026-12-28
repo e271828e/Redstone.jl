@@ -258,7 +258,8 @@ end
 # Design: D-442, D-449, D-454, D-460, D-484, D-578.
 _method_label(deployment::Deployment) =
     sprint(show, deployment.algorithm) * ", h_max = $(repr(deployment.h_max))" *
-    (deployment.h_min === nothing ? "" : ", h_min = $(repr(deployment.h_min))")
+    (deployment.h_min === nothing ? "" : ", h_min = $(repr(deployment.h_min))") *
+    (deployment.h_max_start === nothing ? "" : ", h_max_start = $(repr(deployment.h_max_start))")
 
 _base_tick_label(deployment::Deployment) =
     deployment.Δt_base === nothing ? "" : "; Δt_base = $(repr(deployment.Δt_base))"

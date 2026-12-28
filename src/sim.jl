@@ -165,15 +165,15 @@ end
     Simulation(deployment::Deployment; join_timeout = 5.0,
                chunk_size = 16) -> Simulation
     Simulation(build::Build; h_max, Δt_base = nothing, h_min = nothing,
-               algorithm = RK4(), firing_budget = 4,
+               h_max_start = nothing, algorithm = RK4(), firing_budget = 4,
                localization_reltol = nothing, localization_abstol = nothing,
                localization_budget = 8, attempt_budget = 7, join_timeout = 5.0,
                chunk_size = 16) -> Simulation
     Simulation(root::AbstractComponent; h_max, Δt_base = nothing,
-               h_min = nothing, algorithm = RK4(), firing_budget = 4,
-               localization_reltol = nothing, localization_abstol = nothing,
-               localization_budget = 8, attempt_budget = 7, join_timeout = 5.0,
-               chunk_size = 16) -> Simulation
+               h_min = nothing, h_max_start = nothing, algorithm = RK4(),
+               firing_budget = 4, localization_reltol = nothing,
+               localization_abstol = nothing, localization_budget = 8,
+               attempt_budget = 7, join_timeout = 5.0, chunk_size = 16) -> Simulation
 
 Construct a simulation around a `Model{Float64}`, with no
 [device](@ref g-device) attached and an empty run.

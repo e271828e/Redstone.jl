@@ -49,6 +49,8 @@ bind_stepper(algorithm::Scheduled{N}, ::Type{T}, n_x::Int) where {T,N} =
                           algorithm.h, 0,
                         Tuple{Float64,Vector{T}}[], Float64[], Int[])
 propose(stepper::ScheduledStepper) = stepper.proposal
+# It estimates nothing, so an infinite proposal stands.
+start!(stepper::ScheduledStepper, model, reach, h_limit) = (copyto!(stepper.x₀, model.exec.xbuf); nothing)
 discontinuity!(stepper::ScheduledStepper) =
     (stepper.algorithm.record && push!(stepper.notices, stepper.attempts); nothing)
 start_point(stepper::ScheduledStepper) = (stepper.x₀, stepper.k₁)
@@ -119,8 +121,14 @@ checkpoint_stepper(stepper::RecordedStepper) = checkpoint_stepper(stepper.inner)
 restore_stepper!(stepper::RecordedStepper, carried) = restore_stepper!(stepper.inner, carried)
 reset_stepper!(stepper::RecordedStepper) = reset_stepper!(stepper.inner)
 discontinuity!(stepper::RecordedStepper) = discontinuity!(stepper.inner)
+start!(stepper::RecordedStepper, model, reach, h_limit) =
+    (start!(stepper.inner, model, reach, h_limit); _alternate!(stepper))
 function attempt!(stepper::RecordedStepper, model::Model, h)
     accepted = attempt!(stepper.inner, model, h)
+    _alternate!(stepper)
+    accepted
+end
+function _alternate!(stepper::RecordedStepper)
     if stepper.alternate
         stepper.turn = 3 - stepper.turn
         (x₀, ẋ₀, x₁) = stepper.copies[stepper.turn]
@@ -128,7 +136,7 @@ function attempt!(stepper::RecordedStepper, model::Model, h)
         copyto!(ẋ₀, last(start_point(stepper.inner)))
         copyto!(x₁, end_point(stepper.inner))
     end
-    accepted
+    nothing
 end
 start_point(stepper::RecordedStepper) =
     stepper.alternate ? stepper.copies[stepper.turn][1:2] : start_point(stepper.inner)
