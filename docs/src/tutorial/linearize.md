@@ -252,14 +252,14 @@ using CairoMakie
 early = findall(<(10.0), adaptive.t)
 fig = Figure()
 ax = Axis(fig[1, 1]; xlabel = "t (s)", ylabel = "step (s)", yscale = log10,
-          yticks = [0.005, 0.01, 0.03, 0.1, 0.3, 0.6])
+          yticks = [0.03, 0.1, 0.3, 0.6])
 scatter!(ax, adaptive.t[early], diff(adaptive.t)[early]; color = :black)
 fig
 ```
 
 The flight starts off the trim, which excites the short period. While that
-oscillation lasts the method takes short steps, the first of 5 ms. From three
-seconds to the end of the figure they are between 0.5 and 0.65 s. Most stay near
+oscillation lasts the method takes short steps, the first of 26 ms. From three
+seconds to the end of the figure they are between 0.5 and 0.7 s. Most stay near
 0.6 s for the rest of the flight, although only the phugoid is left to see. The
 short period has died out, but steps too long for it would set it off again, as
 steps of 1 s did.
@@ -272,8 +272,8 @@ A tighter tolerance brings the flight closer to the reference.
 ```
 
 The first row is the flight of the figure, and each row below it has a tolerance
-ten times tighter. The method takes more steps, and the gap falls from 5.7e-5 to
-1.8e-7 m/s. The tolerance holds the estimated error of each step, and the gap results from
+ten times tighter. The method takes more steps, and the gap falls from 4.9e-5 to
+1.5e-7 m/s. The tolerance holds the estimated error of each step, and the gap results from
 all of them. It shrinks with the tolerance and does not equal it.
 
 With a fixed step you choose the step, and the accuracy follows from it. With
