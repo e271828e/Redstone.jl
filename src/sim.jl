@@ -1290,16 +1290,17 @@ time than the default, up to a whole core, and still runs steps early.
 suits nearly every run. A larger one takes more processor time. The pacer's
 record counts in `oversleeps` the waits whose sleep ended past the deadline, and
 sums in `overslept` the seconds they were late. Where many of the `waits` are
-oversleeps, `margin` is too small, a device keeps the loop's thread busy, or the
-root task computes while the run is on another thread. Only the first calls for a
-larger `margin`. A run called from the root task does not meet the last. On
-Windows a run asks for a timer of 1 ms while it lasts. It also has Windows honour
-such a timer while the window is minimized or covered, which stays so for the
-process.
+oversleeps, `margin` is too small, a device keeps the loop's thread busy, or
+Julia's first task, which runs the prompt, computes while another task makes the
+run. Only the first calls for a larger `margin`. A run called at the prompt does
+not meet the last. On Windows a run asks for a timer of 1 ms while it lasts. It
+also has Windows honour such a timer while the window is minimized or covered,
+which stays so for the process.
 
 With fewer threads than rostered devices plus one, the loop reports
 `ThreadBudget` into its cell. The threads counted are the default pool's, and the
-loop's own where `run!` is called on an interactive thread, as from the root task.
+loop's own where `run!` is called on an interactive thread. The prompt is on one,
+unless Julia starts without any.
 
 `run!` needs an `initialized` simulation, which [`init!`](@ref) or another call
 that opens a run leaves. In any other state it is refused as `ServiceLifecycle`.
@@ -1962,7 +1963,7 @@ was.
 
 Under a margin that is too small, the sleep of many waits ends past the deadline.
 The pacer's record in each snapshot's [status](@ref g-framework-status) counts
-those waits in `oversleeps`, and [`run!`](@ref) names their other cause.
+those waits in `oversleeps`, and [`run!`](@ref) names their other causes.
 """
 margin!(sim::Simulation, m) =
     (@atomic sim.control.margin = _margin_value(m, :margin!); nothing)

@@ -30192,14 +30192,16 @@ documentation advises the root task.
 **Spec.** [§10.7][s10-7], [§12.2][s12-2], [§12.6][s12-6]
 
 **Rationale.** The loop runs on the calling task ([D-310][d-310]), and Julia 1.13 makes the choice of
-task matter twice. The root task has a thread that no device shares, where `Threads.@spawn`
-puts the loop among the device tasks. And outside a `Threads.@threads` loop only thread 1
-runs the event loop, so the pacer's `sleep` on any other thread ends late while the root task
-computes. Since [D-573][d-573] a run of short steps sleeps between bursts, so it meets the second too.
+task matter twice. `Threads.@spawn` puts the loop among the device tasks. The root
+task has a thread that no device shares, unless Julia starts without interactive threads. And
+outside a `Threads.@threads` loop only thread 1 runs the event loop, so the pacer's `sleep` on
+any other thread ends late while the root task computes. Since [D-573][d-573] a run of short
+steps sleeps between bursts, so it meets the second too.
 
 A probe paced steps of 1 ms while the root task alternated 200 ms of compute with a `sleep`
-of 50 ms, for 3 s, or 5 s in the first row. Each row is one run on a machine with other work,
-so the figures show a stall of 200 ms and nothing finer.
+of 50 ms, over 3 s of simulated time, or 5 s in the first row. Forgiven debt stretches a run,
+so the third row took about 12 s of wall time. Each row is one run on a machine with other
+work, so the figures show a stall of 200 ms and nothing finer.
 
 | loop on | interactive threads | `lead`, `margin` | peak debt | debt forgiven |
 |---|---|---|---|---|
@@ -30210,10 +30212,10 @@ so the figures show a stall of 200 ms and nothing finer.
 | `:interactive` | 1 | 0, 4 ms | 199 ms | 45 times |
 | `:interactive` | 2 | 0, 4 ms | 6 ms | never |
 
-The debt left in the fourth and sixth rows is unexplained. `lead = 0` removes the need for
-thread 1, and no figure shows yet that it keeps the pace. It protects no device either. One
-that looped on a `sleep` of 5 ms made 94 passes beside the busy root task, and 442 beside an
-idle one.
+The debt left in the fourth and sixth rows is unexplained. Two repeats of the fourth left none.
+`lead = 0` removes the need for thread 1, and no figure shows yet that it keeps the pace beside
+other load. It protects no device either. Under it, one that looped on a `sleep` of 5 ms made
+93 passes beside the busy root task, and 404 beside an idle one.
 
 Beside 6 busy processes a spawned run started 14% of its steps late and one from the root task
 0.4%, on the code before [D-573][d-573] (`design/reports/20261222_lateness_campaign/report.md`,

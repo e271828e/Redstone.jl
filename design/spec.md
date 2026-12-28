@@ -8642,8 +8642,9 @@ The choice of `lead` follows from them:
 `margin` is there for a machine that the default does not fit. Its sign is a run
 where the sleep of many waits ends past the deadline, which the record below counts.
 A device that keeps the loop's thread busy gives the same sign, and a larger `margin`
-is no cure for that. A root task that computes while the loop runs on another thread
-gives it too, and [§12.2][s12-2] says what helps there.
+is no cure for that. A root task (the one Julia starts with, which runs the script or
+the prompt) that computes while another task runs the loop gives it too, and
+[§12.2][s12-2] says what helps there.
 
 #### Diagnostics
 
@@ -11000,8 +11001,8 @@ between them.
 This chapter specifies the machinery that drives the loop itself, taking the
 loop of [§10][s10] and the data plane of [§11][s11] as given. [§12.1][s12-1] covers the control plane;
 [§12.2][s12-2] loop scheduling, in turn its wait primitive, its yields, the thread budget,
-the task that calls a paced run and the liveness [heartbeat](#g-heartbeat); [§12.3][s12-3] the next-snapshot wait; [§12.4][s12-4] the shutdown
-protocol; [§12.5][s12-5] scripts and the mid-run mutation doctrine; [§12.6][s12-6] the run
+the task that calls a paced run and the liveness [heartbeat](#g-heartbeat); [§12.3][s12-3]
+the next-snapshot wait; [§12.4][s12-4] the shutdown protocol; [§12.5][s12-5] scripts and the mid-run mutation doctrine; [§12.6][s12-6] the run
 lifecycle from `init!`, and partial advance; and [§12.7][s12-7] replay, where the trace
 re-drives the ordinary loop.
 
@@ -11198,7 +11199,8 @@ per-boundary publications), which are visible, recoverable states.
 
 At `run!`, a run warns under `ThreadBudget` ([Appendix C][sC]) when its threads
 are tight for the attached population, naming the `julia -t` remedy. That is one
-check per run, against the frozen [roster](#g-roster), the list of attached device entries ([§11.3][s11-3], [D-392][d-392]). Tight means fewer threads than the
+check per run, against the frozen [roster](#g-roster), the list of attached device
+entries ([§11.3][s11-3], [D-392][d-392]). Tight means fewer threads than the
 roster plus one ([D-401][d-401]). Every rostered device is a task, and the [calling task](#g-calling-task) (the task
 that invoked `run!`) hosts the loop, so a run occupies one task more than its
 roster ([D-310][d-310]). **The count takes the default pool's threads, and the loop's
@@ -11219,8 +11221,9 @@ that choice nor checks it** ([D-592][d-592]).
 
 Two facts of Julia 1.13 (2026-12) tell the choices apart:
 
-- The root task runs on thread 1. That thread is in a pool of its own, the
-  interactive pool, unless Julia starts without one, as under `-t 1`.
+- The root task (the one Julia starts with, which runs the script or the prompt)
+  runs on thread 1. That thread is in the interactive pool, apart from the default
+  one, unless Julia starts without interactive threads, as under `-t 1`.
   `Threads.@spawn` puts a task in the default pool, where the device tasks are.
 - Outside a `Threads.@threads` loop, only thread 1 runs the event loop, which
   fires timers and serves sockets. While a task computes on thread 1 without
@@ -11233,8 +11236,8 @@ stopper = Threads.@spawn (sleep(10); stop!(sim))
 run!(sim; pace = 1)
 ```
 
-The loop then has a thread that no device shares, and it fires its own timers. The
-prompt is blocked until the run ends. The devices' timers and sockets wait until the
+With an interactive pool, the loop then has a thread that no device shares. It fires
+its own timers on any layout. The prompt is blocked until the run ends. The devices' timers and sockets wait until the
 loop yields or sleeps, for no longer than the bound on its occupancy above.
 
 A run called through `Threads.@spawn` leaves the prompt free, and it falls behind

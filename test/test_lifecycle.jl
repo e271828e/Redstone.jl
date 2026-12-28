@@ -864,20 +864,24 @@ function _test_lifecycle_2()
     end
 
     @testset "the thread budget counts the loop's own thread where the loop is in the interactive pool (§12.2, D-593)" begin
-        # One device per thread of the default pool, so only a loop outside that
-        # pool has a thread. A layout without interactive threads puts both there.
-        function budget_warnings(run_in_pool!)
+        # The reports of a run of one step, on the task that `run_in_pool!` spawns.
+        function budget_reports(run_in_pool!, devices)
             sim = Simulation(two_root_inputs(); h_max = 1//10)
-            for _ in 1:Threads.nthreads()
+            for _ in 1:devices
                 attach!(sim, TailProbe(), NoClaim())
             end
             init!(sim, set(u = (a = 0.0, b = 0.0)))
             wait(run_in_pool!(sim))
-            writer_status(latest(sim), "loop").totals.thread_budget
+            writer_status(latest(sim), "loop").recent
         end
-        @test budget_warnings(sim -> Threads.@spawn :default run!(sim; t_end = 0.1)) == 1
-        @test budget_warnings(sim -> Threads.@spawn :interactive run!(sim; t_end = 0.1)) ==
-              Int(Threads.nthreads(:interactive) == 0)
+        in_default(sim) = Threads.@spawn :default run!(sim; t_end = 0.1)
+        in_interactive(sim) = Threads.@spawn :interactive run!(sim; t_end = 0.1)
+        n = Threads.nthreads()
+        own = Int(Threads.nthreads(:interactive) > 0)   # without interactive threads both spawn in one pool
+        @test budget_reports(in_default, n) == [ThreadBudget(n, n)]
+        @test budget_reports(in_interactive, n) == (own == 1 ? [] : [ThreadBudget(n, n)])
+        # one device more is tight from either pool, however many interactive threads there are
+        @test budget_reports(in_interactive, n + 1) == [ThreadBudget(n + own, n + 1)]
     end
 
     @testset "a deviceless run never warns of the thread budget (§12.2)" begin
