@@ -327,6 +327,7 @@ patch as stated. `est.jl` holds the rules compared and the toy models.
 | `cap.jl`, `cap2.jl`, `cap3.jl` | the starts at rest, the round-off, the rejected cap | patched |
 | `bound.jl` | `h_max_start`, emulated | patched |
 | `oldprobe.jl` | the older notes' probe past the end of the data, and a load after a quiet stretch | patched |
+| `start_rules.jl`, its output in `start_rules.out` | today's start, the `ode23` rule first and Hairer's rule as published, on seven models and the aircraft, with today's reach on the stiff start | unpatched |
 
 In `run1.jl` and `floor.jl` the rule named `adapted` probes over 1% of `h_max`, the version
 before the bound of `h_min`. `cap.jl` cuts the start at rest at 1 s, so its reach is read

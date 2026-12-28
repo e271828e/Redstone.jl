@@ -1,0 +1,368 @@
+
+######## BS3 reltol 0.001 abstol 1.0e-6
+== oscillator from (1, 0), h_max 1, T = 10
+  today       estimate       Inf  first step     8e-05  evals in it   8 (0 the rule's)  reach        1 | to T: steps    65 evals    268  err   0.0025
+  matlab      estimate     8e-05  first step     8e-05  evals in it   5 (1 the rule's)  reach        1 | to T: steps    65 evals    265  err   0.0025
+  hairer      estimate  0.000999  first step  0.000999  evals in it   6 (2 the rule's)  reach        1 | to T: steps    62 evals    250  err   0.0025
+  hairer-max  estimate  0.000999  first step  0.000999  evals in it   6 (2 the rule's)  reach        1 | to T: steps    62 evals    250  err   0.0025
+== oscillator kicked from (0, 0), h_max 1, T = 10
+  today       estimate       Inf  first step     8e-05  evals in it   8 (0 the rule's)  reach    0.833 | to T: steps    63 evals    268  err   0.0034
+  matlab      estimate     8e-05  first step     8e-05  evals in it   5 (1 the rule's)  reach    8e-05 | to T: steps    63 evals    265  err   0.0034
+  hairer      estimate    0.0001  first step    0.0001  evals in it   6 (2 the rule's)  reach   0.0001 | to T: steps    63 evals    266  err   0.0034
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   6 (2 the rule's)  reach   0.0001 | to T: steps    63 evals    266  err   0.0034
+== exact equilibrium, h_max 1, T = 10
+  today       estimate       Inf  first step         1  evals in it   4 (0 the rule's)  reach        1 | to T: steps    10 evals     40  err        0
+  matlab      estimate       Inf  first step         1  evals in it   5 (1 the rule's)  reach        1 | to T: steps    10 evals     41  err        0
+  hairer      estimate     1e-06  first step     1e-06  evals in it   6 (2 the rule's)  reach        1 | to T: steps    16 evals     66  err        0
+  hairer-max  estimate     1e-06  first step     1e-06  evals in it   6 (2 the rule's)  reach        1 | to T: steps    16 evals     66  err        0
+== Kepler e = 0.8, h_max 1, T = 2π
+  today       estimate       Inf  first step   3.2e-06  evals in it   8 (0 the rule's)  reach     12.5 | to T: steps    84 evals    372  err  0.00044
+  matlab      estimate   3.2e-06  first step   3.2e-06  evals in it   5 (1 the rule's)  reach        3 | to T: steps    84 evals    369  err  0.00044
+  hairer      estimate   5.6e-05  first step   5.6e-05  evals in it   6 (2 the rule's)  reach        3 | to T: steps    82 evals    366  err  0.00043
+  hairer-max  estimate     4e-05  first step     4e-05  evals in it   6 (2 the rule's)  reach        3 | to T: steps    82 evals    358  err  0.00046
+== fast pole, off its manifold, h_max 1, T = 1
+  today       estimate       Inf  first step     1e-06  evals in it   8 (0 the rule's)  reach 1.66e+08 | to T: steps   420 evals   1684  err      NaN
+  matlab      estimate     8e-08  first step     1e-06  evals in it   5 (1 the rule's)  reach        1 | to T: steps   420 evals   1681  err      NaN
+  hairer      estimate  9.99e-07  first step     1e-06  evals in it   6 (2 the rule's)  reach        1 | to T: steps   420 evals   1682  err      NaN
+  hairer-max  estimate  9.99e-07  first step     1e-06  evals in it   6 (2 the rule's)  reach        1 | to T: steps   420 evals   1682  err      NaN
+== fast pole, on its manifold, h_max 1, T = 1
+  today       estimate       Inf  first step   0.00252  evals in it  20 (0 the rule's)  reach 1.66e+05 | to T: steps   399 evals   1612  err      NaN
+  matlab      estimate      0.08  first step   0.00252  evals in it  17 (1 the rule's)  reach     83.2 | to T: steps   399 evals   1609  err      NaN
+  hairer      estimate   0.00242  first step   0.00242  evals in it   6 (2 the rule's)  reach        1 | to T: steps   399 evals   1598  err      NaN
+  hairer-max  estimate   0.00216  first step   0.00216  evals in it   6 (2 the rule's)  reach        1 | to T: steps   399 evals   1598  err      NaN
+== tank, h_max 1, T = 10
+  today       estimate       Inf  first step         1  evals in it   4 (0 the rule's)  reach        1 | to T: steps    10 evals     40  err    1e-05
+  matlab      estimate       0.8  first step       0.8  evals in it   5 (1 the rule's)  reach        1 | to T: steps    11 evals     45  err  9.6e-06
+  hairer      estimate    0.0464  first step    0.0464  evals in it   6 (2 the rule's)  reach        1 | to T: steps    12 evals     50  err    9e-06
+  hairer-max  estimate    0.0464  first step    0.0464  evals in it   6 (2 the rule's)  reach        1 | to T: steps    12 evals     50  err    9e-06
+== oscillator from (1, 0), h_max 100, T = 10
+  today       estimate       Inf  first step    0.0001  evals in it   8 (0 the rule's)  reach 1.67e+05 | to T: steps    65 evals    268  err   0.0025
+  matlab      estimate     8e-05  first step    0.0001  evals in it   5 (1 the rule's)  reach        1 | to T: steps    65 evals    265  err   0.0025
+  hairer      estimate  0.000999  first step  0.000999  evals in it   6 (2 the rule's)  reach        1 | to T: steps    62 evals    250  err   0.0025
+  hairer-max  estimate  0.000999  first step  0.000999  evals in it   6 (2 the rule's)  reach        1 | to T: steps    62 evals    250  err   0.0025
+== oscillator kicked from (0, 0), h_max 100, T = 10
+  today       estimate       Inf  first step    0.0001  evals in it   8 (0 the rule's)  reach 1.67e+05 | to T: steps    63 evals    268  err   0.0034
+  matlab      estimate     8e-05  first step    0.0001  evals in it   5 (1 the rule's)  reach   0.0001 | to T: steps    63 evals    265  err   0.0034
+  hairer      estimate    0.0001  first step    0.0001  evals in it   6 (2 the rule's)  reach   0.0001 | to T: steps    63 evals    266  err   0.0034
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   6 (2 the rule's)  reach   0.0001 | to T: steps    63 evals    266  err   0.0034
+== exact equilibrium, h_max 100, T = 10
+  today       estimate       Inf  first step       100  evals in it   4 (0 the rule's)  reach        1 | to T: steps     1 evals      4  err        0
+  matlab      estimate       Inf  first step       100  evals in it   5 (1 the rule's)  reach        1 | to T: steps     1 evals      5  err        0
+  hairer      estimate     1e-06  first step    0.0001  evals in it   6 (2 the rule's)  reach        1 | to T: steps     6 evals     26  err        0
+  hairer-max  estimate     1e-06  first step    0.0001  evals in it   6 (2 the rule's)  reach        1 | to T: steps     6 evals     26  err        0
+== Kepler e = 0.8, h_max 100, T = 2π
+  today       estimate       Inf  first step    0.0001  evals in it   8 (0 the rule's)  reach 9.37e+04 | to T: steps    82 evals    368  err   0.0004
+  matlab      estimate   3.2e-06  first step    0.0001  evals in it   5 (1 the rule's)  reach        3 | to T: steps    82 evals    365  err   0.0004
+  hairer      estimate   5.6e-05  first step    0.0001  evals in it   6 (2 the rule's)  reach        3 | to T: steps    82 evals    366  err   0.0004
+  hairer-max  estimate     4e-05  first step    0.0001  evals in it   6 (2 the rule's)  reach        3 | to T: steps    82 evals    366  err   0.0004
+== fast pole, off its manifold, h_max 100, T = 1
+  today       estimate       Inf  first step    0.0001  evals in it   8 (0 the rule's)  reach 1.67e+14 | to T: steps   411 evals   1648  err      NaN
+  matlab      estimate     8e-08  first step    0.0001  evals in it   5 (1 the rule's)  reach        1 | to T: steps   411 evals   1645  err      NaN
+  hairer      estimate  9.99e-07  first step    0.0001  evals in it   6 (2 the rule's)  reach        1 | to T: steps   411 evals   1646  err      NaN
+  hairer-max  estimate  9.99e-07  first step    0.0001  evals in it   6 (2 the rule's)  reach        1 | to T: steps   411 evals   1646  err      NaN
+== fast pole, on its manifold, h_max 100, T = 1
+  today       estimate       Inf  first step   0.00252  evals in it  20 (0 the rule's)  reach 1.67e+11 | to T: steps   399 evals   1612  err      NaN
+  matlab      estimate      0.08  first step   0.00252  evals in it  17 (1 the rule's)  reach     83.2 | to T: steps   399 evals   1609  err      NaN
+  hairer      estimate   0.00242  first step   0.00242  evals in it   6 (2 the rule's)  reach        1 | to T: steps   399 evals   1598  err      NaN
+  hairer-max  estimate   0.00216  first step   0.00216  evals in it   6 (2 the rule's)  reach        1 | to T: steps   399 evals   1598  err      NaN
+== tank, h_max 100, T = 10
+  today       throws StepError (DomainError)
+  matlab      estimate       0.8  first step       0.8  evals in it   5 (1 the rule's)  reach        1 | to T: steps     4 evals     21  err  0.00097
+  hairer      estimate    0.0464  first step    0.0464  evals in it   6 (2 the rule's)  reach        1 | to T: steps     7 evals     30  err  0.00018
+  hairer-max  estimate    0.0464  first step    0.0464  evals in it   6 (2 the rule's)  reach        1 | to T: steps     7 evals     30  err  0.00018
+== aircraft from trim, h_max 1, T = 120
+  today       estimate       Inf  first step         1  evals in it   0 (0 the rule's)  reach        0 | to T: steps   253 evals      0  err      NaN
+  matlab      estimate  2.88e+12  first step         1  evals in it   0 (0 the rule's)  reach        0 | to T: steps   253 evals      0  err      NaN
+  hairer      estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   256 evals      0  err      NaN
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   256 evals      0  err      NaN
+== aircraft off trim, h_max 1, T = 120
+  today       estimate       Inf  first step   0.00214  evals in it   0 (0 the rule's)  reach        0 | to T: steps   303 evals      0  err      NaN
+  matlab      estimate   0.00214  first step   0.00214  evals in it   0 (0 the rule's)  reach        0 | to T: steps   303 evals      0  err      NaN
+  hairer      estimate   0.00289  first step   0.00289  evals in it   0 (0 the rule's)  reach        0 | to T: steps   305 evals      0  err      NaN
+  hairer-max  estimate   0.00221  first step   0.00221  evals in it   0 (0 the rule's)  reach        0 | to T: steps   303 evals      0  err      NaN
+== aircraft from trim, h_max 100, T = 120
+  today       estimate       Inf  first step       100  evals in it   0 (0 the rule's)  reach        0 | to T: steps    38 evals      0  err      NaN
+  matlab      estimate  2.88e+12  first step       100  evals in it   0 (0 the rule's)  reach        0 | to T: steps    38 evals      0  err      NaN
+  hairer      estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   231 evals      0  err      NaN
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   231 evals      0  err      NaN
+== aircraft off trim, h_max 100, T = 120
+  today       estimate       Inf  first step   0.00214  evals in it   0 (0 the rule's)  reach        0 | to T: steps   303 evals      0  err      NaN
+  matlab      estimate   0.00214  first step   0.00214  evals in it   0 (0 the rule's)  reach        0 | to T: steps   303 evals      0  err      NaN
+  hairer      estimate   0.00289  first step   0.00289  evals in it   0 (0 the rule's)  reach        0 | to T: steps   305 evals      0  err      NaN
+  hairer-max  estimate   0.00221  first step   0.00221  evals in it   0 (0 the rule's)  reach        0 | to T: steps   303 evals      0  err      NaN
+
+######## BS3 reltol 1.0e-6 abstol 9.999999999999999e-10
+== oscillator from (1, 0), h_max 1, T = 10
+  today       estimate       Inf  first step     8e-06  evals in it   8 (0 the rule's)  reach        1 | to T: steps   624 evals   2528  err  2.5e-06
+  matlab      estimate     8e-06  first step     8e-06  evals in it   5 (1 the rule's)  reach        1 | to T: steps   624 evals   2525  err  2.5e-06
+  hairer      estimate  0.000242  first step  0.000242  evals in it   6 (2 the rule's)  reach        1 | to T: steps   619 evals   2502  err  2.5e-06
+  hairer-max  estimate  0.000215  first step  0.000215  evals in it   6 (2 the rule's)  reach        1 | to T: steps   620 evals   2518  err  2.5e-06
+== oscillator kicked from (0, 0), h_max 1, T = 10
+  today       estimate       Inf  first step     8e-06  evals in it   8 (0 the rule's)  reach    0.833 | to T: steps   559 evals   2256  err  3.8e-06
+  matlab      estimate     8e-06  first step     8e-06  evals in it   5 (1 the rule's)  reach    8e-06 | to T: steps   559 evals   2253  err  3.8e-06
+  hairer      estimate    0.0001  first step    0.0001  evals in it   6 (2 the rule's)  reach   0.0001 | to T: steps   556 evals   2238  err  3.8e-06
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   6 (2 the rule's)  reach   0.0001 | to T: steps   556 evals   2238  err  3.8e-06
+== exact equilibrium, h_max 1, T = 10
+  today       estimate       Inf  first step         1  evals in it   4 (0 the rule's)  reach        1 | to T: steps    10 evals     40  err        0
+  matlab      estimate       Inf  first step         1  evals in it   5 (1 the rule's)  reach        1 | to T: steps    10 evals     41  err        0
+  hairer      estimate     1e-06  first step     1e-06  evals in it   6 (2 the rule's)  reach        1 | to T: steps    16 evals     66  err        0
+  hairer-max  estimate     1e-06  first step     1e-06  evals in it   6 (2 the rule's)  reach        1 | to T: steps    16 evals     66  err        0
+== Kepler e = 0.8, h_max 1, T = 2π
+  today       estimate       Inf  first step     1e-06  evals in it   8 (0 the rule's)  reach     12.5 | to T: steps   757 evals   3048  err  3.7e-07
+  matlab      estimate   3.2e-07  first step     1e-06  evals in it   5 (1 the rule's)  reach        3 | to T: steps   757 evals   3045  err  3.7e-07
+  hairer      estimate   5.6e-05  first step   5.6e-05  evals in it   6 (2 the rule's)  reach        3 | to T: steps   751 evals   3030  err  3.7e-07
+  hairer-max  estimate     4e-05  first step     4e-05  evals in it   6 (2 the rule's)  reach        3 | to T: steps   752 evals   3038  err  3.7e-07
+== fast pole, off its manifold, h_max 1, T = 1
+  today       estimate       Inf  first step     1e-06  evals in it   8 (0 the rule's)  reach 1.66e+08 | to T: steps   548 evals   2196  err      NaN
+  matlab      estimate     8e-09  first step     1e-06  evals in it   5 (1 the rule's)  reach        1 | to T: steps   548 evals   2193  err      NaN
+  hairer      estimate  9.99e-07  first step     1e-06  evals in it   6 (2 the rule's)  reach        1 | to T: steps   548 evals   2194  err      NaN
+  hairer-max  estimate  9.99e-07  first step     1e-06  evals in it   6 (2 the rule's)  reach        1 | to T: steps   548 evals   2194  err      NaN
+== fast pole, on its manifold, h_max 1, T = 1
+  today       estimate       Inf  first step  0.000388  evals in it  16 (0 the rule's)  reach 1.66e+05 | to T: steps   406 evals   1636  err      NaN
+  matlab      estimate     0.008  first step  0.000388  evals in it  13 (1 the rule's)  reach     1.05 | to T: steps   406 evals   1633  err      NaN
+  hairer      estimate  0.000242  first step  0.000242  evals in it   6 (2 the rule's)  reach        1 | to T: steps   408 evals   1634  err      NaN
+  hairer-max  estimate  0.000216  first step  0.000216  evals in it   6 (2 the rule's)  reach        1 | to T: steps   407 evals   1634  err      NaN
+== tank, h_max 1, T = 10
+  today       estimate       Inf  first step         1  evals in it   4 (0 the rule's)  reach        1 | to T: steps    12 evals     48  err  6.8e-06
+  matlab      estimate      0.08  first step      0.08  evals in it   5 (1 the rule's)  reach        1 | to T: steps    15 evals     61  err  4.9e-06
+  hairer      estimate   0.00464  first step   0.00464  evals in it   6 (2 the rule's)  reach        1 | to T: steps    17 evals     70  err  4.2e-06
+  hairer-max  estimate   0.00464  first step   0.00464  evals in it   6 (2 the rule's)  reach        1 | to T: steps    17 evals     70  err  4.2e-06
+== oscillator from (1, 0), h_max 100, T = 10
+  today       estimate       Inf  first step    0.0001  evals in it   8 (0 the rule's)  reach 1.67e+05 | to T: steps   621 evals   2512  err  2.5e-06
+  matlab      estimate     8e-06  first step    0.0001  evals in it   5 (1 the rule's)  reach        1 | to T: steps   621 evals   2509  err  2.5e-06
+  hairer      estimate  0.000242  first step  0.000242  evals in it   6 (2 the rule's)  reach        1 | to T: steps   619 evals   2502  err  2.5e-06
+  hairer-max  estimate  0.000215  first step  0.000215  evals in it   6 (2 the rule's)  reach        1 | to T: steps   620 evals   2518  err  2.5e-06
+== oscillator kicked from (0, 0), h_max 100, T = 10
+  today       estimate       Inf  first step    0.0001  evals in it   8 (0 the rule's)  reach 1.67e+05 | to T: steps   556 evals   2240  err  3.8e-06
+  matlab      estimate     8e-06  first step    0.0001  evals in it   5 (1 the rule's)  reach   0.0001 | to T: steps   556 evals   2237  err  3.8e-06
+  hairer      estimate    0.0001  first step    0.0001  evals in it   6 (2 the rule's)  reach   0.0001 | to T: steps   556 evals   2238  err  3.8e-06
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   6 (2 the rule's)  reach   0.0001 | to T: steps   556 evals   2238  err  3.8e-06
+== exact equilibrium, h_max 100, T = 10
+  today       estimate       Inf  first step       100  evals in it   4 (0 the rule's)  reach        1 | to T: steps     1 evals      4  err        0
+  matlab      estimate       Inf  first step       100  evals in it   5 (1 the rule's)  reach        1 | to T: steps     1 evals      5  err        0
+  hairer      estimate     1e-06  first step    0.0001  evals in it   6 (2 the rule's)  reach        1 | to T: steps     6 evals     26  err        0
+  hairer-max  estimate     1e-06  first step    0.0001  evals in it   6 (2 the rule's)  reach        1 | to T: steps     6 evals     26  err        0
+== Kepler e = 0.8, h_max 100, T = 2π
+  today       estimate       Inf  first step    0.0001  evals in it   8 (0 the rule's)  reach 9.37e+04 | to T: steps   749 evals   3016  err  3.7e-07
+  matlab      estimate   3.2e-07  first step    0.0001  evals in it   5 (1 the rule's)  reach        3 | to T: steps   749 evals   3013  err  3.7e-07
+  hairer      estimate   5.6e-05  first step    0.0001  evals in it   6 (2 the rule's)  reach        3 | to T: steps   749 evals   3014  err  3.7e-07
+  hairer-max  estimate     4e-05  first step    0.0001  evals in it   6 (2 the rule's)  reach        3 | to T: steps   749 evals   3014  err  3.7e-07
+== fast pole, off its manifold, h_max 100, T = 1
+  today       estimate       Inf  first step    0.0001  evals in it   8 (0 the rule's)  reach 1.67e+14 | to T: steps   467 evals   1872  err      NaN
+  matlab      estimate     8e-09  first step    0.0001  evals in it   5 (1 the rule's)  reach        1 | to T: steps   467 evals   1869  err      NaN
+  hairer      estimate  9.99e-07  first step    0.0001  evals in it   6 (2 the rule's)  reach        1 | to T: steps   467 evals   1870  err      NaN
+  hairer-max  estimate  9.99e-07  first step    0.0001  evals in it   6 (2 the rule's)  reach        1 | to T: steps   467 evals   1870  err      NaN
+== fast pole, on its manifold, h_max 100, T = 1
+  today       estimate       Inf  first step  0.000388  evals in it  16 (0 the rule's)  reach 1.67e+11 | to T: steps   406 evals   1636  err      NaN
+  matlab      estimate     0.008  first step  0.000388  evals in it  13 (1 the rule's)  reach     1.05 | to T: steps   406 evals   1633  err      NaN
+  hairer      estimate  0.000242  first step  0.000242  evals in it   6 (2 the rule's)  reach        1 | to T: steps   408 evals   1634  err      NaN
+  hairer-max  estimate  0.000216  first step  0.000216  evals in it   6 (2 the rule's)  reach        1 | to T: steps   407 evals   1634  err      NaN
+== tank, h_max 100, T = 10
+  today       throws StepError (DomainError)
+  matlab      estimate      0.08  first step      0.08  evals in it   5 (1 the rule's)  reach        1 | to T: steps    15 evals     61  err  4.9e-06
+  hairer      estimate   0.00464  first step   0.00464  evals in it   6 (2 the rule's)  reach        1 | to T: steps    17 evals     70  err  4.2e-06
+  hairer-max  estimate   0.00464  first step   0.00464  evals in it   6 (2 the rule's)  reach        1 | to T: steps    17 evals     70  err  4.2e-06
+== aircraft from trim, h_max 1, T = 120
+  today       estimate       Inf  first step         1  evals in it   0 (0 the rule's)  reach        0 | to T: steps   257 evals      0  err      NaN
+  matlab      estimate  2.88e+11  first step         1  evals in it   0 (0 the rule's)  reach        0 | to T: steps   257 evals      0  err      NaN
+  hairer      estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   260 evals      0  err      NaN
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   260 evals      0  err      NaN
+== aircraft off trim, h_max 1, T = 120
+  today       estimate       Inf  first step  0.000214  evals in it   0 (0 the rule's)  reach        0 | to T: steps  1811 evals      0  err      NaN
+  matlab      estimate  0.000214  first step  0.000214  evals in it   0 (0 the rule's)  reach        0 | to T: steps  1811 evals      0  err      NaN
+  hairer      estimate  0.000289  first step  0.000289  evals in it   0 (0 the rule's)  reach        0 | to T: steps  1810 evals      0  err      NaN
+  hairer-max  estimate  0.000221  first step  0.000221  evals in it   0 (0 the rule's)  reach        0 | to T: steps  1811 evals      0  err      NaN
+== aircraft from trim, h_max 100, T = 120
+  today       estimate       Inf  first step      40.1  evals in it   0 (0 the rule's)  reach        0 | to T: steps   176 evals      0  err      NaN
+  matlab      estimate  2.88e+11  first step      40.1  evals in it   0 (0 the rule's)  reach        0 | to T: steps   176 evals      0  err      NaN
+  hairer      estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   245 evals      0  err      NaN
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   245 evals      0  err      NaN
+== aircraft off trim, h_max 100, T = 120
+  today       estimate       Inf  first step  0.000214  evals in it   0 (0 the rule's)  reach        0 | to T: steps  1811 evals      0  err      NaN
+  matlab      estimate  0.000214  first step  0.000214  evals in it   0 (0 the rule's)  reach        0 | to T: steps  1811 evals      0  err      NaN
+  hairer      estimate  0.000289  first step  0.000289  evals in it   0 (0 the rule's)  reach        0 | to T: steps  1810 evals      0  err      NaN
+  hairer-max  estimate  0.000221  first step  0.000221  evals in it   0 (0 the rule's)  reach        0 | to T: steps  1811 evals      0  err      NaN
+
+######## DP5 reltol 0.001 abstol 1.0e-6
+== oscillator from (1, 0), h_max 1, T = 10
+  today       estimate       Inf  first step         1  evals in it   7 (0 the rule's)  reach        1 | to T: steps    12 evals     84  err   0.0013
+  matlab      estimate  0.000201  first step  0.000201  evals in it   8 (1 the rule's)  reach        1 | to T: steps    17 evals    120  err  0.00079
+  hairer      estimate  0.000999  first step  0.000999  evals in it   9 (2 the rule's)  reach        1 | to T: steps    17 evals    121  err   0.0009
+  hairer-max  estimate  0.000999  first step  0.000999  evals in it   9 (2 the rule's)  reach        1 | to T: steps    17 evals    121  err   0.0009
+== oscillator kicked from (0, 0), h_max 1, T = 10
+  today       estimate       Inf  first step         1  evals in it   7 (0 the rule's)  reach    0.842 | to T: steps    12 evals     91  err   0.0013
+  matlab      estimate  0.000201  first step  0.000201  evals in it   8 (1 the rule's)  reach 0.000201 | to T: steps    17 evals    127  err  0.00084
+  hairer      estimate    0.0001  first step    0.0001  evals in it   9 (2 the rule's)  reach   0.0001 | to T: steps    18 evals    142  err   0.0009
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   9 (2 the rule's)  reach   0.0001 | to T: steps    18 evals    142  err   0.0009
+== exact equilibrium, h_max 1, T = 10
+  today       estimate       Inf  first step         1  evals in it   7 (0 the rule's)  reach        1 | to T: steps    10 evals     70  err        0
+  matlab      estimate       Inf  first step         1  evals in it   8 (1 the rule's)  reach        1 | to T: steps    10 evals     71  err        0
+  hairer      estimate     1e-06  first step     1e-06  evals in it   9 (2 the rule's)  reach        1 | to T: steps    16 evals    114  err        0
+  hairer-max  estimate     1e-06  first step     1e-06  evals in it   9 (2 the rule's)  reach        1 | to T: steps    16 evals    114  err        0
+== Kepler e = 0.8, h_max 1, T = 2π
+  today       estimate       Inf  first step  8.04e-06  evals in it  14 (0 the rule's)  reach     60.4 | to T: steps    23 evals    203  err   0.0018
+  matlab      estimate  8.04e-06  first step  8.04e-06  evals in it   8 (1 the rule's)  reach        3 | to T: steps    23 evals    197  err   0.0018
+  hairer      estimate   5.6e-05  first step   5.6e-05  evals in it   9 (2 the rule's)  reach        3 | to T: steps    22 evals    191  err   0.0019
+  hairer-max  estimate     4e-05  first step     4e-05  evals in it   9 (2 the rule's)  reach        3 | to T: steps    22 evals    191  err   0.0018
+== fast pole, off its manifold, h_max 1, T = 1
+  today       estimate       Inf  first step     1e-06  evals in it  14 (0 the rule's)  reach 1.66e+15 | to T: steps   312 evals   2198  err      NaN
+  matlab      estimate  2.01e-07  first step     1e-06  evals in it   8 (1 the rule's)  reach        1 | to T: steps   312 evals   2192  err      NaN
+  hairer      estimate  9.99e-07  first step     1e-06  evals in it   9 (2 the rule's)  reach        1 | to T: steps   312 evals   2193  err      NaN
+  hairer-max  estimate  9.99e-07  first step     1e-06  evals in it   9 (2 the rule's)  reach        1 | to T: steps   312 evals   2193  err      NaN
+== fast pole, on its manifold, h_max 1, T = 1
+  today       estimate       Inf  first step   0.00246  evals in it  35 (0 the rule's)  reach 1.66e+12 | to T: steps   303 evals   2149  err      NaN
+  matlab      estimate     0.201  first step   0.00245  evals in it  29 (1 the rule's)  reach 1.07e+08 | to T: steps   303 evals   2143  err      NaN
+  hairer      estimate    0.0269  first step   0.00268  evals in it  23 (2 the rule's)  reach      536 | to T: steps   303 evals   2137  err      NaN
+  hairer-max  estimate    0.0251  first step   0.00272  evals in it  23 (2 the rule's)  reach      349 | to T: steps   303 evals   2137  err      NaN
+== tank, h_max 1, T = 10
+  today       estimate       Inf  first step         1  evals in it   7 (0 the rule's)  reach        1 | to T: steps    10 evals     70  err  6.2e-10
+  matlab      estimate      2.01  first step         1  evals in it   8 (1 the rule's)  reach        1 | to T: steps    10 evals     71  err  6.2e-10
+  hairer      estimate     0.159  first step     0.159  evals in it   9 (2 the rule's)  reach        1 | to T: steps    11 evals     79  err  5.2e-10
+  hairer-max  estimate     0.159  first step     0.159  evals in it   9 (2 the rule's)  reach        1 | to T: steps    11 evals     79  err  5.2e-10
+== oscillator from (1, 0), h_max 100, T = 10
+  today       estimate       Inf  first step  0.000201  evals in it  14 (0 the rule's)  reach 1.66e+09 | to T: steps    17 evals    126  err  0.00079
+  matlab      estimate  0.000201  first step  0.000201  evals in it   8 (1 the rule's)  reach        1 | to T: steps    17 evals    120  err  0.00079
+  hairer      estimate  0.000999  first step  0.000999  evals in it   9 (2 the rule's)  reach        1 | to T: steps    17 evals    121  err   0.0009
+  hairer-max  estimate  0.000999  first step  0.000999  evals in it   9 (2 the rule's)  reach        1 | to T: steps    17 evals    121  err   0.0009
+== oscillator kicked from (0, 0), h_max 100, T = 10
+  today       estimate       Inf  first step  0.000201  evals in it  14 (0 the rule's)  reach 1.66e+09 | to T: steps    17 evals    133  err  0.00084
+  matlab      estimate  0.000201  first step  0.000201  evals in it   8 (1 the rule's)  reach 0.000201 | to T: steps    17 evals    127  err  0.00084
+  hairer      estimate    0.0001  first step    0.0001  evals in it   9 (2 the rule's)  reach   0.0001 | to T: steps    18 evals    142  err   0.0009
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   9 (2 the rule's)  reach   0.0001 | to T: steps    18 evals    142  err   0.0009
+== exact equilibrium, h_max 100, T = 10
+  today       estimate       Inf  first step       100  evals in it   7 (0 the rule's)  reach        1 | to T: steps     1 evals      7  err        0
+  matlab      estimate       Inf  first step       100  evals in it   8 (1 the rule's)  reach        1 | to T: steps     1 evals      8  err        0
+  hairer      estimate     1e-06  first step    0.0001  evals in it   9 (2 the rule's)  reach        1 | to T: steps     6 evals     44  err        0
+  hairer-max  estimate     1e-06  first step    0.0001  evals in it   9 (2 the rule's)  reach        1 | to T: steps     6 evals     44  err        0
+== Kepler e = 0.8, h_max 100, T = 2π
+  today       estimate       Inf  first step    0.0001  evals in it  14 (0 the rule's)  reach 5.05e+05 | to T: steps    22 evals    203  err   0.0018
+  matlab      estimate  8.04e-06  first step    0.0001  evals in it   8 (1 the rule's)  reach        3 | to T: steps    22 evals    197  err   0.0018
+  hairer      estimate   5.6e-05  first step    0.0001  evals in it   9 (2 the rule's)  reach        3 | to T: steps    22 evals    198  err   0.0018
+  hairer-max  estimate     4e-05  first step    0.0001  evals in it   9 (2 the rule's)  reach        3 | to T: steps    22 evals    198  err   0.0018
+== fast pole, off its manifold, h_max 100, T = 1
+  today       estimate       Inf  first step    0.0001  evals in it  14 (0 the rule's)  reach 1.67e+27 | to T: steps   309 evals   2177  err      NaN
+  matlab      estimate  2.01e-07  first step    0.0001  evals in it   8 (1 the rule's)  reach        1 | to T: steps   309 evals   2171  err      NaN
+  hairer      estimate  9.99e-07  first step    0.0001  evals in it   9 (2 the rule's)  reach        1 | to T: steps   309 evals   2172  err      NaN
+  hairer-max  estimate  9.99e-07  first step    0.0001  evals in it   9 (2 the rule's)  reach        1 | to T: steps   309 evals   2172  err      NaN
+== fast pole, on its manifold, h_max 100, T = 1
+  today       estimate       Inf  first step   0.00245  evals in it  35 (0 the rule's)  reach 1.67e+24 | to T: steps   303 evals   2149  err      NaN
+  matlab      estimate     0.201  first step   0.00245  evals in it  29 (1 the rule's)  reach 1.07e+08 | to T: steps   303 evals   2143  err      NaN
+  hairer      estimate    0.0269  first step   0.00268  evals in it  23 (2 the rule's)  reach      536 | to T: steps   303 evals   2137  err      NaN
+  hairer-max  estimate    0.0251  first step   0.00272  evals in it  23 (2 the rule's)  reach      349 | to T: steps   303 evals   2137  err      NaN
+== tank, h_max 100, T = 10
+  today       throws StepError (DomainError)
+  matlab      estimate      2.01  first step      2.01  evals in it   8 (1 the rule's)  reach        1 | to T: steps     2 evals     15  err  1.5e-05
+  hairer      estimate     0.159  first step     0.159  evals in it   9 (2 the rule's)  reach        1 | to T: steps     4 evals     30  err  1.2e-06
+  hairer-max  estimate     0.159  first step     0.159  evals in it   9 (2 the rule's)  reach        1 | to T: steps     4 evals     30  err  1.2e-06
+== aircraft from trim, h_max 1, T = 120
+  today       estimate       Inf  first step         1  evals in it   0 (0 the rule's)  reach        0 | to T: steps   188 evals      0  err      NaN
+  matlab      estimate  7.24e+12  first step         1  evals in it   0 (0 the rule's)  reach        0 | to T: steps   188 evals      0  err      NaN
+  hairer      estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   191 evals      0  err      NaN
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   191 evals      0  err      NaN
+== aircraft off trim, h_max 1, T = 120
+  today       estimate       Inf  first step   0.00538  evals in it   0 (0 the rule's)  reach        0 | to T: steps   205 evals      0  err      NaN
+  matlab      estimate   0.00538  first step   0.00538  evals in it   0 (0 the rule's)  reach        0 | to T: steps   205 evals      0  err      NaN
+  hairer      estimate    0.0299  first step    0.0299  evals in it   0 (0 the rule's)  reach        0 | to T: steps   203 evals      0  err      NaN
+  hairer-max  estimate    0.0255  first step    0.0255  evals in it   0 (0 the rule's)  reach        0 | to T: steps   205 evals      0  err      NaN
+== aircraft from trim, h_max 100, T = 120
+  today       estimate       Inf  first step        20  evals in it   0 (0 the rule's)  reach        0 | to T: steps   162 evals      0  err      NaN
+  matlab      estimate  7.24e+12  first step        20  evals in it   0 (0 the rule's)  reach        0 | to T: steps   162 evals      0  err      NaN
+  hairer      estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   179 evals      0  err      NaN
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   179 evals      0  err      NaN
+== aircraft off trim, h_max 100, T = 120
+  today       estimate       Inf  first step   0.00538  evals in it   0 (0 the rule's)  reach        0 | to T: steps   205 evals      0  err      NaN
+  matlab      estimate   0.00538  first step   0.00538  evals in it   0 (0 the rule's)  reach        0 | to T: steps   205 evals      0  err      NaN
+  hairer      estimate    0.0299  first step    0.0299  evals in it   0 (0 the rule's)  reach        0 | to T: steps   203 evals      0  err      NaN
+  hairer-max  estimate    0.0255  first step    0.0255  evals in it   0 (0 the rule's)  reach        0 | to T: steps   204 evals      0  err      NaN
+
+######## DP5 reltol 1.0e-6 abstol 9.999999999999999e-10
+== oscillator from (1, 0), h_max 1, T = 10
+  today       estimate       Inf  first step  5.05e-05  evals in it  14 (0 the rule's)  reach        1 | to T: steps    60 evals    462  err  6.7e-07
+  matlab      estimate  5.05e-05  first step  5.05e-05  evals in it   8 (1 the rule's)  reach        1 | to T: steps    60 evals    456  err  6.7e-07
+  hairer      estimate  0.000999  first step  0.000999  evals in it   9 (2 the rule's)  reach        1 | to T: steps    59 evals    443  err  6.8e-07
+  hairer-max  estimate  0.000999  first step  0.000999  evals in it   9 (2 the rule's)  reach        1 | to T: steps    59 evals    443  err  6.8e-07
+== oscillator kicked from (0, 0), h_max 1, T = 10
+  today       estimate       Inf  first step  5.05e-05  evals in it  14 (0 the rule's)  reach    0.842 | to T: steps    57 evals    434  err  1.1e-06
+  matlab      estimate  5.05e-05  first step  5.05e-05  evals in it   8 (1 the rule's)  reach 5.05e-05 | to T: steps    57 evals    428  err  1.1e-06
+  hairer      estimate    0.0001  first step    0.0001  evals in it   9 (2 the rule's)  reach   0.0001 | to T: steps    57 evals    436  err  1.1e-06
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   9 (2 the rule's)  reach   0.0001 | to T: steps    57 evals    436  err  1.1e-06
+== exact equilibrium, h_max 1, T = 10
+  today       estimate       Inf  first step         1  evals in it   7 (0 the rule's)  reach        1 | to T: steps    10 evals     70  err        0
+  matlab      estimate       Inf  first step         1  evals in it   8 (1 the rule's)  reach        1 | to T: steps    10 evals     71  err        0
+  hairer      estimate     1e-06  first step     1e-06  evals in it   9 (2 the rule's)  reach        1 | to T: steps    16 evals    114  err        0
+  hairer-max  estimate     1e-06  first step     1e-06  evals in it   9 (2 the rule's)  reach        1 | to T: steps    16 evals    114  err        0
+== Kepler e = 0.8, h_max 1, T = 2π
+  today       estimate       Inf  first step  2.02e-06  evals in it  14 (0 the rule's)  reach     60.4 | to T: steps    65 evals    553  err  4.8e-08
+  matlab      estimate  2.02e-06  first step  2.02e-06  evals in it   8 (1 the rule's)  reach        3 | to T: steps    65 evals    547  err  4.8e-08
+  hairer      estimate   5.6e-05  first step   5.6e-05  evals in it   9 (2 the rule's)  reach        3 | to T: steps    64 evals    541  err  5.9e-08
+  hairer-max  estimate     4e-05  first step     4e-05  evals in it   9 (2 the rule's)  reach        3 | to T: steps    64 evals    541  err  6.1e-08
+== fast pole, off its manifold, h_max 1, T = 1
+  today       estimate       Inf  first step     1e-06  evals in it  14 (0 the rule's)  reach 1.66e+15 | to T: steps   330 evals   2324  err      NaN
+  matlab      estimate  5.05e-08  first step     1e-06  evals in it   8 (1 the rule's)  reach        1 | to T: steps   330 evals   2318  err      NaN
+  hairer      estimate  9.99e-07  first step     1e-06  evals in it   9 (2 the rule's)  reach        1 | to T: steps   330 evals   2319  err      NaN
+  hairer-max  estimate  9.99e-07  first step     1e-06  evals in it   9 (2 the rule's)  reach        1 | to T: steps   330 evals   2319  err      NaN
+== fast pole, on its manifold, h_max 1, T = 1
+  today       estimate       Inf  first step  0.000816  evals in it  35 (0 the rule's)  reach 1.66e+12 | to T: steps   307 evals   2184  err      NaN
+  matlab      estimate    0.0505  first step  0.000816  evals in it  29 (1 the rule's)  reach 2.51e+04 | to T: steps   307 evals   2178  err      NaN
+  hairer      estimate   0.00676  first step  0.000851  evals in it  23 (2 the rule's)  reach     1.38 | to T: steps   307 evals   2172  err      NaN
+  hairer-max  estimate   0.00631  first step  0.000856  evals in it  23 (2 the rule's)  reach     1.28 | to T: steps   307 evals   2172  err      NaN
+== tank, h_max 1, T = 10
+  today       estimate       Inf  first step         1  evals in it   7 (0 the rule's)  reach        1 | to T: steps    10 evals     70  err  6.2e-10
+  matlab      estimate     0.505  first step     0.505  evals in it   8 (1 the rule's)  reach        1 | to T: steps    11 evals     78  err    5e-10
+  hairer      estimate    0.0398  first step    0.0398  evals in it   9 (2 the rule's)  reach        1 | to T: steps    12 evals     86  err    5e-10
+  hairer-max  estimate    0.0398  first step    0.0398  evals in it   9 (2 the rule's)  reach        1 | to T: steps    12 evals     86  err    5e-10
+== oscillator from (1, 0), h_max 100, T = 10
+  today       estimate       Inf  first step    0.0001  evals in it  14 (0 the rule's)  reach 1.66e+09 | to T: steps    60 evals    455  err  6.8e-07
+  matlab      estimate  5.05e-05  first step    0.0001  evals in it   8 (1 the rule's)  reach        1 | to T: steps    60 evals    449  err  6.8e-07
+  hairer      estimate  0.000999  first step  0.000999  evals in it   9 (2 the rule's)  reach        1 | to T: steps    59 evals    443  err  6.8e-07
+  hairer-max  estimate  0.000999  first step  0.000999  evals in it   9 (2 the rule's)  reach        1 | to T: steps    59 evals    443  err  6.8e-07
+== oscillator kicked from (0, 0), h_max 100, T = 10
+  today       estimate       Inf  first step    0.0001  evals in it  14 (0 the rule's)  reach 1.66e+09 | to T: steps    57 evals    441  err  1.1e-06
+  matlab      estimate  5.05e-05  first step    0.0001  evals in it   8 (1 the rule's)  reach   0.0001 | to T: steps    57 evals    435  err  1.1e-06
+  hairer      estimate    0.0001  first step    0.0001  evals in it   9 (2 the rule's)  reach   0.0001 | to T: steps    57 evals    436  err  1.1e-06
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   9 (2 the rule's)  reach   0.0001 | to T: steps    57 evals    436  err  1.1e-06
+== exact equilibrium, h_max 100, T = 10
+  today       estimate       Inf  first step       100  evals in it   7 (0 the rule's)  reach        1 | to T: steps     1 evals      7  err        0
+  matlab      estimate       Inf  first step       100  evals in it   8 (1 the rule's)  reach        1 | to T: steps     1 evals      8  err        0
+  hairer      estimate     1e-06  first step    0.0001  evals in it   9 (2 the rule's)  reach        1 | to T: steps     6 evals     44  err        0
+  hairer-max  estimate     1e-06  first step    0.0001  evals in it   9 (2 the rule's)  reach        1 | to T: steps     6 evals     44  err        0
+== Kepler e = 0.8, h_max 100, T = 2π
+  today       estimate       Inf  first step    0.0001  evals in it  14 (0 the rule's)  reach 5.05e+05 | to T: steps    64 evals    553  err  5.2e-08
+  matlab      estimate  2.02e-06  first step    0.0001  evals in it   8 (1 the rule's)  reach        3 | to T: steps    64 evals    547  err  5.2e-08
+  hairer      estimate   5.6e-05  first step    0.0001  evals in it   9 (2 the rule's)  reach        3 | to T: steps    64 evals    548  err  5.2e-08
+  hairer-max  estimate     4e-05  first step    0.0001  evals in it   9 (2 the rule's)  reach        3 | to T: steps    64 evals    548  err  5.2e-08
+== fast pole, off its manifold, h_max 100, T = 1
+  today       estimate       Inf  first step    0.0001  evals in it  14 (0 the rule's)  reach 1.67e+27 | to T: steps   327 evals   2303  err      NaN
+  matlab      estimate  5.05e-08  first step    0.0001  evals in it   8 (1 the rule's)  reach        1 | to T: steps   327 evals   2297  err      NaN
+  hairer      estimate  9.99e-07  first step    0.0001  evals in it   9 (2 the rule's)  reach        1 | to T: steps   327 evals   2298  err      NaN
+  hairer-max  estimate  9.99e-07  first step    0.0001  evals in it   9 (2 the rule's)  reach        1 | to T: steps   327 evals   2298  err      NaN
+== fast pole, on its manifold, h_max 100, T = 1
+  today       estimate       Inf  first step  0.000816  evals in it  35 (0 the rule's)  reach 1.67e+24 | to T: steps   307 evals   2184  err      NaN
+  matlab      estimate    0.0505  first step  0.000816  evals in it  29 (1 the rule's)  reach 2.51e+04 | to T: steps   307 evals   2178  err      NaN
+  hairer      estimate   0.00676  first step  0.000851  evals in it  23 (2 the rule's)  reach     1.38 | to T: steps   307 evals   2172  err      NaN
+  hairer-max  estimate   0.00631  first step  0.000856  evals in it  23 (2 the rule's)  reach     1.28 | to T: steps   307 evals   2172  err      NaN
+== tank, h_max 100, T = 10
+  today       throws StepError (DomainError)
+  matlab      estimate     0.505  first step     0.505  evals in it   8 (1 the rule's)  reach        1 | to T: steps     5 evals     43  err  3.3e-08
+  hairer      estimate    0.0398  first step    0.0398  evals in it   9 (2 the rule's)  reach        1 | to T: steps     7 evals     51  err  2.1e-08
+  hairer-max  estimate    0.0398  first step    0.0398  evals in it   9 (2 the rule's)  reach        1 | to T: steps     7 evals     51  err  2.1e-08
+== aircraft from trim, h_max 1, T = 120
+  today       estimate       Inf  first step         1  evals in it   0 (0 the rule's)  reach        0 | to T: steps   189 evals      0  err      NaN
+  matlab      estimate  1.82e+12  first step         1  evals in it   0 (0 the rule's)  reach        0 | to T: steps   189 evals      0  err      NaN
+  hairer      estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   193 evals      0  err      NaN
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   193 evals      0  err      NaN
+== aircraft off trim, h_max 1, T = 120
+  today       estimate       Inf  first step   0.00135  evals in it   0 (0 the rule's)  reach        0 | to T: steps   414 evals      0  err      NaN
+  matlab      estimate   0.00135  first step   0.00135  evals in it   0 (0 the rule's)  reach        0 | to T: steps   414 evals      0  err      NaN
+  hairer      estimate   0.00752  first step   0.00752  evals in it   0 (0 the rule's)  reach        0 | to T: steps   413 evals      0  err      NaN
+  hairer-max  estimate   0.00641  first step   0.00641  evals in it   0 (0 the rule's)  reach        0 | to T: steps   413 evals      0  err      NaN
+== aircraft from trim, h_max 100, T = 120
+  today       estimate       Inf  first step      7.05  evals in it   0 (0 the rule's)  reach        0 | to T: steps   181 evals      0  err      NaN
+  matlab      estimate  1.82e+12  first step      7.05  evals in it   0 (0 the rule's)  reach        0 | to T: steps   181 evals      0  err      NaN
+  hairer      estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   186 evals      0  err      NaN
+  hairer-max  estimate    0.0001  first step    0.0001  evals in it   0 (0 the rule's)  reach        0 | to T: steps   186 evals      0  err      NaN
+== aircraft off trim, h_max 100, T = 120
+  today       estimate       Inf  first step   0.00135  evals in it   0 (0 the rule's)  reach        0 | to T: steps   414 evals      0  err      NaN
+  matlab      estimate   0.00135  first step   0.00135  evals in it   0 (0 the rule's)  reach        0 | to T: steps   414 evals      0  err      NaN
+  hairer      estimate   0.00752  first step   0.00752  evals in it   0 (0 the rule's)  reach        0 | to T: steps   413 evals      0  err      NaN
+  hairer-max  estimate   0.00641  first step   0.00641  evals in it   0 (0 the rule's)  reach        0 | to T: steps   413 evals      0  err      NaN
