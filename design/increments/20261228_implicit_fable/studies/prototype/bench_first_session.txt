@@ -1,0 +1,37 @@
+call, ms compiling                first  second  shared
+setup, first build to first run     127      90      37
+a session the workload covers        41      40       1
+paced run                            14       0      14
+pause, resume, pace                  41       3      38
+device that stages                  113     109       4
+device that reads                   109      90      19
+detach!                              32      20      12
+selected log                         14       0      14
+gather                               18       7      11
+trim!                               107      74      33
+linearize                            42      22      19
+linearize about a condition          16      16       0
+Model and step!                      12       6       5
+Deployment, shown                     8       3       5
+descriptor of a build                29       0      29
+descriptor of a deployment            0       0       0
+BS3                                   6       4       2
+DP5                                   6       4       2
+Rodas5P                             108      20      88
+h_max_start                         101       5      96
+Heun                                  7       5       2
+land_at                              18       0      18
+replay, checkpoint, restore          17       9       7
+error: unknown wire                  27      12      15
+error: algebraic loop                82       4      78
+error: no input value                19       6      13
+error: unknown path                  21       5      16
+error: unknown read                  21       9      12
+error: non-finite state              49      15      34
+library: StateSpace                  83      40      43
+library: DiscreteStateSpace          29      10      19
+library: Integrator, Source          11       7       4
+library: discrete blocks            607     636       0
+library: LQR trackers                85      63      22
+library: Pack, Unpack, Fn            51      38      13
+total shared                                        724

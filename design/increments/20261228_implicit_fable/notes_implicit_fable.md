@@ -581,6 +581,14 @@ All its readings stand, but R7's and the two below.
 - `time_past_the_end` dies at the order test, before the pin on the evaluation
   times, so that pin is not proven alone.
 
+### The performance comparison
+
+`compare.py 9ef0b0f5 cfb1c85d` marks no row, in the first run or in the step. The
+medians of the first runs agree within 0.2% and those of a step within 4%, and a
+step allocates nothing (`studies/prototype/bench_compare.txt`). In
+`first_session.jl` a first run under `Rodas5P` compiles 88 ms that the image could
+hold, under the limit of 100 (`bench_first_session.txt`).
+
 ### Not a defect
 
 Two tests of `test_precompile.jl` fail on every tree here when the run lacks
