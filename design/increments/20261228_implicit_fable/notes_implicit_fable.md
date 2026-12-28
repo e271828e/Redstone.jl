@@ -311,7 +311,14 @@ what a reversal would touch.
   ruling keeps to the rule, and for a further reason. The pass needs a cutoff, a
   shift along each derivative and unequal shifts to be right, it still throws
   from `sqrt(-x)` at rest, and heuristics of that kind are the ground on which
-  R2 left finite differences. A reversal touches `_check_partials` and the kind.
+  R2 left finite differences. The first cure is a setting of the user's project,
+  ForwardDiff's preference `nansafe_mode`, under which `0·Inf` is 0. It keeps the
+  finite partials of the row: the parked body then takes 2 attempts at `1e-3` and
+  5 at `1e-6`, against 5251 and 26859 without it. It costs nothing measurable. The
+  package cannot set it for its users, so the docstring and the warning name it,
+  and smoothing comes second. The bad partial need not be the state's. A `sqrt` of
+  an input or of a clock that stands at zero spoils the row as well, since both
+  reach the scratch as `Dual`s. A reversal touches `_check_partials` and the kind.
 - **R8. A declared zero on a path that follows the state is reported when the
   deployment is made.** A `Pinned` real leaf of a continuous output, written
   by a stage that takes `x` or `u`, is such a zero. Under `Rodas5P` the
@@ -361,9 +368,9 @@ what a reversal would touch.
 - Sparse or block linear algebra and a coloured seeding, from the structure
   the build already has. It is what widens the method to 50 states and more.
 - A W-method with one Jacobian per tick, for a dear right-hand side.
-- A second seeded pass beside a point whose partial is `NaN`, if a parked vehicle
-  with a fast lag proves common (R7, J8). The probe is
-  `studies/prototype/j8.jl`.
+- Whether the package should do more than name `nansafe_mode`, such as warn once
+  where a model under `Rodas5P` meets a `NaN` partial without it, or repair the
+  row by a second seeded pass (R7, J8, `studies/prototype/j8.jl`).
 - The user guide's section on stiff models: when to pick the method, the
   guard hazard, the form of a jump in a forcing, the clock at a Unix time.
 
@@ -594,3 +601,26 @@ hold, under the limit of 100 (`bench_first_session.txt`).
 Two tests of `test_precompile.jl` fail on every tree here when the run lacks
 `--startup-file=no`, since the user's startup file loads Revise. Under the gate's
 flags they pass 8 of 8 on the untouched base.
+
+## 7. The cold review, 2026-12-29
+
+A fresh agent reviewed `9ef0b0f5..61d62324`. It found no wrong result. The gate
+passed under the lock on `61d62324`: 16870 of 16870 under the default flags and
+under `--check-bounds=yes`, and the examples 350 of 350. The hashes of 12 runs of
+`RK4`, `Heun`, `BS3` and `DP5` equal those of the base.
+
+| finding | ruling |
+|---|---|
+| F1. A clock or an input at zero makes a `NaN` row, and the warning blames the state | accepted. The message and the docstring name the clock and the inputs |
+| F2. `nansafe_mode` removes nearly all of R7's cost and no ruling weighed it | accepted. It becomes the first cure, in R7 above, the message and the docstring |
+| F3. No test copies a cell of several leaves, nor a second mode store of one type | accepted, two pins |
+| F4. No test pins the rejection rule of `BS3` and `DP5` | accepted, a pin |
+| F5. The cursor's comment lacks `:jacobian` | accepted |
+| F6. `FrozenOutput` is tested on one path of three | accepted, a fixture |
+| F7. A forcing that jumps just after a step's start, as `t <= 0`, sends the step to the floor | a sentence of the docstring. `BS3` has a milder form of it |
+| no test frames a throw of the first stage, nor divides by the realized difference | accepted, two pins |
+
+The accepted survivors of `mutants_review.py` are `nonfinite_start_shrinks_softly`,
+which changes the count of attempts alone, `stale_time_derivative`, which only a
+step that the loop refuses can reach, and `infinite_pivot_taken`, which needs an
+overflow in the matrix.
