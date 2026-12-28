@@ -494,8 +494,10 @@ there. The deployment warns `FrozenOutput` for each such output of a stage that 
 state or an input. A `ForwardDiff.value` inside a component hides a dependence that
 nothing can name. A partial that is not finite, as `norm(v)` gives at rest, is read as
 zero, and the run warns `NonfinitePartial` with the state whose derivative has it. The
-error test still holds the steps to the tolerance, but they can become as short as an
-explicit method's while the partial lasts. `sqrt(v⋅v + ε²)` is smooth at rest.
+error test still holds the steps to the tolerance, but while the partial lasts they can be
+shorter than an explicit method's. A fast lag of the speed of a body at rest took 1.7 times
+the attempts of [`BS3`](@ref) at the default tolerance and 8 times at `reltol = 1e-6`.
+`sqrt(v⋅v + ε²)` is smooth at rest.
 
 A step's length is proposed, shaped and tested as under [`BS3`](@ref), against the same
 scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, and the first step after `init!` is estimated
