@@ -1,0 +1,2 @@
+2880 runs
+106.402907 seconds (8.80 G allocations: 259.394 GiB, 24.89% gc time, 269 lock conflicts, 10.57% compilation time)

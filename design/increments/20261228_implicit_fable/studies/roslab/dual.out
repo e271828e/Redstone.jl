@@ -1,0 +1,46 @@
+max over 200 instants | at the end. value error in tolerances; partial error in units of rtol*|partial|, |partial| no less than 1e-3 of its peak. `J const`: the Jacobian over the values; `J full`: its derivative too
+vdp_mu: reference against Rodas4P 3.5e-04 of the 1e-6 unit, against central differences 5.0e-08 relative
+   ROS34PW2  1e-03  steps     29  values   0.0176   J const     7.11 |     7.11   J full    0.108 |    0.108
+   ROS34PW2  1e-06  steps    179  values    0.137   J const      192 |      192   J full     1.39 |     1.37
+   Rodas4PW  1e-03  steps     30  values   0.0145   J const     1.89 |    0.425   J full    0.182 |    0.027
+   Rodas4PW  1e-06  steps    144  values  0.00199   J const     2.39 |     1.42   J full   0.0258 |   0.0135
+   Rodas4P2  1e-03  steps     22  values  0.00564   J const     2.05 |     2.05   J full   0.0833 |   0.0833
+   Rodas4P2  1e-06  steps     75  values  0.00597   J const     57.6 |     57.6   J full    0.153 |    0.153
+   Rodas5P   1e-03  steps     19  values  0.00132   J const    0.258 |    0.258   J full   0.0127 |   0.0127
+   Rodas5P   1e-06  steps     51  values  0.00685   J const     26.6 |     26.6   J full    0.105 |   0.0378
+robertson_k1: reference against Rodas4P 1.2e-04 of the 1e-6 unit, against central differences 5.1e-09 relative
+   ROS34PW2  1e-03  steps     47  values   0.0384   J const     3.12 |    0.601   J full    0.134 |    0.134
+   ROS34PW2  1e-06  steps    288  values    0.112   J const     71.6 |     31.8   J full    0.408 |    0.408
+   Rodas4PW  1e-03  steps     37  values  0.00621   J const     3.46 |    0.892   J full   0.0328 |   0.0201
+   Rodas4PW  1e-06  steps    123  values   0.0309   J const       55 |     13.7   J full    0.131 |     0.11
+   Rodas4P2  1e-03  steps     37  values  0.00323   J const    0.386 |     0.38   J full    0.014 |  0.00844
+   Rodas4P2  1e-06  steps    119  values   0.0252   J const     25.4 |     24.8   J full   0.0937 |   0.0812
+   Rodas5P   1e-03  steps     30  values  0.00428   J const    0.353 |     0.34   J full   0.0168 |   0.0129
+   Rodas5P   1e-06  steps     68  values    0.133   J const     81.1 |     73.5   J full    0.448 |    0.219
+tracker_cubic: reference against Rodas4P 8.6e-05 of the 1e-6 unit, against central differences 6.2e-08 relative
+   ROS34PW2  1e-03  steps    277  values     20.3   J const      743 |     10.3   J full 1.48e+03 |     1.98
+   ROS34PW2  1e-06  steps   2058  values     6.14   J const 2.89e+04 |      135   J full 3.33e+03 |     4.84
+   Rodas4PW  1e-03  steps    319  values   0.0424   J const     16.3 |    0.455   J full      8.2 |   0.0066
+   Rodas4PW  1e-06  steps   3052  values   0.0413   J const      115 |     6.27   J full     5.21 |  0.00434
+   Rodas4P2  1e-03  steps    118  values    0.865   J const      995 |     2.28   J full     80.4 |   0.0917
+   Rodas4P2  1e-06  steps    707  values     3.05   J const 1.28e+04 |     95.4   J full     82.6 |    0.175
+   Rodas5P   1e-03  steps    103  values    0.315   J const     78.5 |  0.00639   J full     47.3 |   0.0464
+   Rodas5P   1e-06  steps    868  values    0.363   J const 2.11e+03 |     9.61   J full     21.5 |  0.00416
+servo_friction: reference against Rodas4P 6.5e-05 of the 1e-6 unit, against central differences 5.2e-08 relative
+   ROS34PW2  1e-03  steps   1523  values    0.408   J const       13 |   0.0658   J full     11.7 |   0.0672
+   ROS34PW2  1e-06  steps  10836  values     2.64   J const     68.9 |    0.503   J full       64 |     0.63
+   Rodas4PW  1e-03  steps    960  values    0.198   J const     1.64 |    0.001   J full     1.77 | 0.000509
+   Rodas4PW  1e-06  steps   4024  values    0.156   J const     49.2 |   0.0313   J full     51.6 |   0.0193
+   Rodas4P2  1e-03  steps    962  values    0.198   J const    0.921 |  0.00661   J full    0.976 | 0.000669
+   Rodas4P2  1e-06  steps   4037  values    0.243   J const      120 |     1.47   J full     18.2 |  0.00871
+   Rodas5P   1e-03  steps    699  values    0.141   J const     6.66 |    0.131   J full     3.79 |  0.00281
+   Rodas5P   1e-06  steps   2191  values    0.441   J const      158 |     16.5   J full     5.01 |   0.0253
+valve_sqrt: reference against Rodas4P 4.3e-05 of the 1e-6 unit, against central differences 5.9e-09 relative
+   ROS34PW2  1e-03  steps    301  values      0.3   J const     1.93 | 0.000471   J full     1.38 | 0.000415
+   ROS34PW2  1e-06  steps   2170  values    0.712   J const      2.2 |   0.0567   J full     2.07 |   0.0479
+   Rodas4PW  1e-03  steps    246  values    0.135   J const    0.181 | 4.88e-05   J full   0.0912 | 5.13e-05
+   Rodas4PW  1e-06  steps   1047  values   0.0581   J const     1.31 |  0.00248   J full    0.415 |  0.00282
+   Rodas4P2  1e-03  steps    200  values    0.153   J const     6.29 | 5.31e-05   J full    0.225 | 5.15e-05
+   Rodas4P2  1e-06  steps    863  values    0.186   J const      243 |  0.00551   J full    0.512 |  0.00282
+   Rodas5P   1e-03  steps    153  values     6.12   J const     44.9 | 5.87e-05   J full     3.11 | 1.53e-07
+   Rodas5P   1e-06  steps    690  values   0.0364   J const      469 |   0.0149   J full    0.145 | 1.55e-05

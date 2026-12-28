@@ -1,0 +1,76 @@
+keep 0.001 saved share: median 0.060 range [(0.0, 'hires'), (0.192, 'H4_n20'), (0.236, 'H4_n50'), (0.251, 'H4_n100')] identical errors 20 of 20
+keep 1.0e-6 saved share: median 0.037 range [(0.0, 'hires'), (0.092, 'H1_1e4_400Hz'), (0.113, 'H4_n100'), (0.14, 'rod40')] identical errors 20 of 20
+hmax = tick : per method  steps at the floor after a rejection / budgets spent [runs with either] | attempts and error against no floor and no budget, medians over the runs with either under the default, worst error ratio
+  budget10           | ROS34PW2    0/   0 [ 0] 1.00 1 (1) | Rodas4PW    0/   0 [ 0] 1.00 1 (1) | Rodas4P2    0/   2 [ 2] 1.00 1 (1) | Rodas5P     0/   1 [ 1] 1.00 1 (1) | ode23s      0/   0 [ 0] 1.00 1 (1)
+  floor1e9           | ROS34PW2    0/  65 [ 3] 1.01 1 (1) | Rodas4PW    0/ 145 [ 8] 1.06 1 (1) | Rodas4P2    0/ 129 [ 8] 1.05 1 (1.3) | Rodas5P     0/  92 [ 7] 1.01 1 (1) | ode23s      0/   2 [ 1] 1.00 0.96 (0.96)
+  budget12           | ROS34PW2    0/   0 [ 0] 1.00 1 (1) | Rodas4PW    0/   0 [ 0] 1.00 1 (1) | Rodas4P2    0/   0 [ 0] 1.00 1 (1) | Rodas5P     0/   0 [ 0] 1.00 1 (1) | ode23s      0/   0 [ 0] 1.00 1 (1)
+  floor1e9_budget12  | ROS34PW2    0/   0 [ 0] 1.00 1 (1) | Rodas4PW    0/   0 [ 0] 1.00 1 (1) | Rodas4P2    0/   0 [ 0] 1.00 1 (1) | Rodas5P     0/   0 [ 0] 1.00 1 (1) | ode23s      0/   0 [ 0] 1.00 1 (1)
+  default            | ROS34PW2    0/  65 [ 3] 1.01 1 (1) | Rodas4PW    0/ 145 [ 8] 1.05 1 (1) | Rodas4P2    0/ 129 [ 8] 1.04 1 (1.3) | Rodas5P     0/  92 [ 7] 1.01 1 (1) | ode23s      0/   2 [ 1] 1.00 0.96 (0.96)
+  floor1e9_shrink.1  | ROS34PW2    0/  64 [ 3] 1.01 1 (1.4) | Rodas4PW    0/ 145 [ 8] 1.06 1 (1) | Rodas4P2    0/ 129 [ 8] 1.05 1 (1.3) | Rodas5P     0/  92 [ 7] 1.01 1 (1) | ode23s      0/   2 [ 1] 1.00 0.96 (0.96)
+  shrink.05          | ROS34PW2    0/  64 [ 3] 1.00 1 (1.4) | Rodas4PW    0/ 145 [ 8] 1.05 1 (1) | Rodas4P2    0/ 129 [ 8] 1.04 1 (1.3) | Rodas5P     0/  92 [ 7] 1.01 1 (1) | ode23s      0/   2 [ 1] 1.00 0.96 (0.96)
+  shrink.1           | ROS34PW2    0/  64 [ 3] 1.00 1 (1.4) | Rodas4PW    0/ 145 [ 8] 1.05 1 (1) | Rodas4P2    0/ 129 [ 8] 1.04 1 (1.3) | Rodas5P     0/  92 [ 7] 1.01 1 (1) | ode23s      0/   2 [ 1] 1.00 0.96 (0.96)
+  onreject           | ROS34PW2    0/   1 [ 1] 0.88 1 (1.1) | Rodas4PW    0/   1 [ 1] 0.97 0.99 (1.8) | Rodas4P2    0/   2 [ 2] 0.96 1 (6.5) | Rodas5P     0/  73 [ 7] 0.96 1 (1.1) | ode23s      0/   0 [ 0] 0.89 0.95 (0.95)
+  floor1e9_onreject  | ROS34PW2    0/   1 [ 1] 0.88 1 (1.1) | Rodas4PW    0/   1 [ 1] 0.97 0.99 (1.8) | Rodas4P2    0/   2 [ 2] 0.96 1 (6.5) | Rodas5P     0/  73 [ 7] 0.96 1 (1.1) | ode23s      0/   0 [ 0] 0.89 0.95 (0.95)
+  second.35          | ROS34PW2    0/   0 [ 0] 1.02 0.99 (1) | Rodas4PW    0/   0 [ 0] 0.94 0.99 (1.8) | Rodas4P2    0/   0 [ 0] 0.95 0.99 (1.7) | Rodas5P     0/   0 [ 0] 0.91 1 (7.3) | ode23s      0/   0 [ 0] 0.99 0.96 (0.96)
+  second.1           | ROS34PW2    0/   0 [ 0] 1.02 1 (1.5) | Rodas4PW    0/   0 [ 0] 0.96 0.97 (1) | Rodas4P2    0/   0 [ 0] 0.96 0.99 (1.2) | Rodas5P     0/   0 [ 0] 0.96 1 (16) | ode23s      0/   0 [ 0] 0.97 0.93 (0.93)
+  second.2           | ROS34PW2    0/   0 [ 0] 1.00 0.9 (0.95) | Rodas4PW    0/   0 [ 0] 0.94 0.97 (1) | Rodas4P2    0/   0 [ 0] 0.94 1 (1.6) | Rodas5P     0/   0 [ 0] 0.89 1 (18) | ode23s      0/   0 [ 0] 0.93 1 (1)
+  second.2_budget10  | ROS34PW2    0/   0 [ 0] 1.00 0.9 (0.95) | Rodas4PW    0/   0 [ 0] 0.94 0.97 (1) | Rodas4P2    0/   0 [ 0] 0.94 1 (1.6) | Rodas5P     0/   0 [ 0] 0.89 1 (18) | ode23s      0/   0 [ 0] 0.93 1 (1)
+hmax = 1s : per method  steps at the floor after a rejection / budgets spent [runs with either] | attempts and error against no floor and no budget, medians over the runs with either under the default, worst error ratio
+  budget10           | ROS34PW2    0/   6 [ 1] 1.00 1 (1) | Rodas4PW    0/   0 [ 0] 1.00 1 (1) | Rodas4P2    0/   2 [ 2] 1.00 1 (1) | Rodas5P     0/   1 [ 1] 1.00 1 (1) | ode23s      0/   0 [ 0] 1.00 1 (1)
+  floor1e9           | ROS34PW2    0/  73 [ 5] 1.01 1 (1) | Rodas4PW    0/ 144 [ 8] 1.05 1 (1) | Rodas4P2    0/ 133 [ 8] 1.05 1 (1) | Rodas5P     0/  92 [ 8] 1.02 1 (1) | ode23s      0/   2 [ 1] 1.00 0.98 (0.98)
+  budget12           | ROS34PW2    0/   4 [ 1] 1.00 1 (4.5) | Rodas4PW    0/   0 [ 0] 1.00 1 (1) | Rodas4P2    0/   0 [ 0] 1.00 1 (1) | Rodas5P     0/   0 [ 0] 1.00 1 (1) | ode23s      0/   0 [ 0] 1.00 1 (1)
+  floor1e9_budget12  | ROS34PW2    0/   7 [ 1] 1.00 1 (1) | Rodas4PW    0/   0 [ 0] 1.00 1 (1) | Rodas4P2    0/   0 [ 0] 1.00 1 (1) | Rodas5P     0/   0 [ 0] 1.00 1 (1) | ode23s      0/   0 [ 0] 1.00 1 (1)
+  default            | ROS34PW2    0/  73 [ 5] 1.01 1 (1) | Rodas4PW    0/ 144 [ 8] 1.04 1 (1) | Rodas4P2    0/ 134 [ 8] 1.04 1 (1) | Rodas5P     0/  92 [ 8] 1.01 1 (1) | ode23s      0/   2 [ 1] 1.00 0.98 (0.98)
+  floor1e9_shrink.1  | ROS34PW2    0/  71 [ 4] 1.01 1 (1.4) | Rodas4PW    0/ 145 [ 9] 1.05 1 (1) | Rodas4P2    0/ 133 [ 8] 1.05 1 (1) | Rodas5P     0/  92 [ 8] 1.02 1 (1) | ode23s      0/   3 [ 2] 1.00 0.98 (0.98)
+  shrink.05          | ROS34PW2    0/  71 [ 4] 1.00 1 (1.4) | Rodas4PW    0/ 144 [ 8] 1.04 1 (1) | Rodas4P2    0/ 134 [ 8] 1.04 1 (1) | Rodas5P     0/  92 [ 8] 1.01 1 (1) | ode23s      0/   4 [ 3] 1.00 0.98 (0.98)
+  shrink.1           | ROS34PW2    0/  71 [ 4] 1.01 1 (1.4) | Rodas4PW    0/ 145 [ 9] 1.04 1 (1) | Rodas4P2    0/ 134 [ 8] 1.04 1 (1) | Rodas5P     0/  92 [ 8] 1.01 1 (1) | ode23s      0/   3 [ 2] 1.00 0.98 (0.98)
+  onreject           | ROS34PW2    0/   8 [ 3] 0.95 0.95 (1.1) | Rodas4PW    0/   1 [ 1] 0.97 0.99 (1.8) | Rodas4P2    0/   2 [ 2] 0.96 0.99 (6.5) | Rodas5P     0/  73 [ 8] 0.98 1 (1.1) | ode23s      0/   0 [ 0] 0.89 0.95 (0.95)
+  floor1e9_onreject  | ROS34PW2    0/   9 [ 3] 0.95 0.96 (1.1) | Rodas4PW    0/   1 [ 1] 0.97 0.99 (1.8) | Rodas4P2    0/   2 [ 2] 0.96 1 (6.5) | Rodas5P     0/  73 [ 8] 0.98 1 (1.1) | ode23s      0/   0 [ 0] 0.89 0.95 (0.95)
+  second.35          | ROS34PW2    0/   0 [ 0] 1.00 0.99 (1.1) | Rodas4PW    0/   0 [ 0] 0.94 0.99 (1.8) | Rodas4P2    0/   0 [ 0] 0.95 0.99 (1.7) | Rodas5P     0/   0 [ 0] 0.92 1 (7.3) | ode23s      0/   0 [ 0] 0.99 0.96 (0.96)
+  second.1           | ROS34PW2    0/   0 [ 0] 1.02 1 (1.5) | Rodas4PW    0/   0 [ 0] 0.96 0.97 (1) | Rodas4P2    0/   0 [ 0] 0.96 0.99 (1.2) | Rodas5P     0/   0 [ 0] 0.96 0.99 (16) | ode23s      0/   0 [ 0] 0.97 0.93 (0.93)
+  second.2           | ROS34PW2    0/   0 [ 0] 0.96 0.94 (1.3) | Rodas4PW    0/   0 [ 0] 0.94 0.97 (1) | Rodas4P2    0/   0 [ 0] 0.94 1 (1.6) | Rodas5P     0/   0 [ 0] 0.90 0.99 (18) | ode23s      0/   0 [ 0] 0.93 1 (1)
+  second.2_budget10  | ROS34PW2    0/   0 [ 0] 0.96 0.94 (1.3) | Rodas4PW    0/   0 [ 0] 0.94 0.97 (1) | Rodas4P2    0/   0 [ 0] 0.94 1 (1.6) | Rodas5P     0/   0 [ 0] 0.90 0.99 (18) | ode23s      0/   0 [ 0] 0.93 1 (1)
+hmax = 10s : per method  steps at the floor after a rejection / budgets spent [runs with either] | attempts and error against no floor and no budget, medians over the runs with either under the default, worst error ratio
+  budget10           | ROS34PW2    0/   4 [ 1] 1.00 1 (1) | Rodas4PW    0/   0 [ 0] 1.00 1 (1) | Rodas4P2    1/   2 [ 3] 1.00 1 (1) | Rodas5P     0/   1 [ 1] 1.00 1 (1) | ode23s      0/   0 [ 0] 1.00 1 (1)
+  floor1e9           | ROS34PW2    0/  72 [ 5] 1.01 1 (1) | Rodas4PW    0/ 144 [ 8] 1.05 1 (1) | Rodas4P2    0/ 133 [ 8] 1.04 1 (1) | Rodas5P     0/  92 [ 8] 1.02 1 (1) | ode23s      0/   2 [ 1] 1.00 0.98 (0.98)
+  budget12           | ROS34PW2    0/   4 [ 1] 1.00 1 (1) | Rodas4PW    0/   0 [ 0] 1.00 1 (1) | Rodas4P2    1/   0 [ 1] 1.00 1 (1) | Rodas5P     0/   0 [ 0] 1.00 1 (1) | ode23s      0/   0 [ 0] 1.00 1 (1)
+  floor1e9_budget12  | ROS34PW2    0/   5 [ 1] 1.00 1 (1) | Rodas4PW    0/   0 [ 0] 1.00 1 (1) | Rodas4P2    0/   0 [ 0] 1.00 1 (1) | Rodas5P     0/   0 [ 0] 1.00 1 (1) | ode23s      0/   0 [ 0] 1.00 1 (1)
+  default            | ROS34PW2    0/  94 [ 5] 1.00 1 (1.1) | Rodas4PW    0/ 147 [ 8] 1.03 1 (1) | Rodas4P2    1/ 140 [ 9] 1.03 1 (1) | Rodas5P     0/  95 [ 8] 1.01 1 (1) | ode23s      0/   2 [ 1] 1.00 0.96 (0.96)
+  floor1e9_shrink.1  | ROS34PW2    0/  70 [ 4] 1.01 1 (1.4) | Rodas4PW    0/ 145 [ 9] 1.05 1 (1) | Rodas4P2    0/ 133 [ 8] 1.04 1 (1) | Rodas5P     0/  92 [ 8] 1.02 1 (1) | ode23s      0/   3 [ 2] 1.00 0.98 (0.98)
+  shrink.05          | ROS34PW2    0/  92 [ 4] 1.00 1 (1.4) | Rodas4PW    0/ 147 [ 8] 1.03 1 (1) | Rodas4P2    1/ 140 [ 9] 1.03 1 (1) | Rodas5P     0/  95 [ 8] 1.01 1 (1) | ode23s      0/   3 [ 2] 1.00 0.96 (0.96)
+  shrink.1           | ROS34PW2    0/  92 [ 4] 1.03 1 (1.4) | Rodas4PW    0/ 148 [ 9] 1.03 1 (1) | Rodas4P2    1/ 140 [ 9] 1.03 1 (1) | Rodas5P     0/  95 [ 8] 1.01 1 (1) | ode23s      1/   2 [ 2] 1.00 0.96 (0.96)
+  onreject           | ROS34PW2    0/   9 [ 3] 0.95 1 (1.1) | Rodas4PW    0/   1 [ 1] 0.96 0.99 (1.8) | Rodas4P2    1/   2 [ 3] 0.95 0.99 (6.5) | Rodas5P     0/  76 [ 8] 0.97 1 (1) | ode23s      0/   0 [ 0] 0.89 0.95 (0.95)
+  floor1e9_onreject  | ROS34PW2    0/   8 [ 3] 0.95 0.99 (1.1) | Rodas4PW    0/   1 [ 1] 0.97 0.99 (1.8) | Rodas4P2    0/   2 [ 2] 0.97 1 (6.5) | Rodas5P     0/  73 [ 8] 0.98 1 (1.1) | ode23s      0/   0 [ 0] 0.89 0.95 (0.95)
+  second.35          | ROS34PW2    1/   0 [ 1] 0.98 0.99 (1.1) | Rodas4PW    0/   0 [ 0] 0.94 0.98 (1.8) | Rodas4P2    0/   0 [ 0] 0.95 0.98 (1.7) | Rodas5P     0/   0 [ 0] 0.92 1 (7.3) | ode23s      0/   0 [ 0] 0.99 0.96 (0.96)
+  second.1           | ROS34PW2    1/   0 [ 1] 1.01 1 (1.5) | Rodas4PW    0/   0 [ 0] 0.96 0.97 (1) | Rodas4P2    0/   0 [ 0] 0.96 0.99 (1.2) | Rodas5P     0/   0 [ 0] 0.96 0.99 (16) | ode23s      1/   0 [ 1] 0.97 0.93 (0.93)
+  second.2           | ROS34PW2    0/   0 [ 0] 1.00 0.91 (1.3) | Rodas4PW    0/   0 [ 0] 0.94 0.97 (1) | Rodas4P2    1/   0 [ 1] 0.94 1 (1.6) | Rodas5P     0/   0 [ 0] 0.90 0.99 (18) | ode23s      1/   0 [ 1] 0.93 1 (1)
+  second.2_budget10  | ROS34PW2    0/   0 [ 0] 1.00 0.91 (1.3) | Rodas4PW    0/   0 [ 0] 0.94 0.97 (1) | Rodas4P2    1/   0 [ 1] 0.94 1 (1.6) | Rodas5P     0/   0 [ 0] 0.90 0.99 (18) | ode23s      1/   0 [ 1] 0.93 1 (1)
+default, by problem (floor/budget, attempts, err vs free err)
+  tick servo Rodas4PW:0/5 of 1010 steps, err 0.1979->0.1979; Rodas4P2:0/5 of 1014 steps, err 0.1979->0.1979
+  tick servo_forced ROS34PW2:0/1 of 2639 steps, err 12.73->12.73; Rodas4PW:0/1 of 1669 steps, err 6.795->6.795; Rodas4P2:0/1 of 1543 steps, err 0.9694->0.9694; Rodas5P:0/1 of 1232 steps, err 15.17->15.17
+  tick satloop ROS34PW2:0/2 of 1426 steps, err 0.1522->0.1532; Rodas4PW:0/41 of 1310 steps, err 2.138->2.138; Rodas4P2:0/41 of 1319 steps, err 2.138->2.747; Rodas5P:0/14 of 850 steps, err 0.8466->0.8466
+  tick H1_1e4_50Hz ROS34PW2:0/62 of 7680 steps, err 3.711->3.711; Rodas4PW:0/38 of 3303 steps, err 1.756->1.756; Rodas4P2:0/31 of 3000 steps, err 0.3841->0.3774; Rodas5P:0/61 of 3313 steps, err 0.05358->0.05358; ode23s:0/2 of 8128 steps, err 3.027->2.91
+  tick H4_n20 Rodas4PW:0/10 of 3128 steps, err 80.86->80.86; Rodas4P2:0/14 of 3135 steps, err 80.58->80.58; Rodas5P:0/3 of 2308 steps, err 1.561->1.561
+  tick H4_n50 Rodas4PW:0/14 of 3296 steps, err 55.65->55.65; Rodas4P2:0/15 of 3267 steps, err 60.67->60.67; Rodas5P:0/2 of 2442 steps, err 0.7501->0.7501
+  tick H4_n100 Rodas4PW:0/24 of 3607 steps, err 47.68->47.51; Rodas4P2:0/18 of 3477 steps, err 53.64->53.43; Rodas5P:0/3 of 2553 steps, err 0.6681->0.6681
+  tick H5_1e4 Rodas4PW:0/12 of 2130 steps, err 0.137->0.1362; Rodas4P2:0/4 of 2044 steps, err 0.7449->0.7449; Rodas5P:0/8 of 2977 steps, err 0.3365->0.3365
+  1s tracker ROS34PW2:0/6 of 338 steps, err 20.33->18.8; Rodas5P:0/1 of 111 steps, err 0.4353->0.3176
+  1s servo Rodas4PW:0/4 of 993 steps, err 0.1979->0.1979; Rodas4P2:0/4 of 994 steps, err 0.1979->0.1979
+  1s servo_forced ROS34PW2:0/1 of 2635 steps, err 12.73->12.73; Rodas4PW:0/1 of 1666 steps, err 6.795->6.795; Rodas4P2:0/1 of 1540 steps, err 0.9694->0.9694; Rodas5P:0/1 of 1230 steps, err 15.17->15.17
+  1s satloop ROS34PW2:0/2 of 1419 steps, err 0.1522->0.1542; Rodas4PW:0/40 of 1239 steps, err 2.138->2.138; Rodas4P2:0/41 of 1256 steps, err 2.138->2.138; Rodas5P:0/14 of 826 steps, err 0.8466->0.8466
+  1s H1_1e4_50Hz ROS34PW2:0/63 of 7569 steps, err 3.711->3.711; Rodas4PW:0/37 of 3218 steps, err 1.756->1.756; Rodas4P2:0/31 of 2947 steps, err 0.3841->0.3838; Rodas5P:0/60 of 3202 steps, err 0.05358->0.05358; ode23s:0/2 of 8124 steps, err 3.027->2.964
+  1s H3_1e4 ROS34PW2:0/1 of 321 steps, err 48.5->45.9
+  1s H4_n20 Rodas4PW:0/10 of 3112 steps, err 80.86->80.86; Rodas4P2:0/14 of 3112 steps, err 80.58->80.58; Rodas5P:0/3 of 2303 steps, err 1.561->1.561
+  1s H4_n50 Rodas4PW:0/14 of 3272 steps, err 55.65->55.65; Rodas4P2:0/15 of 3246 steps, err 60.67->60.67; Rodas5P:0/2 of 2439 steps, err 0.7501->0.7501
+  1s H4_n100 Rodas4PW:0/26 of 3590 steps, err 47.68->47.53; Rodas4P2:0/24 of 3504 steps, err 53.64->53.48; Rodas5P:0/3 of 2547 steps, err 0.6681->0.6681
+  1s H5_1e4 Rodas4PW:0/12 of 2103 steps, err 0.137->0.1362; Rodas4P2:0/4 of 2034 steps, err 0.7449->0.7449; Rodas5P:0/8 of 2961 steps, err 0.3365->0.3365
+  10s tracker ROS34PW2:0/7 of 332 steps, err 20.33->21.01; Rodas5P:0/1 of 108 steps, err 0.4353->0.3179
+  10s servo Rodas4PW:0/10 of 1014 steps, err 0.1979->0.1979; Rodas4P2:0/10 of 1016 steps, err 0.1979->0.1979
+  10s servo_forced ROS34PW2:0/1 of 2631 steps, err 12.73->12.73; Rodas4PW:0/1 of 1662 steps, err 6.795->6.795; Rodas4P2:0/1 of 1536 steps, err 0.9694->0.9694; Rodas5P:0/1 of 1227 steps, err 15.17->15.17
+  10s satloop ROS34PW2:0/2 of 1413 steps, err 0.1522->0.1532; Rodas4PW:0/40 of 1118 steps, err 2.138->2.138; Rodas4P2:0/41 of 1131 steps, err 2.138->2.138; Rodas5P:0/14 of 807 steps, err 0.8466->0.8466
+  10s H1_1e4_50Hz ROS34PW2:0/83 of 7439 steps, err 3.711->3.71; Rodas4PW:0/37 of 3088 steps, err 1.756->1.759; Rodas4P2:0/33 of 2845 steps, err 0.3841->0.3773; Rodas5P:0/63 of 3099 steps, err 0.05358->0.05358; ode23s:0/2 of 8117 steps, err 3.027->2.915
+  10s H3_1e4 ROS34PW2:0/1 of 321 steps, err 48.5->54.06; Rodas4P2:1/0 of 202 steps, err 18.82->12.39
+  10s H4_n20 Rodas4PW:0/10 of 3080 steps, err 80.86->80.86; Rodas4P2:0/14 of 3065 steps, err 80.58->80.58; Rodas5P:0/3 of 2295 steps, err 1.561->1.561
+  10s H4_n50 Rodas4PW:0/14 of 3228 steps, err 55.65->55.65; Rodas4P2:0/16 of 3203 steps, err 60.67->60.67; Rodas5P:0/2 of 2434 steps, err 0.7501->0.7503
+  10s H4_n100 Rodas4PW:0/23 of 3490 steps, err 47.68->47.45; Rodas4P2:0/21 of 3425 steps, err 53.64->53.41; Rodas5P:0/3 of 2538 steps, err 0.6681->0.6681
+  10s H5_1e4 Rodas4PW:0/12 of 2060 steps, err 0.137->0.1364; Rodas4P2:0/4 of 2019 steps, err 0.7449->0.7449; Rodas5P:0/8 of 2940 steps, err 0.3365->0.3346

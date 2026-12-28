@@ -1,0 +1,4 @@
+H1_1e4_50Hz  n=  7  evaluation   0.012 us  factorization     0.42 us (35.8 evaluations)  solve   0.12 us (10.72)
+H4_n20       n= 20  evaluation   0.028 us  factorization     1.38 us (48.5 evaluations)  solve   0.21 us (7.38)
+H4_n50       n= 50  evaluation   0.051 us  factorization     7.75 us (152.5 evaluations)  solve   0.71 us (13.93)
+H4_n100      n=100  evaluation   0.124 us  factorization    32.17 us (259.9 evaluations)  solve   2.12 us (17.17)

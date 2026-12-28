@@ -1,0 +1,829 @@
+problem,event,method,rtol,t_ref,h,interp,dt_global,dt_local,fake_crossings
+H3_1e4,touchdown zu=0,ode23s,0.001,0.04828466585974894,1.75e-05,hermite,-1.57e-14,-1.60e-14,0
+H3_1e4,touchdown zu=0,ode23s,0.001,0.04828466585974894,1.75e-05,quad,-1.04e-12,-1.04e-12,0
+H3_1e4,touchdown zu=0,ode23s,0.001,0.04828466585974894,1.75e-05,own,-1.04e-12,-1.04e-12,0
+H3_1e4,touchdown zu=0,ROS2,0.001,0.04828466585974894,2.59e-06,hermite,1.11e-15,8.39e-16,0
+H3_1e4,touchdown zu=0,ROS2,0.001,0.04828466585974894,2.59e-06,quad,-5.31e-15,-5.58e-15,0
+H3_1e4,touchdown zu=0,ROS2S,0.001,0.04828466585974894,9.5e-06,hermite,6.94e-16,4.33e-16,0
+H3_1e4,touchdown zu=0,ROS2S,0.001,0.04828466585974894,9.5e-06,quad,-1.96e-14,-1.98e-14,0
+H3_1e4,touchdown zu=0,ROS2PR,0.001,0.04828466585974894,4.69e-06,hermite,8.74e-16,6.22e-16,0
+H3_1e4,touchdown zu=0,ROS2PR,0.001,0.04828466585974894,4.69e-06,quad,-2.97e-14,-3.00e-14,0
+H3_1e4,touchdown zu=0,Rodas23W,0.001,0.04828466585974894,3.29e-06,hermite,4.41e-15,4.17e-15,0
+H3_1e4,touchdown zu=0,Rodas23W,0.001,0.04828466585974894,3.29e-06,quad,-2.84e-15,-3.08e-15,0
+H3_1e4,touchdown zu=0,Rodas23W,0.001,0.04828466585974894,3.29e-06,own,-4.11e-15,-4.34e-15,0
+H3_1e4,touchdown zu=0,ROS3P,0.001,0.04828466585974894,3.02e-06,hermite,-1.53e-16,-4.18e-16,0
+H3_1e4,touchdown zu=0,ROS3P,0.001,0.04828466585974894,3.02e-06,quad,-9.69e-15,-9.96e-15,0
+H3_1e4,touchdown zu=0,Rodas3,0.001,0.04828466585974894,5.52e-06,hermite,8.88e-15,8.64e-15,0
+H3_1e4,touchdown zu=0,Rodas3,0.001,0.04828466585974894,5.52e-06,quad,-1.45e-14,-1.47e-14,0
+H3_1e4,touchdown zu=0,Rodas3P,0.001,0.04828466585974894,3.32e-06,hermite,3.07e-14,3.04e-14,0
+H3_1e4,touchdown zu=0,Rodas3P,0.001,0.04828466585974894,3.32e-06,quad,3.12e-14,3.09e-14,0
+H3_1e4,touchdown zu=0,Rodas3P,0.001,0.04828466585974894,3.32e-06,own,8.78e-15,8.51e-15,0
+H3_1e4,touchdown zu=0,ROS34PW1a,0.001,0.04828466585974894,1.7e-06,hermite,-3.49e-13,1.05e-15,0
+H3_1e4,touchdown zu=0,ROS34PW1a,0.001,0.04828466585974894,1.7e-06,quad,-3.50e-13,-1.13e-18,0
+H3_1e4,touchdown zu=0,ROS34PW2,0.001,0.04828466585974894,1.28e-05,hermite,-1.21e-14,-1.23e-14,0
+H3_1e4,touchdown zu=0,ROS34PW2,0.001,0.04828466585974894,1.28e-05,quad,-6.83e-13,-6.84e-13,0
+H3_1e4,touchdown zu=0,ROS34PW2,0.001,0.04828466585974894,1.28e-05,own,-1.98e-12,-1.98e-12,0
+H3_1e4,touchdown zu=0,ROS34PRw,0.001,0.04828466585974894,3.97e-06,hermite,-1.68e-13,-2.63e-15,0
+H3_1e4,touchdown zu=0,ROS34PRw,0.001,0.04828466585974894,3.97e-06,quad,-1.95e-13,-3.05e-14,0
+H3_1e4,touchdown zu=0,ROS34PRw,0.001,0.04828466585974894,3.97e-06,own,-2.69e-13,-1.04e-13,0
+H3_1e4,touchdown zu=0,ROS3PRL2,0.001,0.04828466585974894,1.07e-05,hermite,-1.68e-13,-1.68e-13,0
+H3_1e4,touchdown zu=0,ROS3PRL2,0.001,0.04828466585974894,1.07e-05,quad,-4.94e-13,-4.95e-13,0
+H3_1e4,touchdown zu=0,ROS34PW3,0.001,0.04828466585974894,7.98e-06,hermite,-8.33e-13,-8.33e-13,0
+H3_1e4,touchdown zu=0,ROS34PW3,0.001,0.04828466585974894,7.98e-06,quad,-9.32e-13,-9.33e-13,0
+H3_1e4,touchdown zu=0,Rodas4,0.001,0.04828466585974894,8.8e-06,hermite,-2.62e-14,-2.65e-14,0
+H3_1e4,touchdown zu=0,Rodas4,0.001,0.04828466585974894,8.8e-06,quad,-3.02e-14,-3.04e-14,0
+H3_1e4,touchdown zu=0,Rodas4,0.001,0.04828466585974894,8.8e-06,own,-6.81e-14,-6.84e-14,0
+H3_1e4,touchdown zu=0,Rodas4P,0.001,0.04828466585974894,2.19e-05,hermite,4.04e-14,4.00e-14,0
+H3_1e4,touchdown zu=0,Rodas4P,0.001,0.04828466585974894,2.19e-05,quad,3.94e-14,3.90e-14,0
+H3_1e4,touchdown zu=0,Rodas4P,0.001,0.04828466585974894,2.19e-05,own,4.49e-14,4.45e-14,0
+H3_1e4,touchdown zu=0,Rodas4P2,0.001,0.04828466585974894,8e-06,hermite,-3.48e-15,-3.72e-15,0
+H3_1e4,touchdown zu=0,Rodas4P2,0.001,0.04828466585974894,8e-06,quad,-1.80e-13,-1.81e-13,0
+H3_1e4,touchdown zu=0,Rodas4P2,0.001,0.04828466585974894,8e-06,own,-2.19e-14,-2.21e-14,0
+H3_1e4,touchdown zu=0,Rodas4PW,0.001,0.04828466585974894,7.62e-05,hermite,1.66e-13,1.82e-13,0
+H3_1e4,touchdown zu=0,Rodas4PW,0.001,0.04828466585974894,7.62e-05,quad,1.66e-13,1.82e-13,0
+H3_1e4,touchdown zu=0,Rodas4PW,0.001,0.04828466585974894,7.62e-05,own,1.66e-13,1.82e-13,0
+H3_1e4,touchdown zu=0,Rodas5P,0.001,0.04828466585974894,9.2e-05,hermite,-5.79e-12,-5.79e-12,0
+H3_1e4,touchdown zu=0,Rodas5P,0.001,0.04828466585974894,9.2e-05,quad,-2.26e-10,-2.26e-10,0
+H3_1e4,touchdown zu=0,Rodas5P,0.001,0.04828466585974894,9.2e-05,own,2.81e-12,2.81e-12,0
+H3_1e4,touchdown zu=0,ode23s,1.0e-6,0.04828466585974894,1.88e-07,hermite,2.71e-16,6.63e-20,0
+H3_1e4,touchdown zu=0,ode23s,1.0e-6,0.04828466585974894,1.88e-07,quad,2.71e-16,-1.54e-19,0
+H3_1e4,touchdown zu=0,ode23s,1.0e-6,0.04828466585974894,1.88e-07,own,2.71e-16,-1.54e-19,0
+H3_1e4,touchdown zu=0,ROS2,1.0e-6,0.04828466585974894,7.05e-08,hermite,2.43e-16,-2.61e-21,0
+H3_1e4,touchdown zu=0,ROS2,1.0e-6,0.04828466585974894,7.05e-08,quad,2.43e-16,-1.14e-19,0
+H3_1e4,touchdown zu=0,ROS2S,1.0e-6,0.04828466585974894,2.95e-07,hermite,2.50e-16,1.22e-18,0
+H3_1e4,touchdown zu=0,ROS2S,1.0e-6,0.04828466585974894,2.95e-07,quad,2.43e-16,-3.33e-18,0
+H3_1e4,touchdown zu=0,ROS2PR,1.0e-6,0.04828466585974894,1.43e-07,hermite,2.43e-16,-7.69e-21,0
+H3_1e4,touchdown zu=0,ROS2PR,1.0e-6,0.04828466585974894,1.43e-07,quad,2.43e-16,-7.25e-19,0
+H3_1e4,touchdown zu=0,Rodas23W,1.0e-6,0.04828466585974894,1.02e-07,hermite,2.84e-16,1.18e-19,0
+H3_1e4,touchdown zu=0,Rodas23W,1.0e-6,0.04828466585974894,1.02e-07,quad,2.78e-16,-1.22e-19,0
+H3_1e4,touchdown zu=0,Rodas23W,1.0e-6,0.04828466585974894,1.02e-07,own,2.78e-16,-1.35e-19,0
+H3_1e4,touchdown zu=0,ROS3P,1.0e-6,0.04828466585974894,1.22e-07,hermite,2.57e-16,-1.69e-18,0
+H3_1e4,touchdown zu=0,ROS3P,1.0e-6,0.04828466585974894,1.22e-07,quad,2.57e-16,-3.15e-18,0
+H3_1e4,touchdown zu=0,Rodas3,1.0e-6,0.04828466585974894,1.62e-07,hermite,2.64e-16,-2.99e-20,0
+H3_1e4,touchdown zu=0,Rodas3,1.0e-6,0.04828466585974894,1.62e-07,quad,2.64e-16,-1.03e-18,0
+H3_1e4,touchdown zu=0,Rodas3P,1.0e-6,0.04828466585974894,1.02e-07,hermite,2.91e-16,1.42e-19,0
+H3_1e4,touchdown zu=0,Rodas3P,1.0e-6,0.04828466585974894,1.02e-07,quad,2.91e-16,-1.77e-19,0
+H3_1e4,touchdown zu=0,Rodas3P,1.0e-6,0.04828466585974894,1.02e-07,own,2.91e-16,-5.69e-20,0
+H3_1e4,touchdown zu=0,ROS34PW1a,1.0e-6,0.04828466585974894,5.67e-08,hermite,2.43e-16,5.01e-20,0
+H3_1e4,touchdown zu=0,ROS34PW1a,1.0e-6,0.04828466585974894,5.67e-08,quad,2.43e-16,4.45e-20,0
+H3_1e4,touchdown zu=0,ROS34PW2,1.0e-6,0.04828466585974894,3.72e-07,hermite,2.91e-16,-8.63e-19,0
+H3_1e4,touchdown zu=0,ROS34PW2,1.0e-6,0.04828466585974894,3.72e-07,quad,2.71e-16,-2.10e-17,0
+H3_1e4,touchdown zu=0,ROS34PW2,1.0e-6,0.04828466585974894,3.72e-07,own,2.29e-16,-6.38e-17,0
+H3_1e4,touchdown zu=0,ROS34PRw,1.0e-6,0.04828466585974894,2.03e-07,hermite,2.57e-16,-4.70e-18,0
+H3_1e4,touchdown zu=0,ROS34PRw,1.0e-6,0.04828466585974894,2.03e-07,quad,2.57e-16,-6.63e-18,0
+H3_1e4,touchdown zu=0,ROS34PRw,1.0e-6,0.04828466585974894,2.03e-07,own,2.43e-16,-1.97e-17,0
+H3_1e4,touchdown zu=0,ROS3PRL2,1.0e-6,0.04828466585974894,8.95e-08,hermite,2.57e-16,-5.08e-19,0
+H3_1e4,touchdown zu=0,ROS3PRL2,1.0e-6,0.04828466585974894,8.95e-08,quad,2.57e-16,-6.23e-19,0
+H3_1e4,touchdown zu=0,ROS34PW3,1.0e-6,0.04828466585974894,3.13e-07,hermite,2.50e-16,-9.47e-18,0
+H3_1e4,touchdown zu=0,ROS34PW3,1.0e-6,0.04828466585974894,3.13e-07,quad,2.29e-16,-3.10e-17,0
+H3_1e4,touchdown zu=0,Rodas4,1.0e-6,0.04828466585974894,9.13e-08,hermite,2.84e-16,-3.79e-21,0
+H3_1e4,touchdown zu=0,Rodas4,1.0e-6,0.04828466585974894,9.13e-08,quad,2.84e-16,-1.72e-19,0
+H3_1e4,touchdown zu=0,Rodas4,1.0e-6,0.04828466585974894,9.13e-08,own,2.84e-16,-3.97e-20,0
+H3_1e4,touchdown zu=0,Rodas4P,1.0e-6,0.04828466585974894,3.07e-07,hermite,3.68e-16,-3.17e-19,0
+H3_1e4,touchdown zu=0,Rodas4P,1.0e-6,0.04828466585974894,3.07e-07,quad,3.54e-16,-1.03e-17,0
+H3_1e4,touchdown zu=0,Rodas4P,1.0e-6,0.04828466585974894,3.07e-07,own,3.68e-16,-3.92e-19,0
+H3_1e4,touchdown zu=0,Rodas4P2,1.0e-6,0.04828466585974894,1.62e-07,hermite,2.57e-16,2.59e-21,0
+H3_1e4,touchdown zu=0,Rodas4P2,1.0e-6,0.04828466585974894,1.62e-07,quad,2.57e-16,-9.56e-19,0
+H3_1e4,touchdown zu=0,Rodas4P2,1.0e-6,0.04828466585974894,1.62e-07,own,2.57e-16,-3.18e-19,0
+H3_1e4,touchdown zu=0,Rodas4PW,1.0e-6,0.04828466585974894,4.44e-07,hermite,-1.53e-14,-2.88e-20,0
+H3_1e4,touchdown zu=0,Rodas4PW,1.0e-6,0.04828466585974894,4.44e-07,quad,-1.53e-14,-2.90e-20,0
+H3_1e4,touchdown zu=0,Rodas4PW,1.0e-6,0.04828466585974894,4.44e-07,own,-1.53e-14,-3.24e-20,0
+H3_1e4,touchdown zu=0,Rodas5P,1.0e-6,0.04828466585974894,6.67e-07,hermite,-1.18e-16,-8.62e-18,0
+H3_1e4,touchdown zu=0,Rodas5P,1.0e-6,0.04828466585974894,6.67e-07,quad,-1.18e-16,-1.03e-17,0
+H3_1e4,touchdown zu=0,Rodas5P,1.0e-6,0.04828466585974894,6.67e-07,own,-1.11e-16,-5.58e-18,0
+H3_1e4,wheel rate 100,ode23s,0.001,0.08085030623656711,0.00255,hermite,1.01e-06,3.75e-07,0
+H3_1e4,wheel rate 100,ode23s,0.001,0.08085030623656711,0.00255,quad,9.63e-07,3.31e-07,0
+H3_1e4,wheel rate 100,ode23s,0.001,0.08085030623656711,0.00255,own,9.76e-07,3.43e-07,0
+H3_1e4,wheel rate 100,ROS2,0.001,0.08085030623656711,0.00123,hermite,4.68e-07,7.69e-09,0
+H3_1e4,wheel rate 100,ROS2,0.001,0.08085030623656711,0.00123,quad,4.54e-07,-6.15e-09,0
+H3_1e4,wheel rate 100,ROS2S,0.001,0.08085030623656711,0.00307,hermite,3.10e-06,4.32e-07,0
+H3_1e4,wheel rate 100,ROS2S,0.001,0.08085030623656711,0.00307,quad,2.86e-06,1.91e-07,0
+H3_1e4,wheel rate 100,ROS2PR,0.001,0.08085030623656711,0.0019,hermite,1.06e-06,1.35e-07,0
+H3_1e4,wheel rate 100,ROS2PR,0.001,0.08085030623656711,0.0019,quad,1.05e-06,1.17e-07,0
+H3_1e4,wheel rate 100,Rodas23W,0.001,0.08085030623656711,0.00423,hermite,4.95e-06,2.11e-06,0
+H3_1e4,wheel rate 100,Rodas23W,0.001,0.08085030623656711,0.00423,quad,4.86e-06,2.01e-06,0
+H3_1e4,wheel rate 100,Rodas23W,0.001,0.08085030623656711,0.00423,own,4.84e-06,2.00e-06,0
+H3_1e4,wheel rate 100,ROS3P,0.001,0.08085030623656711,0.00254,hermite,3.27e-07,1.23e-08,0
+H3_1e4,wheel rate 100,ROS3P,0.001,0.08085030623656711,0.00254,quad,3.20e-08,-2.83e-07,0
+H3_1e4,wheel rate 100,Rodas3,0.001,0.08085030623656711,0.0034,hermite,2.66e-06,1.62e-09,0
+H3_1e4,wheel rate 100,Rodas3,0.001,0.08085030623656711,0.0034,quad,2.25e-06,-4.04e-07,0
+H3_1e4,wheel rate 100,Rodas3P,0.001,0.08085030623656711,0.00424,hermite,2.12e-06,2.22e-08,0
+H3_1e4,wheel rate 100,Rodas3P,0.001,0.08085030623656711,0.00424,quad,1.92e-06,-1.83e-07,0
+H3_1e4,wheel rate 100,Rodas3P,0.001,0.08085030623656711,0.00424,own,2.12e-06,1.93e-08,0
+H3_1e4,wheel rate 100,ROS34PW1a,0.001,0.08085030623656711,0.00113,hermite,-1.22e-06,1.64e-11,0
+H3_1e4,wheel rate 100,ROS34PW1a,0.001,0.08085030623656711,0.00113,quad,-1.22e-06,-9.70e-09,0
+H3_1e4,wheel rate 100,ROS34PW2,0.001,0.08085030623656711,0.00444,hermite,-1.05e-06,4.07e-08,0
+H3_1e4,wheel rate 100,ROS34PW2,0.001,0.08085030623656711,0.00444,quad,-2.48e-06,-1.39e-06,0
+H3_1e4,wheel rate 100,ROS34PW2,0.001,0.08085030623656711,0.00444,own,-5.08e-06,-3.99e-06,0
+H3_1e4,wheel rate 100,ROS34PRw,0.001,0.08085030623656711,0.00344,hermite,1.95e-06,3.69e-08,0
+H3_1e4,wheel rate 100,ROS34PRw,0.001,0.08085030623656711,0.00344,quad,1.24e-06,-6.70e-07,0
+H3_1e4,wheel rate 100,ROS34PRw,0.001,0.08085030623656711,0.00344,own,-4.73e-07,-2.39e-06,0
+H3_1e4,wheel rate 100,ROS3PRL2,0.001,0.08085030623656711,0.00366,hermite,5.16e-06,6.08e-08,0
+H3_1e4,wheel rate 100,ROS3PRL2,0.001,0.08085030623656711,0.00366,quad,5.13e-06,3.61e-08,0
+H3_1e4,wheel rate 100,ROS34PW3,0.001,0.08085030623656711,0.00288,hermite,5.89e-07,4.94e-10,0
+H3_1e4,wheel rate 100,ROS34PW3,0.001,0.08085030623656711,0.00288,quad,1.40e-07,-4.48e-07,0
+H3_1e4,wheel rate 100,Rodas4,0.001,0.08085030623656711,0.0044,hermite,-8.52e-07,4.97e-10,0
+H3_1e4,wheel rate 100,Rodas4,0.001,0.08085030623656711,0.0044,quad,-1.21e-06,-3.58e-07,0
+H3_1e4,wheel rate 100,Rodas4,0.001,0.08085030623656711,0.0044,own,-8.55e-07,-3.16e-09,0
+H3_1e4,wheel rate 100,Rodas4P,0.001,0.08085030623656711,0.00479,hermite,-9.39e-07,8.97e-11,0
+H3_1e4,wheel rate 100,Rodas4P,0.001,0.08085030623656711,0.00479,quad,-1.11e-06,-1.68e-07,0
+H3_1e4,wheel rate 100,Rodas4P,0.001,0.08085030623656711,0.00479,own,-9.40e-07,-1.56e-09,0
+H3_1e4,wheel rate 100,Rodas4P2,0.001,0.08085030623656711,0.00468,hermite,-7.96e-07,2.41e-08,0
+H3_1e4,wheel rate 100,Rodas4P2,0.001,0.08085030623656711,0.00468,quad,-2.69e-06,-1.87e-06,0
+H3_1e4,wheel rate 100,Rodas4P2,0.001,0.08085030623656711,0.00468,own,-8.15e-07,5.54e-09,0
+H3_1e4,wheel rate 100,Rodas4PW,0.001,0.08085030623656711,0.00359,hermite,6.55e-07,6.36e-09,0
+H3_1e4,wheel rate 100,Rodas4PW,0.001,0.08085030623656711,0.00359,quad,4.00e-07,-2.48e-07,0
+H3_1e4,wheel rate 100,Rodas4PW,0.001,0.08085030623656711,0.00359,own,6.52e-07,3.36e-09,0
+H3_1e4,wheel rate 100,Rodas5P,0.001,0.08085030623656711,0.00451,hermite,6.46e-07,1.85e-08,0
+H3_1e4,wheel rate 100,Rodas5P,0.001,0.08085030623656711,0.00451,quad,-8.39e-08,-7.12e-07,0
+H3_1e4,wheel rate 100,Rodas5P,0.001,0.08085030623656711,0.00451,own,6.28e-07,3.14e-11,0
+H3_1e4,wheel rate 100,ode23s,1.0e-6,0.08085030623656711,0.000273,hermite,4.81e-08,1.12e-11,0
+H3_1e4,wheel rate 100,ode23s,1.0e-6,0.08085030623656711,0.000273,quad,4.79e-08,-1.08e-10,0
+H3_1e4,wheel rate 100,ode23s,1.0e-6,0.08085030623656711,0.000273,own,4.79e-08,-9.85e-11,0
+H3_1e4,wheel rate 100,ROS2,1.0e-6,0.08085030623656711,4.03e-05,hermite,6.83e-10,2.08e-12,0
+H3_1e4,wheel rate 100,ROS2,1.0e-6,0.08085030623656711,4.03e-05,quad,6.82e-10,1.98e-12,0
+H3_1e4,wheel rate 100,ROS2S,1.0e-6,0.08085030623656711,0.000109,hermite,5.47e-09,1.08e-11,0
+H3_1e4,wheel rate 100,ROS2S,1.0e-6,0.08085030623656711,0.000109,quad,5.45e-09,-1.86e-12,0
+H3_1e4,wheel rate 100,ROS2PR,1.0e-6,0.08085030623656711,5.95e-05,hermite,1.34e-09,4.66e-12,0
+H3_1e4,wheel rate 100,ROS2PR,1.0e-6,0.08085030623656711,5.95e-05,quad,1.34e-09,4.66e-12,0
+H3_1e4,wheel rate 100,Rodas23W,1.0e-6,0.08085030623656711,0.000616,hermite,7.28e-08,5.46e-09,0
+H3_1e4,wheel rate 100,Rodas23W,1.0e-6,0.08085030623656711,0.000616,quad,7.20e-08,4.58e-09,0
+H3_1e4,wheel rate 100,Rodas23W,1.0e-6,0.08085030623656711,0.000616,own,7.20e-08,4.57e-09,0
+H3_1e4,wheel rate 100,ROS3P,1.0e-6,0.08085030623656711,0.000229,hermite,-3.78e-11,1.60e-12,0
+H3_1e4,wheel rate 100,ROS3P,1.0e-6,0.08085030623656711,0.000229,quad,-1.62e-10,-1.23e-10,0
+H3_1e4,wheel rate 100,Rodas3,1.0e-6,0.08085030623656711,0.000254,hermite,1.08e-08,-2.02e-13,0
+H3_1e4,wheel rate 100,Rodas3,1.0e-6,0.08085030623656711,0.000254,quad,1.08e-08,-2.56e-11,0
+H3_1e4,wheel rate 100,Rodas3P,1.0e-6,0.08085030623656711,0.000615,hermite,4.31e-09,1.44e-12,0
+H3_1e4,wheel rate 100,Rodas3P,1.0e-6,0.08085030623656711,0.000615,quad,2.84e-09,-1.47e-09,0
+H3_1e4,wheel rate 100,Rodas3P,1.0e-6,0.08085030623656711,0.000615,own,4.31e-09,2.57e-13,0
+H3_1e4,wheel rate 100,ROS34PW1a,1.0e-6,0.08085030623656711,0.000109,hermite,-5.04e-09,6.84e-14,0
+H3_1e4,wheel rate 100,ROS34PW1a,1.0e-6,0.08085030623656711,0.000109,quad,-5.05e-09,-1.42e-11,0
+H3_1e4,wheel rate 100,ROS34PW2,1.0e-6,0.08085030623656711,0.000599,hermite,3.12e-09,6.26e-11,0
+H3_1e4,wheel rate 100,ROS34PW2,1.0e-6,0.08085030623656711,0.000599,quad,2.87e-09,-1.86e-10,0
+H3_1e4,wheel rate 100,ROS34PW2,1.0e-6,0.08085030623656711,0.000599,own,-6.61e-10,-3.72e-09,0
+H3_1e4,wheel rate 100,ROS34PRw,1.0e-6,0.08085030623656711,0.000357,hermite,4.69e-09,7.72e-12,0
+H3_1e4,wheel rate 100,ROS34PRw,1.0e-6,0.08085030623656711,0.000357,quad,4.65e-09,-3.53e-11,0
+H3_1e4,wheel rate 100,ROS34PRw,1.0e-6,0.08085030623656711,0.000357,own,3.97e-09,-7.14e-10,0
+H3_1e4,wheel rate 100,ROS3PRL2,1.0e-6,0.08085030623656711,0.00039,hermite,6.55e-09,1.75e-13,0
+H3_1e4,wheel rate 100,ROS3PRL2,1.0e-6,0.08085030623656711,0.00039,quad,6.11e-09,-4.39e-10,0
+H3_1e4,wheel rate 100,ROS34PW3,1.0e-6,0.08085030623656711,0.000339,hermite,1.35e-09,1.13e-13,0
+H3_1e4,wheel rate 100,ROS34PW3,1.0e-6,0.08085030623656711,0.000339,quad,8.76e-10,-4.77e-10,0
+H3_1e4,wheel rate 100,Rodas4,1.0e-6,0.08085030623656711,0.000752,hermite,1.10e-09,1.31e-11,0
+H3_1e4,wheel rate 100,Rodas4,1.0e-6,0.08085030623656711,0.000752,quad,-6.69e-09,-7.78e-09,0
+H3_1e4,wheel rate 100,Rodas4,1.0e-6,0.08085030623656711,0.000752,own,1.09e-09,2.80e-12,0
+H3_1e4,wheel rate 100,Rodas4P,1.0e-6,0.08085030623656711,0.000875,hermite,1.91e-09,3.05e-12,0
+H3_1e4,wheel rate 100,Rodas4P,1.0e-6,0.08085030623656711,0.000875,quad,1.58e-09,-3.31e-10,0
+H3_1e4,wheel rate 100,Rodas4P,1.0e-6,0.08085030623656711,0.000875,own,1.91e-09,-3.86e-12,0
+H3_1e4,wheel rate 100,Rodas4P2,1.0e-6,0.08085030623656711,0.000893,hermite,6.03e-09,1.33e-12,0
+H3_1e4,wheel rate 100,Rodas4P2,1.0e-6,0.08085030623656711,0.000893,quad,2.18e-09,-3.85e-09,0
+H3_1e4,wheel rate 100,Rodas4P2,1.0e-6,0.08085030623656711,0.000893,own,6.03e-09,-5.14e-12,0
+H3_1e4,wheel rate 100,Rodas4PW,1.0e-6,0.08085030623656711,0.000976,hermite,1.84e-09,5.86e-11,0
+H3_1e4,wheel rate 100,Rodas4PW,1.0e-6,0.08085030623656711,0.000976,quad,-1.42e-08,-1.60e-08,0
+H3_1e4,wheel rate 100,Rodas4PW,1.0e-6,0.08085030623656711,0.000976,own,1.80e-09,1.24e-11,0
+H3_1e4,wheel rate 100,Rodas5P,1.0e-6,0.08085030623656711,0.00117,hermite,2.34e-09,7.62e-11,0
+H3_1e4,wheel rate 100,Rodas5P,1.0e-6,0.08085030623656711,0.00117,quad,-2.70e-08,-2.92e-08,0
+H3_1e4,wheel rate 100,Rodas5P,1.0e-6,0.08085030623656711,0.00117,own,2.27e-09,4.97e-13,0
+H3_1e4,rebound vu=0 after 0.1 s,ode23s,0.001,0.20792598347396302,0.00112,hermite,-6.38e-05,3.39e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,ode23s,0.001,0.20792598347396302,0.00112,quad,-6.36e-05,2.02e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,ode23s,0.001,0.20792598347396302,0.00112,own,-6.37e-05,1.27e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2,0.001,0.20792598347396302,0.000119,hermite,6.59e-06,-5.71e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2,0.001,0.20792598347396302,0.000119,quad,6.59e-06,-6.04e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2S,0.001,0.20792598347396302,0.000418,hermite,-6.51e-05,2.09e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2S,0.001,0.20792598347396302,0.000418,quad,-6.51e-05,-3.59e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2PR,0.001,0.20792598347396302,0.000191,hermite,-4.27e-05,1.53e-09,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2PR,0.001,0.20792598347396302,0.000191,quad,-4.27e-05,1.54e-09,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas23W,0.001,0.20792598347396302,0.00212,hermite,-1.83e-04,-7.49e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas23W,0.001,0.20792598347396302,0.00212,quad,-1.83e-04,-8.58e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas23W,0.001,0.20792598347396302,0.00212,own,-1.83e-04,-2.16e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS3P,0.001,0.20792598347396302,0.000869,hermite,2.58e-07,1.49e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS3P,0.001,0.20792598347396302,0.000869,quad,2.85e-07,4.13e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas3,0.001,0.20792598347396302,0.000946,hermite,-5.04e-08,4.44e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas3,0.001,0.20792598347396302,0.000946,quad,-5.02e-08,4.45e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas3P,0.001,0.20792598347396302,0.00223,hermite,1.38e-06,2.42e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas3P,0.001,0.20792598347396302,0.00223,quad,1.55e-06,1.88e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas3P,0.001,0.20792598347396302,0.00223,own,1.20e-06,-1.62e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW1a,0.001,0.20792598347396302,0.000335,hermite,-1.21e-06,1.39e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW1a,0.001,0.20792598347396302,0.000335,quad,-1.22e-06,-1.80e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW2,0.001,0.20792598347396302,0.0024,hermite,1.64e-05,2.49e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW2,0.001,0.20792598347396302,0.0024,quad,1.65e-05,3.32e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW2,0.001,0.20792598347396302,0.0024,own,1.90e-05,2.81e-06,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PRw,0.001,0.20792598347396302,0.00135,hermite,6.03e-06,2.43e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PRw,0.001,0.20792598347396302,0.00135,quad,6.03e-06,2.32e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PRw,0.001,0.20792598347396302,0.00135,own,6.24e-06,2.35e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS3PRL2,0.001,0.20792598347396302,0.00167,hermite,2.93e-05,1.43e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS3PRL2,0.001,0.20792598347396302,0.00167,quad,2.93e-05,1.35e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW3,0.001,0.20792598347396302,0.000802,hermite,1.21e-05,1.11e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW3,0.001,0.20792598347396302,0.000802,quad,1.21e-05,9.39e-09,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4,0.001,0.20792598347396302,0.00334,hermite,-3.85e-06,2.37e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4,0.001,0.20792598347396302,0.00334,quad,-3.94e-06,-6.10e-08,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4,0.001,0.20792598347396302,0.00334,own,-4.76e-06,-8.84e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P,0.001,0.20792598347396302,0.00391,hermite,-1.13e-05,1.46e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P,0.001,0.20792598347396302,0.00391,quad,-1.12e-05,2.26e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P,0.001,0.20792598347396302,0.00391,own,-1.10e-05,3.81e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P2,0.001,0.20792598347396302,0.00394,hermite,-1.12e-05,1.16e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P2,0.001,0.20792598347396302,0.00394,quad,-1.17e-05,-4.26e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P2,0.001,0.20792598347396302,0.00394,own,-1.11e-05,2.13e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4PW,0.001,0.20792598347396302,0.00515,hermite,-2.15e-06,-6.88e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4PW,0.001,0.20792598347396302,0.00515,quad,-2.16e-06,-7.04e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4PW,0.001,0.20792598347396302,0.00515,own,-2.06e-06,-6.04e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas5P,0.001,0.20792598347396302,0.00527,hermite,3.90e-06,5.72e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas5P,0.001,0.20792598347396302,0.00527,quad,2.23e-06,-1.09e-06,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas5P,0.001,0.20792598347396302,0.00527,own,3.01e-06,-3.16e-07,0
+H3_1e4,rebound vu=0 after 0.1 s,ode23s,1.0e-6,0.20792598347396302,6.16e-05,hermite,-4.84e-07,8.38e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,ode23s,1.0e-6,0.20792598347396302,6.16e-05,quad,-4.84e-07,1.27e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,ode23s,1.0e-6,0.20792598347396302,6.16e-05,own,-4.84e-07,8.86e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2,1.0e-6,0.20792598347396302,2.59e-06,hermite,5.60e-09,-6.02e-15,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2,1.0e-6,0.20792598347396302,2.59e-06,quad,5.60e-09,-6.17e-15,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2S,1.0e-6,0.20792598347396302,7.15e-06,hermite,-8.02e-08,4.21e-15,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2S,1.0e-6,0.20792598347396302,7.15e-06,quad,-8.02e-08,1.27e-15,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2PR,1.0e-6,0.20792598347396302,3.83e-06,hermite,-3.67e-08,2.75e-15,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS2PR,1.0e-6,0.20792598347396302,3.83e-06,quad,-3.67e-08,5.41e-15,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas23W,1.0e-6,0.20792598347396302,0.000319,hermite,-1.68e-06,1.29e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas23W,1.0e-6,0.20792598347396302,0.000319,quad,-1.68e-06,-1.07e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas23W,1.0e-6,0.20792598347396302,0.000319,own,-1.68e-06,-8.29e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS3P,1.0e-6,0.20792598347396302,4.75e-05,hermite,1.11e-09,2.07e-13,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS3P,1.0e-6,0.20792598347396302,4.75e-05,quad,1.11e-09,-1.17e-12,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas3,1.0e-6,0.20792598347396302,5.23e-05,hermite,9.28e-09,6.38e-14,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas3,1.0e-6,0.20792598347396302,5.23e-05,quad,9.27e-09,-1.87e-12,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas3P,1.0e-6,0.20792598347396302,0.000307,hermite,5.77e-09,5.75e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas3P,1.0e-6,0.20792598347396302,0.000307,quad,5.76e-09,5.60e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas3P,1.0e-6,0.20792598347396302,0.000307,own,5.80e-09,6.02e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW1a,1.0e-6,0.20792598347396302,2.18e-05,hermite,-5.37e-09,1.27e-15,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW1a,1.0e-6,0.20792598347396302,2.18e-05,quad,-5.37e-09,-1.71e-13,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW2,1.0e-6,0.20792598347396302,0.000244,hermite,2.23e-08,9.80e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW2,1.0e-6,0.20792598347396302,0.000244,quad,2.22e-08,-6.75e-12,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW2,1.0e-6,0.20792598347396302,0.000244,own,2.20e-08,-1.97e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PRw,1.0e-6,0.20792598347396302,8.05e-05,hermite,5.69e-09,1.38e-12,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PRw,1.0e-6,0.20792598347396302,8.05e-05,quad,5.69e-09,-4.16e-13,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PRw,1.0e-6,0.20792598347396302,8.05e-05,own,5.68e-09,-1.11e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS3PRL2,1.0e-6,0.20792598347396302,9.47e-05,hermite,1.10e-08,4.62e-12,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS3PRL2,1.0e-6,0.20792598347396302,9.47e-05,quad,1.10e-08,4.53e-12,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW3,1.0e-6,0.20792598347396302,7.22e-05,hermite,2.04e-09,7.68e-14,0
+H3_1e4,rebound vu=0 after 0.1 s,ROS34PW3,1.0e-6,0.20792598347396302,7.22e-05,quad,2.04e-09,-2.13e-12,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4,1.0e-6,0.20792598347396302,0.000336,hermite,6.79e-10,1.86e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4,1.0e-6,0.20792598347396302,0.000336,quad,8.11e-11,-5.79e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4,1.0e-6,0.20792598347396302,0.000336,own,5.98e-10,-6.20e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P,1.0e-6,0.20792598347396302,0.000381,hermite,-2.71e-09,2.52e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P,1.0e-6,0.20792598347396302,0.000381,quad,-3.20e-09,-4.62e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P,1.0e-6,0.20792598347396302,0.000381,own,-2.50e-09,2.35e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P2,1.0e-6,0.20792598347396302,0.000383,hermite,3.80e-09,1.14e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P2,1.0e-6,0.20792598347396302,0.000383,quad,3.60e-09,-1.87e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4P2,1.0e-6,0.20792598347396302,0.000383,own,3.78e-09,-5.86e-12,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4PW,1.0e-6,0.20792598347396302,0.000517,hermite,1.27e-10,1.03e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4PW,1.0e-6,0.20792598347396302,0.000517,quad,-1.54e-09,-1.57e-09,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas4PW,1.0e-6,0.20792598347396302,0.000517,own,2.59e-10,2.36e-10,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas5P,1.0e-6,0.20792598347396302,0.000925,hermite,5.27e-09,1.57e-11,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas5P,1.0e-6,0.20792598347396302,0.000925,quad,3.74e-09,-1.52e-09,0
+H3_1e4,rebound vu=0 after 0.1 s,Rodas5P,1.0e-6,0.20792598347396302,0.000925,own,5.26e-09,6.86e-12,0
+servo,current 20 A after the tick at 0.2,ode23s,0.001,0.20013863578244528,2.27e-05,hermite,-4.12e-08,-7.22e-09,0
+servo,current 20 A after the tick at 0.2,ode23s,0.001,0.20013863578244528,2.27e-05,quad,-3.86e-08,-4.60e-09,0
+servo,current 20 A after the tick at 0.2,ode23s,0.001,0.20013863578244528,2.27e-05,own,-3.86e-08,-4.60e-09,0
+servo,current 20 A after the tick at 0.2,ROS2,0.001,0.20013863578244528,5.51e-06,hermite,-1.43e-09,-9.51e-11,0
+servo,current 20 A after the tick at 0.2,ROS2,0.001,0.20013863578244528,5.51e-06,quad,-1.39e-09,-5.45e-11,0
+servo,current 20 A after the tick at 0.2,ROS2S,0.001,0.20013863578244528,1.29e-05,hermite,-8.00e-09,-6.92e-10,0
+servo,current 20 A after the tick at 0.2,ROS2S,0.001,0.20013863578244528,1.29e-05,quad,-7.34e-09,-2.94e-11,0
+servo,current 20 A after the tick at 0.2,ROS2PR,0.001,0.20013863578244528,7.89e-06,hermite,-2.17e-09,-3.19e-11,0
+servo,current 20 A after the tick at 0.2,ROS2PR,0.001,0.20013863578244528,7.89e-06,quad,-2.02e-09,1.19e-10,0
+servo,current 20 A after the tick at 0.2,Rodas23W,0.001,0.20013863578244528,2.49e-05,hermite,-4.00e-08,-7.61e-10,0
+servo,current 20 A after the tick at 0.2,Rodas23W,0.001,0.20013863578244528,2.49e-05,quad,-3.65e-08,2.75e-09,0
+servo,current 20 A after the tick at 0.2,Rodas23W,0.001,0.20013863578244528,2.49e-05,own,-3.65e-08,2.76e-09,0
+servo,current 20 A after the tick at 0.2,ROS3P,0.001,0.20013863578244528,0.000244,hermite,-9.13e-06,-9.13e-06,8
+servo,current 20 A after the tick at 0.2,ROS3P,0.001,0.20013863578244528,0.000244,quad,-5.95e-06,-5.95e-06,8
+servo,current 20 A after the tick at 0.2,Rodas3,0.001,0.20013863578244528,2.36e-05,hermite,-1.96e-09,-3.85e-10,0
+servo,current 20 A after the tick at 0.2,Rodas3,0.001,0.20013863578244528,2.36e-05,quad,5.41e-09,6.99e-09,0
+servo,current 20 A after the tick at 0.2,Rodas3P,0.001,0.20013863578244528,2.49e-05,hermite,-1.63e-09,-6.50e-11,0
+servo,current 20 A after the tick at 0.2,Rodas3P,0.001,0.20013863578244528,2.49e-05,quad,4.55e-09,6.12e-09,0
+servo,current 20 A after the tick at 0.2,Rodas3P,0.001,0.20013863578244528,2.49e-05,own,-1.48e-09,9.15e-11,0
+servo,current 20 A after the tick at 0.2,ROS34PW1a,0.001,0.20013863578244528,8.75e-05,hermite,-8.42e-07,-5.03e-11,4
+servo,current 20 A after the tick at 0.2,ROS34PW1a,0.001,0.20013863578244528,8.75e-05,quad,-8.24e-07,1.87e-08,0
+servo,current 20 A after the tick at 0.2,ROS34PW2,0.001,0.20013863578244528,2.37e-05,hermite,-2.37e-09,-3.75e-10,0
+servo,current 20 A after the tick at 0.2,ROS34PW2,0.001,0.20013863578244528,2.37e-05,quad,5.38e-09,7.38e-09,0
+servo,current 20 A after the tick at 0.2,ROS34PW2,0.001,0.20013863578244528,2.37e-05,own,2.20e-08,2.40e-08,0
+servo,current 20 A after the tick at 0.2,ROS34PRw,0.001,0.20013863578244528,2.79e-05,hermite,-4.73e-09,-1.49e-09,0
+servo,current 20 A after the tick at 0.2,ROS34PRw,0.001,0.20013863578244528,2.79e-05,quad,1.73e-09,4.98e-09,0
+servo,current 20 A after the tick at 0.2,ROS34PRw,0.001,0.20013863578244528,2.79e-05,own,2.79e-08,3.12e-08,0
+servo,current 20 A after the tick at 0.2,ROS3PRL2,0.001,0.20013863578244528,2.79e-05,hermite,-4.73e-09,-1.48e-09,0
+servo,current 20 A after the tick at 0.2,ROS3PRL2,0.001,0.20013863578244528,2.79e-05,quad,1.69e-09,4.93e-09,0
+servo,current 20 A after the tick at 0.2,ROS34PW3,0.001,0.20013863578244528,1.44e-05,hermite,-1.47e-10,-2.22e-11,0
+servo,current 20 A after the tick at 0.2,ROS34PW3,0.001,0.20013863578244528,1.44e-05,quad,1.65e-09,1.77e-09,0
+servo,current 20 A after the tick at 0.2,Rodas4,0.001,0.20013863578244528,7.3e-05,hermite,-1.51e-09,-3.03e-09,0
+servo,current 20 A after the tick at 0.2,Rodas4,0.001,0.20013863578244528,7.3e-05,quad,5.24e-08,5.09e-08,0
+servo,current 20 A after the tick at 0.2,Rodas4,0.001,0.20013863578244528,7.3e-05,own,6.48e-09,4.95e-09,0
+servo,current 20 A after the tick at 0.2,Rodas4P,0.001,0.20013863578244528,8.13e-05,hermite,-9.14e-09,-1.21e-08,0
+servo,current 20 A after the tick at 0.2,Rodas4P,0.001,0.20013863578244528,8.13e-05,quad,2.06e-07,2.03e-07,0
+servo,current 20 A after the tick at 0.2,Rodas4P,0.001,0.20013863578244528,8.13e-05,own,-1.45e-08,-1.75e-08,0
+servo,current 20 A after the tick at 0.2,Rodas4P2,0.001,0.20013863578244528,8.13e-05,hermite,-9.14e-09,-1.21e-08,0
+servo,current 20 A after the tick at 0.2,Rodas4P2,0.001,0.20013863578244528,8.13e-05,quad,2.06e-07,2.03e-07,0
+servo,current 20 A after the tick at 0.2,Rodas4P2,0.001,0.20013863578244528,8.13e-05,own,-4.07e-09,-7.07e-09,0
+servo,current 20 A after the tick at 0.2,Rodas4PW,0.001,0.20013863578244528,8.13e-05,hermite,-9.14e-09,-1.21e-08,0
+servo,current 20 A after the tick at 0.2,Rodas4PW,0.001,0.20013863578244528,8.13e-05,quad,2.06e-07,2.03e-07,0
+servo,current 20 A after the tick at 0.2,Rodas4PW,0.001,0.20013863578244528,8.13e-05,own,-5.95e-09,-8.94e-09,0
+servo,current 20 A after the tick at 0.2,Rodas5P,0.001,0.20013863578244528,0.000317,hermite,-3.03e-06,-3.03e-06,0
+servo,current 20 A after the tick at 0.2,Rodas5P,0.001,0.20013863578244528,0.000317,quad,1.40e-05,1.40e-05,0
+servo,current 20 A after the tick at 0.2,Rodas5P,0.001,0.20013863578244528,0.000317,own,-5.80e-08,-5.80e-08,0
+servo,current 20 A after the tick at 0.2,ode23s,1.0e-6,0.20013863578244528,2.9e-06,hermite,-5.08e-10,-9.56e-12,0
+servo,current 20 A after the tick at 0.2,ode23s,1.0e-6,0.20013863578244528,2.9e-06,quad,-5.01e-10,-2.23e-12,0
+servo,current 20 A after the tick at 0.2,ode23s,1.0e-6,0.20013863578244528,2.9e-06,own,-5.01e-10,-2.23e-12,0
+servo,current 20 A after the tick at 0.2,ROS2,1.0e-6,0.20013863578244528,1.98e-07,hermite,-1.77e-12,-5.55e-17,0
+servo,current 20 A after the tick at 0.2,ROS2,1.0e-6,0.20013863578244528,1.98e-07,quad,-1.77e-12,6.86e-16,0
+servo,current 20 A after the tick at 0.2,ROS2S,1.0e-6,0.20013863578244528,5.27e-07,hermite,-1.26e-11,-1.48e-13,0
+servo,current 20 A after the tick at 0.2,ROS2S,1.0e-6,0.20013863578244528,5.27e-07,quad,-1.26e-11,-1.48e-13,0
+servo,current 20 A after the tick at 0.2,ROS2PR,1.0e-6,0.20013863578244528,2.9e-07,hermite,-2.95e-12,-1.52e-14,0
+servo,current 20 A after the tick at 0.2,ROS2PR,1.0e-6,0.20013863578244528,2.9e-07,quad,-2.95e-12,-1.13e-14,0
+servo,current 20 A after the tick at 0.2,Rodas23W,1.0e-6,0.20013863578244528,2.97e-06,hermite,-4.98e-10,-2.29e-11,0
+servo,current 20 A after the tick at 0.2,Rodas23W,1.0e-6,0.20013863578244528,2.97e-06,quad,-4.97e-10,-2.18e-11,0
+servo,current 20 A after the tick at 0.2,Rodas23W,1.0e-6,0.20013863578244528,2.97e-06,own,-4.97e-10,-2.18e-11,0
+servo,current 20 A after the tick at 0.2,ROS3P,1.0e-6,0.20013863578244528,1.57e-05,hermite,-2.13e-08,-4.12e-11,8
+servo,current 20 A after the tick at 0.2,ROS3P,1.0e-6,0.20013863578244528,1.57e-05,quad,-1.98e-08,1.53e-09,8
+servo,current 20 A after the tick at 0.2,Rodas3,1.0e-6,0.20013863578244528,2.9e-06,hermite,-2.78e-12,-1.50e-15,0
+servo,current 20 A after the tick at 0.2,Rodas3,1.0e-6,0.20013863578244528,2.9e-06,quad,1.06e-12,3.84e-12,0
+servo,current 20 A after the tick at 0.2,Rodas3P,1.0e-6,0.20013863578244528,2.97e-06,hermite,-2.55e-12,-1.61e-13,0
+servo,current 20 A after the tick at 0.2,Rodas3P,1.0e-6,0.20013863578244528,2.97e-06,quad,-5.44e-13,1.85e-12,0
+servo,current 20 A after the tick at 0.2,Rodas3P,1.0e-6,0.20013863578244528,2.97e-06,own,-2.56e-12,-1.67e-13,0
+servo,current 20 A after the tick at 0.2,ROS34PW1a,1.0e-6,0.20013863578244528,7.15e-06,hermite,-3.61e-09,-3.31e-12,4
+servo,current 20 A after the tick at 0.2,ROS34PW1a,1.0e-6,0.20013863578244528,7.15e-06,quad,-3.39e-09,2.17e-10,0
+servo,current 20 A after the tick at 0.2,ROS34PW2,1.0e-6,0.20013863578244528,2.92e-06,hermite,-3.65e-12,-2.04e-13,0
+servo,current 20 A after the tick at 0.2,ROS34PW2,1.0e-6,0.20013863578244528,2.92e-06,quad,1.99e-12,5.44e-12,0
+servo,current 20 A after the tick at 0.2,ROS34PW2,1.0e-6,0.20013863578244528,2.92e-06,own,3.11e-11,3.45e-11,0
+servo,current 20 A after the tick at 0.2,ROS34PRw,1.0e-6,0.20013863578244528,3.63e-06,hermite,-6.70e-12,-1.29e-14,0
+servo,current 20 A after the tick at 0.2,ROS34PRw,1.0e-6,0.20013863578244528,3.63e-06,quad,5.82e-12,1.25e-11,0
+servo,current 20 A after the tick at 0.2,ROS34PRw,1.0e-6,0.20013863578244528,3.63e-06,own,2.49e-11,3.16e-11,0
+servo,current 20 A after the tick at 0.2,ROS3PRL2,1.0e-6,0.20013863578244528,3.62e-06,hermite,-6.67e-12,-2.44e-14,0
+servo,current 20 A after the tick at 0.2,ROS3PRL2,1.0e-6,0.20013863578244528,3.62e-06,quad,9.69e-12,1.63e-11,0
+servo,current 20 A after the tick at 0.2,ROS34PW3,1.0e-6,0.20013863578244528,1.65e-06,hermite,-2.91e-14,-2.99e-15,0
+servo,current 20 A after the tick at 0.2,ROS34PW3,1.0e-6,0.20013863578244528,1.65e-06,quad,2.33e-12,2.35e-12,0
+servo,current 20 A after the tick at 0.2,Rodas4,1.0e-6,0.20013863578244528,1.21e-05,hermite,-1.64e-12,-2.07e-12,0
+servo,current 20 A after the tick at 0.2,Rodas4,1.0e-6,0.20013863578244528,1.21e-05,quad,8.26e-10,8.26e-10,0
+servo,current 20 A after the tick at 0.2,Rodas4,1.0e-6,0.20013863578244528,1.21e-05,own,4.35e-13,1.33e-15,0
+servo,current 20 A after the tick at 0.2,Rodas4P,1.0e-6,0.20013863578244528,1.25e-05,hermite,-5.40e-12,-5.99e-12,0
+servo,current 20 A after the tick at 0.2,Rodas4P,1.0e-6,0.20013863578244528,1.25e-05,quad,1.18e-09,1.18e-09,0
+servo,current 20 A after the tick at 0.2,Rodas4P,1.0e-6,0.20013863578244528,1.25e-05,own,-3.77e-12,-4.36e-12,0
+servo,current 20 A after the tick at 0.2,Rodas4P2,1.0e-6,0.20013863578244528,1.25e-05,hermite,-5.40e-12,-5.99e-12,0
+servo,current 20 A after the tick at 0.2,Rodas4P2,1.0e-6,0.20013863578244528,1.25e-05,quad,1.18e-09,1.18e-09,0
+servo,current 20 A after the tick at 0.2,Rodas4P2,1.0e-6,0.20013863578244528,1.25e-05,own,-5.92e-13,-1.18e-12,0
+servo,current 20 A after the tick at 0.2,Rodas4PW,1.0e-6,0.20013863578244528,1.25e-05,hermite,-5.44e-12,-6.02e-12,0
+servo,current 20 A after the tick at 0.2,Rodas4PW,1.0e-6,0.20013863578244528,1.25e-05,quad,1.18e-09,1.18e-09,0
+servo,current 20 A after the tick at 0.2,Rodas4PW,1.0e-6,0.20013863578244528,1.25e-05,own,-2.43e-12,-3.02e-12,0
+servo,current 20 A after the tick at 0.2,Rodas5P,1.0e-6,0.20013863578244528,3.86e-05,hermite,-3.19e-10,-3.19e-10,0
+servo,current 20 A after the tick at 0.2,Rodas5P,1.0e-6,0.20013863578244528,3.86e-05,quad,8.06e-09,8.06e-09,0
+servo,current 20 A after the tick at 0.2,Rodas5P,1.0e-6,0.20013863578244528,3.86e-05,own,2.40e-12,2.37e-12,0
+servo,current 5 A,ode23s,0.001,0.20002670631246838,1.36e-05,hermite,-4.81e-09,-1.52e-13,0
+servo,current 5 A,ode23s,0.001,0.20002670631246838,1.36e-05,quad,-4.79e-09,2.30e-11,0
+servo,current 5 A,ode23s,0.001,0.20002670631246838,1.36e-05,own,-4.79e-09,2.30e-11,0
+servo,current 5 A,ROS2,0.001,0.20002670631246838,1.41e-06,hermite,-3.83e-11,-2.81e-12,0
+servo,current 5 A,ROS2,0.001,0.20002670631246838,1.41e-06,quad,-3.83e-11,-2.78e-12,0
+servo,current 5 A,ROS2S,0.001,0.20002670631246838,3.9e-06,hermite,-3.70e-10,-4.85e-12,0
+servo,current 5 A,ROS2S,0.001,0.20002670631246838,3.9e-06,quad,-3.55e-10,1.02e-11,0
+servo,current 5 A,ROS2PR,0.001,0.20002670631246838,2.09e-06,hermite,-7.26e-11,-1.58e-12,0
+servo,current 5 A,ROS2PR,0.001,0.20002670631246838,2.09e-06,quad,-6.92e-11,1.89e-12,0
+servo,current 5 A,Rodas23W,0.001,0.20002670631246838,1.37e-05,hermite,-5.25e-09,-2.32e-09,0
+servo,current 5 A,Rodas23W,0.001,0.20002670631246838,1.37e-05,quad,-5.17e-09,-2.24e-09,0
+servo,current 5 A,Rodas23W,0.001,0.20002670631246838,1.37e-05,own,-5.17e-09,-2.24e-09,0
+servo,current 5 A,ROS3P,0.001,0.20002670631246838,0.000244,hermite,-4.13e-07,-4.13e-07,9
+servo,current 5 A,ROS3P,0.001,0.20002670631246838,0.000244,quad,1.15e-06,1.15e-06,9
+servo,current 5 A,Rodas3,0.001,0.20002670631246838,1.33e-05,hermite,-1.71e-10,-7.92e-11,0
+servo,current 5 A,Rodas3,0.001,0.20002670631246838,1.33e-05,quad,-1.63e-10,-7.15e-11,0
+servo,current 5 A,Rodas3P,0.001,0.20002670631246838,1.37e-05,hermite,-1.67e-10,-7.24e-11,0
+servo,current 5 A,Rodas3P,0.001,0.20002670631246838,1.37e-05,quad,-2.31e-11,7.12e-11,0
+servo,current 5 A,Rodas3P,0.001,0.20002670631246838,1.37e-05,own,-1.70e-10,-7.53e-11,0
+servo,current 5 A,ROS34PW1a,0.001,0.20002670631246838,0.000137,hermite,-9.61e-08,-9.61e-08,8
+servo,current 5 A,ROS34PW1a,0.001,0.20002670631246838,0.000137,quad,8.62e-07,8.62e-07,2
+servo,current 5 A,ROS34PW2,0.001,0.20002670631246838,1.34e-05,hermite,-2.21e-10,-9.87e-11,0
+servo,current 5 A,ROS34PW2,0.001,0.20002670631246838,1.34e-05,quad,-1.92e-10,-7.05e-11,0
+servo,current 5 A,ROS34PW2,0.001,0.20002670631246838,1.34e-05,own,5.20e-10,6.42e-10,0
+servo,current 5 A,ROS34PRw,0.001,0.20002670631246838,1.72e-05,hermite,-4.65e-10,-1.73e-10,0
+servo,current 5 A,ROS34PRw,0.001,0.20002670631246838,1.72e-05,quad,1.94e-09,2.23e-09,0
+servo,current 5 A,ROS34PRw,0.001,0.20002670631246838,1.72e-05,own,8.97e-09,9.26e-09,0
+servo,current 5 A,ROS3PRL2,0.001,0.20002670631246838,1.72e-05,hermite,-4.65e-10,-1.73e-10,0
+servo,current 5 A,ROS3PRL2,0.001,0.20002670631246838,1.72e-05,quad,1.94e-09,2.23e-09,0
+servo,current 5 A,ROS34PW3,0.001,0.20002670631246838,6.98e-06,hermite,-6.81e-12,-1.73e-12,0
+servo,current 5 A,ROS34PW3,0.001,0.20002670631246838,6.98e-06,quad,4.98e-11,5.49e-11,0
+servo,current 5 A,Rodas4,0.001,0.20002670631246838,7.97e-05,hermite,-9.57e-09,-9.57e-09,0
+servo,current 5 A,Rodas4,0.001,0.20002670631246838,7.97e-05,quad,2.84e-07,2.84e-07,0
+servo,current 5 A,Rodas4,0.001,0.20002670631246838,7.97e-05,own,-1.76e-09,-1.76e-09,0
+servo,current 5 A,Rodas4P,0.001,0.20002670631246838,8.89e-05,hermite,-1.29e-08,-1.29e-08,0
+servo,current 5 A,Rodas4P,0.001,0.20002670631246838,8.89e-05,quad,3.84e-07,3.84e-07,0
+servo,current 5 A,Rodas4P,0.001,0.20002670631246838,8.89e-05,own,-8.40e-09,-8.40e-09,0
+servo,current 5 A,Rodas4P2,0.001,0.20002670631246838,8.89e-05,hermite,-1.29e-08,-1.29e-08,0
+servo,current 5 A,Rodas4P2,0.001,0.20002670631246838,8.89e-05,quad,3.84e-07,3.84e-07,0
+servo,current 5 A,Rodas4P2,0.001,0.20002670631246838,8.89e-05,own,-2.72e-09,-2.72e-09,0
+servo,current 5 A,Rodas4PW,0.001,0.20002670631246838,8.89e-05,hermite,-1.29e-08,-1.29e-08,0
+servo,current 5 A,Rodas4PW,0.001,0.20002670631246838,8.89e-05,quad,3.84e-07,3.84e-07,0
+servo,current 5 A,Rodas4PW,0.001,0.20002670631246838,8.89e-05,own,-5.74e-09,-5.74e-09,0
+servo,current 5 A,Rodas5P,0.001,0.20002670631246838,0.000317,hermite,-1.91e-07,-1.91e-07,0
+servo,current 5 A,Rodas5P,0.001,0.20002670631246838,0.000317,quad,5.87e-06,5.87e-06,0
+servo,current 5 A,Rodas5P,0.001,0.20002670631246838,0.000317,own,3.15e-08,3.15e-08,0
+servo,current 5 A,ode23s,1.0e-6,0.20002670631246838,1.15e-06,hermite,-2.83e-11,-9.58e-14,0
+servo,current 5 A,ode23s,1.0e-6,0.20002670631246838,1.15e-06,quad,-2.79e-11,2.57e-13,0
+servo,current 5 A,ode23s,1.0e-6,0.20002670631246838,1.15e-06,own,-2.79e-11,2.57e-13,0
+servo,current 5 A,ROS2,1.0e-6,0.20002670631246838,4.79e-08,hermite,-4.08e-14,-2.77e-17,0
+servo,current 5 A,ROS2,1.0e-6,0.20002670631246838,4.79e-08,quad,-4.07e-14,7.18e-18,0
+servo,current 5 A,ROS2S,1.0e-6,0.20002670631246838,1.28e-07,hermite,-2.94e-13,-1.19e-15,0
+servo,current 5 A,ROS2S,1.0e-6,0.20002670631246838,1.28e-07,quad,-2.94e-13,-6.71e-16,0
+servo,current 5 A,ROS2PR,1.0e-6,0.20002670631246838,7.03e-08,hermite,-6.81e-14,-2.47e-16,0
+servo,current 5 A,ROS2PR,1.0e-6,0.20002670631246838,7.03e-08,quad,-6.81e-14,-2.22e-16,0
+servo,current 5 A,Rodas23W,1.0e-6,0.20002670631246838,1.18e-06,hermite,-2.76e-11,-4.19e-13,0
+servo,current 5 A,Rodas23W,1.0e-6,0.20002670631246838,1.18e-06,quad,-2.70e-11,1.38e-13,0
+servo,current 5 A,Rodas23W,1.0e-6,0.20002670631246838,1.18e-06,own,-2.70e-11,1.38e-13,0
+servo,current 5 A,ROS3P,1.0e-6,0.20002670631246838,3.2e-05,hermite,-9.34e-09,-9.34e-09,9
+servo,current 5 A,ROS3P,1.0e-6,0.20002670631246838,3.2e-05,quad,-6.52e-09,-6.52e-09,9
+servo,current 5 A,Rodas3,1.0e-6,0.20002670631246838,1.13e-06,hermite,-7.35e-14,-1.79e-15,0
+servo,current 5 A,Rodas3,1.0e-6,0.20002670631246838,1.13e-06,quad,8.17e-13,8.88e-13,0
+servo,current 5 A,Rodas3P,1.0e-6,0.20002670631246838,1.18e-06,hermite,-6.74e-14,-1.64e-15,0
+servo,current 5 A,Rodas3P,1.0e-6,0.20002670631246838,1.18e-06,quad,9.36e-13,1.00e-12,0
+servo,current 5 A,Rodas3P,1.0e-6,0.20002670631246838,1.18e-06,own,-6.63e-14,-5.61e-16,0
+servo,current 5 A,ROS34PW1a,1.0e-6,0.20002670631246838,3.2e-05,hermite,-2.97e-09,-2.97e-09,7
+servo,current 5 A,ROS34PW1a,1.0e-6,0.20002670631246838,3.2e-05,quad,1.75e-10,1.75e-10,2
+servo,current 5 A,ROS34PW2,1.0e-6,0.20002670631246838,1.14e-06,hermite,-9.58e-14,-5.48e-15,0
+servo,current 5 A,ROS34PW2,1.0e-6,0.20002670631246838,1.14e-06,quad,-7.93e-14,1.10e-14,0
+servo,current 5 A,ROS34PW2,1.0e-6,0.20002670631246838,1.14e-06,own,3.64e-13,4.54e-13,0
+servo,current 5 A,ROS34PRw,1.0e-6,0.20002670631246838,1.42e-06,hermite,-1.94e-13,-7.53e-15,0
+servo,current 5 A,ROS34PRw,1.0e-6,0.20002670631246838,1.42e-06,quad,1.34e-12,1.53e-12,0
+servo,current 5 A,ROS34PRw,1.0e-6,0.20002670631246838,1.42e-06,own,5.57e-12,5.75e-12,0
+servo,current 5 A,ROS3PRL2,1.0e-6,0.20002670631246838,1.42e-06,hermite,-1.94e-13,-7.53e-15,0
+servo,current 5 A,ROS3PRL2,1.0e-6,0.20002670631246838,1.42e-06,quad,1.34e-12,1.53e-12,0
+servo,current 5 A,ROS34PW3,1.0e-6,0.20002670631246838,6.39e-07,hermite,-3.61e-16,-1.90e-17,0
+servo,current 5 A,ROS34PW3,1.0e-6,0.20002670631246838,6.39e-07,quad,1.17e-14,1.20e-14,0
+servo,current 5 A,Rodas4,1.0e-6,0.20002670631246838,7.14e-06,hermite,-6.30e-13,-6.58e-13,0
+servo,current 5 A,Rodas4,1.0e-6,0.20002670631246838,7.14e-06,quad,1.11e-10,1.11e-10,0
+servo,current 5 A,Rodas4,1.0e-6,0.20002670631246838,7.14e-06,own,3.58e-13,3.29e-13,0
+servo,current 5 A,Rodas4P,1.0e-6,0.20002670631246838,7.59e-06,hermite,-1.02e-12,-1.06e-12,0
+servo,current 5 A,Rodas4P,1.0e-6,0.20002670631246838,7.59e-06,quad,2.43e-10,2.43e-10,0
+servo,current 5 A,Rodas4P,1.0e-6,0.20002670631246838,7.59e-06,own,-1.10e-12,-1.15e-12,0
+servo,current 5 A,Rodas4P2,1.0e-6,0.20002670631246838,7.59e-06,hermite,-1.02e-12,-1.06e-12,0
+servo,current 5 A,Rodas4P2,1.0e-6,0.20002670631246838,7.59e-06,quad,2.43e-10,2.43e-10,0
+servo,current 5 A,Rodas4P2,1.0e-6,0.20002670631246838,7.59e-06,own,-3.95e-13,-4.39e-13,0
+servo,current 5 A,Rodas4PW,1.0e-6,0.20002670631246838,7.59e-06,hermite,-1.02e-12,-1.06e-12,0
+servo,current 5 A,Rodas4PW,1.0e-6,0.20002670631246838,7.59e-06,quad,2.43e-10,2.43e-10,0
+servo,current 5 A,Rodas4PW,1.0e-6,0.20002670631246838,7.59e-06,own,-6.51e-13,-6.95e-13,0
+servo,current 5 A,Rodas5P,1.0e-6,0.20002670631246838,3.7e-05,hermite,-4.04e-10,-4.04e-10,0
+servo,current 5 A,Rodas5P,1.0e-6,0.20002670631246838,3.7e-05,quad,1.18e-08,1.18e-08,0
+servo,current 5 A,Rodas5P,1.0e-6,0.20002670631246838,3.7e-05,own,1.88e-12,1.88e-12,0
+servo,angle 0.5,ode23s,0.001,0.26691849560829184,0.00456,hermite,4.47e-07,-7.44e-09,0
+servo,angle 0.5,ode23s,0.001,0.26691849560829184,0.00456,quad,4.79e-07,2.50e-08,0
+servo,angle 0.5,ode23s,0.001,0.26691849560829184,0.00456,own,4.79e-07,2.50e-08,0
+servo,angle 0.5,ROS2,0.001,0.26691849560829184,0.00171,hermite,-7.40e-09,-2.53e-09,0
+servo,angle 0.5,ROS2,0.001,0.26691849560829184,0.00171,quad,-4.85e-09,9.32e-12,0
+servo,angle 0.5,ROS2S,0.001,0.26691849560829184,0.00218,hermite,3.74e-08,-1.68e-08,0
+servo,angle 0.5,ROS2S,0.001,0.26691849560829184,0.00218,quad,3.74e-08,-1.68e-08,0
+servo,angle 0.5,ROS2PR,0.001,0.26691849560829184,0.00221,hermite,-8.32e-10,-2.38e-10,0
+servo,angle 0.5,ROS2PR,0.001,0.26691849560829184,0.00221,quad,2.16e-09,2.76e-09,0
+servo,angle 0.5,Rodas23W,0.001,0.26691849560829184,0.00337,hermite,4.65e-07,-2.18e-09,0
+servo,angle 0.5,Rodas23W,0.001,0.26691849560829184,0.00337,quad,4.78e-07,1.08e-08,0
+servo,angle 0.5,Rodas23W,0.001,0.26691849560829184,0.00337,own,4.78e-07,1.08e-08,0
+servo,angle 0.5,ROS3P,0.001,0.26691849560829184,0.02,hermite,4.89e-05,7.56e-06,0
+servo,angle 0.5,ROS3P,0.001,0.26691849560829184,0.02,quad,5.44e-05,1.31e-05,0
+servo,angle 0.5,Rodas3,0.001,0.26691849560829184,0.00394,hermite,2.05e-09,-6.76e-10,0
+servo,angle 0.5,Rodas3,0.001,0.26691849560829184,0.00394,quad,3.09e-08,2.82e-08,0
+servo,angle 0.5,Rodas3P,0.001,0.26691849560829184,0.00378,hermite,3.34e-09,-3.92e-10,0
+servo,angle 0.5,Rodas3P,0.001,0.26691849560829184,0.00378,quad,4.45e-08,4.08e-08,0
+servo,angle 0.5,Rodas3P,0.001,0.26691849560829184,0.00378,own,3.42e-09,-3.08e-10,0
+servo,angle 0.5,ROS34PW1a,0.001,0.26691849560829184,0.02,hermite,6.13e-06,3.38e-06,0
+servo,angle 0.5,ROS34PW1a,0.001,0.26691849560829184,0.02,quad,1.02e-05,7.45e-06,0
+servo,angle 0.5,ROS34PW2,0.001,0.26691849560829184,0.00411,hermite,2.67e-09,-1.12e-09,0
+servo,angle 0.5,ROS34PW2,0.001,0.26691849560829184,0.00411,quad,1.52e-08,1.14e-08,0
+servo,angle 0.5,ROS34PW2,0.001,0.26691849560829184,0.00411,own,1.13e-07,1.09e-07,0
+servo,angle 0.5,ROS34PRw,0.001,0.26691849560829184,0.00482,hermite,3.07e-09,-5.95e-10,0
+servo,angle 0.5,ROS34PRw,0.001,0.26691849560829184,0.00482,quad,1.11e-07,1.08e-07,0
+servo,angle 0.5,ROS34PRw,0.001,0.26691849560829184,0.00482,own,3.27e-07,3.23e-07,0
+servo,angle 0.5,ROS3PRL2,0.001,0.26691849560829184,0.00482,hermite,2.25e-09,-5.95e-10,0
+servo,angle 0.5,ROS3PRL2,0.001,0.26691849560829184,0.00482,quad,1.11e-07,1.08e-07,0
+servo,angle 0.5,ROS34PW3,0.001,0.26691849560829184,0.00233,hermite,-1.17e-10,-1.35e-11,0
+servo,angle 0.5,ROS34PW3,0.001,0.26691849560829184,0.00233,quad,1.22e-08,1.23e-08,0
+servo,angle 0.5,Rodas4,0.001,0.26691849560829184,0.00461,hermite,-2.02e-11,-5.52e-11,0
+servo,angle 0.5,Rodas4,0.001,0.26691849560829184,0.00461,quad,7.40e-08,7.39e-08,0
+servo,angle 0.5,Rodas4,0.001,0.26691849560829184,0.00461,own,3.60e-11,9.36e-13,0
+servo,angle 0.5,Rodas4P,0.001,0.26691849560829184,0.0037,hermite,-7.43e-11,-7.69e-11,0
+servo,angle 0.5,Rodas4P,0.001,0.26691849560829184,0.0037,quad,4.51e-08,4.51e-08,0
+servo,angle 0.5,Rodas4P,0.001,0.26691849560829184,0.0037,own,-8.09e-11,-8.34e-11,0
+servo,angle 0.5,Rodas4P2,0.001,0.26691849560829184,0.0037,hermite,-8.82e-11,-7.69e-11,0
+servo,angle 0.5,Rodas4P2,0.001,0.26691849560829184,0.0037,quad,4.51e-08,4.51e-08,0
+servo,angle 0.5,Rodas4P2,0.001,0.26691849560829184,0.0037,own,-4.29e-11,-3.16e-11,0
+servo,angle 0.5,Rodas4PW,0.001,0.26691849560829184,0.0037,hermite,-4.53e-11,-7.69e-11,0
+servo,angle 0.5,Rodas4PW,0.001,0.26691849560829184,0.0037,quad,4.51e-08,4.51e-08,0
+servo,angle 0.5,Rodas4PW,0.001,0.26691849560829184,0.0037,own,-1.90e-11,-5.05e-11,0
+servo,angle 0.5,Rodas5P,0.001,0.26691849560829184,0.00684,hermite,-1.69e-08,-9.42e-11,0
+servo,angle 0.5,Rodas5P,0.001,0.26691849560829184,0.00684,quad,1.39e-07,1.55e-07,0
+servo,angle 0.5,Rodas5P,0.001,0.26691849560829184,0.00684,own,-1.68e-08,3.09e-13,0
+servo,angle 0.5,ode23s,1.0e-6,0.26691849560829184,0.00126,hermite,9.32e-09,-2.00e-09,0
+servo,angle 0.5,ode23s,1.0e-6,0.26691849560829184,0.00126,quad,1.00e-08,-1.31e-09,0
+servo,angle 0.5,ode23s,1.0e-6,0.26691849560829184,0.00126,own,1.00e-08,-1.31e-09,0
+servo,angle 0.5,ROS2,1.0e-6,0.26691849560829184,0.000116,hermite,-2.05e-10,-1.95e-13,0
+servo,angle 0.5,ROS2,1.0e-6,0.26691849560829184,0.000116,quad,-2.04e-10,4.33e-13,0
+servo,angle 0.5,ROS2S,1.0e-6,0.26691849560829184,0.000298,hermite,-1.18e-09,-1.60e-12,0
+servo,angle 0.5,ROS2S,1.0e-6,0.26691849560829184,0.000298,quad,-1.17e-09,6.66e-12,0
+servo,angle 0.5,ROS2PR,1.0e-6,0.26691849560829184,0.000167,hermite,-3.20e-10,-5.34e-12,0
+servo,angle 0.5,ROS2PR,1.0e-6,0.26691849560829184,0.000167,quad,-3.19e-10,-4.79e-12,0
+servo,angle 0.5,Rodas23W,1.0e-6,0.26691849560829184,0.00125,hermite,9.46e-09,-1.78e-09,0
+servo,angle 0.5,Rodas23W,1.0e-6,0.26691849560829184,0.00125,quad,1.02e-08,-1.01e-09,0
+servo,angle 0.5,Rodas23W,1.0e-6,0.26691849560829184,0.00125,own,1.02e-08,-1.01e-09,0
+servo,angle 0.5,ROS3P,1.0e-6,0.26691849560829184,0.02,hermite,4.87e-05,7.56e-06,0
+servo,angle 0.5,ROS3P,1.0e-6,0.26691849560829184,0.02,quad,5.42e-05,1.31e-05,0
+servo,angle 0.5,Rodas3,1.0e-6,0.26691849560829184,0.00122,hermite,-1.21e-11,-2.33e-12,0
+servo,angle 0.5,Rodas3,1.0e-6,0.26691849560829184,0.00122,quad,1.79e-09,1.80e-09,0
+servo,angle 0.5,Rodas3P,1.0e-6,0.26691849560829184,0.00126,hermite,-1.49e-11,-5.43e-12,0
+servo,angle 0.5,Rodas3P,1.0e-6,0.26691849560829184,0.00126,quad,1.24e-09,1.25e-09,0
+servo,angle 0.5,Rodas3P,1.0e-6,0.26691849560829184,0.00126,own,-1.42e-11,-4.75e-12,0
+servo,angle 0.5,ROS34PW1a,1.0e-6,0.26691849560829184,0.02,hermite,5.79e-06,3.38e-06,0
+servo,angle 0.5,ROS34PW1a,1.0e-6,0.26691849560829184,0.02,quad,9.86e-06,7.45e-06,0
+servo,angle 0.5,ROS34PW2,1.0e-6,0.26691849560829184,0.00122,hermite,-3.17e-11,-2.84e-12,0
+servo,angle 0.5,ROS34PW2,1.0e-6,0.26691849560829184,0.00122,quad,1.77e-09,1.80e-09,0
+servo,angle 0.5,ROS34PW2,1.0e-6,0.26691849560829184,0.00122,own,5.50e-09,5.53e-09,0
+servo,angle 0.5,ROS34PRw,1.0e-6,0.26691849560829184,0.00139,hermite,-3.18e-11,-1.05e-11,0
+servo,angle 0.5,ROS34PRw,1.0e-6,0.26691849560829184,0.00139,quad,1.90e-09,1.92e-09,0
+servo,angle 0.5,ROS34PRw,1.0e-6,0.26691849560829184,0.00139,own,8.12e-09,8.14e-09,0
+servo,angle 0.5,ROS3PRL2,1.0e-6,0.26691849560829184,0.00139,hermite,-3.65e-11,-1.05e-11,0
+servo,angle 0.5,ROS3PRL2,1.0e-6,0.26691849560829184,0.00139,quad,1.89e-09,1.92e-09,0
+servo,angle 0.5,ROS34PW3,1.0e-6,0.26691849560829184,0.000854,hermite,-8.19e-13,-2.01e-13,0
+servo,angle 0.5,ROS34PW3,1.0e-6,0.26691849560829184,0.000854,quad,2.79e-10,2.80e-10,0
+servo,angle 0.5,Rodas4,1.0e-6,0.26691849560829184,0.00271,hermite,-8.23e-12,-8.01e-12,0
+servo,angle 0.5,Rodas4,1.0e-6,0.26691849560829184,0.00271,quad,1.62e-08,1.62e-08,0
+servo,angle 0.5,Rodas4,1.0e-6,0.26691849560829184,0.00271,own,-3.79e-13,-1.56e-13,0
+servo,angle 0.5,Rodas4P,1.0e-6,0.26691849560829184,0.00279,hermite,-2.01e-11,-1.92e-11,0
+servo,angle 0.5,Rodas4P,1.0e-6,0.26691849560829184,0.00279,quad,2.15e-08,2.15e-08,0
+servo,angle 0.5,Rodas4P,1.0e-6,0.26691849560829184,0.00279,own,-1.46e-11,-1.37e-11,0
+servo,angle 0.5,Rodas4P2,1.0e-6,0.26691849560829184,0.00279,hermite,-2.01e-11,-1.92e-11,0
+servo,angle 0.5,Rodas4P2,1.0e-6,0.26691849560829184,0.00279,quad,2.15e-08,2.15e-08,0
+servo,angle 0.5,Rodas4P2,1.0e-6,0.26691849560829184,0.00279,own,-4.29e-12,-3.36e-12,0
+servo,angle 0.5,Rodas4PW,1.0e-6,0.26691849560829184,0.00279,hermite,-2.01e-11,-1.92e-11,0
+servo,angle 0.5,Rodas4PW,1.0e-6,0.26691849560829184,0.00279,quad,2.15e-08,2.15e-08,0
+servo,angle 0.5,Rodas4PW,1.0e-6,0.26691849560829184,0.00279,own,-1.03e-11,-9.39e-12,0
+servo,angle 0.5,Rodas5P,1.0e-6,0.26691849560829184,0.00242,hermite,-1.34e-11,-1.32e-11,0
+servo,angle 0.5,Rodas5P,1.0e-6,0.26691849560829184,0.00242,quad,9.06e-09,9.06e-09,0
+servo,angle 0.5,Rodas5P,1.0e-6,0.26691849560829184,0.00242,own,-1.31e-13,8.03e-16,0
+H2_1e4,current 1 A,ode23s,0.001,0.020179818121446952,2.57e-05,hermite,-1.90e-07,-1.05e-09,0
+H2_1e4,current 1 A,ode23s,0.001,0.020179818121446952,2.57e-05,quad,-1.82e-07,7.28e-09,0
+H2_1e4,current 1 A,ode23s,0.001,0.020179818121446952,2.57e-05,own,-1.82e-07,7.28e-09,0
+H2_1e4,current 1 A,ROS2,0.001,0.020179818121446952,8.88e-06,hermite,-1.80e-08,-2.16e-09,0
+H2_1e4,current 1 A,ROS2,0.001,0.020179818121446952,8.88e-06,quad,-1.75e-08,-1.73e-09,0
+H2_1e4,current 1 A,ROS2S,0.001,0.020179818121446952,1.86e-05,hermite,-9.06e-08,-2.48e-08,0
+H2_1e4,current 1 A,ROS2S,0.001,0.020179818121446952,1.86e-05,quad,-8.94e-08,-2.36e-08,0
+H2_1e4,current 1 A,ROS2PR,0.001,0.020179818121446952,1.25e-05,hermite,-2.59e-08,-1.31e-09,0
+H2_1e4,current 1 A,ROS2PR,0.001,0.020179818121446952,1.25e-05,quad,-2.30e-08,1.59e-09,0
+H2_1e4,current 1 A,Rodas23W,0.001,0.020179818121446952,2.6e-05,hermite,-1.91e-07,-2.34e-08,0
+H2_1e4,current 1 A,Rodas23W,0.001,0.020179818121446952,2.6e-05,quad,-1.69e-07,-1.08e-09,0
+H2_1e4,current 1 A,Rodas23W,0.001,0.020179818121446952,2.6e-05,own,-1.68e-07,-9.68e-10,0
+H2_1e4,current 1 A,ROS3P,0.001,0.020179818121446952,0.001,hermite,-8.76e-05,-8.76e-05,2
+H2_1e4,current 1 A,ROS3P,0.001,0.020179818121446952,0.001,quad,-6.30e-05,-6.30e-05,2
+H2_1e4,current 1 A,Rodas3,0.001,0.020179818121446952,2.47e-05,hermite,-1.89e-08,-6.98e-09,0
+H2_1e4,current 1 A,Rodas3,0.001,0.020179818121446952,2.47e-05,quad,-1.44e-08,-2.48e-09,0
+H2_1e4,current 1 A,Rodas3P,0.001,0.020179818121446952,2.6e-05,hermite,-1.59e-08,-3.46e-09,0
+H2_1e4,current 1 A,Rodas3P,0.001,0.020179818121446952,2.6e-05,quad,2.32e-08,3.57e-08,0
+H2_1e4,current 1 A,Rodas3P,0.001,0.020179818121446952,2.6e-05,own,-1.42e-08,-1.82e-09,0
+H2_1e4,current 1 A,ROS34PW1a,0.001,0.020179818121446952,0.001,hermite,-8.25e-05,-8.25e-05,2
+H2_1e4,current 1 A,ROS34PW1a,0.001,0.020179818121446952,0.001,quad,1.17e-04,1.17e-04,0
+H2_1e4,current 1 A,ROS34PW2,0.001,0.020179818121446952,2.47e-05,hermite,-2.30e-08,-7.47e-09,0
+H2_1e4,current 1 A,ROS34PW2,0.001,0.020179818121446952,2.47e-05,quad,-1.03e-08,5.19e-09,0
+H2_1e4,current 1 A,ROS34PW2,0.001,0.020179818121446952,2.47e-05,own,5.06e-08,6.61e-08,0
+H2_1e4,current 1 A,ROS34PRw,0.001,0.020179818121446952,2.98e-05,hermite,-3.66e-08,-9.11e-09,0
+H2_1e4,current 1 A,ROS34PRw,0.001,0.020179818121446952,2.98e-05,quad,1.77e-08,4.52e-08,0
+H2_1e4,current 1 A,ROS34PRw,0.001,0.020179818121446952,2.98e-05,own,1.43e-07,1.70e-07,0
+H2_1e4,current 1 A,ROS3PRL2,0.001,0.020179818121446952,2.98e-05,hermite,-3.66e-08,-9.11e-09,0
+H2_1e4,current 1 A,ROS3PRL2,0.001,0.020179818121446952,2.98e-05,quad,1.77e-08,4.52e-08,0
+H2_1e4,current 1 A,ROS34PW3,0.001,0.020179818121446952,1.71e-05,hermite,-3.48e-09,-3.82e-11,0
+H2_1e4,current 1 A,ROS34PW3,0.001,0.020179818121446952,1.71e-05,quad,1.32e-09,4.76e-09,0
+H2_1e4,current 1 A,Rodas4,0.001,0.020179818121446952,5.88e-05,hermite,5.35e-09,-6.11e-10,0
+H2_1e4,current 1 A,Rodas4,0.001,0.020179818121446952,5.88e-05,quad,1.09e-07,1.03e-07,0
+H2_1e4,current 1 A,Rodas4,0.001,0.020179818121446952,5.88e-05,own,6.90e-09,9.34e-10,0
+H2_1e4,current 1 A,Rodas4P,0.001,0.020179818121446952,5.39e-05,hermite,-2.66e-09,-8.34e-09,0
+H2_1e4,current 1 A,Rodas4P,0.001,0.020179818121446952,5.39e-05,quad,1.11e-07,1.05e-07,0
+H2_1e4,current 1 A,Rodas4P,0.001,0.020179818121446952,5.39e-05,own,-1.53e-08,-2.10e-08,0
+H2_1e4,current 1 A,Rodas4P2,0.001,0.020179818121446952,5.39e-05,hermite,-2.66e-09,-8.34e-09,0
+H2_1e4,current 1 A,Rodas4P2,0.001,0.020179818121446952,5.39e-05,quad,1.11e-07,1.05e-07,0
+H2_1e4,current 1 A,Rodas4P2,0.001,0.020179818121446952,5.39e-05,own,4.43e-10,-5.24e-09,0
+H2_1e4,current 1 A,Rodas4PW,0.001,0.020179818121446952,5.39e-05,hermite,-2.66e-09,-8.34e-09,0
+H2_1e4,current 1 A,Rodas4PW,0.001,0.020179818121446952,5.39e-05,quad,1.11e-07,1.05e-07,0
+H2_1e4,current 1 A,Rodas4PW,0.001,0.020179818121446952,5.39e-05,own,-9.01e-10,-6.59e-09,0
+H2_1e4,current 1 A,Rodas5P,0.001,0.020179818121446952,0.000139,hermite,-7.57e-08,-7.51e-08,1
+H2_1e4,current 1 A,Rodas5P,0.001,0.020179818121446952,0.000139,quad,2.30e-06,2.30e-06,0
+H2_1e4,current 1 A,Rodas5P,0.001,0.020179818121446952,0.000139,own,8.07e-09,8.70e-09,0
+H2_1e4,current 1 A,ode23s,1.0e-6,0.020179818121446952,3.36e-06,hermite,-3.11e-09,-4.53e-12,0
+H2_1e4,current 1 A,ode23s,1.0e-6,0.020179818121446952,3.36e-06,quad,-3.08e-09,2.22e-11,0
+H2_1e4,current 1 A,ode23s,1.0e-6,0.020179818121446952,3.36e-06,own,-3.08e-09,2.22e-11,0
+H2_1e4,current 1 A,ROS2,1.0e-6,0.020179818121446952,3.44e-07,hermite,-2.54e-11,-1.43e-13,0
+H2_1e4,current 1 A,ROS2,1.0e-6,0.020179818121446952,3.44e-07,quad,-2.54e-11,-1.29e-13,0
+H2_1e4,current 1 A,ROS2S,1.0e-6,0.020179818121446952,9.14e-07,hermite,-1.80e-10,-2.29e-12,0
+H2_1e4,current 1 A,ROS2S,1.0e-6,0.020179818121446952,9.14e-07,quad,-1.79e-10,-1.79e-12,0
+H2_1e4,current 1 A,ROS2PR,1.0e-6,0.020179818121446952,5.04e-07,hermite,-4.22e-11,-3.06e-13,0
+H2_1e4,current 1 A,ROS2PR,1.0e-6,0.020179818121446952,5.04e-07,quad,-4.21e-11,-2.11e-13,0
+H2_1e4,current 1 A,Rodas23W,1.0e-6,0.020179818121446952,3.47e-06,hermite,-3.04e-09,-4.61e-11,0
+H2_1e4,current 1 A,Rodas23W,1.0e-6,0.020179818121446952,3.47e-06,quad,-2.98e-09,1.09e-11,0
+H2_1e4,current 1 A,Rodas23W,1.0e-6,0.020179818121446952,3.47e-06,own,-2.98e-09,1.09e-11,0
+H2_1e4,current 1 A,ROS3P,1.0e-6,0.020179818121446952,0.001,hermite,-8.76e-05,-8.76e-05,2
+H2_1e4,current 1 A,ROS3P,1.0e-6,0.020179818121446952,0.001,quad,-6.30e-05,-6.30e-05,2
+H2_1e4,current 1 A,Rodas3,1.0e-6,0.020179818121446952,3.34e-06,hermite,-4.04e-11,-2.14e-12,0
+H2_1e4,current 1 A,Rodas3,1.0e-6,0.020179818121446952,3.34e-06,quad,8.22e-12,4.64e-11,0
+H2_1e4,current 1 A,Rodas3P,1.0e-6,0.020179818121446952,3.47e-06,hermite,-3.59e-11,-1.03e-12,0
+H2_1e4,current 1 A,Rodas3P,1.0e-6,0.020179818121446952,3.47e-06,quad,6.62e-11,1.01e-10,0
+H2_1e4,current 1 A,Rodas3P,1.0e-6,0.020179818121446952,3.47e-06,own,-3.53e-11,-4.03e-13,0
+H2_1e4,current 1 A,ROS34PW1a,1.0e-6,0.020179818121446952,0.001,hermite,-8.25e-05,-8.25e-05,2
+H2_1e4,current 1 A,ROS34PW1a,1.0e-6,0.020179818121446952,0.001,quad,1.17e-04,1.17e-04,0
+H2_1e4,current 1 A,ROS34PW2,1.0e-6,0.020179818121446952,3.4e-06,hermite,-5.08e-11,-1.33e-14,0
+H2_1e4,current 1 A,ROS34PW2,1.0e-6,0.020179818121446952,3.4e-06,quad,-3.27e-11,1.81e-11,0
+H2_1e4,current 1 A,ROS34PW2,1.0e-6,0.020179818121446952,3.4e-06,own,-6.57e-12,4.42e-11,0
+H2_1e4,current 1 A,ROS34PRw,1.0e-6,0.020179818121446952,4.14e-06,hermite,-9.45e-11,-7.18e-12,0
+H2_1e4,current 1 A,ROS34PRw,1.0e-6,0.020179818121446952,4.14e-06,quad,-6.88e-11,1.86e-11,0
+H2_1e4,current 1 A,ROS34PRw,1.0e-6,0.020179818121446952,4.14e-06,own,1.56e-10,2.43e-10,0
+H2_1e4,current 1 A,ROS3PRL2,1.0e-6,0.020179818121446952,4.14e-06,hermite,-9.45e-11,-7.18e-12,0
+H2_1e4,current 1 A,ROS3PRL2,1.0e-6,0.020179818121446952,4.14e-06,quad,-6.88e-11,1.86e-11,0
+H2_1e4,current 1 A,ROS34PW3,1.0e-6,0.020179818121446952,1.91e-06,hermite,-8.86e-13,-4.15e-14,0
+H2_1e4,current 1 A,ROS34PW3,1.0e-6,0.020179818121446952,1.91e-06,quad,-4.57e-13,3.87e-13,0
+H2_1e4,current 1 A,Rodas4,1.0e-6,0.020179818121446952,1.13e-05,hermite,-2.89e-12,-8.39e-12,0
+H2_1e4,current 1 A,Rodas4,1.0e-6,0.020179818121446952,1.13e-05,quad,2.28e-09,2.27e-09,0
+H2_1e4,current 1 A,Rodas4,1.0e-6,0.020179818121446952,1.13e-05,own,6.33e-12,8.25e-13,0
+H2_1e4,current 1 A,Rodas4P,1.0e-6,0.020179818121446952,1.15e-05,hermite,-1.12e-11,-1.78e-11,0
+H2_1e4,current 1 A,Rodas4P,1.0e-6,0.020179818121446952,1.15e-05,quad,8.35e-10,8.29e-10,0
+H2_1e4,current 1 A,Rodas4P,1.0e-6,0.020179818121446952,1.15e-05,own,-3.73e-11,-4.39e-11,0
+H2_1e4,current 1 A,Rodas4P2,1.0e-6,0.020179818121446952,1.15e-05,hermite,-1.12e-11,-1.78e-11,0
+H2_1e4,current 1 A,Rodas4P2,1.0e-6,0.020179818121446952,1.15e-05,quad,8.35e-10,8.29e-10,0
+H2_1e4,current 1 A,Rodas4P2,1.0e-6,0.020179818121446952,1.15e-05,own,-3.80e-12,-1.04e-11,0
+H2_1e4,current 1 A,Rodas4PW,1.0e-6,0.020179818121446952,1.15e-05,hermite,-1.12e-11,-1.78e-11,0
+H2_1e4,current 1 A,Rodas4PW,1.0e-6,0.020179818121446952,1.15e-05,quad,8.35e-10,8.29e-10,0
+H2_1e4,current 1 A,Rodas4PW,1.0e-6,0.020179818121446952,1.15e-05,own,-8.43e-12,-1.50e-11,0
+H2_1e4,current 1 A,Rodas5P,1.0e-6,0.020179818121446952,2.85e-05,hermite,-9.76e-10,-9.76e-10,0
+H2_1e4,current 1 A,Rodas5P,1.0e-6,0.020179818121446952,2.85e-05,quad,5.13e-08,5.13e-08,0
+H2_1e4,current 1 A,Rodas5P,1.0e-6,0.020179818121446952,2.85e-05,own,-3.82e-12,-4.00e-12,0
+H5_1e4,current 0.7,ode23s,0.001,0.6100736610919948,8.2e-05,hermite,-2.97e-06,-2.97e-06,0
+H5_1e4,current 0.7,ode23s,0.001,0.6100736610919948,8.2e-05,quad,-2.85e-06,-2.85e-06,0
+H5_1e4,current 0.7,ode23s,0.001,0.6100736610919948,8.2e-05,own,-2.84e-06,-2.84e-06,0
+H5_1e4,current 0.7,ROS2,0.001,0.6100736610919948,2.8e-05,hermite,-2.76e-07,-7.22e-08,0
+H5_1e4,current 0.7,ROS2,0.001,0.6100736610919948,2.8e-05,quad,-2.59e-07,-5.51e-08,0
+H5_1e4,current 0.7,ROS2S,0.001,0.6100736610919948,9.62e-05,hermite,-3.97e-06,-3.97e-06,0
+H5_1e4,current 0.7,ROS2S,0.001,0.6100736610919948,9.62e-05,quad,-3.36e-06,-3.36e-06,0
+H5_1e4,current 0.7,ROS2PR,0.001,0.6100736610919948,4.29e-05,hermite,-6.20e-07,-2.17e-07,0
+H5_1e4,current 0.7,ROS2PR,0.001,0.6100736610919948,4.29e-05,quad,-5.35e-07,-1.32e-07,0
+H5_1e4,current 0.7,Rodas23W,0.001,0.6100736610919948,0.000112,hermite,-4.87e-06,-4.87e-06,0
+H5_1e4,current 0.7,Rodas23W,0.001,0.6100736610919948,0.000112,quad,-3.35e-06,-3.35e-06,0
+H5_1e4,current 0.7,Rodas23W,0.001,0.6100736610919948,0.000112,own,-3.37e-06,-3.37e-06,0
+H5_1e4,current 0.7,ROS3P,0.001,0.6100736610919948,0.01,hermite,-5.39e-05,-2.48e-06,10
+H5_1e4,current 0.7,ROS3P,0.001,0.6100736610919948,0.01,quad,-4.70e-05,4.32e-06,10
+H5_1e4,current 0.7,Rodas3,0.001,0.6100736610919948,0.000145,hermite,-4.13e-06,-4.13e-06,0
+H5_1e4,current 0.7,Rodas3,0.001,0.6100736610919948,0.000145,quad,1.76e-06,1.76e-06,0
+H5_1e4,current 0.7,Rodas3P,0.001,0.6100736610919948,0.000108,hermite,-1.47e-06,-1.47e-06,0
+H5_1e4,current 0.7,Rodas3P,0.001,0.6100736610919948,0.000108,quad,4.44e-07,4.44e-07,0
+H5_1e4,current 0.7,Rodas3P,0.001,0.6100736610919948,0.000108,own,-1.41e-06,-1.41e-06,0
+H5_1e4,current 0.7,ROS34PW1a,0.001,0.6100736610919948,0.000192,hermite,-6.40e-06,-6.40e-06,0
+H5_1e4,current 0.7,ROS34PW1a,0.001,0.6100736610919948,0.000192,quad,6.05e-06,6.05e-06,0
+H5_1e4,current 0.7,ROS34PW2,0.001,0.6100736610919948,0.000105,hermite,-2.20e-06,-2.20e-06,0
+H5_1e4,current 0.7,ROS34PW2,0.001,0.6100736610919948,0.000105,quad,-6.39e-07,-6.39e-07,0
+H5_1e4,current 0.7,ROS34PW2,0.001,0.6100736610919948,0.000105,own,3.29e-06,3.29e-06,0
+H5_1e4,current 0.7,ROS34PRw,0.001,0.6100736610919948,0.000141,hermite,-3.99e-06,-3.99e-06,0
+H5_1e4,current 0.7,ROS34PRw,0.001,0.6100736610919948,0.000141,quad,1.36e-06,1.36e-06,0
+H5_1e4,current 0.7,ROS34PRw,0.001,0.6100736610919948,0.000141,own,9.81e-06,9.81e-06,0
+H5_1e4,current 0.7,ROS3PRL2,0.001,0.6100736610919948,0.000154,hermite,-4.73e-06,-4.73e-06,0
+H5_1e4,current 0.7,ROS3PRL2,0.001,0.6100736610919948,0.000154,quad,2.19e-06,2.19e-06,0
+H5_1e4,current 0.7,ROS34PW3,0.001,0.6100736610919948,6.57e-05,hermite,-1.15e-06,-1.04e-12,0
+H5_1e4,current 0.7,ROS34PW3,0.001,0.6100736610919948,6.57e-05,quad,-1.15e-06,2.32e-09,0
+H5_1e4,current 0.7,Rodas4,0.001,0.6100736610919948,0.00025,hermite,-5.21e-06,-5.21e-06,0
+H5_1e4,current 0.7,Rodas4,0.001,0.6100736610919948,0.00025,quad,3.03e-05,3.03e-05,0
+H5_1e4,current 0.7,Rodas4,0.001,0.6100736610919948,0.00025,own,-1.94e-06,-1.94e-06,0
+H5_1e4,current 0.7,Rodas4P,0.001,0.6100736610919948,0.000238,hermite,-4.69e-06,-4.69e-06,0
+H5_1e4,current 0.7,Rodas4P,0.001,0.6100736610919948,0.000238,quad,2.73e-05,2.73e-05,0
+H5_1e4,current 0.7,Rodas4P,0.001,0.6100736610919948,0.000238,own,-3.10e-06,-3.10e-06,0
+H5_1e4,current 0.7,Rodas4P2,0.001,0.6100736610919948,0.000244,hermite,-4.92e-06,-4.92e-06,0
+H5_1e4,current 0.7,Rodas4P2,0.001,0.6100736610919948,0.000244,quad,2.89e-05,2.89e-05,0
+H5_1e4,current 0.7,Rodas4P2,0.001,0.6100736610919948,0.000244,own,-1.88e-06,-1.88e-06,0
+H5_1e4,current 0.7,Rodas4PW,0.001,0.6100736610919948,0.000333,hermite,-8.02e-06,-8.02e-06,0
+H5_1e4,current 0.7,Rodas4PW,0.001,0.6100736610919948,0.000333,quad,5.96e-05,5.96e-05,0
+H5_1e4,current 0.7,Rodas4PW,0.001,0.6100736610919948,0.000333,own,-1.62e-06,-1.62e-06,0
+H5_1e4,current 0.7,Rodas5P,0.001,0.6100736610919948,0.00037,hermite,-1.02e-05,-1.02e-05,0
+H5_1e4,current 0.7,Rodas5P,0.001,0.6100736610919948,0.00037,quad,5.68e-05,5.68e-05,0
+H5_1e4,current 0.7,Rodas5P,0.001,0.6100736610919948,0.00037,own,-2.82e-07,-2.82e-07,0
+H5_1e4,current 0.7,ode23s,1.0e-6,0.6100736610919948,6.31e-06,hermite,-1.35e-08,-9.55e-12,0
+H5_1e4,current 0.7,ode23s,1.0e-6,0.6100736610919948,6.31e-06,quad,-1.34e-08,1.46e-10,0
+H5_1e4,current 0.7,ode23s,1.0e-6,0.6100736610919948,6.31e-06,own,-1.36e-08,-1.07e-10,0
+H5_1e4,current 0.7,ROS2,1.0e-6,0.6100736610919948,9.09e-07,hermite,-2.00e-10,7.05e-12,0
+H5_1e4,current 0.7,ROS2,1.0e-6,0.6100736610919948,9.09e-07,quad,-1.99e-10,7.63e-12,0
+H5_1e4,current 0.7,ROS2S,1.0e-6,0.6100736610919948,2.39e-06,hermite,-1.49e-09,4.03e-13,0
+H5_1e4,current 0.7,ROS2S,1.0e-6,0.6100736610919948,2.39e-06,quad,-1.48e-09,5.63e-12,0
+H5_1e4,current 0.7,ROS2PR,1.0e-6,0.6100736610919948,1.33e-06,hermite,-3.47e-10,-5.10e-12,0
+H5_1e4,current 0.7,ROS2PR,1.0e-6,0.6100736610919948,1.33e-06,quad,-3.47e-10,-5.05e-12,0
+H5_1e4,current 0.7,Rodas23W,1.0e-6,0.6100736610919948,6.52e-06,hermite,-1.35e-08,-5.75e-10,0
+H5_1e4,current 0.7,Rodas23W,1.0e-6,0.6100736610919948,6.52e-06,quad,-1.33e-08,-3.42e-10,0
+H5_1e4,current 0.7,Rodas23W,1.0e-6,0.6100736610919948,6.52e-06,own,-1.33e-08,-3.49e-10,0
+H5_1e4,current 0.7,ROS3P,1.0e-6,0.6100736610919948,0.00333,hermite,-9.93e-03,-3.19e-03,8
+H5_1e4,current 0.7,ROS3P,1.0e-6,0.6100736610919948,0.00333,quad,-9.88e-03,-3.14e-03,7
+H5_1e4,current 0.7,Rodas3,1.0e-6,0.6100736610919948,6.33e-06,hermite,-3.13e-10,1.32e-10,0
+H5_1e4,current 0.7,Rodas3,1.0e-6,0.6100736610919948,6.33e-06,quad,-2.45e-10,2.00e-10,0
+H5_1e4,current 0.7,Rodas3P,1.0e-6,0.6100736610919948,6.52e-06,hermite,8.93e-10,1.29e-09,0
+H5_1e4,current 0.7,Rodas3P,1.0e-6,0.6100736610919948,6.52e-06,quad,1.79e-09,2.19e-09,0
+H5_1e4,current 0.7,Rodas3P,1.0e-6,0.6100736610919948,6.52e-06,own,2.89e-10,6.90e-10,0
+H5_1e4,current 0.7,ROS34PW1a,1.0e-6,0.6100736610919948,1.52e-06,hermite,-6.91e-09,7.81e-12,0
+H5_1e4,current 0.7,ROS34PW1a,1.0e-6,0.6100736610919948,1.52e-06,quad,-6.90e-09,1.92e-11,0
+H5_1e4,current 0.7,ROS34PW2,1.0e-6,0.6100736610919948,6.34e-06,hermite,-3.34e-10,2.12e-10,0
+H5_1e4,current 0.7,ROS34PW2,1.0e-6,0.6100736610919948,6.34e-06,quad,-2.57e-10,2.90e-10,0
+H5_1e4,current 0.7,ROS34PW2,1.0e-6,0.6100736610919948,6.34e-06,own,6.68e-10,1.22e-09,0
+H5_1e4,current 0.7,ROS34PRw,1.0e-6,0.6100736610919948,7.99e-06,hermite,-9.42e-10,2.03e-10,0
+H5_1e4,current 0.7,ROS34PRw,1.0e-6,0.6100736610919948,7.99e-06,quad,3.83e-10,1.53e-09,0
+H5_1e4,current 0.7,ROS34PRw,1.0e-6,0.6100736610919948,7.99e-06,own,3.20e-09,4.34e-09,0
+H5_1e4,current 0.7,ROS3PRL2,1.0e-6,0.6100736610919948,7.99e-06,hermite,-9.00e-10,2.45e-10,0
+H5_1e4,current 0.7,ROS3PRL2,1.0e-6,0.6100736610919948,7.99e-06,quad,4.67e-10,1.61e-09,0
+H5_1e4,current 0.7,ROS34PW3,1.0e-6,0.6100736610919948,3.8e-06,hermite,-1.48e-11,4.25e-12,0
+H5_1e4,current 0.7,ROS34PW3,1.0e-6,0.6100736610919948,3.8e-06,quad,-9.35e-12,9.71e-12,0
+H5_1e4,current 0.7,Rodas4,1.0e-6,0.6100736610919948,2.16e-05,hermite,5.04e-10,3.24e-10,0
+H5_1e4,current 0.7,Rodas4,1.0e-6,0.6100736610919948,2.16e-05,quad,2.82e-08,2.80e-08,0
+H5_1e4,current 0.7,Rodas4,1.0e-6,0.6100736610919948,2.16e-05,own,1.06e-10,-7.34e-11,0
+H5_1e4,current 0.7,Rodas4P,1.0e-6,0.6100736610919948,2.3e-05,hermite,5.19e-10,2.47e-10,0
+H5_1e4,current 0.7,Rodas4P,1.0e-6,0.6100736610919948,2.3e-05,quad,2.38e-08,2.35e-08,0
+H5_1e4,current 0.7,Rodas4P,1.0e-6,0.6100736610919948,2.3e-05,own,1.37e-10,-1.35e-10,0
+H5_1e4,current 0.7,Rodas4P2,1.0e-6,0.6100736610919948,2.3e-05,hermite,5.74e-10,3.04e-10,0
+H5_1e4,current 0.7,Rodas4P2,1.0e-6,0.6100736610919948,2.3e-05,quad,2.45e-08,2.43e-08,0
+H5_1e4,current 0.7,Rodas4P2,1.0e-6,0.6100736610919948,2.3e-05,own,3.63e-10,9.28e-11,0
+H5_1e4,current 0.7,Rodas4PW,1.0e-6,0.6100736610919948,2.31e-05,hermite,5.31e-10,2.50e-10,0
+H5_1e4,current 0.7,Rodas4PW,1.0e-6,0.6100736610919948,2.31e-05,quad,2.19e-08,2.17e-08,0
+H5_1e4,current 0.7,Rodas4PW,1.0e-6,0.6100736610919948,2.31e-05,own,6.41e-10,3.60e-10,0
+H5_1e4,current 0.7,Rodas5P,1.0e-6,0.6100736610919948,3.75e-05,hermite,-5.85e-09,-5.86e-09,0
+H5_1e4,current 0.7,Rodas5P,1.0e-6,0.6100736610919948,3.75e-05,quad,9.67e-08,9.67e-08,0
+H5_1e4,current 0.7,Rodas5P,1.0e-6,0.6100736610919948,3.75e-05,own,7.92e-10,7.84e-10,0
+vdp,x1=0,ode23s,0.001,807.0847408156994,0.000114,hermite,6.11e-02,-2.56e-08,0
+vdp,x1=0,ode23s,0.001,807.0847408156994,0.000114,quad,6.11e-02,-7.86e-09,0
+vdp,x1=0,ode23s,0.001,807.0847408156994,0.000114,own,6.11e-02,-7.86e-09,0
+vdp,x1=0,ROS2,0.001,807.0847408156994,4.77e-06,hermite,-4.61e-02,-7.61e-15,0
+vdp,x1=0,ROS2,0.001,807.0847408156994,4.77e-06,quad,-4.61e-02,2.07e-13,0
+vdp,x1=0,ROS2S,0.001,807.0847408156994,2.78e-05,hermite,-7.13e-01,-1.16e-10,0
+vdp,x1=0,ROS2S,0.001,807.0847408156994,2.78e-05,quad,-7.13e-01,1.35e-10,0
+vdp,x1=0,ROS2PR,0.001,807.0847408156994,9.44e-06,hermite,-1.74e-01,-2.86e-13,0
+vdp,x1=0,ROS2PR,0.001,807.0847408156994,9.44e-06,quad,-1.74e-01,4.44e-12,0
+vdp,x1=0,Rodas23W,0.001,807.0847408156994,0.000114,hermite,-1.79e+00,-4.71e-08,0
+vdp,x1=0,Rodas23W,0.001,807.0847408156994,0.000114,quad,-1.79e+00,-4.14e-08,0
+vdp,x1=0,Rodas23W,0.001,807.0847408156994,0.000114,own,-1.79e+00,-4.14e-08,0
+vdp,x1=0,ROS3P,0.001,807.0847408156994,0.000143,hermite,2.52e-02,3.27e-09,0
+vdp,x1=0,ROS3P,0.001,807.0847408156994,0.000143,quad,2.52e-02,6.49e-08,0
+vdp,x1=0,Rodas3,0.001,807.0847408156994,9.9e-05,hermite,-1.41e-01,6.07e-10,0
+vdp,x1=0,Rodas3,0.001,807.0847408156994,9.9e-05,quad,-1.41e-01,2.52e-08,0
+vdp,x1=0,Rodas3P,0.001,807.0847408156994,0.000126,hermite,-1.91e+00,2.67e-10,0
+vdp,x1=0,Rodas3P,0.001,807.0847408156994,0.000126,quad,-1.91e+00,3.92e-08,0
+vdp,x1=0,Rodas3P,0.001,807.0847408156994,0.000126,own,-1.91e+00,-7.05e-10,0
+vdp,x1=0,ROS34PW1a,0.001,807.0847408156994,7.62e-05,hermite,-1.95e-03,-2.57e-11,0
+vdp,x1=0,ROS34PW1a,0.001,807.0847408156994,7.62e-05,quad,-1.95e-03,8.90e-09,0
+vdp,x1=0,ROS34PW2,0.001,807.0847408156994,0.000134,hermite,-1.16e-02,-1.27e-10,0
+vdp,x1=0,ROS34PW2,0.001,807.0847408156994,0.000134,quad,-1.16e-02,5.08e-08,0
+vdp,x1=0,ROS34PW2,0.001,807.0847408156994,0.000134,own,-1.16e-02,1.41e-07,0
+vdp,x1=0,ROS34PRw,0.001,807.0847408156994,0.000191,hermite,-2.26e-02,-2.27e-09,0
+vdp,x1=0,ROS34PRw,0.001,807.0847408156994,0.000191,quad,-2.26e-02,1.64e-07,0
+vdp,x1=0,ROS34PRw,0.001,807.0847408156994,0.000191,own,-2.26e-02,4.87e-07,0
+vdp,x1=0,ROS3PRL2,0.001,807.0847408156994,0.000147,hermite,-4.76e-01,2.95e-10,0
+vdp,x1=0,ROS3PRL2,0.001,807.0847408156994,0.000147,quad,-4.76e-01,3.69e-08,0
+vdp,x1=0,ROS34PW3,0.001,807.0847408156994,5.64e-05,hermite,2.32e-02,2.90e-12,0
+vdp,x1=0,ROS34PW3,0.001,807.0847408156994,5.64e-05,quad,2.32e-02,4.02e-09,0
+vdp,x1=0,Rodas4,0.001,807.0847408156994,0.00031,hermite,-2.05e-02,-5.21e-09,0
+vdp,x1=0,Rodas4,0.001,807.0847408156994,0.00031,quad,-2.05e-02,6.09e-07,0
+vdp,x1=0,Rodas4,0.001,807.0847408156994,0.00031,own,-2.05e-02,-1.31e-08,0
+vdp,x1=0,Rodas4P,0.001,807.0847408156994,0.000382,hermite,-2.56e-02,-1.95e-08,0
+vdp,x1=0,Rodas4P,0.001,807.0847408156994,0.000382,quad,-2.56e-02,1.21e-06,0
+vdp,x1=0,Rodas4P,0.001,807.0847408156994,0.000382,own,-2.56e-02,-1.31e-08,0
+vdp,x1=0,Rodas4P2,0.001,807.0847408156994,0.000385,hermite,-2.04e-02,-7.26e-09,0
+vdp,x1=0,Rodas4P2,0.001,807.0847408156994,0.000385,quad,-2.04e-02,1.10e-06,0
+vdp,x1=0,Rodas4P2,0.001,807.0847408156994,0.000385,own,-2.04e-02,-3.84e-08,0
+vdp,x1=0,Rodas4PW,0.001,807.0847408156994,0.000265,hermite,6.22e-03,-1.80e-09,0
+vdp,x1=0,Rodas4PW,0.001,807.0847408156994,0.000265,quad,6.22e-03,4.34e-07,0
+vdp,x1=0,Rodas4PW,0.001,807.0847408156994,0.000265,own,6.22e-03,4.20e-09,0
+vdp,x1=0,Rodas5P,0.001,807.0847408156994,0.000336,hermite,-1.91e-02,-8.47e-10,0
+vdp,x1=0,Rodas5P,0.001,807.0847408156994,0.000336,quad,-1.91e-02,8.75e-07,0
+vdp,x1=0,Rodas5P,0.001,807.0847408156994,0.000336,own,-1.91e-02,7.18e-09,0
+vdp,x1=0,ode23s,1.0e-6,807.0847408156994,4.77e-06,hermite,4.24e-05,-4.39e-12,0
+vdp,x1=0,ode23s,1.0e-6,807.0847408156994,4.77e-06,quad,4.24e-05,-4.37e-12,0
+vdp,x1=0,ode23s,1.0e-6,807.0847408156994,4.77e-06,own,4.24e-05,-4.37e-12,0
+vdp,x1=0,ROS2,1.0e-6,807.0847408156994,6.46e-08,hermite,-4.91e-05,-4.77e-18,0
+vdp,x1=0,ROS2,1.0e-6,807.0847408156994,6.46e-08,quad,-4.91e-05,-1.66e-18,0
+vdp,x1=0,ROS2S,1.0e-6,807.0847408156994,2e-07,hermite,-1.14e-03,-2.83e-16,0
+vdp,x1=0,ROS2S,1.0e-6,807.0847408156994,2e-07,quad,-1.14e-03,-2.56e-16,0
+vdp,x1=0,ROS2PR,1.0e-6,807.0847408156994,9.9e-08,hermite,-3.60e-04,-2.29e-17,0
+vdp,x1=0,ROS2PR,1.0e-6,807.0847408156994,9.9e-08,quad,-3.60e-04,-1.57e-17,0
+vdp,x1=0,Rodas23W,1.0e-6,807.0847408156994,4.67e-06,hermite,-3.32e-02,-3.35e-12,0
+vdp,x1=0,Rodas23W,1.0e-6,807.0847408156994,4.67e-06,quad,-3.32e-02,-3.02e-12,0
+vdp,x1=0,Rodas23W,1.0e-6,807.0847408156994,4.67e-06,own,-3.32e-02,-3.02e-12,0
+vdp,x1=0,ROS3P,1.0e-6,807.0847408156994,1.46e-05,hermite,6.65e-07,3.63e-13,0
+vdp,x1=0,ROS3P,1.0e-6,807.0847408156994,1.46e-05,quad,6.65e-07,4.72e-11,0
+vdp,x1=0,Rodas3,1.0e-6,807.0847408156994,4.29e-06,hermite,-1.86e-04,5.89e-15,0
+vdp,x1=0,Rodas3,1.0e-6,807.0847408156994,4.29e-06,quad,-1.86e-04,7.25e-13,0
+vdp,x1=0,Rodas3P,1.0e-6,807.0847408156994,4.64e-06,hermite,-3.47e-03,1.17e-15,0
+vdp,x1=0,Rodas3P,1.0e-6,807.0847408156994,4.64e-06,quad,-3.47e-03,6.72e-13,0
+vdp,x1=0,Rodas3P,1.0e-6,807.0847408156994,4.64e-06,own,-3.47e-03,1.19e-15,0
+vdp,x1=0,ROS34PW1a,1.0e-6,807.0847408156994,6.69e-06,hermite,-5.39e-08,5.51e-16,0
+vdp,x1=0,ROS34PW1a,1.0e-6,807.0847408156994,6.69e-06,quad,-5.38e-08,6.16e-12,0
+vdp,x1=0,ROS34PW2,1.0e-6,807.0847408156994,4.55e-06,hermite,-6.92e-05,5.05e-16,0
+vdp,x1=0,ROS34PW2,1.0e-6,807.0847408156994,4.55e-06,quad,-6.92e-05,2.28e-12,0
+vdp,x1=0,ROS34PW2,1.0e-6,807.0847408156994,4.55e-06,own,-6.92e-05,7.57e-12,0
+vdp,x1=0,ROS34PRw,1.0e-6,807.0847408156994,6.18e-06,hermite,-2.60e-07,4.25e-15,0
+vdp,x1=0,ROS34PRw,1.0e-6,807.0847408156994,6.18e-06,quad,-2.60e-07,8.60e-13,0
+vdp,x1=0,ROS34PRw,1.0e-6,807.0847408156994,6.18e-06,own,-2.60e-07,8.45e-12,0
+vdp,x1=0,ROS3PRL2,1.0e-6,807.0847408156994,6.04e-06,hermite,-2.67e-05,1.15e-15,0
+vdp,x1=0,ROS3PRL2,1.0e-6,807.0847408156994,6.04e-06,quad,-2.67e-05,5.44e-12,0
+vdp,x1=0,ROS34PW3,1.0e-6,807.0847408156994,2.28e-06,hermite,1.76e-06,3.24e-18,0
+vdp,x1=0,ROS34PW3,1.0e-6,807.0847408156994,2.28e-06,quad,1.76e-06,2.60e-13,0
+vdp,x1=0,Rodas4,1.0e-6,807.0847408156994,4.84e-05,hermite,-3.37e-05,1.34e-12,0
+vdp,x1=0,Rodas4,1.0e-6,807.0847408156994,4.84e-05,quad,-3.37e-05,1.27e-09,0
+vdp,x1=0,Rodas4,1.0e-6,807.0847408156994,4.84e-05,own,-3.37e-05,-1.51e-11,0
+vdp,x1=0,Rodas4P,1.0e-6,807.0847408156994,6.37e-05,hermite,-4.20e-05,1.89e-12,0
+vdp,x1=0,Rodas4P,1.0e-6,807.0847408156994,6.37e-05,quad,-4.20e-05,6.37e-09,0
+vdp,x1=0,Rodas4P,1.0e-6,807.0847408156994,6.37e-05,own,-4.20e-05,1.67e-12,0
+vdp,x1=0,Rodas4P2,1.0e-6,807.0847408156994,6.36e-05,hermite,-3.73e-05,1.11e-12,0
+vdp,x1=0,Rodas4P2,1.0e-6,807.0847408156994,6.36e-05,quad,-3.73e-05,6.29e-09,0
+vdp,x1=0,Rodas4P2,1.0e-6,807.0847408156994,6.36e-05,own,-3.73e-05,-1.47e-12,0
+vdp,x1=0,Rodas4PW,1.0e-6,807.0847408156994,5.51e-05,hermite,4.48e-07,1.22e-12,0
+vdp,x1=0,Rodas4PW,1.0e-6,807.0847408156994,5.51e-05,quad,4.52e-07,4.13e-09,0
+vdp,x1=0,Rodas4PW,1.0e-6,807.0847408156994,5.51e-05,own,4.48e-07,1.55e-12,0
+vdp,x1=0,Rodas5P,1.0e-6,807.0847408156994,7.86e-05,hermite,-9.74e-06,-2.62e-13,0
+vdp,x1=0,Rodas5P,1.0e-6,807.0847408156994,7.86e-05,quad,-9.74e-06,4.52e-09,0
+vdp,x1=0,Rodas5P,1.0e-6,807.0847408156994,7.86e-05,own,-9.74e-06,-1.72e-12,0

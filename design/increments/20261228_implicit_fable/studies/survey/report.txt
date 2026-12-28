@@ -1,0 +1,196 @@
+# Survey of stiff method families: report
+
+Everything is in `/Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/survey/`, written `S/` below. I touched nothing in the worktree. `S/results.csv` holds 7,634 rows, one per scenario, method and tolerance.
+
+## The short reading
+
+- **The Rodas-type Rosenbrock methods of order 4 and 5 are the cheapest one-step family** at the default tolerance, with a Jacobian (J) priced at 1 or 5 evaluations. RadauIIA5 matches them, and leads at 1e-6.
+- **Order matters even at 1e-3.** The order-2 stiff methods (Rosenbrock23, TRBDF2) cost 3 to 5 times the best. They miss the tolerance by about 40 times on lightly damped modes.
+- **Newton methods win only when they reuse J.** That happens when a J costs about 20 evaluations, or when ticks are so dense that one step fills a tick.
+- **Break-even against explicit methods** sits at (fast rate × tick period) of about 20 to 30 with J at 5 evaluations.
+- **At 50 to 100 states a dense LU dominates.** With bare-loop models, BS3 and DP5 beat every stiff method there, even at a fast pole of 1e4 rad/s.
+
+## Two defects in the laboratory
+
+1. **OrdinaryDiffEqSDIRK 2.11.4 mis-scales its smoothed error estimate.**
+   - It applies `W⁻¹` with `W = J − I/(γh)` but omits the factor `1/(γh)`, so the estimate depends on the unit of time.
+   - With time in seconds and steps near 10 ms, TRBDF2, Kvaerno and KenCarp took one step per tick. They landed 20 to 1,300 times above tolerance.
+   - `S/estcheck.jl` shows it: the same problem takes 26, 5 or 136 steps when only the time unit changes.
+   - I patched a private copy, `S/patched/OrdinaryDiffEqSDIRK`. All diagonally implicit rows use the patch.
+   - `S/unitcheck.txt`: every one-step method now takes the same steps in any time unit.
+   - **Any earlier comparison that used these methods unpatched is suspect.**
+2. **QNDF restarts at order 1 after a discontinuity but keeps its old order variable.** My tick callback resets it.
+
+## Set-up and checks
+
+- **Models:** `S/models.jl`, `S/models.txt` (computed eigenvalues included). H3 uses the kinked `max(0,·)` contact with no event. An event variant is under question 3.
+- **Ticks** (`S/restart_check.txt`): over the first second of H1, all 34 methods tried hit 49 of 49 ticks and evaluated `f!` anew at each.
+- **Step proposal:** the installed version keeps the pre-tick proposal across a tick.
+- **RHS counts:** `stats.nf` in OrdinaryDiffEq includes the dual-number calls of the Jacobian. I counted real calls myself (`nf_real`).
+- **No-FSAL correction:** `nf_step` adds one evaluation per accepted step not starting at a tick, for methods that reuse the last stage. All tables use `nf_step`. QNDF and FBDF got no such addition.
+- **Time derivative:** a Rosenbrock method also needs `∂f/∂t`, one dual call per J. The tables leave it out.
+- **References:** Rodas5P at 1e-11, cross-checked by RadauIIA5 (`S/ref.log`). They agree within 1.2 units of the 1e-6 tolerance, except H5_1e2 (7 units at samples).
+- **Failure of the asked metric:** `|x−xref|/(abstol+reltol|xref|)` explodes at zero crossings. DP5 reads a median 12 and a maximum 1,700 at 1e-6. I report it (`err`), but compare on the same error scaled by each state's range.
+- **Dense output:** `saveat` goes through each method's interpolant, so the sampled errors include it. The main tables therefore use errors at step ends (tick instants, or all step ends without ticks). The sampled ranking has the same four one-step leaders (`S/sum_smp_*.txt`).
+- **Variants:** `_S` is Newton with one J and one LU per step attempt. `_J1` is a W-method with a fresh J each step. Plain Newton names use the library's J reuse.
+
+## Q1. Cheapest family at equal achieved error
+
+Work is interpolated over tolerances from 1e-2 to 1e-8. Each figure is the ratio to the best method per group, as a geometric mean over nine home-domain groups. Those groups leave out the 1e2 rad/s variants, H2_1e3 and the control. Source: `S/sum_step_1e-3.txt`, `S/sum_step_1e-6.txt`.
+
+| Method | 1e-3, J=1 | J=5 | J=20 | 1e-6, J=1 | J=5 | J=20 |
+|---|---|---|---|---|---|---|
+| Rodas5P | 1.45 | 1.53 | 2.85 | 1.43 | 1.72 | 3.30 |
+| Rodas4P | 1.45 | 1.66 | 3.40 | 1.51 | 2.00 | 4.28 |
+| Rodas4 | 1.46 | 1.67 | 3.44 | 1.52 | 2.02 | 4.33 |
+| RadauIIA5 | 1.80 | 1.64 | 2.40 | 1.35 | 1.37 | 1.93 |
+| KenCarp4_S | 1.92 | 2.01 | 3.69 | 2.28 | 2.79 | 5.43 |
+| KenCarp4 (J reuse) | 2.75 | 2.09 | 1.96 | 7.9 | 7.3 | 7.1 |
+| Rodas3P | 1.90 | 2.49 | 5.8 | 4.9 | 7.1 | 16 |
+| Rosenbrock23 | 3.34 | 5.16 | 13.6 | out of reach | | |
+| BS3 | 10.6 | 8.0 | 7.2 | 7.2 | 6.4 | 6.1 |
+| DP5 | 11.8 | 8.9 | 8.1 | 3.6 | 3.2 | 3.1 |
+
+A group a method cannot reach counts as 30. RadauIIA5's LU is one real plus one complex factorization, about 5 real ones, which this table does not price.
+
+The multistep references did well despite restarting at each tick. QNDF scores 2.17, 1.66 and 1.55 at 1e-3. It leads at J=20 because it almost never recomputes J, but it factorizes 2 to 9 times as often as Rodas4P.
+
+Raw counts at achieved error 1e-3, as nf / nJ / nLU (`S/short.txt`, which also has 1e-6):
+
+| Method | H1 1e4, 50 Hz | H1 1e4, 400 Hz | H1 1e4, no ticks | H2 1e4 | H3 1e4 | H4 n=20 | H4 n=100 | H5 1e4 |
+|---|---|---|---|---|---|---|---|---|
+| Rodas4P | 9.6k/1.5k/1.6k | 19k/3.2k/3.2k | 979/143/163 | 6.7k/1.1k/1.1k | 1.1k/122/177 | 22k/2.8k/3.7k | 22k/2.8k/3.6k | 15k/2.4k/2.5k |
+| Rodas5P | 18k/1.9k/2.3k | 37k/4.5k/4.6k | 1.1k/121/140 | 7.8k/958/974 | 1.7k/143/211 | 13k/1.4k/1.6k | 11k/1.3k/1.4k | 20k/2.4k/2.6k |
+| Rosenbrock23 | 24k/8.6k/8.6k | 28k/10k/10k | 1.3k/435/435 | 4.5k/1.6k/1.6k | 1.4k/481/481 | 99k/34k/34k | 91k/31k/31k | 20k/7.3k/7.3k |
+| KenCarp3_S | 19k/3.3k/3.6k | 13k/3.2k/3.2k | 1.9k/339/359 | 9.4k/1.6k/2k | 1.6k/149/235 | 48k/8.2k/9.5k | 47k/8.3k/9.6k | 10k/2.3k/2.3k |
+| KenCarp4_S | 13k/1.5k/1.5k | 20k/3.2k/3.2k | 1.8k/158/177 | 6.4k/1k/1k | 1.5k/87/154 | 35k/2.8k/3.8k | 38k/3.1k/4.3k | 16k/2.5k/2.5k |
+| KenCarp4 | 29k/7/972 | 26k/5/21 | 2.3k/7/71 | 6.2k/5/686 | 2.1k/37/175 | 53k/7/2.7k | 66k/7/2.9k | 27k/11/2k |
+| RadauIIA5 | 29k/1.1k/3.1k | 45k/3.5k/4.8k | 903/68/97 | 11k/617/1.1k | 1.7k/150/202 | 23k/730/2.3k | 24k/724/2.4k | 24k/992/2.9k |
+
+**Where Rosenbrock and Newton trade places**
+- *Denser ticks favour Newton.* On H1 at 400 Hz and 1e-3, KenCarp3 (1.00) beats Rodas4 (1.30) at J=5. At 50 Hz the order reverses (2.97 against 1.03).
+- *No ticks favour the high orders.* The H1 leaders are RadauIIA5 and the Rodas methods.
+- *Larger state count favours Newton only through J reuse.* I priced H4 with the measured unit times (next table) and `f!` and J made 20 times dearer. Rodas5P against KenCarp4 at 1e-3 is 31 against 35 ms at n=20, 137 against 106 at n=50, and 568 against 366 at n=100. With bare `f!`, Rodas5P stays ahead at every size (90 against 218 ms at n=100). Source: `S/priced.txt`.
+
+**Unit costs** (`S/lu_cost.txt`; minimum over many samples, on a loaded machine)
+
+| n | f! ns | LU ns, plain Julia / LAPACK | LU / f! | solve pair / f! | ForwardDiff J / f! |
+|---|---|---|---|---|---|
+| 7 (H1) | 4.3 | 68 / 220 | 16 | 12 | 21 |
+| 6 (H5) | 8.9 | 48 / 152 | 5 | 5 | 8 |
+| 20 | 18.8 | 567 / 1,512 | 30 | 13 | 42 |
+| 50 | 42 | 6,079 / 8,423 | 145 | 16 | 111 |
+| 100 | 115 | 43,084 / 34,292 | 374 (298 LAPACK) | 14 | 165 |
+
+These `f!` are bare arithmetic loops. A Redstone model call should cost more, so use the nanoseconds rather than the ratios.
+
+Priced that way, H4 at n=100 and 1e-3 takes 7.6 ms with BS3, 90 with Rodas5P and 192 with QNDF. With `f!` and J at 20 times, it is 152, 568 and 256. I did not test any use of sparsity or block structure.
+
+## Q2. When ticks dominate
+
+`S/kick.jl` isolates the tick: one fast state, kicked by `K` at every tick. Attempts per tick at reltol 1e-3 (`S/kick_table.txt`):
+
+| Method | ωT=100: K = 1, 10, 100, 1000 × reltol | ωT=1e4: K = 1, 10, 100, 1000 × reltol |
+|---|---|---|
+| BS3 | 52, 53, 56, 64 | 5,174 to 5,284 |
+| Rodas4P | 3, 4.5, 20, 23 | 1, 1.1, 2.2, 29 |
+| Rodas5P | 3, 7, 18, 20 | 1, 1.1, 2.6, 27 |
+| Rodas3 | 1, 2, 18, 22 | 1, 1.6, 31, 28 |
+| Rosenbrock23 | 9, 13, 17, 25 | 43, 20, 21, 30 |
+| ROS3PRL2 | 3, 21, 20, 25 | 2, 41, 27, 33 |
+| TRBDF2_S and TRBDF2 | 9 to 11, 13, 16, 23 | 37, 17, 18, 26 |
+| KenCarp4 | 1.3, 3.3, 4.6, 12 | 2, 4, 9, 16 |
+| RadauIIA5 | 4, 13, 13, 13 | 3, 22, 18, 16 |
+| FBDF | 1, 4, 8, 24 | 1, 3, 5, 9 |
+
+(TRBDF2_S was not in the kick run. That row covers the default and always-new variants.)
+
+- **Below the tolerance a kick costs one step** for most stiff methods. A kick 1,000 times the tolerance costs 10 to 40 attempts, almost independent of ωT.
+- **The gap lies at 10 to 100 times the tolerance.** The Rodas4 family and KenCarp step over the layer when ωT is large. Rosenbrock23, TRBDF2, ROS3PRL2, ROS34PW2 and Radau resolve it.
+- **Likely reason, not proved:** the first group's error estimate vanishes for an infinitely fast mode.
+
+On the full models at 1e-3, median attempts per tick on H1 at 1e4 and 50 Hz are Rodas4P 5, KenCarp4 3, Rodas5P 10, Rosenbrock23 20 and BS3 81. On H1 the valve filters the kick. On H2 and H5 it hits the fast state directly.
+
+## Q3. Failures and struggles
+
+- **ROS3P, ROS34PW1a and ROS34PW1b pass their own test while wrong.** On H2 at 1e4 they take exactly one step per tick at 1e-3. The step-end error is 240, 63 and 63 times the tolerance.
+- **Lightly damped modes** (`S/modes.txt`, H4 n=20). The table gives the ringing of the 350 rad/s mode, 0.5 to 1 s after the kick, relative to the truth, at 1e-3:
+
+| Method | Amplitude ratio | Tick error / tolerance |
+|---|---|---|
+| ROS3P | 0.01 | 1,510 |
+| ImplicitEuler | 0.03 | 258 |
+| KenCarp3 | 0.70 | 34 |
+| ROS3PRL2 | 0.91 | 7.8 |
+| Rosenbrock23, TRBDF2 | 0.95 | 41 |
+| Rodas3, Rodas3P | 0.96 | 3 |
+| KenCarp4 | 0.98 | 25 |
+| Rodas4, Rodas4P | 0.999 | 0.7, 1.0 |
+| Rodas5P | 1.000 | 0.06 |
+
+  So an L-stable method can damp these modes wrongly while passing its test. Order 4 and above mostly cures it. For Rosenbrock23 and TRBDF2 the amplitude is nearly right, so I read their error as phase drift.
+- **Kinks and contact** (`S/contact.txt`, `S/short.txt`). H3 with the sharpest friction blend (1e5) is the worst home case for Rodas4P (19 times the tolerance at 1e-3) and Rodas5P (17). Rodas4 gives 3.3. DP5 reaches 18 on H3_1e4. Locating the contact as an event changed little there: the friction kinks remain.
+- **Newton failures** cluster on H3_1e5 and H5, from tens to a few hundred per run. RadauIIA5 is worst, with 518 on H5_1e4 at 1e-4. No Newton run in the main variants aborted.
+- **Van der Pol:** the Rodas4 family takes about 220 steps at 1e-3 and lands 14 to 31 times above tolerance. RadauIIA5 gives 1.4. Order 2 and 3 methods run from 90 to 1,500, KenCarp4 1,700, FBDF 4,800. BS3 reads 98, so much of this is the problem's own sensitivity.
+- **Rosenbrock32** needs 1.5 million steps on Van der Pol and hits the step cap on Robertson, as do BS3, DP5 and Tsit5.
+- **ROCK2 and ROCK4:** ROCK4 threw `InexactError: Int64(NaN)` on 32 runs. I did not look into it. ROCK2 needs 73k evaluations on H1 1e4 against 132k for BS3, so it is no substitute for a stiff method.
+
+## Q4. Break-even against explicit
+
+Ratio of the best adaptive explicit method's evaluations to the best one-step stiff cost, at J = 1 / 5 / 20. Above 1 the stiff method wins. Source: `S/breakeven.txt`.
+
+| Scenario | ωT | error 1e-3 | error 1e-6 |
+|---|---|---|---|
+| H1 control, 30 rad/s | 0.6 | 0.84 / 0.75 / 0.74 | 2.3 / 1.6 / 0.73 |
+| H1 1e2, 50 Hz | 2 | 0.91 / 0.91 / 0.90 | 1.1 / 0.77 / 0.36 |
+| H1 1e3, 50 Hz | 20 | 1.4 / 0.94 / 0.65 | 1.2 / 0.83 / 0.56 |
+| H1 1e4, 50 Hz | 200 | 12.6 / 8.0 / 4.6 | 2.5 / 2.2 / 1.5 |
+| H1 1e4, 400 Hz | 25 | 8.3 / 7.7 / 7.7 | 1.4 / 1.0 / 0.66 |
+| H2 1e4 | 10 | 2.0 / 1.9 / 1.9 | 1.0 / 0.74 / 0.45 |
+| H2 1e5 | 100 | 34 / 34 / 34 | 2.7 / 2.5 / 2.0 |
+| H4 n=20, 1e3 | 20 | 1.5 / 1.0 / 0.58 | 1.3 / 0.95 / 0.51 |
+| H4 n=20, 1e4 | 200 | 4.6 / 3.3 / 1.8 | 1.6 / 1.3 / 0.89 |
+| H5 1e3 | 10 | 1.8 / 1.3 / 1.3 | 1.3 / 0.90 / 0.67 |
+| H5 1e4 | 100 | 12.7 / 7.5 / 7.2 | 2.3 / 2.2 / 1.8 |
+
+- **At 1e-3**, H1 and H4 at 50 Hz cross at ωT below 20 with J=1, about 20 with J=5, and 30 to 60 with J=20. H2 and H5 cross earlier, at or below 1 to 10.
+- **At 1e-6**, the crossing lies near 10 to 30 with J=5 and 25 to 80 with J=20. H4 with J=20 has not crossed by 200.
+- **Fixed-step RK4 stays competitive near the crossing.** On H1 1e3 at 50 Hz it meets 1e-3 with 19.2k evaluations, below BS3's 22.2k (`S/rk4.csv`).
+- These ratios leave out the LU and the solves. Adding them moves the crossing up, a lot at n ≥ 50.
+
+## Q5. Does the order matter at the default tolerance?
+
+Yes. Best ratio in each class at error 1e-3, J=5: order 2, 4.96 (TRBDF2_S); order 3, 2.49 (Rodas3P); order 4, 1.66 (Rodas4P); order 5, 1.53 (Rodas5P). At 1e-6 the order-2 methods never reach the error in most groups, the best order-3 method is at 6.95, and orders 4 and 5 are at 2.00 and 1.37.
+
+The exception is H2 and H5 at 1e-3. There ROS3PRL2, KenCarp3 and Rosenbrock23 match or beat order 4.
+
+## Q6. Does the error track the tolerance?
+
+Step-end error over tolerance, median [worst], over all home scenarios (`S/track.txt`):
+
+| Method | 1e-3 | 1e-6 |
+|---|---|---|
+| Rodas4 | 0.22 [3.3] | 0.39 [0.82] |
+| Rodas4P | 0.21 [19] | 0.25 [1.2] |
+| Rodas5P | 0.17 [17] | 0.80 [19] |
+| RadauIIA5 | 0.15 [0.66] | 1.7 [68] |
+| Rodas3P | 0.51 [2.9] | 0.97 [4.6] |
+| KenCarp4 | 0.96 [25] | 16 [96] |
+| Rosenbrock23 | 1.2 [42] | 19 [500] |
+| TRBDF2 | 1.3 [41] | 23 [500] |
+| FBDF | 6.2 [79] | 18 [650] |
+| BS3 | 0.71 [11] | 1.4 [16] |
+| DP5 | 0.50 [18] | 1.7 [43] |
+
+**Rodas4 is the steadiest of all.** The order-2 methods drift by a factor of about 16 between the two tolerances.
+
+## Doubts and gaps
+
+- Counts depend on the library's step controllers and Newton settings. An in-house controller will shift them.
+- The rk4 "stable" criterion is an error below 10 % of range, not a strict stability test.
+- At 1e-3 several methods already meet the target at reltol 1e-2, the loosest I ran, so their cost there is an upper bound.
+- I stopped ImplicitEuler and ROS2 by hand on their longest runs, so some of their rows at 1e-4 and 1e-6 are missing.
+- The H1 knob sets the fluid pole only. At 1e2 and 30 rad/s the actuator's poles are complex, near 100 and 56 rad/s in modulus.
+- Timings ran without the machine lock, under other load.
+
+`S/notes.txt` records the milestones for a successor.

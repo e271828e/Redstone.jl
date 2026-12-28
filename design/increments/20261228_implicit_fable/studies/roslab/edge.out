@@ -1,0 +1,15 @@
+coulomb_cart_rest      reference checked with ROS34PW2 at 1e-8: ok 1.7e-02 of the 1e-6 tolerance
+coulomb_cart_placed    reference checked with ROS34PW2 at 1e-8: ok 1.5e-03 of the 1e-6 tolerance
+relay_rising           reference checked with ROS34PW2 at 1e-8: ok 1.3e-03 of the 1e-6 tolerance
+relay_falling          reference checked with ROS34PW2 at 1e-8: ok 7.6e-04 of the 1e-6 tolerance
+relay_still            reference checked with ROS34PW2 at 1e-8: ok 1.3e-03 of the 1e-6 tolerance
+table_floor_falling    reference checked with ROS34PW2 at 1e-8: ok 1.3e-03 of the 1e-6 tolerance
+table_round_rising     reference checked with ROS34PW2 at 1e-8: ok 2.0e-03 of the 1e-6 tolerance
+robertson_small        reference checked with ROS34PW2 at 1e-8: ok 4.5e-03 of the 1e-6 tolerance
+exp_small_fast         reference checked with ROS34PW2 at 1e-8: ok 1.1e-02 of the 1e-6 tolerance
+sqrt_empty_tank        reference checked with ROS34PW2 at 1e-8: ok 2.0e-03 of the 1e-6 tolerance
+sqrt_full_throws reference: DomainError with -0.002889634145322617:
+sqrt was called with a negative real argument but will only 
+sqrt_full_nan          reference checked with ROS34PW2 at 1e-8: ok 1.9e-03 of the 1e-6 tolerance
+sqrt_full_slow         reference checked with ROS34PW2 at 1e-8: ok 2.7e-03 of the 1e-6 tolerance
+ 12.593822 seconds (798.34 M allocations: 34.697 GiB, 18.76% gc time, 218 lock conflicts, 49.58% compilation time)

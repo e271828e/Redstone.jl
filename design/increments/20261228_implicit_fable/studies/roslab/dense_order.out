@@ -1,0 +1,9 @@
+ode23s      exact θ=0.3 slope 2.99  exact θ=0.7 slope 2.98  wrong θ=0.3 slope 2.01  wrong θ=0.7 slope 2.01
+Rodas23W    exact θ=0.3 slope 3.02  exact θ=0.7 slope 3.02  wrong θ=0.3 slope 3.00  wrong θ=0.7 slope 2.98
+Rodas3P     exact θ=0.3 slope 3.98  exact θ=0.7 slope 3.97  wrong θ=0.3 slope 2.02  wrong θ=0.7 slope 2.04
+ROS34PW2    exact θ=0.3 slope 3.03  exact θ=0.7 slope 3.04  wrong θ=0.3 slope 2.95  wrong θ=0.7 slope 2.93
+ROS34PRw    exact θ=0.3 slope 3.03  exact θ=0.7 slope 3.04  wrong θ=0.3 slope 3.01  wrong θ=0.7 slope 3.02
+Rodas4P     exact θ=0.3 slope 3.89  exact θ=0.7 slope 3.89  wrong θ=0.3 slope 1.97  wrong θ=0.7 slope 1.99
+Rodas4P2    exact θ=0.3 slope 4.06  exact θ=0.7 slope 3.94  wrong θ=0.3 slope 2.08  wrong θ=0.7 slope 2.17
+Rodas4PW    exact θ=0.3 slope 3.85  exact θ=0.7 slope 3.92  wrong θ=0.3 slope 3.99  wrong θ=0.7 slope 4.01
+Rodas5P     exact θ=0.3 slope 4.97  exact θ=0.7 slope 4.98  wrong θ=0.3 slope 2.00  wrong θ=0.7 slope 1.98

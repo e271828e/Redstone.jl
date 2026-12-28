@@ -1,0 +1,26 @@
+differences against exact: attempts median/worst; error median/worst; every run whose attempts rise 5 % or whose error doubles above 1 tolerance
+1e-03 ROS34PW2  n=17 att 1.000/1.000 err 1/1 |  | exact unfinished: 
+1e-03 Rodas4PW  n=17 att 1.000/1.000 err 1/1 |  | exact unfinished: 
+1e-03 Rodas4P2  n=17 att 1.000/1.000 err 1/1 |  | exact unfinished: 
+1e-03 Rodas5P   n=17 att 1.000/1.000 err 1/1 |  | exact unfinished: 
+1e-06 ROS34PW2  n=17 att 1.000/1.003 err 1/1 |  | exact unfinished: 
+1e-06 Rodas4PW  n=17 att 1.000/1.000 err 1/1 |  | exact unfinished: 
+1e-06 Rodas4P2  n=17 att 1.000/1.001 err 1/1.8 |  | exact unfinished: 
+1e-06 Rodas5P   n=17 att 1.000/1.002 err 1/1.9 |  | exact unfinished: 
+1e-08 ROS34PW2  n=17 att 1.000/1.000 err 1/1 |  | exact unfinished: 
+1e-08 Rodas4PW  n=17 att 1.000/1.003 err 1/1 |  | exact unfinished: 
+1e-08 Rodas4P2  n=17 att 1.000/1.067 err 1/7.5 | H1_1e4_400Hz 131573->131590(131594) err 0.34->2.5(6.5); H3_1e4 3004->3206(3178) err 5.8->6.3(7) | exact unfinished: 
+1e-08 Rodas5P   n=17 att 1.001/1.191 err 1/3 | robertson 528->629(630) err 0.4->0.34(0.34); H1_1e4_cont 2912->2975(2961) err 0.99->2.1(2.4); H3_1e4 1761->1846(1850) err 8.2->25(2.4) | exact unfinished: 
+1e-10 ROS34PW2  n=11 att 1.000/1.000 err 1/1 |  | exact unfinished: modes H1_1e3_50Hz H1_1e4_50Hz H1_1e4_400Hz H4_n20
+1e-10 Rodas4PW  n=16 att 1.000/1.004 err 1/1.4 |  | exact unfinished: 
+1e-10 Rodas4P2  n=16 att 1.007/1.612 err 0.98/1.9 | robertson 2325->3150(3149) err 0.075->0.14(0.13); H1_1e4_50Hz 173095->189971(189830) err 1.2->1.1(1.6); H1_1e4_cont 12286->17956(17807) err 1.6->0.43(0.43); H3_1e4 8779->14154(14119) err 6.6->3.2(2.4); H4_n20 134043->142734(142746) err 1.8e+02->1.8e+02(1.8e+02) | exact unfinished: 
+1e-10 Rodas5P   n=16 att 1.023/1.958 err 0.92/3.1 | robertson 1128->1813(1814) err 0.69->0.17(0.17); servo_forced 21283->22424(22647) err 0.74->0.85(0.7); H1_1e4_50Hz 78369->85819(85635) err 1.6->2.5(1.6); H1_1e4_cont 9464->12333(12246) err 2.2->1.9(3.5); H3_1e4 4088->8005(7837) err 30->5.1(53); H4_n20 52172->57172(56935) err 8.8->28(9.1) | exact unfinished: 
+error with the exact Jacobian, in tolerances
+ROS34PW2 1e-08 vdp:24 robertson:0.48 hires:0.95 prothero:0.002 tracker:0.77 servo:6.1 servo_forced:1.4 satloop:12 modes:27 H1_1e3_50Hz:4 H1_1e4_50Hz:4.2 H1_1e4_400Hz:10 H1_1e4_cont:4.3 H2_1e4:18 H3_1e4:63 H4_n20:1.6e+02 H5_1e4:41
+ROS34PW2 1e-10 vdp:26 robertson:0.55 hires:1 prothero:0.0092 tracker:3.3 servo:8 servo_forced:1.3 satloop:23 H1_1e4_cont:2.9 H2_1e4:29 H3_1e4:76
+Rodas4PW 1e-08 vdp:2.5 robertson:0.17 hires:0.069 prothero:0.00019 tracker:0.034 servo:0.51 servo_forced:0.6 satloop:2.6 modes:9.3 H1_1e3_50Hz:1.4 H1_1e4_50Hz:5.3 H1_1e4_400Hz:20 H1_1e4_cont:3.1 H2_1e4:1.7 H3_1e4:3.2e+02 H4_n20:1.7e+02 H5_1e4:1.9e+02
+Rodas4PW 1e-10 vdp:0.66 robertson:0.2 hires:0.27 prothero:0.0034 tracker:0.053 servo:1.4 servo_forced:0.31 satloop:5.3 modes:9.4 H1_1e3_50Hz:2.8 H1_1e4_50Hz:1.7 H1_1e4_400Hz:31 H1_1e4_cont:2.1 H2_1e4:4 H3_1e4:17 H4_n20:1.7e+02 H5_1e4:2.1e+03
+Rodas4P2 1e-08 vdp:3.3 robertson:0.06 hires:0.27 prothero:0.00013 tracker:1.7 servo:0.72 servo_forced:2.5 satloop:1.1 modes:9.3 H1_1e3_50Hz:5.5 H1_1e4_50Hz:1.2 H1_1e4_400Hz:0.34 H1_1e4_cont:0.56 H2_1e4:1.8 H3_1e4:5.8 H4_n20:1.7e+02 H5_1e4:51
+Rodas4P2 1e-10 vdp:6.9 robertson:0.075 hires:0.35 prothero:0.013 tracker:0.91 servo:1.6 servo_forced:1.3 satloop:2.9 modes:10 H1_1e3_50Hz:5.8 H1_1e4_50Hz:1.2 H1_1e4_400Hz:4 H1_1e4_cont:1.6 H2_1e4:14 H3_1e4:6.6 H4_n20:1.8e+02 H5_1e4:5.3e+02
+Rodas5P 1e-08 vdp:9.5 robertson:0.4 hires:0.047 prothero:0.00017 tracker:0.038 servo:0.94 servo_forced:1.4 satloop:0.79 modes:0.33 H1_1e3_50Hz:8.4 H1_1e4_50Hz:4.2 H1_1e4_400Hz:17 H1_1e4_cont:0.99 H2_1e4:0.053 H3_1e4:8.2 H4_n20:16 H5_1e4:6.8e+02
+Rodas5P 1e-10 vdp:8.1 robertson:0.69 hires:0.028 prothero:0.002 tracker:0.019 servo:1.2 servo_forced:0.74 satloop:1 modes:0.19 H1_1e3_50Hz:4.2 H1_1e4_50Hz:1.6 H1_1e4_400Hz:42 H1_1e4_cont:2.2 H2_1e4:1.4 H3_1e4:30 H4_n20:8.8 H5_1e4:1.3e+04

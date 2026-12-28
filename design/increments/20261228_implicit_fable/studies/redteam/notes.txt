@@ -1,0 +1,5 @@
+redteam notes, 2026-12-28
+Read: three reports, spec 10.2, stepper.jl, integrate_substep!, _localize!, D-017/266/286/534.
+Checked in data: roslab agg.out (soft/fd/ft0 rows), extra.csv fd_scale rows, kink.out:13-14, smallkick.out:36, results.csv:6303/6383, common.jl:11 TOLS, rosenbrock.jl:142-152 and 218-220 (no attempt budget, hmin 1e-14, fd uses per-state P.scale).
+Main findings: J3 does not separate Rodas5P from W-methods at 1e-3 (0 silent of 19); increment floor abstol/reltol moves with tolerances (Robertson 421 vs 152 attempts at floor 1); Dual stepping gives order-2 partials; lab lacks budget 7 and h_min; nonfinite FD column ends in NonfiniteState; H4 n=100 loses to BS3.
+Verdict: draft stands with amendments; closest rival Rodas5P + Dual pass.

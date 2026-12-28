@@ -1,0 +1,6 @@
+Milestone 1. models.jl, jac.jl (LiftPlan = compiled copy, both sources), toy.jl (toy backend on the seam).
+out/q1_2_4.txt: costs and disagreement per model. A == linearize bitwise everywhere. held copy 3-12 ns. 0 allocations.
+out/q2_mutants.txt: each omitted copy category shows in A. Sharing mode Refs works; compile() resets them to defaults.
+out/q3_notice.txt: notice + restore hook sound inside the API; misses apply!(model, plan), a lying step_start! hook, bare phase bodies.
+out/q5_holes.txt, q6_time.txt, q8_cursor.txt done. Left: q9 LU, q10 first run, q11 memory, q7 Dual nominal, q4 increments.
+Milestone 2. All questions probed: q4_increment, q7_dual, q9_lu, q10.csv (three fresh processes, noisy to 2x), q11_memory, q3_wide in out/. q1 repeated in out/q1_2_4_repeat.txt.

@@ -1,0 +1,29 @@
+the step's change of each state over the true one, and the scaled error at (1e-3, 1e-6)
+negative diagonal
+   ode23s    change 3.56e-10  true 0.03   scaled error 0.000197  accepted true
+   ROS3P     change 1.64e-10  true 0.03   scaled error 2.56e-05  accepted true
+   ROS34PW2  change 3.84e-10  true 0.03   scaled error 5.54e-05  accepted true
+   Rodas4PW  change 2.58e-10  true 0.03   scaled error 4.47e-05  accepted true
+   Rodas4P2  change 2.97e-10  true 0.03   scaled error 4.47e-05  accepted true
+   Rodas5P   change -6.41e-10  true 0.03   scaled error 7.45e-05  accepted true
+positive diagonal
+   ode23s    change -3.56e-10  true 0.05   scaled error 0.000197  accepted true
+   ROS3P     change -1.64e-10  true 0.05   scaled error 2.56e-05  accepted true
+   ROS34PW2  change -3.84e-10  true 0.05   scaled error 5.54e-05  accepted true
+   Rodas4PW  change -2.58e-10  true 0.05   scaled error 4.47e-05  accepted true
+   Rodas4P2  change -2.97e-10  true 0.05   scaled error 4.47e-05  accepted true
+   Rodas5P   change 6.41e-10  true 0.05   scaled error 7.45e-05  accepted true
+off the diagonal, source moving
+   ode23s    change -0.004, 6.44  true -0.004, 0   scaled error 947  accepted false
+   ROS3P     change -0.004, -867  true -0.004, 0   scaled error 2.03e+03  accepted false
+   ROS34PW2  change -0.004, -3.18e-12  true -0.004, 0   scaled error 3.87e-06  accepted true
+   Rodas4PW  change -0.004, -6.99e-10  true -0.004, 0   scaled error 0.00245  accepted true
+   Rodas4P2  change -0.004, -0.75  true -0.004, 0   scaled error 1.15e+06  accepted false
+   Rodas5P   change -0.004, 1.5  true -0.004, 0   scaled error 9.32e+04  accepted false
+off the diagonal, source at rest
+   ode23s    change 0, 0.00594  true 0, 0.00594   scaled error 0.0137  accepted true
+   ROS3P     change 0, 0.00594  true 0, 0.00594   scaled error 9.49e-06  accepted true
+   ROS34PW2  change 0, 0.00594  true 0, 0.00594   scaled error 0.0133  accepted true
+   Rodas4PW  change 0, 0.00594  true 0, 0.00594   scaled error 2.63e-05  accepted true
+   Rodas4P2  change 0, 0.00594  true 0, 0.00594   scaled error 2.17e-05  accepted true
+   Rodas5P   change 0, 0.00594  true 0, 0.00594   scaled error 7.81e-07  accepted true

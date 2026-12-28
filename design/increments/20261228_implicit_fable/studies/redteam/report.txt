@@ -1,0 +1,143 @@
+# Red team on the stiff-method draft
+
+**Verdict.** The draft stands, with amendments. `Rodas5P` holds on the evidence. The finite-difference Jacobian holds too, but not for the reason the draft gives, and six points need a design change before it is ratified. I ran nothing. Every figure below I read in the file named. What rests on reasoning alone is marked.
+
+Paths: `R` = `/Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/roslab`, `S` = `.../implicit_fable_probes/survey`, `P` = `.../implicit_fable_probes/jacobian`, `W` = `/Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable`. My notes: `/Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/redteam/notes.txt`.
+
+Tags: **[DESIGN]** should change the design, **[TEST/DOC]** should change the tests or the documentation, **[RECORD]** record and leave.
+
+## 1. Objections, most severe first
+
+### 1.1 The J3 argument for leaving J2 does not hold as written [DESIGN: restate the reason, write the log entry]
+
+- At the default tolerance `Rodas5P` with a soft hole had no silent run in 19 models. Median error ratio 1.01, attempts 1.14 (`R/agg.out:45`). `Rodas4PW` and `ROS34PW2` each had one silent run there (`agg.out:43`, `:57`).
+- At 1e-6 `Rodas5P` has 5 silent runs of 19, up to 140 tolerances (`agg.out:64`). The W-methods have one each (`:62`, `:76`).
+- No method passes J3 to the letter. Worst error ratios at 1e-3 and 1e-6 are 39 and 240 for `Rodas4PW`, 17 and 48 for `ROS34PW2`, 26 and 2e4 for `Rodas5P`.
+- So "silently wrong with a holed Jacobian" is a tight-tolerance fact for `Rodas5P`. The user accepts caveats for pinned signals. `Rodas5P` with the `Dual` pass and a documented caveat is therefore a live candidate, and the draft's point 8 never lists it.
+- What does decide for finite differences is the list the draft treats as secondary. Source A returns `NaN` at `norm(0)`, so any start at rest fails (`P` report §5). Components that refuse a `Dual` cannot run. `Source` carries no time partial. A hole on a stiff path is ruinous for every method, W or not (`agg.out:119-157`). Then come the second executor and the seam. Give those as the reason.
+- The draft reverses recorded positions. Spec §10.2 claim 3 promises "exact ForwardDiff Jacobians through the sweep for free" (`W/design/spec.md:7439-7441`). D-266 says a `Freeze` "declares a zero coupling in every Jacobian along that path" and rejects a perturbation backend for its "global step-size heuristics" (`W/design/log.md:12366-12411`). D-534's last rejection expects the stepper bound against the executor.
+- **Is the two-objects claim sound?** At its core, yes. For a method without the W property the Jacobian sets the order, so a declared zero is a false statement about the map. But the wording is partly a rationalization. D-266 does not call the zero a statement about linearization alone. It calls a `Freeze` on a coupling that matters a defect, cured by a local rule. Finite differences bypass local rules. A component whose author wrote a derivative because its value map is quantized or noisy gets differenced at 1.5e-8 relative anyway.
+
+### 1.2 The increment rule is tied to the tolerances [DESIGN]
+
+- The floor `abstol/reltol` moves with the user's settings. With `reltol = 1e-6` and the default `abstol` it is 1. Measured at that floor: Robertson under `Rodas5P` at 1e-6 takes 421 attempts against 152 (`R/extra.csv:1041`, `R/results.csv:5576`). The error stays fine, so this fails as cost.
+- The other direction is worse. `abstol` is one scalar, and the spec tells a user with a small state to lower it (`spec.md:7374-7376`). `abstol = 1e-10` at `reltol = 1e-3` gives a floor of 1e-7 and an increment of 1.5e-15 at every state that sits at zero. The round-off error of an entry is about `eps·|terms of ẋᵢ|/δ`. `P` already shows the trend: the rigid body's error is 3.7e-5 with floor 1e-3 against 8.6e-7 with floor 1 (`P` report §4). At floor 1e-7 I expect errors of order 0.1 on those columns (reasoning, untested).
+- The lab's main `fd` sweep used hand-chosen scales per state (`R/rosenbrock.jl:145`, `scale=` in `R/problems.jl`). The uniform-floor run covers the draft's rule only at `abstol/reltol = 1e-3`, since both lab tolerances share that ratio (`R/common.jl:11`).
+- Change: make the floor a constant of the method, never a function of the tolerances. Test it on a Redstone rigid body at rest.
+
+### 1.3 A model stepped at a `Dual` gets the holed Jacobian by construction [DESIGN, or refuse at first]
+
+- Spec §14.10 sells "forward sensitivities through the in-house RK steppers, for free". Its consumers are closed-loop trim and exact discrete-time linearization (`spec.md:16663-16687`).
+- With the Jacobian over the values, the partials are those of the method applied to the sensitivity system with the block `∂J/∂x·s + ∂J/∂p` zeroed. That is a hole in a soft coupling, the case point 2 calls silently wrong. `Rodas5P`'s order under a wrong Jacobian is 2 (`R` report, step 1 table), and the error test does not read the partials.
+- `P` measured this only for linearly implicit Euler: off by 0.004 of 0.68 (`P` report §7). Nobody measured `Rodas5P`.
+- A W-method keeps its full order here. This is the one place where the W property buys something finite differences cannot.
+- Cost too: at a `Dual`, a finite-difference Jacobian is `n` `Dual` evaluations whose partials are thrown away. Each costs 2.5 to 5.7 `Float64` evaluations (`P` report §1). At `n = 12` that is about 62 evaluations per Jacobian against 12.4 for source A.
+- Linear models are exempt, since `∂J/∂x = 0`. Trim by Newton on the step map tolerates an inexact Jacobian. Discrete linearization does not.
+- Change: either refuse a `Dual` model under `Rodas5P` until the partials' error is measured on a nonlinear stiff model against differences of runs, or ship with that number in the docstring. "Reduced order" without a number repeats the failure J3 names.
+
+### 1.4 The laboratory ran without the attempt budget and the step floor [DESIGN + TEST]
+
+- `R/rosenbrock.jl:218-220` has `hmin = 1e-14` and no budget. The framework takes the floor after 7 rejections and files `StepFloor` (`W/src/model.jl:783-786`).
+- The lab reports 3 to 8 rejections in a row after a kicked tick (`R` report Q5). On `H1_1e4_50Hz` at 1e-3, 1,263 of `Rodas5P`'s 1,268 rejections come right after a tick, about 3 per tick (`R/results.csv:6383`). The shrink is `0.9·err^(-1/5)`, which is gentle because the estimate does not scale as `h⁵` in the stiff regime.
+- An 8-rejection tick in the framework takes a step at `h_min`, files a warning, and regrows by at most 10 per step (`W/src/stepper.jl:123`). That is about 5 extra full attempts and a spurious warning.
+- The default floor is a millionth of `h_max`. A stiff offline run wants a long `h_max`. With `h_max = 100 s` the floor is 1e-4 s, and any faster start-up transient is committed at the floor, rejected error and all (`model.jl:772-773`). An L-stable method stays stable there, so the result is a warning and an error above tolerance.
+- Change: prototype in the framework with the real budget and floor before ratifying. Expect to give the method its own defaults, or a re-estimate at the first rejection after a notice (`R` report Q7: 5% fewer attempts).
+
+### 1.5 Finite differences fail without a sign in four classes [DESIGN for the first, TEST for the rest]
+
+- **A nonfinite column.** A perturbed evaluation that returns `NaN` gives `NaN` stages, an infinite error and a rejection. The draft keeps the Jacobian across a rejection, so all 7 retries fail. The floor's attempt is committed and `_check_finite!` throws `NonfiniteState` on a trajectory whose state and derivative are finite (`model.jl:770-787`). Or the perturbed call throws outright: `sqrt(1 − r)` at `r = 1` threw `DomainError` (`P` report §8). D-590 exists to avoid evaluating where the run never goes. Needed: try the opposite side for that column, never keep a nonfinite Jacobian, and otherwise raise an error that names the state.
+- **A state exactly on a jump of the right-hand side.** Rest with `sign(v)`, or a handler that parks a state on a branch edge. The forward difference returns jump/δ, about 1e10. By reasoning: a huge negative diagonal entry freezes that state for the whole step, and both the solution and the embedded one have `R(∞) = 0`, so the test passes. It is the mechanism that hides kicks. One step is lost with no sign. Untested.
+- **A quantized or noisy value map.** `Float32` arithmetic inside a table, an inner iteration converged to 1e-8, a nearest-neighbour lookup. A difference at 1.5e-8 relative returns 0 or quantum/δ. `P` §5 shows `round` gives 0 away from an edge. Nobody tested at an edge or with `Float32`.
+- **A large-offset state.** A position of 1e6 with contact at centimetres gets an increment of 1.5 cm. The Jacobian of the stiff contact entry is then a secant across the kink.
+- In the last two classes `Rodas5P` drops to order 2 with an error constant proportional to the Jacobian's error. The lab covered errors of 1e-7 and single holes of order 1, nothing between.
+- **"No measurable loss" is true of medians, not of tails.** On the one contact model, `Rodas5P` at 1e-6 over 40 jittered runs: exact p90 11.9 and max 19.4, finite differences p90 23 and max 74.3 (`R/kink.out:14`). At 1e-3 the two agree (`:13`).
+- **Would `Rodas5P` be silently wrong, as with a hole?** With a wrong entry of moderate size, yes, in the same way and by the same measure. With a spurious huge entry I expect rejections from the off-diagonal case and a silent frozen step from the diagonal case. Both are reasoning.
+
+### 1.6 At 50 to 100 states the draft loses to `BS3`, which already ships [DOC, and a plan]
+
+- `S/priced.txt`, error 1e-3, milliseconds, bare right-hand side and 20 times dearer:
+
+| scenario | `BS3` | `Rodas5P` |
+|---|---|---|
+| `H1_1e4_50Hz` | 0.565 / 11.3 | 1.36 / 6.12 |
+| `H4_n20` | 1.24 / 24.9 | 5.34 / 30.8 |
+| `H4_n50` | 2.77 / 55.5 | 21.2 / 137 |
+| `H4_n100` | 7.6 / 152 | 89.7 / 568 |
+
+- So on the structural model the new method loses by 1.2 to 12 times at every size tested, at a fast pole of 1e4 rad/s. On H1 it wins only once the right-hand side is dear. A Redstone evaluation costs 27 to 235 ns (`P` report §1), which sits between the two columns.
+- With finite differences a Jacobian costs `n + 1` evaluations. The survey's "J = 20" column then applies from 20 states. There `Rodas5P` scores 2.85 and 3.30, against 1.96 for `KenCarp4` with reuse and 2.40 and 1.93 for Radau (`S` report Q1). "Rodas is the cheapest family" is a statement about 10 states or fewer.
+- The break-even at J = 20 needs a product of fast rate and tick period of 30 to 60 at 1e-3 (`S` report Q4). At 100 Hz that is a pole above 3,000 to 6,000 rad/s. Actuators, sensors and structural modes sit below it. Hydraulic, electrical and contact detail sit above.
+- The method serves the small, very stiff corner of the home domain. The documentation must say when to pick it. Dense linear algebra, not reuse of the Jacobian, is what blocks the rest, so the sparse or block route matters more than the W-method follow-up.
+
+### 1.7 The time derivative has no stated increment, and a jump at a step's start poisons it [DESIGN, small]
+
+- `√ε·|t|` is 25 s at a Unix time, and `√eps(t)` is 2e-162 at `t = 0` (`P` report §6 tested only the Unix case). The rule must scale with the attempt's `h` and be at least a few ulps of `t`, with the realized difference as divisor.
+- A `Source(t -> t ≤ 1 ? 0 : 1)` with a tick at 1 s gives a difference of 1/δ at the first step after the tick. The term enters as `h·γᵢ·∂f/∂t`, and the draft keeps it across rejections. If δ scales with `h`, shrinking `h` does not cure it (reasoning, untested). `Step` exists for this, but users write the `Source`.
+- Taking it as zero is not free for `Rodas5P`: the error holds, the median cost is 1.29 to 1.37 times, and the worst case is 176 times, with Prothero–Robinson, `tracker` and `servo_forced` hitting the cap at 1e-6 (`R/agg.out:201`, `:220`). A sine command into a fast actuator is that case.
+- Cheapest cure: skip the evaluation where no continuous component reads the clock, which is most models. I did not check whether the contract exposes that.
+
+### 1.8 Stepping over a kick is safe for samplers and unsafe for one kind of guard [TEST/DOC]
+
+- At a kick of 100 tolerances `Rodas5P` rejects three times and still accepts a step with `λh = 1300`. Its own dense output is 31 tolerances off inside (`R/smallkick.out:36`). At `reltol = 1e-3`, 100 tolerances is 10% of the state.
+- The end point is right. A discrete component sampling at the next tick is safe, and so are slow states that integrate the fast one: both labs measure errors at ticks within tolerance.
+- The hazard is the guard. `_localize!` triggers on the arrival sign alone (`W/src/step.jl:254-256`). A fast underdamped state that overshoots a guard level and returns inside the step fires nothing. `BS3` would fire it, since it resolves the transient. A monotone transient is safe. So switching `algorithm` can remove an event from a run without a sign.
+- Signals that amplify a fast state are exposed too. A mode whose velocity is below `abstol` vanishes with every step accepted (`R` report Q9). `Rodas5P` is the best there, keeping 0.48 of the amplitude against 0.000 for `ROS34PW2`.
+
+### 1.9 Smaller points
+
+- **Point 4, the kept Jacobian [DESIGN, small].** `attempt!` is not told that it is a retry. The flag must clear at `restore_stepper!`, `reset_stepper!` and a notice, or an exception between attempts leaves a stale Jacobian. Simplest is never to keep it, which costs one Jacobian per rejection.
+- **"No change of the seam" is not quite true [RECORD].** Each perturbed evaluation advances the stage ordinal, so an error frame reads "stage 13" (`P` report §8). A Jacobian phase of the cursor is a change on the `Model`'s side and in §13.4.
+- **Point 1 [RECORD].** On `H1_1e4_50Hz` at 1e-3 `Rodas5P` spends 30,629 evaluations and 3,987 factorizations where `Rodas4P` spends 18,532 and 3,171 (`R/results.csv:6383`, `:6303`). It returns 0.054 tolerances, so it over-solves. `S/priced.txt` agrees: 1.36 against 0.79 ms. At equal error the two tie (`R/agg_workprec.out`), and `Rodas5P` wins H4 by 1.7 to 2.4 times, so J5 does pick it. `Rodas4P2` is the nearest rival: 6 stages, the same order under a wrong Jacobian, no silent run at 1e-3 and 3 at 1e-6 (`agg.out:49`, `:68`).
+- **Point 5 [DESIGN, small].** A zero pivot must be a rejection, never a throw. A new `h` gives a new matrix. With an unstable real pole `λ`, `1 − hγλ` vanishes at `h = 1/(γλ)`. LAPACK's `getrf!` with a given pivot vector allocates nothing and wins from 100 states (`P` report §9).
+- **Point 6 [RECORD].** Sound. `_localize!` still pays the arrival evaluation, which the method's own output does not need.
+- **First step, one state [RECORD].** The start estimate changes attempts by at most 6% (`R` report Q8). A one-state model needs nothing special and costs 10 evaluations a step.
+
+## 2. Did I misread my own rules?
+
+- **J2.** By its letter the `Dual` pass wins. The scratch copy allocates nothing and costs 3 to 12 ns, and A is 1.09 to 2.4 times cheaper per Jacobian (`P` summary). The draft drops J2. It does not satisfy it. Say so.
+- **J3.** It does not push to a W-method, since W-methods fail its letter too (1.1).
+- **Price, as a user feels it.** Finite differences against the `Dual` pass: 1.1 to 1.45 times the evaluations per step at 5 to 32 states, less once the factorization and solves count, nothing at 100. A W-method with the `Dual` pass: `Rodas4PW` costs 1.36, 1.71 and 1.66 times `Rodas5P` at targets of 10, 1 and 0.01 tolerances (`R/agg_workprec.out`: 1.95/1.43, 2.09/1.22, 1.79/1.08). `ROS34PW2` costs 1.45 to 2.5 times and misses tight tolerances.
+- The W-methods also miss H4 by 48 to 150 tolerances at both settings in the lab's measure, where `Rodas5P` reads 0.7 to 19 (`agg.out:3-5`, `:23-25`).
+- So the departure is honest on price: 10 to 45% on small models, against 40 to 70% everywhere. It is not honest in its stated reason.
+
+## 3. Defects in the reports
+
+1. **The two labs disagree on H4.** `S` gives `Rodas4P` 0.7 to 1.0 tolerances at `n = 20` (`S` report Q3). `R` gives 81 (`agg.out:6`). `S` scales by each state's range. `R` scales by the tolerance, which explodes at zero crossings. "Weak on structural modes" for `ROS34PW2` rests on `R`'s measure, under which `Rodas4PW` is as weak.
+2. **`S` prices a Jacobian at 1, 5 and 20 evaluations.** Neither source costs that above 20 states (1.6).
+3. **`R`'s `fd` variant used hand scales** (1.2).
+4. **`R` has no attempt budget and no floor** (1.4).
+5. **Nobody ran `Rodas5P` with finite differences inside the framework.** `P` checked accuracy on Redstone models and integrated only a scalar linear recurrence. `R` integrated bare loops. The draft joins two halves that were tested apart.
+6. **`P`'s table for source B used a floor of 1**, not the draft's rule.
+7. **Each specialist report recommends against the draft.** `P` recommends source A. `R` would ship `ROS34PW2`. The draft takes `R`'s second choice with `P`'s rejected source. Both overrides can be argued, and the record should show them as overrides.
+8. **`S` ran under `OrdinaryDiffEq`'s controller and on a loaded machine.** Its kick table and its millisecond figures are indicative only.
+9. **`R`'s silent count for `Rodas5P` at 1e-6 includes `vdp` at 65**, a problem where the exact run already reads 8.1 (`agg.out:25`). Four of the five are home-like.
+
+## 4. Ranking, and what I would build
+
+1. **`Rodas5P` with finite differences, amended.** I would build this. It is the cheapest at equal error, the best on structural modes, and its Jacobian source has no structural failure. Hairer's RODAS has run on forward differences with a similar increment for decades.
+2. **`Rodas5P` with the `Dual` pass and a documented caveat.** Exact, 10 to 30% cheaper on small models, honours local rules, conforms to the spec and to D-266. It loses on `NaN` at rest, on components that refuse a `Dual`, on `Source`, on the seam and the second executor. This came closest. If the `NaN` and the seam turned out cheap, I would flip.
+3. **`Rodas4PW` with finite differences.** Insurance against every Jacobian-quality failure in 1.2, 1.3, 1.5 and 1.7, at 1.4 to 1.7 times the cost. The right second method if 1.3 measures badly.
+4. **`ROS34PW2` with a Jacobian per tick.** Best at 30 states or more with a dear right-hand side (`R` report Q4: 0.13 to 0.81 of the evaluations). It misses tight tolerances and structural phase.
+5. **`Rodas4PW` with the `Dual` pass.** Pure by the log, dearest in practice.
+6. **Diagonally implicit with Newton, then Radau.** As the draft says.
+
+**Amendments to the draft:**
+- a floor of the increment that is a constant of the method (1.2);
+- a rule for a nonfinite or throwing column, and no kept nonfinite Jacobian (1.5);
+- a measured or refused `Dual` path (1.3);
+- a framework prototype with the real budget and floor, and the method's own defaults (1.4);
+- a stated time increment, and the skip where nothing reads the clock (1.7);
+- invalidation of the kept Jacobian, or no keeping (1.9);
+- a zero pivot as a rejection (1.9);
+- documentation of the break-even, of the guard hazard, and of the classes in 1.5;
+- a log entry that amends D-266 and spec §10.2 claim 3, with the reason from 1.1.
+
+**Closest to overturning:** 1.1 for the Jacobian source, 1.3 for the method, and 1.6 for whether the unit serves the home domain at all.
+
+## 5. Not verified
+
+- Everything marked reasoning: the frozen step at a jump, the round-off at a small floor, the jump in a `Source`, the `NaN` path's end in `NonfiniteState`. The last I traced in `integrate_substep!` but did not run.
+- Whether the contract exposes which components read the clock.
+- `ForwardDiff`'s `nansafe_mode`, which could weaken the case against source A. `P` did not test it either.
+- I read `S/priced.txt`, `S/sum_step_1e-3.txt`, `R/agg.out`, `R/extra.csv`, `R/kink.out`, `R/smallkick.out`, `R/agg_workprec.out` and the rows cited. I took `S`'s kick and break-even tables and `P`'s tables from the reports.
+- I changed nothing in the worktree and committed nothing.

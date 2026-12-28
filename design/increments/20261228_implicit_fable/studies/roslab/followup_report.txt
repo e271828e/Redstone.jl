@@ -1,0 +1,157 @@
+# Follow-up report: finite differences, time derivative, floor and budget, duals
+
+Folder: `/Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/roslab/`. Raw rows: `followup.csv`, by `part`. Errors are in tolerances. "a / b" means rtol 1e-3 / 1e-6. The four methods are ROS34PW2, Rodas4PW, Rodas4P2, Rodas5P. The extended integrator reproduced 60 old rows as printed.
+
+## What goes against the candidate
+
+1. **A body at rest under `sign(v)` friction silently loses one whole step of motion**, with every method and at any tolerance. ForwardDiff does not.
+2. **The attempt budget of 7 is spent in ordinary runs**, on 8 of the 20 models. This is a step-control fault with a cheap cure.
+3. **At 1e-10, differences cost Rodas5P up to twice the attempts.** The W-methods lose nothing.
+4. **States much smaller than the increment** give silent errors of 15 to 1000 tolerances at 1e-3, with every method.
+5. **At a Unix-time clock, rtol 1e-6 fails for every method**, whatever the time-derivative rule.
+
+## 1. Tighter tolerances
+
+`tight.jl`, `agg_tight.out`. References are Rodas5P in extended precision at 1e-14 (`tight_refs.out`). They are good to 0.25 of the 1e-10 tolerance, except H5: 59, so H5 is excluded at 1e-10. Models above 20 states were not run. The rule was the tolerance-tied one, with a floor of 1e-3 here.
+
+Attempts against the exact Jacobian, median and worst:
+
+| rtol | ROS34PW2 | Rodas4PW | Rodas4P2 | Rodas5P |
+|---|---|---|---|---|
+| 1e-3, 1e-6 | 1.00, 1.00 | 1.00, 1.00 | 1.00, 1.00 | 1.00, 1.00 |
+| 1e-8 | 1.00, 1.00 | 1.00, 1.00 | 1.00, 1.07 | 1.00, 1.19 |
+| 1e-10 | 1.00, 1.00 | 1.00, 1.00 | 1.01, 1.61 | 1.02, 1.96 |
+
+- The loss starts at 1e-8, only on the methods without the W property, and it is mostly **cost**. Worst: the landing gear and Robertson.
+- Errors changed by up to 7.5 times in single runs, both ways. Moving the increment by 1 % changes them as much, so I read that as luck.
+- At 1e-10 ROS34PW2 hit my cap of 600,000 attempts on 5 of 16 models, even with the exact Jacobian.
+
+## a. The increment rule
+
+You are right that my first sweep used each state's amplitude as its scale. `rules.jl`, `rules2.jl`, `agg_rules.out`: 20 models, six tolerance pairs (n > 20 only down to 1e-6), realized differences throughout.
+
+Rodas5P attempts against the exact Jacobian, mean over the models and worst:
+
+| pair | Hairer | floor 1e-3 | floor 1 | tied | combined |
+|---|---|---|---|---|---|
+| 1e-3, 1e-6 | 1.00, 1.00 | 1.00, 1.00 | 1.04, 1.8 | 1.00, 1.00 | 1.00, 1.00 |
+| 1e-3, 1e-10 | 1.00, 1.03 | 1.00, 1.04 | 1.04, 1.8 | 1.00, 1.03 | 1.00, 1.04 |
+| 1e-6, 1e-6 | 1.00, 1.01 | 1.00, 1.00 | 1.04, 1.7 | 1.04, 1.7 | 1.00, 1.00 |
+| 1e-6, 1e-9 | 1.03, 1.5 | 1.00, 1.00 | 1.07, 2.3 | 1.00, 1.00 | 1.00, 1.01 |
+| 1e-10, 1e-13 | 1.08, 2.2 | 1.13, 2.0 | 3.2, 39 | 1.13, 2.0 | 1.13, 1.9 |
+
+ROS34PW2 and Rodas4PW stay within 2 % under every rule on the 20 models.
+
+- **Hairer** breaks on small states: Robertson costs more, and with its second species near 1e-12 Rodas5P does not finish.
+- **Floor 1e-3** breaks on a large offset. At 1e6 m its increment is 1.5 cm. The contact model then costs Rodas5P 1.8 / 4.3 times the attempts; Hairer's costs 1.0 / 1.05. The error stays similar.
+- **Floor 1** is the worst. **Tied** becomes it at (1e-6, 1e-6).
+- **The predicted round-off damage at abstol 1e-10 did not appear.** The body with every state at zero took 201 attempts against 196. At rest its derivatives are zero too, so there is little to round.
+- **Best: a combination**, `δ = sqrt(eps)·(|x| ≥ 1 ? sqrt(|x|) : max(|x|, 1e-3))`. It matches the better rule on both the offset and the small states. It is my own; no literature.
+
+## 2, b. Where a difference lies
+
+`edge.jl` → `agg_edge.out`; `diag.jl` → `diag.out`; `jump.jl` → `agg_jump.out`. Defaults, unless stated.
+
+| case | with differences | with ForwardDiff |
+|---|---|---|
+| cart at rest, `sign(v)`, command at a tick | **silent**: velocity 0.03 m/s low from then on; 1.8e4 / 1.8e7 | derivative 0, right; error 0.2 to 2.4 |
+| cart placed within the increment below zero | **silent**: 2.5 (PW2), 45 to 61; at 1e-6, 424 to 6e4 | right |
+| relay, source moving | cost only: up to 34 times the attempts (4P2, 1e-6) | derivative 0, right |
+| relay, source at rest | harmless | right |
+| `floor` table, state on a knot | at 1e-3 **silent, 990**, for all but PW2; at 1e-6 cost only | derivative 0, right |
+| `round` table, on a cell's edge | at 1e-3 **silent, about 1100**, for 4P2 and 5P | right |
+| Robertson, species near 1e-12 | **silent**: 15 to 92, at 3 to 12 times the attempts | right |
+| exponential at a scale of 1e-12 | **silent**: about 990, all methods | right |
+| `sqrt(x)` at 0 | fine | **infinite**: the run stops |
+| `sqrt(1 − x)` at 1 | `NaN` or a throw at the first column: the run stops | infinite: the run stops. With a `sqrt` that returns `NaN` it ran |
+| noise 1e-12 relative | attempts up to 1.1 / 1.5 times, error up to 3.6 times, for 4P2 and 5P | exact derivative; ran as control |
+| noise 1e-8 | 11 / 62 times the attempts (4P2), three runs lost | control |
+
+- **Diagonal or not.** One step of 0.02 s from rest: velocity change about 3e-10 against a true 0.03, scaled error below 2e-4, accepted. The reviewer's prediction holds, **but not for the reason given**. `ode23s`, `ROS3P` and `ROS34PW2` freeze too, and their `R(∞)` or embedded `R(∞)` is not zero. The increment is of size `f/|J|`, so every method freezes. A huge positive entry does the same.
+- **Off the diagonal**, the entry multiplies the source's own motion. At rest it is harmless. If it moves, Rodas4P2, Rodas5P and `ode23s` reject and pay; ROS34PW2 and Rodas4PW passed that step correctly.
+- **A backward retry** after a `NaN` or a throw cures the domain edge for ROS34PW2, Rodas4PW and Rodas4P2, with errors up to 14 at 1e-3. Rodas5P still threw in the throwing case, because one of its stages left the domain.
+- **A guard against jumps works.** Where a difference moves `h·f` by over 1 % of the tolerance, take the column again over `4δ`; if the entry falls below half, set it to zero. All the jump cases are cured, but for one error of 7 (Rodas5P, `round` table). On the 20 models no attempt count or error changed. It costs 1 % more evaluations at the median at 1e-3, and 20 % (worst 82 %) at 1e-6. It does nothing for small states.
+
+## c. Quantized maps
+
+`quant.jl`, `agg_cd.out`.
+
+- **`Float32` on the stiff path: cost, not error.** 17 to 25 times the attempts at 1e-3, with errors below 3. The increment is under the `Float32` spacing, so the entry is zero or several times too large. ForwardDiff is right. An increment of 1e-5 relative cures it; the jump guard does not.
+- **`Float32` on the soft path:** up to 1.6 / 4.3 times the attempts, for 4P2 and 5P only.
+- **Nearest-neighbour gain**, stiff or soft: no difference from ForwardDiff. No step started on an edge here.
+
+## 3, d. The time derivative by one difference
+
+`timeder.jl` → `agg_time.out`; eight time-dependent models. Worst attempts for Rodas5P, against the exact derivative at the same start:
+
+| rule | t0 = 0 | 1e3 | 1.7e9 (rtol 1e-3) |
+|---|---|---|---|
+| zero | 178 | 176 | 165 |
+| `min(h, sqrt(eps(max(t, h))))` | 1.01 | 1.14 | 1.48 |
+| `h` | 15 | 15 | 1.6 |
+| `min(h, sqrt(eps)·max(t, h))` | 1.06 | 2.8 | 1.6 |
+| `min(h, max(h/100, 1024 eps(t)))` | 1.67 | 1.67 | 1.31 |
+| **`min(h, sqrt(h·eps(max(t, h))))`** | 1.06 | 1.01 | **1.03** |
+
+- **The last rule is the one to take.** Yours is as good at 0. Isolated errors moved by up to 6 times under both. It needs the realized difference, and zero where `t + δt == t`. It costs one evaluation per attempt, since it depends on `h`.
+- ROS34PW2 does not need it: 1.00 with yours or with the last, and 2.3 / 7.5 with zero.
+- **At 1.7e9 and rtol 1e-6 nothing works**, the exact derivative included. Errors reach 1e3 to 1e4, and Prothero–Robinson and the forced servo stop because `t + h == t`. The clock rounds each step by up to 1.2e-7 s, so this should strike any method. At 1e-3 the errors rise too, for Rodas5P on H1 from 0.05 to 2.5.
+
+**A forcing that jumps at a tick:** the `δt` rules hardly differ. A difference across the jump costs a few attempts and no error. What matters is how the model writes it:
+- `t ≤ 1 ? 0 : 1` is safe in accuracy, but spends the budget once.
+- **`t < 1 ? 0 : 1` is the dangerous form.** The last stage of the step *before* the tick already reads the new value. That step is rejected down to the floor and accepted there, with errors of 155 to 1100 at 1e-3 and 1e5 to 1e6 at 1e-6 on the stiff model. Any method with a stage at the step's end should share this.
+
+## 4. The floor and the budget
+
+`budget.jl`, `budget2.jl`, `agg_follow.out`; rtol 1e-3. Budgets spent, all models [models affected]:
+
+| `h_max` | ROS34PW2 | Rodas4PW | Rodas4P2 | Rodas5P |
+|---|---|---|---|---|
+| tick period | 65 [3] | 145 [8] | 129 [8] | 92 [7] |
+| 1 s | 73 [5] | 144 [8] | 134 [8] | 92 [8] |
+| 10 s | 94 [5] | 147 [8] | 140 [9] | 95 [8] |
+
+- Only one step was accepted at the floor after a plain rejection (Rodas4P2, landing gear, 10 s).
+- **Harm:** a false warning and up to 5 % more attempts (median). Errors did not suffer, since the floor's step passes easily.
+- **Cause** (`where.jl`): after a tick the error hardly falls with `h` until `λh` is near 1. On H1 it stays near 10, so the rule shrinks by only 0.57 each time.
+
+| change | effect, Rodas5P |
+|---|---|
+| floor `h_max/1e9` | none |
+| strongest shrink 0.1 or 0.05 | none |
+| budget 10 | 1 left (Rodas4P2 2, ROS34PW2 up to 6) |
+| budget 12 | none left (ROS34PW2 4, on one model) |
+| re-estimate at the first rejection after a tick | 73 left; nearly cures the others |
+| **from a step's second rejection on, shrink at least fivefold** | **no budget spent, by any method** |
+
+The last also saves about 10 % of Rodas5P's attempts on the affected models, 6 % for the Rodas4 pair. Its cost: on `H1_1e4_50Hz` Rodas5P's error rose from 0.05 to 0.94, still inside the tolerance. I would take it and keep 7 and `h_max/1e6`.
+
+## 5. Rodas4PW
+
+- **Source:** the installed `OrdinaryDiffEqRosenbrockTableaus` 2.4.2, `src/rosenbrock_tableaus.jl`, function `Rodas4PWTableau`. It cites "Steinebach, G. (2026). Fourth order Rosenbrock W method for stiff Odes and DAEs. In: in preparation". I know of no published paper.
+- **Dense output:** yes, its own. I measured order 3, also with an arbitrary Jacobian (`dense_order.out`).
+
+## 6. Keeping the Jacobian across a rejection
+
+`keepj.jl`. For Rodas5P with a Jacobian at `n` evaluations it saves a median of **6.0 % / 3.7 %** of all evaluations. The most is 25 % (H4, n = 100) / 14 % (rod). Errors are identical in all 40 pairs. The kept Jacobian lives within one step, so a checkpoint need not store it.
+
+## e. Sensitivities through duals
+
+`dual.jl`, `dual.out`; five nonlinear models; references checked against Rodas4P and central differences. Unit: `rtol·|partial|`, with the partial no less than 1e-3 of its peak. Worst error at the end:
+
+| method | Jacobian over values | with the Jacobian's own derivative added |
+|---|---|---|
+| ROS34PW2 | 10 / 192 | 2.0 / 4.8 |
+| Rodas4PW | 0.9 / 14 | 0.03 / 0.11 |
+| Rodas4P2 | 2.3 / 95 | 0.09 / 0.18 |
+| Rodas5P | 0.3 / 74 | 0.05 / 0.22 |
+
+- At 1e-3 the partials are usable. At 1e-6 they lose one to two digits, while the values stay near tolerance. The error test does not see it.
+- During a run it is worse: up to 743 / 2.9e4, on the tracker, which I take to be where a partial crosses zero.
+- Adding `dJ·U` to each stage's right-hand side repairs the end values.
+
+## Doubts
+
+- The edge cases are small models that I built. I did not measure how often real models land there. A body at rest with `sign(v)` is the natural one.
+- My combined increment, jump guard, second-rejection rule and last `δt` rule are new, and were tested only here.
+- The guard and the combined increment were not tested together.

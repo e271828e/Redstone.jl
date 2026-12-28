@@ -1,0 +1,3 @@
+plain 60 lifted 0 mode groups 1 stores 60 A == ref true
+evaluate! f64 136.44597701149425 dual 223.4142259414226 held copy 42.00302724520686 all 77.63168724279835 J 3322.875 alloc 0
+the package's own copies, by dictionary: 5305.5 ns, 15520 bytes; the whole `_lifted`: 239417.0 ns

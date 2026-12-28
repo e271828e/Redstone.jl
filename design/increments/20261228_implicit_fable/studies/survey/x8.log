@@ -1,0 +1,1 @@
+julia --startup-file=no --project=env -t 6 survey.jl results_x8.csv '^H'  1e-  280.11s user 15.00s system 313% cpu 1:34.13 total

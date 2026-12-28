@@ -1,0 +1,138 @@
+attempts:error[steps at the floor/budgets spent]
+coulomb_cart_placed 0.001
+   ad        ROS34PW2 30:0.183                   Rodas4PW 26:0.104                   Rodas4P2 31:0.00872                 Rodas5P 25:0.082                  
+   fd        ROS34PW2 26:2.49                    Rodas4PW 22:45                      Rodas4P2 24:47.3                    Rodas5P 31:61.4                   
+   fd_guard  ROS34PW2 26:2.49                    Rodas4PW 22:45                      Rodas4P2 24:47.3                    Rodas5P 31:61.4                   
+   fd_floor  ROS34PW2 26:2.49                    Rodas4PW 28:31.9[0/1]               Rodas4P2 28:32.3[0/1]               Rodas5P 26:47.8[0/1]              
+coulomb_cart_placed 1.0e-6
+   ad        ROS34PW2 126:0.133                  Rodas4PW 65:0.148                   Rodas4P2 67:0.0129                  Rodas5P 49:0.0712                 
+   fd        ROS34PW2 110:424                    Rodas4PW 46:8.66e+03                Rodas4P2 49:1.42e+04                Rodas5P 54:6.01e+04               
+   fd_guard  ROS34PW2 110:424                    Rodas4PW 46:8.66e+03                Rodas4P2 49:1.42e+04                Rodas5P 54:6.01e+04               
+   fd_floor  ROS34PW2 110:424                    Rodas4PW 46:8.66e+03                Rodas4P2 49:1.42e+04                Rodas5P 41:6.68e+04[1/0]          
+coulomb_cart_rest 0.001
+   ad        ROS34PW2 133:1.69                   Rodas4PW 130:2.35                   Rodas4P2 136:0.182                  Rodas5P 132:0.958                 
+   fd        ROS34PW2 137:1.8e+04                Rodas4PW 110:1.8e+04                Rodas4P2 125:1.8e+04                Rodas5P 132:1.8e+04               
+   fd_guard  ROS34PW2 137:1.8e+04                Rodas4PW 110:1.8e+04                Rodas4P2 125:1.8e+04                Rodas5P 132:1.8e+04               
+   fd_floor  ROS34PW2 149:1.8e+04[0/2]           Rodas4PW 109:1.8e+04[0/1]           Rodas4P2 125:1.8e+04                Rodas5P 141:1.8e+04[0/2]          
+coulomb_cart_rest 1.0e-6
+   ad        ROS34PW2 303:1.72                   Rodas4PW 212:2.2                    Rodas4P2 217:0.18                   Rodas5P 186:0.899                 
+   fd        ROS34PW2 329:1.8e+07                Rodas4PW 223:1.8e+07                Rodas4P2 214:1.8e+07                Rodas5P 220:1.8e+07               
+   fd_guard  ROS34PW2 329:1.8e+07                Rodas4PW 223:1.8e+07                Rodas4P2 214:1.8e+07                Rodas5P 220:1.8e+07               
+   fd_floor  ROS34PW2 320:1.8e+07[1/0]           Rodas4PW 221:1.8e+07[0/2]           Rodas4P2 222:1.8e+07[1/1]           Rodas5P 206:1.8e+07[0/3]          
+exp_small_fast 0.001
+   ad        ROS34PW2 35:0.171                   Rodas4PW 16:0.0389                  Rodas4P2 18:0.0398                  Rodas5P 12:0.049                  
+   fd        ROS34PW2 22:994                     Rodas4PW 236:990                    Rodas4P2 26:994                     Rodas5P 30:996                    
+   fd_guard  ROS34PW2 22:994                     Rodas4PW 236:990                    Rodas4P2 26:994                     Rodas5P 30:996                    
+   fd_floor  ROS34PW2 26:994                     Rodas4PW 236:990                    Rodas4P2 26:994                     Rodas5P 30:996                    
+exp_small_fast 1.0e-6
+   ad        ROS34PW2 260:0.647                  Rodas4PW 65:0.172                   Rodas4P2 68:0.13                    Rodas5P 34:0.0942                 
+   fd        ROS34PW2 1515:9.51e+05              Rodas4PW 12348:7.7e+05              Rodas4P2 1534:9.66e+05              Rodas5P 1423:1.07e+06             
+   fd_guard  ROS34PW2 1515:9.51e+05              Rodas4PW 12348:7.7e+05              Rodas4P2 1534:9.66e+05              Rodas5P 1423:1.07e+06             
+   fd_floor  ROS34PW2 1515:9.51e+05              Rodas4PW 12348:7.7e+05              Rodas4P2 1534:9.66e+05              Rodas5P 1423:1.07e+06             
+relay_falling 0.001
+   ad        ROS34PW2 7:0.00298                  Rodas4PW 4:8.68e-05                 Rodas4P2 4:8.68e-05                 Rodas5P 3:1.27e-07                
+   fd        ROS34PW2 22:0.00287                 Rodas4PW 17:8.38e-05                Rodas4P2 33:8.78e-05                Rodas5P 28:2.36e-08               
+   fd_guard  ROS34PW2 22:0.00287                 Rodas4PW 17:8.38e-05                Rodas4P2 33:8.78e-05                Rodas5P 28:2.36e-08               
+   fd_floor  ROS34PW2 22:0.00287                 Rodas4PW 17:8.38e-05                Rodas4P2 26:3.07e-05[0/1]           Rodas5P 24:1.88e-07[0/1]          
+relay_falling 1.0e-6
+   ad        ROS34PW2 28:0.0415                  Rodas4PW 11:0.000989                Rodas4P2 11:0.000989                Rodas5P 6:9.54e-07                
+   fd        ROS34PW2 41:0.0436                  Rodas4PW 24:0.000901                Rodas4P2 379:0.00102                Rodas5P 187:2.57e-06              
+   fd_guard  ROS34PW2 41:0.0436                  Rodas4PW 24:0.000901                Rodas4P2 379:0.00102                Rodas5P 187:2.57e-06              
+   fd_floor  ROS34PW2 41:0.0436                  Rodas4PW 24:0.000901                Rodas4P2 45:0.0014[1/0]             Rodas5P 36:0.000188[0/1]          
+relay_rising 0.001
+   ad        ROS34PW2 87:0.0259                  Rodas4PW 78:0.000955                Rodas4P2 58:0.00112                 Rodas5P 52:3.27e-06               
+   fd        ROS34PW2 87:0.0259                  Rodas4PW 78:0.000955                Rodas4P2 68:0.000854                Rodas5P 36:0.00011                
+   fd_guard  ROS34PW2 87:0.0259                  Rodas4PW 78:0.000955                Rodas4P2 68:0.000854                Rodas5P 36:0.00011                
+   fd_floor  ROS34PW2 54:0.0279[1/0]             Rodas4PW 40:0.00464[1/0]            Rodas4P2 38:0.00424[1/0]            Rodas5P 31:0.0026[1/0]            
+relay_rising 1.0e-6
+   ad        ROS34PW2 370:0.101                  Rodas4PW 167:0.0115                 Rodas4P2 148:0.0102                 Rodas5P 99:5.45e-05               
+   fd        ROS34PW2 370:0.101                  Rodas4PW 167:0.0115                 Rodas4P2 480:0.0115                 Rodas5P 240:0.000103              
+   fd_guard  ROS34PW2 370:0.101                  Rodas4PW 167:0.0115                 Rodas4P2 480:0.0115                 Rodas5P 240:0.000103              
+   fd_floor  ROS34PW2 299:15.7[4/0]              Rodas4PW 101:10.3[1/0]              Rodas4P2 102:6.54[1/0]              Rodas5P 58:7.04[1/0]              
+relay_still 0.001
+   ad        ROS34PW2 52:0.0266                  Rodas4PW 35:0.000724                Rodas4P2 35:0.000724                Rodas5P 25:6.06e-06               
+   fd        ROS34PW2 52:0.0266                  Rodas4PW 35:0.000724                Rodas4P2 35:0.000727                Rodas5P 25:1.11e-05               
+   fd_guard  ROS34PW2 52:0.0266                  Rodas4PW 35:0.000724                Rodas4P2 35:0.000727                Rodas5P 25:1.11e-05               
+   fd_floor  ROS34PW2 50:0.0258                  Rodas4PW 33:0.000955                Rodas4P2 33:0.000965                Rodas5P 25:3.31e-06               
+relay_still 1.0e-6
+   ad        ROS34PW2 303:0.102                  Rodas4PW 99:0.0101                  Rodas4P2 99:0.0101                  Rodas5P 52:8.07e-05               
+   fd        ROS34PW2 303:0.102                  Rodas4PW 99:0.0101                  Rodas4P2 99:0.0101                  Rodas5P 54:7.33e-05               
+   fd_guard  ROS34PW2 303:0.102                  Rodas4PW 99:0.0101                  Rodas4P2 99:0.0101                  Rodas5P 54:7.33e-05               
+   fd_floor  ROS34PW2 297:0.101[3/0]             Rodas4PW 97:0.0111                  Rodas4P2 98:0.0104                  Rodas5P 52:5.14e-05               
+robertson_small 0.001
+   ad        ROS34PW2 82:0.294                   Rodas4PW 63:0.0771                  Rodas4P2 61:0.0497                  Rodas5P 52:0.0648                 
+   fd        ROS34PW2 240:91.9                   Rodas4PW 703:14.6                   Rodas4P2 332:47.4                   Rodas5P 601:27.6                  
+   fd_guard  ROS34PW2 240:91.9                   Rodas4PW 703:14.6                   Rodas4P2 332:47.4                   Rodas5P 601:27.6                  
+   fd_floor  ROS34PW2 10026:7.41                 Rodas4PW 10138:2.43                 Rodas4P2 10043:6.6                  Rodas5P 10142:27.6                
+robertson_small 1.0e-6
+   ad        ROS34PW2 517:0.363                  Rodas4PW 186:0.478                  Rodas4P2 204:0.0441                 Rodas5P 113:0.389                 
+   fd        ROS34PW2 6608:2.07e+03              Rodas4PW 21181:274                  Rodas4P2 4478:3.83e+03              Rodas5P 15208:432                 
+   fd_guard  ROS34PW2 6608:2.07e+03              Rodas4PW 21181:274                  Rodas4P2 4478:3.83e+03              Rodas5P 15208:432                 
+   fd_floor  ROS34PW2 11657:996                  Rodas4PW 21652:260                  Rodas4P2 11924:913                  Rodas5P 16311:432                 
+sqrt_empty_tank 0.001
+   ad        ROS34PW2 nonfinite@1                Rodas4PW nonfinite@1                Rodas4P2 nonfinite@1                Rodas5P nonfinite@1               
+   fd        ROS34PW2 72:0.0518                  Rodas4PW 48:0.0026                  Rodas4P2 47:0.00226                 Rodas5P 42:0.00155                
+   fd_guard  ROS34PW2 72:0.0518                  Rodas4PW 48:0.0026                  Rodas4P2 47:0.00226                 Rodas5P 42:0.00155                
+   fd_floor  ROS34PW2 69:0.0479                  Rodas4PW 47:0.00265                 Rodas4P2 47:0.00193                 Rodas5P 42:0.000889               
+sqrt_empty_tank 1.0e-6
+   ad        ROS34PW2 nonfinite@1                Rodas4PW nonfinite@1                Rodas4P2 nonfinite@1                Rodas5P nonfinite@1               
+   fd        ROS34PW2 429:0.16                   Rodas4PW 139:0.0646                 Rodas4P2 136:0.0417                 Rodas5P 91:0.0162                 
+   fd_guard  ROS34PW2 429:0.16                   Rodas4PW 139:0.0646                 Rodas4P2 136:0.0417                 Rodas5P 91:0.0162                 
+   fd_floor  ROS34PW2 422:0.159[3/0]             Rodas4PW 136:0.0802                 Rodas4P2 134:0.0496                 Rodas5P 89:0.02                   
+sqrt_full_nan 0.001
+   ad        ROS34PW2 44:0.0483                  Rodas4PW 32:0.018                   Rodas4P2 39:0.00366                 Rodas5P 28:0.00299                
+   fd        ROS34PW2 nonfinite@1                Rodas4PW nonfinite@1                Rodas4P2 nonfinite@1                Rodas5P nonfinite@1               
+   fd_guard  ROS34PW2 44:2.03                    Rodas4PW 35:10.2                    Rodas4P2 33:14.3                    Rodas5P 39:2.73e-05               
+   fd_floor  ROS34PW2 nonfinite@1                Rodas4PW nonfinite@1                Rodas4P2 nonfinite@1                Rodas5P nonfinite@1               
+sqrt_full_nan 1.0e-6
+   ad        ROS34PW2 301:0.156                  Rodas4PW 112:0.0393                 Rodas4P2 119:0.0234                 Rodas5P 76:0.0101                 
+   fd        ROS34PW2 nonfinite@1                Rodas4PW nonfinite@1                Rodas4P2 nonfinite@1                Rodas5P nonfinite@1               
+   fd_guard  ROS34PW2 307:0.157                  Rodas4PW 118:0.0235                 Rodas4P2 125:0.0235                 Rodas5P 80:0.000778               
+   fd_floor  ROS34PW2 nonfinite@1                Rodas4PW nonfinite@1                Rodas4P2 nonfinite@1                Rodas5P nonfinite@1               
+sqrt_full_slow 0.001
+   ad        ROS34PW2 nonfinite@1                Rodas4PW nonfinite@1                Rodas4P2 nonfinite@1                Rodas5P nonfinite@1               
+   fd        ROS34PW2 DomainError@0              Rodas4PW DomainError@0              Rodas4P2 DomainError@0              Rodas5P DomainError@0             
+   fd_guard  ROS34PW2 60:0.0627                  Rodas4PW 41:0.00354                 Rodas4P2 42:0.00394                 Rodas5P 35:0.000228               
+   fd_floor  ROS34PW2 DomainError@0              Rodas4PW DomainError@0              Rodas4P2 DomainError@0              Rodas5P DomainError@0             
+sqrt_full_slow 1.0e-6
+   ad        ROS34PW2 nonfinite@1                Rodas4PW nonfinite@1                Rodas4P2 nonfinite@1                Rodas5P nonfinite@1               
+   fd        ROS34PW2 DomainError@0              Rodas4PW DomainError@0              Rodas4P2 DomainError@0              Rodas5P DomainError@0             
+   fd_guard  ROS34PW2 338:0.22                   Rodas4PW 120:0.0432                 Rodas4P2 120:0.0326                 Rodas5P 74:0.0068                 
+   fd_floor  ROS34PW2 DomainError@0              Rodas4PW DomainError@0              Rodas4P2 DomainError@0              Rodas5P DomainError@0             
+sqrt_full_throws 0.001
+   ad        ROS34PW2 nonfinite@1                Rodas4PW nonfinite@1                Rodas4P2 nonfinite@1                Rodas5P nonfinite@1               
+   fd        ROS34PW2 DomainError@0              Rodas4PW DomainError@0              Rodas4P2 DomainError@0              Rodas5P DomainError@0             
+   fd_guard  ROS34PW2 44:2.03                    Rodas4PW 35:10.2                    Rodas4P2 33:14.3                    Rodas5P DomainError@0             
+   fd_floor  ROS34PW2 DomainError@0              Rodas4PW DomainError@0              Rodas4P2 DomainError@0              Rodas5P DomainError@0             
+sqrt_full_throws 1.0e-6
+   ad        ROS34PW2 nonfinite@1                Rodas4PW nonfinite@1                Rodas4P2 nonfinite@1                Rodas5P nonfinite@1               
+   fd        ROS34PW2 DomainError@0              Rodas4PW DomainError@0              Rodas4P2 DomainError@0              Rodas5P DomainError@0             
+   fd_guard  ROS34PW2 307:0.157                  Rodas4PW 118:0.0235                 Rodas4P2 125:0.0235                 Rodas5P DomainError@0             
+   fd_floor  ROS34PW2 DomainError@0              Rodas4PW DomainError@0              Rodas4P2 DomainError@0              Rodas5P DomainError@0             
+table_floor_falling 0.001
+   ad        ROS34PW2 19:0.0236                  Rodas4PW 11:0.000947                Rodas4P2 11:0.000947                Rodas5P 8:3.51e-06                
+   fd        ROS34PW2 34:0.026                   Rodas4PW 49:990                     Rodas4P2 35:990                     Rodas5P 41:990                    
+   fd_guard  ROS34PW2 34:0.026                   Rodas4PW 49:990                     Rodas4P2 35:990                     Rodas5P 41:990                    
+   fd_floor  ROS34PW2 36:0.0239[1/0]             Rodas4PW 46:990[4/1]                Rodas4P2 43:990[0/1]                Rodas5P 35:990[1/1]               
+table_floor_falling 1.0e-6
+   ad        ROS34PW2 111:0.102                  Rodas4PW 32:0.0101                  Rodas4P2 32:0.0101                  Rodas5P 14:7.5e-05                
+   fd        ROS34PW2 128:0.0993                 Rodas4PW 51:0.0109                  Rodas4P2 172:0.0109                 Rodas5P 88:8.23e-05               
+   fd_guard  ROS34PW2 128:0.0993                 Rodas4PW 51:0.0109                  Rodas4P2 172:0.0109                 Rodas5P 88:8.23e-05               
+   fd_floor  ROS34PW2 135:0.573[1/0]             Rodas4PW 57:0.926[1/0]              Rodas4P2 62:7.68[1/0]               Rodas5P 41:4.85[0/1]              
+table_round_rising 0.001
+   ad        ROS34PW2 274:0.0179                 Rodas4PW 294:0.00516                Rodas4P2 226:0.0041                 Rodas5P 127:1.98                  
+   fd        ROS34PW2 274:0.0184                 Rodas4PW 268:0.0483                 Rodas4P2 250:1.08e+03               Rodas5P 189:1.24e+03              
+   fd_guard  ROS34PW2 274:0.0184                 Rodas4PW 268:0.0483                 Rodas4P2 250:1.08e+03               Rodas5P 189:1.24e+03              
+   fd_floor  ROS34PW2 265:0.0236[1/2]            Rodas4PW 241:22.8[1/3]              Rodas4P2 216:917[4/1]               Rodas5P 119:147[2/2]              
+table_round_rising 1.0e-6
+   ad        ROS34PW2 939:0.145                  Rodas4PW 514:0.0273                 Rodas4P2 490:0.0243                 Rodas5P 367:0.00351               
+   fd        ROS34PW2 935:0.147                  Rodas4PW 507:0.025                  Rodas4P2 481:0.0259                 Rodas5P 357:0.00705               
+   fd_guard  ROS34PW2 935:0.147                  Rodas4PW 507:0.025                  Rodas4P2 481:0.0259                 Rodas5P 357:0.00705               
+   fd_floor  ROS34PW2 798:12.7[4/0]              Rodas4PW 385:13.4[4/0]              Rodas4P2 377:3.74[4/0]              Rodas5P 250:9.15[4/0]             
+noise: attempts and error with differences over those with the exact Jacobian, both noisy; worst model
+1.0e-12 0.001 | ROS34PW2 1.01 H3_1e4 err 1.23 H3_1e4 48.5->59.62 [] | Rodas4PW 1.08 H3_1e4 err 1.28 H3_1e4 4.257->5.444 [] | Rodas4P2 1.1 H5_1e4 err 1.16 vdp 10.26->11.88 [] | Rodas5P 1.07 H3_1e4 err 3.55 H3_1e4 5.696->20.21 [] 
+1.0e-12 1.0e-6 | ROS34PW2 1 H3_1e4 err 1.02 vdp 29.39->29.86 [] | Rodas4PW 1.02 H3_1e4 err 1.18 vdp 13.32->15.78 [] | Rodas4P2 1.48 H4_n20 err 1.25 H5_1e4 2.679->3.336 [] | Rodas5P 1.37 H4_n20 err 3.14 H5_1e4 1.846->5.798 [] 
+1.0e-10 0.001 | ROS34PW2 1.03 H3_1e4 err 1.01 H5_1e4 1.431->1.452 [] | Rodas4PW 1.06 H3_1e4 err 2.38 H5_1e4 0.137->0.3256 [] | Rodas4P2 1.69 H4_n20 err 3.17 hires 0.09626->0.3056 [] | Rodas5P 1.46 hires err 10.5 H1_1e4_5 0.05358->0.5641 [] 
+1.0e-10 1.0e-6 | ROS34PW2 1.01 H4_n20 err 1.01 vdp 29.4->29.64 [] | Rodas4PW 1.1 H3_1e4 err 2 H1_1e4_5 0.6385->1.28 [] | Rodas4P2 7.95 H4_n20 err 1.98 H2_1e4 0.1798->0.3568 [] | Rodas5P 6.78 H4_n20 err 36.6 H2_1e4 0.00765->0.3658 [] 
+1.0e-8 0.001 | ROS34PW2 2.07 H4_n20 err 23.5 hires 0.7092->16.7 [] | Rodas4PW 2.71 H4_n20 err 55.5 servo 0.1979->10.98 [] | Rodas4P2 11 H4_n20 err 49.4 hires 0.09627->4.757 [] | Rodas5P 7.17 H4_n20 err 252 H1_1e4_5 0.05359->13.49 [] 
+1.0e-8 1.0e-6 | ROS34PW2 2.45 H3_1e4 err 1.88 hires 1.109->2.084 [] | Rodas4PW 5.12 H3_1e4 err 8.13 servo 0.2982->2.425 [] | Rodas4P2 61.8 H3_1e4 err 46.4 servo 0.1505->6.978 ['H1_1e4_5', 'H4_n20_n'] | Rodas5P 44.5 H3_1e4 err 74.6 hires 0.07751->5.779 ['H4_n20_n'] 

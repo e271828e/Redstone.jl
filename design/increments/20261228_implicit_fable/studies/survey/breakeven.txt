@@ -1,0 +1,68 @@
+
+error 0.001: nf of the best adaptive explicit, of RK4 at its largest passing step; best stiff cost nf+p nJ and the ratio adaptive-explicit/stiff
+scenario        wf*Ts        explicit       RK4                             p=1                             p=5                            p=20
+H1_30_50Hz        0.6   4.7e+03 Tsit5   6.4e+03         5.58e+03 RadauIIA5 0.84          6.27e+03 KenCarp3 0.75          6.33e+03 KenCarp3 0.74
+H1_1e2_50Hz         2    6.59e+03 DP5   9.6e+03          7.26e+03 KenCarp4 0.91          7.28e+03 KenCarp4 0.91          7.35e+03 KenCarp4 0.90
+H1_1e3_50Hz        20    2.22e+04 BS3  1.92e+04           1.57e+04 Rodas3P 1.41           2.36e+04 Rodas4P 0.94            3.43e+04 TRBDF2 0.65
+H1_1e4_50Hz       200    1.31e+05 BS3  1.79e+05           1.04e+04 Rodas4 12.61            1.63e+04 Rodas4 8.04          2.88e+04 KenCarp4 4.56
+H1_1e5_50Hz      2000     1.3e+06 BS3  1.79e+06         9.88e+03 Rodas4P 131.62          1.55e+04 Rodas4P 83.86        2.94e+04 RadauIIA5 44.28
+H1_1e2_400Hz     0.25     1.7e+04 BS3  1.28e+04            1.43e+04 TRBDF2 1.19            1.44e+04 TRBDF2 1.19            1.44e+04 TRBDF2 1.18
+H1_1e3_400Hz      2.5    3.89e+04 BS3  5.12e+04        2.25e+04 KenCarp4_S 1.73          2.59e+04 KenCarp3 1.50          2.59e+04 KenCarp3 1.50
+H1_1e4_400Hz       25    1.38e+05 BS3  1.79e+05        1.66e+04 KenCarp3_S 8.31          1.78e+04 KenCarp3 7.72          1.79e+04 KenCarp3 7.70
+H1_1e5_400Hz      250     1.3e+06 BS3   1.8e+06        1.8e+04 KenCarp3_S 72.12       3.21e+04 KenCarp3_S 40.51           5.22e+04 TRBDF2 24.89
+H1_1e2_cont      none  1.87e+03 Tsit5  5.36e+03                615 Rodas4P 3.04              914 RadauIIA5 2.05         1.63e+03 RadauIIA5 1.14
+H1_1e3_cont      none    1.18e+04 BS3  1.69e+04             837 RadauIIA5 14.11        1.09e+03 RadauIIA5 10.87         2.02e+03 RadauIIA5 5.85
+H1_1e4_cont      none    1.29e+05 BS3  1.78e+05               908 Rodas4 141.57       1.24e+03 RadauIIA5 103.29           2.17e+03 TRBDF2 59.31
+H2_1e3              1    3.29e+03 BS3     4e+03          2.42e+03 KenCarp3 1.36          2.43e+03 KenCarp3 1.35          2.48e+03 KenCarp3 1.33
+H2_1e4             10    1.19e+04 BS3   1.2e+04      6.11e+03 Rosenbrock23 1.96          6.25e+03 KenCarp4 1.91          6.32e+03 KenCarp4 1.89
+H2_1e5            100    7.96e+04 BS3   7.6e+04         2.31e+03 KenCarp3 34.42         2.32e+03 KenCarp3 34.24         2.37e+03 KenCarp3 33.59
+H4_n20_1e3         20  1.57e+04 Tsit5  2.08e+04           1.09e+04 Rodas5P 1.45           1.54e+04 Rodas5P 1.02         2.71e+04 RadauIIA5 0.58
+H4_n20            200    6.62e+04 BS3  8.88e+04           1.43e+04 Rodas5P 4.64           1.98e+04 Rodas5P 3.34         3.76e+04 RadauIIA5 1.76
+H4_n100_1e3        20  1.59e+04 Tsit5  2.08e+04           1.17e+04 Rodas5P 1.36           1.65e+04 Rodas5P 0.97         2.75e+04 RadauIIA5 0.58
+H4_n100           200     6.6e+04 BS3  8.32e+04           1.21e+04 Rodas5P 5.44           1.72e+04 Rodas5P 3.85            3.6e+04 Rodas5P 1.83
+H5_1e2              1    1.02e+04 DP5   9.6e+03          8.67e+03 KenCarp4 1.18          8.69e+03 KenCarp4 1.18          8.76e+03 KenCarp4 1.17
+H5_1e3             10    2.26e+04 BS3  1.92e+04        1.23e+04 KenCarp3_S 1.83          1.73e+04 KenCarp4 1.31          1.74e+04 KenCarp4 1.30
+H5_1e4            100    1.34e+05 BS3  1.34e+05         1.06e+04 ROS3PRL2 12.69          1.78e+04 ROS3PRL2 7.51          1.87e+04 KenCarp3 7.15
+H5_1e5           1000    1.31e+06 BS3  1.31e+06       1.18e+04 RadauIIA5 110.36        1.55e+04 RadauIIA5 84.33         1.62e+04 KenCarp3 80.41
+H3_1e3           none    3.01e+03 BS3  7.74e+03                937 Rodas4P 3.21           1.36e+03 Rodas4P 2.21          2.75e+03 KenCarp3 1.10
+H3_1e4           none     1.5e+04 BS3  2.74e+04          1.19e+03 Rodas4P 12.60           1.68e+03 Rodas4P 8.93          2.84e+03 KenCarp4 5.27
+H3_1e5           none    1.31e+05 BS3  1.16e+05          1.83e+03 Rodas3P 71.78        2.64e+03 RadauIIA5 49.61       5.06e+03 Kvaerno5_S 25.88
+
+error 1e-06: nf of the best adaptive explicit, of RK4 at its largest passing step; best stiff cost nf+p nJ and the ratio adaptive-explicit/stiff
+scenario        wf*Ts        explicit       RK4                             p=1                             p=5                            p=20
+H1_30_50Hz        0.6    2.85e+04 DP5  1.41e+05           2.41e+04 Rodas5P 1.19         3.43e+04 RadauIIA5 0.83         5.24e+04 RadauIIA5 0.54
+H1_1e2_50Hz         2  3.31e+04 Tsit5  1.41e+05           2.97e+04 Rodas5P 1.12           4.28e+04 Rodas5P 0.77           9.21e+04 Rodas5P 0.36
+H1_1e3_50Hz        20    8.16e+04 DP5  2.06e+05           6.73e+04 Rodas4P 1.21         9.78e+04 RadauIIA5 0.83         1.47e+05 RadauIIA5 0.56
+H1_1e4_50Hz       200  1.94e+05 Tsit5  2.34e+05         7.68e+04 RadauIIA5 2.53         8.76e+04 RadauIIA5 2.22         1.28e+05 RadauIIA5 1.51
+H1_1e5_50Hz      2000    1.33e+06 BS3   1.8e+06           5.37e+04 Rodas4 24.70           8.07e+04 Rodas4 16.43         1.58e+05 RadauIIA5 8.39
+H1_1e2_400Hz     0.25  6.73e+04 Tsit5  1.66e+05         5.93e+04 RadauIIA5 1.14         7.29e+04 RadauIIA5 0.92         1.24e+05 RadauIIA5 0.54
+H1_1e3_400Hz      2.5    2.15e+05 DP5  2.56e+05           1.66e+05 Rodas5P 1.29            2.4e+05 Rodas5P 0.90         3.77e+05 RadauIIA5 0.57
+H1_1e4_400Hz       25    3.46e+05 DP5  5.25e+05            2.42e+05 Rodas4 1.43            3.43e+05 Rodas4 1.01         5.21e+05 RadauIIA5 0.66
+H1_1e5_400Hz      250    1.36e+06 BS3  1.93e+06            1.41e+05 Rodas4 9.63            2.01e+05 Rodas4 6.75            4.28e+05 Rodas4 3.18
+H1_1e2_cont      none    6.43e+03 DP5  1.33e+05           4.17e+03 Rodas4P 1.54         4.88e+03 RadauIIA5 1.32         7.28e+03 RadauIIA5 0.88
+H1_1e3_cont      none  2.41e+04 Tsit5  1.16e+05          4.2e+03 RadauIIA5 5.74         5.15e+03 RadauIIA5 4.68         8.71e+03 RadauIIA5 2.76
+H1_1e4_cont      none     1.4e+05 BS3  1.96e+05          4.15e+03 Rodas4P 33.84          6.29e+03 Rodas4P 22.33         1.3e+04 RadauIIA5 10.80
+H2_1e3              1  7.42e+03 Tsit5   1.4e+04           4.57e+03 Rodas5P 1.62           6.61e+03 Rodas5P 1.12          1.36e+04 Kvaerno5 0.55
+H2_1e4             10  2.66e+04 Tsit5   2.8e+04           2.66e+04 Rodas5P 1.00           3.61e+04 Rodas5P 0.74         5.89e+04 RadauIIA5 0.45
+H2_1e5            100  1.25e+05 Tsit5   7.8e+04         4.67e+04 RadauIIA5 2.68         4.98e+04 RadauIIA5 2.51         6.16e+04 RadauIIA5 2.03
+H4_n20_1e3         20  5.61e+04 Tsit5  1.17e+05           4.21e+04 Rodas5P 1.33           5.93e+04 Rodas5P 0.95         1.11e+05 RadauIIA5 0.51
+H4_n20            200    1.02e+05 DP5  1.17e+05           6.56e+04 Rodas5P 1.56         7.87e+04 RadauIIA5 1.30         1.14e+05 RadauIIA5 0.89
+H4_n100_1e3        20  4.47e+04 Tsit5  1.17e+05           3.56e+04 Rodas5P 1.26           4.97e+04 Rodas5P 0.90           1.03e+05 Rodas5P 0.44
+H4_n100           200     1e+05 Tsit5  1.17e+05           5.27e+04 Rodas5P 1.90           7.19e+04 Rodas5P 1.39         1.11e+05 RadauIIA5 0.90
+H5_1e2              1    4.39e+04 DP5  4.16e+04             4.5e+04 Rodas4 0.97           6.57e+04 Rodas5P 0.67          8.24e+04 KenCarp4 0.53
+H5_1e3             10     7.2e+04 DP5  6.08e+04            5.49e+04 Rodas4 1.31            8e+04 RadauIIA5 0.90         1.08e+05 RadauIIA5 0.67
+H5_1e4            100    1.93e+05 BS3  2.85e+05         8.35e+04 RadauIIA5 2.32         8.88e+04 RadauIIA5 2.18         1.08e+05 RadauIIA5 1.78
+H5_1e5           1000    1.33e+06 BS3  1.75e+06           5.3e+04 Rodas4P 25.20          7.68e+04 Rodas4P 17.37        1.22e+05 RadauIIA5 10.93
+H3_1e3           none  1.03e+04 Tsit5  9.63e+04         4.64e+03 RadauIIA5 2.22         5.99e+03 RadauIIA5 1.72          1.1e+04 RadauIIA5 0.93
+H3_1e4           none    2.39e+04 BS3  1.01e+05         4.79e+03 RadauIIA5 4.99         6.24e+03 RadauIIA5 3.83         1.17e+04 RadauIIA5 2.05
+H3_1e5           none    1.48e+05 BS3     3e+05        4.85e+03 RadauIIA5 30.48        6.23e+03 RadauIIA5 23.75        1.14e+04 RadauIIA5 12.99
+
+kick probe: nf per tick of the best explicit (BS3, DP5) over the best stiff cost (err/tol at ticks <= 2 required)
+reltol 0.001 K/reltol 1        | wT=1: 2.1/2.1/1.9 | wT=3: 3.2/3.1/2.8 | wT=10: 5.0/4.0/3.8 | wT=30: 12.7/8.9/8.3 | wT=100: 41.0/22.7/21.3 | wT=1000: 393.0/218.7/191.6
+reltol 0.001 K/reltol 10       | wT=1: 1.7/1.6/1.5 | wT=3: 1.3/1.3/1.2 | wT=10: 2.1/2.1/2.0 | wT=30: 4.3/4.0/3.9 | wT=100: 17.4/16.9/16.4 | wT=1000: 224.9/125.6/52.2
+reltol 0.001 K/reltol 100      | wT=1: 1.2/1.2/1.1 | wT=3: 1.1/1.1/1.0 | wT=10: 1.2/1.2/1.1 | wT=30: 1.4/1.2/1.2 | wT=100: 4.6/4.3/3.5 | wT=1000: 31.4/29.6/24.3
+reltol 0.001 K/reltol 1000     | wT=1: 0.8/0.8/0.8 | wT=3: 0.9/0.9/0.9 | wT=10: 0.9/0.5/0.5 | wT=30: 1.3/0.8/0.7 | wT=100: 2.9/1.7/1.5 | wT=1000: 21.9/13.1/11.4
+reltol 1e-06 K/reltol 1        | wT=1: 1.9/1.9/1.7 | wT=3: 3.3/3.2/2.9 | wT=10: 6.4/6.2/5.6 | wT=30: 15.2/14.8/13.4 | wT=100: 48.2/46.9/42.6 | wT=1000: 393.2/323.8/302.5
+reltol 1e-06 K/reltol 10       | wT=1: 1.5/1.5/1.4 | wT=3: 1.7/1.6/1.6 | wT=10: 2.8/2.8/2.6 | wT=30: 6.1/6.0/5.8 | wT=100: 28.7/28.3/26.7 | wT=1000: 281.4/220.2/210.1
+reltol 1e-06 K/reltol 100      | wT=1: 1.3/1.3/1.3 | wT=3: 2.7/2.2/2.1 | wT=10: 1.7/1.7/1.7 | wT=30: 1.4/1.4/1.4 | wT=100: 11.7/11.6/11.4 | wT=1000: 197.9/124.0/119.0
+reltol 1e-06 K/reltol 1000     | wT=1: -/-/- | wT=3: -/-/- | wT=10: -/-/- | wT=30: -/-/- | wT=100: -/-/- | wT=1000: -/-/-

@@ -1,0 +1,13 @@
+direct         A = [-1000.0;;]  linearize = [-1000.0;;]  B fwd = [-1000.0;;]  B ctr = [-1000.0;;]
+wired          A = [-1000.0;;]  linearize = [-1000.0;;]  B fwd = [-1000.0;;]  B ctr = [-1000.0;;]
+Freeze         A = [0.0;;]  linearize = [0.0;;]  B fwd = [-1000.0;;]  B ctr = [-1000.0;;]
+Fn to Pinned   A = [0.0;;]  linearize = [0.0;;]  B fwd = [-1000.0;;]  B ctr = [-1000.0;;]
+Pinned y       A = [0.0;;]  linearize = [0.0;;]  B fwd = [-1000.0;;]  B ctr = [-1000.0;;]
+mid value      A = [-500.0;;]  linearize = [-500.0;;]  B fwd = [-1000.0;;]  B ctr = [-1000.0;;]
+norm at 0      A = [NaN NaN; NaN NaN]  linearize = [NaN NaN; NaN NaN]  B fwd = [-1.0 0.0; 0.0 -1.0]  B ctr = [-1.000006 0.0; 0.0 -1.000006]
+kinks          A = [-1.0 -0.0; -0.0 -0.0]  linearize = [-1.0 -0.0; -0.0 -0.0]  B fwd = [-1.0 0.0; 0.0 0.0]  B ctr = [0.0 0.0; 0.0 -50.0]
+table index    A = [0.0;;]  linearize = [0.0;;]  B fwd = [0.0;;]  B ctr = [0.0;;]
+linearly implicit Euler with J from exact                x(0.2) = 1.4864362802414258e-21
+linearly implicit Euler with J from B                    x(0.2) = 1.4864363613197874e-21
+linearly implicit Euler with J from A through Freeze     x(0.2) = 1.2157665459056935e19
+linearly implicit Euler with J from A through mid value  x(0.2) = 0.0003007286598217179

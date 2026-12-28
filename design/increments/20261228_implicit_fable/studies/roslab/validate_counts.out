@@ -1,0 +1,84 @@
+vdp           n= 2 ref steps   10138 in   0.6 s; Radau against it, in units of the 1e-6 tolerance: 1.1e-04
+robertson     n= 3 ref steps     923 in   0.1 s; Radau against it, in units of the 1e-6 tolerance: 1.8e-04
+hires         n= 8 ref steps    2179 in   0.2 s; Radau against it, in units of the 1e-6 tolerance: 5.7e-04
+prothero      n= 1 ref steps     251 in   0.1 s; Radau against it, in units of the 1e-6 tolerance: 1.7e-06
+tracker       n= 2 ref steps   44725 in   0.1 s; Radau against it, in units of the 1e-6 tolerance: 3.3e-05
+servo         n= 3 ref steps   11830 in   0.1 s; Radau against it, in units of the 1e-6 tolerance: 2.7e-03
+servo_forced  n= 3 ref steps   31288 in   0.1 s; Radau against it, in units of the 1e-6 tolerance: 3.8e-03
+satloop       n= 3 ref steps   13486 in   0.1 s; Radau against it, in units of the 1e-6 tolerance: 5.8e-03
+modes         n=11 ref steps   15529 in   0.3 s; Radau against it, in units of the 1e-6 tolerance: 7.0e-02
+rod40         n=40 ref steps    2074 in   0.2 s; Radau against it, in units of the 1e-6 tolerance: 4.5e-04
+
+acc/rej, lab with the framework's control | lab with OrdinaryDiffEq's reading | OrdinaryDiffEq, max norm
+vdp        1e-03 ode23s        501/33       446/164   450/172 Success
+vdp        1e-03 ROS2         1745/11      1452/257   -
+vdp        1e-03 ROS2S         553/82       496/161   494/165 Success
+vdp        1e-03 ROS2PR       1055/10       919/209   913/212 Success
+vdp        1e-03 Rodas23W      342/54       308/104   312/113 Success
+vdp        1e-03 ROS3P         450/12       421/187   431/183 Success
+vdp        1e-03 Rodas3        376/97       338/134   331/128 Success
+vdp        1e-03 Rodas3P       344/52       312/108   311/112 Success
+vdp        1e-03 ROS34PW1a    1306/3       1026/217   1022/219 Success
+vdp        1e-03 ROS34PW2      384/63       354/130   349/128 Success
+vdp        1e-03 ROS34PRw      418/49       399/178   400/181 Success
+vdp        1e-03 ROS3PRL2      371/70       347/161   343/160 Success
+vdp        1e-03 ROS34PW3      717/56       647/200   643/202 Success
+vdp        1e-03 Rodas4        229/86       221/97    219/98 Success
+vdp        1e-03 Rodas4P       234/93       223/106   226/102 Success
+vdp        1e-03 Rodas4P2      223/94       213/91    216/96 Success
+vdp        1e-03 Rodas4PW      296/77       288/146   287/147 Success
+vdp        1e-03 Rodas5P       171/65       163/69    163/73 Success
+vdp        1e-06 ode23s       9366/3       6635/251   6639/254 Success
+vdp        1e-06 ROS2        53766/0      41408/328   -
+vdp        1e-06 ROS2S       18156/0      14087/334   14086/335 Success
+vdp        1e-06 ROS2PR      32361/0      24965/345   24952/347 Success
+vdp        1e-06 Rodas23W     3727/10      2968/275   2989/262 Success
+vdp        1e-06 ROS3P        8514/0       6056/243   6066/242 Success
+vdp        1e-06 Rodas3       4866/8       3742/262   3737/262 Success
+vdp        1e-06 Rodas3P      3732/11      2990/255   2979/253 Success
+vdp        1e-06 ROS34PW1a   24446/1      17172/240   17182/240 Success
+vdp        1e-06 ROS34PW2     4134/7       3314/264   3311/264 Success
+vdp        1e-06 ROS34PRw     7229/3       5285/259   5302/259 Success
+vdp        1e-06 ROS3PRL2     5792/3       4291/259   4285/260 Success
+vdp        1e-06 ROS34PW3     9824/2       7569/278   7563/282 Success
+vdp        1e-06 Rodas4       1486/2       1189/227   1186/226 Success
+vdp        1e-06 Rodas4P      1344/6       1129/220   1121/217 Success
+vdp        1e-06 Rodas4P2     1272/8       1082/225   1078/228 Success
+vdp        1e-06 Rodas4PW     2046/8       1611/210   1610/212 Success
+vdp        1e-06 Rodas5P       809/9        704/200   697/201 Success
+robertson  1e-03 ode23s         75/1         61/0     65/0 Success
+robertson  1e-03 ROS2          244/0        246/0     -
+robertson  1e-03 ROS2S         119/0        120/0     117/0 Success
+robertson  1e-03 ROS2PR        182/0        184/0     181/0 Success
+robertson  1e-03 Rodas23W      104/1         87/1     105/1 Success
+robertson  1e-03 ROS3P         115/1        117/2     115/2 Success
+robertson  1e-03 Rodas3         86/1         87/1     86/1 Success
+robertson  1e-03 Rodas3P       105/1        107/1     104/1 Success
+robertson  1e-03 ROS34PW1a     203/1        207/3     203/3 Success
+robertson  1e-03 ROS34PW2      101/1        104/2     101/2 Success
+robertson  1e-03 ROS34PRw      103/1        105/2     103/2 Success
+robertson  1e-03 ROS3PRL2       80/1         81/1     80/1 Success
+robertson  1e-03 ROS34PW3      158/1        189/2     185/4 Success
+robertson  1e-03 Rodas4         77/2         78/2     76/2 Success
+robertson  1e-03 Rodas4P        77/2         78/3     76/3 Success
+robertson  1e-03 Rodas4P2       72/2         74/3     72/3 Success
+robertson  1e-03 Rodas4PW       77/3         77/2     75/2 Success
+robertson  1e-03 Rodas5P        63/3         64/4     62/4 Success
+robertson  1e-06 ode23s        575/1        486/1     487/0 Success
+robertson  1e-06 ROS2         6232/0       6209/2     -
+robertson  1e-06 ROS2S        2355/0       2350/0     2341/0 Success
+robertson  1e-06 ROS2PR       4257/0       4241/1     4233/1 Success
+robertson  1e-06 Rodas23W      672/1        588/1     669/1 Success
+robertson  1e-06 ROS3P         815/1        819/2     813/2 Success
+robertson  1e-06 Rodas3        497/1        501/2     497/2 Success
+robertson  1e-06 Rodas3P       672/1        675/1     669/1 Success
+robertson  1e-06 ROS34PW1a    1799/1       1803/3     1796/3 Success
+robertson  1e-06 ROS34PW2      682/2        685/2     679/2 Success
+robertson  1e-06 ROS34PRw      687/1        691/2     685/2 Success
+robertson  1e-06 ROS3PRL2      443/0        447/0     442/0 Success
+robertson  1e-06 ROS34PW3     1241/1       1407/3     1397/4 Success
+robertson  1e-06 Rodas4        269/3        271/2     268/2 Success
+robertson  1e-06 Rodas4P       272/2        274/2     270/2 Success
+robertson  1e-06 Rodas4P2      253/3        255/2     251/2 Success
+robertson  1e-06 Rodas4PW      250/2        250/1     247/1 Success
+robertson  1e-06 Rodas5P       149/3        150/2     147/2 Success

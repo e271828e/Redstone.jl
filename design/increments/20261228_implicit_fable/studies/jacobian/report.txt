@@ -1,0 +1,190 @@
+# The Jacobian for an in-house implicit stepper: evidence on the two sources
+
+**Take source A, the seeded `Dual` pass, and copy the held values at every Jacobian.**
+- **Agreement.** A matches `linearize`'s `A` bitwise on all nine models at mid-run points, and it allocates nothing.
+- **Cost.** It costs 1.1 to 2.4 times less than forward differences. That gap is modest, so cost alone does not decide it.
+- **Three problems of its own.** A returns zeros through `Freeze`, returns `NaN` at `norm(0)`, and compiles a second executor.
+
+Paths: `P` = `/Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/jacobian`. Outputs are in `P/out/`, notes in `P/notes.txt`. The worktree is unchanged (`git status` is clean).
+
+Setup: Apple M4, Julia 1.13.5. Micro-benchmarks are `BenchmarkTools` minima. They ran without the lock, some while another session held it.
+
+## 1. One evaluation
+`P/q1_2_4.jl`, `out/q1_2_4.txt`; the repeat in `out/q1_2_4_repeat.txt` agrees to about 10%.
+
+| model | n | components | `Float64` ns | `ServiceDual` ns | ratio |
+|---|---|---|---|---|---|
+| longitudinal | 5 | 1 | 27.2 | 82.1 | 3.0 |
+| `pitch_hold()` | 7 | 2 | 39.6 | 130.5 | 3.3 |
+| `piloted` | 7 | 22 | 41.5 | 105.1 | 2.5 |
+| rig (library mix, ticks, events) | 14 | 12 | 45.5 | 171.7 | 3.8 |
+| rigid body, one leaf | 12 | 1 | 44.3 | 229.0 | 5.2 |
+| chain of 4 cells | 8 | 4 | 28.7 | 102.4 | 3.6 |
+| chain of 16 | 32 | 16 | 66.8 | 371.9 | 5.6 |
+| chain of 50 | 100 | 50 | 204.9 | 1170.9 | 5.7 |
+| 100 `FirstOrderLag` | 100 | 100 | 235.2 | 965.6 | 4.1 |
+
+## 2. Keeping the scratch in step
+What the continuous sweep reads that the nominal model can change:
+
+| what | where | type, nominal → `ServiceDual` | copy |
+|---|---|---|---|
+| state | `executor.xbuf` | `Float64` → `Dual` | embed, then seed |
+| clock | `executor.clock.t` | `Float64` → `Dual` | embed |
+| root input that walks | table, `Float64` block | → the `Dual` block | index pairs, embed |
+| root input pinned by a consumer | `Float64` block | `Float64` | index pairs |
+| frozen discrete cell, `Float64` leaf | `Float64` block, at **another offset** | `Float64` | index pairs |
+| `Bool`, `Int` and enum leaves | the other blocks, at the **same** offsets | same | `copyto!` of the whole block |
+| modes | `executor.mstores`, a `Ref` per component | same | per mode type, or share the `Ref` |
+
+- **Not needed.** No continuous entry reads the discrete stores `s`, so they need no copy. Continuous port cells are rewritten by each sweep. Workspaces belong to each executor and may carry nothing between calls. I found nothing else.
+- **Prototype.** `LiftPlan` in `P/jac.jl` resolves every address once into vectors of index pairs, a tuple of block pairs, and a tuple of `Ref` vectors with one entry per mode type.
+- **Cost of the held part** (all but state and clock): 3 to 12 ns, 0.3 to 12% of one `Dual` evaluation. The whole copy is 7.5 to 77 ns. Both allocate 0 bytes.
+- **With much held.** With 60 modes and 60 frozen cells the held part is 42 ns against a 3.3 µs Jacobian. The package's dictionary-driven copies take 5.3 µs and 15.5 kB there, and the whole of `_lifted` takes 239 µs (`out/q3_wide.txt`).
+- **Check.** The scratch was poisoned with `NaN` and random values before the copy. The result equals `linearize`'s `A` bitwise on all nine models.
+- **Mutants.** On the rig, mid-run after ticks, drains and events, leaving out any one of the six copies moves `A` by 0.64 to 2.5 (`out/q2_mutants.txt`).
+
+Two facts for the design:
+- **`bind_stepper(algorithm, T, n_x)` receives no deployment**, so a backend cannot build a scratch through today's seam. I attached the plan by hand.
+- **Sharing the mode `Ref`s works, with a trap.** `compile` calls `establish_defaults!`, which resets the shared modes to their defaults. That is harmless at construction and wrong in mid-run.
+
+## 3. Skipping the copy
+I audited this with a toy backend on the real seam (`P/toy.jl`, `P/q3_notice.jl`, `out/q3_notice.txt`). It compared every held value at each attempt.
+
+- **The notice plus the restore hook is sound for the API's own writers**: ticks, handlers, drains, `overlay!`, `init!`, `restore!` and `replay!`. The run was bitwise the one that always copies.
+- **The restore hook is necessary.** With the notice alone, a `restore!` left 9 stale items.
+- **The premise about `init!` is not right.** Boundary zero runs through `boundary!` at `ESTABLISH`, which raises the notice. The spec says so too.
+- **Writers it misses:**
+  - `apply!(model, plan)`. It leaves `consistent` true and raises nothing. It is outside the API but inside the claim's gate.
+  - A `step_start!` hook that writes and returns `false`, which breaks its contract.
+  - Bare phase bodies run at a tick.
+- **The skip buys almost nothing.** It saves 3 to 12 ns per Jacobian on the nine models, and 42 ns on the wide one. Copying always also closes the three gaps.
+
+## 4. Source B
+The rule is `δ = √ε·max(|x|, 1)`, with the difference actually realized in floats as the divisor. Central differences use `∛ε`. Both allocate nothing. Disagreements per model are in the final table.
+
+The increment rule matters (`out/q4_increment.txt`, largest relative error):
+
+| rule | longitudinal | rigid | Robertson | diode node |
+|---|---|---|---|---|
+| forward, floor 1 | 1.3e-7 | 8.6e-7 | **2.2e-4** | 3.0e-7 |
+| forward, floor 1e-3 | 1.4e-7 | 3.7e-5 | 2.2e-7 | 1.9e-7 |
+| forward, `1e-6·max(\|x\|,1)` | 8.7e-6 | 1.6e-5 | **1.5e-2** | 2.0e-5 |
+| central, floor 1 | 2.0e-11 | 1.9e-9 | 9.7e-12 | 9.7e-9 |
+
+No one floor is best for all. A small floor helps the state of size 3e-5 in Robertson and hurts the rigid body.
+
+## 5. Holes
+`P/q5_holes.jl`, `out/q5_holes.txt`. The true entry is −1000 in the first three rows.
+
+| path | A, and `linearize` | B forward |
+|---|---|---|
+| `Freeze`; `Fn` to a `Pinned` output; a `Pinned` output that follows the state | 0 | −1000 |
+| half the law behind a mid-expression `ForwardDiff.value` | −500 | −1000 |
+| `x' = −norm(v)·v − v` at `v = 0` | **all `NaN`** | −1 on the diagonal |
+| `round(Int, …)` table index | 0 | 0 |
+| at a kink (`abs` at 0, `clamp` at its limit) | one branch | forward agrees; central gives the mean of the two sides |
+
+- **Consequence.** I ran a scalar recurrence of linearly implicit Euler on `x' = −1000x` with `h = 0.01`, 20 steps. With A's zero it reaches 1.2e19. With −500 it decays to 3e-4, against 1.5e-21 with the exact entry.
+- **The `NaN`** comes from `Inf·0` in ForwardDiff's `sqrt` rule. Any drag law on `norm(v)` started at rest meets it. ForwardDiff's `nansafe_mode` preference is off by default, and I did not test it.
+
+How common they are, by grep:
+- **Library** (34 component types). Seven declare a `Pinned` output: `Constant`, `Source`, `Step`, `Sequence`, `Relay`, `Comparator` and `Freeze`. Only `Freeze` hides a state derivative. `Source` hides a time derivative. The other five are constant between events, so zero is right. `Fn` and `Junction` let a user make a hole.
+- **Examples:** none.
+- **Tests:** about 22 fixture types carry `Pinned` in a contract, most of them there to test refusals.
+- **Refused outright.** The suite pins three fixtures as refused at a `Dual` (`PinnedGetsDual`, `PinnedState`, `TypedGain`). Under A such a component fails when the scratch is made. Under B it runs.
+
+## 6. The time derivative
+`out/q6_time.txt`.
+- **A can give it.** Seeding `clock.t` gives `∂ẋ/∂t` exactly for a component that reads `t`, with 0 bytes. It fits a spare slot of the last group unless `n` is a multiple of 8, when it costs one more evaluation.
+- **`Source` carries no partial.** It calls `f(ForwardDiff.value(t))` and pins its output. For `Source(sin)` into an integrator A returns 0, where the truth is about 1. It is the library's only continuous stage that reads `t`; `Step` and `Sequence` read it in guards alone.
+- **B needs one more evaluation and a careful increment.** At a Unix time of 1.7e9 the truth is −0.0491. The usual `√ε·|t|` is a 25 s step and gives −0.0012. `δ = 1e-8` gives `NaN`. `√eps(t)` gives −0.0493. The evaluation also looks ahead of the clock, which `start!` deliberately limits.
+
+## 7. A nominal model at a `Dual`
+The tests step a `Dual` model and require its clocks to equal the `Float64` run's exactly (`test/test_adaptive.jl:459`). Lines 227 and 902 check allocations at `ServiceDual`. `P/q7_dual.jl`, `out/q7_dual.txt`:
+- **The values' Jacobian** can come from the same `ServiceDual` scratch, fed the model's values with partials dropped. It is bitwise the one from the `Float64` model, on the chain and on the rig.
+- **The solve** is a `Float64` factorization with a `Dual` right-hand side. All final states were bitwise those of the `Float64` run.
+- **The partials depend on the method.** Under linearly implicit Euler they are off by 0.004 of 0.68, since `∂J/∂p` is missing. Under backward Euler with simplified Newton, tested on values alone, they are right to 1.4e-11 there.
+- **A nested scratch** would carry `∂J/∂p`. It builds on the chain (243 ns against 28), but `Freeze` refuses it, since it drops one `Dual` layer.
+
+## 8. The cursor
+`P/q8_cursor.jl`, `out/q8_cursor.txt`.
+- **Under A the component is lost.** The scratch has its own cursor and `_wrap_step` reads the nominal one. The report says "integration stage 1", with path `nothing` and function `:none`. The scratch's cursor held the right component and function.
+- **Under B the component is right and the stage is wrong.** Each perturbed evaluation advances the ordinal, so a one-stage method reported "stage 5" on a 3-state model.
+- **B can throw where the run never goes.** `sqrt(1 − r)` at `r = 1` threw a `DomainError` under B. Under A it gave an infinite partial, and `NonfiniteState` then blamed an unrelated component.
+- **What follows.** A needs one cursor for both executors, or `_wrap_step` told of the scratch, and either source wants a Jacobian phase. `_phase!` clears the attempt, so entering one inside `:integrate` must keep it. If stage 1 is evaluated before the Jacobian, a throw on the values alone surfaces there first, correctly framed (this last point is by reasoning).
+
+## 9. Linear algebra
+`P/q9_lu.jl`, `P/lu.jl`, `out/q9_lu.txt`. Times in ns, the matrix or vector copy included.
+
+| n | `lu!` [bytes] | `getrf!(A, ipiv)` | plain LU | `getrs!` | plain solve | plain solve, 8-partial `Dual` |
+|---|---|---|---|---|---|---|
+| 4 | 78 [96] | 69 | 25 | 40 | 21 | 39 |
+| 8 | 307 [128] | 305 | 123 | 96 | 70 | 114 |
+| 16 | 1546 [192] | 1488 | 497 | 214 | 160 | 342 |
+| 32 | 4685 [320] | 4429 | 2046 | 516 | 342 | 1121 |
+| 50 | 8833 [480] | 8347 | 6200 | 772 | 587 | 2407 |
+| 100 | 37333 [928] | 34583 | 45833 | 2241 | 1488 | 9250 |
+| 150 | 96458 [1280] | 90666 | 168875 | 4786 | 3286 | 24167 |
+| 200 | 138000 [1664] | 144833 | 445958 | 7906 | 6117 | 38500 |
+
+- **Allocation.** Julia 1.13 has `getrf!` with a given pivot vector. Everything but `lu!` allocates nothing, `ldiv!` on an `LU` included. I read `lu!`'s bytes as its pivot vector.
+- **Which wins.** Plain LU wins up to n = 50, `getrf!` from 100. The plain solve wins at every size.
+- **A `Dual` right-hand side** also works through `ldiv!` on an `LU`, at 0 bytes and similar speed.
+- **BLAS threads** (4 against 1) show only at n = 200: `getrf!` 145 against 183 µs.
+- **In units of one chain evaluation** of the same size, the best factorization is 4.3 at n = 8, 31 at 32 and 169 at 100. At n = 100 it costs more than A's Jacobian, which is 94.
+
+## 10. First run
+`P/q10_first.jl`, `out/q10.csv`. Three fresh processes each, under the lock. **Repeats vary by up to 2.6 times**, so read these as rough. Minimum (median), in seconds.
+
+| model | `build` to `evaluate!`, `Float64` | same at `ServiceDual` | added by a scratch and its first `evaluate!` after the nominal |
+|---|---|---|---|
+| longitudinal | 0.52 (0.67) | 0.68 (0.98) | 0.30 (0.43) |
+| chain of 50, one cell type | 0.45 (0.98) | 0.85 (0.97) | 0.56 (0.65) |
+| chain of 50, 50 cell types | 1.28 (1.88) | 2.93 (4.00) | 2.23 (2.51) |
+
+The number of distinct component types drives the cost. My plan and Jacobian code added 0.7 to 0.8 s more, and B's code 0.4 to 0.8 s. The package image might hold much of that; I did not test it.
+
+## 11. Memory
+`out/q11_memory.txt`. "Buffers" is the table, `xbuf` and `ẋbuf`.
+
+| model | buffers `Float64`, bytes | buffers `Dual` | `Dual` executor without its activation | `Dual` activation | dense `J` |
+|---|---|---|---|---|---|
+| longitudinal | 144 | 1,296 | 3,457 | 2,624 | 200 |
+| `piloted` | 390 | 2,054 | 5,236 | 19,319 | 392 |
+| chain of 50 | 2,016 | 18,144 | 27,767 | 41,013 | 80,000 |
+
+Memory is no argument either way.
+
+## Summary
+One Jacobian, in units of one `Float64` evaluation. A includes copy, evaluations and readback. Disagreement is B against A, relative; A against `linearize` is zero everywhere.
+
+| model | n | A | B forward | B central | forward disagreement | central |
+|---|---|---|---|---|---|---|
+| longitudinal | 5 | 4.2 | 7.3 | 12.1 | 1.3e-7 | 2.0e-11 |
+| `pitch_hold` | 7 | 4.3 | 8.8 | 14.9 | 1.5e-7 | 2.2e-11 |
+| `piloted` | 7 | 3.6 | 8.7 | 15.0 | 8.6e-7 | 2.1e-10 |
+| rig | 14 | 10.2 | 15.4 | 27.9 | 2.5e-8 | 5.2e-11 |
+| rigid | 12 | 12.4 | 14.7 | 25.7 | 8.6e-7 | 1.9e-9 |
+| chain, 8 | 8 | 5.2 | 9.7 | 16.1 | 4.6e-7 | 7.3e-10 |
+| chain, 32 | 32 | 29.3 | 31.9 | 62.1 | 2.8e-7 | 6.4e-10 |
+| chain, 100 | 100 | 94.3 | 103.7 | 208.4 | 6.1e-7 | 7.2e-10 |
+| 100 lags | 100 | 69.6 | 95.5 | 192.8 | 1.5e-9 | 1.8e-12 |
+
+The largest absolute forward disagreement is 5.6e-7, on longitudinal, whose largest entry is 54.9.
+
+**Why A.** It is exact, needs no increment rule, never evaluates off the trajectory, gives `∂ẋ/∂t` for generic components, and serves a `Dual` nominal model with bitwise the same `J`. The copy, the feared part, is negligible.
+
+**What it asks for:**
+- a way for the backend to get its scratch through the seam
+- a shared cursor and a Jacobian phase
+- a decision on `Freeze` and on `Source`'s time partial. Both are right for `linearize` and wrong for a stepper.
+- a guard on a nonfinite Jacobian
+
+**What B keeps.** It sees through every stop-gradient and runs components that refuse a `Dual`. If those matter more than exactness, B with a per-state scale is workable.
+
+## Uncertain or not done
+- How a Newton-based method behaves under a holed Jacobian. I ran only the linearly implicit scalar case.
+- `nansafe_mode`, sparse or coloured Jacobians, reuse of `J` across steps, and any machine but this one.
+- The chain is banded and I treated it as dense, so its factorization cost is an upper bound.
+- `u` taps and `B` matrices were not compared, only `A`.

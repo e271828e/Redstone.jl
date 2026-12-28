@@ -1,0 +1,26 @@
+--- flag raised by (:notice, :restore, :reset)
+run with ticks, events and a drain                             attempts  143 held copies   46 stale none
+restore! to t = 0.25, one step                                 attempts    1 held copies    1 stale none
+init! again, then steps                                        attempts    4 held copies    1 stale none
+overlay! of a root input and a mode, one step                  attempts   59 held copies   20 stale none
+--- flag raised by (:notice,)
+run with ticks, events and a drain                             attempts  143 held copies   46 stale none
+restore! to t = 0.25, one step                                 attempts    1 held copies    0 stale 9 first (0.25, "root input gain") names ["root input gain", "root input cmd", "root input wind", "modes of ev", "cell sched/y", "modes of lim", "modes of relay", "cell dpid/u", "cell dpid/u_raw"]
+init! again, then steps                                        attempts    4 held copies    1 stale none
+overlay! of a root input and a mode, one step                  attempts   59 held copies   20 stale none
+--- flag raised by (:restore, :reset)
+run with ticks, events and a drain                             attempts  143 held copies    1 stale 1260 first (0.02, "cell dpid/u") names ["cell dpid/u", "cell dpid/u_raw", "cell box/high", "cell sched/y", "cell box/gear", "modes of step", "root input gain", "root input cmd", "root input wind", "modes of relay", "modes of lim", "modes of ev"]
+restore! to t = 0.25, one step                                 attempts    1 held copies    1 stale none
+init! again, then steps                                        attempts    4 held copies    1 stale none
+overlay! of a root input and a mode, one step                  attempts   59 held copies    0 stale 270 first (0.02, "cell dpid/u") names ["cell dpid/u", "cell dpid/u_raw", "cell box/high", "cell sched/y", "cell box/gear", "modes of step", "modes of relay", "root input wind", "modes of ev"]
+--- a bare Model, flag raised by all three
+steps                                                          attempts   62 held copies   20 stale none
+consistent after apply!: true
+apply!(model, plan), one step                                  attempts    1 held copies    0 stale 1 first (0.305, "root input wind") names ["root input wind"]
+a step_start! hook that writes and returns true                attempts    1 held copies    1 stale none
+a step_start! hook that writes and returns false               attempts    2 held copies    1 stale 1 first (0.315, "root input wind") names ["root input wind"]
+a bare boundary!(model, 10)                                    attempts    1 held copies    1 stale none
+bare phase bodies at a tick                                    attempts    1 held copies    0 stale 3 first (0.325, "cell sched/y") names ["cell sched/y", "cell dpid/u", "cell dpid/u_raw"]
+trajectory with :notice equals :always bitwise: true
+replay lands on the run: true
+replay!                                                        attempts  202 held copies   63 stale none

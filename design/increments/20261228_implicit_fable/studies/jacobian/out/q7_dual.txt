@@ -1,0 +1,8 @@
+linearly implicit Euler          values bitwise as at Float64: true  iterations a step 0.0  partials' largest error 0.003994476149272563 of 0.6826124841680102
+backward Euler, test on values   values bitwise as at Float64: true  iterations a step 4.3  partials' largest error 1.4447110174842237e-11 of 0.6833067478950737
+  one more iteration             values bitwise as at Float64: true  iterations a step 5.3  partials' largest error 4.519884466702706e-12 of 0.6833067478950737
+  two more                       values bitwise as at Float64: true  iterations a step 6.3  partials' largest error 4.539563169814187e-12 of 0.6833067478950737
+J from Float64 and from Dual nominal bitwise: true
+the rig likewise at boundary zero: true
+a scratch at Dual{ServiceTag,Dual{User,Float64,2},8} on chain4: builds, evaluate! 242.87041564792176 ns against 27.889447236180903
+a scratch at Dual{ServiceTag,Dual{User,Float64,2},8} on Freeze: SubString{String}["DiagnosticError: 1 diagnostics", "  ConformanceFailure: `f`: y_feedthrough returns `y`::ForwardDiff.Dual{UserTag, Float64, 2}, declared Float64 — if this leaf participates in differentiation, remove its `Pinned`"]

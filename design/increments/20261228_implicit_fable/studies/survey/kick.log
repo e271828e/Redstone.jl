@@ -1,0 +1,1 @@
+julia --startup-file=no --project=env -t 3 kick.jl kick.csv  125.31s user 9.80s system 126% cpu 1:47.16 total

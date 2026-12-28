@@ -1,0 +1,29 @@
+versions julia 1.13.5, threads 10, blas 4
+model            n comps |   f64 ns  dual ns  ratio | held ns   state     all |      A ns   Bfwd ns   Bctr ns | allocs A B refresh
+longitudinal     5     1 |     30.1     83.7   2.78 |     3.0     5.2     7.5 |     111.4     202.7     333.0 | (0, 0, 0)
+    units of f64:  A 3.7  Bfwd 6.7  Bctr 11.1 | held copy / dual eval 0.036 | plan: plain 0 lifted 2 blocks 0 mode groups 0 (stores 0)
+    |A-ref| abs 0.00e+00 rel 0.00e+00 bitwise true | Bfwd abs 5.60e-07 rel 1.31e-07 at (1, 2) ref -4.288 | Bctr abs 3.31e-10 rel 1.98e-11 | max|ref| 54.9
+pitch_hold       7     2 |     39.6    131.2   3.31 |     3.0     6.8     9.1 |     170.7     349.4     605.6 | (0, 0, 0)
+    units of f64:  A 4.3  Bfwd 8.8  Bctr 15.3 | held copy / dual eval 0.023 | plan: plain 0 lifted 2 blocks 0 mode groups 0 (stores 0)
+    |A-ref| abs 0.00e+00 rel 0.00e+00 bitwise true | Bfwd abs 4.75e-07 rel 1.45e-07 at (1, 2) ref -3.283 | Bctr abs 3.00e-10 rel 2.21e-11 | max|ref| 69.1
+piloted          7    22 |     41.0    104.7   2.55 |    12.1     6.8    14.4 |     149.8     363.7     633.3 | (0, 0, 0)
+    units of f64:  A 3.7  Bfwd 8.9  Bctr 15.4 | held copy / dual eval 0.116 | plan: plain 22 lifted 2 blocks 2 mode groups 0 (stores 0)
+    |A-ref| abs 0.00e+00 rel 0.00e+00 bitwise true | Bfwd abs 4.55e-07 rel 8.56e-07 at (1, 3) ref -5.829 | Bctr abs 3.15e-10 rel 2.06e-10 | max|ref| 49.7
+rig             14    12 |     46.5    182.6   3.93 |    11.3    11.7    17.9 |     469.0     703.6    1295.8 | (0, 0, 0)
+    units of f64:  A 10.1  Bfwd 15.1  Bctr 27.9 | held copy / dual eval 0.062 | plan: plain 6 lifted 1 blocks 3 mode groups 3 (stores 4)
+    |A-ref| abs 0.00e+00 rel 0.00e+00 bitwise true | Bfwd abs 7.20e-08 rel 2.54e-08 at (3, 3) ref -2.834 | Bctr abs 1.48e-10 rel 5.21e-11 | max|ref| 20
+rigid           12     1 |     43.9    229.7   5.23 |     5.3    10.1    15.9 |     553.3     641.6    1108.3 | (0, 0, 0)
+    units of f64:  A 12.6  Bfwd 14.6  Bctr 25.2 | held copy / dual eval 0.023 | plan: plain 0 lifted 6 blocks 0 mode groups 0 (stores 0)
+    |A-ref| abs 0.00e+00 rel 0.00e+00 bitwise true | Bfwd abs 1.89e-07 rel 8.59e-07 at (1, 7) ref 0.3171 | Bctr abs 4.24e-10 rel 1.93e-09 | max|ref| 26.2
+chain4_8         8     4 |     30.1    104.9   3.49 |     3.0     7.2     9.4 |     150.8     275.3     462.1 | (0, 0, 0)
+    units of f64:  A 5.0  Bfwd 9.1  Bctr 15.4 | held copy / dual eval 0.029 | plan: plain 0 lifted 2 blocks 0 mode groups 0 (stores 0)
+    |A-ref| abs 0.00e+00 rel 0.00e+00 bitwise true | Bfwd abs 1.50e-07 rel 4.58e-07 at (6, 6) ref -0.3263 | Bctr abs 6.00e-10 rel 7.28e-10 | max|ref| 208
+chain16_32      32    16 |     62.8    374.6   5.97 |     3.0    25.1    27.4 |    1967.6    2097.2    4279.7 | (0, 0, 0)
+    units of f64:  A 31.4  Bfwd 33.4  Bctr 68.2 | held copy / dual eval 0.008 | plan: plain 0 lifted 2 blocks 0 mode groups 0 (stores 0)
+    |A-ref| abs 0.00e+00 rel 0.00e+00 bitwise true | Bfwd abs 1.18e-07 rel 2.79e-07 at (4, 4) ref -0.4223 | Bctr abs 9.81e-10 rel 6.42e-10 | max|ref| 232
+chain50_100    100    50 |    210.7   1179.2   5.60 |     3.0    75.6    79.0 |   19625.0   22125.0   44167.0 | (0, 0, 0)
+    units of f64:  A 93.1  Bfwd 105.0  Bctr 209.6 | held copy / dual eval 0.003 | plan: plain 0 lifted 2 blocks 0 mode groups 0 (stores 0)
+    |A-ref| abs 0.00e+00 rel 0.00e+00 bitwise true | Bfwd abs 2.03e-07 rel 6.09e-07 at (6, 6) ref -0.3332 | Bctr abs 7.38e-10 rel 7.24e-10 | max|ref| 300
+lags100        100   100 |    233.0    967.3   4.15 |     3.2    76.5    79.8 |   16834.0   22750.0   44500.0 | (0, 0, 0)
+    units of f64:  A 72.2  Bfwd 97.6  Bctr 191.0 | held copy / dual eval 0.003 | plan: plain 0 lifted 1 blocks 0 mode groups 0 (stores 0)
+    |A-ref| abs 0.00e+00 rel 0.00e+00 bitwise true | Bfwd abs 4.97e-09 rel 1.49e-09 at (3, 3) ref -6.667 | Bctr abs 6.11e-12 rel 1.83e-12 | max|ref| 20

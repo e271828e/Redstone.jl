@@ -1,0 +1,391 @@
+EXACT J, rtol 0.001 : acc+rej (rej) err
+                        vdp        robertson            hires         prothero          tracker            servo      servo_force          satloop            modes            rod40      H1_1e3_50Hz      H1_1e4_50Hz      H1_1e4_400H      H1_1e4_cont           H2_1e4           H3_1e4           H4_n20           H4_n50          H4_n100           H5_1e4
+Rodas4PW        373(77) 6.6      80(3) 0.074      103(0) 0.12      9(0) 0.0003    329(10) 0.042    1471(511) 0.2    2066(408) 6.8    1428(532) 2.1     1799(20) 7.2      156(5) 0.13    4246(712) 4.1    3470(574) 1.8    5197(135) 2.3       189(9) 1.4     1380(130) 12      278(41) 4.3     3725(703) 81     3866(727) 56     4218(872) 48   2209(201) 0.14
+Rodas4          315(86) 6.4      79(2) 0.046       80(0) 0.12    11(0) 0.00056      123(10) 6.2   1503(511) 0.19   2481(365) 0.19    1485(531) 1.6       1905(28) 5      155(3) 0.16   4381(708) 0.29   3508(572) 0.36    5173(263) 1.1     178(12) 0.98    1457(141) 6.7      292(51) 4.7     3939(754) 56     4105(803) 44     4413(896) 37   2903(203) 0.33
+Rodas5P          236(65) 15      66(3) 0.087       56(0) 0.24     8(0) 0.00026     115(12) 0.31   1146(447) 0.14     1597(376) 15   1209(485) 0.85    1213(15) 0.73     153(4) 0.062   3007(504) 0.35 3987(1268) 0.054   5528(206) 0.19      139(17) 1.2     1018(111) 14        229(57) 6    3105(828) 1.6   3331(908) 0.75   3457(934) 0.67   3167(265) 0.34
+Rodas4P          327(93) 15      79(2) 0.056       79(0) 0.29     7(0) 0.00013     139(10) 0.65    1474(511) 0.2   1981(446) 0.83    1431(529) 2.1     1797(18) 7.3      153(3) 0.19   4217(707) 0.14   3171(495) 0.37    5007(148) 1.2      160(11) 2.5     1380(130) 12      255(54) 7.5     3696(715) 81     3833(729) 59     4118(839) 53   2201(194) 0.25
+ode23s           534(33) 61       76(1) 0.89       174(0) 2.5      303(0) 0.24    1047(20) 0.31    1952(335) 7.7    4556(263) 3.1    1872(366) 9.3 4032(25) 7.9e+02      179(8) 0.29    7971(769) 4.7     9721(1615) 3  12445(1580) 1.3       452(33) 16     3028(620) 10  531(49) 1.5e+026962(676) 4.6e+03  7670(602) 1e+048270(581) 2.6e+03   11181(2895) 26
+ROS2           1756(11) 4.5      244(0) 0.33      432(0) 0.36      588(1) 0.34    1950(38) 0.26      4001(303) 2    9554(480) 3.5    3783(348) 1.9     12682(20) 85    216(11) 0.081   18732(787) 0.9 20046(1348) 0.87 24024(2068) 0.16     1257(38) 2.5    5183(809) 3.5      1251(33) 1918420(557) 3.3e+0222313(446) 8.6e+0223140(471) 2.7e+02  20640(2245) 5.2
+Rodas4P2         317(94) 10      74(2) 0.049      76(0) 0.096     7(0) 0.00052      127(9) 0.86    1473(511) 0.2   1980(448) 0.97    1437(532) 2.1     1797(18) 7.3      153(3) 0.19   4216(706) 0.22   3153(487) 0.38    5006(148) 1.2      160(12) 5.3     1380(130) 12       262(62) 18     3697(715) 81     3827(729) 61     4115(841) 54   2197(193) 0.74
+ROS2S            635(82) 75       119(0) 1.2         161(2) 4    85(0) 3.1e-05        264(4) 11    2052(331) 3.9     3909(375) 15    1946(358) 4.7 4868(22) 6.4e+02      159(4) 0.41    8221(736) 4.3   8395(1042) 7.4    9264(230) 1.6       498(25) 11     2291(463) 16       484(38) 977641(544) 2.4e+03  9131(542) 6e+039535(572) 1.9e+03     6670(229) 33
+ROS2PR          1065(10) 26       182(0) 0.2      280(0) 0.76      9(0) 0.0023      416(36) 1.5    3025(323) 0.5    6324(450) 1.7   2841(353) 0.94      8741(27) 82      182(4) 0.17   13390(776) 1.7  13607(1110) 2.5  15023(649) 0.28      863(27) 3.7    3605(707) 5.4       819(39) 4712873(564) 5.5e+0215620(524) 1.4e+0316229(547) 4.4e+02  12557(1590) 8.9
+Rodas23W    396(54) 7.3e+02       105(1) 1.3         98(3) 24    10(0) 0.00073        123(6) 40    1906(453) 2.53186(420) 1.2e+02    1806(478) 6.1 3903(26) 8.7e+02      160(4) 0.27    7293(753) 4.2    5809(505) 6.6    7746(415) 5.8       296(17) 45     2159(389) 17  377(55) 3.2e+026071(643) 4.6e+037093(690) 9.9e+037730(713) 2.6e+03     4722(192) 50
+ROS3P           462(12) 9.4      116(1) 0.15        132(0) 56   253(0) 2.7e-05     888(21) 0.14  167(10) 3.2e+03 2884(85) 2.5e+02  228(22) 7.6e+03     150(0) 2e+04       141(0) 3.5 1104(33) 1.5e+03 1325(53) 1.5e+03       3363(5) 18  319(25) 1.2e+02   500(0) 2.7e+02    470(47) 2e+03   1108(23) 2e+04   1325(75) 1e+04   1108(33) 2e+05  816(10) 8.2e+02
+Rodas3           473(97) 36       87(1) 0.17      128(0) 0.66      9(0) 0.0027      218(5) 0.25   1965(606) 0.29    3739(456) 4.9    1606(477) 3.9      4007(25) 16      150(0) 0.18      6735(748) 1    4938(266) 2.4    6120(62) 0.53       301(9) 7.9     1597(234) 32       468(51) 15     5344(285) 88     6367(335) 64     6922(347) 33    4876(456) 1.8
+Rodas3P       396(52) 1e+03      106(1) 0.39        100(5) 13     10(0) 0.0038   121(5) 5.1e+02    1924(451) 2.5     3216(422) 13    1819(481) 4.5      3884(27) 12      158(4) 0.11    7303(755) 1.2    5785(464) 1.2   7942(427) 0.31      301(18) 5.2      2137(380) 5  372(54) 1.1e+02     6032(637) 83     7089(698) 59     7783(731) 30    4615(190) 1.3
+ROS34PW1a       1309(3) 3.3     204(1) 0.028       376(0) 6.9     967(0) 0.071    3313(36) 0.03  253(18) 3.3e+02     7301(94) 0.4  384(45) 5.3e+02   150(0) 9.9e+03      164(3) 0.16     2856(101) 52     4040(197) 52     3877(29) 4.6      911(42) 4.4        500(0) 911075(100) 2.8e+023388(152) 5.8e+034366(240) 4.2e+034645(250) 5.7e+03     1159(208) 80
+ROS34PW2         447(63) 23      102(1) 0.23      111(0) 0.71    36(1) 0.00034       371(94) 20   1896(373) 0.41     3010(381) 13   1806(401) 0.15      3952(27) 19      163(5) 0.16    7517(756) 1.2   8579(1641) 3.7    8510(676) 2.7      285(13) 3.1    2500(499) 3.5       384(57) 486574(743) 1.3e+02     7357(682) 94     8012(689) 49   9824(2872) 1.4
+ROS34PRw         467(49) 14      104(1) 0.23      127(1) 0.56   182(0) 1.5e-09     641(19) 0.17   1674(414) 0.52     3753(334) 11   1599(423) 0.88      3206(23) 33      154(4) 0.16    6219(755) 2.9   6077(1023) 2.9    6132(272) 1.4      316(19) 4.7    1886(313) 4.7       451(47) 235400(665) 2.6e+026099(656) 1.8e+02     6670(689) 96    4177(259) 2.4
+ROS3PRL2         441(70) 55        81(1) 1.6       116(1) 3.5   145(0) 2.7e-08      484(7) 0.17     1670(415) 16    3413(347) 5.1    1587(427) 5.8      3206(23) 33      155(4) 0.16      6205(735) 2   6151(1016) 6.1    6042(268) 1.2      270(10) 5.7    1886(313) 4.7       431(53) 815394(668) 2.6e+026060(656) 1.9e+02     6626(696) 99    4176(259) 2.4
+ROS34PW3        773(56) 3.6     159(1) 0.055      169(0) 0.39       158(2) 2.6      508(21) 2.6  2559(453) 0.098   5112(431) 0.18   2454(488) 0.84     6972(23) 4.4      182(5) 0.46     11190(982) 1 10462(1259) 0.29   12126(447) 0.3     521(31) 0.79    2957(510) 6.5      744(113) 29     9933(760) 81    11609(718) 45    12911(781) 21   7999(271) 0.87
+EXACT J, rtol 1e-06 : acc+rej (rej) err
+                        vdp        robertson            hires         prothero          tracker            servo      servo_force          satloop            modes            rod40      H1_1e3_50Hz      H1_1e4_50Hz      H1_1e4_400H      H1_1e4_cont           H2_1e4           H3_1e4           H4_n20           H4_n50          H4_n100           H5_1e4
+Rodas4PW         2054(8) 13      252(2) 0.12     609(0) 0.069     25(0) 0.0095    3056(4) 0.041   4323(299) 0.16   8674(313) 0.83   4172(356) 0.72     9071(13) 8.6      457(62) 1.6   19014(763) 4.9 21920(1235) 0.64 52756(7293) 0.26     1315(67) 2.4   9069(935) 0.18        996(66) 515402(602) 1.5e+0216978(901) 1.1e+02   17820(1055) 94  22695(2267) 5.8
+Rodas4            1488(2) 6     272(3) 0.035     523(0) 0.071       29(0) 0.39    2969(46) 0.54   4519(301) 0.04  13210(263) 0.16  4396(351) 0.023       9551(13) 6     473(63) 0.56  19889(757) 0.29 23218(1213) 0.35 54904(7701) 0.15     1413(48) 2.1   9464(944) 0.13     1316(74) 3.3 16333(590) 1e+02    18464(982) 76   19791(1282) 63  23246(2273) 1.2
+Rodas5P          818(9) 8.1      152(3) 0.42     297(0) 0.075      18(0) 0.011     897(29) 0.36   2486(295) 0.44    4219(271) 1.3   2473(345) 0.39    3906(33) 0.56     394(66) 0.27      9328(499) 3  13678(1215) 4.9  37112(7336) 3.5      734(72) 2.4 5179(481) 0.0076      691(81) 7.1     8676(573) 19   10223(995) 3.7  11273(1359) 0.8  13729(2325) 1.8
+Rodas4P         1350(6) 8.1     274(2) 0.045       388(1) 2.1      14(0) 0.014      819(39) 2.8    4336(299) 0.2    7249(395) 4.4    4210(359) 0.6     9071(13) 8.6      457(62) 1.6   18894(763) 1.3  21279(1246) 1.552621(7359) 0.092     898(67) 0.52   9069(935) 0.18     1016(68) 5.815234(591) 1.5e+0217091(944) 1.2e+02   18142(1137) 97 22713(2272) 0.83
+ode23s      9369(3) 8.7e+02        576(1) 15       2431(0) 27     9361(0) 0.12    23787(3) 0.32 11377(300) 4e+02    41571(253) 2710727(350) 6.6e+0237481(11) 6.4e+03      767(70) 2.5    58046(549) 53   62714(1048) 53100001(5760) maxst 5365(43) 2.7e+0220266(946) 2.9e+02 4651(61) 2.2e+03 30001(233) maxst 30001(361) maxst 30001(489) maxst56406(1579) 7.8e+02
+ROS2           53766(0) 4.9     6232(0) 0.38    11701(0) 0.72    18340(1) 0.12    35931(0) 0.31   87585(302) 3.4100001(127) maxst   80193(353) 7.6  100001(8) maxst   2231(61) 0.094 100001(79) maxst100001(124) maxst100001(384) maxst     37349(4) 2.5    97444(977) 24     32900(50) 31  30001(16) maxst  30001(11) maxst  30001(11) maxst100001(330) maxst
+Rodas4P2        1280(8) 8.3     256(3) 0.046      351(1) 0.69      14(0) 0.021        747(40) 3   4336(299) 0.24      7237(393) 5   4207(357) 0.67     9071(13) 8.6      457(62) 1.6   18888(759) 1.1  21279(1238) 1.9 52607(7354) 0.62      908(72) 1.3   9069(935) 0.18      967(71) 7.715242(593) 1.5e+0217028(916) 1.2e+02   18087(1123) 97  22717(2275) 2.7
+ROS2S      18156(0) 1.6e+02        2355(0) 2      4075(0) 6.2  2401(1) 0.00036     8361(6) 0.72   33703(300) 9.8 87616(328) 1e+02    30964(352) 40 100001(12) maxst     994(47) 0.95100001(264) maxst100001(355) maxst100001(1187) maxst      13914(4) 1839077(951) 1.1e+0212198(25) 1.1e+02  30001(64) maxst  30001(35) maxst  30001(41) maxst100001(1024) maxst
+ROS2PR          32361(0) 62     4257(0) 0.34      7271(0) 1.3       44(0) 0.31    11739(0) 0.23   60119(300) 3.4100001(191) maxst    55102(352) 14  100001(8) maxst    1592(54) 0.25100001(139) maxst100001(194) maxst100001(646) maxst     25435(5) 4.3    67743(980) 35     22273(30) 40  30001(27) maxst  30001(16) maxst  30001(19) maxst100001(505) maxst
+Rodas23W   3737(10) 6.8e+03        673(1) 24   832(0) 2.3e+02       33(0) 0.22      1303(30) 4410896(305) 1.9e+02 21714(322) 4e+0210284(360) 5.1e+02  36405(12) 7e+03      676(63) 2.1    55804(682) 64   56925(1219) 64100001(6358) maxst 2610(62) 3.7e+0219310(951) 2.9e+02 2547(72) 2.5e+03 30001(268) maxst 30001(469) maxst 30001(669) maxst55073(2246) 7.4e+02
+ROS3P           8514(0) 4.9       816(1) 2.7    2289(1) 1e+04  7753(0) 8.5e-06   23840(1) 0.029    672(14) 3e+06   37658(64) 0.64    986(34) 8e+06     150(0) 2e+07   275(5) 1.4e+02 13218(291) 1e+05 22162(524) 1e+059791(120) 5.2e+03 5128(48) 3.1e+02     500(0) 3e+05 4461(59) 8.1e+03 18199(367) 3e+05 23118(806) 2e+0525193(1149) 2e+05  1390(155) 8e+04
+Rodas3           4874(8) 25      498(1) 0.57      1675(5) 2.3        34(0) 2.7     8405(9) 0.43     11164(307) 2  42878(243) 0.34   10573(359) 2.7     37825(11) 19      645(57) 1.8   58029(730) 2.2  61318(1205) 1.6100001(7372) maxst     3969(48) 2.9   19341(984) 6.5      5015(59) 26 30001(268) maxst 30001(349) maxst 30001(518) maxst  55898(2262) 1.6
+Rodas3P    3743(11) 7.3e+02       673(1) 2.3        835(0) 80        33(0) 1.6      1330(38) 1110902(305) 1.3e+02    21746(325) 39    10299(360) 51     36397(12) 18     677(63) 0.43   55802(681) 2.8  56938(1221) 3.6100001(6349) maxst       2600(57) 6     19329(951) 5      2557(76) 53 30001(271) maxst 30001(486) maxst 30001(651) maxst  55113(2243) 9.8
+ROS34PW1a      24447(1) 1.3     1800(1) 0.28  5936(1) 1.5e+02  30416(0) 0.0015  67634(2) 0.0065   1286(18) 3e+05   80036(51) 0.88   1925(65) 5e+05     222(0) 1e+07       439(10) 1028663(504) 4.3e+0254546(791) 4.7e+0222205(589) 4.3e+02    13134(77) 5.9     500(0) 9e+049400(153) 1.2e+02 30001(203) maxst 30001(524) maxst 30001(728) maxst  2210(350) 1e+04
+ROS34PW2         4141(7) 29      684(2) 0.49       962(0) 1.1    259(6) 0.0013     2140(82) 6.1   11139(303) 2.6   21893(338) 4.1   10520(360) 3.1     37220(11) 26     704(63) 0.25   56927(635) 2.6  58100(1196) 4.2100001(6052) maxst     2529(33) 4.1   19766(952) 7.4      2568(69) 66 30001(240) maxst 30001(359) maxst 30001(452) maxst    56157(2239) 3
+ROS34PRw         7232(3) 20       688(1) 0.6     1798(0) 0.77  5501(0) 4.5e-07   16499(1) 0.073    9237(303) 7.5  34466(245) 0.56    8827(352) 8.9     30061(11) 48     599(59) 0.72    46332(711) 10  48250(1165) 7.7  88165(6426) 2.1     4065(40) 4.2    16408(950) 12      3883(74) 29 30001(308) maxst 30001(472) maxst 30001(581) maxst    46658(2245) 4
+ROS3PRL2         5795(3) 29       443(0) 4.4      1553(0) 0.8  4327(1) 6.8e-07   13343(1) 0.029     9208(304) 83   30097(261) 6.38677(361) 1.4e+02     30061(11) 48     603(59) 0.72   46832(678) 5.1  49809(1172) 4.4  88057(6421) 2.3     3530(41) 4.8    16408(950) 12      3475(70) 54 30001(312) maxst 30001(429) maxst 30001(522) maxst  46657(2245) 3.5
+ROS34PW3       9826(2) 0.22    1242(1) 0.035    2191(0) 0.029    4353(3) 0.032     14421(2) 0.3  18672(309) 0.09  50797(257) 0.12  17555(379) 0.14    67335(11) 0.8      973(65) 1.8   99290(770) 1.5  98264(1217) 2.3100001(3094) maxst     5583(86) 1.1 31627(1000) 0.94    5977(175) 4.1 30001(204) maxst 30001(220) maxst 30001(291) maxst 92440(2254) 0.29
+VARIANT soft: attempts ratio med/max | error ratio med/max | not finished | silent (ok, err>10 and >5x exact)
+ rtol 0.001
+  Rodas4PW   n=19 att   1.00/   36.5 | err   1.01/     39 |  | satloop:44
+  Rodas4     n=19 att   1.42/   68.0 | err  16.47/2.9e+02 |  | vdp:3.2e+02 robertson:13 servo:16 servo_forced:29 satloop:30 H2_1e4:35 H3_1e4:3.2e+02 H5_1e4:39
+  Rodas5P    n=19 att   1.14/   48.0 | err   1.01/     26 |  | 
+  Rodas4P    n=19 att   1.41/   52.4 | err  12.58/2.1e+02 |  | vdp:3.1e+03 robertson:11 servo:15 servo_forced:34 satloop:31 H3_1e4:2.6e+02 H5_1e4:26
+  ode23s     n=19 att   1.00/   38.5 | err   1.00/     26 |  | robertson:23
+  ROS2       n=19 att   1.01/   32.1 | err   1.04/     28 |  | vdp:45
+  Rodas4P2   n=19 att   1.21/   44.9 | err   1.00/      6 |  | 
+  ROS2S      n=19 att   1.00/   36.1 | err   1.00/     33 |  | robertson:40
+  ROS2PR     n=19 att   1.00/   38.9 | err  11.62/1.2e+03 |  | vdp:1e+04 robertson:2.4e+02 hires:31 tracker:10 servo:27 servo_forced:3.5e+02 satloop:24 H1_1e4_cont:37 H2_1e4:63 H3_1e4:1e+04
+  Rodas23W   n=19 att   1.21/   43.8 | err   0.66/    4.1 |  | 
+  ROS3P      n=19 att   1.55/    9.7 | err   0.91/9.5e+02 | rod40:floor | vdp:8.9e+03 robertson:86
+  Rodas3     n=19 att   1.03/   58.4 | err  17.69/6.9e+02 |  | vdp:5.9e+03 robertson:1.2e+02 hires:62 tracker:10 servo:41 servo_forced:2.7e+02 satloop:1e+02 modes:81 H1_1e3_50Hz:18 H1_1e4_50Hz:22 H1_1e4_cont:55 H2_1e4:2.3e+02 H3_1e4:4.3e+03 H5_1e4:1.3e+02
+  Rodas3P    n=19 att   1.21/   82.1 | err  50.61/6.4e+02 |  | vdp:5.4e+03 robertson:2.5e+02 hires:1.3e+02 servo:1.9e+02 servo_forced:6.7e+02 satloop:3.9e+02 modes:2.3e+02 H1_1e3_50Hz:85 H1_1e4_50Hz:1.1e+02 H1_1e4_400Hz:59 H1_1e4_cont:1.8e+02 H2_1e4:6.7e+02 H3_1e4:1e+04 H5_1e4:7.4e+02
+  ROS34PW1a  n=19 att   1.35/   11.0 | err   0.46/     25 | rod40:nonfi | 
+  ROS34PW2   n=19 att   1.00/   44.1 | err   1.00/     17 |  | H2_1e4:17
+  ROS34PRw   n=19 att   1.06/   38.8 | err   1.00/     50 |  | H2_1e4:45
+  ROS3PRL2   n=19 att   1.06/   67.3 | err   1.88/     34 |  | vdp:7.6e+02 robertson:16 servo_forced:91 H3_1e4:6e+02
+  ROS34PW3   n=19 att   1.00/  120.8 | err   1.60/     55 |  | vdp:2e+02
+ rtol 1e-06
+  Rodas4PW   n=19 att   1.01/   19.3 | err   1.00/2.4e+02 |  | robertson:28
+  Rodas4     n=19 att   3.28/  147.9 | err 1805.97/  6e+04 | servo_forced:maxst | vdp:1e+04 robertson:4.5e+02 hires:1.2e+02 tracker:35 servo:3.9e+02 satloop:1.5e+03 modes:7.1e+02 H1_1e3_50Hz:6.4e+02 H1_1e4_50Hz:6.6e+02 H1_1e4_400Hz:1.8e+02 H1_1e4_cont:2.6e+02 H2_1e4:1.6e+03 H3_1e4:9e+03 H5_1e4:3.2e+03
+  Rodas5P    n=19 att   2.45/   80.2 | err   2.96/  2e+04 |  | vdp:65 servo_forced:13 satloop:76 modes:11 H2_1e4:1.4e+02
+  Rodas4P    n=19 att   2.83/  118.1 | err 409.25/8.4e+03 | servo_forced:maxst | vdp:1e+04 robertson:3.8e+02 hires:1.1e+02 tracker:28 servo:3.3e+02 satloop:1.2e+03 modes:5.8e+02 H1_1e3_50Hz:5.1e+02 H1_1e4_50Hz:5e+02 H1_1e4_400Hz:1.3e+02 H1_1e4_cont:2.2e+02 H2_1e4:1.3e+03 H3_1e4:7.7e+03 H5_1e4:2.4e+03
+  ode23s     n=15 att   1.00/   12.5 | err   0.95/     82 |  | robertson:1.3e+03 rod40:24
+  ROS2       n=10 att   1.05/    7.1 | err   1.26/     24 |  | vdp:45
+  Rodas4P2   n=19 att   2.34/  100.0 | err   1.47/4.5e+02 | servo_forced:maxst | satloop:49 H2_1e4:81 H5_1e4:14
+  ROS2S      n=11 att   1.00/    7.4 | err   1.34/     62 |  | robertson:1.2e+02 rod40:31
+  ROS2PR     n=10 att   1.02/    6.1 | err 814.16/  3e+04 |  | vdp:9e+04 robertson:9.5e+03 hires:9.9e+02 tracker:5.3e+02 servo:1.6e+03 satloop:8.3e+02 rod40:2.1e+02 H1_1e4_cont:1.3e+03 H2_1e4:1.5e+03 H3_1e4:2e+05
+  Rodas23W   n=15 att   3.96/   79.0 | err   0.16/    1.6 | servo_forced:maxst | 
+  ROS3P      n=19 att   2.73/   98.7 | err   0.16/  1e+04 | servo_forced:maxst | vdp:7e+04 robertson:3.1e+03 tracker:2.4e+02 H1_1e4_cont:2.2e+03 H3_1e4:7e+04
+  Rodas3     n=15 att   1.45/   43.7 | err 1452.23/  5e+04 |  | vdp:1e+05 robertson:4.3e+03 hires:1.2e+03 tracker:4.1e+02 servo:3e+03 servo_forced:2e+04 satloop:4.9e+03 modes:3.4e+03 rod40:45 H1_1e3_50Hz:2.3e+03 H1_1e4_50Hz:2.5e+03 H1_1e4_cont:3e+03 H2_1e4:6.4e+03 H3_1e4:8e+04 H5_1e4:1e+04
+  Rodas3P    n=15 att   3.95/   78.7 | err 924.01/6.3e+03 | servo_forced:maxst | vdp:2e+05 robertson:1e+04 hires:2.9e+03 tracker:8.1e+02 servo:8.5e+03 satloop:2e+04 modes:1e+04 rod40:1.1e+02 H1_1e3_50Hz:1e+04 H1_1e4_50Hz:1e+04 H1_1e4_cont:6.3e+03 H2_1e4:3e+04 H3_1e4:2e+05 H5_1e4:6e+04
+  ROS34PW1a  n=16 att   2.72/  123.9 | err   0.02/    9.1 | servo_forced:maxst | vdp:12
+  ROS34PW2   n=15 att   1.00/   14.4 | err   1.01/     48 |  | robertson:23
+  ROS34PRw   n=16 att   1.39/   25.3 | err   0.99/    9.3 |  | 
+  ROS3PRL2   n=16 att   1.41/   37.2 | err  99.24/1.3e+03 |  | vdp:1e+04 robertson:5.4e+02 hires:1.7e+02 tracker:37 servo_forced:2.2e+03 modes:3.8e+02 rod40:1.3e+02 H1_1e3_50Hz:2.6e+02 H1_1e4_50Hz:2.8e+02 H1_1e4_400Hz:1e+02 H1_1e4_cont:3.6e+02 H2_1e4:5.2e+02 H3_1e4:1e+04 H5_1e4:1.1e+03
+  ROS34PW3   n=15 att   1.00/   30.2 | err   5.15/5.2e+02 |  | vdp:1.1e+02 servo_forced:31 H2_1e4:23
+VARIANT couple: attempts ratio med/max | error ratio med/max | not finished | silent (ok, err>10 and >5x exact)
+ rtol 0.001
+  Rodas4PW   n=19 att   2.65/   22.5 | err   0.37/9.4e+03 |  | robertson:6.9e+02 H3_1e4:1.4e+02
+  Rodas4     n=19 att  12.66/  118.1 | err   4.19/4.5e+03 | H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | vdp:1.4e+02 robertson:2e+02 hires:2.8e+02 H3_1e4:1.7e+02
+  Rodas5P    n=19 att   3.75/   42.6 | err   1.20/3.7e+02 | H4_n20:maxst H4_n50:maxst H4_n100:maxst | vdp:2.3e+02 robertson:32 hires:52
+  Rodas4P    n=19 att   7.03/   95.0 | err   3.17/1.7e+03 | H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | vdp:2.1e+02 robertson:98 hires:2.1e+02 servo_forced:13 H3_1e4:1.2e+02
+  ode23s     n=19 att   2.64/   28.8 | err   0.90/4.7e+02 | H4_n50:maxst H4_n100:maxst | robertson:4.2e+02 hires:2e+02 servo_forced:58
+  ROS2       n=19 att   2.04/   23.9 | err   0.89/1.1e+03 | H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | robertson:3.7e+02 hires:27
+  Rodas4P2   n=19 att   6.61/   69.9 | err   0.31/4.9e+03 | H4_n20:maxst H4_n50:maxst H4_n100:maxst | robertson:2.4e+02 hires:88
+  ROS2S      n=19 att   1.00/    7.9 | err   1.03/1.8e+03 |  | robertson:2.2e+03 hires:1.6e+02 rod40:12
+  ROS2PR     n=19 att   1.45/   54.0 | err   7.67/  1e+04 | H4_n100:maxst | vdp:3.8e+03 robertson:8.6e+02 hires:9.3e+03 servo:12 servo_forced:28 H1_1e3_50Hz:12 H1_1e4_50Hz:17 H3_1e4:8.4e+02
+  Rodas23W   n=19 att  10.50/   90.9 | err   0.07/9.1e+02 | H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | robertson:1.2e+03
+  ROS3P      n=19 att  11.49/   48.4 | err   0.24/  1e+04 | H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | vdp:8.2e+03 robertson:2.2e+03 hires:2.3e+03
+  Rodas3     n=19 att   2.67/   21.5 | err  21.95/  1e+04 | H4_n20:maxst H4_n50:maxst H4_n100:maxst | vdp:3.7e+03 robertson:1.6e+03 hires:8.9e+03 servo:11 servo_forced:1.4e+02 modes:2e+02 H1_1e3_50Hz:15 H1_1e4_50Hz:14 H3_1e4:1.1e+03
+  Rodas3P    n=19 att  10.52/   89.6 | err   7.64/5.5e+03 | H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | vdp:6.2e+03 robertson:2.2e+03 hires:9.8e+03 servo:16 satloop:25 modes:4.5e+02 H1_1e3_50Hz:30 H2_1e4:28 H3_1e4:2.5e+03
+  ROS34PW1a  n=19 att  17.41/   48.6 | err   0.07/1.6e+03 | H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | robertson:44
+  ROS34PW2   n=19 att   1.29/   10.3 | err   0.81/3.6e+03 |  | robertson:8e+02 hires:2e+02 H5_1e4:15
+  ROS34PRw   n=19 att   3.80/   28.1 | err   0.86/  6e+04 | H4_n20:maxst H4_n50:maxst H4_n100:maxst | robertson:1e+04 hires:1.4e+02 H3_1e4:1.1e+03 H5_1e4:17
+  ROS3PRL2   n=19 att   4.13/   24.4 | err   2.14/1.6e+02 | H4_n20:maxst H4_n50:maxst H4_n100:maxst | robertson:1.5e+02 hires:5.6e+02 H3_1e4:6.2e+02
+  ROS34PW3   n=19 att   1.84/   11.3 | err   1.19/  2e+04 | H4_n100:maxst | vdp:48 robertson:1e+03 hires:2.3e+02 H3_1e4:3.2e+02
+ rtol 1e-06
+  Rodas4PW   n=19 att   2.52/   48.9 | err   0.71/3.2e+03 | H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | robertson:3.8e+02 hires:67
+  Rodas4     n=19 att  37.46/   67.7 | err 962.48/  8e+04 | vdp:maxst robertson:maxst tracker:maxst servo:maxst servo_forced:maxst modes:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst H5_1e4:maxst | hires:5.4e+03 satloop:22 rod40:14
+  Rodas5P    n=19 att  19.52/  385.7 | err   4.27/5.8e+02 | vdp:maxst tracker:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | robertson:2.1e+02 hires:26 H5_1e4:25
+  Rodas4P    n=19 att  22.89/   73.3 | err  26.90/2.2e+03 | vdp:maxst robertson:maxst tracker:maxst servo:maxst servo_forced:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst H5_1e4:maxst | hires:4.5e+03 satloop:18 modes:2e+02 rod40:12
+  ode23s     n=15 att   2.14/  141.9 | err   1.03/  2e+02 | vdp:maxst tracker:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst | robertson:3.1e+03 rod40:18
+  ROS2       n=10 att   4.13/    6.0 | err  10.58/     20 | vdp:maxst robertson:maxst tracker:maxst servo:maxst satloop:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst | 
+  Rodas4P2   n=19 att  20.54/  356.2 | err   0.53/3.4e+03 | vdp:maxst tracker:maxst servo_forced:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst H5_1e4:maxst | robertson:1.6e+02
+  ROS2S      n=11 att   1.11/    4.5 | err   1.11/1.2e+03 |  | robertson:2.4e+03 hires:5.3e+03 rod40:26 H3_1e4:1.2e+03
+  ROS2PR     n=10 att   1.37/    7.7 | err 640.56/  1e+05 | vdp:maxst tracker:maxst H1_1e4_cont:maxst H3_1e4:maxst | robertson:3e+04 hires:1e+05 servo:3.9e+02 satloop:3.5e+02 rod40:2.9e+02 H2_1e4:7.8e+02
+  Rodas23W   n=15 att  42.53/   56.2 | err   0.25/    0.5 | vdp:maxst robertson:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H5_1e4:maxst | 
+  ROS3P      n=19 att  54.92/  512.2 | err   0.32/    2.5 | vdp:maxst robertson:maxst tracker:maxst servo:maxst servo_forced:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst H5_1e4:maxst | 
+  Rodas3     n=15 att   7.12/  141.5 | err  89.04/  3e+04 | vdp:maxst tracker:maxst servo_forced:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst H5_1e4:maxst | robertson:2e+04 hires:5e+04 servo:1.7e+02 satloop:2.4e+02 modes:2.3e+03 rod40:1.3e+02 H2_1e4:3e+02
+  Rodas3P    n=15 att  49.17/   55.5 | err 1191.34/1.7e+03 | vdp:maxst robertson:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H5_1e4:maxst | hires:1e+05 rod40:3e+02
+  ROS34PW1a  n=16 att  30.04/   51.1 | err   0.02/  0.032 | vdp:maxst robertson:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H5_1e4:maxst | 
+  ROS34PW2   n=15 att   1.51/   29.1 | err   1.29/1.5e+03 | H1_1e4_50Hz:maxst | robertson:7.1e+02 hires:49 H3_1e4:5.1e+02
+  ROS34PRw   n=16 att   7.11/  101.1 | err   0.18/1.5e+02 | vdp:maxst tracker:maxst servo_forced:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst H5_1e4:maxst | robertson:90
+  ROS3PRL2   n=16 att   5.80/  156.0 | err   4.62/8.3e+03 | vdp:maxst tracker:maxst servo_forced:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst | robertson:4.6e+03 hires:6.6e+03 modes:2.9e+02 rod40:29
+  ROS34PW3   n=15 att   1.86/   39.1 | err   9.00/  2e+04 | vdp:maxst tracker:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst | robertson:8.7e+02 hires:6.2e+02 H3_1e4:73
+VARIANT stiff: attempts ratio med/max | error ratio med/max | not finished | silent (ok, err>10 and >5x exact)
+ rtol 0.001
+  Rodas4PW   n=20 att  14.02/  267.8 | err   0.79/     26 | vdp:maxst robertson:maxst prothero:maxst H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | H3_1e4:55
+  Rodas4     n=20 att  17.84/  470.8 | err   8.31/5.3e+02 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst rod40:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | modes:43 H3_1e4:2.8e+02 H5_1e4:1.8e+02
+  Rodas5P    n=20 att  12.40/  701.0 | err   2.97/     45 | vdp:maxst robertson:maxst prothero:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | modes:29 H3_1e4:2.7e+02
+  Rodas4P    n=20 att  20.97/  716.9 | err   3.04/4.4e+02 | vdp:maxst robertson:maxst prothero:maxst H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | modes:56 H3_1e4:2.7e+02 H5_1e4:1.1e+02
+  ode23s     n=20 att   4.20/  151.7 | err   3.20/    7.2 | vdp:maxst robertson:maxst prothero:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | servo_forced:23 H3_1e4:9.6e+02 H5_1e4:1.6e+02
+  ROS2       n=20 att   3.20/  126.2 | err   1.92/2.7e+02 | vdp:maxst robertson:maxst prothero:maxst H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | satloop:18 H3_1e4:5.1e+02 H5_1e4:1.4e+03
+  Rodas4P2   n=20 att  18.23/  337.3 | err   2.41/     15 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | H3_1e4:2.6e+02
+  ROS2S      n=20 att   4.48/  200.5 | err   2.61/     95 | vdp:maxst robertson:maxst prothero:maxst H4_n50:maxst H4_n100:maxst | servo:21 H3_1e4:9.1e+03
+  ROS2PR     n=20 att   3.75/  183.9 | err   8.58/     56 | vdp:maxst robertson:maxst prothero:maxst rod40:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | hires:38 servo:22 servo_forced:96 satloop:43 modes:6.5e+02 H1_1e3_50Hz:33 H2_1e4:46 H3_1e4:1.2e+03 H5_1e4:48
+  Rodas23W   n=20 att  10.72/  235.4 | err   0.03/     11 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | H3_1e4:3.6e+03
+  ROS3P      n=20 att  41.11/  162.7 | err   0.05/   0.78 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | 
+  Rodas3     n=20 att   9.73/  190.4 | err   6.01/     51 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst rod40:maxst H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | hires:34 servo:10 servo_forced:30 modes:6.2e+02 H3_1e4:7.2e+02
+  Rodas3P    n=20 att  16.11/  354.7 | err   8.79/  1e+02 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst rod40:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | hires:1.1e+02 servo:23 servo_forced:78 satloop:34 modes:1.3e+03 H1_1e3_50Hz:18 H2_1e4:41 H3_1e4:3.7e+03 H5_1e4:16
+  ROS34PW1a  n=20 att  34.52/  244.1 | err   0.02/    1.6 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | 
+  ROS34PW2   n=20 att   6.38/  203.3 | err   1.72/     41 | vdp:maxst robertson:maxst prothero:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | H3_1e4:1.6e+03 H5_1e4:14
+  ROS34PRw   n=20 att   7.56/  123.9 | err   1.90/2.6e+02 | vdp:maxst robertson:maxst prothero:maxst H1_1e4_50Hz:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | satloop:25 H3_1e4:5.9e+03 H5_1e4:60
+  ROS3PRL2   n=20 att  12.43/  245.4 | err   8.42/     58 | vdp:maxst robertson:maxst prothero:maxst rod40:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | servo_forced:1.1e+02 satloop:56 H1_1e3_50Hz:1.1e+02 H1_1e4_50Hz:40 H1_1e4_400Hz:10 H2_1e4:83 H3_1e4:1.3e+03
+  ROS34PW3   n=20 att   6.39/  236.5 | err  40.27/1.1e+02 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst rod40:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst H5_1e4:maxst | servo:11 servo_forced:12 satloop:55 H3_1e4:1.9e+03
+ rtol 1e-06
+  Rodas4PW   n=20 att   7.61/   60.3 | err   3.83/     16 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo_forced:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | H3_1e4:80
+  Rodas4     n=20 att  95.15/   95.2 | err 31610.81/  3e+04 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst rod40:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst H5_1e4:maxst | hires:2.2e+03
+  Rodas5P    n=20 att  26.64/   76.8 | err  69.52/9.6e+03 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo_forced:maxst modes:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | hires:43 servo:24 satloop:33 H2_1e4:73 H5_1e4:49
+  Rodas4P    n=20 att  93.63/   93.6 | err 1098.67/1.1e+03 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst rod40:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst H5_1e4:maxst | hires:2.3e+03
+  ode23s     n=16 att   2.99/   35.6 | err   0.76/    5.1 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo_forced:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst | hires:1.4e+02
+  ROS2       n=11 att   8.02/   12.9 | err  53.30/  1e+02 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst satloop:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst | hires:72
+  Rodas4P2   n=20 att  61.19/   93.1 | err  12.67/     51 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | hires:36 H5_1e4:34
+  ROS2S      n=12 att   2.43/   22.4 | err   6.37/     62 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo_forced:maxst H1_1e4_cont:maxst | hires:1.4e+02 servo:81 H3_1e4:6.6e+03
+  ROS2PR     n=11 att   1.28/    3.7 | err 118.34/  2e+04 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst rod40:maxst H1_1e4_cont:maxst H3_1e4:maxst | hires:3e+04 servo:6.1e+02 satloop:8.1e+02 H2_1e4:5.4e+02
+  Rodas23W   n=16 att  51.60/   61.6 | err   0.04/  0.053 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H5_1e4:maxst | 
+  ROS3P      n=20 att  62.99/   72.7 | err   0.22/    1.3 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | 
+  Rodas3     n=16 att  10.51/   19.4 | err 3887.21/7.4e+03 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst rod40:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst | hires:2e+04 H5_1e4:6.3e+02
+  Rodas3P    n=16 att  76.31/   76.3 | err 732.03/7.3e+02 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst rod40:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H5_1e4:maxst | hires:6e+04
+  ROS34PW1a  n=17 att  33.93/   58.3 | err   0.01/ 0.0088 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst H5_1e4:maxst | 
+  ROS34PW2   n=16 att   3.27/   39.0 | err   4.13/     30 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo_forced:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst | satloop:45 H3_1e4:9.6e+02 H5_1e4:90
+  ROS34PRw   n=17 att  12.58/   33.3 | err   4.70/    8.1 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst servo_forced:maxst satloop:maxst modes:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst | H5_1e4:32
+  ROS3PRL2   n=17 att   9.64/   21.1 | err 449.58/1.5e+03 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst servo_forced:maxst modes:maxst rod40:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H2_1e4:maxst H3_1e4:maxst | hires:1.2e+03 satloop:8.8e+02 H5_1e4:1.6e+03
+  ROS34PW3   n=16 att   3.90/   24.0 | err  72.44/4.1e+02 | vdp:maxst robertson:maxst prothero:maxst tracker:maxst servo:maxst servo_forced:maxst rod40:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst H5_1e4:maxst | satloop:58 modes:24
+VARIANT fd: attempts ratio med/max | error ratio med/max | not finished | silent (ok, err>10 and >5x exact)
+ rtol 0.001
+  Rodas4PW   n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  Rodas4     n=20 att   1.00/    1.0 | err   1.00/    1.2 |  | 
+  Rodas5P    n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  Rodas4P    n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ode23s     n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS2       n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  Rodas4P2   n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS2S      n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS2PR     n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  Rodas23W   n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS3P      n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  Rodas3     n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  Rodas3P    n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS34PW1a  n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS34PW2   n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS34PRw   n=20 att   1.00/    1.0 | err   1.00/     15 |  | H3_1e4:3.3e+02
+  ROS3PRL2   n=20 att   1.00/    1.1 | err   1.00/    1.5 |  | 
+  ROS34PW3   n=20 att   1.00/    1.0 | err   1.00/      1 |  | 
+ rtol 1e-06
+  Rodas4PW   n=20 att   1.00/    1.0 | err   1.00/    1.4 |  | 
+  Rodas4     n=20 att   1.00/    1.0 | err   1.00/    1.1 |  | 
+  Rodas5P    n=20 att   1.00/    1.0 | err   1.00/    1.2 |  | 
+  Rodas4P    n=20 att   1.00/    1.0 | err   1.00/    1.5 |  | 
+  ode23s     n=16 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS2       n=11 att   1.00/    1.0 | err   1.00/      1 |  | 
+  Rodas4P2   n=20 att   1.00/    1.0 | err   1.00/    1.3 |  | 
+  ROS2S      n=12 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS2PR     n=11 att   1.00/    1.0 | err   1.00/      1 |  | 
+  Rodas23W   n=16 att   1.00/    1.0 | err   1.00/    1.1 |  | 
+  ROS3P      n=20 att   1.00/    1.0 | err   1.00/    1.6 |  | 
+  Rodas3     n=16 att   1.00/    1.0 | err   1.00/      1 |  | 
+  Rodas3P    n=16 att   1.00/    1.0 | err   1.00/7.9e+03 |  | H3_1e4:4e+05
+  ROS34PW1a  n=17 att   1.00/    1.0 | err   1.00/    1.8 |  | 
+  ROS34PW2   n=16 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS34PRw   n=17 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS3PRL2   n=17 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS34PW3   n=16 att   1.00/    1.0 | err   1.00/    1.1 |  | 
+VARIANT ft0: attempts ratio med/max | error ratio med/max | not finished | silent (ok, err>10 and >5x exact)
+ rtol 0.001
+  Rodas4PW   n=10 att   1.00/    3.3 | err   1.00/    6.3 |  | 
+  Rodas4     n=10 att   2.08/  448.6 | err   5.30/     69 |  | 
+  Rodas5P    n=10 att   1.37/  176.3 | err   1.00/    6.6 |  | 
+  Rodas4P    n=10 att   1.92/  300.6 | err   2.48/     36 |  | 
+  ode23s     n=10 att   1.01/   30.2 | err   1.00/    2.1 | prothero:maxst | 
+  ROS2       n=10 att   1.06/   27.5 | err   1.00/      1 | prothero:maxst | 
+  Rodas4P2   n=10 att   1.71/  195.4 | err   1.00/     10 |  | 
+  ROS2S      n=10 att   1.00/    2.3 | err   1.00/      1 |  | 
+  ROS2PR     n=10 att   1.02/   28.8 | err   8.51/     68 |  | servo_forced:72 H1_1e3_50Hz:23 H1_1e4_50Hz:23 H1_1e4_400Hz:19 H1_1e4_cont:80
+  Rodas23W   n=10 att   1.84/  693.9 | err   1.00/    4.8 |  | 
+  ROS3P      n=10 att   3.44/  203.5 | err   1.00/     15 |  | 
+  Rodas3     n=10 att   1.34/   47.1 | err  10.20/     83 |  | tracker:20 servo_forced:36 H1_1e3_50Hz:41 H1_1e4_50Hz:45 H1_1e4_400Hz:37 H1_1e4_cont:87 H4_n100:2.9e+02
+  Rodas3P    n=10 att   1.84/  716.7 | err  24.84/4.2e+02 |  | servo_forced:73 H1_1e3_50Hz:1.4e+02 H1_1e4_50Hz:96 H1_1e4_400Hz:1.3e+02 H1_1e4_cont:1.3e+02 H4_n100:7.4e+02
+  ROS34PW1a  n=10 att   2.05/    9.8 | err   1.00/    1.5 | prothero:maxst tracker:maxst | 
+  ROS34PW2   n=10 att   1.00/    2.3 | err   1.00/      1 |  | 
+  ROS34PRw   n=10 att   1.27/  162.8 | err   1.00/    1.4 |  | 
+  ROS3PRL2   n=10 att   1.25/  165.7 | err   1.00/     15 |  | 
+  ROS34PW3   n=10 att   1.01/   44.2 | err   1.00/    1.7 |  | 
+ rtol 1e-06
+  Rodas4PW   n=10 att   1.00/    5.2 | err   1.00/1.2e+02 |  | 
+  Rodas4     n=10 att   1.55/   10.5 | err 817.31/2.6e+03 | prothero:maxst tracker:maxst servo_forced:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | H1_1e3_50Hz:2.6e+02 H1_1e4_50Hz:2.5e+02 H1_1e4_400Hz:3.9e+02 H1_1e4_cont:2.6e+02
+  Rodas5P    n=10 att   1.29/    6.4 | err   1.00/      1 | prothero:maxst tracker:maxst servo_forced:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | 
+  Rodas4P    n=10 att   1.47/   13.5 | err 292.57/3.3e+03 | prothero:maxst tracker:maxst servo_forced:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | H1_1e3_50Hz:2.2e+02 H1_1e4_50Hz:2e+02 H1_1e4_400Hz:3e+02 H1_1e4_cont:2.1e+02
+  ode23s     n= 6 att   1.01/    1.8 | err   1.00/      1 | prothero:maxst tracker:maxst servo_forced:maxst | 
+  ROS2       n= 3 att   1.08/    1.1 | err   1.00/      1 | prothero:maxst tracker:maxst | 
+  Rodas4P2   n=10 att   1.37/   11.0 | err   1.00/      1 | prothero:maxst tracker:maxst servo_forced:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | 
+  ROS2S      n= 4 att   1.00/    1.4 | err   1.00/    5.3 |  | 
+  ROS2PR     n= 3 att   1.02/    1.0 | err 832.79/8.3e+02 | prothero:maxst tracker:maxst | H1_1e4_cont:3.6e+03
+  Rodas23W   n= 6 att   1.23/    7.6 | err   1.00/      1 | prothero:maxst tracker:maxst servo_forced:maxst | 
+  ROS3P      n=10 att   1.76/    2.9 | err   1.00/    5.5 | prothero:maxst tracker:maxst servo_forced:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | H1_1e4_cont:1.7e+03
+  Rodas3     n= 6 att   1.07/    3.0 | err 1087.45/1.2e+03 | prothero:maxst tracker:maxst servo_forced:maxst | H1_1e3_50Hz:2.4e+03 H1_1e4_50Hz:1.9e+03 H1_1e4_cont:2e+03
+  Rodas3P    n= 6 att   1.23/    7.7 | err 1670.73/2.2e+03 | prothero:maxst tracker:maxst servo_forced:maxst | H1_1e3_50Hz:6.2e+03 H1_1e4_50Hz:6e+03 H1_1e4_cont:6.5e+03
+  ROS34PW1a  n= 7 att   1.59/    2.2 | err   1.00/      1 | prothero:maxst tracker:maxst servo_forced:maxst | 
+  ROS34PW2   n= 6 att   1.00/    7.5 | err   1.00/      1 |  | 
+  ROS34PRw   n= 7 att   1.06/    2.3 | err   1.00/      1 | prothero:maxst tracker:maxst servo_forced:maxst | 
+  ROS3PRL2   n= 7 att   1.05/    2.5 | err  62.48/1.3e+02 | prothero:maxst tracker:maxst servo_forced:maxst | H1_1e3_50Hz:3e+02 H1_1e4_50Hz:2.8e+02 H1_1e4_400Hz:3e+02 H1_1e4_cont:2.9e+02
+  ROS34PW3   n= 6 att   1.00/    1.3 | err   1.00/      1 | prothero:maxst tracker:maxst servo_forced:maxst | 
+VARIANT age2: attempts ratio med/max | error ratio med/max | not finished | silent (ok, err>10 and >5x exact)
+ rtol 0.001
+  Rodas4PW   n=20 att   1.00/    1.7 | err   1.00/    1.7 |  | 
+  Rodas4     n=20 att   1.03/    2.4 | err   1.11/    8.2 |  | 
+  Rodas5P    n=20 att   1.01/    1.9 | err   1.00/     19 |  | 
+  Rodas4P    n=20 att   1.01/    2.2 | err   1.00/    5.8 |  | 
+  ode23s     n=20 att   1.00/    1.5 | err   0.99/    1.6 |  | 
+  ROS2       n=20 att   1.00/    1.1 | err   1.00/    2.2 |  | 
+  Rodas4P2   n=20 att   1.01/    2.0 | err   1.00/    2.2 |  | 
+  ROS2S      n=20 att   1.00/    1.3 | err   1.00/    8.1 |  | tracker:88
+  ROS2PR     n=20 att   1.00/    1.4 | err   1.00/    6.9 |  | 
+  Rodas23W   n=20 att   1.01/    2.5 | err   0.97/    1.7 |  | 
+  ROS3P      n=20 att   1.14/    1.7 | err   1.00/      5 |  | 
+  Rodas3     n=20 att   1.00/    1.5 | err   1.11/     19 |  | H3_1e4:76
+  Rodas3P    n=20 att   1.01/    2.5 | err   1.04/     15 |  | servo:29 H3_1e4:7.3e+02
+  ROS34PW1a  n=20 att   1.09/    1.1 | err   1.00/    9.8 |  | H4_n50:4e+04
+  ROS34PW2   n=20 att   1.00/    1.3 | err   1.00/    4.5 |  | 
+  ROS34PRw   n=20 att   1.01/    1.4 | err   1.00/     63 |  | H3_1e4:1.4e+03
+  ROS3PRL2   n=20 att   1.01/    1.6 | err   1.00/    5.9 |  | servo_forced:30
+  ROS34PW3   n=20 att   1.00/    1.1 | err   1.00/    1.7 |  | 
+ rtol 1e-06
+  Rodas4PW   n=20 att   1.00/    1.5 | err   0.99/    3.9 |  | 
+  Rodas4     n=20 att   1.36/    6.5 | err   1.29/2.6e+02 | H4_n50:maxst H4_n100:maxst | 
+  Rodas5P    n=20 att   1.44/    6.3 | err   0.96/     14 |  | vdp:48
+  Rodas4P    n=20 att   1.53/    8.1 | err   1.00/     19 |  | 
+  ode23s     n=16 att   1.00/    1.6 | err   1.00/    9.5 |  | 
+  ROS2       n=11 att   1.00/    1.1 | err   1.00/      2 |  | 
+  Rodas4P2   n=20 att   1.36/    6.3 | err   0.74/      1 |  | 
+  ROS2S      n=12 att   1.00/    1.0 | err   1.00/      1 |  | 
+  ROS2PR     n=11 att   1.00/    1.1 | err   1.59/    4.1 |  | 
+  Rodas23W   n=16 att   1.21/   10.2 | err   0.92/    1.3 |  | 
+  ROS3P      n=20 att   1.18/    1.3 | err   1.00/     50 |  | vdp:2.3e+02 servo_forced:32
+  Rodas3     n=16 att   1.01/    1.8 | err   3.23/1.4e+02 |  | vdp:9.7e+02 robertson:18 hires:14 servo:1.8e+02 servo_forced:48 satloop:91 H3_1e4:2.4e+02
+  Rodas3P    n=16 att   1.20/   10.1 | err   1.00/     10 |  | H1_1e3_50Hz:24
+  ROS34PW1a  n=17 att   1.11/    1.3 | err   1.00/    5.2 |  | 
+  ROS34PW2   n=16 att   1.00/    1.2 | err   1.00/    1.3 |  | 
+  ROS34PRw   n=17 att   1.01/    1.2 | err   0.81/    1.2 |  | 
+  ROS3PRL2   n=17 att   1.03/    1.4 | err   1.00/    2.1 |  | 
+  ROS34PW3   n=16 att   1.00/    1.0 | err   1.00/    7.4 |  | 
+VARIANT age5: attempts ratio med/max | error ratio med/max | not finished | silent (ok, err>10 and >5x exact)
+ rtol 0.001
+  Rodas4PW   n=20 att   1.02/    1.7 | err   1.00/     15 |  | 
+  Rodas4     n=20 att   1.11/    2.8 | err   1.11/     11 |  | H3_1e4:38
+  Rodas5P    n=20 att   1.07/    2.2 | err   1.17/    6.8 |  | H3_1e4:41
+  Rodas4P    n=20 att   1.08/    2.6 | err   1.15/    8.1 |  | 
+  ode23s     n=20 att   1.01/    1.9 | err   0.99/    4.6 |  | 
+  ROS2       n=20 att   1.00/    1.3 | err   1.00/    8.5 |  | 
+  Rodas4P2   n=20 att   1.05/    2.3 | err   1.00/    5.4 |  | 
+  ROS2S      n=20 att   1.00/    1.8 | err   1.00/    9.2 |  | tracker:1e+02
+  ROS2PR     n=20 att   1.00/    1.5 | err   1.03/     18 |  | servo_forced:12 satloop:11 H3_1e4:2.7e+02
+  Rodas23W   n=20 att   1.04/    2.6 | err   0.95/    5.1 |  | tracker:2e+02
+  ROS3P      n=20 att   1.34/    1.8 | err   1.00/     11 |  | vdp:72 H4_n50:9e+04
+  Rodas3     n=20 att   1.01/    1.6 | err   1.33/     44 |  | servo:13 H3_1e4:2.9e+02
+  Rodas3P    n=20 att   1.05/    2.7 | err   1.41/     22 |  | vdp:2e+04 servo:51 H1_1e4_50Hz:23
+  ROS34PW1a  n=20 att   1.20/    1.4 | err   1.00/    6.2 |  | 
+  ROS34PW2   n=20 att   1.00/    1.5 | err   1.00/    4.5 |  | 
+  ROS34PRw   n=20 att   1.02/    1.5 | err   0.98/1.8e+02 |  | H3_1e4:4.2e+03
+  ROS3PRL2   n=20 att   1.02/    1.6 | err   1.00/     53 |  | vdp:2.9e+03 robertson:11
+  ROS34PW3   n=20 att   1.00/    1.2 | err   1.00/    7.7 |  | vdp:27
+ rtol 1e-06
+  Rodas4PW   n=20 att   1.02/    2.0 | err   0.99/    9.1 |  | 
+  Rodas4     n=20 att   1.37/    6.6 | err   1.87/4.2e+02 | H4_n20:maxst H4_n50:maxst H4_n100:maxst | servo:11
+  Rodas5P    n=20 att   1.63/    7.9 | err   0.90/    5.7 |  | 
+  Rodas4P    n=20 att   1.50/   10.3 | err   1.00/     44 | H4_n50:maxst H4_n100:maxst | 
+  ode23s     n=16 att   1.00/    2.3 | err   1.00/      8 |  | 
+  ROS2       n=11 att   1.00/    1.2 | err   1.00/    2.5 |  | 
+  Rodas4P2   n=20 att   1.51/    8.0 | err   0.57/    2.5 |  | 
+  ROS2S      n=12 att   1.00/    1.0 | err   1.00/    1.7 |  | 
+  ROS2PR     n=11 att   1.00/    1.2 | err   3.30/     13 |  | servo:38 H3_1e4:5.3e+02
+  Rodas23W   n=16 att   1.21/   10.3 | err   0.93/    1.3 |  | 
+  ROS3P      n=20 att   1.51/    1.7 | err   1.00/1.1e+02 | H4_n50:maxst H4_n100:maxst | vdp:4.2e+02 robertson:24 servo_forced:71
+  Rodas3     n=16 att   1.03/    1.9 | err   9.76/3.1e+02 |  | vdp:1.7e+03 robertson:53 hires:23 servo:3.7e+02 servo_forced:1e+02 satloop:2.1e+02 H1_1e3_50Hz:20 H1_1e4_50Hz:11 H3_1e4:5.7e+02 H5_1e4:15
+  Rodas3P    n=16 att   1.21/   12.0 | err   2.45/     42 |  | robertson:98 H1_1e3_50Hz:96 H5_1e4:68
+  ROS34PW1a  n=17 att   1.31/    1.4 | err   0.98/     19 |  | 
+  ROS34PW2   n=16 att   1.00/    1.5 | err   1.00/    1.1 |  | 
+  ROS34PRw   n=17 att   1.03/    1.6 | err   0.70/      1 |  | 
+  ROS3PRL2   n=17 att   1.04/    1.8 | err   1.00/    5.1 |  | 
+  ROS34PW3   n=16 att   1.00/    1.1 | err   1.00/    7.5 |  | 
+VARIANT age20: attempts ratio med/max | error ratio med/max | not finished | silent (ok, err>10 and >5x exact)
+ rtol 0.001
+  Rodas4PW   n=20 att   1.07/    3.2 | err   1.00/1.3e+02 |  | H1_1e4_cont:12 H3_1e4:38
+  Rodas4     n=20 att   1.26/    4.2 | err   1.16/     13 |  | 
+  Rodas5P    n=20 att   1.19/    2.9 | err   1.05/     10 |  | H3_1e4:31
+  Rodas4P    n=20 att   1.22/    3.5 | err   1.27/     12 |  | 
+  ode23s     n=20 att   1.05/    3.0 | err   0.89/     19 |  | robertson:17
+  ROS2       n=20 att   1.01/    1.7 | err   1.00/     16 |  | 
+  Rodas4P2   n=20 att   1.18/    4.1 | err   1.00/     10 |  | 
+  ROS2S      n=20 att   1.00/    1.7 | err   1.00/     19 |  | robertson:23
+  ROS2PR     n=20 att   1.00/    1.6 | err   1.66/     72 |  | servo:14 servo_forced:56 satloop:68 H1_1e3_50Hz:14
+  Rodas23W   n=20 att   1.17/    3.4 | err   0.95/     13 |  | vdp:9.6e+03 tracker:2.1e+02 H3_1e4:3.2e+03
+  ROS3P      n=20 att   1.81/    3.0 | err   0.88/     25 |  | vdp:1.5e+02 H4_n50:1e+05
+  Rodas3     n=20 att   1.04/    2.6 | err   3.00/     58 |  | servo:17 servo_forced:1.6e+02 H3_1e4:4.6e+02
+  Rodas3P    n=20 att   1.19/    3.9 | err   3.49/     34 |  | robertson:13 servo:71 satloop:30 H1_1e3_50Hz:17 H1_1e4_50Hz:17 H3_1e4:2e+03
+  ROS34PW1a  n=20 att   1.53/    2.4 | err   0.99/     13 |  | 
+  ROS34PW2   n=20 att   1.00/    2.2 | err   1.01/     26 |  | 
+  ROS34PRw   n=20 att   1.06/    2.3 | err   1.00/1.8e+02 |  | H3_1e4:4e+03
+  ROS3PRL2   n=20 att   1.06/    2.6 | err   0.97/     16 |  | robertson:25 satloop:32
+  ROS34PW3   n=20 att   1.00/    1.6 | err   1.01/     15 |  | vdp:26
+ rtol 1e-06
+  Rodas4PW   n=20 att   1.10/    3.5 | err   1.00/     38 |  | 
+  Rodas4     n=20 att   1.50/   12.0 | err   4.13/1.9e+03 | H4_n20:maxst H4_n50:maxst H4_n100:maxst | servo:75 servo_forced:32 satloop:33 H3_1e4:21 H5_1e4:28
+  Rodas5P    n=20 att   1.77/   18.4 | err   1.00/    7.3 | H4_n50:maxst H4_n100:maxst | H5_1e4:12
+  Rodas4P    n=20 att   1.75/   16.5 | err   3.43/3.7e+02 | H4_n20:maxst H4_n50:maxst H4_n100:maxst | vdp:49 servo:73 servo_forced:34 satloop:25 H5_1e4:31
+  ode23s     n=16 att   1.01/    4.1 | err   0.98/    6.1 |  | 
+  ROS2       n=11 att   1.02/    1.4 | err   1.00/    2.9 |  | 
+  Rodas4P2   n=20 att   1.67/   13.3 | err   0.36/    7.3 | H4_n20:maxst H4_n50:maxst H4_n100:maxst | 
+  ROS2S      n=12 att   1.00/    1.1 | err   1.00/    2.9 |  | 
+  ROS2PR     n=11 att   1.00/    1.7 | err  10.34/     61 |  | hires:17 servo:1.6e+02 satloop:1.4e+02 H3_1e4:2.4e+03
+  Rodas23W   n=16 att   1.33/   10.3 | err   0.75/    1.3 |  | 
+  ROS3P      n=20 att   2.20/    3.2 | err   1.00/2.2e+02 | H4_n20:maxst H4_n50:maxst H4_n100:maxst | vdp:6.8e+02 robertson:43 servo_forced:1.4e+02
+  Rodas3     n=16 att   1.07/    3.2 | err  25.06/6.4e+02 |  | vdp:1.8e+03 robertson:75 hires:30 tracker:12 servo:6.7e+02 servo_forced:2.2e+02 satloop:3.4e+02 H1_1e3_50Hz:49 H1_1e4_50Hz:19 H1_1e4_cont:17 H3_1e4:8.6e+02 H5_1e4:96
+  Rodas3P    n=16 att   1.34/   14.7 | err  11.64/     59 |  | vdp:3e+04 robertson:1.4e+02 servo:1.5e+03 servo_forced:7.4e+02 satloop:7.2e+02 rod40:11 H1_1e3_50Hz:1e+02 H1_1e4_50Hz:30 H1_1e4_cont:58 H3_1e4:6e+02 H5_1e4:3.5e+02
+  ROS34PW1a  n=17 att   1.79/    2.4 | err   0.98/     17 | H1_1e4_50Hz:maxst | 
+  ROS34PW2   n=16 att   1.00/    2.4 | err   1.00/     10 |  | 
+  ROS34PRw   n=17 att   1.07/    2.8 | err   0.47/      1 |  | 
+  ROS3PRL2   n=17 att   1.08/    3.2 | err   1.35/     14 |  | robertson:29 servo_forced:37
+  ROS34PW3   n=16 att   1.00/    1.4 | err   1.11/     30 |  | 
+VARIANT ageinf: attempts ratio med/max | error ratio med/max | not finished | silent (ok, err>10 and >5x exact)
+ rtol 0.001
+  Rodas4PW   n=20 att   1.18/  482.8 | err   1.00/9.2e+02 | vdp:maxst | robertson:68 hires:25 H3_1e4:6.6e+02
+  Rodas4     n=20 att   1.96/   74.2 | err   1.00/2.4e+02 | vdp:maxst | robertson:11 servo:25 servo_forced:27 satloop:30 H3_1e4:1.9e+02
+  Rodas5P    n=20 att   1.40/   17.9 | err   1.35/     48 | vdp:maxst | H3_1e4:45
+  Rodas4P    n=20 att   1.66/   31.1 | err   1.37/     26 | vdp:maxst robertson:maxst | H3_1e4:90
+  ode23s     n=20 att   1.07/  395.9 | err   1.00/2.3e+02 | vdp:maxst | robertson:2.1e+02 H3_1e4:1.1e+03
+  ROS2       n=20 att   1.03/   12.0 | err   1.00/     45 | vdp:maxst robertson:maxst | hires:16 H3_1e4:5.5e+02
+  Rodas4P2   n=20 att   1.49/   52.6 | err   1.00/6.5e+02 | vdp:maxst | robertson:32 hires:13
+  ROS2S      n=20 att   1.01/  430.0 | err   1.00/  3e+04 |  | robertson:3e+04 hires:87
+  ROS2PR     n=20 att   1.01/   16.7 | err   3.72/1.1e+02 |  | vdp:2.9e+03 robertson:18 servo:47 servo_forced:61 satloop:49 H1_1e3_50Hz:10 H1_1e4_50Hz:15 H3_1e4:8.6e+02
+  Rodas23W   n=20 att   1.69/   94.7 | err   0.94/    8.2 |  | vdp:6e+03 hires:1.8e+02
+  ROS3P      n=20 att   3.95/   27.0 | err   0.54/     18 | robertson:maxst | vdp:1.7e+02
+  Rodas3     n=20 att   1.14/   23.9 | err   5.42/4.3e+02 | vdp:maxst | robertson:63 hires:45 servo:1.2e+02 servo_forced:27 satloop:51 H1_1e3_50Hz:12 H1_1e4_50Hz:13 H3_1e4:2.6e+03 H5_1e4:26
+  Rodas3P    n=20 att   1.71/   90.1 | err   6.92/5.2e+02 |  | robertson:2e+02 hires:2.1e+02 servo:2.9e+02 servo_forced:90 satloop:2e+02 H1_1e3_50Hz:15 H1_1e4_50Hz:13 H1_1e4_400Hz:14 H1_1e4_cont:27 H3_1e4:3.3e+03 H5_1e4:1.4e+02
+  ROS34PW1a  n=20 att   3.28/  113.9 | err   0.95/2.1e+03 |  | robertson:60
+  ROS34PW2   n=20 att   1.03/   14.4 | err   1.02/  8e+02 |  | robertson:1.8e+02 hires:35 H3_1e4:3.1e+02
+  ROS34PRw   n=20 att   1.19/   17.2 | err   0.92/1.3e+03 | robertson:maxst | vdp:4.4e+03 hires:7.5e+02 H3_1e4:3.7e+03
+  ROS3PRL2   n=20 att   1.10/   25.8 | err   1.00/     70 | robertson:maxst | tracker:12 satloop:32 H3_1e4:5.7e+02
+  ROS34PW3   n=20 att   1.05/   28.3 | err   1.01/     16 | vdp:maxst robertson:maxst | H3_1e4:2.7e+02
+ rtol 1e-06
+  Rodas4PW   n=20 att   1.16/   90.4 | err   1.00/1.1e+02 | vdp:maxst robertson:maxst hires:maxst tracker:maxst | H3_1e4:5.6e+02
+  Rodas4     n=20 att   2.02/    6.3 | err  19.01/  1e+05 | vdp:maxst robertson:maxst hires:maxst tracker:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | servo:4.7e+02 servo_forced:5e+02 satloop:2.5e+03 H5_1e4:42
+  Rodas5P    n=20 att   1.75/  277.3 | err   1.62/     81 | vdp:maxst robertson:maxst tracker:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | satloop:14
+  Rodas4P    n=20 att   1.75/    9.5 | err  25.58/2.4e+03 | vdp:maxst robertson:maxst hires:maxst tracker:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | servo:3.9e+02 servo_forced:5.4e+02 satloop:1.4e+03 H5_1e4:42
+  ode23s     n=16 att   1.00/   18.2 | err   1.00/    8.1 | vdp:maxst robertson:maxst hires:maxst tracker:maxst H3_1e4:maxst | servo_forced:2.2e+02
+  ROS2       n=11 att   1.01/    1.1 | err   1.00/    1.1 | vdp:maxst robertson:maxst hires:maxst tracker:maxst H1_1e4_cont:maxst H3_1e4:maxst | 
+  Rodas4P2   n=20 att   1.58/    7.2 | err   1.00/    6.3 | vdp:maxst robertson:maxst hires:maxst tracker:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | 
+  ROS2S      n=12 att   1.00/    7.0 | err   1.05/1.1e+03 | vdp:maxst | robertson:2.2e+03 hires:40 tracker:17 H3_1e4:1e+04
+  ROS2PR     n=11 att   1.00/   10.1 | err 612.32/1.4e+03 | vdp:maxst tracker:maxst H1_1e4_cont:maxst H3_1e4:maxst | robertson:4.8e+02 hires:7.8e+02 servo:2.8e+03 satloop:9.5e+03 rod40:14
+  Rodas23W   n=16 att   1.36/    3.4 | err   1.00/    1.4 | vdp:maxst robertson:maxst hires:maxst tracker:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst | 
+  ROS3P      n=20 att   2.27/   32.9 | err   0.81/4.5e+03 | vdp:maxst robertson:maxst hires:maxst tracker:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst H4_n20:maxst H4_n50:maxst H4_n100:maxst | servo_forced:2.9e+03
+  Rodas3     n=16 att   1.32/   68.5 | err  89.13/4.1e+03 | vdp:maxst tracker:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst | robertson:7.5e+02 hires:1.7e+02 servo:1.7e+03 servo_forced:1.4e+03 satloop:3.2e+03 H5_1e4:1.7e+02
+  Rodas3P    n=16 att   1.72/   67.9 | err  55.07/1.4e+03 | vdp:maxst hires:maxst tracker:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst | robertson:3.3e+03 servo:4.1e+03 servo_forced:4.9e+03 satloop:7.8e+03 rod40:24 H5_1e4:9.8e+02
+  ROS34PW1a  n=17 att   3.35/   32.8 | err   1.00/      1 | vdp:maxst robertson:maxst hires:maxst tracker:maxst servo_forced:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst | 
+  ROS34PW2   n=16 att   1.01/   52.9 | err   1.00/  6e+03 | vdp:maxst hires:maxst tracker:maxst | robertson:2.9e+03
+  ROS34PRw   n=17 att   1.24/    2.1 | err   0.47/      1 | vdp:maxst robertson:maxst hires:maxst tracker:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst | 
+  ROS3PRL2   n=17 att   1.33/   58.6 | err   2.76/1.4e+03 | vdp:maxst hires:maxst tracker:maxst H1_1e4_50Hz:maxst H1_1e4_400Hz:maxst H1_1e4_cont:maxst H3_1e4:maxst | robertson:5.9e+03 servo_forced:1.5e+02 H1_1e3_50Hz:2.2e+02 H5_1e4:19
+  ROS34PW3   n=16 att   1.01/   37.4 | err   1.02/8.1e+02 | vdp:maxst robertson:maxst tracker:maxst H1_1e3_50Hz:maxst H1_1e4_50Hz:maxst H3_1e4:maxst | hires:24

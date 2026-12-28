@@ -1,0 +1,71 @@
+
+[51805] signal 15: Terminated: 15
+in expression starting at /Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/survey/survey.jl:51
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+cblas_dger at /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libBLAS.dylib (unknown line)
+DLAUUM at /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libLAPACK.dylib (unknown line)
+SPOTRF at /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libLAPACK.dylib (unknown line)
+DPOTF2 at /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libLAPACK.dylib (unknown line)
+DGETRF at /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libLAPACK.dylib (unknown line)
+aa_getrf! at /Users/miguel/.julia/packages/LinearSolve/UrmVz/src/appleaccelerate.jl:113 [inlined]
+_direct_lu_factorize! at /Users/miguel/.julia/packages/LinearSolve/UrmVz/src/appleaccelerate.jl:302 [inlined]
+#solve!#148 at /Users/miguel/.julia/packages/LinearSolve/UrmVz/src/appleaccelerate.jl:366
+solve! at /Users/miguel/.julia/packages/LinearSolve/UrmVz/src/appleaccelerate.jl:347 [inlined]
+macro expansion at /Users/miguel/.julia/packages/LinearSolve/UrmVz/src/default.jl:1128 [inlined]
+#solve!#253 at /Users/miguel/.julia/packages/LinearSolve/UrmVz/src/default.jl:1108
+solve! at /Users/miguel/.julia/packages/LinearSolve/UrmVz/src/default.jl:1108 [inlined]
+#solve!#32 at /Users/miguel/.julia/packages/LinearSolve/UrmVz/src/common.jl:1050 [inlined]
+solve! at /Users/miguel/.julia/packages/LinearSolve/UrmVz/src/common.jl:1046 [inlined]
+_dolinsolve at /Users/miguel/.julia/packages/OrdinaryDiffEqDifferentiation/6nBTF/src/linsolve_utils.jl:78 [inlined]
+#dolinsolve#4 at /Users/miguel/.julia/packages/OrdinaryDiffEqDifferentiation/6nBTF/src/linsolve_utils.jl:64
+dolinsolve at /Users/miguel/.julia/packages/OrdinaryDiffEqDifferentiation/6nBTF/src/linsolve_utils.jl:56 [inlined]
+compute_step! at /Users/miguel/.julia/packages/OrdinaryDiffEqNonlinearSolve/FqzAA/src/newton.jl:867
+nlsolve! at /Users/miguel/.julia/packages/OrdinaryDiffEqNonlinearSolve/FqzAA/src/nlsolve.jl:181
+_perform_step_iip! at /Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/survey/patched/OrdinaryDiffEqSDIRK/src/generic_imex_perform_step.jl:276
+perform_step! at /Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/survey/patched/OrdinaryDiffEqSDIRK/src/generic_imex_perform_step.jl:29 [inlined]
+perform_step! at /Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/survey/patched/OrdinaryDiffEqSDIRK/src/generic_imex_perform_step.jl:29 [inlined]
+_solve_loop! at /Users/miguel/.julia/packages/OrdinaryDiffEqCore/Yhe8j/src/solve.jl:1311
+_solve_loop_with_callback_cleanup! at /Users/miguel/.julia/packages/OrdinaryDiffEqCore/Yhe8j/src/solve.jl:1262
+solve! at /Users/miguel/.julia/packages/OrdinaryDiffEqCore/Yhe8j/src/solve.jl:1221 [inlined]
+#__solve#145 at /Users/miguel/.julia/packages/OrdinaryDiffEqCore/Yhe8j/src/solve.jl:10 [inlined]
+__solve at /Users/miguel/.julia/packages/OrdinaryDiffEqCore/Yhe8j/src/solve.jl:1 [inlined]
+#solve_call#38 at /Users/miguel/.julia/packages/DiffEqBase/cfkpb/src/solve.jl:327 [inlined]
+solve_call at /Users/miguel/.julia/packages/DiffEqBase/cfkpb/src/solve.jl:291 [inlined]
+#solve_up#45 at /Users/miguel/.julia/packages/DiffEqBase/cfkpb/src/solve.jl:806
+solve_up at /Users/miguel/.julia/packages/DiffEqBase/cfkpb/src/solve.jl:777 [inlined]
+#solve#44 at /Users/miguel/.julia/packages/DiffEqBase/cfkpb/src/solve.jl:761 [inlined]
+solve at /Users/miguel/.julia/packages/DiffEqBase/cfkpb/src/solve.jl:749 [inlined]
+#run1#2 at /Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/survey/common.jl:46
+unknown function (ip: 0x71018bcb87) at (unknown file)
+run1 at /Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/survey/common.jl:33
+#row#19 at /Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/survey/survey.jl:25
+row at /Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/survey/survey.jl:23
+unknown function (ip: 0x70fd1f40cb) at (unknown file)
+#67 at /Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/survey/survey.jl:61
+unknown function (ip: 0x12df1090b) at (unknown file)
+jl_apply at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/julia.h:2319 [inlined]
+start_task at /Users/julia/.julia/scratchspaces/a66863c6-20e8-4ff4-8a62-49f30b1f605e/agent-cache/macos-jonagold-J6C6RWQQV7.1/019ebd63-635e-4155-b60a-9d2815900786/protected/build/macos-jonagold-J6C6RWQQV7-1/julialang/julia-ci/src/task.c:1287
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+__psynch_cvwait at /usr/lib/system/libsystem_kernel.dylib (unknown line)
+unknown function (ip: 0x0) at (unknown file)
+Allocations: 2498661524 (Pool: 2498654066; Big: 7458); GC: 419
+julia --startup-file=no --project=env -t 6 survey.jl results.csv  1644.20s user 115.90s system 277% cpu 10:34.76 total

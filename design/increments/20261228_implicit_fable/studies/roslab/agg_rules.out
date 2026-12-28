@@ -1,0 +1,86 @@
+the 20 models: attempts mean/worst (model) ; runs whose error more than doubled and is above 1 ; runs lost
+  0.001, 1.0e-6 ROS34PW2  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.000/1.00  ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+  0.001, 1.0e-6 Rodas4PW  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.000/1.00  ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+  0.001, 1.0e-6 Rodas4P2  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.036/1.72 robertson ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+  0.001, 1.0e-6 Rodas5P   | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.040/1.79 robertson ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+  0.001,1.0e-10 ROS34PW2  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.000/1.00  ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+  0.001,1.0e-10 Rodas4PW  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.000/1.00  ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+  0.001,1.0e-10 Rodas4P2  | hairer 1.001/1.02  ; 0  ;  | floor1e-3 1.000/1.01  ; 0  ;  | floor1 1.035/1.67 robertson ; 0  ;  | tied 1.002/1.01  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+  0.001,1.0e-10 Rodas5P   | hairer 1.002/1.03  ; 0  ;  | floor1e-3 1.002/1.04  ; 0  ;  | floor1 1.039/1.76 robertson ; 0  ;  | tied 1.004/1.03  ; 0  ;  | hybrid 1.003/1.04  ; 0  ; 
+ 1.0e-6, 1.0e-6 ROS34PW2  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.000/1.00  ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+ 1.0e-6, 1.0e-6 Rodas4PW  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.001/1.01  ; 0  ;  | tied 1.001/1.01  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+ 1.0e-6, 1.0e-6 Rodas4P2  | hairer 0.997/1.00  ; 0  ;  | floor1e-3 0.998/1.00  ; 1 H3_1e4:0.49>2.9 ;  | floor1 1.030/1.61 robertson ; 0  ;  | tied 1.030/1.61 robertson ; 0  ;  | hybrid 0.998/1.00  ; 0  ; 
+ 1.0e-6, 1.0e-6 Rodas5P   | hairer 0.999/1.01  ; 0  ;  | floor1e-3 0.998/1.00  ; 0  ;  | floor1 1.037/1.73 robertson ; 0  ;  | tied 1.037/1.73 robertson ; 0  ;  | hybrid 0.999/1.00  ; 0  ; 
+ 1.0e-6, 1.0e-9 ROS34PW2  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.000/1.00  ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+ 1.0e-6, 1.0e-9 Rodas4PW  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.001/1.02  ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+ 1.0e-6, 1.0e-9 Rodas4P2  | hairer 0.994/1.01  ; 0  ;  | floor1e-3 0.995/1.00  ; 0  ;  | floor1 1.070/2.41 robertson ; 0  ;  | tied 0.995/1.00  ; 0  ;  | hybrid 0.994/1.00  ; 0  ; 
+ 1.0e-6, 1.0e-9 Rodas5P   | hairer 1.025/1.49 robertson ; 0  ;  | floor1e-3 0.995/1.00  ; 0  ;  | floor1 1.068/2.34 robertson ; 0  ;  | tied 0.995/1.00  ; 0  ;  | hybrid 0.996/1.01  ; 0  ; 
+ 1.0e-8,1.0e-11 ROS34PW2  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.000/1.00  ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+ 1.0e-8,1.0e-11 Rodas4PW  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.000/1.00  ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+ 1.0e-8,1.0e-11 Rodas4P2  | hairer 1.002/1.04  ; 1 H1_1e4_40:0.34>4.9 ;  | floor1e-3 1.004/1.07 H3_1e4 ; 1 H1_1e4_40:0.34>2.5 ;  | floor1 1.347/6.91 robertson ; 0  ;  | tied 1.004/1.07 H3_1e4 ; 1 H1_1e4_40:0.34>2.5 ;  | hybrid 1.004/1.06 H3_1e4 ; 1 H1_1e4_40:0.34>2.5 ; 
+ 1.0e-8,1.0e-11 Rodas5P   | hairer 1.012/1.22 robertson ; 0  ;  | floor1e-3 1.017/1.19 robertson ; 2 H1_1e4_co:0.99>2.1 H3_1e4:8.2>25 ;  | floor1 1.314/6.34 robertson ; 0  ;  | tied 1.017/1.19 robertson ; 2 H1_1e4_co:0.99>2.1 H3_1e4:8.2>25 ;  | hybrid 1.016/1.19 robertson ; 1 H1_1e4_co:0.99>2.1 ; 
+1.0e-10,1.0e-13 ROS34PW2  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 1.000/1.00  ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+1.0e-10,1.0e-13 Rodas4PW  | hairer 1.000/1.00  ; 0  ;  | floor1e-3 1.000/1.00  ; 0  ;  | floor1 0.998/1.00  ; 0  ;  | tied 1.000/1.00  ; 0  ;  | hybrid 1.000/1.00  ; 0  ; 
+1.0e-10,1.0e-13 Rodas4P2  | hairer 1.065/1.90 robertson ; 0  ;  | floor1e-3 1.104/1.61 H3_1e4 ; 0  ;  | floor1 3.107/34.43 robertson ; 0  ;  | tied 1.104/1.61 H3_1e4 ; 0  ;  | hybrid 1.105/1.64 H3_1e4 ; 0  ; 
+1.0e-10,1.0e-13 Rodas5P   | hairer 1.082/2.15 robertson ; 0  ;  | floor1e-3 1.131/1.96 H3_1e4 ; 1 H4_n20:8.8>28 ;  | floor1 3.240/38.77 robertson ; 1 H4_n20:8.8>26 ;  | tied 1.131/1.96 H3_1e4 ; 1 H4_n20:8.8>28 ;  | hybrid 1.130/1.94 H3_1e4 ; 1 H4_n20:8.8>28 ; 
+special models: attempts:error for exact and each rule
+robertson_small     0.001, 1.0e-6 ROS34PW2  exact=82:0.29  hairer=284:3.3e+02  floor1e-3=240:92  floor1=60:1.9e+03  tied=240:92  hybrid=240:92
+robertson_small     0.001, 1.0e-6 Rodas5P   exact=52:0.065  hairer=maxsteps  floor1e-3=601:28  floor1=maxsteps  tied=601:28  hybrid=601:28
+robertson_small     0.001,1.0e-10 ROS34PW2  exact=111:0.13  hairer=420:3.4e+02  floor1e-3=309:92  floor1=3643:7e+03  tied=111:0.14  hybrid=309:92
+robertson_small     0.001,1.0e-10 Rodas5P   exact=57:0.19  hairer=maxsteps  floor1e-3=848:28  floor1=floor  tied=56:0.19  hybrid=848:28
+robertson_small    1.0e-6, 1.0e-6 ROS34PW2  exact=270:0.3  hairer=3742:2.1e+03  floor1e-3=2729:5.5e+02  floor1=2877:3e+05  tied=2877:3e+05  hybrid=2729:5.5e+02
+robertson_small    1.0e-6, 1.0e-6 Rodas5P   exact=80:0.25  hairer=maxsteps  floor1e-3=6568:2.7e+02  floor1=maxsteps  tied=maxsteps  hybrid=6568:2.7e+02
+robertson_small    1.0e-6, 1.0e-9 ROS34PW2  exact=517:0.36  hairer=9237:8e+03  floor1e-3=6608:2.1e+03  floor1=15076:2.3e+06  tied=6608:2.1e+03  hybrid=6608:2.1e+03
+robertson_small    1.0e-6, 1.0e-9 Rodas5P   exact=113:0.39  hairer=maxsteps  floor1e-3=15208:4.3e+02  floor1=maxsteps  tied=15208:4.3e+02  hybrid=15208:4.3e+02
+exp_small_fast      0.001, 1.0e-6 ROS34PW2  exact=225:0.00083  hairer=201:9.9e+02  floor1e-3=400:9.8e+02  floor1=nonfinite  tied=400:9.8e+02  hybrid=400:9.8e+02
+exp_small_fast      0.001, 1.0e-6 Rodas5P   exact=200:9.1e-09  hairer=200:9.9e+02  floor1e-3=200:1e+03  floor1=nonfinite  tied=200:1e+03  hybrid=200:1e+03
+exp_small_fast      0.001,1.0e-10 ROS34PW2  exact=234:0.0043  hairer=203:1e+03  floor1e-3=459:9.9e+02  floor1=nonfinite  tied=234:0.0043  hybrid=459:9.9e+02
+exp_small_fast      0.001,1.0e-10 Rodas5P   exact=201:1.1e-08  hairer=201:1e+03  floor1e-3=497:1.1e+03  floor1=nonfinite  tied=201:1.2e-05  hybrid=497:1.1e+03
+exp_small_fast     1.0e-6, 1.0e-6 ROS34PW2  exact=277:0.018  hairer=201:1.6e+05  floor1e-3=400:1.6e+05  floor1=nonfinite  tied=nonfinite  hybrid=400:1.6e+05
+exp_small_fast     1.0e-6, 1.0e-6 Rodas5P   exact=200:1.9e-07  hairer=200:1.6e+05  floor1e-3=200:1.6e+05  floor1=nonfinite  tied=nonfinite  hybrid=200:1.6e+05
+exp_small_fast     1.0e-6, 1.0e-9 ROS34PW2  exact=367:0.15  hairer=202:9.9e+05  floor1e-3=1728:9.5e+05  floor1=nonfinite  tied=1728:9.5e+05  hybrid=1728:9.5e+05
+exp_small_fast     1.0e-6, 1.0e-9 Rodas5P   exact=201:8.8e-06  hairer=201:9.9e+05  floor1e-3=1626:1.1e+06  floor1=nonfinite  tied=1626:1.1e+06  hybrid=1626:1.1e+06
+coulomb_cart_rest   0.001, 1.0e-6 ROS34PW2  exact=133:1.7  hairer=137:1.8e+04  floor1e-3=137:1.8e+04  floor1=137:1.8e+04  tied=137:1.8e+04  hybrid=137:1.8e+04
+coulomb_cart_rest   0.001, 1.0e-6 Rodas5P   exact=132:0.96  hairer=138:1.8e+04  floor1e-3=132:1.8e+04  floor1=134:1.8e+04  tied=132:1.8e+04  hybrid=132:1.8e+04
+coulomb_cart_rest   0.001,1.0e-10 ROS34PW2  exact=187:1.7  hairer=351:3.7  floor1e-3=217:1.8e+08  floor1=189:1.7  tied=216:1.8e+08  hybrid=217:1.8e+08
+coulomb_cart_rest   0.001,1.0e-10 Rodas5P   exact=169:0.94  hairer=257:1.8  floor1e-3=188:1.8e+08  floor1=172:0.78  tied=180:1.8e+08  hybrid=188:1.8e+08
+coulomb_cart_rest  1.0e-6, 1.0e-6 ROS34PW2  exact=150:1.7  hairer=162:2.9e+04  floor1e-3=162:2.9e+04  floor1=166:2.9e+04  tied=166:2.9e+04  hybrid=162:2.9e+04
+coulomb_cart_rest  1.0e-6, 1.0e-6 Rodas5P   exact=144:0.96  hairer=153:2.9e+04  floor1e-3=148:2.9e+04  floor1=150:2.9e+04  tied=150:2.9e+04  hybrid=148:2.9e+04
+coulomb_cart_rest  1.0e-6, 1.0e-9 ROS34PW2  exact=303:1.7  hairer=326:1.8e+07  floor1e-3=329:1.8e+07  floor1=300:4.4  tied=329:1.8e+07  hybrid=329:1.8e+07
+coulomb_cart_rest  1.0e-6, 1.0e-9 Rodas5P   exact=186:0.9  hairer=208:1.8e+07  floor1e-3=220:1.8e+07  floor1=185:2.2  tied=220:1.8e+07  hybrid=220:1.8e+07
+sqrt_empty_tank     0.001, 1.0e-6 ROS34PW2  exact=nonfinite  hairer=257:0.038  floor1e-3=257:0.038  floor1=257:0.038  tied=257:0.038  hybrid=257:0.038
+sqrt_empty_tank     0.001, 1.0e-6 Rodas5P   exact=nonfinite  hairer=226:0.00011  floor1e-3=226:0.00011  floor1=226:0.00011  tied=226:0.00011  hybrid=226:0.00011
+sqrt_empty_tank     0.001,1.0e-10 ROS34PW2  exact=nonfinite  hairer=271:0.039  floor1e-3=271:0.039  floor1=271:0.039  tied=271:0.039  hybrid=271:0.039
+sqrt_empty_tank     0.001,1.0e-10 Rodas5P   exact=nonfinite  hairer=239:0.00011  floor1e-3=239:0.00011  floor1=242:0.00011  tied=240:0.00011  hybrid=239:0.00011
+sqrt_empty_tank    1.0e-6, 1.0e-6 ROS34PW2  exact=nonfinite  hairer=519:0.1  floor1e-3=519:0.1  floor1=519:0.1  tied=519:0.1  hybrid=519:0.1
+sqrt_empty_tank    1.0e-6, 1.0e-6 Rodas5P   exact=nonfinite  hairer=DomainError  floor1e-3=DomainError  floor1=235:0.0045  tied=235:0.0045  hybrid=DomainError
+sqrt_empty_tank    1.0e-6, 1.0e-9 ROS34PW2  exact=nonfinite  hairer=708:0.063  floor1e-3=708:0.063  floor1=708:0.063  tied=708:0.063  hybrid=708:0.063
+sqrt_empty_tank    1.0e-6, 1.0e-9 Rodas5P   exact=nonfinite  hairer=267:0.027  floor1e-3=267:0.027  floor1=267:0.027  tied=267:0.027  hybrid=267:0.027
+body_at_zero        0.001, 1.0e-6 ROS34PW2  exact=286:0.062  hairer=286:0.062  floor1e-3=286:0.062  floor1=286:0.062  tied=286:0.062  hybrid=286:0.062
+body_at_zero        0.001, 1.0e-6 Rodas5P   exact=174:0.001  hairer=174:0.001  floor1e-3=174:0.001  floor1=174:0.001  tied=174:0.001  hybrid=174:0.001
+body_at_zero        0.001,1.0e-10 ROS34PW2  exact=350:0.13  hairer=350:0.13  floor1e-3=350:0.13  floor1=350:0.13  tied=350:0.13  hybrid=350:0.13
+body_at_zero        0.001,1.0e-10 Rodas5P   exact=196:0.002  hairer=196:0.002  floor1e-3=197:0.002  floor1=196:0.002  tied=201:0.024  hybrid=197:0.002
+body_at_zero       1.0e-6, 1.0e-6 ROS34PW2  exact=556:0.13  hairer=556:0.13  floor1e-3=556:0.13  floor1=556:0.13  tied=556:0.13  hybrid=556:0.13
+body_at_zero       1.0e-6, 1.0e-6 Rodas5P   exact=202:0.0096  hairer=202:0.0096  floor1e-3=202:0.0096  floor1=202:0.0096  tied=202:0.0096  hybrid=202:0.0096
+body_at_zero       1.0e-6, 1.0e-9 ROS34PW2  exact=1192:6.6  hairer=1192:6.6  floor1e-3=1192:6.6  floor1=1192:6.6  tied=1192:6.6  hybrid=1192:6.6
+body_at_zero       1.0e-6, 1.0e-9 Rodas5P   exact=284:1  hairer=284:1  floor1e-3=285:1  floor1=284:1  tied=285:1  hybrid=285:1
+body_at_zero       1.0e-8,1.0e-11 ROS34PW2  exact=4949:12  hairer=4949:12  floor1e-3=4949:12  floor1=4949:12  tied=4949:12  hybrid=4949:12
+body_at_zero       1.0e-8,1.0e-11 Rodas5P   exact=515:0.62  hairer=473:0.62  floor1e-3=531:0.62  floor1=516:0.62  tied=531:0.62  hybrid=531:0.62
+body_at_zero      1.0e-10,1.0e-13 ROS34PW2  exact=22567:13  hairer=22567:13  floor1e-3=22567:13  floor1=22567:13  tied=22567:13  hybrid=22567:13
+body_at_zero      1.0e-10,1.0e-13 Rodas5P   exact=874:1.3  hairer=974:1.3  floor1e-3=1348:0.97  floor1=886:0.99  tied=1348:0.97  hybrid=1350:0.97
+contact_offset      0.001, 1.0e-6 ROS34PW2  exact=314:1.4  hairer=314:1.4  floor1e-3=336:1.5  floor1=336:1.5  tied=336:1.5  hybrid=314:1.4
+contact_offset      0.001, 1.0e-6 Rodas5P   exact=248:2.6  hairer=248:2.6  floor1e-3=447:2.6  floor1=447:2.6  tied=447:2.6  hybrid=248:2.6
+contact_offset      0.001,1.0e-10 ROS34PW2  exact=7597:1.8e+03  hairer=7597:1.8e+03  floor1e-3=12411:1.8e+03  floor1=12411:1.8e+03  tied=13212:1.8e+03  hybrid=7597:1.8e+03
+contact_offset      0.001,1.0e-10 Rodas5P   exact=1762:3.9e+02  hairer=1762:3.9e+02  floor1e-3=1409:3.4e+02  floor1=1409:3.4e+02  tied=1302:5e+02  hybrid=1762:3.9e+02
+contact_offset     1.0e-6, 1.0e-6 ROS34PW2  exact=620:0.22  hairer=622:0.21  floor1e-3=484:0.29  floor1=484:0.29  tied=484:0.29  hybrid=622:0.21
+contact_offset     1.0e-6, 1.0e-6 Rodas5P   exact=302:0.23  hairer=360:0.26  floor1e-3=963:0.32  floor1=963:0.32  tied=963:0.32  hybrid=360:0.26
+contact_offset     1.0e-6, 1.0e-9 ROS34PW2  exact=4816:5.2e+02  hairer=4789:5.7e+02  floor1e-3=5530:5e+02  floor1=5530:5e+02  tied=5530:5e+02  hybrid=4789:5.7e+02
+contact_offset     1.0e-6, 1.0e-9 Rodas5P   exact=1582:3.7e+02  hairer=1658:1.8e+02  floor1e-3=6835:3.9e+02  floor1=6835:3.9e+02  tied=6835:3.9e+02  hybrid=1658:1.8e+02
+contact_zero        0.001, 1.0e-6 ROS34PW2  exact=320:1.4  hairer=320:1.4  floor1e-3=320:1.4  floor1=320:1.4  tied=320:1.4  hybrid=320:1.4
+contact_zero        0.001, 1.0e-6 Rodas5P   exact=240:2.6  hairer=240:2.6  floor1e-3=240:2.6  floor1=240:2.6  tied=240:2.6  hybrid=240:2.6
+contact_zero        0.001,1.0e-10 ROS34PW2  exact=387:3.6  hairer=387:3.6  floor1e-3=387:3.6  floor1=387:3.6  tied=387:3.6  hybrid=387:3.6
+contact_zero        0.001,1.0e-10 Rodas5P   exact=283:0.16  hairer=283:0.16  floor1e-3=283:0.16  floor1=283:0.16  tied=290:0.16  hybrid=283:0.16
+contact_zero       1.0e-6, 1.0e-6 ROS34PW2  exact=455:0.21  hairer=455:0.21  floor1e-3=455:0.21  floor1=455:0.22  tied=455:0.22  hybrid=455:0.21
+contact_zero       1.0e-6, 1.0e-6 Rodas5P   exact=292:0.24  hairer=292:0.24  floor1e-3=292:0.24  floor1=294:0.24  tied=294:0.24  hybrid=292:0.24
+contact_zero       1.0e-6, 1.0e-9 ROS34PW2  exact=1062:1.4  hairer=1062:1.4  floor1e-3=1062:1.4  floor1=1062:1.4  tied=1062:1.4  hybrid=1062:1.4
+contact_zero       1.0e-6, 1.0e-9 Rodas5P   exact=332:1.3  hairer=332:1.3  floor1e-3=332:1.3  floor1=335:1.3  tied=332:1.3  hybrid=332:1.3

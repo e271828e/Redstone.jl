@@ -1,0 +1,13 @@
+throws at a Dual alone   A (path = nothing, fn = :none, phase = :integrate, index = 1, attempt = 1, t = 0.05, cause = :MethodError)
+      rendered: StepError: integration stage 1 of the step from t = 0.05 (t = 0.05):
+      the scratch's own cursor: comp 2 = c fn FN_X_DERIV phase drain index 6
+throws at a Dual alone   B no throw, at t = 0.2
+throws past a wall       A (path = "other", fn = :none, phase = :integrate, index = 0, attempt = 1, t = 0.01, cause = :NonfiniteState)
+      rendered: StepError: in `other`, integration of the step from t = 0.0 (t = 0.01):
+      the scratch's own cursor: comp 0 = none fn FN_NONE phase drain index 1
+throws past a wall       B (path = "c", fn = :x_deriv, phase = :integrate, index = 5, attempt = 1, t = 0.0, cause = :DomainError)
+      rendered: StepError: in `c` x_deriv, integration stage 5 of the step from t = 0.0 (t = 0.0):
+toy attempt! under A allocates 0
+   stage ordinal after one attempt of a one-stage method: 1
+toy attempt! under B allocates 0
+   stage ordinal after one attempt of a one-stage method: 16

@@ -1,0 +1,10 @@
+wide copy: true
+without plain   max |A - ref| = 1.2000000000000002
+without lifted  max |A - ref| = 0.67
+without blocks  max |A - ref| = 2.5
+without modes   max |A - ref| = 2.0
+without state   max |A - ref| = 1.3544576855243062
+without clock   max |A - ref| = 0.644217687237691
+shared refs: true
+compiling on shared Refs reset the nominal model's modes: true
+with the mode stores shared and never copied: true

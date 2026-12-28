@@ -1,0 +1,17 @@
+Mon Dec 28 21:37:44 CET 2026 roslab: steps 1 done. validate_order.out, validate_counts.out. Lab counts match OrdinaryDiffEq within 1% under ctrl=:PKG. ROS3PRL2 is not a W method; ROS34PW3 estimate is h^3, W order 3.
+Q6 (dense.jl, dense.csv, events.csv, agg_dense.py): Hermite overshoots up to 200x the kick when a method accepts a step with lambda*h ~ 1000 after a tick (Rodas23W, Rodas3P, Rodas4*, Rodas5P on kickprobe wf=1e5, rtol 1e-3). Own dense stays <= 1.1x. Methods with embedded R(inf) != 0 (ode23s, ROS34PW2, PRw) reject 3-8 times per tick and resolve the transient, so any interpolant is safe there. ROS3P, ROS34PW1a pass their test with a wrong fast state after a kick.
+Rejection cascades after ticks: 3-8 per tick because the proposal is kept and the shrink floor is 0.2.
+Q9: modes.jl/modes.out. Q7/8 small study: control_small.csv, agg_control.py. Tail of the main sweep (results.csv) pending; then run control.jl (full).
+Main sweep done: results.csv (sweep.jl), agg.py prints it. Soft holes: Rodas4/4P/3/3P/ROS2PR/PRL2 silently wrong (x100-x2000 at 1e-6); W methods hold. Two early sweeps were stopped (chunked thread schedule, cap untested on accepted steps); results.csv holds rows from the fixed code only.
+Remaining: extra.jl (fd scales, pertick), control.jl full, dense/quant summaries, report.
+extra.csv: fd scale floor 1e-6..1 harmless, except scale 1 with Rodas3P/4P on robertson. pertick (J at each tick and on a rejection): ROS34PW2 attempts x1.01, err x1. kink.out: H3 outliers are mostly luck at the friction kink (Rodas3P fd 2/40, exact 0/40).
+lucost.out: LU 7.75 us at n=50, 32 us at n=100, so J reuse pays only when an evaluation costs more than ~0.35 us (n=50) / 0.6 us (n=100) under AD pricing.
+workprec.jl running next, then final report.
+ALL DONE. smallkick.out: Hermite swings 160-16000 tolerances after a tick for every method but ode23s, also ROS34PW2 when the kick is <= 2 tolerances. The derived dense of ROS34PW2/PRw (dense.jl, `derived`) never leaves its ends, order 2 with any J (dense_order.out).
+Picks: ROS34PW2 + derived dense + J per tick at order 3; Rodas5P + own dense at order 5 where the Jacobian is complete; Rodas4PW/4P2 otherwise.
+Caveat: rod40's `soft` entry (40,40) is in truth a stiff diagonal.
+FOLLOW-UP: rosenbrock.jl extended (t0, floor, budget, rej2, ft function, fdguard); 60 old rows reproduced bit for bit. followup.csv part names 1-tight, 3-time, 4-budget, 6-keep. agg_follow.py. Refs in refs2 (Double64 Rodas5P 1e-14), H5 not good enough at 1e-10.
+Budget of 7 spent on 8 of 20 ordinary models; cause: error plateau over h where lambda*h>1; remedy: from the 2nd rejection of a step shrink at least fivefold (rej2=0.2).
+Follow-up 2: coulomb cart at rest (v=0 exactly) loses one whole tick of motion with fd, every method, any tolerance, silent. jac_fdjump! cures it (jump.jl). tight.jl: fd costs up to 2x attempts at 1e-10 for Rodas5P, none for W methods.
+Addendum: rules.jl (increment rules), diag.jl (freeze), quant.jl, jumpt.jl, dual.jl.
+FOLLOW-UP DONE: followup_report.txt. Scripts tight_refs, tight, edge, jump, diag, quant, timeder, budget, budget2, keepj, rules, rules2, dual; agg_*.py/out.

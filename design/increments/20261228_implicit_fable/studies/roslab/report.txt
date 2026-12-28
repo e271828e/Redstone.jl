@@ -1,0 +1,226 @@
+# Rosenbrock laboratory: report
+
+All files are in `/Users/miguel/.julia/dev/Redstone.jl-worktrees/implicit_fable_probes/roslab/`; names below are relative to it. Nothing was written in the worktree.
+
+## Verdict
+
+- **Order 2 or 3: `ROS34PW2`**, with a dense output I derived from its own stages.
+  - It is the method whose error barely reacts to an imperfect Jacobian or to a zero time derivative.
+  - One Jacobian per tick costs it nothing in steps or error on every ticked model.
+- **Order 4 or 5: `Rodas5P`**, with its own dense output, **only where the Jacobian is complete**. It was cheapest for a given accuracy, at 1 tolerance and tighter. With a hole in the Jacobian it can be silently wrong.
+- **If stop-gradients must be tolerated at order 4:** `Rodas4PW` holds best. It costs 1.7 to 2.1 times the best method.
+- **The cubic Hermite is unsafe after a tick.** It swings up to 200 times the kick, and this affects every method except `ode23s`.
+- **If only one method ships, I would ship `ROS34PW2`.** I am unsure there, because `Rodas5P` costs about half as much for equal error when its Jacobian is exact.
+
+## Units and set-up
+
+- **Errors** are in units of the tolerance, so 1 means "at tolerance". Pairs such as "a / b" are for rtol 1e-3 / 1e-6.
+- **Models:** 20. Ten are mine and ten come from the survey, through a copy (`models_snapshot.jl`).
+- **Error measure:** I compare at the first step end at or after each of 200 instants, so no interpolant enters the figure. This differs slightly from what you asked.
+- **Step control:** the framework's rule, read from `src/stepper.jl` and `src/model.jl` in the worktree. It includes the equal split of the distance to a tick.
+- **References:** `Rodas5P` at 1e-11.
+  - `RadauIIA5` agrees with it on my ten models to at most 0.07 of the 1e-6 tolerance (`validate_counts.out`).
+  - `Rodas4P` agrees on all 20, also to at most 0.07 (`refs.out`).
+
+## Step 1: the tableaus
+
+Sources: `rosenbrock.jl`, `validate_order.jl` → `validate_order.out`.
+
+| method | order | estimate ~ h^ | order, wrong J | R(∞) | embedded R(∞) | stiffly accurate | evals / solves per attempt |
+|---|---|---|---|---|---|---|---|
+| ode23s | 2 | 3 | **2** | 0 | -1.61 | no | 3 / 3 |
+| ROS2 | 2 | 2 | **2** | 0 | -2.41 | no | 2 / 2 |
+| ROS2S | 2 | 2 | **2** | 0 | 0.33 | yes | 3 / 3 |
+| ROS2PR | 2 | 2 | 1 | 0 | 0 | yes | 3 / 3 |
+| Rodas23W | 2 | 3 | **2** | 0 | 0 | no | 3 / 5 |
+| ROS3P | 3 | 3 | 1 | **-0.73** | -0.73 | no | 2 / 3 |
+| Rodas3 | 3 | 3 | 1 | 0 | 0 | yes | 3 / 4 |
+| Rodas3P | 3 | 3 | 1 | 0 | 0 | yes | 3 / 5 |
+| ROS34PW1a | 3 | 3 | **3** | 0 | 0 | no | 3 / 4 |
+| ROS34PW2 | 3 | 3 | **3** | 0 | -0.48 | yes | 4 / 4 |
+| ROS34PRw | 3 | 3 | **3** | 0 | -0.25 | yes | 4 / 4 |
+| ROS3PRL2 | 3 | 3 | 1 | 0 | -0.25 | yes | 3 / 4 |
+| ROS34PW3 | 4 | 3 | 3 | **-0.63** | -0.43 | no | 4 / 4 |
+| Rodas4, 4P | 4 | 4 | 1 | 0 | 0 | yes | 6 / 6 |
+| Rodas4P2 | 4 | 4 | 2 | 0 | 0 | yes | 6 / 6 |
+| Rodas4PW | 4 | 4 | **4** | 0 | 0 | yes | 9 / 9 |
+| Rodas5P | 5 | 5 | 2 | 0 | 0 | yes | 8 / 8 |
+
+- **Cost of an attempt:** the evaluations include the one at the step's start. A rejection wastes the other evaluations, one factorization and all the solves.
+- **A-stability:** all hold |R(iy)| ≤ 1 on the imaginary axis.
+- **`ROS3PRL2` is not a W-method**, contrary to the brief's grouping. `ROS34PW3` drops from order 4 to 3 under a wrong Jacobian.
+- **`ROS3P` and `ROS34PW1a` are unusable as the package ships them.** Their error estimate is identically zero on linear problems (`modes.out`, first table). They pass the test with errors of 1e4 to 1e7 tolerances on `modes`, `servo` and `satloop`.
+- **Match with OrdinaryDiffEq** (`validate_counts.out`): under the package's own control rule, accepted steps agree to about 1 % on Van der Pol at 1e-6 and to a few steps in several hundred at 1e-3.
+  - On Robertson most methods agree within a few percent.
+  - `Rodas23W` does not: 87 steps against 105, and 588 against 669. I did not chase this.
+  - `ROS2` was not compared, because I use a different γ.
+
+## Q1. A Jacobian with holes
+
+Sources: `sweep.jl` → `results.csv`, `agg.out`. "Silent" means the run finished with an error above 10 tolerances and above 5 times the exact-Jacobian error.
+
+**A coupling that is not stiff is zeroed** (19 models; fewer at 1e-6, where some exact runs hit my step cap):
+
+| method | attempts, median ratio | error, median ratio | silent runs |
+|---|---|---|---|
+| ROS34PW2 | 1.00 / 1.00 | 1 / 1 | 1 / 1 |
+| ROS34PRw | 1.06 / 1.39 | 1 / 1 | 1 / 0 |
+| ode23s | 1.00 / 1.00 | 1 / 1 | 1 / 2 |
+| Rodas23W | 1.21 / 3.96 | 0.7 / 0.2 | 0 / 0 |
+| Rodas4PW | 1.00 / 1.01 | 1 / 1 | 1 / 1 |
+| Rodas4P2 | 1.21 / 2.34 | 1 / 1.5 | 0 / 3 |
+| Rodas5P | 1.14 / 2.45 | 1 / 3 | 0 / 5 |
+| Rodas4P | 1.41 / 2.83 | 13 / 410 | 7 / 14 |
+| Rodas3P | 1.21 / 3.95 | 51 / 920 | 14 / 14 |
+| ROS3PRL2 | 1.06 / 1.41 | 1.9 / 99 | 4 / 14 |
+
+- **Methods without the W property fail silently, on ordinary models.** With one torque coupling missing on `H2_1e4` at 1e-6, the error goes from:
+  - 0.18 to 1338 for `Rodas4P`;
+  - 0.008 to 138 for `Rodas5P`;
+  - 7.4 to 17.5 for `ROS34PW2`;
+  - 0.18 to 6.4 for `Rodas4PW`.
+- **The W-methods' own silent cases** include Robertson. I believe the hole breaks its mass balance there, but did not test that.
+
+**A coupling into the fast state is zeroed:**
+- `ROS34PW2` takes 1.29 / 1.51 times the attempts, with 0 / 1 runs unfinished.
+- The others take 2 to 50 times, and up to 16 of 19 runs do not finish. `ROS2S` is the exception, at 1.0 / 1.1.
+- Robertson and HIRES go silently wrong here even with W-methods, by 50 to 1e4 tolerances.
+
+**The stiff entry itself is zeroed:** every method falls back to explicit-size steps. The median is 3 to 20 times the attempts among finished runs, and many runs hit the cap. This mostly fails loudly, as cost.
+
+So a stop-gradient on a slow signal is harmless only with a W-method, and a stop-gradient on a stiff path is ruinous for all.
+
+## Q2. Finite-difference Jacobian
+
+Sources: `results.csv` (variant `fd`), `extra.csv`, `kink.out`.
+
+- **No measurable loss.** The median ratio of attempts and error is 1.00 for every method in the summary, at both tolerances.
+- **Floor of the increment:** 1e-6, 1e-3 or the state's amplitude all work. A floor of 1.0 is too coarse for small states, and costs up to 3.3 times the attempts on the methods without the W property at 1e-6.
+- **Kinks:** the saturated loop and the engine tables show no effect.
+  - On the landing gear, two single runs were off by 15 and 8000 times.
+  - I repeated each case 40 times with the tolerance jittered by 1 %. Large outliers also occur with the exact Jacobian, so most of this is luck at the friction kink.
+  - One case may be real: `Rodas3P` at 1e-6 gave 2 outliers in 40 with differences and none with the exact Jacobian.
+
+## Q3. The time derivative taken as zero
+
+Ten models with explicit time dependence; variant `ft0`.
+
+- **`ROS34PW2`, `ROS2S` and `Rodas4PW`:** no median change in error. The worst cost was 7.5 times the attempts.
+- **`Rodas4P2`, `Rodas5P`, `Rodas23W`, `ROS34PRw`:** the error holds, but the median cost rises 1.06 to 1.84 times. The worst case is Prothero–Robinson, at 160 to 690 times.
+- **`Rodas3`, `Rodas3P`, `Rodas4`, `Rodas4P`:** silently wrong at 1e-6, by a median factor of 290 to 1700.
+
+Taking it as zero is safe with `ROS34PW2`.
+
+## Q4. A stale Jacobian
+
+Sources: `agg_reuse.out`, `extra.csv` (variant `pertick`), `lucost.out`.
+
+**A Jacobian computed at each tick and after a rejection is the best policy I found.** `ROS34PW2` over all ticked models:
+- attempts: median 1.00, worst 1.1;
+- error: median 1, worst 3.6;
+- Jacobians: 6 % / 1 % of the fresh count.
+
+It also carries no Jacobian across a tick. A checkpoint taken between ticks would still have to store it.
+
+Cost in evaluations against a fresh Jacobian every step, `ROS34PW2` at 1e-3, automatic differentiation / finite differences:
+
+| model | 2 steps | 5 | 20 | until a rejection |
+|---|---|---|---|---|
+| rod, n = 40 | 0.61 / 0.55 | 0.37 / 0.28 | 0.25 / 0.14 | 0.22 / 0.10 |
+| H4, n = 50 | 0.59 / 0.55 | 0.35 / 0.27 | 0.23 / 0.14 | 0.20 / 0.11 |
+| H4, n = 100 | 0.56 / 0.53 | 0.29 / 0.24 | 0.16 / 0.10 | 0.13 / 0.07 |
+
+Per tick, with automatic differentiation, it costs 0.81, 0.20 and 0.13 on those three.
+
+- **So reuse does cut the evaluations by more than half at n ≥ 30, from about 5 steps on.**
+- **Limit 1: linear algebra.** A factorization took 7.8 µs at n = 50 and 32 µs at n = 100. By my arithmetic, reuse halves the whole time only if an evaluation costs more than about 0.35 µs (n = 50) or 0.6 µs (n = 100). With finite differences the thresholds are 0.13 and 0.22 µs. Please check these against Redstone's real evaluation time.
+- **Limit 2: "until a rejection" is dangerous without ticks.** The worst cases for `ROS34PW2` were 14 / 53 times the attempts, and 3 / 1 silent runs.
+- **Limit 3: `Rodas5P` gains less.** At 1e-6 on H4 its cost is 0.91 to 1.05 for ages 2 and 5 under automatic differentiation at n = 50. Ages 20 and up hit the step cap.
+
+**Reusing the factorization:**
+- The step length repeats to 1e-9 in 27 to 31 % of `ROS34PW2`'s attempts on H4 at 1e-3, and in 78 % on the rod.
+- It repeats **to the bit** in only 3 to 5 % on H4, because `remaining / N` rounds differently each time. An exact comparison would lose most of the reuse.
+
+## Q5. Rejected attempts
+
+- **Share of attempts rejected at 1e-3**, median / worst over the 20 models: `ode23s` 8 / 26 %, `ROS34PW2` 11 / 29 %, `Rodas4P2` 12 / 37 %, `Rodas5P` 15 / 40 %. The lab keeps the Jacobian on each of them.
+- **They cluster right after ticks.** A tick that kicks a fast state costs 3 to 8 rejections in a row (`agg_dense.out`), because the kept proposal is far too long and each rejection shrinks at most fivefold.
+
+## Q6. The dense output
+
+Sources: `dense.jl` → `dense.csv`, `events.csv`, `agg_dense.out`; `smallkick.out`; `dense_order.out`.
+
+**The Hermite overshoots by about (4/27)·λh times the kick.** With λ = 1e5 1/s and 10 ms ticks, at rtol 1e-3, the largest swing outside the step's two ends, in tolerances:
+
+| kick | method | Hermite | quadratic | own |
+|---|---|---|---|---|
+| 2 | ROS34PW2 | 325 | 2.4 | **0.00** |
+| 2 | Rodas5P | 163 | 4.6 | 0.6 |
+| 10 | Rodas4P2 | 1609 | 13 | 7.6 |
+| 10 | Rodas5P | 812 | 23 | 3.1 |
+| 100 | Rodas23W | 16276 | 2019 | 84 |
+| 100 | Rodas5P | 15768 | 227 | 31 |
+| 100 | ROS34PW2 | 0.00 | 0.00 | 0.00 |
+
+- **It can fake a guard crossing.** One appeared in the event runs: `Rodas5P` with the Hermite on `H2_1e4`.
+- **Why the methods differ.** Where both R(∞) and the embedded R(∞) are zero, the error test does not see the kick, and one step crosses the whole transient. The end point is right and only the interior is wrong. `ode23s`, `ROS34PW2` and `ROS34PRw` see it and resolve it, at the price of the rejections in Q5.
+- **`ROS34PW2` is still exposed to kicks of 1 to 2 tolerances**, so it also needs something better than the Hermite.
+- **The quadratic** is much better after a kick, but poor for high orders at tight tolerance: up to 4940 tolerances for `Rodas5P`.
+- **My derived output** for `ROS34PW2` and `ROS34PRw` needs no extra evaluation. For each θ it solves Σb = θ, Σbα = θ²/2, Σbγ = 0, with the value at infinity set to (1-θ)².
+  - It is order 2 with any Jacobian, and it closes exactly on the step's end.
+  - It never left the step's ends in the kick test.
+  - Its worst interior error over the tick models was 2.8 tolerances for `ROS34PW2` and 5.7 for `ROS34PRw`.
+- **`ode23s`'s own output is not W.** It drops to order 1 with a wrong Jacobian.
+
+**Event times** (nine events): interpolation error is nearly always below the trajectory's own error.
+- Touchdown is exact to 1e-9 s or better for all.
+- The exception is `Rodas5P` with the Hermite on fast states. For the servo current crossing 20 A at 1e-3 it is off by 3.0 µs, against 0.06 µs with its own output and 14 µs with the quadratic. The time constant there is 200 µs.
+
+## Q7. Step control
+
+Sources: `control.csv`, `agg_control.out`. H4 at n = 50 and 100 were left out.
+
+- **The framework's rule serves these methods well.** It rejects less than the alternatives.
+  - On ticked models at 1e-3, `ROS34PW2` rejects 13 %, against 25 % for the elementary rule and 21 % for Gustafsson's.
+  - Those two save 15 to 25 % of the attempts, but their error is 2 to 5 times larger. They run closer to the limit and are not more efficient.
+- **Gains:** keep 0.7/k and 0.4/k, with k the exponent of the estimate: 3 for `ROS34PW2`, 4 for the Rodas4 family, 5 for `Rodas5P`. For `Rodas5P`, the DP5 gains (0.17, 0.04) are close to a pair I tested; it saves 12 to 14 % of the attempts at 1.4 to 2.2 times the error on ticked models.
+- **Not useful:** a lower shrink floor, and forbidding growth after a rejection.
+- **Worth having:** redo Hairer's estimate after a tick, or at the first rejection after one. For `ROS34PW2` at 1e-3, the first gives 8 % fewer attempts and 1 % rejections. The second gives 5 % fewer and adds no cost on quiet ticks.
+
+## Q8. The first step
+
+A stiff start needs nothing else. Starting from 1e-6 s, or from the whole span, changed the median attempts by at most 6 % (`agg_control.out`).
+
+## Q9. Lightly damped modes
+
+Source: `modes.out`; one mode at 350 rad/s, damping ratio 0.02.
+
+- **At the default absolute tolerance the modes are right**, because the velocity state forces short steps. At rtol 1e-3 that takes 4 to 40 steps per period, which is the real cost. In the closed loops the rms amplitude is within 0.6 %.
+- **Once the velocity amplitude is near or below the absolute tolerance, the mode vanishes silently.** With a velocity amplitude of 0.035 and an absolute tolerance of 1e-2, the amplitude left at 0.3 s against the truth is:
+  - `ROS34PW2` and `Rodas3P`: 0.000;
+  - `ode23s`: 0.01;
+  - `Rodas4P`: 0.28;
+  - `Rodas5P`: 0.48.
+- **What the user sees** is a structure that rings down within a few cycles, with every step accepted. The error measured was 3 to 4 tolerances, so nothing flags it.
+- **Order 2 is weak here.** On `H4_n50` at 1e-3, `ode23s` ends 1e4 tolerances off, `ROS34PW2` 94 and `Rodas5P` 0.75.
+
+## Work against accuracy
+
+Sources: `workprec.jl` → `workprec.csv`, `agg_workprec.out`. 17 models, exact Jacobian each step. Geometric mean of the cost over the best method per model, in evaluations including the Jacobian:
+
+| target error | Rodas5P | Rodas4P2 | Rodas4PW | ROS34PW2 | ROS34PRw | ode23s |
+|---|---|---|---|---|---|---|
+| 10 | 1.43 | 1.40 | 1.95 | 2.08 | 2.12 | 3.11 (1 missed) |
+| 1 | 1.22 | 1.35 | 2.09 | 2.34 | 2.59 | 4.35 (3 missed) |
+| 0.01 | 1.08 | 1.24 | 1.79 (1 missed) | 2.71 (3 missed) | 3.06 (5 missed) | 3.22 (14 missed) |
+
+This table excludes Jacobian reuse, which favours `ROS34PW2`.
+
+## Doubts and gaps
+
+- **Step cap:** 100,000 attempts, or 30,000 at n ≥ 20. At 1e-6 the methods of order 2 and 3 hit it on H4 even with the exact Jacobian, so per-tick reuse at large n and 1e-6 was measured only on the rod.
+- **One mislabelled hole:** the "soft" entry of `rod40` is really a stiff diagonal. It explains several of the worst-case attempt ratios there, but not the medians.
+- **Nearly linear models:** most ticked models have a slowly varying Jacobian, which flatters per-tick reuse. Try it on something strongly nonlinear within a tick before relying on it.
+- **My dense output is new.** I checked its order and its kick behaviour numerically, and have no literature behind it.
+- **Reruns:** I stopped two early sweeps, one for a missing step cap and one for a poor thread schedule. `results.csv` holds rows only from the corrected code, and the step 1 and dense results were re-run and came out identical.
+- **No wall-clock comparison** of whole runs was made; only the linear algebra was timed.

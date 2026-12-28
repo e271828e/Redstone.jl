@@ -1,0 +1,20 @@
+NOTES, implicit survey (append-only)
+- models.jl, models.txt done. describe_models.jl computes the eigenvalues.
+- ref.jl writes refs/*.jls (Rodas5P 1e-11/1e-13, cross-checked with RadauIIA5). ref.log holds the differences.
+- restart_check.jl: all step ends land on ticks and f! is evaluated anew at each (49/49 for every method).
+- stats.nf in OrdinaryDiffEq INCLUDES the dual calls of the Jacobian and of the time gradient. I count real calls myself (nf_real).
+- nf_step = nf_real + 1 per accepted step not starting at a tick, for the methods that reuse the last stage (no-FSAL rule of the framework).
+- LAB DEFECT 1: OrdinaryDiffEqSDIRK 2.11.4 smooths the error estimate with W^-1 but omits 1/(gamma dt): the estimate depends
+  on the unit of time. estcheck.jl shows it. Patched copy in patched/, developed into env. unitcheck.jl: all one-step methods invariant now.
+- LAB DEFECT 2: QNDF restarts at order 1 but keeps cache.order; my TickCB resets it.
+- The installed OrdinaryDiffEqCore keeps the pre-tick proposal across a tstop, as the framework does.
+- W-methods reuse the Jacobian up to 20 steps by default; the _J1 rows force one per step. _N rows: Newton with a new J each stage (always_new).
+- rk4.jl -> rk4.csv (fixed RK4 bisection), kick.jl -> kick.csv, kick_table.py prints it.
+- kick finding: with K/reltol 10..100 and wf Ts 1e4, stiffly accurate pairs with a damped embedded method (Rodas3/4/4P/5P, KenCarp) need 1-2 attempts
+  per tick; Rosenbrock23, ROS3PRL2, ROS34PW2, TRBDF2, Radau need 15-40. Explicit needs wf Ts/2.5.
+- ROS3P, ROS34PW1a/b take one step per tick and are wrong by 100x the tolerance (R(inf) != 0 and a blind estimate).
+- next: results_extra.csv (tolerances 1e-2, 1e-5, 1e-7, 1e-8 for a core of methods) to interpolate work at equal achieved error.
+- Runs done. results.csv (main), results_S.csv, results_extra.csv, results_tail.csv, results_x8.csv. equal.py interpolates work at equal error.
+- summaries: sum_step_*.txt, sum_smp_*.txt, short.txt, breakeven.txt, track.txt, kick_table.txt, modes.txt, contact.txt, lu_cost.txt, priced.txt.
+- ImplicitEuler and ROS2 stopped by hand at 1e-6/1e-4 on part of H4 and later scenarios.
+- parts/ holds the raw batches; results.csv is their union, one row per scenario, method and tolerance.

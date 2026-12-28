@@ -1,0 +1,18 @@
+tracker         13.0 s  in units of the 1e-10 tolerance: from rtol 1e-13 9.2e-05, from RadauIIA9 at 1e-17 1.1e-01; the first study's reference in units of the 1e-6 one 3.7e-06
+vdp             11.0 s  in units of the 1e-10 tolerance: from rtol 1e-13 5.1e-02, from RadauIIA9 at 1e-17 5.1e-02; the first study's reference in units of the 1e-6 one 8.0e-05
+prothero        10.1 s  in units of the 1e-10 tolerance: from rtol 1e-13 1.3e-05, from RadauIIA9 at 1e-17 3.6e-06; the first study's reference in units of the 1e-6 one 2.7e-07
+robertson       10.0 s  in units of the 1e-10 tolerance: from rtol 1e-13 1.2e-03, from RadauIIA9 at 1e-17 1.1e-02; the first study's reference in units of the 1e-6 one 1.4e-05
+servo           10.6 s  in units of the 1e-10 tolerance: from rtol 1e-13 1.1e-02, from RadauIIA9 at 1e-17 3.9e-02; the first study's reference in units of the 1e-6 one 1.6e-05
+hires           10.7 s  in units of the 1e-10 tolerance: from rtol 1e-13 1.3e-04, from RadauIIA9 at 1e-17 8.5e-03; the first study's reference in units of the 1e-6 one 5.1e-05
+satloop          0.6 s  in units of the 1e-10 tolerance: from rtol 1e-13 1.4e-02, from RadauIIA9 at 1e-17 1.8e-01; the first study's reference in units of the 1e-6 one 2.0e-05
+H1_1e4_cont      2.0 s  in units of the 1e-10 tolerance: from rtol 1e-13 8.5e-03, from RadauIIA9 at 1e-17 1.4e-01; the first study's reference in units of the 1e-6 one 1.3e-04
+servo_forced     2.8 s  in units of the 1e-10 tolerance: from rtol 1e-13 1.9e-03, from RadauIIA9 at 1e-17 6.6e-02; the first study's reference in units of the 1e-6 one 6.7e-06
+modes            3.2 s  in units of the 1e-10 tolerance: from rtol 1e-13 4.0e-04, from RadauIIA9 at 1e-17 1.5e-01; the first study's reference in units of the 1e-6 one 7.5e-05
+H3_1e4           0.7 s  in units of the 1e-10 tolerance: from rtol 1e-13 2.0e-02, from RadauIIA9 at 1e-17 7.0e-01; the first study's reference in units of the 1e-6 one 3.2e-04
+H2_1e4           1.7 s  in units of the 1e-10 tolerance: from rtol 1e-13 5.8e-04, from RadauIIA9 at 1e-17 2.6e-02; the first study's reference in units of the 1e-6 one 2.5e-04
+H1_1e3_50Hz      4.6 s  in units of the 1e-10 tolerance: from rtol 1e-13 3.8e-02, from RadauIIA9 at 1e-17 2.5e-01; the first study's reference in units of the 1e-6 one 1.2e-03
+H1_1e4_50Hz      8.4 s  in units of the 1e-10 tolerance: from rtol 1e-13 3.6e-02, from RadauIIA9 at 1e-17 1.5e-01; the first study's reference in units of the 1e-6 one 1.8e-04
+H5_1e4           5.0 s  in units of the 1e-10 tolerance: from rtol 1e-13 5.9e+01, from RadauIIA9 at 1e-17 2.1e+03; the first study's reference in units of the 1e-6 one 7.6e-02
+H1_1e4_400Hz    14.7 s  in units of the 1e-10 tolerance: from rtol 1e-13 1.1e-01, from RadauIIA9 at 1e-17 1.8e+00; the first study's reference in units of the 1e-6 one 1.5e-04
+H4_n20          21.8 s  in units of the 1e-10 tolerance: from rtol 1e-13 2.3e-01, from RadauIIA9 at 1e-17 3.7e+00; the first study's reference in units of the 1e-6 one 1.5e-04
+ 61.716238 seconds (230.04 M allocations: 10.083 GiB, 1.61% gc time, 14 lock conflicts, 157.31% compilation time: <1% of which was recompilation)

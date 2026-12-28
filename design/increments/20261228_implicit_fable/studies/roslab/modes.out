@@ -1,0 +1,134 @@
+The estimate over the true error of one step, on x' = iw x (damping 0.02), and the amplitude kept, |R|
+w*h                   0.5            1.0            2.0            3.0            5.0           10.0           30.0          100.0
+ode23s       0.988/ 0.990   0.954/ 0.979   0.851/ 0.941   0.749/ 0.874   0.658/ 0.712   3.482/ 0.437   3.785/ 0.158  13.049/ 0.048
+ROS2        10.255/ 0.990   5.118/ 0.979   2.547/ 0.941   1.719/ 0.874   1.205/ 0.712   5.552/ 0.437   5.726/ 0.158  19.598/ 0.048
+ROS2S        1.416/ 0.990   0.707/ 0.979   0.352/ 0.941   0.237/ 0.874   0.166/ 0.712   0.767/ 0.437   0.791/ 0.158   2.706/ 0.048
+ROS2PR       6.109/ 0.990   3.025/ 0.979   1.461/ 0.936   0.937/ 0.854   0.562/ 0.645   1.109/ 0.316   0.552/ 0.085   0.639/ 0.024
+Rodas23W     0.957/ 0.990   0.854/ 0.978   0.604/ 0.934   0.415/ 0.858   0.239/ 0.685   0.601/ 0.412   0.230/ 0.148   0.243/ 0.045
+ROS3P        0.000/ 0.986   0.000/ 0.949   0.000/ 0.857   0.000/ 0.801   0.000/ 0.758   0.000/ 0.737   0.000/ 0.731   0.000/ 0.732
+Rodas3       3.622/ 0.989   1.459/ 0.965   0.459/ 0.844   0.213/ 0.694   0.087/ 0.479   0.107/ 0.257   0.047/ 0.088   0.053/ 0.027
+Rodas3P      4.331/ 0.989   2.115/ 0.968   0.973/ 0.861   0.587/ 0.703   0.313/ 0.444   0.376/ 0.189   0.195/ 0.052   0.232/ 0.015
+ROS34PW1a    0.000/ 0.989   0.000/ 0.964   0.000/ 0.851   0.000/ 0.711   0.000/ 0.503   0.000/ 0.275   0.000/ 0.095   0.000/ 0.029
+ROS34PW2     3.050/ 0.989   1.505/ 0.964   0.723/ 0.851   0.470/ 0.711   0.309/ 0.503   0.794/ 0.275   1.016/ 0.095   3.801/ 0.029
+ROS34PRw     1.594/ 0.989   0.787/ 0.964   0.378/ 0.851   0.246/ 0.711   0.162/ 0.503   0.415/ 0.275   0.531/ 0.095   1.987/ 0.029
+ROS3PRL2     1.594/ 0.989   0.787/ 0.964   0.378/ 0.851   0.246/ 0.711   0.162/ 0.503   0.415/ 0.275   0.531/ 0.095   1.987/ 0.029
+ROS34PW3     5.906/ 0.987   1.512/ 0.937   0.412/ 0.801   0.211/ 0.725   0.122/ 0.667   0.283/ 0.638   0.208/ 0.630   0.262/ 0.630
+Rodas4      12.700/ 0.990   5.648/ 0.980   2.061/ 0.961   1.010/ 0.943   0.383/ 0.896   0.230/ 0.689   0.184/ 0.283   0.242/ 0.088
+Rodas4P      8.929/ 0.990   4.102/ 0.980   1.598/ 0.962   0.816/ 0.949   0.321/ 0.915   0.200/ 0.718   0.162/ 0.298   0.213/ 0.093
+Rodas4P2     8.929/ 0.990   4.102/ 0.980   1.598/ 0.962   0.816/ 0.949   0.321/ 0.915   0.200/ 0.718   0.162/ 0.298   0.213/ 0.093
+Rodas4PW     8.928/ 0.990   4.101/ 0.980   1.597/ 0.962   0.815/ 0.949   0.321/ 0.915   0.200/ 0.718   0.162/ 0.298   0.213/ 0.093
+Rodas5P     65.294/ 0.990  22.495/ 0.980   7.359/ 0.960   3.464/ 0.934   1.204/ 0.879   0.374/ 0.783   0.590/ 0.385   0.717/ 0.124
+exact |e^z| 0.990 0.980 0.961 0.942 0.905 0.819 0.549 0.135
+
+Free mode at 350 rad/s, damping 0.02, over 0.3 s (17 periods, true decay to 0.12). Ratio of the energy amplitude to the truth at t = 0.1 | at the end; steps per period; error in tolerances
+rtol 1e-03 A 1e-06
+   ode23s     1.003 |  1.008   steps/period  12.9   err 51
+   Rodas23W   0.998 |  0.992   steps/period  12.9   err 48
+   Rodas3P    0.955 |  0.761   steps/period  12.5   err 11
+   ROS34PW2   0.936 |  0.688   steps/period  12.7   err 15
+   ROS34PRw   0.885 |  0.426   steps/period   9.8   err 28
+   Rodas4P    1.009 |  1.016   steps/period   6.4   err 32
+   Rodas5P    0.991 |  0.978   steps/period   4.1   err 1.8
+rtol 1e-03 A 1e-05
+   ode23s     1.002 |  1.016   steps/period  22.6   err 1.8e+02
+   Rodas23W   1.001 |  1.011   steps/period  22.2   err 1.7e+02
+   Rodas3P    0.988 |  0.951   steps/period  22.1   err 15
+   ROS34PW2   0.984 |  0.932   steps/period  22.6   err 22
+   ROS34PRw   0.967 |  0.877   steps/period  18.0   err 40
+   Rodas4P    1.000 |  1.002   steps/period  10.2   err 7.1
+   Rodas5P    0.999 |  0.998   steps/period   5.9   err 0.72
+rtol 1e-03 A 1e-04
+   ode23s     1.002 |  1.012   steps/period  30.0   err 5.4e+02
+   Rodas23W   1.001 |  1.009   steps/period  29.2   err 7.1e+02
+   Rodas3P    0.993 |  0.977   steps/period  29.3   err 22
+   ROS34PW2   0.989 |  0.966   steps/period  29.9   err 34
+   ROS34PRw   0.979 |  0.937   steps/period  23.9   err 68
+   Rodas4P    1.000 |  1.001   steps/period  12.4   err 23
+   Rodas5P    1.000 |  0.999   steps/period   6.6   err 1.3
+rtol 1e-03 A 1e-02
+   ode23s     1.001 |  1.007   steps/period  39.7   err 9.1e+02
+   Rodas23W   1.001 |  1.006   steps/period  37.7   err 9.7e+02
+   Rodas3P    0.997 |  0.991   steps/period  37.8   err 15
+   ROS34PW2   0.996 |  0.987   steps/period  39.0   err 20
+   ROS34PRw   0.992 |  0.975   steps/period  31.0   err 41
+   Rodas4P    1.000 |  1.001   steps/period  13.4   err 3.9e+02
+   Rodas5P    1.000 |  0.999   steps/period   7.5   err 49
+rtol 1e-06 A 1e-06
+   ode23s     1.000 |  1.001   steps/period 124.7   err 6.2e+02
+   Rodas23W   1.000 |  1.001   steps/period 121.4   err 6e+02
+   Rodas3P    1.000 |  1.000   steps/period 121.5   err 17
+   ROS34PW2   1.000 |  0.999   steps/period 124.1   err 25
+   ROS34PRw   1.000 |  0.999   steps/period 100.5   err 45
+   Rodas4P    1.000 |  1.000   steps/period  36.0   err 4.9
+   Rodas5P    1.000 |  1.000   steps/period  14.5   err 0.45
+rtol 1e-06 A 1e-05
+   ode23s     1.000 |  1.000   steps/period 227.5   err 2e+03
+   Rodas23W   1.000 |  1.000   steps/period 221.2   err 1.9e+03
+   Rodas3P    1.000 |  1.000   steps/period 221.2   err 25
+   ROS34PW2   1.000 |  1.000   steps/period 226.3   err 36
+   ROS34PRw   1.000 |  1.000   steps/period 182.3   err 65
+   Rodas4P    1.000 |  1.000   steps/period  55.2   err 7.8
+   Rodas5P    1.000 |  1.000   steps/period  19.9   err 0.66
+rtol 1e-06 A 1e-04
+   ode23s     1.000 |  1.000   steps/period 309.9   err 6.2e+03
+   Rodas23W   1.000 |  1.000   steps/period 301.1   err 5.8e+03
+   Rodas3P    1.000 |  1.000   steps/period 301.1   err 34
+   ROS34PW2   1.000 |  1.000   steps/period 307.9   err 48
+   ROS34PRw   1.000 |  1.000   steps/period 247.7   err 90
+   Rodas4P    1.000 |  1.000   steps/period  67.0   err 19
+   Rodas5P    1.000 |  1.000   steps/period  22.9   err 2.8
+rtol 1e-06 A 1e-02
+   ode23s     1.000 |  1.000   steps/period 413.1   err 4.6e+03
+   Rodas23W   1.000 |  1.000   steps/period 401.0   err 4.5e+03
+   Rodas3P    1.000 |  1.000   steps/period 401.0   err 13
+   ROS34PW2   1.000 |  1.000   steps/period 410.3   err 19
+   ROS34PRw   1.000 |  1.000   steps/period 329.8   err 37
+   Rodas4P    1.000 |  1.000   steps/period  71.9   err 27
+   Rodas5P    1.000 |  1.000   steps/period  27.3   err 2.8
+
+Closed loops: peak and rms of each mode's displacement against the truth, sampled at the ticks
+modes 0.001 ode23s         steps/tick 26.7  rms ratio   1.001  1.000  0.998  1.006   rms error over rms   0.004  0.011  0.023  0.031
+modes 0.001 Rodas23W       steps/tick 25.8  rms ratio   1.001  1.000  0.998  1.005   rms error over rms   0.004  0.011  0.022  0.030
+modes 0.001 Rodas3P        steps/tick 25.7  rms ratio   1.000  1.000  0.999  0.999   rms error over rms   0.000  0.001  0.002  0.003
+modes 0.001 ROS34PW2       steps/tick 26.2  rms ratio   1.000  1.000  0.999  0.998   rms error over rms   0.000  0.001  0.003  0.005
+modes 0.001 ROS34PRw       steps/tick 21.2  rms ratio   1.000  0.999  0.998  0.997   rms error over rms   0.000  0.002  0.005  0.009
+modes 0.001 Rodas4P        steps/tick 11.9  rms ratio   1.000  1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000  0.001
+modes 0.001 Rodas5P        steps/tick 8.0  rms ratio   1.000  1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000  0.000
+modes 1.0e-6 ode23s        steps/tick 249.8  rms ratio   1.000  1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000  0.000
+modes 1.0e-6 Rodas23W      steps/tick 242.6  rms ratio   1.000  1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000  0.000
+modes 1.0e-6 Rodas3P       steps/tick 242.6  rms ratio   1.000  1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000  0.000
+modes 1.0e-6 ROS34PW2      steps/tick 248.1  rms ratio   1.000  1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000  0.000
+modes 1.0e-6 ROS34PRw      steps/tick 200.3  rms ratio   1.000  1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000  0.000
+modes 1.0e-6 Rodas4P       steps/tick 60.4  rms ratio   1.000  1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000  0.000
+modes 1.0e-6 Rodas5P       steps/tick 25.8  rms ratio   1.000  1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000  0.000
+H4_n20 0.001 ode23s        steps/tick 31.4  rms ratio   1.000  1.000  1.000   rms error over rms   0.001  0.000  0.005
+H4_n20 0.001 Rodas23W      steps/tick 27.1  rms ratio   1.000  1.000  1.000   rms error over rms   0.001  0.000  0.005
+H4_n20 0.001 Rodas3P       steps/tick 27.0  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000
+H4_n20 0.001 ROS34PW2      steps/tick 29.2  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.001
+H4_n20 0.001 ROS34PRw      steps/tick 23.7  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.001
+H4_n20 0.001 Rodas4P       steps/tick 14.9  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000
+H4_n20 0.001 Rodas5P       steps/tick 11.4  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000
+H4_n20 1.0e-6 ode23s       steps/tick 266.2  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000
+H4_n20 1.0e-6 Rodas23W     steps/tick 248.6  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000
+H4_n20 1.0e-6 Rodas3P      steps/tick 248.7  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000
+H4_n20 1.0e-6 ROS34PW2     steps/tick 253.9  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000
+H4_n20 1.0e-6 ROS34PRw     steps/tick 210.0  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000
+H4_n20 1.0e-6 Rodas4P      steps/tick 73.2  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000
+H4_n20 1.0e-6 Rodas5P      steps/tick 40.5  rms ratio   1.000  1.000  1.000   rms error over rms   0.000  0.000  0.000
+
+The same mode, A = 1e-4 (velocity amplitude 0.035), at rtol 1e-3 and a loose absolute tolerance
+   atol 1e-03 ode23s    amplitude over the truth  0.964 at 0.101 s |  0.826 at the end   steps/period  6.22   err 17
+   atol 1e-03 Rodas3P   amplitude over the truth  0.629 at 0.101 s |  0.001 at the end   steps/period  3.77   err 11
+   atol 1e-03 ROS34PW2  amplitude over the truth  0.563 at 0.102 s |  0.001 at the end   steps/period  3.65   err 12
+   atol 1e-03 Rodas4P   amplitude over the truth  1.053 at 0.101 s |  1.115 at the end   steps/period  3.05   err 27
+   atol 1e-03 Rodas5P   amplitude over the truth  0.909 at 0.101 s |  0.832 at the end   steps/period  2.45   err 10
+   atol 1e-02 ode23s    amplitude over the truth  0.408 at 0.105 s |  0.011 at the end   steps/period  1.50   err 4.3
+   atol 1e-02 Rodas3P   amplitude over the truth  0.003 at 0.127 s |  0.000 at the end   steps/period  0.66   err 2.8
+   atol 1e-02 ROS34PW2  amplitude over the truth  0.013 at 0.113 s |  0.000 at the end   steps/period  0.60   err 2.9
+   atol 1e-02 Rodas4P   amplitude over the truth  0.641 at 0.108 s |  0.283 at the end   steps/period  0.66   err 3.7
+   atol 1e-02 Rodas5P   amplitude over the truth  0.689 at 0.100 s |  0.480 at the end   steps/period  0.54   err 3.5
+   atol 1e-01 ode23s    amplitude over the truth  0.051 at 0.145 s |  0.003 at the end   steps/period  0.48   err 0.18
+   atol 1e-01 Rodas3P   amplitude over the truth  0.007 at 0.124 s |  0.001 at the end   steps/period  0.24   err 0.15
+   atol 1e-01 ROS34PW2  amplitude over the truth  0.007 at 0.166 s |  0.000 at the end   steps/period  0.36   err 0.28
+   atol 1e-01 Rodas4P   amplitude over the truth  0.399 at 0.129 s |  0.117 at the end   steps/period  0.24   err 0.14
+   atol 1e-01 Rodas5P   amplitude over the truth  0.493 at 0.188 s |  0.322 at the end   steps/period  0.18   err 0.2
