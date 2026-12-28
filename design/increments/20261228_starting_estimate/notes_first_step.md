@@ -10,8 +10,8 @@ added is marked "older notes", and "Against the older notes" says where the two 
 - The increment is open on the branch `first_step`. Its worktree is
   `/Users/miguel/.julia/dev/Redstone.jl-worktrees/first_step`, and its scratch is
   `first_step_scratch` beside it. The prototype is built and passes the suite. The
-  coordinator's rulings on it are below. Its mutants are all caught. The performance comparison
-  and the cold review are next.
+  coordinator's rulings on it are below. Its mutants are all caught, and the performance comparison marks
+  nothing. The cold review is next.
 - The main decisions are settled, and no question waits for the user. On 2026-12-28
   the user cleared the merge and the push in advance, if nothing blocking comes up in the review.
   The session `field-reorder` waits for a message with the merge's tip hash.
@@ -87,6 +87,10 @@ Each gives the reading taken, its reason, the alternative rejected and what a re
   budget (`probes/start_floor.jl`). The tank whose inflow stops at 30 s throws under both, under `DP5`
   in the first step with the estimate and at 11.1 s from the floor.
 - **Allocations.** None, for the estimate and for a whole first step, under both scalars.
+- **First run and step time**, `compare.py 742ad34a cb2a1c30 first_run step` on a quiet machine. No row
+  is marked. The first runs of the four models read 0.99 to 1.01 of the old tree's, the steps 0.99 to 1.04,
+  within the scatter, and no step allocates. Every model there runs `RK4`, so the adaptive
+  path is not timed by it. The cold review times it.
 
 ## The problem
 
