@@ -16,7 +16,7 @@ then integrates. A fixed-step method takes the distance from one
 `h_max` allows. An adaptive method, such as [`BS3`](@ref), takes the step its
 error controller proposes, between the deployment's `h_min` and `h_max`, the
 distance to the next due instant divided equally. A run's first step is estimated
-from the model instead, the estimate no longer than `h_max_start`. With no discrete
+from the model instead, and is no longer than `h_max_start`. With no discrete
 [component](@ref g-component) a fixed step is `h_max` long and an adaptive one is
 the proposal. At a due instant the discrete components due there run their
 stages and updates.

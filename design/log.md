@@ -29955,8 +29955,9 @@ unit oscillator at an `h_max` of 10 s its stages reached a state of 1300, and `B
 docstring warns of it until the first step is estimated.
 
 Annotation (2026-12-28): amended by [D-590][d-590]. The first step is estimated, under this method's own
-order, so the starting bound no longer sizes a retry. The first attempt is as exposed as the
-last paragraph says only from a start that nothing drives yet, which `h_max_start` guards.
+order, so the starting bound no longer sizes a retry. The first attempt stays as exposed as the
+last paragraph says from a start that nothing drives yet, and on a stiff model, where the
+estimate can be too long. `h_max_start` guards both.
 
 **Rejected.**
 - *The generic cubic Hermite for `DP5`:* the figures above.
@@ -29997,9 +29998,9 @@ estimate.
   floor. Where only the probe's is not, it is the starting bound of [D-461][d-461].
 - The estimate has a phase of its own in the execution cursor, which the `Model` enters.
 - `h_max_start` takes the values `h_max` takes. Absent under a proposing method, it is `h_max`,
-  held as one given. One outside `[h_min, h_max]` is refused as `DeploymentInvalid` `:range`,
-  under every method, and the two limits are admitted.
-- `h_max_start` bounds the estimate of the first step after `init!`, and no later step.
+  held as one given. One above `h_max` or below `2·h_min` is refused as `DeploymentInvalid`
+  `:range`, under every method, and the two limits are admitted.
+- `h_max_start` bounds the first step after `init!`, and no later step.
 - `h_max_start` moves the trajectory. So `==`, the hash, the checkpoint's comparison, `show`
   and the descriptor carry it, and the descriptor's format goes to 6.1.
 
@@ -30044,8 +30045,10 @@ proposal that the backend carries, and not only the step taken. A controller tha
 shortened step against its proposal, which is work still to come, would otherwise carry the
 longer one to the second step.
 
-The step can still exceed a bound under twice `h_min`, by less than a factor of two. The count
-`⌊r / h_min⌋` of [D-460][d-460] can lengthen a step that short.
+The first step itself is no longer than the bound either. The count `⌊r / h_min⌋` of
+[D-460][d-460] can lengthen a step to just under `2·h_min`, as [D-463][d-463] works out, and a
+bound below that is refused. It is [D-463][d-463]'s rule for `h_max`, so the default always
+passes where the floor does. With the default floor the least bound is 2e-6 of `h_max`.
 
 The estimate has limits.
 
@@ -30088,10 +30091,9 @@ models. The probes are in `design/increments/20261228_starting_estimate/probes/`
 - *`h_max_start` as a keyword of `init!`:* the right value does depend on the condition. But it
   would need a home and a comparison of its own in the checkpoint and the replay, where the
   deployment has both.
-- *An `h_max_start` below `2·h_min` refused, as [D-463][d-463] refuses an `h_min` above half of
-  `h_max`:* no step would then exceed the bound. With the default floor the case takes a bound
-  below 2e-6 of `h_max`, and the excess costs nothing there. The refusal would also bar a bound
-  equal to the floor.
+- *A lower limit of `h_min` on `h_max_start`:* the first step could exceed a bound below
+  `2·h_min`, by less than a factor of two. [D-463][d-463] refuses an `h_min` above half of
+  `h_max` for the same excess.
 - *The evaluations inside `propose`:* the loop also asks `propose` whether the method takes
   fixed steps, where nothing may be evaluated.
 - *The estimate returned from `start!`:* the proposal would have two sources, and the `Model`

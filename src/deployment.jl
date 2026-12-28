@@ -228,7 +228,8 @@ function bind_schedule(build::Build, Δt_base, h_max, h_min, h_max_start, propos
             "the step floor h_min = $h_min_r is above half the step bound h_max = " *
             "$h_max_r — a step at the floor can be up to just under 2·h_min long, past the " *
             "bound (§9.2, §10.2)"))
-    # The first step's bound, where given, lies between the other two.
+    # The first step's bound, where given, lies from twice the floor, which `Int` may not
+    # hold, to the step bound (D-463, D-590).
     h_max_start_r = if h_max_start !== nothing
         _positive_finite(:h_max_start, _exact(:h_max_start, h_max_start, diags), diags)
     elseif proposing
@@ -240,9 +241,10 @@ function bind_schedule(build::Build, Δt_base, h_max, h_min, h_max_start, propos
     if h_max_start !== nothing && h_max_start_r !== nothing
         h_max_r === nothing || h_max_start_r ≤ h_max_r ||
             outside(h_max_r, "above the step bound h_max = $h_max_r, which holds for every step")
-        h_min_r === nothing || h_max_start_r ≥ h_min_r ||
-            outside(h_min_r, "below the step floor h_min = $h_min_r, and the floor holds for the first " *
-                "step too — lower `h_min`, which is a millionth of `h_max` where it is not given")
+        h_min_r === nothing || Rational{Int128}(h_max_start_r) ≥ 2 * Rational{Int128}(h_min_r) ||
+            outside(h_min_r, "below twice the step floor h_min = $h_min_r — a step at the floor can be " *
+                "up to just under 2·h_min long, past the bound, so lower " *
+                "`h_min`, which is a millionth of `h_max` where it is not given")
     end
 
     structure = build.structure
@@ -373,7 +375,7 @@ component's error estimate is at most `abstol + reltol·max(|xₙ|, |xₙ₊₁|
 the values alone.
 
 The first step after `init!` has no error to propose from, so it is estimated from
-two evaluations of the model where the run starts. The estimate is no longer than the
+two evaluations of the model where the run starts. It is no longer than the
 deployment's `h_max_start`, which is `h_max` by default. A start at rest or in trim
 that nothing drives yet gives the estimate nothing to go by, and the first
 [attempt](@ref g-attempt) then takes all that `h_max_start` and the
@@ -427,12 +429,12 @@ A step's length is proposed, shaped and tested as under [`BS3`](@ref), against t
 same scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`. Equal tolerances do not give the
 two methods equal errors, since each tests its own estimate of a step's error.
 
-The first step after `init!` is estimated as `BS3`'s is, the estimate no longer than
-the deployment's `h_max_start`. From a start at rest or in trim that nothing drives
-yet, the first attempt takes all that `h_max_start` and the [span](@ref g-span) allow.
-Its stages reach that far ahead, where the model's own code may throw, and they try
-states much farther from the solution than `BS3`'s do. Give such a start a short
-`h_max_start`, and a stiff model too, whose first step the estimate can make too long.
+The first step after `init!` is estimated as `BS3`'s is, under the deployment's
+`h_max_start`. From a start at rest or in trim that nothing drives yet, the first
+attempt takes all that `h_max_start` and the [span](@ref g-span) allow. Its stages
+reach that far ahead, where the model's own code may throw, and they try states much
+farther from the solution than `BS3`'s do. Give such a start a short `h_max_start`,
+and a stiff model too, whose first step the estimate can make too long.
 
 With nothing discrete, the steps end at no regular instants. For a series at regular
 ones, declare them to [`init!`](@ref), as in `land_at = 0:0.1:10`.
@@ -517,8 +519,7 @@ with no scalar type.
 `Deployment(root; kw...)` calls [`build`](@ref) first.
 
 The time quantities are a step bound, a [base tick](@ref g-tick) and, for an
-adaptive method, a step [floor](@ref g-floor) and a bound on the estimate of a run's
-first step.
+adaptive method, a step [floor](@ref g-floor) and a bound on a run's first step.
 
 A deployment carries the build, the grid it settled, the [`Schedule`](@ref) and
 the warnings its construction raised, read with [`warnings`](@ref).
@@ -552,16 +553,14 @@ model stable only under shorter steps, and a higher one to bound the work of a r
 that stays at the floor. A `StepFloor` warning can mark a jump in a derivative that
 no [localized](@ref g-localized) event declares.
 
-An adaptive method estimates the first step after `init!` from the model, and
-`h_max_start` bounds that estimate, so that a long `h_max` does not expose the start of
-a run. When absent it is `h_max`, and the deployment holds that value. A start at rest
-or in trim that nothing drives yet gives the estimate nothing to go by. Give a short
-bound there. A rough one serves, since each step can be up to ten times the last. For
-the same reason it does not hold for a whole start, nor for a load that comes after a
-quiet stretch, which only `h_max` guards against. Nothing brings the bound back within
-a run. The step itself can exceed a bound under twice `h_min`, by less than a factor of
-two, where the distance to a [due instant](@ref g-due-instant) is divided into equal
-steps no shorter than the floor.
+`h_max_start` bounds the first step after `init!` under an adaptive method, so that a
+long `h_max` does not expose the start of a run. When absent it is `h_max`, and the
+deployment holds that value. The method estimates its first step from the model, and a
+start at rest or in trim that nothing drives yet gives it nothing to go by. Give a
+short bound there. A rough one serves, since each step can be up to ten times the last.
+For the same reason it does not hold for a whole start, nor for a load that comes after
+a quiet stretch, which only `h_max` guards against. Nothing brings the bound back
+within a run.
 
 A keyword outside its range is refused as `DeploymentInvalid`, and so is a
 `Δt_base` that does not divide an anchor's period or offset. `Δt_base` and
@@ -569,9 +568,9 @@ A keyword outside its range is refused as `DeploymentInvalid`, and so is a
 cannot count the schedule is refused as well, and so is an `h_max` whose steps
 between two [due](@ref g-due) instants they cannot count, under a fixed-step
 method. An `h_min` above half of `h_max` is refused under every method, since a
-step at the floor can be up to just under twice `h_min` long. An `h_max_start` above
-`h_max` or below `h_min` is refused under every method too, so a short one beside a
-long `h_max` can need an `h_min` below the default.
+step at the floor can be up to just under twice `h_min` long. An `h_max_start` below
+twice `h_min` is refused for the same reason, and one above `h_max` is refused too. A
+short one beside a long `h_max` can therefore need an `h_min` below the default.
 One throw reports the faults found together. Exhausting `firing_budget` warns
 `FiringBudget`, and a step taken at the floor against its error test, or after
 `attempt_budget` rejected attempts, warns `StepFloor`.
@@ -585,10 +584,10 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
   required where a discrete component is unanchored.
 - `h_min`: the floor of an adaptive method's steps in seconds, taking the
   values `h_max` takes, about a millionth of `h_max` when absent. A distance to a
-  due instant shorter than it is one step.
+  [due instant](@ref g-due-instant) shorter than it is one step.
   A fixed-step method leaves it unused.
-- `h_max_start`: the longest estimate of the first step of an adaptive method's run in
-  seconds, taking the values `h_max` takes, from `h_min` to `h_max`, and `h_max` when
+- `h_max_start`: the longest first step of an adaptive method's run in seconds,
+  taking the values `h_max` takes, from twice `h_min` to `h_max`, and `h_max` when
   absent. A fixed-step method leaves it unused, and so does a model with no continuous
   state.
 - `algorithm`: the integration method, [`RK4`](@ref), [`Heun`](@ref),

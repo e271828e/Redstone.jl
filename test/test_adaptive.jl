@@ -642,7 +642,7 @@ function test_adaptive()
         @test d.parameter === :h_min && d.reason === :range && d.value === d.related === 1//typemax(Int)
     end
 
-    @testset "h_min, h_max_start and attempt_budget are deployment parameters: h_min refused above half h_max and h_max_start outside the two, all compared, hashed and named (§9.2, §12.7, Appendix C, D-460, D-462, D-463, D-590)" begin
+    @testset "h_min, h_max_start and attempt_budget are deployment parameters: h_min refused above half h_max and h_max_start below twice h_min or above h_max, all compared, hashed and named (§9.2, §12.7, Appendix C, D-460, D-462, D-463, D-590)" begin
         feedback_build = build(feedback_model())
         refused(; kw...) = diagnostics(failure(() -> Deployment(feedback_build; h_max = 1//100, kw...)))
         d = only(refused(algorithm = BS3(), h_min = 1e-6))
@@ -668,18 +668,21 @@ function test_adaptive()
                          h_min = 1 // (2^62 + 1), algorithm = BS3()).h_min === 1 // (2^62 + 1)
         d = only(refused(algorithm = BS3(), h_max = odd_bound, h_min = 2 // (2^62 + 1)))
         @test d.parameter === :h_min && d.reason === :range && d.related === odd_bound
-        # The first step's bound takes the values from the floor to the step bound,
-        # under every method, and a fault of another keyword adds none to it.
-        for (kw, related) in (((; h_max_start = 1//99), 1//100), ((; h_min = 1//1000, h_max_start = 1//1001), 1//1000),
-                              ((; h_max_start = 1//(2 * 10^8), algorithm = BS3()), 1//10^8))
+        # The first step's bound takes the values from twice the floor to the step bound,
+        # under every method.
+        for (kw, related) in (((; h_max_start = 1//99), 1//100), ((; h_min = 1//1000, h_max_start = 2//1001), 1//1000),
+                              ((; h_max_start = 2//(10^8 + 1), algorithm = BS3()), 1//10^8))
             d = only(refused(; kw...))
             @test d.parameter === :h_max_start && d.reason === :range &&
                   d.value === kw.h_max_start && d.related === related
         end
-        for h_max_start in (1//100, 1//1000), algorithm in (RK4(), BS3())
+        for h_max_start in (1//100, 1//500), algorithm in (RK4(), BS3())
             @test Deployment(feedback_build; h_max = 1//100, h_min = 1//1000, h_max_start,
                              algorithm).h_max_start === h_max_start
         end
+        # Twice the floor is exact where `Rational{Int}` cannot hold it.
+        @test Deployment(feedback_build; h_max = typemax(Int), h_min = (2^62 + 1)//3,
+                         h_max_start = typemax(Int), algorithm = BS3()).h_max_start === typemax(Int)//1
         for (bad, reason) in ((1e-3, :inexact), (0, :range), (-1//1000, :range), ("1", :not_a_quantity))
             d = only(refused(algorithm = BS3(), h_max_start = bad))
             @test d.parameter === :h_max_start && d.reason === reason
@@ -977,7 +980,7 @@ function test_first_step()
         @test state(sim, "c") ≈ 5.0 atol = 0.01
     end
 
-    @testset "h_max_start bounds the estimate of the first step after init! and no later step: a tick, an event, an overlay and a restore do not bring it back, and only a bound under twice h_min is exceeded, before a due instant (§9.2, §10.2, D-460, D-590)" begin
+    @testset "h_max_start bounds the first step after init! and no later one: a tick, an event, an overlay and a restore do not bring it back, and the floor's count before a due instant lengthens no first step past it (§9.2, §10.2, D-460, D-590)" begin
         # At rest the estimate asks for all it may have, and each step then grows tenfold.
         quiet(rig = single(Flow((t, x) -> 0.0, 1.0)); kw...) =
             Simulation(rig; h_max = 1, h_max_start = 1//1000, algorithm = BS3(), kw...)
@@ -1014,12 +1017,19 @@ function test_first_step()
         init!(cut; land_at = 0.0001)
         step!(cut; steps = 2)
         @test lengths(cut) ≈ [0.0001, 0.001] rtol = 1e-12
-        # Before a tick at 0.019 s two equal steps would go below a floor of 0.01 s.
-        floored = quiet(Group((; f = Flow((t, x) -> 0.0, 1.0), a = TickCounter()); sample_times = (; a = Absolute(19//1000)));
-                        h_min = 1//100, h_max_start = 1//100)
-        init!(floored)
-        step!(floored)
-        @test lengths(floored) == [0.019]
+        # Before a tick, the least bound admitted holds under a floor of 0.01 s. At rest the
+        # estimate is the bound. At 1e6 a second it is below the floor, which sets the count.
+        for distance in (1//200, 3//200, 1999//10^5, 1//50, 2001//10^5, 1//40, 2999//10^5, 3//100, 3001//10^5, 4999//10^5),
+            (rate, step_count) in ((0.0, cld(distance, 1//50)), (1e6, max(1, fld(distance, 1//100))))
+
+            floored = quiet(Group((; f = Flow((t, x) -> rate, 1.0), a = TickCounter()); sample_times = (; a = Absolute(distance)));
+                            h_min = 1//100, h_max_start = 1//50)
+            init!(floored)
+            step!(floored)
+            first_length = only(lengths(floored))
+            @test first_length ≤ 0.02
+            @test first_length ≈ distance / step_count rtol = 1e-12
+        end
         # A model with no continuous state starts with a step of `h_max` (D-578).
         stateless = quiet(Group((; s = Step(; t_step = 10.0))))
         init!(stateless)

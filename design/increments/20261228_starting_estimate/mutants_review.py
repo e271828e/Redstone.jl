@@ -22,6 +22,16 @@ MUTANTS = [
          edits=[(MODEL, "ulp = eps(_seconds(t))", "ulp = 4 * eps(_seconds(t))")]),
     dict(name="probe_ends_at_the_instants_own_length", tests=ADAPTIVE,
          edits=[(MODEL, "(reach = land_at - _seconds(t))", "(reach = land_at)")]),
+    # The floor's cap on the count, which lengthens a first step, and never past its bound. The second and
+    # the third leave the shaping rule's own test standing, so that the first step's pin is the one to fail.
+    dict(name="no_cap_at_the_floors_count", tests=ADAPTIVE,
+         edits=[(MODEL, "min(ceil((r - slack) / cap), floor_steps))", "ceil((r - slack) / cap))")]),
+    dict(name="no_cap_at_the_floors_count_in_the_first_step", tests=ADAPTIVE,
+         edits=[(MODEL, "min(ceil((r - slack) / cap), floor_steps))",
+                 "min(ceil((r - slack) / cap), model.steps == 1 ? Inf : floor_steps))")]),
+    dict(name="cap_of_one_for_two_in_the_first_step", tests=ADAPTIVE,
+         edits=[(MODEL, "min(ceil((r - slack) / cap), floor_steps))",
+                 "min(ceil((r - slack) / cap), floor_steps - (model.steps == 1 && floor_steps == 2)))")]),
     # When the estimate runs.
     dict(name="started_by_the_step_count", tests=ADAPTIVE,
          edits=[("src/step.jl", "propose(model.stepper) == Inf && _start_stepper!", "model.steps == 1 && _start_stepper!")]),

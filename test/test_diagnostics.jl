@@ -1138,15 +1138,16 @@ function diagnostics_kind_set()
         @test startswith(refusal(() -> deployed(; h_max_start = 1e-3)),
                          "`h_max_start` must be exact — an integer or a Rational (`h_max_start = 1//100`): " *
                          "a span's step count is exact arithmetic, ill-defined over floats")
-        # The first step's bound outside the other two (D-590). A default floor is
+        # The first step's bound outside its range (D-590). A default floor is
         # what a short one meets, so that message points to it.
         @test startswith(refusal(() -> deployed(; h_max = 1//400, h_max_start = 1//200)),
                          "the first step's bound h_max_start = 1//200 is above the step bound " *
                          "h_max = 1//400, which holds for every step")
         @test startswith(refusal(() -> deployed(; h_max = 10^5, h_max_start = 1//100, algorithm = BS3())),
-                         "the first step's bound h_max_start = 1//100 is below the step floor " *
-                         "h_min = 1//10, and the floor holds for the first step too — lower `h_min`, " *
-                         "which is a millionth of `h_max` where it is not given")
+                         "the first step's bound h_max_start = 1//100 is below twice the step floor " *
+                         "h_min = 1//10 — a step at the floor can be up to just under 2·h_min long, " *
+                         "past the bound, so lower `h_min`, which is a millionth of `h_max` where " *
+                         "it is not given")
 
         # The obligation chain renders innermost first, the last face being the one
         # nobody wired.

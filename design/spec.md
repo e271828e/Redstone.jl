@@ -5597,17 +5597,20 @@ leaves the floor unused, as a model with no localized event leaves
 `attempt_budget`, 7 by default, bounds the attempts of one substep before its
 next attempt is at the floor.
 
-**`h_max_start` is an optional exact time, the longest estimate of a run's first
-step** ([§10.2][s10-2], [D-590][d-590]). Only an adaptive method makes that estimate. With a bound
-of its own, a loose `h_max` does not expose the run's start. It takes the values
-`h_max` takes. **Absent under a proposing method, it is `h_max`** ([D-590][d-590]), and
-the deployment holds and compares it as it does one given. **One outside
-`[h_min, h_max]` is refused** ([D-590][d-590]), under every method. The two limits
-themselves are admitted. A short bound beside a long `h_max` can need an `h_min`
-below the default. Under an `h_max` of 10⁵ s the default floor is 0.1 s, so an
-`h_max_start` of 0.01 s is refused, and the message points at `h_min`. A
-fixed-step method leaves the bound unused, and so does a model with no
-continuous state. The deployment still records and compares one it is given.
+**`h_max_start` is an optional exact time, the longest first step of a run under an
+adaptive method** ([§10.2][s10-2], [D-590][d-590]). Such a method estimates that step from the
+model. With a bound of its own, a loose `h_max` does not expose the run's start.
+It takes the values `h_max` takes. **Absent under a proposing method, it is
+`h_max`** ([D-590][d-590]), and the deployment holds and compares it as it does one
+given. **One above `h_max` or below `2·h_min` is refused** ([D-590][d-590]), under every
+method. The two limits themselves are admitted. The floor can lengthen a step to
+just under `2·h_min` ([§10.2][s10-2]). The first step could then exceed an `h_max_start`
+below that, as any step could exceed an `h_max` below it ([D-463][d-463]). A short
+bound beside a long `h_max` can need an `h_min` below the default. Under an `h_max`
+of 10⁵ s the default floor is 0.1 s, so an `h_max_start` of 0.01 s is refused, and
+the message points at `h_min`. A fixed-step method leaves the bound unused, and so
+does a model with no continuous state. The deployment still records and compares
+one it is given.
 
 **A `Deployment` holds its time quantities exact and compares them
 exact** ([D-454][d-454]). The lattices, the step counts and every coincidence
@@ -5694,7 +5697,7 @@ violated constraint:
 - an `h_min` taken as `h_max` is and refused alike, or one above half of
   `h_max` ([D-460][d-460], [D-463][d-463]);
 - an `h_max_start` taken as `h_max` is and refused alike, or one above `h_max`
-  or below the `h_min` that the deployment holds ([D-590][d-590]);
+  or below twice the `h_min` that the deployment holds ([D-590][d-590]);
 - a value that is not an algorithm;
 - **a `localization_reltol` or a `localization_abstol` that is not positive and
   finite** ([D-470][d-470], [D-582][d-582]);
@@ -7258,9 +7261,10 @@ is the rule of MATLAB's `ode23`, which needs the start's derivative alone. A
 `rate` or a `slope` that overflows gives the same two estimates.
 
 **`h_max_start` bounds the estimate, and so the proposal the backend carries**
-([D-590][d-590]). The step taken can exceed a bound under twice `h_min`, by less than a
-factor of two. Before a due instant the count of equal steps is capped at
-`⌊r / h_min⌋`, and the cap can lengthen a step whose proposal is that short.
+([D-590][d-590]). The first step itself is no longer than `h_max_start` either. Before a
+due instant the count of equal steps is capped at `⌊r / h_min⌋`, and the cap can
+lengthen a step to just under `2·h_min`. A bound below `2·h_min` is refused
+([§9.2][s9-2]), so the cap never takes the first step past its bound.
 
 Two limits remain. A start at rest or in trim that nothing drives yet is not
 judged. Its derivative is about zero at both evaluations, so the estimate is as
@@ -7459,10 +7463,12 @@ reads the cells the sweep would recompute at the
 same state, time, modes and inputs, so the derivative is the sweep's to the
 bit. The rule lives on the framework side of the [stepper seam](#g-seam),
 and a backend's first stage is the same call either way.
-A run's first substep never starts from a fresh table. The [starting
+A run's first substep never starts from a fresh table, since its step continues no
+other. Under an adaptive method the [starting
 estimate](#g-starting-estimate) (the length proposed for a run's first step, from two
-evaluations of the model) comes before it and leaves the table at its probe
-([§10.2][s10-2], [D-590][d-590]), so the first attempt's first evaluation runs the sweep.
+evaluations of the model) also comes before it and leaves the table at its probe
+([§10.2][s10-2], [D-590][d-590]). The first attempt's first evaluation therefore runs the
+sweep.
 While the estimate or the RK stages run, the [signal table](#g-signal-table) is
 transiently integrator scratch. The boundary sweep in the
 [§5.3][s5-3] sequence restores consistency at each accepted
@@ -17151,7 +17157,7 @@ Authoring list above carries it.
   | [`h_max`](#g-h_max) | — | the longest [step](#g-step) (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, required and refused as `DeploymentInvalid` when absent, in no required ratio to `Δt_base` ([D-449][d-449], [D-578][d-578]) | [§9.2][s9-2], [§10.5][s10-5] |
   | [`Δt_base`](#g-dt_base) | `nothing` | the base tick period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to `h_max` ([D-445][d-445]). When absent it is refused where an unanchored discrete component exists, derived as `gcd(pool)` where an anchor exists and none is unanchored, and unbound otherwise ([D-484][d-484]) | [§9.2][s9-2] |
   | `h_min` | `nothing` | the step [floor](#g-floor), taking the values `h_max` takes and refused above half of `h_max`. When absent it is `h_max / 10^6`, rounded to a `1//n`, under a proposing method, and unbound under a fixed-step one, which leaves it unused ([D-460][d-460], [D-463][d-463], [D-587][d-587]) | [§10.2][s10-2], [§10.5][s10-5] |
-  | `h_max_start` | `nothing` | the longest [starting estimate](#g-starting-estimate) of a run, taking the values `h_max` takes and refused above `h_max` or below `h_min`. When absent it is `h_max` under a proposing method, and unbound under a fixed-step one, which leaves it unused ([D-590][d-590]) | [§9.2][s9-2], [§10.2][s10-2] |
+  | `h_max_start` | `nothing` | the longest [starting estimate](#g-starting-estimate) of a run, taking the values `h_max` takes and refused above `h_max` or below `2·h_min`. When absent it is `h_max` under a proposing method, and unbound under a fixed-step one, which leaves it unused ([D-590][d-590]) | [§9.2][s9-2], [§10.2][s10-2] |
   | `attempt_budget` | `7` | the attempts a proposing method's substep makes before its next is at the floor, an integer ≥ 1; the floor warns `StepFloor` | [§10.2][s10-2] |
   | `localization_reltol` | `nothing` | the bracket width at which localization stops, a fraction of the length of the step the crossing lies in, `1e-6` where neither tolerance is given ([D-582][d-582]) | [§10.4][s10-4] |
   | `localization_abstol` | `nothing` | the same width in seconds, which replaces the relative one; both given are refused with the reason `:both_given` ([D-582][d-582]) | [§10.4][s10-4] |
@@ -17958,7 +17964,7 @@ activation):
   `:both_given` (the two localization tolerances together, [D-582][d-582]). A
   `:range` on `h_min` with `h_max` in hand refuses a floor above half of the
   bound. One on `h_max_start` with `h_max` or `h_min` in hand refuses a bound above
-  the first or below the second ([D-590][d-590]). `:range` covers an `h_max` or a `Δt_base` that
+  the first or below twice the second ([D-590][d-590]). `:range` covers an `h_max` or a `Δt_base` that
   is not positive and finite, or that `Rational{Int}` cannot hold. It also
   covers a count that the clock's integers cannot hold ([§10.5][s10-5],
   [D-445][d-445], [D-449][d-449], [D-459][d-459], [D-578][d-578]). It is on `Δt_base`,

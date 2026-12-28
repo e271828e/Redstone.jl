@@ -28,11 +28,12 @@ derives the base tick from those entries ([§9.2][s9-2]).
 such a method reads it ([§10.2][s10-2]). It is a safeguard that few runs meet. Where the
 keyword is absent it is about a millionth of `h_max` ([D-587][d-587]).
 
-**`h_max_start` bounds the estimate of a run's first step,** and only an adaptive
+**`h_max_start` is the longest first step a run may take,** and only an adaptive
 method reads it. Such a method estimates that step from the model where the run
 starts ([D-590][d-590]). Where the keyword is absent it is `h_max`. A short one guards a
 start at rest or in trim that nothing drives yet, which gives the estimate nothing
-to go by. It leaves `h_max` free to be long.
+to go by. It leaves `h_max` free to be long. It is at least twice `h_min`, so a short
+one beside a long `h_max` can need an `h_min` below the default.
 
 `h_max` and `Δt_base` stand in no required ratio. [D-445][d-445] gives the reason. Tying
 them together would make one quantity's choice constrain the other's.
