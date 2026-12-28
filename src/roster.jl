@@ -245,26 +245,26 @@ _who(entry::RosterEntry) = _handle(entry).writer.who
 # its writers, each over the cell a root input holds (code_rules.md).
 """The data plane's mutable holder of the roster, the writers and the publication."""
 mutable struct DataPlane{ST<:SignalTable}
-    roster::Vector{RosterEntry}     # attachment order (§11.3)
-    writers::Vector{Writer}         # the devices' in attachment order, the harness writer, the loop's
+    claimedby::ClaimIndex           # face → incumbent: the exclusivity index, with the roster's lock
+    const abandoned::Vector{Tuple{AbstractDevice,Task}}   # tasks past their join, kept past a `detach!`
     published::Published{ST}        # §11.2's `@atomic latest` holder
     const pool::Vector{Snapshot{ST}}        # the snapshots the loop publishes into, never shrunk
-    next_pooled::Int                        # the pooled snapshot the next publication writes; 0 before a door
     const sim_hazard::HazardSlot{ST}        # `latest(sim)`'s slot, also in `hazards`
     const hazards::Vector{HazardSlot{ST}}   # every slot the loop scans; grown by attach! alone
     const inspection::ReentrantLock         # `latest(sim)`'s, which the loop never takes
-    inspected::Union{Nothing,Snapshot{ST}}  # the copy `latest(sim)` last returned
-    claimedby::ClaimIndex           # face → incumbent: the exclusivity index, with the roster's lock
+    roster::Vector{RosterEntry}     # attachment order (§11.3)
+    writers::Vector{Writer}         # the devices' in attachment order, the harness writer, the loop's
     next_id::Int
-    const abandoned::Vector{Tuple{AbstractDevice,Task}}   # tasks past their join, kept past a `detach!`
+    next_pooled::Int                        # the pooled snapshot the next publication writes; 0 before a door
+    inspected::Union{Nothing,Snapshot{ST}}  # the copy `latest(sim)` last returned
 end
 
 function DataPlane{ST}(exec::Executor) where {ST}
     writers = [Writer(exec, "harness", Symbol[f for (f, _) in exec.act.layout.root_inputs]),
                Writer(exec, "loop", Symbol[])]
     sim_hazard = HazardSlot{ST}(nothing)
-    DataPlane{ST}(RosterEntry[], writers, Published{ST}(nothing), Snapshot{ST}[], 0, sim_hazard,
-                  [sim_hazard], ReentrantLock(), nothing, ClaimIndex(), 1, Tuple{AbstractDevice,Task}[])
+    DataPlane{ST}(ClaimIndex(), Tuple{AbstractDevice,Task}[], Published{ST}(nothing), Snapshot{ST}[],
+                  sim_hazard, [sim_hazard], ReentrantLock(), RosterEntry[], writers, 1, 0, nothing)
 end
 
 # Design: §11.6, §12.4, D-571.
