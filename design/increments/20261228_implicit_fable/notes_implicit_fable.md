@@ -63,6 +63,9 @@ Each rule was written before its numbers arrived.
   default tolerance, with the tight tolerance as the tie-break. A second
   method joins only where it wins by more than 2 times at the tight tolerance
   on most scenarios.
+- J7, the partial that is not finite. Reading it as zero stands unless, on a
+  coupled model, its error passes 10 tolerances where the run with the bad row
+  taken by finite differences stays within them.
 - J6, the crossover. The report states where the method starts to beat the
   best explicit one, as the product of the fastest rate and the tick period.
   It is a figure for the user guide, and no rule judges it.
@@ -254,15 +257,16 @@ what a reversal would touch.
   must clear. An attempt is then a function of the model's state and `h`
   alone. Rejected: one Jacobian per tick under `ROS34PW2`, recorded as a
   possible later method.
-- **R4. The time derivative is one difference on the nominal model, taken only
-  where a continuous stage takes `t`.** The increment is
-  `min(h, sqrt(h·eps(max(|t|, h))))`, divided by the difference realized, and
-  the derivative is zero where the clock does not move. It never looks past
-  the attempt's end. Reason: `Source`, the library's reader of the clock,
-  pins its output, so a seeded clock carries nothing through it. Most models
-  have no such stage and pay nothing. Rejected: zero, at up to 178 times the
-  attempts; a seeded clock, which is exact only for a reader that is not
-  `Source`.
+- **R4. The time derivative is one difference on the nominal model, taken at every
+  attempt.** The increment is `min(h, sqrt(h·eps(max(|t|, h))))`, divided by the
+  difference realized, and the derivative is zero where the clock does not move.
+  It never looks past the attempt's end. Reason: `Source`, the library's reader
+  of the clock, pins its output, so a seeded clock carries nothing through it.
+  The first wording took it only where a continuous stage takes `t`. Every
+  continuous bundle holds `t`, so the build cannot tell. Where no stage reads the
+  clock the difference is exactly zero. It costs 14% of an attempt at 2 states
+  and 6% at 7. Rejected: zero, at up to 178 times the attempts; a seeded clock,
+  which is exact only for a reader that is not `Source`.
 - **R5. The linear algebra is a plain dense LU with partial pivoting, in
   Julia, and a solve generic in the right-hand side's element type.** Reason:
   it allocates nothing, it wins up to 50 states, it solves a vector of
@@ -272,11 +276,21 @@ what a reversal would touch.
   dense factorization is the problem in any case.
 - **R6. The method's own dense output of order 4 serves localization.**
   Reason: the cubic Hermite swings up to 16,000 tolerances after a tick.
-- **R7. A partial that is not finite is refused with a diagnostic that names
-  the state.** Reason: it marks a derivative that does not exist there, as
-  `norm` at zero, and a zero in its place would be a hole nobody declared.
-  The prototype measures how often a natural model meets it. Rejected: reading
-  it as zero.
+- **R7. A partial that is not finite is read as zero, and a warning names the
+  state whose derivative has it.** The warning opens once an episode, as
+  `StepFloor` does. Reason: the first ruling refused the run, on the ground that
+  no derivative exists there. That ground is false. `norm(v)·v` has a zero slope
+  at rest, and the `NaN` comes from `0·Inf` in the `Dual` arithmetic. Of 18
+  natural cases 11 were refused at their first step, a parked vehicle among them,
+  and `BS3` runs all 11. Read as zero, 17 cases ran with every error under 0.4
+  tolerances. The loss is speed. One bad partial also spoils the finite ones of
+  its row in the same group of 8, so a fast state that follows `norm(v)` of a
+  parked body takes explicit steps while the body rests, 4988 attempts against
+  3976 for `BS3`. The warning is the sign that J3 asks for. Rejected: the
+  refusal; finite differences of the bad row, and a second seeded pass a small
+  distance away, which keep the finite partials but evaluate the model past its
+  state, where `acos` at 1 or `sqrt` at an edge throws. J7 judges it. A reversal
+  touches `_check_partials` and the kind.
 - **R8. A declared zero on a path that follows the state is reported when the
   deployment is made.** A `Pinned` real leaf of a continuous output, written
   by a stage that takes `x` or `u`, is such a zero. Under `Rodas5P` the
@@ -289,7 +303,12 @@ what a reversal would touch.
   `0.4/5`, and one rule of the method's own: from a step's second rejection
   on, the proposal shrinks fivefold.** Reason: the follow-up. The floor and
   the attempt budget keep their defaults. The rule reads the attempt's
-  ordinal, which the `Model` counts. BS3 and DP5 keep their bits.
+  ordinal, which the `Model` counts. BS3 and DP5 keep their bits. No step spends
+  the budget, on 9 models at two tolerances. The floor is reached in one corner:
+  a rate of `1e5` under `h_max = 10`, where the default floor `h_max/10⁶` equals
+  the fast time constant. The end error stays below 0.07 tolerances there. The
+  default stays, since it serves every adaptive method, and the docstring says
+  when to lower `h_min`.
 - **R11. A model stepped at a `Dual` is supported.** The Jacobian is over the
   values, the factorization is `Float64`, and the solves take a right-hand
   side of `Dual`s. The docstring states that the partials are of second order
@@ -325,6 +344,9 @@ what a reversal would touch.
   guard hazard, the form of a jump in a forcing, the clock at a Unix time.
 
 ## 5. Handover, 2026-12-28
+
+Section 6 supersedes the state and the steps below. The traps, the other sessions
+and the scratch to clear still hold.
 
 The session `implicit-sandbox-fable` hands the unit to
 `implicit-sandbox-fable-2` here, at 328k of context, before the prototype is
@@ -472,3 +494,56 @@ once merged, and `implicit_fable_probes/`. The rest of
 `../Redstone.jl-worktrees/` belongs to others: `implicit_opus`,
 `implicit_opus_probes`, `streamline-handover`, `tutorial_baseline` and its
 logs, and `machine.lock`, which both sandboxes share.
+
+## 6. The prototype, 2026-12-29
+
+Two agents built it. The first left at its context limit with commit 1 built and
+commit 2 drafted, and the second finished both.
+
+- `13919ddf`: the binding, the scratch and the Jacobian (`src/jacobian.jl`).
+- `a4861f68`: the method (`src/rosenbrock.jl`).
+
+### The shape
+
+The scratch is an `Executor{ServiceDual}` compiled from the same build. It shares
+the model's cursor, so a throw in it is framed at its component with no `try`.
+Four kinds of copy, resolved at binding, bring into it the pinned leaves, the
+root inputs, the blocks of other types and the modes. One attempt takes the first
+stage's evaluation, the Jacobian, the time difference, the factorization, then
+seven evaluations and eight solves. An abstract `RungeKuttaStepper` carries what
+both steppers share: the proposal, the checkpoint pair, the error test, the
+decision and the starting estimate.
+
+### The rulings on the prototype's choices
+
+All its readings stand, but R7's and the two below.
+
+- The scratch is an `Executor`, not a `Model`. Nothing asks it for a stepper or a
+  position.
+- A start whose derivative is not finite, and a singular system, are rejected
+  before a stage runs, so no model code sees a `NaN` state.
+- R9 is met by the refusal of the activation, which does not name `Rodas5P`. The
+  docstring does. A wrapper for the message alone is not worth a catch site.
+- R8's test is `algorithm isa Rodas5P`. One implicit method needs no trait.
+- The workload runs `Rodas5P`. Without it a first run took 5.33 s against 0.26,
+  and `BS3`'s first run doubled where the algorithm's type is unknown.
+- The test of no floor after a kick was moved to `h_min = 1e-6`. A test of the
+  default floor at `h_max = 10` is owed.
+
+### The figures
+
+- The order is 4.6 to 5 once the step resolves the fast rate, and 2 to 4 above
+  it on nonlinear and forced stiff problems. `OrdinaryDiffEq`'s own `Rodas5P`
+  gives the same errors to about four digits, so the reduction is the method's.
+- An attempt costs 3.1 to 3.6 of `BS3`'s at 2 and 3 states, and about 7 at 7.
+- `Rodas5P` starts to win at a fast rate times tick period of 30 to 200.
+- The partials of a run at a `Dual` are within 0.97 of `reltol·|partial|` at
+  `1e-3` and 151 at `1e-6`, and their error falls as the square of the step.
+- R8's warning adds nothing to a step. A first run takes 0.26 s against 0.18 for
+  `BS3`.
+
+### Not a defect
+
+Two tests of `test_precompile.jl` fail on every tree here when the run lacks
+`--startup-file=no`, since the user's startup file loads Revise. Under the gate's
+flags they pass 8 of 8 on the untouched base.
