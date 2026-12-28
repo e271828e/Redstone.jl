@@ -8642,7 +8642,8 @@ The choice of `lead` follows from them:
 `margin` is there for a machine that the default does not fit. Its sign is a run
 where the sleep of many waits ends past the deadline, which the record below counts.
 A device that keeps the loop's thread busy gives the same sign, and a larger `margin`
-is no cure for that.
+is no cure for that. A root task that computes while the loop runs on another thread
+gives it too, and [§12.2][s12-2] says what helps there.
 
 #### Diagnostics
 
@@ -10998,8 +10999,8 @@ between them.
 
 This chapter specifies the machinery that drives the loop itself, taking the
 loop of [§10][s10] and the data plane of [§11][s11] as given. [§12.1][s12-1] covers the control plane;
-[§12.2][s12-2] loop scheduling, in turn its wait primitive, its yields, the thread budget
-and the liveness [heartbeat](#g-heartbeat); [§12.3][s12-3] the next-snapshot wait; [§12.4][s12-4] the shutdown
+[§12.2][s12-2] loop scheduling, in turn its wait primitive, its yields, the thread budget,
+the task that calls a paced run and the liveness [heartbeat](#g-heartbeat); [§12.3][s12-3] the next-snapshot wait; [§12.4][s12-4] the shutdown
 protocol; [§12.5][s12-5] scripts and the mid-run mutation doctrine; [§12.6][s12-6] the run
 lifecycle from `init!`, and partial advance; and [§12.7][s12-7] replay, where the trace
 re-drives the ordinary loop.
@@ -11118,9 +11119,9 @@ what anyone may poke.
 and leaves the choice of the coarse phase's primitive to this section. That
 choice is a scheduling decision rather than an arithmetic one. It settles
 what else can run while a [step](#g-step) (one pass of the loop) waits.
-It is made here, together with the two questions that trail it, how often the
-loop yields and how many threads a session needs. The
-section ends with the liveness [heartbeat](#g-heartbeat) that makes a starved device
+It is made here, together with the three questions that trail it, how often the
+loop yields, how many threads a session needs and which task should call a paced
+run. The section ends with the liveness [heartbeat](#g-heartbeat) that makes a starved device
 diagnosable.
 
 #### The coarse phase's primitive
@@ -11190,7 +11191,7 @@ collection pause, on the loop's thread too.
 A yield hands the thread to whichever task waits for it, and the loop resumes
 when that task lets go. A busy task on the same thread can therefore make a
 paced run miss its deadlines, with devices or without. A real-time run needs a
-thread that no busy task shares.
+thread that no busy task shares. That alone does not suffice, as the next part shows.
 
 Undersized sessions degrade to laggy inputs and stale [snapshots](#g-snapshot) (the
 per-boundary publications), which are visible, recoverable states.
@@ -11208,6 +11209,44 @@ thread for the duration. The framework pins no task to a thread and spawns no
 sticky task (one the scheduler never moves to another thread). It therefore
 cannot hold the collector off while a step computes, since Julia's switch for
 the collector acts on the calling thread ([§9.8][s9-8], [D-542][d-542]).
+
+#### The task that calls a paced run
+
+The loop runs on the task that calls `run!`. The caller's choice of task therefore
+decides which thread the loop has and what shares it. **The framework neither makes
+that choice nor checks it** ([D-592][d-592]).
+
+Two facts of Julia 1.13 (2026-12) tell the choices apart:
+
+- The root task runs on thread 1. That thread is in a pool of its own, the
+  interactive pool, unless Julia starts without one, as under `-t 1`.
+  `Threads.@spawn` puts a task in the default pool, where the device tasks are.
+- Outside a `Threads.@threads` loop, only thread 1 runs the event loop, which
+  fires timers and serves sockets. While a task computes on thread 1 without
+  yielding, a `sleep` on any other thread ends late.
+
+A paced run is best called from the root task, with the light work spawned beside it:
+
+```julia
+stopper = Threads.@spawn (sleep(10); stop!(sim))
+run!(sim; pace = 1)
+```
+
+The loop then has a thread that no device shares, and it fires its own timers. The
+prompt is blocked until the run ends. The devices' timers and sockets wait until the
+loop yields or sleeps, for no longer than the bound on its occupancy above.
+
+A run called through `Threads.@spawn` leaves the prompt free, and it falls behind
+while the prompt computes. A command longer than about `margin` delays it, and debt
+past 100 ms is forgiven ([§10.7][s10-7]). Under `lead = 0` the loop no longer needs
+thread 1 where two waits are at most `margin` apart in wall time, since such a wait
+is all spin. The devices still need it for a `sleep`, a timer or a socket, though not
+for the next-snapshot wait ([§12.3][s12-3]).
+
+`Threads.@spawn :interactive` with one interactive thread puts the loop on the
+prompt's own thread. Every command then holds up the loop itself, and no setting of the
+pacer helps. Whether a second interactive thread serves a spawned run better than the
+default pool is pending (`pending.md`).
 
 #### The liveness heartbeat
 
@@ -12029,6 +12068,9 @@ stop!(sim)              # made for a running simulation
 wait(task)
 series(sim, read_set)   # the run has returned, so nothing overlaps
 ```
+
+A run spawned so leaves the prompt free, and it falls behind while the prompt
+computes ([§12.2][s12-2]).
 
 A read or a service called while the simulation runs is refused
 ([§14][s14]). The refusal rests on one check at the call's start, and the call
@@ -20215,6 +20257,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-589]: log.md#d-589--ship-dormandprince-54-as-the-second-adaptive-backend-for-offline-studies-of-smooth-models
 [d-590]: log.md#d-590--estimate-an-adaptive-runs-first-step-from-the-model-and-bound-it-by-h_max_start
 [d-591]: log.md#d-591--promise-nothing-past-the-start-of-the-first-step-that-an-instant-cuts
+[d-592]: log.md#d-592--leave-the-task-that-calls-a-paced-run-to-the-caller-and-advise-the-root-task
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

@@ -12,16 +12,15 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Where a paced run's loop runs** (§12.2, §12.6). Beside 6 busy processes
-  a loop called through `Threads.@spawn` started 14% of its steps late, and
-  one called from the root task 0.4%. Julia gives the root task a thread of
-  its own pool, and `Threads.@spawn` puts the loop among the device tasks. On
-  a quiet machine no clear difference was seen. The example of §12.6 spawns a
-  paced run that way, and the user guide owes the same pattern. Not started.
-  First `Threads.@spawn :interactive` is measured, with one interactive thread
-  and with two. The ruling follows, on what §12.2 says and what the example
-  shows. The figures are section 6 of
-  `design/reports/20261222_lateness_campaign/report.md`.
+- **Which pool serves a spawned paced run** (§12.2, D-592). The advice is settled, the root
+  task first, and what is left is the run spawned to keep the prompt free. Beside 6 busy
+  processes such a run started 14% of its steps late, before the bursts of D-573. A campaign
+  on the current code compares the root task, the default pool and `:interactive` with one
+  and with two threads, at `lead` 0 and 10 ms, beside 0, 3 and 6 busy processes, with the
+  root task idle and busy. It tells the pool to advise and whether `lead = 0` keeps the
+  pace. Not started. It needs a quiet machine, and the harness of
+  `design/reports/20261222_lateness_campaign/` needs a port to the loop of steps. The user
+  guide owes the advice and its limits.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,
