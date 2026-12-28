@@ -12,10 +12,12 @@ added is marked "older notes", and "Against the older notes" says where the two 
   `first_step_scratch` beside it. The prototype is built and passes the suite. The
   coordinator's rulings on it are below. Its mutants are all caught, and the performance comparison marks
   nothing. The cold review found nothing that makes a run wrong. The fixes are
-  `37c83db3`, and the docs, with D-590, follow it. The closing check is next. "What the prototype lacks" and
+  `37c83db3`, and the docs, with D-590, follow it. The closing check on `130a2058`
+  passed, the gate under both sets of flags included, 16631 assertions each. It found one false sentence, in §10.3.
+  The user then ruled the lower limit of `h_max_start`, which is being built, and a second closing check follows. "What the prototype lacks" and
   "Left to the prototype" are answered by the rulings below.
 - The main decisions are settled, and no question waits for the user. On 2026-12-28
-  the user cleared the merge and the push in advance, if nothing blocking comes up in the review.
+  the user cleared the merge and the push in advance, and then held both. Neither happens until the user says so.
   The session `field-reorder` waits for a message with the merge's tip hash.
 - These notes take the place of `notes_starting_estimate.md` where the two differ.
 - `probes/prototype.patch`, over `5df12439`, is a start and not the shape. It has the
@@ -68,7 +70,8 @@ Each gives the reading taken, its reason, the alternative rejected and what a re
    `ode23` bound.** A rate or a quotient that overflows counts as not finite.
 7. **The constants stand.** No variant saved 10% of the evaluations over the whole set of models, the rule set before
    the figures (`probes/start_constants.jl`).
-8. **The refusals are two, above `h_max` and below `h_min`**, with both limits admitted.
+8. **The refusals are two, above `h_max` and below `2·h_min`**, with both limits admitted. The lower one was `h_min` until
+   the user's ruling, under the review's findings below.
 9. **The descriptor's format goes to 6.1**, since §13.9 makes an added optional field a minor bump.
 10. **`h_max_start` stays out of the precompile workload.** `first_session.jl` reads 93 to 95 ms, under the
     100 of `code_rules.md`. It is close, and the report says so. A reversal is one tuple in
@@ -102,13 +105,13 @@ The review read `917e5054`. The gate passes there under both sets of flags, 1662
 the examples' 350 and the docs' build. Its own statement of the rule agrees with the code to the last bit in 480
 cases. Of its 15 mutants, in `mutants_review.py`, 5 survived.
 
-1. **A first step can exceed `h_max_start`, by less than a factor of two.** Before a due instant the count of
-   equal steps is capped at `⌊r / h_min⌋` (D-460), which can lengthen a step whose proposal is under twice
-   `h_min`. With the default floor it takes an `h_max_start` below 2e-6 of `h_max`. The docstrings now say that the
-   estimate is no longer than `h_max_start`, and name the case. Rejected: refusing an `h_max_start` below
-   `2·h_min`, as `h_min` is refused above half of `h_max` (D-463). It is the stricter rule, but it departs from the bounds
-   that the opening set, for a case that costs nothing. The report puts it to the user, who may prefer it.
-   A reversal touches the refusal and its message, the docstring, two tests and one mutant.
+1. **An `h_max_start` below `2·h_min` is refused**, by the user's ruling of 2026-12-28. Before a due instant the count
+   of equal steps is capped at `⌊r / h_min⌋` (D-460), which can lengthen a step whose proposal is under twice
+   `h_min` to just under `2·h_min`. A bound down there could be exceeded. From `2·h_min` up it never is, and that value
+   itself is admitted. It is the rule by which an `h_min` above half of `h_max` is refused (D-463), so the default, `h_max`,
+   always passes. An `h_min` above half of `h_max` beside a given `h_max_start` reports both faults, and one cure serves.
+   With the default floor the least bound is 2e-6 of `h_max`. Rejected: the lower limit `h_min`, first
+   chosen here, with the case named in the docstring.
 2. **Only a start that nothing drives yet is not judged.** The probe moves the clock, so it sees a drive that
    varies in time. The docstrings said that any start at rest gives the estimate nothing to go by.
 3. **The test whose input lands inside a step cut by several events** no longer reached such a step. It gets
@@ -217,7 +220,7 @@ h     = min(1/rate, (0.01/slope)^(1/order), h_max_start)
   they take. It moves the trajectory, so `==`, the hash, the checkpoint's comparison, the
   descriptor and `show` carry it. The alternative is a keyword of `init!`, since the
   right value depends on the condition. It would need more plumbing.
-- It is refused outside `[h_min, h_max]`. The default `h_min` is `h_max / 10⁶`, so under
+- It is refused outside `[2·h_min, h_max]`. The lower limit was `h_min` at the opening. The default `h_min` is `h_max / 10⁶`, so under
   an `h_max` of 10⁵ s a bound of 0.01 s is refused. The message then points to `h_min`.
 - It holds for the first step after `init!` alone. An event, a tick, an `overlay!` and a
   restore do not bring it back.
