@@ -329,26 +329,6 @@ message(d::NonfiniteState) = string(
     d.value, " at t = ", d.t, ", the end of a substep — the model diverged; replay to the ",
     "step's start and step! to inspect it")
 
-# Design: §10.2, §13.4.
-"""
-A partial derivative that is not finite in the Jacobian an implicit method takes at an
-attempt's start, where the state and its derivative are finite. The leaf is the state
-whose derivative has it, since one such partial makes others of the same derivative
-`NaN` too. Thrown as `NonfiniteState` is.
-"""
-@diagnostic struct NonfinitePartial <: Diagnostic
-    path::String
-    leaf::String     # as `NonfiniteState`'s
-    value::Any       # the offending value: NaN, Inf or -Inf
-    t::Float64       # the time the attempt starts at
-end
-message(d::NonfinitePartial) = string(
-    _at_path(d.path), ": the derivative of state leaf `", d.leaf, "` has a partial of ", d.value,
-    " over the state at t = ", d.t, " — its value there is finite, but `Dual`s give it no finite ",
-    "slope, as with `sqrt(x)` or `norm(x)` at zero, and an implicit method solves with that slope; write the ",
-    "function so that it is smooth there, start away from that point, or take an explicit method ",
-    "(§10.2)")
-
 # Design: §10.5, §13.4, D-572.
 """
 A boundary that the run's clock cannot reach. Either the `Float64` nearest it is
@@ -1778,6 +1758,20 @@ struct StepFloor <: Warning
     reason::Symbol      # :rejected | :budget
 end
 
+# Design: §10.2, D-583.
+"""
+A partial derivative that is not finite in the Jacobian an implicit method takes at an
+attempt's start `t`, read as zero there. `leaf` is the state whose derivative has it,
+since one such partial makes others of the same derivative `NaN` too. Reported into the
+model's own cell once per state and episode, a run of steps with the fault.
+"""
+struct NonfinitePartial <: Warning
+    path::String
+    leaf::String     # as `NonfiniteState`'s
+    value::Float64   # the first such partial: NaN, Inf or -Inf
+    t::Float64
+end
+
 # Design: §10.7, D-574.
 """Forgiveness: debt past 100 ms of wall time cleared by a re-anchor, on the loop's own cell."""
 struct DebtReanchor <: Warning
@@ -1922,6 +1916,12 @@ message(d::StepFloor) =
     "the substep from t = $(d.t) spent its attempt budget of $(d.attempts), and its next " *
     "attempt is at the floor, $(d.h) s against h_min = $(d.h_min) s — further floor " *
     "steps are not reported until a step takes none (§10.2)"
+message(d::NonfinitePartial) =
+    "$(_at_path(d.path)): the derivative of state leaf `$(d.leaf)` has a partial of $(d.value) over " *
+    "the state at t = $(d.t), and each such partial of it is read as zero — the error test still " *
+    "holds the step to the tolerance, but the steps may shorten; write the function so that it is " *
+    "smooth there, as `sqrt(v⋅v + ε²)` for `norm(v)`; the next steps with one are not reported " *
+    "until a step has none (§10.2)"
 message(d::DebtReanchor) =
     "the pacer forgave $(d.forgiven) s of debt, past the limit of $DEBT_LIMIT s, and re-anchored at " *
     "t = $(d.t) (τ = $(d.τ)) rather than catch up (§10.7)"

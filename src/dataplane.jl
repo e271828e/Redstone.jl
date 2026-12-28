@@ -15,6 +15,7 @@ const CELL_BUSY = 0x02
 const KINDS = (malformed = MalformedDatum, out_of_claim = OutOfClaimEntry,
                claimed_face = ClaimedFaceEntry, type_mismatch = EntryTypeMismatch,
                chattering = ChatteringBudget, firing = FiringBudget, step_floor = StepFloor,
+               nonfinite_partial = NonfinitePartial,
                reanchor = DebtReanchor, unbounded = UnboundedRun, thread_budget = ThreadBudget,
                crash = DeviceCrash, hook_failure = DeviceHookFailure,
                unavailable = DeviceUnavailable,

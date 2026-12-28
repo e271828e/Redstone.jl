@@ -61,7 +61,7 @@ start_point(stepper::RosenbrockStepper) = (stepper.x₀, stepper.ẋ₀)
         end
         # not `_phase!`, which would clear the attempt
         cursor.phase, cursor.index = :jacobian, 0
-        _check_partials(model, state_jacobian!(jacobian, model.executor))
+        _zero_nonfinite!(model, state_jacobian!(jacobian, model.executor))
         _time_derivative!(stepper, model, t, _seconds(h))
         cursor.phase, cursor.index = :integrate, 1
         singular = _factorize!(_system!(system, jacobian.matrix, inv(_seconds(h) * $γ)), pivots)
@@ -98,20 +98,25 @@ function _time_derivative!((; ẋ₀, ẋₜ)::RosenbrockStepper, model::Model, 
     nothing
 end
 
-# Design: §10.2, §13.4.
-function _check_partials(model::Model, matrix::Matrix{Float64})
+# Design: §10.2, D-583.
+# `norm(v)·v` at rest gives `0·Inf`, though its slope is zero.
+"""Put zero for each partial of `matrix` that is not finite, and report its row's state."""
+function _zero_nonfinite!(model::Model, matrix::Matrix{Float64})
     @inbounds for index in eachindex(matrix)
-        isfinite(matrix[index]) || _nonfinite_partial(model, matrix, index)   # the throw is the cold path
+        isfinite(matrix[index]) && continue
+        _report_partial!(model, mod1(index, size(matrix, 1)), matrix[index])
+        matrix[index] = 0.0
     end
     nothing
 end
 
-# A partial that is not finite makes `NaN` of others in its row, so a column can blame a
-# state that has no part in it, and only the row is named.
-@noinline function _nonfinite_partial(model::Model, matrix::Matrix{Float64}, index::Int)
-    row = first(Tuple(CartesianIndices(matrix)[index]))
-    (path, leaf) = _name_state_leaf!(model, row)
-    refuse(NonfinitePartial(; path, leaf, value = matrix[index], t = _seconds(model.executor.clock.t)))
+# Design: §10.2, §11.8, D-583.
+# One such partial makes `NaN` of others in its row, so a column can blame a state that has
+# no part in it, and only the row is named. The attempts of a step are one fault.
+@noinline function _report_partial!(model::Model, row::Int, value::Float64)
+    _opens_episode!(model.partial_steps, row, model.steps) || return nothing
+    (path, leaf) = _state_leaf(model, row)
+    report_cell!(model.step_diag, NonfinitePartial(path, leaf, value, _seconds(model.executor.clock.t)))
 end
 
 # Design: §10.4.

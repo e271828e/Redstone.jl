@@ -492,8 +492,10 @@ The Jacobian must be right for the method to be accurate. An output declared
 [`Pinned`](@ref) carries no partials, so a dependence on the state through it is missing
 there. The deployment warns `FrozenOutput` for each such output of a stage that takes the
 state or an input. A `ForwardDiff.value` inside a component hides a dependence that
-nothing can name. A partial that is not finite ends the step as `NonfinitePartial`, as
-from `norm(v)` at rest.
+nothing can name. A partial that is not finite, as `norm(v)` gives at rest, is read as
+zero, and the run warns `NonfinitePartial` with the state whose derivative has it. The
+error test still holds the steps to the tolerance, but they can become as short as an
+explicit method's while the partial lasts. `sqrt(v⋅v + ε²)` is smooth at rest.
 
 A step's length is proposed, shaped and tested as under [`BS3`](@ref), against the same
 scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, and the first step after `init!` is estimated
@@ -501,7 +503,9 @@ as `BS3`'s is. Equal tolerances do not give two methods equal errors.
 
 A step can pass over the whole transient of a fast state. Its end is right, but a
 [localized](@ref g-localized) event does not see an overshoot that rises and returns
-inside it. Give such a model a shorter `h_max`.
+inside it. Give such a model a shorter `h_max`. Where the rate of the fastest state times
+`h_max` passes about `1e5`, give a lower `h_min` too, since its default follows `h_max`
+and can be too long to resolve that state.
 
 A `Model` at a `Dual` takes the steps of its `Float64` twin, since the error test reads the
 values alone. The error of its partials falls with the square of the step. On the stiff

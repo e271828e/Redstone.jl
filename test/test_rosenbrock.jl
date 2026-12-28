@@ -99,12 +99,23 @@ y_types(::HalfDual) = Float64
 y_state(::HalfDual, (; x)) = x
 x_deriv(::HalfDual, (; x)) = x < 0.5 ? -Float64(x) : -x
 
-# A body at rest under a drag in `norm(v)·v`, whose slope at rest `Dual`s do not see.
-struct Drag <: AbstractComponent end
+# A body at rest under a drag in `norm(v)·v`, whose slope at rest `Dual`s do not see, and
+# under a steady push. Pushed by 1, `v = tanh t` and `r = log(cosh t)`.
+struct Drag <: AbstractComponent
+    push::Float64
+end
 x_init(::Drag) = (r = 0.0, v = SVector(0.0, 0.0))
 y_types(::Drag) = Float64
 y_state(::Drag, (; x)) = x.r
-x_deriv(::Drag, (; x)) = (r = x.v[1], v = SVector(1.0, 0.0) - norm(x.v) * x.v)
+x_deriv(c::Drag, (; x)) = (r = x.v[1], v = SVector(c.push, 0.0) - norm(x.v) * x.v)
+
+# A body that gathers speed from rest at zero incidence, and a lag that follows the
+# incidence, `lag = 1 - exp(-t)`.
+struct Incidence <: AbstractComponent end
+x_init(::Incidence) = (u = 0.0, w = 0.0, lag = 0.0)
+y_types(::Incidence) = Float64
+y_state(::Incidence, (; x)) = x.lag
+x_deriv(::Incidence, (; x)) = (u = 1.0, w = 0.0, lag = 1.0 + atan(x.w, x.u) - x.lag)
 
 # The model of `rig` after `n` steps of length `h` that every error test passes.
 function free_steps(rig, h, n, T = Float64)
@@ -275,6 +286,17 @@ function test_rosenbrock()
         end
     end
 
+    @testset "the default floor under a long `h_max` can be a fast state's time constant: the run warns `StepFloor` and its end is right (§9.2, §10.2, D-460)" begin
+        rig() = kicked_rig(rate = 1e5, kick = 1.0)
+        sim = Simulation(rig(); Δt_base = 1//100, h_max = 10, algorithm = Rodas5P())
+        init!(sim)
+        run!(sim; t_end = 0.5)
+        @test sim.model.deployment.h_min == 1//10^5 && writer_status(latest(sim), "loop").totals.step_floor > 0
+        # inside the transient after a tick
+        exact = tight_end(rig(), 0.2001; Δt_base = 1//100, h_max = 1//10^5)
+        @test end_error(rig(), 0.2001, exact, Rodas5P(); Δt_base = 1//100, h_max = 10) < 1
+    end
+
     @testset "a step's first rejection shrinks by its error, and each later one fivefold (§10.2, D-461)" begin
         sim = Simulation(kicked_rig(kick = 1.0); Δt_base = 1//100, h_max = 1//100, algorithm = Watched(Rodas5P()))
         init!(sim)
@@ -338,20 +360,78 @@ function test_rosenbrock()
         end
     end
 
-    @testset "a partial that is not finite ends the step as `NonfinitePartial`, naming the state whose derivative has it (§10.2, §13.4)" begin
-        opened(rig) = (sim = Simulation(rig; h_max = 1//10, algorithm = Rodas5P()); init!(sim); sim)
-        err = failure(() -> step!(opened(single(Drag()))))
-        @test err isa StepError{NonfinitePartial}
-        @test (err.cause.path, err.cause.leaf, err.cause.t) == ("c", "v[1]", 0.0) && isnan(err.cause.value)
-        @test (err.cursor.phase, err.cursor.index, err.cursor.fn) == (:jacobian, 0, :none)
-        # beside a state that has no part in it
-        err = failure(() -> step!(opened(Group((; a = Expo(-1.0), b = Flow((t, x) -> 1.0 - sqrt(x), 0.0))))))
-        @test err isa StepError{NonfinitePartial} && (err.cause.path, err.cause.leaf) == ("b", "x")
-        # An explicit method runs it, `v = tanh(t)`.
-        explicit = Simulation(single(Drag()); h_max = 1//10, algorithm = BS3())
-        init!(explicit)
-        run!(explicit; t_end = 1.0)
-        @test state(explicit, "c").v[1] ≈ tanh(1.0) rtol = 1e-3
+    partials_reported(sim) = [d for status in status_series(sim).status
+                              for d in writer_status(status, "loop").recent if d isa NonfinitePartial]
+    partial_episodes(sim) = writer_status(latest(sim), "loop").totals.nonfinite_partial
+
+    @testset "a partial that is not finite is read as zero, and the run is right and warns once of each state whose derivative has one (§10.2, §11.8, D-583)" begin
+        function finished(rig)
+            sim = Simulation(rig; h_max = 1//10, algorithm = Rodas5P(reltol = 1e-6, abstol = 1e-9))
+            init!(sim)
+            run!(sim; t_end = 1.0)
+            sim
+        end
+        rows(sim) = [(d.path, d.leaf, d.t) for d in partials_reported(sim)]
+        # parked for the whole run, then pushed off rest
+        parked = finished(single(Drag(0.0)))
+        @test state(parked, "c").v == [0.0, 0.0]
+        pushed = finished(single(Drag(1.0)))
+        @test state(pushed, "c").v[1] ≈ tanh(1.0) rtol = 1e-5
+        @test state(pushed, "c").r ≈ log(cosh(1.0)) rtol = 1e-5
+        for sim in (parked, pushed)
+            @test rows(sim) == [("c", "v[1]", 0.0), ("c", "v[2]", 0.0)] && partial_episodes(sim) == 2
+        end
+        @test all(d -> isnan(d.value), partials_reported(parked))
+        lagged = finished(single(Incidence()))
+        @test state(lagged, "c").lag ≈ 1 - exp(-1.0) rtol = 1e-5
+        @test rows(lagged) == [("c", "lag", 0.0)] && partial_episodes(lagged) == 1
+        # an empty tank that fills, beside a state that has no part in it:
+        # `t = -2(√x + log(1 - √x))`
+        tank = finished(Group((; a = Expo(-1.0), b = Flow((t, x) -> 1.0 - sqrt(x), 0.0))))
+        depth = sqrt(state(tank, "b"))
+        @test -2 * (depth + log(1 - depth)) ≈ 1.0 rtol = 1e-5
+        @test rows(tank) == [("b", "x", 0.0)] && partial_episodes(tank) == 1
+        # the finite partials beside a bad one stay
+        model = Model(single(Drag(0.0)); h_max = 1, h_min = 1//10^6, algorithm = Rodas5P())
+        init!(model)
+        @test attempt!(model.stepper, model, 0.1)
+        @test model.stepper.jacobian.matrix == [0.0 1.0 0.0; 0.0 0.0 0.0; 0.0 0.0 0.0]
+    end
+
+    @testset "a `NonfinitePartial` episode is one report over a step's attempts and every following step with the fault, and a clean step or a door ends it (§10.2, §11.8, §12.6, D-583)" begin
+        # At rest at 0, with a bad partial at the start of every step but the third.
+        gated(clean) = Simulation(single(Flow((t, x) -> clean(t) ? 0.0 : sqrt(x), 0.0));
+                                  h_max = 1//10, algorithm = Rodas5P())
+        sim = gated(t -> 0.15 < t < 0.25)
+        init!(sim)
+        step!(sim; steps = 7)
+        clocks = series(sim, reads()).t
+        @test [d.t for d in partials_reported(sim)] == clocks[[1, 4]] && partial_episodes(sim) == 2
+        # the fault that spans a door is filed again after it, as `StepFloor`'s is
+        for reopen in (sim -> restore!(sim, checkpoint(sim)), sim -> overlay!(sim), sim -> init!(sim))
+            sim = gated(t -> false)
+            init!(sim)
+            step!(sim; steps = 3)
+            before = partial_episodes(sim)
+            reopen(sim)
+            step!(sim; steps = 3)
+            @test before == 1 && partial_episodes(sim) == 1
+        end
+        # a parked body beside a state whose kicks reject attempts
+        sim = Simulation(Group((; d = Drag(0.0), k = kicked_rig(kick = 1.0))); Δt_base = 1//100, h_max = 1//100,
+                         algorithm = Watched(Rodas5P()))
+        init!(sim)
+        step!(sim; t_until = 0.1)
+        @test count(attempt -> !attempt[3], sim.model.stepper.attempts) > 10 && partial_episodes(sim) == 2
+    end
+
+    @testset "a step with a partial read as zero allocates nothing past the first report (§9.8, §10.2)" begin
+        for T in (Float64, ServiceDual)
+            model = Model(single(Drag(0.0)), T; h_max = 1//10, algorithm = Rodas5P())
+            init!(model)
+            steps!(model, 3)
+            @test sum(_ -> allocated_bytes(step!, model), 1:20) == 0
+        end
     end
 
     @testset "a derivative that is not finite is a rejection before any partial is asked, and the floor reports the state it moves (§10.2, §13.4)" begin

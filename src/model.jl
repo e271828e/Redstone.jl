@@ -56,7 +56,7 @@ there. `h_max` is required, as for [`Deployment`](@ref). A
 `chunk_size` that is not an integer of at least 1 is refused as
 `ArgumentInvalid`.
 
-A model holds ten values, each a field.
+A model holds eleven values, each a field.
 
 - `deployment`: the deployment it materializes, and through it the build.
 - `executor`: the executor this model owns, with its buffers.
@@ -65,13 +65,15 @@ A model holds ten values, each a field.
 - `position`: where the clock stands between two [due](@ref g-due) instants.
 - `step_diag`: the model's own
   [diagnostic cell](@ref g-diagnostic-cell), where the
-  [chattering](@ref g-chattering), [firing-budget](@ref g-firing-budget) and
-  `StepFloor` reports go.
+  [chattering](@ref g-chattering), [firing-budget](@ref g-firing-budget),
+  `StepFloor` and `NonfinitePartial` reports go.
 - `consistent`: whether the [stores](@ref g-store) hold a settled
   [boundary](@ref g-boundary).
 - `claimed`: whether a `Simulation` has taken the model.
 - `steps`: the steps taken since the call that last set the state.
 - `floor_step`: the last of `steps` that took a substep at the floor.
+- `partial_steps`: for each scalar of the state, the last of `steps` whose
+  derivative had a partial that is not finite.
 - `fresh`: whether the stage the integrator evaluates next may read the table
   the last [boundary](@ref g-boundary) left. Only the step sets it, and
   that stage clears it.
@@ -108,6 +110,7 @@ mutable struct Model{T,E<:Executor{T},S}
     @atomic claimed::Bool
     steps::Int   # since the last door; `step!(sim)` counts by it, and an episode is told by it
     floor_step::Int   # the last step with a substep at the floor, `NO_STEP` for none (§10.2, D-460)
+    const partial_steps::Vector{Int}   # as `floor_step`, for a partial read as zero, per state scalar
     fresh::Bool   # the next stage's table is the last boundary's (§10.3, D-447)
 end
 
@@ -143,7 +146,8 @@ function _materialize(deployment::Deployment, ::Type{T}, chunk_size::Int, algori
     stepper = algorithm === nothing ? nothing : bind_stepper(algorithm, deployment, executor)
     Model{T,typeof(executor),typeof(stepper)}(deployment, executor, stepper,
                                               Position(_grid(deployment).bound, 0, 0, 1, 1, Inf),
-                                              DiagCell(EMPTY_DIAG), false, false, 0, NO_STEP, false)
+                                              DiagCell(EMPTY_DIAG), false, false, 0, NO_STEP,
+                                              fill(NO_STEP, length(executor.xbuf)), false)
 end
 
 # Design: §9.2, D-254.
@@ -502,6 +506,7 @@ _counts_a_span(clock::Clock, deployment::Deployment) =
 """Count the steps from 0 and forget every episode, for a door."""
 function _reset_steps!(model::Model)
     model.steps, model.floor_step = 0, NO_STEP
+    fill!(model.partial_steps, NO_STEP)
     fill!(model.executor.events.spent, NO_STEP)
     fill!(model.executor.events.unlocalized, NO_STEP)
     nothing
@@ -892,22 +897,26 @@ end
 # Thrown as a fail-fast `DiagnosticError`, which `_species` unwraps into the
 # `StepError`'s `cause`.
 @noinline function _nonfinite(model::Model, x::Vector, flat_index::Int)
-    (path, leaf) = _name_state_leaf!(model, flat_index)
-    refuse(NonfiniteState(; path, leaf, value = x[flat_index], t = _seconds(model.executor.clock.t)))
+    (; cursor, clock) = model.executor
+    # The phase and the attempt stay the integrate's, but the sweep is the framework's own
+    # act between the stages and the commit, so it has no function and no ordinal.
+    cursor.comp, cursor.fn, cursor.index = _state_owner(model, flat_index), FN_NONE, 0
+    (path, leaf) = _state_leaf(model, flat_index)
+    refuse(NonfiniteState(; path, leaf, value = x[flat_index], t = _seconds(clock.t)))
 end
 
-# The phase and the attempt stay, but a check is the framework's own act between two
-# stages, so it has no function and no ordinal.
-"""The path and the leaf of the state's scalar `flat_index`, for a check the cursor then names."""
-function _name_state_leaf!(model::Model, flat_index::Int)
-    (; cursor, act) = model.executor
-    xblocks = act.layout.xblocks
-    owner = findfirst(b -> flat_index in b, xblocks)::Int
-    cursor.comp, cursor.fn, cursor.index = owner, FN_NONE, 0
-    declared = act.decls[owner].x
+"""The index of the component that owns the state's scalar `flat_index`."""
+_state_owner(model::Model, flat_index::Int) =
+    findfirst(b -> flat_index in b, model.executor.act.layout.xblocks)::Int
+
+"""The path and the leaf's name of the state's scalar `flat_index`."""
+function _state_leaf(model::Model, flat_index::Int)
+    (; decls, layout) = model.executor.act
+    owner = _state_owner(model, flat_index)
+    declared = decls[owner].x
     x_leaf_names = _leaf_names!(String[], typeof(declared), declared isa NamedTuple ? "" : "x")
     model.deployment.build.structure.components[owner].path,
-        x_leaf_names[flat_index - first(xblocks[owner]) + 1]
+        x_leaf_names[flat_index - first(layout.xblocks[owner]) + 1]
 end
 
 # Design: §9.2, §11.8, D-250.

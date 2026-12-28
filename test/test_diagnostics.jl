@@ -817,11 +817,10 @@ function diagnostics_kind_set()
             ReplayUnknownFace(position = 7, t = 0.1, writer = "harness"),
             # §13.4's runtime species, the kinds a `StepError` carries as its cause
             NonfiniteState(path = "a/b", leaf = "v[2]", value = NaN, t = 0.14),
-            NonfinitePartial(path = "a/b", leaf = "v[2]", value = NaN, t = 0.14),
             NonfiniteState(path = "a/b", leaf = "x", value = NaN, t = 0.14),
             ClockLimit(reason = :resolution, t = 1e15, instant = 10^15 + 1//20),
             ClockLimit(reason = :range, t = 0.0, instant = big(2)^63),
-            # the runtime stream's nine, re-parented (§11.8)
+            # the runtime stream's own, re-parented (§11.8)
             MalformedDatum(ArgumentError("bad")),
             OutOfClaimEntry(:a, 1.0, [:b], "device 1 (Pad)"),
             ClaimedFaceEntry(:a, "device 1 (Pad)", 1.0),
@@ -830,6 +829,7 @@ function diagnostics_kind_set()
             FiringBudget("a/b", :snap, 1.0, 4, 5),
             StepFloor(0.0, 0.01, 0.01, 2, :budget),
             StepFloor(0.1, 0.01, 0.01, 1, :rejected),
+            NonfinitePartial("a/b", "v[2]", NaN, 0.14),
             DebtReanchor(0.05, 1.0, 12345.0),
             UnboundedRun(Inf, String[]),
             UnboundedRun(Inf, ["a/stop", "b"]),
@@ -854,7 +854,7 @@ function diagnostics_kind_set()
                                       TrimCommitEvents, TrimCommitResiduals, TrimCommitChecks,
                                       MalformedDatum, OutOfClaimEntry, ClaimedFaceEntry,
                                       EntryTypeMismatch, ChatteringBudget, FiringBudget, StepFloor,
-                                      DebtReanchor, UnboundedRun, ThreadBudget, DeviceCrash,
+                                      NonfinitePartial, DebtReanchor, UnboundedRun, ThreadBudget, DeviceCrash,
                                       DeviceHookFailure, DeviceUnavailable, DeviceJoinTimeout,
                                       ReplayDiscardedStaging, LogMemory])
         for d in occurrences

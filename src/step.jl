@@ -308,8 +308,8 @@ end
 
 # Design: §10.4, §10.6, D-583.
 """
-Record a fault of event `i` in the step `step`, and return whether it opens an episode.
-`last_faults` holds each event's last step with a fault.
+Record a fault of the event or state `i` in the step `step`, and return whether it opens an
+episode. `last_faults` holds the last step with a fault of each.
 """
 function _opens_episode!(last_faults::Vector{Int}, i::Int, step::Int)
     opens = last_faults[i] < step - 1
