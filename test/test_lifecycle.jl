@@ -320,7 +320,7 @@ function _test_lifecycle_1()
         # policy and the mode are not fields of it (D-260), and neither is any
         # configuration (D-261). Its counter and its
         # `land_at` instants are (D-317).
-        @test fieldnames(Run) === (:log, :trace, :feed, :termination, :land_at, :boundary, :last_drain, :opened)
+        @test fieldnames(Run) === (:log, :trace, :land_at, :feed, :termination, :boundary, :last_drain, :opened)
         sim = Simulation(feedback_model(); h_max = 1//50)
         placeholder = sim.run
         @test !(@atomic placeholder.opened)

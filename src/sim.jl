@@ -69,9 +69,9 @@ the time of the last [drain](@ref g-drain) beside the model's state.
 mutable struct Run
     const log::RunLog                             # §11.2's retained boundaries
     const trace::Union{Nothing,RunTrace}          # §11.5's recording, `nothing` under the switch
+    const land_at::Vector{Float64}                # the instants no step crosses, sorted
     feed::Union{Nothing,ReplayFeed}               # the attached recording: the mode's one source
     termination::Union{Nothing,TerminationRecord}   # the tail's one write (§13.5)
-    const land_at::Vector{Float64}                # the instants no step crosses, sorted
     boundary::Int    # the published-boundary ordinal (§12.3, D-230); boundary zero = 0
     last_drain::Union{Nothing,Float64}   # the last one the state has seen, in this run or before it
     @atomic opened::Bool   # the door's last write, read by any task (D-527)
@@ -151,7 +151,7 @@ mutable struct Simulation{M<:Model{Float64},ST<:SignalTable}
         (@atomicreplace model.claimed false => true).success || refuse(_claimed(:Simulation))
         table = model.exec.table
         run = Run(RunLog(true, true, _whole_ranges(table.blocks), Symbol[], String[], 1, typemax(Int), table),
-                  nothing, nothing, nothing, Float64[], 0, nothing, false)
+                  nothing, Float64[], nothing, nothing, 0, nothing, false)
         ST = typeof(table)
         new{M,ST}(model, DataPlane{ST}(model.exec),
                   Control(Float64(join_timeout)), run)
@@ -642,7 +642,7 @@ function _open!(@nospecialize(settle), sim::Simulation, op::Symbol, recording::R
         run_log = _reserve_log(sim, op, recording)
         run_trace = _reserve_trace(sim, op, recording, inherited)
         # the first write, so a throw past it leaves an unopened run
-        sim.run = Run(run_log, run_trace, feed, nothing, land_at, boundary, last_drain, false)
+        sim.run = Run(run_log, run_trace, land_at, feed, nothing, boundary, last_drain, false)
         _fill_pool!(plane, table, sim.model.deployment.build)
         _collect_dropped_logs(Sys.total_memory())
         _take!(_loop_writer(plane).diag)     # a replaced log's advisory, which no step drained
