@@ -6,7 +6,7 @@
 const FILES = (
     "build", "show", "trace", "stepper", "descriptor", "library_continuous",
     "library_controllers", "linearize", "devices", "failures", "discrete",
-    "adaptive", "lifecycle", "readers", "log", "trim", "diagnostics",
+    "adaptive", "rosenbrock", "lifecycle", "readers", "log", "trim", "diagnostics",
     "lattices", "assembly", "dataplane", "library_linear", "conditions",
     "library", "executor", "library_junctions", "library_discrete", "events",
     "localization", "roster", "library_sources", "library_discontinuities",

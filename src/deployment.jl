@@ -3,7 +3,7 @@
 # arithmetic is exact over `Rational{Int}`, and a float is refused.
 # The file follows `build.jl` and `readers.jl`, and precedes `checkpoint.jl`,
 # whose `ModelState.deployment` is a typed field. The steppers the tokens bind
-# to, and `bind_stepper`, are `stepper.jl`'s.
+# to, and `bind_stepper`, are `stepper.jl`'s and `rosenbrock.jl`'s.
 
 # Design: D-459.
 """
@@ -470,6 +470,71 @@ struct DP5 <: AbstractAlgorithm
 end
 DP5(; reltol::Real = 1e-3, abstol::Real = 1e-6) = DP5(reltol, abstol)
 
+# Design: §10.2, §10.4, §13.4, §14.10, D-461, D-590.
+"""
+    Rodas5P(; reltol = 1e-3, abstol = 1e-6) -> Rodas5P
+
+Steinebach's Rosenbrock method of order 5 with an embedded order-4 error
+estimate, an implicit method for stiff models.
+
+Pass it as the `algorithm` keyword of [`Deployment`](@ref). It suits a small model with
+a state much faster than the rest, whose explicit steps stability holds short. Where the
+rate of the fastest state times the period between [ticks](@ref g-tick) is under about 30,
+[`BS3`](@ref) is cheaper, and with a hundred states or more it often stays so.
+
+Each [attempt](@ref g-attempt) evaluates the model nine times, and once more at
+[`ServiceDual`](@ref) for every eight states, to take the Jacobian of the state's
+derivative. It then solves a dense linear system eight times. A model that cannot be
+evaluated at a `Dual` is refused when its [`Model`](@ref) is constructed, with the
+diagnostics that [`linearize`](@ref) gives it.
+
+The Jacobian must be right for the method to be accurate. An output declared
+[`Pinned`](@ref) carries no partials, so a dependence on the state through it is missing
+there. The deployment warns `FrozenOutput` for each such output of a stage that takes the
+state or an input. A `ForwardDiff.value` inside a component hides a dependence that
+nothing can name. A partial that is not finite ends the step as `NonfinitePartial`, as
+from `norm(v)` at rest.
+
+A step's length is proposed, shaped and tested as under [`BS3`](@ref), against the same
+scale `abstol + reltol·max(|xₙ|, |xₙ₊₁|)`, and the first step after `init!` is estimated
+as `BS3`'s is. Equal tolerances do not give two methods equal errors.
+
+A step can pass over the whole transient of a fast state. Its end is right, but a
+[localized](@ref g-localized) event does not see an overshoot that rises and returns
+inside it. Give such a model a shorter `h_max`.
+
+A `Model` at a `Dual` takes the steps of its `Float64` twin, since the error test reads the
+values alone. The error of its partials falls with the square of the step. On the stiff
+models measured it stayed within `reltol` of each partial at the default tolerance, and
+reached 150 times that at `reltol = 1e-6`.
+
+The method does not suit a [paced](@ref g-pacing) run, whose work per second it
+bounds only by `1 / h_min` steps.
+
+`abstol` is in the units of the state and has no universal value. A state
+whose meaningful scale is far below `1e-6` integrates with no error control
+under the default, so such a model sets its own `abstol`.
+
+A tolerance that is not a positive finite real is refused as
+`ArgumentInvalid`.
+
+# Keywords
+
+- `reltol`: the relative tolerance, dimensionless.
+- `abstol`: the absolute tolerance, in the state's units.
+
+See also [`BS3`](@ref), [`DP5`](@ref), [`linearize`](@ref).
+"""
+struct Rodas5P <: AbstractAlgorithm
+    reltol::Float64
+    abstol::Float64
+    function Rodas5P(reltol::Real, abstol::Real)
+        _check_tolerances(:Rodas5P, reltol, abstol)
+        new(Float64(reltol), Float64(abstol))
+    end
+end
+Rodas5P(; reltol::Real = 1e-3, abstol::Real = 1e-6) = Rodas5P(reltol, abstol)
+
 """Throw one `ArgumentInvalid` for each tolerance of `method` that is not a positive finite real."""
 function _check_tolerances(method::Symbol, reltol::Real, abstol::Real)
     diags = Diagnostic[]
@@ -490,11 +555,12 @@ proposes(::RK4) = false
 proposes(::Heun) = false
 proposes(::BS3) = true
 proposes(::DP5) = true
+proposes(::Rodas5P) = true
 
 # The token prints by its bare name, so a trace header or a mismatch message
 # reads the same from any module. `==` and `hash` are the field-wise fallbacks.
 Base.show(io::IO, algorithm::Union{RK4,Heun}) = print(io, nameof(typeof(algorithm)), "()")
-Base.show(io::IO, algorithm::Union{BS3,DP5}) =
+Base.show(io::IO, algorithm::Union{BS3,DP5,Rodas5P}) =
     print(io, nameof(typeof(algorithm)), "(reltol = ", repr(algorithm.reltol),
           ", abstol = ", repr(algorithm.abstol), ")")
 
@@ -591,8 +657,8 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
   absent. A fixed-step method leaves it unused, and so does a model with no continuous
   state.
 - `algorithm`: the integration method, [`RK4`](@ref), [`Heun`](@ref),
-  [`BS3`](@ref) or [`DP5`](@ref), bound to the state [buffer](@ref g-buffer)
-  when the `Model` is built.
+  [`BS3`](@ref), [`DP5`](@ref) or [`Rodas5P`](@ref), bound to the state
+  [buffer](@ref g-buffer) when the `Model` is built.
 - `firing_budget`: how many times one event may fire at one
   [boundary](@ref g-boundary), an integer of at least 1.
 - `localization_reltol`: the bracket width at which event localization stops, a
@@ -635,7 +701,7 @@ function Deployment(build::Build; h_max = nothing, Δt_base = nothing, h_min = n
     diags = Diagnostic[]
     algorithm isa AbstractAlgorithm ||
         push!(diags, _parameter_range(:algorithm, algorithm,
-            "must be an algorithm — `RK4()`, `Heun()`, `BS3()` or `DP5()`", "§10.2"))
+            "must be an algorithm — `RK4()`, `Heun()`, `BS3()`, `DP5()` or `Rodas5P()`", "§10.2"))
     _is_count(firing_budget) ||
         push!(diags, _parameter_range(:firing_budget, firing_budget,
             "must be an integer ≥ 1 within `Int`", "§10.6"))
@@ -663,13 +729,38 @@ function Deployment(build::Build; h_max = nothing, Δt_base = nothing, h_min = n
     bound = bind_schedule(build, Δt_base, h_max, h_min, h_max_start, proposing, diags)
     # One throw per call (§9.1, D-229).
     refuse_any(diags)
-    # No diagnostic is a deployment warning, so the list is empty (§9.2, D-250,
-    # D-484, D-485).
+    raised_warnings = algorithm isa Rodas5P ? _frozen_outputs(build, algorithm) : Diagnostic[]
+    for warning in raised_warnings
+        @warn logline(warning)
+    end
     abstol = localization_abstol === nothing ? nothing : Float64(localization_abstol)
     reltol = abstol === nothing ? Float64(something(localization_reltol, 1e-6)) : nothing
     Deployment(build, bound.h_max, bound.Δt_base, bound.h_min, bound.h_max_start, algorithm,
                Int(firing_budget), reltol, abstol, Int(localization_budget), Int(attempt_budget),
-               bound.schedule, Diagnostic[])
+               bound.schedule, raised_warnings)
+end
+
+# Design: §8.2, §10.2, §14.10.
+# The declared contract alone says it, so it derives no activation.
+"""
+A `FrozenOutput` for each port of a continuous component with a real leaf that follows no
+scalar, from a stage whose bundle holds the state or an input.
+"""
+function _frozen_outputs(build::Build, algorithm::AbstractAlgorithm)
+    diags = Diagnostic[]
+    for (entry, ports) in zip(build.structure.components, build.outputs.components)
+        entry.tier === CONTINUOUS || continue
+        seeded = contract_at(entry.declared.outs, entry.tier, ServiceDual)
+        for (stage, names) in ((y_state, ports.stage1), (y_feedthrough, ports.stage2))
+            any(in((:x, :u)), bundle_names(stage, entry.declared, entry.tier, ())) || continue
+            for port in names
+                any(L -> L <: AbstractFloat, cell_types(seeded[port])) &&
+                    push!(diags, FrozenOutput(path = entry.path, port = port, stage = nameof(stage),
+                                              method = nameof(typeof(algorithm))))
+            end
+        end
+    end
+    diags
 end
 
 # Design: §9.2, D-254.
@@ -694,14 +785,15 @@ Base.hash(deployment::Deployment, seed::UInt) =
                 hash(deployment.algorithm, hash(deployment.h_max_start, hash(deployment.h_min,
                     hash(deployment.Δt_base, hash(deployment.h_max, seed)))))))))))
 
-# Design: §9.2, D-250, D-485.
+# Design: §9.2, §10.2, D-250, D-485.
 """
     warnings(deployment::Deployment) -> Vector{Diagnostic}
 
 Return the warnings the deployment's construction raised.
 
-No construction raises a warning today, so the list is empty, and the
-constructor logs nothing.
+Under [`Rodas5P`](@ref) it holds a `FrozenOutput` for each output that hides a dependence
+from the method's Jacobian. Under every other method it is empty. The constructor logs
+each warning once.
 For a build's, a model's or a simulation's list, see the other methods of
 `warnings`.
 """

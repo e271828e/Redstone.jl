@@ -2771,7 +2771,7 @@ function build_dual_sweep()
         # among them: a new one is classified here on purpose, by raising the
         # count. A parametric fixture such as `BareRoster{U}` is a `UnionAll`
         # the sweep never sees, so it adds none.
-        @test length(skipped) == 64
+        @test length(skipped) == 69
     end
 end
 

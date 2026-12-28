@@ -358,6 +358,7 @@ function argument_refusals()
      () -> run!(opened(); t_end = -1.0), () -> run!(opened(); ignore_stop_requests = :foo),
      () -> Absolute(0.02), () -> Absolute(1//50, 0.5), () -> Absolute(big(1)//big(2)^70),
      () -> Relative(big(2)^70), () -> Relative(0.5), () -> BS3(; abstol = Inf), () -> DP5(; abstol = Inf),
+     () -> Rodas5P(; abstol = Inf),
      () -> step!(opened(); steps = 1, t_plus = 0.1), () -> step!(opened(); steps = 0),
      () -> step!(opened(); t_plus = -1.0), () -> step!(opened(); t_until = -1.0),
      () -> init!(fresh(), initial; land_at = NaN), () -> init!(fresh(), initial; land_at = "x"),
@@ -651,6 +652,7 @@ function diagnostics_kind_set()
             AlreadyAttached(device = "Pad", incumbent = "device 1 (Pad)", binding = "Enumerated"),
             ClaimConflict(face = :a, device = "Pad", incumbent = "device 1 (Pad)"),
             EmptyGreedyClaim(device = "device 2 (Pad)", binding = "GreedyPlus"),
+            FrozenOutput(path = "a/b", port = :y, stage = :y_feedthrough, method = :Rodas5P),
             ConditionResolution(path = "a", field = :u, reason = :assembly_path, origin = "set"),
             ConditionResolution(field = :q, reason = :unexported_face, candidates = [:a],
                                 origin = "set"),
@@ -815,6 +817,7 @@ function diagnostics_kind_set()
             ReplayUnknownFace(position = 7, t = 0.1, writer = "harness"),
             # §13.4's runtime species, the kinds a `StepError` carries as its cause
             NonfiniteState(path = "a/b", leaf = "v[2]", value = NaN, t = 0.14),
+            NonfinitePartial(path = "a/b", leaf = "v[2]", value = NaN, t = 0.14),
             NonfiniteState(path = "a/b", leaf = "x", value = NaN, t = 0.14),
             ClockLimit(reason = :resolution, t = 1e15, instant = 10^15 + 1//20),
             ClockLimit(reason = :range, t = 0.0, instant = big(2)^63),
@@ -847,7 +850,7 @@ function diagnostics_kind_set()
 
         # Appendix C's severity column, as the list it is: every other kind is an
         # error, so a kind added on the wrong side of the line fails here.
-        warning_kinds = Set{DataType}([EmptyFaceSelection, EmptyGreedyClaim,
+        warning_kinds = Set{DataType}([EmptyFaceSelection, EmptyGreedyClaim, FrozenOutput,
                                       TrimCommitEvents, TrimCommitResiduals, TrimCommitChecks,
                                       MalformedDatum, OutOfClaimEntry, ClaimedFaceEntry,
                                       EntryTypeMismatch, ChatteringBudget, FiringBudget, StepFloor,
@@ -2091,7 +2094,7 @@ function diagnostics_kind_set()
         rendered = refusal(() -> run!(opened(); ignore_stop_requests = "nope"))
         @test startswith(rendered, "`ignore_stop_requests` must be `:all` or an iterable")
         @test occursin("got \"nope\"", rendered)
-        for (method, name) in ((BS3, "BS3"), (DP5, "DP5"))
+        for (method, name) in ((BS3, "BS3"), (DP5, "DP5"), (Rodas5P, "Rodas5P"))
             rendered = refusal(() -> method(; reltol = -1.0))
             @test startswith(rendered, "`reltol` must be a positive finite real, a tolerance of `$name`")
             @test occursin("got -1.0", rendered)

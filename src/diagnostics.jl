@@ -242,6 +242,8 @@ _phase_text(cursor::CursorFrame) =
                                                          "integration stage $(cursor.index)",
                                           cursor.attempt > 1 ? " in attempt $(cursor.attempt)" : "") :
     cursor.phase === :start      ? "starting estimate, evaluation $(cursor.index)" :
+    cursor.phase === :jacobian   ? string("Jacobian", cursor.index == 0 ? "" : ", evaluation $(cursor.index)",
+                                          cursor.attempt > 1 ? " in attempt $(cursor.attempt)" : "") :
     cursor.phase === :arrival    ? "arrival sweep" :
     cursor.phase === :validation ? "θ = 0 validation" :
     cursor.phase === :trial      ? "localization trial $(cursor.index)" :
@@ -326,6 +328,26 @@ message(d::NonfiniteState) = string(
     _at_path(d.path), ": state leaf `", d.leaf, "` is ",
     d.value, " at t = ", d.t, ", the end of a substep — the model diverged; replay to the ",
     "step's start and step! to inspect it")
+
+# Design: §10.2, §13.4.
+"""
+A partial derivative that is not finite in the Jacobian an implicit method takes at an
+attempt's start, where the state and its derivative are finite. The leaf is the state
+whose derivative has it, since one such partial makes others of the same derivative
+`NaN` too. Thrown as `NonfiniteState` is.
+"""
+@diagnostic struct NonfinitePartial <: Diagnostic
+    path::String
+    leaf::String     # as `NonfiniteState`'s
+    value::Any       # the offending value: NaN, Inf or -Inf
+    t::Float64       # the time the attempt starts at
+end
+message(d::NonfinitePartial) = string(
+    _at_path(d.path), ": the derivative of state leaf `", d.leaf, "` has a partial of ", d.value,
+    " over the state at t = ", d.t, " — its value there is finite, but `Dual`s give it no finite ",
+    "slope, as with `sqrt(x)` or `norm(x)` at zero, and an implicit method solves with that slope; write the ",
+    "function so that it is smooth there, start away from that point, or take an explicit method ",
+    "(§10.2)")
 
 # Design: §10.5, §13.4, D-572.
 """
@@ -1634,6 +1656,24 @@ end
 message(d::EmptyGreedyClaim) =
     "$(d.device) under $(d.binding) staked the empty remainder — every root input face is " *
     "already claimed (§11.6)"
+
+# Design: §10.2, §14.10.
+"""
+A real leaf of a continuous output that never carries partials, from a stage that takes
+the state or an input, under a method that solves with the state's Jacobian. A dependence
+through it reads as zero there.
+"""
+@diagnostic struct FrozenOutput <: Warning
+    path::String
+    port::Symbol
+    stage::Symbol     # :y_state | :y_feedthrough
+    method::Symbol
+end
+message(d::FrozenOutput) =
+    "$(_at_port(d.path, d.port)): `$(d.stage)` takes the state or an input, and this output never " *
+    "carries partials, so `$(d.method)` reads as zero any dependence through it — where the state " *
+    "drives it on a fast path the steps shorten or the run goes wrong without a sign; drop the " *
+    "`Pinned`, or ignore this where the output changes at events alone (§10.2)"
 
 # --- the runtime channel's kinds (§11.8, §13.2, Appendix C) --------------------
 

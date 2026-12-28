@@ -74,6 +74,7 @@ RK4
 Heun
 BS3
 DP5
+Rodas5P
 Model
 StepHooks
 NoHooks

@@ -10,11 +10,11 @@
 # forwarded. Per attempt it keeps the start's clock, the length, the verdict, the
 # controller's memory before and after, and the proposal after, all values. Past
 # 10 000 attempts it throws, so a step loop that never ends fails its test.
-struct Watched{A<:Union{BS3,DP5}} <: AbstractAlgorithm
+struct Watched{A<:Union{BS3,DP5,Rodas5P}} <: AbstractAlgorithm
     inner::A
 end
 Watched() = Watched(BS3())
-struct WatchedStepper{S<:RKStepper} <: AbstractStepper
+struct WatchedStepper{S<:RungeKuttaStepper} <: AbstractStepper
     inner::S
     attempts::Vector{NTuple{6,Any}}
 end

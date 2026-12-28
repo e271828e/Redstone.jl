@@ -21,8 +21,8 @@ fields hold the state.
 - `prior`: the event [priors](@ref g-prior).
 - `stepper`: what the integration method carries from one step to the next,
   such as its next step's length, and `nothing` for a method that carries
-  nothing, `RK4()` and `Heun()` among them. Under [`BS3`](@ref) and
-  [`DP5`](@ref) it is the proposal and the controller's memory, two `Float64`s.
+  nothing, `RK4()` and `Heun()` among them. Under [`BS3`](@ref), [`DP5`](@ref) and
+  [`Rodas5P`](@ref) it is the proposal and the controller's memory, two `Float64`s.
 - `t` and `t₀`: the clock's time and origin, the origin exact.
 - `deployment`: the [`Deployment`](@ref), compared as a value on restore, and
   through it the build, whose [fingerprint](@ref g-fingerprint) is compared with

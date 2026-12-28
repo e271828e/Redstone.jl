@@ -11,7 +11,7 @@ const LIMIT = 100    # ms, from `design/rules/code_rules.md`
 const SETUP = raw"""
 using LinearAlgebra, Redstone, StaticArrays
 import Redstone: AbstractBinding, AbstractComponent, AbstractDevice, Absolute, BS3, DP5, Deployment, Group, Heun, Library,
-    Model, Simulation, StateEvent, TrimProblem, at, attach!, binding, build, checkpoint, claims, combine, descriptor,
+    Model, Rodas5P, Simulation, StateEvent, TrimProblem, at, attach!, binding, build, checkpoint, claims, combine, descriptor,
     detach!, gather, get_deriv, get_input, get_mode, get_output, get_state, init!, input_wires, is_input,
     is_output, linearize, local_wires, loop, m_init, map_input, map_output, output_wires, pace!, pause!, reads,
     replay!, restore!, resume!, run!, running, s_init, s_update, sample_times, series, set, signal, stage!,
@@ -120,6 +120,7 @@ const CALLS = [
     "descriptor of a deployment" => "descriptor(Deployment(model(); h_max = 1//100))",
     "BS3" => "s = simulation(algorithm = BS3()); init!(s, condition()); run!(s; t_end = 0.3)",
     "DP5" => "s = simulation(algorithm = DP5()); init!(s, condition()); run!(s; t_end = 0.3)",
+    "Rodas5P" => "s = simulation(algorithm = Rodas5P()); init!(s, condition()); run!(s; t_end = 0.3)",
     "h_max_start" => "s = simulation(h_max_start = 1//1000, algorithm = BS3()); init!(s, condition()); run!(s; t_end = 0.3)",
     "Heun" => "s = simulation(algorithm = Heun()); init!(s, condition()); run!(s; t_end = 0.3)",
     "land_at" => "init!(sim, condition(); land_at = 0:0.1:0.3); run!(sim; t_end = 0.3)",

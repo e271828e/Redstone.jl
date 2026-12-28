@@ -1,8 +1,8 @@
-# The stepper seam (§10.2, §10.4, D-017, D-442, D-449, D-452) and the one
-# explicit Runge–Kutta stepper that `RK4`, `Heun`, `BS3` and `DP5` bind to, each by
-# its tableau. A backend is the token `deployment.jl` records and the stepper it
-# binds to here at `Model` construction. The Model's side of the
-# seam is `integrate_substep!` in `model.jl`.
+# The stepper seam (§10.2, §10.4, D-017, D-442, D-449, D-452), what every Runge–Kutta
+# backend shares, and the one explicit stepper that `RK4`, `Heun`, `BS3` and `DP5` bind
+# to, each by its tableau. A backend is the token `deployment.jl` records and the stepper
+# it binds to here at `Model` construction. The Model's side of the seam is
+# `integrate_substep!` in `model.jl`, and the implicit stepper is `rosenbrock.jl`'s.
 
 abstract type AbstractStepper end
 
@@ -78,7 +78,7 @@ function restore_stepper! end
 """Put the backend's carried state back as it was bound."""
 function reset_stepper! end
 
-# --- the explicit Runge–Kutta methods (§10.2, D-442, D-461) ---------------------
+# --- the Runge–Kutta methods (§10.2, D-442, D-461) ------------------------------
 
 # Design: §10.2, D-442, D-461, D-589.
 # Only generators read these, at compile time, and a generator calls only
@@ -106,14 +106,55 @@ _tableau(::Type{DP5}) = (c = (0, 1 / 5, 3 / 10, 4 / 5, 8 / 9, 1, 1),
                          d = (-12715105075 / 11282082432, 0, 87487479700 / 32700410799,
                               -10690763975 / 1880347072, 701980252875 / 199316789632,
                               -1453857185 / 822651844, 69997945 / 29380423))
+# Steinebach's Rosenbrock method 5(4), BIT Numerical Mathematics 63:27, 2023. Its stages
+# carry the step's length and solve, with a row of `d` for each power of the dense output,
+# `(I/(hγ) − J)·kᵢ = f(t + cᵢh, x₀ + Σⱼ aᵢⱼkⱼ) + Σⱼ gᵢⱼkⱼ/h + h·c_tᵢ·∂f/∂t`.
+_tableau(::Type{Rodas5P}) =
+    (γ = 0.21193756319429014,
+     c = (0, 0.6358126895828704, 0.4095798393397535, 0.9769306725060716, 0.4288403609558664, 1, 1, 1),
+     a = ((), (3.0,), (2.849394379747939, 0.45842242204463923),
+          (-6.954028509809101, 2.489845061869568, -10.358996098473584),
+          (2.8029986275628964, 0.5072464736228206, -0.3988312541770524, -0.04721187230404641),
+          (-7.502846399306121, 2.561846144803919, -11.627539656261098, -0.18268767659942256,
+           0.030198172008377946),
+          (-7.502846399306121, 2.561846144803919, -11.627539656261098, -0.18268767659942256,
+           0.030198172008377946, 1),
+          (-7.502846399306121, 2.561846144803919, -11.627539656261098, -0.18268767659942256,
+           0.030198172008377946, 1, 1)),
+     g = ((), (-14.155112264123755,), (-17.97296035885952, -2.859693295451294),
+          (147.12150275711716, -1.41221402718213, 71.68940251302358),
+          (165.43517024871676, -0.4592823456491126, 42.90938336958603, -5.961986721573306),
+          (24.854864614690072, -3.0009227002832186, 47.4931110020768, 5.5814197821558125,
+           -0.6610691825249471),
+          (30.91273214028599, -3.1208243349937974, 77.79954646070892, 34.28646028294783,
+           -19.097331116725623, -28.087943162872662),
+          (37.80277123390563, -3.2571969029072276, 112.26918849496327, 66.9347231244047,
+           -40.06618937091002, -54.66780262877968, -9.48861652309627)),
+     c_t = (0.21193756319429014, -0.42387512638858027, -0.3384627126235924, 1.8046452872882734,
+            2.325825639765069, 0, 0, 0),
+     b = (-7.502846399306121, 2.561846144803919, -11.627539656261098, -0.18268767659942256,
+          0.030198172008377946, 1, 1, 1), scale = 1,
+     e = (0, 0, 0, 0, 0, 0, 0, 1),
+     d = ((25.948786856663858, -2.5579724845846235, 10.433815404888879, -2.3679251022685204,
+           0.524948541321073, 1.1241088310450404, 0.4272876194431874, -0.17202221070155493),
+          (-9.91568850695171, -0.9689944594115154, 3.0438037242978453, -24.495224566215796,
+           20.176138334709044, 15.98066361424651, -6.789040303419874, -6.710236069923372),
+          (11.419903575922262, 2.8879645146136994, 72.92137995996029, 80.12511834622643,
+           -52.072871366152654, -59.78993625266729, -0.15582684282751913, 4.883087185713722)))
 
 # Design: §10.2, D-461, D-589.
 """
-An embedded pair's `order`, the higher of its two, and the gains of its control
-on the step's error, `pi_error`, and on the last accepted step's, `pi_memory`.
+An embedded pair's `order`, the higher of its two, its control's gains on the step's error and
+on the last accepted one's, and the attempt from which a rejection shrinks the step the most.
 """
-_control_constants(::Type{BS3}) = (order = 3, pi_error = 0.7 / 3, pi_memory = 0.4 / 3)
-_control_constants(::Type{DP5}) = (order = 5, pi_error = 0.17, pi_memory = 0.04)
+_control_constants(::Type{BS3}) =
+    (order = 3, pi_error = 0.7 / 3, pi_memory = 0.4 / 3, strongest_from = typemax(Int))
+_control_constants(::Type{DP5}) =
+    (order = 5, pi_error = 0.17, pi_memory = 0.04, strongest_from = typemax(Int))
+# After a tick a stiff method's error hardly falls until the step resolves the fast state,
+# so its estimate alone would spend the attempt budget.
+_control_constants(::Type{Rodas5P}) =
+    (order = 5, pi_error = 0.7 / 5, pi_memory = 0.4 / 5, strongest_from = 2)
 
 # Design: §10.2, §14.10, D-461, D-589, D-590.
 # These and each method's gains are OrdinaryDiffEq's defaults. Two departures take
@@ -140,8 +181,26 @@ mutable struct StepController
     memory::Float64
 end
 
-"""The stepper of the method `A`, `control` a `StepController` or `nothing` under fixed steps."""
-struct RKStepper{A,T,S,C<:Union{Nothing,StepController}} <: AbstractStepper
+"""
+A stepper of the method `A` with `S` stages, in the fields `x₀`, `k`, `xnext` and
+`control`, a `StepController` or `nothing` under fixed steps.
+"""
+abstract type RungeKuttaStepper{A,T,S} <: AbstractStepper end
+
+end_point(stepper::RungeKuttaStepper) = stepper.xnext
+
+propose((; control)::RungeKuttaStepper) = control === nothing ? nothing : control.proposal
+checkpoint_stepper((; control)::RungeKuttaStepper) =
+    control === nothing ? nothing : (control.proposal, control.memory)
+function restore_stepper!((; control)::RungeKuttaStepper, carried)
+    control === nothing || ((control.proposal, control.memory) = carried)
+    nothing
+end
+reset_stepper!(stepper::RungeKuttaStepper) = restore_stepper!(stepper, (Inf, 0.0))
+discontinuity!((; control)::RungeKuttaStepper) = (control === nothing || (control.memory = 0.0); nothing)
+
+"""The stepper of the explicit method `A`."""
+struct RKStepper{A,T,S,C<:Union{Nothing,StepController}} <: RungeKuttaStepper{A,T,S}
     x₀::Vector{T}
     k::NTuple{S,Vector{T}}
     xnext::Vector{T}
@@ -160,17 +219,6 @@ bind_stepper(algorithm::A, ::Deployment, executor::Executor{T}) where {A<:Union{
     RKStepper{A}(T, length(executor.xbuf), StepController(algorithm.reltol, algorithm.abstol, Inf, 0.0))
 
 start_point(stepper::RKStepper) = (stepper.x₀, first(stepper.k))
-end_point(stepper::RKStepper) = stepper.xnext
-
-propose((; control)::RKStepper) = control === nothing ? nothing : control.proposal
-checkpoint_stepper((; control)::RKStepper) =
-    control === nothing ? nothing : (control.proposal, control.memory)
-function restore_stepper!((; control)::RKStepper, carried)
-    control === nothing || ((control.proposal, control.memory) = carried)
-    nothing
-end
-reset_stepper!(stepper::RKStepper) = restore_stepper!(stepper, (Inf, 0.0))
-discontinuity!((; control)::RKStepper) = (control === nothing || (control.memory = 0.0); nothing)
 
 """The sum of the stages `k` at `i` under `weights`, the zero ones left out."""
 function _stage_sum(weights, value = identity)
@@ -214,14 +262,18 @@ end
         copyto!(x₀, x)
         evaluate!(model); copyto!(k[1], ẋ)
         $(stages...)
-        $(e === nothing ? true : :(_decide!(stepper, _seconds(h), _scaled_error(stepper, _seconds(h)))))
+        $(e === nothing ? true : :(_decide!(stepper, _seconds(h), _scaled_error(stepper, _seconds(h)),
+                                                 model.executor.cursor.attempt)))
     end
 end
 
 # Design: §14.10, D-461.
 # Over the values alone. `max` keeps a `NaN`.
-"""The largest error estimate of the last attempt over its scale, `Inf` past a nonfinite state."""
-@generated function _scaled_error(stepper::RKStepper{A}, h::Float64) where {A}
+"""
+The largest error estimate of the last attempt over its scale, `Inf` past a nonfinite
+state. `h` is what the weights of the stages leave out, the step's length or 1.
+"""
+@generated function _scaled_error(stepper::RungeKuttaStepper{A}, h::Float64) where {A}
     quote
         (; x₀, k, xnext, control) = stepper
         scaled_error = 0.0
@@ -237,12 +289,15 @@ end
 end
 
 # Design: §10.2, D-461, D-589.
-"""Accept or reject the attempt of length `h`, and set the next proposal."""
-function _decide!(stepper::RKStepper{A}, h::Float64, scaled_error::Float64) where {A}
+"""
+Accept or reject the attempt of length `h`, the step's `attempt`-th, and set the next
+proposal.
+"""
+function _decide!(stepper::RungeKuttaStepper{A}, h::Float64, scaled_error::Float64, attempt::Int) where {A}
     control = stepper.control
-    (; order, pi_error, pi_memory) = _control_constants(A)
+    (; order, pi_error, pi_memory, strongest_from) = _control_constants(A)
     if !isfinite(scaled_error) || scaled_error > 1
-        shrink = isfinite(scaled_error) ?
+        shrink = isfinite(scaled_error) && attempt < strongest_from ?
                  max(STEP_STRONGEST, STEP_SAFETY * scaled_error^(-1 / order)) : STEP_STRONGEST
         control.proposal = h * shrink
         return false
@@ -258,12 +313,12 @@ end
 # Hairer's estimate, with a least scale of `abstol/reltol` for his fixed times. Where the
 # start's derivative is not finite it proposes zero, and the floor's attempt reports it.
 # Where only the probe's is not, it takes the bound of MATLAB's `ode23`.
-function start!(stepper::RKStepper{A,T,S,StepController}, model::Model, reach::Float64,
-                h_limit::Float64) where {A,T,S}
-    (; x₀, k, control) = stepper
-    (; reltol, abstol) = control
+function start!(stepper::RungeKuttaStepper{A}, model::Model, reach::Float64, h_limit::Float64) where {A}
+    (x₀, k₁) = start_point(stepper)
+    (; control) = stepper
+    (; reltol, abstol) = control::StepController
     x, ẋ, clock = model.executor.xbuf, model.executor.ẋbuf, model.executor.clock
-    k₁, order = first(k), _control_constants(A).order
+    order = _control_constants(A).order
     copyto!(x₀, x)
     evaluate!(model); copyto!(k₁, ẋ)
     rate = slope = 0.0

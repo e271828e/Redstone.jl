@@ -39,9 +39,9 @@ function loop_workload()
     state(sim, "plant")
     series(sim, reads(y = get_output("plant")))
     restore!(sim, checkpoint(sim))
-    # `foreach` keeps each element's type, where a loop over four types infers none.
+    # `foreach` keeps each element's type, where a loop over their types infers none.
     foreach(((algorithm = BS3(),), (h_min = 1//10^6, algorithm = BS3()), (algorithm = DP5(),),
-             (algorithm = Heun(),))) do keywords
+             (algorithm = Heun(),), (algorithm = Rodas5P(),))) do keywords
         other = Simulation(loop_build; h_max = 1//1000, keywords...)
         init!(other, set(u = (disturbance = 0.0,)))
         step!(other)

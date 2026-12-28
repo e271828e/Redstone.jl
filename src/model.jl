@@ -892,19 +892,22 @@ end
 # Thrown as a fail-fast `DiagnosticError`, which `_species` unwraps into the
 # `StepError`'s `cause`.
 @noinline function _nonfinite(model::Model, x::Vector, flat_index::Int)
-    executor = model.executor
-    xblocks = executor.act.layout.xblocks
+    (path, leaf) = _name_state_leaf!(model, flat_index)
+    refuse(NonfiniteState(; path, leaf, value = x[flat_index], t = _seconds(model.executor.clock.t)))
+end
+
+# The phase and the attempt stay, but a check is the framework's own act between two
+# stages, so it has no function and no ordinal.
+"""The path and the leaf of the state's scalar `flat_index`, for a check the cursor then names."""
+function _name_state_leaf!(model::Model, flat_index::Int)
+    (; cursor, act) = model.executor
+    xblocks = act.layout.xblocks
     owner = findfirst(b -> flat_index in b, xblocks)::Int
-    cursor = executor.cursor                  # the phase and the attempt stay the integrate's, but
-    cursor.comp = owner; cursor.fn = FN_NONE  # the sweep is the framework's own act between the
-    cursor.index = 0                          # stages and the commit — no stage, so no ordinal
-    declared = executor.act.decls[owner].x
+    cursor.comp, cursor.fn, cursor.index = owner, FN_NONE, 0
+    declared = act.decls[owner].x
     x_leaf_names = _leaf_names!(String[], typeof(declared), declared isa NamedTuple ? "" : "x")
-    refuse(NonfiniteState(
-        path = model.deployment.build.structure.components[owner].path,
-        leaf = x_leaf_names[flat_index - first(xblocks[owner]) + 1],
-        value = x[flat_index],
-        t = _seconds(executor.clock.t)))
+    model.deployment.build.structure.components[owner].path,
+        x_leaf_names[flat_index - first(xblocks[owner]) + 1]
 end
 
 # Design: §9.2, §11.8, D-250.
