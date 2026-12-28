@@ -819,7 +819,16 @@ function test_first_step()
             @test started((t, x) -> 0.0, 1.0, algorithm) === 1e3
             @test started(square, 1.0, algorithm; h_limit = 1e-5) === 1e-5
         end
-        # The largest over the state decides: Kepler's start has a scale of 1e-3 for a
+        # The largest over the state decides, whichever state holds it. One moves at 50
+        # over a scale of 1, and the other, at rest, is driven at 1e4 a second.
+        for (algorithm, order) in methods, order_of_states in ((:a, :b), (:b, :a))
+            flows = (; a = Flow((t, x) -> 50.0, 1.0), b = Flow((t, x) -> 1e4 * t, 1.0))
+            model = Model(Group(flows[order_of_states]); h_max = 1000, algorithm)
+            init!(model)
+            start!(model.stepper, model, 1e-3, 1e3)
+            @test propose(model.stepper) ≈ min(1 / 50, (0.01 * (1e-6 + 1e-3) / 1e4)^(1 / order)) rtol = 1e-9
+        end
+        # Kepler's start has a scale of 1e-3 for a
         # speed at zero, and an acceleration of 25.
         for algorithm in (BS3(reltol = 1e-6, abstol = 1e-9), DP5(reltol = 1e-6, abstol = 1e-9))
             sim = Simulation(single(Kepler()); h_max = 2, h_min = 1//2^40, algorithm = Watched(algorithm))
