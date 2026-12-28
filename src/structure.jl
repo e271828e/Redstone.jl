@@ -81,16 +81,17 @@ A `Structure` holds these fields.
 
 - `components`: one entry per [primitive](@ref g-primitive), in the order the
   build walks the tree.
+- `levels`: one entry per [assembly](@ref g-assembly), in pre-order with the
+  root first, holding its children, its input and output faces and the wires it
+  declares.
 - `anchors`: one entry per [`Absolute`](@ref) declaration, the exact `(Δt, τ)`
   pair (period and offset in rational seconds) with the declaring
   [scope](@ref g-rate-scope) and key.
-- `scopes`: one entry per [assembly](@ref g-assembly) a `sample_times` key
-  names, with its path, the key, the `sample_times` entries met on the way down
-  to it and the timing the build derived for it.
+- `scopes`: one entry per assembly a `sample_times` key names, with its path,
+  the key, the `sample_times` entries met on the way down to it and the timing
+  the build derived for it.
 - `root_inputs`: the [root inputs](@ref g-root-input), in order.
 - `root_types`: the types the wire check fixed for the root inputs, in order.
-- `levels`: one entry per assembly, in pre-order with the root first, holding
-  its children, its input and output faces and the wires it declares.
 
 A primitive root's `levels` entry has no children, no faces and no wires.
 
@@ -99,17 +100,17 @@ the wires by the [face](@ref g-face) each one feeds.
 """
 struct Structure
     components::Vector{ComponentEntry}     # in walk order; the index is `ci` everywhere
+    levels::Vector{LevelEntry}             # one per assembly, in walk pre-order, the root first (D-555)
     anchors::Vector{Anchor}                # anchors 1…K
     scopes::Vector{RateScope}              # one row per keyed assembly, in walk order
     root_inputs::Vector{Symbol}            # root input faces, in order
     root_types::Vector{Type}               # per root input: the type the wire pass fixed (D-236, D-261)
-    levels::Vector{LevelEntry}             # one per assembly, in walk pre-order, the root first (D-555)
     component_index::Dict{String,Int}      # path => its place in `components`
     level_index::Dict{String,Int}          # path => its place in `levels`
     feeds::Dict{Hop,Hop}                   # consumer => producer, every level's wires: one level alone wires a hop (D-207)
 end
 
-Structure() = Structure(ComponentEntry[], Anchor[], RateScope[], Symbol[], Type[], LevelEntry[],
+Structure() = Structure(ComponentEntry[], LevelEntry[], Anchor[], RateScope[], Symbol[], Type[],
                         Dict{String,Int}(), Dict{String,Int}(), Dict{Hop,Hop}())
 
 """The index of the primitive at `path`, `nothing` where no primitive stands there."""
