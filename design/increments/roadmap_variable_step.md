@@ -532,7 +532,7 @@ stepper behind the same seam (added 2026-11-15).
 
 Since 2026-12-22 Dormand–Prince 5(4) is wanted. It is an item of the work
 order in `design/pending.md`, before the first release, and its rulings are
-`design/increments/20261222_dp5/notes_dp5.md`.
+`design/increments/20261222_dp5/notes_dp5.md`. It landed on 2026-12-28 (D-589).
 
 ## Risks
 

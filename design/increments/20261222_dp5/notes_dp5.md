@@ -5,13 +5,14 @@ its audience and its shape on 2026-12-22. On 2026-12-27 two sessions read those 
 again after the frame's removal, and the user accepted the six points that came out of it.
 This file replaces the notes of 2026-12-22, whose text is at `76ca442b`.
 
-## State, 2026-12-27
+## State, 2026-12-28
 
 - On the branch `dp5`, with its worktree in `../Redstone.jl-worktrees/dp5`.
 - Prototyped, with chapter 3, its mutants run and its performance compared, at `e7ba3868`.
 - Reviewed cold at `a3ecb907`, with the gate green on both runs, 16424 assertions each. The six
-  findings are accepted, none of them a defect of `src/`. Their fixes are next, then the docs.
-- The spec and the log are untouched.
+  findings were accepted, none of them a defect of `src/`, and fixed as `87de3f18`.
+- The spec, the log (D-589) and the companions are written, on a branch that holds master at
+  `9f16627d`. The closing check is next.
 - The figures of the opening come from a scratch patch, `probes/scratch.patch`, against
   `76ca442b`. The probes that read `PLAIN_HERMITE` or `SCALED` need it.
 
@@ -103,8 +104,6 @@ Rejected on 2026-12-27, beyond what D-461 and D-582 reject already:
    `==`, and the power is an ulp away. The comparison becomes `≈`, as the line above it.
 2. `DP5`, with its tests, its docstring and the workload.
 3. Chapter 3 and its pins.
-
-The spec, the log and the companions follow, by step 6 of the pipeline.
 
 ## What the tests show
 
@@ -209,30 +208,11 @@ test gave two bad tolerances at once, and the fixes add it. `workload_without_dp
 `test_precompile.jl` runs the workload itself and cannot see what it leaves out. The `DP5` row of
 `design/tools/bench/first_session.jl` shows that cost.
 
-## What the docs owe
+## The docs
 
-- §10.2: the in-house backends, and the second audience in "the case for low order".
-  §10.4: the interpolant, and the width by ruling 7. The glossary's "interpolant". Appendix B.
-- The log: a new entry, with annotations on D-018, whose Rejected list holds
-  solver-matched interpolants, on D-461 and on D-582. Its divergence on the shrink after a rejection
-  extends to `DP5`, with 1/5. The entry cites OrdinaryDiffEq's constants, read in the depot at
-  `OrdinaryDiffEqLowOrderRK/Q09W3` and `OrdinaryDiffEqCore/EFb0b`. That `dopri5` has the same
-  ones was not confirmed.
-- The companions: `step_walkthrough.md` (lines 195 and 272, and section 5, whose two quoted blocks
-  hold `cbrt` and names that are gone), `time_quantities.md` (96 to 104, `BS3`'s figures on the tutorial's
-  flight), `localization_validation_walkthrough.md` (53 and 116 to 121) and
-  `store_at_rest_walkthrough.md` (373 to 376). Also `design/tools/gloss_table.md`, the
-  interpolant's row, and `roadmap_variable_step.md`, where the method is still wanted.
-- D-534 takes a pointer too, since it reasons from the generic Hermite.
-- `pending.md`: the estimate's bullet says that it covers both methods, with the root of the
-  method's order, and retires the starting bound and the docstrings' warnings. It no longer
-  owes the move from `cbrt` to a power. The shortened
-  step's says that the power is the order.
-- The user guide's bullet, on offline studies. `h_max` sets the default floor, 1 ms at
-  1000 s, so a long bound can meet `StepFloor` at a fast transient. The budget of
-  localizations is a step's, so long steps over frequent events spend it, and a shorter
-  `h_max` is the cure. When order 5 pays, and when a kinked model starves it. Regular
-  output is `land_at`, and the log is uneven without it.
+D-589 carries the rulings, with annotations on D-018, D-461, D-534 and D-582. The bullets of
+`pending.md` on the estimate, the shortened step and the user guide hold what is left. That
+`dopri5` has the same constants was not confirmed, so the entry cites OrdinaryDiffEq's.
 
 The inspector owes nothing. It reads the algorithm's `text` and `proposes` alone
 (`RedstoneInspector.jl/frontend/src/lib/timing.ts`).

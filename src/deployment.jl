@@ -387,7 +387,7 @@ struct BS3 <: AbstractAlgorithm
 end
 BS3(; reltol::Real = 1e-3, abstol::Real = 1e-6) = BS3(reltol, abstol)
 
-# Design: §10.2, §10.4, D-018, D-461, D-582.
+# Design: §10.2, §10.4, D-461, D-582, D-589.
 """
     DP5(; reltol = 1e-3, abstol = 1e-6) -> DP5
 

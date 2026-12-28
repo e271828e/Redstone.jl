@@ -585,6 +585,7 @@ were derived.
 | [D-586][d-586] | Ask Windows for a timer of 1 ms while a run lasts | ratified |
 | [D-587][d-587] | Default the step floor to a millionth of the step bound | ratified |
 | [D-588][d-588] | Record the waits whose sleep ended past the deadline | ratified |
+| [D-589][d-589] | Ship Dormand–Prince 5(4) as the second adaptive backend, for offline studies of smooth models | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -977,6 +978,9 @@ one extra harmless boundary.
 
 Annotation (2026-12-27): amended by [D-582][d-582]. The budget is a step's, and localization is
 off for the rest of the step.
+
+Annotation (2026-12-28): amended by [D-589][d-589]. A method above order 4 now exists, `DP5`, and it has an
+interpolant of its own. The rejection of solver-matched interpolants stands for the others.
 
 **Rejected.**
 - *Per-probe projection:* projection cost inside the root-finder loop, for
@@ -21205,6 +21209,9 @@ Annotation (2026-12-16): [D-534][d-534] adds `end_point`, the seam's eighth call
 which hands over the step's end and no derivative. The fourth stage as the
 arrival derivative stays rejected for the saving it brings.
 
+Annotation (2026-12-28): amended by [D-589][d-589]. Dormand–Prince 5(4) is the second adaptive backend, under this
+controller with its own order and gains. The roots are powers of the order, for `BS3` too.
+
 **Rejected.**
 - *Dormand–Prince 5(4) first:* its order is what a piecewise-smooth
   right-hand side starves, and its interpolant reopens [D-018][d-018]. It waits for
@@ -27011,6 +27018,9 @@ writes the derivative buffer. So the value the arrival evaluation leaves there
 outlives every trial, and a copy of it protects nothing while `dense!` keeps
 off the `Model`.
 
+Annotation (2026-12-28): `DP5`'s `dense!` reads the substep's stages too, which its stepper holds
+([D-589][d-589]). It never evaluates the `Model` either.
+
 **Rejected.**
 - *The stepper on the `Simulation`:* a `Model` steps without one, and its event
   times are the model's behaviour ([D-317][d-317]). A `ModelState` carries the
@@ -29626,6 +29636,10 @@ method, which would leave such a budget empty, and the bound on one frame's loca
 would grow with its steps. A step now outlives its `t*`, and no frame is left to bound. A
 fixed step takes at most `localization_budget + 1` substeps.
 
+Annotation (2026-12-28): amended by [D-589][d-589]. The width's cost was measured under `BS3` at its default
+tolerances. At a tight tolerance the width can bound the error, and the user then gives
+`localization_abstol`.
+
 **Rejected.**
 - *A fraction of `h_max`:* it locates coarsely under a long bound.
 - *An absolute width alone:* no default suits every model.
@@ -29878,6 +29892,75 @@ It also shows a timer that Windows grants and then ignores, which [D-586][d-586]
   zero in a run that never sleeps, however late its waits end.
 - *A warning at the run's end where most waits are oversleeps:* it needs a least number of waits
   and an exception for `margin = 0`, where every sleep ends past the deadline.
+
+### D-589 — Ship Dormand–Prince 5(4) as the second adaptive backend, for offline studies of smooth models
+
+**Status.** ratified
+
+**Position.** The second adaptive backend is `DP5(; reltol = 1e-3, abstol = 1e-6)`, the
+Dormand–Prince 5(4) pair under `BS3`'s step control. The bundled rulings:
+
+- The token, its refusals, the error test, the carried state and the discontinuity notice
+  are `BS3`'s, as [D-461][d-461] has them. The default tolerances are the same.
+- The order whose root the controller takes and its two gains are each method's own. `DP5` has
+  the order 5 and the gains 0.17 and 0.04. Every root is a power, `err^(-1/order)`, for `BS3`
+  too. The starting bound takes `reltol^(1/order)`.
+- `DP5` has a dense output of its own, the fourth-order extension of Hairer's `dopri5`. It is
+  the cubic Hermite plus a quartic term over the stages of the substep, whose weights are part of the
+  tableau.
+- The default localization width is the same under every method. It bounds the error that a
+  late event leaves in the state. A user whose tolerance is tighter than that error gives
+  `localization_abstol`.
+
+Amends [D-018][d-018], [D-461][d-461] and [D-582][d-582].
+
+**Spec.** [§10.2][s10-2], [§10.4][s10-4], [§12.6][s12-6], [Appendix B][sB], [Appendix C][sC], [Appendix D][sD]
+
+**Rationale.** [D-461][d-461] left this pair to wait for the offline study that wants it. The audience
+has a smooth continuous model, few or no ticks and a tight tolerance. The framework serves it beside
+its home domain, since its convenience on models of many components outweighs what the loop
+costs against a bare solver. That cost is the last stage, which [D-461][d-461] does not reuse, about one
+evaluation in six.
+
+On a Kepler orbit of eccentricity 0.6, over five periods at a `reltol` of 1e-7, `BS3` made 25,696
+derivative evaluations for an error of 1.3e-6, and `DP5` 2,940 for 3.4e-6. At 1e-9 `DP5` made 6,846
+for 1.8e-7. At 1e-3 its error was 1.05 where `BS3`'s was 0.02, so equal tolerances do not mean equal
+errors.
+
+The cubic Hermite is one order short of a fifth-order solution. An oscillator with one
+localized bounce was run from 24 phases of its crossing in the step. With the localization width out
+of the way, the Hermite's median error was 4 times `DP5`'s own at a tolerance of 1e-4 and 90 times at
+1e-11. The extension reuses the stages, so it evaluates nothing ([D-534][d-534]).
+
+[D-582][d-582] found that the default width costs nothing that matters, under `BS3` at its default
+tolerances. On the same oscillator under `DP5` the median error fell with the tolerance down to 1e-9.
+The worst phase stopped falling from 1e-7, and at 1e-9 it was 8.5e-8, where a width of 1e-14 s gave
+5.1e-10. The effect is not `DP5`'s. `BS3` shows it at 1e-9, by less, since its steps are shorter.
+
+The powers replace `cbrt` so that one expression serves both orders. A `BS3` step takes 1% to 2%
+longer by the medians of three cases, which the comparison does not tell from chance.
+
+The first attempt is more exposed than under `BS3`, since the weights of the stages are larger. On a
+unit oscillator at an `h_max` of 10 s its stages reached a state of 1300, and `BS3`'s 49. The
+docstring warns of it until the first step is estimated.
+
+**Rejected.**
+- *The generic cubic Hermite for `DP5`:* the figures above.
+- *A fifth-order extension:* it needs stages of its own, and `dense!` never evaluates the
+  `Model` ([D-534][d-534]).
+- *The correction's vector cached for the trials:* it would be state to invalidate, for a saving
+  of six multiplications a component at each trial.
+- *The controller's constants as fields of the controller:* they are the method's identity, and
+  would stand apart from the tableau they belong to.
+- *`cbrt` kept for `BS3`:* two expressions of one rule, to preserve its last digits.
+- *A tighter default `reltol` for `DP5`:* two tokens with different defaults surprise.
+- *A default localization width that depends on the method or its tolerance:* one keyword would
+  have two meanings. No rule turns a tolerance on the state into a time without the two
+  derivatives at the event.
+
+**Divergence.** The gains are OrdinaryDiffEq's defaults for its `DP5`, and the safety factor and
+the factor's bounds are its core's. After a rejection it shrinks the step by its first gain, `err^(-0.17)`.
+This backend takes the elementary exponent, `err^(-1/5)`, as [D-461][d-461] has it for `BS3`.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -30440,6 +30523,7 @@ It also shows a timer that Windows grants and then ignores, which [D-586][d-586]
 [d-586]: #d-586--ask-windows-for-a-timer-of-1-ms-while-a-run-lasts
 [d-587]: #d-587--default-the-step-floor-to-a-millionth-of-the-step-bound
 [d-588]: #d-588--record-the-waits-whose-sleep-ended-past-the-deadline
+[d-589]: #d-589--ship-dormandprince-54-as-the-second-adaptive-backend-for-offline-studies-of-smooth-models
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

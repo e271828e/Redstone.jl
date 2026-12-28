@@ -370,10 +370,10 @@ alone is not enough:
   republished now, and the held cell stays until the next due tick. Running
   the updates would consume a sample that no tick took.
 - **The stepper.** RK4 and Heun carry nothing from one step to the next.
-  BS3 carries its next proposal and its controller's memory, which
+  BS3 and DP5 carry their next proposal and their controller's memory, which
   `restore_stepper!` puts back. The overlay raises the stepper's
   discontinuity notice, and each backend decides what the notice clears.
-  BS3 clears its controller's memory.
+  BS3 and DP5 clear their controller's memory.
 - **Publication.** One snapshot at the stopped run's `t`, a second at that
   time, which is already what `restore!` does at a trajectory's start.
 

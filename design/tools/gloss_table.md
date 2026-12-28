@@ -114,7 +114,7 @@ On 2026-12-27 D-577 and D-578 took out the `frame`, `frame ordinal` and
 | `h_max` | g-h_max | — | A | the longest step a run may take, required under every method |
 | harmonic grid | g-harmonic-grid | 3 | A | every discrete period an integer multiple of `Δt_base` |
 | input epoch | g-input-epoch | 3 | A | a maximal span of constant `u`, delimited by the drains that open the steps |
-| interpolant | g-interpolant | 1 | A | the cubic Hermite continuous extension over the last completed substep |
+| interpolant | g-interpolant | 1 | A | the stepper's continuous extension over the last completed substep |
 | localized | g-localized | 8 | A | the crossing instant bracketed by root-finding over trial sweeps |
 | pacing / pacer debt | g-pacing | 8 | A | waits inserted between completed steps, never altering the boundary sequence |
 | phase (`Φ`) | g-phase | 3 | A | a schedule's offset against its grid, compiled to base ticks |

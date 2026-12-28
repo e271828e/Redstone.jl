@@ -70,7 +70,7 @@ function reset_stepper! end
 
 # --- the explicit Runge–Kutta methods (§10.2, D-442, D-461) ---------------------
 
-# Design: §10.2, D-442, D-461.
+# Design: §10.2, D-442, D-461, D-589.
 # Only generators read these, at compile time, and a generator calls only
 # methods defined above it. `b` is stated over `scale`, for the textbook rounding.
 """
@@ -97,7 +97,7 @@ _tableau(::Type{DP5}) = (c = (0, 1 / 5, 3 / 10, 4 / 5, 8 / 9, 1, 1),
                               -10690763975 / 1880347072, 701980252875 / 199316789632,
                               -1453857185 / 822651844, 69997945 / 29380423))
 
-# Design: §10.2, D-461.
+# Design: §10.2, D-461, D-589.
 """
 An embedded pair's `order`, the higher of its two, and the gains of its control
 on the step's error, `pi_error`, and on the last accepted step's, `pi_memory`.
@@ -105,7 +105,7 @@ on the step's error, `pi_error`, and on the last accepted step's, `pi_memory`.
 _control_constants(::Type{BS3}) = (order = 3, pi_error = 0.7 / 3, pi_memory = 0.4 / 3)
 _control_constants(::Type{DP5}) = (order = 5, pi_error = 0.17, pi_memory = 0.04)
 
-# Design: §10.2, §14.10, D-461.
+# Design: §10.2, §14.10, D-461, D-589.
 # These and each method's gains are OrdinaryDiffEq's defaults. Two departures take
 # the elementary factor `SAFETY·err^(-1/order)`: after a rejection, where it takes
 # `err^(-pi_error)`, and with no history, where it starts from the memory floor.
@@ -221,7 +221,7 @@ end
     end
 end
 
-# Design: §10.2, D-461.
+# Design: §10.2, D-461, D-589.
 """Accept or reject the attempt of length `h`, and set the next proposal."""
 function _decide!(stepper::RKStepper{A}, h::Float64, scaled_error::Float64) where {A}
     control = stepper.control
@@ -241,7 +241,7 @@ function _decide!(stepper::RKStepper{A}, h::Float64, scaled_error::Float64) wher
     true
 end
 
-# Design: D-461.
+# Design: D-461, D-589.
 """
 The starting bound by the rule of MATLAB's `ode23`, the step over which the first
 stage changes the state by `START_FRACTION·reltol^(1/order)` of its scale, or `Inf`.
@@ -279,7 +279,7 @@ function dense!(stepper::AbstractStepper, x̂, ẋ₁, θ::Float64, h′)
     nothing
 end
 
-# Design: §10.4, D-018, D-461.
+# Design: §10.4, D-018, D-589.
 # Hairer's fourth-order extension, the cubic Hermite plus `θ²(1−θ)²·h′·Σⱼ dⱼ·kⱼ`.
 @generated function dense!(stepper::RKStepper{DP5}, x̂, ẋ₁, θ::Float64, h′)
     quote

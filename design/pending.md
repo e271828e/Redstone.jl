@@ -12,14 +12,7 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **Dormand–Prince 5(4)** (§10.2, §10.4, D-018, D-461, D-534). `DP5`, a
-  second adaptive backend for offline studies of smooth models, one more
-  tableau of the stepper that `BS3` uses, with its own dense output. It comes
-  before the two bullets below, by the user's ruling of 2026-12-27. Stage
-  reached: opened, on the branch `dp5`. The rulings are in
-  `design/increments/20261222_dp5/notes_dp5.md` on that branch, and that file's
-  text on master is older than they are.
-- **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461).
+- **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461, D-589).
   `init!` leaves the first proposal infinite, so the first attempt takes what
   `h_max` allows. Hairer's rule, from two evaluations inside the proposal, is to size
   it. It replaces the floor start of
@@ -28,14 +21,15 @@ item changes what the spec says, the spec edit is part of the item.
   steps (D-577). The notes, the probes and the patch are in the folder
   `20261223_starting_estimate` at `f098380d^`, and the log entry is in `67464f3a`. They
   are to be read again against that loop. At rest the estimate takes the longest step
-  allowed, which the required `h_max` keeps finite. `BS3`'s root moves from `cbrt` to a
-  power in the same item, so its figures change once.
+  allowed, which the required `h_max` keeps finite. It covers `BS3` and `DP5`, each with the
+  root of its order, and it retires `_starting_bound` and the warning on the first attempt in
+  both docstrings.
 - **What a shortened step teaches the controller** (§10.2, D-460, D-461). The loop
   shortens a proposed step to meet a due instant or a bound, or cuts it at `t_end` or
-  at a `land_at` instant (D-579), and `BS3`'s controller
+  at a `land_at` instant (D-579), and the controller of `BS3` and `DP5`
   reads the small error at face value. It then proposes too little for the steps that
-  follow. An accepted shortened step is to scale its error to the proposed length and
-  leave the controller as if that step had been taken. On one oscillator with a tick
+  follow. An accepted shortened step is to scale its error to the proposed length, by the power
+  of the method's order, and leave the controller as if that step had been taken. On one oscillator with a tick
   every 0.1 s that takes 946 attempts for 1365. Not started. The ruling is in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`. How to build it,
   what it moves and what it is worth are in
@@ -159,7 +153,7 @@ item changes what the spec says, the spec edit is part of the item.
   section 3.
   It owes a recipe for reading a flight between its boundaries, since the framework samples
   nothing there. Interpolate the columns that `series` returns with an interpolation package,
-  by a cubic spline for `BS3` and a quintic one for Dormand–Prince. Split at jumps, and read a
+  by a cubic spline for `BS3` and a quintic one for `DP5`. Split at jumps, and read a
   held signal as it is. The schedule gives the ticks and the trace the input changes. Event
   firings are not recorded, so the model publishes something that shows them, such as a mode.
   The evidence is in `design/increments/20261227_step_loop/probes/interpolation/`.
@@ -169,6 +163,12 @@ item changes what the spec says, the spec edit is part of the item.
   bandwidth, since the time between two waits sets the phase error. A paced run or
   one with devices chooses `h_max` by how long an input may wait, since none lands
   until a step ends.
+  It owes a section on offline studies under an adaptive method (§10.2, §10.4, D-589). When
+  `DP5` pays, and when a kinked model starves it. That `h_max` sets the default floor, 1 ms at
+  1000 s, so a long bound can meet `StepFloor` at a fast transient. That the budget of
+  localizations is a step's, so long steps over frequent events spend it and a shorter `h_max` is the
+  cure. That `localization_abstol` is due at a tight tolerance. That the log is uneven, and `land_at`
+  gives regular instants.
 
 ## Unordered
 

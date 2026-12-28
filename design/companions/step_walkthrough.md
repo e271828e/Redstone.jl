@@ -192,8 +192,8 @@ event skips the call.
 **One substep.** `integrate_substep!(model, h, t_end, t_limit)` in `model.jl` is
 the `Model`'s attempt loop. It sets the cursor phase to `:integrate` and the
 attempt to 1, and crosses the stepper seam ([§10.2][s10-2]) to the backend's `attempt!`
-in `stepper.jl`. That is one generated method for `RK4`, `Heun` and `BS3`, built
-from each method's tableau. For `RK4` it expands to this:
+in `stepper.jl`. That is one generated method for `RK4`, `Heun`, `BS3` and `DP5`,
+built from each method's tableau. For `RK4` it expands to this:
 
 ```julia
 copyto!(x₀, x)
@@ -281,7 +281,8 @@ _sample_guards!(model)
 ```
 
 `dense!` in `stepper.jl` writes `x̂(θ)` from the `start_point` pair, the
-`end_point` state and the `ẋ₁` it is handed. A trial is an interior sweep on
+`end_point` state and the `ẋ₁` it is handed. `DP5` has its own method, which adds a
+quartic term over the substep's stages ([D-589][d-589]). A trial is an interior sweep on
 raw, unprojected state, and the discrete cells hold through every trial. The
 cursor phase `:trial` with the iteration's ordinal is what a `StepError` reports
 if a guard throws here ([§13.4][s13-4]).
@@ -524,8 +525,8 @@ zero to `10 s⁻¹`, so the attempt of `0.025` scores about 9.3, and `_decide!`
 rejects it with a shrunken proposal:
 
 ```julia
-shrink = isfinite(scaled_error) ? max(STEP_STRONGEST, STEP_SAFETY / cbrt(scaled_error)) :
-         STEP_STRONGEST
+shrink = isfinite(scaled_error) ?
+         max(STEP_STRONGEST, STEP_SAFETY * scaled_error^(-1 / order)) : STEP_STRONGEST
 control.proposal = h * shrink
 ```
 
@@ -554,11 +555,14 @@ at 0.70 proposes `0.008465`. With a memory, the factor is the
 proportional-integral one, which also weighs the previous accepted error:
 
 ```julia
-factor = control.memory == 0.0 ? STEP_SAFETY / cbrt(scaled_error) :
-         STEP_SAFETY * scaled_error^-STEP_PI_ERROR * control.memory^STEP_PI_MEMORY
+factor = control.memory == 0.0 ? STEP_SAFETY * scaled_error^(-1 / order) :
+         STEP_SAFETY * scaled_error^-pi_error * control.memory^pi_memory
 control.proposal = h * clamp(factor, STEP_SHRINK, STEP_GROWTH)
 control.memory = max(scaled_error, STEP_MEMORY_FLOOR)
 ```
+
+The order and the two gains are the method's, read from `_control_constants`. `BS3`'s
+order is 3 ([D-589][d-589]).
 
 The second step, from `0.608333`, scores 0.53 and proposes `0.00829`. From
 `0.616667` the distance `0.033333` fits four steps of `0.008333`, but the
@@ -664,6 +668,7 @@ steps its `Float64` twin takes, since the error reads values alone.
 [d-582]: ../log.md#d-582--localize-to-a-fraction-of-the-step-or-a-width-in-seconds-under-a-budget-per-step
 [d-583]: ../log.md#d-583--report-a-budget-or-a-floor-once-per-episode
 [d-584]: ../log.md#d-584--key-the-trace-by-the-time-of-the-drain-and-carry-the-last-drain-in-a-checkpoint
+[d-589]: ../log.md#d-589--ship-dormandprince-54-as-the-second-adaptive-backend-for-offline-studies-of-smooth-models
 [s10-2]: ../spec.md#102-the-stepper-seam
 [s10-4]: ../spec.md#104-localization-mechanics
 [s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock

@@ -7256,8 +7256,19 @@ again. `abstol` is in the state's units and has no universal
 value, so a state whose meaningful scale is far below `1e-6` integrates with
 no error control under the default.
 
+**The second adaptive backend is Dormand–Prince 5(4)**,
+`DP5(; reltol = 1e-3, abstol = 1e-6)` ([D-589][d-589]). Six stages reach the
+fifth-order solution, and a seventh, the derivative at the step's end, completes
+the embedded fourth-order error estimate. Its error test, its controller and its
+starting bound are `BS3`'s. **The controller's gains, and the order whose root it
+takes, are each method's own** ([D-589][d-589]). Where `BS3` takes a cube root,
+`DP5` takes a fifth root. It serves the offline study of a smooth model at a tight
+tolerance, where its longer steps repay the seven stages of an attempt. Equal
+tolerances do not give the two methods equal errors, since each tests its own
+estimate.
+
 **The `algorithm` keyword selects the backend by an instance**, `RK4()`,
-`Heun()` or `BS3(…)`, on the [`Deployment`](#g-deployment) (the scalar-free artifact the
+`Heun()`, `BS3(…)` or `DP5(…)`, on the [`Deployment`](#g-deployment) (the scalar-free artifact the
 grid parameters fix) ([D-442][d-442]). **`RK4()` is the default**
 ([D-442][d-442]). **A fixed-step instance carries no step** ([D-449][d-449]).
 The longest step is the deployment's `h_max`, which bounds every method, and
@@ -7274,7 +7285,7 @@ construction binds the token to its stepper, which the `Model` holds
 ([Appendix B][sB], [§9.2][s9-2], [§12.6][s12-6], [D-442][d-442]).
 
 An `OrdinaryDiffEq`-backed stepper can exist later as a package extension, if
-an offline study genuinely demands stiff or high-order methods
+an offline study genuinely demands stiff methods or an order above 5
 ([D-017][d-017]). It is a [guarded addition](#g-guarded-addition) (a
 capability the design admits but does not build), so it is not built until
 then.
@@ -7307,6 +7318,12 @@ It makes three claims, and they favour a low order under any step control.
    `OrdinaryDiffEq` extension above. If that day comes,
    eltype genericity ([§7.2][s7-2]) supplies exact ForwardDiff Jacobians through
    the sweep for free.
+
+An offline study of a smooth model with few ticks escapes the first two claims,
+and `DP5` serves it ([D-589][d-589]). The loop costs that user something against a
+bare solver. The last stage of a step is not reused as the first of the next
+([D-461][d-461]), which is about one evaluation in six. The framework's convenience
+on a model of many components outweighs it.
 
 ### 10.3 Signal-table consistency is a boundary property
 
@@ -7463,7 +7480,7 @@ edge, and the boundary chatters until the firing budget breaks the tie, under a
 
 A trial evaluation computes a guard's value at one instant θ inside the step.
 At θ = 0 its state is xₙ itself. Elsewhere its state is x̂(θ), a point on the
-[interpolant](#g-interpolant) (the cubic Hermite continuous extension over the last completed
+[interpolant](#g-interpolant) (the stepper's continuous extension over the last completed
 substep), which the localization loop below defines and builds.
 
 **Trial evaluations run the interior sweep** ([D-147][d-147]). Guards read `y`.
@@ -7509,7 +7526,7 @@ normed afterwards.
 σ₀ = σ(0)                              # the θ = 0 validation: x̂(0) = xₙ, no interpolant
 σ₀ holding && return                   # epoch-caused edge: fall through to tₙ₊₁
 
-build x̂ from (xₙ, ẋₙ, xₙ₊₁, ẋₙ₊₁)      # one sweep for ẋₙ₊₁, paid only here
+build x̂, the seam's dense output       # one sweep for ẋₙ₊₁, paid only here
 lo, hi = 0, 1                          # the not-holding / holding bracket, in θ
 while (hi - lo)·(tₙ₊₁ - tₙ) > width            # in seconds: reltol · the step's length, or abstol
     θ = next bracketed guess in (lo, hi)       # ITP, Brent or bisection
@@ -7568,15 +7585,21 @@ The interpolant is the seam's dense output ([§10.2][s10-2]). It spans the
 substep's length. A step's first substep takes the step's own length, and a
 fixed step's remainder from a `t*` the distance from the clock to the step's end
 ([§10.5][s10-5], [D-455][d-455]). It is built lazily
-([D-018][d-018]). It is the cubic Hermite continuous extension
+([D-018][d-018]). For a method of order 4 or less it is the cubic Hermite continuous extension
 $\hat{x}(\theta)$, $\theta = (t - t_n)/(t_{n+1} - t_n) \in [0, 1]$, built from
 $(x_n, \dot{x}_n, x_{n+1}, \dot{x}_{n+1})$. $\dot{x}_n$ is the substep's first
 stage. $\dot{x}_{n+1}$ costs one sweep, paid only on a validated trigger
 ([D-182][d-182], [D-290][d-290]). The θ = 0 trial evaluation comes first, so an epoch-caused
 edge never pays for it. Uniform accuracy is $O(h^4)$ over the substep, the
-standard pairing for a one-step method of order 4 or less. The event time can never be
-more accurate than the interpolant, so nothing more expensive is worth running
-trials against.
+standard pairing for a one-step method of order 4 or less.
+
+**`DP5` has an interpolant of its own, accurate to $O(h^5)$** ([D-589][d-589]). It is the
+cubic Hermite plus $\theta^2 (1 - \theta)^2 h \sum_i d_i k_i$, a quartic term over
+the substep's own stages $k_i$, with weights $d_i$ that belong to the tableau. The term
+vanishes at both ends with its slope, and it costs no evaluation.
+
+The event time can never be more accurate than the interpolant, so nothing more
+expensive is worth running trials against.
 
 **Root-finding is bracketed and derivative-free** ([D-018][d-018]). ITP (the
 interpolate-truncate-project method) or Brent's method are the intended
@@ -7598,10 +7621,19 @@ and AD (automatic differentiation) localization are rejected ([D-018][d-018]).
 counts at its planned length, also where an instant of the run or a restore at a `t*`
 shortened it. The default
 is relative because an absolute tolerance in `t` is not scale-free
-([D-133][d-133]). The default is `1e-6` because of the interpolant's accuracy
-limit, `O(h⁴)` as stated above. At practical `h`, anything tighter buys nothing,
-while every trial evaluation costs a full sweep. Under ITP the bill is a handful
-of trial evaluations, and around 20 in bisection's worst case.
+([D-133][d-133]). The default is `1e-6` because the integration error is far
+larger at ordinary tolerances ([D-582][d-582]), while every trial evaluation costs a full
+sweep. Under ITP the bill is a handful of trial evaluations, and around 20 in
+bisection's worst case.
+
+**The width bounds the error that a late event leaves, and the method's tolerance
+does not control it** ([D-589][d-589]). An event fires up to the width past its crossing.
+To first order the state is then off by the delay times the difference of two
+derivatives, the old one carried through the handler's reset and the new one. The
+root-finder usually ends far inside the width, so the bound shows in the worst
+case first. A user whose tolerance is tighter than that error gives
+`localization_abstol`. This holds under any method. An adaptive one of high order
+meets it sooner, since the default is a fraction of a longer step.
 
 After the event, the boundary sequence runs at `t*` (below). The interpolant is
 then invalidated, because the handlers have made it wrong for `t > t*`
@@ -12057,7 +12089,7 @@ deployment. Through the deployment it holds the build, whose
 [fingerprint](#g-fingerprint) (the structural layout) a restore compares ([D-557][d-557]).
 The stepper's carried state is what the backend's checkpoint pair reads,
 `nothing` for a fixed-step method ([§10.2][s10-2], [D-452][d-452]). Under
-`BS3` it is the proposal and the controller's memory, two `Float64`s
+`BS3` and `DP5` it is the proposal and the controller's memory, two `Float64`s
 ([D-461][d-461]). The
 derivative buffer stays out, as every step rewrites it before reading it. It
 is legal on a consistent model. A step cut by a throw, an interrupt included, leaves the model
@@ -16997,7 +17029,7 @@ Authoring list above carries it.
 
   | keyword | default | meaning | owning section |
   |---|---|---|---|
-  | `algorithm` | `RK4()` | the integration method, `RK4()`, `Heun()` or `BS3(…)`, bound against the state buffer at [`Model`](#g-model) construction ([D-442][d-442], [D-461][d-461]) | [§10.2][s10-2] |
+  | `algorithm` | `RK4()` | the integration method, `RK4()`, `Heun()`, `BS3(…)` or `DP5(…)`, bound against the state buffer at [`Model`](#g-model) construction ([D-442][d-442], [D-461][d-461], [D-589][d-589]) | [§10.2][s10-2] |
   | [`h_max`](#g-h_max) | — | the longest [step](#g-step) (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, required and refused as `DeploymentInvalid` when absent, in no required ratio to `Δt_base` ([D-449][d-449], [D-578][d-578]) | [§9.2][s9-2], [§10.5][s10-5] |
   | [`Δt_base`](#g-dt_base) | `nothing` | the base tick period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to `h_max` ([D-445][d-445]). When absent it is refused where an unanchored discrete component exists, derived as `gcd(pool)` where an anchor exists and none is unanchored, and unbound otherwise ([D-484][d-484]) | [§9.2][s9-2] |
   | `h_min` | `nothing` | the step [floor](#g-floor), taking the values `h_max` takes and refused above half of `h_max`. When absent it is `h_max / 10^6`, rounded to a `1//n`, under a proposing method, and unbound under a fixed-step one, which leaves it unused ([D-460][d-460], [D-463][d-463], [D-587][d-587]) | [§10.2][s10-2], [§10.5][s10-5] |
@@ -17011,9 +17043,10 @@ Authoring list above carries it.
 - `RK4()` and `Heun()`. The algorithm instances the `algorithm` keyword
   takes, each a token that carries no step ([§10.2][s10-2], [D-442][d-442],
   [D-449][d-449]).
-- `BS3(; reltol = 1e-3, abstol = 1e-6) → BS3`. The adaptive instance, a token
-  carrying its two tolerances, each refused as `ArgumentInvalid` unless
-  positive and finite ([§10.2][s10-2], [D-461][d-461]).
+- `BS3(; reltol = 1e-3, abstol = 1e-6) → BS3` and
+  `DP5(; reltol = 1e-3, abstol = 1e-6) → DP5`. The adaptive instances, each a token
+  carrying its two tolerances, which are refused as `ArgumentInvalid` unless
+  positive and finite ([§10.2][s10-2], [D-461][d-461], [D-589][d-589]).
 - `Model(deployment, T = Float64; chunk_size = 16) → Model{T}`. Materializes a
   deployment at a scalar type, allocating the buffers and binding the stepper
   ([§9.2][s9-2], [§10.2][s10-2], [D-317][d-317]).
@@ -18003,13 +18036,13 @@ activation):
   `init!`, `overlay!`, `apply!`, `restore!`, `run!`, `step!`, `stage!`,
   `replay!`, `live!`, `pace!`, `margin!`, `trim!`, `linearize`, `trace`,
   `series`, `status_series`, a `Series` called at a time, `TableBinding`,
-  `Absolute`, `Relative`, `BS3`), the argument, the value in hand, its `text`
+  `Absolute`, `Relative`, `BS3`, `DP5`), the argument, the value in hand, its `text`
   ([D-563][d-563]), and a `reason` naming the violated constraint. `Absolute` refuses a
   period or an offset that is not exact as `:inexact`, with the argument named,
   and one that `Rational{Int}` cannot hold finitely as `:range` ([§8.7][s8-7], [D-459][d-459],
   [D-469][d-469]). `Relative` refuses a count that `Int` cannot hold as `:range`, and a
-  float or a rational as `:not_a_count`. `BS3` refuses a tolerance that is not
-  positive and finite as `:range` ([D-461][d-461]). `Model` refuses a `chunk_size` that
+  float or a rational as `:not_a_count`. `BS3` and `DP5` refuse a tolerance that is not
+  positive and finite as `:range` ([D-461][d-461], [D-589][d-589]). `Model` refuses a `chunk_size` that
   is not an integer of at least 1 as `:range`. A `Bool` counts as no integer
   here, and neither does a number past `Int`. A `Series` refuses a time outside
   its span as `:range` ([D-553][d-553]). A `TableBinding` refusal also carries the entry
@@ -18688,8 +18721,8 @@ crossing. The **θ = 0 validation**, a [trial evaluation](#g-trial-evaluation) a
 own `u`, tells a trajectory-caused edge from an epoch-caused one
 ([§10.4][s10-4]).
 
-<a id="g-interpolant"></a>**interpolant** — the lazily built cubic Hermite continuous extension over
-the last completed [substep](#g-step). Localization [trial evaluations](#g-trial-evaluation) read the states
+<a id="g-interpolant"></a>**interpolant** — the lazily built continuous extension over
+the last completed [substep](#g-step), the cubic Hermite or `DP5`'s own. Localization [trial evaluations](#g-trial-evaluation) read the states
 they sweep from it. It is built only after the θ = 0 validation confirms a
 crossing inside it, and invalidated at `t*`, where the handlers have made it
 a lie ([§10.4][s10-4]).
@@ -20032,6 +20065,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-586]: log.md#d-586--ask-windows-for-a-timer-of-1-ms-while-a-run-lasts
 [d-587]: log.md#d-587--default-the-step-floor-to-a-millionth-of-the-step-bound
 [d-588]: log.md#d-588--record-the-waits-whose-sleep-ended-past-the-deadline
+[d-589]: log.md#d-589--ship-dormandprince-54-as-the-second-adaptive-backend-for-offline-studies-of-smooth-models
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

@@ -170,7 +170,7 @@ function test_adaptive()
         end
     end
 
-    @testset "order of convergence on a known solution: 3 under equal steps for `BS3`, and either method's error proportional to the tolerance under the integral gain alone (§10.2, D-461)" begin
+    @testset "order of convergence on a known solution: 3 under equal steps for `BS3`, and either method's error proportional to the tolerance under the integral gain alone (§10.2, D-461, D-589)" begin
         ω, ζ, k, r = 2.0, 0.1, 4.0, 0.7
         A = SMatrix{2,2}(0.0, -ω^2, 1.0, -2ζ * ω)
         B = SVector(0.0, 1.0)
@@ -785,7 +785,7 @@ function test_adaptive()
 end
 
 function test_dormand_prince()
-    @testset "`DP5` is of order 5 on a nonlinear flow that reads the time (§10.2, D-461)" begin
+    @testset "`DP5` is of order 5 on a nonlinear flow that reads the time (§10.2, D-589)" begin
         # Tolerances no error reaches, and a tick at each step's end, as for `BS3`.
         function stepped_error(h)
             sim = Simulation(Group((; w = Wave(), a = TickCounter()); sample_times = (; a = Absolute(h)));
@@ -799,7 +799,7 @@ function test_dormand_prince()
         @test all(o -> abs(o - 5) < 0.25, [log2(errs[i] / errs[i+1]) for i in 1:3])
     end
 
-    @testset "a `DP5` attempt's end, its error estimate and the controller's three factors are the tableau's and the method's, in literals (§10.2, D-461)" begin
+    @testset "a `DP5` attempt's end, its error estimate and the controller's three factors are the tableau's and the method's, in literals (§10.2, D-589)" begin
         # One attempt over 1/2 s from the start, its stages written from the
         # tableau's literals, at a tolerance that sets the scaled error.
         h, x0, f = 0.5, 0.5, wave_flow
@@ -827,7 +827,7 @@ function test_dormand_prince()
         end
     end
 
-    @testset "`DP5`'s dense output is of fourth order, its error inside a step falling as h⁵ (§10.4, D-018, D-534)" begin
+    @testset "`DP5`'s dense output is of fourth order, its error inside a step falling as h⁵ (§10.4, D-534, D-589)" begin
         function widest_error(h)
             model = Model(Group((; w = Wave())); h_max = 1, algorithm = DP5(reltol = 1e6, abstol = 1e6))
             init!(model)
@@ -842,7 +842,7 @@ function test_dormand_prince()
         @test all(o -> abs(o - 5) < 0.25, [log2(errs[i] / errs[i+1]) for i in 1:2])
     end
 
-    @testset "a localized event under `DP5` lands on its crossing within 2e-8 s (§10.4, D-018, D-582)" begin
+    @testset "a localized event under `DP5` lands on its crossing within 2e-8 s (§10.4, D-582, D-589)" begin
         # The cubic Hermite alone misses these crossings by 1.6e-7 s or more.
         for level in (0.6, 2/3, 0.75)
             sim = Simulation(Group((; src = Wave(), s = Stamper(level)); local_wires = ("src/y" => "s/sig",));
@@ -854,7 +854,7 @@ function test_dormand_prince()
         end
     end
 
-    @testset "a `DP5` run with localized events, restored from a checkpoint and replayed, publishes the original's snapshots bit for bit (§10.4, §12.6, §12.7, D-452, D-534)" begin
+    @testset "a `DP5` run with localized events, restored from a checkpoint and replayed, publishes the original's snapshots bit for bit (§10.4, §12.6, §12.7, D-452, D-589)" begin
         # The state recharges to its reset every ln 2.5 = 0.92 s. The checkpoint lies
         # past the first reset, with a history, and two more follow it.
         method = DP5(reltol = 1e-6, abstol = 1e-9)
@@ -882,7 +882,7 @@ function test_dormand_prince()
         @test same_snapshots(logged_cells(replayed), cells)
     end
 
-    @testset "a rejected first attempt under `DP5` proposes the starting bound with the root of its order (§10.2, D-461)" begin
+    @testset "a rejected first attempt under `DP5` proposes the starting bound with the root of its order (§10.2, D-589)" begin
         # As for `BS3`, the rate is 25 / 1e-3 and the bound 0.8 · 1e-6^(1/5) over it.
         sim = Simulation(single(Kepler()); h_max = 2, h_min = 1//2^40,
                          algorithm = Watched(DP5(reltol = 1e-6, abstol = 1e-9)))

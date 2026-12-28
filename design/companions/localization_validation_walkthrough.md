@@ -50,7 +50,7 @@ evaluation context (tₙ's quiescence) against its value at a θ = 0 trial evalu
 
 | guard input | at θ = 0, comes from | consistent with the prior's context? |
 |---|---|---|
-| `x` | xₙ, written into the state buffer | yes — x̂(0) = xₙ exactly (Hermite endpoint) |
+| `x` | xₙ, written into the state buffer | yes — x̂(0) = xₙ exactly (the interpolant's endpoint) |
 | `y`, `ws` | recomputed by the interior sweep from xₙ | yes, *if* the sweep's other inputs match |
 | `m` | current mode stores | yes — handlers only run at boundaries, and priors are sampled at quiescence, after the last one |
 | discrete cells | the signal table, ZOH-held | yes — interior sweeps exclude discrete entries, so the cells still hold the step's values |
@@ -113,7 +113,7 @@ mechanics (write a state into the buffer, run the interior sweep, call the guard
 1. Integration lands at tₙ₊₁; arrival sweep; each localized event's guard is
    evaluated. Event E: prior not-holding, σ₁ = σ(tₙ₊₁) holding → trigger.
 2. **θ = 0 trial evaluation, before anything else is built**: write xₙ into the
-   state buffer — xₙ is already retained by the stepper, because the Hermite
+   state buffer — xₙ is already retained by the stepper, because every
    interpolant needs (xₙ, ẋₙ, xₙ₊₁, ẋₙ₊₁), so the trial requires no new retention —
    run one interior sweep, evaluate E's guard → σ₀. No interpolant is needed for
    this trial: x̂(0) = xₙ *identically*, so it runs before the interpolant exists.
