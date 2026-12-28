@@ -85,7 +85,7 @@ MUTANTS = [
     dict(name="h_min_itself_refused", tests=ADAPTIVE,
          edits=[(DEPLOYMENT, "h_max_start_r ≥ h_min_r", "h_max_start_r > h_min_r")]),
     dict(name="refusal_without_h_min", tests=["diagnostics"],
-         edits=[(DEPLOYMENT, "floor — lower `h_min`, which is a millionth of `h_max` where it is not given", "floor")]),
+         edits=[(DEPLOYMENT, "step too — lower `h_min`, which is a millionth of `h_max` where it is not given", "step too")]),
     dict(name="equal_without_it", tests=ADAPTIVE,
          edits=[(DEPLOYMENT, "a.h_max_start == b.h_max_start &&", "true &&")]),
     dict(name="hash_without_it", tests=ADAPTIVE,

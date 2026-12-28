@@ -337,15 +337,22 @@ function test_adaptive()
             push!(cuts, length(hooks.clocks) - 1)
         end
         @test maximum(cuts) ≥ 9
-        # The input staged at 1 s lands there, not at the run's end.
+        # An input staged where a step that held several `t*` has closed lands there, not
+        # at the run's end.
         sim = Simulation(restless(); h_max = 1, h_min = 1//10^6, localization_budget = 100,
                          algorithm = BS3())
         init!(sim, set(u = (in = 0.0,)))
-        step!(sim)
+        held = 0
+        while held < 3 && sim.model.steps < 10
+            fired = modes(sim, "b").count
+            step!(sim)
+            held = modes(sim, "b").count - fired
+        end
+        @test held ≥ 3
         t = latest(sim).t
         stage!(sim, "in" => 1.0)
         run!(sim; t_end = 10.0)
-        @test 0.0 < t ≤ 1.0 && only(trace(sim).batches).t === t
+        @test 0.0 < t < 10.0 && only(trace(sim).batches).t === t
         history = series(sim, reads(u = get_input("", :in)))
         @test history.u == (history.t .> t)
         @test sim.model.steps ≥ 10
@@ -814,6 +821,10 @@ function test_first_step()
             # From zero the least scale is 1e-6 / 1e-3, and at a rate of 1 the state changes
             # by no more than it, where the root would give 2.2 ms or 25 ms.
             @test started((t, x) -> 1.0, 0.0, algorithm) ≈ 1e-3 rtol = 1e-9
+            # The scale of a negative state is its size, and a derivative that falls counts as
+            # one that rises, by the same 3t² here.
+            @test started((t, x) -> 5.0, -1.0, algorithm) ≈ root(5 / (1e-6 + 1e-3)) rtol = 1e-9
+            @test started((t, x) -> -3t^2, 0.0, algorithm) ≈ root(3e-3 / 1e-6) rtol = 1e-9
             # With no derivative at either point there is no estimate but the limit, which
             # also holds down one that is longer.
             @test started((t, x) -> 0.0, 1.0, algorithm) === 1e3
@@ -828,8 +839,7 @@ function test_first_step()
             start!(model.stepper, model, 1e-3, 1e3)
             @test propose(model.stepper) ≈ min(1 / 50, (0.01 * (1e-6 + 1e-3) / 1e4)^(1 / order)) rtol = 1e-9
         end
-        # Kepler's start has a scale of 1e-3 for a
-        # speed at zero, and an acceleration of 25.
+        # Kepler's start has a scale of 1e-3 for a speed at zero, and an acceleration of 25.
         for algorithm in (BS3(reltol = 1e-6, abstol = 1e-9), DP5(reltol = 1e-6, abstol = 1e-9))
             sim = Simulation(single(Kepler()); h_max = 2, h_min = 1//2^40, algorithm = Watched(algorithm))
             init!(sim)
@@ -911,7 +921,8 @@ function test_first_step()
         end
         @test probed(free, nextfloat(1.0, 5); t0 = 1) === nextfloat(1.0, 5)
         # At a Unix time a floor of 1e-7 s is below half an ulp of the clock, and a probe
-        # that short would read a start at rest as no drive at all.
+        # that short would read a start at rest as no drive at all. It goes one ulp.
+        @test probed(free, Inf; t0 = 1798000000, h_min = 1//10^7) === nextfloat(1.798e9)
         for (algorithm, order) in methods
             driven = single(Flow((t, x) -> 1e3 * (t - 1798000000), 0.0))
             model = Model(driven; h_max = 1//10, algorithm = Watched(algorithm))
@@ -966,7 +977,7 @@ function test_first_step()
         @test state(sim, "c") ≈ 5.0 atol = 0.01
     end
 
-    @testset "h_max_start bounds the first step after init! and no later one: a tick, an event, an overlay and a restore do not bring it back (§9.2, §10.2, D-461)" begin
+    @testset "h_max_start bounds the estimate of the first step after init! and no later step: a tick, an event, an overlay and a restore do not bring it back, and only a bound under twice h_min is exceeded, before a due instant (§9.2, §10.2, D-460, D-461)" begin
         # At rest the estimate asks for all it may have, and each step then grows tenfold.
         quiet(rig = single(Flow((t, x) -> 0.0, 1.0)); kw...) =
             Simulation(rig; h_max = 1, h_max_start = 1//1000, algorithm = BS3(), kw...)
@@ -1003,6 +1014,12 @@ function test_first_step()
         init!(cut; land_at = 0.0001)
         step!(cut; steps = 2)
         @test lengths(cut) ≈ [0.0001, 0.001] rtol = 1e-12
+        # Before a tick at 0.019 s two equal steps would go below a floor of 0.01 s.
+        floored = quiet(Group((; f = Flow((t, x) -> 0.0, 1.0), a = TickCounter()); sample_times = (; a = Absolute(19//1000)));
+                        h_min = 1//100, h_max_start = 1//100)
+        init!(floored)
+        step!(floored)
+        @test lengths(floored) == [0.019]
         # A model with no continuous state starts with a step of `h_max` (D-578).
         stateless = quiet(Group((; s = Step(; t_step = 10.0))))
         init!(stateless)

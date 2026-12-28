@@ -17,11 +17,9 @@ MUTANTS = [
          edits=[(STEPPER, "size, speed = abs(_seconds(x₀[i])), abs(_seconds(k₁[i]))", "size, speed = abs(_seconds(x₀[i])), _seconds(k₁[i])")]),
     dict(name="signed_size", tests=ADAPTIVE,
          edits=[(STEPPER, "size, speed = abs(_seconds(x₀[i])), abs(_seconds(k₁[i]))", "size, speed = _seconds(x₀[i]), abs(_seconds(k₁[i]))")]),
-    # The probe's reach. The first is expected to survive, if the clock is the origin at every estimate.
-    dict(name="ulp_of_the_clock_alone", tests=["adaptive", "trace"],
-         edits=[(MODEL, "eps(max(abs(_seconds(t)), abs(_origin_clock(clock.t₀))))", "eps(_seconds(t))")]),
+    # The probe's reach.
     dict(name="probe_of_four_ulps", tests=ADAPTIVE,
-         edits=[(MODEL, "ulp = eps(max(", "ulp = 4 * eps(max(")]),
+         edits=[(MODEL, "ulp = eps(_seconds(t))", "ulp = 4 * eps(_seconds(t))")]),
     dict(name="probe_ends_at_the_instants_own_length", tests=ADAPTIVE,
          edits=[(MODEL, "(reach = land_at - _seconds(t))", "(reach = land_at)")]),
     # When the estimate runs.

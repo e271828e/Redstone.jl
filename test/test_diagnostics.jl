@@ -1134,6 +1134,10 @@ function diagnostics_kind_set()
                          "the step floor h_min = 1//200 is above half the step bound " *
                          "h_max = 1//400 — a step at the floor can be up to just under " *
                          "2·h_min long")
+        # A float for a bound on a step, whose reason is not a grid's (§10.5).
+        @test startswith(refusal(() -> deployed(; h_max_start = 1e-3)),
+                         "`h_max_start` must be exact — an integer or a Rational (`h_max_start = 1//100`): " *
+                         "a span's step count is exact arithmetic, ill-defined over floats")
         # The first step's bound outside the other two (D-461). A default floor is
         # what a short one meets, so that message points to it.
         @test startswith(refusal(() -> deployed(; h_max = 1//400, h_max_start = 1//200)),
@@ -1141,7 +1145,7 @@ function diagnostics_kind_set()
                          "h_max = 1//400, which holds for every step")
         @test startswith(refusal(() -> deployed(; h_max = 10^5, h_max_start = 1//100, algorithm = BS3())),
                          "the first step's bound h_max_start = 1//100 is below the step floor " *
-                         "h_min = 1//10, and no step is shorter than the floor — lower `h_min`, " *
+                         "h_min = 1//10, and the floor holds for the first step too — lower `h_min`, " *
                          "which is a millionth of `h_max` where it is not given")
 
         # The obligation chain renders innermost first, the last face being the one
