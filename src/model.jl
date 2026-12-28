@@ -803,7 +803,9 @@ substep's start at the clock back.
     isempty(exec.xbuf) && return nothing
     (; clock) = exec
     t = clock.t
-    reach = min(Float64(deployment.h_min), _seconds(t_limit - t))
+    # a shorter probe can round onto `t`, and `land_at` never cuts one of an ulp (see `_reached`)
+    ulp = eps(max(abs(_seconds(t)), abs(_origin_clock(clock.t₀))))
+    reach = min(max(Float64(deployment.h_min), ulp), _seconds(t_limit - t))
     _crosses(clock, t + reach, land_at) && (reach = land_at - _seconds(t))
     _phase!(exec.cursor, :start)     # §13.4: `evaluate!` counts the evaluations from here
     start!(stepper, model, reach, Float64(deployment.h_max_start))

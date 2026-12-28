@@ -889,7 +889,7 @@ function test_first_step()
         @test last(start_point(model.stepper)) == [1.0, 2.0]
     end
 
-    @testset "the estimate looks no farther than h_min, the next due instant and the run's next instant, and one within 4 ulps cuts no probe (§10.2, D-579)" begin
+    @testset "the estimate looks no farther than h_min, or the clock's next float where that is farther, the next due instant and the run's next instant, and one within 4 ulps cuts no probe (§10.2, D-579)" begin
         clocks = Float64[]
         flow = Flow((t, x) -> (push!(clocks, t); 0.0), 1.0)
         # The clock of the last evaluation before the first attempt's.
@@ -910,6 +910,16 @@ function test_first_step()
             @test probed(free, land_at; t0 = 1) === 1.01
         end
         @test probed(free, nextfloat(1.0, 5); t0 = 1) === nextfloat(1.0, 5)
+        # At a Unix time a floor of 1e-7 s is below half an ulp of the clock, and a probe
+        # that short would read a start at rest as no drive at all.
+        for (algorithm, order) in methods
+            driven = single(Flow((t, x) -> 1e3 * (t - 1798000000), 0.0))
+            model = Model(driven; h_max = 1//10, algorithm = Watched(algorithm))
+            init!(model; t0 = 1798000000)
+            step!(model)
+            @test Float64(model.deployment.h_min) < eps(1.798e9) / 2
+            @test model.stepper.attempts[1][2] ≈ (0.01 * 1e-6 / 1e3)^(1 / order) rtol = 1e-9
+        end
         # So data that end with the run are never asked for past their end.
         recorded(t, x) = t ≤ 1/2^20 ? 1.0 : error("past the end of the data")
         for algorithm in (BS3(), DP5())

@@ -1,17 +1,10 @@
 # The same runs from an origin of 0 and from a Unix time, where `t + probe` can round onto
 # `t`: the first proposal, the evaluations of the first step, and every step at the floor.
 # A run worse from the Unix time is the estimate's fault only where the same run, given the
-# first proposal it has from 0, is not. With the argument `ulp` the probe is lifted to the
-# next float of the clock, which no step can end before.
+# first proposal it has from 0, is not, and that proposal can pass by chance
+# (`start_noise.jl`). The argument `ulps=n` is `start_ulps.jl`'s.
 include("est.jl")
-if "ulp" in ARGS
-    source = read(joinpath(pkgdir(Redstone), "src", "model.jl"), String)
-    code = source[first(findfirst("@noinline function _start_stepper!", source)):end]
-    code = code[1:last(findfirst("\nend\n", code))]
-    old = "    _phase!(exec.cursor, :start)"
-    @assert occursin(old, code)
-    Redstone.eval(Meta.parse(replace(code, old => "    reach = max(reach, nextfloat(_seconds(t)) - _seconds(t))\n" * old)))
-end
+include("start_ulps.jl")
 function go(f, x0, alg, bound, t0, horizon; first_proposal = Inf)
     m = Model(Group((; c = ODE((x, t) -> f(x, t - t0), x0))); h_max = bound, algorithm = alg)
     init!(m; t0); P.n = 0; P.on = true

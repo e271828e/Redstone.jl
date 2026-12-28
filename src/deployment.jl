@@ -549,9 +549,7 @@ When absent under such a method, as [`BS3`](@ref), it is `h_max / 10^6`, rounded
 `1//n` with `n` whole, and the deployment holds that value. Give a lower one to a
 model stable only under shorter steps, and a higher one to bound the work of a run
 that stays at the floor. A `StepFloor` warning can mark a jump in a derivative that
-no [localized](@ref g-localized) event declares. An adaptive method's estimate of the
-first step looks `h_min` ahead, and a floor of less than about 1e-13 s, for a model
-that moves in seconds, blinds it.
+no [localized](@ref g-localized) event declares.
 
 `h_max_start` bounds the first step after `init!` under an adaptive method, so that a
 long `h_max` does not expose the start of a run. When absent it is `h_max`, and the
