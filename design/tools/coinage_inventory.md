@@ -79,6 +79,7 @@ context wants.
 | step, substep | — | D-577's pass of the loop, and what the integrator advances in one accepted attempt; one Appendix D entry, `g-step`, bucket A from here on |
 | episode | — | D-583's run of consecutive steps with a fault, reported once; §10.2, §10.4, §10.6, §11.8, Appendix C, and Appendix D entry `g-episode`, bucket A from here on |
 | attempt | — | D-452's try at a substep, which the backend accepts or rejects, with the backend's **proposal**; §10.2, §13.4, Appendix D; Appendix D entry `g-attempt`, bucket A from here on |
+| starting estimate | — | D-590's length for a run's first step, which an adaptive backend proposes from two evaluations of the model; §10.2, §10.3, §13.4, Appendix B, Appendix C, Appendix D; Appendix D entry `g-starting-estimate`, bucket A from here on |
 | discontinuity notice | — | D-452's word from the `Model` to the backend that the next substep starts at a discontinuity; §10.2, §12.6, Appendix B, Appendix D; Appendix D entry `g-discontinuity-notice`, bucket A from here on |
 | floor | 31 | D-460's shortest step the shaping rule allows a proposing method, the deployment's `h_min`, read by count; §2.4, §9.2, §10.2, §10.5, §10.7, §11.5, §12.7, Appendix B, Appendix C; Appendix D entry `g-floor`, bucket A from here on |
 | divisor (`D`) | 21 | a discrete component's period in ticks, the phase's partner, written `Dₛ`, `Dₐ` or `D₀` by its reference lattice under D-478; §6.3, §9.1, §9.2, §9.7, §10.5, §14.5, Appendix C; Appendix D entry `g-divisor`, bucket A from here on |

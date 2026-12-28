@@ -12,20 +12,16 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **An estimate of an adaptive run's first step** (§10.2, D-452, D-460, D-461, D-589). Stage
-  reached: opened, on the branch `first_step`. The first step is estimated by Hairer's rule, adapted, in a
-  seam call of its own. A new keyword of the `Deployment`, `h_max_start`, bounds that step
-  alone and defaults to `h_max`. A prototype of the estimate exists as a patch. The notes that
-  open the increment are `design/increments/20261228_starting_estimate/notes_first_step.md`, whose text on
-  that branch is the newer one. They take the place of `notes_starting_estimate.md`
-  beside them where the two differ.
 - **What a shortened step teaches the controller** (§10.2, D-460, D-461). The loop
   shortens a proposed step to meet a due instant or a bound, or cuts it at `t_end` or
   at a `land_at` instant (D-579), and the controller of `BS3` and `DP5`
   reads the small error at face value. It then proposes too little for the steps that
   follow. An accepted shortened step is to scale its error to the proposed length, by the power
   of the method's order, and leave the controller as if that step had been taken. On one oscillator with a tick
-  every 0.1 s that takes 946 attempts for 1365. Not started. The ruling is in
+  every 0.1 s that takes 946 attempts for 1365. Not started. Since D-590 a run's first step has a finite
+  proposal, no longer than `h_max_start`, so the rule meets no infinite one and treats a
+  shortened first step as any other. The figures predate the loop of steps and are to be
+  measured again. The ruling is in
   `design/increments/20261226_frame_removal/notes_frame_removal.md`. How to build it,
   what it moves and what it is worth are in
   `design/increments/20261226_shortened_step/notes_shortened_step.md`.
@@ -158,8 +154,10 @@ item changes what the spec says, the spec edit is part of the item.
   bandwidth, since the time between two waits sets the phase error. A paced run or
   one with devices chooses `h_max` by how long an input may wait, since none lands
   until a step ends.
-  It owes a section on offline studies under an adaptive method (§10.2, §10.4, D-589). When
-  `DP5` pays, and when a kinked model starves it. That `h_max` sets the default floor, 1 ms at
+  It owes a section on offline studies under an adaptive method (§10.2, §10.4, D-589, D-590). When
+  `DP5` pays, and when a kinked model starves it. That a start at rest or in trim, or a stiff
+  model under `DP5`, wants a short `h_max_start` beside a long `h_max`, and that this bound guards the
+  first step alone. That `h_max` sets the default floor, 1 ms at
   1000 s, so a long bound can meet `StepFloor` at a fast transient. That the budget of
   localizations is a step's, so long steps over frequent events spend it and a shorter `h_max` is the
   cure. That `localization_abstol` is due at a tight tolerance. That the log is uneven, and `land_at`
@@ -270,3 +268,14 @@ introducing a deviation adds its bullet, and the one retiring it deletes it.
 Where the code's shape is coherent and the spec may be what moves, the call
 is the user's. The ruling lands by the route its change takes
 (`design/rules/increment_rules.md`), and the bullet retires with it.
+
+- **A run that `t_end` cuts can part from the whole one before its last step** (§2.4, §10.2,
+  D-579). §2.4 says that an end time changes the step it cuts and no earlier one, and
+  D-579 that a stopped run is a prefix of the unstopped one but for its last step. But the
+  attempt cut at `t_end` can itself be rejected. The retry shrinks from the cut length, so the
+  run then takes steps of its own before `t_end`. In 117,778 cut runs 93 parted. One example is
+  `ẋ = (t < 0.5 ? 0 : 300) − x` from 1 under `DP5`, with `h_max = 1`. Its second step ends at
+  0.4705 s in a run to 2 s and at 0.4624 s in one to 0.62 s. The defect is older than the
+  estimate of D-590, which does not depend on the cut. No cure is ruled. The account is in
+  `design/increments/20261228_starting_estimate/notes_first_step.md`, under the rulings on
+  the review's findings.

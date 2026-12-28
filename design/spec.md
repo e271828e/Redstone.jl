@@ -378,7 +378,9 @@ evaluated at dual numbers freezes its discrete tier ([§7.2][s7-2],
 [§9.4][s9-4]). It still takes the steps the model at `Float64` takes.
 
 An adaptive method asks for each length from its own error estimate
-([D-461][d-461]). The run takes the distance to the next due instant in
+([D-461][d-461]). A run's first step has no error before it, so the method
+estimates that length from the model where the run starts. The deployment's
+`h_max_start` bounds the estimate ([§10.2][s10-2], [D-590][d-590]). The run takes the distance to the next due instant in
 the fewest equal steps no longer than that length and `h_max`. With nothing
 due ahead a step takes the length asked for, kept within the bounds
 ([D-578][d-578]). The
@@ -651,10 +653,11 @@ at each step's start, the instants that the run declares no step crosses
 [§12.7][s12-7], [D-067][d-067], [D-101][d-101], [D-254][d-254],
 [D-273][d-273]). The deployment parameters are the
 [base tick period](#g-dt_base) (the step of the lattice all discrete rates
-share), the step bound [`h_max`](#g-h_max), the step [floor](#g-floor) `h_min`, the integration
+share), the step bound [`h_max`](#g-h_max), the step [floor](#g-floor) `h_min`, the bound
+`h_max_start` on the estimate of a run's first step, the integration
 method with its tolerances, the attempt budget, the localization tolerance
 and budget, and the firing budget ([§9.2][s9-2], [D-133][d-133],
-[D-181][d-181], [D-254][d-254], [D-442][d-442],[D-449][d-449], [D-460][d-460], [D-461][d-461]). The time quantities count by their exact values, so
+[D-181][d-181], [D-254][d-254], [D-442][d-442],[D-449][d-449], [D-460][d-460], [D-461][d-461], [D-590][d-590]). The time quantities count by their exact values, so
 two that round to the same floating-point number are different parameters
 ([D-454][d-454]). An end time changes the step it cuts and no earlier one
 ([D-579][d-579]).
@@ -5507,10 +5510,11 @@ grid parameters fix. Its constructor sits after the build's three steps,
 and nothing in them depends on it. The constructor consumes the `Build` and
 the grid parameters. It binds the grid parameters, the step bound and
 [floor](#g-floor) (the shortest step a proposing method takes),
+the bound on the estimate of a run's first step,
 the algorithm, the attempt budget and the three event parameters, runs
 harmonic-grid validation, and builds the `Schedule`. The `Deployment` it
 returns holds the build, the grid parameters, the step bound and floor, the
-algorithm, the attempt budget, the three event parameters, the `Schedule`
+first step's bound, the algorithm, the attempt budget, the three event parameters, the `Schedule`
 and its own `warnings`. `Model` materializes it at a scalar type `T` that is
 `Float64` or a concrete `ForwardDiff.Dual` over `Float64`, nested or not, and
 `Simulation` runs a `Model{Float64}`.
@@ -5520,7 +5524,8 @@ the activation at `T` ([§9.5][s9-5], [D-320][d-320]). Two
 ([§12.7][s12-7]).
 
 **A `Deployment` fixes the step bound and the base tick** ([D-449][d-449],
-[D-577][d-577]), and an adaptive method adds the floor `h_min`, below. The step bound
+[D-577][d-577]), and an adaptive method adds the floor `h_min` and the first step's bound
+`h_max_start`, below. The step bound
 `h_max` is the longest step the method may take, under every method
 ([§10.5][s10-5]). The base tick `Δt_base` is the lattice of the discrete tier
 ([§6.3][s6-3]). The two stand in no required ratio ([D-445][d-445], [D-449][d-449]).
@@ -5591,6 +5596,18 @@ leaves the floor unused, as a model with no localized event leaves
 `localization_budget`, and the deployment still records and compares one it is given.
 `attempt_budget`, 7 by default, bounds the attempts of one substep before its
 next attempt is at the floor.
+
+**`h_max_start` is an optional exact time, the longest estimate of a run's first
+step** ([§10.2][s10-2], [D-590][d-590]). Only an adaptive method makes that estimate. With a bound
+of its own, a loose `h_max` does not expose the run's start. It takes the values
+`h_max` takes. **Absent under a proposing method, it is `h_max`** ([D-590][d-590]), and
+the deployment holds and compares it as it does one given. **One outside
+`[h_min, h_max]` is refused** ([D-590][d-590]), under every method. The two limits
+themselves are admitted. A short bound beside a long `h_max` can need an `h_min`
+below the default. Under an `h_max` of 10⁵ s the default floor is 0.1 s, so an
+`h_max_start` of 0.01 s is refused, and the message points at `h_min`. A
+fixed-step method leaves the bound unused, and so does a model with no
+continuous state. The deployment still records and compares one it is given.
 
 **A `Deployment` holds its time quantities exact and compares them
 exact** ([D-454][d-454]). The lattices, the step counts and every coincidence
@@ -5676,6 +5693,8 @@ violated constraint:
   ([§10.5][s10-5], [D-449][d-449], [D-578][d-578]);
 - an `h_min` taken as `h_max` is and refused alike, or one above half of
   `h_max` ([D-460][d-460], [D-463][d-463]);
+- an `h_max_start` taken as `h_max` is and refused alike, or one above `h_max`
+  or below the `h_min` that the deployment holds ([D-590][d-590]);
 - a value that is not an algorithm;
 - **a `localization_reltol` or a `localization_abstol` that is not positive and
   finite** ([D-470][d-470], [D-582][d-582]);
@@ -5757,7 +5776,7 @@ A `Deployment`'s one-line form gives its time quantities and its algorithm.
 - **`show(::Deployment)` prints its time quantities exact**, as the
   deployment holds and compares them ([D-454][d-454]). It prints the
   method's quantities together, which are the algorithm, `h_max`, and `h_min`
-  where the deployment holds one. `Δt_base` follows them where the deployment binds one. The
+  and `h_max_start` where the deployment holds them. `Δt_base` follows them where the deployment binds one. The
   REPL heading adds `attempt_budget` to the method's quantities. After
   `Δt_base` it adds the events' parameters, which are `firing_budget`, the
   localization tolerance the deployment holds and `localization_budget`. Two
@@ -7066,11 +7085,13 @@ The seam contract has four clauses.
 One substep is split between the `Model` and the backend. The backend knows its
 method and the error of a substep. The `Model` knows the instants no step may
 cross, the bound `h_max`, the clock and the boundaries. This part states the
-calls between them, then how a substep is shaped and taken. The next part states
-the notice the `Model` sends at a discontinuity.
+calls between them, then how a substep is shaped and taken. The two parts after it
+state how a run's first step is estimated, and the notice the `Model` sends at a
+discontinuity.
 
 ```julia
 propose(stepper)                    # the length the backend asks for next, or nothing
+start!(stepper, model, reach, h_limit)  # sets a run's first proposal from the model
 attempt!(stepper, model, h)         # one try at a substep of length h → accepted
 discontinuity!(stepper)             # the next substep starts at a discontinuity
 start_point(stepper)                # (xₙ, ẋₙ), where the last attempt started
@@ -7167,6 +7188,93 @@ and one that forgot the reset would carry a run's state into the next, each
 without an error. So every backend states all three. A fixed-step one
 answers `nothing` to the first two and does nothing at a reset.
 
+#### The first step of a run
+
+A run's first step has no error before it to propose from. An attempt that took
+all that `h_max` and the distance to the next due instant allow would evaluate
+the model that far ahead. The model's own code may throw there, at states the
+run never reaches. This part states how the length is found instead, who asks
+for it and when, and what it does not judge.
+
+**An adaptive backend estimates a run's first step from the model, in the call
+`start!`** ([D-590][d-590]). This [starting estimate](#g-starting-estimate) (the length proposed for a run's
+first step, from two evaluations of the model) becomes the backend's proposal.
+The call returns nothing, so `propose` stays the one source of a proposal.
+`init!` leaves the proposal infinite, which marks a run with no attempt behind
+it. **The `Model` calls `start!` after the step's [drain](#g-drain) (the act that opens a
+step and publishes staged device writes into the root inputs), before it shapes
+the substep, while `propose` answers `Inf`** ([D-590][d-590]). The run's first inputs
+land in that drain, so the estimate sees them. An `overlay!` made before the
+first step has landed by then too. A checkpoint of [boundary zero](#g-boundary-zero) (the
+initialization boundary at `t₀`) carries the infinite proposal, so a run
+restored from it makes the estimate again. Later in a run the proposal is finite.
+No tick, event, `overlay!` or restore then brings the estimate back.
+
+`reach` is how far ahead of the clock the backend may evaluate the model, and
+`h_limit` is the deployment's `h_max_start`, both in seconds. The `Model` passes
+them as lengths, so a backend reads neither `h_min` nor `h_max_start`. As in an
+attempt, the backend takes the state buffer and the clock as scratch and keeps
+the state it started from for `start_point`. The `Model` puts both back after
+the call. The estimate leaves its values in the signal table, so the first
+attempt's first evaluation runs the sweep ([§10.3][s10-3]). The cursor has a phase of its
+own for the call ([§13.4][s13-4]).
+
+**`BS3` and `DP5` take Hairer's estimate, with `abstol/reltol` as the least
+scale of a state in place of his fixed times** ([D-590][d-590]):
+
+```julia
+k₁    = f(t, x)
+rate  = maxᵢ |k₁ᵢ| / max(|xᵢ|, abstol/reltol)
+probe = min(0.01 / rate, reach)
+k₂    = f(t + probe, x + probe·k₁)
+slope = maxᵢ max(|k₁ᵢ|, |k₂ᵢ − k₁ᵢ| / probe) / (abstol + reltol·|xᵢ|)
+h     = min(1 / rate, (0.01 / slope)^(1/order), h_limit)
+```
+
+The probe moves no state by more than 1% of its scale. The estimate then moves
+no state by more than its scale at the start's rate, and aims at an error of
+about 1% of the tolerance. `order` is the one whose root the controller takes, 3
+for `BS3` and 5 for `DP5`. The rule reads the values alone, so a model at a
+`Dual` takes the first step of its `Float64` twin ([§14.10][s14-10]).
+
+**The probe goes no farther than `h_min`, the next due instant, and the run's
+next `land_at` instant or `t_end`** ([D-590][d-590]). No first step is shorter than
+`h_min` unless an instant ends it sooner. An instant that cuts the probe
+therefore ends the first step too, so the estimate of a longer first step is the
+same wherever the run ends. A probe past `h_min` would either let `t_end` change
+that estimate or evaluate the model beyond `t_end`, where a source's data may
+end. **Where `h_min` is shorter than an ulp of the clock, the probe goes one
+ulp** ([D-590][d-590]). At a Unix time a shorter one could round onto the start, and a
+driven start would read as one at rest. An instant of the run within 4 ulps
+counts as reached ([§10.5][s10-5]), so it cuts no probe of one ulp. A due instant still
+does.
+
+**A derivative that is not finite still gives an estimate** ([D-590][d-590]). Where the
+start's is not, the estimate is zero. The clamp lifts it to the floor, where the
+attempt meets the value itself and throws `NonfiniteState` ([§13.4][s13-4]). Where only
+the probe's is not, the estimate is the step over which `k₁` changes the state
+by `0.8·reltol^(1/order)` of its scale, or `h_limit` where that is shorter. It
+is the rule of MATLAB's `ode23`, which needs the start's derivative alone. A
+`rate` or a `slope` that overflows gives the same two estimates.
+
+**`h_max_start` bounds the estimate, and so the proposal the backend carries**
+([D-590][d-590]). The step taken can exceed a bound under twice `h_min`, by less than a
+factor of two. Before a due instant the count of equal steps is capped at
+`⌊r / h_min⌋`, and the cap can lengthen a step whose proposal is that short.
+
+Two limits remain. A start at rest or in trim that nothing drives yet is not
+judged. Its derivative is about zero at both evaluations, so the estimate is as
+long as `h_max_start` or the round-off in that derivative makes it, and the
+first attempt can reach that far. A short `h_max_start` guards such a start. And
+a bound on the first step does not guard what comes later. Each step can be ten
+times the last, so an attempt can still reach too far after a few steps, or
+after a quiet stretch that a load ends. Only `h_max` guards against that.
+
+**`start!` has no default** ([D-590][d-590]). A default would leave the first step
+unbounded without an error. An adaptive backend that forgets the call fails with
+a `MethodError` at its first step. A fixed-step backend states none, since the
+`Model` never calls it there.
+
 #### The discontinuity notice
 
 A [discontinuity notice](#g-discontinuity-notice) (the `Model`'s word to the
@@ -7209,7 +7317,8 @@ and the stepper attempts nothing. **Such a model takes the steps its method woul
 take with no error to correct** ([D-578][d-578]). A fixed-step method divides
 each span as always. An adaptive one is asked for a proposal, which stays
 unbounded with no attempt behind it, so each step is `h_max` long at most and
-the distance to the next due instant is divided equally. No backend
+the distance to the next due instant is divided equally. The `Model` asks for no
+starting estimate there, so `h_max_start` plays no part ([D-590][d-590]). No backend
 ever faces a state count of `N = 0`, and no backend contract has to say what
 it would do there.
 
@@ -7244,13 +7353,7 @@ history, after `reset_stepper!` or a notice, proposes from its own error
 alone, the integral gain. A rejected step proposes a shorter one. **A
 nonfinite error estimate is a rejection at the strongest shrink**
 ([D-461][d-461]), so the proposal never becomes `NaN` and an overshoot into a
-singular region recovers. The first proposal after `reset_stepper!` is
-unbounded, so the first attempt takes what `h_max` and the span allow.
-**A rejection of that first attempt proposes at most the starting bound**
-([D-461][d-461]), the step over which the first stage changes the state by
-`0.8·reltol^(1/3)` of its scale `max(|xᵢ|, abstol/reltol)`. A vanishing
-derivative gives no bound, so the rule needs no default rate. The first
-attempt still runs whole, and its stages reach as far as its length. Every
+singular region recovers. A run's first step is estimated as above. Every
 attempt pays all four stages, and the next step evaluates its first stage
 again. `abstol` is in the state's units and has no universal
 value, so a state whose meaningful scale is far below `1e-6` integrates with
@@ -7260,12 +7363,13 @@ no error control under the default.
 `DP5(; reltol = 1e-3, abstol = 1e-6)` ([D-589][d-589]). Six stages reach the
 fifth-order solution, and a seventh, the derivative at the step's end, completes
 the embedded fourth-order error estimate. Its error test, its controller and its
-starting bound are `BS3`'s. **The controller's gains, and the order whose root it
+starting estimate are `BS3`'s. **The controller's gains, and the order whose root it
 takes, are each method's own** ([D-589][d-589]). Where `BS3` takes a cube root,
 `DP5` takes a fifth root. It serves the offline study of a smooth model at a tight
 tolerance, where its longer steps repay the seven stages of an attempt. Equal
 tolerances do not give the two methods equal errors, since each tests its own
-estimate.
+estimate. Its starting estimate can be too long for a stiff model, and a rejection
+then shortens the step. A short `h_max_start` serves there too.
 
 **The `algorithm` keyword selects the backend by an instance**, `RK4()`,
 `Heun()`, `BS3(…)` or `DP5(…)`, on the [`Deployment`](#g-deployment) (the scalar-free artifact the
@@ -7277,7 +7381,8 @@ between two due instants) in the fewest equal steps it allows
 ([§9.2][s9-2], [§10.5][s10-5]). An instance carries what the deployment fixes
 for its method alone, such as an adaptive method's tolerances. **The token
 states whether its method proposes** ([D-460][d-460]), and a proposing method
-has the floor `h_min`, given or by default ([§9.2][s9-2]). The instance
+has the floor `h_min` and the first step's bound `h_max_start`, each given or by
+default ([§9.2][s9-2]). The instance
 is a token. The stepper is
 a separate runtime object, since it owns scratch sized by the state and typed
 by the scalar, and only materialization knows both. Materialization at `Model`
@@ -7354,8 +7459,12 @@ reads the cells the sweep would recompute at the
 same state, time, modes and inputs, so the derivative is the sweep's to the
 bit. The rule lives on the framework side of the [stepper seam](#g-seam),
 and a backend's first stage is the same call either way.
-While the RK stages run, the [signal table](#g-signal-table) is transiently
-integrator scratch. The boundary sweep in the
+A run's first substep never starts from a fresh table. The [starting
+estimate](#g-starting-estimate) (the length proposed for a run's first step, from two
+evaluations of the model) comes before it and leaves the table at its probe
+([§10.2][s10-2], [D-590][d-590]), so the first attempt's first evaluation runs the sweep.
+While the estimate or the RK stages run, the [signal table](#g-signal-table) is
+transiently integrator scratch. The boundary sweep in the
 [§5.3][s5-3] sequence restores consistency at each accepted
 [boundary](#g-boundary).
 
@@ -7891,7 +8000,8 @@ inside a span can cost one step.
 
 **With nothing discrete, no instant is due** ([D-578][d-578]). A fixed-step
 backend then takes steps of `h_max`, each a span of its own. A proposing one
-takes its clamped proposal, `max(min(p, h_max), h_min)`. A `t_end` ahead does
+takes its clamped proposal, `max(min(p, h_max), h_min)`. Its steps then end at no
+regular instants, and a run that needs those declares them (below). A `t_end` ahead does
 not change that, or a run to 10 s would part from one to 20 s from its start.
 
 The loop counts the instants it knows in advance as whole multiples of one
@@ -9865,8 +9975,9 @@ the values they wrote. The deployment and its build's fingerprint are the parts 
 header replay compares rather than restores ([§12.7][s12-7]).
 
 The deployment comes from [§9.2][s9-2]. It carries `Δt_base`, the
-step bound `h_max`, the step [floor](#g-floor) `h_min`, the algorithm with its tolerances,
-the attempt budget ([§10.2][s10-2], [D-460][d-460]), the localization tolerance,
+step bound `h_max`, the step [floor](#g-floor) `h_min`, the bound `h_max_start` on the
+estimate of a run's first step, the algorithm with its tolerances,
+the attempt budget ([§10.2][s10-2], [D-460][d-460], [D-590][d-590]), the localization tolerance,
 relative or absolute, `localization_budget` ([§10.4][s10-4]) and
 `firing_budget` ([§10.6][s10-6], [D-254][d-254]). **The fingerprint is read off the build when it is
 compared, and no state stores it** ([D-557][d-557]). It is the
@@ -12468,6 +12579,7 @@ The checkpoint carries the recorded run's `Deployment`, the target
 simulation's `Model` carries its own, and the check is their comparison, on
 the *structural* side of that line. The value covers the
 trajectory-determining parameters, the step bound `h_max` and the base tick `Δt_base`, each compared exact ([§9.2][s9-2], [D-454][d-454]), the [floor](#g-floor) `h_min`, the
+bound `h_max_start` on the estimate of the first step ([D-590][d-590]), the
 algorithm, the attempt budget ([D-460][d-460]),
 the localization tolerance, `localization_budget` ([§10.4][s10-4]) and
 `firing_budget` ([§10.6][s10-6], [D-133][d-133]). It also covers the
@@ -12499,7 +12611,7 @@ The dispositions, by trace content:
 | trace content | disposition |
 |---|---|
 | the fingerprint of the checkpoint's build: component-path list, cell-size list, root-input faces, and what a copy by position relies on | compared against the target's `Build` |
-| the recorded `Deployment`, carrying `h_max`, `Δt_base`, `h_min`, the algorithm, `attempt_budget`, `localization_reltol` or `localization_abstol`, `localization_budget`, `firing_budget` | compared as a value against the deployment the target simulation's `Model` carries |
+| the recorded `Deployment`, carrying `h_max`, `Δt_base`, `h_min`, `h_max_start`, the algorithm, `attempt_budget`, `localization_reltol` or `localization_abstol`, `localization_budget`, `firing_budget` | compared as a value against the deployment the target simulation's `Model` carries |
 | each writer's face-name → position schema (on the trace's `schemas` list) | validated against the target model's root-input faces: disagreement is a replay error |
 | the checkpoint's state | restored, unless `from` names another; no boundary zero |
 | the clock | restored with the state, `replay!` takes no `t0`; the origin of a `from` checkpoint equals the recording's |
@@ -13063,13 +13175,17 @@ evaluation's product, the output port names each stage produces and the
 execution order) carries. The second is which function is running, one of
 `y_state`, `y_feedthrough`, `x_deriv`, `s_update`, a [guard](#g-guard) (the declared function defining an
 event's predicate), a handler, or `x_projection`. The third is the boundary phase,
-one of the drain, integration stage *k*, the arrival [sweep](#g-sweep) (one pass
+one of the drain, the [starting estimate](#g-starting-estimate) (the length proposed
+for a run's first step, from two evaluations of the model), integration stage *k*, the
+arrival [sweep](#g-sweep) (one pass
 through the execution order), the θ = 0 validation, a localization trial,
 projection, event round *r*, or the ticks. A service's evaluation outside any
 boundary stands at a phase of its own, evaluation *n*, where *n* counts the
 evaluations on the stretch's model ([D-482][d-482]). **A restore stands at a phase of
 its own too** ([D-533][d-533]), since it runs no component and enters no other
-phase. **Inside integration the cursor also
+phase. **The starting estimate has a phase of its own** ([§10.2][s10-2], [D-590][d-590]), which the
+`Model` enters before the backend evaluates. A throw in its second evaluation reads
+"starting estimate, evaluation 2", and not as a stage of the first attempt. **Inside integration the cursor also
 records the [attempt](#g-attempt) (one try at a substep, which the backend accepts or
 rejects), by its ordinal in the substep** ([§10.2][s10-2], [D-452][d-452]). A
 rendered frame names the attempt past the first alone, so a substep accepted at
@@ -14093,7 +14209,7 @@ as the projection still conforms. The writer lives in the core, beside the
 artifacts, so the core's own suite catches a refactor that would break it.
 
 **Every descriptor is one object with a header and one body** ([D-432][d-432]). The
-header holds `format_version`, an object `{"major": 6, "minor": 0}` independent
+header holds `format_version`, an object `{"major": 6, "minor": 1}` independent
 of Redstone's version; `redstone_version`, a string for information only;
 `kind`, `"build"`, `"deployment"` or `"failure"` ([D-434][d-434]); and optionally `name`,
 a label for the model that a writer outside the core supplies and `descriptor`
@@ -14107,9 +14223,11 @@ at version 1.0 and changes freely until `RedstoneInspector.jl`'s first release**
 bind from then. The released page is the first reader that a commit to the core
 cannot keep in step. Until then the schema requires each section the format
 gains, and a reader keeps no path for an older file. That release has been made,
-and the rules bind. **The format stands at version 6.0, which drops the
-deployment's `dt_frame` and carries its localization tolerance under the form it
-holds** ([D-585][d-585]). A reader of version 5.0 requires `dt_frame` and
+and the rules bind. **The format stands at version 6.1, which adds the
+deployment's `h_max_start`** ([D-590][d-590]). A reader of version 6.0 ignores the field, so the
+bump is minor. Version 6.0 dropped the
+deployment's `dt_frame` and carried its localization tolerance under the form it
+holds ([D-585][d-585]). A reader of version 5.0 requires `dt_frame` and
 `localization_tol`, so the bump is major. Version 5.0 replaced the `opaque` kind
 marker by `abstract` and `refused` and dropped the `symbol` kind ([D-518][d-518]). A
 reader of version 4.0 knows neither new kind. It would accept the file and could
@@ -14222,10 +14340,10 @@ subtracts where its own arrays count from 0.
 
 **The deployment body is flat, in the order of the `Deployment`'s fields**
 ([D-467][d-467]). After `build` it holds `h_max` and `dt_base`, each exact as a numerator
-and a denominator, and `h_min` when the deployment holds one. `dt_base` is absent where the
+and a denominator, and `h_min` and `h_max_start` when the deployment holds them. `dt_base` is absent where the
 deployment binds no base tick ([D-484][d-484]). `algorithm` holds the text the token's
 `show` prints and `proposes`, whether the method proposes its steps, which
-decides whether it reads `h_min`. Then come `firing_budget`,
+decides whether it reads `h_min` and `h_max_start`. Then come `firing_budget`,
 `localization_reltol` or `localization_abstol`, whichever the deployment holds
 ([D-585][d-585]), `localization_budget` and `attempt_budget`, the `schedule` section, and
 `warnings`, the deployment's own, encoded as the build's are.
@@ -17021,9 +17139,9 @@ Authoring list above carries it.
 #### Deployment and the model
 
 - `Deployment(build; h_max, Δt_base = nothing, h_min = nothing,
-  algorithm = RK4(), firing_budget = 4, localization_reltol = nothing,
-  localization_abstol = nothing, localization_budget = 8, attempt_budget = 7)
-  → Deployment`. The [deployment](#g-deployment) (the scalar-free artifact the
+  h_max_start = nothing, algorithm = RK4(), firing_budget = 4,
+  localization_reltol = nothing, localization_abstol = nothing,
+  localization_budget = 8, attempt_budget = 7) → Deployment`. The [deployment](#g-deployment) (the scalar-free artifact the
   grid parameters fix), carrying the [`Schedule`](#g-schedule) (the typed
   per-component `(D₀, Φ₀, Δt)` tick table) and its `warnings` ([§9.2][s9-2]).
 
@@ -17033,6 +17151,7 @@ Authoring list above carries it.
   | [`h_max`](#g-h_max) | — | the longest [step](#g-step) (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, required and refused as `DeploymentInvalid` when absent, in no required ratio to `Δt_base` ([D-449][d-449], [D-578][d-578]) | [§9.2][s9-2], [§10.5][s10-5] |
   | [`Δt_base`](#g-dt_base) | `nothing` | the base tick period (an integer or a `Rational` of any integer type, held as a `Rational{Int}`, [D-459][d-459]), positive and finite, in no required ratio to `h_max` ([D-445][d-445]). When absent it is refused where an unanchored discrete component exists, derived as `gcd(pool)` where an anchor exists and none is unanchored, and unbound otherwise ([D-484][d-484]) | [§9.2][s9-2] |
   | `h_min` | `nothing` | the step [floor](#g-floor), taking the values `h_max` takes and refused above half of `h_max`. When absent it is `h_max / 10^6`, rounded to a `1//n`, under a proposing method, and unbound under a fixed-step one, which leaves it unused ([D-460][d-460], [D-463][d-463], [D-587][d-587]) | [§10.2][s10-2], [§10.5][s10-5] |
+  | `h_max_start` | `nothing` | the longest [starting estimate](#g-starting-estimate) of a run, taking the values `h_max` takes and refused above `h_max` or below `h_min`. When absent it is `h_max` under a proposing method, and unbound under a fixed-step one, which leaves it unused ([D-590][d-590]) | [§9.2][s9-2], [§10.2][s10-2] |
   | `attempt_budget` | `7` | the attempts a proposing method's substep makes before its next is at the floor, an integer ≥ 1; the floor warns `StepFloor` | [§10.2][s10-2] |
   | `localization_reltol` | `nothing` | the bracket width at which localization stops, a fraction of the length of the step the crossing lies in, `1e-6` where neither tolerance is given ([D-582][d-582]) | [§10.4][s10-4] |
   | `localization_abstol` | `nothing` | the same width in seconds, which replaces the relative one; both given are refused with the reason `:both_given` ([D-582][d-582]) | [§10.4][s10-4] |
@@ -17832,13 +17951,14 @@ activation):
   deployment parameter, the value in hand and the value it is measured
   against, and a `reason` naming the violated constraint. The parameter is
   one of `h_max` (the step bound), `Δt_base`, `h_min` (the step
-  [floor](#g-floor)), algorithm, `localization_reltol`, `localization_abstol`,
+  [floor](#g-floor)), `h_max_start` (the first step's bound), algorithm, `localization_reltol`, `localization_abstol`,
   `localization_budget`, `firing_budget` or `attempt_budget`. The reasons
   are `:range`, `:inexact`, `:not_a_quantity`, `:missing` (no
   `h_max`, [D-578][d-578]) and
   `:both_given` (the two localization tolerances together, [D-582][d-582]). A
   `:range` on `h_min` with `h_max` in hand refuses a floor above half of the
-  bound. `:range` covers an `h_max` or a `Δt_base` that
+  bound. One on `h_max_start` with `h_max` or `h_min` in hand refuses a bound above
+  the first or below the second ([D-590][d-590]). `:range` covers an `h_max` or a `Δt_base` that
   is not positive and finite, or that `Rational{Int}` cannot hold. It also
   covers a count that the clock's integers cannot hold ([§10.5][s10-5],
   [D-445][d-445], [D-449][d-449], [D-459][d-459], [D-578][d-578]). It is on `Δt_base`,
@@ -18007,7 +18127,7 @@ activation):
   the event list, a recorded root-input value that does not convert to its
   declared type, the scalar type (the recorded one vs. the target model's), a
   deployment parameter
-  (`h_max`/`Δt_base`/`h_min`/algorithm/`localization_reltol`/`localization_abstol`/`localization_budget`/`firing_budget`/`attempt_budget`,
+  (`h_max`/`Δt_base`/`h_min`/`h_max_start`/algorithm/`localization_reltol`/`localization_abstol`/`localization_budget`/`firing_budget`/`attempt_budget`,
   recorded vs. bound value, a time quantity exact, an algorithm field by its
   dotted name such as `algorithm.reltol`, [D-462][d-462]), a [schedule](#g-schedule) row whose column
   differs (the component path, the column, recorded vs. bound value), a rate
@@ -18103,7 +18223,7 @@ activation):
 - **`StepError`** ([§13.4][s13-4]). Error · runtime · fail-fast. The runtime carrier, an
   `Exception` and not a kind of the set, listed for its payload. Cursor frame
   (the component by its path, the function, and the boundary phase: the drain,
-  an integration stage, the arrival sweep, the θ = 0 validation, a localization
+  the [starting estimate](#g-starting-estimate), an integration stage, the arrival sweep, the θ = 0 validation, a localization
   trial, projection, an event round, the ticks, a service's evaluation or a
   restore, with the stage, trial, round or evaluation ordinal), the clock at the
   failure, the start of the failing step (the replay pointer, or under a service
@@ -18795,6 +18915,12 @@ the first from the origin. A fixed-step method takes it in the fewest equal
 distance left to its end. With no discrete [component](#g-component) a fixed step is a span of
 its own, and an adaptive method's span has no end ([§2.2][s2-2], [§10.5][s10-5]).
 
+<a id="g-starting-estimate"></a>**starting estimate** — the length an adaptive
+method proposes for a run's first [step](#g-step), which has no error before it to propose
+from. The backend takes it from two evaluations of the model where the run
+starts, and the [deployment](#g-deployment)'s `h_max_start` bounds it. A start at rest that
+nothing drives yet gives it nothing to go by ([§10.2][s10-2], [D-590][d-590]).
+
 <a id="g-state-event"></a>**state event** — an event whose instant is unknown in advance and must be
 detected, declared as a `StateEvent(guard, handler; localized)` entry under
 `state_events`. The criterion is detection versus scheduling, not which
@@ -18876,7 +19002,8 @@ the implementation's only representation freedom, and it converts compile cost
 from superlinear in body size to linear in entry count ([§9.7][s9-7]).
 
 <a id="g-deployment"></a>**`Deployment`** — the artifact the grid parameters fix: the [build](#g-build) plus
-the step bound [`h_max`](#g-h_max), `Δt_base`, the step [floor](#g-floor) `h_min`, the algorithm,
+the step bound [`h_max`](#g-h_max), `Δt_base`, the step [floor](#g-floor) `h_min`, the bound
+`h_max_start` on the [starting estimate](#g-starting-estimate), the algorithm,
 the [attempt](#g-attempt) budget and the three event parameters, carrying
 the `Schedule` and its own `warnings`. It is
 scalar-free, it compares as a value, and a `Model` materializes it at a
@@ -19255,7 +19382,7 @@ front, and it restores the clock with the rest of the state
 ([§12.7][s12-7]).
 
 <a id="g-run-metadata"></a>**run metadata** — the [trace header's](#g-trace-header) `Deployment` and `t₀`, hence
-`h_max`, `Δt_base`, `h_min`, the algorithm, the localization tolerance,
+`h_max`, `Δt_base`, `h_min`, `h_max_start`, the algorithm, the localization tolerance,
 `localization_budget`, `firing_budget` and `attempt_budget`. It carries no stop policy; each
 advance declares its own ([§11.5][s11-5], [§13.5][s13-5]).
 
@@ -20066,6 +20193,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-587]: log.md#d-587--default-the-step-floor-to-a-millionth-of-the-step-bound
 [d-588]: log.md#d-588--record-the-waits-whose-sleep-ended-past-the-deadline
 [d-589]: log.md#d-589--ship-dormandprince-54-as-the-second-adaptive-backend-for-offline-studies-of-smooth-models
+[d-590]: log.md#d-590--estimate-an-adaptive-runs-first-step-from-the-model-and-bound-it-by-h_max_start
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

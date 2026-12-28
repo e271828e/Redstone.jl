@@ -586,6 +586,7 @@ were derived.
 | [D-587][d-587] | Default the step floor to a millionth of the step bound | ratified |
 | [D-588][d-588] | Record the waits whose sleep ended past the deadline | ratified |
 | [D-589][d-589] | Ship Dormand–Prince 5(4) as the second adaptive backend, for offline studies of smooth models | ratified |
+| [D-590][d-590] | Estimate an adaptive run's first step from the model, and bound it by `h_max_start` | ratified |
 
 ### D-001 — Hybrid causal formalism with two-tier events and projection
 
@@ -20456,6 +20457,10 @@ Annotation (2026-12-27): amended by [D-578][d-578] and [D-579][d-579]. A model w
 asks for a proposal too. A substep that would cross a `land_at` instant or `t_end` is
 cut there, outside the shaping rule.
 
+Annotation (2026-12-28): amended by [D-590][d-590]. `start!` joins the calls. The `Model` makes
+it at a run's first step, and the backend sets its first proposal there. It has no
+default, and a fixed-step backend states none.
+
 **Rejected.**
 - *The attempt writing the state buffer, the `Model` putting the start back
   on rejection:* it saves one copy per accepted step, but the check would
@@ -21211,6 +21216,11 @@ arrival derivative stays rejected for the saving it brings.
 
 Annotation (2026-12-28): amended by [D-589][d-589]. Dormand–Prince 5(4) is the second adaptive backend, under this
 controller with its own order and gains. The roots are powers of the order, for `BS3` too.
+
+Annotation (2026-12-28): amended by [D-590][d-590]. A run's first attempt takes a length
+estimated from two evaluations of the model, and the starting bound serves only where the
+probe's derivative is not finite. The infinite proposal still marks a run's
+start. [D-590][d-590] answers both reasons given below against Hairer's estimate.
 
 **Rejected.**
 - *Dormand–Prince 5(4) first:* its order is what a piecewise-smooth
@@ -29944,6 +29954,10 @@ The first attempt is more exposed than under `BS3`, since its stages reach a hig
 unit oscillator at an `h_max` of 10 s its stages reached a state of 1300, and `BS3`'s 49. The
 docstring warns of it until the first step is estimated.
 
+Annotation (2026-12-28): amended by [D-590][d-590]. The first step is estimated, under this method's own
+order, so the starting bound no longer sizes a retry. The first attempt is as exposed as the
+last paragraph says only from a start that nothing drives yet, which `h_max_start` guards.
+
 **Rejected.**
 - *The generic cubic Hermite for `DP5`:* the figures above.
 - *A fifth-order extension:* it needs stages of its own, and `dense!` never evaluates the
@@ -29961,6 +29975,146 @@ docstring warns of it until the first step is estimated.
 **Divergence.** The gains are OrdinaryDiffEq's defaults for its `DP5`, and the safety factor and
 the factor's bounds are its core's. After a rejection it shrinks the step by its first gain, `err^(-0.17)`.
 This backend takes the elementary exponent, `err^(-1/5)`, as [D-461][d-461] has it for `BS3`.
+
+### D-590 — Estimate an adaptive run's first step from the model, and bound it by `h_max_start`
+
+**Status.** ratified
+
+**Position.** An adaptive method proposes a run's first step from two evaluations of the model
+where the run starts, and a new keyword of the `Deployment`, `h_max_start`, bounds that
+estimate.
+
+- The estimate is Hairer's, under the maximum norm and over the values alone. `abstol/reltol`
+  is the least scale of a state, in place of his fixed times. `BS3` and `DP5` share the rule,
+  each with its own order.
+- The seam gains the call `start!(stepper, model, reach, h_limit)`, which sets the backend's
+  proposal and returns nothing. The `Model` makes it after the drain and before it shapes the
+  substep, while `propose` answers `Inf`. It then puts the state and the clock back.
+- `start!` has no default. A fixed-step backend states none.
+- The probe goes no farther than `h_min`, the next due instant, and the run's next `land_at`
+  instant or `t_end`. Where `h_min` is shorter than an ulp of the clock it goes one ulp.
+- Where the start's derivative is not finite the estimate is zero, which the clamp lifts to the
+  floor. Where only the probe's is not, it is the starting bound of [D-461][d-461].
+- The estimate has a phase of its own in the execution cursor, which the `Model` enters.
+- `h_max_start` takes the values `h_max` takes. Absent under a proposing method, it is `h_max`,
+  held as one given. One outside `[h_min, h_max]` is refused as `DeploymentInvalid` `:range`,
+  under every method, and the two limits are admitted.
+- `h_max_start` bounds the estimate of the first step after `init!`, and no later step.
+- `h_max_start` moves the trajectory. So `==`, the hash, the checkpoint's comparison, `show`
+  and the descriptor carry it, and the descriptor's format goes to 6.1.
+
+Amends [D-452][d-452], [D-461][d-461] and [D-589][d-589].
+
+**Spec.** [§2.2][s2-2], [§2.4][s2-4], [§9.2][s9-2], [§10.2][s10-2], [§10.3][s10-3], [§11.5][s11-5], [§12.7][s12-7], [§13.4][s13-4], [§13.9][s13-9], [Appendix B][sB], [Appendix C][sC],
+[Appendix D][sD]
+
+**Rationale.** [D-461][d-461] left the first attempt as long as `h_max` and the span allow, and its
+starting bound acted on the retry alone. The far stages had run by then. Under a long `h_max`
+three toy models went wrong under `BS3`:
+
+| Model | Unbounded first attempt | The estimate |
+|---|---|---|
+| A tank, `ẋ = 0.2 − √x` from 1, `h_max` 10 s | `DomainError`, the run ends | runs, first step 0.023 s |
+| A lag at rest, `ẋ = (sin 3t − x) / 0.3`, `h_max` 10 s | 32 evaluations and a step at the floor | 6 evaluations |
+| `ẋ = sin²(4πt)` from 0, `h_max` 1 s | `x(10) = 0`, since every stage samples a zero | `x(10) = 5.0007`, for 5 |
+
+On [D-589][d-589]'s oscillator at an `h_max` of 10 s, the stages of `DP5`'s first step reached a state
+of 1299. They now stay at 1. The reason is robustness and not speed. No realistic model was
+seen to fail.
+
+[D-461][d-461] gave two reasons against this estimate. The first was that it needs evaluations `propose`
+cannot make. `start!` makes them, in a call of its own, and `propose` stays a plain read. The
+second was the fallback for a vanishing derivative, a rate that the framework would have to
+default. The least scale `abstol/reltol` removes it. A state at zero then has a scale, and with
+no rate at all the probe takes its whole reach. If the derivative does not move over it either,
+nothing speaks against a long step, and the user's bound holds.
+
+The probe's length changes the estimate, so an instant that cuts the probe can change it. No
+first step is shorter than `h_min` unless an instant ends it sooner. Within `h_min`, an instant
+that cuts the probe ends the first step too, so the estimate of a longer step never depends on
+where the run ends. The ulp keeps the probe off the start's own clock. At a Unix time the
+default `h_min` under an `h_max` of 0.01 s is 1e-8 s, and an ulp is 2.4e-7 s. A shorter probe
+rounded onto the start, which read as rest.
+
+`h_max_start` lets a user give a loose `h_max` without exposing the start to it. It matters
+where the estimate has nothing to judge. A state at rest under a load that starts at 2 s, with
+a square root in its flow, threw a `DomainError` under an `h_max` of 100 s and ran under a
+bound of 0.1, 0.01 or 0.001 s, by both methods. So a rough value serves. The bound caps the
+proposal that the backend carries, and not only the step taken. A controller that weighs a
+shortened step against its proposal, which is work still to come, would otherwise carry the
+longer one to the second step.
+
+The step can still exceed a bound under twice `h_min`, by less than a factor of two. The count
+`⌊r / h_min⌋` of [D-460][d-460] can lengthen a step that short.
+
+The estimate has limits.
+
+- A start at rest or in trim that nothing drives yet is not judged. The tutorial's aircraft in
+  trim has a derivative of 9e-16, and `BS3` estimates 712 s from it under an `h_max` of 1000 s.
+- `DP5` can start too long on a stiff model. With a pole at −1000 on its slow manifold the
+  estimate is 0.025 s where 0.0027 s passes. The stages of the rejected attempts reached 349
+  from a state of 1.
+- A bound on the first step does not guard what comes later, since each step can be ten times
+  the last. A tank at rest whose inflow stops at 30 s threw under an `h_max` of 100 s, with no
+  bound and with the three above.
+
+A consequence shows in an easy run without ticks. Its steps ended on multiples of `h_max` only
+because the first one was `h_max` itself. They now end at no regular instants, and `land_at`
+gives those ([D-579][d-579]).
+
+The constants are Hairer's. No other value tried saved a tenth of the evaluations over the toy
+models. The probes are in `design/increments/20261228_starting_estimate/probes/`.
+
+**Rejected.**
+- *Superseded position — [D-461][d-461]'s unbounded first attempt, with a bound on its retry:* the table
+  above.
+- *[D-461][d-461]'s starting bound before the first attempt, the rule of `ode23`:* it takes one
+  evaluation, but it gives no bound where the derivative at the start is zero. The lag and
+  `sin²` above would still fail.
+- *Hairer's estimate as published:* where the state or its rate is near zero it falls back to
+  1e-6 s, a time the framework would have to choose. Under `BS3` it started the examples'
+  closed loop at 1e-4 s, where 5 ms passes.
+- *CVODE's rule:* it assumes a method of order 1. On the same loop it started at 1.6e-7 s. The
+  version tried was written from memory and not from its source.
+- *A third evaluation that caps the step by the inverse of a rate, read from a small
+  displacement of the state:* it protects a start at rest beside a fast pole. It also throws at
+  the edge of a domain where the model runs, misses a pole whose row cancels along the
+  displacement, and depends on the order of the states. If a real trimmed model fails under a
+  long `h_max`, Watts's iteration, which was not tried, is the rule to try.
+- *The floor as the first step:* every run would pay a ramp of steps at its start.
+- *`h_max_start` alone, with no estimate:* it helps only the user who knows to give it.
+- *A default for `h_max_start` below `h_max`:* it would be a fixed time of the framework's
+  choice.
+- *`h_max_start` as a keyword of `init!`:* the right value does depend on the condition. But it
+  would need a home and a comparison of its own in the checkpoint and the replay, where the
+  deployment has both.
+- *An `h_max_start` below `2·h_min` refused, as [D-463][d-463] refuses an `h_min` above half of
+  `h_max`:* no step would then exceed the bound. With the default floor the case takes a bound
+  below 2e-6 of `h_max`, and the excess costs nothing there. The refusal would also bar a bound
+  equal to the floor.
+- *The evaluations inside `propose`:* the loop also asks `propose` whether the method takes
+  fixed steps, where nothing may be evaluated.
+- *The estimate returned from `start!`:* the proposal would have two sources, and the `Model`
+  would have to cap one the backend does not carry.
+- *The estimate as an early return of the first `attempt!`:* the `Model` commits a rejected
+  attempt at the floor, and an early return has not written the trial.
+- *The estimate in the `Model`:* it needs the method's order and tolerances.
+- *The estimate inside `init!`:* the first drain can change the inputs after it, and boundary
+  zero's table would hold the probe's values.
+- *A default `start!`, or one that does nothing on each fixed-step backend:* the first would
+  let an adaptive backend ignore `h_max_start` without an error, and the second is never
+  called.
+- *A longer probe:* over 1% of `h_max`, cut at the run's instants, it let `land_at` change the
+  first step. Over the longest step allowed, uncut, it evaluated the model past `t_end`. A
+  source whose data ends with the run then threw, the case for which [D-579][d-579] rejects such an
+  evaluation.
+- *A probe within `h_min` whatever the clock's resolution:* of 220 runs from a Unix time, 4
+  failed for it.
+- *Steps kept on multiples of `h_max`:* it would add a rule that imitates `land_at`.
+- *`attempt!` and `start!` handed the executor, with the freshness flag on it:* the flag is the
+  loop's leave to skip a sweep, and only the loop knows that the step continues the last one
+  and that the drain wrote nothing. On the executor it would read as a property of the table,
+  which other sweeps write without touching it.
 
 <!-- citation link definitions — generated by tools/linkify.jl; do not edit -->
 [d-001]: #d-001--hybrid-causal-formalism-with-two-tier-events-and-projection
@@ -30524,6 +30678,7 @@ This backend takes the elementary exponent, `err^(-1/5)`, as [D-461][d-461] has 
 [d-587]: #d-587--default-the-step-floor-to-a-millionth-of-the-step-bound
 [d-588]: #d-588--record-the-waits-whose-sleep-ended-past-the-deadline
 [d-589]: #d-589--ship-dormandprince-54-as-the-second-adaptive-backend-for-offline-studies-of-smooth-models
+[d-590]: #d-590--estimate-an-adaptive-runs-first-step-from-the-model-and-bound-it-by-h_max_start
 [s10-1]: spec.md#101-loop-ownership-the-framework-owns-the-simulation-loop
 [s10-2]: spec.md#102-the-stepper-seam
 [s10-3]: spec.md#103-signal-table-consistency-is-a-boundary-property

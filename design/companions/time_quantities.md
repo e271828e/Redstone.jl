@@ -9,7 +9,7 @@ quantity decide, and which one does a run change to get a shorter step?*
 
 ## 1. What each quantity is for
 
-A deployment fixes two time quantities under every method, and a third under an
+A deployment fixes two time quantities under every method, and two more under an
 adaptive one. Each answers to a different party.
 
 **`h_max` is the longest step the run may take,** and it is required. It bounds
@@ -27,6 +27,12 @@ derives the base tick from those entries ([§9.2][s9-2]).
 **`h_min` is the shortest step an adaptive method is asked to take,** and only
 such a method reads it ([§10.2][s10-2]). It is a safeguard that few runs meet. Where the
 keyword is absent it is about a millionth of `h_max` ([D-587][d-587]).
+
+**`h_max_start` bounds the estimate of a run's first step,** and only an adaptive
+method reads it. Such a method estimates that step from the model where the run
+starts ([D-590][d-590]). Where the keyword is absent it is `h_max`. A short one guards a
+start at rest or in trim that nothing drives yet, which gives the estimate nothing
+to go by. It leaves `h_max` free to be long.
 
 `h_max` and `Δt_base` stand in no required ratio. [D-445][d-445] gives the reason. Tying
 them together would make one quantity's choice constrain the other's.
@@ -98,8 +104,8 @@ Simulation(Longitudinal(); h_max = 1, algorithm = BS3())
 
 The model is the tutorial's aircraft, let go at 55 m/s for 120 s. With nothing
 discrete in it, no instant is due, and the method chooses each step from its
-error estimate alone. It takes 303 steps. The longest is 0.66 s. So the ceiling
-of 1 s sets only the length of the first attempt, which the method rejects. Under `h_max = 1//10` the run takes 1215 steps, about the 1200
+error estimate alone. It takes 302 steps. The longest is 0.67 s, so the ceiling
+of 1 s shortens none. Under `h_max = 1//10` the run takes 1215 steps, about the 1200
 that the bound alone would ask for. The bound then does the method's work. A
 ceiling well above the steps that the accuracy needs leaves the choice to the
 method. It still caps the spacing of the snapshots, and it keeps a run at rest,
@@ -112,7 +118,7 @@ common times declare those times, and no step crosses them ([D-579][d-579]):
 init!(sim, condition; land_at = 0:120)
 ```
 
-The run then publishes at each whole second and takes 431 steps, since each cut
+The run then publishes at each whole second and takes 446 steps, since each cut
 costs the rest of a step. That is a declaration of the run and not of the
 deployment. No step before the first cut one moves.
 
@@ -162,6 +168,7 @@ The figures of sections 1, 3 and 4 are those of
 [d-578]: ../log.md#d-578--require-h_max-and-count-a-run-on-the-base-tick-alone
 [d-579]: ../log.md#d-579--end-a-step-at-t_end-and-at-the-instants-of-land_at
 [d-587]: ../log.md#d-587--default-the-step-floor-to-a-millionth-of-the-step-bound
+[d-590]: ../log.md#d-590--estimate-an-adaptive-runs-first-step-from-the-model-and-bound-it-by-h_max_start
 [s10-2]: ../spec.md#102-the-stepper-seam
 [s10-5]: ../spec.md#105-multi-rate-execution-sweeps-spans-and-the-clock
 [s10-7]: ../spec.md#107-real-time-pacing
