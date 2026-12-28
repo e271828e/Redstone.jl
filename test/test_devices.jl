@@ -845,7 +845,7 @@ function _test_devices_1()
         @test !paused(sim)
         # No step's start drained the thread budget's warning where one device and
         # the loop are tight, so the run's-end sweep presents it (§12.2, §11.8).
-        tight = Threads.nthreads() < 2
+        tight = threads_for_run() < 2
         @test count(l -> l.level ≥ Base.CoreLogging.Warn, logs) == Int(tight)
         @test count(d isa ThreadBudget for residue in termination(sim).residue
                     for d in residue.recent) == Int(tight)
@@ -895,7 +895,7 @@ function _test_devices_1()
         @test !paused(sim)                       # the tail cleared the flag
         # No step's start drained the thread budget's warning where one device and
         # the loop are tight, so the run's-end sweep presents it (§12.2, §11.8).
-        tight = Threads.nthreads() < 2
+        tight = threads_for_run() < 2
         @test count(l -> l.level ≥ Base.CoreLogging.Warn, logs) == Int(tight)
         @test count(d isa ThreadBudget for residue in termination(sim).residue
                     for d in residue.recent) == Int(tight)
@@ -1746,7 +1746,7 @@ function _test_devices_4()
         # No crash presented, nor any warning but the thread budget's where two
         # devices and the loop are tight: no step's start drained it, so the
         # run's-end sweep presents it (§12.2, §11.8).
-        tight = Threads.nthreads() < 3
+        tight = threads_for_run() < 3
         @test count(l -> l.level ≥ Base.CoreLogging.Warn, logs) == Int(tight)
         @test count(d isa ThreadBudget for residue in termination(sim).residue
                     for d in residue.recent) == Int(tight)

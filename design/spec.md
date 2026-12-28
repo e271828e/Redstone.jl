@@ -11196,13 +11196,14 @@ thread that no busy task shares. That alone does not suffice, as the next part s
 Undersized sessions degrade to laggy inputs and stale [snapshots](#g-snapshot) (the
 per-boundary publications), which are visible, recoverable states.
 
-At `run!`, a run warns under `ThreadBudget` ([Appendix C][sC]) when
-`Threads.nthreads()` is tight for the attached population, naming the `julia -t`
-remedy. That is one check per run, against the frozen [roster](#g-roster), the list of
-attached device entries ([§11.3][s11-3], [D-392][d-392]). Tight means fewer threads than the
+At `run!`, a run warns under `ThreadBudget` ([Appendix C][sC]) when its threads
+are tight for the attached population, naming the `julia -t` remedy. That is one
+check per run, against the frozen [roster](#g-roster), the list of attached device entries ([§11.3][s11-3], [D-392][d-392]). Tight means fewer threads than the
 roster plus one ([D-401][d-401]). Every rostered device is a task, and the [calling task](#g-calling-task) (the task
 that invoked `run!`) hosts the loop, so a run occupies one task more than its
-roster ([D-310][d-310]). The sizing guidance behind the remedy is one thread for the loop
+roster ([D-310][d-310]). **The count takes the default pool's threads, and the loop's
+own where the loop is in the interactive pool** ([D-593][d-593]). The device tasks are in the
+default pool. The sizing guidance behind the remedy is one thread for the loop
 and headroom for compute-heavy or blocking-ccall devices. I/O backed by libuv
 (the I/O library under Julia's tasks) yields. Raw blocking ccalls pin their
 thread for the duration. The framework pins no task to a thread and spawns no
@@ -20258,6 +20259,7 @@ steady-cruise trim of an illustrative aircraft in [§14.7][s14-7].
 [d-590]: log.md#d-590--estimate-an-adaptive-runs-first-step-from-the-model-and-bound-it-by-h_max_start
 [d-591]: log.md#d-591--promise-nothing-past-the-start-of-the-first-step-that-an-instant-cuts
 [d-592]: log.md#d-592--leave-the-task-that-calls-a-paced-run-to-the-caller-and-advise-the-root-task
+[d-593]: log.md#d-593--count-the-loops-own-thread-in-the-thread-budget
 [s1]: #1-introduction
 [s10]: #10-time-and-execution
 [s10-1]: #101-loop-ownership-the-framework-owns-the-simulation-loop

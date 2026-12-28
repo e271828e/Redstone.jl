@@ -2,6 +2,9 @@
 
 const D8 = ForwardDiff.Dual{Nothing,Float64,8}
 
+# The threads that the thread budget counts for a run called on this task (§12.2).
+threads_for_run() = Threads.nthreads() + (Threads.threadpool() === :interactive)
+
 # The entries a phase body walks, per variant (§10.5): the boundary variant is
 # the full list — its discrete entries wearing their `Gated` wrapper, unwrapped
 # here — the interior one the continuous entries alone.

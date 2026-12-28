@@ -848,19 +848,36 @@ function _test_lifecycle_2()
     end
 
     @testset "a run checks once, at its start, and the delta rides the first step's snapshot (§12.2, §11.8)" begin
-        # One claimless probe per thread makes the run tight on every layout:
-        # the roster and the loop need one thread more than the machine has.
+        # One claimless probe per thread of the default pool, where the spawn puts
+        # the loop too, makes the run tight on every layout.
         sim = Simulation(two_root_inputs(); h_max = 1//10)
         for _ in 1:Threads.nthreads()
             attach!(sim, TailProbe(), NoClaim())
         end
         init!(sim, set(u = (a = 0.0, b = 0.0)))
-        run!(sim; t_end = 0.5)
+        wait(Threads.@spawn run!(sim; t_end = 0.5))
         records = [writer_status(status, "loop") for status in status_series(sim).status[2:end]]
         @test length(records) == 5                   # steps 1..5 after boundary zero
         @test all(record.totals.thread_budget == 1 for record in records)
         @test [length(record.recent) for record in records] == [1, 0, 0, 0, 0]
         @test only(records[1].recent) == ThreadBudget(Threads.nthreads(), Threads.nthreads())
+    end
+
+    @testset "the thread budget counts the loop's own thread where the loop is in the interactive pool (§12.2, D-593)" begin
+        # One device per thread of the default pool, so only a loop outside that
+        # pool has a thread. A layout without interactive threads puts both there.
+        function budget_warnings(run_in_pool!)
+            sim = Simulation(two_root_inputs(); h_max = 1//10)
+            for _ in 1:Threads.nthreads()
+                attach!(sim, TailProbe(), NoClaim())
+            end
+            init!(sim, set(u = (a = 0.0, b = 0.0)))
+            wait(run_in_pool!(sim))
+            writer_status(latest(sim), "loop").totals.thread_budget
+        end
+        @test budget_warnings(sim -> Threads.@spawn :default run!(sim; t_end = 0.1)) == 1
+        @test budget_warnings(sim -> Threads.@spawn :interactive run!(sim; t_end = 0.1)) ==
+              Int(Threads.nthreads(:interactive) == 0)
     end
 
     @testset "a deviceless run never warns of the thread budget (§12.2)" begin

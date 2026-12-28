@@ -177,9 +177,11 @@ Traps the code does not warn about, each hit more than once while building.
 - **a mechanism that depends on the thread layout is never pinned by
   `Int(Threads.nthreads() < n)`.** At `-t auto` that is `== 0`, and the
   mechanism can vanish unnoticed. Make the run tight on every layout by
-  rostering `Threads.nthreads()` claimless probes, and assert the exact
-  count and payload. A test of something else may count the layout's own
-  `ThreadBudget` warning that way, so that it passes under `-t 1` too;
+  rostering `Threads.nthreads()` claimless probes and calling it through
+  `Threads.@spawn`, which puts the loop in the pool counted, and assert the
+  exact count and payload. A test of something else may count the layout's own
+  `ThreadBudget` warning, off `threads_for_run()` (`test/utils.jl`), so that it
+  passes under `-t 1` too;
 - **an allocation check on a long run measures past 1000 steps.** A dynamic
   read of an `Int` field, off a `@nospecialize`d or `Any` value, returns a
   boxed `Int`. Julia caches those boxes only in -512..511, so the read

@@ -1298,7 +1298,8 @@ such a timer while the window is minimized or covered, which stays so for the
 process.
 
 With fewer threads than rostered devices plus one, the loop reports
-`ThreadBudget` into its cell.
+`ThreadBudget` into its cell. The threads counted are the default pool's, and the
+loop's own where `run!` is called on an interactive thread, as from the root task.
 
 `run!` needs an `initialized` simulation, which [`init!`](@ref) or another call
 that opens a run leaves. In any other state it is refused as `ServiceLifecycle`.
@@ -1380,7 +1381,9 @@ function _run_body!(sim::Simulation, policy::StopPolicy, steps::Int, t_halt::Flo
         Base.sigatomic_end()
         if !stepped
             _warn_coarse_timer(granted, honoured_hidden)
-            report_thread_budget!(plane, Threads.nthreads())
+            # the default pool's threads, and the loop's own outside it (§12.2)
+            threads = Threads.nthreads() + (Threads.threadpool() === :interactive)
+            report_thread_budget!(plane, threads)
             _init_devices!(sim, roster, live)
             @atomic control.stopped = false
             # Masked, so a deferred interrupt raises with every task spawned and

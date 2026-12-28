@@ -1133,14 +1133,15 @@ function trace_replay_loop()
     end
 
     @testset "a replaying run checks the thread budget too (§12.2, §11.3)" begin
-        # One claimless probe per thread makes the run tight on every layout.
+        # One claimless probe per thread of the default pool, where the spawn puts
+        # the loop too, makes the run tight on every layout.
         (_, trc) = recorded_run()
         sim2 = built_twin()
         for _ in 1:Threads.nthreads()
             attach!(sim2, TailProbe(), NoClaim())
         end
         replay!(sim2, trc)
-        run!(sim2)
+        wait(Threads.@spawn run!(sim2))
         @test lifecycle(sim2) === :initialized
         records = [writer_status(status, "loop") for status in status_series(sim2).status[2:end]]
         @test all(record.totals.thread_budget == 1 for record in records)

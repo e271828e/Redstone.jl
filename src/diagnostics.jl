@@ -1759,14 +1759,14 @@ struct UnboundedRun <: Warning
     ignored::Vector{String}     # the ignored requester paths; empty with no requester
 end
 
-# Design: §12.2, D-027.
+# Design: §12.2, D-027, D-593.
 """
 Thread-budget tightness: fewer threads than the roster plus one, the loop's own
 task. Raised once per run into the loop's cell, at `run!`, against the frozen
 roster. A warning and a sizing rule, never a hard error.
 """
 struct ThreadBudget <: Warning
-    threads::Int        # `Threads.nthreads()` at the run's top
+    threads::Int        # the default pool's, and the loop's own outside it
     device_tasks::Int   # the frozen roster's size, one task each
 end
 
