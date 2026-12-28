@@ -255,7 +255,7 @@ end
 
 # --- Deployment -------------------------------------------------------------------
 
-# Design: D-442, D-449, D-454, D-460, D-484, D-578.
+# Design: D-442, D-449, D-454, D-460, D-484, D-578, D-590.
 _method_label(deployment::Deployment) =
     sprint(show, deployment.algorithm) * ", h_max = $(repr(deployment.h_max))" *
     (deployment.h_min === nothing ? "" : ", h_min = $(repr(deployment.h_min))") *

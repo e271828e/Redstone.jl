@@ -642,7 +642,7 @@ function test_adaptive()
         @test d.parameter === :h_min && d.reason === :range && d.value === d.related === 1//typemax(Int)
     end
 
-    @testset "h_min, h_max_start and attempt_budget are deployment parameters: h_min refused above half h_max and h_max_start outside the two, all compared, hashed and named (§9.2, §12.7, Appendix C, D-460, D-462, D-463)" begin
+    @testset "h_min, h_max_start and attempt_budget are deployment parameters: h_min refused above half h_max and h_max_start outside the two, all compared, hashed and named (§9.2, §12.7, Appendix C, D-460, D-462, D-463, D-590)" begin
         feedback_build = build(feedback_model())
         refused(; kw...) = diagnostics(failure(() -> Deployment(feedback_build; h_max = 1//100, kw...)))
         d = only(refused(algorithm = BS3(), h_min = 1e-6))
@@ -778,7 +778,7 @@ function test_adaptive()
         @test issorted(clocks; lt = ≤) && !tight.consistent
     end
 
-    @testset "show(deployment) prints the floor, the first step's bound and the attempt budget (§9.2, D-460, D-578)" begin
+    @testset "show(deployment) prints the floor, the first step's bound and the attempt budget (§9.2, D-460, D-578, D-590)" begin
         deployment = Deployment(build(feedback_model()); h_max = 1//400, h_min = 1//10^5,
                                 h_max_start = 1//1000, algorithm = BS3())
         text = sprint(show, MIME"text/plain"(), deployment)
@@ -804,7 +804,7 @@ function test_first_step()
     end
     methods = ((BS3(reltol = 1e-3, abstol = 1e-6), 3), (DP5(reltol = 1e-3, abstol = 1e-6), 5))
 
-    @testset "a run's first proposal is Hairer's estimate, in literals at both orders: from the change of the derivative over a probe, from the derivative alone, or from the state's scale (§10.2, D-461)" begin
+    @testset "a run's first proposal is Hairer's estimate, in literals at both orders: from the change of the derivative over a probe, from the derivative alone, or from the state's scale (§10.2, D-590)" begin
         for (algorithm, order) in methods
             root(slope) = (0.01 / slope)^(1 / order)
             # ẋ = −50x² from 1 changes the state by 1 % over 0.01 / 50 = 2e-4 s, inside the
@@ -850,7 +850,7 @@ function test_first_step()
         end
     end
 
-    @testset "a derivative that is not finite leaves an estimate: the floor where the start's is not, and the bound of the start's alone where the probe's is not (§10.2, §13.4, D-461)" begin
+    @testset "a derivative that is not finite leaves an estimate: the floor where the start's is not, and the bound of the start's alone where the probe's is not (§10.2, §13.4, D-590)" begin
         for (algorithm, order) in methods
             @test started((t, x) -> NaN, 1.0, algorithm) === started((t, x) -> Inf, 1.0, algorithm) === 0.0
             # 0.8 · reltol^(1/order) of the scale, over the rate, or the limit with no rate.
@@ -867,7 +867,7 @@ function test_first_step()
         @test only(model.stepper.attempts)[2:3] == (0.001, false) && !isnan(propose(model.stepper))
     end
 
-    @testset "the estimate evaluates twice, from the state and the clock of the step's start, which it puts back, and allocates nothing at Float64 and at ServiceDual (§9.8, §10.2, D-461)" begin
+    @testset "the estimate evaluates twice, from the state and the clock of the step's start, which it puts back, and allocates nothing at Float64 and at ServiceDual (§9.8, §10.2, D-590)" begin
         for T in (Float64, ServiceDual), algorithm in (BS3(), DP5())
             model = Model(seam_rig(), T; h_max = 1//8, Δt_base = 1//32, h_min = 1//2^20, algorithm)
             init!(model, set(u = (ref = T(0.7),)); t0 = 1)
@@ -889,7 +889,7 @@ function test_first_step()
         end
     end
 
-    @testset "the first stage after the estimate runs the sweep, so it reads the start's table and not the probe's (§10.3, D-447)" begin
+    @testset "the first stage after the estimate runs the sweep, so it reads the start's table and not the probe's (§10.3, D-447, D-590)" begin
         # The lag's derivative at the start is its input, which it reads off the table.
         # The probe leaves there the input a floor of 1/20 s ahead.
         rig = Group((; f = Flow((t, x) -> 1.0, 2.0), lag = FirstOrderLag(τ = 1.0)); local_wires = ("f/y" => "lag/u",))
@@ -899,7 +899,7 @@ function test_first_step()
         @test last(start_point(model.stepper)) == [1.0, 2.0]
     end
 
-    @testset "the estimate looks no farther than h_min, or the clock's next float where that is farther, the next due instant and the run's next instant, and one within 4 ulps cuts no probe (§10.2, D-579)" begin
+    @testset "the estimate looks no farther than h_min, or the clock's next float where that is farther, the next due instant and the run's next instant, and one within 4 ulps cuts no probe (§10.2, D-579, D-590)" begin
         clocks = Float64[]
         flow = Flow((t, x) -> (push!(clocks, t); 0.0), 1.0)
         # The clock of the last evaluation before the first attempt's.
@@ -941,7 +941,7 @@ function test_first_step()
         end
     end
 
-    @testset "a throw in the probe is framed as the starting estimate's, at the probe's clock (§13.4)" begin
+    @testset "a throw in the probe is framed as the starting estimate's, at the probe's clock (§13.4, D-590)" begin
         # The probe goes 1e-5 s ahead, a hundredth of the least scale at a rate of 1.
         for (t_trip, index, t) in ((0.0, 1, 0.0), (5e-6, 2, 1e-5))
             sim = Simulation(fed(Tripwire(t_trip), "arm"); h_max = 1, h_min = 1//1000, algorithm = BS3())
@@ -955,7 +955,7 @@ function test_first_step()
         end
     end
 
-    @testset "a start that a long h_max made unsafe runs: a state near its domain's edge, a drive from rest, and one whose every stage met a zero (§10.2, D-461, D-589)" begin
+    @testset "a start that a long h_max made unsafe runs: a state near its domain's edge, a drive from rest, and one whose every stage met a zero (§10.2, D-590)" begin
         for method in (BS3, DP5)
             # ẋ = 0.2 − √x empties toward 0.04 from 1, and an attempt of 10 s leaves the domain.
             sim = Simulation(single(Flow((t, x) -> 0.2 - sqrt(x), 1.0)); h_max = 10, algorithm = method())
@@ -977,7 +977,7 @@ function test_first_step()
         @test state(sim, "c") ≈ 5.0 atol = 0.01
     end
 
-    @testset "h_max_start bounds the estimate of the first step after init! and no later step: a tick, an event, an overlay and a restore do not bring it back, and only a bound under twice h_min is exceeded, before a due instant (§9.2, §10.2, D-460, D-461)" begin
+    @testset "h_max_start bounds the estimate of the first step after init! and no later step: a tick, an event, an overlay and a restore do not bring it back, and only a bound under twice h_min is exceeded, before a due instant (§9.2, §10.2, D-460, D-590)" begin
         # At rest the estimate asks for all it may have, and each step then grows tenfold.
         quiet(rig = single(Flow((t, x) -> 0.0, 1.0)); kw...) =
             Simulation(rig; h_max = 1, h_max_start = 1//1000, algorithm = BS3(), kw...)
@@ -1027,7 +1027,7 @@ function test_first_step()
         @test lengths(stateless) == [1.0]
     end
 
-    @testset "a run from boundary zero starts alike however it is opened: from its checkpoint, a replay, under a `Dual`, and cut anywhere (§2.4, §12.6, §12.7, §14.10, D-274, D-461, D-579)" begin
+    @testset "a run from boundary zero starts alike however it is opened: from its checkpoint, a replay, under a `Dual`, and cut anywhere (§2.4, §12.6, §12.7, §14.10, D-274, D-579, D-590)" begin
         for method in (BS3, DP5), kw in ((;), (; h_max_start = 1//500))
             deployed(; algorithm = Watched(method())) =
                 Simulation(feedback_model(); h_max = 10, algorithm, kw...)

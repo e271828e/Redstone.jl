@@ -1138,7 +1138,7 @@ function diagnostics_kind_set()
         @test startswith(refusal(() -> deployed(; h_max_start = 1e-3)),
                          "`h_max_start` must be exact — an integer or a Rational (`h_max_start = 1//100`): " *
                          "a span's step count is exact arithmetic, ill-defined over floats")
-        # The first step's bound outside the other two (D-461). A default floor is
+        # The first step's bound outside the other two (D-590). A default floor is
         # what a short one meets, so that message points to it.
         @test startswith(refusal(() -> deployed(; h_max = 1//400, h_max_start = 1//200)),
                          "the first step's bound h_max_start = 1//200 is above the step bound " *

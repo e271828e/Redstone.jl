@@ -789,7 +789,7 @@ and end. A retry is shaped toward `t_limit`.
     end
 end
 
-# Design: §10.2, §13.4, D-461, D-579.
+# Design: §10.2, §13.4, D-579, D-590.
 # No first step is shorter than `h_min` unless it is cut itself, so a probe within it
 # is cut by no instant that leaves the first step whole. A longer one would let `t_end`
 # change that step, or pass `t_end` (D-579).

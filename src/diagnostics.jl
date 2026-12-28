@@ -235,7 +235,7 @@ end
 
 diagnostic(carrier::StepError{<:Diagnostic}) = carrier.cause
 
-# Design: §13.4, D-452.
+# Design: §13.4, D-452, D-590.
 # An `:integrate` frame at index 0 is one of the framework's own checks, not a stage.
 _phase_text(cursor::CursorFrame) =
     cursor.phase === :integrate  ? string(cursor.index == 0 ? "integration" :

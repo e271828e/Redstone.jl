@@ -199,7 +199,7 @@ _default_floor(h_max::Rational{Int}) =
     1 // Int(clamp(round(Int128, 10^6 / Rational{Int128}(h_max)), 1, typemax(Int)))
 
 # Design: §9.1, §9.2, §10.5, D-229, D-445, D-449, D-454, D-460, D-463, D-465,
-# D-484, D-578, D-587.
+# D-484, D-578, D-587, D-590.
 """
 Return the bound `(; Δt_base, h_max, h_min, h_max_start, schedule)`, or record every
 fault in `diags` and return `nothing`.
@@ -359,7 +359,7 @@ Pass it as the `algorithm` keyword of [`Deployment`](@ref). It steps as
 """
 struct Heun <: AbstractAlgorithm end
 
-# Design: §10.2, §10.7, D-442, D-460, D-461.
+# Design: §10.2, §10.7, D-442, D-460, D-461, D-590.
 """
     BS3(; reltol = 1e-3, abstol = 1e-6) -> BS3
 
@@ -410,7 +410,7 @@ struct BS3 <: AbstractAlgorithm
 end
 BS3(; reltol::Real = 1e-3, abstol::Real = 1e-6) = BS3(reltol, abstol)
 
-# Design: §10.2, §10.4, D-461, D-582, D-589.
+# Design: §10.2, §10.4, D-461, D-582, D-589, D-590.
 """
     DP5(; reltol = 1e-3, abstol = 1e-6) -> DP5
 
@@ -499,7 +499,7 @@ Base.show(io::IO, algorithm::Union{BS3,DP5}) =
 # --- the artifact (§9.1, §9.2, D-254) -------------------------------------------
 
 # Design: §9.1, §9.2, §10.2, §10.4, §10.5, §10.6, §12.7, D-254, D-442, D-445,
-# D-449, D-454, D-460, D-463, D-484, D-577, D-578, D-582, D-587.
+# D-449, D-454, D-460, D-463, D-484, D-577, D-578, D-582, D-587, D-590.
 """
     Deployment(build::Build; h_max, Δt_base = nothing, h_min = nothing,
                h_max_start = nothing, algorithm = RK4(), firing_budget = 4,
@@ -617,7 +617,7 @@ struct Deployment
     h_max::Rational{Int}          # the step bound (§10.5, D-449)
     Δt_base::Union{Nothing,Rational{Int}}   # the base tick, exact; `nothing` where none binds (§9.2, D-484)
     h_min::Union{Nothing,Rational{Int}}   # the step floor, a proposing method's (§10.2, D-460)
-    h_max_start::Union{Nothing,Rational{Int}}   # the first step's bound, likewise (§10.2)
+    h_max_start::Union{Nothing,Rational{Int}}   # the first step's bound, likewise (§10.2, D-590)
     algorithm::AbstractAlgorithm  # the method, bound at `Model` construction (D-442)
     firing_budget::Int            # per-event firings per boundary (§10.6)
     localization_reltol::Union{Nothing,Float64}   # the bracket's stop over the step's length (§10.4)

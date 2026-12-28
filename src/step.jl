@@ -4,7 +4,7 @@
 # substep. The stepper seam begins in `stepper.jl`, and the boundary in `model.jl`.
 
 # Design: §10.3, §10.4, §10.5, §13.4, §13.5, D-261, D-268, D-317, D-444, D-445,
-# D-447, D-449, D-455, D-456, D-526, D-572, D-577, D-578, D-579, D-581.
+# D-447, D-449, D-455, D-456, D-526, D-572, D-577, D-578, D-579, D-581, D-590.
 """
     step!(model::Model, hooks::StepHooks = NoHooks(); land_at = Inf) -> Bool
 
@@ -162,7 +162,7 @@ end
 # --- the step (§10.2, §10.4, §10.5) ----------------------------------------------
 
 # Design: §10.4, §10.5, D-445, D-446, D-449, D-452, D-455, D-456, D-460, D-572,
-# D-577, D-578, D-579, D-582.
+# D-577, D-578, D-579, D-582, D-590.
 # A fixed step ends at its count's clock, never accumulated, and integrates by
 # the distance between its clocks. The substep that opens the step fixes the
 # step's latest end, which no substep after a `t*` passes.

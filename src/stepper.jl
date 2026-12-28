@@ -20,7 +20,7 @@ method that proposes none.
 """
 function propose end
 
-# Design: §10.2, D-452, D-461.
+# Design: §10.2, D-452, D-590.
 # No default, which would leave the first step unbounded in silence. The Model calls it
 # while `propose` is `Inf`, never under fixed steps. As an attempt does, it takes the
 # state buffer and the clock as scratch, and leaves its start in `start_point`.
@@ -115,7 +115,7 @@ on the step's error, `pi_error`, and on the last accepted step's, `pi_memory`.
 _control_constants(::Type{BS3}) = (order = 3, pi_error = 0.7 / 3, pi_memory = 0.4 / 3)
 _control_constants(::Type{DP5}) = (order = 5, pi_error = 0.17, pi_memory = 0.04)
 
-# Design: §10.2, §14.10, D-461, D-589.
+# Design: §10.2, §14.10, D-461, D-589, D-590.
 # These and each method's gains are OrdinaryDiffEq's defaults. Two departures take
 # the elementary factor `SAFETY·err^(-1/order)`: after a rejection, where it takes
 # `err^(-pi_error)`, and with no history, where it starts from the memory floor.
@@ -253,7 +253,7 @@ function _decide!(stepper::RKStepper{A}, h::Float64, scaled_error::Float64) wher
     true
 end
 
-# Design: §10.2, §14.10, D-461, D-589.
+# Design: §10.2, §14.10, D-461, D-589, D-590.
 # Hairer's estimate, with a least scale of `abstol/reltol` for his fixed times. Where the
 # start's derivative is not finite it proposes zero, and the floor's attempt reports it.
 # Where only the probe's is not, it takes the bound of MATLAB's `ode23`.

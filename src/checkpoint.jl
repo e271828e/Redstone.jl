@@ -201,7 +201,7 @@ function _check_addresses!(diags::Vector{Diagnostic}, recorded::Layout, target::
     nothing
 end
 
-# Design: §12.7, Appendix C, D-442, D-449, D-462.
+# Design: §12.7, Appendix C, D-442, D-449, D-462, D-590.
 # The walk covers exactly what `Deployment`'s and `Schedule`'s `==` compare, so
 # a refusal is never silent. `CheckpointMismatch`'s message spells the
 # parameters' count, "ten".

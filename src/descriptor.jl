@@ -55,7 +55,7 @@ _build_body(build::Build) =
 
 # --- the deployment body (D-467) ------------------------------------------------
 
-# Design: D-484, D-585.
+# Design: D-484, D-585, D-590.
 # Flat, in the order of the `Deployment`'s fields.
 function _deployment_body(deployment::Deployment)
     body = (build = _build_body(deployment.build), h_max = _rational(deployment.h_max))
