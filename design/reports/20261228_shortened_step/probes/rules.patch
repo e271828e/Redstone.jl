@@ -1,0 +1,87 @@
+--- a/src/stepper.jl
++++ b/src/stepper.jl
+@@ -235,23 +235,74 @@
+     end
+ end
+ 
+-# Design: §10.2, D-461, D-589.
+-"""Accept or reject the attempt of length `h`, and set the next proposal."""
+-function _decide!(stepper::RKStepper{A}, h::Float64, scaled_error::Float64) where {A}
++
++const RULE = Ref(:now)
++const TALLY = zeros(Int, 4)   # accepted, rejected, shortened accepted, extrapolated past 1
++const HOOK = Ref{Any}(nothing)
++function _decide!(stepper::RKStepper{A}, h::Float64, err::Float64) where {A}
+     control = stepper.control
++    rule = RULE[]
+     (; order, pi_error, pi_memory) = _control_constants(A)
+-    if !isfinite(scaled_error) || scaled_error > 1
+-        shrink = isfinite(scaled_error) ?
+-                 max(STEP_STRONGEST, STEP_SAFETY * scaled_error^(-1 / order)) : STEP_STRONGEST
++    if !isfinite(err) || err > 1
++        shrink = isfinite(err) ? max(STEP_STRONGEST, STEP_SAFETY * err^(-1 / order)) : STEP_STRONGEST
+         control.proposal = h * shrink
++        TALLY[2] += 1
+         return false
+     end
+-    factor = control.memory == 0.0 ? STEP_SAFETY * scaled_error^(-1 / order) :
+-             STEP_SAFETY * scaled_error^-pi_error * control.memory^pi_memory
+-    control.proposal = h * clamp(factor, STEP_SHRINK, STEP_GROWTH)
+-    control.memory = max(scaled_error, STEP_MEMORY_FLOOR)
++    TALLY[1] += 1
++    p, mem = control.proposal, control.memory
++    short = h < p * (1 - 1e-9)
++    TALLY[3] += short
++    elem(e) = STEP_SAFETY * e^(-1 / order)
++    law(e) = mem == 0.0 ? elem(e) : STEP_SAFETY * e^-pi_error * mem^pi_memory
++    lim(f) = clamp(f, STEP_SHRINK, STEP_GROWTH)
++    setmem(e) = (control.memory = max(e, STEP_MEMORY_FLOOR))
++    if rule === :now || (!short && rule !== :integral)
++        control.proposal = h * lim(law(err)); setmem(err)
++    elseif rule === :integral                      # no memory anywhere
++        control.proposal = h * lim(elem(err)); control.memory = 0.0
++    elseif rule === :scale || rule === :scalecap   # the bullet's ruling, as written; and with p at most h_max
++        L = rule === :scale ? p : max(h, min(p, H_MAX[]))
++        e = err * (L / h)^order
++        e > 1 && (TALLY[4] += 1)
++        control.proposal = min(L * lim(law(e)), 1e300); setmem(e)
++    elseif rule === :bounded                       # scaled, no farther than the growth limit
++        L = min(p, STEP_GROWTH * h)
++        e = err * (L / h)^order
++        if e > 1
++            TALLY[4] += 1
++            control.proposal = L * elem(e)
++        elseif p <= STEP_GROWTH * h
++            control.proposal = L * lim(law(e)); setmem(e)
++        end
++    elseif rule === :elem_clear                    # integral gain alone, no history after
++        control.proposal = h * lim(elem(err)); control.memory = 0.0
++    elseif rule === :simple                        # bounded, with a plain keep past the growth limit and the rejection's own shrink
++        if p <= STEP_GROWTH * h
++            e = err * (p / h)^order
++            e > 1 ? (control.proposal = p * max(STEP_STRONGEST, elem(e))) : (control.proposal = p * lim(law(e)); setmem(e))
++        end
++    elseif rule === :sliver                        # today's rule, but a step under a tenth that meets the growth limit teaches nothing
++        if !(p > STEP_GROWTH * h && elem(err) >= STEP_GROWTH)
++            control.proposal = h * lim(law(err)); setmem(err)
++        end
++    elseif rule === :rawscale                      # the ruling with no cap at all
++        e = err * (p / h)^order
++        control.proposal = p * lim(law(e)); setmem(e)
++    elseif rule === :elem_bound                    # integral gain, the proposal kept past the growth limit
++        f = elem(err)
++        control.proposal = f < STEP_GROWTH ? h * f : max(p, STEP_GROWTH * h); control.memory = 0.0
++    elseif rule === :elem_keep                     # integral gain alone, history kept
++        control.proposal = h * lim(elem(err))
++    elseif rule === :keepmax                       # never lowers the proposal
++        control.proposal = max(p, h * lim(law(err)))
++    elseif rule === :freeze                        # teaches nothing
++    else
++        error("no rule $rule")
++    end
+     true
+ end
++const H_MAX = Ref(Inf)
+ 
+ # Design: §10.2, §14.10, D-461, D-589, D-590.
+ # Hairer's estimate, with a least scale of `abstol/reltol` for his fixed times. Where the

@@ -1,0 +1,18 @@
+event every 0.22 s                BS3 0.001   now 1502/0   sliver 1356/4
+event every 0.92 s                BS3 0.001   now 833/4   sliver 795/7
+event 0.22 s, tick 0.1 s          BS3 0.001   now 2525/0   sliver 2277/0
+vdp tick 0.1, no land_at          BS3 0.001   now 1250/3   sliver 1250/3
+vdp tick 0.1, 0:0.1:60            BS3 0.001   now 1250/3   sliver 1250/3
+vdp tick 0.1, t += 0.1            BS3 0.001   now 7105/0   sliver 1772/3
+event every 0.22 s                BS3 1.0e-5  now 5407/116   sliver 5386/123
+event every 0.92 s                BS3 1.0e-5  now 3628/103   sliver 3619/105
+event 0.22 s, tick 0.1 s          BS3 1.0e-5  now 8537/5   sliver 6413/86
+vdp tick 0.1, no land_at          BS3 1.0e-5  now 3369/10   sliver 3369/10
+vdp tick 0.1, 0:0.1:60            BS3 1.0e-5  now 3369/10   sliver 3369/10
+vdp tick 0.1, t += 0.1            BS3 1.0e-5  now 10344/0   sliver 3891/10
+event every 0.22 s                DP5 1.0e-5  now 973/0   sliver 912/0
+event every 0.92 s                DP5 1.0e-5  now 524/6   sliver 510/12
+event 0.22 s, tick 0.1 s          DP5 1.0e-5  now 1457/0   sliver 1457/0
+vdp tick 0.1, no land_at          DP5 1.0e-5  now 690/8   sliver 690/8
+vdp tick 0.1, 0:0.1:60            DP5 1.0e-5  now 690/8   sliver 690/8
+vdp tick 0.1, t += 0.1            DP5 1.0e-5  now 5620/0   sliver 1212/8

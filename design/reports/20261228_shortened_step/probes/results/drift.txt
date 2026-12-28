@@ -1,0 +1,14 @@
+BS3 0.001   no land_at                                  now 1205   sliver 1205
+BS3 0.001   0:0.1:60                                    now 1205   sliver 1205
+BS3 0.001   t += 0.1                                    now 6725   sliver 1727
+BS3 0.001   one event-like gap, 1e-7 after each second  now 1650   sliver 1264
+BS3 1.0e-6  no land_at                                  now 4313   sliver 4313
+BS3 1.0e-6  0:0.1:60                                    now 4313   sliver 4313
+BS3 1.0e-6  t += 0.1                                    now 11714   sliver 4835
+BS3 1.0e-6  one event-like gap, 1e-7 after each second  now 4995   sliver 4372
+DP5 1.0e-6  no land_at                                  now 604   sliver 604
+DP5 1.0e-6  0:0.1:60                                    now 604   sliver 604
+DP5 1.0e-6  t += 0.1                                    now 5614   sliver 1126
+DP5 1.0e-6  one event-like gap, 1e-7 after each second  now 1012   sliver 663
+now steps around the sliver: 0.031  0.0012  1.0e-7  1.0e-6  1.0e-5  0.0001  0.001  0.0042  0.0065  0.0092  0.012  0.016  0.019  0.022  0.025  0.028
+sliver steps around the sliver: 0.031  0.0012  1.0e-7  0.033  0.034  0.036  0.037  0.039  0.04  0.041  0.043  0.044  0.046  0.047  0.049  0.051

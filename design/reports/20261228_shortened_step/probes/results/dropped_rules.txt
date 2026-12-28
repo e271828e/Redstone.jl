@@ -1,0 +1,96 @@
+
+== osc ω=5, tick 0.1  BS3(reltol = 0.001, abstol = 1.0e-6)
+  rule        attempts  reject   short  over1   ratio     error   cost=
+  now             1288       9    1278      0   1.000  9.20e-02   1.000
+  scale            958      38     919    155   0.744  1.94e-01   0.954
+  scalecap         958      38     919    155   0.744  1.94e-01   0.954
+  bounded          983      55     927    139   0.763  1.95e-01   0.980
+  elem_clear       909      59     849      0   0.706  2.67e-01   1.007
+  elem_keep        909      59     849      0   0.706  2.67e-01   1.007
+  keepmax          936     106     829      0   0.727  2.73e-01   1.044
+  freeze          1470       1    1466      0   1.141  6.01e-02   0.990
+  integral         909      59     849      0   0.706  2.67e-01   1.007
+
+== vdp μ=5, tick 0.1  BS3(reltol = 0.001, abstol = 1.0e-6)
+  rule        attempts  reject   short  over1   ratio     error   cost=
+  now              790       7     782      0   1.000  1.53e-01   1.000
+  scale            495       9     485     53   0.627  2.03e-01   0.688
+  scalecap         495       9     485     53   0.627  2.03e-01   0.688
+  bounded          496       7     488     56   0.628  1.93e-01   0.678
+  elem_clear       475      10     464      0   0.601  3.72e-01   0.808
+  elem_keep        475      10     464      0   0.601  3.72e-01   0.808
+  keepmax          511      39     471      0   0.647  4.34e-01   0.915
+  freeze          2390       4    2384      0   3.025  1.48e-01   2.987
+  integral         475      10     464      0   0.601  3.72e-01   0.808
+
+== osc ω=5, tick 0.1  BS3(reltol = 1.0e-6, abstol = 1.0e-9)
+  rule        attempts  reject   short  over1   ratio     error   cost=
+  now            10163      78   10084      0   1.000  1.83e-04   1.000
+  scale           9466     121    9344     30   0.931  2.25e-04   0.997
+  scalecap        9466     121    9344     30   0.931  2.25e-04   0.997
+  bounded         9471     122    9348     29   0.932  2.25e-04   0.998
+  elem_clear      7833     252    7580      0   0.771  4.04e-04   1.003
+  elem_keep       7833     252    7580      0   0.771  4.04e-04   1.003
+  keepmax         8443     885    7557      0   0.831  4.37e-04   1.110
+  freeze         30185       9   30173      0   2.970  5.92e-06   0.946
+  integral        7833     252    7580      0   0.771  4.04e-04   1.003
+
+== vdp μ=5, tick 0.1  BS3(reltol = 1.0e-6, abstol = 1.0e-9)
+  rule        attempts  reject   short  over1   ratio     error   cost=
+  now             3920       5    3915      0   1.000  2.07e-04   1.000
+  scale           3554       5    3549      0   0.907  2.00e-04   0.896
+  scalecap        3554       5    3549      0   0.907  2.00e-04   0.896
+  bounded         3554       5    3549      0   0.907  2.00e-04   0.896
+  elem_clear      2972      30    2942      0   0.758  3.65e-04   0.917
+  elem_keep       2972      30    2942      0   0.758  3.65e-04   0.917
+  keepmax         3009     204    2805      0   0.768  3.38e-04   0.905
+  freeze        432900       0  432900      0 110.434  9.25e-09   3.921
+  integral        2972      30    2942      0   0.758  3.65e-04   0.917
+
+== osc ω=5, tick 0.1  DP5(reltol = 1.0e-6, abstol = 1.0e-9)
+  rule        attempts  reject   short  over1   ratio     error   cost=
+  now             1090       0    1089      0   1.000  1.98e-05   1.000
+  scale           1035      21    1013     92   0.950  2.17e-05   0.968
+  scalecap        1035      21    1013     92   0.950  2.17e-05   0.968
+  bounded         1035      21    1013     93   0.950  2.17e-05   0.968
+  elem_clear      1030      21    1008      0   0.945  2.15e-05   0.961
+  elem_keep       1030      21    1008      0   0.945  2.15e-05   0.961
+  keepmax          955      21     933      0   0.876  2.54e-05   0.922
+  freeze          1470       1    1466      0   1.349  6.37e-06   1.075
+  integral        1030      21    1008      0   0.945  2.15e-05   0.961
+
+== vdp μ=5, tick 0.1  DP5(reltol = 1.0e-6, abstol = 1.0e-9)
+  rule        attempts  reject   short  over1   ratio     error   cost=
+  now              801       0     800      0   1.000  1.87e-05   1.000
+  scale            700       6     693     51   0.874  2.29e-04   1.442
+  scalecap         700       6     693     51   0.874  2.29e-04   1.442
+  bounded          696       5     690     64   0.869  2.35e-04   1.442
+  elem_clear       656       4     651      0   0.819  2.38e-04   1.362
+  elem_keep        656       4     651      0   0.819  2.38e-04   1.362
+  keepmax          602      37     564      0   0.752  2.66e-04   1.278
+  freeze          2987       4    2981      0   3.729  1.99e-05   3.777
+  integral         656       4     651      0   0.819  2.38e-04   1.362
+
+== osc ω=5, tick 0.1  DP5(reltol = 1.0e-9, abstol = 1.0e-11)
+  rule        attempts  reject   short  over1   ratio     error   cost=
+  now             3818       9    3808      0   1.000  3.20e-08   1.000
+  scale           3700      18    3681     51   0.969  3.64e-08   0.994
+  scalecap        3700      18    3681     51   0.969  3.64e-08   0.994
+  bounded         3701      18    3682     51   0.969  3.64e-08   0.994
+  elem_clear      3562      31    3530      0   0.933  4.38e-08   0.994
+  elem_keep       3562      31    3530      0   0.933  4.38e-08   0.994
+  keepmax         3766     300    3465      0   0.986  5.03e-08   1.080
+  freeze          7801       0    7800      0   2.043  5.26e-10   0.898
+  integral        3562      31    3530      0   0.933  4.38e-08   0.994
+
+== vdp μ=5, tick 0.1  DP5(reltol = 1.0e-9, abstol = 1.0e-11)
+  rule        attempts  reject   short  over1   ratio     error   cost=
+  now             2339       7    2332      0   1.000  1.32e-07   1.000
+  scale           2233      10    2223      9   0.955  1.43e-07   0.969
+  scalecap        2233      10    2223      9   0.955  1.43e-07   0.969
+  bounded         2235      11    2224     12   0.956  1.40e-07   0.967
+  elem_clear      2088      16    2072      0   0.893  2.00e-07   0.969
+  elem_keep       2088      16    2072      0   0.893  2.00e-07   0.969
+  keepmax         2124      92    2032      0   0.908  2.05e-07   0.991
+  freeze         23700       0   23700      0  10.133  2.60e-10   2.912
+  integral        2088      16    2072      0   0.893  2.00e-07   0.969

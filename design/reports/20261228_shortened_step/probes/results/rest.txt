@@ -1,0 +1,36 @@
+--- one state at rest, tick 0.1: does the uncapped ruling survive?
+BS3 now         ok, 600 steps
+BS3 rawscale    FAILED: StepError: integration of the step from t = 10.3 (t = 10.3):   replay!(sim2, trc); step!(sim2; t_until = 10.3); step!(sim2) reproduces it   cause: InternalInvariant: inte
+BS3 scalecap    ok, 600 steps
+BS3 bounded     ok, 600 steps
+BS3 elem_bound  ok, 600 steps
+DP5 now         ok, 600 steps
+DP5 rawscale    FAILED: StepError: integration of the step from t = 6.2 (t = 6.2):   replay!(sim2, trc); step!(sim2; t_until = 6.2); step!(sim2) reproduces it   cause: InternalInvariant: interna
+DP5 scalecap    ok, 600 steps
+DP5 bounded     ok, 600 steps
+DP5 elem_bound  ok, 600 steps
+--- extra attempts over the uncut run per sliver, 40 slivers of the given length
+BS3(reltol = 1.0e-5, abstol = 1.0e-8)  uncut 2337
+  gap 1.0e-12   now 13.72  rawscale 3.15  bounded 0.88  elem_clear 13.72  elem_bound -0.40  keepmax 0.88
+  gap 1.0e-10   now 13.72  rawscale 3.17  bounded 0.88  elem_clear 13.72  elem_bound -0.40  keepmax 0.88
+  gap 1.0e-8    now 11.72  rawscale 2.23  bounded 0.88  elem_clear 11.72  elem_bound -0.40  keepmax 0.88
+  gap 1.0e-6    now 9.72  rawscale 0.85  bounded 0.88  elem_clear 9.72  elem_bound -0.40  keepmax 0.88
+  gap 0.0001    now 7.67  rawscale 0.85  bounded 0.97  elem_clear 5.42  elem_bound -0.38  keepmax 0.95
+  gap 0.001     now 5.65  rawscale 0.78  bounded 0.72  elem_clear 0.93  elem_bound -0.47  keepmax 0.55
+  gap 0.01      now 2.65  rawscale 0.38  bounded 0.30  elem_clear -0.90  elem_bound -1.00  keepmax 0.07
+DP5(reltol = 1.0e-6, abstol = 1.0e-9)  uncut 475
+  gap 1.0e-12   now 10.28  rawscale 3.08  bounded 1.60  elem_clear 10.28  elem_bound 1.68  keepmax 1.65
+  gap 1.0e-10   now 10.28  rawscale 3.05  bounded 1.60  elem_clear 10.28  elem_bound 1.68  keepmax 1.65
+  gap 1.0e-8    now 8.28  rawscale 3.05  bounded 1.60  elem_clear 8.28  elem_bound 1.68  keepmax 1.65
+  gap 1.0e-6    now 6.28  rawscale 3.00  bounded 1.60  elem_clear 6.28  elem_bound 1.68  keepmax 1.65
+  gap 0.0001    now 4.28  rawscale 1.68  bounded 1.60  elem_clear 4.28  elem_bound 1.68  keepmax 1.65
+  gap 0.001     now 3.27  rawscale 1.43  bounded 1.68  elem_clear 2.45  elem_bound 1.68  keepmax 1.65
+  gap 0.01      now 2.20  rawscale 1.38  bounded 1.40  elem_clear 1.52  elem_bound 1.65  keepmax 1.52
+DP5(reltol = 1.0e-10, abstol = 1.0e-12)  uncut 2857
+  gap 1.0e-12   now 9.95  rawscale 3.77  bounded 1.73  elem_clear 9.95  elem_bound 1.40  keepmax 1.68
+  gap 1.0e-10   now 9.95  rawscale 3.73  bounded 1.73  elem_clear 9.95  elem_bound 1.40  keepmax 1.68
+  gap 1.0e-8    now 7.95  rawscale 3.67  bounded 1.73  elem_clear 7.95  elem_bound 1.40  keepmax 1.68
+  gap 1.0e-6    now 5.95  rawscale 3.73  bounded 1.73  elem_clear 5.95  elem_bound 1.40  keepmax 1.68
+  gap 0.0001    now 3.95  rawscale 2.08  bounded 1.73  elem_clear 3.45  elem_bound 1.38  keepmax 1.68
+  gap 0.001     now 2.85  rawscale 1.62  bounded 1.60  elem_clear 1.88  elem_bound 1.43  keepmax 1.62
+  gap 0.01      now 1.75  rawscale 1.12  bounded 1.05  elem_clear 0.68  elem_bound 0.62  keepmax 1.05

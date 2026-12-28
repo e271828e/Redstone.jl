@@ -12,19 +12,6 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
-- **What a shortened step teaches the controller** (§10.2, D-460, D-461). The loop
-  shortens a proposed step to meet a due instant or a bound, or cuts it at `t_end` or
-  at a `land_at` instant (D-579), and the controller of `BS3` and `DP5`
-  reads the small error at face value. It then proposes too little for the steps that
-  follow. An accepted shortened step is to scale its error to the proposed length, by the power
-  of the method's order, and leave the controller as if that step had been taken. On one oscillator with a tick
-  every 0.1 s that takes 946 attempts for 1365. Not started. Since D-590 a run's first step has a finite
-  proposal, no longer than `h_max_start`, so the rule meets no infinite one and treats a
-  shortened first step as any other. The figures predate the loop of steps and are to be
-  measured again. The ruling is in
-  `design/increments/20261226_frame_removal/notes_frame_removal.md`. How to build it,
-  what it moves and what it is worth are in
-  `design/increments/20261226_shortened_step/notes_shortened_step.md`.
 - **Where a paced run's loop runs** (§12.2, §12.6). Beside 6 busy processes
   a loop called through `Threads.@spawn` started 14% of its steps late, and
   one called from the root task 0.4%. Julia gives the root task a thread of

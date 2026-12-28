@@ -1,0 +1,34 @@
+--- one state at rest, tick 0.1: does the uncapped ruling survive?
+BS3 sliver      ok, 600 steps
+DP5 sliver      ok, 600 steps
+--- extra attempts over the uncut run per sliver, 40 slivers of the given length
+BS3(reltol = 1.0e-5, abstol = 1.0e-8)  uncut 2337
+  gap 1.0e-12   now 13.72  sliver 1.68  bounded 0.88
+  gap 1.0e-10   now 13.72  sliver 1.98  bounded 0.88
+  gap 1.0e-8    now 11.72  sliver 1.73  bounded 0.88
+  gap 1.0e-6    now 9.72  sliver 1.62  bounded 0.88
+  gap 0.0001    now 7.67  sliver 1.85  bounded 0.97
+  gap 0.001     now 5.65  sliver 2.23  bounded 0.72
+  gap 0.01      now 2.65  sliver 2.38  bounded 0.30
+  gap 0.03      now 2.88  sliver 2.15  bounded 0.25
+  gap 0.1       now 3.38  sliver 2.33  bounded 0.05
+DP5(reltol = 1.0e-6, abstol = 1.0e-9)  uncut 475
+  gap 1.0e-12   now 10.28  sliver 1.50  bounded 1.60
+  gap 1.0e-10   now 10.28  sliver 1.50  bounded 1.60
+  gap 1.0e-8    now 8.28  sliver 1.50  bounded 1.60
+  gap 1.0e-6    now 6.28  sliver 1.50  bounded 1.60
+  gap 0.0001    now 4.28  sliver 1.50  bounded 1.60
+  gap 0.001     now 3.27  sliver 1.50  bounded 1.68
+  gap 0.01      now 2.20  sliver 1.98  bounded 1.40
+  gap 0.03      now 1.68  sliver 1.60  bounded 1.15
+  gap 0.1       now 1.77  sliver 1.60  bounded 1.07
+DP5(reltol = 1.0e-10, abstol = 1.0e-12)  uncut 2857
+  gap 1.0e-12   now 9.95  sliver 2.10  bounded 1.73
+  gap 1.0e-10   now 9.95  sliver 2.10  bounded 1.73
+  gap 1.0e-8    now 7.95  sliver 2.10  bounded 1.73
+  gap 1.0e-6    now 5.95  sliver 2.10  bounded 1.73
+  gap 0.0001    now 3.95  sliver 2.10  bounded 1.73
+  gap 0.001     now 2.85  sliver 2.15  bounded 1.60
+  gap 0.01      now 1.75  sliver 1.60  bounded 1.05
+  gap 0.03      now 2.23  sliver 1.98  bounded 1.02
+  gap 0.1       now 1.90  sliver 1.85  bounded 0.97

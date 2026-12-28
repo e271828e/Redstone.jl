@@ -1,0 +1,12 @@
+BS3  n=240
+  now     ok 240  first 0  later 0  before 0
+  sliver  ok 240  first 0  later 0  before 0
+  simple  ok 230  first 10  later 0  before 0
+  bounded ok 240  first 0  later 0  before 0
+  uncut   ok 0  first 0  later 0  before 240
+DP5  n=240
+  now     ok 237  first 0  later 3  before 0
+  sliver  ok 237  first 0  later 3  before 0
+  simple  ok 176  first 63  later 1  before 0
+  bounded ok 234  first 3  later 3  before 0
+  uncut   ok 8  first 0  later 0  before 232
