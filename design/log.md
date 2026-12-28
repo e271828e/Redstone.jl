@@ -29927,20 +29927,20 @@ derivative evaluations for an error of 1.3e-6, and `DP5` 2,940 for 3.4e-6. At 1e
 for 1.8e-7. At 1e-3 its error was 1.05 where `BS3`'s was 0.02, so equal tolerances do not mean equal
 errors.
 
-The cubic Hermite is one order short of a fifth-order solution. An oscillator with one
+The cubic Hermite is one order short of the interpolant that a fifth-order solution is paired with. An oscillator with one
 localized bounce was run from 24 phases of its crossing in the step. With the localization width out
 of the way, the Hermite's median error was 4 times `DP5`'s own at a tolerance of 1e-4 and 90 times at
 1e-11. The extension reuses the stages, so it evaluates nothing ([D-534][d-534]).
 
 [D-582][d-582] found that the default width costs nothing that matters, under `BS3` at its default
 tolerances. On the same oscillator under `DP5` the median error fell with the tolerance down to 1e-9.
-The worst phase stopped falling from 1e-7, and at 1e-9 it was 8.5e-8, where a width of 1e-14 s gave
-5.1e-10. The effect is not `DP5`'s. `BS3` shows it at 1e-9, by less, since its steps are shorter.
+From 1e-7 down to 1e-11 the worst phase no longer followed the tolerance and stayed between 1.6e-8
+and 1.1e-7. At 1e-9 it was 8.5e-8, where a width of 1e-14 s gave 5.1e-10. The effect is not `DP5`'s. `BS3` shows it at 1e-9, by less, since its steps are shorter.
 
 The powers replace `cbrt` so that one expression serves both orders. A `BS3` step takes 1% to 2%
 longer by the medians of three cases, which the comparison does not tell from chance.
 
-The first attempt is more exposed than under `BS3`, since the weights of the stages are larger. On a
+The first attempt is more exposed than under `BS3`, since its stages reach a higher power of the step. On a
 unit oscillator at an `h_max` of 10 s its stages reached a state of 1300, and `BS3`'s 49. The
 docstring warns of it until the first step is estimated.
 

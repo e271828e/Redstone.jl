@@ -12,7 +12,9 @@ This file replaces the notes of 2026-12-22, whose text is at `76ca442b`.
 - Reviewed cold at `a3ecb907`, with the gate green on both runs, 16424 assertions each. The six
   findings were accepted, none of them a defect of `src/`, and fixed as `87de3f18`.
 - The spec, the log (D-589) and the companions are written, on a branch that holds master at
-  `9f16627d`. The closing check is next.
+  `9f16627d`.
+- Closed at `94df3bbe`, with the gate green on both runs, 16431 assertions each. The check found
+  three sentences to correct in D-589's Rationale, which are corrected since. The report is next.
 - The figures of the opening come from a scratch patch, `probes/scratch.patch`, against
   `76ca442b`. The probes that read `PLAIN_HERMITE` or `SCALED` need it.
 
@@ -143,11 +145,12 @@ Median and worst over 24 phases of the crossing in the step. "Tight" is
 |---|---|---|---|
 | 1e-5 | 3.5e-6, 4.8e-6 | 3.6e-6, 4.8e-6 | 3.5e-5, 6.1e-5 |
 | 1e-7 | 4.5e-8, 1.1e-7 | 4.5e-8, 4.9e-8 | 7.3e-7, 1.3e-6 |
+| 1e-8 | 4.6e-9, 1.6e-8 | 4.5e-9, 4.9e-9 | 1.2e-7, 1.9e-7 |
 | 1e-9 | 4.9e-10, 8.5e-8 | 4.7e-10, 5.1e-10 | 1.8e-8, 2.9e-8 |
 | 1e-11 | 1.0e-9, 3.7e-8 | 4.9e-12, 5.3e-12 | 4.4e-10, 6.7e-10 |
 
 - The root-finder usually ends far inside the width, so the median hides the loss until
-  1e-10. The worst phase shows it from 1e-7. `BS3` shows it at 1e-9, 3.2e-9 against 2.3e-9.
+  1e-10. The worst phase no longer follows the tolerance from 1e-7. `BS3` shows it at 1e-9, 3.2e-9 against 2.3e-9.
 - The plain Hermite costs 4 times the median error at 1e-4 and 90 at 1e-11.
 
 `probes/start.jl` and `probes/replay.jl`, the first attempt. The largest state that its stages
