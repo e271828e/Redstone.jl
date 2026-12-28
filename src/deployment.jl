@@ -555,9 +555,9 @@ One throw reports the faults found together. Exhausting `firing_budget` warns
   `1e-6` where neither tolerance is given.
 - `localization_abstol`: the same width in seconds, positive and finite, which
   replaces the relative one. Giving both is refused as `DeploymentInvalid`.
-  An event fires up to this width past its crossing, so the state after it can
-  be off by the width times the jump in the derivative. Give one where the
-  method's tolerance is tighter than that.
+  An event fires up to this width past its crossing, and the error it leaves in
+  the state grows with that delay. Give one where the method's tolerance is
+  tighter than that error.
 - `localization_budget`: how many event localizations one step admits, an
   integer of at least 1.
 - `attempt_budget`: how many attempts an adaptive method's step may make

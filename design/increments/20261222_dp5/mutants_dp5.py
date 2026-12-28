@@ -46,6 +46,9 @@ MUTANTS = [
     dict(name="estimate_reads_the_partials", tests=ADAPTIVE,
          edits=[(STEPPER, "            x₁ = _seconds(xnext[i])\n",
                           "            x₁ = _seconds(xnext[i]) + (xnext[i] isa ForwardDiff.Dual ? abs(sum(ForwardDiff.partials(xnext[i]))) : 0.0)\n")]),
+    # The record around the method: a watched run that localizes on the generic Hermite.
+    dict(name="watched_dense_output_not_forwarded", tests=ADAPTIVE,
+         edits=[("test/test_adaptive.jl", "dense!(stepper::WatchedStepper, x̂, ẋ₁, θ::Float64, h′) = dense!(stepper.inner, x̂, ẋ₁, θ, h′)\n", "")]),
     # The token.
     dict(name="refusal_names_the_other_token", tests=ADAPTIVE,
          edits=[(DEPLOYMENT, "_check_tolerances(:DP5, reltol, abstol)", "_check_tolerances(:BS3, reltol, abstol)")]),

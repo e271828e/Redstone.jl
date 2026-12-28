@@ -28,6 +28,7 @@ reset_stepper!(stepper::WatchedStepper) = reset_stepper!(stepper.inner)
 discontinuity!(stepper::WatchedStepper) = discontinuity!(stepper.inner)
 start_point(stepper::WatchedStepper) = start_point(stepper.inner)
 end_point(stepper::WatchedStepper) = end_point(stepper.inner)
+dense!(stepper::WatchedStepper, x̂, ẋ₁, θ::Float64, h′) = dense!(stepper.inner, x̂, ẋ₁, θ, h′)
 function attempt!(stepper::WatchedStepper, model::Model, h)
     length(stepper.attempts) ≥ 10_000 && error("the watched backend ran past 10 000 attempts")
     inner, t = stepper.inner, ForwardDiff.value(model.exec.clock.t)
@@ -706,6 +707,7 @@ function test_adaptive()
                 d = only(diagnostics(failure(() -> method(; kw...))))
                 @test d isa ArgumentInvalid && d.call === call && d.argument === argument
             end
+            @test [d.argument for d in diagnostics(failure(() -> method(reltol = 0, abstol = -1)))] == [:reltol, :abstol]
             @test repr(method()) == "$call(reltol = 0.001, abstol = 1.0e-6)" && proposes(method())
         end
         @test !proposes(RK4()) && !proposes(Heun())
@@ -840,7 +842,7 @@ function test_dormand_prince()
         @test all(o -> abs(o - 5) < 0.25, [log2(errs[i] / errs[i+1]) for i in 1:2])
     end
 
-    @testset "a localized event under `DP5` lands on its crossing within 20 times the tolerance (§10.4, D-018, D-582)" begin
+    @testset "a localized event under `DP5` lands on its crossing within 2e-8 s (§10.4, D-018, D-582)" begin
         # The cubic Hermite alone misses these crossings by 1.6e-7 s or more.
         for level in (0.6, 2/3, 0.75)
             sim = Simulation(Group((; src = Wave(), s = Stamper(level)); local_wires = ("src/y" => "s/sig",));
@@ -850,6 +852,34 @@ function test_dormand_prince()
             @test modes(sim, "s").count == 1
             @test modes(sim, "s").t_fired ≈ asin(2 - 1 / level) atol = 2e-8
         end
+    end
+
+    @testset "a `DP5` run with localized events, restored from a checkpoint and replayed, publishes the original's snapshots bit for bit (§10.4, §12.6, §12.7, D-452, D-534)" begin
+        # The state recharges to its reset every ln 2.5 = 0.92 s. The checkpoint lies
+        # past the first reset, with a history, and two more follow it.
+        method = DP5(reltol = 1e-6, abstol = 1e-9)
+        recharged(algorithm) = Simulation(single(Recharger()); h_max = 1//4, algorithm)
+        original, bare = recharged(Watched(method)), recharged(method)
+        init!(original)
+        step!(original; t_until = 1.0)
+        cp = checkpoint(original)
+        @test modes(original, "c").count == 1 && cp.state.stepper[2] > 0
+        step!(original; t_until = 3.0)
+        @test modes(original, "c").count == 3
+        cells = logged_cells(original)
+        # The record changes nothing, so the method's own dense output placed each reset.
+        init!(bare)
+        step!(bare; t_until = 3.0)
+        @test same_snapshots(logged_cells(bare), cells)
+        resumed = recharged(Watched(method))
+        restore!(resumed, cp)
+        step!(resumed; t_until = 3.0)
+        from_cp = retained_part(cells, cells.boundary .≥ first(series(resumed, reads()).boundary))
+        @test same_snapshots(logged_cells(resumed), from_cp)
+        replayed = recharged(Watched(method))
+        replay!(replayed, trace(original))
+        run!(replayed)
+        @test same_snapshots(logged_cells(replayed), cells)
     end
 
     @testset "a rejected first attempt under `DP5` proposes the starting bound with the root of its order (§10.2, D-461)" begin

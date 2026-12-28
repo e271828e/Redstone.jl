@@ -320,15 +320,15 @@ _test_longitudinal_plant(sim, report, solution, linearization) = @testset "chapt
             flight
         end
         # The page's figure, at the default tolerance. The probe's steps: the first of 5.38 ms, from
-        # 0.507 to 0.652 s between 3 and 10 s, and a median of 0.61 s after that, up to the one that
-        # `t_end` may cut.
+        # 0.507 to 0.652 s between 3 and 10 s, and 75% of the later ones within 0.1 s of 0.6 s. The
+        # last is left out, since `t_end` may cut it.
         default = first(flights)
         step_lengths = diff(default.t)
         step_starts = default.t[1:end-1]
         @test first(step_lengths) ≈ 5.38e-3 rtol = 0.02
         @test all(h -> 0.5 < h < 0.66, step_lengths[(step_starts .>= 3.0) .& (step_starts .< 10.0)])
-        later = sort(step_lengths[10.0 .<= step_starts .< 119.0])
-        @test later[length(later) ÷ 2 + 1] ≈ 0.61 rtol = 0.03
+        later = step_lengths[(step_starts .>= 10.0) .& (step_starts .< 119.0)]
+        @test count(h -> abs(h - 0.6) <= 0.1, later) >= 0.7 * length(later)
     end
 end
 

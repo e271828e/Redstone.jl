@@ -258,10 +258,11 @@ fig
 ```
 
 The flight starts off the trim, which excites the short period. While that
-oscillation lasts the method takes short steps, the first of 5 ms. After three
-seconds they are between 0.5 and 0.65 s, and most stay near 0.6 s for the rest of
-the flight, although only the phugoid is left to see. The short period has died
-out, but steps too long for it would set it off again, as steps of 1 s did.
+oscillation lasts the method takes short steps, the first of 5 ms. From three
+seconds to the end of the figure they are between 0.5 and 0.65 s. Most stay near
+0.6 s for the rest of the flight, although only the phugoid is left to see. The
+short period has died out, but steps too long for it would set it off again, as
+steps of 1 s did.
 
 A tighter tolerance brings the flight closer to the reference.
 
