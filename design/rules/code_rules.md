@@ -423,12 +423,10 @@ runs. The tests are a workspace member (`[workspace]` in `Project.toml`), so
 one root `Manifest.toml`, never committed, resolves both.
 
 The full run takes minutes, so run it only where the rules below call for it.
-Each worker takes about 10 s to load, once, and a change in `src/` adds about
-20 s to compile the package. A named set no larger than the worker count takes
-that and its costliest file, so name a generous set rather than a minimal one.
-The costliest files, `adaptive` and `trace`, take 60 to 230 s each in a CI worker,
-and the costliest sets the floor of the full run. The package's precompile runs
-the workload in `src/precompile.jl`, which is about 17 s of those 20.
+Each worker loads the suite once, and a change in `src/` adds one compile of the
+package, most of it the workload in `src/precompile.jl`. A named set no larger
+than the worker count takes that and its costliest file, so name a generous set
+rather than a minimal one. The costliest file sets the floor of the full run.
 Which files a change reaches is read off this table, the last row being the
 override:
 
