@@ -127,6 +127,15 @@ item changes what the spec says, the spec edit is part of the item.
   bandwidth, since the time between two waits sets the phase error. A paced run or
   one with devices chooses `h_max` by how long an input may wait, since none lands
   until a step ends.
+  It owes the rest on a paced run (§10.7, §12.2), which `run!`'s docstring states in brief. What a
+  `lead` costs: one of more steps takes less processor time and lets an input wait longer, and one that
+  spans two steps or more in under 10 ms costs more than the default and still runs steps early. The
+  timer of 1 ms on Windows, and the setting it leaves on the process. Which threads the thread budget
+  counts, and how many to start Julia with.
+  It owes a note on the step that `t_end` cuts (§10.5, D-579, D-591). The steps before it are those of a
+  run with a later `t_end`, a step that ends within 4 ulps of `t_end` is not cut, and under an adaptive
+  method the cut step can stand for several shorter ones, or several can lead to `t_end` where the
+  method rejects the cut length.
   It owes a section on offline studies under an adaptive method (§10.2, §10.4, D-589, D-590). When
   `DP5` pays, and when a kinked model starves it. That a start at rest or in trim, or a stiff
   model under `DP5`, wants a short `h_max_start` beside a long `h_max`, and that this bound guards the

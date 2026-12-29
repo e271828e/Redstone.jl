@@ -1221,111 +1221,75 @@ end
     run!(sim::Simulation; pace = Inf, margin = 0.004, lead = 0.01, t_end = Inf,
          ignore_stop_requests = ()) -> Nothing
 
-Advance the simulation [step](@ref g-step) by step until a termination source
-ends the run.
+Advance the simulation [step](@ref g-step) by step until the run ends.
 
-`run!` blocks its caller until the run ends. A step applies the staged inputs
-at its start, integrates and settles every [boundary](@ref g-boundary) it
-reaches. It publishes a [snapshot](@ref g-snapshot) at each.
+`run!` blocks its caller meanwhile. It needs an `initialized` simulation, which
+[`init!`](@ref) or another call that opens a run leaves. A run ends in one of four
+ways.
 
-The run ends when one of four sources fires. The first is `t_end`. The second is
-an honoured [stop request](@ref g-stop-request) holding in a published snapshot.
-The third is a stop through the [control plane](@ref g-control-plane), and the
-fourth the departure of a [`required`](@ref g-required) [device](@ref g-device),
-both seen at a step's start. A stop request ends the run at the boundary that
-published it, an event boundary inside a step included, and that snapshot is the
-final one. The run ends at `t_end` itself, whose step is cut there, and a step
-that ends within 4 ulps of it is not cut. The steps before the first one cut are
-those of a run with a later `t_end`. Under an adaptive method the cut step can
-take the place of several shorter ones. Where the method rejects the cut length,
-the run can take several steps of its own to `t_end` instead.
+- The clock reaches `t_end`. The last step is cut to end there.
+- A [snapshot](@ref g-snapshot) holds a [stop request](@ref g-stop-request) that
+  this call honours. That snapshot is the run's last.
+- A task or a [device](@ref g-device) calls [`stop!`](@ref), or the user presses
+  Ctrl-C. The step in flight completes first.
+- A [`required`](@ref g-required) device leaves. The step in flight completes
+  first.
 
-`run!` initializes each [rostered](@ref g-roster) device as the run starts and,
-unless its `init!` throws, gives it a task of its own. `run!` shuts each one
-down once its loop has returned or thrown, or once its `init!` has thrown. It
-leaves out a device whose task an earlier run abandoned at the `join_timeout`,
-for as long as that task lives, and reports it as `DeviceUnavailable`. The loop
-itself runs on the [calling task](@ref g-calling-task). The run leaves the
-simulation `stopped`, with the record that says why readable through
-[`termination`](@ref).
+The simulation is then `stopped`, and [`termination`](@ref) returns the record that
+says why. With `t_end = Inf` and no stop request to honour, a live run has only the
+last two, and it warns `UnboundedRun`.
 
-In the `:replay` [input mode](@ref g-input-mode) the recording also bounds the
-run. A run that reaches the recording's end halts `initialized`,
-with no [termination record](@ref g-termination-record), and the mode turns
-`:live`.
+A failure in the loop ends the run too. One inside a step leaves the simulation
+`errored`, and [`LoopError`](@ref) covers the others. With no device attached,
+`run!` rethrows the failure. With one or more, `run!` logs it and returns, so read
+`termination` after such a run.
 
-A failure inside a step leaves the simulation `errored` instead, the cause
-kept on the record. A fault in the loop outside a step leaves it `stopped`,
-the cause kept on the record alike. With no device rostered, `run!` then
-rethrows the failure. With one or more, it logs the failure and returns. Ctrl-C
-is a stop. The loop holds it until the step in flight has published, or catches
-it at a step's start or during a pause, and it ends the run `stopped` with
-`ControlRequestedStop(:interrupt)`. Only the throw Julia forces after repeated
-Ctrl-C can cut a step, and that step is a failure like any other.
+In the `:replay` [input mode](@ref g-input-mode) the run also halts at the
+recording's end. The simulation is then `initialized` and the mode `:live`, so
+another `run!` goes on from there.
 
-A `pace` of `Inf`, the default, never waits, and `1` is real time.
-[`pace!`](@ref) and [`margin!`](@ref) retune the pace and the margin during the
-run.
+`run!` initializes the attached devices, gives each one that started a task of its
+own, and shuts them down as the run ends. [`attach!`](@ref) says when a device's
+failure stops the run. With fewer threads than devices plus one, the run warns
+`ThreadBudget`. The count takes the default pool's threads, and the loop's own where
+`run!` is called on an interactive thread, as at the prompt by default.
 
-`t_end` and `ignore_stop_requests` declare this call's
-[stop policy](@ref g-stop-policy) alone, validated per call. The default
-`ignore_stop_requests = ()` honours every request. A live run with `t_end = Inf`
-and no honoured request ends only through the control plane, Ctrl-C included, or
-as a required device leaves. It is allowed, and the loop reports `UnboundedRun` into its own
-[diagnostic cell](@ref g-diagnostic-cell).
+A finite `pace` holds the run to the wall clock, and `1` is real time.
+[Pacing](@ref g-pacing) only inserts waits, so the same inputs give the same results
+to the bit. A run more than 100 ms behind the clock gives up the delay rather than
+catch up, and warns `DebtReanchor`. [`pace!`](@ref) and [`margin!`](@ref) change the
+pace and the margin during the run.
 
-The pace inserts wall time between steps and nothing else, so a paced run is
-bit-identical to an unpaced one given the same inputs. A step's start reached past
-its deadline leaves [debt](@ref g-pacing), and debt past 100 ms of wall time is
-forgiven with a `DebtReanchor` warning in the loop's cell. Every snapshot's
-[status](@ref g-framework-status) carries the pacer's record.
+A paced run computes `lead` seconds' worth of steps back to back, then waits. A
+staged input, a pause or a stop can therefore sit for `lead`, rounded up to whole
+steps, before the loop takes it. A device that waits on snapshots can miss some. Set
+`lead = 0` for hardware in the loop or exact step timing, which can take a whole
+core. The defaults of `lead` and `margin` suit other runs.
 
-A paced run waits only once the steps since its last wait span `lead` seconds
-of wall time. It computes the steps between two waits back to back, ahead of
-the wall clock. A staged input or a change of the controls can therefore sit for
-`lead`, rounded up to whole steps, before a step takes it. A device that
-waits on snapshots can miss some of those between two waits. A `lead` of `0`
-waits at every step.
+On Windows a run asks for a timer of 1 ms while it lasts. It also has Windows honour
+such a timer while the window is hidden, and that setting stays for the process.
 
-Of the two keywords that shape the waits, `lead` is the one to choose. `0` suits
-hardware in the loop and exact step timing, and takes a whole core where steps
-span no more than `margin` on the wall clock. The default suits other runs. A
-`lead` of more steps takes less processor time and lets an input wait longer.
-One that rounds up to two steps or more in under 10 ms takes more processor
-time than the default, up to a whole core, and still runs steps early.
+Read the three warnings named here in the
+[framework status](@ref g-framework-status), with [`status_series`](@ref).
 
-`margin` covers how late the system wakes a sleeping thread, and its default
-suits nearly every run. A larger one takes more processor time. The pacer's
-record counts in `oversleeps` the waits whose sleep ended past the deadline, and
-sums in `overslept` the seconds they were late. Where many of the `waits` are
-oversleeps, `margin` is too small, a device keeps the loop's thread busy, or
-Julia's first task, which runs the prompt, computes while another task makes the
-run. Only the first calls for a larger `margin`. A run called at the prompt does
-not meet the last. On Windows a run asks for a timer of 1 ms while it lasts. It
-also has Windows honour such a timer while the window is minimized or covered,
-which stays so for the process.
-
-With fewer threads than rostered devices plus one, the loop reports
-`ThreadBudget` into its cell. The threads counted are the default pool's, and the
-loop's own where `run!` is called on an interactive thread. The prompt is on one,
-unless Julia starts without any.
-
-`run!` needs an `initialized` simulation, which [`init!`](@ref) or another call
-that opens a run leaves. In any other state it is refused as `ServiceLifecycle`.
-A keyword out of range is refused as `ArgumentInvalid`, and an ignored path that
-names no requester as `StopRequestInvalid`.
+A simulation in any other state than `initialized` is refused as
+`ServiceLifecycle`. A keyword out of range is refused as `ArgumentInvalid`, and an
+ignored path that names no requester as `StopRequestInvalid`.
 
 # Keywords
 
-- `pace`: simulated seconds per wall-clock second, a positive real.
-- `margin`: the seconds of each pacing wait spent spinning rather than sleeping,
-  a non-negative real.
-- `lead`: the seconds of wall time that the steps between two pacing waits span,
-  a non-negative finite real.
-- `t_end`: the time at which this advance ends the run, a non-negative real, or
-  `Inf`.
-- `ignore_stop_requests`: the stop requests this advance does not honour, `:all`
-  or an iterable of the requesting [components](@ref g-component)' paths.
+- `pace`: simulated seconds per wall-clock second, a positive real, `Inf` for no
+  waits.
+- `margin`: the seconds of each wait spent spinning rather than sleeping, a
+  non-negative real.
+- `lead`: the seconds of wall time that the steps between two waits span, a
+  non-negative finite real.
+- `t_end`: the time at which this call ends the run, at once where the clock is at
+  or past it, a non-negative real or `Inf`.
+- `ignore_stop_requests`: the stop requests this call does not honour, `:all` or an
+  iterable of the requesting [components](@ref g-component)' paths.
+
+See also [`step!`](@ref), [`stop!`](@ref), [`termination`](@ref).
 """
 function run!(sim::Simulation; pace = Inf, margin = 0.004, lead = 0.01, t_end = Inf,
               ignore_stop_requests = ())
@@ -1795,7 +1759,7 @@ simulation is left `stopped` with its
 steps advanced, the stopping one counted. A stop inside the last step
 requested returns the full count, so read [`lifecycle`](@ref) to detect a stop.
 A failure inside the loop leaves the simulation `errored`, and `step!` always
-rethrows it. Ctrl-C is a stop, with the one exception [`run!`](@ref) names, a
+rethrows it. Ctrl-C is a stop, with the one exception [`LoopError`](@ref) names, a
 step cut by the throw repeated Ctrl-C forces.
 
 In the `:replay` [input mode](@ref g-input-mode) the steps take their inputs
@@ -1972,10 +1936,15 @@ else is refused as `ArgumentInvalid`.
 never its deadline, so a change during a run leaves the pacing schedule as it
 was.
 
-Under a margin that is too small, the sleep of many waits ends past the deadline.
-The pacer's record in each [snapshot](@ref g-snapshot)'s
-[status](@ref g-framework-status) counts those waits in `oversleeps`, and
-[`run!`](@ref) names their other causes.
+The default of [`run!`](@ref), 4 ms, suits nearly every run, and a larger margin
+takes more processor time. Under one that is too small, the sleep of many waits ends
+past the deadline. The pacer's record in each [snapshot](@ref g-snapshot)'s
+[status](@ref g-framework-status) counts those waits in `oversleeps`, beside all of
+them in `waits`, and sums in `overslept` the seconds they were late.
+
+Two other causes give the same sign, and a larger margin cures neither. A
+[device](@ref g-device) can keep the loop's thread busy. Julia's first task, which
+runs the prompt, can compute while another task makes the run.
 """
 margin!(sim::Simulation, m) =
     (@atomic sim.control.margin = _margin_value(m, :margin!); nothing)
