@@ -1,0 +1,12 @@
+pendulum c=500    t=0.01 reltol 1e-03  largest |ΔJ| 6.6e-08 of largest |J| 1.0e+00, so 6.63e-05 reltol units; worst entry relative 9.9e-06
+pendulum c=500    t=0.01 reltol 1e-06  largest |ΔJ| 1.4e-09 of largest |J| 1.0e+00, so 0.00145 reltol units; worst entry relative 7.8e-07
+pendulum c=500    t=0.20 reltol 1e-03  largest |ΔJ| 1.0e-07 of largest |J| 1.0e+00, so 0.000102 reltol units; worst entry relative 9.6e-06
+pendulum c=500    t=0.20 reltol 1e-06  largest |ΔJ| 4.0e-08 of largest |J| 1.0e+00, so 0.04 reltol units; worst entry relative 3.8e-06
+cubic drag c=1e2  t=0.01 reltol 1e-03  largest |ΔJ| 2.3e-02 of largest |J| 1.0e+00, so 23.1 reltol units; worst entry relative 3.8e-01
+cubic drag c=1e2  t=0.01 reltol 1e-06  largest |ΔJ| 2.1e-05 of largest |J| 1.0e+00, so 20.7 reltol units; worst entry relative 3.4e-04
+cubic drag c=1e2  t=0.20 reltol 1e-03  largest |ΔJ| 1.2e-04 of largest |J| 9.8e-01, so 0.124 reltol units; worst entry relative 2.0e-02
+cubic drag c=1e2  t=0.20 reltol 1e-06  largest |ΔJ| 1.1e-04 of largest |J| 9.8e-01, so 113 reltol units; worst entry relative 8.4e-04
+cubic drag c=1e4  t=0.01 reltol 1e-03  largest |ΔJ| 1.1e-05 of largest |J| 1.0e+00, so 0.0111 reltol units; worst entry relative 3.0e-01
+cubic drag c=1e4  t=0.01 reltol 1e-06  largest |ΔJ| 1.5e-06 of largest |J| 1.0e+00, so 1.55 reltol units; worst entry relative 6.0e-05
+cubic drag c=1e4  t=0.20 reltol 1e-03  largest |ΔJ| 1.1e-05 of largest |J| 9.8e-01, so 0.0111 reltol units; worst entry relative 3.0e-01
+cubic drag c=1e4  t=0.20 reltol 1e-06  largest |ΔJ| 2.6e-06 of largest |J| 9.8e-01, so 2.65 reltol units; worst entry relative 3.2e-05

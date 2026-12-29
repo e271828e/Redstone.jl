@@ -1,0 +1,35 @@
+time of one attempt, µs, least and most over the rows
+RK4             n=  4   0.138   0.160
+BS3             n=  4   0.167   0.183
+ROS23           n=  4   0.409   0.439
+Rodas5P         n=  4   0.690   0.743
+Rodas5P 1e-6    n=  4   0.707   0.729
+fixed Rodas5P   n=  4   0.687   0.729
+fixed ROS23     n=  4   0.392   0.439
+RK4             n= 12   0.183   0.204
+BS3             n= 12   0.230   0.236
+ROS23           n= 12   1.186   1.224
+Rodas5P         n= 12   1.896   2.066
+Rodas5P 1e-6    n= 12   2.009   2.052
+fixed Rodas5P   n= 12   1.964   2.022
+fixed ROS23     n= 12   1.119   1.172
+RK4             n= 48   0.522   0.546
+BS3             n= 48   0.622   0.636
+ROS23           n= 48  11.148  11.699
+Rodas5P         n= 48  15.069  15.667
+Rodas5P 1e-6    n= 48  15.462  15.967
+fixed Rodas5P   n= 48  15.213  15.585
+fixed ROS23     n= 48  11.149  11.498
+evaluations a tick, 10 ms ticks
+n=  4 λT=     10 RK4      16 BS3      26 | Rodas5P     22 to     28 | at 1e-6    117 to    150 | fixed     12 to     15
+n=  4 λT=    100 RK4     160 BS3     168 | Rodas5P     60 to     76 | at 1e-6    197 to    251 | fixed     12 to     15
+n=  4 λT=   1000 RK4    1600 BS3    1594 | Rodas5P     24 to     31 | at 1e-6    237 to    303 | fixed     12 to     15
+n=  4 λT=  10000 RK4       - BS3       - | Rodas5P     13 to     16 | at 1e-6    320 to    409 | fixed     12 to     15
+n= 12 λT=     10 RK4      16 BS3      26 | Rodas5P     27 to     39 | at 1e-6    143 to    208 | fixed     14 to     20
+n= 12 λT=    100 RK4     160 BS3     167 | Rodas5P     74 to    108 | at 1e-6    239 to    349 | fixed     14 to     20
+n= 12 λT=   1000 RK4    1600 BS3    1594 | Rodas5P     29 to     43 | at 1e-6    288 to    420 | fixed     14 to     20
+n= 12 λT=  10000 RK4       - BS3       - | Rodas5P     15 to     22 | at 1e-6    389 to    567 | fixed     14 to     20
+n= 48 λT=     10 RK4      16 BS3      27 | Rodas5P     46 to     82 | at 1e-6    245 to    441 | fixed     24 to     43
+n= 48 λT=    100 RK4     160 BS3     167 | Rodas5P    127 to    229 | at 1e-6    410 to    739 | fixed     24 to     43
+n= 48 λT=   1000 RK4    1600 BS3    1594 | Rodas5P     50 to     91 | at 1e-6    494 to    890 | fixed     24 to     43
+n= 48 λT=  10000 RK4       - BS3       - | Rodas5P     26 to     48 | at 1e-6    665 to   1197 | fixed     24 to     43

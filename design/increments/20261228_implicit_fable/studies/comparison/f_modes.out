@@ -1,0 +1,12 @@
+tick 0.010 ROS23 1e-3         amplitude ratio 1.004, attempts a tick 23.3
+tick 0.010 Rodas5P 1e-3       amplitude ratio 1.000, attempts a tick 5.7
+tick 0.010 BS3 1e-3           amplitude ratio 0.997, attempts a tick 40.1
+tick 0.010 fixed ROS23        amplitude ratio 0.107, attempts a tick 1.0
+tick 0.010 fixed Rodas5P      amplitude ratio 0.753, attempts a tick 1.0
+tick 0.010 Rodas5P(1.0, 1e6)  amplitude ratio 0.753, attempts a tick 1.0
+tick 0.002 ROS23 1e-3         amplitude ratio 1.003, attempts a tick 5.4
+tick 0.002 Rodas5P 1e-3       amplitude ratio 1.000, attempts a tick 2.0
+tick 0.002 BS3 1e-3           amplitude ratio 0.994, attempts a tick 8.2
+tick 0.002 fixed ROS23        amplitude ratio 0.979, attempts a tick 1.0
+tick 0.002 fixed Rodas5P      amplitude ratio 1.000, attempts a tick 1.0
+tick 0.002 Rodas5P(1.0, 1e6)  amplitude ratio 1.000, attempts a tick 1.0

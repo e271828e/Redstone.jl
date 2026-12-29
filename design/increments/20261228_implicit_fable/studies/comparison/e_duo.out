@@ -1,0 +1,38 @@
+λ=1e+02 g=1 Rodas5P        worst 1.05e-05 tol at t=0.32 (state [1.0060557165125772e-8, 3.3907265883925675e-11]), at the end 6e-09; attempts 102 rejected 0
+λ=1e+02 g=1 ROS23          worst    0.027 tol at t=0.30 (state [4.826401295843219e-6, 7.590814901980991e-6]), at the end 0.0024; attempts 160 rejected 0
+λ=1e+02 g=1 BS3            worst   0.0547 tol at t=0.18 (state [5.3970614399379e-5, 5.387428694825225e-7]), at the end 0.00015; attempts 135 rejected 0
+λ=1e+02 g=1 fixed Rodas5P  worst 1.05e-05 tol at t=0.32 (state [1.0059462707268096e-8, 3.771083445514023e-11]), at the end 6e-09; attempts 100 rejected 0
+λ=1e+02 g=5 Rodas5P        worst 0.000154 tol at t=0.08 (state [1.4602969022892154e-7, 2.0411923207230842e-8]), at the end 0; attempts 122 rejected 0
+λ=1e+02 g=5 ROS23          worst    0.181 tol at t=0.12 (state [1.357933971846137e-5, 8.521106664227673e-5]), at the end 1.9e-12; attempts 146 rejected 0
+λ=1e+02 g=5 BS3            worst    0.365 tol at t=0.12 (state [0.0003300582079436287, 5.3945379028252916e-6]), at the end 8.7e-13; attempts 133 rejected 0
+λ=1e+02 g=5 fixed Rodas5P  worst  0.00151 tol at t=0.08 (state [1.4323776524882703e-6, 5.300860221879589e-7]), at the end 0; attempts 100 rejected 0
+λ=1e+03 g=1 Rodas5P        worst 1.86e-05 tol at t=0.30 (state [1.7909922989112204e-8, 1.5243395434794138e-10]), at the end 6.4e-09; attempts 102 rejected 0
+λ=1e+03 g=1 ROS23          worst   0.0302 tol at t=0.16 (state [2.9876638642845066e-5, 4.7485409237491005e-6]), at the end 0.0024; attempts 160 rejected 0
+λ=1e+03 g=1 BS3            worst     1.07 tol at t=0.02 (state [0.001070333791245992, 1.070441381097187e-6]), at the end 0.46; attempts 799 rejected 6
+λ=1e+03 g=1 fixed Rodas5P  worst 0.000107 tol at t=0.02 (state [1.0672138472944681e-7, 1.0877225856131822e-10]), at the end 6.4e-09; attempts 100 rejected 0
+λ=1e+03 g=5 Rodas5P        worst 9.25e-05 tol at t=0.04 (state [9.092315034209264e-8, 6.779587391481101e-9]), at the end 0; attempts 123 rejected 0
+λ=1e+03 g=5 ROS23          worst    0.123 tol at t=0.06 (state [2.8896093706820558e-5, 3.443634500227555e-5]), at the end 4.7e-12; attempts 150 rejected 0
+λ=1e+03 g=5 BS3            worst     1.32 tol at t=0.42 (state [0.0010650585642173471, 5.380165250978841e-6]), at the end 0.25; attempts 798 rejected 15
+λ=1e+03 g=5 fixed Rodas5P  worst   0.0047 tol at t=0.02 (state [4.682432538150039e-6, 1.5843267786586068e-7]), at the end 0; attempts 100 rejected 0
+λ=1e+04 g=1 Rodas5P        worst 8.08e-06 tol at t=0.30 (state [7.779595745383006e-9, 1.3594170233943714e-10]), at the end 6.4e-09; attempts 102 rejected 0
+λ=1e+04 g=1 ROS23          worst   0.0254 tol at t=0.10 (state [3.167926803104848e-6, 2.5480718599812935e-6]), at the end 0.0021; attempts 190 rejected 0
+λ=1e+04 g=1 BS3            worst    0.695 tol at t=0.18 (state [0.0006851138494131659, 6.851739417501612e-8]), at the end 0.39; attempts 7976 rejected 6
+λ=1e+04 g=1 fixed Rodas5P  worst 8.09e-06 tol at t=0.30 (state [7.77996878031928e-9, 1.372950642064552e-10]), at the end 6.4e-09; attempts 100 rejected 0
+λ=1e+04 g=5 Rodas5P        worst 3.48e-05 tol at t=0.04 (state [1.3616709426678142e-8, 6.777894440146426e-9]), at the end 0; attempts 130 rejected 0
+λ=1e+04 g=5 ROS23          worst   0.0878 tol at t=0.22 (state [2.9028197553904178e-5, 5.242387731552167e-5]), at the end 5.1e-12; attempts 150 rejected 0
+λ=1e+04 g=5 BS3            worst    0.681 tol at t=0.18 (state [0.0005765698877184811, 2.8884355307567944e-7]), at the end 0.38; attempts 7998 rejected 7
+λ=1e+04 g=5 fixed Rodas5P  worst  0.00195 tol at t=0.06 (state [1.2987038675582596e-6, 5.45530371598435e-7]), at the end 0; attempts 100 rejected 0
+λ=1e+05 g=1 Rodas5P        worst 1.01e-06 tol at t=0.32 (state [9.700295011683124e-10, 1.4475692866611212e-10]), at the end 6.4e-09; attempts 102 rejected 0
+λ=1e+05 g=1 ROS23          worst   0.0154 tol at t=0.52 (state [2.581265942991351e-6, 6.605022467909283e-6]), at the end 0.0021; attempts 207 rejected 0
+λ=1e+05 g=1 BS3            worst    0.683 tol at t=0.02 (state [0.0006835799019995203, 6.835806035804248e-9]), at the end 0.2; attempts 79576 rejected 14
+λ=1e+05 g=1 fixed Rodas5P  worst 1.01e-06 tol at t=0.32 (state [9.704130832233204e-10, 1.460751519744008e-10]), at the end 6.4e-09; attempts 100 rejected 0
+λ=1e+05 g=5 Rodas5P        worst 0.000336 tol at t=0.08 (state [3.983116469985504e-8, 1.192711460151763e-7]), at the end 0; attempts 111 rejected 0
+λ=1e+05 g=5 ROS23          worst    0.127 tol at t=0.06 (state [7.351321008375322e-6, 3.564724874521863e-5]), at the end 5.1e-12; attempts 156 rejected 0
+λ=1e+05 g=5 BS3            worst    0.632 tol at t=0.68 (state [0.0005094107121980107, 2.5474523490665035e-8]), at the end 0.22; attempts 79596 rejected 20
+λ=1e+05 g=5 fixed Rodas5P  worst  0.00195 tol at t=0.06 (state [2.6392745755554614e-7, 5.456161492056744e-7]), at the end 0; attempts 100 rejected 0
+λ=1e+06 g=1 Rodas5P        worst 4.93e-07 tol at t=0.36 (state [1.4654943925052066e-10, 1.6100304423005696e-10]), at the end 6.4e-09; attempts 102 rejected 0
+λ=1e+06 g=1 ROS23          worst   0.0309 tol at t=0.28 (state [1.6485069754379467e-5, 8.17037778566565e-6]), at the end 0.0023; attempts 161 rejected 0
+λ=1e+06 g=1 fixed Rodas5P  worst 4.97e-07 tol at t=0.36 (state [1.4694567784800938e-10, 1.6224122045827016e-10]), at the end 6.4e-09; attempts 100 rejected 0
+λ=1e+06 g=5 Rodas5P        worst 0.000365 tol at t=0.06 (state [2.8688464492887533e-8, 1.0228434749182114e-7]), at the end 0; attempts 116 rejected 0
+λ=1e+06 g=5 ROS23          worst    0.136 tol at t=0.06 (state [9.712771110059748e-6, 3.806222303287532e-5]), at the end 5.1e-12; attempts 175 rejected 0
+λ=1e+06 g=5 fixed Rodas5P  worst  0.00195 tol at t=0.06 (state [1.3796485653916335e-7, 5.456739857745418e-7]), at the end 0; attempts 100 rejected 0

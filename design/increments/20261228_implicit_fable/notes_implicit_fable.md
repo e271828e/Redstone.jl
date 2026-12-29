@@ -324,7 +324,9 @@ what a reversal would touch.
   by a stage that takes `x` or `u`, is such a zero. Under `Rodas5P` the
   deployment warns and names it. Reason: J3 asks for a sign. The ruling
   stands only if the warning adds nothing to a step, and falls to a line of
-  the docstring otherwise.
+  the docstring otherwise. An input that no scalar walks through hides nothing,
+  so a stage whose inputs are all `Pinned` and that takes no `x` is not warned
+  of.
 - **R9. A model that cannot be made at `ServiceDual` is refused when its
   `Model` is constructed under `Rodas5P`.**
 - **R10. The step control is the framework's, with the gains `0.7/5` and
@@ -337,13 +339,21 @@ what a reversal would touch.
   the fast time constant. The end error stays below 0.07 tolerances there. The
   default stays, since it serves every adaptive method, and the docstring says
   when to lower `h_min`.
-- **R11. A model stepped at a `Dual` is supported.** The Jacobian is over the
-  values, the factorization is `Float64`, and the solves take a right-hand
-  side of `Dual`s. The docstring states that the partials are of second order
-  in the step, with the laboratory's figure, and that the error test does not
-  read them. Reason: the cost is small and a refusal would block a model that
-  is only evaluated. Rejected: adding the Jacobian's own derivative to each
-  stage, which needs nested `Dual`s.
+- **R11. A model stepped at a `Dual` is supported, and its partials are
+  approximate.** The Jacobian is over the values, the factorization is `Float64`,
+  and the solves take a right-hand side of `Dual`s. The partials are then not the
+  derivative of the run computed, as they are under an explicit method. Their
+  error is of second order in the step and the error test does not read it. It is
+  small on a nearly linear model. On a cubic drag at the default tolerance it
+  reached 23 times `reltol` over one period, with one entry 38% off, and at
+  `1e-6` it reached 150 times in the prototype's models and 469 in the
+  laboratory's. A shorter `h_max` cures it. The docstring, §14.10 and
+  `companions/dual_model_uses.md` say so. Rejected for now: a scratch at a nested
+  `Dual`, which gives the exact derivative. Column `J full` of
+  `studies/roslab/dual.out` shows it. It asks `Source` and `Freeze` to drop every
+  `Dual` layer where they drop one by their documented rule, which is a choice
+  about the library for the user. Rejected too: refusing to step such a model,
+  since the approximate partials serve a small step.
 - **R12. The binding takes the deployment and the executor.**
   `bind_stepper(algorithm, deployment, executor)` replaces
   `bind_stepper(algorithm, T, n_x)`, since the scratch is made from the first
@@ -368,10 +378,19 @@ what a reversal would touch.
 - Sparse or block linear algebra and a coloured seeding, from the structure
   the build already has. It is what widens the method to 50 states and more.
 - A W-method with one Jacobian per tick, for a dear right-hand side.
+- The fixed form: `Rodas5P` with one step a tick and no error test, for a constant
+  cost whatever the stiffness. Section 8 has the figures. It is a public choice
+  for the user.
+- The exact partials of a model at a `Dual`, by a scratch at a nested one, with
+  `Source` and `Freeze` dropping every layer (R11).
+- A check of `J·v` against one difference of the flow along `v`, which finds a
+  stop-gradient that no schema shows. It found both kinds of hole on the built
+  scratch. Its rate of false alarms at kinks is not measured.
 - Whether the package should do more than name `nansafe_mode`, such as warn once
   where a model under `Rodas5P` meets a `NaN` partial without it, or repair the
   row by a second seeded pass (R7, J8, `studies/prototype/j8.jl`).
-- The user guide's section on stiff models: when to pick the method, the
+- The user guide's section on stiff models: the remedy that comes first, which
+  is to replace a fast state by its steady value, when to pick the method, the
   guard hazard, the form of a jump in a forcing, the clock at a Unix time.
 
 ## 5. Handover, 2026-12-28
@@ -624,3 +643,37 @@ The accepted survivors of `mutants_review.py` are `nonfinite_start_shrinks_softl
 which changes the count of attempts alone, `stale_time_derivative`, which only a
 step that the loop refuses can reach, and `infinite_pivot_taken`, which needs an
 overflow in the matrix.
+
+## 8. The comparison with the report of 2026-12-16
+
+A fresh agent read both studies whole and probed the differences on the built
+code. Its probes are in `studies/comparison/`. The older report recommends
+`ROS23`, a W-method of order 2, in a fixed form first. It used no solver package,
+so the fault of `OrdinaryDiffEqSDIRK` does not touch it.
+
+| disagreement | ruling |
+|---|---|
+| The method: `ROS23`, or `Rodas5P` | R1 stands. On the older report's own plant `Rodas5P` is 1.5 to 13 times cheaper at the default tolerance from a rate times period of 100 on |
+| The partials at a `Dual` | the older report is right on the principle. R11 is reworded |
+| The break-even | both docstring figures were wrong away from a few states. Against `BS3` it is about 16 at 4 states, 110 at 12 and 230 at 48, at the default tolerance, and higher at a tight one. The docstring takes these |
+| Each tick restarts the transient and the error control resolves it | true of order 2. `Rodas5P` passes over a small kick in one step, and at `1e-6` it resolves it again |
+| The Jacobian kept across a rejection | R3 stands. Reading the attempt's ordinal would need no flag, so the hazard was overstated, but the saving stays at 6% |
+
+What the older report saw and this unit had missed:
+
+- **The fixed form.** With 10 ms ticks, in µs per simulated second, `BS3`,
+  adaptive and fixed `Rodas5P` cost 698, 370 and 70 at 4 states and a product of
+  100, and 2600, 8148 and 1523 at 48 states. The end error of the fixed form is
+  5 to 6 times larger. It has no error control, and it keeps 0.75 of a mode at
+  350 rad/s in a step of 10 ms, without a sign. It is not built here. J5 ships
+  one method first, the form is a public choice that the opening did not
+  discuss, and the user rules on it from these figures.
+- **`J·v`**, listed as open. The docstring no longer says that nothing can find
+  a hidden hole.
+- **§9.4** says that activations do not run marathons. The scratch now runs at
+  every attempt, and a stage with a BLAS product takes the generic fallback
+  there, 10 times slower at 64 by 64. The section and the docstring say so.
+- **The remedy before the method**, which is to replace a fast state by its
+  steady value. The docstring and the plan of the user guide take it.
+- **R8 warned of a pinned output behind pinned inputs**, where nothing is lost.
+  Fixed, as R8 now says.

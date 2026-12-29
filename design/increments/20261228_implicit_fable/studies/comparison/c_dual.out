@@ -1,0 +1,8 @@
+pendulum c=500    fixed Rodas5P  values identical true | relative gap to its own run's differences 1.0e-05 | to the true partials 1.0e-05
+pendulum c=500    Rodas5P 1e-3   values identical true | relative gap to its own run's differences NaN | to the true partials 9.3e-06
+pendulum c=500    Rodas5P 1e-6   values identical true | relative gap to its own run's differences NaN | to the true partials 3.7e-06
+pendulum c=500    BS3 1e-6       values identical true | relative gap to its own run's differences NaN | to the true partials 2.5e-03
+cubic drag c=1e4  fixed Rodas5P  values identical true | relative gap to its own run's differences 2.4e-01 | to the true partials 4.0e+02
+cubic drag c=1e4  Rodas5P 1e-3   values identical true | relative gap to its own run's differences NaN | to the true partials 3.0e-01
+cubic drag c=1e4  Rodas5P 1e-6   values identical true | relative gap to its own run's differences NaN | to the true partials 2.2e-05
+cubic drag c=1e4  BS3 1e-6       values identical true | relative gap to its own run's differences NaN | to the true partials 5.8e-02

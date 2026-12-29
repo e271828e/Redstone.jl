@@ -1,0 +1,48 @@
+-- a stiff loop of rate 1e4 closed through a block, 2 s, one tick a second
+plain        Rodas5P       x = 0.5, 12 attempts  deployment warns Tuple{Any, Any, Any}[]
+plain        fixed Rodas5P x = 0.5, 200 attempts  deployment warns Tuple{Any, Any, Any}[]
+plain        fixed ROS23   x = 0.4999999999999999, 200 attempts  deployment warns Tuple{Any, Any, Any}[]
+Freeze       Rodas5P       x = 0.49999694598701167, 10008 attempts  deployment warns Tuple{Any, Any, Any}[]
+Freeze       fixed Rodas5P throws NonfiniteState  deployment warns Tuple{Any, Any, Any}[]
+Freeze       fixed ROS23   throws NonfiniteState  deployment warns Tuple{Any, Any, Any}[]
+hidden strip Rodas5P       x = 0.49999694598701167, 10008 attempts  deployment warns Tuple{Any, Any, Any}[]
+hidden strip fixed Rodas5P throws NonfiniteState  deployment warns Tuple{Any, Any, Any}[]
+hidden strip fixed ROS23   throws NonfiniteState  deployment warns Tuple{Any, Any, Any}[]
+-- a stiff plant with a coupling that is not stiff through the block (error in tolerances over 200 instants, attempts)
+Duo       1e-03 Rodas5P  plain   error  9.71e-07  attempts 102
+Duo       1e-03 Rodas5P  hidden  error   0.00367  attempts 201
+Duo       1e-03 ROS23    plain   error    0.0109  attempts 207
+Duo       1e-03 ROS23    hidden  error     0.016  attempts 210
+Duo       1e-06 Rodas5P  plain   error  0.000146  attempts 172
+Duo       1e-06 Rodas5P  hidden  error    0.0923  attempts 1193
+Duo       1e-06 ROS23    plain   error     0.585  attempts 896
+Duo       1e-06 ROS23    hidden  error      0.91  attempts 911
+Duo g=20  1e-03 Rodas5P  plain   error    0.0019  attempts 118
+Duo g=20  1e-03 Rodas5P  hidden  error    0.0541  attempts 164
+Duo g=20  1e-03 ROS23    plain   error     0.181  attempts 148
+Duo g=20  1e-03 ROS23    hidden  error      0.31  attempts 154
+Duo g=20  1e-06 Rodas5P  plain   error    0.0296  attempts 156
+Duo g=20  1e-06 Rodas5P  hidden  error     0.222  attempts 917
+Duo g=20  1e-06 ROS23    plain   error      2.58  attempts 664
+Duo g=20  1e-06 ROS23    hidden  error      2.43  attempts 800
+Shaft     1e-03 Rodas5P  plain   error    0.0482  attempts 211
+Shaft     1e-03 Rodas5P  hidden  error    0.0447  attempts 656
+Shaft     1e-03 ROS23    plain   error     0.352  attempts 649
+Shaft     1e-03 ROS23    hidden  error     0.356  attempts 668
+Shaft     1e-06 Rodas5P  plain   error    0.0326  attempts 560
+Shaft     1e-06 Rodas5P  hidden  error      0.38  attempts 6314
+-- R8 against the library, each block alone in a loop
+Freeze                [(:FrozenOutput, "f", :y)]
+hidden strip          Tuple{Any, Any, Any}[]
+Source                Tuple{Any, Any, Any}[]
+Constant              Tuple{Any, Any, Any}[]
+Step                  Tuple{Any, Any, Any}[]
+Sequence              Tuple{Any, Any, Any}[]
+Relay                 Tuple{Any, Any, Any}[]
+Comparator            Tuple{Any, Any, Any}[]
+pinned in, pinned out [(:FrozenOutput, "f", :y)]
+-- J·v against one difference of ẋ along v
+plain      J·v = [-8.526, -0.309, -19.68, -3478.0]  difference = [-8.526, -0.309, -19.68, -3478.0]
+Freeze     J·v = [-8.525, -0.3091, 8.909, -3478.0]  difference = [-8.525, -0.3091, -19.69, -3478.0]
+hidden     J·v = [-8.525, -0.3091, 8.909, -3478.0]  difference = [-8.525, -0.3091, -19.69, -3478.0]
+hidden Duo J·v = [-130300.0, 0.9189]  difference = [-130300.0, -0.7068]
