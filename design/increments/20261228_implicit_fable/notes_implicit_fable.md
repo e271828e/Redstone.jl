@@ -653,9 +653,9 @@ so the fault of `OrdinaryDiffEqSDIRK` does not touch it.
 
 | disagreement | ruling |
 |---|---|
-| The method: `ROS23`, or `Rodas5P` | R1 stands. On the older report's own plant `Rodas5P` is 1.5 to 13 times cheaper at the default tolerance from a rate times period of 100 on |
+| The method: `ROS23`, or `Rodas5P` | R1 stands. On the older report's own plant `Rodas5P` is 1.5 to 13 times cheaper in wall time at the default tolerance from a rate times period of 100 on, and takes 5.2 attempts a tick against 12.4 or more |
 | The partials at a `Dual` | the older report is right on the principle. R11 is reworded |
-| The break-even | both docstring figures were wrong away from a few states. Against `BS3` it is about 16 at 4 states, 110 at 12 and 230 at 48, at the default tolerance, and higher at a tight one. The docstring takes these |
+| The break-even | "about 30" holds at a few states alone. Counted in evaluations, against `BS3` at the default tolerance, the product is near 10 at 4 states, a little above 10 at 12 and near 100 at 48 (`counts.out`). In wall time on a very cheap model it is 16, 108 and 227, taken on a loaded machine (`a_breakeven.out`). The linear algebra makes the difference. The docstring says about 20 at a few states and 100 to 200 at fifty, and it is timed again on a quiet machine before the close |
 | Each tick restarts the transient and the error control resolves it | true of order 2. `Rodas5P` passes over a small kick in one step, and at `1e-6` it resolves it again |
 | The Jacobian kept across a rejection | R3 stands. Reading the attempt's ordinal would need no flag, so the hazard was overstated, but the saving stays at 6% |
 
@@ -663,8 +663,9 @@ What the older report saw and this unit had missed:
 
 - **The fixed form.** With 10 ms ticks, in µs per simulated second, `BS3`,
   adaptive and fixed `Rodas5P` cost 698, 370 and 70 at 4 states and a product of
-  100, and 2600, 8148 and 1523 at 48 states. The end error of the fixed form is
-  5 to 6 times larger. It has no error control, and it keeps 0.75 of a mode at
+  100, and 2600, 8148 and 1523 at 48 states. The machine was loaded, but the counts
+  agree, 1.0 attempt a tick against 5.2. The end error of the fixed form is 5 to 6
+  times larger there. It has no error control, and it keeps 0.75 of a mode at
   350 rad/s in a step of 10 ms, without a sign. It is not built here. J5 ships
   one method first, the form is a public choice that the opening did not
   discuss, and the user rules on it from these figures.
