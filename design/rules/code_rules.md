@@ -435,7 +435,8 @@ override:
 | touched in `src/` | run |
 | --- | --- |
 | `declare`, `assembly`, `structure`, `build`, or a new kind in `diagnostics.jl` | `declare assembly build diagnostics leaves show descriptor`; a change in `build.jl`'s `compile` half adds the next row |
-| `executor`, `stepper`, `step` | `executor stepper adaptive lattices continuous discrete events localization failures` |
+| `executor`, `stepper`, `step` | `executor stepper adaptive rosenbrock jacobian lattices continuous discrete events localization failures` |
+| `jacobian`, `rosenbrock` | `rosenbrock jacobian diagnostics` |
 | `dataplane`, `roster`, `bindings`, `control`, `devices`, `trace` | `dataplane roster bindings devices trace lifecycle log` |
 | `checkpoint` | the row above, plus `stepper adaptive lattices discrete events linearize` |
 | `readers`, `conditions`, `trim`, `linearize` | `readers conditions trim linearize` |

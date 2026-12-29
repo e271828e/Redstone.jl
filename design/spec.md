@@ -7517,8 +7517,9 @@ dependence on the state** ([D-599][d-599]). A `Pinned` leaf carries no partials
 through it on a fast path, the steps fall to an explicit method's length. Elsewhere
 the run can miss its tolerance without an error. The warning is `FrozenOutput`.
 It names each port of a continuous component that has a floating-point leaf with
-no partials and comes from a stage that takes the state or an input. The
-declared contracts decide it, so it costs a step nothing. Where such an output
+no partials and comes from a stage that takes the state, or an input that can
+carry partials. A stage whose inputs are all pinned hides nothing. The declared
+contracts decide it, so it costs a step nothing. Where such an output
 changes at events alone, its zero is right and the warning can be ignored. A
 `ForwardDiff.value` inside a stage hides a dependence that no declaration shows
 ([§9.5][s9-5]), and nothing warns of it.

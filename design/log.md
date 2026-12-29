@@ -30576,7 +30576,8 @@ own run, were 693 units from the true sensitivity, where `Rodas5P`'s were 0.97.
 
 **Position.** Under an implicit method the `Deployment` raises `FrozenOutput` for each port of a
 continuous component that has a floating-point leaf with no partials and comes from a stage that takes
-the state or an input. The warning lives on the deployment's list and is logged once.
+the state, or an input that can carry partials. An input can unless its declaration pins it. The
+warning lives on the deployment's list and is logged once.
 
 Amends [D-485][d-485].
 
@@ -30601,6 +30602,8 @@ says so. It cannot see a `ForwardDiff.value` inside a stage, which [§9.5][s9-5]
 - *A line of the docstring alone:* the declaration is there to be read, and the reading is free.
 - *A warning for every pinned output:* a stage that takes neither the state nor an input hides nothing,
   and every source would be warned of.
+- *A warning for every stage that takes an input:* a C table pins its inputs and its output, so no
+  partial enters it, and the message would ask its author to drop a pin that is right.
 - *A check of `J·v` against one difference of the flow along `v`:* it finds a pin that no schema shows
   too, and it found both kinds on the prototype. How often it would warn in vain at a kink is not
   measured, so it is left open.
