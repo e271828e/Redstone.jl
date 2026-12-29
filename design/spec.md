@@ -10264,8 +10264,8 @@ protocol the taxonomy encoded has no referent ([D-025][d-025]). A
 [device](#g-device) is an attached participant in the [periphery](#g-periphery) (everything outside the loop
 that exchanges data with it). A device may be input-only or output-only, and
 those are degenerate uses, not framework classes ([D-025][d-025]). A bidirectional
-network peer is *one* device with one socket and one lifecycle, not two
-framework devices sharing state. An interactive front end is an ordinary device
+network peer is *one* device with one lifecycle, not two framework devices
+sharing state. It reads and sends on separate sockets ([D-602][d-602]). An interactive front end is an ordinary device
 too, and it uses every capability of the handle below. The browser inspector is
 a client outside the Julia process ([§13.9][s13-9]). Its bridge, the device that serves a
 running simulation over a socket to the browser cockpit (the inspector's page
@@ -11579,11 +11579,11 @@ device task or the loop itself ends first.
 3. Unblock device-specific blocking calls. The hook is `unblock!(device)`,
    default no-op. A network input's override closes its own socket, which
    raises in the blocked task. The framework wrapper catches that raise and
-   treats it as shutdown ([D-402][d-402]). **The hook never closes what the loop
-   sends on** ([D-602][d-602]), since that would cut the final snapshot on its way
-   out. A remote peer's end-of-transmission
+   treats it as shutdown ([D-402][d-402]). A remote peer's end-of-transmission
    message (EOT) is therefore an optional courtesy of the wire protocol, never
-   the mechanism shutdown relies on.
+   the mechanism shutdown relies on. **The hook never closes what the loop
+   sends on** ([D-602][d-602]), since that would cut the final snapshot on its way
+   out.
 4. Loop bodies exit. The exit is the author's own `while running(handle)`
    loop, the authoring contract of [§11.6][s11-6]. That authoring contract
    teaches two obligations, the predicate check and interruptible blocking
@@ -15444,7 +15444,7 @@ The five selectors and their sources:
 | selector | resolves against |
 |---|---|
 | `get_state(path, leaf)` | live stores |
-| `get_deriv(path, leaf)` | a service evaluation's live stores |
+| `get_deriv(path, leaf)` | a trim evaluation's live stores |
 | `get_mode(path, leaf)` | live stores |
 | `get_input(path, leaf)` | a table source |
 | `get_output(path, leaf)` | a table source |
@@ -17169,7 +17169,9 @@ For periphery authors and consumers:
   `unblock!` override or timeouts. Voluntary exit is returning. There are
   three canonical shapes. Timer-poll sleeps, polls and stages. Source-driven
   blocks on your socket, and `unblock!` closes it. Boundary-driven calls
-  `wait_next_snapshot`, gathers and sends, and needs no `unblock!`. A device that does
+  `wait_next_snapshot`, gathers and sends, and needs no `unblock!`. A send still under way at the stop leaves
+  the final snapshot unsent, so a device that must send it reads `latest(handle)` once
+  more after its loop. A device that does
   both reads and sends on separate sockets, since an `unblock!` that closes the
   sending one cuts the final snapshot ([D-602][d-602]). A forgotten predicate check
   surfaces as `DeviceJoinTimeout` with your device's name. A stall surfaces as
@@ -18166,6 +18168,7 @@ activation):
   pass, [D-431][d-431]), but a stage's or handler's return whose shape is not
   the declared one, a bare value against a named declaration or a NamedTuple
   against a bare one, throws alone ([D-438][d-438], [D-437][d-437]).
+  A `stop_reason` that returns no string throws alone too, as the build lays out the cells.
   Fail-fast at runtime, a `StepError` species. Component path,
   function, the event name on a handler's occurrence, field-level diff
   (missing / unexpected / per-field expected-vs-observed, order-insensitive,

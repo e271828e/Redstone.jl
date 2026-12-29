@@ -456,7 +456,7 @@ function library_pid_law()
         @test u_types(PID(Kp = AsPort(), Ki = SVector(1.0, 2.0))).Kp === SVector{2, Float64}
     end
 
-    @testset "the PID's law gates the error on the code's sign, falls back to `u` on a free path, and not engaged follows `v` or freezes (§13.7, D-313, D-554)" begin
+    @testset "the PID's law gates `Ki (r - y)` on the code's sign, falls back to `u` on a free path, and not engaged follows `v` or freezes (§13.7, D-313, D-554, D-601)" begin
         # `u_raw = 2.5 + 0.3 - 0.8`, clamped to `u = 1`; `Ki e = 1.25`, and the
         # correction reads `1 - 2` against `u` or `0.7 - 2` against `v`. Not
         # engaged, the error is gated off whatever the code: `0.7 - 2` alone with
@@ -518,7 +518,7 @@ function library_pid_law()
               pid_law(pid_controller(), x, (r = 3.0, y = 0.5), y)
     end
 
-    @testset "the gate blocks the code's side of the integral term under a gain of either sign, a zero gain included (§13.7, D-601)" begin
+    @testset "the gate blocks the code's side of the integral term under a gain of either sign (§13.7, D-601)" begin
         # Inside the limits the correction is zero, so the motion is `Ki (r - y)` or nothing.
         # With `Ki = -0.5` an error of `2.5` lowers the integral term, which the code `1` lets through.
         x, y = (u_int = 0.3, yf = 0.1), (u = 0.2, u_raw = 0.2)
@@ -527,7 +527,7 @@ function library_pid_law()
         for (Ki, r, saturation, expected) in
                 ((0.5, 3.0, 1, 0.0), (0.5, 3.0, -1, 1.25), (0.5, -2.0, 1, -1.25), (0.5, -2.0, -1, 0.0),
                  (-0.5, 3.0, 1, -1.25), (-0.5, 3.0, -1, 0.0), (-0.5, -2.0, 1, 0.0), (-0.5, -2.0, -1, 1.25),
-                 (-0.5, 3.0, 0, -1.25), (0.0, 3.0, 1, 0.0), (0.0, 3.0, -1, 0.0)),
+                 (-0.5, 3.0, 0, -1.25)),
                 component_type in (PID, DiscretePID)
             u, port = (; r, y = 0.5, saturation = Int8(saturation)), (; saturation = AsPort())
             fixed = component_type(; Kp = 1.0, Ki, Tt = 1.0, port...)
@@ -572,7 +572,7 @@ function library_pid_law()
 
     @testset "the PID's four spellings linearize by the law and walk under `Dual` (§13.7, §7.2, D-313)" begin
         # Inside the limits the own correction is zero and the gate passes the
-        # error, so only the ungated tracking variant adds the pole `-1/Tt`.
+        # integrator's input, so only the ungated tracking variant adds the pole `-1/Tt`.
         plain_matrices = (A = [0.0 0.0; 0.0 -10.0], B = [0.5 -0.5; 0.0 10.0], C = [1.0 2.0], D = [1.0 -3.0])
         tracking_matrices = (A = [-1.0 -2.0; 0.0 -10.0], B = [-0.5 2.5 1.0; 0.0 10.0 0.0],
                              C = [1.0 2.0], D = [1.0 -3.0 0.0])

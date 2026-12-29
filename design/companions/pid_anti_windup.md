@@ -325,7 +325,7 @@ also with `v` wired from a memoryless clamp of its own output, since `v` is
 `NoFeedthrough` ([D-500][d-500]). At a free operating point the two hold variants
 linearize as the plain PID, `A = [0 0; 0 -1/τd]`, `B = [Ki -Ki; 0 1/τd]`,
 `C = [1 Kd/τd]`, `D = [Kp (-Kp - Kd/τd)]`, since the correction is
-identically zero inside the limits and the gate passes the error; the
+identically zero inside the limits and the gate passes the integrator's input; the
 ungated tracking variant adds the tracking pole, `A₁₁ = -1/Tt`, with
 `∂u̇_int/∂v = 1/Tt`. Its correction's `-u_raw/Tt` also sets
 `A₁₂ = -Kd/(τd Tt)` and the first row of `B` to
@@ -348,7 +348,7 @@ A gate on a continuous quantity is the silent mode the junction's docstring
 warns against; a gate on a moded component's code switches where the framework
 already stopped. The signed `Int8` code was chosen for the mode store's
 isbits rule ([D-231][d-231]) so that a static vector of modes could exist; that it
-reads as arithmetic in a consumer, `saturation == sign(e)`, is what made the
+reads as arithmetic in a consumer, `saturation == sign(i)`, is what made the
 hold variant a one-liner.
 
 ## 9. The discrete tier
@@ -380,7 +380,7 @@ end
 function s_update(c::DiscretePID, (; s, u, y, Δt))
     p = merge(c.fixed, u)
     β = -expm1(-Δt / p.Tt)                                  # 0 at Tt = Inf, 1 at Tt = 0
-    (u_int = s.u_int + Δt * gated_error(p, p.Ki * (u.r - u.y)) + β * (correction_reference(p, u, y) - y.u_raw),
+    (u_int = s.u_int + Δt * gated_input(p, p.Ki * (u.r - u.y)) + β * (correction_reference(p, u, y) - y.u_raw),
      yf    = s.yf + Δt * (u.y - s.yf) / (p.τd + Δt))
 end
 ```

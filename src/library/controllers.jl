@@ -69,9 +69,9 @@ function u_types(c::AbstractAntiWindupController)
         name in INTEGRAL_PARAMETERS ? NoFeedthrough{types[name]} : types[name], port_names)))
 end
 
-# The `.!= 0` leaves a free channel's zero error ungated, so the derivative at
+# The `.!= 0` leaves a free channel's zero input ungated, so the derivative at
 # an equilibrium does not depend on how `sign` orders a zero-valued `Dual`.
-gated_error(p, e) = ifelse.(p.engaged .&& .!(p.saturation .!= 0 .&& p.saturation .== sign.(e)), e, zero(e))
+gated_input(p, i) = ifelse.(p.engaged .&& .!(p.saturation .!= 0 .&& p.saturation .== sign.(i)), i, zero(i))
 function correction_reference(p, u, y)
     p.v === nothing && return y.u
     haskey(u, :saturation) || haskey(u, :engaged) || return p.v
@@ -242,7 +242,7 @@ function y_feedthrough(c::PID, (; x, u))
 end
 function x_deriv(c::PID, (; x, u, y))
     p = merge(c.fixed, u)
-    (u_int = gated_error(p, p.Ki .* (u.r - u.y)) + (correction_reference(p, u, y) - y.u_raw) ./ p.Tt,
+    (u_int = gated_input(p, p.Ki .* (u.r - u.y)) + (correction_reference(p, u, y) - y.u_raw) ./ p.Tt,
      yf    = (u.y - p.c .* u.r - x.yf) ./ p.τd)
 end
 
@@ -346,7 +346,7 @@ end
 function s_update(c::DiscretePID, (; s, u, y, Δt))
     p = merge(c.fixed, u)
     β = -expm1.(-Δt ./ p.Tt)
-    (u_int = s.u_int + Δt .* gated_error(p, p.Ki .* (u.r - u.y)) + β .* (correction_reference(p, u, y) - y.u_raw),
+    (u_int = s.u_int + Δt .* gated_input(p, p.Ki .* (u.r - u.y)) + β .* (correction_reference(p, u, y) - y.u_raw),
      yf    = s.yf + Δt .* (u.y - p.c .* u.r - s.yf) ./ (p.τd .+ Δt))
 end
 
@@ -526,7 +526,7 @@ function y_feedthrough(c::LQRTracker, (; x, u))
 end
 function x_deriv(c::LQRTracker, (; x, u, y))
     p = merge(c.fixed, u)
-    gated_error(p, p.K_int * (u.z_ref - u.z)) + (correction_reference(p, u, y) - y.u_raw) ./ p.Tt
+    gated_input(p, p.K_int * (u.z_ref - u.z)) + (correction_reference(p, u, y) - y.u_raw) ./ p.Tt
 end
 
 # Design: §6.3, §13.8, D-515, `lqr_tracker.md`.
@@ -630,5 +630,5 @@ end
 function s_update(c::DiscreteLQRTracker, (; s, u, y, Δt))
     p = merge(c.fixed, u)
     β = -expm1.(-Δt ./ p.Tt)
-    s + Δt .* gated_error(p, p.K_int * (u.z_ref - u.z)) + β .* (correction_reference(p, u, y) - y.u_raw)
+    s + Δt .* gated_input(p, p.K_int * (u.z_ref - u.z)) + β .* (correction_reference(p, u, y) - y.u_raw)
 end

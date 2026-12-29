@@ -972,6 +972,22 @@ function trim_commit()
         @test abs(report.committed_residuals.torque) > report.tolerances.torque
     end
 
+    @testset "a discrete output that depends on a decision moves the committed point (§14.5, §14.8, D-155)" begin
+        # `hold` publishes half of the lag's state, the decision. The search holds it at half of the
+        # guess, so it solves `0.5 · 2 - x = 0`, and the commit publishes half of the solution.
+        loop = Group((; hold = DiscreteTransferFunction(num = [0.5, 0.0], den = [1.0, 0.0]),
+                        lag = FirstOrderLag(x0 = 0.0, τ = 1.0));
+                     local_wires = ("hold/y" => "lag/u", "lag/y" => "hold/u"))
+        problem = TrimProblem(guess = (x = 2.0,), lower = (x = -9.0,), upper = (x = 9.0,),
+                              condition = d -> at("lag", set(x = d.x)), reads = reads(ẋ = get_deriv("lag", :x)),
+                              residuals = (r, d) -> (ẋ = r.ẋ,), tolerances = (ẋ = 1e-9,))
+        report = @test_logs (:warn, r"^TrimCommitResiduals") trim!(Model(loop; h_max = 1//10, Δt_base = 1//10), problem)
+        @test report.converged && isempty(report.fired_events)
+        @test report.solution.x ≈ 1.0 atol = 1e-9
+        @test report.residuals.ẋ ≈ 0.0 atol = 1e-9
+        @test report.committed_residuals.ẋ ≈ -0.5 atol = 1e-9
+    end
+
     @testset "a check inside its tolerance is reported and raises nothing (§14.7, §14.8, D-262)" begin
         # The check reads the attitude through the problem's one read set and
         # compares it with the decision: the committed state is the solved one.

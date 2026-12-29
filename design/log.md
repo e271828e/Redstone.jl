@@ -1379,6 +1379,9 @@ body returning, a voluntary exit. A crashing device task is caught by the
 framework wrapper ([D-102][d-102]) and follows the same path, and it requests a sim
 stop only if the device's `should_abort` is set ([§12.4][s12-4]).
 
+Annotation (2026-12-29): amended by [D-602][d-602]. The socket that `unblock!` closes is one the
+loop reads from, never one it sends on.
+
 **Rejected.**
 - *EOT as the relied-on unblock mechanism:* protocol detail doing framework
   work.
@@ -23300,6 +23303,9 @@ Annotation (2026-12-11): amended by [D-517][d-517]. A name asked on the wrong si
 refused as `:input_not_output` under `get_output` and as `:output_not_input`
 under `get_input`, with the other selector at the same address in hand.
 
+Annotation (2026-12-29): the derivative is a read of trim alone. `linearize` takes no
+`get_deriv` as a tap ([D-272][d-272]), and returns the derivative of its tapped states as `ẋ₀`.
+
 **Rejected.**
 - *`state` merged with `get_state`, and `signal` with a selector, by
   dispatch on the first argument:* a call that forgot its simulation would
@@ -28368,6 +28374,9 @@ two switches were a second mechanism for the same choice.
 The law is [D-385][d-385]'s, unchanged, and so are its reasons for two conditions and
 one reference. The aircraft's trajectories are bit-identical in every mode.
 
+Annotation (2026-12-29): amended by [D-601][d-601]. The gate compares the code with the sign of
+`Ki (r - y)`, the integrator's input, and not with that of the error.
+
 **Rejected.**
 - *Superseded position — two `Bool` axes, `hold` with two inputs and `tracking`
   with one ([D-385][d-385]):* the wired constants above.
@@ -30719,8 +30728,13 @@ one that winds up. The trackers never had the fault, since their gain is inside 
 **Status.** ratified
 
 **Position.** `unblock!` interrupts a device's own blocking read and never closes a resource its
-loop sends on. A device that only sends defines none, since the stop wakes its wait. One that
-does both reads and sends on separate resources. The tail's order stands. Amends [D-030][d-030].
+loop sends on. The bundled rulings:
+
+- A device that only sends defines no `unblock!`, since the stop wakes its wait.
+- A device that does both reads and sends on separate resources.
+- The tail's order stands.
+
+Amends [D-030][d-030].
 
 **Spec.** [§12.4][s12-4], [Appendix A][sA]
 
