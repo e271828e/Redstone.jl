@@ -1,0 +1,28 @@
+
+=== Q1 a throw, then an interrupt, in the second pass of a Jacobian: the doors after it give the bits of a clean run
+THROWS StepError: StepError: in `c` x_deriv, Jacobian, evaluation 2 of the step from t = 0 cursor (:jacobian, 2)
+  after restore!: same state, modes (true, true) events (g = 2.25, n = 2)
+THROWS StepError: StepError: in `c` x_deriv, Jacobian, evaluation 2 of the step from t = 0 cursor (:jacobian, 2)
+  after init!: same state, modes (true, true) events (g = 2.25, n = 2)
+THROWS StepError: StepError: in `c` x_deriv, Jacobian, evaluation 2 of the step from t = 0 cursor (:jacobian, 2)
+  after restore!: same state, modes (true, true) events (g = 2.25, n = 2)
+THROWS StepError: StepError: in `c` x_deriv, Jacobian, evaluation 2 of the step from t = 0 cursor (:jacobian, 2)
+  after init!: same state, modes (true, true) events (g = 2.25, n = 2)
+
+=== Q2 a model with no continuous state, one of whose blocks cannot take a Dual
+BS3:     ok
+Rodas5P: THROWS DiagnosticError: DiagnosticError: UserCodeFraming: `a`: `y_state` threw during the build's probe — bundle {t} (§13.2)   cause: MethodError: no method matching only64(::ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}) The function `only64` exists, but no method is defined for this combination of argument types.  Closest candidates are:   only64(!Matched::Float64)    @ Main ~/.julia/dev/Redstone.jl-worktrees/implicit_review_probes/p2.jl:43 
+
+=== Q3 discrete outputs and Freeze behind a Source: the warnings
+`f/y`: `y_feedthrough` takes the state or an input that can carry partials, and this output never does, so `Rodas5P` reads as zero any dependence through it — where the state drives it on a fast path the steps shorten or the run goes wrong without a sign; drop the `Pinned`, or ignore this where the output changes at events alone (§10.2)
+
+=== Q4 a branch on `x == 0`, `iszero`, at the Dual pass
+x == 0: warned 0
+x <= 0: warned 0
+
+=== Q5 a pinned output that follows the time, as the docstring says, without a warning
+Source: steps 20 warnings 0
+pinned: steps 24808 warnings 0
+
+=== Q6 a Unix clock and an h_min, first pass count at n = 8 states
+done

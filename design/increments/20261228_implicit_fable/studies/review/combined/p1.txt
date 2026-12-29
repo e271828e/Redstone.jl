@@ -1,0 +1,38 @@
+
+=== P1 Source of a struct with Float64 fields, and of a parametric one
+plain, nominal build:  ok
+plain, unpinned reader: ok
+plain, source alone:   ok
+plain alone, dropped in f: ok
+plain alone, linearize act: THROWS DiagnosticError: DiagnosticError: UserCodeFraming: `s`: `y_state` threw during the build's probe — bundle {t} (§13.2)   cause: MethodError: no method matching Float64(::ForwardDiff.Dual{Redstone.ServiceTag, Float64, 8}) The type `Float64` exists, but no method is defined for this combination of argument types when trying to construct it.  Closest candidates are:   (::Type{T})(::Real, !Matched::RoundingMode) where T<:AbstractFloat    
+param, build + Dual:   ok
+
+=== P2 discrete outputs of a second stage reach the scratch; discrete pinned not warned
+[0.0 3.0; 32.229542995599445 0.0]  cells 3.0 32.229542995599445  warnings Redstone.Diagnostic[]
+
+=== P3 a flow with a memory: an attempt 2 whose Jacobian is of an earlier substep
+after step 1 J = [-1.0;;] passes at Any[0.0, 0.0]
+step at t=0.5: attempt 2 J used = [-1.0;;] should be -51; passes Any[]
+
+=== P4 the partials of a run are the derivative of the steps as taken: user tags, nested scalars, rejections
+N=3 steps 41 same steps true values off 0.0; partials off 2.382360975161646e-11 (of 0.6653141779596005), 2.6657176466216015e-11
+   nested: same steps true, second derivative off 2.7165464322465027e-11 of 0.19653754221304884
+N=10 steps 41 same steps true values off 0.0; partials off 2.200584159339769e-11 (of 0.6419453548989071), 3.6200892977733545e-11
+   nested: same steps true, second derivative off 3.265665515783667e-11 of 0.21120217183479004
+
+=== P5 factorization at tiny, zero, infinite pivots
+worst error against LAPACK's own error: 229.8426397162390108389982535235037117092029363920472461760977944666517723750856
+tiny 5e-324                         [NaN, NaN]
+tiny pivot, col below 0, coupling   [NaN, NaN]
+tiny whole column                   [NaN, NaN]
+Inf pivot                           [0.0, 1.0]
+Inf pivot, two Inf                  [NaN, NaN]
+huge                                [1.0e-308, -0.0]
+overflow in elimination             [1.0e-10, 9.999999999e-301]
+NaN diagonal                        [NaN, NaN]
+
+=== P6 the text of a Jacobian phase in a later attempt
+Method[_phase_text(cursor::Redstone.CursorFrame) @ Redstone ~/.julia/dev/Redstone.jl-worktrees/implicit_review/src/diagnostics.jl:240]
+
+=== P7 Freeze of an array at a Dual, and nested
+ok

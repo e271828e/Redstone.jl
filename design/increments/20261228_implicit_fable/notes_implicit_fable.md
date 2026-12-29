@@ -599,7 +599,7 @@ section when the work closes.
 
 1. `~/.claude/CLAUDE.md`, and `AGENTS.md` at the root.
 2. Section 1 (O1 to O8), section 4 (the rulings as built) and section 11 of this file.
-3. `studies/review/combined_review.md`, the cold review's report, where it stands.
+3. `studies/review/combined_review.md`, the cold review's report, whole and as written. Its probes are in `studies/review/combined/`.
 4. `design/rules/code_rules.md` whole, steps 5 to 10 of `increment_rules.md`, then `spec_rules.md` and `log_rules.md`.
 5. `src/jacobian.jl` and `src/rosenbrock.jl`, 360 lines together. The log's D-594 to D-600.
 
@@ -612,6 +612,9 @@ section when the work closes.
   A new test of `show` goes in a function of its own, called from `test_show`.
 - On `fd8c7817` the suite passed 16,993 of 16,993 under the default flags, and the examples 350 of 350. After a rewording of
   citations the three touched files passed again, 595 of 595. The docs battery passed on `f8bea519`.
+- The cold review of `f8bea519` found no defect in the numerical code and nothing that blocks the merge. It has nine findings, none
+  ruled on. The gate passed there in its three runs, 16,993 of 16,993 under the default flags, under `--check-bounds=yes` and
+  under Julia 1.14. 24 mutants of its own left 10 survivors, of which 8 are missing tests.
 - 17 of the 65 mutants of `mutants.py` ran, and all were caught. The tool keeps their verdicts while the code, the
   manifest and the tool stand, so the same command runs the other 48.
 - `Manifest-v1.14.toml` is in place here and in `implicit_review`.
@@ -626,7 +629,11 @@ section when the work closes.
 
 Every run below takes the machine lock, by `implicit_fable_probes/combined/locked.sh '<command>'`.
 
-1. Rule on the review's findings, in a table as in section 7, and land the fixes as one commit.
+1. Rule on the review's findings, in a table as in section 7, and land the fixes as one commit. The first reading here, which
+   rules nothing: 1 to 4 are plain errors of the docs. The pins of 5 are owed, the first two before all, since they guard code of
+   this form. 6 and 7 are small and right. 8 is a clause in D-596. 9 changes nothing. Finding 1 also names the docstring of
+   `Rodas5P`, which `BS3` "kept it" says wrongly. Findings 2 and 3 were left by this session's edits, so grep the spec and the
+   companions once more for the first form.
 2. The other 48 mutants: `python3 design/tools/mutants/run.py design/increments/20261228_implicit_fable/mutants.py --jobs 5`,
    about 13 min. A survivor is a missing test, or is named here with its reason.
 3. `zsh implicit_fable_probes/combined/job2.sh`. It hashes 12 runs of the explicit methods here and on master, which must be
@@ -643,11 +650,12 @@ Every run below takes the machine lock, by `implicit_fable_probes/combined/locke
 
 ### Not run, and doubts
 
-- What the steps above name: 48 mutants, the hashes, `nansafe_mode`, the docs build, every timing, 1.14 and `--check-bounds=yes`
-  on this design, but for what the review's gate says.
+- What the steps above name: 48 mutants, the hashes, `nansafe_mode`, the docs build, every timing, and the examples and
+  `count_discards.jl` under 1.14.
 - `Rodas5P`'s docstring still gives the first form's figures in two places, the break-even and the parked body. The second
   should stand, since `test1` came out as before.
-- A model above 100 states, a paced run, and an interrupt inside a pass. The review's `p1.jl` or `p2.jl` tries the last.
+- A model above 100 states, a paced run, and an interrupt inside a pass of a `Simulation`. The review ran one on a `Model` alone, and a restore
+  and an `init!` after it gave a clean run's bits.
 - The local rule of §14.10 calls itself at a nested `Dual`. A short script ran it on a sine, and no component was built with it.
 
 ### Decisions this session made itself
