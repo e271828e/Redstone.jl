@@ -17,8 +17,8 @@ to `f9aa8bed`. Linux and Windows were seen through CI alone.
 - **CI also found a race in a test of the replay.** It is not tied to 1.14.
 - **1.14 keeps native code on disk between processes.** A repeated first run then reads
   the cache and compiles almost nothing, so it must be timed with `JULIA_OBJCACHE=0`.
-- **A first run takes about two thirds of its time under 1.13**, not the 19 to 30% first
-  measured. The new figure comes from a busy machine and is provisional.
+- **A first run takes 60 to 71% of its time under 1.13**, not the 19 to 30% first
+  measured with the cache on.
 - **A warm step takes 76 to 97% of its time under 1.13.** The cache does not bear on it.
 
 ## 1. The cache of native code
@@ -53,10 +53,10 @@ are the methods of `test_precompile.jl` that imitate other packages:
 
 | tree | session alone | beside the stand-ins |
 |---|---|---|
-| before the fix, `62568e39^` | 0.17 | 1.09 |
-| at `f9aa8bed` | 0.15 | 0.14 |
+| before the fix, `62568e39^` | 0.11 | 0.81 |
+| after it, at `c1be478c` | 0.11 | 0.11 |
 
-With the cache on, the loss had read as 0.18 s beside 0.04 s. The true loss was 0.9 s a session.
+With the cache on, the loss had read as 0.18 s beside 0.04 s. The true loss was 0.7 s a session.
 
 `design/tools/count_discards.jl` still counts 0 to 53 functions discarded by each of twelve
 real packages, much the same under both versions. They are mostly in the display code and
@@ -89,32 +89,32 @@ each stage.
 
 `test_show` held 24 testsets in one function of 9 800 basic blocks. Inference and Julia's
 optimizer took about 1.3 s of its compile, and LLVM nearly all the rest. That part grows
-much faster than the size of the function. In seconds, one run each with the cache off:
+much faster than the size of the function. In seconds, the mean of two runs with the cache
+off:
 
 | `test_show` | 1.13.5 | 1.14.0-rc2 |
 |---|---|---|
-| one function | 44 | 123 |
-| six functions | 21 | 20 |
-| one function per testset | 12 | 10 |
+| one function | 33.6 | 70.1 |
+| six functions | 14.7 | 14.4 |
+| one function per testset | 8.5 | 6.9 |
 
 The last form was kept, with the same assertions. In CI the file went from 76 to 96 s under
 1.13 and 233 to 383 s under 1.14 to between 18 and 32 s in all eight jobs. Why LLVM
-takes almost three times as long under 1.14 on the large function was not looked into.
+takes twice as long under 1.14 on the large function was not looked into.
 
 ## 4. Speed
 
-First run, the median of 3 in seconds, with the cache off and the versions alternating.
-The last column is the first measurement, with the cache on, on a quiet machine:
+First run, the median of 8 in seconds, with the cache off, on a quiet machine, the versions
+alternating. The last column is the first measurement, with the cache on:
 
 | model | 1.13.5 | 1.14.0-rc2 | ratio | ratio with the cache |
 |---|---|---|---|---|
-| `small` | 0.40 | 0.26 | 0.64 | 0.24 |
-| `aircraft` | 0.51 | 0.36 | 0.71 | 0.30 |
-| `repeated` | 1.03 | 0.70 | 0.68 | 0.19 |
-| `distinct` | 3.58 | 2.31 | 0.65 | 0.23 |
+| `small` | 0.32 | 0.19 | 0.60 | 0.24 |
+| `aircraft` | 0.37 | 0.26 | 0.71 | 0.30 |
+| `repeated` | 0.66 | 0.46 | 0.70 | 0.19 |
+| `distinct` | 2.13 | 1.35 | 0.63 | 0.23 |
 
-The load average was about 9, and the 1.13 times are 28 to 69% above those of the quiet
-machine. The ratios are therefore rough.
+The runs of one model lie within 5% of each other. This is one install of each version.
 
 A warm step took 76 to 97% of its time under 1.13 over the eleven rows of `step`, each
 marked by the tool, and allocated nothing under either (`results/bench_with_cache.txt`).
@@ -123,8 +123,9 @@ repeat on fresh installs.
 
 ## 5. What was not measured
 
-- First runs under both versions on a quiet machine with the cache off. `design/tools/bench`
-  compares two trees under one Julia, so it needs a change or a copy to compare versions.
+- First runs and steps on fresh installs, the repeat that the rules ask for.
+  `design/tools/bench` compares two trees under one Julia, so `harness/timings.sh` ran the
+  two versions.
 - The lateness of paced runs under 1.14.
 - The documentation build and the coverage run under 1.14, and the tests of `examples/`.
 - Whether 1.14 makes any workaround for 1.13 needless.
@@ -134,8 +135,10 @@ What changes when 1.14.0 is final is a bullet of `design/pending.md`.
 ## Files
 
 - `results/cold.txt`: the figures taken with the cache off, and two with it on for contrast.
+  `results/first_run.txt` holds each first run.
 - `results/*_with_cache.txt`: the first timings, misleading for anything that compiles.
 - `results/discards_*.txt`, `results/causes_stand_ins.txt`: what other packages discard
   after the fixes, and what each loss to the stand-ins came from before them.
 - `harness/`: the scripts behind `cold.txt`. They run from the repository root with
   `--project=test`. `show_trial.jl` takes the path of a `test_show.jl` and a label.
+  `timings.sh` names scratch paths of its session, so it is a record of the order and flags.

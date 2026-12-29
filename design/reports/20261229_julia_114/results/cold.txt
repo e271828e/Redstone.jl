@@ -1,26 +1,26 @@
-Julia 1.13.5 and 1.14.0-rc2 with JULIA_OBJCACHE=0, 2026-12-29. Other sessions used the machine, load average 7 to 10.
+Julia 1.13.5 and 1.14.0-rc2 with JULIA_OBJCACHE=0, 2026-12-29, 13:23 to 13:31, by harness/timings.sh.
+A quiet machine: load average 2, the display off, no other Julia process.
 
-First run, s (design/tools/bench/first_run.jl, one thread, the versions alternating)
-small     1.13: 0.401 0.383 0.415   1.14: 0.255 0.234 0.264
-aircraft  1.13: 0.481 0.507 0.589   1.14: 0.347 0.361 0.461
-repeated  1.13: 1.030 1.044 1.030   1.14: 0.681 0.699 0.777
-distinct  1.13: 3.579 3.584 3.408   1.14: 2.262 2.386 2.309
+First run, s, median and range of 8 (every run is in first_run.txt)
+small     1.13: 0.318 (0.314 to 0.322)   1.14: 0.192 (0.190 to 0.198)
+aircraft  1.13: 0.368 (0.362 to 0.373)   1.14: 0.260 (0.257 to 0.262)
+repeated  1.13: 0.655 (0.646 to 0.664)   1.14: 0.456 (0.451 to 0.462)
+distinct  1.13: 2.133 (2.106 to 2.140)   1.14: 1.353 (1.345 to 1.367)
 
-The same script on `small` under 1.14, three processes in a row, a little earlier
-cache on   0.278 0.110 0.111
-cache off  0.330 0.326 0.314
+Compile time of a first session under 1.14, s, median and range of 4 (harness/session.jl)
+at 62568e39^  alone                 0.106 (0.104 to 0.109)
+              beside the stand-ins  0.806 (0.804 to 0.809)
+at c1be478c   alone                 0.108 (0.107 to 0.108)
+              beside the stand-ins  0.106 (0.105 to 0.107)
 
-Compile time of a first session under 1.14, s (harness/session.jl, 4 runs each)
-at 62568e39^  alone                 median 0.174   range 0.172 to 0.175
-              beside the stand-ins  median 1.087   range 1.058 to 1.097
-at f9aa8bed   alone                 median 0.154   range 0.152 to 0.164
-              beside the stand-ins  median 0.143   range 0.141 to 0.157
+The tests of `show`, s, two runs each (harness/show_trial.jl)
+one function                1.13: 33.5 33.6   1.14: 71.0 69.2
+six functions               1.13: 14.8 14.5   1.14: 14.4 14.4
+one function per testset    1.13: 8.5 8.5     1.14: 6.9 6.8
 
-The tests of `show`, s (harness/show_trial.jl, one run each)
-one function                1.13: 44.1   1.14: 122.6
-six functions               1.13: 20.6   1.14: 19.8
-one function per testset    1.13: 12.2   1.14: 10.3
-six functions, cache on     1.14: 19.7 and 20.2 at once, then 1.4 in a later process
+Taken earlier, beside other work
+`small` under 1.14, three processes in a row    cache on 0.278 0.110 0.111   cache off 0.330 0.326 0.314
+`show` in six functions under 1.14, cache on    19.7 and 20.2 at once, then 1.4 in a later process
 
 A replay with the harness's cell held through every step (harness/held_cell.jl, 1.14)
 hold false: steps' total 1, reported in all 1, same trajectory true
