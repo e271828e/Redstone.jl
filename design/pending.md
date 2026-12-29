@@ -12,6 +12,37 @@ The bullets stand in working order, the first one next. The first release
 is an item of the list, and the items after it are ordered too. Where an
 item changes what the spec says, the spec edit is part of the item.
 
+- **The faults that the docstring pass found.** Six, each reproduced by a probe on 2026-12-29 and none
+  fixed. They come first because two concern chapters 5, 6 and 9 of the tutorial, which the user has yet to
+  review.
+  - **The gate of `PID` and `DiscretePID` has the wrong sign under a negative `Ki`** (§13.7, D-554).
+    `gated_error` compares the code with the sign of `r - y`, and `Ki` multiplies after it. At `Ki = -0.4`
+    and a code of `1`, an error of `-1` still raises `u_int`, and one of `1`, which would lower it, is
+    blocked. The trackers are free of it, since they gate `K_int (z_ref - z)`. The candidate gates `Ki e`
+    likewise. The docstrings of `PID`, `LQRTracker` and `AbstractAntiWindupController` and
+    `design/companions/pid_anti_windup.md` state the present law and change with it.
+  - **The tutorial's cascade passes a code of the wrong sign** from `q_ctl` to `θ_ctl`. `q_ctl` has negative
+    gains, so it publishes `-1` where its reference is too high, and `θ_ctl` then blocks the error that
+    recovers. The wire stands in `cascade` of `examples/src/longitudinal.jl` and in chapters 5 and 6, and the
+    fix above does not cure it. No logged boundary of the tutorial's flights has `q_ctl` on its limit, where its
+    command peaks at 0.084 rad of 0.5. The cure is a choice for the user, since the tutorial shows it. One is a
+    component that negates the code.
+  - **A device whose `unblock!` closes what it sends on loses the final snapshot** (§12.4). `_tail!` wakes the
+    devices and calls each `unblock!` at once. A sender that closes its socket there lost the final snapshot in
+    20 runs of 20, on one thread and on four, with a message of 8 bytes. With the default `unblock!` it lost
+    none. The throw counts as shutdown, so nothing is reported. §12.4 says that publishing first "guarantees
+    that output devices can flush the true final state", which does not hold for such a device. The cure needs a
+    ruling, in the tail or in the contract of `unblock!`.
+  - **The message of `ReadResolution` with reason `:deriv_at_rest` is wrong** (§14.4, §14.10, D-488). It says
+    that `linearize` evaluates the model before it reads a derivative, but `linearize` refuses `get_deriv` as a
+    tap (D-272). Only the `reads` of a `TrimProblem` resolve one.
+  - **The message of `TrimCommitResiduals` leaves out a cause** (§14.5, §14.8, D-155). It names `x_projection`
+    and a fired handler. A discrete output that depends on a decision moves the committed point too, since the
+    search holds that output at its value for the guess. A probe converged with a residual of 0 and committed
+    -0.5. `trim!`'s docstring names all three. §14.5 and §14.8 name two, and their change needs the user.
+  - **A `stop_reason` that returns no `String` escapes the build as a raw `MethodError`** (§13.5, D-316), from
+    the conversion in `_as_type`, with no component named. A `Symbol` and an `Int` do so, and a `SubString`
+    converts.
 - **The tutorial and the README.** The tutorial builds the longitudinal
   aircraft from scratch in nine chapters, in an arc of six increments.
   Stage reached: increments 1, 1b and 2 are pushed. Increment 3's pages,

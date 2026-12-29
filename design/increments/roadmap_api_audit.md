@@ -329,7 +329,8 @@ lines, so only that sweep finds them.
   extended by `import` or qualified name, `Base.show`-style. A fourth
   joined it with D-507: `probe_value`, the method an author writes for a
   struct root input, is in neither Appendix A, Appendix B nor the API
-  page and has no docstring.
+  page and has no docstring. The docstring of `u_types` tells the user to
+  define it, with no link.
 - **Whether the stepper seam is public** (§10.2), so that a user can write a
   backend. `bind_stepper` takes the algorithm, the deployment and the executor
   since D-595.
